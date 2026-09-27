@@ -1,14 +1,28 @@
 # Publicar
 
-La versión pública está en https://kuntur3d.javiervinueza.workers.dev, un Worker de Cloudflare
-configurado en `wrangler.jsonc`. La dirección anterior, `guayaquil-3d.javiervinueza.workers.dev`,
-redirige a esta.
+La versión pública está en https://ecuador3d.javiervinueza.workers.dev, un Worker de Cloudflare
+configurado en `wrangler.jsonc`. Las direcciones anteriores, `kuntur3d.javiervinueza.workers.dev`
+y `guayaquil-3d.javiervinueza.workers.dev`, redirigen a esta.
 
 ```bash
 npm run deploy   # revisión de tipos + vite build + wrangler deploy
 ```
 
 Wrangler sube solo los archivos que cambiaron.
+
+## Direcciones anteriores
+
+Cada dirección vieja es un Worker aparte con el mismo nombre que ella, que solo corre
+`server/cloudflare/redirect.ts`: responde con una redirección 301 a la dirección nueva y conserva
+la ruta y la búsqueda, así que los links compartidos con `?lat=&lon=` siguen abriendo el mismo
+punto. Tiene su propia configuración, `server/cloudflare/redirect.wrangler.jsonc`, sin assets. Si
+la dirección cambia otra vez, se vuelven a publicar apuntando directo a la nueva, para que nadie
+pase por dos redirecciones:
+
+```bash
+npx wrangler deploy -c server/cloudflare/redirect.wrangler.jsonc --name kuntur3d --var TARGET:<origen nuevo>
+npx wrangler deploy -c server/cloudflare/redirect.wrangler.jsonc --name guayaquil-3d --var TARGET:<origen nuevo>
+```
 
 ## Cómo se sirve
 
