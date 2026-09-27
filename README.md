@@ -1,18 +1,18 @@
-# Kuntur 3D
+# Ecuador 3D
 
-[![CI](https://github.com/Javiervinus/kuntur3d/actions/workflows/ci.yml/badge.svg)](https://github.com/Javiervinus/kuntur3d/actions/workflows/ci.yml)
+[![CI](https://github.com/Javiervinus/ecuador3d/actions/workflows/ci.yml/badge.svg)](https://github.com/Javiervinus/ecuador3d/actions/workflows/ci.yml)
 [![Licencia: AGPL-3.0](https://img.shields.io/badge/licencia-AGPL--3.0-blue.svg)](LICENSE)
 
-**Ciudades reales en 3D, en el navegador, hechas con datos abiertos.** La primera es
+**Las ciudades de Ecuador en 3D, en el navegador, hechas con datos abiertos.** La primera es
 Guayaquil, con Samborondón y Durán.
 
-**[Abrir Kuntur 3D →](https://kuntur3d.javiervinueza.workers.dev)**
+**[Abrir Ecuador 3D →](https://ecuador3d.javiervinueza.workers.dev)**
 
-![Kuntur 3D: el Malecón de Guayaquil](public/og.jpg)
+![Ecuador 3D: el Malecón de Guayaquil](public/og.jpg)
 
 ## Qué es
 
-Kuntur 3D es una reconstrucción explorable de una ciudad real. Se recorre a pie, en carro o
+Ecuador 3D es una reconstrucción explorable de una ciudad real. Se recorre a pie, en carro o
 planeando en ala delta, de día o de noche, en el computador o en el celular. Se inspira en
 [San Francisco: The Game](https://sf.thijs.gg/), pero no parte de una malla fotogramétrica: no
 existe una de Ecuador. La ciudad se arma entera con datos abiertos.
@@ -156,7 +156,7 @@ de fotos) hay un procedimiento para agentes en
 ## Licencia
 
 - **Código**: [AGPL-3.0 o posterior](LICENSE), con términos adicionales de atribución: toda
-  versión debe mostrar "Kuntur 3D, creado por Javier Vinueza" en sus créditos, y las versiones
+  versión debe mostrar "Ecuador 3D, creado por Javier Vinueza" en sus créditos, y las versiones
   modificadas deben identificarse como tales. Ver [NOTICE.md](NOTICE.md).
 - **Contenido propio** (textos de las fichas y material original): CC BY-SA 4.0.
 - **Imagen satelital de Esri**: uso no comercial con atribución. Una publicación comercial

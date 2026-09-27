@@ -1,6 +1,6 @@
-# Cómo aportar a Kuntur 3D
+# Cómo aportar a Ecuador 3D
 
-Kuntur 3D es tu ciudad en 3D, hecha entre todos. Hay tres formas de aportar y solo la última
+Ecuador 3D es tu ciudad en 3D, hecha entre todos. Hay tres formas de aportar y solo la última
 necesita programar. Todo se hace en español (si escribes en inglés también te entendemos).
 
 ## 1. Contar qué está mal o qué falta (sin programar)
@@ -21,7 +21,7 @@ Para preguntas o para mostrar tu barrio usa [Discussions](../../discussions).
 
 Las calles, los nombres y muchos edificios salen de [OpenStreetMap](https://www.openstreetmap.org).
 Si corriges ahí la altura de un edificio (`building:levels` = pisos), el nombre de un lugar o una
-calle, el arreglo aparece en Kuntur 3D la próxima vez que se generen los datos, y de paso le sirve a
+calle, el arreglo aparece en Ecuador 3D la próxima vez que se generen los datos, y de paso le sirve a
 todo el mundo. Es la forma más duradera de aportar.
 
 ## 3. Código y datos por pull request

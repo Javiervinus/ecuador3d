@@ -1,11 +1,11 @@
-# Kuntur 3D — aviso de licencia
+# Ecuador 3D — aviso de licencia
 
 Copyright © 2026 Javier Vinueza ([@Javiervinus](https://github.com/Javiervinus)) y quienes aportan
 al proyecto.
 
 ## Código
 
-El código de Kuntur 3D es software libre: puedes redistribuirlo y modificarlo bajo los términos de
+El código de Ecuador 3D es software libre: puedes redistribuirlo y modificarlo bajo los términos de
 la **GNU Affero General Public License** publicada por la Free Software Foundation, versión 3 o (a
 tu elección) cualquier versión posterior, con los términos adicionales de abajo. Se distribuye sin
 ninguna garantía. El texto completo está en [LICENSE](LICENSE).
@@ -19,28 +19,28 @@ Estos términos aplican a todo el código de este repositorio y a las versiones 
 de él:
 
 1. **Crédito visible (7b).** Toda versión, modificada o no, debe mantener en su pantalla de
-   créditos (o en un lugar igual de visible de su interfaz) el aviso *"Kuntur 3D, creado por Javier
-   Vinueza"* con un enlace a <https://github.com/Javiervinus/kuntur3d>, junto con el aviso de
+   créditos (o en un lugar igual de visible de su interfaz) el aviso *"Ecuador 3D, creado por Javier
+   Vinueza"* con un enlace a <https://github.com/Javiervinus/ecuador3d>, junto con el aviso de
    licencia y de ausencia de garantía que ya muestra la app.
 2. **No presentarse como el original (7c).** Las versiones modificadas deben indicar de forma
    razonable que lo son y no pueden presentarse como la versión original ni como publicadas por su
    autor.
-3. **Nombre y logo (7e).** Esta licencia no da derechos sobre el nombre "Kuntur 3D" ni sobre sus
+3. **Nombre y logo (7e).** Esta licencia no da derechos sobre el nombre "Ecuador 3D" ni sobre sus
    logos: una versión modificada que se publique debe usar otro nombre (puede decir que está
-   "basada en Kuntur 3D").
+   "basada en Ecuador 3D").
 
 <details>
 <summary>English version of the additional terms</summary>
 
 1. **Attribution (7b).** Every version, modified or not, must preserve in its credits screen (or an
-   equally visible place in its user interface) the notice *"Kuntur 3D, created by Javier
-   Vinueza"* with a link to <https://github.com/Javiervinus/kuntur3d>, together with the license and
+   equally visible place in its user interface) the notice *"Ecuador 3D, created by Javier
+   Vinueza"* with a link to <https://github.com/Javiervinus/ecuador3d>, together with the license and
    no-warranty notice the app already displays.
 2. **No misrepresentation of origin (7c).** Modified versions must be marked in reasonable ways as
    different from the original version and may not be presented as the original or as published by
    its author.
-3. **Name and logo (7e).** This license grants no rights to the name "Kuntur 3D" or its logos: a
-   published modified version must use a different name (it may say it is "based on Kuntur 3D").
+3. **Name and logo (7e).** This license grants no rights to the name "Ecuador 3D" or its logos: a
+   published modified version must use a different name (it may say it is "based on Ecuador 3D").
 
 </details>
 

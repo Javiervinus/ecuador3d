@@ -1,7 +1,7 @@
 # Cómo funciona
 
 No existe una malla 3D fotorrealista de Ecuador: Apple y Google no tienen cobertura
-fotogramétrica en el país. Kuntur 3D reconstruye la ciudad a partir de capas abiertas, y usa la
+fotogramétrica en el país. Ecuador 3D reconstruye la ciudad a partir de capas abiertas, y usa la
 foto satelital donde más aporta.
 
 ## Contenido
