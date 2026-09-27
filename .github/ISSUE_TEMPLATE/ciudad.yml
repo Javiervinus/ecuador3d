@@ -1,13 +1,13 @@
 name: Quiero mi ciudad
-description: Proponer una ciudad nueva para Kuntur 3D.
+description: Proponer una ciudad nueva para Ecuador 3D.
 title: "[Ciudad] "
 labels: ["ciudad-nueva"]
 body:
   - type: input
     id: ciudad
     attributes:
-      label: Ciudad y país
-      placeholder: Cuenca, Ecuador
+      label: Ciudad
+      placeholder: Cuenca
     validations:
       required: true
   - type: textarea
