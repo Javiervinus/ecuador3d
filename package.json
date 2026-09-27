@@ -1,11 +1,11 @@
 {
-  "name": "kuntur3d",
+  "name": "ecuador3d",
   "private": true,
   "version": "0.1.0",
   "description": "Ciudades reales en 3D en el navegador, con datos abiertos. Empezando por Guayaquil.",
   "author": "Javier Vinueza",
   "license": "AGPL-3.0-or-later",
-  "repository": "github:Javiervinus/kuntur3d",
+  "repository": "github:Javiervinus/ecuador3d",
   "type": "module",
   "engines": {
     "node": ">=24"
