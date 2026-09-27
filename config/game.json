@@ -1,16 +1,16 @@
 {
   "app": {
-    "name": "Kuntur 3D",
+    "name": "Ecuador 3D",
     "titleFormat": "{world} — {name}",
-    "subtitle": "Kuntur 3D · código abierto",
+    "subtitle": "Ecuador 3D · código abierto",
     "about": [
       "Creado por Javier Vinueza (© 2026).",
       "Es software libre: puedes usarlo, estudiarlo, cambiarlo y compartirlo bajo la licencia AGPL-3.0, que pide mantener este crédito y marcar como distinta cualquier versión modificada. Se ofrece sin ninguna garantía."
     ],
-    "source": { "label": "CÓDIGO Y LICENCIA", "url": "https://github.com/Javiervinus/kuntur3d" },
+    "source": { "label": "CÓDIGO Y LICENCIA", "url": "https://github.com/Javiervinus/ecuador3d" },
     "share": {
-      "url": "https://kuntur3d.javiervinueza.workers.dev/",
-      "title": "Kuntur 3D · Guayaquil en 3D",
+      "url": "https://ecuador3d.javiervinueza.workers.dev/",
+      "title": "Ecuador 3D · Guayaquil en 3D",
       "description": "Recorre Guayaquil y Durán en 3D desde el navegador: camina por sus calles, maneja, trepa edificios y vuela sobre el Malecón. Hecho con datos abiertos, también en el celular.",
       "image": "og.jpg",
       "imageWidth": 1200,
