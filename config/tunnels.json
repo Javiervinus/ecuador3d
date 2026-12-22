@@ -14,16 +14,22 @@
   "line": { "round": 34, "step": 4, "ease": 18, "meet": 9, "cover": 0.4 },
   "parapet": { "height": 1.05, "ramp": 0.55, "from": 0.35 },
   "apron": { "width": 3.4, "metres": 11, "ease": 14, "height": 0.6, "plants": 1.1, "leaves": ["#651a2c", "#7d2438", "#4d6b2c", "#5f7f35"], "soil": "#4a4a2c" },
-  "slab": { "color": "#85837b", "joint": 3, "climb": 12, "curb": 0.25, "post": 1.4 },
-  "camera": { "room": 0.95, "ease": 5, "over": 1.4, "near": 0.3 },
+  "frame": { "ahead": 3.2, "eaves": 6.3, "top": 11.2, "depth": 0.42, "chord": 0.045, "arc": { "half": 5.4, "height": 9.5, "rise": 0.8 } },
+  "bank": { "low": 0.8, "slope": 1.3, "ease": 18, "face": 2.4, "color": "#4c5a26", "plants": {
+      "spacing": 1.35, "gap": 1.05,
+      "mix": [["matorral", 5, 1.7, 3], ["hoja_ancha", 2, 1.4, 2.1], ["enredadera", 1.5, 2.4, 3.6], ["duranta", 1.5, 1.2, 1.7], ["heliconia", 1, 1.8, 2.5]],
+      "trees": { "from": 3, "share": 0.5, "room": 4, "mix": [["neem", 3, 5, 7.5, 5.5, 7.5], ["almendro", 1, 5, 7, 5, 7], ["guayacan", 1, 4.5, 6, 5, 6.5]] }
+    }, "wing": { "width": 3.2, "height": [5.4, 4.5] } },
+  "slab": { "color": "#85837b", "grass": "#69782f", "joint": 3, "climb": 12, "curb": 0.25, "post": 1.4 },
+  "camera": { "room": 0.95, "ease": 5, "over": 2.4, "near": 0.3 },
   "traffic": { "speed": 50, "kind": "primary", "flow": 120, "snap": 4, "points": 8 },
   "light": {
-    "every": 11, "side": 3.6, "height": 5.2, "power": 46, "focus": 2.5, "glow": 20, "street": 0.7, "night": 0.45, "bounce": 0.12, "color": "#f1f2e6",
+    "every": 11, "side": 3.6, "height": 5.2, "power": 46, "focus": 2.5, "glow": 20, "street": 0.7, "night": 0.45, "bounce": 0.24, "color": "#f1f2e6",
     "entrance": { "metres": 55, "gain": 1.2 }, "day": 9,
     "ambient": { "inside": 0.16, "metres": 30 }
   },
   "colors": {
-    "road": "#8a877e", "asphalt": "#55554f", "walk": "#7d7a72", "wall": "#7f8177", "dirt": "#403f38", "ceiling": "#1a1b19",
+    "road": "#8a877e", "asphalt": "#55554f", "walk": "#7d7a72", "wall": "#8f9686", "dirt": "#403f38", "ceiling": "#1a1b19",
     "concrete": "#a39e92", "cream": "#c9b999", "white": "#cfcdc4", "blue": "#6fa3c0", "sky": "#a8c6c4",
     "pipe": "#5e1a14", "metal": "#1c1d1c", "green": "#17e06a", "paint": "#5c6157"
   },
@@ -59,7 +65,7 @@
     },
     {
       "id": "el-carmen",
-      "open": false,
+      "open": true,
       "name": "Túnel Cerro del Carmen",
       "osm": 31105994,
       "before": [[-684, 300.5], [-683.5, 317], [-684, 331], [-686.5, 349.5], [-690, 365.5]],
@@ -85,6 +91,8 @@
       "profile": [[0, "vault"]],
       "portals": ["arch", "arch"],
       "fans": [],
+      "frame": true,
+      "banks": [[5.3, 14, 26], [2.3, 14, 70]],
       "bands": { "metres": 22, "rows": [[0.18, 1.35], [2.3, 3.4], [4.35, 5.5]], "color": "#2f6f9a" },
       "doors": [[330, -1], [660, -1], [990, -1]]
     },
@@ -101,6 +109,8 @@
       "profile": [[0, "vault"]],
       "portals": ["arch", "arch"],
       "fans": [],
+      "frame": true,
+      "banks": [[2.3, 14, 70], [5.3, 14, 40]],
       "bands": { "metres": 22, "rows": [[0.18, 1.35], [2.3, 3.4], [4.35, 5.5]], "color": "#2f6f9a" },
       "doors": [[320, -1], [650, -1], [980, -1]]
     }
