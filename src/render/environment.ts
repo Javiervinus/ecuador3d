@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import type { GameConfig } from '../core/types';
-import { type SkyLook, type SkyParams, horizonRadiance, skyAmbient, sunTransmittance } from './atmosphere';
+import { type SkyLook, type SkyParams, airLight, horizonRadiance, skyAmbient, sunTransmittance } from './atmosphere';
 import type { Celestial } from './celestial';
 import { CityShadow } from './cityShadow';
 import { fogLight, fogNode } from './fog';
@@ -41,6 +41,7 @@ const _sunLight = new THREE.Color();
 const _moonLight = new THREE.Color();
 const _sky = new THREE.Color();
 const _total = new THREE.Color();
+const _cloud = new THREE.Color();
 const _fog = new THREE.Color();
 const _axis = new THREE.Vector3();
 const _m4 = new THREE.Matrix4();
@@ -57,11 +58,10 @@ interface LightState {
  * luz principal con sombras en cascada, la luz ambiente (reflejos y luz difusa: el cielo más
  * el rebote cálido del suelo), la bruma, la exposición y la luz propia de la foto satelital.
  *
- * Todo sale del mismo modelo: el cielo de Preetham evaluado en la CPU (atmosphere.ts) da el
- * color del horizonte y la luz que manda el cielo; el sol se calibra para que la luz difusa
- * sea `diffuseShare` de la total a la altura de referencia (aire húmedo del trópico) y se
- * tiñe al atravesar la atmósfera. Así, con la misma escala, la sombra, el cielo y la bruma
- * cuadran entre sí a cualquier hora.
+ * Todo sale del mismo modelo: el cielo evaluado en la CPU (atmosphere.ts) da el color del
+ * horizonte y la luz que manda el cielo, relativos a la del sol (`sun.irradiance`), que se tiñe al
+ * atravesar la misma atmósfera; las nubes devuelven esas dos luces. Así, con la misma escala, la
+ * sombra, el cielo y la bruma cuadran entre sí a cualquier hora.
  *
  * La luz ambiente es un mapa de entorno prefiltrado (PMREM) que usan todos los materiales.
  * Prefiltrarlo cuesta unos milisegundos, así que no se rehace en cada frame: al elegir otra
@@ -89,8 +89,7 @@ export class Environment {
   private readonly fromMap = tsl.texture(new THREE.Texture());
   private readonly toMap = tsl.texture(new THREE.Texture());
   private readonly blendQuad: THREE.QuadMesh;
-  /** Irradiancia del sol en el cenit (unidades del juego) y la luz total de referencia de la foto. */
-  private readonly sunScale: number;
+  /** Luz total de referencia de la foto satelital (unidades del juego). */
   private readonly selfLightReference: number;
   /** Cuánto es de noche (0…1) en el instante mostrado. */
   private night = 0;
@@ -105,34 +104,27 @@ export class Environment {
   ) {
     const lc = cfg.lighting;
     this.params = {
-      turbidity: lc.sky.turbidity,
-      rayleigh: lc.sky.rayleigh,
-      mieCoefficient: lc.sky.mieCoefficient,
-      mieDirectionalG: lc.sky.mieDirectionalG,
+      ...lc.sky.air,
+      rayleighDepth: lc.sun.rayleighDepth,
+      aerosolDepth: lc.sun.aerosolDepth,
     };
     this.look = {
-      scale: lc.sky.scale,
+      scale: lc.sun.irradiance * lc.sky.scale,
       hazeAmount: lc.sky.haze.amount,
       hazeFalloff: lc.sky.haze.falloff,
       hazeColor: new THREE.Color(lc.sky.haze.color),
       saturation: lc.sky.saturation,
     };
 
-    this.sky = new SkyDome();
+    this.sky = new SkyDome(renderer, lc.sky);
     this.sky.mesh.scale.setScalar(cfg.far * cfg.skyScaleOfFar);
     scene.add(this.sky.mesh);
     this.setStaticSkyUniforms();
 
-    // Calibración: con el sol a la altura de referencia, la luz del cielo es `diffuseShare` de la total.
-    const refAlt = lc.sun.referenceAltitude;
-    const refSky = luminance(this.skyIrradiance(this.directionAt(refAlt), _c));
-    const refT = luminance(sunTransmittance(refAlt, lc.sun.rayleighDepth, lc.sun.aerosolDepth, _c));
-    const share = lc.sun.diffuseShare;
-    this.sunScale = (refSky * (1 - share)) / share / (Math.sin(THREE.MathUtils.degToRad(refAlt)) * refT);
     const selfAlt = lc.selfLightReferenceAltitude;
-    const selfT = luminance(sunTransmittance(selfAlt, lc.sun.rayleighDepth, lc.sun.aerosolDepth, _c));
-    const selfSky = luminance(this.skyIrradiance(this.directionAt(selfAlt), _c));
-    this.selfLightReference = this.sunScale * selfT * Math.sin(THREE.MathUtils.degToRad(selfAlt)) + selfSky;
+    this.sunlight(selfAlt, _sunLight);
+    this.skyIrradiance(this.directionAt(selfAlt), selfAlt, _sky);
+    this.selfLightReference = luminance(_sunLight) * Math.sin(THREE.MathUtils.degToRad(selfAlt)) + luminance(_sky);
     // La foto satelital responde a la luz de los postes en la misma escala que a la del cielo.
     nightLight.uNightSurface.value.z = 1 / this.selfLightReference;
 
@@ -195,25 +187,40 @@ export class Environment {
     return new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
   }
 
-  /** Irradiancia del cielo de día sobre el suelo, en unidades del juego. */
-  private skyIrradiance(sun: THREE.Vector3, out: THREE.Color): THREE.Color {
-    return skyAmbient(sun, this.params, this.look, out).multiplyScalar(Math.PI);
+  /** Luz directa del sol a esa altura, teñida por la atmósfera (unidades del juego). */
+  private sunlight(altitudeDeg: number, out: THREE.Color, hazeAbove = 1): THREE.Color {
+    const { rayleighDepth, aerosolDepth, irradiance } = this.cfg.lighting.sun;
+    return sunTransmittance(altitudeDeg, rayleighDepth, aerosolDepth * hazeAbove, out).multiplyScalar(irradiance);
+  }
+
+  /**
+   * Irradiancia del cielo de día sobre el suelo, en unidades del juego: los claros y las nubes, cada
+   * uno por la parte del cielo que ocupa. Deja en el shader la luz que ilumina las nubes.
+   */
+  private skyIrradiance(sun: THREE.Vector3, sunAlt: number, out: THREE.Color): THREE.Color {
+    const lc = this.cfg.lighting;
+    const c = lc.sky.clouds;
+    const u = this.sky.uniforms;
+    skyAmbient(sun, this.params, this.look, out);
+    // Arriba el sol sale antes, se pone después y atraviesa menos bruma que en el suelo.
+    const lit = u.sun.value as THREE.Color;
+    this.sunlight(sunAlt + c.sunDip, lit, c.hazeAbove).multiplyScalar(c.albedo / Math.PI);
+    (u.ambient.value as THREE.Color).copy(out).multiplyScalar(c.ambient);
+    const sunH = Math.max(Math.sin(THREE.MathUtils.degToRad(sunAlt)), 0);
+    (u.below.value as THREE.Color).copy(lit).multiplyScalar(sunH).add(out).multiply(_c.set(lc.groundAlbedo)).multiplyScalar(c.albedo);
+    const cover = curve(c.coverage, sunAlt);
+    u.coverage.value.set(cover, curve(c.high.coverage, sunAlt));
+    _cloud.copy(lit).multiplyScalar((1 + c.shade) / 2).add(u.ambient.value as THREE.Color).add(u.below.value as THREE.Color);
+    return out.lerp(_cloud, cover).multiplyScalar(Math.PI);
   }
 
   private setStaticSkyUniforms(): void {
     const u = this.sky.uniforms;
     const lc = this.cfg.lighting;
     const s = lc.sky;
-    u.turbidity.value = s.turbidity;
-    u.rayleigh.value = s.rayleigh;
-    u.mieCoefficient.value = s.mieCoefficient;
-    u.mieDirectionalG.value = s.mieDirectionalG;
-    u.cloudCoverage.value = s.clouds.coverage;
-    u.cloudDensity.value = s.clouds.density;
-    u.cloudScale.value = s.clouds.scale;
-    u.cloudSpeed.value = s.clouds.speed;
-    u.cloudElevation.value = s.clouds.elevation;
-    u.uSkyScale.value = s.scale;
+    const { mieAlbedo, mieDirectionalG, mieBackward } = s.air;
+    u.uAirRayleigh.value.fromArray(lc.sun.rayleighDepth);
+    u.uAirMie.value.set(mieAlbedo * lc.sun.aerosolDepth, mieDirectionalG, mieBackward);
     u.uHaze.value.set(s.haze.amount, s.haze.falloff);
     (u.uHazeColor.value as THREE.Color).set(s.haze.color);
     u.uSkySaturation.value = s.saturation;
@@ -225,7 +232,6 @@ export class Environment {
     (u.uNightZenith.value as THREE.Color).set(n.zenith);
     (u.uNightHorizon.value as THREE.Color).set(n.horizon);
     u.uCityGlowFalloff.value = n.cityGlow.falloff;
-    u.uCloudCityGlow.value = n.cityGlow.clouds;
     u.uTwilightFalloff.value = n.twilight.falloff;
     u.uStars.value.set(n.stars.grid, n.stars.density, n.stars.size, n.stars.exponent);
     const w = lc.windows;
@@ -246,10 +252,13 @@ export class Environment {
     u.sunPosition.value.copy(c.sun.direction);
     u.uMoonDirection.value.copy(c.moon.direction);
 
-    // Luz directa del sol, teñida por la atmósfera; las nubes la reflejan (albedo / π), en la
-    // escala del modelo del cielo (el shader después la lleva a la del juego).
-    sunTransmittance(sunAlt, lc.sun.rayleighDepth, lc.sun.aerosolDepth, _sunLight).multiplyScalar(this.sunScale);
-    (u.uCloudSun.value as THREE.Color).copy(_sunLight).multiplyScalar(lc.sky.clouds.albedo / Math.PI / lc.sky.scale);
+    this.sunlight(sunAlt, _sunLight);
+    const air = airLight(c.sun.direction, this.params);
+    u.uAirDepth.value.copy(air.depth);
+    u.uSunMass.value = air.sunMass;
+    (u.uAirSun.value as THREE.Color).copy(air.sun).multiplyScalar(this.look.scale);
+    (u.uAirGlow.value as THREE.Color).copy(air.glow).multiplyScalar(this.look.scale);
+    (u.uSunDisc.value as THREE.Color).copy(_sunLight).multiplyScalar(lc.sky.discBrightness);
     // Luna: mucho más débil, según su fase y su altura (se apaga cerca del horizonte).
     const m = lc.moon;
     const moonUp = ramp(c.moon.altitude, 0, m.fadeAltitude);
@@ -270,7 +279,10 @@ export class Environment {
     u.uMoonGlow.value.set(m.glow[0] * c.moon.illumination, m.glow[1], m.glow[2] * c.moon.illumination, m.glow[3]);
 
     // Luz del cielo (de día, de noche y el resplandor de la ciudad) y total sobre el suelo.
-    this.skyIrradiance(c.sun.direction, _sky);
+    this.skyIrradiance(c.sun.direction, sunAlt, _sky);
+    // A las nubes, de noche, las iluminan el resplandor de la ciudad y el propio cielo.
+    const below = u.below.value as THREE.Color;
+    below.add(_c.copy(u.uCityGlow.value as THREE.Color).multiplyScalar(n.cityGlow.clouds)).add(_c.set(n.zenith).multiplyScalar(night));
     _sky.add(_c.set(n.zenith).lerp(_fog.set(n.horizon), 0.5).multiplyScalar(night * Math.PI));
     _sky.add(_c.copy(u.uCityGlow.value as THREE.Color).multiplyScalar(Math.PI * 0.5));
     const sunH = Math.max(Math.sin(THREE.MathUtils.degToRad(sunAlt)), 0);
