@@ -70,7 +70,9 @@ const standIns = new Map<string, THREE.Texture>();
  * liberada que nadie borra después.
  */
 function standInFor(texture: THREE.Texture): THREE.Texture {
-  const { format, type, minFilter, magFilter, wrapS, wrapT, anisotropy, colorSpace, internalFormat } = texture;
+  const { type, minFilter, magFilter, wrapS, wrapT, anisotropy, colorSpace, internalFormat } = texture;
+  // Un texel suelto no se puede comprimir, y al shader le da igual.
+  const format = (texture as THREE.CompressedTexture).isCompressedTexture ? THREE.RGBAFormat : texture.format;
   const key = [format, type, minFilter, magFilter, wrapS, wrapT, anisotropy, colorSpace, internalFormat].join();
   let standIn = standIns.get(key);
   if (!standIn) {

@@ -20,16 +20,15 @@ export function setTextureRenderer(value: THREE.WebGPURenderer): void {
 
 const url = (file: string): string => new URL(file, document.baseURI).href;
 
-async function load(file: string): Promise<THREE.CompressedArrayTexture> {
+async function load<T extends THREE.CompressedTexture>(file: string): Promise<T> {
   loader ??= new KTX2Loader().setTranscoderPath(url('basis/')).setWorkerLimit(transcoders).detectSupport(renderer);
-  return (await loader.loadAsync(url(file))) as THREE.CompressedArrayTexture;
+  return (await loader.loadAsync(url(file))) as unknown as T;
 }
 
-/** Baja un arreglo de texturas. `take` lo recibe (y lo sube) antes de que empiece el siguiente. */
-export async function loadTextures<T>(file: string, take: (texture: THREE.CompressedArrayTexture) => T | Promise<T>): Promise<T> {
+async function queue<C extends THREE.CompressedTexture, T>(file: string, take: (texture: C) => T | Promise<T>): Promise<T> {
   pending++;
   const turn = inLine ? line : Promise.resolve();
-  const job = turn.then(async () => take(await load(file)));
+  const job = turn.then(async () => take(await load<C>(file)));
   line = job.catch(() => {});
   try {
     return await job;
@@ -40,3 +39,9 @@ export async function loadTextures<T>(file: string, take: (texture: THREE.Compre
     }
   }
 }
+
+/** Baja un arreglo de texturas. `take` lo recibe (y lo sube) antes de que empiece el siguiente. */
+export const loadTextures = <T>(file: string, take: (texture: THREE.CompressedArrayTexture) => T | Promise<T>): Promise<T> => queue(file, take);
+
+/** Lo mismo con un archivo de una sola imagen. */
+export const loadTexture = <T>(file: string, take: (texture: THREE.CompressedTexture) => T | Promise<T>): Promise<T> => queue(file, take);
