@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, RoadNetwork, WorldManifest } from '../core/types';
 import { Halos } from '../render/halos';
+import { InstancedMesh } from '../render/instancing';
 import { nightLight } from '../render/nightLight';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
@@ -225,11 +226,10 @@ export class Traffic {
     const max = cfg.maxVehicles;
     for (const kind of this.kinds) {
       const geometry = vehicleGeometry(kind, cfg.lights);
-      const brake = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
+      const brake = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
       geometry.setAttribute('aBrake', brake);
-      const mesh = new THREE.InstancedMesh(geometry, material, max);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
+      const mesh = new InstancedMesh(geometry, material, max);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
       mesh.count = 0;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -248,7 +248,7 @@ export class Traffic {
     this.haloTints = new Float32Array(lights * 3);
     this.haloFacing = new Float32Array(lights * 3);
     const dynamic = (array: Float32Array): THREE.InstancedBufferAttribute =>
-      new THREE.InstancedBufferAttribute(array, 3).setUsage(THREE.DynamicDrawUsage);
+      new THREE.InstancedBufferAttribute(array, 3);
     const [center, tint, facing] = (this.haloLights = [this.haloPositions, this.haloTints, this.haloFacing].map(dynamic));
     this.halos = new Halos({ center, tint, facing }, cfg.lights.halo, fog, cfg.lights.facing);
     this.halos.show(0);

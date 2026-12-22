@@ -31,8 +31,8 @@ export interface VehicleLights {
 
 /**
  * Da a una pieza los atributos que usa el material de los vehículos: color (blanco donde va la
- * pintura del vehículo), aPaint (1 = se pinta con su color), aGlow (luz propia de noche) y aTail
- * (1 = luz de freno).
+ * pintura del vehículo), aFinish (x: 1 = se pinta con su color; y: 1 = luz de freno) y aGlow (luz
+ * propia de noche). WebGPU admite ocho búferes por malla, contando los de las instancias.
  */
 function finish(
   geometry: THREE.BufferGeometry,
@@ -51,9 +51,8 @@ function finish(
     return out;
   };
   g.setAttribute('color', new THREE.BufferAttribute(fill([color.r, color.g, color.b]), 3));
-  g.setAttribute('aPaint', new THREE.BufferAttribute(fill([paint]), 1));
+  g.setAttribute('aFinish', new THREE.BufferAttribute(fill([paint, tail]), 2));
   g.setAttribute('aGlow', new THREE.BufferAttribute(fill([glow.r, glow.g, glow.b]), 3));
-  g.setAttribute('aTail', new THREE.BufferAttribute(fill([tail]), 1));
   if (!g.getAttribute('normal')) g.computeVertexNormals();
   return g;
 }
@@ -130,8 +129,8 @@ export function vehicleGeometry(kind: VehicleKind, lights: TrafficConfig['lights
 
 /**
  * Material de los vehículos: colores por vértice y el color de cada uno solo en la pintura
- * (aPaint). Los que circulan (`driven`) llevan además su luz propia de noche (aGlow) y la de freno
- * (aTail por aBrake, un atributo por vehículo); los estacionados van apagados.
+ * (aFinish.x). Los que circulan (`driven`) llevan además su luz propia de noche (aGlow) y la de freno
+ * (aFinish.y por aBrake, un atributo por vehículo); los estacionados van apagados.
  */
 class VehicleMaterial extends SurfaceMaterial {
   static get type(): string {
@@ -151,13 +150,14 @@ class VehicleMaterial extends SurfaceMaterial {
 
   protected surface(): Surface {
     const { attribute, instanceColor, mix, varying, vec3 } = tsl;
+    const finish = attribute('aFinish', 'vec2');
     // El color de cada vehículo solo en la pintura (no en vidrios, llantas ni luces).
-    const color = attribute('color', 'vec3').mul(mix(vec3(1), instanceColor, attribute('aPaint', 'float')));
+    const color = attribute('color', 'vec3').mul(mix(vec3(1), instanceColor, finish.x));
     if (!this.driven) return { color };
     // Luz propia: faros, luces de atrás y letreros de noche; la de freno, siempre que frena.
     const { tail, brake } = this.cfg.lights;
     const { r, g, b } = new THREE.Color(tail.color).multiplyScalar(brake);
-    const braking = vec3(r, g, b).mul(attribute('aTail', 'float').mul(attribute('aBrake', 'float')));
+    const braking = vec3(r, g, b).mul(finish.y.mul(attribute('aBrake', 'float')));
     return { color, emissive: varying(attribute('aGlow', 'vec3').mul(nightLight.uLightsOn).add(braking)) };
   }
 }

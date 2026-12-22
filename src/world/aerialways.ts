@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AerialLine, GameConfig, WorldManifest } from '../core/types';
 import { Halos } from '../render/halos';
+import { InstancedMesh } from '../render/instancing';
 import { nightLight } from '../render/nightLight';
 import { pixelsPerMeter } from '../render/screen';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
@@ -1101,11 +1102,10 @@ export class Aerialways {
         if (terminal && open) turns.push(center[1], center[4], center[2]);
       }
       if (turns.length) {
-        const wheels = new THREE.InstancedMesh(bullwheelGeometry(cfg, line.gauge / 2), this.structureMaterial, turns.length / 3);
+        const wheels = new InstancedMesh(bullwheelGeometry(cfg, line.gauge / 2), this.structureMaterial, turns.length / 3);
         wheels.name = 'aerial-bullwheels';
         wheels.renderOrder = BEHIND_MASK;
         wheels.receiveShadow = true;
-        wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.group.add(wheels);
         const loop = this.loops[lines.indexOf(line)];
         this.wheels.push({ mesh: wheels, at: turns, rate: ((cfg.rightHand ? 1 : -1) * loop.kind.speed) / (line.gauge / 2) });
@@ -1166,9 +1166,8 @@ export class Aerialways {
     });
     const capacity = this.cabins.length;
     const mesh = (geometry: THREE.BufferGeometry, name: string, shadow: boolean): THREE.InstancedMesh => {
-      const m = new THREE.InstancedMesh(geometry, material, capacity);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
+      const m = new InstancedMesh(geometry, material, capacity);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
       m.count = 0;
       m.castShadow = shadow;
       m.receiveShadow = true;
@@ -1183,7 +1182,7 @@ export class Aerialways {
 
     // Luces de noche: cada cabina encendida y las balizas, como halos.
     const hc = cfg.halos;
-    this.lightPositions = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    this.lightPositions = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     const all = (hex: string, intensity: number): (() => Node) => {
       const { r, g, b } = new THREE.Color(hex).multiplyScalar(intensity);
       return () => tsl.vec3(r, g, b);

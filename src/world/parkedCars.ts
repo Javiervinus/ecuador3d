@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { Heightmap } from './heightmap';
 import { createVehicleMaterial, type VehicleKind, vehicleGeometry } from './vehicleModels';
@@ -202,11 +203,8 @@ export class ParkedCars {
       near.computeBoundingBox();
       const box = near.boundingBox ?? new THREE.Box3();
       const pair = [near, far].map((geometry, lod) => {
-        const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(
-          THREE.DynamicDrawUsage,
-        );
+        const mesh = new InstancedMesh(geometry, material, capacity);
+        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
         mesh.count = 0;
         mesh.castShadow = lod === 0;
         mesh.receiveShadow = true;

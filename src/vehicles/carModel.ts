@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { VehicleConfig } from '../core/types';
 import type { CockpitPass } from '../render/cockpit';
+import { InstancedMesh } from '../render/instancing';
 
 /**
  * Sedán procedural a partir de las medidas de config/game.json → vehicles.car. La carrocería
@@ -519,8 +520,8 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
   ]);
   const tireMat = new THREE.MeshStandardMaterial({ color: cfg.tireColor, roughness: 0.92, side: THREE.DoubleSide });
   const rimMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.75, roughness: 0.3, side: THREE.DoubleSide });
-  const tires = new THREE.InstancedMesh(tireGeo, tireMat, 4);
-  const rims = new THREE.InstancedMesh(rimGeo, rimMat, 4);
+  const tires = new InstancedMesh(tireGeo, tireMat, 4);
+  const rims = new InstancedMesh(rimGeo, rimMat, 4);
   for (const m of [tires, rims]) {
     m.castShadow = true;
     m.frustumCulled = false;

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import type { SignFace } from '../render/signAtlas';
 import { type LampStyle, type MedianStyle, lampModel, lampLightsAt } from './medians';
 import { weld } from './house';
@@ -473,7 +474,7 @@ class UrbanizationBuilder {
         geometry = lampModel(style, style.colors, style.sides);
         this.lampModels.set(name, geometry);
       }
-      const mesh = new THREE.InstancedMesh(geometry, this.materials.stone, items.length);
+      const mesh = new InstancedMesh(geometry, this.materials.stone, items.length);
       const m = new THREE.Matrix4();
       const p = new THREE.Vector3();
       const one = new THREE.Vector3(1, 1, 1);
