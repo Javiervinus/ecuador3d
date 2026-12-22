@@ -1,6 +1,7 @@
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import * as THREE from 'three/webgpu';
 import config from '../../config/materials.json';
+import { sendTextureOnce } from './sendOnce';
+import { loadTextures } from './textureFiles';
 import { type Node, sharedTexture, tsl } from './tsl';
 
 /**
@@ -44,13 +45,16 @@ const uColor = sharedTexture(placeholder(({ mean }) => {
 }, THREE.SRGBColorSpace));
 const uSurface = sharedTexture(placeholder(() => [128, 128, 200, 255], THREE.NoColorSpace));
 
-/** Baja los arreglos y los pone en todos los materiales a la vez. */
-export async function loadMaterials(renderer: THREE.WebGPURenderer, base: string): Promise<void> {
-  const loader = new KTX2Loader().setTranscoderPath(new URL('basis/', base).href).detectSupport(renderer);
-  const [color, surface] = await Promise.all([config.files.color, config.files.surface].map((file) => loader.loadAsync(new URL(file, base).href)));
-  uColor.value = prepare(color);
-  uSurface.value = prepare(surface);
-  loader.dispose();
+/** Baja los arreglos y los pone en todos los materiales. */
+export async function loadMaterials(renderer: THREE.WebGPURenderer): Promise<void> {
+  const put = (target: { value: THREE.Texture }, file: string): Promise<void> =>
+    loadTextures(file, (texture) => {
+      prepare(texture);
+      sendTextureOnce(texture);
+      renderer.initTexture(texture);
+      target.value = texture;
+    });
+  await Promise.all([put(uColor, config.files.color), put(uSurface, config.files.surface)]);
 }
 
 export interface MaterialSample {

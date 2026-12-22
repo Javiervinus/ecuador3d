@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import config from '../../config/vehicles.json';
 import { InstancedMesh } from '../render/instancing';
 import { createContactMaterial, createFleetMaterial } from './fleetMaterial';
-import { LEVELS, vehicleGeometry, vehicleSkins, vehicleType } from './models';
+import { LEVELS, vehicleGeometry, vehicleType } from './models';
+import { loadSkins } from './skinTexture';
 
 /** Señales de un vehículo (se suman al freno, 0..1, en `aState.z`). */
 export const SIGNAL = { left: 2, right: 4, driven: 8 } as const;
@@ -10,7 +11,7 @@ export const SIGNAL = { left: 2, right: 4, driven: 8 } as const;
 /** Mallas y material de todos los tipos: se arman una vez y los comparten el tráfico y los estacionados. */
 class Garage {
   private readonly geometries = new Map<string, THREE.BufferGeometry[]>();
-  readonly material = createFleetMaterial(vehicleSkins());
+  readonly material = createFleetMaterial();
   readonly contact = createContactMaterial();
   readonly patch = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
@@ -36,6 +37,7 @@ export const isPrepared = (name: string): boolean => shop?.has(name) ?? false;
 
 /** Arma los tipos de a uno, dejando pasar cuadros entre uno y otro: cada uno toma decenas de milisegundos. */
 export async function prepareVehicles(names: readonly string[]): Promise<void> {
+  await loadSkins();
   for (const name of names) {
     garage().geometry(name);
     await new Promise((resolve) => setTimeout(resolve));

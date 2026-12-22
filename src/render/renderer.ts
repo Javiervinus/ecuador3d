@@ -8,6 +8,7 @@ import { installObserver } from './observer';
 import { installOutput } from './output';
 import { keepShaders } from './shaderCache';
 import { installSendOnce } from './sendOnce';
+import { setTextureRenderer } from './textureFiles';
 import { installShortcuts } from './shortcuts';
 import { CitySunNode } from './sunLight';
 import { installTextureFlip } from './textureFlip';
@@ -46,6 +47,7 @@ export async function createRenderer(
   keepShaders(renderer);
   installShortcuts(renderer, cfg);
   installSendOnce(renderer);
+  setTextureRenderer(renderer);
   container.append(renderer.domElement);
   return renderer;
 }

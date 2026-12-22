@@ -203,7 +203,7 @@ async function main(): Promise<void> {
     ...monuments.exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
     ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
   ]);
-  void loadMaterials(renderer, document.baseURI).catch((err: unknown) => console.error('Materiales:', err));
+  void loadMaterials(renderer).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   roads.setDistricts(districts, {
     circles: monuments.exclusions,
@@ -837,9 +837,23 @@ async function main(): Promise<void> {
     for (const o of held) o.visible = true;
     buildings.relief.details = true;
   });
+  /**
+   * Lo pesado que aparece ya jugando. Con `prewarm.inLine` (celular) va de a uno, también al bajarlo: la
+   * memoria que cada paso ocupa de más mientras se arma no se junta con la de los otros.
+   */
+  const { inLine } = game.prewarm;
+  let line: Promise<void> = entered;
+  const later = <T,>(name: string, load: () => Promise<T | null>, show: (loaded: T) => Promise<void> | void): Promise<void> => {
+    const early = inLine ? null : load();
+    early?.catch(() => {});
+    const step = async (): Promise<void> => {
+      const loaded = await (early ?? load());
+      if (loaded) await show(loaded);
+    };
+    return (line = (inLine ? line : entered).then(step).catch((err: unknown) => console.error(`[${name}]`, err)));
+  };
   /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
   const prepareRest = async (): Promise<void> => {
-    await entered;
     const unseen: THREE.Object3D[] = [gliderOf(avatar)];
     for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
     for (const it of [lamps, palms, glints, monuments]) if (it) await compile(it.group);
@@ -848,7 +862,6 @@ async function main(): Promise<void> {
     if (carModel && !driving.active) unseen.push(carModel);
     await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   };
-  void prepareRest().catch((err: unknown) => console.error('[prewarm]', err));
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   let places: PlaceGuide | null = null;
   PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void goTo(x, z, label))
@@ -864,50 +877,28 @@ async function main(): Promise<void> {
       places = loaded;
     })
     .catch((err: unknown) => console.error('[places]', err));
-  // Horizonte lejano (edificios altos de toda la ciudad), de a poco y ya jugando.
-  void entered.then(() => buildings.loadSkyline(compile));
   // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo).
   const trafficGround = {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
   };
-  Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit)
-    .then(async (loaded) => {
-      if (!loaded) return;
-      // Sus calles son las del mapa del HUD.
-      mapLayers.setRoads(loaded.roads);
-      await entered;
-      await compile(loaded.group);
-      restHere(loaded.group);
-      scene.add(loaded.group);
-      traffic = loaded;
-    })
-    .catch((err: unknown) => console.error('[traffic]', err))
-    .finally(() => {
-      trafficTried = true;
-    });
+  void later('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit), async (loaded) => {
+    // Sus calles son las del mapa del HUD.
+    mapLayers.setRoads(loaded.roads);
+    await compile(loaded.group);
+    restHere(loaded.group);
+    scene.add(loaded.group);
+    traffic = loaded;
+  }).then(() => {
+    trafficTried = true;
+  });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
-  ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots, fit)
-    .then(async (loaded) => {
-      if (!loaded) return;
-      await entered;
-      await compile(loaded.group);
-      restHere(loaded.group);
-      scene.add(loaded.group);
-      parkedCars = loaded;
-    })
-    .catch((err: unknown) => console.error('[parking]', err));
-  // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad.
-  let aerialways: Aerialways | null = null;
-  Aerialways.load(manifest, game.aerialways, game.render.fog)
-    .then(async (loaded) => {
-      if (!loaded) return;
-      await entered;
-      await compile(loaded.group);
-      scene.add(loaded.group);
-      aerialways = loaded;
-    })
-    .catch((err: unknown) => console.error('[aerialways]', err));
+  void later('parking', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots, fit), async (loaded) => {
+    await compile(loaded.group);
+    restHere(loaded.group);
+    scene.add(loaded.group);
+    parkedCars = loaded;
+  });
   // Peatones por las veredas y senderos (config/people.json).
   let pedestrians: Pedestrians | null = null;
   const roadway = new Set<string>(game.roads.drawOrder);
@@ -923,18 +914,24 @@ async function main(): Promise<void> {
       yield* monuments.seats;
     },
   };
-  Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit)
-    .then(async (loaded) => {
-      if (!loaded) return;
-      // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
-      await entered;
-      await loaded.warm(compile);
-      await loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
-      restHere(loaded.group);
-      scene.add(loaded.group);
-      pedestrians = loaded;
-    })
-    .catch((err: unknown) => console.error('[pedestrians]', err));
+  void later('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit), async (loaded) => {
+    // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
+    await loaded.warm(compile);
+    await loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
+    restHere(loaded.group);
+    scene.add(loaded.group);
+    pedestrians = loaded;
+  });
+  // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad.
+  let aerialways: Aerialways | null = null;
+  void later('aerialways', () => Aerialways.load(manifest, game.aerialways, game.render.fog), async (loaded) => {
+    await compile(loaded.group);
+    scene.add(loaded.group);
+    aerialways = loaded;
+  });
+  // Horizonte lejano (edificios altos de toda la ciudad), de a poco.
+  void later('skyline', () => entered.then(() => true), () => buildings.loadSkyline(compile));
+  void later('rest', () => entered.then(() => true), prepareRest);
   // Ante qué frena el tráfico: el jugador a pie en el suelo y su carro (manejándolo o estacionado).
   const walker: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.walk };
   const parked: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.car };

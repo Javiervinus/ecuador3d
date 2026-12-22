@@ -2,7 +2,7 @@ import type * as THREE from 'three/webgpu';
 import config from '../../config/vehicles.json';
 import { type Finish, MeshBuilder, type Vec3 } from './meshBuilder';
 import { type BodyShape, buildShell, type Curve, scanShell, type ShellScan, type ShellSize } from './shell';
-import { paintSkins, type Skin, type Stroke, texelOf } from './skin';
+import { type Skin, type Stroke, texelOf } from './skin';
 
 /** Pieza suelta de un vehículo (config/vehicles.json → pieces): una sola forma entre `box`, `blob` y `tube`. */
 interface Piece {
@@ -161,17 +161,18 @@ function derived(shell: Shell, size: ShellSize): Skin {
   return out;
 }
 
-export function vehicleSkins(anisotropy = config.skin.anisotropy): THREE.DataArrayTexture {
-  return paintSkins(
-    shellNames.map((name) => {
-      const shell = shells[name];
-      const size = sizeOf(name);
-      const auto = derived(shell, size);
-      return { size, skin: over(auto, shell.skin) };
-    }),
-    config.skin.size,
-    anisotropy,
-  );
+/** Lo que hay que pintar de cada carrocería, en el orden de sus capas. */
+export const vehicleDrawings = (): { name: string; size: ShellSize; skin: Skin }[] =>
+  shellNames.map((name) => {
+    const size = sizeOf(name);
+    return { name, size, skin: over(derived(shells[name], size), shells[name].skin) };
+  });
+
+/** Huella de lo dibujado: si la config cambió y no se volvió a pintar, se avisa al desarrollar. */
+export function drawingsKey(): string {
+  let hash = 0x811c9dc5;
+  for (const char of JSON.stringify([config.skin.size, vehicleDrawings()])) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193);
+  return (hash >>> 0).toString(16);
 }
 
 const scans = new Map<string, ShellScan>();

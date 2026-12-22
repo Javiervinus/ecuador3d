@@ -15,9 +15,11 @@ export function sendOnce(geometry: THREE.BufferGeometry, index = true): void {
 }
 
 /** Lo mismo con una textura de datos. */
-export function sendTextureOnce(texture: THREE.DataTexture | THREE.DataArrayTexture): void {
+export function sendTextureOnce(texture: THREE.DataTexture | THREE.DataArrayTexture | THREE.CompressedArrayTexture): void {
   once.add(texture);
 }
+
+const NOTHING = new Uint8Array(0);
 
 /** three.js 0.186.1 se queda con una copia de todo lo que sube. De una lista solo mira después su tipo. */
 export function installSendOnce(renderer: THREE.WebGPURenderer): void {
@@ -33,6 +35,9 @@ export function installSendOnce(renderer: THREE.WebGPURenderer): void {
   const { updateTexture } = backend;
   backend.updateTexture = function (texture: THREE.Texture, ...rest: unknown[]) {
     updateTexture.call(this, texture, ...rest);
-    if (once.has(texture)) (texture.image as { data: unknown }).data = null;
+    if (!once.has(texture)) return;
+    (texture.image as { data: unknown }).data = null;
+    // De las comprimidas three.js todavía mira cuántos niveles tienen y de qué tamaño.
+    for (const level of texture.mipmaps ?? []) (level as { data: unknown }).data = NOTHING;
   };
 }

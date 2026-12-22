@@ -733,7 +733,9 @@
     "saveEverySeconds": 2
   },
   "hudRefreshSeconds": 0.12,
+  "textures": { "transcoders": 4, "inLine": false },
   "prewarm": {
+    "inLine": false,
     "shadowMapSize": 16,
     "quietFrames": 3,
     "maxWaitMs": 15000,

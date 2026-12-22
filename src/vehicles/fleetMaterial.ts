@@ -3,7 +3,8 @@ import config from '../../config/vehicles.json';
 import { instanceOrigin, instanceVector } from '../render/instancing';
 import { nightLight } from '../render/nightLight';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
-import { type Node, shared, sharedTexture, tsl } from '../render/tsl';
+import { type Node, shared, tsl } from '../render/tsl';
+import { skins, skinTexels } from './skinTexture';
 
 const look = config.look;
 
@@ -40,7 +41,7 @@ class FleetMaterial extends SurfaceMaterial {
     return 'FleetMaterial';
   }
 
-  constructor(private readonly skins: THREE.DataArrayTexture) {
+  constructor() {
     super({ roughness: 0.5, metalness: 0 });
     this.name = 'fleet';
     (this as Node).positionNode = placeVertex();
@@ -61,9 +62,8 @@ class FleetMaterial extends SurfaceMaterial {
 
     // Dibujo de la carrocería. Ampliado, el borde de cada zona se afila: no se ven los texeles.
     const drawn = step(-0.5, texel.z).toVar();
-    const px = this.skins.image.width;
-    const spread = clamp(max(length(dFdx(texel.xy)), length(dFdy(texel.xy))).mul(px), 0.08, 1).toVar();
-    const skin = sharedTexture(this.skins).sample(texel.xy).depth(int(max(texel.z, 0).add(0.5))).toVar();
+    const spread = clamp(max(length(dFdx(texel.xy)), length(dFdy(texel.xy))).mul(skinTexels), 0.08, 1).toVar();
+    const skin = skins.sample(texel.xy).depth(int(max(texel.z, 0).add(0.5))).toVar();
     const mask = clamp(skin.rgb.sub(0.5).div(spread).add(0.5), 0, 1).mul(drawn).toVar();
     const [glass, part, lamp] = [mask.x, mask.y, mask.z];
     const tone = skin.a;
@@ -186,7 +186,7 @@ function placeVertex(): Node {
   })();
 }
 
-export const createFleetMaterial = (skins: THREE.DataArrayTexture): THREE.MeshStandardMaterial => new FleetMaterial(skins) as unknown as THREE.MeshStandardMaterial;
+export const createFleetMaterial = (): THREE.MeshStandardMaterial => new FleetMaterial() as unknown as THREE.MeshStandardMaterial;
 
 /** Mancha oscura bajo cada vehículo (o persona): el sol en sombras gruesas no llega a apoyarlo en el suelo. */
 export function createContactMaterial(

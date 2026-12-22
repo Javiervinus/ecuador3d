@@ -1,9 +1,10 @@
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as THREE from 'three/webgpu';
 import config from '../../config/people.json';
 import { InstancedMesh } from '../render/instancing';
 import { DATA_WIDTH_BITS, PEOPLE_ATTRIBUTES, type PeopleAttribute, PeopleMaterial } from '../render/shading/people';
+import { sendTextureOnce } from '../render/sendOnce';
+import { loadTextures } from '../render/textureFiles';
 import type { Uploads } from '../render/uploads';
 import { createContactMaterial } from '../vehicles/fleetMaterial';
 
@@ -78,14 +79,35 @@ interface Batch {
   attributes: Record<PeopleAttribute, THREE.InstancedBufferAttribute>;
 }
 
-function dataTexture(data: Uint32Array, texels: number): THREE.DataTexture {
+function dataTexture(texels: number, fill: (bytes: Uint8Array) => void): THREE.DataTexture {
   const width = 1 << DATA_WIDTH_BITS;
   const height = Math.ceil(texels / width);
-  const full = new Uint32Array(width * height * 4);
-  full.set(data);
-  const texture = new THREE.DataTexture(full, width, height, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
+  const data = new Uint32Array(width * height * 4);
+  fill(new Uint8Array(data.buffer));
+  const texture = new THREE.DataTexture(data, width, height, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
   texture.needsUpdate = true;
+  sendTextureOnce(texture);
   return texture;
+}
+
+/** Los colores pesan casi todo: suben de a pocas capas. */
+async function sendColors(renderer: THREE.WebGPURenderer, uploads: Uploads, color: THREE.CompressedArrayTexture): Promise<THREE.CompressedArrayTexture> {
+  const { anisotropy, layersPerUpload } = config.draw;
+  color.anisotropy = anisotropy;
+  color.minFilter = THREE.LinearMipmapLinearFilter;
+  color.magFilter = THREE.LinearFilter;
+  const { depth } = color.image;
+  // Sin un formato comprimido que sirva llegan como RGBA, y así three.js solo las sube enteras.
+  const step = (color.format as number) === THREE.RGBAFormat ? depth : layersPerUpload;
+  for (let layer = 0; layer < depth; layer += step) {
+    await uploads.run(() => {
+      if (step < depth) for (let k = layer; k < Math.min(depth, layer + step); k++) color.addLayerUpdate(k);
+      if (layer + step >= depth) sendTextureOnce(color);
+      color.needsUpdate = true;
+      renderer.initTexture(color);
+    });
+  }
+  return color;
 }
 
 async function download(url: string): Promise<Response> {
@@ -149,24 +171,19 @@ export class People {
   /** Baja los datos y los sube por partes: la ciudad sigue andando mientras tanto. */
   static async load(renderer: THREE.WebGPURenderer, uploads: Uploads, base: string, capacity: number): Promise<People> {
     const url = (file: string): string => new URL(file, base).href;
-    const loader = new KTX2Loader().setTranscoderPath(url('basis/')).detectSupport(renderer);
-    const [manifest, mesh, frames, color] = await Promise.all([
+    const [manifest, mesh, frames] = await Promise.all([
       download(url(config.files.manifest)).then((r) => r.json() as Promise<Manifest>),
       download(url(config.files.mesh)).then((r) => r.arrayBuffer()),
       download(url(config.files.bones)).then((r) => r.arrayBuffer()),
-      loader.loadAsync(url(config.files.color)),
       MeshoptDecoder.ready,
     ]);
-    loader.dispose();
     const vertices = await uploads.run(() => {
-      const out = new Uint32Array(manifest.vertices.count * 8);
-      MeshoptDecoder.decodeVertexBuffer(new Uint8Array(out.buffer), manifest.vertices.count, 32, new Uint8Array(mesh, 0, manifest.vertices.bytes));
-      return dataTexture(out, manifest.vertices.count * 2);
+      const { count, bytes } = manifest.vertices;
+      return dataTexture(count * 2, (out) => MeshoptDecoder.decodeVertexBuffer(out.subarray(0, count * 32), count, 32, new Uint8Array(mesh, 0, bytes)));
     });
     const corners = await uploads.run(() => {
-      const out = new Uint32Array(manifest.corners.count);
-      MeshoptDecoder.decodeIndexBuffer(new Uint8Array(out.buffer), manifest.corners.count, 4, new Uint8Array(mesh, manifest.vertices.bytes, manifest.corners.bytes));
-      return dataTexture(out, Math.ceil(manifest.corners.count / 4));
+      const { count, bytes } = manifest.corners;
+      return dataTexture(Math.ceil(count / 4), (out) => MeshoptDecoder.decodeIndexBuffer(out.subarray(0, count * 4), count, 4, new Uint8Array(mesh, manifest.vertices.bytes, bytes)));
     });
     const bones = await uploads.run(() => {
       const { frames: width, rows } = manifest.bones;
@@ -174,27 +191,11 @@ export class People {
       MeshoptDecoder.decodeVertexBuffer(new Uint8Array(out.buffer), width * rows, 8, new Uint8Array(frames));
       const texture = new THREE.DataTexture(out, width, rows, THREE.RGBAFormat, THREE.HalfFloatType);
       texture.needsUpdate = true;
+      sendTextureOnce(texture);
       return texture;
     });
-    color.anisotropy = config.draw.anisotropy;
-    color.minFilter = THREE.LinearMipmapLinearFilter;
-    color.magFilter = THREE.LinearFilter;
     await uploads.textures([vertices, corners, bones]);
-    // Los colores pesan casi todo: suben de a pocas capas.
-    const { depth } = color.image as unknown as { depth: number };
-    const { layersPerUpload } = config.draw;
-    if (color instanceof THREE.CompressedArrayTexture && (color.format as number) !== THREE.RGBAFormat) {
-      for (let layer = 0; layer < depth; layer += layersPerUpload) {
-        await uploads.run(() => {
-          for (let k = layer; k < Math.min(depth, layer + layersPerUpload); k++) color.addLayerUpdate(k);
-          color.needsUpdate = true;
-          renderer.initTexture(color);
-        });
-      }
-    } else {
-      color.needsUpdate = true;
-      await uploads.textures([color]);
-    }
+    const color = await loadTextures(config.files.color, (texture) => sendColors(renderer, uploads, texture));
     return new People(manifest, new PeopleMaterial({ vertices, corners, bones, color }, manifest.box), capacity);
   }
 
