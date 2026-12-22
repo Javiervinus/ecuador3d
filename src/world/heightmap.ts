@@ -13,6 +13,9 @@ export interface HeightPatch {
 /** Alturas por lado de cada bloque de `floorAround`. */
 const BLOCK = 16;
 
+/** Un vértice más bajo que esto (m) ya es el lecho del río. */
+const RIVER_BED = -2;
+
 export class Heightmap {
   readonly width: number;
   readonly height: number;
@@ -90,8 +93,31 @@ export class Heightmap {
     if (this.grounds) {
       const own = this.grounds.heightAt(x, z);
       if (!Number.isNaN(own)) return own;
+      return this.shore(x, z);
     }
     return this.relief(x, z);
+  }
+
+  /**
+   * La malla como se dibuja alrededor de un suelo propio: si de un triángulo que él corta solo queda afuera el lecho
+   * del río, todo lo que sobra va al fondo (grounds/cut.ts), no como una rampa pegada al muelle.
+   */
+  shore(x: number, z: number): number {
+    const [fc, fr] = [(x - this.xmin) / this.spacing, (z - this.zmin) / this.spacing];
+    const [c, r] = [Math.floor(fc), Math.floor(fr)];
+    const k = fc - c + fr - r <= 1 ? 0 : 1;
+    const nodes: [number, number, number][] = [[c + k, r + k], [c + 1, r], [c, r + 1]].map(([i, j]) => [this.xmin + i * this.spacing, this.at(i, j), this.zmin + j * this.spacing]);
+    return this.riverside(nodes) ?? this.relief(x, z);
+  }
+
+  /** El fondo, si ese triángulo del relieve (x, y, z por vértice) toca un suelo propio y afuera solo tiene río. */
+  riverside(nodes: readonly (readonly [number, number, number])[]): number | null {
+    const { grounds } = this;
+    const low = Math.min(nodes[0][1], nodes[1][1], nodes[2][1]);
+    if (!grounds || low >= RIVER_BED) return null;
+    const [xs, zs] = [nodes.map((n) => n[0]), nodes.map((n) => n[2])];
+    if (!grounds.touches(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs))) return null;
+    return nodes.every(([x, y, z]) => y < RIVER_BED || grounds.covers(x, z)) ? low : null;
   }
 
   /** La malla del relieve, aunque ahí haya un suelo propio. */

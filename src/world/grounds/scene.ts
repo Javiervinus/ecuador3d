@@ -13,6 +13,9 @@ const FILES = import.meta.glob<GroundZoneFile>('../../../config/grounds/zones/*.
 /** Los suelos propios de config/grounds/zones/. */
 export const loadGrounds = (): Grounds => new Grounds(Object.entries(FILES).map(([path, file]) => new GroundZone(path.replace(/^.*\/|\.json$/g, ''), file)));
 
+/** Hasta dónde baja un muro de afuera: en la línea entre dos triángulos del relieve, hasta el más bajo de los dos. */
+const deepest = (heightmap: Heightmap, x: number, z: number): number => Math.min(...[-0.1, 0.1].flatMap((d) => [heightmap.shore(x + d, z), heightmap.shore(x, z + d)]));
+
 /** Lo que se ve de los suelos propios: pisos, muros, bordes y el agua de sus lagunas. */
 export class GroundScene {
   readonly group = new THREE.Group();
@@ -24,7 +27,7 @@ export class GroundScene {
     this.group.name = 'grounds';
     const water = (this.water = new PondMaterial(cfg, maps));
     for (const zone of heightmap.grounds?.zones ?? []) {
-      for (const tile of buildZone(zone, (x, z) => heightmap.relief(x, z))) {
+      for (const tile of buildZone(zone, (x, z) => deepest(heightmap, x, z))) {
         const add = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string): void => {
           const mesh = new THREE.Mesh(geometry, material);
           mesh.name = `ground-${zone.name}-${name}`;

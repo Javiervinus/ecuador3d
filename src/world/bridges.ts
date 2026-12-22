@@ -1146,7 +1146,13 @@ export class Bridges {
 function withoutGrounds(data: BridgesFile, grounds: Grounds | null): BridgesFile {
   if (!grounds?.zones.length) return data;
   const reach = 10;
-  const free = (x: number, z: number): boolean => !grounds.near(x, z, reach);
+  /** El paseo da al río por el este: un muelle de los datos que le queda delante, aunque no lo toque, también sobra. */
+  const front = 60;
+  const free = (x: number, z: number): boolean => {
+    if (grounds.near(x, z, reach)) return false;
+    for (let d = reach; d <= front; d += 5) if (grounds.covers(x - d, z)) return false;
+    return true;
+  };
   const bridges = data.bridges.flatMap((b): BridgeRecord[] => {
     if (b.kind !== 'quay' && b.kind !== 'foot') return [b];
     const { pts, part } = b;

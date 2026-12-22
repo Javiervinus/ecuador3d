@@ -1,7 +1,15 @@
 import * as THREE from 'three/webgpu';
+import type { Heightmap } from '../heightmap';
 import { area, subtract } from './clip';
 import type { Point } from './format';
 import type { Grounds } from './grounds';
+
+/** Los lados de un triángulo (sus dos puntas) y el vértice de enfrente. */
+const SIDES = [
+  [0, 1, 2],
+  [1, 2, 0],
+  [2, 0, 1],
+] as const;
 
 interface Grid {
   positions: Float32Array;
@@ -14,7 +22,7 @@ interface Grid {
  * Quita de un tramo del relieve lo que tapan los suelos propios: los triángulos enteros salen, y de los
  * que quedan a medias se dibuja solo la parte de afuera, sobre el mismo plano (misma foto, mismas calles).
  */
-export function cutTerrain(grounds: Grounds, grid: Grid, rect: { x0: number; z0: number; size: number }): THREE.BufferGeometry {
+export function cutTerrain(heightmap: Heightmap, grounds: Grounds, grid: Grid, rect: { x0: number; z0: number; size: number }): THREE.BufferGeometry {
   const holes = grounds.zones.flatMap((zone) =>
     zone.floors.flatMap((floor) =>
       floor.faces.map((face) => {
@@ -47,6 +55,8 @@ export function cutTerrain(grounds: Grounds, grid: Grid, rect: { x0: number; z0:
     // Cada vértice nuevo, por su peso en el triángulo.
     const [a, b, c] = at;
     const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    // Lo que sobra junto a un muelle ya es el lecho (ver Heightmap.riverside).
+    const bed = heightmap.riverside(face.map((v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]));
     for (const piece of left) {
       const first = position.length / 3;
       for (const [x, z] of piece) {
@@ -54,12 +64,38 @@ export function cutTerrain(grounds: Grounds, grid: Grid, rect: { x0: number; z0:
         const wb = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / det;
         const w = [wa, wb, 1 - wa - wb];
         const mix = (from: Float32Array, stride: number, axis: number): number => face.reduce((sum, v, q) => sum + from[v * stride + axis] * w[q], 0);
-        position.push(x, mix(p, 3, 1), z);
+        position.push(x, bed ?? mix(p, 3, 1), z);
         normal.push(mix(normals, 3, 0), mix(normals, 3, 1), mix(normals, 3, 2));
         uv.push((x - rect.x0) / rect.size, 1 - (z - rect.z0) / rect.size);
       }
       const up = area(piece) < 0;
       for (let q = 1; q < piece.length - 1; q++) out.push(first, first + (up ? q : q + 1), first + (up ? q + 1 : q));
+      if (bed === null) continue;
+      // Donde el triángulo de al lado sigue siendo orilla, un corte de tierra une los dos.
+      for (let q = 0; q < piece.length; q++) {
+        const ends = [piece[q], piece[(q + 1) % piece.length]];
+        const side = SIDES.find(([i, j]) => ends.every((e) => Math.abs((at[j][0] - at[i][0]) * (e[1] - at[i][1]) - (at[j][1] - at[i][1]) * (e[0] - at[i][0])) < 1e-3));
+        if (!side) continue;
+        const [i, j, k] = side;
+        const across: Point = [at[i][0] + at[j][0] - at[k][0], at[i][1] + at[j][1] - at[k][1]];
+        const height = (v: number): number => p[face[v] * 3 + 1];
+        const beside = heightmap.riverside([
+          [...at[i], height(i)],
+          [...at[j], height(j)],
+          [...across, heightmap.relief(...across)],
+        ].map(([x, z, y]) => [x, y, z] as const));
+        if (beside !== null) continue;
+        const base = position.length / 3;
+        for (const [x, z] of ends) {
+          const t = Math.hypot(x - at[i][0], z - at[i][1]) / Math.hypot(at[j][0] - at[i][0], at[j][1] - at[i][1]);
+          for (const y of [height(i) + (height(j) - height(i)) * t, bed]) {
+            position.push(x, y, z);
+            normal.push(0, 1, 0);
+            uv.push((x - rect.x0) / rect.size, 1 - (z - rect.z0) / rect.size);
+          }
+        }
+        out.push(base, base + 1, base + 2, base + 2, base + 1, base + 3, base, base + 2, base + 1, base + 2, base + 3, base + 1);
+      }
     }
   }
   const geometry = new THREE.BufferGeometry();
