@@ -1145,7 +1145,7 @@
         "setback": 0.12,
         "fascia": 0.32,
         "plinth": 1.15,
-        "floorLift": 0.04
+        "floorLift": 0.1
       },
       "ground": {
         "shop": 3.8,

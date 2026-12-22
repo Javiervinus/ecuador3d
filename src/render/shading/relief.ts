@@ -254,7 +254,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     });
     const at = footprint(metres);
     const material = sampleMaterial(layer, metres, at);
-    const grain = material.tint.toVar();
+    // La foto de la baldosa trae manchas de colores: en el piso del portal queda solo su claro y oscuro.
+    const grain = mix(material.tint, vec3(dot(material.tint, vec3(0.3, 0.59, 0.11))), select(isPart(part, PART.floor), 0.85, 0)).toVar();
     const slope = material.slope.toVar();
     const rough = material.roughness.toVar();
     const crevice = material.occlusion.toVar();
