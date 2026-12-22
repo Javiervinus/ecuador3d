@@ -5,6 +5,7 @@ import type { Heightmap } from './heightmap';
 import { nudge, type StreetFit } from './streets/fit';
 import { detailAt, Fleet, prepareVehicles } from '../vehicles/fleet';
 import { vehicleType } from '../vehicles/models';
+import type { Solids } from '../vehicles/solids';
 import { ZoneMix } from '../vehicles/zones';
 
 type ParkingConfig = GameConfig['parking'];
@@ -407,6 +408,21 @@ export class ParkedCars {
       }
     }
     return top;
+  }
+
+  /** Los autos cercanos como cajas, para chocar con ellos (ver vehicles/solids.ts). */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    for (const chunk of this.chunks) {
+      const { ready } = chunk;
+      if (!ready || this.chunkDistance(chunk, x, z) > reach) continue;
+      for (let local = 0; local < chunk.count; local++) {
+        const car = chunk.first + local;
+        const [cx, y, cz] = [ready.centers[local * 3], ready.centers[local * 3 + 1], ready.centers[local * 3 + 2]];
+        if (this.gone[car] || Math.abs(cx - x) > reach || Math.abs(cz - z) > reach) continue;
+        const { halfLength, halfWidth, height } = this.sizes[this.kind[car]];
+        out.box(cx, cz, this.cos[car], this.sin[car], halfLength, halfWidth, y, y + height);
+      }
+    }
   }
 
   private chunkDistance(chunk: ParkingChunk, x: number, z: number): number {

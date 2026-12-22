@@ -4,6 +4,7 @@ import type { WorldQuery } from '../player/controller';
 import type { DeckHit } from '../world/bridges';
 import { roofTop } from '../world/buildings';
 import { type CarModel, createCarModel } from './carModel';
+import { newSolid, type Solid, Solids, type Surroundings, touch, type Touch } from './solids';
 
 /** Mandos del conductor (0..1, dirección −1..1: positivo = izquierda). */
 export interface DriveInput {
@@ -127,6 +128,18 @@ export class Car {
   private renderRoll = 0;
   private readonly noLift = [0, 0, 0, 0];
   private readonly contact = { x: 0, z: 0, n: 0 };
+  /** Lo que se puede tocar en este cuadro, y la caja del propio carro. */
+  private readonly around = new Solids();
+  private readonly box: Solid = newSolid();
+  private readonly hit: Touch = { x: 0, z: 0, nx: 0, nz: 0, depth: 0 };
+  /** La pose de ahora no está metida en ningún muro. */
+  private free = true;
+  /** Segundos desde el último toque. */
+  private sinceHit = Infinity;
+  /** Cuán de frente fue (0 = de lado, 1 = de frente). */
+  private facing = 0;
+  /** Hacia dónde gira el rumbo para alejarse del muro que roza (+1 = izquierda, 0 = no roza). */
+  private away = 0;
   // Temporales reutilizados: el paso de física no crea objetos (nada que recolectar por frame).
   private readonly scratch = { x: 0, z: 0 };
   private readonly normal = { x: 0, z: 0 };
@@ -136,6 +149,7 @@ export class Car {
   constructor(
     private readonly cfg: VehicleConfig,
     private readonly world: WorldQuery,
+    private readonly surroundings: Surroundings | null = null,
   ) {
     this.P = cfg.physics;
     this.model = createCarModel(cfg);
@@ -149,9 +163,11 @@ export class Car {
       [-t, m.b],
       [t, m.b],
     ];
-    // Puntos del contorno de la carrocería (x a la derecha, z hacia atrás) cada `contactSpacing` m.
-    const along = Math.ceil((m.front + m.rear) / this.P.contactSpacing);
-    const across = Math.ceil(cfg.body.width / this.P.contactSpacing);
+    // Puntos del contorno de la carrocería (x a la derecha, z hacia atrás): más juntos en los parachoques.
+    const along = Math.ceil((m.front + m.rear) / cfg.crash.spacing.side);
+    const across = Math.ceil(cfg.body.width / cfg.crash.spacing.bumper);
+    this.box.halfLength = (m.front + m.rear) / 2;
+    this.box.halfWidth = half;
     for (let k = 0; k <= along; k++) {
       const z = -m.front + ((m.front + m.rear) * k) / along;
       this.contacts.push([-half, z], [half, z]);
@@ -269,7 +285,37 @@ export class Car {
     const pitch = Math.atan2(Math.abs(h[0] + h[1] - h[2] - h[3]) / 2, this.wheelbase);
     const roll = Math.atan2(Math.abs(h[1] + h[3] - h[0] - h[2]) / 2, this.cfg.body.track);
     if (Math.max(pitch, roll) > THREE.MathUtils.degToRad(this.P.maxPlaceSlopeDeg)) return false;
-    return !this.collides(x, z, heading, ground);
+    if (this.collides(x, z, heading, ground)) return false;
+    this.surroundings?.near(x, z, this.box.halfLength * 2, Infinity, this.around);
+    this.setBox(x, z, heading, ground);
+    // Tampoco algo delgado (un poste) bajo la carrocería, entre los puntos del contorno.
+    const b = this.box;
+    const gap = this.cfg.crash.spacing.bumper;
+    for (let l = -b.halfLength; l < b.halfLength; l += gap) {
+      for (let w = -b.halfWidth; w < b.halfWidth; w += gap) if (this.wallAt(b.x + b.dirX * l - b.dirZ * w, b.z + b.dirZ * l + b.dirX * w, ground)) return false;
+    }
+    for (let k = 0; k < this.around.count; k++) if (touch(this.box, this.around.list[k], 0, this.hit)) return false;
+    return true;
+  }
+
+  private setBox(x: number, z: number, heading: number, y: number): void {
+    const b = this.box;
+    b.dirX = -Math.sin(heading);
+    b.dirZ = -Math.cos(heading);
+    // El centro de gravedad no es el medio del carro.
+    const ahead = (this.model.front - this.model.rear) / 2;
+    b.x = x + b.dirX * ahead;
+    b.z = z + b.dirZ * ahead;
+    b.low = y;
+    b.high = y + this.cfg.body.roofHeight;
+    b.vx = this.velocity.x;
+    b.vz = this.velocity.z;
+  }
+
+  /** La caja del carro donde está ahora (la mira el tráfico para no metérsele). */
+  get shape(): Solid {
+    this.setBox(this.position.x, this.position.z, this.heading, this.position.y);
+    return this.box;
   }
 
   /** Coloca el carro detenido en (x, z) mirando a `heading` (motor en marcha); `y` como en `fits`. */
@@ -285,6 +331,9 @@ export class Car {
     this.airborne = false;
     this.accumulator = 0;
     this.asleep = false;
+    this.free = true;
+    this.facing = 0;
+    this.sinceHit = Infinity;
     this.sampleGround(0);
     this.position.y = this.groundLevel();
     this.capture();
@@ -298,6 +347,7 @@ export class Car {
     if (this.asleep && !driven) return;
     this.asleep = false;
     const h = this.P.fixedStep;
+    this.surroundings?.near(this.position.x, this.position.z, this.box.halfLength + 1 + this.speed * dt * 2, dt, this.around);
     this.accumulator = Math.min(this.accumulator + dt, h * this.P.maxSubsteps);
     while (this.accumulator >= h) {
       this.capture();
@@ -393,6 +443,8 @@ export class Car {
     const maxSteer = Math.min(THREE.MathUtils.degToRad(P.maxSteerDeg), gripSteer + THREE.MathUtils.degToRad(P.steerSlipDeg));
     const rate = maxSteer / (input.steer !== 0 ? P.steerSeconds : P.steerReturnSeconds);
     this.steer += THREE.MathUtils.clamp(input.steer * maxSteer - this.steer, -rate * h, rate * h);
+    // Rozando un muro, el volante no aprieta al carro contra él: se quedaría trabado.
+    if (this.sinceHit < this.cfg.crash.align.seconds && this.steer * this.away * this.vx < 0) this.steer = 0;
     const cosD = Math.cos(this.steer);
     const sinD = Math.sin(this.steer);
 
@@ -432,6 +484,9 @@ export class Car {
       if (input.brake > 0) {
         if (this.vx > P.holdSpeed) brakeReq = Math.max(brakeReq, input.brake);
         else if (this.vx > -P.reverseMaxKmh / 3.6) {
+          // Recién chocado sale con un empujón: arrancar en reversa sobre tierra tarda demasiado.
+          const E = this.cfg.crash.escape;
+          if (this.sinceHit < E.seconds && this.vx > -E.below) thrust = -input.brake * E.accel * m;
           drive -= input.brake * Math.min((P.reversePowerShare * P.wheelPower) / Math.max(-this.vx, P.minPowerSpeed), traction);
         }
       }
@@ -528,7 +583,7 @@ export class Car {
     this.ax += ((this.vx - vx0) / h - vy0 * this.r - this.ax) * felt;
     this.ay += ((this.vy - vy0) / h + vx0 * this.r - this.ay) * felt;
 
-    this.move(h);
+    this.move(h, input);
   }
 
   /**
@@ -594,92 +649,229 @@ export class Car {
     return Math.sin(this.P.tireC * Math.atan(this.P.tireB * alpha));
   }
 
-  /** Avanza la pose y resuelve choques con impulso contra los edificios. */
-  private move(h: number): void {
-    const P = this.P;
-    const px = this.position.x;
-    const pz = this.position.z;
-    const ph = this.heading;
-    const y = this.position.y;
-    this.heading += this.r * h;
+  /**
+   * Avanza la pose. Un choque perdona: quita solo la velocidad que entra a lo que se tocó, endereza un poco
+   * el rumbo a lo largo de él y saca al carro por ahí mismo. A mucha velocidad avanza de a tramos cortos,
+   * para no saltarse lo delgado.
+   */
+  private move(h: number, input: DriveInput): void {
+    const C = this.cfg.crash;
     this.updateVelocity();
-    let nx = px + this.velocity.x * h;
-    let nz = pz + this.velocity.z * h;
-    const clamped = this.world.clampToWorld(nx, nz);
-    if (clamped.x !== nx || clamped.z !== nz) {
-      nx = clamped.x;
-      nz = clamped.z;
-      this.vx = this.vy = 0;
+    this.sinceHit += h;
+    // Si toca por dos lados a la vez, manda el de frente.
+    this.facing = Math.max(0, this.facing - h / C.pivot.seconds);
+    // De frente contra algo, el volante gira al carro aunque no avance: así sale también acelerando.
+    if (this.sinceHit < C.pivot.seconds && this.facing > C.pivot.facing && input.steer !== 0 && input.throttle + input.brake > 0 && this.speed < C.pivot.below) {
+      this.r = input.steer * C.pivot.rate * (input.throttle > 0 ? 1 : -1);
     }
-    if (!this.collides(nx, nz, this.heading, y)) {
-      this.position.x = nx;
-      this.position.z = nz;
-      return;
+    const strides = Math.max(1, Math.ceil((this.speed * h) / C.stride));
+    const dt = h / strides;
+    for (let k = 0; k < strides; k++) {
+      const p = this.position;
+      const [px, pz, ph] = [p.x, p.z, this.heading];
+      this.heading += this.r * dt;
+      const nx = px + this.velocity.x * dt;
+      const nz = pz + this.velocity.z * dt;
+      const clamped = this.world.clampToWorld(nx, nz);
+      p.x = clamped.x;
+      p.z = clamped.z;
+      if (clamped.x !== nx || clamped.z !== nz) {
+        this.vx = this.vy = 0;
+        this.updateVelocity();
+      }
+      const free = this.settle(dt);
+      // No cupo por ningún lado (una rendija): se queda donde estaba. Si ya estaba metido en algo que
+      // acaba de aparecer, sigue saliendo de a poco.
+      if (!free && this.free) {
+        p.x = px;
+        p.z = pz;
+        this.heading = ph;
+      } else this.free = free;
     }
-    const cx = this.contact.x;
-    const cz = this.contact.z;
-    const n = this.wallNormal(cx, cz, y, nx, nz);
-    // Impulso en el punto de contacto (con rebote y roce contra el muro).
-    const m = P.mass;
-    const iz = P.yawInertia;
-    const rx = cx - nx;
-    const rz = cz - nz;
-    const vcx = this.velocity.x + this.r * rz;
-    const vcz = this.velocity.z - this.r * rx;
-    const vn = vcx * n.x + vcz * n.z;
+  }
+
+  /** Saca al carro de lo que toque; falso si al final sigue dentro de algo clavado. */
+  private settle(dt: number): boolean {
+    const C = this.cfg.crash;
+    const p = this.position;
+    const y = p.y;
+    const { hit, around, box } = this;
+    for (let pass = 0; pass < C.passes; pass++) {
+      let clear = true;
+      for (let k = 0; k < around.count; k++) {
+        const s = around.list[k];
+        if (s.high < y + this.P.stepHeight || s.low > y + this.cfg.body.roofHeight) continue;
+        this.setBox(p.x, p.z, this.heading, y);
+        if (!touch(box, s, C.slip, hit)) continue;
+        if (!s.mass) clear = false;
+        // De a poco: resbalar por una esquina no es un salto de costado.
+        const out = Math.min(hit.depth, C.easeOut * dt + Math.max(0, -(this.velocity.x * hit.nx + this.velocity.z * hit.nz)) * dt) + 1e-4;
+        this.strike(s, dt);
+        const own = s.mass ? s.mass / (s.mass + this.P.mass) : 1;
+        if (s.owner && own < 1) {
+          const give = out * (1 - own);
+          s.owner.push(0, 0, hit.x, hit.z, -hit.nx * give, -hit.nz * give);
+          s.x -= hit.nx * give;
+          s.z -= hit.nz * give;
+        }
+        p.x += hit.nx * out * own;
+        p.z += hit.nz * out * own;
+      }
+      if (this.collides(p.x, p.z, this.heading, y)) {
+        const n = this.wallNormal(this.contact.x, this.contact.z, y, p.x, p.z);
+        hit.x = this.contact.x;
+        hit.z = this.contact.z;
+        hit.nx = n.x;
+        hit.nz = n.z;
+        this.strike(null, dt);
+        clear = this.pushOut(n.x, n.z, y);
+      }
+      if (clear) return true;
+    }
+    // Contra algo exacto puede faltarle salir un poco (ver `easeOut`): sigue en el paso que viene.
+    return !this.collides(p.x, p.z, this.heading, y);
+  }
+
+  /** Corre al carro por la normal lo menos posible hasta salir del muro (o hasta donde menos lo toca). */
+  private pushOut(nx: number, nz: number, y: number): boolean {
+    const C = this.cfg.crash;
+    const p = this.position;
+    let best = 0;
+    let least = this.contact.n;
+    for (let d = C.push.first; d <= C.push.most; d *= 2) {
+      if (!this.collides(p.x + nx * d, p.z + nz * d, this.heading, y)) {
+        p.x += nx * d;
+        p.z += nz * d;
+        return true;
+      }
+      if (this.contact.n < least) {
+        least = this.contact.n;
+        best = d;
+      }
+    }
+    p.x += nx * best;
+    p.z += nz * best;
+    return false;
+  }
+
+  /**
+   * El golpe del contacto `hit` contra `s` (null = un muro): un impulso con poco rebote y poco roce, y el
+   * rumbo que se acerca al del muro si el choque fue de lado.
+   */
+  private strike(s: Solid | null, dt: number): void {
+    const C = this.cfg.crash;
+    const { hit } = this;
+    const { nx, nz } = hit;
+    const m = this.P.mass;
+    const iz = this.P.yawInertia;
+    const rx = hit.x - this.position.x;
+    const rz = hit.z - this.position.z;
+    const vcx = this.velocity.x + this.r * rz - (s?.vx ?? 0);
+    const vcz = this.velocity.z - this.r * rx - (s?.vz ?? 0);
+    const vn = vcx * nx + vcz * nz;
+    const sliding = this.sinceHit < C.align.seconds;
+    this.sinceHit = 0;
     if (vn < 0) {
-      const rn = rz * n.x - rx * n.z;
-      const j = (-(1 + P.restitution) * vn) / (1 / m + (rn * rn) / iz);
-      let tx = vcx - vn * n.x;
-      let tz = vcz - vn * n.z;
+      const other = s?.mass ? 1 / s.mass : 0;
+      const rn = rz * nx - rx * nz;
+      const bounce = Math.min(C.bounce.most, C.bounce.share * Math.max(0, -vn - C.bounce.from));
+      const j = (bounce - vn) / (1 / m + other + (rn * rn) / iz);
+      let tx = vcx - vn * nx;
+      let tz = vcz - vn * nz;
       const tl = Math.hypot(tx, tz);
       let jt = 0;
       if (tl > 1e-6) {
         tx /= tl;
         tz /= tl;
         const rt = rz * tx - rx * tz;
-        jt = THREE.MathUtils.clamp(-tl / (1 / m + (rt * rt) / iz), -P.wallFriction * j, P.wallFriction * j);
+        jt = Math.max(-tl / (1 / m + other + (rt * rt) / iz), -C.friction * j);
       }
-      const ix = j * n.x + jt * tx;
-      const iz2 = j * n.z + jt * tz;
+      const ix = j * nx + jt * tx;
+      const iz2 = j * nz + jt * tz;
       this.velocity.x += ix / m;
       this.velocity.z += iz2 / m;
-      this.r += (rz * ix - rx * iz2) / iz;
+      this.r = THREE.MathUtils.clamp(this.r + (rz * ix - rx * iz2) / iz, -C.maxSpin, C.maxSpin);
       this.impact = Math.max(this.impact, j / m);
-      this.fromVelocity();
-    }
-    // Vuelve a la pose anterior; si igual queda adentro (un edificio que recién cargó), sale por la normal.
-    this.heading = ph;
-    this.position.x = px;
-    this.position.z = pz;
-    for (let k = 0; k < P.pushOutSteps && this.collides(this.position.x, this.position.z, this.heading, y); k++) {
-      this.position.x += n.x * P.pushOutStep;
-      this.position.z += n.z * P.pushOutStep;
-    }
-  }
-
-  /** Normal del muro: hacia donde no hay edificio alrededor del contacto (o del contacto al centro). */
-  private wallNormal(cx: number, cz: number, y: number, fromX: number, fromZ: number): { x: number; z: number } {
-    const probe = this.P.contactProbe;
-    let sx = 0;
-    let sz = 0;
-    for (let k = 0; k < 8; k++) {
-      const t = (k * Math.PI) / 4;
-      const dx = Math.cos(t);
-      const dz = Math.sin(t);
-      if (this.wallAt(cx + dx * probe, cz + dz * probe, y)) {
-        sx -= dx;
-        sz -= dz;
+      s?.owner?.push(-ix, -iz2, hit.x, hit.z, 0, 0);
+      if (s && other) {
+        s.vx -= ix * other;
+        s.vz -= iz2 * other;
       }
     }
-    let len = Math.hypot(sx, sz);
-    if (len < 1e-3) {
-      sx = fromX - cx;
-      sz = fromZ - cz;
-      len = Math.hypot(sx, sz) || 1;
+    // El centro tampoco sigue entrando: si no, un roce volvería a tocar en cada paso.
+    if (!s?.mass) {
+      const into = this.velocity.x * nx + this.velocity.z * nz;
+      const speed = Math.hypot(this.velocity.x, this.velocity.z);
+      // Hacia dónde queda el muro, visto desde el rumbo (o desde la cola, en reversa).
+      const back = this.vx < 0 ? -1 : 1;
+      const fx = -Math.sin(this.heading) * back;
+      const fz = -Math.cos(this.heading) * back;
+      const facing = THREE.MathUtils.clamp(-(fx * nx + fz * nz), 0, 1);
+      const side = fz * nx - fx * nz;
+      this.away = facing < C.align.below ? Math.sign(side) : 0;
+      this.facing = Math.max(this.facing, Math.abs(fx * nx + fz * nz));
+      if (into < 0 && speed > 1e-3) {
+        this.velocity.x -= nx * into;
+        this.velocity.z -= nz * into;
+        if (facing < C.align.below) {
+          this.heading += Math.sign(side) * Math.min(Math.asin(facing), C.align.rate * dt);
+          if (this.r * side < 0) this.r = 0;
+          // Ya resbalando, las llantas lo llevan a lo largo del muro: que no se vaya frenando solo.
+          if (sliding) {
+            const slide = Math.hypot(this.velocity.x, this.velocity.z);
+            const keep = Math.min(speed, slide / Math.sqrt(1 - facing * facing)) * (1 - C.scrape * dt);
+            this.velocity.x = fx * keep;
+            this.velocity.z = fz * keep;
+          }
+        }
+      }
     }
-    this.normal.x = sx / len;
-    this.normal.z = sz / len;
+    this.fromVelocity();
+  }
+
+  /**
+   * Hacia dónde sale el carro del muro: en un círculo alrededor del contacto, el medio del arco sin muro que
+   * mira al carro. Los bordes del arco se afinan partiendo a la mitad.
+   */
+  private wallNormal(cx: number, cz: number, y: number, fromX: number, fromZ: number): { x: number; z: number } {
+    const C = this.cfg.crash;
+    const { radius, looks, halvings } = C.probe;
+    const step = (Math.PI * 2) / looks;
+    const toward = Math.atan2(fromZ - cz, fromX - cx);
+    const wall = (angle: number): boolean => this.wallAt(cx + Math.cos(angle) * radius, cz + Math.sin(angle) * radius, y);
+    let start = toward;
+    let found = !wall(start);
+    for (let k = 1; !found && k <= looks / 2; k++) {
+      for (const side of [k, -k]) if (!found && !wall((start = toward + side * step))) found = true;
+    }
+    const edge = (sign: number): number => {
+      let k = 1;
+      while (k < looks && !wall(start + sign * step * k)) k++;
+      if (k >= looks) return NaN;
+      let [free, solid] = [step * (k - 1), step * k];
+      for (let i = 0; i < halvings; i++) {
+        const middle = (free + solid) / 2;
+        if (wall(start + sign * middle)) solid = middle;
+        else free = middle;
+      }
+      return (free + solid) / 2;
+    };
+    const left = found ? edge(1) : NaN;
+    if (Number.isNaN(left)) {
+      // Algo más delgado que el círculo (un poste): sale por el lado del carro que lo tocó.
+      this.setBox(fromX, fromZ, this.heading, y);
+      const b = this.box;
+      const u = (cx - b.x) * b.dirX + (cz - b.z) * b.dirZ;
+      const w = (cz - b.z) * b.dirX - (cx - b.x) * b.dirZ;
+      const lateral = b.halfWidth - Math.abs(w) < Math.max(C.slip, b.halfLength - Math.abs(u));
+      const sign = (lateral ? w : u) > 0 ? -1 : 1;
+      this.normal.x = sign * (lateral ? -b.dirZ : b.dirX);
+      this.normal.z = sign * (lateral ? b.dirX : b.dirZ);
+      return this.normal;
+    }
+    const angle = start + (left - edge(-1)) / 2;
+    this.normal.x = Math.cos(angle);
+    this.normal.z = Math.sin(angle);
     return this.normal;
   }
 

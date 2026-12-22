@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
+import type { Solids } from '../vehicles/solids';
 import { InstancedMesh } from '../render/instancing';
 import { PalmMaterial } from '../render/shading/palms';
 import { shared } from '../render/tsl';
@@ -137,7 +138,7 @@ export class Palms {
 
   /** `list`: x, z, y (pie), alto y semilla de cada palmera. */
   constructor(
-    list: number[][],
+    private readonly list: number[][],
     private readonly cfg: PalmsConfig,
   ) {
     const material = new PalmMaterial(cfg, this.time);
@@ -174,6 +175,14 @@ export class Palms {
       mesh.computeBoundingSphere();
       this.group.add(mesh);
       this.cells.push({ mesh, x: cx, z: cz });
+    }
+  }
+
+  /** Los troncos cercanos, para chocar con ellos (ver vehicles/solids.ts). */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    const { trunk, reference } = this.cfg;
+    for (const [px, pz, y, height] of this.list) {
+      if (Math.abs(px - x) < reach && Math.abs(pz - z) < reach) out.round(px, pz, (trunk.radius[0] * height) / reference, y, y + height);
     }
   }
 

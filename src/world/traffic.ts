@@ -7,6 +7,7 @@ import { nightLight } from '../render/nightLight';
 import { type DetailRange, detailAt, Fleet, prepareVehicles, SIGNAL } from '../vehicles/fleet';
 import { fleetClock } from '../vehicles/fleetMaterial';
 import { type VehicleType, vehicleType } from '../vehicles/models';
+import type { SolidSource } from '../vehicles/solids';
 import { ZoneMix } from '../vehicles/zones';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
@@ -33,6 +34,8 @@ const KMH = 1 / 3.6;
 /** Cada cuánto se mira si un tramo pasa por donde no hay calle, y desde cuántos metros se cierra. */
 const CLOSED_STEP = 3;
 const CLOSED_LENGTH = 8;
+/** Cada cuántos metros de carril se busca dónde devolver al carro trabado. */
+const LANE_STEP = 4;
 
 /** Los tipos que circulan (los de peso 0 solo aparecen estacionados). */
 const running = (cfg: TrafficConfig): VehicleKind[] => cfg.kinds.filter((k) => k.share > 0);
@@ -360,6 +363,36 @@ export class Traffic {
   /** Las calles por las que circula (las dibuja el mapa del HUD). */
   get roads(): RoadNetwork {
     return this.net;
+  }
+
+  /** Los postes de sus semáforos son sólidos para el carro (ver vehicles/solids.ts). */
+  get posts(): SolidSource {
+    return this.signals;
+  }
+
+  /** Puntos de los carriles a menos de `reach` m, del más cercano al más lejano, con el rumbo de su marcha (0 = −z). */
+  lanesNear(x: number, z: number, reach: number): { x: number; z: number; heading: number }[] {
+    const { net } = this;
+    const edges: number[] = [];
+    const found: { x: number; z: number; heading: number; d: number }[] = [];
+    net.near(x, z, reach, edges, new Set());
+    for (const e of edges) {
+      for (const back of [0, 1]) {
+        for (let lane = 0; lane < net.lanes(e, back); lane++) {
+          for (let s = 1; s < net.length[e]; s += LANE_STEP) {
+            this.pointAt(e, back, lane, s, _p);
+            const d = Math.hypot(_p.x - x, _p.z - z);
+            if (d < reach) found.push({ x: _p.x, z: _p.z, heading: Math.atan2(-_p.dx, -_p.dz), d });
+          }
+        }
+      }
+    }
+    return found.sort((a, b) => a.d - b.d);
+  }
+
+  /** ¿Hay un vehículo a menos de `reach` m? */
+  busy(x: number, z: number, reach: number): boolean {
+    return this.vehicles.some((v) => Math.hypot(v.x - x, v.z - z) < reach + this.types[v.kind].length / 2);
   }
 
   /** Vehículos circulando ahora. */
