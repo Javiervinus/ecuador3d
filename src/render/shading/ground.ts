@@ -3,7 +3,7 @@ import { type Node, once, tsl } from '../tsl';
 import type { GroundValues } from '../materials';
 import { finishLayer, finishLook, linear, type Skin } from './pavement';
 
-const { Fn, If, abs, add, clamp, dot, floor, fract, int, max, min, mix, mod, mul, smoothstep, sqrt, sub, vec2, vec3 } = tsl;
+const { Fn, If, add, clamp, dot, floor, fract, int, max, mix, mul, smoothstep, sqrt, sub, vec2, vec3 } = tsl;
 
 /**
  * Suelo fuera de las calles. De lejos es la foto satelital; de cerca la foto (borrosa, sin los carros ni
@@ -28,7 +28,7 @@ export const groundShading = once((values: GroundValues) => {
   }, { p: 'vec2', return: 'float' });
 
   /** Color del suelo; escribe `skin` con su material, `green` y `near` (0 = manda la foto). */
-  const groundCover = (photo: Node, blurred: Node, local: Node, aa: Node, dist: Node, green: Node, near: Node, skin: Skin): Node => {
+  const groundCover = (photo: Node, blurred: Node, local: Node, dist: Node, green: Node, near: Node, skin: Skin): Node => {
     const chroma = (c: Node): { green: Node; soil: Node } => {
       const s = sqrt(max(c, 0.0)).toVar();
       const sum = max(s.r.add(s.g).add(s.b), 1e-3).toVar();
@@ -46,10 +46,7 @@ export const groundShading = once((values: GroundValues) => {
       // El borde entre dos suelos es una mancha, no un degradado.
       const grass = smoothstep(0.47, 0.53, smoothstep(tsl.float(greenLow * 0.4), greenHigh * 0.8, c.green).add(rag)).toVar();
       const dirt = smoothstep(0.45, 0.55, smoothstep(tsl.float(soilLow * 0.7), soilHigh * 0.75, c.soil).add(rag)).mul(sub(1.0, grass)).toVar();
-      const slabs = min(abs(mod(local.x, G.cement.slab).sub(G.cement.slab / 2)), abs(mod(local.y, G.cement.slab).sub(G.cement.slab / 2))).toVar();
-      const joint = sub(1.0, smoothstep(aa.mul(0.5), aa.mul(1.5).add(0.012), slabs)).mul(sub(1.0, smoothstep(0.1, 0.4, aa)));
-      const cement = linear(G.cement.color).mul(sub(1.0, joint.mul(smoothstep(0.45, 0.6, big)).mul(0.22)));
-      const cover = mix(cement, linear(G.dirt.color), dirt).toVar();
+      const cover = mix(linear(G.cement.color), linear(G.dirt.color), dirt).toVar();
       const blades = mix(vec3(1.0), vec3(1.25, 1.1, 0.75), smoothstep(0.45, 0.8, big));
       cover.assign(mix(cover, linear(G.grass.color).mul(blades).mul(add(0.75, small.mul(0.5))), grass));
       cover.mulAssign(add(1.0, big.sub(0.5).mul(0.3)).mul(add(1.0, mid.sub(0.5).mul(0.2))));

@@ -94,6 +94,10 @@ export class Car {
   private readonly contacts: [number, number][] = [];
   private readonly wheelLocal: [number, number][];
   private readonly wheelGround = [0, 0, 0, 0];
+  /** Cuánto sube cada rueda por la vereda: la llanta y la suspensión reparten el escalón en unos milisegundos. */
+  private readonly wheelCurb = [0, 0, 0, 0];
+  /** Cuánto cambió ese escalón en este paso: no lanza al carro como una loma. */
+  private curbStep = 0;
   /** Agarre, rodadura y baches bajo cada rueda (ya suavizados por la relajación de la llanta). */
   private readonly wheelGrip = [1, 1, 1, 1];
   private readonly wheelCrr = [0, 0, 0, 0];
@@ -335,12 +339,19 @@ export class Car {
   private sampleGround(h: number): void {
     const p = this.scratch;
     const floatLevel = this.world.waterLevel - this.P.floatDepth;
+    const climb = h > 0 ? 1 - Math.exp(-h / this.P.curbSeconds) : 1;
+    this.curbStep = 0;
     const blend = h > 0 ? 1 - Math.exp((-this.speed * h) / this.P.relaxationLength) : 1;
     for (let k = 0; k < 4; k++) {
       const [lx, lz] = this.wheelLocal[k];
       this.toWorld(lx, lz, this.position.x, this.position.z, this.heading, p);
       // Sobre un puente, el tablero (hasta un escalón por encima del carro) y su calzada.
       this.wheelGround[k] = Math.max(this.groundUnder(p.x, p.z, this.position.y + this.P.stepHeight), floatLevel);
+      const curb = this.onDeck ? 0 : this.world.curbAt(p.x, p.z);
+      const change = (curb - this.wheelCurb[k]) * climb;
+      this.wheelCurb[k] += change;
+      this.curbStep += change / 4;
+      this.wheelGround[k] += this.wheelCurb[k] - curb;
       const name = this.onDeck ? this.deckHit.surface : (this.world.surfaceAt(p.x, p.z) ?? this.cfg.unknownSurface);
       if (k === 0) this.surface = name;
       const s = this.surfaces.get(name) ?? this.fallbackSurface;
@@ -703,13 +714,13 @@ export class Car {
         this.airborne = false;
       }
     } else {
-      const ballistic = p.y + this.vertical * h - 0.5 * P.gravity * h * h;
+      const ballistic = p.y + this.curbStep + this.vertical * h - 0.5 * P.gravity * h * h;
       if (ground < ballistic - P.launchTolerance) {
         this.vertical -= P.gravity * h;
         p.y = ballistic;
         this.airborne = true;
       } else {
-        this.vertical = (ground - p.y) / h;
+        this.vertical = (ground - this.curbStep - p.y) / h;
         p.y = ground;
       }
     }

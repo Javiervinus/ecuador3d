@@ -30,7 +30,7 @@
     "hysteresis": 35,
     "inFlight": 2
   },
-  "light": { "lit": 0.88, "self": 0.24 },
+  "light": { "lit": 0.88, "self": 0.3 },
   "surfaces": {
     "asphalt": { "layer": "asphalt", "scale": 1, "tint": 1.1, "bump": 0.8, "roughness": 0.95, "mottle": 0.22 },
     "concrete": { "layer": "concrete", "scale": 1, "tint": 1.2, "bump": 0.8, "roughness": 0.93, "mottle": 0.2 },
@@ -69,7 +69,7 @@
     "edge": 0.35,
     "grass": { "layer": "grass", "color": "#66723a", "tint": 0.75, "bump": 1, "roughness": 1 },
     "dirt": { "layer": "dirt", "scale": 0.6, "color": "#83745c", "tint": 0.7, "bump": 1, "roughness": 1 },
-    "cement": { "layer": "concrete", "color": "#7f7b73", "tint": 1.3, "bump": 0.8, "roughness": 0.95, "slab": 2.4 }
+    "cement": { "layer": "concrete", "color": "#7f7b73", "tint": 1.3, "bump": 0.8, "roughness": 0.95 }
   },
   "relief": { "near": 160, "bump": 1 }
 }

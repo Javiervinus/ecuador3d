@@ -296,6 +296,7 @@ async function main(): Promise<void> {
   let parkedCars: ParkedCars | null = null;
   const world: WorldQuery = {
     terrainAt: (x, z) => heightmap.ground(x, z),
+    curbAt: (x, z) => heightmap.rise(x, z),
     buildingAt: (x, z, y) => buildings.index.at(x, z, y),
     ceilingAt: (x, z, y) => buildings.index.ceilingAt(x, z, y),
     surfaceAt: (x, z) => roads.surfaceAt(x, z),

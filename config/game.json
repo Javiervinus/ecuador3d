@@ -2808,6 +2808,7 @@
         "steerGripShare": 0.95,
         "steerSlipDeg": 3,
         "relaxationLength": 0.6,
+        "curbSeconds": 0.07,
         "esc": {
           "enabled": true,
           "minSpeedKmh": 12,

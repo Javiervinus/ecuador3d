@@ -123,6 +123,18 @@ cebras se configuran en `config/game.json` → `roads`.
 Límites: la geometría de OSM puede estar corrida 1-3 m respecto de la foto, y los anchos son
 estimados. Los puentes no se pintan en el suelo; se construyen en 3D.
 
+Lo que se ve de cerca sale de `config/pavement.json`: materiales con relieve (asfalto, losas de
+hormigón, piedra en Las Peñas, cemento o baldosa en las veredas) y desgaste (remiendos, grietas,
+aceite, tapas, tierra contra el bordillo, humedad). Cuánto se gasta cada calle depende del barrio, de
+la jerarquía de la vía y de un azar fijo (`src/world/streetWear.ts`); todo se dibuja en el shader del
+suelo, sin mallas nuevas. Los pasos cebra que OSM no trae se agregan en las esquinas claras, según el
+barrio. A menos de unos 100 m la foto satelital solo decide si hay pasto, tierra o cemento, y su tono.
+
+**Vereda levantada** (`src/world/curb.ts`): cerca de la cámara la vereda es una malla 14 cm más alta,
+con la cara del bordillo y rebajes en los pasos cebra. Lo que se apoya en el suelo pregunta su altura
+con `heightmap.ground(x, z)`; `heightmap.sample` es el terreno sin veredas. No sube en los lugares
+modelados (tienen su propia vereda) ni al pie de los puentes.
+
 ## Parques y canchas
 
 El paso `roads` descarga también ~1.800 parques y áreas verdes y ~1.270 canchas
