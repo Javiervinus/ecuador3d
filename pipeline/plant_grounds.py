@@ -127,7 +127,7 @@ def satellite() -> list[tuple[float, float, float, float]]:
                 continue
             for x, _, z, h, r, *_ in struct.iter_unpack(f"<{info['stride']}f", path.read_bytes()):
                 if inside.contains(Point(x, z)):
-                    out.append((x, z, h, r))
+                    out.append((x, z, h, abs(r)))
     return out
 
 

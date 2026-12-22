@@ -32,6 +32,12 @@
     "grass": { "layer": "grass", "color": "#4a5a2c", "tint": 0.9, "bump": 1, "roughness": 1 },
     "soil": { "layer": "dirt", "color": "#5a4a39", "tint": 0.8, "bump": 1, "roughness": 1 },
     "pondBed": { "layer": "dirt", "color": "#3a4030", "tint": 0.6, "bump": 0.6, "roughness": 1 },
-    "laja": { "layer": "cliff", "color": "#89857b", "tint": 0.45, "bump": 0.45, "roughness": 0.9, "scale": 1.3, "bands": { "every": 0.42, "width": 0.045, "along": false, "flags": true, "color": "#4b463d" } }
+    "laja": { "layer": "cliff", "color": "#89857b", "tint": 0.45, "bump": 0.45, "roughness": 0.9, "scale": 1.3, "bands": { "every": 0.42, "width": 0.045, "along": false, "flags": true, "color": "#4b463d" } },
+    "trackRed": { "layer": "concrete", "color": "#6f3a30", "tint": 0.25, "bump": 0.15, "roughness": 0.92 },
+    "meadow": { "layer": "grass", "color": "#49562b", "tint": 0.9, "bump": 1, "roughness": 1 },
+    "tanPavers": { "layer": "pavers", "color": "#83786a", "tint": 0.7, "bump": 0.6, "roughness": 0.9, "scale": 0.5 },
+    "canalBed": { "layer": "dirt", "color": "#2e2a26", "tint": 0.5, "bump": 0.8, "roughness": 1 },
+    "trackLine": { "layer": "plaster", "color": "#b9b4ab", "tint": 0.2, "bump": 0.1, "roughness": 0.85 },
+    "avenuePavers": { "layer": "pavers", "color": "#766c63", "tint": 0.65, "bump": 0.6, "roughness": 0.9, "scale": 0.45 }
   }
 }

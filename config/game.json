@@ -759,8 +759,12 @@
         "volleyball": 0.08,
         "tennis": 0.07
       },
-      "stripeWidth": 5,
-      "stripeShade": 0.06,
+      "lawn": { "color": "#4c6230", "light": 0.115 },
+      "turf": { "color": "#36582b", "below": 0.062 },
+      "blue": ["#8797a1", "#60788a"],
+      "teal": ["#889c95", "#647e76"],
+      "stripeWidth": 5.5,
+      "stripeShade": 0.09,
       "hardGrain": 0.1,
       "hardGrainScale": 0.3,
       "wear": 0.3,
@@ -999,6 +1003,7 @@
   "trees": {
     "visibleRadius": 1400,
     "farSmall": { "height": 4.2, "distance": 500 },
+    "bush": { "half": 0.56 },
     "canopyShape": {
       "seed": 7,
       "clusters": 14,

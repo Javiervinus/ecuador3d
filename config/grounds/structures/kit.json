@@ -29,7 +29,8 @@
     "vault": 8,
     "seam": [0.05, 0.035],
     "round": 12,
-    "narrow": 2.6
+    "narrow": 2.6,
+    "net": { "wire": 0.006, "gap": [0.05, 0.1], "share": 0.24 }
   },
   "walk": { "half": 0.16, "clearance": 1.7, "surface": "concrete" },
   "finishes": {
@@ -86,7 +87,41 @@
     "soil": { "color": "#4a3c2e", "finish": "soil" },
     "bluePane": { "color": "#2b567f", "finish": "pane" },
     "paleStone": { "color": "#cfc5b4", "finish": "stone" },
-    "signWhite": { "color": "#f2f3f1", "finish": "paint" }
+    "signWhite": { "color": "#ffffff", "finish": "paint" },
+    "travertine": { "color": "#b3a99b", "finish": "stone" },
+    "travertineLight": { "color": "#c3bbae", "finish": "stone" },
+    "travertineWarm": { "color": "#b0a493", "finish": "stone" },
+    "slateBrown": { "color": "#7d7063", "finish": "stone" },
+    "slateDark": { "color": "#6f635a", "finish": "stone" },
+    "slateLight": { "color": "#8f8273", "finish": "stone" },
+    "tileOrange": { "color": "#d98a2e", "finish": "paint" },
+    "tileYellow": { "color": "#d8b53c", "finish": "paint" },
+    "tileGreen": { "color": "#5aa045", "finish": "paint" },
+    "tileTeal": { "color": "#35a0ab", "finish": "paint" },
+    "tileBlue": { "color": "#2f519f", "finish": "paint" },
+    "travertineGrey": { "color": "#aaa298", "finish": "stone" },
+    "tilePine": { "color": "#1f4038", "finish": "paint" },
+    "tileSky": { "color": "#4aa3da", "finish": "paint" },
+    "tileNavy": { "color": "#2b2c72", "finish": "paint" },
+    "tilePurple": { "color": "#553070", "finish": "paint" },
+    "tileCrimson": { "color": "#94203b", "finish": "paint" },
+    "tilePink": { "color": "#c22a63", "finish": "paint" },
+    "tileRed": { "color": "#d0492f", "finish": "paint" },
+    "shellWhite": { "color": "#c3c5c3", "finish": "paint" },
+    "shellInside": { "color": "#8f9396", "finish": "paint" },
+    "climber": { "color": "#3f4d31", "finish": "soil" },
+    "seatWhite": { "color": "#b9b8b2", "finish": "concrete" },
+    "climberDry": { "color": "#454a31", "finish": "soil" },
+    "climberDark": { "color": "#38462c", "finish": "soil" },
+    "woodSlat": { "color": "#3f3d2c", "finish": "paint" },
+    "matRed": { "color": "#8a5048", "finish": "concrete" },
+    "matSalmon": { "color": "#b08a7c", "finish": "concrete" },
+    "matWhite": { "color": "#c4c2bb", "finish": "concrete" },
+    "matBlue": { "color": "#71889a", "finish": "concrete" },
+    "jogBlue": { "color": "#6a747c", "finish": "concrete" },
+    "raftLeaf": { "color": "#4c6030", "finish": "soil" },
+    "raftDark": { "color": "#3c5029", "finish": "soil" },
+    "seatYellow": { "color": "#aca27c", "finish": "paint" }
   },
   "rails": {
     "steel-lattice-x": {
@@ -238,6 +273,9 @@
     "slab": { "shape": "flat", "look": "whiteMetal", "frame": "greyPaint", "post": { "r": 0.1, "every": 6, "look": "greyPaint", "inset": 0.8 }, "thickness": 0.16, "rise": 0, "rib": { "every": 3, "width": 0.1, "height": 0.16 } },
     "restStation": { "shape": "awning", "look": "bluePane", "frame": "navy", "post": { "r": 0.055, "every": 2.6, "look": "navy", "inset": 0.3 }, "thickness": 0.03, "rise": 0.3, "rib": { "every": 1.3, "width": 0.05, "height": 0.09 } }
   },
+  "fences": {
+    "courtMesh": { "height": 4, "post": { "every": 3, "r": 0.04 }, "bars": [0.08, 2, 3.95], "bar": 0.022, "look": "black", "mesh": [0.06, 3.95] }
+  },
   "lamps": {
     "garden": { "light": { "height": 3.75, "power": 0.85, "led": false }, "solid": 0.2 },
     "fin": { "light": { "height": 3.15, "power": 3, "led": true, "reach": 0.9 }, "solid": 0.5 },
@@ -245,7 +283,9 @@
     "bollard": { "light": { "height": 1, "power": 0.5, "led": true }, "solid": 0.38 },
     "green": { "light": { "height": 3.25, "power": 0.95, "led": false }, "solid": 0.34 },
     "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 },
-    "seminario": { "light": { "height": 3.35, "power": 0.95, "led": false }, "solid": 0.36 }
+    "seminario": { "light": { "height": 3.35, "power": 0.95, "led": false }, "solid": 0.36 },
+    "parkPole": { "light": { "height": 5.5, "power": 1.1, "led": true, "reach": 0.35 }, "solid": 0.2 },
+    "avenue": { "light": { "height": 6.4, "power": 1.6, "led": true, "reach": 2.1 }, "solid": 0.4 }
   },
   "pieces": {
     "woodBench": "Banca de listones de madera con patas negras (Jardines)",
@@ -254,6 +294,12 @@
     "post": "Bolardo gris",
     "steelPot": "Macetero redondo de acero",
     "sail": "Vela de metal azul marino (Plaza Cívica)",
-    "greenBench": "Banca de hierro verde oscuro (Parque Seminario)"
+    "greenBench": "Banca de hierro verde oscuro (Parque Seminario)",
+    "goal": "Arco de fútbol 11 con su red",
+    "smallGoal": "Arco de cancha chica con su red",
+    "pedalBoat": "Bote a pedal de dos asientos",
+    "playTower": "Torre de juegos con tobogán",
+    "swing": "Columpio de dos asientos",
+    "hoop": "Aro de básquet con su tablero"
   }
 }
