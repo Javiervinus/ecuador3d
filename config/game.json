@@ -40,6 +40,7 @@
           "buildingRadiusPerMeterAltitude": 2,
           "buildingRadiusMax": 1500,
           "maxResidentBuildings": 70000,
+          "uploadAhead": false,
           "skylineMidRadius": 3000,
           "treeRadius": 800,
           "roadRadius": 500
@@ -513,14 +514,16 @@
     "maxResidentBuildings": 160000,
     "treeRadius": 1300,
     "treeHysteresis": 250,
+    "treesPerUpdate": 4,
     "workers": 2,
-    "maxMeshesPerFrame": 2,
+    "maxMeshesPerFrame": 1,
     "prepareRadius": 450,
     "terrainMeshesPerUpdate": 8,
     "roadRadius": 700,
     "roadHysteresis": 200,
     "roadWorkers": 2,
-    "roadTexturesPerFrame": 1
+    "uploadBudgetMs": 4,
+    "uploadAhead": true
   },
   "roads": {
     "raster": {

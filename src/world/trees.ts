@@ -5,6 +5,7 @@ import { InstancedMesh } from '../render/instancing';
 import { leafTexture } from '../render/shading/leafTexture';
 import { CrownMaterial, TrunkMaterial } from '../render/shading/trees';
 import { shared } from '../render/tsl';
+import type { Uploads } from '../render/uploads';
 import { canopyGeometry, crownGeometry, trunkGeometry } from './treeShape';
 
 /** Lo que trae cada árbol de un chunk (en este orden): x, y, z, alto, radio y r, g, b de la foto (sRGB). */
@@ -40,6 +41,11 @@ function leafColor(photo: THREE.Color, green: THREE.Color, cfg: GameConfig['tree
 }
 const _hue = new THREE.Color();
 
+/** Copia el elemento `i` de `from` (de `size` números) al lugar `slot` de `to`, sin crear vistas que barrer después. */
+function copy(from: ArrayLike<number>, i: number, to: Float32Array, slot: number, size: number): void {
+  for (let k = 0; k < size; k++) to[slot * size + k] = from[i * size + k];
+}
+
 /**
  * Árboles instanciados por chunk, cargados solo cerca de la cámara. Posición, alto y radio de
  * copa salen del mapa de altura de copas y el color, de la foto satelital (paso `trees` del
@@ -52,6 +58,8 @@ export class Trees {
   private readonly counts = new Map<number, number>();
   private readonly loaded = new Map<number, TreeChunk>();
   private readonly loading = new Set<number>();
+  /** Último foco de la carga. */
+  private readonly focus = { x: 0, z: 0 };
   private readonly canopyGeo: THREE.BufferGeometry;
   private readonly trunkGeo: THREE.BufferGeometry;
   private readonly canopyMat: CrownMaterial;
@@ -72,6 +80,7 @@ export class Trees {
     private readonly cfg: GameConfig['trees'],
     private readonly stream: GameConfig['streaming'],
     private readonly shadow: CityShadow,
+    private readonly uploads: Uploads,
     /** ¿Hay algo construido (un tablero de puente, una rampa) entre el suelo y `top` en (x, z)? */
     private readonly occupied: ((x: number, z: number, top: number) => boolean) | null = null,
   ) {
@@ -157,10 +166,10 @@ export class Trees {
       const f = order ? order[slot] : slot;
       const chunk = chunks[this.nearFound[f * 3 + 1]];
       const t = this.nearFound[f * 3 + 2];
-      matrices.set((chunk.canopy.instanceMatrix.array as Float32Array).subarray(t * 16, t * 16 + 16), slot * 16);
-      traits.set(chunk.traits.subarray(t * 2, t * 2 + 2), slot * 2);
-      const from = chunk.canopy.instanceColor?.array as Float32Array | undefined;
-      if (from) colors.set(from.subarray(t * 3, t * 3 + 3), slot * 3);
+      copy(chunk.canopy.instanceMatrix.array, t, matrices, slot, 16);
+      copy(chunk.traits, t, traits, slot, 2);
+      const from = chunk.canopy.instanceColor?.array;
+      if (from) copy(from, t, colors, slot, 3);
     }
     this.near.count = n;
     const changed: [THREE.InstancedBufferAttribute, number][] = [[this.near.instanceMatrix, 16], [colorAttr, 3], [treeAttr, 2]];
@@ -187,14 +196,13 @@ export class Trees {
   update(focusX: number, focusZ: number): void {
     const info = this.manifest.trees;
     if (!info) return;
+    this.focus.x = focusX;
+    this.focus.z = focusZ;
     const r = this.stream.treeRadius;
     for (const [k, chunk] of this.loaded) {
       if (this.distance(k, focusX, focusZ) > r + this.stream.treeHysteresis) {
         this.group.remove(chunk.canopy, chunk.trunks);
-        for (const mesh of [chunk.canopy, chunk.trunks]) {
-          mesh.geometry.dispose();
-          mesh.dispose();
-        }
+        this.discard(chunk);
         this.loaded.delete(k);
         this.nearDirty = true;
       }
@@ -204,10 +212,17 @@ export class Trees {
       .map((k) => ({ k, d: this.distance(k, focusX, focusZ) }))
       .filter((c) => c.d <= r)
       .sort((a, b) => a.d - b.d);
-    for (const { k } of wanted.slice(0, this.stream.maxMeshesPerFrame * 2)) void this.load(k, focusX, focusZ);
+    for (const { k } of wanted.slice(0, this.stream.treesPerUpdate)) void this.load(k);
   }
 
-  private async load(k: number, focusX: number, focusZ: number): Promise<void> {
+  private discard(chunk: TreeChunk): void {
+    for (const mesh of [chunk.canopy, chunk.trunks]) {
+      mesh.geometry.dispose();
+      mesh.dispose();
+    }
+  }
+
+  private async load(k: number): Promise<void> {
     const info = this.manifest.trees;
     if (!info) return;
     this.loading.add(k);
@@ -217,10 +232,14 @@ export class Trees {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = new Float32Array(await res.arrayBuffer());
-      if (this.loaded.has(k) || this.distance(k, focusX, focusZ) > this.stream.treeRadius + this.stream.treeHysteresis) {
+      const far = (): boolean => this.distance(k, this.focus.x, this.focus.z) > this.stream.treeRadius + this.stream.treeHysteresis;
+      if (far()) return;
+      const chunk = await this.uploads.run(() => this.chunk(data, info.stride, this.occupied));
+      await Promise.all([this.uploads.tree(chunk.canopy), this.uploads.tree(chunk.trunks)]);
+      if (far()) {
+        this.discard(chunk);
         return;
       }
-      const chunk = this.chunk(data, info.stride, this.occupied);
       this.group.add(chunk.canopy, chunk.trunks);
       this.loaded.set(k, chunk);
       this.nearDirty = true;

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { lighting } from '../render/lightingUniforms';
+import type { Uploads } from '../render/uploads';
 
 type SkyConfig = GameConfig['render']['lighting']['skyOcclusion'];
 type Listener = (i: number, j: number, texture: THREE.Texture) => void;
@@ -25,6 +26,7 @@ export class SkyOcclusion {
     private readonly baseUrl: string,
     private readonly manifest: WorldManifest,
     private readonly cfg: SkyConfig,
+    private readonly uploads: Uploads,
   ) {
     this.open = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
     this.open.needsUpdate = true;
@@ -115,6 +117,7 @@ export class SkyOcclusion {
       texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.magFilter = THREE.LinearFilter;
       texture.needsUpdate = true;
+      await this.uploads.textures([texture]);
       this.loaded.set(k, texture);
       this.emit(i, j);
     } catch (err) {

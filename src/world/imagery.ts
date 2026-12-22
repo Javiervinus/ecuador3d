@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GeoFrame } from '../core/geo';
 import type { GameConfig, WorldManifest } from '../core/types';
+import type { Uploads } from '../render/uploads';
 import type { ImageryError, ImageryRequest, ImageryResult } from './imageryWorker';
 
 /**
@@ -43,6 +44,7 @@ export class Imagery {
     private readonly geo: GeoFrame,
     private readonly cfg: GameConfig['imagery'],
     renderer: THREE.WebGPURenderer,
+    private readonly uploads: Uploads,
   ) {
     this.anisotropy = renderer.getMaxAnisotropy();
     // En desarrollo, el proxy con caché en disco (la misma del pipeline). Publicado no hay ese
@@ -171,7 +173,8 @@ export class Imagery {
       if (zoom === undefined || this.loading.has(k) || this.streamed.get(k)?.zoom === zoom) continue;
       this.loading.add(k);
       this.build(w.i, w.j, zoom)
-        .then((image) => {
+        .then(async (image) => {
+          await this.uploads.textures([image.texture]);
           const previous = this.streamed.get(k);
           this.streamed.set(k, { zoom, image });
           this.emit(w.i, w.j);

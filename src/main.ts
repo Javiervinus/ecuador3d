@@ -22,6 +22,7 @@ import { AdaptiveQuality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
+import { Uploads } from './render/uploads';
 import { compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -120,7 +121,8 @@ async function main(): Promise<void> {
   renderer.info.autoReset = false;
   const quality = new AdaptiveQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
   const geo = new GeoFrame(manifest);
-  const imagery = new Imagery(manifest, geo, game.imagery, renderer);
+  const uploads = new Uploads(renderer, game.streaming.uploadBudgetMs);
+  const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads);
   const models: Record<string, ModelConfig> = assets.characters;
   const roster = new Roster(game.characters, models, document.baseURI);
   const canSwitch = roster.list.length > 1;
@@ -167,9 +169,9 @@ async function main(): Promise<void> {
   ]);
   const firstAvatar = await roster.avatar(firstCharacter);
 
-  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming);
-  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion);
-  const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming);
+  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads);
+  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
+  const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
@@ -211,11 +213,13 @@ async function main(): Promise<void> {
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
-  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), game.buildings.relief.enabled ? game.buildings.relief.sink : 0, game.buildings.relief.enabled, (mesh, map) => {
-    renderer.initTexture(map);
-    return compileUnseen(renderer, mesh, camera, scene);
+  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), game.buildings.relief.enabled ? game.buildings.relief.sink : 0, game.buildings.relief.enabled, async (mesh, map) => {
+    await uploads.textures([map]);
+    await compileUnseen(renderer, mesh, camera, scene);
   });
   scene.add(facades.group);
+  // Lo que cada tramo pone fuera de la vista sube de a poco, no todo junto al girar.
+  for (const group of [buildings.group, buildings.relief.group]) group.addEventListener('childadded', ({ child }) => void uploads.tree(child));
   buildings.relief.prepare = (mesh) => compileUnseen(renderer, mesh, camera, scene);
   const trees = new Trees(
     manifestUrl,
@@ -223,6 +227,7 @@ async function main(): Promise<void> {
     game.trees,
     game.streaming,
     env.cityShadow,
+    uploads,
     (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z),
   );
   // Los árboles de las veredas de las calles modeladas (siempre cargados).
@@ -371,9 +376,17 @@ async function main(): Promise<void> {
   const marker = new DestinationMarker(game.destinationMarker);
   scene.add(marker.group);
 
+  /** Viajes en camino: mientras tanto no se carga ni se suelta nada alrededor del jugador, que borraría lo del destino. */
+  let traveling = 0;
   /** Carga lo de alrededor de un punto antes de llegar (para caer en el techo correcto). */
   const prepare = async (x: number, z: number): Promise<void> => {
-    await buildings.ensure(x, z, game.streaming.prepareRadius);
+    traveling++;
+    try {
+      await Promise.all([buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
+      await uploads.tree(buildings.group);
+    } finally {
+      traveling--;
+    }
     terrain.update(x, z);
     imagery.update(x, z, 0);
     trees.update(x, z);
@@ -777,6 +790,12 @@ async function main(): Promise<void> {
     return obstacles;
   };
 
+  // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
+  if (game.streaming.uploadAhead) {
+    for (const child of scene.children) void uploads.treeLater(child);
+    scene.addEventListener('childadded', ({ child }) => void uploads.treeLater(child));
+  }
+
   const limiter = new FrameLimiter(game.render.frameCap);
   /** Avisos por cada frame dibujado (solo los usa el banco de pruebas en desarrollo). */
   const frameHooks = new Set<(frameMs: number) => void>();
@@ -828,6 +847,7 @@ async function main(): Promise<void> {
   updateClock();
   renderer.setAnimationLoop((timestamp) => {
     if (!limiter.accept(timestamp)) return;
+    uploads.pump();
     timer.update(timestamp);
     const frameSeconds = timer.getDelta();
 
@@ -908,7 +928,7 @@ async function main(): Promise<void> {
 
     // Carga por partes alrededor del jugador (a intervalos) y armado de meshes (tope por frame).
     streamTimer -= dt;
-    if (streamTimer <= 0) {
+    if (streamTimer <= 0 && !traveling) {
       streamTimer = game.streaming.updateIntervalSeconds;
       const p = player.position;
       const altitude = p.y - heightmap.sample(p.x, p.z);
@@ -921,7 +941,6 @@ async function main(): Promise<void> {
       imagery.update(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     }
     buildings.pump();
-    roads.pump();
 
     lastPlace.tick(dt, here);
     hudTimer -= dt;
@@ -978,6 +997,7 @@ async function main(): Promise<void> {
         player,
         follow,
         imagery,
+        uploads,
         terrain,
         buildings,
         facades,

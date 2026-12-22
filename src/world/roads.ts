@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { DataUtils } from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
+import type { Uploads } from '../render/uploads';
 import type { RoadError, RoadRequest, RoadResult } from './roadWorker';
 
 /** Texturas de calles de un chunk (contenido de cada canal en roadWorker.ts). */
@@ -28,7 +29,6 @@ export class Roads {
   private readonly loaded = new Map<number, RoadLayer>();
   private readonly requested = new Set<number>();
   private readonly failed = new Set<number>();
-  private readonly ready: { key: number; result: RoadResult }[] = [];
   private readonly wanted = new Set<number>();
   private readonly listeners = new Set<Listener>();
   private readonly pending = new Map<number, (r: RoadResult | RoadError) => void>();
@@ -42,6 +42,7 @@ export class Roads {
     private readonly manifest: WorldManifest,
     private readonly cfg: GameConfig['roads'],
     private readonly stream: GameConfig['streaming'],
+    private readonly uploads: Uploads,
   ) {
     const info = manifest.roads;
     for (const [i, j] of info?.chunks ?? []) this.available.add(this.key(i, j));
@@ -141,14 +142,6 @@ export class Roads {
     }
   }
 
-  /** Sube a la GPU las texturas que ya armaron los workers (tope por frame). */
-  pump(): void {
-    for (let n = 0; n < this.stream.roadTexturesPerFrame && this.ready.length; n++) {
-      const { key, result } = this.ready.shift()!;
-      if (this.wanted.has(key) && !this.loaded.has(key)) this.install(key, result);
-    }
-  }
-
   private request(k: number): void {
     const info = this.manifest.roads!;
     const { size, nx, xmin, zmin } = this.manifest.chunks;
@@ -157,13 +150,13 @@ export class Roads {
     const id = this.nextId++;
     this.requested.add(k);
     this.pending.set(id, (r) => {
-      this.requested.delete(k);
-      if (!r.ok) {
-        this.failed.add(k);
-        console.warn('[roads] chunk', i, j, r.error);
-      } else if (this.wanted.has(k) && !this.loaded.has(k)) {
-        this.ready.push({ key: k, result: r });
+      if (r.ok) {
+        void this.install(k, r).finally(() => this.requested.delete(k));
+        return;
       }
+      this.requested.delete(k);
+      this.failed.add(k);
+      console.warn('[roads] chunk', i, j, r.error);
     });
     const message: RoadRequest = {
       id,
@@ -177,7 +170,9 @@ export class Roads {
     this.workers[this.nextWorker++ % this.workers.length].postMessage(message);
   }
 
-  private install(k: number, r: RoadResult): void {
+  /** Sube a la GPU las texturas que armó el worker y, cuando están todas, las muestra. */
+  private async install(k: number, r: RoadResult): Promise<void> {
+    if (!this.wanted.has(k)) return;
     const textures = r.data.map((data) => {
       const texture = new THREE.DataTexture(data, r.side, r.side, THREE.RGBAFormat, THREE.HalfFloatType);
       texture.magFilter = THREE.LinearFilter;
@@ -186,6 +181,11 @@ export class Roads {
       texture.needsUpdate = true;
       return texture;
     });
+    await this.uploads.textures(textures);
+    if (!this.wanted.has(k)) {
+      for (const texture of textures) texture.dispose();
+      return;
+    }
     const layer: RoadLayer = { textures, data: r.data, side: r.side };
     this.loaded.set(k, layer);
     this.emit(k, layer);
@@ -205,6 +205,6 @@ export class Roads {
   }
 
   get stats(): { chunks: number; queued: number } {
-    return { chunks: this.loaded.size, queued: this.requested.size + this.ready.length };
+    return { chunks: this.loaded.size, queued: this.requested.size };
   }
 }
