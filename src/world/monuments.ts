@@ -198,7 +198,17 @@ interface Site {
   z: number;
   r: number;
   shapes: Shape[];
+  /** Las piezas que tocan cada cuadro de `CELL` m, y cuántas había al repartirlas. */
+  cells?: Map<number, Shape[]>;
+  shared?: number;
 }
+
+/** Lado de los cuadros en que se reparten las piezas de un monumento (m): en cada consulta se prueban unas pocas. */
+const CELL = 12;
+/** Y el de los cuadros en que se reparten los monumentos (m). */
+const SITE_CELL = 100;
+const NO_SHAPES: readonly Shape[] = [];
+const cellKey = (i: number, j: number): number => (i + 32768) * 65536 + (j + 32768);
 
 interface Wheel {
   rotor: THREE.Group;
@@ -352,6 +362,7 @@ interface ClearSet {
 export class Monuments {
   readonly group = new THREE.Group();
   private readonly sites: Site[] = [];
+  private readonly siteCells = new Map<number, Site[]>();
   /** La esfera que envuelve a cada monumento entero (ver `cull`). */
   private readonly extents: { root: THREE.Object3D; sphere: THREE.Sphere }[] = [];
   private readonly wheels: Wheel[] = [];
@@ -1532,6 +1543,39 @@ export class Monuments {
     return dx * dx + dz * dz <= r * r;
   }
 
+  /** Los monumentos cuyo círculo puede contener (x, z): son cientos y esto se pregunta miles de veces por cuadro. */
+  private sitesAt(x: number, z: number): readonly Site[] {
+    const key = cellKey(Math.floor(x / SITE_CELL), Math.floor(z / SITE_CELL));
+    let list = this.siteCells.get(key);
+    if (!list) {
+      const [x0, z0] = [Math.floor(x / SITE_CELL) * SITE_CELL, Math.floor(z / SITE_CELL) * SITE_CELL];
+      list = this.sites.filter((s) => Math.hypot(Math.max(x0 - s.x, 0, s.x - x0 - SITE_CELL), Math.max(z0 - s.z, 0, s.z - z0 - SITE_CELL)) <= s.r);
+      this.siteCells.set(key, list);
+    }
+    return list;
+  }
+
+  /** Las piezas del monumento que pueden contener (x, z). */
+  private static around(site: Site, x: number, z: number): readonly Shape[] {
+    if (site.shared !== site.shapes.length) {
+      const cells = (site.cells = new Map<number, Shape[]>());
+      site.shared = site.shapes.length;
+      for (const s of site.shapes) {
+        const box = s.kind === 'box';
+        const u = box ? Math.abs(s.cos) * s.a + Math.abs(s.sin) * s.b : s.a;
+        const v = box ? Math.abs(s.sin) * s.a + Math.abs(s.cos) * s.b : s.a;
+        for (let i = Math.floor((s.x - u) / CELL); i <= Math.floor((s.x + u) / CELL); i++) {
+          for (let j = Math.floor((s.z - v) / CELL); j <= Math.floor((s.z + v) / CELL); j++) {
+            const list = cells.get(cellKey(i, j));
+            if (list) list.push(s);
+            else cells.set(cellKey(i, j), [s]);
+          }
+        }
+      }
+    }
+    return site.cells!.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NO_SHAPES;
+  }
+
   private static inside(s: Shape, x: number, z: number, margin: number): boolean {
     const dx = x - s.x;
     const dz = z - s.z;
@@ -1564,9 +1608,9 @@ export class Monuments {
    */
   deckAt(x: number, z: number, maxY: number, best = -Infinity, hit?: DeckHit): number {
     let y = -Infinity;
-    for (const site of this.sites) {
+    for (const site of this.sitesAt(x, z)) {
       if (!Monuments.near(site, x, z, 0)) continue;
-      for (const s of site.shapes) {
+      for (const s of Monuments.around(site, x, z)) {
         // Un tope fijo que no cambia la respuesta se descarta antes de la prueba de adentro.
         if (!s.floor || (s.kind !== 'poly' && (s.top > maxY || s.top <= y)) || !Monuments.inside(s, x, z, 0)) continue;
         const top = this.topOf(s, x, z);
@@ -1587,9 +1631,9 @@ export class Monuments {
    */
   wallTop(x: number, z: number, y: number): number {
     let top = -Infinity;
-    for (const site of this.sites) {
+    for (const site of this.sitesAt(x, z)) {
       if (!Monuments.near(site, x, z, 0)) continue;
-      for (const s of site.shapes) {
+      for (const s of Monuments.around(site, x, z)) {
         // Un tope fijo que no cambia la respuesta se descarta antes de la prueba de adentro.
         if (y + this.cfg.clearance <= s.bottom || (s.kind !== 'poly' && (s.top <= y || s.top <= top)) || !Monuments.inside(s, x, z, 0)) continue;
         const t = this.topOf(s, x, z);
@@ -1604,9 +1648,9 @@ export class Monuments {
    * pisos que siguen el terreno (veredas, plazas) no cuentan: un árbol crece en ellos.
    */
   occupied(x: number, z: number, margin = 0): boolean {
-    for (const site of this.sites) {
+    for (const site of margin ? this.sites : this.sitesAt(x, z)) {
       if (!Monuments.near(site, x, z, margin)) continue;
-      for (const s of site.shapes) if (s.kind !== 'poly' && Monuments.inside(s, x, z, margin)) return true;
+      for (const s of margin ? site.shapes : Monuments.around(site, x, z)) if (s.kind !== 'poly' && Monuments.inside(s, x, z, margin)) return true;
     }
     return false;
   }
