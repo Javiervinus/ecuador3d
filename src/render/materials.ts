@@ -422,6 +422,7 @@ class ReliefMaterial extends SurfaceMaterial {
     const { depth } = this.cfg.relief;
     const { r, g, b } = new THREE.Color(this.cfg.relief.bounce.color).multiplyScalar(this.cfg.relief.bounce.gain);
     const bounce = vec3(r, g, b);
+    const street = new THREE.Color(this.cfg.relief.bounce.street.color);
     return {
       color: s.color,
       alpha: this.alphaToCoverage ? s.alpha : undefined,
@@ -435,6 +436,9 @@ class ReliefMaterial extends SurfaceMaterial {
         skyAmbient(s.sky)(light);
         // Bajo techo la luz que llega es la que rebota de la calle, no el azul del cielo.
         light.indirectDiffuse.mulAssign(mix(vec3(1), bounce, s.sky.oneMinus()));
+        // Un portal ve poco cielo pero mucha calle: lo que ella devuelve del sol no lo tapa el edificio.
+        const sunny = lighting.uSelfLight.div(nightLight.uNightSurface.z).mul(nightLight.uLightsOn.oneMinus());
+        light.indirectDiffuse.addAssign(s.color.mul(vec3(street.r, street.g, street.b)).mul(sunny).mul(s.street).div(Math.PI));
       },
       // Sombra del espesor del muro sobre el vidrio: se ve igual de cerca y de lejos, sin gastar mapa de sombras.
       sunlit: (direction) => {
