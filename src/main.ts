@@ -52,6 +52,7 @@ import { Bridges } from './world/bridges';
 import { Buildings, roofTop } from './world/buildings';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
+import { Plants } from './world/grounds/plants/plants';
 import { GroundScene, loadGrounds } from './world/grounds/scene';
 import { Structures } from './world/grounds/structures/scene';
 import { Heightmap } from './world/heightmap';
@@ -385,6 +386,9 @@ async function main(): Promise<void> {
   const palmList = [...(bridges?.palms ?? []), ...monuments.streetPalms];
   const palms = palmList.length ? new Palms(palmList, game.palms) : null;
   if (palms) scene.add(palms.group);
+  // Plantas de las zonas con suelo propio (config/plants.json).
+  const plants = new Plants(heightmap, uploads);
+  scene.add(plants.group);
   // Reflejos en el río de noche: los postes de las orillas y los puentes, y los LED de La Perla
   // (que giran y cambian de color).
   const glints = lamps
@@ -423,6 +427,7 @@ async function main(): Promise<void> {
         bridges ? bridges.wallTop(x, z, y) : -Infinity,
         monuments.wallTop(x, z, y),
         parkedCars ? parkedCars.topAt(x, z) : -Infinity,
+        plants.wallTop(x, z, y),
       ),
     waterLevel: manifest.waterLevel,
     clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin),
@@ -1152,6 +1157,7 @@ async function main(): Promise<void> {
     monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
     structures.update(camera);
+    plants.update(dt, camera);
     if (glints) {
       const b = glints.movingBuffers;
       glints.commitMoving(monuments.reflectedLights(b.head, b.tint, b.power));
@@ -1269,6 +1275,7 @@ async function main(): Promise<void> {
         structures,
         monuments,
         palms,
+        plants,
         glints,
         traffic: () => traffic,
         pedestrians: () => pedestrians,

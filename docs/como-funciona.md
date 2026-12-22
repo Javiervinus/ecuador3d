@@ -396,6 +396,30 @@ también proyectan las sombras. En la vista más cargada, el shader de hojas cue
 capa de copas a resolución 2×, y las sombras de todos los árboles ~0,35 ms. Configuración en
 `config/game.json` → `trees`.
 
+### Plantas del malecón
+
+El Malecón 2000 y Puerto Santa Ana tienen sus propias plantas (`src/world/grounds/plants/`), con
+unas 30 especies reconocibles: samán, caucho, almendro, neem, guayacán, palmas (real, Washington,
+azul, de coco, de Manila), croto, ixora, ginger, papiro, setos… Cada especie de
+`config/plants.json` es una lista de partes (copa con su madera, palma, mata, hojas largas, tallos,
+maceta). Un worker pinta todas las hojas en una sola textura, arma cada especie de cerca y de lejos
+y junta las de lejos en una malla por cuadro de 160 m, que se acorta con la distancia. De cerca se
+repite una malla por especie, y cada tarjeta de hojas cambia de una versión a la otra según su
+propia distancia, sin saltos. La hierba de los pies solo existe a unos 11 m de la cámara y donde
+el piso es césped. Los troncos y los maceteros no dejan pasar; las matas sí.
+
+Dónde va cada planta está en `config/grounds/plants/<zona>.json`, que se genera:
+
+```bash
+uv run pipeline/plant_grounds.py malecon
+uv run pipeline/plant_grounds.py puerto-santa-ana
+```
+
+El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
+mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
+lugar, su alto y su copa; la especie es una estimación. Nada cae en escaleras, agua, calles,
+edificios ni bajo los puentes. Si cambian los niveles, hay que volver a correrlo.
+
 ## Puentes y malecones
 
 El paso `bridges` construye en 3D las ~600 vías de OSM marcadas como puente: ~380 vehiculares
