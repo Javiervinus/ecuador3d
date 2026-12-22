@@ -49,6 +49,7 @@ import './ui/styles.css';
 import { Driving } from './vehicles/driving';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
+import { loadBronzes } from './world/bronzes';
 import { Buildings, roofTop } from './world/buildings';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
@@ -922,6 +923,11 @@ async function main(): Promise<void> {
       places = loaded;
     })
     .catch((err: unknown) => console.error('[places]', err));
+  // Los bronces del Hemiciclo de La Rotonda.
+  void later('bronzes', () => loadBronzes(uploads), async (loaded) => {
+    await compile(new THREE.Group().add(loaded.near, loaded.far));
+    monuments.setBronzes(loaded);
+  });
   // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo).
   const trafficGround = {
     heightmap,

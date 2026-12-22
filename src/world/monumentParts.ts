@@ -37,7 +37,8 @@ export const NO_GLOW = new THREE.Color(0, 0, 0);
  * el mundo (sirven en piezas instanciadas y escaladas, y siguen de una instancia a la de al lado);
  * en el bloque, las uv de la pieza van fijas en 1 y su `scale` dice cuánto mide cada pieza
  * respecto del bloque de la config. Y, calados, la malla de alambre en rombos (canchas,
- * cerramientos) y los hilos horizontales de un cerco eléctrico o de alambre.
+ * cerramientos) y los hilos horizontales de un cerco eléctrico o de alambre. El mármol lleva sus vetas en
+ * la posición del mundo, corridas por el tono de la pieza.
  */
 export const PATTERN = {
   none: 0,
@@ -59,6 +60,7 @@ export const PATTERN = {
   diamonds: 16,
   mosaic: 17,
   stripes: 18,
+  marble: 19,
   corrugated: 20,
   blocks: 21,
   chainLink: 22,
@@ -76,6 +78,8 @@ export function patternOf(name: string): number {
 export interface Surface {
   /** Luz propia de noche (vidrios encendidos, faroles). */
   glow?: THREE.Color;
+  /** Lo mismo por vértice, según su posición y normal ya ubicadas (solo en `Batch`): reflectores de otro color que los de todos. */
+  lamp?: (p: THREE.Vector3, n: THREE.Vector3) => THREE.Color;
   /** Cuánto la tiñen los LED que lleva montados (solo las ruedas). */
   led?: number;
   /**
@@ -399,7 +403,7 @@ export class Batch {
   private vertex(p: THREE.Vector3, n: THREE.Vector3, color: THREE.Color, s: Surface, u: number, w: number): number {
     const o = this.count * STRIDE;
     const v = this.v;
-    const glow = s.glow ?? NO_GLOW;
+    const glow = s.lamp?.(p, n) ?? s.glow ?? NO_GLOW;
     const [su, sv] = s.scale ?? [1, 1];
     const ao = s.ao ?? 1;
     v[o] = p.x;
