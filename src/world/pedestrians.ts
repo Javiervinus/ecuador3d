@@ -1178,6 +1178,8 @@ export class Pedestrians {
       const key = `${place.x.toFixed(1)},${place.z.toFixed(1)}`;
       taken.add(key);
       if (this.posted.has(key) || this.people.length >= this.cfg.maxPeople) continue;
+      // Un puesto que asoma a la calzada se queda sin nadie: su lugar cae entre los carros.
+      if (this.ground.roadway(place.x, place.z)) continue;
       const p = this.create(this.candidates[0], 0, 0, 0, true, place);
       p.x = place.x;
       p.z = place.z;
