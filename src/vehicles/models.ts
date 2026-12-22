@@ -214,7 +214,7 @@ function addWheel(b: MeshBuilder, set: WheelSet, z: number, side: 1 | -1, level:
   const metal: Finish = { color: rim.metal, rough: 0.32, metal: 0.75 };
   const dark: Finish = { color: rim.dark, rough: 0.6, metal: 0.4 };
   if (level === 2) {
-    b.lathe(at, [[-h, 0], [-h, r], [h, r]], tire, segments, side);
+    b.lathe(at, set.single ? [[-h, r], [h, r]] : [[-h, 0], [-h, r], [h, r]], tire, segments, side);
     b.lathe(at, [[h, r], [h, 0]], finishOf('farWheel'), segments, side);
     b.pivot = [0, 0, 0, 0];
     return;
@@ -224,7 +224,8 @@ function addWheel(b: MeshBuilder, set: WheelSet, z: number, side: 1 | -1, level:
     ? [[-h, inner], [-h, r - round], [-h + round * 0.4, r - round * 0.3], [-h + round, r], [h - round, r], [h - round * 0.4, r - round * 0.3], [h, r - round], [h - 0.004, inner + 0.012], [h - 0.012, inner]]
     : [[-h, r - round], [-h + round * 0.6, r], [h - round * 0.6, r], [h, r - round], [h - 0.01, inner]];
   b.lathe(at, profile, tire, segments, side, undefined, false);
-  b.lathe(at, [[-h, 0], [-h, level === 0 ? inner : r - round]], dark, segments, side);
+  // Por dentro va tapada; la de una moto se ve de los dos lados.
+  if (!set.single) b.lathe(at, [[-h, 0], [-h, level === 0 ? inner : r - round]], dark, segments, side);
   // Aro: pestaña brillante, plato hundido y rayos que salen de la tapa del centro.
   const lip = inner * 0.9;
   const deep = h - rim.dish;

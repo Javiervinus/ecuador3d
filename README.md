@@ -129,7 +129,7 @@ config/          región, parámetros de la app, modelos, fichas y lugares model
 pipeline/        generación de los datos del mundo (public/world/)
 src/world/       terreno, edificios, calles, agua, árboles, puentes, íconos, tráfico y peatones
 src/player/      personaje, controlador, cámara y ala delta
-src/vehicles/    carro
+src/vehicles/    carro del jugador y modelos del tráfico
 src/ui/          HUD, buscador, mapa, pausa y fichas
 src/render/      cielo, materiales, calidad adaptativa y precompilación de shaders
 server/          links cortos de mapas y proxy de imagen (desarrollo y Worker)

@@ -143,8 +143,17 @@ interface Vehicle {
   rolled: number;
   steer: number;
   lean: number;
-  /** Rumbo del cuadro anterior, para saber cuánto dobla. */
+  /** Dónde estaba en la calle el cuadro anterior y con qué rumbo (NaN = recién aparece). */
+  pathX: number;
+  pathZ: number;
   heading: number;
+  /**
+   * Lo que le falta para llegar a su lugar tras un quiebre brusco del recorrido (esquinas muy cerradas o de
+   * tramos muy cortos): se reparte en unos cuadros en vez de saltar.
+   */
+  slipX: number;
+  slipZ: number;
+  slipTurn: number;
   /** Metros hasta su próxima parada (buses; Infinity los demás) y segundos que le faltan en ella. */
   stopIn: number;
   dwell: number;
@@ -474,6 +483,8 @@ export class Traffic {
     v.rolled = Math.random() * 10;
     v.steer = 0;
     v.lean = 0;
+    v.pathX = NaN;
+    v.slipX = v.slipZ = v.slipTurn = 0;
     v.heading = Math.atan2(-_p.dz, _p.dx);
     this.nextStop(v);
     v.wear = Math.floor(Math.random() * 60) + Math.random() * cfg.wear;
@@ -881,13 +892,14 @@ export class Traffic {
       const dx = front.x - rear.x;
       const dz = front.z - rear.z;
       const flat = Math.max(Math.hypot(dx, dz), 1e-3);
-      const heading = Math.atan2(-dz, dx);
+      let heading = Math.atan2(-dz, dx);
       const pitch = Math.atan2(yf - yr, flat);
-      const turned = Math.atan2(Math.sin(heading - v.heading), Math.cos(heading - v.heading));
-      v.heading = heading;
+      const [px, pz] = [rear.x + dx * share, rear.z + dz * share];
+      const turned = this.settle(v, px, pz, heading, dt);
+      heading += v.slipTurn;
       const ease = Math.min(1, dt * d.steerRate);
       // Las ruedas de adelante miran por donde va la calle.
-      const aim = Math.atan2(-front.dz, front.dx) - heading;
+      const aim = Math.atan2(-front.dz, front.dx) - v.heading;
       v.steer += (THREE.MathUtils.clamp(Math.atan2(Math.sin(aim), Math.cos(aim)), -d.maxSteer, d.maxSteer) - v.steer) * ease;
       if (this.kinds[v.kind].leans && dt > 0) {
         const lean = THREE.MathUtils.clamp(Math.atan((v.v * turned) / dt / 9.8), -d.maxLean, d.maxLean);
@@ -895,7 +907,7 @@ export class Traffic {
       }
       _e.set(-v.lean, heading, pitch, 'YZX');
       _quat.setFromEuler(_e);
-      _pos.set(rear.x + dx * share, v.y, rear.z + dz * share);
+      _pos.set(px + v.slipX, v.y, pz + v.slipZ);
       _m.compose(_pos, _quat, _one);
       v.x = _pos.x;
       v.z = _pos.z;
@@ -929,6 +941,31 @@ export class Traffic {
         attribute.needsUpdate = true;
       }
     }
+  }
+
+  /** Suaviza los quiebres del recorrido y devuelve cuánto dobló en este cuadro (rad). */
+  private settle(v: Vehicle, x: number, z: number, heading: number, dt: number): number {
+    const { turn, move, seconds } = this.cfg.driving.smooth;
+    const turned = Math.atan2(Math.sin(heading - v.heading), Math.cos(heading - v.heading));
+    const fade = Math.exp(-dt / seconds);
+    v.slipX *= fade;
+    v.slipZ *= fade;
+    v.slipTurn *= fade;
+    const fresh = Number.isNaN(v.pathX);
+    if (!fresh) {
+      const [mx, mz] = [x - v.pathX, z - v.pathZ];
+      const far = Math.hypot(mx, mz);
+      const due = v.v * dt;
+      if (far > due * 1.4 + move) {
+        v.slipX -= mx * (1 - due / far);
+        v.slipZ -= mz * (1 - due / far);
+      }
+      if (Math.abs(turned) > turn) v.slipTurn -= turned;
+    }
+    v.pathX = x;
+    v.pathZ = z;
+    v.heading = heading;
+    return fresh ? 0 : turned;
   }
 
   /** Cuánto se dibuja ahora (para depurar). */

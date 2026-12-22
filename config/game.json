@@ -5564,7 +5564,8 @@
       "signalDistance": 35,
       "steerRate": 7,
       "maxSteer": 0.55,
-      "maxLean": 0.6
+      "maxLean": 0.6,
+      "smooth": { "turn": 0.1, "move": 0.06, "seconds": 0.45 }
     },
     "junction": {
       "minDegree": 3,

@@ -355,7 +355,7 @@ detalle.
 
 ## Tráfico
 
-Carros, taxis amarillos, SUVs, camionetas y buses circulan por la derecha, en su carril, por las
+Carros, taxis amarillos, SUVs, camionetas, furgonetas, camiones, buses, motos y tricimotos circulan por la derecha, en su carril, por las
 calles reales alrededor de la cámara: ~400 m, más en las avenidas y menos en los barrios.
 
 El paso `traffic` arma la red desde OSM: ~78 mil tramos entre cruces, con su sentido, sus
@@ -376,9 +376,18 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
 - **Hora del día**: una curva horaria con picos de mañana (7-8 h) y de tarde (17-19 h), y muy poco
   tráfico de madrugada (`traffic.hourly`).
 - **Rutas**: en cada cruce eligen salida al azar, con preferencia por seguir derecho y por las
-  calles más transitadas; los buses solo van por avenidas.
+  calles más transitadas; los buses solo van por avenidas y paran cada tanto a la derecha
+  (`traffic.busStops`). Al doblar siguen un arco entre los dos carriles, con direccional.
+- **Qué circula en cada barrio**: más tricimotos y camionetas en el sur, más taxis y buses en el
+  centro (`config/vehicles.json` → `zones`). Es un supuesto, no una medida.
 - **Luces**: luz de freno siempre; de noche, faros y luces traseras con halos direccionales.
-- **Modelos**: vehículos procedurales de ~250 triángulos, un solo dibujo por tipo.
+- **Modelos** (`src/vehicles/`, `config/vehicles.json`): sin marcas y hechos por la app al cargar.
+  - La carrocería es un volumen descrito por sus perfiles (trompa, capó, costado, cabina); de ahí
+    salen la malla y sus reflejos (`shell.ts`). Ventanas, faros, parrilla y juntas se dibujan una vez
+    sobre sus cuatro vistas (`skin.ts`), y las tres distancias usan el mismo dibujo.
+  - Tres niveles: ~12 mil triángulos a menos de 34 m, ~2.600 hasta 115 m y ~300 más lejos
+    (`traffic.detail`). Un dibujo por tipo y nivel; el tráfico y los estacionados comparten mallas y
+    material (`fleet.ts`). Las ruedas giran y doblan en el shader.
 
 Configuración en `config/game.json` → `traffic`.
 
