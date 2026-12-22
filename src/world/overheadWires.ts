@@ -712,8 +712,10 @@ export class OverheadWires {
   }
 
   /** Cada cuadro: pone las celdas cercanas (la más próxima primero, una por turno) y suelta las lejanas. */
-  update(x: number, z: number): void {
-    const { cell, radius } = this.cfg;
+  update(x: number, z: number, altitude: number): void {
+    const { cell } = this.cfg;
+    // `radius` es la distancia de verdad: desde lo alto entran menos, y muy arriba ninguna.
+    const radius = Math.sqrt(Math.max(this.cfg.radius ** 2 - Math.max(altitude, 0) ** 2, 0));
     const reach = Math.ceil(radius / cell);
     const [ci, cj] = [Math.floor(x / cell), Math.floor(z / cell)];
     const distance = (i: number, j: number): number =>
@@ -721,7 +723,7 @@ export class OverheadWires {
     let dropped = false;
     for (const [key, entry] of this.loaded) {
       const [i, j] = key.split(',').map(Number);
-      if (distance(i, j) <= radius + cell / 2) continue;
+      if (radius > 0 && distance(i, j) <= radius + cell / 2) continue;
       entry.gone = dropped = true;
       for (const mesh of entry.meshes) {
         mesh.removeFromParent();
@@ -740,7 +742,7 @@ export class OverheadWires {
         [best, nearest] = [key, d];
       }
     }
-    if (!best || this.working >= 2) return;
+    if (!best || radius === 0 || this.working >= 2) return;
     const entry: Cell = { meshes: [], gone: false };
     this.loaded.set(best, entry);
     const [i, j] = best.split(',').map(Number);

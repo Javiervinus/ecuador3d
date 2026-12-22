@@ -527,7 +527,7 @@ async function main(): Promise<void> {
     terrain.update(x, z);
     imagery.update(x, z, 0);
     trees.update(x, z);
-    roads.update(x, z);
+    roads.update(x, z, 0);
     sky.update(x, z);
   };
   const teleport = async (x: number, z: number, label?: string): Promise<void> => {
@@ -1001,6 +1001,14 @@ async function main(): Promise<void> {
     scene.addEventListener('childadded', ({ child }) => void uploads.treeLater(child));
   }
 
+  bootGuard.describe = () => {
+    const { x, y, z } = player.position;
+    const altitude = Math.round(y - heightmap.sample(x, z));
+    const { total, programs } = renderer.info.memory;
+    const verb = driving.active ? 'manejando' : player.mode === 'glide' ? `volando a ${altitude} m` : 'a pie';
+    return { doing: verb, memory: `${Math.round(total / 1e6)} MB o más, ${programs} programas` };
+  };
+
   const limiter = new FrameLimiter(game.render.frameCap);
   /** Avisos por cada frame dibujado (solo los usa el banco de pruebas en desarrollo). */
   const frameHooks = new Set<(frameMs: number) => void>();
@@ -1047,7 +1055,7 @@ async function main(): Promise<void> {
     const cam = camera.position;
     env.update(0, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
-    wires?.update(player.position.x, player.position.z);
+    wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
     monuments.update(0, daytime.hours, camera);
     if (glints) {
       const b = glints.movingBuffers;
@@ -1122,7 +1130,7 @@ async function main(): Promise<void> {
     const cam = camera.position;
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
-    wires?.update(player.position.x, player.position.z);
+    wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
     monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
     if (glints) {
@@ -1154,7 +1162,7 @@ async function main(): Promise<void> {
       facades.update(p.x, p.z);
       terrain.update(p.x, p.z);
       trees.update(p.x, p.z);
-      roads.update(p.x, p.z);
+      roads.update(p.x, p.z, altitude);
       sky.update(p.x, p.z);
       imagery.update(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     }
