@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
+import { allCompiled, drawInBackground } from './shortcuts';
 
 /** Escena mínima con el sol y una superficie que recibe su sombra: sin ella no se dibuja el mapa. */
 interface Stage {
@@ -68,7 +69,7 @@ export function compileUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object
     o.frustumCulled = frustumCulled;
     o.layers.mask = layers;
   }
-  return done;
+  return done.then(allCompiled);
 }
 
 /**
@@ -77,14 +78,22 @@ export function compileUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object
  * materiales propios del objeto; las variantes de sombra (instanciadas, con esqueleto…) se
  * crean recién en el primer frame en que el objeto proyecta sombra y traban la imagen.
  * Aquí se dibujan una vez en el mapa de sombras de un render de 1×1 fuera de pantalla, donde los
- * objetos mismos no se dibujan (sus shaders de fuera de la pantalla no sirven para otra cosa).
+ * objetos mismos no se dibujan (sus shaders de fuera de la pantalla no sirven para otra cosa). La
+ * primera vez solo se piden los programas, todos juntos; la segunda, ya listos, se dibuja.
  */
-export function warmShadowPrograms(
+export async function warmShadowPrograms(
   renderer: THREE.WebGPURenderer,
   camera: THREE.Camera,
   objects: THREE.Object3D[],
   shadowMapSize: number,
-): void {
+): Promise<void> {
+  const draw = (): void => drawShadows(renderer, camera, objects, shadowMapSize);
+  drawInBackground(draw);
+  await allCompiled();
+  draw();
+}
+
+function drawShadows(renderer: THREE.WebGPURenderer, camera: THREE.Camera, objects: THREE.Object3D[], shadowMapSize: number): void {
   const { scene, sun, receiver } = stageOf(renderer);
   sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
 
