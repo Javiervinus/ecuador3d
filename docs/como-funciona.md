@@ -214,6 +214,8 @@ parte:
   contorno y la media cancha. El césped lleva franjas de corte. La superficie sale de la foto
   (`grounds.pitchPhoto`): césped, césped sintético, o piso pintado azul o turquesa; si la foto no lo dice, de
   `surface` de OSM. El paso `pitch_surfaces` la vuelve a decidir sin rehacer las calles.
+- **Pisos de un parque**: `floors` en `pipeline/planting/<parque>.json` (explanadas, paseos y ancho de los
+  senderos) y el paso `park_floors`, después de `roads`, los pone en los chunks como un solo piso de adoquín.
 
 Configuración en `config/game.json` → `roads.parks`, `roads.pitches` y `terrain.ground`.
 

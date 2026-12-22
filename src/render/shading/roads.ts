@@ -238,9 +238,12 @@ export const roadShading = once((roads: RoadShading) => {
         const channel = float(0.0).toVar();
         const most = float(0.0).toVar();
         const inset = hasWalk.mul(CURB_INSET).toVar();
+        // El adoquín va de borde recto; lo demás se deshace un poco contra el suelo.
+        const paving = float(drawOrder.indexOf('paving'));
         const ragged = small.sub(0.5).mul(soft).mul(0.9).toVar();
         Loop({ start: 0, end: 4, name: 'k' }, ({ k }: Node) => {
-          const cov = sub(1.0, smoothstep(aa.negate().sub(soft.mul(0.25)), aa, select(face, float(1.0), t0.element(k).sub(inset).add(ragged)))).mul(sub(1.0, covered)).toVar();
+          const loose = select(float(k).equal(paving), float(0.0), float(1.0));
+          const cov = sub(1.0, smoothstep(aa.negate().sub(soft.mul(0.25).mul(loose)), aa, select(face, float(1.0), t0.element(k).sub(inset).add(ragged.mul(loose))))).mul(sub(1.0, covered)).toVar();
           If(cov.greaterThan(0.0), () => {
             surf.addAssign(cov.mul(gyeRoadSurface(k, along, across, frame, t2.w, aa)));
             markable.addAssign(cov.mul(pick(float(k), drawOrder.map((_, c) => float(roads.surface.uRoadMarkable.value[c])))));
@@ -425,6 +428,11 @@ export const roadShading = once((roads: RoadShading) => {
           If(framed.and(face.not()).and(tile.or(onWalk.not().and(channel.greaterThan(1.5)).and(channel.lessThan(2.5)))), () => {
             skin.at.assign(vec2(along, select(tile, sdMin.sub(curbW).mul(select(across.lessThan(0.0), -1.0, 1.0)), across)));
             skin.axis.assign(vec2(normal.y, normal.x.negate()));
+          });
+          // Un sendero o una explanada, sin carriles ni bordillo: el adoquín va derecho aunque se crucen dos.
+          If(onWalk.not().and(channel.equal(paving)).and(abs(code).lessThan(0.5)).and(hasWalk.lessThan(0.5)), () => {
+            skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
+            skin.axis.assign(vec2(...plazaAxis));
           });
           // Plazas: lejos del bordillo la baldosa sigue la cuadrícula del centro, sin cambiar de ángulo con la calle más cercana.
           If(tile.and(face.not()).and(sdMin.greaterThan(plaza.from)), () => {

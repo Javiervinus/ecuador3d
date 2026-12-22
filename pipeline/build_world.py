@@ -1724,6 +1724,63 @@ def step_pitch_surfaces(ctx: Ctx) -> None:
     log(f"Canchas: {changed} con otra superficie, en {files} chunks")
 
 
+def step_park_floors(ctx: Ctx) -> None:
+    """Pisos de adoquín de un parque (pipeline/planting/<parque>.json → `floors`) en los chunks de calles ya hechos.
+
+    Las explanadas y paseos medidos sobre la foto y los senderos a pie, a su ancho, son un solo piso de borde recto:
+    un sendero de 2 m no cabe en la textura de las calles, y la foto pone tierra entre las baldosas.
+    Se suma a lo que ya haya: para achicar un piso hay que rehacer antes las calles.
+    """
+    fr = ctx.frame
+    margin = ctx.cfg["roads"]["chunkMargin"]
+    for source in sorted((ROOT / "pipeline/planting").glob("*.json")):
+        look = json.loads(source.read_text()).get("floors") if source.name != "species.json" else None
+        if not look:
+            continue
+        zone = shapely.Polygon(look["zone"])
+        own = [shapely.Polygon(ring) for ring in look["areas"]]
+        own += [shapely.LineString(walk["line"]).buffer(walk["width"] / 2, cap_style="flat") for walk in look["walks"]]
+        own = shapely.union_all(own)
+        # Donde no va asfalto, haya o no explanada.
+        plain = shapely.union_all([own, *(shapely.Polygon(ring) for ring in look["noAsphalt"])])
+        material = ctx.cfg["roads"]["materials"].index(look["material"])
+        for path in sorted((ctx.out / "roads").glob("*_*.json")):
+            i, j = map(int, path.stem.split("_"))
+            x0, z0 = fr.xmin + i * fr.chunk, fr.zmin + j * fr.chunk
+            box = shapely.box(x0 - margin, z0 - margin, x0 + fr.chunk + margin, z0 + fr.chunk + margin)
+            if not zone.intersects(box):
+                continue
+            content = json.loads(path.read_text())
+            polygon = lambda ring: shapely.make_valid(shapely.Polygon(np.reshape(ring, (-1, 2))))
+            before = [a for a in content["a"] if a[0] == material and zone.contains(polygon(a[1]).centroid)]
+            shapes = [own, *(shapely.difference(polygon(a[1]), shapely.union_all([polygon(hole) for hole in a[2:]])) for a in before)]
+            asphalt = []
+            for road in content["r"]:
+                line = shapely.LineString(np.reshape(road[8], (-1, 2)))
+                inside = line.intersection(plain)
+                foot = road[0] <= look["footPriority"]
+                if not zone.contains(line.centroid) or not (foot or (road[0] == look["footPriority"] + 1 and inside.length > look["inside"] * line.length)):
+                    continue
+                half = max(look["path"] / 2, road[1])
+                # Un sendero de asfalto sigue siéndolo, menos donde cruza una explanada.
+                if foot and road[4] == 0:
+                    asphalt.append(line.difference(plain).buffer(half, quad_segs=4))
+                    line = inside
+                road[4] = material
+                shapes.append(line.buffer(half, quad_segs=4))
+            pitches = [polygon(f[8]) for f in content.get("f", [])]
+            clip = box.difference(shapely.union_all(pitches).buffer(look["gap"]))
+            content["a"] = [a for a in content["a"] if a not in before]
+            parts = 0
+            for kind, group in ((material, shapes), (0, asphalt)):
+                floor = shapely.union_all(group).intersection(clip).simplify(0.1)
+                rings = [[kind, *polygon_rings(p, 2)] for p in polygon_parts(np.asarray([floor], dtype=object)) if p.area > 1]
+                content["a"] += [ring for ring in rings if ring not in content["a"]]
+                parts += len(rings)
+            write_file(path, json.dumps(content, separators=(",", ":")))
+            log(f"  {path.name}: {parts} pisos")
+
+
 def ground_features(ctx: Ctx) -> tuple[list, list]:
     """Parques (y plazas, jardines, césped) y canchas deportivas de OSM, en el marco local.
 
@@ -7389,6 +7446,7 @@ RUNNERS = {
     "trees": step_trees,
     "park_trees": step_park_trees,
     "pitch_surfaces": step_pitch_surfaces,
+    "park_floors": step_park_floors,
     "ao": step_ao,
     "landmarks": step_landmarks,
     "places": step_places,
