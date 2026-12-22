@@ -216,6 +216,7 @@ parte:
   `surface` de OSM. El paso `pitch_surfaces` la vuelve a decidir sin rehacer las calles.
 - **Pisos de un parque**: `floors` en `pipeline/planting/<parque>.json` (explanadas, paseos y ancho de los
   senderos) y el paso `park_floors`, después de `roads`, los pone en los chunks como un solo piso de adoquín.
+  `floors.lawn` es el césped del resto del parque (clave `g` del chunk), seco donde la foto muestra tierra.
 
 Configuración en `config/game.json` → `roads.parks`, `roads.pitches` y `terrain.ground`.
 
@@ -496,6 +497,7 @@ volúmenes laterales (`solids`), las bocas (`doors`), los paños de la fachada (
 marcos y mástiles (`roof`). Los colores y las secciones comunes están en `config/grounds/stands.json`, y las
 torres de luz van en `floodlights`. La tribuna de los datos se quita con un contorno en `clear` de la zona.
 Hoy lo usa el estadio Christian Benítez.
+Los parqueaderos de una zona van en `bays` (filas de puestos pintados) y `cars` (los autos de esos puestos).
 Los portales y muros rectos van en `blocks`: volúmenes (`boxes`) y letras de bulto (`signs`), con los trazos de
 cada letra en `config/grounds/letters.json`. Con `clad`, un volumen va enchapado con losas de varios tonos; `tiles` son
 cuadros de color pegados a su cara.

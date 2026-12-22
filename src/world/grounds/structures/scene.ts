@@ -79,9 +79,9 @@ export class Structures {
     const open = (own: string, kind: string) => (p: Vec): boolean =>
       [...decks].some(([id, deck]) => id !== own && deck.covers(p[0], p[1], p[2], kit.draw.passage)) ||
       file.openings.some((o) => (!o.only || o.only === own || o.only === kind) && Math.hypot(p[0] - o.at[0], p[2] - o.at[1]) < o.width / 2);
-    const lamp = (name: string, at: Vec, turn = 0, floor?: number): void => {
+    const lamp = (name: string, at: Vec, turn = 0, floor?: number, lit = true): void => {
       const light = placePiece(shapes, walk, name, at, turn, floor);
-      if (light) this.lights.push(light);
+      if (light && lit) this.lights.push(light);
     };
     const rail = (id: string, type: RailName, line: readonly Vec[], foot: (p: Vec) => number): void => {
       for (const run of pieces(line, open(id, type))) layRail(shapes, walk, type, run, { foot, lamp: (name, at) => lamp(name, at, 0, foot(at)) });
@@ -129,9 +129,9 @@ export class Structures {
     for (const site of file.blocks ?? []) buildBlocks(shapes, walk, site, ground);
     for (const tower of file.floodlights ?? []) buildFloodlight(shapes, walk, tower, STANDS.floodlight, ground);
 
-    const stand = (what: string, x: number, z: number, turn: number, lift = 0): void => {
+    const stand = (what: string, x: number, z: number, turn: number, lift = 0, lit = true): void => {
       const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach)) + lift;
-      if (isLamp(what)) lamp(what, [x, y, z], turn);
+      if (isLamp(what)) lamp(what, [x, y, z], turn, undefined, lit);
       else placePiece(shapes, walk, what, [x, y, z], turn);
     };
     for (const run of file.runs) {
@@ -140,7 +140,7 @@ export class Structures {
       for (let k = 0; k < n; k++) {
         const { at, dir } = pointAt(line, (lengthOf(line) * (k + 0.5)) / n);
         const side = run.side ?? 0;
-        stand(run.what, at[0] - dir[1] * side, at[2] + dir[0] * side, Math.atan2(dir[1], dir[0]) + rad(run.turn ?? 0));
+        stand(run.what, at[0] - dir[1] * side, at[2] + dir[0] * side, Math.atan2(dir[1], dir[0]) + rad(run.turn ?? 0), 0, k % (run.lit ?? 1) === 0);
       }
     }
     for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0), s.lift);

@@ -180,8 +180,9 @@ export function buildFan(shapes: Shapes, walk: Walkable, site: FanSite, ground: 
           const y = (shapes.floor = ground(x, z));
           const long = rad((b - a) / n) * r + 0.02;
           shapes.box([x, y - 0.05, z], [0.4, 0.47, long], m, part.look as LookName);
-          const [dx, dz] = [(-Math.sin(m) * long) / 2, (Math.cos(m) * long) / 2];
-          walk.wall([x - dx, z - dz], [x + dx, z + dz], [y, y], 0.42, 0.2);
+          // Se pasa pisándolas; un poco más bajas que la tabla, para que cuesta arriba también se pueda.
+          const [ux, uz, dx, dz] = [Math.cos(m) * 0.2, Math.sin(m) * 0.2, (-Math.sin(m) * long) / 2, (Math.cos(m) * long) / 2];
+          walk.deck([[x - ux - dx, z - uz - dz], [x + ux - dx, z + uz - dz], [x + ux + dx, z + uz + dz], [x - ux + dx, z - uz + dz]], [y + 0.34, y + 0.34, y + 0.34], true);
         }
       }
     }

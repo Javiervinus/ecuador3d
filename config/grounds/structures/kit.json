@@ -293,8 +293,8 @@
     "green": { "light": { "height": 3.25, "power": 0.95, "led": false }, "solid": 0.34 },
     "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 },
     "seminario": { "light": { "height": 3.35, "power": 0.95, "led": false }, "solid": 0.36 },
-    "parkPole": { "light": { "height": 5.5, "power": 1.1, "led": true, "reach": 0.35 }, "solid": 0.2 },
-    "avenue": { "light": { "height": 6.4, "power": 1.6, "led": true, "reach": 2.1 }, "solid": 0.4 }
+    "parkPole": { "light": { "height": 5.5, "power": 1.5, "led": true, "reach": 0.35 }, "solid": 0.2 },
+    "avenue": { "light": { "height": 6.4, "power": 1, "led": true, "reach": 2.1 }, "solid": 0.4 }
   },
   "pieces": {
     "woodBench": "Banca de listones de madera con patas negras (Jardines)",

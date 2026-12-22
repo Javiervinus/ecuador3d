@@ -124,6 +124,8 @@ export interface Run {
   side?: number;
   /** Giro sobre la dirección de la línea (grados). */
   turn?: number;
+  /** En una fila apretada de faroles, uno de cada tantos alumbra el suelo; todos se ven encendidos. */
+  lit?: number;
 }
 
 export interface StructuresFile {
@@ -304,6 +306,8 @@ export interface StandsStyle {
   foot: number;
   wall: number;
   aisle: { every: number; width: number };
+  /** Lo más alto que se sube de un paso (m). */
+  step: number;
   /** Boca: ancho, alto y fondo. */
   door: [number, number, number];
   truss: { every: number; size: number; drop: number; taper: number };
