@@ -2,7 +2,7 @@
 C = {
     'blanco': '#c2c5c6', 'blancofrio': '#b9bdc0', 'losa': '#cdd0d0', 'gris': '#85888a', 'grisoscuro': '#4a4d50', 'techo': '#8c8d8b', 'lama': '#4d3d33', 'zocalo': '#6b6d6e', 'vidriobaranda': '#7fa3a3', 'hierro': '#2a2c2e',
     'crema': '#b3ab95', 'azul': '#1b3f7a', 'barrote': '#b9b2a0', 'sombra': '#1b1c1d', 'azulborde': '#5d7f95',
-    'hormigon': '#868580', 'hormigonclaro': '#95948f', 'hormigonbajo': '#7b7d80', 'bloque': '#8b8478', 'malla': '#a9aca8', 'varilla': '#5a4338', 'grua': '#c3b98f', 'contrapeso': '#6f6e6a',
+    'hormigon': '#868580', 'hormigonclaro': '#95948f', 'hormigonbajo': '#a8b4c6', 'bloque': '#8b8478', 'malla': '#a9aca8', 'varilla': '#5a4338', 'grua': '#c3b98f', 'contrapeso': '#6f6e6a',
 }
 GLASSES['lamas'] = glass('#33291f', 0.33, 0, DARK, 'open')
 GLASSES['franja'] = glass('#35504f', 1.3, 0.16)
@@ -194,7 +194,7 @@ def maxximus():
             'frame': {'ring': ring, 'floors': 43, 'height': 155.0, 'slab': 0.32, 'overhang': 1.2,
                       'waves': [{'edge': 0, 'sag': 5.2, 'swing': 2.4, 'period': 26, 'phase': 4}, {'edge': 1, 'sag': 0.5, 'swing': 0.7, 'period': 17, 'phase': 0}, {'edge': 3, 'sag': 0.5, 'swing': 0.7, 'period': 21, 'phase': 8}],
                       'columns': {'along': [0.045, 0.33, 0.67, 0.955], 'deep': [0.17, 0.37, 0.56, 0.75, 0.94], 'size': [1.15, 1.7], 'color': 'hormigonclaro'},
-                      'core': {'ring': core.rect(0, core.length, 0, 11), 'over': 2.5, 'color': 'hormigonbajo'},
+                      'core': {'ring': core.rect(0, core.length, 0, 11), 'over': 2.5, 'color': 'hormigon'},
                       'infill': {'floors': 14, 'share': 0.25, 'color': 'bloque'},
                       'color': 'hormigonclaro', 'soffit': 'hormigonbajo',
                       'nets': {'floors': 3, 'out': 1.6, 'over': 2.2, 'color': 'malla'}, 'rebar': {'h': 2.2, 'spacing': 1.6, 'color': 'varilla'}},

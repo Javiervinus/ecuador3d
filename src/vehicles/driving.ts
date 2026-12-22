@@ -8,6 +8,7 @@ import { nightLight } from '../render/nightLight';
 import { roofTop } from '../world/buildings';
 import { SURFACE } from '../world/roads';
 import { Car, type DriveInput, PARKED } from './car';
+import type { Surroundings } from './solids';
 
 /** Superficies que no son calzada (el carro prefiere aparecer fuera de ellas). */
 const OFF_ROAD = new Set<string>(Object.values(SURFACE));
@@ -22,6 +23,17 @@ export interface CarView {
   cabin: THREE.Quaternion;
 }
 
+/** Lo que el carro pide de la ciudad para chocar y para salir de donde se trabó. */
+export interface DrivingCity {
+  /** El mundo sin lo que `around` trae con su forma exacta. */
+  world: WorldQuery;
+  around: Surroundings;
+  /** Lugares de la calzada a menos de `reach` m, del más cercano al más lejano. */
+  street(x: number, z: number, reach: number): Iterable<{ x: number; z: number; heading: number }>;
+  /** El carro trabado acaba de volver a la calle. */
+  rescued(): void;
+}
+
 /**
  * Tu carro: se crea la primera vez que lo pides, aparece a tu lado si está lejos, y te
  * subes o bajas con la misma tecla. Mientras manejas, el personaje va sentado adentro
@@ -33,6 +45,9 @@ export class Driving {
   /** El carro ya fue colocado en el mundo alguna vez. */
   private placed = false;
   private avatar: Avatar | null = null;
+  /** Dónde estaba al empezar a contar si se trabó (x, z), y cuántos segundos lleva empujando ahí. */
+  private readonly anchor = new THREE.Vector2(Infinity, Infinity);
+  private trapped = 0;
   private readonly input: DriveInput = { throttle: 0, brake: 0, steer: 0, handbrake: false };
   private readonly seatWorld = new THREE.Vector3();
   private readonly eyeWorld = new THREE.Vector3();
@@ -48,8 +63,9 @@ export class Driving {
     private readonly cfg: VehicleConfig,
     private readonly world: WorldQuery,
     private readonly scene: THREE.Scene,
+    private readonly city: DrivingCity,
   ) {
-    // Lugares a probar alrededor (derecha, izquierda, adelante, atrás y diagonales) a 1, 2 y 3 veces la distancia.
+    // Lugares a probar alrededor (derecha, izquierda, adelante, atrás y diagonales) de 1 a 5 veces la distancia.
     const dirs: [number, number][] = [
       [1, 0],
       [-1, 0],
@@ -60,7 +76,7 @@ export class Driving {
       [1, 1],
       [-1, 1],
     ];
-    this.offsets = [1, 2, 3].flatMap((k) =>
+    this.offsets = [1, 2, 3, 4, 5].flatMap((k) =>
       dirs.map(([x, z]) => {
         const len = Math.hypot(x, z);
         return [(x / len) * cfg.summonDistance * k, (z / len) * cfg.summonDistance * k] as [number, number];
@@ -70,7 +86,7 @@ export class Driving {
 
   private ensureCar(): Car {
     if (!this.car) {
-      this.car = new Car(this.cfg, this.world);
+      this.car = new Car(this.cfg, this.city.world, this.city.around);
       // Oculto hasta que se coloque por primera vez.
       this.car.model.group.visible = false;
       this.scene.add(this.car.model.group);
@@ -223,7 +239,32 @@ export class Driving {
     if (controls.consume('speedUp')) car.shiftBoost(1);
     if (controls.consume('speedDown')) car.shiftBoost(-1);
     car.update(dt, i);
+    this.rescue(car, dt);
     this.syncPlayer(player);
+  }
+
+  /** Lleva un rato acelerando sin moverse: vuelve solo a la calle más cercana. */
+  private rescue(car: Car, dt: number): void {
+    const { seconds, meters, reach, touched, still } = this.cfg.crash.rescue;
+    const { throttle, brake, handbrake } = this.input;
+    const { x, y, z } = car.position;
+    if (!car.buried && Math.hypot(x - this.anchor.x, z - this.anchor.y) > meters) {
+      this.anchor.set(x, z);
+      this.trapped = 0;
+      return;
+    }
+    if (!car.buried && (handbrake || Math.max(throttle, brake) < 0.3)) return;
+    // Avanzar despacio en una fila no es estar trabado: tiene que haber tocado algo, o no moverse nada.
+    if (!car.buried && car.sinceHit > touched && car.speed > still) return;
+    this.trapped += dt;
+    if (this.trapped < seconds) return;
+    this.trapped = 0;
+    for (const spot of this.city.street(x, z, reach)) {
+      if (!car.fits(spot.x, spot.z, spot.heading, y)) continue;
+      car.place(spot.x, spot.z, spot.heading, y);
+      this.city.rescued();
+      return;
+    }
   }
 
   /**

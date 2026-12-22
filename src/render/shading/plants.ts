@@ -5,7 +5,7 @@ import { instanceOrigin, instanceVector } from '../instancing';
 import { type Surface, SurfaceMaterial } from '../surfaceMaterial';
 import { type Node, sharedTexture, tsl } from '../tsl';
 
-const { Fn, abs, attribute, clamp, cross, dFdx, dFdy, diffuseColor, distance, dot, float, fwidth, hash, length, max, mix, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, pow, select, sin, smoothstep, transformNormalToView, uv, varying, vec2, vec3 } =
+const { Fn, abs, attribute, clamp, cross, dFdx, dFdy, diffuseColor, distance, dot, float, fwidth, hash, length, max, mix, modelWorldMatrix, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, pow, select, sin, smoothstep, transformNormalToView, uv, varying, vec2, vec3 } =
   tsl;
 
 /** Lo que cambia por cuadro, común a todas las plantas. */
@@ -56,8 +56,11 @@ export class PlantMaterial extends SurfaceMaterial {
     const { view, wind } = cfg;
     const far = mode === 'far';
     this.positionNode = Fn(() => {
-      const center = positionGeometry.toVar();
-      const reach = aOffset.xyz.mul(REACH).toVar();
+      // Lo lejano viene en partes de su cuadro (ver `FarArrays`).
+      const origin = far ? modelWorldMatrix.element(3).xyz.toVar() : null;
+      const span = far ? modelWorldMatrix.element(0).x.toVar() : null;
+      const center = (far ? positionGeometry.mul(span).add(origin) : positionGeometry).toVar();
+      const reach = (far ? aOffset.xyz.mul(abs(aOffset.xyz)) : aOffset.xyz).mul(REACH).toVar();
       if (!far) {
         const shift = vec3(clusterRandom(1), clusterRandom(2), clusterRandom(3)).sub(0.5).mul(aPlant.w.mul(2)).mul(clustered);
         center.assign(instanceOrigin.add(instanceVector(center.add(shift).add(vec3(0, aOffset.w.mul(aPlant.x), 0)))));
@@ -86,7 +89,7 @@ export class PlantMaterial extends SurfaceMaterial {
         const push = vec3(sin(beat.add(phase)), sin(beat.mul(1.7).add(phase.mul(1.9))).mul(0.4), sin(beat.mul(1.27).add(phase.mul(1.4))).mul(0.7));
         at.addAssign(push.mul(aLeaf.y.mul(aLeaf.y).mul(wind.sway)));
       }
-      return at;
+      return far ? at.sub(origin).div(span) : at;
     })();
     this.maskShadowNode = this.sample.a.greaterThan(cfg.sheet.cut).or(this.leafy.not());
   }

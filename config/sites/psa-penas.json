@@ -51,6 +51,8 @@
   "balcon": "#bcb6a5",
   "casa": "#b6ac8e",
   "casagris": "#7f8579",
+  "pilsener": "#54585a",
+  "casajunta": "#5d6163",
   "naranja": "#b07c48",
   "casablanca": "#b7b2a4",
   "casaocre": "#a98a57",
@@ -359,7 +361,7 @@
     {
      "ring": [[ -193.677, 788.782 ], [ -188.318, 779.277 ], [ -198.823, 773.354 ], [ -204.182, 782.859 ]],
      "y": [0, 3.65],
-     "color": "casagris",
+     "color": "pilsener",
      "faces": [
       {
        "edges": [0],
@@ -378,16 +380,21 @@
         "belts": [
          {
           "y": -0.6,
-          "h": 1.3,
-          "out": 0.05,
-          "color": "#6b7a6c"
+          "h": 0.75,
+          "out": 0.07,
+          "color": "#4d534e"
+         },
+         {
+          "y": 0.19,
+          "h": 0.36,
+          "out": 0.035,
+          "color": "casajunta",
+          "every": [0.43, 8]
          }
         ]
        }
       }
      ],
-     "pattern": "slabs",
-     "scale": [0.6, 6],
      "ghost": true
     },
     {

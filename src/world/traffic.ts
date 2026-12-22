@@ -7,6 +7,7 @@ import { nightLight } from '../render/nightLight';
 import { type DetailRange, detailAt, Fleet, prepareVehicles, SIGNAL } from '../vehicles/fleet';
 import { fleetClock } from '../vehicles/fleetMaterial';
 import { type VehicleType, vehicleType } from '../vehicles/models';
+import { newSolid, type Pushable, type Solid, type Solids, type SolidSource, touch, type Touch } from '../vehicles/solids';
 import { ZoneMix } from '../vehicles/zones';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
@@ -33,6 +34,8 @@ const KMH = 1 / 3.6;
 /** Cada cuánto se mira si un tramo pasa por donde no hay calle, y desde cuántos metros se cierra. */
 const CLOSED_STEP = 3;
 const CLOSED_LENGTH = 8;
+/** Cada cuántos metros de carril se busca dónde devolver al carro trabado. */
+const LANE_STEP = 4;
 
 /** Los tipos que circulan (los de peso 0 solo aparecen estacionados). */
 const running = (cfg: TrafficConfig): VehicleKind[] => cfg.kinds.filter((k) => k.share > 0);
@@ -50,6 +53,8 @@ export interface TrafficGround {
   heightmap: Heightmap;
   /** Tablero más alto en (x, z) por debajo de maxY (-Infinity si no hay). */
   deckAt: (x: number, z: number, maxY: number) => number;
+  /** ¿Hay un muro, un poste o un auto estacionado en (x, z) para algo a la altura y? */
+  walled?: (x: number, z: number, y: number) => boolean;
 }
 
 /** Algo en la calle ante lo que el tráfico frena: el jugador a pie o su carro. */
@@ -57,6 +62,8 @@ export interface TrafficObstacle {
   x: number;
   z: number;
   radius: number;
+  /** La forma exacta de un carro: nadie se le mete. */
+  shape?: Solid;
 }
 
 /**
@@ -175,6 +182,21 @@ interface Vehicle {
   slipX: number;
   slipZ: number;
   slipTurn: number;
+  /**
+   * Empujado por un choque: cuánto quedó corrido de su carril (m y rad), a qué velocidad se sigue corriendo,
+   * segundos que le faltan para reaccionar y metros libres adelante.
+   */
+  shoveX: number;
+  shoveZ: number;
+  shoveTurn: number;
+  kickX: number;
+  kickZ: number;
+  kickTurn: number;
+  stun: number;
+  room: number;
+  /** El carro del jugador le cierra el paso. */
+  held: boolean;
+  body: Pushable;
   /** Metros hasta su próxima parada (buses; Infinity los demás) y segundos que le faltan en ella. */
   stopIn: number;
   dwell: number;
@@ -362,6 +384,36 @@ export class Traffic {
     return this.net;
   }
 
+  /** Los postes de sus semáforos son sólidos para el carro (ver vehicles/solids.ts). */
+  get posts(): SolidSource {
+    return this.signals;
+  }
+
+  /** Puntos de los carriles a menos de `reach` m, del más cercano al más lejano, con el rumbo de su marcha (0 = −z). */
+  lanesNear(x: number, z: number, reach: number): { x: number; z: number; heading: number }[] {
+    const { net } = this;
+    const edges: number[] = [];
+    const found: { x: number; z: number; heading: number; d: number }[] = [];
+    net.near(x, z, reach, edges, new Set());
+    for (const e of edges) {
+      for (const back of [0, 1]) {
+        for (let lane = 0; lane < net.lanes(e, back); lane++) {
+          for (let s = 1; s < net.length[e]; s += LANE_STEP) {
+            this.pointAt(e, back, lane, s, _p);
+            const d = Math.hypot(_p.x - x, _p.z - z);
+            if (d < reach) found.push({ x: _p.x, z: _p.z, heading: Math.atan2(-_p.dx, -_p.dz), d });
+          }
+        }
+      }
+    }
+    return found.sort((a, b) => a.d - b.d);
+  }
+
+  /** ¿Hay un vehículo a menos de `reach` m? */
+  busy(x: number, z: number, reach: number): boolean {
+    return this.vehicles.some((v) => Math.hypot(v.x - x, v.z - z) < reach + this.types[v.kind].length / 2);
+  }
+
   /** Vehículos circulando ahora. */
   get count(): number {
     return this.vehicles.length;
@@ -418,7 +470,7 @@ export class Traffic {
     // Aparecer a los que faltan (todos de una vez al llegar a un lugar nuevo).
     const target = Math.min(cfg.maxVehicles, Math.round(this.expected * hourlyShare(cfg.hourly, hours)));
     const tries = this.filled ? cfg.spawnPerFrame : target;
-    for (let t = 0; t < tries && this.vehicles.length < target; t++) this.spawn(camera, !this.filled);
+    for (let t = 0; t < tries && this.vehicles.length < target; t++) this.spawn(camera, !this.filled, obstacles);
     this.filled = true;
 
     this.clock += dt;
@@ -524,7 +576,7 @@ export class Traffic {
   }
 
   /** Un vehículo nuevo en una calle cercana al azar (fuera de la vista si está cerca). */
-  private spawn(camera: THREE.Camera, anywhere: boolean): void {
+  private spawn(camera: THREE.Camera, anywhere: boolean, obstacles: readonly TrafficObstacle[]): void {
     const n = this.candidates.length;
     if (!n) return;
     const net = this.net;
@@ -562,11 +614,13 @@ export class Traffic {
     this.pointAt(e, back, lane, s, _p);
     // Solo la parte del tramo dentro del radio (la que contó gather).
     if (Math.hypot(_p.x - this.center.x, _p.z - this.center.y) > cfg.radius) return;
+    // Nunca encima del jugador ni de su carro.
+    if (obstacles.some((o) => Math.hypot(_p.x - o.x, _p.z - o.z) < length / 2 + o.radius + cfg.minSpacing)) return;
     if (!anywhere) {
       _v.set(_p.x, this.ground.heightmap.sample(_p.x, _p.z), _p.z);
       if (_v.distanceTo(camera.position) < cfg.popDistance && this.frustum.containsPoint(_v)) return;
     }
-    const v = this.pool[kind].pop() ?? ({ color: new THREE.Color() } as Vehicle);
+    const v = this.pool[kind].pop() ?? this.blank();
     v.kind = kind;
     const colors = this.kinds[kind].paint;
     v.color.set(colors[Math.floor(Math.random() * colors.length)]);
@@ -590,6 +644,9 @@ export class Traffic {
     v.lean = 0;
     v.pathX = NaN;
     v.slipX = v.slipZ = v.slipTurn = 0;
+    v.shoveX = v.shoveZ = v.shoveTurn = v.kickX = v.kickZ = v.kickTurn = v.stun = 0;
+    v.room = Infinity;
+    v.held = false;
     v.heading = Math.atan2(-_p.dz, _p.dx);
     this.nextStop(v);
     v.wear = Math.floor(Math.random() * 60) + Math.random() * cfg.wear;
@@ -604,6 +661,125 @@ export class Traffic {
     v.dirZ = _p.dz;
     v.next = this.choose(v);
     this.vehicles.push(v);
+  }
+
+  private blank(): Vehicle {
+    const v = { color: new THREE.Color() } as Vehicle;
+    v.body = { push: (ix, iz, x, z, moveX, moveZ) => this.bump(v, ix, iz, x, z, moveX, moveZ) };
+    return v;
+  }
+
+  private massOf(v: Vehicle): number {
+    const { length, width, height } = this.types[v.kind];
+    return length * width * height * this.cfg.crash.density;
+  }
+
+  /** Los vehículos cercanos como cajas que se pueden empujar (ver vehicles/solids.ts). */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    for (const v of this.vehicles) {
+      const { length, width, height } = this.types[v.kind];
+      const r = reach + length / 2;
+      if (Math.abs(v.x - x) > r || Math.abs(v.z - z) > r) continue;
+      const s = out.box(v.x, v.z, v.dirX, v.dirZ, length / 2, width / 2, v.y, v.y + height);
+      s.vx = v.dirX * v.v + v.kickX;
+      s.vz = v.dirZ * v.v + v.kickZ;
+      s.mass = this.massOf(v);
+      s.owner = v.body;
+    }
+  }
+
+  /** Lo chocaron: a lo largo de la calle cambia de velocidad; de costado se corre un poco y se queda frenado un rato. */
+  private bump(v: Vehicle, ix: number, iz: number, x: number, z: number, moveX: number, moveZ: number): boolean {
+    const { most, spin, seconds } = this.cfg.crash;
+    const m = this.massOf(v);
+    const { length } = this.types[v.kind];
+    const along = (ix * v.dirX + iz * v.dirZ) / m;
+    v.v = THREE.MathUtils.clamp(v.v + along, 0, Math.max(v.v, most));
+    v.kickX = THREE.MathUtils.clamp(v.kickX + ix / m - v.dirX * along, -most, most);
+    v.kickZ = THREE.MathUtils.clamp(v.kickZ + iz / m - v.dirZ * along, -most, most);
+    const lever = (z - v.z) * ix - (x - v.x) * iz;
+    v.kickTurn = THREE.MathUtils.clamp(v.kickTurn + (lever * 12) / (m * length * length), -spin, spin);
+    v.stun = seconds;
+    // Lo que se corre para dejar de tocarse: adelante, por su carril y sin encimarse al que sigue.
+    const ahead = THREE.MathUtils.clamp(moveX * v.dirX + moveZ * v.dirZ, 0, Math.max(0, v.room - 0.3));
+    v.s += ahead;
+    v.room -= ahead;
+    const back = moveX * v.dirX + moveZ * v.dirZ;
+    // Marcha atrás no va.
+    return this.shove(v, moveX - v.dirX * back, moveZ - v.dirZ * back, 0) && Math.abs(back - ahead) < Math.hypot(moveX, moveZ) * 0.5;
+  }
+
+  /** Lo corre de costado, sin pasar de `reach` m ni meterlo en una pared; falso si no se pudo. */
+  private shove(v: Vehicle, dx: number, dz: number, turn: number): boolean {
+    const { reach, maxTurn } = this.cfg.crash;
+    const nx = v.shoveX + dx;
+    const nz = v.shoveZ + dz;
+    const nt = THREE.MathUtils.clamp(v.shoveTurn + turn, -maxTurn, maxTurn);
+    const far = Math.hypot(nx, nz);
+    if (far > reach && far > Math.hypot(v.shoveX, v.shoveZ)) return false;
+    const { walled } = this.ground;
+    if (walled) {
+      const { length, width } = this.types[v.kind];
+      const [c, s] = [Math.cos(nt - v.shoveTurn), Math.sin(nt - v.shoveTurn)];
+      const [ux, uz] = [v.dirX * c + v.dirZ * s, v.dirZ * c - v.dirX * s];
+      for (const l of [-0.5, 0, 0.5]) {
+        for (const w of SIDES) {
+          const x = v.x + dx + ux * l * length - uz * w * width * 0.5;
+          const z = v.z + dz + uz * l * length + ux * w * width * 0.5;
+          if (walled(x, z, v.y + 0.5)) return false;
+        }
+      }
+    }
+    v.x += dx;
+    v.z += dz;
+    v.shoveX = nx;
+    v.shoveZ = nz;
+    v.shoveTurn = nt;
+    return true;
+  }
+
+  /** Corrido como está, ¿su frente va a dar contra una pared? */
+  private pinched(v: Vehicle): boolean {
+    const { length, width } = this.types[v.kind];
+    const at = length / 2 + 1.5;
+    return SIDES.some((w) => this.ground.walled?.(v.x + v.dirX * at - v.dirZ * w * width * 0.6, v.z + v.dirZ * at + v.dirX * w * width * 0.6, v.y + 0.5) ?? false);
+  }
+
+  /** Cada cuadro de uno chocado: se sigue corriendo hasta frenar y, ya andando, vuelve a su carril. */
+  private recover(v: Vehicle, dt: number): void {
+    const { friction, back, hurry } = this.cfg.crash;
+    if (v.kickX || v.kickZ || v.kickTurn) {
+      const speed = Math.max(Math.hypot(v.kickX, v.kickZ), Math.abs(v.kickTurn));
+      const keep = speed > 0.05 && this.shove(v, v.kickX * dt, v.kickZ * dt, v.kickTurn * dt) ? Math.max(0, 1 - (friction * dt) / speed) : 0;
+      v.kickX *= keep;
+      v.kickZ *= keep;
+      v.kickTurn *= keep;
+    }
+    if (v.stun > 0) v.stun -= dt;
+    else if (!v.held && (v.shoveX || v.shoveZ || v.shoveTurn)) {
+      // Si por su costado viene una pared, vuelve al carril enseguida.
+      const keep = Math.exp(-dt * (v.v / back + (v.v > 0 && this.pinched(v) ? hurry : 0)));
+      v.shoveX *= keep;
+      v.shoveZ *= keep;
+      v.shoveTurn *= keep;
+      if (Math.abs(v.shoveX) + Math.abs(v.shoveZ) + Math.abs(v.shoveTurn) < 1e-3) v.shoveX = v.shoveZ = v.shoveTurn = 0;
+    }
+  }
+
+  /** ¿Avanzar un poco más lo metería en `shape` (el carro del jugador)? */
+  private against(v: Vehicle, shape: Solid): boolean {
+    const { length, width, height } = this.types[v.kind];
+    const reach = length / 2 + shape.halfLength + 1;
+    if (Math.abs(shape.x - v.x) > reach || Math.abs(shape.z - v.z) > reach || shape.low > v.y + height || shape.high < v.y) return false;
+    const { ahead } = this.cfg.crash;
+    _box.x = v.x + v.dirX * (ahead / 2);
+    _box.z = v.z + v.dirZ * (ahead / 2);
+    _box.dirX = v.dirX;
+    _box.dirZ = v.dirZ;
+    _box.halfLength = (length + ahead) / 2;
+    _box.halfWidth = width / 2;
+    // Solo si está adelante: rozándolo de costado o ya pasado, puede irse.
+    return (shape.x - v.x) * v.dirX + (shape.z - v.z) * v.dirZ > -length / 4 && touch(_box, shape, 0, _touch) && _touch.nx * v.dirX + _touch.nz * v.dirZ < 0.3;
   }
 
   /** Tipo de vehículo al azar según `share`, entre los que pueden ir por esa clase de calle. */
@@ -734,6 +910,9 @@ export class Traffic {
       }
     }
 
+    v.room = this.gap;
+    if (v.stun > 0) this.consider(0.05, 0);
+
     // Cruce: al acercarse pide paso (ver enter); sin él, se detiene antes. (Sin salida: sigue
     // hasta el final y se retira.)
     const node = net.endNode(v.edge, v.back);
@@ -772,7 +951,9 @@ export class Traffic {
 
     // El jugador (o su carro) en el carril, adelante.
     this.pointAt(v.edge, v.back, v.lane, v.s, _p);
+    let held = false;
     for (const o of obstacles) {
+      if (o.shape && this.against(v, o.shape)) held = true;
       const rx = o.x - _p.x;
       const rz = o.z - _p.z;
       const along = rx * _p.dx + rz * _p.dz;
@@ -794,6 +975,8 @@ export class Traffic {
     // Pisa los pedales de a poco, salvo en una emergencia.
     v.push = accel < -d.decel ? accel : v.push + THREE.MathUtils.clamp(accel - v.push, -d.jerk * dt, d.jerk * dt);
     v.v = Math.max(0, v.v + v.push * dt);
+    v.held = held;
+    if (held) v.v = 0;
     if (v.v === 0) v.push = Math.max(v.push, 0);
     const braking = v.push < -d.brakeLights || v.v < d.stopped ? 1 : 0;
     v.brake += (braking - v.brake) * Math.min(1, dt * d.brakeFade);
@@ -1071,6 +1254,7 @@ export class Traffic {
     const zoom = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((cfg.detail.fov * Math.PI) / 360);
     let h = 0;
     for (const v of this.vehicles) {
+      this.recover(v, dt);
       const type = this.types[v.kind];
       const axles = type.wheels;
       const [frontAxle, rearAxle] = [axles[0].x, axles[axles.length - 1].x];
@@ -1089,7 +1273,7 @@ export class Traffic {
       const pitch = Math.atan2(yf - yr, flat);
       const [px, pz] = [rear.x + dx * share, rear.z + dz * share];
       const turned = this.settle(v, px, pz, heading, dt);
-      heading += v.slipTurn;
+      heading += v.slipTurn + v.shoveTurn;
       const ease = Math.min(1, dt * d.steerRate);
       // Las ruedas de adelante miran por donde va la calle.
       const aim = Math.atan2(-front.dz, front.dx) - v.heading;
@@ -1100,12 +1284,12 @@ export class Traffic {
       }
       _e.set(-v.lean, heading, pitch, 'YZX');
       _quat.setFromEuler(_e);
-      _pos.set(px + v.slipX, v.y, pz + v.slipZ);
+      _pos.set(px + v.slipX + v.shoveX, v.y, pz + v.slipZ + v.shoveZ);
       _m.compose(_pos, _quat, _one);
       v.x = _pos.x;
       v.z = _pos.z;
-      v.dirX = dx / flat;
-      v.dirZ = dz / flat;
+      v.dirX = Math.cos(heading);
+      v.dirZ = -Math.sin(heading);
       const distance = _pos.distanceTo(camera.position);
       _sphere.center.copy(_pos);
       _sphere.radius = type.length / 2 + type.height;
@@ -1185,6 +1369,8 @@ export class Traffic {
 
 const SIDES = [-1, 1] as const;
 const byProgress = (a: Vehicle, b: Vehicle): number => a.s - b.s;
+const _box = newSolid();
+const _touch: Touch = { x: 0, z: 0, nx: 0, nz: 0, depth: 0 };
 const _section = new Float32Array(6);
 const _p: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, lane: 3, bridge: false };
 const _q: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, lane: 3, bridge: false };

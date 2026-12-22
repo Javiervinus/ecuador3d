@@ -114,18 +114,25 @@ function layoutOf(geometry: THREE.BufferGeometry): string {
     .join(';');
 }
 
-function joinArrays(arrays: Values[]): Values {
+/** Cuántos números se juntan en cada paso. */
+const STEP = 300_000;
+
+function* joinArrays(arrays: Values[]): Generator<void, Values> {
   const joined = new (arrays[0].constructor as Float32ArrayConstructor)(arrays.reduce((n, a) => n + a.length, 0));
   let at = 0;
+  let pause = STEP;
   for (const a of arrays) {
     joined.set(a, at);
     at += a.length;
+    if (at < pause) continue;
+    pause = at + STEP;
+    yield;
   }
   return joined;
 }
 
 /** Las geometrías una tras otra, con los atributos intercalados tal como estaban. */
-function join(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
+function* join(geometries: THREE.BufferGeometry[]): Generator<void, THREE.BufferGeometry> {
   const joined = new THREE.BufferGeometry();
   const buffers = new Map<THREE.InterleavedBuffer, THREE.InterleavedBuffer>();
   for (const [name, first] of Object.entries(geometries[0].attributes)) {
@@ -134,12 +141,12 @@ function join(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
     if (first instanceof THREE.InterleavedBufferAttribute) {
       let buffer = buffers.get(first.data);
       if (!buffer) {
-        buffer = new THREE.InterleavedBuffer(joinArrays(all.map((a) => a.array as Values)), first.data.stride);
+        buffer = new THREE.InterleavedBuffer(yield* joinArrays(all.map((a) => a.array as Values)), first.data.stride);
         buffers.set(first.data, buffer);
       }
       attribute = new THREE.InterleavedBufferAttribute(buffer, first.itemSize, first.offset, first.normalized);
     } else {
-      attribute = new THREE.BufferAttribute(joinArrays(all.map((a) => a.array as Values)), first.itemSize, first.normalized);
+      attribute = new THREE.BufferAttribute(yield* joinArrays(all.map((a) => a.array as Values)), first.itemSize, first.normalized);
       attribute.gpuType = (first as THREE.BufferAttribute).gpuType;
     }
     joined.setAttribute(name, attribute);
@@ -149,13 +156,19 @@ function join(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
   let at = 0;
   let base = 0;
+  let pause = STEP;
   for (const g of geometries) {
+    if (at > pause) {
+      pause = at + STEP;
+      yield;
+    }
     const source = g.index!.array;
     for (let k = 0; k < source.length; k++) index[at + k] = source[k] + base;
     at += source.length;
     base += g.getAttribute('position').count;
   }
   joined.setIndex(new THREE.BufferAttribute(index, 1));
+  yield;
   joined.computeBoundingBox();
   joined.computeBoundingSphere();
   sendOnce(joined);
@@ -179,6 +192,11 @@ function joinable(o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THRE
  * con la escena ya armada: desde aquí solo cuenta el `visible` de las mallas originales.
  */
 export function batchStill(root: THREE.Object3D): void {
+  for (const _ of batchSteps(root));
+}
+
+/** Lo mismo, de a pasos cortos. */
+export function* batchSteps(root: THREE.Object3D): Generator<void> {
   const groups = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]>();
   root.traverse((o) => {
     if (o === root || !joinable(o)) return;
@@ -207,7 +225,7 @@ export function batchStill(root: THREE.Object3D): void {
       start += count;
       return piece;
     });
-    const batch = new StillBatch(join(meshes.map((m) => m.geometry)), first.material, pieces);
+    const batch = new StillBatch(yield* join(meshes.map((m) => m.geometry)), first.material, pieces);
     batch.name = `${root.name || 'still'}-batch`;
     batch.castShadow = first.castShadow;
     batch.receiveShadow = first.receiveShadow;
@@ -222,5 +240,6 @@ export function batchStill(root: THREE.Object3D): void {
       mesh.geometry = NOTHING;
     }
     root.add(batch);
+    yield;
   }
 }

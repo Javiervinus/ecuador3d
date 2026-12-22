@@ -48,6 +48,7 @@ import { SearchBox } from './ui/searchBox';
 import { type TouchContext, TouchControls } from './ui/touch';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
+import { Surroundings } from './vehicles/solids';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
@@ -270,6 +271,7 @@ async function main(): Promise<void> {
       exclude: monuments.exclusions,
       excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
       seats: grounds.seats,
+      quiet: grounds.quiet,
       portales: {
         polygon: game.buildings.facade.portales.polygon.map(([lat, lon]) => geo.toLocal(lat, lon)),
         minHeight: game.buildings.facade.portales.minHeight,
@@ -352,7 +354,7 @@ async function main(): Promise<void> {
           curb: curbSide,
           streets: () => traffic?.net ?? null,
           ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
-          bare: (x, z) => grounds.wireless(x, z),
+          bare: (x, z) => grounds.wireless(x, z) || game.overheadWires.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
         })
       : null;
   if (wires) scene.add(wires.group);
@@ -418,6 +420,15 @@ async function main(): Promise<void> {
 
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
+  /** Barandas, muros, monumentos y troncos de la ribera. */
+  const wallTop = (x: number, z: number, y: number): number =>
+    Math.max(
+      bridges ? bridges.wallTop(x, z, y) : -Infinity,
+      monuments.wallTop(x, z, y),
+      plants.wallTop(x, z, y),
+      // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso.
+      grounds.taken(x, z) ? heightmap.ground(x, z) : -Infinity,
+    );
   const world: WorldQuery = {
     terrainAt: (x, z) => heightmap.ground(x, z),
     curbAt: (x, z) => heightmap.rise(x, z),
@@ -425,22 +436,27 @@ async function main(): Promise<void> {
     ceilingAt: (x, z, y) => buildings.index.ceilingAt(x, z, y),
     surfaceAt: (x, z) => roads.surfaceAt(x, z),
     deckAt: (x, z, maxY, hit) => monuments.deckAt(x, z, maxY, bridges ? bridges.deckAt(x, z, maxY, hit) : -Infinity, hit),
-    wallTop: (x, z, y) =>
-      Math.max(
-        bridges ? bridges.wallTop(x, z, y) : -Infinity,
-        monuments.wallTop(x, z, y),
-        parkedCars ? parkedCars.topAt(x, z) : -Infinity,
-        plants.wallTop(x, z, y),
-        // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso.
-        grounds.taken(x, z) ? heightmap.ground(x, z) : -Infinity,
-      ),
+    wallTop: (x, z, y) => Math.max(wallTop(x, z, y), parkedCars ? parkedCars.topAt(x, z) : -Infinity),
     waterLevel: manifest.waterLevel,
     clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin),
   };
   const player = new PlayerController(world, game.player, game.glider, firstCharacter);
   const controls = new Controls(new Input(container), game.controls);
   const touch = new TouchControls(game.touch, controls, container, element('touch'));
-  const driving = new Driving(game.vehicles.car, world, scene);
+  const driving = new Driving(game.vehicles.car, world, scene, {
+    // Los estacionados van con su forma exacta: no se preguntan otra vez punto por punto.
+    world: { ...world, wallTop },
+    around: new Surroundings(
+      game.vehicles.car.crash.solids,
+      () => [trees, lamps, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
+      () => [traffic],
+    ),
+    street: (x, z, reach) => (traffic ? traffic.lanesNear(x, z, reach).filter((p) => !traffic!.busy(p.x, p.z, game.vehicles.car.crash.rescue.apart)) : []),
+    rescued: () => {
+      follow.snap();
+      hud.toast('De vuelta a la calle');
+    },
+  });
 
   // Personaje visible: cada modelo lleva su propia ala delta (el trapecio depende de su altura).
   const gliders = new Map<Avatar, THREE.Group>();
@@ -953,6 +969,7 @@ async function main(): Promise<void> {
   const trafficGround = {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
+    walled: (x: number, z: number, y: number) => !!buildings.index.at(x, z, y) || world.wallTop(x, z, y) > y,
   };
   void later('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit), async (loaded) => {
     // Sus calles son las del mapa del HUD.
@@ -1016,6 +1033,7 @@ async function main(): Promise<void> {
     if (car && car.model.group.visible) {
       parked.x = car.position.x;
       parked.z = car.position.z;
+      parked.shape = car.shape;
       obstacles.push(parked);
     }
     if (player.mode === 'ground') {
@@ -1029,6 +1047,8 @@ async function main(): Promise<void> {
   // De estos nada cambia de lugar una vez puesto: lo que se mueve va en los datos de sus piezas repetidas.
   for (const it of [buildings, trees, clutter, wires, character, lamps, palms, terrain]) if (it) restHere(it.group);
 
+  // Desde aquí, un lugar nuevo sube antes de mostrarse; durante la carga, eso solo haría esperar más.
+  monuments.upload = (root) => uploads.tree(root);
   // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
   if (game.streaming.uploadAhead) {
     for (const child of scene.children) void uploads.treeLater(child);
@@ -1180,10 +1200,11 @@ async function main(): Promise<void> {
     pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, traffic, blockers);
     pedestrians?.obstacles(blockers);
     traffic?.update(dt, player.position.x, player.position.z, camera, blockers, daytime.hours);
-    parkedCars?.update(camera);
+    parkedCars?.update(camera, driving.car?.shape);
     aerialways?.update(dt, daytime.hours, camera);
     places?.update(dt, player.position, camera);
-    clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
+    if (driving.active && driving.car) clutter.knock(driving.car.shape);
+    clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z), dt);
     character?.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     trees.draw(camera);
     water.update(worldTime, camera);

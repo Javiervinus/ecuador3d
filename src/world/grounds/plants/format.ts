@@ -270,7 +270,14 @@ export interface CellRequest {
 }
 export interface CellMade {
   cell: number;
-  mesh: PlantArrays;
+  mesh: FarArrays;
+}
+
+/** Lo de un cuadro lejano, en la mitad de lugar: la posición, en partes de `span` desde el centro del cuadro, y la raíz del corrimiento en 8 bits. */
+export interface FarArrays extends Pick<PlantArrays, 'bytes' | 'uv' | 'index'> {
+  position: Int16Array<ArrayBuffer>;
+  offset: Int8Array<ArrayBuffer>;
+  span: number;
 }
 
 export interface PlantsMade {

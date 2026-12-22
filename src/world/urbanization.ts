@@ -394,10 +394,8 @@ class UrbanizationBuilder {
   }
 
   *build(): Generator<void> {
-    this.perimeter();
-    yield;
-    this.streets();
-    yield;
+    yield* this.perimeter();
+    yield* this.streets();
     for (const z of this.f.zones) {
       this.zone(z);
       yield;
@@ -405,13 +403,17 @@ class UrbanizationBuilder {
   }
 
   /** El muro perimetral, tramo por tramo, en celdas. */
-  private perimeter(): void {
+  private *perimeter(): Generator<void> {
     const group = new THREE.Group();
     group.name = `${this.id}-muros`;
     const walls = new WallBuilder(this.f.styles.walls, { terrain: (x, z) => this.kit.terrain(x, z), site: (x, z) => this.kit.site(x, z), group, materials: this.materials, wall: this.f.ground.wall }, this.f.perimeter.cell);
-    for (const run of this.f.perimeter.runs) walls.build(run, `${this.id}-muro-${run.id}`);
+    for (const run of this.f.perimeter.runs) {
+      walls.build(run, `${this.id}-muro-${run.id}`);
+      yield;
+    }
     walls.flush();
     this.kit.root.add(group);
+    yield;
   }
 
   /**
@@ -419,7 +421,7 @@ class UrbanizationBuilder {
    * franjas de detrás van en el suelo (su sombra caería debajo de ellas: no proyectan); los cantos
    * de los bordillos, sí.
    */
-  private streets(): void {
+  private *streets(): Generator<void> {
     const S = this.f.streets;
     // La celda en el nombre de sus mallas, sin guiones (un −1 sale «m1») para no partir `<id>-<parte>`.
     const tag = (k: number): string => (k < 0 ? `m${-k}` : `${k}`);
@@ -465,6 +467,7 @@ class UrbanizationBuilder {
       this.mesh(curbs, this.materials.stone, `${group.name}-bordillos`, true, group);
       this.lamps(c.lamps, group, site);
       this.kit.root.add(group);
+      yield;
     }
   }
 
@@ -602,6 +605,6 @@ export const URBANIZATION: PlaceType<UrbanizationFile> = {
   clear: (f) => f.clear,
   *build(f, kit) {
     yield* new UrbanizationBuilder(f, kit).build();
-    if (f.houses) buildHouses(houseSet(f.houses), kit);
+    if (f.houses) yield* buildHouses(houseSet(f.houses), kit);
   },
 };
