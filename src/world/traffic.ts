@@ -28,6 +28,9 @@ type TrafficInfo = NonNullable<WorldManifest['traffic']>;
 
 const KMH = 1 / 3.6;
 
+/** Los tipos que circulan (los de peso 0 solo aparecen estacionados). */
+const running = (cfg: TrafficConfig): VehicleKind[] => cfg.kinds.filter((k) => k.share > 0);
+
 /** Parte del tráfico que circula a la hora `hours` (0-24), interpolando la tabla por hora. */
 function hourlyShare(table: readonly number[], hours: number): number {
   const h = ((hours % 24) + 24) % 24;
@@ -244,7 +247,7 @@ export class Traffic {
     fog: GameConfig['render']['fog'],
   ) {
     this.net = new TrafficNetwork(buffer, info, cfg.cell);
-    this.kinds = cfg.kinds;
+    this.kinds = running(cfg);
     this.group.name = 'traffic';
     const densities = cfg.density as Record<string, number>;
     this.density = Float32Array.from(info.classes, (name) => densities[name] ?? 0);
@@ -291,7 +294,7 @@ export class Traffic {
     const res = await fetch(new URL(info.url, baseUrl));
     if (!res.ok) throw new Error(`No se pudo cargar el tráfico (${res.status})`);
     const buffer = await res.arrayBuffer();
-    await prepareVehicles(cfg.kinds.map((k) => k.name));
+    await prepareVehicles(running(cfg).map((k) => k.name));
     return new Traffic(buffer, info, cfg, ground, fog);
   }
 

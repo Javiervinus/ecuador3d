@@ -49,7 +49,7 @@ const GAP = 4;
 
 function layout(size: ShellSize, px: number): Chart[] {
   const [L, W, H] = [size.length + 2 * PAD, size.width + 2 * PAD, size.height + 2 * PAD];
-  const side = px / L;
+  const side = Math.min(px / L, (px * 0.45) / H);
   const sideRows = Math.ceil(H * side) + GAP;
   const wide = (px / 2 - GAP) / W;
   const face = Math.min(wide, ((px - sideRows) * 0.78) / H);

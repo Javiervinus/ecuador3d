@@ -120,14 +120,14 @@ export function shellField(shape: BodyShape, size: ShellSize): Field {
     const behind = -x - (L - tail(y) - shape.bow[1] * u);
     const over = y - (top(x) - shape.crown * u);
     const under = shape.floor - y;
-    let body = smoothMax(smoothMax(flank, ahead, shape.corner[0]), behind, shape.corner[1]);
-    body = smoothMax(smoothMax(body, over, shape.edge[0]), under, shape.edge[1]);
+    const hull = smoothMax(smoothMax(flank, ahead, shape.corner[0]), behind, shape.corner[1]);
+    const body = smoothMax(smoothMax(hull, over, shape.edge[0]), under, shape.edge[1]);
     if (!cabin) return body;
     const wall = w - cabin.sideAt(y);
     let glass = smoothMax(smoothMax(wall, cabin.front(x + cabin.bow[0] * u, y), cabin.corner[0]), cabin.rear(x - cabin.bow[1] * u, y), cabin.corner[1]);
     glass = smoothMax(glass, y - (cabin.roofAt(x) - cabin.crown * u), cabin.edge);
-    // Por debajo del borde de las ventanas la cabina no sigue: asomaría por la cola.
-    glass = Math.max(glass, top(x) - 0.12 - y);
+    // La cabina no se sale del contorno del cuerpo: una luneta inclinada asomaría por la cola.
+    glass = Math.max(glass, hull, shape.spine - y);
     return -smoothMax(-body, -glass, cabin.blend);
   };
 }
@@ -248,7 +248,7 @@ export function buildShell(b: MeshBuilder, scan: ShellScan, skin: ShellSkin, det
   };
   // Anillos: donde más cambia el perfil a lo largo, y parejos sobre los arcos de las ruedas.
   const along = new Float32Array(rows);
-  for (let j = Math.floor(columns * 0.3); j <= columns; j += 3) weigh(Array.from({ length: rows + 1 }, (_, i) => at(i, j)), 0.55, along, 1);
+  for (let j = Math.floor(columns * 0.3); j <= columns; j += 3) weigh(Array.from({ length: rows + 1 }, (_, i) => at(i, j)), detail.arches ? 0.55 : 1.4, along, 1);
   for (let i = 0; i < rows && detail.arches; i++) {
     const x = at(i, columns >> 1)[0];
     if (size.axles.some((axle) => Math.abs(x - axle) < size.archRadius * 1.15)) along[i] *= 1.8;
@@ -312,7 +312,6 @@ export function buildShell(b: MeshBuilder, scan: ShellScan, skin: ShellSkin, det
       if (list.length < 3) return;
       const n: Vec3 = [0, 1, 2].map((k) => list.reduce((sum, c) => sum + c.n[k], 0) / list.length) as unknown as Vec3;
       const below = n[1] < -0.75;
-      if (below && detail.arches === 0) return;
       const chart = below ? 7 : skin.chart(n, list[0].p[0]);
       const ids = list.map((c) => {
         const key = c.id * 8 + chart;

@@ -89,7 +89,7 @@ export class Fleet {
     const { grow, lift } = config.look.contact;
     this.spans = names.map((name) => {
       const { length, width } = vehicleType(name);
-      return new THREE.Matrix4().makeScale(length + grow[0], 1, width + grow[1]).setPosition(0, lift, 0);
+      return new THREE.Matrix4().makeScale(length * (1 + grow[0]), 1, width * (1 + grow[1])).setPosition(0, lift, 0);
     });
     this.patches = new InstancedMesh(patch, contact, names.length * capacity[1]);
     this.patches.count = 0;

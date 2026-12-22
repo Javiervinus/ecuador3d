@@ -5614,11 +5614,17 @@
     "wear": 0.12,
     "busStops": { "every": [180, 420], "seconds": [5, 11], "clear": 18, "notice": 45 },
     "kinds": [
-      { "name": "car", "share": 0.3, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#b9b3a2"] },
+      { "name": "car", "share": 0.3, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57"] },
       { "name": "taxi", "share": 0.2, "classes": [], "speedFactor": 1.05, "accel": 1.1, "paint": ["#f2bd00", "#eeb400", "#f5c718"] },
-      { "name": "hatch", "share": 0.17, "classes": [], "speedFactor": 0.98, "accel": 0.95, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#b9b3a2", "#a3231b", "#2f6fa3"] },
-      { "name": "suv", "share": 0.17, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#b9b3a2"] },
-      { "name": "pickup", "share": 0.13, "classes": [], "speedFactor": 0.97, "accel": 0.95, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#b9b3a2", "#5d5a4d"] }
+      { "name": "hatch", "share": 0.17, "classes": [], "speedFactor": 0.98, "accel": 0.95, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#a3231b", "#2f6fa3"] },
+      { "name": "suv", "share": 0.17, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57"] },
+      { "name": "pickup", "share": 0.13, "classes": [], "speedFactor": 0.97, "accel": 0.95, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#5d5a4d"] },
+      { "name": "van", "share": 0.05, "classes": [], "speedFactor": 0.95, "accel": 0.85, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#8f949a", "#17181a"] },
+      { "name": "bus", "share": 0.06, "classes": ["trunk", "primary", "secondary", "tertiary", "trunk_link", "primary_link"], "speedFactor": 0.8, "accel": 0.6, "stops": true, "paint": ["#2d5fa8", "#2d5fa8", "#24508f", "#3a72b8"] },
+      { "name": "truck", "share": 0.04, "classes": ["motorway", "trunk", "primary", "secondary", "tertiary", "trunk_link", "primary_link"], "speedFactor": 0.85, "accel": 0.6, "paint": ["#f1f1ee", "#f1f1ee", "#c7cacd", "#1b2f57", "#7c1618"] },
+      { "name": "moto", "share": 0.14, "classes": [], "speedFactor": 1.1, "accel": 1.9, "leans": true, "paint": ["#8c1a1a", "#8c1a1a", "#17181a", "#17181a", "#1b3f86", "#c7cacd", "#c4571a"] },
+      { "name": "tricimoto", "share": 0.02, "classes": ["tertiary", "residential", "unclassified", "living_street", "road", "secondary"], "speedFactor": 0.65, "accel": 0.8, "paint": ["#1c3f8c", "#a81d1d", "#1d7a42", "#d99a16"] },
+      { "name": "motoParked", "share": 0, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#8c1a1a", "#17181a", "#17181a", "#1b3f86", "#c7cacd"] }
     ]
   },
   "places": {
@@ -5660,7 +5666,7 @@
     "turned": 0.3,
     "dust": [0.04, 0.42],
     "cell": 10,
-    "kinds": { "car": 0.31, "hatch": 0.19, "suv": 0.21, "pickup": 0.2, "taxi": 0.09 }
+    "kinds": { "car": 0.31, "hatch": 0.19, "suv": 0.21, "pickup": 0.2, "taxi": 0.07, "van": 0.05, "motoParked": 0.06, "tricimoto": 0.002 }
   },
   "pedestrians": {
     "radius": 170,
