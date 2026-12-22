@@ -58,6 +58,7 @@ class MaterialState {
       see(t?.version);
     };
     see(m.version);
+    see(m.userData.revision);
     see(m.side);
     see(m.shadowSide);
     see(m.transparent);
