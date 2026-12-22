@@ -61,17 +61,21 @@ function check(f: ScatterFile, where: string): void {
 
 const WHITE = new THREE.Color('#ffffff');
 
-/** La forma en claro: la tiñe el color de cada instancia. */
-function figure({ figure: file, pattern, bands }: FigureShape): THREE.BufferGeometry {
+/** La forma en claro, por pasos: la tiñe el color de cada instancia. */
+function* figure({ figure: file, pattern, bands }: FigureShape): Generator<void, THREE.BufferGeometry> {
   const g = figureGeometry(file);
+  yield;
   const index = g.getIndex()!;
   const p = g.getAttribute('position');
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, v) => [p.getX(v), p.getY(v)]).flat(), 2));
+  const uv = new Float32Array(p.count * 2);
+  for (let v = 0; v < p.count; v++) uv.set([p.getX(v), p.getY(v)], v * 2);
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   const sides: [number[], number[]] = [[], []];
   for (let k = 0; k < index.count; k += 3) {
-    const corners = [index.getX(k), index.getX(k + 1), index.getX(k + 2)];
-    sides[bands && corners.reduce((sum, v) => sum + p.getX(v), 0) / 3 < bands.from ? 1 : 0].push(...corners);
+    const [a, b, c] = [index.getX(k), index.getX(k + 1), index.getX(k + 2)];
+    sides[bands && (p.getX(a) + p.getX(b) + p.getX(c)) / 3 < bands.from ? 1 : 0].push(a, b, c);
   }
+  yield;
   const batch = new Batch();
   for (const [tail, list] of sides.entries()) {
     if (!list.length) continue;
@@ -79,6 +83,7 @@ function figure({ figure: file, pattern, bands }: FigureShape): THREE.BufferGeom
     part.setIndex(list);
     batch.geometry(part, new THREE.Matrix4(), WHITE, { paint: 1, ...(tail && bands ? { pattern: PATTERN.stripes, scale: [1 / bands.width, 1] } : pattern ? { pattern: patternOf(pattern) } : {}) });
     part.dispose();
+    yield;
   }
   g.dispose();
   return batch.build();
@@ -132,7 +137,7 @@ function* group(f: ScatterFile, g: Group, kit: PlaceKit, colors: Record<string, 
   if (isPlanning() && !solid) return;
   const local = (a: Spot): [number, number] => [a[0] - f.origin[0], a[1] - f.origin[1]];
   const ground = (x: number, z: number): number => g.level ?? kit.terrain(x, z);
-  const geometry = 'hoop' in g.shape ? hoop(g.shape.hoop) : figure(g.shape);
+  const geometry = 'hoop' in g.shape ? hoop(g.shape.hoop) : yield* figure(g.shape);
   yield;
   for (const list of cells.values()) {
     const at = list.map(local);

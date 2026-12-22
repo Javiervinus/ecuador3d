@@ -32,20 +32,28 @@ SMALL = {"mani"}
 taken = [(p[0], p[1], 0.95) for name, rows in plants.items() if name not in SMALL for p in rows] + [(*s["at"], 1.2) for s in spots] + [(*b["at"], 5.4) for b in site["buildings"] if b["id"] != "medardo"]
 levels = {level["id"]: level for level in zone["levels"]}
 shape = lambda level: Polygon(level["polygon"], level.get("holes") or [])
+# `out` va sobre el relieve (ramas y raíces, como sus árboles); `flat`, con su altura del mundo sobre pisos de altura conocida.
 out: list[list] = []
+flat: list[list] = []
 
 
-def lay(x: float, z: float, lift: float, turn: float, pitch: float = 0, young: bool | None = None) -> None:
+def floor_at(level: dict, x: float) -> float:
+    """Altura del piso de un nivel, que baja parejo hacia el río."""
+    h = level["height"]
+    return h["h0"] + (h["h1"] - h["h0"]) * (x - h["from"][0]) / (h["to"][0] - h["from"][0])
+
+
+def lay(x: float, z: float, lift: float, turn: float, pitch: float = 0, young: bool | None = None, to: list | None = None) -> None:
     young = seed.random() < 0.18 if young is None else young
     size = seed.uniform(0.45, 0.65) if young else seed.uniform(0.85, 1.3)
     color = "verde" if young else seed.choice(["gris", "gris", "cafe", "ocre", "ocre", "oliva"])
-    out.append([round(x, 2), round(z, 2), round(lift, 2), round(turn) % 360, round(size, 2), color, *([round(pitch)] if pitch else [])])
+    (out if to is None else to).append([round(x, 2), round(z, 2), round(lift, 2), round(turn) % 360, round(size, 2), color, *([round(pitch)] if pitch else [])])
 
 
-def put(x: float, z: float, lift: float, turn: float, free: bool = True) -> bool:
+def put(x: float, z: float, y: float, turn: float, free: bool = True) -> bool:
     if free and any(math.hypot(x - a, z - b) < r for a, b, r in taken):
         return False
-    lay(x, z, lift, turn)
+    lay(x, z, y, turn, to=flat)
     taken.append((x, z, 1.1))
     return True
 
@@ -70,7 +78,8 @@ for x, z, lift, turn, pitch in boughs:
     lay(x, z, lift, turn, pitch)
 
 gardens = [level for level in zone["levels"] if level["kind"] == "garden" and level["id"] != "isla-bolivar"]
-for count, inset, lift in ((14, 0.9, 0.22), (6, 0.11, 0.4)):
+RIM = gardens[0]["rim"]["height"]
+for count, inset, lift in ((14, 0.9, 0.015), (6, 0.11, RIM + 0.005)):
     # En el césped, a la vista desde el camino; y tendidas a lo largo de los bordillos.
     done = 0
     for _ in range(6000):
@@ -82,29 +91,28 @@ for count, inset, lift in ((14, 0.9, 0.22), (6, 0.11, 0.4)):
         d = seed.uniform(0, line.length)
         a, b = line.interpolate(d), line.interpolate((d + 0.4) % line.length)
         along = math.degrees(math.atan2(b.y - a.y, b.x - a.x))
-        done += put(a.x, a.y, lift, along + (seed.choice((0, 180)) if inset < 0.5 else seed.uniform(0, 360)), inset >= 0.5)
+        done += put(a.x, a.y, floor_at(level, a.x) + lift, along + (seed.choice((0, 180)) if inset < 0.5 else seed.uniform(0, 360)), inset >= 0.5)
         if done == count:
             break
 path = shape(levels["camino-1"]).buffer(-0.7)
 x0, z0, x1, z1 = path.bounds
-while sum(1 for o in out if o[2] == 0.16) < 6:
+done = 0
+while done < 6:
     p = Point(seed.uniform(x0, x1), seed.uniform(z0, z1))
     if path.contains(p):
-        put(p.x, p.y, 0.16, seed.uniform(0, 360))
+        done += put(p.x, p.y, floor_at(levels["camino-1"], p.x) + 0.005, seed.uniform(0, 360))
 # El murito de la pileta asoma 0,36 m sobre el camino; ahí la altura es fija, porque el relieve baja al fondo.
 WALL = round(levels["pileta"]["height"] + levels["pileta"]["rim"]["height"], 2)
 pond = shape(levels["pileta"]).buffer(-0.2, join_style="mitre").exterior
-dry = len(out)
 for k in range(5):
     d = (k + seed.uniform(0.2, 0.8)) / 5 * pond.length
     a, b = pond.interpolate(d), pond.interpolate((d + 0.3) % pond.length)
-    put(a.x, a.y, 0, math.degrees(math.atan2(b.y - a.y, b.x - a.x)), False)
-edge = [out.pop(dry) for _ in range(5)]
+    put(a.x, a.y, WALL, math.degrees(math.atan2(b.y - a.y, b.x - a.x)), False)
 # Gradas de Bolívar: [x, z en el marco del pedestal, alto, giro].
 statue = next(b for b in site["buildings"] if b["id"] == "bolivar")
 c, s = math.cos(math.radians(statue["turn"])), math.sin(math.radians(statue["turn"]))
 for x, z, y, turn in ((-1.4, 1.8, 0.55, 4), (1.3, 1.8, 0.55, -8), (2.7, -0.6, 0.55, 95), (-2.2, -2.2, 0.25, 176), (0.6, 2.22, 0.25, 2), (-3.0, 0.7, 0.25, 85), (2.2, -1.82, 0.55, 190)):
-    out.append([round(statue["at"][0] + x * c - z * s, 2), round(statue["at"][1] + x * s + z * c, 2), round(y + 0.15, 2), round(turn + statue["turn"]) % 360, round(seed.uniform(0.9, 1.2), 2), seed.choice(["ocre", "oliva", "gris"])])
+    flat.append([round(statue["at"][0] + x * c - z * s, 2), round(statue["at"][1] + x * s + z * c, 2), round(statue["base"] + y + 0.005, 2), round(turn + statue["turn"]) % 360, round(seed.uniform(0.9, 1.2), 2), seed.choice(["ocre", "oliva", "gris"])])
 
 # Tortugas en la pileta: asoman medio caparazón.
 calm = random.Random("tortugas seminario")
@@ -136,7 +144,7 @@ colors = {"gris": "#6d6a5c", "cafe": "#635341", "caparazon": "#453d2b", "caparaz
   "colors": {json.dumps(colors)},
   "groups": [
     {{
-      "shape": {{ "figure": "iguana", "bands": {{ "from": -0.24, "width": 0.11 }} }},
+      "shape": {{ "figure": "iguana", "pattern": "stucco", "bands": {{ "from": -0.24, "width": 0.11 }} }},
       "near": 45,
       "shadow": true,
       "at": {rows(out)}
@@ -149,11 +157,11 @@ colors = {"gris": "#6d6a5c", "cafe": "#635341", "caparazon": "#453d2b", "caparaz
       "at": {rows(roots)}
     }},
     {{
-      "shape": {{ "figure": "iguana", "bands": {{ "from": -0.24, "width": 0.11 }} }},
+      "shape": {{ "figure": "iguana", "pattern": "stucco", "bands": {{ "from": -0.24, "width": 0.11 }} }},
       "near": 45,
       "shadow": true,
-      "level": {WALL},
-      "at": {rows(edge)}
+      "level": 0,
+      "at": {rows(flat)}
     }},
     {{
       "shape": {{ "figure": "tortuga" }},
@@ -169,4 +177,4 @@ colors = {"gris": "#6d6a5c", "cafe": "#635341", "caparazon": "#453d2b", "caparaz
   ]
 }}
 """)
-print(len(out) + len(edge), "iguanas |", len(turtles), "tortugas |", len(roots), "ceibos |", round(long), "m de arquitos")
+print(len(out) + len(flat), "iguanas |", len(turtles), "tortugas |", len(roots), "ceibos |", round(long), "m de arquitos")
