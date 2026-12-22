@@ -1,0 +1,399 @@
+{
+  "sheet": {
+    "size": 2048, "cut": 0.45, "seed": 5, "anisotropy": 8,
+    "cells": {
+      "fineA": {"at": [0, 0, 2, 2], "look": {"paint": "spray", "twigs": 5, "reach": [0.27, 0.36], "step": 0.062, "curl": 1.0, "forks": 0.3, "angle": [0.6, 1.1], "missing": 0.16, "length": [0.024, 0.032], "width": [0.2, 0.26], "outline": "round", "spread": 0.75, "tilt": 0.7, "compound": {"pairs": 10, "rachis": [0.11, 0.15]}}},
+      "fineB": {"at": [2, 0, 2, 2], "look": {"paint": "spray", "twigs": 5, "reach": [0.26, 0.37], "step": 0.066, "curl": 1.4, "forks": 0.3, "angle": [0.6, 1.2], "missing": 0.2, "length": [0.024, 0.03], "width": [0.2, 0.27], "outline": "round", "spread": 0.8, "tilt": 0.7, "compound": {"pairs": 10, "rachis": [0.1, 0.14]}}},
+      "smallA": {"at": [4, 0, 2, 2], "look": {"paint": "spray", "twigs": 8, "reach": [0.3, 0.43], "step": 0.03, "curl": 1.3, "forks": 0.3, "angle": [0.5, 1.1], "missing": 0.16, "length": [0.055, 0.078], "width": [0.19, 0.25], "outline": "leaf", "spread": 0.85, "tilt": 0.8, "vein": 0.18}},
+      "smallB": {"at": [6, 0, 2, 2], "look": {"paint": "spray", "twigs": 7, "reach": [0.3, 0.43], "step": 0.03, "curl": 1.5, "forks": 0.35, "angle": [0.5, 1.2], "missing": 0.2, "length": [0.055, 0.075], "width": [0.2, 0.26], "outline": "leaf", "spread": 0.85, "tilt": 0.8, "vein": 0.18}},
+      "broadA": {"at": [0, 2, 2, 2], "look": {"paint": "rosettes", "count": 7, "leaves": 10, "place": 0.3, "length": [0.14, 0.19], "width": [0.21, 0.27], "outline": "spoon", "spread": 0.5, "tilt": 0.7, "vein": 0.22, "ribs": [11, 0.025]}},
+      "broadB": {"at": [2, 2, 2, 2], "look": {"paint": "rosettes", "count": 6, "leaves": 11, "place": 0.29, "length": [0.13, 0.2], "width": [0.2, 0.26], "outline": "spoon", "spread": 0.5, "tilt": 0.7, "vein": 0.22, "ribs": [11, 0.025]}},
+      "pinnate": {"at": [4, 2, 2, 2], "look": {"paint": "spray", "twigs": 6, "reach": [0.16, 0.26], "step": 0.055, "curl": 1.0, "forks": 0.2, "angle": [0.4, 1.1], "missing": 0.12, "length": [0.07, 0.095], "width": [0.1, 0.14], "outline": "lance", "spread": 0.75, "tilt": 0.7, "vein": 0.1, "bend": 0.25, "compound": {"pairs": 6, "rachis": [0.2, 0.28]}}},
+      "clump": {"at": [6, 2, 2, 2], "look": {"paint": "clump", "leaves": 1350, "reach": 0.41, "lobes": [{"count": 5, "depth": 0.09}, {"count": 9, "depth": 0.07}], "length": [0.035, 0.06], "width": [0.22, 0.32], "outline": "leaf", "spread": 0.95, "tilt": 0.9}},
+      "frond": {"at": [0, 4, 4, 1], "look": {"paint": "frond", "leaflets": 72, "angle": [1.12, 0.5], "bare": 0.03, "ragged": 0.14, "length": [0.4, 0.5], "width": [0.0125, 0.0165], "outline": "strap", "spread": 0.35, "tilt": 0.3, "vein": 0.12, "bend": 0.16}},
+      "plume": {"at": [4, 4, 4, 1], "look": {"paint": "frond", "leaflets": 120, "angle": [1.2, 0.45], "bare": 0.02, "ragged": 0.3, "length": [0.4, 0.5], "width": [0.0075, 0.011], "outline": "strap", "spread": 0.5, "tilt": 0.5, "vein": 0.1, "bend": 0.3}},
+      "blade": {"at": [0, 5, 2, 1], "look": {"paint": "blade", "length": [1, 1], "width": [1, 0.92], "outline": "lance", "spread": 0, "tilt": 0, "vein": 0.32, "ribs": [26, 0.07]}},
+      "strap": {"at": [2, 5, 2, 1], "look": {"paint": "blade", "length": [1, 1], "width": [1, 0.9], "outline": "strap", "spread": 0, "tilt": 0, "vein": 0.1, "ribs": [5, 0.05], "edge": 0.28}},
+      "tuft": {"at": [4, 5, 2, 1], "look": {"paint": "tuft", "leaves": 70, "open": 1.3, "length": [0.45, 0.95], "width": [0.014, 0.022], "outline": "strap", "spread": 0.5, "tilt": 0.3, "vein": 0.1}},
+      "snake": {"at": [6, 5, 2, 1], "look": {"paint": "blade", "length": [1, 1], "width": [1, 0.8], "outline": "strap", "spread": 0, "tilt": 0, "bars": [16, 0.16], "edge": 0.34}},
+      "fan": {"at": [0, 6, 2, 2], "look": {"paint": "fan", "rays": 38, "open": 5.4, "joined": 0.58, "length": [0.53, 0.58], "width": [1, 1], "outline": "strap", "spread": 0.2, "tilt": 0.4, "bend": 0.5}},
+      "croton": {"at": [2, 6, 2, 2], "look": {"paint": "rosettes", "count": 4, "leaves": 15, "place": 0.22, "length": [0.2, 0.29], "width": [0.13, 0.19], "outline": "leaf", "spread": 0.75, "tilt": 0.8, "vein": 0.35, "ribs": [8, 0.12]}},
+      "mat": {"at": [4, 6, 2, 2], "look": {"paint": "mat", "leaves": 620, "flowers": 16, "flower": [0.018, 0.026], "length": [0.045, 0.07], "width": [0.3, 0.4], "outline": "round", "spread": 0.42, "tilt": 0.8, "vein": 0.05}},
+      "blossom": {"at": [6, 6, 1, 1], "look": {"paint": "blossom", "flowers": 62, "petals": 4, "size": [0.045, 0.075], "reach": 0.42, "spread": 0.25}},
+      "umbel": {"at": [7, 6, 1, 1], "look": {"paint": "umbel", "rays": 130, "spread": 0.5}},
+      "spike": {"at": [6, 7, 1, 1], "look": {"paint": "spike", "bracts": 22, "length": [0.24, 0.32], "width": [0.24, 0.3], "outline": "leaf", "spread": 0.3, "tilt": 0.6, "vein": 0.1}},
+      "berries": {"at": [7, 7, 1, 1], "look": {"paint": "blossom", "flowers": 120, "petals": 3, "size": [0.028, 0.04], "reach": 0.4, "spread": 0.4}}
+    }
+  },
+  "species": {
+    "saman": {
+      "name": "Samán (Samanea saman)", "near": 1, "range": 1, "variants": 2, "solid": [0.55, 6], "shift": 0.5, "tone": 0.12, "sink": 0.15,
+      "parts": [
+        {
+          "kind": "tree", "stem": 7.5, "radius": 12,
+          "crown": {"jitter": 0.4, "density": 0.3, "layout": "umbrella", "clusters": 34, "size": [2.3, 3.3], "flat": 0.5, "height": 4.2},
+          "wood": {"flare": 1.9, "flutes": 0.08, "fork": 0.42, "limbs": 6, "lean": 0.5, "trunks": 1, "sides": 12, "twigs": 3, "palette": [["#3b342c", "#7d7264"]], "radius": 0.55},
+          "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.7, "tumble": 0.7, "whole": 0.4, "cells": ["fineA", "fineB"], "cards": 1000, "size": [1.7, 2.5], "palette": [["#22331a", "#5f7a35"], ["#1f3018", "#557030", 0.7], ["#2a3a1a", "#728a3c", 0.35]]},
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 110, "size": [3.4, 4.8]}}
+        }
+      ]
+    },
+    "ficus": {
+      "name": "Caucho y ficus (Ficus)", "near": 1, "range": 1, "variants": 2, "solid": [0.6, 6], "shift": 0.45, "tone": 0.12, "sink": 0.15,
+      "parts": [
+        {
+          "kind": "tree", "stem": 4.4, "radius": 6.5,
+          "crown": {"jitter": 0.4, "density": 0.45, "layout": "dome", "clusters": 20, "size": [1.9, 2.7], "flat": 0.85, "height": 8.5},
+          "wood": {"flare": 2.1, "flutes": 0.2, "fork": 0.5, "limbs": 6, "lean": 0.2, "trunks": 1, "sides": 12, "twigs": 2, "palette": [["#443d34", "#85796a"]], "radius": 0.5, "roots": 9},
+          "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.3, "tumble": 0.7, "whole": 0.4, "cells": ["smallA", "smallB"], "cards": 760, "size": [1.3, 1.9], "palette": [["#18291a", "#4a6a30"], ["#1b2f1c", "#557535", 0.8], ["#24361c", "#6c8a3e", 0.3]]},
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 80, "size": [2.6, 3.6]}}
+        }
+      ]
+    },
+    "almendro": {
+      "name": "Almendro (Terminalia catappa)", "near": 1, "range": 1, "variants": 2, "solid": [0.28, 5], "shift": 0.25, "tone": 0.1, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "tree", "stem": 4.4, "radius": 4.6,
+          "crown": {"tiers": [[0, 1, 8], [0, 0.35, 3], [0.3, 0.86, 7], [0.3, 0.25, 2], [0.58, 0.68, 6], [0.82, 0.42, 4], [1, 0, 1]], "jitter": 0.25, "density": 0.5, "layout": "tiers", "size": [1.35, 1.75], "clusters": 0, "flat": 0.34, "height": 6.2},
+          "wood": {"flare": 1.5, "flutes": 0.05, "fork": 0.92, "limbs": 7, "lean": 0.15, "trunks": 1, "sides": 10, "twigs": 1, "palette": [["#4b443b", "#8b8071"]], "radius": 0.24},
+          "leaves": {"place": [0.4, 1], "outward": 0.35, "up": 1.1, "tumble": 0.5, "whole": 0.4, "cells": ["broadA", "broadB"], "cards": 520, "size": [1.2, 1.6], "palette": [["#24391c", "#6d8c3a"], ["#20341a", "#5f7f34", 0.8], ["#5a2a16", "#a8562a", 0.04]]},
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 62, "size": [2.1, 2.8]}}
+        }
+      ]
+    },
+    "neem": {
+      "name": "Neem (Azadirachta indica)", "near": 1, "range": 1, "variants": 2, "solid": [0.24, 5], "shift": 0.35, "tone": 0.1, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "tree", "stem": 3.1, "radius": 4.2,
+          "crown": {"jitter": 0.7, "density": 0.45, "layout": "dome", "clusters": 17, "size": [1.0, 1.8], "flat": 0.8, "height": 6.2},
+          "wood": {"flare": 1.5, "flutes": 0.05, "fork": 0.72, "limbs": 4, "lean": 0.3, "trunks": 1, "sides": 10, "twigs": 2, "palette": [["#544a3e", "#938470"]], "radius": 0.2},
+          "leaves": {"place": [0.3, 1.2], "outward": 0.35, "up": 0.1, "tumble": 1.0, "whole": 0.6, "cells": ["pinnate"], "cards": 430, "size": [1.2, 1.7], "palette": [["#1d3118", "#55752f"], ["#263a1a", "#6f8d38", 0.7], ["#3c4a1e", "#a0a546", 0.25]]},
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 60, "size": [1.9, 2.6]}}
+        }
+      ]
+    },
+    "guayacan": {
+      "name": "Guayacán amarillo (Handroanthus)", "near": 1, "range": 1, "solid": [0.2, 5], "shift": 0.3, "tone": 0.08, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "tree", "stem": 3.6, "radius": 3.6,
+          "crown": {"jitter": 0.4, "density": 0.35, "layout": "dome", "clusters": 12, "size": [1.1, 1.5], "flat": 0.8, "height": 5},
+          "wood": {"flare": 1.4, "flutes": 0.06, "fork": 0.8, "limbs": 4, "lean": 0.3, "trunks": 1, "sides": 10, "twigs": 2, "palette": [["#51483d", "#8d7f6b"]], "radius": 0.17},
+          "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.3, "tumble": 0.7, "whole": 0.4, "cells": ["smallB"], "cards": 150, "size": [0.9, 1.3], "palette": [["#2b3f1c", "#6c8638"]]},
+          "flowers": {"place": [0.85, 1.08], "outward": 0.3, "up": 0.7, "tumble": 0.6, "whole": 0.5, "cells": ["blossom"], "cards": 620, "size": [0.34, 0.56], "palette": [["#a8740c", "#e8bb1c"], ["#b98410", "#f0cd35", 0.6]]},
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 24, "size": [1.6, 2.1]}, "flowers": {"cards": 60, "size": [1.0, 1.5]}}
+        }
+      ]
+    },
+    "flamboyan": {
+      "name": "Acacio rojo (Delonix regia)", "near": 1, "range": 1, "solid": [0.26, 5], "shift": 0.35, "tone": 0.1, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "tree", "stem": 3.6, "radius": 5.4,
+          "crown": {"jitter": 0.4, "density": 0.35, "layout": "umbrella", "clusters": 16, "size": [1.5, 2.1], "flat": 0.45, "height": 2.4},
+          "wood": {"flare": 1.7, "flutes": 0.1, "fork": 0.55, "limbs": 5, "lean": 0.4, "trunks": 1, "sides": 10, "twigs": 2, "palette": [["#5a5247", "#99907f"]], "radius": 0.26},
+          "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.7, "tumble": 0.7, "whole": 0.4, "cells": ["fineA", "fineB"], "cards": 300, "size": [1.3, 1.8], "palette": [["#28401d", "#6f8d3b"]]},
+          "flowers": {"place": [0.85, 1.08], "outward": 0.3, "up": 0.7, "tumble": 0.6, "whole": 0.5, "cells": ["blossom"], "cards": 300, "size": [0.45, 0.75], "palette": [["#7c1408", "#d23a16"], ["#8c1c08", "#e0561e", 0.6]]},
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 40, "size": [2.3, 3.1]}, "flowers": {"cards": 36, "size": [1.2, 1.8]}}
+        }
+      ]
+    },
+    "monoon": {
+      "name": "Árbol columna (Monoon longifolium)", "near": 1, "range": 1, "solid": [0.14, 5], "shift": 0.1, "tone": 0.1, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "tree", "stem": 0.9, "radius": 1.0,
+          "crown": {"jitter": 0.08, "density": 0.8, "layout": "column", "clusters": 16, "size": [0.75, 0.95], "flat": 1.1, "height": 8},
+          "wood": {"flare": 1.3, "flutes": 0, "fork": 0.8, "limbs": 1, "lean": 0, "trunks": 1, "sides": 7, "twigs": 0, "palette": [["#473f35", "#7d705e"]], "radius": 0.13},
+          "leaves": {"place": [0.55, 1], "outward": 0.2, "up": -0.7, "tumble": 0.7, "whole": 0.4, "cells": ["pinnate"], "cards": 230, "size": [0.8, 1.15], "palette": [["#182b17", "#4b6b2e"], ["#1c3119", "#587a33", 0.6]]},
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 30, "size": [1.4, 1.8]}}
+        }
+      ]
+    },
+    "cipres": {
+      "name": "Ciprés columnar", "near": 0.7, "range": 0.8, "solid": [0.12, 4], "shift": 0.05, "tone": 0.08, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "tree", "stem": 0.3, "radius": 0.75,
+          "crown": {"jitter": 0.03, "density": 1.1, "layout": "column", "clusters": 16, "size": [0.6, 0.74], "flat": 1.0, "height": 5.2},
+          "wood": {"flare": 1.2, "flutes": 0, "fork": 0.9, "limbs": 1, "lean": 0, "trunks": 1, "sides": 6, "twigs": 0, "palette": [["#473a2d", "#75634d"]], "radius": 0.09},
+          "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.4, "tumble": 0.7, "whole": 0.4, "cells": ["clump", "fineB"], "cards": 210, "size": [0.5, 0.75], "palette": [["#1a2c1a", "#4a6638"], ["#20341d", "#577442", 0.6]]},
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 26, "size": [1.0, 1.3]}}
+        }
+      ]
+    },
+    "palma_real": {
+      "name": "Palma real (Roystonea regia)", "near": 0.9, "range": 1, "variants": 2, "solid": [0.3, 12], "tone": 0.08, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "palm", "stem": 8, "radius": 3.4,
+          "trunk": {"profile": [[-0.02, 0.34], [0, 0.33], [0.05, 0.27], [0.2, 0.24], [0.42, 0.27], [0.58, 0.29], [0.75, 0.25], [0.92, 0.19], [1, 0.17]], "sides": 12, "bend": 0.12, "ring": 0.35, "palette": [["#6f6a62", "#aaa59b"]]},
+          "shaft": {"radius": [0.2, 0.09], "length": 1.7, "palette": [["#48662c", "#86a34a"]]},
+          "fronds": {"cell": "plume", "segments": 8, "width": 1.7, "planes": [30, -20], "curl": 70, "roll": 25, "count": 19, "length": [3.4, 4.2], "rise": [10, 112], "droop": [48, 86], "palette": [["#1c3018", "#5a7a34"], ["#223619", "#688739", 0.6]]},
+          "fruit": {"cell": "berries", "count": 3, "size": 0.4, "drop": 0.35, "palette": [["#54612e", "#a89a5a"]]},
+          "far": {"fronds": {"segments": 4, "planes": [10], "count": 13}, "fruit": null}
+        }
+      ]
+    },
+    "washingtonia": {
+      "name": "Palma Washington (Washingtonia robusta)", "near": 0.9, "range": 1, "solid": [0.2, 14], "tone": 0.08, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "palm", "stem": 11, "radius": 2.0,
+          "trunk": {"profile": [[-0.02, 0.34], [0, 0.3], [0.03, 0.22], [0.1, 0.17], [0.5, 0.145], [1, 0.14]], "sides": 9, "bend": 0.55, "ring": 0.8, "palette": [["#54493d", "#94866f"]]},
+          "fronds": {"cell": "fan", "segments": 3, "width": 1.1, "planes": [12], "curl": 55, "roll": 20, "count": 30, "length": [1.05, 1.45], "rise": [6, 124], "droop": [14, 34], "palette": [["#24391b", "#6f8c3c"], ["#2b401d", "#7f9a45", 0.6]], "fan": {"size": [0.85, 1.1], "cup": 0.35, "droop": 0.5, "tilt": 24}},
+          "skirt": {"count": 42, "from": 0.8, "size": [0.9, 1.25], "palette": [["#4a3826", "#a08560"], ["#3e2f21", "#8a7050", 0.7]]},
+          "far": {"fronds": {"count": 16, "segments": 1}, "skirt": {"count": 12, "size": [1.2, 1.5]}}
+        }
+      ]
+    },
+    "bismarckia": {
+      "name": "Palma azul (Bismarckia nobilis)", "near": 0.9, "range": 1, "solid": [0.24, 5], "tone": 0.06, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "palm", "stem": 3, "radius": 2.7,
+          "trunk": {"profile": [[-0.04, 0.32], [0, 0.3], [0.2, 0.24], [0.6, 0.22], [1, 0.26]], "sides": 10, "bend": 0.1, "ring": 0.6, "palette": [["#4f463c", "#8b7f6e"]]},
+          "fronds": {"cell": "fan", "segments": 3, "width": 1.1, "planes": [12], "curl": 55, "roll": 15, "count": 22, "length": [1.0, 1.5], "rise": [10, 108], "droop": [12, 30], "palette": [["#4c6162", "#93a8a0"], ["#566b69", "#a3b6ab", 0.7]], "fan": {"size": [1.3, 1.65], "cup": 0.5, "droop": 0.16, "tilt": 14}},
+          "far": {"fronds": {"count": 14, "segments": 1}}
+        }
+      ]
+    },
+    "coco": {
+      "name": "Palma de coco (Cocos nucifera)", "near": 0.9, "range": 1, "variants": 2, "solid": [0.18, 10], "tone": 0.1, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "palm", "stem": 7, "radius": 3.3,
+          "trunk": {"profile": [[-0.02, 0.3], [0, 0.26], [0.04, 0.19], [0.3, 0.15], [0.7, 0.135], [1, 0.13]], "sides": 9, "bend": 1.3, "ring": 0.75, "palette": [["#5f564a", "#a0937e"]]},
+          "fronds": {"cell": "frond", "segments": 8, "width": 1.25, "planes": [8], "curl": 75, "roll": 25, "count": 19, "length": [3.3, 4.1], "rise": [14, 118], "droop": [44, 78], "palette": [["#213518", "#617c32"], ["#283d1a", "#6f8937", 0.6]], "old": [["#6b5a1e", "#b89a35"], ["#4d3b22", "#9a7c4c"]]},
+          "fruit": {"cell": "berries", "count": 4, "size": 0.34, "drop": 0.05, "palette": [["#6b6a26", "#b5a848"]]},
+          "far": {"fronds": {"segments": 4, "count": 13}, "fruit": null}
+        }
+      ]
+    },
+    "manila": {
+      "name": "Palma de Manila (Adonidia merrillii)", "near": 0.8, "range": 0.9, "variants": 2, "solid": [0.12, 8], "tone": 0.08, "sink": 0.08,
+      "parts": [
+        {
+          "kind": "palm", "stem": 4.2, "radius": 1.9,
+          "trunk": {"profile": [[-0.02, 0.17], [0, 0.15], [0.08, 0.115], [0.5, 0.1], [1, 0.09]], "sides": 8, "bend": 0.5, "ring": 0.8, "palette": [["#5d564c", "#a39a8a"]]},
+          "shaft": {"radius": [0.105, 0.05], "length": 0.95, "palette": [["#5a7a35", "#a3b866"]]},
+          "fronds": {"cell": "frond", "segments": 7, "width": 1.0, "planes": [38], "curl": 26, "roll": 12, "count": 11, "length": [1.9, 2.3], "rise": [22, 82], "droop": [72, 108], "palette": [["#1f3618", "#5f8135"], ["#284019", "#71913d", 0.5]]},
+          "fruit": {"cell": "berries", "count": 2, "size": 0.26, "drop": 0.12, "palette": [["#8a8a4a", "#c7b878"], ["#7a1c10", "#b83a20", 0.4]]},
+          "far": {"fronds": {"segments": 4, "count": 9}, "fruit": null}
+        }
+      ]
+    },
+    "fenix": {
+      "name": "Fénix enana (Phoenix roebelenii)", "near": 0.45, "range": 0.25, "tone": 0.08, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "palm", "stem": 1.15, "radius": 1.15,
+          "trunk": {"profile": [[-0.05, 0.11], [0, 0.1], [0.3, 0.085], [0.8, 0.095], [1, 0.1]], "sides": 7, "bend": 0.12, "ring": 0.5, "palette": [["#40362b", "#7d6c55"]]},
+          "fronds": {"cell": "frond", "segments": 6, "width": 0.42, "planes": [6], "curl": 60, "roll": 20, "count": 30, "length": [1.0, 1.35], "rise": [8, 112], "droop": [58, 92], "palette": [["#2b431d", "#7d9a45"], ["#324a20", "#8aa64e", 0.6]]},
+          "far": {"fronds": {"segments": 2, "count": 11, "width": 0.5}}
+        }
+      ]
+    },
+    "fenix_maceta": {
+      "name": "Fénix enana en macetero de acero", "near": 0.45, "range": 0.3, "solid": [0.55, 0.8], "tone": 0.06,
+      "parts": [
+        {
+          "kind": "pot", "profile": [[0.5, 0], [0.52, 0.03], [0.565, 0.7], [0.585, 0.71], [0.585, 0.76], [0.55, 0.76], [0.545, 0.68]], "sides": 22, "soil": "#33281d", "palette": [["#7d7c79", "#8d8c88"]],
+          "far": {"sides": 8}
+        },
+        {
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 70, "size": [0.28, 0.4], "center": [0, 0.84, 0], "radius": [0.55, 0.19, 0.55], "box": 2.4, "up": 0.5, "tumble": 0.6, "palette": [["#6f7a1c", "#c0c034"], ["#5d6d1c", "#a9b232", 0.6]], "core": [["#2a3512", "#3a4718"]],
+          "far": {"cells": ["clump"], "cards": 9, "size": [0.6, 0.8]}
+        },
+        {
+          "kind": "palm", "stem": 2.3, "radius": 1.15,
+          "trunk": {"profile": [[0.28, 0.1], [0.6, 0.085], [0.9, 0.095], [1, 0.1]], "sides": 7, "bend": 0.12, "ring": 0.5, "palette": [["#40362b", "#7d6c55"]]},
+          "fronds": {"cell": "frond", "segments": 6, "width": 0.42, "planes": [6], "curl": 60, "roll": 20, "count": 30, "length": [1.0, 1.35], "rise": [8, 112], "droop": [58, 92], "palette": [["#2b431d", "#7d9a45"], ["#324a20", "#8aa64e", 0.6]]},
+          "far": {"fronds": {"segments": 2, "count": 11, "width": 0.5}}
+        }
+      ]
+    },
+    "manila_maceta": {
+      "name": "Palma de Manila en macetero de acero", "near": 0.55, "range": 0.45, "solid": [0.33, 0.8], "tone": 0.06,
+      "parts": [
+        {
+          "kind": "pot", "profile": [[0.52, 0], [0.54, 0.03], [0.6, 0.72], [0.62, 0.73], [0.62, 0.78], [0.58, 0.78], [0.575, 0.7]], "sides": 22, "soil": "#33281d", "palette": [["#7d7c79", "#8d8c88"]],
+          "far": {"sides": 8}
+        },
+        {
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 60, "size": [0.26, 0.38], "center": [0, 0.84, 0], "radius": [0.57, 0.16, 0.57], "box": 2.4, "up": 0.5, "tumble": 0.6, "palette": [["#23391a", "#5c7c34"], ["#2c4520", "#7c9440", 0.5]], "core": [["#1c2812", "#2a3718"]],
+          "far": {"cells": ["clump"], "cards": 9, "size": [0.6, 0.8]}
+        },
+        {
+          "kind": "palm", "stem": 2.9, "radius": 1.9,
+          "trunk": {"profile": [[0.22, 0.1], [0.5, 0.085], [0.8, 0.08], [1, 0.075]], "sides": 8, "bend": 0.2, "ring": 0.8, "palette": [["#5d564c", "#a39a8a"]]},
+          "shaft": {"radius": [0.105, 0.05], "length": 0.95, "palette": [["#5a7a35", "#a3b866"]]},
+          "fronds": {"cell": "frond", "segments": 7, "width": 1.0, "planes": [38], "curl": 26, "roll": 12, "count": 11, "length": [1.9, 2.3], "rise": [22, 82], "droop": [72, 108], "palette": [["#1f3618", "#5f8135"], ["#284019", "#71913d", 0.5]]},
+          "fruit": {"cell": "berries", "count": 2, "size": 0.26, "drop": 0.12, "palette": [["#8a8a4a", "#c7b878"], ["#7a1c10", "#b83a20", 0.4]]},
+          "far": {"fronds": {"segments": 4, "count": 9}, "fruit": null}
+        }
+      ]
+    },
+    "viajera": {
+      "name": "Palma viajera (Ravenala)", "near": 0.8, "range": 0.7, "solid": [0.16, 4], "tone": 0.08, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "blades", "cell": "blade", "stems": 1, "spread": 0, "height": [2.4, 2.4], "lean": 0, "thick": 0.13, "ranks": 2, "leaves": 14, "along": [0.9, 1], "length": [2.4, 3.0], "width": [0.62, 0.8], "rise": [4, 72], "droop": [10, 24], "segments": 6, "fold": 0.35, "palette": [["#274019", "#6f9038"], ["#2e471c", "#7f9d42", 0.6]], "stalk": [["#5a5446", "#8f8672"]],
+          "far": {"segments": 3}
+        }
+      ]
+    },
+    "croto": {
+      "name": "Croto (Codiaeum variegatum)", "near": 0.42, "range": 0.3, "variants": 2, "tone": 0.1, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["croton"], "cards": 64, "size": [0.55, 0.8], "center": [0, 0.62, 0], "radius": [0.5, 0.6, 0.5], "box": 2.2, "up": 0.6, "tumble": 0.7, "palette": [["#1f3517", "#8f8a24"], ["#4a1a10", "#a04a1e", 0.6], ["#26381a", "#b09a26", 0.9], ["#3a1512", "#842a20", 0.4]], "core": [["#1a2411", "#2a3317"]],
+          "far": {"cells": ["croton"], "cards": 10, "size": [0.9, 1.1]}
+        }
+      ]
+    },
+    "ixora": {
+      "name": "Ixora roja (Ixora coccinea)", "near": 0.42, "range": 0.28, "tone": 0.08, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 80, "size": [0.34, 0.48], "center": [0, 0.42, 0], "radius": [0.5, 0.42, 0.5], "box": 2.3, "up": 0.35, "tumble": 0.7, "palette": [["#1a2d15", "#4d6d2c"], ["#20351a", "#5b7b32", 0.6]], "core": [["#141f0e", "#1f2c14"]],
+          "far": {"cells": ["clump"], "cards": 9, "size": [0.75, 0.95]}
+        },
+        {
+          "kind": "mound", "cells": ["blossom"], "cards": 20, "size": [0.14, 0.2], "center": [0, 0.5, 0], "radius": [0.52, 0.42, 0.52], "box": 2.3, "up": 0.9, "tumble": 0.3, "palette": [["#8c1a0c", "#e04a20"], ["#9c1f10", "#ea6030", 0.5]],
+          "far": {"cards": 5, "size": [0.3, 0.36]}
+        }
+      ]
+    },
+    "cordyline": {
+      "name": "Cordyline roja (Cordyline fruticosa)", "near": 0.4, "range": 0.28, "variants": 2, "tone": 0.1, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "blades", "cell": "strap", "stems": 6, "spread": 0.26, "height": [0.45, 1.15], "lean": 0.14, "thick": 0.014, "leaves": 17, "along": [0.55, 1], "length": [0.42, 0.62], "width": [0.075, 0.11], "rise": [12, 92], "droop": [26, 52], "segments": 3, "fold": 0.4, "palette": [["#40101e", "#9c3450"], ["#320e1a", "#74203a", 0.9], ["#4c1424", "#b04c68", 0.4]], "stalk": [["#4a4034", "#80705a"]],
+          "far": {"stems": 3, "leaves": 8, "segments": 1, "width": [0.17, 0.22]}
+        }
+      ]
+    },
+    "ginger": {
+      "name": "Ginger roja (Alpinia purpurata)", "near": 0.5, "range": 0.35, "variants": 2, "tone": 0.1, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "blades", "cell": "blade", "stems": 11, "spread": 0.5, "height": [1.0, 1.9], "lean": 0.2, "thick": 0.016, "leaves": 9, "along": [0.25, 1], "length": [0.45, 0.68], "width": [0.12, 0.17], "rise": [28, 72], "droop": [34, 62], "segments": 3, "fold": 0.3, "palette": [["#1d3816", "#5c8230"], ["#24401a", "#6c9238", 0.7]], "stalk": [["#35501f", "#6a8538"]],
+          "far": {"stems": 6, "leaves": 6, "segments": 1, "width": [0.2, 0.26]}
+        },
+        {
+          "kind": "stalks", "cell": "spike", "count": 5, "spread": 0.45, "height": [1.5, 2.0], "lean": 0.2, "thick": 0.012, "size": [0.3, 0.4], "cards": 2, "stand": true, "palette": [["#640e14", "#b02632"], ["#74181e", "#bc3e46", 0.4]], "stalk": [["#35501f", "#6a8538"]],
+          "far": {"thick": 0, "count": 3, "cards": 1}
+        }
+      ]
+    },
+    "heliconia": {
+      "name": "Heliconia (Heliconia)", "near": 0.5, "range": 0.35, "variants": 2, "tone": 0.1, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "blades", "cell": "blade", "stems": 8, "spread": 0.45, "height": [0.5, 1.1], "lean": 0.16, "thick": 0.026, "leaves": 4, "along": [0.6, 1], "length": [1.1, 1.6], "width": [0.27, 0.36], "rise": [6, 34], "droop": [34, 72], "segments": 5, "fold": 0.28, "palette": [["#1f3d17", "#5f8c33"], ["#284719", "#74a03e", 0.7]], "stalk": [["#3d5a24", "#7a9444"]],
+          "far": {"stems": 6, "leaves": 3, "segments": 2}
+        },
+        {
+          "kind": "stalks", "cell": "spike", "count": 4, "spread": 0.42, "height": [0.9, 1.4], "lean": 0.22, "thick": 0.014, "size": [0.42, 0.55], "cards": 2, "stand": true, "palette": [["#7c1a0c", "#cc5a1a"], ["#8a2a10", "#c88420", 0.6]], "stalk": [["#3d5a24", "#7a9444"]],
+          "far": {"thick": 0, "count": 3, "cards": 1}
+        }
+      ]
+    },
+    "hoja_ancha": {
+      "name": "Matas de hoja ancha (Philodendron, Crinum)", "near": 0.42, "range": 0.3, "variants": 2, "tone": 0.12, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "blades", "cell": "blade", "stems": 5, "spread": 0.38, "height": [0.12, 0.3], "lean": 0.3, "thick": 0, "leaves": 9, "along": [0.4, 1], "length": [0.6, 0.95], "width": [0.16, 0.24], "rise": [14, 72], "droop": [44, 82], "segments": 4, "fold": 0.25, "palette": [["#1c3616", "#56802f"], ["#24401a", "#6a9038", 0.7], ["#3a5520", "#9ab04a", 0.2]], "stalk": [["#35501f", "#6a8538"]],
+          "far": {"stems": 4, "leaves": 5, "segments": 1, "width": [0.28, 0.36]}
+        }
+      ]
+    },
+    "papiro": {
+      "name": "Papiro (Cyperus papyrus)", "near": 0.5, "range": 0.35, "tone": 0.1, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "stalks", "cell": "umbel", "count": 26, "spread": 0.5, "height": [1.2, 2.1], "lean": 0.26, "thick": 0.01, "size": [0.5, 0.72], "cards": 3, "palette": [["#35521f", "#86a448"], ["#40592a", "#98b255", 0.6]], "stalk": [["#33501f", "#6b8a3a"]],
+          "far": {"count": 9, "thick": 0, "cards": 2, "size": [0.7, 0.9]}
+        },
+        {
+          "kind": "mound", "cells": ["tuft"], "cards": 14, "size": [0.8, 1.1], "center": [0, 0, 0], "radius": [0.5, 0.5, 0.5], "box": 2, "up": 0.55, "tumble": 0.7, "palette": [["#2b431c", "#6f8f3c"]], "stand": true,
+          "far": {"cards": 4}
+        }
+      ]
+    },
+    "seto": {
+      "name": "Seto recortado", "near": 0.4, "range": 0.3, "tone": 0.05, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 110, "size": [0.26, 0.38], "center": [0, 0.36, 0], "radius": [0.53, 0.37, 0.34], "box": 7, "up": 0.2, "tumble": 0.45, "palette": [["#1e3318", "#517030"], ["#253b1b", "#608036", 0.6]], "core": [["#22331a", "#37502a"]], "row": true,
+          "far": {"cells": ["clump"], "cards": 12, "size": [0.55, 0.7]}
+        }
+      ]
+    },
+    "seto_dorado": {
+      "name": "Seto dorado (Duranta)", "near": 0.4, "range": 0.3, "tone": 0.05, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 110, "size": [0.26, 0.38], "center": [0, 0.32, 0], "radius": [0.53, 0.33, 0.34], "box": 5, "up": 0.2, "tumble": 0.5, "palette": [["#59681c", "#b6b833"], ["#4a5c1c", "#9caa30", 0.7]], "core": [["#3c4a18", "#5c6a20"]], "row": true,
+          "far": {"cells": ["clump"], "cards": 12, "size": [0.55, 0.7]}
+        }
+      ]
+    },
+    "mani": {
+      "name": "Maní forrajero (Arachis pintoi)", "near": 0.3, "range": 0.16, "tone": 0.1,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["mat"], "cards": 16, "size": [0.5, 0.72], "center": [0, 0.02, 0], "radius": [0.55, 0.1, 0.55], "box": 2, "up": 2.4, "tumble": 0.35, "palette": [["#22401a", "#8aa22e"], ["#28481c", "#a8b030", 0.5]],
+          "far": {"cards": 4, "size": [0.9, 1.1]}
+        }
+      ]
+    },
+    "sansevieria": {
+      "name": "Lengua de suegra (Dracaena trifasciata)", "near": 0.4, "range": 0.25, "tone": 0.06,
+      "parts": [
+        {
+          "kind": "pot", "profile": [[0.2, 0], [0.27, 0.2], [0.3, 0.22], [0.3, 0.26], [0.26, 0.26], [0.25, 0.22]], "sides": 12, "soil": "#33281d", "palette": [["#6e3a2a", "#7d4634"]],
+          "far": {"sides": 6}
+        },
+        {
+          "kind": "blades", "cell": "snake", "stems": 5, "spread": 0.2, "height": [0.2, 0.24], "lean": 0.05, "thick": 0, "leaves": 7, "along": [0.9, 1], "length": [0.45, 0.75], "width": [0.05, 0.07], "rise": [2, 24], "droop": [2, 8], "segments": 3, "fold": 0.5, "palette": [["#263a20", "#9aa050"]], "stalk": [["#35501f", "#6a8538"]],
+          "far": {"leaves": 5, "segments": 1, "width": [0.09, 0.11]}
+        }
+      ]
+    },
+    "enredadera": {
+      "name": "Enredaderas y matorral de la roca", "near": 0.4, "range": 0.6, "variants": 2, "tone": 0.14, "sink": 0.25,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["smallA", "smallB", "broadB"], "cards": 70, "size": [0.8, 1.2], "center": [0, 0.35, 0], "radius": [1.5, 0.6, 1.5], "box": 2, "up": 0.5, "tumble": 0.7, "palette": [["#1f3217", "#56722e"], ["#293c1a", "#6b8536", 0.7], ["#4a4a22", "#8c8644", 0.25]], "core": [["#18220f", "#253014"]],
+          "far": {"cells": ["clump"], "cards": 12, "size": [1.6, 2.1]}
+        }
+      ]
+    },
+    "junco": {
+      "name": "Juncos y hierba alta de la orilla", "near": 0.4, "range": 0.3, "tone": 0.14, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["tuft"], "cards": 16, "size": [1.0, 1.5], "center": [0, 0, 0], "radius": [0.7, 0.5, 0.7], "box": 2, "up": 0.62, "tumble": 0.7, "palette": [["#2f421c", "#7f9444"], ["#4a4a24", "#a09a58", 0.4]], "stand": true,
+          "far": {"cards": 5, "size": [1.3, 1.7]}
+        }
+      ]
+    },
+    "hierba": {
+      "name": "Hierba de los pies", "near": 0.14, "range": 0,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["tuft"], "cards": 4, "size": [0.3, 0.46], "center": [0, 0, 0], "radius": [0.12, 0.05, 0.12], "box": 2, "up": 0.36, "tumble": 0.7, "palette": [["#33491d", "#66863a"], ["#3a5020", "#719142", 0.5]], "stand": true, "far": null
+        }
+      ]
+    }
+  },
+  "view": {"near": 80, "refresh": 5, "blend": 0.28, "range": 1400, "cell": 160, "detail": 1, "farDetail": 1, "tall": 3.5},
+  "wind": {"sway": 0.35, "speed": 1.1},
+  "tufts": [{"species": "hierba", "surface": ["grass"], "radius": 11, "perMeter": 7, "refresh": 2.5, "scale": [0.6, 1.15]}],
+  "look": {"roughness": 0.62, "woodRoughness": 0.95, "innerShade": 0.4, "innerSky": 0.32, "shine": 0.35, "clusterTone": 0.12, "leafTilt": 0.55, "edgeOn": [0.1, 0.42], "close": [0.35, 1.1], "grain": [6, 1.2, 6], "grainDepth": 0.45, "rings": [7, 0.55], "transmission": {"sun": 0.35, "sky": 0.45, "back": 0.35, "glow": 0.8, "glowPower": 4, "tint": "#fff4a0"}},
+  "profiles": {"mobile": {"sheet": {"size": 1024, "anisotropy": 4}, "view": {"near": 55, "range": 900, "detail": 0.6, "farDetail": 0.65}, "tufts": [{"species": "hierba", "surface": ["grass"], "radius": 8, "perMeter": 5, "refresh": 2.5, "scale": [0.7, 1.25]}]}, "light": {"view": {"near": 35, "range": 600, "detail": 0.45, "farDetail": 0.5}}}
+}
