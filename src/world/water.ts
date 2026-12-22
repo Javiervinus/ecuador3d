@@ -52,7 +52,7 @@ export class Water {
 
   /** El fondo del río (color y espuma de la orilla) y lo que se levanta del agua, que los lechuguines rodean. */
   setBed(heightmap: Heightmap, obstacles: readonly { x: number; z: number; r: number }[]): void {
-    const { texture, origin, spacing } = riverBed(heightmap, this.waterLevel, this.fresh, obstacles, this.cfg.hyacinth.clearance);
+    const { texture, origin, spacing } = riverBed(heightmap, this.waterLevel, this.fresh, obstacles, this.cfg.hyacinth.clearance, this.cfg.bedEvery);
     this.shore = new ShoreHeights(heightmap, this.waterLevel, this.cfg.reflection);
     this.mesh.material.setData('waterShore', this.shore.texture);
     this.mesh.material.setData('waterShoreRect', this.shore.rect);

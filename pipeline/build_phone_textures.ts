@@ -1,16 +1,26 @@
 /**
  * Versiones para celular de los arreglos de texturas (.ktx2): los mismos, sin su nivel más grande. No se
- * vuelve a comprimir nada, así que cada nivel es idéntico al de la versión entera.
+ * vuelve a comprimir nada, así que cada nivel es idéntico al de la versión entera. Y los personajes del
+ * jugador, con sus imágenes a la mitad.
  *
  *   npm run textures:phone      (después de `npm run materials`, `people` o `vehicles`)
  *
  * Los usa el perfil `mobile` (config/game.json → profiles.mobile.files).
  */
 import { readFile, stat, writeFile } from 'node:fs/promises';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { type KTX2Container, read, write } from 'ktx-parse';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import sharp from 'sharp';
 
 const ROOT = new URL('../', import.meta.url).pathname;
-const json = async (name: string): Promise<{ files?: { color: string; surface?: string }; skin?: { file: string } }> => JSON.parse(await readFile(`${ROOT}config/${name}.json`, 'utf8'));
+interface Files {
+  files?: { color: string; surface?: string };
+  skin?: { file: string };
+  player?: { textureSize: number; textureQuality: number; models: { file: string }[] };
+}
+const json = async (name: string): Promise<Files> => JSON.parse(await readFile(`${ROOT}config/${name}.json`, 'utf8'));
 const [materials, people, vehicles] = await Promise.all(['materials', 'people', 'vehicles'].map(json));
 
 /** Los datos comunes de basis-lz: ktx-parse 1.1.0 cuenta una imagen por nivel y se saltea las capas. */
@@ -39,5 +49,20 @@ for (const file of [materials.files!.color, materials.files!.surface!, people.fi
   texture.globalData?.imageDescs.splice(0, Math.max(1, texture.layerCount));
   const out = file.replace('.ktx2', `-${texture.pixelWidth}.ktx2`);
   await writeFile(`${ROOT}public/${out}`, write(texture));
+  console.log(out, ((await stat(`${ROOT}public/${out}`)).size / 1e6).toFixed(2), 'MB');
+}
+
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
+const { textureSize, textureQuality, models } = people.player!;
+const half = textureSize / 2;
+for (const { file } of models) {
+  const doc = await io.read(`${ROOT}public/${file}`);
+  for (const texture of doc.getRoot().listTextures()) {
+    const image = await sharp(texture.getImage()!).resize(half, half).webp({ quality: textureQuality }).toBuffer();
+    texture.setImage(new Uint8Array(image)).setMimeType('image/webp');
+  }
+  const out = file.replace('.glb', `-${half}.glb`);
+  await io.write(`${ROOT}public/${out}`, doc);
   console.log(out, ((await stat(`${ROOT}public/${out}`)).size / 1e6).toFixed(2), 'MB');
 }

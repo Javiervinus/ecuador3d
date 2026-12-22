@@ -1,3 +1,4 @@
+import assets from '../../config/assets.json';
 import character from '../../config/character.json';
 import clutter from '../../config/clutter.json';
 import game from '../../config/game.json';
@@ -29,7 +30,7 @@ function merge(target: Json, overrides: Json, path: string): void {
 }
 
 /** Lo que puede ajustar un perfil además de game.json (`files`), por el nombre de su archivo en config/. */
-const FILES: Record<string, unknown> = { character, clutter, materials, pavement, people, vehicles };
+const FILES: Record<string, unknown> = { assets, character, clutter, materials, pavement, people, vehicles };
 
 interface Profile {
   /** Media query, o `light` (el modo liviano de core/bootGuard.ts). */

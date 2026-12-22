@@ -129,7 +129,7 @@ const ROAD_TEXTURES = 5;
 /** Pone (o quita, con null) las texturas de calles de un chunk en su material de terreno. */
 export function setRoadLayer(material: THREE.Material, layer: RoadLayerTextures | null): void {
   if (!(material instanceof TerrainMaterial) || !material.roads) return;
-  for (let k = 0; k < ROAD_TEXTURES; k++) material.setData(`road${k}`, layer ? layer.textures[k] : material.roads.empty);
+  for (let k = 0; k < ROAD_TEXTURES; k++) material.setData(`road${k}`, layer?.textures[k] ?? material.roads.empty);
   material.setData('roadOn', layer ? 1 : 0);
 }
 

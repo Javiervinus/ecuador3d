@@ -60,6 +60,7 @@
       "overrides": {
         "textures": { "transcoders": 1, "inLine": true },
         "prewarm": { "inLine": true },
+        "water": { "bedEvery": 2 },
         "render": { "maxPixelRatio": 1.5, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
           "levels": [
@@ -106,6 +107,7 @@
       "files": {
         "materials": { "files": { "color": "textures/material-color-512.ktx2", "surface": "textures/material-surface-512.ktx2" } },
         "people": { "files": { "color": "people/people-color-256.ktx2" } },
+        "assets": { "characters": {"man": {"publicUrl": "people/player-man-512.glb"}, "woman": {"publicUrl": "people/player-woman-512.glb"}} },
         "vehicles": { "skin": { "file": "vehicles/skins-512.ktx2" } }
       }
     },
@@ -808,6 +810,7 @@
   "water": {
     "riverColor": "#5d5037",
     "seaColor": "#444937",
+    "bedEvery": 1,
     "photoMix": 0.45,
     "photoGain": 0.74,
     "roughness": 0.15,

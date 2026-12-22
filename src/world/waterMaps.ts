@@ -224,11 +224,14 @@ export function riverBed(
   fresh: readonly number[][][],
   obstacles: readonly { x: number; z: number; r: number }[],
   clearance: number,
+  /** Un texel cada tantas alturas del terreno. */
+  every: number,
 ): RiverBed {
-  const { width, height, spacing, xmin, zmin } = hm;
+  const { xmin, zmin } = hm;
+  const [width, height, spacing] = [Math.floor(hm.width / every), Math.floor(hm.height / every), hm.spacing * every];
   const data = new Uint8Array(width * height * 2);
   const depth = 0.5 / DEPTH_RANGE;
-  for (let r = 0, at = 0; r < height; r++) for (let c = 0; c < width; c++, at += 2) data[at] = byte((hm.at(c, r) - waterLevel) * depth + 0.5);
+  for (let r = 0, at = 0; r < height; r++) for (let c = 0; c < width; c++, at += 2) data[at] = byte((hm.at(c * every, r * every) - waterLevel) * depth + 0.5);
   // Agua dulce: relleno por filas de sus polígonos (par-impar).
   const crossings: number[] = [];
   for (const rings of fresh) {

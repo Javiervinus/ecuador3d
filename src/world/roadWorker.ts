@@ -78,6 +78,7 @@ export interface RoadResult {
   ok: true;
   /** Lado de las texturas en texels (con el borde). */
   side: number;
+  /** La última es de las canchas: sin ninguna en el tramo no va. */
   data: Uint16Array[];
   floor: FloorField;
   raise: RaiseField;
@@ -361,7 +362,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
     floor.crossing[p] = t2[o + 2];
     floor.junction[p] = t2[o + 1];
   }
-  return { data: [t0, t1, t2, t3, t4], floor, raise: raiseField(curb, curbWalk, curbCrossing, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
+  return { data: pitches.length ? [t0, t1, t2, t3, t4] : [t0, t1, t2, t3], floor, raise: raiseField(curb, curbWalk, curbCrossing, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
 }
 
 /**
