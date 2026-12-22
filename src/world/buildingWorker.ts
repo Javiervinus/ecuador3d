@@ -910,7 +910,7 @@ function build(
       spans = record ? fill() : [];
       const top = roofFor(seed, y0, height, ring, walls, frame, district.style, relief);
       const subject: Subject = {
-        seed, y0, height: top.height, ring, own: raw[b][3], color, roof: top.roof, district: district.style,
+        seed, y0, height: top.height, ring, own: raw[b][3], color, wear: district.wear, roof: top.roof, district: district.style,
         portal: portal ? (own?.portal ?? 0) : null, shops: record, fullShops: full, shopSpans: spans,
       };
       const { plan, address } = compose(subject, walls, around!, relief, texels);

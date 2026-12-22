@@ -107,6 +107,8 @@ export interface Plan {
   cornice: number;
   color: Rgb;
   trim: Rgb;
+  /** Alféizares y marcos: del color de los remates en unos pocos, si no como el muro. */
+  sill: Rgb;
   plinth: Rgb;
   /** Ventanas (PANE) y barandas (RAIL) del edificio. */
   pane: number;
@@ -125,8 +127,8 @@ const SALT = {
   style: 21, rhythm: 22, bay: 23, share: 24, height: 25, trim: 26, plinth: 27, band: 28, bandDepth: 29, fin: 30, finDepth: 31,
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
-  side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, wear: 56, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, cells: 1000,
+  side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -240,6 +242,7 @@ export interface Subject {
   /** La huella en los datos del tramo. */
   own: number[];
   color: Rgb;
+  wear: number;
   roof: RoofPlan;
   district: DistrictStyle;
   /** Con portal: alto medido en una foto (m sobre la vereda), 0 si no se midió, o null si no lleva. */
@@ -337,16 +340,18 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     band: 0, fin: 0, eyebrow: 0, cornice: 0,
     color: subject.color,
     trim: r(SALT.trimmed) < district.trimmed ? tint(district.trims, SALT.trim) : lighter(subject.color),
+    sill: lighter(subject.color),
     plinth: tint(district.plinths, SALT.plinth),
     pane: PANE[weighted(district.window.kind, r(SALT.pane)) as keyof typeof PANE],
     rail: RAIL[weighted(district.balcony.rail, r(SALT.rail)) as keyof typeof RAIL],
-    wear: range(district.wear, SALT.wear),
+    wear: subject.wear,
     shops: subject.shops,
     fullShops: subject.fullShops,
     shopTop: arcade || shopFront || !subject.shopSpans.length ? 0 : cfg.sink + Math.min(cfg.ground.shop, storeys ? storey - 0.1 : height * 0.7),
     awning: shopFront ? some(district.awning * cfg.ground.awning.shops, cfg.ground.awning.depth, SALT.awning, SALT.awningDepth) : 0,
   };
 
+  if (r(SALT.sill) < cfg.sill.painted) plan.sill = plan.trim;
   const { none, out } = district.balcony;
   const drawn = r(SALT.balcony);
   const balcony = drawn < none ? null : { sunk: drawn >= none + out, share: range(district.balcony.share, SALT.balconyShare) };

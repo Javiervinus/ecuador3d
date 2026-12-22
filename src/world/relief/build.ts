@@ -779,7 +779,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
       m.part = PART.solid;
       m.color = scale(plan.color, 0.92);
       b.reveal(rect, 0, r, 0.55, 0.85, cell.kind === OPENING.loggia && cell.rail ? ALL & ~FACES.bottom : ALL);
-      m.color = trim;
+      m.color = plan.sill;
       if (cell.kind === OPENING.window) {
         const s = cfg.sill;
         b.box({ u0: rect.u0 - s.overhang, u1: rect.u1 + s.overhang, v0: rect.v0 - s.height, v1: rect.v0 }, r, r + s.depth);

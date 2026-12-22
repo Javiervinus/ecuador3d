@@ -169,7 +169,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       const x = u.add(gyeFacHash(vec2(row, 3)).x).toVar();
       const joint = max(gyeStripes(x, float(0.46), float(0.02), fw.x), gyeStripes(y, float(0.24), float(0.02), fw.y));
       const tone = mix(1, add(0.72, gyeFacHash(vec2(floor(x.div(0.46)), row)).y.mul(0.55)), fine(0.24));
-      c.assign(hex(cfg.party.stone).mul(tone).mul(sub(1, joint.mul(0.45))));
+      // El enchape de piedra va en la parte baja del muro.
+      c.assign(mix(hex(cfg.party.stone).mul(tone).mul(sub(1, joint.mul(0.45))), base, step(cfg.party.stoneTop, y)));
     }).ElseIf(finish.equal(uint(FINISH.sheet)), () => {
       const wave = gyeStripes(u, float(cfg.sheet.wave), float(cfg.sheet.wave * 0.45), fw.x);
       c.assign(hex(cfg.party.sheet).mul(sub(1, wave.mul(0.28))));
@@ -243,6 +244,13 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       lit.addAssign(night);
     };
 
+    /** La sombra del espesor del muro cae solo dentro del vano. */
+    const sunken = (p: Node, rect: Node): void => {
+      If(gyeRect(p, rect, fw).greaterThan(0.5), () => {
+        recess.assign(vec4(rect.xy.sub(p), rect.zw.sub(p)));
+      });
+    };
+
     /** Un vano de la celda: vidrio con sus hojas, el cuarto detrás, cortinas y rejas. */
     const opening = (p: Node, rect: Node, size: Node, rnd: Node, guard: Node, seedId: Node): void => {
       const f = 0.055;
@@ -302,7 +310,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       const storeys = float(h0.y.shiftRight(uint(8))).toVar();
       const bayW = max(float(h0.z).mul(0.01), 0.1).toVar();
       const storeyH = max(float(h0.w).mul(0.01), 0.1).toVar();
-      const uu = u.sub(float(h0.x).mul(0.01)).toVar();
+      const uu = u.sub(float(h0.x.bitAnd(uint(255))).mul(0.01)).toVar();
       const bay = floor(uu.div(bayW)).toVar();
       const storey = floor(y.sub(base).div(storeyH)).toVar();
       const p = vec2(uu.sub(bay.mul(bayW)), y.sub(base).sub(storey.mul(storeyH))).toVar();
@@ -375,7 +383,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
         });
         If(kind.equal(uint(OPENING.window)).or(kind.equal(uint(OPENING.door))).or(kind.equal(uint(OPENING.parapetDoor))).or(isLoggia.and(behind.or(flat))), () => {
           If(isLoggia.not(), () => {
-            recess.assign(vec4(rect.xy.sub(p), rect.zw.sub(p)));
+            sunken(p, rect);
           });
           opening(p, rect, size, rnd, guard, id);
           If(has(flags, FLAG.frame).and(behind.not()).and(kind.equal(uint(OPENING.window))), () => {
@@ -394,21 +402,21 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
             c.assign(mix(c, vec3(0.4, 0.41, 0.38), unit));
           });
         }).ElseIf(kind.equal(uint(OPENING.vent)), () => {
-          recess.assign(vec4(rect.xy.sub(p), rect.zw.sub(p)));
+          sunken(p, rect);
           const slats = gyeStripes(p.y, float(0.11), float(0.05), fw.y);
           c.assign(mix(c, mix(vec3(0.03), vec3(0.34), slats), gyeRect(p, rect, fw)));
         }).ElseIf(kind.equal(uint(OPENING.entrance)), () => {
-          recess.assign(vec4(rect.xy.sub(p), rect.zw.sub(p)));
+          sunken(p, rect);
           const panel = gyeStripes(p.y, float(0.7), float(0.05), fw.y);
           const bars = gyeStripes(p.x, float(cfg.guards.step), float(0.025), fw.x).mul(select(guard, 0.6, 0));
           c.assign(mix(c, mix(plinth.mul(0.6).mul(sub(1, panel.mul(0.4))), guardColor, bars), gyeRect(p, rect, fw)));
         }).ElseIf(kind.equal(uint(OPENING.garage)), () => {
-          recess.assign(vec4(rect.xy.sub(p), rect.zw.sub(p)));
+          sunken(p, rect);
           const slats = gyeStripes(p.y, float(0.13), float(0.03), fw.y);
           const metal = mix(vec3(0.32, 0.32, 0.31), plinth.mul(0.75), step(0.5, rnd));
           c.assign(mix(c, metal.mul(sub(1, slats.mul(0.45))), gyeRect(p, rect, fw)));
         });
-      }).ElseIf(y.lessThan(base).and(h1.y.greaterThan(uint(0))), () => {
+      }).ElseIf(y.lessThan(base).and(h1.y.greaterThan(uint(0))).and(arcaded.not()), () => {
         // Sin portal, los locales dan directo a la vereda.
         shopFront(u.add(data), y.sub(sink), base.sub(sink));
       });

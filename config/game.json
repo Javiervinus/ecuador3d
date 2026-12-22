@@ -1148,7 +1148,7 @@
       "band": 0.24,
       "fin": 0.3,
       "frame": { "width": 0.14, "depth": 0.1 },
-      "sill": { "height": 0.09, "depth": 0.1, "overhang": 0.08 },
+      "sill": { "painted": 0.3, "height": 0.09, "depth": 0.1, "overhang": 0.08 },
       "balcony": { "slab": 0.15, "parapet": 0.95, "wall": 0.1, "door": 2.15, "railStep": 0.13, "railBar": 0.022, "railTop": 0.05 },
       "guards": {
         "depth": 0.12,
@@ -1164,7 +1164,7 @@
       "coping": { "height": 0.12, "depth": 0.07, "wall": 0.15 },
       "stairHouse": { "probability": 0.6, "minArea": 90, "size": [2.7, 3.8, 2.5], "clearance": 0.8, "tank": 0.7, "house": 0.18 },
       "yard": { "bay": [2.8, 3.8], "share": 0.46, "sill": 1, "height": 1.25, "missing": 0.3, "width": 1.4 },
-      "party": { "block": "#a7a39a", "brick": "#93675a", "cement": "#9c978c", "sheet": "#9a9890", "stone": "#8d8474" },
+      "party": { "block": "#a7a39a", "brick": "#93675a", "cement": "#9c978c", "sheet": "#9a9890", "stone": "#8d8474", "stoneTop": 1.6 },
       "styles": [
         {
           "id": "balcones",
