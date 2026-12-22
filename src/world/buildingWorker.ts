@@ -83,9 +83,10 @@ export interface BuildingStyle {
    * crujía (m), cuántas crujías puede correrse un letrero si la suya ya está ocupada, letras de la
    * fuente de los letreros (en el orden de sus índices), tipo de la config del juego de cada tipo
    * del pipeline (el mismo índice que en manifest.shops.kinds; -1 si no está) y tipos de los
-   * locales de los portales sin datos (empacados como en la tabla).
+   * locales de los portales sin datos (empacados como en la tabla). `scarce`: qué parte de los locales
+   * sin nombre puede ser de cada uno de estos tipos (uno de verdad no llena la cuadra); el resto, `filler`.
    */
-  shops: { width: number[]; maxShift: number; letters: string[]; kinds: number[]; fallback: number };
+  shops: { width: number[]; maxShift: number; letters: string[]; kinds: number[]; fallback: number; scarce: Record<number, number>; filler: number };
 }
 
 /** Lo primero que recibe un worker: el estilo de toda la ciudad (una sola vez, que es grande). */
@@ -297,6 +298,33 @@ interface WallSegment {
   u1: number;
 }
 
+/** Muros seguidos que casi no doblan: un letrero cabe entre las crujías `lo` y `hi`. */
+interface Plane {
+  parts: WallSegment[];
+  lo: number;
+  hi: number;
+}
+
+/** Hasta cuánto (coseno) pueden doblar dos muros para contar como el mismo plano. */
+const SAME_PLANE = Math.cos((10 * Math.PI) / 180);
+
+function planesOf(segments: WallSegment[], width: number): Plane[] {
+  const planes: Plane[] = [];
+  let last: WallSegment | null = null;
+  for (const s of segments) {
+    const [x0, z0, x1, z1] = last ? [last.bx - last.ax, last.bz - last.az, s.bx - s.ax, s.bz - s.az] : [0, 0, 0, 0];
+    const straight = last && Math.abs(s.u0 - last.u1) < 1e-3 && x0 * x1 + z0 * z1 > SAME_PLANE * Math.hypot(x0, z0) * Math.hypot(x1, z1);
+    if (straight) planes[planes.length - 1].parts.push(s);
+    else planes.push({ parts: [s], lo: 0, hi: -1 });
+    last = s;
+  }
+  for (const p of planes) {
+    p.lo = Math.max(0, Math.ceil(p.parts[0].u0 / width - 1e-6));
+    p.hi = Math.floor(p.parts[p.parts.length - 1].u1 / width + 1e-6) - 1;
+  }
+  return planes;
+}
+
 /**
  * Un edificio con locales, antes de empacar la tabla: ancho de sus crujías (cm), si todas son
  * locales, tipos de los genéricos (empacados) y sus crujías (4 valores cada una: código, índice
@@ -365,8 +393,8 @@ class ShopTable {
   /**
    * Llena el registro `record`: crujías de `width` m a lo largo de los muros (`perimeter` m en
    * total, u continua); cada negocio de `entry` (lista "s") en la crujía más cercana a su punto
-   * sobre `segments` (sus muros exteriores), en ese mismo muro si cabe entera, o hasta `maxShift`
-   * crujías más allá si ya está ocupada; el resto, locales genéricos si `full` o sin local.
+   * sobre `segments` (sus muros exteriores), entera en ese muro (hasta `maxShift` crujías más allá
+   * si ya está ocupada) o en el más largo; el que no cabe no se pone; el resto, locales genéricos si `full` o sin local.
    * Devuelve los tramos del perímetro (u0, u1 seguidos) de los que ubicó, si no son todos locales.
    */
   fill(
@@ -387,13 +415,17 @@ class ShopTable {
     const w = r.width / 100;
     const count = Math.max(1, Math.ceil(perimeter / w));
     const named = entry ? (entry.length - SHOP_FIELDS) / SHOP_NAMED_FIELDS : 0;
-    if (named === 0 && full) return spans;
+    const planes = planesOf(segments, w);
+    // Las crujías que doblan una esquina no llevan local: su letrero saldría partido.
+    const whole = new Uint8Array(count);
+    for (const { lo, hi } of planes) whole.fill(1, lo, Math.max(lo, Math.min(count, hi + 1)));
+    if (named === 0 && full && whole.every((v) => v === 1)) return spans;
     if (count >= SHOP_TABLE.full) {
       this.dropped++;
       return spans;
     }
     const bays = new Uint16Array(count * 4);
-    if (full) for (let b = 0; b < count; b++) bays[b * 4] = SHOP_TABLE.bay.generic;
+    if (full) for (let b = 0; b < count; b++) if (whole[b]) bays[b * 4] = SHOP_TABLE.bay.generic;
     const free = (b: number): boolean => bays[b * 4] < SHOP_TABLE.bay.named;
     const shift = this.style.maxShift;
     const search = (start: number, lo: number, hi: number): number => {
@@ -409,27 +441,31 @@ class ShopTable {
       const text = this.signs[entry[f + 3]];
       if (kind < 0 || !text) continue;
       // El muro más cercano al negocio y dónde cae sobre él.
-      let best: WallSegment | null = null;
+      let best: Plane | null = null;
       let bestD = Infinity;
       let bestU = 0;
-      for (const s of segments) {
-        const ex = s.bx - s.ax;
-        const ez = s.bz - s.az;
-        const len2 = ex * ex + ez * ez;
-        const t = len2 > 0 ? Math.min(1, Math.max(0, ((entry[f] - s.ax) * ex + (entry[f + 1] - s.az) * ez) / len2)) : 0;
-        const d = Math.hypot(entry[f] - s.ax - t * ex, entry[f + 1] - s.az - t * ez);
-        if (d < bestD) {
-          bestD = d;
-          best = s;
-          bestU = s.u0 + t * (s.u1 - s.u0);
+      for (const s of planes) {
+        for (const part of s.parts) {
+          const ex = part.bx - part.ax;
+          const ez = part.bz - part.az;
+          const len2 = ex * ex + ez * ez;
+          const t = len2 > 0 ? Math.min(1, Math.max(0, ((entry[f] - part.ax) * ex + (entry[f + 1] - part.az) * ez) / len2)) : 0;
+          const d = Math.hypot(entry[f] - part.ax - t * ex, entry[f + 1] - part.az - t * ez);
+          if (d < bestD) {
+            bestD = d;
+            best = s;
+            bestU = part.u0 + t * (part.u1 - part.u0);
+          }
         }
       }
       if (!best) continue;
-      const at = Math.floor(bestU / w);
-      const lo = Math.max(0, Math.ceil(best.u0 / w - 1e-6));
-      const hi = Math.min(count - 1, Math.floor(best.u1 / w + 1e-6) - 1);
-      let bay = lo <= hi ? search(Math.min(hi, Math.max(lo, at)), lo, hi) : -1;
-      if (bay < 0) bay = search(Math.min(count - 1, Math.max(0, at)), 0, count - 1);
+      const { lo, hi } = best;
+      let bay = lo <= hi ? search(Math.min(hi, Math.max(lo, Math.floor(bestU / w))), lo, hi) : -1;
+      // Un letrero vive en un solo plano: si en su muro no cabe entero, pasa al más largo.
+      if (bay < 0) {
+        const longest = planes.reduce((a, b) => (b.hi - b.lo > a.hi - a.lo ? b : a));
+        if (longest.lo <= longest.hi) bay = search(longest.lo, longest.lo, longest.hi);
+      }
       if (bay < 0) continue;
       bays.set([SHOP_TABLE.bay.named + kind, entry[f + 3], 0, signVariant(text)], bay * 4);
       if (!full) spans.push(bay * w, (bay + 1) * w);
@@ -870,6 +906,14 @@ function build(
   const shopOf = new Map(shops.map((s) => [s[0], s]));
   const table = new ShopTable(style.shops, signs);
   const kindOf = (k: number): number => style.shops.kinds[k] ?? -1;
+  /** Tipos de los locales sin nombre de un edificio, según los que sí tienen. */
+  const neighbours = (a: number, b: number, share: number): number => {
+    const { scarce, filler } = style.shops;
+    const [most, least] = [scarce[a] ?? 1, scarce[b] ?? 1];
+    if (most === 1 && least === 1) return packShopMix(a, b, share);
+    if (most < 1 && least < 1) return packShopMix(filler, a, 1 - most);
+    return most < 1 ? packShopMix(a, a === b ? filler : b, Math.min(share, most)) : packShopMix(a, b, Math.max(share, 1 - least));
+  };
   const standRows = new Set(stands);
   const concrete = palette([style.stands.color]);
   const meta = new Float32Array(raw.length * META_STRIDE);
@@ -986,7 +1030,7 @@ function build(
     let spans: number[] | null = null;
     const fill = (): number[] => {
       const first = entry ? kindOf(entry[2]) : -1;
-      const mix = entry && first >= 0 ? packShopMix(first, Math.max(kindOf(entry[3]), 0), entry[4] / 100) : style.shops.fallback;
+      const mix = entry && first >= 0 ? neighbours(first, Math.max(kindOf(entry[3]), 0), entry[4] / 100) : style.shops.fallback;
       const width = lerp(style.shops.width[0], style.shops.width[1], rand(seed, SHOP_WIDTH_SALT));
       return table.fill(record, width, perimeter, full, mix, entry, segments);
     };

@@ -1202,11 +1202,13 @@
           "cars": 0.45,
           "solid": 0.5,
           "height": 2.3,
-          "lift": 0.08
+          "lift": 0.08,
+          "frame": 0.09,
+          "panel": 1.5
         },
         "colors": {
           "walls": ["#ede9df", "#e4dfc4", "#d9cfb4", "#cfcabd", "#c9b08a", "#b9b2a6"],
-          "metal": ["#22262a", "#22262a", "#3a3f42", "#e3e2dc", "#4a3428", "#2f4a3c"]
+          "metal": ["#22262a", "#3a3f42", "#e3e2dc", "#cfccc2", "#4a3428", "#6b4a34", "#2f4a3c", "#24563f"]
         }
       },
       "arcade": {
@@ -1352,6 +1354,7 @@
         "ledge": [0.12, 0.35],
         "painted": 0.25,
         "jut": [0.5, 0.9],
+        "pilaster": 0.06,
         "out": [0.8, 1.15],
         "sunk": [1, 1.5]
       },
@@ -2363,7 +2366,6 @@
               "LIBRERIA",
               "REGALOS",
               "VARIEDADES",
-              "MUEBLES",
               "IMPRENTA"
             ]
           }
@@ -2374,7 +2376,8 @@
             "moda"
           ],
           "share": 0.6
-        }
+        },
+        "scarce": { "kinds": { "bar": 0.15 }, "filler": "comida" }
       },
       "ac": {
         "probability": 0.35,
