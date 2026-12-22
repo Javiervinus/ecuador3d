@@ -95,7 +95,7 @@ export class Plants {
     const job: PlantJob = { config: this.cfg, plants: {} };
     for (const id of Object.keys(this.cfg.species)) {
       const rows = files.flatMap(({ plants }) => plants[id] ?? []);
-      job.plants[id] = new Float32Array(rows.flatMap(([x, z, turn, width, height]) => [x, z, this.heightmap.sample(x, z), (turn * Math.PI) / 180, width / 10, height / 10]));
+      job.plants[id] = new Float32Array(rows.flatMap(([x, z, turn, width, height, lift = 0]) => [x, z, this.heightmap.sample(x, z) + lift / 100, (turn * Math.PI) / 180, width / 10, height / 10]));
     }
     const worker = new Worker(new URL('./plantWorker.ts', import.meta.url), { type: 'module' });
     const made = await new Promise<PlantsMade>((resolve, reject) => {

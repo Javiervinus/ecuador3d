@@ -213,8 +213,8 @@ export interface PlantsConfig {
   profiles: Record<string, object>;
 }
 
-/** Una planta: x, z, giro (grados), ancho (dm) y alto (dm, 0 = el que le toca por su ancho). */
-export type PlantRow = [number, number, number, number, number];
+/** Una planta: x, z, giro (grados), ancho (dm), alto (dm, 0 = el que le toca por su ancho) y, en una jardinera alta, a cuánto del suelo (cm). */
+export type PlantRow = [number, number, number, number, number, number?];
 export interface PlantingFile {
   plants: Record<string, PlantRow[]>;
 }

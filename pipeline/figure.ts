@@ -8,7 +8,10 @@ import { type Frame, type Sdf, Shell, type Vec, add, box, clamp, cross, ellipsoi
 
 export interface Dress {
   id: string;
-  cape: { from: number; to: number; hem: number[][]; flare: number; folds: number; depth: number };
+  /** Cuánto más alto que el modelo; la pose va en la medida del modelo. */
+  tall: number;
+  /** `spread`: cuánto se abre abajo a su izquierda y a su derecha (m), para que asome a los lados del cuerpo. */
+  cape: { from: number; to: number; hem: number[][]; flare: number; folds: number; depth: number; spread: [number, number] };
   hair: { line: number; temple: number; thick: number; curl: number; burns: number };
   face: { narrow: number; hollow: number; nose: number; age: number };
   hat: boolean;
@@ -235,7 +238,7 @@ export function dress(body: Body, calm: Body, spec: Dress): Sculpted {
 
 /** La capa: una tela colgada por fuera del cuerpo, que cae a plomo desde lo más saliente y hace pliegues. */
 function drape(spec: Dress, trunk: Sdf, arm: Sdf | undefined, body: Body): Sdf {
-  const { from, to, hem, flare, folds, depth } = spec.cape;
+  const { from, to, hem, flare, folds, depth, spread } = spec.cape;
   const [A, H] = [180, 90];
   const top = 1.505;
   const axis: Vec = [-0.045, 0, body.at('Pelvis')[2]];
@@ -270,12 +273,13 @@ function drape(spec: Dress, trunk: Sdf, arm: Sdf | undefined, body: Body): Sdf {
     const at = (i: number, j: number): number => reach[j * A + (((i % A) + A) % A)];
     const base = lerp(lerp(at(a, h), at(a + 1, h), fa - a), lerp(at(a, h + 1), at(a + 1, h + 1), fa - a), fh - h);
     const low = step(1.46, 0.75, y);
+    const side = Math.max(Math.sin(t) * (t < 0 ? -1 : 1), 0) ** 2 * spread[t < 0 ? 0 : 1] * step(1.42, 0.55, y);
     const wave = t * folds + 1.3 * noise(t * 2.2, y * 1.1, seed) + 0.5 * noise(t * 5, y * 2.2, seed + 3);
     const s = Math.sin(wave);
     // Lomos anchos y valles hondos y angostos.
     const ridge = 1 - Math.max(1.02 - Math.sqrt(s * s + 0.02), 0) ** 1.8;
     const small = 0.18 * Math.sin(wave * 3.1 + y * 3);
-    return base + lerp(0.12, 1, low) * depth * (ridge * (0.75 + 0.5 * noise(t * 3 + 9, y * 1.6, seed)) + small - 0.35) + 0.0035 * noise(t * 16, y * 14, seed);
+    return base + side + lerp(0.12, 1, low) * depth * (ridge * (0.75 + 0.5 * noise(t * 3 + 9, y * 1.6, seed)) + small - 0.35) + 0.0035 * noise(t * 16, y * 14, seed);
   };
   return (x, y, z) => {
     if (y > top + 0.05) return y - top;

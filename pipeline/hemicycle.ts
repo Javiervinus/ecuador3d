@@ -32,7 +32,7 @@ export interface Body {
   detail: { segments: number[]; sides: number[]; bury: number };
   /** Cuánto bajan las torres y los pebeteros, que tapan el canto de la plataforma. */
   skirt: number;
-  colors: Record<'marble' | 'plaque' | 'pole' | 'fence' | 'hedge' | 'shrub' | 'trunk' | 'frond', string>;
+  colors: Record<'marble' | 'plaque' | 'pole' | 'fence' | 'hedge' | 'shrub', string>;
   /** De noche: cuánto alumbran la columnata, su remate, las torres, el pedestal con las gradas, las plantas y las banderas; y según a dónde mira la cara (arriba, al costado, abajo) y si da al río. */
   lamps: { colonnade: number; crown: number; towers: number; pedestal: number; garden: number; flags: number; aim: number[]; river: number };
   /** Columnas: cuántas, cada cuántos grados, radio de la curva, arranque; basa, fuste estriado y liso (perfiles de torno), estrías y plinto (lado, alto). */
@@ -54,13 +54,11 @@ export interface Body {
    * planta desde +x), caída al empezar y al final (grados), onda (alto, largo) y cuánto cambia todo de una a otra.
    */
   flags: { drop: number; size: number[]; windDeg: number; droop: number[]; wave: number[]; vary: number; segments: number[]; lift: number; list: Flag[] };
-  /** Jardineras: contorno (lado +z; el otro es su espejo), altura del piso donde están, y sus palmas (x, z, alto). */
-  planters: { outline: number[][]; floor: number; palms: number[][] }[];
+  /** Jardineras: contorno (lado +z; el otro es su espejo), y altura del piso donde están. Sus palmas son plantas de la zona (pipeline/planting/malecon.json → raised). */
+  planters: { outline: number[][]; floor: number }[];
   /** Tierra, seto (alto, ancho, talud), reja (alto, poste, separación, barrotes: grosor y separación), matas (ancho, alto), hojas por mata y su largo. */
   garden: { soil: number; hedge: number[]; fence: number[]; shrub: number[]; leaves: number[]; leaf: number[] };
   flowers: { colors: string[]; size: number; perMetre: number };
-  /** Palma enana: tronco (radio abajo, arriba, panza, cuánto se inclina), hojas, largo, cuánto suben, cuánto caen, folíolos (largo, por hoja). */
-  palm: { trunk: number[]; fronds: number[]; length: number[]; rise: number[]; droop: number; leaflet: number[]; leaflets: number[] };
 }
 
 /** Lo de color liso: por vértice, su lugar, normal, color (en `palette`), tono (0…1) y luz de noche (0…1). */
@@ -398,50 +396,6 @@ export function hemicycle(h: Body, level: 0 | 1, palette: string[]): Plain {
           const [u, w] = [v3(0, 1, 0).cross(away).normalize().multiplyScalar(flowers.size), v3(0, 0, 0)];
           w.crossVectors(away, u);
           face(out.thin, [o.clone().sub(u), o.clone().sub(w), o.clone().add(u), o.clone().add(w)], { color: flowers.colors[f % flowers.colors.length], light }, away);
-        }
-      }
-    }
-    p.palms.forEach(([x, z, tall], k) => palm(v3(x, p.floor + G.soil, z * side), centre, tall, salt * 10 + k + (side > 0 ? 5 : 0)));
-  }
-
-  /** Palma enana (fénix): tronco corto y muchas hojas arqueadas de folíolos finos. */
-  function palm(foot: THREE.Vector3, from: THREE.Vector3, high: number, seed: number): void {
-    const P = h.palm;
-    const light = h.lamps.garden;
-    const [r0, r1, belly, lean] = P.trunk;
-    const away = v3(foot.x - from.x, 0, foot.z - from.z);
-    if (away.lengthSq() > 0.01) away.normalize().multiplyScalar(lean);
-    const top = foot.clone().add(away).setY(foot.y + high);
-    const trunk = lathe([[r0, 0], [r1, high * 0.35], [r1, high * 0.7], [belly, high * 0.9], [r1 * 0.6, high * 1.04]], level ? 4 : 7);
-    const pos = trunk.getAttribute('position');
-    for (let k = 0; k < pos.count; k++) {
-      const t = pos.getY(k) / high;
-      pos.setXYZ(k, pos.getX(k) + away.x * t * t, pos.getY(k), pos.getZ(k) + away.z * t * t);
-    }
-    put(trunk, new THREE.Matrix4().setPosition(foot), { color: col.trunk, light: light * 0.6 });
-    const [fronds, leaflets, reach] = [P.fronds[level], P.leaflets[level], P.leaflet[level]];
-    for (let f = 0; f < fronds; f++) {
-      const s = seed * 53 + f;
-      const a = (f / fronds) * TAU * 2.62;
-      const rise = P.rise[0] + (P.rise[1] - P.rise[0]) * rand(s, 1);
-      const L = P.length[0] + (P.length[1] - P.length[0]) * rand(s, 2);
-      const [cx, cz] = [Math.cos(a), Math.sin(a)];
-      const spine = (t: number): THREE.Vector3 => {
-        const q = t * L;
-        return v3(top.x + cx * q * (1 - 0.25 * t), top.y + rise * q - (P.droop * q * q) / L, top.z + cz * q * (1 - 0.25 * t));
-      };
-      const look: Look = { color: col.frond, shade: 0.3 + 0.4 * rand(s, 3), light };
-      // Una normal por hoja: los folíolos comparten el nervio.
-      const up = v3(cx * 0.45, 1, cz * 0.45);
-      const width = (t: number): number => reach * Math.min(1, 0.4 + t * 3) * (t > 0.6 ? 1.6 - t : 1);
-      for (let j = 0; j < leaflets; j++) {
-        const [t0, t1] = [j / leaflets, (j + 1) / leaflets];
-        const [p0, p1] = [spine(t0), spine(t0 + (t1 - t0) * (level ? 1 : 0.42))];
-        for (const side of [-1, 1]) {
-          // Los folíolos salen inclinados hacia la punta y cuelgan un poco.
-          const w = width(t0) * (0.85 + 0.3 * rand(s * 31 + j, side));
-          const tip = v3(p1.x - cz * w * side + cx * w * 0.55, p1.y - w * (0.25 + 0.4 * rand(s * 17 + j, side)), p1.z + cx * w * side + cz * w * 0.55);
-          face(out.thin, [p0, p1, tip], look, up.clone());
         }
       }
     }

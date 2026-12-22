@@ -161,6 +161,11 @@ def lines(shape) -> list[LineString]:
     return [LineString(p.exterior.coords) for p in parts if isinstance(p, Polygon) and p.length > 1]
 
 
+# 0. Las que van en jardineras de un monumento: a `lift` m sobre el suelo.
+for species, x, z, width, lift in rules.get("raised", []):
+    put(species, x, z, width, 0, turn=x * 37 + z * 91)
+    plants[species][-1].append(round(lift * 100))
+
 # 1. Puntos con nombre propio y hileras: mandan sobre lo demás.
 for name, rule in areas.items():
     if name not in levels:

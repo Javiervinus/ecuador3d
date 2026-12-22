@@ -54,7 +54,7 @@ const doc = await io.read(`${homedir()}/.cache/people-src/mid/${config.body}.mid
 /** Las piezas de una figura, en el marco del grupo. */
 interface Piece { kind: Kind; mesh: Mesh }
 const pieces: Piece[] = [];
-const place = (s: Sdf, [x0, z0]: [number, number]): Sdf => (x, y, z) => s(x - x0, y, z - z0);
+const place = (s: Sdf, [x0, z0]: [number, number], k: number): Sdf => (x, y, z) => s((x - x0) / k, y / k, (z - z0) / k) * k;
 const clock = (label: string, from: number): void => console.log(label.padEnd(24), ((performance.now() - from) / 1000).toFixed(1), 's');
 
 const cache = 'pipeline/.cache';
@@ -82,16 +82,17 @@ if (reuse === 'bake') {
     pieces.push({ kind, mesh });
     clock(`${kind} ${mesh.index.length / 3}`, start);
   };
-  for (const { figure: { at }, man } of men) {
-    add1('cloth', place(man.cloth, at), [[at[0] - 0.62, -0.02, at[1] - 0.6], [at[0] + 0.62, 1.68, at[1] + 0.6]]);
-    add1('head', place(man.head, at), around([at[0] + man.at.head[0], man.at.head[1] + 0.07, at[1] + man.at.head[2]], [0.22, 0.19, 0.22]));
+  const spot = ([x, y, z]: Vec, [x0, z0]: [number, number], k: number): Vec => [x0 + x * k, y * k, z0 + z * k];
+  for (const { figure: { at, tall }, man } of men) {
+    add1('cloth', place(man.cloth, at, tall), [spot([-0.62, -0.02, -0.6], at, tall), spot([0.62, 1.68, 0.6], at, tall)]);
+    add1('head', place(man.head, at, tall), around(spot(add(man.at.head, [0, 0.07, 0]), at, tall), [0.22 * tall, 0.19 * tall, 0.22 * tall]));
   }
-  const own = (m: Sculpted, at: [number, number], side: 'R' | 'L'): [Sdf, Vec] => [place(m.hands[side], at), add(m.at[side], [at[0], 0, at[1]])];
+  const own = (m: Sculpted, { at, tall }: Dress & { at: [number, number] }, side: 'R' | 'L'): [Sdf, Vec] => [place(m.hands[side], at, tall), spot(m.at[side], at, tall)];
   if (men.length === 2) {
-    const [[a, pa], [b, pb]] = men.map(({ man, figure }) => own(man, figure.at, 'R'));
+    const [[a, pa], [b, pb]] = men.map(({ man, figure }) => own(man, figure, 'R'));
     add1('hand', (x, y, z) => Math.min(a(x, y, z), b(x, y, z)), around([(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, (pa[2] + pb[2]) / 2], [0.16, 0.16, 0.22]));
   }
-  for (const { man, figure } of men) if (figure.hat) add1('hand', ...((): [Sdf, [Vec, Vec]] => { const [s, p] = own(man, figure.at, 'L'); return [s, around(p, [0.16, 0.16, 0.16])]; })());
+  for (const { man, figure } of men) if (figure.hat) add1('hand', ...((): [Sdf, [Vec, Vec]] => { const [s, p] = own(man, figure, 'L'); return [s, around(p, [0.16, 0.16, 0.16])]; })());
   const { half, center, rough } = config.slab;
   const block = box([center[0], -half[1], center[1]], half, 0.012);
   add1('slab', (x, y, z) => block(x, y, z) + rough * (noise(x * 45, y * 45, z * 45) + 0.6 * noise(x * 90, y * 90, z * 90)), [[center[0] - half[0] - 0.03, -half[1] * 2 + 0.004, center[1] - half[2] - 0.03], [center[0] + half[0] + 0.03, 0.03, center[1] + half[2] + 0.03]]);
