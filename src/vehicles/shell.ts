@@ -147,6 +147,23 @@ export function fieldNormal(f: Field, [x, y, z]: Vec3): Vec3 {
   return [n[0] / l, n[1] / l, n[2] / l];
 }
 
+/** Hacia el costado (positivo) o hacia la trompa o la cola: la esquina, donde el dibujo cambia de vista, está en 0. */
+export const cornerSide = (n: Vec3): number => Math.abs(n[2]) - Math.abs(n[0]) * 1.05;
+
+/** Dónde dobla la carrocería a la altura `y`: x (positivo, hacia `end`) y z de la esquina. */
+export function cornerAt(field: Field, size: ShellSize, y: number, end: 1 | -1): [x: number, z: number] {
+  const [reach, x0] = [size.length + size.width, (size.length / 2 - size.width * 0.36) * end];
+  let at: Vec3 = [x0, y, 0];
+  let [lo, hi] = [0, Math.PI / 2];
+  for (let i = 0; i < 16; i++) {
+    const a = (lo + hi) / 2;
+    at = cast(field, [x0, y, 0], [Math.cos(a) * end, 0, Math.sin(a)], reach);
+    if (cornerSide(fieldNormal(field, at)) < 0) lo = a;
+    else hi = a;
+  }
+  return [at[0] * end, at[2]];
+}
+
 /** Media carrocería muestreada fino: de ahí salen todos los niveles de detalle. */
 export interface ShellScan {
   field: Field;
@@ -310,11 +327,33 @@ export function buildShell(b: MeshBuilder, scan: ShellScan, skin: ShellSkin, det
       return { p: [p[0], p[1], p[2] * side], n: [n[0], n[1], n[2] * side], keep: keep(p), id: i * M + j };
     };
     const shared = new Map<number, number>();
+    const chartOf = (list: Corner[]): number => {
+      const n: Vec3 = [0, 1, 2].map((k) => list.reduce((sum, c) => sum + c.n[k], 0) / list.length) as unknown as Vec3;
+      return n[1] < -0.75 ? 7 : skin.chart(n, list.map((c) => c.p));
+    };
+    /** Una cara sobre la esquina se parte justo en ella: el cambio de vista del dibujo no sale a dientes. */
     const emit = (list: Corner[]): void => {
       if (list.length < 3) return;
-      const n: Vec3 = [0, 1, 2].map((k) => list.reduce((sum, c) => sum + c.n[k], 0) / list.length) as unknown as Vec3;
-      const below = n[1] < -0.75;
-      const chart = below ? 7 : skin.chart(n, list.map((c) => c.p));
+      const turn = list.map((c) => cornerSide(c.n));
+      if (turn.some((t) => t > 0) && turn.some((t) => t < 0)) {
+        const halves: [Corner[], Corner[]] = [[], []];
+        list.forEach((c, k) => {
+          const [next, t, u] = [list[(k + 1) % list.length], turn[k], turn[(k + 1) % list.length]];
+          if (t >= 0) halves[0].push(c);
+          if (t <= 0) halves[1].push(c);
+          if (t * u >= 0) return;
+          const cut = t / (t - u);
+          const middle: Corner = { p: lerp(c.p, next.p, cut), n: lerp(c.n, next.n, cut), keep: 1, id: -1 };
+          for (const half of halves) half.push(middle);
+        });
+        const charts = halves.map(chartOf);
+        if (charts[0] !== charts[1]) return halves.forEach((half, k) => put(half, charts[k]));
+      }
+      put(list, chartOf(list));
+    };
+    const put = (list: Corner[], chart: number): void => {
+      if (list.length < 3) return;
+      const below = chart === 7;
       const ids = list.map((c) => {
         const key = c.id * 8 + chart;
         const known = c.id >= 0 ? shared.get(key) : undefined;

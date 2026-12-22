@@ -12,6 +12,9 @@ import type { ShellSize } from './shell';
  */
 export type Ink = 'glass' | 'part' | 'lamp' | 'paint';
 
+/** Tono bajo el cual una luz es direccional (el material hace el paso entre 0,28 y 0,36). */
+export const AMBER = 0.32;
+
 export interface Stroke {
   ink: Ink;
   tone: number;

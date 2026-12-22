@@ -125,7 +125,8 @@ class FleetMaterial extends SurfaceMaterial {
     const blink = step(0.5, fract(fleetClock.mul(look.lamps.blinkHz)));
     const side = step(0, place.z);
     const turning = mix(bit(0), bit(1), side).mul(blink);
-    const white = lamp.mul(front).mul(amber.oneMinus()).mul(tone).add(is(1));
+    // Los focos encandilan; el resto del faro apenas se alumbra por dentro.
+    const white = lamp.mul(front).mul(amber.oneMinus()).mul(mix(look.lamps.shell, 1, smoothstep(0.6, 0.95, tone))).add(is(1));
     const red = lamp.mul(front.oneMinus()).mul(amber.oneMinus()).mul(tone).add(is(2));
     const orange = lamp.mul(amber).add(is(3));
     const emissive = color(look.lamps.head)

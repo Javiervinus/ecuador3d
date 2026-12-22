@@ -1,8 +1,8 @@
 import type * as THREE from 'three/webgpu';
 import config from '../../config/vehicles.json';
 import { type Finish, MeshBuilder, type Vec3 } from './meshBuilder';
-import { type BodyShape, buildShell, type Curve, scanShell, type ShellScan, type ShellSize } from './shell';
-import { type Skin, type Stroke, texelOf } from './skin';
+import { type BodyShape, buildShell, cornerAt, cornerSide, type Curve, scanShell, shellField, type ShellScan, type ShellSize } from './shell';
+import { AMBER, type Skin, type Stroke, texelOf } from './skin';
 
 /** Pieza suelta de un vehículo (config/vehicles.json → pieces): una sola forma entre `box`, `blob` y `tube`. */
 interface Piece {
@@ -161,11 +161,100 @@ function derived(shell: Shell, size: ShellSize): Skin {
   return out;
 }
 
+/**
+ * Los faros dan la vuelta a la esquina: el del costado empieza a la altura en que el de adelante (o el de
+ * atrás) llega a ella, y los dos la cruzan. Las direccionales que quedan sobre la
+ * esquina, solo al costado; los focos se corren hacia adentro.
+ */
+function wrapped(skin: Skin, shell: Shell, size: ShellSize): Skin {
+  const field = shellField(shell.body, size);
+  const side = [...(skin.side ?? [])];
+  const out: Skin = { ...skin, side };
+  for (const [view, end] of [['front', 1], ['rear', -1]] as const) {
+    const face = [...(skin[view] ?? [])];
+    out[view] = face;
+    const lamp = face.findIndex((s) => s.ink === 'lamp' && s.poly && s.both);
+    if (lamp < 1) continue;
+    const reach = Math.max(...side.filter((s) => s.ink === 'lamp').flatMap((s) => (s.poly ?? []).map(([x]) => x * end)));
+    const near = (s: Stroke): boolean => (s.poly ?? []).filter(([x]) => Math.abs(x * end - reach) < 1e-6).length === 2;
+    const beside = side.findIndex((s) => s.ink === 'lamp' && s.tone > AMBER && near(s));
+    if (beside < 0 || reach < size.length / 2 - 0.05) continue;
+    // El marco va siempre justo debajo de su faro.
+    for (const back of [0, 1]) {
+      const [a, b] = [face[lamp - back], side[beside - back]];
+      if (!a.poly || !b.poly || a.ink !== (back ? 'part' : 'lamp') || !near(b)) continue;
+      const outer = Math.max(...a.poly.map(([z]) => z));
+      const flat = a.poly;
+      // Altura del borde de abajo y del de arriba en la esquina, que también cambia con la altura.
+      const heights = (z: number): number[] => {
+        const cuts = flat.flatMap(([z0, y0], k) => {
+          const [z1, y1] = flat[(k + 1) % flat.length];
+          return (z0 - z) * (z1 - z) <= 0 && z0 !== z1 ? [y0 + ((y1 - y0) * (z - z0)) / (z1 - z0)] : [];
+        });
+        return [Math.min(...cuts), Math.max(...cuts)];
+      };
+      const [low, high] = [0, 1].map((k) => {
+        let y = heights(outer - 1e-4)[k];
+        let corner = cornerAt(field, size, y, end);
+        for (let i = 0; i < 6; i++) {
+          y = heights(Math.min(corner[1], outer - 1e-4))[k];
+          corner = cornerAt(field, size, y, end);
+        }
+        return [corner[0], y];
+      });
+      /** Cambia las dos puntas de un contorno por otras que siguen derecho hasta pasar la esquina. */
+      const extend = (poly: number[][], isEnd: (q: number[]) => boolean, ends: (y: number, lowest: boolean) => number[][]): number[][] => {
+        const middle = poly.filter(isEnd).reduce((sum, [, y]) => sum + y / 2, 0);
+        return poly.flatMap((q, k) => {
+          if (!isEnd(q)) return [q];
+          const points = ends(q[1], q[1] < middle);
+          return isEnd(poly[(k + 1) % poly.length]) ? points : points.reverse();
+        });
+      };
+      face[lamp - back] = { ...a, poly: extend(flat, ([z]) => z === outer, (y) => [[outer, y], [size.width / 2 + 0.1, y]]) };
+      const inner = Math.max(...b.poly.map(([x]) => x * end).filter((x) => x < reach - 1e-6));
+      side[beside - back] = {
+        ...b,
+        poly: extend(b.poly, ([x]) => Math.abs(x * end - reach) < 1e-6, (_, lowest) => {
+          const [x, y] = lowest ? low : high;
+          return [[Math.max(x, inner) * end, y], [end * (size.length / 2 + 0.1), y]];
+        }),
+      };
+    }
+    const [, edge] = cornerAt(field, size, face[lamp].poly!.reduce((sum, [, y]) => sum + y, 0) / face[lamp].poly!.length, end);
+    // Los focos entran en lo que queda del faro antes de la esquina: más juntos y más chicos, a media altura.
+    const outline = skin[view]![lamp].poly!;
+    const inside = Math.min(...outline.map(([z]) => z));
+    const [bottom, top] = [Math.min(...outline.map(([, y]) => y)), Math.max(...outline.map(([, y]) => y))];
+    const middle = (z: number): number => {
+      const cuts = outline.flatMap(([z0, y0], k) => {
+        const [z1, y1] = outline[(k + 1) % outline.length];
+        return (z0 - z) * (z1 - z) <= 0 && z0 !== z1 ? [y0 + ((y1 - y0) * (z - z0)) / (z1 - z0)] : [];
+      });
+      return (Math.min(...cuts) + Math.max(...cuts)) / 2;
+    };
+    const spare = edge - 0.02;
+    const bulbs = face.filter((s) => s.ink === 'lamp' && s.oval && s.tone > AMBER && s.oval[1] > bottom && s.oval[1] < top);
+    const share = Math.min((spare - inside) / (Math.max(...bulbs.map(({ oval }) => oval![0] + oval![2])) - inside), 1);
+    out[view] = face.flatMap((s) => {
+      if (s.ink !== 'lamp' || !s.oval) return [s];
+      const [z, y, rz, ry] = s.oval;
+      if (bulbs.includes(s)) {
+        const at = inside + (z - inside) * share;
+        return [{ ...s, oval: [at, y + middle(at) - middle(z), rz * share, ry * share] }];
+      }
+      if (z + rz <= spare) return [s];
+      return s.tone < AMBER ? [] : [{ ...s, oval: [spare - rz, y, rz, ry] }];
+    });
+  }
+  return out;
+}
+
 /** Lo que hay que pintar de cada carrocería, en el orden de sus capas. */
 export const vehicleDrawings = (): { name: string; size: ShellSize; skin: Skin }[] =>
   shellNames.map((name) => {
     const size = sizeOf(name);
-    return { name, size, skin: over(derived(shells[name], size), shells[name].skin) };
+    return { name, size, skin: wrapped(over(derived(shells[name], size), shells[name].skin), shells[name], size) };
   });
 
 /** Huella de lo dibujado: si la config cambió y no se volvió a pintar, se avisa al desarrollar. */
@@ -214,7 +303,7 @@ function addShell(b: MeshBuilder, name: string, level: number): void {
       chart: (n, corners) => {
         const x = corners[0][0];
         if (n[1] > lying(x) && n[1] > Math.abs(n[2]) * 1.25) return cabin && x > cabin.screen[0][0] && n[0] > config.skin.nose && facing(corners) ? 1 : 3;
-        return Math.abs(n[2]) > Math.abs(n[0]) * 1.05 ? 0 : n[0] > 0 ? 1 : 2;
+        return cornerSide(n) > 0 ? 0 : n[0] > 0 ? 1 : 2;
       },
       texel: texelOf(size, shellNames.indexOf(name), config.skin.size),
       finish: finishOf('skin'),

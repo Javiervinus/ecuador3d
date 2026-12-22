@@ -12,6 +12,7 @@
       "tail": "#ff0c04",
       "amber": "#ff8a1c",
       "headGlow": 7,
+      "shell": 0.09,
       "tailGlow": 0.55,
       "brakeGlow": 1.1,
       "amberGlow": 4,
@@ -44,7 +45,7 @@
       }
     ]
   },
-  "skin": {"size": 1024, "file": "vehicles/skins.ktx2", "drawn": "8e1d42e5", "anisotropy": 8, "flat": 0.87, "slanted": 0.45, "nose": 0.04},
+  "skin": {"size": 1024, "file": "vehicles/skins.ktx2", "drawn": "b3c1fd11", "anisotropy": 8, "flat": 0.87, "slanted": 0.45, "nose": 0.04},
   "farWheelOut": 0.035,
   "levels": [{"rings": 70, "points": 28, "arches": 18, "wheel": 24}, {"rings": 29, "points": 12, "arches": 8, "wheel": 11}, {"rings": 10, "points": 5, "arches": 0, "wheel": 6}],
   "finishes": {
