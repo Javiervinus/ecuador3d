@@ -1,4 +1,4 @@
-import { Color, ShapeUtils, Vector2 } from 'three';
+import { Color, ShapeUtils, Vector2 } from 'three/webgpu';
 import {
   BUILDING_STYLE,
   META_STRIDE,

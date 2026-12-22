@@ -1,7 +1,6 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
-import { withNightLight } from '../render/nightLight';
 
 type TrafficConfig = GameConfig['traffic'];
 export type VehicleKind = TrafficConfig['kinds'][number];
@@ -171,7 +170,6 @@ vVehicleGlow = aGlow * uVehicleLights + uBrake * ( aTail * aBrake );`,
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vVehicleGlow;');
   };
   material.customProgramCacheKey = () => 'gye-vehicle-v2';
-  withNightLight(material);
   return material;
 }
 

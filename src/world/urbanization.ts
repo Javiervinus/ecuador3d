@@ -1,9 +1,9 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { SignFace } from '../render/signAtlas';
 import { type LampStyle, type MedianStyle, lampModel, lampLightsAt } from './medians';
 import { weld } from './house';
 import { Batch, patternOf } from './monumentParts';
-import type { Finish } from './monuments';
+import type { Finish } from '../render/monumentMaterial';
 import { buildHouses, houseSet } from './instances';
 import type { PlaceKit, PlaceLight, PlaceSite, PlaceType } from './placeKit';
 import { type CourtPlace, type CourtStyle, type PlayPlace, type PlayStyle, type PoolPlace, type PoolStyle, buildCourt, buildPlay, buildPool, poolRing } from './urbanSocial';

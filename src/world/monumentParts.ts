@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** Luz propia de noche: color (sRGB) e intensidad. */
@@ -220,7 +220,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v
 
 /**
  * Atributos compactos para la GPU (la mitad de memoria que en float32): normales en 8 bits, color
- * en bytes, luz propia y reflectores en half float, y oclusión, LED, tipo de dibujo y su tono en un
+ * en bytes, luz propia y reflectores en half float (de a cuatro: WebGPU no los lee de a tres), y oclusión, LED, tipo de dibujo y su tono en un
  * solo vec4 de bytes (`aSurface`); las uv del dibujo quedan en float32 (las juntas de 8 mm lo piden).
  */
 function compact(g: THREE.BufferGeometry): void {
@@ -235,9 +235,9 @@ function compact(g: THREE.BufferGeometry): void {
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
   for (const name of ['aGlow', 'aFlood']) {
     const src = g.getAttribute(name).array;
-    const half = new Uint16Array(src.length);
-    for (let i = 0; i < src.length; i++) half[i] = THREE.DataUtils.toHalfFloat(src[i]);
-    g.setAttribute(name, new THREE.Float16BufferAttribute(half, 3));
+    const half = new Uint16Array(n * 4);
+    for (let i = 0; i < src.length; i++) half[i + Math.floor(i / 3)] = THREE.DataUtils.toHalfFloat(src[i]);
+    g.setAttribute(name, new THREE.Float16BufferAttribute(half, 4));
   }
   const ao = g.getAttribute('aAo').array;
   const led = g.getAttribute('aLed').array;
@@ -472,8 +472,8 @@ export class Batch {
     const position = new Float32Array(n * 3);
     const normal = new Int8Array(n * 3);
     const color = new Uint8Array(n * 3);
-    const glow = new Uint16Array(n * 3);
-    const flood = new Uint16Array(n * 3);
+    const glow = new Uint16Array(n * 4);
+    const flood = new Uint16Array(n * 4);
     const surface = new Uint8Array(n * 4);
     const detail = new Float32Array(n * 2);
     for (let k = 0; k < n; k++) {
@@ -482,8 +482,8 @@ export class Batch {
         position[k * 3 + c] = v[o + c];
         normal[k * 3 + c] = Math.round(clamp(v[o + 3 + c], -1, 1) * 127);
         color[k * 3 + c] = Math.round(clamp(v[o + 6 + c], 0, 1) * 255);
-        glow[k * 3 + c] = THREE.DataUtils.toHalfFloat(v[o + 9 + c]);
-        flood[k * 3 + c] = THREE.DataUtils.toHalfFloat(v[o + 18 + c]);
+        glow[k * 4 + c] = THREE.DataUtils.toHalfFloat(v[o + 9 + c]);
+        flood[k * 4 + c] = THREE.DataUtils.toHalfFloat(v[o + 18 + c]);
       }
       surface[k * 4] = Math.round(clamp(v[o + 12], 0, 1) * 255);
       surface[k * 4 + 1] = Math.round(clamp(v[o + 13], 0, 1) * 255);
@@ -496,8 +496,8 @@ export class Batch {
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
     g.setAttribute('color', new THREE.BufferAttribute(color, 3, true));
-    g.setAttribute('aGlow', new THREE.Float16BufferAttribute(glow, 3));
-    g.setAttribute('aFlood', new THREE.Float16BufferAttribute(flood, 3));
+    g.setAttribute('aGlow', new THREE.Float16BufferAttribute(glow, 4));
+    g.setAttribute('aFlood', new THREE.Float16BufferAttribute(flood, 4));
     g.setAttribute('aSurface', new THREE.BufferAttribute(surface, 4, true));
     g.setAttribute('aDetail', new THREE.BufferAttribute(detail, 2));
     const index = this.index.subarray(0, this.indices);

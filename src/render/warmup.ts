@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 
 /**
@@ -10,7 +10,7 @@ import { SunLight } from 'three/addons/lights/SunLight.js';
  * entorno que la escena (así los programas normales que se generen son los mismos, ya compilados).
  */
 export function warmShadowPrograms(
-  renderer: THREE.WebGLRenderer,
+  renderer: THREE.WebGPURenderer,
   camera: THREE.Camera,
   objects: THREE.Object3D[],
   shadowMapSize: number,
@@ -29,7 +29,7 @@ export function warmShadowPrograms(
     o.position.set(0, 0, 0);
     o.visible = true;
   }
-  const target = new THREE.WebGLRenderTarget(1, 1);
+  const target = new THREE.RenderTarget(1, 1);
   const previous = renderer.getRenderTarget();
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);

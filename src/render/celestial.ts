@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { getMoonIllumination, getMoonPosition, getPosition } from 'suncalc';
 
 /** Dónde está un astro: dirección unitaria en el marco del mundo y altura sobre el horizonte. */

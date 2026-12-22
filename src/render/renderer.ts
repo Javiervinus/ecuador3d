@@ -1,0 +1,36 @@
+import * as THREE from 'three/webgpu';
+import { SunLight } from 'three/addons/lights/SunLight.js';
+import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
+import type { GameConfig } from '../core/types';
+import { NightLight, NightLightNode } from './nightLight';
+import { installOutput } from './output';
+
+type LightNodeClass = Parameters<THREE.WebGPURenderer['library']['addLight']>[0];
+
+/**
+ * El renderer del juego: WebGPU y, donde el navegador no lo tiene, WebGL2 con los mismos materiales
+ * (los dos salen de los mismos shaders en TSL). `?renderer=webgl2` fuerza el respaldo para probarlo.
+ */
+export async function createRenderer(
+  container: HTMLElement,
+  cfg: GameConfig['render'],
+  timestamps: boolean,
+): Promise<THREE.WebGPURenderer> {
+  const forceWebGL = new URLSearchParams(location.search).get('renderer') === 'webgl2';
+  const renderer = new THREE.WebGPURenderer({
+    antialias: true,
+    powerPreference: 'high-performance',
+    trackTimestamp: timestamps,
+    forceWebGL,
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, cfg.maxPixelRatio));
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  installOutput(renderer, cfg.grading);
+  renderer.library.addLight(SunLightNode as unknown as LightNodeClass, SunLight);
+  renderer.library.addLight(NightLightNode as unknown as LightNodeClass, NightLight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  await renderer.init();
+  container.append(renderer.domElement);
+  return renderer;
+}

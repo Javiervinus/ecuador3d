@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import type * as THREE from 'three/webgpu';
 import bench from '../../config/bench.json';
 import type { GeoFrame } from '../core/geo';
 import type { GpuTimer } from '../render/gpuTimer';
@@ -17,7 +17,7 @@ import type { Heightmap } from '../world/heightmap';
  */
 
 export interface BenchContext {
-  renderer: THREE.WebGLRenderer;
+  renderer: THREE.WebGPURenderer;
   gpuTimer: GpuTimer | null;
   /** Suscribe a cada frame dibujado (con el tope de fps no todos los refrescos se dibujan). */
   onFrame: (hook: (frameMs: number) => void) => () => void;

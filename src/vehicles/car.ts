@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { VehicleConfig } from '../core/types';
 import type { WorldQuery } from '../player/controller';
 import type { DeckHit } from '../world/bridges';

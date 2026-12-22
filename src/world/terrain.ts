@@ -1,6 +1,6 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { createFarTerrainMaterial, createTerrainMaterial, setRoadLayer, setSkyMap } from '../render/materials';
+import { createFarTerrainMaterial, createTerrainMaterial, setPhoto, setRoadLayer, setSkyMap } from '../render/materials';
 import type { Heightmap } from './heightmap';
 import type { ChunkImage, Imagery } from './imagery';
 import type { Roads } from './roads';
@@ -139,9 +139,7 @@ export class Terrain {
   private setImage(i: number, j: number, image: ChunkImage): void {
     const chunk = this.near.get(this.key(i, j));
     if (!chunk) return;
-    chunk.material.map = image.texture;
-    chunk.material.emissiveMap = image.texture;
-    chunk.material.needsUpdate = true;
+    setPhoto(chunk.material, image);
   }
 
   private addChunk(i: number, j: number): void {
@@ -180,7 +178,7 @@ export class Terrain {
     const roads = this.roads.enabled ? this.roads.shading : null;
     const material = createTerrainMaterial(
       this.cfg,
-      this.imagery.current(i, j).texture,
+      this.imagery.current(i, j),
       { x0, z0, size },
       roads,
       this.sky.current(i, j),

@@ -1,8 +1,7 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
-import { withNightLight } from '../render/nightLight';
 
 type PedestriansConfig = GameConfig['pedestrians'];
 export type CrowdBodyConfig = PedestriansConfig['bodies'][number];
@@ -356,7 +355,6 @@ if (vCrowdPart < ${PART_BODY}.5) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gyeCrowdRoughness;');
   };
   material.customProgramCacheKey = () => 'gye-crowd-v1';
-  withNightLight(material);
   return material;
 }
 

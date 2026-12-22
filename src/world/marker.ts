@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 
 /** Pin rojo con un haz de luz: marca el punto exacto de una búsqueda o link pegado. */

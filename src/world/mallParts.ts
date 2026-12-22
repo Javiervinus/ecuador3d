@@ -1,9 +1,9 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { SignFace } from '../render/signAtlas';
 import { inward } from './classical';
 import { seedOf } from './downtown';
 import { Batch, type Glow, PATTERN, type Surface, glowOf, patternOf } from './monumentParts';
-import type { Finish } from './monuments';
+import type { Finish } from '../render/monumentMaterial';
 import type { MallDeck } from './parking';
 import type { LocalRoof, PlaceKit, PlaceLight, PlaceSite } from './placeKit';
 

@@ -1,6 +1,6 @@
 // Primero: ajusta la config al dispositivo (perfil de celular) antes de que otro módulo la lea.
 import './core/profile';
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
 import game from '../config/game.json';
 import { Controls } from './core/controls';
@@ -15,12 +15,11 @@ import { LastPlace, type Place } from './player/lastPlace';
 import { PlayerController, type WorldQuery } from './player/controller';
 import { createGlider } from './player/glider';
 import { Environment } from './render/environment';
-import { installFog } from './render/fog';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
-import { installGrading } from './render/grading';
-import { ProgramPin } from './render/programs';
+import { createRenderer } from './render/renderer';
 import { AdaptiveQuality } from './render/quality';
+import { fitScreen } from './render/screen';
 import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
 import { warmShadowPrograms } from './render/warmup';
@@ -73,22 +72,6 @@ async function loadManifest(url: string): Promise<WorldManifest> {
   return (await res.json()) as WorldManifest;
 }
 
-function createRenderer(container: HTMLElement): THREE.WebGLRenderer {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, game.render.maxPixelRatio));
-  renderer.setSize(container.clientWidth, container.clientHeight);
-  // Tone mapping Neutral + ajuste de color final dentro del shader (ver render/grading.ts).
-  installGrading(renderer, game.render.grading);
-  // Bruma húmeda con la altura y el brillo del sol (ver render/fog.ts); la exposición la pone la hora.
-  installFog(game.render.fog);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  // Revisar errores de shaders obliga a esperar cada compilación de forma síncrona: solo en desarrollo.
-  renderer.debug.checkShaderErrors = import.meta.env.DEV;
-  container.append(renderer.domElement);
-  return renderer;
-}
-
 /**
  * Buscador local con autocompletado (índice del paso `search`): su worker arranca la primera vez
  * que se enfoca la caja, ordena por cercanía al jugador y cada resultado lleva ahí con `goTo`.
@@ -119,7 +102,7 @@ async function main(): Promise<void> {
   hud.setWorldName(manifest.name, app.name, app.titleFormat.replace('{world}', manifest.name).replace('{name}', app.name));
   hud.setCredits(game.hud.shortCredits);
 
-  const renderer = createRenderer(container);
+  const renderer = await createRenderer(container, game.render, game.quality.gpuTimer);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(
     game.render.fov,
@@ -131,7 +114,7 @@ async function main(): Promise<void> {
   const daytime = new TimeOfDay(game.render.timeOfDay, manifest.origin.lat, manifest.origin.lon);
   const env = new Environment(scene, renderer, game.render, manifest.origin, daytime.celestial, daytime.instant);
   const gpuTimer = game.quality.gpuTimer ? new GpuTimer(renderer) : null;
-  const cockpit = new Cockpit(game.render.cockpit, scene);
+  const cockpit = new Cockpit(game.render.cockpit, scene, env.sun.shadow);
   // El frame puede tener dos pasadas (mundo y cabina): las estadísticas se reinician por frame.
   renderer.info.autoReset = false;
   const quality = new AdaptiveQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
@@ -175,7 +158,6 @@ async function main(): Promise<void> {
           hm,
           game.render.lighting.streetLights,
           game.render.fog,
-          renderer,
           deck?.lamps ?? null,
           { lanterns: Monuments.lanterns(game.monuments, geo, hm), cleared: Monuments.clearedTest(game.monuments, geo) },
         ),
@@ -566,12 +548,12 @@ async function main(): Promise<void> {
   if (carModel) unseen.push(carModel);
   if (lamps) {
     // Postes alrededor del punto de partida y los halos (ocultos de día) ya compilados.
-    lamps.update(player.position.x, player.position.z, camera, renderer);
+    lamps.update(player.position.x, player.position.z);
     await renderer.compileAsync(lamps.group, camera, scene);
     unseen.push(lamps.group);
   }
   // Monumentos (luces y haces de noche incluidos, aunque de día estén ocultos).
-  monuments.update(0, daytime.hours, camera, renderer);
+  monuments.update(0, daytime.hours, camera);
   await renderer.compileAsync(monuments.group, camera, scene);
   unseen.push(monuments.group);
   if (palms) {
@@ -708,7 +690,7 @@ async function main(): Promise<void> {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
   };
-  Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, renderer)
+  Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog)
     .then(async (loaded) => {
       if (!loaded) return;
       // Sus calles son las del mapa del HUD.
@@ -729,7 +711,7 @@ async function main(): Promise<void> {
     .catch((err: unknown) => console.error('[parking]', err));
   // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad.
   let aerialways: Aerialways | null = null;
-  Aerialways.load(manifest, game.aerialways, game.render.fog, renderer)
+  Aerialways.load(manifest, game.aerialways, game.render.fog)
     .then(async (loaded) => {
       if (!loaded) return;
       await renderer.compileAsync(loaded.group, camera, scene);
@@ -776,7 +758,6 @@ async function main(): Promise<void> {
   };
 
   const limiter = new FrameLimiter(game.render.frameCap);
-  const programs = new ProgramPin(renderer);
   /** Avisos por cada frame dibujado (solo los usa el banco de pruebas en desarrollo). */
   const frameHooks = new Set<(frameMs: number) => void>();
   /** Tiempo del mundo (s): corre solo jugando (en pausa el agua y el marcador quedan quietos). */
@@ -801,9 +782,9 @@ async function main(): Promise<void> {
     clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
   };
   const draw = (): void => {
+    fitScreen(camera, renderer);
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
     renderer.info.reset();
-    gpuTimer?.begin();
     renderer.render(scene, camera);
     cockpit.render(renderer, scene, camera);
     gpuTimer?.end();
@@ -812,14 +793,14 @@ async function main(): Promise<void> {
   const redrawFrozen = (): void => {
     const cam = camera.position;
     env.update(0, camera, cam.y - heightmap.sample(cam.x, cam.z));
-    lamps?.update(player.position.x, player.position.z, camera, renderer);
-    monuments.update(0, daytime.hours, camera, renderer);
+    lamps?.update(player.position.x, player.position.z);
+    monuments.update(0, daytime.hours, camera);
     if (glints) {
       const b = glints.movingBuffers;
       glints.commitMoving(monuments.reflectedLights(b.head, b.tint, b.power));
       glints.update(0, camera, renderer);
     }
-    aerialways?.update(0, daytime.hours, camera, renderer);
+    aerialways?.update(0, daytime.hours, camera);
     draw();
   };
   updateClock();
@@ -883,8 +864,8 @@ async function main(): Promise<void> {
     follow.update(dt, controls, updateSubject());
     const cam = camera.position;
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
-    lamps?.update(player.position.x, player.position.z, camera, renderer);
-    monuments.update(dt, daytime.hours, camera, renderer);
+    lamps?.update(player.position.x, player.position.z);
+    monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
     if (glints) {
       const b = glints.movingBuffers;
@@ -895,9 +876,9 @@ async function main(): Promise<void> {
     const blockers = trafficObstacles();
     pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, traffic, blockers);
     pedestrians?.obstacles(blockers);
-    traffic?.update(dt, player.position.x, player.position.z, camera, renderer, blockers, daytime.hours);
+    traffic?.update(dt, player.position.x, player.position.z, camera, blockers, daytime.hours);
     parkedCars?.update(camera);
-    aerialways?.update(dt, daytime.hours, camera, renderer);
+    aerialways?.update(dt, daytime.hours, camera);
     places?.update(dt, player.position, camera);
     trees.draw(camera);
     water.update(worldTime);
@@ -943,7 +924,6 @@ async function main(): Promise<void> {
     mapLayers.pump(game.minimap.tileBudgetMs);
 
     draw();
-    programs.update();
     controls.input.endFrame();
     for (const hook of frameHooks) hook(frameSeconds * 1000);
   });
@@ -1003,7 +983,6 @@ async function main(): Promise<void> {
         controls,
         quality,
         limiter,
-        programs,
         gpuTimer,
         avatar: () => avatar,
         screen: () => screen,

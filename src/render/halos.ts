@@ -1,7 +1,11 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
-import { fogTransmittanceGLSL } from './fog';
+import { fogTransmittance } from './fog';
 import { nightLight } from './nightLight';
+import { pixelsPerMeter } from './screen';
+import { type Node, tsl } from './tsl';
+
+const { Discard, Fn, If, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, exp, length, max, min, modelWorldMatrix, positionGeometry, pow, screenSize, select, smoothstep, varyingProperty, vec4 } = tsl;
 
 /** Forma de un halo (streetLights.halo en config/game.json; los faros de los carros usan la misma). */
 export type HaloConfig = Pick<
@@ -16,83 +20,72 @@ export interface HaloFacing {
   to: number;
 }
 
+/** Lo que cambia por luz: posición y color (con su intensidad) y, si apuntan, hacia dónde. */
+export interface HaloLights {
+  center: THREE.InstancedBufferAttribute;
+  /** Un atributo por luz, o un nodo con su color (los LED de una rueda). */
+  tint: THREE.InstancedBufferAttribute | ((geometry: THREE.InstancedBufferGeometry) => Node);
+  facing?: THREE.InstancedBufferAttribute;
+}
+
 /**
- * Halos de luces: puntos que se ven del tamaño de la lámpara de cerca y como estrellas de lejos
- * (de lejos no bajan de `minPixels` y en cambio se atenúan), con la bruma y solo de noche.
- * Atributos: position y tint (color con su intensidad); con `facing`, también aFacing (hacia
- * dónde apunta cada luz). El tamaño en pantalla depende de uHalo.w (píxeles por metro a 1 m),
- * que se actualiza con la cámara (ver haloPixels), y el máximo de uHalo.z, del que admita la GPU.
+ * Halos de luces: cuadritos de cara a la pantalla (WebGPU no tiene puntos con tamaño) que se ven
+ * del tamaño de la lámpara de cerca y como estrellas de lejos (de lejos no bajan de `minPixels` y
+ * en cambio se atenúan), con la bruma y solo de noche.
  */
-export function createHaloMaterial(
-  h: HaloConfig,
-  fog: GameConfig['render']['fog'],
-  renderer: THREE.WebGLRenderer,
-  facing?: HaloFacing,
-): THREE.ShaderMaterial {
-  // El tamaño máximo de un punto depende de la GPU.
-  const gl = renderer.getContext();
-  const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE) as Float32Array;
-  return new THREE.ShaderMaterial({
-    defines: facing ? { GYE_HALO_FACING: '' } : {},
-    uniforms: {
-      uLightsOn: nightLight.uLightsOn,
-      uHalo: { value: new THREE.Vector4(h.size, h.minPixels, Math.min(h.maxPixels, range[1]), 1) },
-      uHaloLook: { value: new THREE.Vector4(h.brightness, h.depthPull, h.maxDistance, h.farFalloff) },
-      uHaloShape: { value: new THREE.Vector2(h.core, h.glow) },
-      uHaloFacing: { value: new THREE.Vector2(facing?.from ?? 0, facing?.to ?? 1) },
-    },
-    vertexShader: /* glsl */ `
-uniform float uLightsOn;
-uniform vec4 uHalo;
-uniform vec4 uHaloLook;
-uniform vec2 uHaloFacing;
-attribute vec3 tint;
-#ifdef GYE_HALO_FACING
-  attribute vec3 aFacing;
-#endif
-varying vec3 vHalo;
-${fogTransmittanceGLSL(fog)}
-void main() {
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vec4 mv = viewMatrix * world;
-  float dist = length(mv.xyz);
-  // Tamaño en pantalla (px) de la lámpara; de lejos no baja de un mínimo y en cambio se atenúa.
-  float px = uHalo.x * uHalo.w / max(dist, 1e-3);
-  float size = clamp(px, uHalo.y, uHalo.z);
-  float energy = pow(min(px / uHalo.y, 1.0), uHaloLook.w);
-  vHalo = tint * (uLightsOn * uHaloLook.x * energy * gyeFogTransmittance(world.xyz));
-  #ifdef GYE_HALO_FACING
-    // Solo de frente: se apaga cuando la cámara queda al costado o detrás de la luz.
-    vHalo *= smoothstep(uHaloFacing.x, uHaloFacing.y, dot(aFacing, (cameraPosition - world.xyz) / max(dist, 1e-3)));
-  #endif
-  // Un poco hacia la cámara: la profundidad no alcanza a separar la lámpara del suelo lejano.
-  mv.xyz *= 1.0 - uHaloLook.y;
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = size;
-  // Apagadas o demasiado lejos: fuera de la pantalla.
-  if (dot(vHalo, vHalo) <= 0.0 || dist > uHaloLook.z) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-}`,
-    fragmentShader: /* glsl */ `
-uniform vec2 uHaloShape;
-varying vec3 vHalo;
-void main() {
-  vec2 c = gl_PointCoord * 2.0 - 1.0;
-  float r2 = dot(c, c);
-  if (r2 > 1.0) discard;
-  float edge = 1.0 - r2;
-  gl_FragColor = vec4(vHalo * (exp(-r2 * uHaloShape.x) + uHaloShape.y * edge * edge), 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-}
+export class Halos extends THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeMaterial> {
+  constructor(lights: HaloLights, h: HaloConfig, fog: GameConfig['render']['fog'], facing?: HaloFacing) {
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
+    geometry.setIndex([0, 1, 2, 2, 1, 3]);
+    geometry.setAttribute('aCenter', lights.center);
+    if (lights.tint instanceof THREE.InstancedBufferAttribute) geometry.setAttribute('aTint', lights.tint);
+    if (lights.facing) geometry.setAttribute('aFacing', lights.facing);
+    geometry.instanceCount = lights.center.count;
 
-/** Píxeles por metro a 1 m de distancia con esta cámara (uHalo.w de los halos). */
-export function haloPixels(camera: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer): number {
-  return renderer.getDrawingBufferSize(_size).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
-}
+    const tint = lights.tint instanceof THREE.InstancedBufferAttribute ? attribute('aTint', 'vec3') : lights.tint(geometry);
+    const light = varyingProperty('vec3', 'vHalo');
+    const corner = varyingProperty('vec2', 'vHaloCorner');
 
-const _size = new THREE.Vector2();
+    const material = new THREE.NodeMaterial();
+    material.name = 'halo';
+    material.fog = false;
+    material.transparent = true;
+    material.depthWrite = false;
+    material.blending = THREE.AdditiveBlending;
+    material.vertexNode = Fn(() => {
+      const world = modelWorldMatrix.mul(vec4(attribute('aCenter', 'vec3'), 1)).xyz.toVar();
+      const view = cameraViewMatrix.mul(vec4(world, 1)).xyz.toVar();
+      const dist = max(length(view), 1e-3).toVar();
+      // Tamaño en pantalla (px) de la lámpara; de lejos no baja de un mínimo y en cambio se atenúa.
+      const px = pixelsPerMeter.mul(h.size).div(dist).toVar();
+      const energy = pow(min(px.div(h.minPixels), 1), h.farFalloff);
+      const glow = tint.mul(nightLight.uLightsOn).mul(h.brightness).mul(energy).mul(fogTransmittance(fog)(world)).toVar();
+      // Solo de frente: se apaga cuando la cámara queda al costado o detrás de la luz.
+      if (facing) glow.mulAssign(smoothstep(facing.from, facing.to, dot(attribute('aFacing', 'vec3'), cameraPosition.sub(world).div(dist))));
+      light.assign(glow);
+      corner.assign(positionGeometry.xy);
+      // Un poco hacia la cámara: la profundidad no alcanza a separar la lámpara del suelo lejano.
+      const clip = cameraProjectionMatrix.mul(vec4(view.mul(1 - h.depthPull), 1)).toVar();
+      const spread = positionGeometry.xy.mul(clamp(px, h.minPixels, h.maxPixels)).div(screenSize).mul(clip.w);
+      // Apagadas o demasiado lejos: fuera de la pantalla.
+      const hidden = dot(glow, glow).lessThanEqual(0).or(dist.greaterThan(h.maxDistance));
+      return select(hidden, vec4(2, 2, 2, 1), vec4(clip.xy.add(spread), clip.zw));
+    })();
+    material.colorNode = Fn(() => {
+      const r2 = dot(corner, corner).toVar();
+      If(r2.greaterThan(1), () => {
+        Discard();
+      });
+      const edge = r2.oneMinus();
+      return vec4(light.mul(exp(r2.mul(-h.core)).add(edge.mul(edge).mul(h.glow))), 1);
+    })();
+    super(geometry, material);
+    this.frustumCulled = false;
+  }
+
+  /** Dibuja solo las primeras `count` luces. */
+  show(count: number): void {
+    this.geometry.instanceCount = count;
+  }
+}

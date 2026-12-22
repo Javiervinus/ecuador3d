@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 
 /**
  * Modelo del cielo en la CPU: el mismo cielo analítico de Preetham que dibuja el shader

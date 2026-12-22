@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import type * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import type { GpuTimer } from './gpuTimer';
 
@@ -51,7 +51,7 @@ export class AdaptiveQuality {
   private cap = 0;
 
   constructor(
-    private readonly renderer: THREE.WebGLRenderer,
+    private readonly renderer: THREE.WebGPURenderer,
     private readonly sun: { shadow: THREE.LightShadow },
     private readonly cfg: QualityConfig,
     private readonly maxPixelRatio: number,

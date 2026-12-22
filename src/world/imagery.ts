@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GeoFrame } from '../core/geo';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { ImageryError, ImageryRequest, ImageryResult } from './imageryWorker';
@@ -27,7 +27,7 @@ interface Streamed {
  */
 export class Imagery {
   private overview: THREE.Texture | null = null;
-  private readonly overviewClones = new Map<number, ChunkImage>();
+  private readonly overviewCrops = new Map<number, ChunkImage>();
   private readonly streamed = new Map<number, Streamed>();
   private readonly loading = new Set<number>();
   private readonly listeners = new Set<Listener>();
@@ -42,9 +42,9 @@ export class Imagery {
     private readonly manifest: WorldManifest,
     private readonly geo: GeoFrame,
     private readonly cfg: GameConfig['imagery'],
-    renderer: THREE.WebGLRenderer,
+    renderer: THREE.WebGPURenderer,
   ) {
-    this.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    this.anisotropy = renderer.getMaxAnisotropy();
     // En desarrollo, el proxy con caché en disco (la misma del pipeline). Publicado no hay ese
     // servidor: se piden directo a la fuente, que permite CORS.
     this.tileTemplate = import.meta.env.DEV ? `${new URL(`${cfg.proxyPath}/`, document.baseURI).href}{z}/{x}/{y}` : __IMAGERY_SOURCE__;
@@ -91,35 +91,29 @@ export class Imagery {
     this.listeners.add(listener);
   }
 
-  /** Vista general recortada al chunk (clon: comparte la imagen en GPU, con su propia matriz). */
+  /** Vista general recortada al chunk. */
   private overviewImage(i: number, j: number): ChunkImage {
     const k = this.key(i, j);
-    const cached = this.overviewClones.get(k);
+    const cached = this.overviewCrops.get(k);
     if (cached) return cached;
     const image = this.overviewSpan(i, j, 1);
-    this.overviewClones.set(k, image);
+    this.overviewCrops.set(k, image);
     return image;
   }
 
   /**
    * Vista general recortada a un cuadrado de `span`×`span` chunks que empieza en el chunk
    * (i0, j0): para los grupos del horizonte lejano. UV local del cuadrado → UV de la vista.
+   * La textura es la misma para todos (en la GPU hay una sola copia); solo cambia la matriz.
    */
   overviewSpan(i0: number, j0: number, span: number): ChunkImage {
     if (!this.overview) throw new Error('La vista general todavía no está cargada');
     const { nx, nz } = this.manifest.chunks;
-    // clone() marca como nueva la imagen compartida (Texture.copy → needsUpdate) y obligaría a
-    // decodificar y volver a subir los 4096 px de la vista general por cada chunk (~125 ms de
-    // tirón). Se restaura su versión: el clon usa la misma textura que ya está en la GPU.
-    const version = this.overview.source.version;
-    const texture = this.overview.clone();
-    texture.source.version = version;
-    texture.matrixAutoUpdate = false;
     // Lineal: la vista general y el cuadrado están en el mismo marco local.
     const sx = 1 / nx;
     const sz = 1 / nz;
-    texture.matrix.set(span * sx, 0, i0 * sx, 0, span * sz, 1 - (j0 + span) * sz, 0, 0, 1);
-    return { texture, matrix: texture.matrix };
+    const matrix = new THREE.Matrix3(span * sx, 0, i0 * sx, 0, span * sz, 1 - (j0 + span) * sz, 0, 0, 1);
+    return { texture: this.overview, matrix };
   }
 
   current(i: number, j: number): ChunkImage {
@@ -246,7 +240,6 @@ export class Imagery {
     texture.anisotropy = this.anisotropy;
     texture.wrapS = THREE.ClampToEdgeWrapping;
     texture.wrapT = THREE.ClampToEdgeWrapping;
-    texture.matrixAutoUpdate = false;
     texture.needsUpdate = true;
     // Una vez en la GPU, la copia en RAM ya no hace falta (ni si se descarta antes de subirla).
     texture.onUpdate = () => bitmap.close();
@@ -254,7 +247,7 @@ export class Imagery {
     // UV de la imagen en tres esquinas -> transformación afín.
     const cu = (p: [number, number]): number => (p[0] - ox) / width;
     const cv = (p: [number, number]): number => (p[1] - oy) / height;
-    texture.matrix.set(
+    const matrix = new THREE.Matrix3(
       cu(ne) - cu(nw),
       cu(nw) - cu(sw),
       cu(sw),
@@ -265,7 +258,7 @@ export class Imagery {
       0,
       1,
     );
-    return { texture, matrix: texture.matrix };
+    return { texture, matrix };
   }
 
   get streamedCount(): number {

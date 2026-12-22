@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from '../render/facade';

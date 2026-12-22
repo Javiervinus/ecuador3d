@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { type Surface, patternOf } from './monumentParts';
 import { Frame, type PartsKit, baseOf } from './urbanizationParts';
 import type { WallRun } from './walls';

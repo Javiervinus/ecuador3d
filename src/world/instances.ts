@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import {
   type FarGlow,
   type HouseModel,
@@ -202,19 +202,24 @@ function nearMesh(mesh: THREE.InstancedMesh, box: THREE.Box3, lod: { coarse: num
   const full = (): void => {
     mesh.geometry.drawRange.count = Infinity;
   };
-  const range = (camera: THREE.Camera): void => {
-    if (!lod) return;
-    _eye.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(_inverse.copy(mesh.matrixWorld).invert());
+  // Al dibujar las sombras three.js solo pasa la cámara de la cascada: vale la última que vio la malla.
+  let view: THREE.Camera | null = null;
+  const range = (): void => {
+    if (!lod || !view) return;
+    _eye.setFromMatrixPosition(view.matrixWorld).applyMatrix4(_inverse.copy(mesh.matrixWorld).invert());
     mesh.geometry.drawRange.count = box.distanceToPoint(_eye) > lod.mid ? lod.coarse : Infinity;
   };
   if (lod) {
-    mesh.onBeforeRender = (_renderer, _scene, camera) => range(camera);
+    mesh.onBeforeRender = (_renderer, _scene, camera) => {
+      view = camera;
+      range();
+    };
     mesh.onAfterRender = full;
   }
   let saved = -1;
-  mesh.onBeforeShadow = (_renderer, _object, camera, shadowCamera) => {
+  mesh.onBeforeShadow = (_renderer, _object, shadowCamera) => {
     if (!farCascade(mesh, shadowCamera)) {
-      range(camera);
+      range();
       return;
     }
     saved = mesh.count;
@@ -301,7 +306,7 @@ function farShadow(layer: FarLayer, name: string): THREE.InstancedMesh {
   };
   mesh.onBeforeRender = hide;
   mesh.onAfterRender = back;
-  mesh.onBeforeShadow = (_renderer, _object, _camera, shadowCamera) => {
+  mesh.onBeforeShadow = (_renderer, _object, shadowCamera) => {
     if (!farCascade(mesh, shadowCamera)) hide();
   };
   mesh.onAfterShadow = back;

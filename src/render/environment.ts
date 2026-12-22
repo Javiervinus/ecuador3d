@@ -1,13 +1,14 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import type { GameConfig } from '../core/types';
 import { type SkyLook, type SkyParams, horizonRadiance, skyAmbient, sunTransmittance } from './atmosphere';
 import type { Celestial } from './celestial';
 import { CityShadow } from './cityShadow';
-import { setFogColor } from './fog';
+import { fogLight, fogNode } from './fog';
 import { lighting } from './lightingUniforms';
-import { nightLight } from './nightLight';
+import { NightLight, nightLight } from './nightLight';
 import { SkyDome } from './skyDome';
+import { shared, tsl } from './tsl';
 
 type RenderConfig = GameConfig['render'];
 type Curve = readonly (readonly number[])[];
@@ -76,17 +77,18 @@ export class Environment {
   private readonly params: SkyParams;
   private readonly look: SkyLook;
   private readonly pmrem: THREE.PMREMGenerator;
-  private readonly cube: THREE.WebGLCubeRenderTarget;
+  private readonly cube: THREE.CubeRenderTarget;
   private readonly cubeCamera: THREE.CubeCamera;
   private readonly captureScene = new THREE.Scene();
   private readonly groundMaterial: THREE.MeshBasicMaterial;
   /** Entorno que se ve y los dos extremos del fundido (partida → destino). */
-  private readonly shown: THREE.WebGLRenderTarget;
-  private readonly from: THREE.WebGLRenderTarget;
-  private readonly to: THREE.WebGLRenderTarget;
-  private readonly blendMaterial: THREE.ShaderMaterial;
-  private readonly blendScene = new THREE.Scene();
-  private readonly blendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private readonly shown: THREE.RenderTarget;
+  private readonly from: THREE.RenderTarget;
+  private readonly to: THREE.RenderTarget;
+  private readonly mix = shared(0);
+  private readonly fromMap = tsl.texture(new THREE.Texture());
+  private readonly toMap = tsl.texture(new THREE.Texture());
+  private readonly blendQuad: THREE.QuadMesh;
   /** Irradiancia del sol en el cenit (unidades del juego) y la luz total de referencia de la foto. */
   private readonly sunScale: number;
   private readonly selfLightReference: number;
@@ -94,8 +96,8 @@ export class Environment {
   private night = 0;
 
   constructor(
-    private readonly scene: THREE.Scene,
-    private readonly renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    private readonly renderer: THREE.WebGPURenderer,
     private readonly cfg: RenderConfig,
     private readonly origin: { lat: number; lon: number },
     celestial: Celestial,
@@ -134,7 +136,7 @@ export class Environment {
     // La foto satelital responde a la luz de los postes en la misma escala que a la del cielo.
     nightLight.uNightSurface.value.z = 1 / this.selfLightReference;
 
-    scene.fog = new THREE.Fog(cfg.fog.color, cfg.fog.near, cfg.fog.far);
+    scene.fogNode = fogNode(cfg.fog) as THREE.Node<'vec4'>;
 
     // Sol (o luna) con sombras en dos cascadas.
     this.sun = new SunLight(0xffffff, 1);
@@ -148,11 +150,12 @@ export class Environment {
     this.shadow.radius = sh.radius;
     this.shadow.fade = sh.fade;
     this.shadow.camera.near = sh.shadowNear;
-    scene.add(this.sun);
+    // Los postes y los faros, como una luz más (ver render/nightLight.ts).
+    scene.add(this.sun, new NightLight());
 
     // Luz ambiente: el cielo y un suelo del color del rebote capturados en un cubo y prefiltrados.
     const size = lc.environment.size;
-    this.cube = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType });
+    this.cube = new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType });
     this.cubeCamera = new THREE.CubeCamera(0.1, 1000, this.cube);
     const skyCopy = new THREE.Mesh(this.sky.mesh.geometry, this.sky.material);
     skyCopy.scale.setScalar(100);
@@ -165,17 +168,12 @@ export class Environment {
     this.captureScene.add(skyCopy, ground);
     this.pmrem = new THREE.PMREMGenerator(renderer);
 
-    this.blendMaterial = new THREE.ShaderMaterial({
-      uniforms: { tFrom: { value: null }, tTo: { value: null }, uMix: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D tFrom; uniform sampler2D tTo; uniform float uMix; varying vec2 vUv;
-void main() { gl_FragColor = mix(texture2D(tFrom, vUv), texture2D(tTo, vUv), uMix); }`,
-      depthTest: false,
-      depthWrite: false,
-    });
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blendMaterial);
-    quad.frustumCulled = false;
-    this.blendScene.add(quad);
+    const blend = new THREE.NodeMaterial();
+    blend.name = 'environment-blend';
+    blend.depthTest = false;
+    blend.depthWrite = false;
+    blend.fragmentNode = tsl.mix(this.fromMap, this.toMap, this.mix);
+    this.blendQuad = new THREE.QuadMesh(blend);
 
     this.apply(celestial, instant);
     this.captureSky();
@@ -303,7 +301,7 @@ void main() { gl_FragColor = mix(texture2D(tFrom, vUv), texture2D(tTo, vUv), uMi
     // Sin luz principal (sol puesto y sin luna) no se dibuja el mapa de sombras.
     this.shadow.autoUpdate = strength > lc.minShadowLight;
 
-    // Bruma: el horizonte del lado contrario al sol (el brillo hacia el sol lo pone el shader de la bruma).
+    // Bruma: el horizonte del lado contrario al sol (el brillo hacia el sol lo pone render/fog.ts).
     const n = lc.night;
     _fog.setRGB(0, 0, 0);
     const samples = lc.fogSamples;
@@ -315,7 +313,9 @@ void main() { gl_FragColor = mix(texture2D(tFrom, vUv), texture2D(tTo, vUv), uMi
     }
     _fog.multiplyScalar(1 / samples);
     _fog.add(_c.set(n.horizon).multiplyScalar(night)).add(this.sky.uniforms.uCityGlow.value as THREE.Color);
-    setFogColor(this.scene.fog as THREE.Fog, _fog);
+    fogLight.color.value.copy(_fog);
+    fogLight.sunDirection.value.copy(this.sun.position).normalize();
+    fogLight.sunColor.value.copy(this.sun.color).multiplyScalar(this.sun.intensity);
 
     // Exposición y luz propia de la foto satelital (relativa a la luz de referencia).
     this.renderer.toneMappingExposure = curve(lc.exposure, sunAlt);
@@ -366,14 +366,13 @@ void main() { gl_FragColor = mix(texture2D(tFrom, vUv), texture2D(tTo, vUv), uMi
     this.drawBlend(this.from.texture, this.to.texture, t, this.shown);
   }
 
-  private drawBlend(a: THREE.Texture, b: THREE.Texture, t: number, into: THREE.WebGLRenderTarget): void {
-    const u = this.blendMaterial.uniforms;
-    u.tFrom.value = a;
-    u.tTo.value = b;
-    u.uMix.value = t;
+  private drawBlend(a: THREE.Texture, b: THREE.Texture, t: number, into: THREE.RenderTarget): void {
+    this.fromMap.value = a;
+    this.toMap.value = b;
+    this.mix.value = t;
     const previous = this.renderer.getRenderTarget();
     this.renderer.setRenderTarget(into);
-    this.renderer.render(this.blendScene, this.blendCamera);
+    this.blendQuad.render(this.renderer);
     this.renderer.setRenderTarget(previous);
   }
 

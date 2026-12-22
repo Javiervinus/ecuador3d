@@ -1,6 +1,5 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
-import { withNightLight } from './nightLight';
 
 type WaterConfig = GameConfig['water'];
 
@@ -223,7 +222,6 @@ roughnessFactor = mix(roughnessFactor, uHyLook.x, smoothstep(0.0, 0.25, gyeLeaf)
 }`,
       );
   };
-  withNightLight(material);
   return material;
 }
 

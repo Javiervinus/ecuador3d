@@ -1,8 +1,7 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { VehicleConfig } from '../core/types';
 import type { CockpitPass } from '../render/cockpit';
-import { addNightLight } from '../render/nightLight';
 
 /**
  * Sedán procedural a partir de las medidas de config/game.json → vehicles.car. La carrocería
@@ -561,7 +560,6 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
   shadowMesh.userData.cockpitPass = 'world' satisfies CockpitPass;
   group.add(shadowMesh);
   // Luz de los postes y de los propios faros sobre la carrocería de noche.
-  addNightLight(group);
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();

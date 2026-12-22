@@ -1,63 +1,36 @@
-import type * as THREE from 'three';
-
-interface TimerExt {
-  TIME_ELAPSED_EXT: number;
-  GPU_DISJOINT_EXT: number;
-}
+import type * as THREE from 'three/webgpu';
 
 /**
- * Tiempo real de GPU de cada frame (EXT_disjoint_timer_query_webgl2), entre `begin()` y
- * `end()`: cubre todas las pasadas del frame (mundo y cabina). Los resultados llegan unos
- * frames después; no hay medida donde el navegador no expone la extensión (Safari, casi todo
- * Firefox): ahí solo queda el tiempo de frame.
+ * Tiempo real de GPU de cada frame (marcas de tiempo de WebGPU, o la extensión equivalente en
+ * WebGL2): cubre todas las pasadas del frame (mundo, sombras y cabina). Los resultados llegan unos
+ * frames después; no hay medida donde el navegador no la expone: ahí solo queda el tiempo de frame.
  */
 export class GpuTimer {
-  private readonly gl: WebGL2RenderingContext;
-  private readonly ext: TimerExt | null;
-  private readonly pending: WebGLQuery[] = [];
   private readonly listeners: ((ms: number) => void)[] = [];
-  private open = false;
+  private reading = false;
 
-  constructor(renderer: THREE.WebGLRenderer) {
-    this.gl = renderer.getContext() as WebGL2RenderingContext;
-    this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
-  }
+  constructor(private readonly renderer: THREE.WebGPURenderer) {}
 
   get available(): boolean {
-    return this.ext !== null;
+    return this.renderer.hasFeature('timestamp-query');
   }
 
   onSample(listener: (ms: number) => void): void {
     this.listeners.push(listener);
   }
 
-  begin(): void {
-    if (!this.ext || this.open) return;
-    const q = this.gl.createQuery();
-    this.gl.beginQuery(this.ext.TIME_ELAPSED_EXT, q);
-    this.pending.push(q);
-    this.open = true;
-  }
-
+  /** Llamar al terminar el frame. Mientras llega una lectura no se pide otra. */
   end(): void {
-    if (!this.ext || !this.open) return;
-    this.gl.endQuery(this.ext.TIME_ELAPSED_EXT);
-    this.open = false;
-    this.poll();
-  }
-
-  private poll(): void {
-    const gl = this.gl;
-    while (this.pending.length) {
-      const q = this.pending[0];
-      if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) break;
-      this.pending.shift();
-      // Si la GPU cambió de estado a mitad (disjoint), la medida no vale.
-      if (!gl.getParameter(this.ext!.GPU_DISJOINT_EXT)) {
-        const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
-        for (const fn of this.listeners) fn(ms);
-      }
-      gl.deleteQuery(q);
-    }
+    if (this.reading || !this.available) return;
+    this.reading = true;
+    this.renderer
+      .resolveTimestampsAsync('render')
+      .then((ms) => {
+        if (ms) for (const fn of this.listeners) fn(ms);
+      })
+      .catch((err: unknown) => console.warn('[gpu]', err))
+      .finally(() => {
+        this.reading = false;
+      });
   }
 }

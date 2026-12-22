@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 
 /**
  * Un letrero de config/streets (world/downtown.ts → DowntownSign): texto con su letra y sus

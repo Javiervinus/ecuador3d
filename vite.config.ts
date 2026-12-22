@@ -6,6 +6,8 @@ import { tileProxy } from './server/tileProxy';
 
 export default defineConfig({
   plugins: [mapLinkResolver(), tileProxy(), shareMeta()],
+  // Los complementos de three.js importan 'three'; una sola copia de sus clases: la del renderer de WebGPU.
+  resolve: { alias: [{ find: /^three$/, replacement: 'three/webgpu' }] },
   // .wrangler (lo que deja `npm run deploy`) no es parte del proyecto en desarrollo.
   server: { watch: { ignored: ['**/.wrangler/**'] } },
   optimizeDeps: { entries: ['index.html'] },

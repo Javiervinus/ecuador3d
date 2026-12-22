@@ -1,7 +1,6 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { ROAD_SURFACE_PARS, roadSurfaceUniforms } from '../render/materials';
-import { withNightLight } from '../render/nightLight';
 import type { Heightmap } from './heightmap';
 import type { LampData } from './streetLamps';
 
@@ -316,7 +315,6 @@ if (vDeck.z > -0.5) {
       );
   };
   material.customProgramCacheKey = () => 'gye-bridge-v2';
-  withNightLight(material);
   return material;
 }
 
@@ -374,7 +372,6 @@ float gyeRailCover(float x, float p, float w, float fw) {
       );
   };
   material.customProgramCacheKey = () => 'gye-bridge-rail-v1';
-  withNightLight(material);
   return material;
 }
 

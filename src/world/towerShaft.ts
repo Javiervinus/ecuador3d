@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { type Batch, type Glow, PATTERN, type Surface, glowOf, patternOf } from './monumentParts';
 import type { PlaceLight, PlaceSite } from './placeKit';
 

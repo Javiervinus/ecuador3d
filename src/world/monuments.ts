@@ -1,19 +1,13 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { GeoFrame } from '../core/geo';
 import type { GameConfig } from '../core/types';
-import { fogTransmittanceGLSL } from '../render/fog';
-import { nightLight, withNightLight } from '../render/nightLight';
+import { beamMaterial } from '../render/beamMaterial';
+import { Halos } from '../render/halos';
+import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../render/monumentMaterial';
+import { nightLight } from '../render/nightLight';
 import { type SignFace, SignAtlas } from '../render/signAtlas';
-import {
-  PATTERN_AO,
-  PATTERN_COLOR,
-  PATTERN_FRAGMENT_PARS,
-  PATTERN_NORMAL,
-  PATTERN_VERTEX,
-  PATTERN_VERTEX_PARS,
-  patternUniforms,
-} from '../render/surfacePatterns';
+import { shared, tsl } from '../render/tsl';
 import type { DeckHit } from './bridges';
 import type { BuildingRecord, RoofShape } from './buildings';
 import type { Heightmap } from './heightmap';
@@ -232,7 +226,6 @@ const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
-const _size = new THREE.Vector2();
 const _v = new THREE.Vector3();
 const _c = new THREE.Color();
 
@@ -315,162 +308,6 @@ function onionDome(R: number, rise: number, bulge: number, segments: number, sid
   return new THREE.LatheGeometry(points, sides);
 }
 
-/**
- * GLSL: color de los LED de una rueda en una fase (0…1 da la vuelta): ondas de la paleta que
- * avanzan con el tiempo, fundidas entre colores vecinos. uLedChase = (ondas por vuelta,
- * velocidad, cuánto se adelanta la fase del cubo al aro, intensidad del teñido).
- */
-function ledGLSL(colors: number): string {
-  return /* glsl */ `
-uniform vec3 uLedPalette[${colors}];
-uniform vec4 uLedChase;
-uniform float uLedTime;
-vec3 gyeLedColor(float phase) {
-  float t = fract(phase * uLedChase.x - uLedTime * uLedChase.y) * ${colors}.0;
-  int i = int(floor(t));
-  return mix(uLedPalette[i], uLedPalette[(i + 1) % ${colors}], smoothstep(0.0, 1.0, fract(t)));
-}`;
-}
-
-/** Uniformes de los LED de una rueda (compartidos por sus puntos de luz y su estructura). */
-interface Leds {
-  uniforms: Record<string, THREE.IUniform>;
-  colors: number;
-}
-
-/** Cómo refleja un material de monumento (vidrio, metal) además de su color. */
-export interface Finish {
-  roughness?: number;
-  metalness?: number;
-  /** Vidrio que deja ver lo de atrás: opacidad (sin escribir profundidad) y de las dos caras. */
-  opacity?: number;
-  /** Calado (barandas de barrotes): descarta los huecos de su dibujo y se ve de los dos lados. */
-  cutout?: boolean;
-  /**
-   * (Del código, no de la config) Para piezas instanciadas con `instanceColor`: el color de cada
-   * instancia tiñe solo lo pintado (`Surface.paint`, en el byte del LED), y el pie sucio del
-   * revoque se mide desde la base de cada instancia, no desde la base horneada en el modelo.
-   */
-  paint?: boolean;
-}
-
-/**
- * `color_vertex` de three.js con la máscara de pintura: `instanceColor` tiñe según `aSurface.y`
- * (lo que no se pintó queda con su color por vértice).
- */
-const PAINT_COLOR_VERTEX = /* glsl */ `
-#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
-  vColor = vec4( 1.0 );
-#endif
-#ifdef USE_COLOR_ALPHA
-  vColor *= color;
-#elif defined( USE_COLOR )
-  vColor.rgb *= color;
-#endif
-#ifdef USE_INSTANCING_COLOR
-  vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, aSurface.y );
-#endif`;
-
-/** Con la máscara de pintura: el pie del revoque desde la base de la instancia (el modelo va con su base en y = 0). */
-const PAINT_FOOT = /* glsl */ `
-#ifdef USE_INSTANCING
-  vGyeFoot = vGyeWorld.y - ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).y - aFlood.y;
-#endif`;
-
-/**
- * Material de los monumentos: color por vértice; de noche, reflectores cálidos desde la base
- * (bajan con la altura) y la luz propia de vidrios y relojes. Cada vértice trae además su
- * oclusión ambiental y un dibujo procedural (revoque, escamas, cortinas, terrazo, baldosas: ver
- * render/surfacePatterns.ts). Con `leds`, la estructura que gira de una rueda: sus aros y rayos
- * se tiñen con el color de los LED que llevan encima (la fase sale del ángulo y la distancia al
- * cubo, en el marco del rotor). `uLightsOn` lo declara la luz de noche (withNightLight), que
- * siempre va encadenada.
- */
-function createMaterial(cfg: MonumentsConfig, leds?: Leds, finish: Finish = {}, signs?: THREE.Texture): THREE.MeshStandardMaterial {
-  const glass = finish.opacity !== undefined;
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: finish.roughness ?? cfg.roughness,
-    metalness: finish.metalness ?? 0,
-    transparent: glass,
-    opacity: finish.opacity ?? 1,
-    depthWrite: !glass,
-    side: glass || finish.cutout ? THREE.DoubleSide : THREE.FrontSide,
-  });
-  if (finish.cutout) material.defines = { GYE_CUTOUT: '' };
-  const paint = !!finish.paint && !leds;
-  const uniforms = {
-    uFloodColor: { value: new THREE.Color(cfg.flood.color).multiplyScalar(cfg.flood.intensity) },
-    uFloodTop: { value: cfg.flood.top },
-    uFloodAim: { value: new THREE.Vector3(...cfg.flood.aim) },
-    ...patternUniforms(cfg.patterns, signs),
-    ...leds?.uniforms,
-  };
-  const ledPars = leds ? `uniform vec2 uLedHub;\n${ledGLSL(leds.colors)}` : '';
-  const ledVertex = leds
-    ? `
-  float gyeLedA = atan( position.y, position.x ) / ${TAU};
-  float gyeLedS = clamp( ( length( position.xy ) - uLedHub.x ) / ( uLedHub.y - uLedHub.x ), 0.0, 1.0 );
-  vLed = gyeLedColor( gyeLedA + uLedChase.z * gyeLedS ) * ( aSurface.y * uLedChase.w );`
-    : `
-  vLed = vec3( 0.0 );`;
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    if (paint) shader.vertexShader = shader.vertexShader.replace('#include <color_vertex>', PAINT_COLOR_VERTEX);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-uniform float uFloodTop;
-uniform vec3 uFloodAim;
-attribute vec3 aGlow;
-attribute vec3 aFlood;
-varying vec3 vGlow;
-varying float vFlood;
-varying vec3 vLed;
-${PATTERN_VERTEX_PARS}
-${ledPars}`,
-      )
-      .replace(
-        '#include <worldpos_vertex>',
-        `#include <worldpos_vertex>
-{
-  vec4 gyeFloodPos = vec4( transformed, 1.0 );
-  #ifdef USE_INSTANCING
-    gyeFloodPos = instanceMatrix * gyeFloodPos;
-  #endif
-  float gyeFloodH = clamp( ( ( modelMatrix * gyeFloodPos ).y - aFlood.y ) / max( aFlood.z, 1.0 ), 0.0, 1.0 );
-  // Reflectores desde abajo: alumbran los muros y lo que mira hacia abajo, casi nada lo de arriba.
-  vec3 gyeFloodN = objectNormal;
-  #ifdef USE_INSTANCING
-    gyeFloodN = mat3( instanceMatrix ) * gyeFloodN;
-  #endif
-  float gyeFloodY = normalize( mat3( modelMatrix ) * gyeFloodN ).y;
-  float gyeFloodAim = max( gyeFloodY, 0.0 ) * uFloodAim.x + ( 1.0 - abs( gyeFloodY ) ) * uFloodAim.y + max( -gyeFloodY, 0.0 ) * uFloodAim.z;
-  vFlood = aFlood.x * mix( 1.0, uFloodTop, gyeFloodH ) * gyeFloodAim;
-  vGlow = aGlow;${ledVertex}
-}
-${PATTERN_VERTEX}${paint ? PAINT_FOOT : ''}`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>\nuniform vec3 uFloodColor;\nvarying vec3 vGlow;\nvarying float vFlood;\nvarying vec3 vLed;\n${PATTERN_FRAGMENT_PARS}`,
-      )
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${PATTERN_COLOR}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${PATTERN_NORMAL}`)
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${PATTERN_AO}`)
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-totalEmissiveRadiance += ( diffuseColor.rgb * uFloodColor * vFlood * vGyeAo + vGlow * gyeMask * gyeGlowTint + vLed ) * uLightsOn;`,
-      );
-  };
-  material.customProgramCacheKey = () => `gye-monument-v8${leds ? `-led${leds.colors}` : ''}${finish.cutout ? '-cutout' : ''}${paint ? '-paint' : ''}`;
-  withNightLight(material);
-  return material;
-}
-
 /** Un despeje de una calle o un lugar modelado (contorno x, z intercalado) con su caja. */
 interface ClearArea {
   ring: Float32Array;
@@ -514,10 +351,9 @@ export class Monuments {
   private readonly wheels: Wheel[] = [];
   private readonly clocks: Clock[] = [];
   private readonly beams: { group: THREE.Group; speed: number }[] = [];
-  private readonly leds: THREE.Points[] = [];
-  private readonly time = { value: 0 };
+  private readonly leds: Halos[] = [];
+  private readonly time = shared(0);
   /** Píxeles por metro a 1 m de la cámara (tamaño de los LED en pantalla). */
-  private readonly pixels = { value: 1 };
   private readonly material: THREE.MeshStandardMaterial;
   private readonly list: readonly MonumentConfig[];
   /** Macizos de los monumentos que entran como edificios (se trepan y se caminan encima). */
@@ -546,7 +382,7 @@ export class Monuments {
   ) {
     this.group.name = 'monuments';
     this.signAtlas = new SignAtlas(Monuments.signFaces(cfg), cfg.signs);
-    this.material = createMaterial(cfg, undefined, {}, this.signAtlas.texture);
+    this.material = createMonumentMaterial(cfg, {}, this.signAtlas.texture);
     this.clearAreas = Monuments.clearAreasOf(cfg, geo);
     // Asignarla a los tipos de arriba valida la config al compilar.
     this.list = cfg.list;
@@ -843,7 +679,7 @@ export class Monuments {
    * sus macizos entran como edificios y el detalle fino se esconde de lejos.
    */
   private palace(root: THREE.Group, site: Site, p: Palace): void {
-    const finish = (f: { roughness: number; metalness: number; opacity?: number }) => createMaterial(this.cfg, undefined, f);
+    const finish = (f: { roughness: number; metalness: number; opacity?: number }) => createMonumentMaterial(this.cfg, f);
     const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
     const y = (v: number): number => root.position.y + v;
     new PalaceBuilder(p, {
@@ -882,7 +718,7 @@ export class Monuments {
    * piso y el detalle chico se esconde de lejos.
    */
   private church(root: THREE.Group, site: Site, ch: Church): void {
-    const finish = (f: { roughness: number; metalness: number; opacity?: number }) => createMaterial(this.cfg, undefined, f);
+    const finish = (f: { roughness: number; metalness: number; opacity?: number }) => createMonumentMaterial(this.cfg, f);
     const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
     new ChurchBuilder(ch, {
       root,
@@ -920,7 +756,7 @@ export class Monuments {
     const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
     new ColumnBuilder(col, {
       root,
-      materials: { stone: this.material, rails: createMaterial(this.cfg, undefined, { ...col.rails, cutout: true }) },
+      materials: { stone: this.material, rails: createMonumentMaterial(this.cfg, { ...col.rails, cutout: true }) },
       terrain: this.terrainOf(root),
       box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle),
       circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, top, floor, bottom),
@@ -936,7 +772,7 @@ export class Monuments {
     const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
     new ParkBuilder(p, {
       root,
-      materials: { stone: this.material, rails: createMaterial(this.cfg, undefined, { ...p.rails, cutout: true }) },
+      materials: { stone: this.material, rails: createMonumentMaterial(this.cfg, { ...p.rails, cutout: true }) },
       terrain: this.terrainOf(root),
       box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle),
       circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, top, floor, bottom),
@@ -1081,7 +917,7 @@ export class Monuments {
     const key = JSON.stringify(f);
     let m = this.finishes.get(key);
     if (!m) {
-      m = createMaterial(this.cfg, undefined, f, this.signAtlas.texture);
+      m = createMonumentMaterial(this.cfg, f, this.signAtlas.texture);
       this.finishes.set(key, m);
     }
     return m;
@@ -1094,7 +930,7 @@ export class Monuments {
    */
   private street(root: THREE.Group, st: Street): void {
     const file = streetFile(st.file);
-    const finish = (f: Finish): THREE.MeshStandardMaterial => createMaterial(this.cfg, undefined, f);
+    const finish = (f: Finish): THREE.MeshStandardMaterial => createMonumentMaterial(this.cfg, f);
     const glassFinish = this.cfg.street;
     new StreetBuilder(file, {
       ...this.cityKit(root),
@@ -1151,12 +987,13 @@ export class Monuments {
     const L = w.lights;
     const leds: Leds = {
       colors: L.palette.length,
-      uniforms: {
-        uLedPalette: { value: L.palette.map((c) => new THREE.Color(c)) },
-        uLedChase: { value: new THREE.Vector4(L.waves, L.speed, L.radial, L.spill) },
-        uLedTime: this.time,
-        uLedHub: { value: new THREE.Vector2(w.hubDisc.radius, inner) },
-      },
+      palette: tsl.uniformArray(
+        L.palette.map((c) => new THREE.Color(c)),
+        'color',
+      ).setGroup(tsl.renderGroup),
+      chase: new THREE.Vector4(L.waves, L.speed, L.radial, L.spill),
+      time: this.time,
+      hub: new THREE.Vector2(w.hubDisc.radius, inner),
     };
     const twist = THREE.MathUtils.degToRad(w.spokes.twistDeg);
     const step = TAU / w.truss.count;
@@ -1197,7 +1034,7 @@ export class Monuments {
       const s = strut(new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, -half), new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, half), w.crossbar, D.thin);
       rp.add(s.geometry, col.structure, s.matrix);
     }
-    this.mesh(rp.merge(), rotor, createMaterial(this.cfg, leds));
+    this.mesh(rp.merge(), rotor, createMonumentMaterial(this.cfg, {}, null, leds));
     rotor.add(this.wheelLights(w, half, inner, leds));
 
     // Cabinas: cuelgan derechas de su travesaño (se reubican al girar).
@@ -1253,7 +1090,7 @@ export class Monuments {
    * los rayos. Puntos que de cerca miden lo que un LED y de lejos no bajan de un mínimo en
    * pantalla (entonces se atenúan): la rueda se ve como un anillo de luz desde toda la ciudad.
    */
-  private wheelLights(w: FerrisWheel, half: number, inner: number, leds: Leds): THREE.Points {
+  private wheelLights(w: FerrisWheel, half: number, inner: number, leds: Leds): Halos {
     const L = w.lights;
     const positions: number[] = [];
     const phases: number[] = [];
@@ -1277,57 +1114,18 @@ export class Monuments {
         }
       }
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
-    const material = new THREE.ShaderMaterial({
-      uniforms: {
-        ...leds.uniforms,
-        uLightsOn: nightLight.uLightsOn,
-        uPixels: this.pixels,
-        uLedSize: { value: new THREE.Vector4(L.size, L.minPixels, L.maxPixels, L.farFalloff) },
-        uLedLook: { value: new THREE.Vector2(L.intensity, L.depthPull) },
-        uLedShape: { value: new THREE.Vector2(L.core, L.glow) },
+    const phase = new THREE.InstancedBufferAttribute(new Float32Array(phases), 1);
+    const points = new Halos(
+      {
+        center: new THREE.InstancedBufferAttribute(new Float32Array(positions), 3),
+        tint: (geometry) => {
+          geometry.setAttribute('aPhase', phase);
+          return ledColor(leds)(tsl.attribute('aPhase', 'float'));
+        },
       },
-      vertexShader: /* glsl */ `
-uniform float uLightsOn;
-uniform float uPixels;
-uniform vec4 uLedSize;
-uniform vec2 uLedLook;
-attribute float aPhase;
-varying vec3 vLed;
-${ledGLSL(leds.colors)}
-${fogTransmittanceGLSL(this.fog)}
-void main() {
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vec4 mv = viewMatrix * world;
-  float dist = length(mv.xyz);
-  // Tamaño en pantalla del LED; de lejos no baja del mínimo y en cambio se atenúa.
-  float px = uLedSize.x * uPixels / max(dist, 1e-3);
-  float energy = pow(min(px / uLedSize.y, 1.0), uLedSize.w);
-  vLed = gyeLedColor(aPhase) * (uLightsOn * uLedLook.x * energy * gyeFogTransmittance(world.xyz));
-  // Un poco hacia la cámara: que el tubo del aro no tape la mitad del punto.
-  mv.xyz *= 1.0 - uLedLook.y;
-  gl_Position = projectionMatrix * mv;
-  gl_PointSize = clamp(px, uLedSize.y, uLedSize.z);
-}`,
-      fragmentShader: /* glsl */ `
-uniform vec2 uLedShape;
-varying vec3 vLed;
-void main() {
-  vec2 c = gl_PointCoord * 2.0 - 1.0;
-  float r2 = dot(c, c);
-  if (r2 > 1.0) discard;
-  float edge = 1.0 - r2;
-  gl_FragColor = vec4(vLed * (exp(-r2 * uLedShape.x) + uLedShape.y * edge * edge), 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const points = new THREE.Points(geometry, material);
+      { ...L, brightness: L.intensity, maxDistance: Infinity },
+      this.fog,
+    );
     points.name = 'wheel-lights';
     points.visible = false;
     this.leds.push(points);
@@ -1641,48 +1439,7 @@ void main() {
     // Haces del faro: conos de luz que giran de noche (aditivos, sin sombra).
     const B = f.beam;
     const radius = Math.tan(THREE.MathUtils.degToRad(B.angleDeg)) * B.length;
-    const material = new THREE.ShaderMaterial({
-      uniforms: {
-        uColor: { value: new THREE.Color(B.color).multiplyScalar(B.intensity) },
-        uLength: { value: B.length },
-        uLightsOn: nightLight.uLightsOn,
-      },
-      vertexShader: /* glsl */ `
-varying float vAlong;
-varying vec3 vNormalV;
-varying vec3 vViewDir;
-varying float vFog;
-${fogTransmittanceGLSL(this.fog)}
-void main() {
-  vAlong = position.x;
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vec4 mv = viewMatrix * world;
-  vNormalV = normalize(normalMatrix * normal);
-  vViewDir = normalize(-mv.xyz);
-  vFog = gyeFogTransmittance(world.xyz);
-  gl_Position = projectionMatrix * mv;
-}`,
-      fragmentShader: /* glsl */ `
-uniform vec3 uColor;
-uniform float uLength;
-uniform float uLightsOn;
-varying float vAlong;
-varying vec3 vNormalV;
-varying vec3 vViewDir;
-varying float vFog;
-void main() {
-  float t = clamp(vAlong / uLength, 0.0, 1.0);
-  // Más intenso junto a la linterna y en el eje del cono (bordes suaves).
-  float axis = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 1.5);
-  gl_FragColor = vec4(uColor * ((1.0 - t) * (1.0 - t) * axis * uLightsOn * vFog), 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
+    const material = beamMaterial(new THREE.Color(B.color).multiplyScalar(B.intensity), B.length, this.fog);
     const beams = new THREE.Group();
     beams.name = 'lighthouse-beams';
     beams.position.set(0, floor + Ln.height / 2, 0);
@@ -1700,7 +1457,7 @@ void main() {
   }
 
   /** Cada frame: ruedas y cabinas, luces, haces y relojes (a la hora `hours` del juego). */
-  update(dt: number, hours: number, camera: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer): void {
+  update(dt: number, hours: number, camera: THREE.PerspectiveCamera): void {
     this.time.value += dt;
     const on = nightLight.uLightsOn.value > 0;
     for (const w of this.wheels) {
@@ -1713,7 +1470,6 @@ void main() {
       b.group.rotation.y += b.speed * dt;
     }
     for (const led of this.leds) led.visible = on;
-    if (on) this.pixels.value = renderer.getDrawingBufferSize(_size).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
     for (const c of this.clocks) if (c.shown !== hours) this.setClock(c, hours);
     for (const l of this.lod) {
       if (!l.items.length) continue;

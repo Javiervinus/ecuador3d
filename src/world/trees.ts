@@ -1,8 +1,7 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
-import { withNightLight } from '../render/nightLight';
 
 type TreesConfig = GameConfig['trees'];
 
@@ -126,7 +125,6 @@ function trunkMaterial(cfg: TreesConfig, cut: THREE.Vector4): THREE.MeshStandard
       .replace('#include <begin_vertex>', `#include <begin_vertex>${TREE_CUT}`);
   };
   material.customProgramCacheKey = () => 'gye-trunk-v1';
-  withNightLight(material);
   return material;
 }
 
@@ -298,7 +296,6 @@ float gyeLeafNoise( vec3 p ) {
       );
   };
   material.customProgramCacheKey = () => 'gye-leaf-v3';
-  withNightLight(material);
   return material;
 }
 

@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { fogTransmittanceGLSL } from '../render/fog';
 import { nightLight } from '../render/nightLight';
@@ -430,7 +430,7 @@ void main() {
    * de esas, las que caen en la vista (ver inView). El ancho mínimo en pantalla y los costados de
    * la vista dependen de la cámara.
    */
-  update(dt: number, camera: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer): void {
+  update(dt: number, camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer): void {
     const on = nightLight.uLightsOn.value > 0;
     this.mesh.visible = on && this.count > 0;
     this.movingMesh.visible = on && this.movingGeometry.instanceCount > 0;

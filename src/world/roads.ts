@@ -1,5 +1,5 @@
-import * as THREE from 'three';
-import { DataUtils } from 'three';
+import * as THREE from 'three/webgpu';
+import { DataUtils } from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
 import type { RoadError, RoadRequest, RoadResult } from './roadWorker';

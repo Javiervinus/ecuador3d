@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { faceted, inward } from './classical';
 import { type LampStyle, type MedianStyle, lampModel } from './medians';
 import { Batch } from './monumentParts';

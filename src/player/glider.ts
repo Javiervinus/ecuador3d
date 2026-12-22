@@ -1,6 +1,5 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
-import { addNightLight } from '../render/nightLight';
 
 /** Ala delta: nariz hacia -z, el piloto cuelga debajo del arnés. */
 export function createGlider(cfg: GameConfig['glider'], pilotHeight: number): THREE.Group {
@@ -50,6 +49,5 @@ export function createGlider(cfg: GameConfig['glider'], pilotHeight: number): TH
   edge(0, lift, 0, -0.6, bar, 0.2, 0.03);
   edge(0, lift, 0, 0.6, bar, 0.2, 0.03);
   edge(-0.6, bar, 0.2, 0.6, bar, 0.2, 0.03);
-  addNightLight(group);
   return group;
 }

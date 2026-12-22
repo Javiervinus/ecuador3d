@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { type BakedClip, type CrowdBody, loadCrowdBody } from './crowdModels';
 import { EdgeGraph } from './graph';

@@ -1,7 +1,6 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { AvatarState, ModelConfig } from '../core/types';
-import { addNightLight } from '../render/nightLight';
 import { applyOutfit } from './outfit';
 
 /** Si un modelo no trae clip para un estado, usa el de este otro. */
@@ -54,7 +53,6 @@ export class Avatar {
       }
     });
     if (cfg.outfit) applyOutfit(model, cfg.outfit);
-    addNightLight(model);
     this.body.add(model);
     this.root.add(this.body);
     this.root.name = 'avatar';

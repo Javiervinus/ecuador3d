@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import type * as THREE from 'three/webgpu';
 import type { CharacterConfig, GameConfig, ModelConfig } from '../core/types';
 import { Avatar } from './avatar';
 
@@ -63,7 +63,7 @@ export class Roster {
   }
 
   /** Compila los shaders de todos los personajes sin trabar la imagen (compilación paralela). */
-  async prewarm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): Promise<Avatar[]> {
+  async prewarm(renderer: THREE.WebGPURenderer, camera: THREE.Camera, scene: THREE.Scene): Promise<Avatar[]> {
     const avatars = await this.loadAll();
     await Promise.all(avatars.map((a) => renderer.compileAsync(a.root, camera, scene)));
     return avatars;

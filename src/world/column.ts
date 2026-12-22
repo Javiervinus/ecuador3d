@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { type ColumnShape, type FigureShape, type Profile, condor, corinthianColumn, faceted, figure, lathe, sweep } from './classical';
 import { Batch, type Glow, type MonumentBase, PATTERN, type Surface, colorsOf, glowOf } from './monumentParts';
 

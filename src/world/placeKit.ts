@@ -1,7 +1,7 @@
-import type * as THREE from 'three';
+import type * as THREE from 'three/webgpu';
 import type { SignFace, SignRect } from '../render/signAtlas';
 import type { Batch, MonumentBase } from './monumentParts';
-import type { Finish } from './monuments';
+import type { Finish } from '../render/monumentMaterial';
 import type { LotKit } from './streetLots';
 
 /**

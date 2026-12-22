@@ -1,7 +1,6 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
-import { withNightLight } from '../render/nightLight';
 
 type PalmsConfig = GameConfig['palms'];
 
@@ -169,7 +168,6 @@ export class Palms {
         );
     };
     material.customProgramCacheKey = () => 'gye-palm-v1';
-    withNightLight(material);
 
     const geometry = palmGeometry(cfg);
     this.group.name = 'palms';

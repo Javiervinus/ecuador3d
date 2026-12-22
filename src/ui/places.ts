@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import placesContent from '../../config/places.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { Heightmap } from '../world/heightmap';

@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 
 /** En qué pasada va una pieza de la cabina (`userData.cockpitPass`); sin marcar, en las dos. */
@@ -25,7 +25,7 @@ export class Cockpit {
   private root: THREE.Object3D | null = null;
   private readonly saved = new Map<THREE.Object3D, number>();
 
-  constructor(cfg: GameConfig['render']['cockpit'], scene: THREE.Scene) {
+  constructor(cfg: GameConfig['render']['cockpit'], scene: THREE.Scene, private readonly shadow: THREE.LightShadow) {
     this.layer = cfg.layer;
     this.camera = new THREE.PerspectiveCamera(50, 1, cfg.near, cfg.far);
     this.camera.layers.set(cfg.layer);
@@ -62,7 +62,7 @@ export class Cockpit {
   }
 
   /** Segunda pasada: llamar justo después de dibujar el mundo con `main`. */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, main: THREE.PerspectiveCamera): void {
+  render(renderer: THREE.WebGPURenderer, scene: THREE.Scene, main: THREE.PerspectiveCamera): void {
     if (!this.root) return;
     const cam = this.camera;
     cam.position.copy(main.position);
@@ -73,15 +73,15 @@ export class Cockpit {
       cam.updateProjectionMatrix();
     }
     const autoClear = renderer.autoClear;
-    const shadows = renderer.shadowMap.autoUpdate;
+    const shadows = this.shadow.autoUpdate;
     const matrices = scene.matrixWorldAutoUpdate;
     renderer.autoClear = false;
-    renderer.shadowMap.autoUpdate = false;
+    this.shadow.autoUpdate = false;
     scene.matrixWorldAutoUpdate = false;
     renderer.clearDepth();
     renderer.render(scene, cam);
     renderer.autoClear = autoClear;
-    renderer.shadowMap.autoUpdate = shadows;
+    this.shadow.autoUpdate = shadows;
     scene.matrixWorldAutoUpdate = matrices;
   }
 }

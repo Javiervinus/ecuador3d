@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { Controls } from '../core/controls';
 import type { GameConfig } from '../core/types';
 

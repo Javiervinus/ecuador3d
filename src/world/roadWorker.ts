@@ -1,4 +1,4 @@
-import { DataUtils } from 'three';
+import { DataUtils } from 'three/webgpu';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */

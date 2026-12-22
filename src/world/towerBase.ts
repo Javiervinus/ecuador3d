@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { SignFace, SignRect } from '../render/signAtlas';
 import { polyBoxes } from './mallParts';
 import { type Batch, type Glow, PATTERN, type Surface, glowOf, patternOf } from './monumentParts';

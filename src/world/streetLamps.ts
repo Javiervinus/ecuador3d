@@ -1,8 +1,9 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { createHaloMaterial, haloPixels } from '../render/halos';
-import { nightLight, withNightLight } from '../render/nightLight';
+import { Halos } from '../render/halos';
+import { nightLight } from '../render/nightLight';
+import { tsl } from '../render/tsl';
 import type { DeckLamps } from './bridges';
 import type { Heightmap } from './heightmap';
 import type { GroundGrid, LampMessage, LampResult } from './lampWorker';
@@ -208,8 +209,7 @@ export class StreetLamps {
   private readonly poles: THREE.InstancedMesh;
   private readonly lenses: THREE.InstancedMesh;
   private readonly lensTint: THREE.InstancedBufferAttribute;
-  private readonly halos: THREE.Points;
-  private readonly haloSize: THREE.Vector4;
+  private readonly halos: Halos;
 
   private constructor(
     private readonly lamps: LampData,
@@ -217,7 +217,6 @@ export class StreetLamps {
     private readonly chunks: WorldManifest['chunks'],
     private readonly cfg: LightsConfig,
     fog: GameConfig['render']['fog'],
-    renderer: THREE.WebGLRenderer,
   ) {
     this.group.name = 'street-lamps';
     const n = lamps.count;
@@ -279,7 +278,6 @@ export class StreetLamps {
     const p = cfg.poles;
     const geometry = poleGeometry(cfg);
     const bodyMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: p.roughness });
-    withNightLight(bodyMaterial);
     this.poles = new THREE.InstancedMesh(geometry.body, bodyMaterial, p.maxInstances);
     this.poles.count = 0;
     this.poles.castShadow = true;
@@ -288,21 +286,8 @@ export class StreetLamps {
     this.poles.name = 'lamp-poles';
     this.lensTint = new THREE.InstancedBufferAttribute(new Float32Array(p.maxInstances * 3), 3);
     geometry.lens.setAttribute('aLampTint', this.lensTint);
-    const lensMaterial = new THREE.MeshStandardMaterial({ color: p.lens.color, roughness: p.roughness });
-    const lensUniforms = { uLightsOn: nightLight.uLightsOn, uLensGlow: { value: p.lens.glow } };
-    lensMaterial.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, lensUniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec3 aLampTint;\nvarying vec3 vLampTint;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLampTint = aLampTint;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uLightsOn;\nuniform float uLensGlow;\nvarying vec3 vLampTint;')
-        .replace(
-          '#include <emissivemap_fragment>',
-          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vLampTint * (uLensGlow * uLightsOn);',
-        );
-    };
-    lensMaterial.customProgramCacheKey = () => 'gye-lamp-lens-v1';
+    const lensMaterial = new THREE.MeshStandardNodeMaterial({ color: p.lens.color, roughness: p.roughness });
+    lensMaterial.emissiveNode = tsl.attribute('aLampTint', 'vec3').mul(nightLight.uLightsOn).mul(p.lens.glow);
     this.lenses = new THREE.InstancedMesh(geometry.lens, lensMaterial, p.maxInstances);
     this.lenses.instanceMatrix = this.poles.instanceMatrix;
     this.lenses.count = 0;
@@ -317,13 +302,8 @@ export class StreetLamps {
       positions[k * 3 + 1] = lamps.y[k] + lamps.h[k] - cfg.halo.drop;
       positions[k * 3 + 2] = lamps.z[k] + Math.sin(lamps.arm[k]) * reach;
     }
-    const points = new THREE.BufferGeometry();
-    points.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    points.setAttribute('tint', new THREE.BufferAttribute(lamps.tint, 3));
-    const halo = createHaloMaterial(cfg.halo, fog, renderer);
-    this.haloSize = halo.uniforms.uHalo.value as THREE.Vector4;
-    this.halos = new THREE.Points(points, halo);
-    this.halos.frustumCulled = false;
+    const center = new THREE.InstancedBufferAttribute(positions, 3);
+    this.halos = new Halos({ center, tint: new THREE.InstancedBufferAttribute(lamps.tint, 3) }, cfg.halo, fog);
     this.halos.visible = false;
     this.halos.name = 'lamp-halos';
 
@@ -341,7 +321,6 @@ export class StreetLamps {
     heightmap: Heightmap,
     cfg: LightsConfig,
     fog: GameConfig['render']['fog'],
-    renderer: THREE.WebGLRenderer,
     deck: DeckLamps | null,
     modeled: ModeledLamps | null,
   ): Promise<StreetLamps | null> {
@@ -350,7 +329,7 @@ export class StreetLamps {
     const res = await fetch(new URL(info.url, baseUrl));
     if (!res.ok) throw new Error(`No se pudieron cargar los postes (${res.status})`);
     const lamps = decode(await res.arrayBuffer(), info, heightmap, cfg, deck, modeled);
-    return new StreetLamps(lamps, heightmap, manifest.chunks, cfg, fog, renderer);
+    return new StreetLamps(lamps, heightmap, manifest.chunks, cfg, fog);
   }
 
   private dataTexture(width: number, height: number): THREE.DataTexture {
@@ -470,8 +449,8 @@ export class StreetLamps {
     this.poleCenter.set(x, z);
   }
 
-  /** Cada frame: mapa fino y postes alrededor del foco, halos según la hora y la pantalla. */
-  update(focusX: number, focusZ: number, camera: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer): void {
+  /** Cada frame: mapa fino y postes alrededor del foco, halos según la hora. */
+  update(focusX: number, focusZ: number): void {
     const on = nightLight.uLightsOn.value > 0;
     const near = this.cfg.near;
     if (on && this.nearPending === 0 && Math.hypot(focusX - this.nearAsked.x, focusZ - this.nearAsked.y) > near.recenter) {
@@ -481,8 +460,6 @@ export class StreetLamps {
       this.placePoles(focusX, focusZ);
     }
     this.halos.visible = on;
-    // Píxeles por metro a 1 m de distancia (el tamaño de los halos en pantalla).
-    if (on) this.haloSize.w = haloPixels(camera, renderer);
   }
 
   dispose(): void {
@@ -494,6 +471,6 @@ export class StreetLamps {
     this.halos.geometry.dispose();
     (this.poles.material as THREE.Material).dispose();
     (this.lenses.material as THREE.Material).dispose();
-    (this.halos.material as THREE.Material).dispose();
+    this.halos.material.dispose();
   }
 }

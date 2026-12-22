@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { Batch, type Glow, type Surface, colorsOf, glowOf, patternOf } from './monumentParts';
 
 /**

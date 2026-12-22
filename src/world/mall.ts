@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import {
   Bins,
   type Ctx,
@@ -55,7 +55,7 @@ import {
   plant,
 } from './mallSite';
 import { type Glow, patternOf } from './monumentParts';
-import type { Finish } from './monuments';
+import type { Finish } from '../render/monumentMaterial';
 import { type MallLot, buildDeck, buildLot, checkDeck, checkLot } from './parking';
 import type { PlaceKit, PlaceType } from './placeKit';
 import type { RetiroStyle } from './streetLots';

@@ -1,9 +1,10 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AerialLine, GameConfig, WorldManifest } from '../core/types';
-import { createHaloMaterial, haloPixels } from '../render/halos';
-import { nightLight, withNightLight } from '../render/nightLight';
+import { Halos } from '../render/halos';
+import { nightLight } from '../render/nightLight';
+import { type Node, tsl } from '../render/tsl';
 
 type AerialConfig = GameConfig['aerialways'];
 type KindConfig = AerialConfig['kinds']['gondola'];
@@ -222,7 +223,6 @@ totalEmissiveRadiance += vGlow * ( uLightsOn * mix( 1.0, uBeaconOn, vSurface.z )
       );
   };
   material.customProgramCacheKey = () => 'gye-aerial-v1';
-  withNightLight(material);
   return material;
 }
 
@@ -1040,11 +1040,9 @@ export class Aerialways {
   private readonly cabins: Cabin[] = [];
   private readonly nearMesh: THREE.InstancedMesh;
   private readonly farMesh: THREE.InstancedMesh;
-  private readonly lights: THREE.Points;
-  private readonly lightPositions: THREE.BufferAttribute;
-  private readonly lightSize: THREE.Vector4;
-  private readonly beacons: THREE.Points | null = null;
-  private readonly beaconSize: THREE.Vector4 | null = null;
+  private readonly lights: Halos;
+  private readonly lightPositions: THREE.InstancedBufferAttribute;
+  private readonly beacons: Halos | null = null;
   private readonly cableUniform: THREE.Vector4;
   private readonly beaconOn = { value: 0 };
   private readonly structureMaterial: THREE.MeshStandardMaterial;
@@ -1061,7 +1059,6 @@ export class Aerialways {
     private readonly cfg: AerialConfig,
     waterLevel: number,
     fog: FogConfig,
-    renderer: THREE.WebGLRenderer,
   ) {
     this.group.name = 'aerialways';
     const kinds = cfg.kinds as Record<string, KindConfig | undefined>;
@@ -1232,33 +1229,20 @@ export class Aerialways {
 
     // Luces de noche: cada cabina encendida y las balizas, como halos.
     const hc = cfg.halos;
-    const lightGeometry = new THREE.BufferGeometry();
-    this.lightPositions = new THREE.BufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
-    lightGeometry.setAttribute('position', this.lightPositions);
-    const tint = new THREE.Color(c.glow.color).multiplyScalar(hc.cabin.intensity);
-    const tints = new Float32Array(capacity * 3);
-    for (let k = 0; k < capacity; k++) tint.toArray(tints, k * 3);
-    lightGeometry.setAttribute('tint', new THREE.BufferAttribute(tints, 3));
-    lightGeometry.setDrawRange(0, 0);
-    const lightMaterial = createHaloMaterial(hc.cabin, fog, renderer);
-    this.lightSize = lightMaterial.uniforms.uHalo.value as THREE.Vector4;
-    this.lights = new THREE.Points(lightGeometry, lightMaterial);
+    this.lightPositions = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    const all = (hex: string, intensity: number): (() => Node) => {
+      const { r, g, b } = new THREE.Color(hex).multiplyScalar(intensity);
+      return () => tsl.vec3(r, g, b);
+    };
+    this.lights = new Halos({ center: this.lightPositions, tint: all(c.glow.color, hc.cabin.intensity) }, hc.cabin, fog);
+    this.lights.show(0);
     this.lights.name = 'aerial-cabin-lights';
-    this.lights.frustumCulled = false;
     this.lights.visible = false;
     this.group.add(this.lights);
     if (beaconAt.length) {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(beaconAt, 3));
-      const red = new THREE.Color(bc.color).multiplyScalar(hc.beacon.intensity);
-      const reds = new Float32Array(beaconAt.length);
-      for (let k = 0; k < beaconAt.length / 3; k++) red.toArray(reds, k * 3);
-      geometry.setAttribute('tint', new THREE.BufferAttribute(reds, 3));
-      const haloMaterial = createHaloMaterial(hc.beacon, fog, renderer);
-      this.beaconSize = haloMaterial.uniforms.uHalo.value as THREE.Vector4;
-      this.beacons = new THREE.Points(geometry, haloMaterial);
+      const center = new THREE.InstancedBufferAttribute(new Float32Array(beaconAt), 3);
+      this.beacons = new Halos({ center, tint: all(bc.color, hc.beacon.intensity) }, hc.beacon, fog);
       this.beacons.name = 'aerial-beacons';
-      this.beacons.frustumCulled = false;
       this.beacons.visible = false;
       this.group.add(this.beacons);
     }
@@ -1268,11 +1252,10 @@ export class Aerialways {
     manifest: WorldManifest,
     cfg: AerialConfig,
     fog: FogConfig,
-    renderer: THREE.WebGLRenderer,
   ): Promise<Aerialways | null> {
     const lines = manifest.aerialways?.lines ?? [];
     if (!lines.length) return null;
-    return new Aerialways(lines, cfg, manifest.waterLevel, fog, renderer);
+    return new Aerialways(lines, cfg, manifest.waterLevel, fog);
   }
 
   /** Para depurar: cabinas en el bucle y dibujadas, vuelta y viaje de punta a punta (s). */
@@ -1298,20 +1281,14 @@ export class Aerialways {
   }
 
   /** Cada cuadro: dónde va cada cabina y cómo se balancea, qué se dibuja y las luces de noche. */
-  update(dt: number, hours: number, camera: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer): void {
+  update(dt: number, hours: number, camera: THREE.PerspectiveCamera): void {
     const cfg = this.cfg;
     this.clock += dt;
     const on = nightLight.uLightsOn.value > 0;
-    const pixels = haloPixels(camera, renderer);
-    this.cableUniform.z = pixels;
     const flash = cfg.tower.beacon.flash;
     const lit = this.clock % flash.period < flash.on;
     this.beaconOn.value = lit ? 1 : 0;
-    if (this.beacons && this.beaconSize) {
-      this.beacons.visible = on && lit;
-      this.beaconSize.w = pixels;
-    }
-    this.lightSize.w = pixels;
+    if (this.beacons) this.beacons.visible = on && lit;
     const running = hours >= cfg.service.open && hours < cfg.service.close;
     for (const w of this.wheels) {
       // El cable no para en las estaciones: la rueda gira siempre a la velocidad de la línea.
@@ -1447,7 +1424,7 @@ export class Aerialways {
       }
     }
     this.lights.visible = on && nLights > 0;
-    this.lights.geometry.setDrawRange(0, nLights);
+    this.lights.show(nLights);
     if (nLights > 0) {
       this.lightPositions.clearUpdateRanges();
       this.lightPositions.addUpdateRange(0, nLights * 3);

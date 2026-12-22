@@ -1,6 +1,6 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import type { GameConfig, RoadNetwork, WorldManifest } from '../core/types';
-import { createHaloMaterial, haloPixels } from '../render/halos';
+import { Halos } from '../render/halos';
 import { nightLight } from '../render/nightLight';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
@@ -196,8 +196,8 @@ export class Traffic {
   private readonly haloPositions: Float32Array;
   private readonly haloTints: Float32Array;
   private readonly haloFacing: Float32Array;
-  private readonly halos: THREE.Points;
-  private readonly haloSize: THREE.Vector4;
+  private readonly halos: Halos;
+  private readonly haloLights: THREE.InstancedBufferAttribute[];
   private readonly frustum = new THREE.Frustum();
 
   private constructor(
@@ -206,7 +206,6 @@ export class Traffic {
     private readonly cfg: TrafficConfig,
     private readonly ground: TrafficGround,
     fog: GameConfig['render']['fog'],
-    renderer: THREE.WebGLRenderer,
   ) {
     this.net = new TrafficNetwork(buffer, info, cfg.cell);
     this.kinds = cfg.kinds;
@@ -248,15 +247,11 @@ export class Traffic {
     this.haloPositions = new Float32Array(lights * 3);
     this.haloTints = new Float32Array(lights * 3);
     this.haloFacing = new Float32Array(lights * 3);
-    const points = new THREE.BufferGeometry();
-    points.setAttribute('position', new THREE.BufferAttribute(this.haloPositions, 3).setUsage(THREE.DynamicDrawUsage));
-    points.setAttribute('tint', new THREE.BufferAttribute(this.haloTints, 3).setUsage(THREE.DynamicDrawUsage));
-    points.setAttribute('aFacing', new THREE.BufferAttribute(this.haloFacing, 3).setUsage(THREE.DynamicDrawUsage));
-    points.setDrawRange(0, 0);
-    const halo = createHaloMaterial(cfg.lights.halo, fog, renderer, cfg.lights.facing);
-    this.haloSize = halo.uniforms.uHalo.value as THREE.Vector4;
-    this.halos = new THREE.Points(points, halo);
-    this.halos.frustumCulled = false;
+    const dynamic = (array: Float32Array): THREE.InstancedBufferAttribute =>
+      new THREE.InstancedBufferAttribute(array, 3).setUsage(THREE.DynamicDrawUsage);
+    const [center, tint, facing] = (this.haloLights = [this.haloPositions, this.haloTints, this.haloFacing].map(dynamic));
+    this.halos = new Halos({ center, tint, facing }, cfg.lights.halo, fog, cfg.lights.facing);
+    this.halos.show(0);
     this.halos.name = 'traffic-lights';
     this.group.add(this.halos);
   }
@@ -267,13 +262,12 @@ export class Traffic {
     cfg: TrafficConfig,
     ground: TrafficGround,
     fog: GameConfig['render']['fog'],
-    renderer: THREE.WebGLRenderer,
   ): Promise<Traffic | null> {
     const info = manifest.traffic;
     if (!info) return null;
     const res = await fetch(new URL(info.url, baseUrl));
     if (!res.ok) throw new Error(`No se pudo cargar el tráfico (${res.status})`);
-    return new Traffic(await res.arrayBuffer(), info, cfg, ground, fog, renderer);
+    return new Traffic(await res.arrayBuffer(), info, cfg, ground, fog);
   }
 
   /** Las calles por las que circula (las dibuja el mapa del HUD). */
@@ -317,7 +311,6 @@ export class Traffic {
     focusX: number,
     focusZ: number,
     camera: THREE.PerspectiveCamera,
-    renderer: THREE.WebGLRenderer,
     obstacles: TrafficObstacle[],
     hours: number,
   ): void {
@@ -344,7 +337,7 @@ export class Traffic {
     this.clock += dt;
     this.sortLanes();
     for (const v of this.vehicles) this.drive(v, dt, obstacles);
-    this.draw(camera, renderer);
+    this.draw();
   }
 
   /** Saca a todos (al saltar a otro lugar). */
@@ -758,7 +751,7 @@ export class Traffic {
   }
 
   /** Matrices, colores, luces de freno y halos. */
-  private draw(camera: THREE.PerspectiveCamera, renderer: THREE.WebGLRenderer): void {
+  private draw(): void {
     const cfg = this.cfg;
     for (const mesh of this.meshes) mesh.count = 0;
     const night = nightLight.uLightsOn.value;
@@ -819,15 +812,12 @@ export class Traffic {
     });
     this.halos.visible = lights && h > 0;
     if (this.halos.visible) {
-      const geometry = this.halos.geometry;
-      geometry.setDrawRange(0, h);
-      for (const name of ['position', 'tint', 'aFacing']) {
-        const attribute = geometry.getAttribute(name) as THREE.BufferAttribute;
+      this.halos.show(h);
+      for (const attribute of this.haloLights) {
         attribute.clearUpdateRanges();
         attribute.addUpdateRange(0, h * 3);
         attribute.needsUpdate = true;
       }
-      this.haloSize.w = haloPixels(camera, renderer);
     }
   }
 

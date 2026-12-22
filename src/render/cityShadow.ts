@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
 
 // Debe coincidir con las cascadas del shader de sombras del sol de three.js (SUN_LIGHT_CASCADES).
@@ -39,8 +39,8 @@ export class CityShadow extends SunLightShadow {
     const near = this.getCamera(0);
     const instanced = (mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh) : null;
     let saved = -1;
-    mesh.onBeforeShadow = (_renderer, _scene, _camera, shadowCamera) => {
-      if (shadowCamera === near) return;
+    mesh.onBeforeShadow = (_renderer, _object, cascade) => {
+      if (cascade === near) return;
       if (instanced) {
         saved = instanced.count;
         instanced.count = Math.min(saved, count);
