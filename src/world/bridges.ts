@@ -57,6 +57,8 @@ interface BridgeRecord {
   edges?: string[];
   /** Banderas OPEN del tramo que empieza en cada punto; sin él, todo el borde va cerrado. */
   open?: number[];
+  /** Calzadas que pasan por debajo (medio ancho, x0, z0, x1, z1): ahí no va ninguna pila. */
+  under?: number[][];
 }
 
 interface BridgesFile {
@@ -375,9 +377,10 @@ export class Bridges {
   private readonly meshes: THREE.Mesh[] = [];
   /**
    * Resultado de `onSegment` (sin crear objetos en cada consulta de la física): altura del
-   * tablero, distancia al eje y de qué lado cae (+1 derecha, -1 izquierda).
+   * tablero, distancia al eje, de qué lado cae (+1 derecha, -1 izquierda) y si cae dentro del
+   * largo del tramo (y no en su holgura).
    */
-  private readonly probe = { y: 0, lateral: 0, side: 1 };
+  private readonly probe = { y: 0, lateral: 0, side: 1, within: true };
   /** Otros pisos y barandas que responden junto con los puentes (world/grounds/structures/). */
   others: Pick<Bridges, 'deckAt' | 'wallTop'> | null = null;
 
@@ -708,7 +711,8 @@ export class Bridges {
    * Pilas bajo un vano: columnas con viga cabezal (vehiculares) o un poste (peatonales), más
    * gruesas cuanto más alto el tablero. Frente a las pilas de un puente paralelo ya armado (la
    * otra calzada) van a la misma altura del cauce, como en un puente real; en el resto, a
-   * `spacing` m. Los pasos colgados de otro tablero (ciclovías, veredas) no llevan.
+   * `spacing` m. Los pasos colgados de otro tablero (ciclovías, veredas) no llevan. Ninguna
+   * columna cae en una calzada de abajo (`pierSpots`).
    */
   private buildPiers(b: BridgeRecord, rows: Rows, a: number, z: number, W: number, g: Group): void {
     if (b.attached) return;
@@ -755,7 +759,8 @@ export class Bridges {
     const color = new THREE.Color(this.cfg.colors.pier);
     const withCap = this.styleOf(b.kind) === 'barrier';
     const columns = withCap ? Math.max(1, Math.round((2 * W) / p.columnSpacing)) : 1;
-    for (const at of all) {
+    for (const wanted of all) {
+      const { at, offsets } = this.pierSpots(b, rows, a, z, W, wanted, columns, column / 2, spacing);
       const r = this.rowAt(rows, a, z, at);
       const bottom = r.y - b.deck;
       // Sobre el agua la pila baja hasta el fondo (el relieve bajo el río).
@@ -764,19 +769,80 @@ export class Bridges {
       const radius = Math.max(column, (bottom - ground) * p.perMeter) / 2;
       const base = ground - p.buried;
       const capBottom = withCap ? bottom - p.cap.height : bottom;
-      for (let c = 0; c < columns; c++) {
-        const o = columns === 1 ? 0 : -W + ((2 * W) * (c + 0.5)) / columns;
+      for (const o of offsets) {
         const cx = r.x + r.sx * o;
         const cz = r.zz + r.sz * o;
         this.prism(g.solid, cx, cz, radius, base, capBottom, p.sides, color);
         this.addPier({ x: cx, z: cz, r: radius, top: bottom, base, dx: r.tx, dz: r.tz });
       }
-      if (withCap) {
-        const halfAcross = Math.max(W - p.cap.overhang, radius);
+      if (withCap && offsets.length) {
+        // La viga llega hasta la columna que quedó afuera del tablero.
+        const inner = Math.max(W - p.cap.overhang, radius);
+        const from = Math.min(-inner, ...offsets.map((o) => o - radius));
+        const to = Math.max(inner, ...offsets.map((o) => o + radius));
+        const mid = (from + to) / 2;
         const halfAlong = radius + p.cap.overhang;
-        this.box(g.solid, r.x, r.zz, r.tx, r.tz, halfAlong, halfAcross, capBottom, bottom, color);
+        this.box(g.solid, r.x + r.sx * mid, r.zz + r.sz * mid, r.tx, r.tz, halfAlong, (to - from) / 2, capBottom, bottom, color);
       }
     }
+  }
+
+  /**
+   * Dónde van las columnas de una pila para que ninguna quede en una calzada de abajo: la pila se
+   * corre a lo largo del tablero hasta el sitio libre más cercano; si no hay, las columnas se corren a
+   * lo ancho (hasta afuera del tablero, como un pórtico) y la que no cabe en ningún lado no se pone.
+   */
+  private pierSpots(
+    b: BridgeRecord,
+    rows: Rows,
+    a: number,
+    z: number,
+    W: number,
+    wanted: number,
+    columns: number,
+    radius: number,
+    spacing: number,
+  ): { at: number; offsets: number[] } {
+    const { gap, step, along, outside } = this.cfg.piers.clear;
+    const even: number[] = [];
+    for (let c = 0; c < columns; c++) even.push(columns === 1 ? 0 : -W + ((2 * W) * (c + 0.5)) / columns);
+    const under = b.under;
+    if (!under?.length) return { at: wanted, offsets: even };
+    const taken = (at: number, o: number): boolean => {
+      const r = this.rowAt(rows, a, z, at);
+      const x = r.x + r.sx * o;
+      const zz = r.zz + r.sz * o;
+      return under.some(([half, x0, z0, x1, z1]) => {
+        const dx = x1 - x0;
+        const dz = z1 - z0;
+        const t = Math.min(Math.max(((x - x0) * dx + (zz - z0) * dz) / Math.max(dx * dx + dz * dz, 1e-6), 0), 1);
+        return Math.hypot(x - x0 - dx * t, zz - z0 - dz * t) < half + radius + gap;
+      });
+    };
+    const reach = spacing * along;
+    let best = { at: wanted, offsets: [] as number[] };
+    for (let d = 0; d <= reach; d += step) {
+      for (const at of d ? [wanted - d, wanted + d] : [wanted]) {
+        if (at < rows.s[a] || at > rows.s[z]) continue;
+        const offsets = even.filter((o) => !taken(at, o));
+        if (offsets.length === columns) return { at, offsets };
+        if (offsets.length > best.offsets.length) best = { at, offsets };
+      }
+    }
+    if (this.styleOf(b.kind) !== 'barrier') return best;
+    // Pórtico: cada columna, en el sitio libre más cercano a lo ancho.
+    const offsets: number[] = [];
+    for (const o of even) {
+      for (let d = 0; d <= W + outside; d += step / 2) {
+        const at = [o - d, o + d].find(
+          (v) => Math.abs(v) <= W + outside && !offsets.some((u) => Math.abs(u - v) < radius * 4) && !taken(wanted, v),
+        );
+        if (at === undefined) continue;
+        offsets.push(at);
+        break;
+      }
+    }
+    return offsets.length > best.offsets.length ? { at: wanted, offsets } : best;
   }
 
   /** Pilas ya armadas cerca de las filas a..z (a menos de `reach` m de su recuadro). */
@@ -1041,6 +1107,7 @@ export class Bridges {
     this.probe.y = s.ay + (s.by - s.ay) * tc;
     this.probe.lateral = Math.abs(signed);
     this.probe.side = signed < 0 ? -1 : 1;
+    this.probe.within = t === tc;
     return true;
   }
 
@@ -1053,11 +1120,30 @@ export class Bridges {
     const list = this.cells.get(this.cellKey(x, z));
     if (!list) return best;
     let bridge = -1;
+    // Los tramos de un puente van seguidos en la lista. La holgura de un tramo solo llena el hueco de una
+    // curva: donde ya hay otro tramo del mismo puente haría un escalón, y un carro salta con 3 cm.
+    let group = -1;
+    let onAxis = false;
+    let before = best;
+    let beforeBridge = bridge;
     for (const id of list) {
       const s = this.segments[id];
       if (!this.onSegment(s, x, z) || this.probe.lateral > s.half) continue;
-      const y = this.probe.y;
-      if (y <= maxY && y > best) {
+      const { y, within } = this.probe;
+      if (y > maxY) continue;
+      if (s.bridge !== group) {
+        group = s.bridge;
+        onAxis = false;
+        before = best;
+        beforeBridge = bridge;
+      }
+      if (onAxis && !within) continue;
+      if (within && !onAxis) {
+        onAxis = true;
+        best = before;
+        bridge = beforeBridge;
+      }
+      if (y > best) {
         best = y;
         bridge = s.bridge;
       }
@@ -1091,8 +1177,9 @@ export class Bridges {
         if (style !== 'none' && lateral >= s.half - cfg.walls.band && y >= deck - cfg.walls.stand && y < deck + edge) {
           top = Math.max(top, deck + edge);
         }
-        // Rampa maciza: desde abajo es un muro.
-        if (s.part === PART.ramp && lateral <= s.half && y < deck) top = Math.max(top, deck);
+        // Rampa maciza: desde abajo es un muro. No la de al lado o la de adelante, apenas más altas para
+        // quien va subiendo por ella.
+        if (s.part === PART.ramp && lateral <= s.half && y < deck - cfg.walls.rampStep) top = Math.max(top, deck);
       }
     }
     const piers = this.pierCells.get(this.cellKey(x, z));

@@ -3250,7 +3250,7 @@ def step_overpasses(ctx: Ctx) -> None:
             out[np.unique(houses(i, j).query(here, predicate="within")[0])] = False
         return out
 
-    fitted, moves, split, cuts = overpasses.fit_overpasses(data, streets, hm.sample, wet, free, bc, LAMP_GROUND, log)
+    fitted, moves, split, cuts, clear_posts = overpasses.fit_overpasses(data, streets, hm.sample, wet, free, bc, LAMP_GROUND, log)
     write_file(ctx.out / "bridges.json", json.dumps(fitted, separators=(",", ":"), ensure_ascii=False))
     parts = {"bridges": {**manifest["bridges"], "count": len(fitted["bridges"]), "lamps": len(fitted["lamps"])}}
 
@@ -3291,10 +3291,13 @@ def step_overpasses(ctx: Ctx) -> None:
         reach = float(bc["overpass"]["shift"]["beside"])
         lamps = np.frombuffer((ctx.out / "lamps.bin").read_bytes(), LAMP_DTYPE).copy()
         unit = float(manifest["lamps"]["unit"])
-        shift = shift_beside(np.column_stack([lamps["x"], lamps["z"]]) * unit, streets_moved, reach)
-        lamps["x"] += np.round(shift[:, 0] / unit).astype(np.int16)
-        lamps["z"] += np.round(shift[:, 1] / unit).astype(np.int16)
+        was = np.column_stack([lamps["x"], lamps["z"]]) * unit
+        feet = was + shift_beside(was, streets_moved, reach)
+        spots = clear_posts(feet, hm.sample(*feet.T) + lamps["h"] * float(manifest["lamps"]["heightUnit"]))
+        for k, axis in enumerate(("x", "z")):
+            lamps[axis] = np.round(spots[:, k] / unit).astype(np.int16)
         write_file(ctx.out / "lamps.bin", lamps.tobytes())
+        log(f"  {int((spots != feet).any(axis=1).sum())} postes de la calle salen de una calzada o de un tablero")
         cars = np.frombuffer((ctx.out / "parking.bin").read_bytes(), PARKING_DTYPE).copy()
         full = np.iinfo(np.uint16).max
         corner = np.zeros((len(cars), 2))
@@ -3313,16 +3316,23 @@ def step_overpasses(ctx: Ctx) -> None:
         ends = np.stack([first, last]).astype("<u4")
         lines = np.split(points, starts[1:-1])
         free_node = part["nodes"]
+        shut = [e for e, (a, b) in cuts.items() if b <= a]
         for e, (a, b) in sorted(cuts.items()):
             arc = overpasses.arc_of(lines[e])
-            at = np.concatenate([[a], arc[(arc > a + 0.5) & (arc < b - 0.5)], [min(b, arc[-1])]])
-            for tip, cut in enumerate((a > 0, b < arc[-1] - 1)):
+            whole = b <= a
+            for tip, cut in enumerate((a > 0 or whole, b < arc[-1] - 1 or whole)):
                 if cut:
                     ends[tip, e] = free_node
                     free_node += 1
-            lines[e] = np.column_stack([np.interp(at, arc, lines[e][:, j]) for j in (0, 1)])
+            if not whole:
+                at = np.concatenate([[a], arc[(arc > a + 0.5) & (arc < b - 0.5)], [min(b, arc[-1])]])
+                lines[e] = np.column_stack([np.interp(at, arc, lines[e][:, j]) for j in (0, 1)])
         raw = (ctx.out / part["url"]).read_bytes()
-        write_file(ctx.out / part["url"], ends.tobytes() + raw[ends.nbytes :])
+        # La que se cierra entera se queda sin carriles: nadie entra ni aparece en ella.
+        lanes = np.frombuffer(raw, "u1").copy()
+        at = len(raw) - len(rest)
+        lanes[[at + side * n + e for e in shut for side in (0, 1)]] = 0
+        write_file(ctx.out / part["url"], ends.tobytes() + lanes.tobytes()[ends.nbytes :])
         parts["traffic"] = save_network(ctx, {**part, "nodes": free_node}, lines)
     parts["traffic"] = {**parts.get("traffic", part), "fitted": True}
     ctx.save_part("overpasses", parts)

@@ -20,6 +20,7 @@ import math
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 
 import numpy as np
 import shapely
@@ -283,6 +284,12 @@ class Heights:
         self.merged: set[tuple[int, int]] = set()
         self.crossings: list[tuple[np.ndarray, int]] = []
         self.need = np.full(len(net.xy), -np.inf)
+        # Junto a una punta empinada (`steepTips`) el gálibo es `steepSpare` m menor.
+        self.spare = np.zeros(len(net.xy))
+        for p in net.pieces:
+            ends = net.xy[[p.first, p.first + p.count - 1]]
+            if p.kind == "deck" and any(math.dist(e, at) < 25 for e in ends for at in oc["steepTips"]):
+                self.spare[p.first : p.first + p.count] = oc["steepSpare"]
         for p in net.pieces:
             if p.kind != "deck":
                 continue
@@ -326,9 +333,19 @@ class Heights:
                         continue
                     t1, t2 = net.tangent[k], net.tangent[q]
                     sine = max(abs(float(t1[0] * t2[1] - t1[1] * t2[0])), self.oc["crossingMinSine"])
-                    reach = (net.half[q] + self.oc["crossingPad"]) / sine
+                    # Los carriles de abajo asoman por el lado ancho del tablero cuando el cruce es sesgado.
+                    skew = net.half[k] * abs(float(t1 @ t2))
+                    reach = (net.half[q] + self.oc["crossingPad"] + skew) / sine
                     over = me.first + np.flatnonzero(np.abs(me.s - at) <= reach)
                     self.crossings.append((np.union1d(over, [k]), q))
+                    # Lo de abajo también sube o baja: cuenta cada muestra que queda bajo el tablero.
+                    beside = other.first + np.flatnonzero(np.abs(other.s - at2) <= (net.half[k] + net.half[q]) / sine)
+                    line_up = net.xy[me.first : me.first + me.count]
+                    for r2 in beside.tolist():
+                        far = np.hypot(*(line_up - net.xy[r2]).T)
+                        j = int(np.argmin(far))
+                        if r2 != q and far[j] < net.half[k] + net.half[r2] and not self.shares_node(me.first + j, me, r2):
+                            self.crossings.append((me.first + np.flatnonzero(np.abs(me.s - me.s[j]) <= self.oc["step"]), r2))
                     found += 1
         return found
 
@@ -389,7 +406,7 @@ class Heights:
                 first = y.copy()
             for over, q in self.crossings:
                 below = y[q] if net.deck[q] or first is None else min(y[q], first[q])
-                need[over] = np.maximum(need[over], below + self.clear)
+                need[over] = np.maximum(need[over], below + self.clear - self.spare[over])
         return y
 
     def merge(self, free: np.ndarray, rank: np.ndarray) -> None:
@@ -461,6 +478,46 @@ class Heights:
             level = np.minimum(before, after)
             self.need[k] = np.where(level > y + 0.05, np.maximum(self.need[k], level), self.need[k])
 
+    def clear_along(self, margin: float) -> None:
+        """La calle que corre a lo largo de su viaducto: donde él ya va alto, sube hasta darle el gálibo
+        completo, sin pasar de la pendiente normal desde sus puntas."""
+        net, oc = self.net, self.oc
+        flat = np.flatnonzero(~net.deck & (self.lift <= oc["lift"]))
+        tree = cKDTree(net.xy[flat])
+        cos_max = math.cos(math.radians(oc["shift"]["maxAngleDeg"]))
+        for p in net.pieces:
+            if p.kind != "deck" or p.count < 3:
+                continue
+            k = np.arange(p.first, p.first + p.count)
+            cap = np.minimum(self.y[k[0]] + oc["grade"] * p.s, self.y[k[-1]] + oc["grade"] * (p.s[-1] - p.s))
+            for i, near in zip(k.tolist(), tree.query_ball_point(net.xy[k], float(net.half[k[0]] + net.half[flat].max())), strict=True):
+                q = flat[near]
+                gap = np.hypot(*(net.xy[q] - net.xy[i]).T)
+                up = self.y[i] - self.y[q]
+                under = (gap < net.half[i] + margin + net.half[q] - oc["shift"]["lane"]) & (np.abs(net.tangent[q] @ net.tangent[i]) > cos_max)
+                under &= (up > oc["shift"]["wall"]) & (up < self.clear)
+                if under.any():
+                    self.need[i] = max(self.need[i], min(float(self.y[q[under]].max()) + self.clear, float(cap[i - p.first])))
+
+    def soften_toes(self) -> None:
+        """Donde la rampa termina en un bordo más alto (la orilla de una zanja), baja desde él con la
+        pendiente tope en vez de caer con el terreno."""
+        net, oc = self.net, self.oc
+        up = net.deck | (self.lift > oc["lift"])
+        a, b, length = net.links
+        ma, mb, mcost = self.merge_cost()
+        near = up[a] | up[b]
+        toes = np.unique(np.concatenate([a[near & ~up[a]], b[near & ~up[b]]]))
+        if not len(toes):
+            return
+        n, top = len(net.xy), 1000.0
+        cost = np.maximum(length[near] * oc["maxGrade"], EPS)
+        rows = np.concatenate([a[near], ma, np.full(len(toes), n)])
+        cols = np.concatenate([b[near], mb, toes])
+        graph = csr_matrix((np.concatenate([cost, mcost, top - net.ground[toes]]), (rows, cols)), shape=(n + 1, n + 1))
+        down = dijkstra(graph, directed=False, indices=n, limit=top + 10)[:n]
+        self.y = np.where(up, np.maximum(self.y, top - down), self.y)
+
     def join_ramps(self, rank: np.ndarray, free: np.ndarray) -> None:
         """Dos rampas que corren encimadas en el mismo sentido y casi a la misma altura son una sola
         calzada, aunque la red no las una en un nodo."""
@@ -471,12 +528,12 @@ class Heights:
         ramps = ramps[hot[net.piece[ramps]]]
         if not len(ramps):
             return
-        for i, j in cKDTree(net.xy[ramps]).query_pairs(float(net.half[ramps].max()) * 2):
+        for i, j in cKDTree(net.xy[ramps]).query_pairs(float(net.half[ramps].max()) * 2 + oc["mergeSpare"]):
             p, q = int(ramps[i]), int(ramps[j])
             gap = float(np.hypot(*(net.xy[p] - net.xy[q])))
-            if net.piece[p] == net.piece[q] or gap >= net.half[p] + net.half[q] or max(free[p] - net.ground[p], free[q] - net.ground[q]) <= oc["lift"]:
+            if net.piece[p] == net.piece[q] or gap >= net.half[p] + net.half[q] + oc["mergeSpare"] or max(free[p] - net.ground[p], free[q] - net.ground[q]) <= oc["lift"]:
                 continue
-            if abs(free[p] - free[q]) > oc["mergeDrop"] or abs(float(net.tangent[p] @ net.tangent[q])) < 0.95:
+            if abs(free[p] - free[q]) > 2 * oc["mergeDrop"] or abs(float(net.tangent[p] @ net.tangent[q])) < 0.95:
                 continue
             beside = np.arange(max(q - 1, 0), min(q + 2, len(net.xy)))
             if gap <= np.hypot(*(net.xy[beside] - net.xy[p]).T).min() + 1e-9:
@@ -624,6 +681,8 @@ def settle_heights(net: Net, wet: np.ndarray, oc: dict, deck: float, above: floa
     h.y = h.solve()
     h.fill_valleys(oc["level"])
     h.y = h.solve()
+    h.clear_along(margin)
+    h.y = h.solve()
 
     ramps = Ramps(h)
     tips = np.unique([t for i in net.deck_piece for p in [net.pieces[net.deck_piece[i]]] for t in (p.first, p.first + p.count - 1)])
@@ -643,12 +702,36 @@ def settle_heights(net: Net, wet: np.ndarray, oc: dict, deck: float, above: floa
                 choice[t] = float(grade)
     h.grade = np.asarray([choice.get(int(owner[k]), oc["maxGrade"] if owner[k] in up else oc["grade"]) for k in a])
     h.y = h.solve()
-    # Lo que sube desde una esquina baja con la pendiente tope: ocupa menos calle.
-    main = ramps.on_main(ramps.mains(widths))
-    h.grade = np.where(main[a] & main[b], h.grade, oc["maxGrade"])
-    h.y = h.solve()
-    h.grade = np.where(level_corners(h, margin), 0.0, h.grade)
-    h.y = h.solve()
+    # La punta que no tiene otra salida que una calle de barrio baja como en el puente de antes.
+    steep = {int(t) for t in tips for at in oc["steepTips"] if math.dist(net.xy[t], at) < 25}
+    river = wet & net.deck
+    for _ in range(6):
+        # Lo que sube desde una esquina baja con la pendiente tope: ocupa menos calle.
+        main = ramps.on_main(ramps.mains(widths))
+        h.grade = np.where(main[a] & main[b], h.grade, oc["maxGrade"])
+        h.grade = np.where(np.isin(owner[a], list(steep)), oc["steepGrade"], h.grade)
+        h.y = h.solve()
+        h.grade = np.where(level_corners(h, margin) & ~np.isin(owner[a], list(steep)), 0.0, h.grade)
+        h.y = h.solve()
+        # Un puente chico sobre un estero no levanta su esquina: pierde lo que a la calle le sobra.
+        over = np.flatnonzero((kinds == LOCAL) & ~net.deck & ~main & (h.lift > oc["cornerLocal"]) & (h.lift < 2 * oc["cornerLocal"]))
+        lower: dict[int, float] = {}
+        for q in over.tolist():
+            t = int(net.piece[owner[q]])
+            lower[t] = max(lower.get(t, 0.0), float(h.lift[q]) - oc["cornerLocal"] + 0.05)
+        lower = {t: v for t, v in lower.items() if river[net.pieces[t].first : net.pieces[t].first + net.pieces[t].count].any()}
+        if not lower:
+            break
+        for t, v in lower.items():
+            k = np.arange(net.pieces[t].first, net.pieces[t].first + net.pieces[t].count)
+            h.need[k] = np.maximum(h.need[k] - v, net.ground[k])
+    # Una zanja del terreno lejos de todo tablero no es una rampa: la calle la sigue como antes.
+    up = net.deck | (h.lift > oc["lift"])
+    joined = up[a] & up[b]
+    ma, mb, _ = h.merge_cost()
+    _, group = connected_components(csr_matrix((np.ones(int(joined.sum()) + len(ma)), (np.concatenate([a[joined], ma]), np.concatenate([b[joined], mb]))), shape=(n, n)), directed=False)
+    h.y = np.where(~np.isin(group, group[net.deck]) & (h.lift > oc["lift"]), net.ground, h.y)
+    h.soften_toes()
     return h, ramps
 
 
@@ -668,6 +751,9 @@ def viaduct_corners(net: Net, h: Heights, ramps: Ramps, streets: Streets, widths
     out: dict[int, set] = {}
     worst: dict[int, tuple[float, int, set]] = {}
 
+    tops = np.flatnonzero(main)
+    over = cKDTree(net.xy[tops])
+
     def passes(members: list[int]) -> bool:
         """Lo que queda arriba sigue por las dos bandas: una punta suelta no pasa por encima de nada."""
         if len(members) != 1:
@@ -679,32 +765,36 @@ def viaduct_corners(net: Net, h: Heights, ramps: Ramps, streets: Streets, widths
         over = [net.pieces[net.piece[k]] for k in members]
         return {-1 - s.ref if s.kind == "deck" else s.ref for s in over}
 
-    def below(arm: int, mine: list[int]) -> bool:
-        """La calle sigue por debajo de lo que pasa: a `underAt` m del nodo todavía va encimada."""
+    def below(arm: int, reach: float) -> bool:
+        """La calle sigue por debajo de lo que pasa: a `reach` m del nodo todavía va encimada."""
         p = net.pieces[net.piece[arm]]
         away = np.abs(p.s - p.s[arm - p.first])
-        k = p.first + int(np.argmin(np.abs(away - oc["underAt"])))
-        return any(net.lines[net.piece[m]].distance(shapely.Point(net.xy[k])) < 0.6 * (net.half[m] + net.half[k]) for m in mine)
+        k = p.first + int(np.argmin(np.abs(away - reach)))
+        far, m = over.query(net.xy[k])
+        return bool(far < 0.6 * (net.half[tops[m]] + net.half[k]))
 
     def too_high(arm: int, high: float, mine: list[int]) -> bool:
         rank = int(streets.rank[net.pieces[net.piece[arm]].ref])
         # En la punta de un tablero la avenida sale de él: es su rampa.
-        if rank != AVENUE or high <= oc["cornerMax"] or any(net.deck[m] and not passes([m]) for m in mine):
-            return rank == LOCAL
-        # La avenida que sigue de largo no se corta: la que se aparta es la rampa.
-        through = any(net.pieces[net.piece[m]].kind == "street" and streets.rank[net.pieces[net.piece[m]].ref] == AVENUE and abs(float(net.tangent[m] @ net.tangent[arm])) > ramps.min_turn for m in mine)
-        return not through and below(arm, mine)
+        if rank == LOCAL:
+            return high > oc["cornerLocal"] or below(arm, oc["underAt"] / 2)
+        if rank != AVENUE or high <= oc["cornerLocal"] or any(net.deck[m] and not passes([m]) for m in mine):
+            return False
+        return below(arm, oc["underAt"])
 
     for at, node in enumerate(net.node_ids):
         if not isinstance(node, int):
             continue
         q = net.nodes[at]
         high = float(lift[q].max())
-        if len(q) < 2 or high <= oc["cornerLocal"]:
+        if len(q) < 2 or high <= oc["openHeight"]:
             continue
         mine = [k for k in q if main[k] or net.pieces[net.piece[k]].kind != "street"]
         arms = [k for k in q if k not in mine]
-        low = [k for k in arms if too_high(k, high, mine)]
+        # Las de `groundStreets` se quedan en el suelo aunque parezcan seguir a la rampa.
+        flat = [k for k in q if net.pieces[net.piece[k]].kind == "street" and any(net.lines[net.piece[k]].distance(shapely.Point(at)) < 3 for at in oc["groundStreets"])]
+        low = flat or [k for k in arms if too_high(k, high, mine)]
+        low += [k for k in arms if flat and k not in flat and too_high(k, high, mine)]
         stay = [k for k in q if k not in low]
         if low and passes(stay):
             out[node] = names(stay)
@@ -725,6 +815,16 @@ def simplify(rec: dict, spacing: float) -> None:
         if math.dist(p[k, :2], p[far[-1], :2]) > 0.3 and (math.dist(p[k, :2], p[-1, :2]) > 0.3):
             far.append(k)
     far.append(len(p) - 1)
+    # Ni pasitos hacia atrás (donde el eje del tablero y el de la calle no calzan): ahí el borde se
+    # cruzaría en medio de la calzada.
+    k = 1
+    while k < len(far) - 1:
+        a, b = p[far[k], :2] - p[far[k - 1], :2], p[far[k + 1], :2] - p[far[k], :2]
+        if min(np.hypot(*a), np.hypot(*b)) < 1 and unit(a) @ unit(b) < 0.5:
+            del far[k]
+            k = max(k - 1, 1)
+        else:
+            k += 1
     p, part = p[far], part[far]
     s = arc_of(p)
     keep, k = [0], 0
@@ -1028,7 +1128,7 @@ def street_moves(net: Net, h: Heights, records: list[dict], streets: Streets, sc
             gap = np.hypot(*d.T)
             up = axis[near, 2] - h.y[q]
             limit = half[owner[near]] + net.half[q]
-            bad = (gap < limit + sc["gap"]) & (up > 0.3) & ((axis[near, 5] > 0) | (up < sc["wall"])) & (np.abs(axis[near, 3:5] @ net.tangent[q]) > cos_max)
+            bad = (gap < limit + sc["gap"]) & (up > 0.3) & ((axis[near, 5] > 0) | (up < sc["under"])) & (np.abs(axis[near, 3:5] @ net.tangent[q]) > cos_max)
             if not bad.any() or not (gap[bad] < limit[bad] - hug).any():
                 continue
             # Hacia afuera del tablero más cercano, por la izquierda o la derecha de la calle.
@@ -1108,14 +1208,20 @@ def cut_streets(net: Net, h: Heights, records: list[dict], split: dict[int, set]
         for q in net.nodes[n]:
             p = net.pieces[net.piece[q]]
             order = range(p.first, p.first + p.count) if q == p.first else range(p.first + p.count - 1, p.first - 1, -1)
+            blocked = False
             for k in order:
                 around = tree.query(shapely.Point(net.xy[k]), predicate="dwithin", distance=float(net.half[k]))
-                if not any(solid[j][1] - h.y[k] > 0.3 and (solid[j][2] or solid[j][1] - h.y[k] < clear) for j in around):
+                if any(solid[j][1] - h.y[k] > 0.3 and (solid[j][2] or solid[j][1] - h.y[k] < clear) for j in around):
+                    blocked = True
+                elif blocked:
+                    # Una muestra más: la punta no queda pegada al muro.
+                    blocked = False
+                else:
                     break
             at = float(p.s[k - p.first])
             a, b = out.get(p.ref, (0.0, float(p.s[-1])))
             out[p.ref] = (max(a, at), b) if q == p.first else (a, min(b, at))
-    return {e: (a, b) for e, (a, b) in out.items() if b - a > 1}
+    return out
 
 
 def close_low(net: Net, h: Heights, records: list[dict], cuts: dict[int, tuple[float, float]], low: float) -> dict[int, tuple[float, float]]:
@@ -1149,13 +1255,25 @@ def close_low(net: Net, h: Heights, records: list[dict], cuts: dict[int, tuple[f
         bad = (top > h.oc["openHeight"]) & (top - r[:, 6] < low) & (np.abs((net.tangent[k[i]] * r[:, 7:9]).sum(axis=1)) > cos_max)
         if not bad.any():
             continue
+        # Lo que sigue tocando el macizo tampoco se deja, aunque la calle ya se abra.
+        ramps = np.flatnonzero((rows[:, 6] == 0) & (np.maximum(rows[:, 2], rows[:, 5]) > h.y[k].min() + h.oc["openHeight"]))
+        i2, j2 = tree.query(shapely.points(net.xy[k]), predicate="dwithin", distance=float(net.half[k[0]]))
+        i2 = i2[np.isin(j2, ramps)]
+        solid = set(i2.tolist())
         s = p.s[i[bad]]
         a, b = out.get(p.ref, (0.0, float(p.s[-1])))
         s = s[(s >= a) & (s <= b)]
         # Un roce de un par de metros junto a un nodo no cierra la calle.
         if not len(s) or np.ptp(s) < 3:
             continue
-        out[p.ref] = (min(float(s.max()) + 1, b), b) if s.max() - a < b - s.min() else (a, max(float(s.min()) - 1, a))
+        first, last = int(np.searchsorted(p.s, s.min())), int(np.searchsorted(p.s, s.max()))
+        spare = h.oc["shift"]["cutSpare"]
+        while last + 1 in solid and p.s[last + 1] - s.max() < spare:
+            last += 1
+        while first - 1 in solid and s.min() - p.s[first - 1] < spare:
+            first -= 1
+        low_end, high_end = float(p.s[first]), float(p.s[last])
+        out[p.ref] = (min(high_end + 1, b), b) if high_end - a < b - low_end else (a, max(low_end - 1, a))
     return out
 
 
@@ -1370,6 +1488,75 @@ def move_lamps(lamps: list[list], bridges: list[dict], records: list[dict], grou
     return out
 
 
+def carriageways_below(records: list[dict], net: Net, h: Heights, cuts: dict[int, tuple[float, float]]) -> None:
+    """El dato `under` de cada tablero: las calzadas que le pasan por debajo (medio ancho y eje: calles y
+    otros tableros), para que ninguna pila caiga en ellas."""
+    low = float(h.oc["pierHeadroom"])
+    lines, tops, halves = [], [], []
+    for p in net.pieces:
+        if p.count < 2:
+            continue
+        k = np.arange(p.first, p.first + p.count - 1)
+        if p.kind == "street":
+            a, b = cuts.get(p.ref, (0.0, float(p.s[-1])))
+            k = k[(p.s[:-1] >= a - 0.1) & (p.s[1:] <= b + 0.1)]
+        lines.append(np.stack([net.xy[k], net.xy[k + 1]], axis=1))
+        tops.append(np.maximum(h.y[k], h.y[k + 1]))
+        halves.append(net.half[k])
+    ends, top, half = np.concatenate(lines), np.concatenate(tops), np.concatenate(halves)
+    tree = shapely.STRtree(shapely.linestrings(ends))
+    for rec in records:
+        p, part = rec["xyz"], rec["part"]
+        wide = rec["head"]["width"] / 2 + rec["head"]["margin"]
+        found: set[int] = set()
+        for k in range(len(p) - 1):
+            if part[k] != SPAN or part[k + 1] != SPAN:
+                continue
+            j = tree.query(shapely.LineString(p[k : k + 2, :2]).buffer(wide + 6), predicate="intersects")
+            found.update(j[top[j] < min(p[k, 2], p[k + 1, 2]) - low].tolist())
+        rec["under"] = [[round(float(half[j]), 1), *np.round(ends[j].ravel(), 1).tolist()] for j in sorted(found)]
+
+
+def clear_posts(xz: np.ndarray, tall: np.ndarray, records: list[dict], net: Net, free: Callable, reach: float, around: float) -> np.ndarray:
+    """Los postes de la calle que quedarían en una calzada o atravesados en un tablero se pasan al
+    sitio libre más cercano (hasta `reach` m; si no hay, se quedan donde están)."""
+    a, b = net.links[0], net.links[1]
+    ok = (net.piece[a] == net.piece[b]) & ~net.deck[a]
+    a, b = a[ok], b[ok]
+    ends = [np.stack([net.xy[a], net.xy[b]], axis=1)]
+    half, top = [net.half[a]], [np.full(len(a), np.nan)]
+    for rec in records:
+        p = rec["xyz"]
+        ends.append(np.stack([p[:-1, :2], p[1:, :2]], axis=1))
+        half.append(np.full(len(p) - 1, rec["head"]["width"] / 2 + rec["head"]["margin"]))
+        top.append(np.minimum(p[:-1, 2], p[1:, 2]))
+    ends, half, top = np.concatenate(ends), np.concatenate(half), np.concatenate(top)
+    lines = shapely.linestrings(ends)
+    tree = shapely.STRtree(lines)
+    out = xz.copy()
+
+    def taken(at: np.ndarray, j: np.ndarray, gap: float) -> np.ndarray:
+        return (shapely.distance(shapely.points(at)[:, None], lines[j][None, :]) < half[j] + gap).any(axis=1)
+
+    # Solo alrededor de los tableros: el resto de la ciudad no es asunto de este paso.
+    decks = shapely.STRtree([shapely.LineString(rec["xyz"][:, :2]) for rec in records])
+    near, _ = decks.query(shapely.points(xz), predicate="dwithin", distance=around)
+    turn = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+    ring = np.concatenate([r * np.column_stack([np.cos(turn), np.sin(turn)]) for r in np.arange(0.5, reach, 0.5)])
+    for i in np.unique(near).tolist():
+        j = tree.query(shapely.Point(xz[i]), predicate="dwithin", distance=reach + float(half.max()))
+        # Un tablero estorba si pasa por debajo de la luminaria.
+        j = j[~(top[j] > tall[i] + 0.5)]
+        if not len(j) or not taken(xz[i : i + 1], j, -0.15)[0]:
+            continue
+        spots = xz[i] + ring
+        spots = spots[~taken(spots, j, 0.4)]
+        spots = spots[free(spots[:, 0], spots[:, 1])] if len(spots) else spots
+        if len(spots):
+            out[i] = spots[0]
+    return out
+
+
 def write_records(records: list[dict]) -> list[dict]:
     out = []
     for rec in records:
@@ -1377,6 +1564,8 @@ def write_records(records: list[dict]) -> list[dict]:
         item = {**rec["head"], "pts": p.ravel().tolist(), "part": rec["part"].tolist()}
         if rec["open"].any():
             item["open"] = rec["open"].tolist()
+        if rec.get("under"):
+            item["under"] = rec["under"]
         out.append(item)
     return out
 
@@ -1390,10 +1579,11 @@ def fit_overpasses(
     bc: dict,
     ground_flag: int,
     log: Callable,
-) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]]]:
+) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]], Callable]:
     """Tableros, postes y palmeras de `bridges.json`; los ejes de calle o de paso que se corrieron, y
     los nodos de la red donde una rampa pasa por encima (con los tramos que van arriba), y lo
-    que queda de las calles que empiezan debajo de ella."""
+    que queda de las calles que empiezan debajo de ella. Lo último dice a dónde va cada poste de la
+    calle que estorba (`clear_posts`)."""
     oc = {**bc["overpass"], "grade": bc["grade"]["road"], "clearance": bc["overpass"]["clearance"], "maxTurnDeg": bc["ramp"]["maxTurnDeg"]}
     bridges = data["bridges"]
     margin, deck = float(bc["margin"]["road"]), float(bc["deck"]["road"])
@@ -1422,6 +1612,8 @@ def fit_overpasses(
         log(f"  {len(shifted)} calles de servicio se corren a un lado")
     cuts = cut_streets(net, h, records, split, oc["shift"]["wall"] + deck)
     closed = close_low(net, h, records, cuts, oc["shift"]["closeUnder"])
+    # De lo que quedaría un pedazo corto y sin salida no queda nada: sale entero del tráfico.
+    closed = {e: (a, b) if b - a > oc["shift"]["stub"] else (0.0, 0.0) for e, (a, b) in closed.items()}
     log(f"  {sum(closed[e] != cuts.get(e) for e in closed)} calles se cierran donde no hay altura")
     cuts = closed
     sides = [r for r in records if r["source"] is None]
@@ -1431,6 +1623,7 @@ def fit_overpasses(
     moves += move_walkways(records, net, h, oc["walkways"])
     records += [{"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": points_of(b), "part": np.asarray(b["part"]), "source": None, "rank": 3, "walk": True} for b in bridges if b["kind"] == "quay"]
     open_edges(records, Surfaces(records, net, h, oc["openNear"]), oc)
+    carriageways_below(records, net, h, cuts)
     opened = sum(float((np.diff(arc_of(r["xyz"])) * (r["open"][:-1] > 0)).sum()) for r in records)
     lift = h.lift
     log(
@@ -1438,4 +1631,4 @@ def fit_overpasses(
         f" ({sum(arc_of(r['xyz'])[-1] for r in sides):.0f} m) · calle levantada hasta {lift.max():.1f} m · {opened:.0f} m con borde abierto"
     )
     lamps = move_lamps(data["lamps"], bridges, records, ground_flag)
-    return {**data, "bridges": write_records(records), "lamps": lamps}, moves, split, cuts
+    return {**data, "bridges": write_records(records), "lamps": lamps}, moves, split, cuts, partial(clear_posts, records=records, net=net, free=free, reach=float(oc["postReach"]), around=float(oc["postNear"]))
