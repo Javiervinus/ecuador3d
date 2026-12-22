@@ -1159,7 +1159,7 @@
     }
   },
   "overheadWires": {
-    "cell": 200, "radius": 260, "segment": 4, "maxSpan": 74, "maxTurn": 0.3, "corner": 40, "minHeight": 7, "perTurn": 8,
+    "cell": 200, "radius": 260, "segment": 4, "maxSpan": 74, "maxTurn": 0.3, "corner": 40, "minHeight": 7,
     "top": 0.93, "middle": 0.74, "low": 0.62, "secondary": 3, "spread": 0.8, "splice": 0.3, "loose": 8,
     "sag": { "power": 0.012, "loose": [0.01, 0.048], "trunk": [0.018, 0.04] },
     "width": { "power": 0.014, "secondary": 0.022, "loose": [0.012, 0.034], "trunk": [0.045, 0.085], "drop": 0.02 },

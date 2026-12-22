@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/character.json';
 import type { CityShadow } from '../render/cityShadow';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh, withOnePiece } from '../render/instancing';
 import { nightLight } from '../render/nightLight';
 import { PlateAtlas, type PlateRect } from '../render/plateAtlas';
 import { type Node, tsl } from '../render/tsl';
@@ -138,6 +138,12 @@ export class StreetCharacter {
     return mesh;
   }
 
+  /** Corre `prepare` (compilar sus shaders) aunque todavía no haya nada puesto. */
+  async warm(prepare: (group: THREE.Group) => Promise<void>): Promise<void> {
+    await withOnePiece(this.group, prepare);
+    this.dirty = true;
+  }
+
   /** Los puestos cargados, para poner a alguien detrás. */
   vendors(): VendorPlace[] {
     return [...this.cells.values()].flatMap((c) => c.vendors);
@@ -191,16 +197,15 @@ export class StreetCharacter {
     this.cells.set(`${i},${j}`, entry);
     this.working = true;
     const { uploads, posts } = this.world;
-    void uploads
-      .run(() => {
-        posts?.prepare(i, j);
-        this.stops(i, j, entry);
-        this.signs(i, j, entry);
-        this.stands(i, j, entry);
-        this.posters(i, j, entry);
-        entry.done = this.dirty = true;
-      })
-      .finally(() => (this.working = false));
+    const fill = function* (this: StreetCharacter): Generator<void> {
+      if (posts) yield* posts.prepare(i, j);
+      for (const part of [this.stops, this.signs, this.stands, this.posters]) {
+        part.call(this, i, j, entry);
+        yield;
+      }
+      entry.done = this.dirty = true;
+    };
+    void uploads.steps(fill.call(this)).finally(() => (this.working = false));
   }
 
   private about(x: number, z: number): District {

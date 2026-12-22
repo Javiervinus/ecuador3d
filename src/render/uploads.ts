@@ -43,6 +43,27 @@ export class Uploads {
     });
   }
 
+  /**
+   * Un trabajo por pasos: cada cuadro avanza los que caben en su tiempo y sigue en el próximo, antes que lo
+   * que se pidió después. Un `yield` por paso; `run` haría uno solo por cuadro.
+   */
+  steps<T>(job: Generator<void, T>, lane = this.jobs): Promise<T> {
+    return new Promise((resolve, reject) => {
+      const advance = (): void => {
+        try {
+          const { done, value } = job.next();
+          if (done) resolve(value);
+          else if (this.playing) lane.unshift(advance);
+          else advance();
+        } catch (err) {
+          reject(err);
+        }
+      };
+      if (this.playing) lane.push(advance);
+      else advance();
+    });
+  }
+
   /** Sube las texturas; termina cuando están todas. */
   async textures(list: Iterable<THREE.Texture>): Promise<void> {
     await Promise.all(Array.from(list, (texture) => this.texture(texture, this.jobs)));

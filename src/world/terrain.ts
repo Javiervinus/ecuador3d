@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import pavement from '../../config/pavement.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createFarTerrainMaterial, createTerrainMaterial, setPhoto, setRoadLayer, setSkyMap } from '../render/materials';
+import { measure } from '../render/bounds';
 import { markStill } from '../render/observer';
 import type { Uploads } from '../render/uploads';
 import type { Heightmap } from './heightmap';
@@ -97,7 +98,7 @@ export class Terrain {
     geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geometry.setIndex(new THREE.BufferAttribute(gridIndex(cols, rows), 1));
-    geometry.computeBoundingSphere();
+    measure(geometry);
     const mesh = new THREE.Mesh(geometry, createFarTerrainMaterial(this.cfg, overview, this.mask, this.manifest.chunks));
     mesh.receiveShadow = true;
     mesh.name = 'terrain-far';
@@ -189,7 +190,7 @@ export class Terrain {
       geometry.setAttribute('normal', new THREE.BufferAttribute(r.normals, 3));
       geometry.setAttribute('uv', new THREE.BufferAttribute(r.uvs, 2));
       geometry.setIndex(new THREE.BufferAttribute(r.index, 1));
-      geometry.computeBoundingSphere();
+      measure(geometry);
       const mesh = new THREE.Mesh(geometry, chunk.material);
       mesh.name = `curb-${i}-${j}-${tile}`;
       mesh.receiveShadow = true;
@@ -287,7 +288,7 @@ export class Terrain {
     geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geometry.setIndex(new THREE.BufferAttribute(index, 1));
-    geometry.computeBoundingSphere();
+    measure(geometry);
 
     const roads = this.roads.enabled ? this.roads.shading : null;
     const material = createTerrainMaterial(

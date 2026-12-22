@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { measure } from './bounds';
 import type { Node } from './tsl';
 
 /** Lo que se sube una vez y nadie vuelve a leer ni a escribir desde el procesador. */
@@ -9,7 +10,7 @@ const ownerOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): {
 
 /** Los datos por vértice de esta malla se sueltan al subirlos; con `index`, también su índice. */
 export function sendOnce(geometry: THREE.BufferGeometry, index = true): void {
-  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  if (!geometry.boundingSphere) measure(geometry);
   for (const attribute of Object.values(geometry.attributes)) once.add(ownerOf(attribute as THREE.BufferAttribute));
   if (index && geometry.index) once.add(geometry.index);
 }

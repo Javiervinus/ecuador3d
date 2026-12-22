@@ -3,7 +3,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import config from '../../config/clutter.json';
 import type { WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh, withOnePiece } from '../render/instancing';
 import type { BuildingIndex } from './buildings';
 import { CLUTTER, SPOT_STRIDE } from './clutterSpots';
 import { lerp, rand } from './rings';
@@ -191,6 +191,12 @@ export class StreetClutter {
       if (list) list.push(k);
       else this.lamps.set(key, [k]);
     }
+  }
+
+  /** Corre `prepare` (compilar sus shaders) aunque todavía no haya nada puesto. */
+  async warm(prepare: (group: THREE.Group) => Promise<void>): Promise<void> {
+    await withOnePiece(this.group, prepare);
+    this.dirty = true;
   }
 
   private lampKey(x: number, z: number): string {

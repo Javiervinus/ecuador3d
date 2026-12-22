@@ -77,6 +77,19 @@ export class InstancedMesh<
   }
 }
 
+/**
+ * Corre `prepare` (compilar shaders, también los de sombra) con las mallas instanciadas de `group` que
+ * todavía no muestran nada como si tuvieran una pieza, que por ser su matriz cero no se ve.
+ */
+export async function withOnePiece(group: THREE.Group, prepare: (group: THREE.Group) => Promise<void>): Promise<void> {
+  const empty = group.children.filter((o): o is THREE.InstancedMesh => o instanceof InstancedMesh && !o.count);
+  for (const mesh of empty) {
+    mesh.count = 1;
+    mesh.visible = true;
+  }
+  await prepare(group);
+}
+
 /** La misma geometría (mismos búferes) con lugar para los atributos de las instancias de una malla. */
 function withOwnInstances<G extends THREE.BufferGeometry>(source: G): G {
   const geometry = new THREE.BufferGeometry();
