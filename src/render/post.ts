@@ -114,7 +114,7 @@ export class Post {
 
     const outputs = mrt({
       output: vec4(encodeLight(tsl.output.rgb), tsl.output.a),
-      share: vec4(max(directShare(cfg.ambientEmissive), this.uCockpit), mirrorShare(cfg.puddles).mul(this.uCockpit.oneMinus()), tsl.output.a),
+      share: vec4(mix(vec3(directShare(cfg.ambientEmissive), mirrorShare(cfg.puddles)), vec3(1, 0, 1), this.uCockpit), tsl.output.a),
     });
     outputs.setBlendMode('share', new THREE.BlendMode(THREE.MaterialBlending));
     outputs.setClearColor('share', 0xffffff, 1);
@@ -443,7 +443,10 @@ export class Post {
       const texel = ivec2(this.pixel).toVar();
       const light = decodeLight(color.load(texel).rgb).toVar();
       If(this.uAmbient.greaterThan(0), () => {
-        const direct = share.load(texel).x.toVar();
+        const parts = share.load(texel).xyz.toVar();
+        const direct = parts.x;
+        // La cabina se dibuja encima: la oclusión de ese píxel es la de la calle que tapa.
+        const street = parts.z.smoothstep(0.9, 1).oneMinus().toVar();
         const depth = depths.load(texel).x.toVar();
         const o = this.occlusionAt(this.pixel, depth).toVar();
         const open = mix(1, o.x, this.uAmbient).toVar();
@@ -453,11 +456,11 @@ export class Post {
         const b = albedo.mul(-4.7951).add(0.6417);
         const c = albedo.mul(2.7552).add(0.6903);
         const lit = max(vec3(open), a.mul(open).add(b).mul(open).add(c).mul(open));
-        const contact = o.y.oneMinus().mul(this.uContact).mul(direct).oneMinus();
+        const contact = o.y.oneMinus().mul(this.uContact).mul(direct).mul(street).oneMinus();
         // De noche casi toda la luz es de postes y locales, que también se pierde en los rincones.
-        const kept = direct.mul(this.uNight.oneMinus());
+        const kept = mix(1, direct.mul(this.uNight.oneMinus()), street);
         light.mulAssign(mix(lit, vec3(1), kept).mul(contact));
-        const wet = share.load(texel).yz.toVar();
+        const wet = parts.yz.toVar();
         If(wet.x.greaterThan(0.02), () => this.mirror(texel, color, depths, light, wet));
       });
       If(this.uGlow.greaterThan(0), () => {
