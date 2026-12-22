@@ -29,7 +29,10 @@ export class SharedObserver extends THREE.NodeMaterialObserver {
   private sharedStamp = '';
   private sharedRender = -1;
 
-  constructor(builder: THREE.NodeBuilder) {
+  constructor(
+    builder: THREE.NodeBuilder,
+    private plain = false,
+  ) {
     super(builder);
     // Las sombras en cascada de three.js la encienden siempre, por si su mapa cambia de tamaño.
     Object.defineProperty(this, 'hasNode', { get: () => false, set: () => {} });
@@ -43,7 +46,16 @@ export class SharedObserver extends THREE.NodeMaterialObserver {
     else observer.textures.shared.add(texture);
   }
 
+  /** Las texturas que un material de three.js lee sin pasar por las nuestras (`render/tsl.ts`). */
+  private watchPlain(renderObject: Node): void {
+    this.plain = false;
+    for (const { bindings } of renderObject.getBindings()) {
+      for (const { isSampledTexture, textureNode } of bindings) if (isSampledTexture && textureNode) this.textures.shared.add(textureNode);
+    }
+  }
+
   needsRefresh(renderObject: Node, frame: Node): Node {
+    if (this.plain) this.watchPlain(renderObject);
     // El tramo que se dibuja no va en ningún recurso: el mapa de sombras lo recorta y lo devuelve.
     const { geometry } = renderObject;
     Object.assign((this as Node).getGeometryData(geometry).drawRange, geometry.drawRange);
@@ -80,11 +92,12 @@ export class SharedObserver extends THREE.NodeMaterialObserver {
   }
 
   /** El estado de lo que lee el material; se arma una vez por pasada. */
-  private stampOf(material: THREE.Material, renderId: number): string {
+  stampOf(material: THREE.Material, renderId: number): string {
     if (this.sharedRender !== renderId) {
       this.sharedRender = renderId;
-      this.sharedStamp = `${epoch}`;
-      for (const { value } of this.textures.shared) this.sharedStamp += `,${value.id}:${value.version}`;
+      let shared = `${epoch}`;
+      for (const { value } of this.textures.shared) shared += `,${value.id}:${value.version}`;
+      this.sharedStamp = shared;
     }
     let known = this.stamps.get(material);
     if (known?.renderId === renderId) return known.stamp;
@@ -93,9 +106,11 @@ export class SharedObserver extends THREE.NodeMaterialObserver {
       const texture = material.userData[name] as THREE.Texture | null | undefined;
       if (texture) stamp += `,${texture.id}:${texture.version}`;
     }
-    if (known) Object.assign(known, { renderId, stamp });
-    else this.stamps.set(material, (known = { renderId, stamp }));
-    return stamp;
+    if (!known) this.stamps.set(material, (known = { renderId, stamp }));
+    known.renderId = renderId;
+    // La misma cadena mientras no cambie: compararla no cuesta.
+    if (known.stamp !== stamp) known.stamp = stamp;
+    return known.stamp;
   }
 }
 
@@ -115,11 +130,20 @@ export function shareObserver(material: THREE.NodeMaterial): void {
   material.setupObserver = (builder) => new SharedObserver(builder);
 }
 
-/** El material con que three.js dibuja el mapa de sombras es uno para todos los objetos: también se comparte. */
+/** Los de three.js tal cual: sin valores propios fuera de `shared` y de sus propiedades, que ya revisa el observador. */
+const PLAIN = new Set<unknown>([THREE.MeshStandardNodeMaterial, THREE.MeshBasicNodeMaterial, THREE.MeshLambertNodeMaterial]);
+
+/**
+ * El material con que three.js dibuja el mapa de sombras es uno para todos los objetos: también se comparte.
+ * Y los comunes de three.js, menos en lo que tiene esqueleto.
+ */
 export function installObserver(): void {
   const prototype = THREE.NodeMaterial.prototype;
   const setupObserver = prototype.setupObserver;
   prototype.setupObserver = function (builder) {
-    return this.name === 'ShadowMaterial' ? new SharedObserver(builder) : setupObserver.call(this, builder);
+    if (this.name === 'ShadowMaterial') return new SharedObserver(builder);
+    const { object } = builder as Node;
+    const plain = PLAIN.has(this.constructor) && !object.isSkinnedMesh && !object.morphTargetInfluences;
+    return plain ? new SharedObserver(builder, true) : setupObserver.call(this, builder);
   };
 }

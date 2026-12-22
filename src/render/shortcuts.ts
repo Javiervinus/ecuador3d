@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
+import { drawKnownQuickly } from './quickDraw';
 import type { Node } from './tsl';
 
 /**
  * Atajos sobre three.js 0.186.1: el mismo trabajo con menos procesador. Reemplazan métodos privados
  * del renderer (no se toca node_modules), así que hay que revisarlos al cambiar de versión:
  * - `NodeManager.updateForRender`, `Backend.updateBinding` y `createRenderPipeline`, con los dos backends;
+ * - `Renderer._renderObjects` y `_renderObjectDirect`, con los dos (render/quickDraw.ts);
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */
 export function installShortcuts(renderer: THREE.WebGPURenderer): void {
@@ -17,6 +19,7 @@ export function installShortcuts(renderer: THREE.WebGPURenderer): void {
     drawQuickly(backend);
   }
   skipSameBuffers(backend);
+  drawKnownQuickly(renderer);
 }
 
 /**
