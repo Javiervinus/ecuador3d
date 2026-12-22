@@ -123,8 +123,13 @@ class Column<T extends Float32Array | Uint32Array> {
 const floats = (): Column<Float32Array> => new Column(new Float32Array(256));
 
 /** De -1 a 1 en 8 bits, y de 0 a 1 en 8 bits: los puentes están siempre en la memoria de la tarjeta. */
-const signedBytes = (from: Float32Array): Int8Array => Int8Array.from(from, (v) => Math.round(v * 127));
-const bytes = (from: Float32Array): Uint8Array => Uint8Array.from(from, (v) => Math.round(v * 255));
+/** `from` × `scale` redondeado en `to`: con un lazo, que `TypedArray.from` con función es unas veinte veces más lento. */
+const pack = <T extends Int8Array | Uint8Array>(from: Float32Array, to: T, scale: number): T => {
+  for (let i = 0; i < from.length; i++) to[i] = Math.round(from[i] * scale);
+  return to;
+};
+const signedBytes = (from: Float32Array): Int8Array => pack(from, new Int8Array(from.length), 127);
+const bytes = (from: Float32Array): Uint8Array => pack(from, new Uint8Array(from.length), 255);
 
 /** Vértices e índices de una malla en construcción (normales y color por vértice). */
 class MeshData {
