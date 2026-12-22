@@ -255,7 +255,8 @@ async function main(): Promise<void> {
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
       exclude: monuments.exclusions,
-      excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.areas, ...grounds.cleared],
+      excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
+      seats: grounds.seats,
       portales: {
         polygon: game.buildings.facade.portales.polygon.map(([lat, lon]) => geo.toLocal(lat, lon)),
         minHeight: game.buildings.facade.portales.minHeight,

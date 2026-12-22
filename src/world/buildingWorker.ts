@@ -66,6 +66,8 @@ export interface BuildingStyle {
   exclude: { x: number; z: number; radius: number }[];
   /** Lo mismo, en polígonos: una calle modelada con sus edificios (el centro de la huella adentro). */
   excludeAreas: { x: number; z: number }[][];
+  /** Casas que se apoyan en un suelo propio (world/grounds/): un punto de adentro y la altura de ese suelo. */
+  seats: number[][];
   /**
    * Portales (galería en la planta baja): los edificios de al menos `minHeight` m y `minArea`
    * m² cuyo centro cae en el polígono (marco local), con esa probabilidad.
@@ -973,7 +975,7 @@ function build(
     cz /= outer.length / 2;
     if (
       style.exclude.some((e) => Math.hypot(cx - e.x, cz - e.z) <= e.radius) ||
-      areas.some((a) => cx >= a.minX && cx <= a.maxX && cz >= a.minZ && cz <= a.maxZ && inPolygon(cx, cz, a.polygon))
+      (!seated.has(raw[b]) && areas.some((a) => cx >= a.minX && cx <= a.maxX && cz >= a.minZ && cz <= a.maxZ && inPolygon(cx, cz, a.polygon)))
     ) {
       // Sin geometría ni colisión: un recuadro vacío no entra en el índice.
       const empty = new Array<number>(META_STRIDE).fill(0);
@@ -1295,6 +1297,27 @@ function buildCell({ id, url, cell, level }: DetailRequest, relief: ReliefSetup)
   return { id, ok: true, detail: mesh.finish(), farShadowCount };
 }
 
+/** Casas de `seats`: se quedan aunque su centro caiga en `excludeAreas`. */
+const seated = new WeakSet<RawBuilding>();
+/** Baja o sube cada casa de `seats` hasta su suelo, con el mismo alto. */
+function reseat(raw: RawBuilding[], seats: number[][]): void {
+  if (!seats.length) return;
+  const all = around(raw, 0);
+  const here = seats.filter(([x, z]) => x > all.minX && x < all.maxX && z > all.minZ && z < all.maxZ);
+  if (!here.length) return;
+  for (const b of raw) {
+    const box = boundsOf(b[3]);
+    const seat = here.find(([x, z]) => x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ && insideRing(b[3], x, z));
+    if (!seat) continue;
+    seated.add(b);
+    const drop = seat[2] - SEAT_SINK - b[0];
+    b[0] += drop;
+    b[1] += drop;
+  }
+}
+/** Cuánto entra la base en el suelo, como en los datos (m). */
+const SEAT_SINK = 0.4;
+
 scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | DetailRequest | ForgetRequest>) => {
   const { data: message } = event;
   if ('setup' in message) {
@@ -1326,6 +1349,7 @@ scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | Detai
       s?: number[][];
       sn?: string[];
     };
+    reseat(data.b, style.seats);
     if (message.beside) remember(url, footprints(data.b), grid);
     const beside = message.beside ? await footprintsBeside(data.b, message.beside, grid) : [];
     const streets = message.streets ? await loadStreets(message.streets, around(data.b, STREET_MARGIN)) : null;
