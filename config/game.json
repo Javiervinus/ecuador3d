@@ -528,7 +528,7 @@
   "roads": {
     "raster": {
       "texel": 1.25,
-      "influence": 5,
+      "influence": 8,
       "period": 8,
       "laneCodeStride": 8,
       "eventFar": 1000
@@ -552,7 +552,7 @@
       },
       "concrete": {
         "style": "slabs",
-        "color": "#87837b",
+        "color": "#7c7870",
         "marked": true
       },
       "paving": {

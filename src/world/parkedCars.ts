@@ -268,6 +268,12 @@ export class ParkedCars {
     this.draw(camera);
   }
 
+  /** Las veredas de un tramo acaban de llegar (o de irse): sus autos se vuelven a apoyar. */
+  settle(i: number, j: number): void {
+    for (const chunk of this.byKey.get(j * this.grid.nx + i) ?? []) chunk.ready = null;
+    this.dirty = true;
+  }
+
   /**
    * Techo del auto estacionado en (x, z) (m, altura del mundo), o -Infinity si no hay ninguno:
    * con él, el jugador y su carro no lo atraviesan (ver WorldQuery.wallTop).
@@ -341,10 +347,10 @@ export class ParkedCars {
       // Al costado (+z del vehículo): (−dz, dx).
       const hl = size.halfLength;
       const hw = size.halfWidth;
-      const front = hm.sample(x + dx * hl, z + dz * hl);
-      const back = hm.sample(x - dx * hl, z - dz * hl);
-      const side = hm.sample(x - dz * hw, z + dx * hw);
-      const other = hm.sample(x + dz * hw, z - dx * hw);
+      const front = hm.ground(x + dx * hl, z + dz * hl);
+      const back = hm.ground(x - dx * hl, z - dz * hl);
+      const side = hm.ground(x - dz * hw, z + dx * hw);
+      const other = hm.ground(x + dz * hw, z - dx * hw);
       _f.set(2 * hl * dx, front - back, 2 * hl * dz).normalize();
       _s.set(-2 * hw * dz, side - other, 2 * hw * dx).normalize();
       _u.crossVectors(_s, _f).normalize();

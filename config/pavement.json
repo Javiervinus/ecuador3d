@@ -17,7 +17,18 @@
     "patches": { "every": 13, "share": 0.4, "halfLength": [0.9, 3.2], "halfWidth": [0.8, 1.7] },
     "covers": { "every": 34, "share": 0.6 }
   },
-  "light": { "lit": 0.92, "self": 0.1 },
+  "raise": {
+    "height": 0.14,
+    "minPriority": 2,
+    "walk": [0.35, 0.9],
+    "back": 1.2,
+    "ramp": { "share": 0.12, "from": 0.8, "to": 2.3, "depth": 1.5 },
+    "tile": 100,
+    "radius": 115,
+    "hysteresis": 35,
+    "inFlight": 2
+  },
+  "light": { "lit": 0.88, "self": 0.24 },
   "surfaces": {
     "asphalt": { "layer": "asphalt", "scale": 1, "tint": 1.1, "bump": 0.8, "roughness": 0.95, "mottle": 0.22 },
     "concrete": { "layer": "concrete", "scale": 1, "tint": 1.2, "bump": 0.8, "roughness": 0.93, "mottle": 0.2 },
@@ -49,7 +60,7 @@
   },
   "ground": {
     "near": { "start": 45, "end": 115 },
-    "light": { "lit": 0.85, "self": 0.15 },
+    "light": { "lit": 0.85, "self": 0.22 },
     "photoBlur": 4,
     "photoShare": 0.4,
     "photoRange": [0.7, 1.25],

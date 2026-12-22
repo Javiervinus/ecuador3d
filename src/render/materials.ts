@@ -37,6 +37,8 @@ export interface RoadShading {
   /** Aspecto de la calzada (lo comparten los puentes) y de lo que solo hay en el suelo. */
   surface: ReturnType<typeof roadSurfaceUniforms>;
   layout: ReturnType<typeof roadLayoutValues>;
+  /** Hasta dónde llegan las distancias de las texturas (m). */
+  influence: number;
   /** Material de cada canal de T0. */
   drawOrder: string[];
   /** Textura vacía para los chunks sin calles cargadas. */
@@ -117,7 +119,7 @@ export function createRoadShading(cfg: GameConfig['roads'], cells: number, side:
   empty.magFilter = THREE.LinearFilter;
   empty.minFilter = THREE.LinearFilter;
   empty.needsUpdate = true;
-  return { empty, drawOrder: cfg.drawOrder, surface: roadSurfaceUniforms(cfg), layout: roadLayoutValues(cfg, cells, side) };
+  return { empty, drawOrder: cfg.drawOrder, influence: cfg.raster.influence, surface: roadSurfaceUniforms(cfg), layout: roadLayoutValues(cfg, cells, side) };
 }
 
 /** Texturas por chunk que arma src/world/roadWorker.ts (T0…T4). */
@@ -184,7 +186,7 @@ export class TerrainMaterial extends SurfaceMaterial {
   }
 
   protected surface(builder: Node): Surface {
-    const { float, fwidth, length, mix, normalWorldGeometry, positionView, positionWorld, vec2, vec3 } = tsl;
+    const { If, float, fwidth, length, mix, normalWorldGeometry, positionView, positionWorld, vec2, vec3 } = tsl;
     const world = positionWorld.xz;
     const local = world.sub(tsl.materialReference('userData.groundOrigin', 'vec2')).toVar();
     const aa = length(fwidth(world)).toVar();
@@ -203,9 +205,13 @@ export class TerrainMaterial extends SurfaceMaterial {
     roads?.groundAreas(world, local, aa, dist, green, ground);
     const roadColor = vec3(0).toVar();
     const roadAlpha = float(0).toVar();
-    roads?.roadMain(roadColor, roadAlpha, skin, dist);
+    roads?.roadMain(roadColor, roadAlpha, skin, dist, up.y.lessThan(0.5));
 
-    const read = readSkin(skin, world, up, dist);
+    // En la cara del bordillo el dibujo va a lo largo y hacia arriba.
+    const face = up.y.lessThan(0.5).toVar();
+    const metres = tsl.select(face, vec2(local.x.add(local.y), positionWorld.y), local).toVar();
+    If(face, () => skin.at.assign(metres));
+    const read = readSkin(skin, metres, up, dist);
     // Cuánto recibe de la luz del cuadro y cuánto trae puesto (la foto ya viene iluminada).
     const share = mix(vec2(this.cfg.litShare, this.cfg.selfLight), vec2(pavement.ground.light.lit, pavement.ground.light.self), near).toVar();
     share.assign(mix(share, vec2(pavement.light.lit, pavement.light.self), roadAlpha));

@@ -565,7 +565,7 @@ export class Pedestrians {
     this.place(p);
     // Sobre un puente, el tablero más alto; si no, el suelo (aunque pase un puente por encima).
     const bridge = (this.net.flags[e] & this.net.info.flags.bridge) !== 0;
-    p.y = this.surface(p.x, p.z, bridge ? Infinity : this.ground.heightmap.sample(p.x, p.z) + cfg.walking.stepHeight);
+    p.y = this.surface(p.x, p.z, bridge ? Infinity : this.ground.heightmap.ground(p.x, p.z) + cfg.walking.stepHeight);
     this.centerAt(e, back ? this.net.length[e] - s : s, _edge);
     const sign = back ? -1 : 1;
     p.heading = Math.atan2(-_edge.dz * sign, _edge.dx * sign);
@@ -701,12 +701,12 @@ export class Pedestrians {
 
   /** Suelo o tablero más alto por debajo de maxY. */
   private surface(x: number, z: number, maxY: number): number {
-    return Math.max(this.ground.heightmap.sample(x, z), this.ground.deckAt(x, z, maxY));
+    return Math.max(this.ground.heightmap.ground(x, z), this.ground.deckAt(x, z, maxY));
   }
 
   /** ¿Se vería aparecer? (cerca y dentro del cuadro). */
   private visible(p: Person, camera: THREE.Camera): boolean {
-    _v.set(p.x, this.ground.heightmap.sample(p.x, p.z) + 1, p.z);
+    _v.set(p.x, this.ground.heightmap.ground(p.x, p.z) + 1, p.z);
     return _v.distanceTo(camera.position) < this.cfg.popDistance && this.frustum.containsPoint(_v);
   }
 

@@ -1,17 +1,22 @@
 import * as THREE from 'three/webgpu';
+import pavement from '../../config/pavement.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createFarTerrainMaterial, createTerrainMaterial, setPhoto, setRoadLayer, setSkyMap } from '../render/materials';
 import { markStill } from '../render/observer';
 import type { Uploads } from '../render/uploads';
 import type { Heightmap } from './heightmap';
 import type { ChunkImage, Imagery } from './imagery';
-import type { Roads } from './roads';
+import type { RoadLayer, Roads } from './roads';
 import type { SkyOcclusion } from './skyOcclusion';
 
 interface NearChunk {
   mesh: THREE.Mesh;
   material: THREE.MeshStandardMaterial;
+  /** Veredas levantadas de cerca, por baldosa (null: pedida o sin veredas). */
+  curbs: Map<number, THREE.Mesh | null>;
 }
+
+const RAISE = pavement.raise;
 
 /**
  * Terreno en dos capas: una malla general de todo el mundo (vista general, baja
@@ -46,7 +51,9 @@ export class Terrain {
     imagery.onChange((i, j, image) => this.setImage(i, j, image));
     roads.onChange((i, j, layer) => {
       const chunk = this.near.get(this.key(i, j));
-      if (chunk) setRoadLayer(chunk.material, layer);
+      if (!chunk) return;
+      this.dropCurbs(chunk);
+      setRoadLayer(chunk.material, layer);
     });
     sky.onChange((i, j, texture) => {
       const chunk = this.near.get(this.key(i, j));
@@ -106,6 +113,7 @@ export class Terrain {
       const i = k % nx;
       const j = Math.floor(k / nx);
       if (this.distance(i, j, focusX, focusZ) > drop) {
+        if (chunk) this.dropCurbs(chunk);
         chunk?.mesh.removeFromParent();
         chunk?.mesh.geometry.dispose();
         chunk?.material.dispose();
@@ -116,6 +124,88 @@ export class Terrain {
     }
     if (maskDirty) this.mask.needsUpdate = true;
     for (const w of this.missing(focusX, focusZ, this.stream.terrainRadius).slice(0, this.stream.terrainMeshesPerUpdate)) void this.addChunk(w.i, w.j);
+  }
+
+  private dropCurbs(chunk: NearChunk): void {
+    for (const mesh of chunk.curbs.values()) {
+      mesh?.removeFromParent();
+      mesh?.geometry.dispose();
+    }
+    chunk.curbs.clear();
+  }
+
+  /** Cada cuadro: pide las veredas levantadas que faltan alrededor de la cámara y suelta las lejanas. */
+  updateCurbs(x: number, z: number, altitude: number): void {
+    const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
+    const tiles = Math.round(size / RAISE.tile);
+    // Desde lo alto el escalón no se ve.
+    const reach = Math.sqrt(Math.max(0, RAISE.radius ** 2 - altitude ** 2));
+    const keep = reach + RAISE.hysteresis;
+    let next: { chunk: NearChunk; layer: RoadLayer; i: number; j: number; tile: number; d: number } | null = null;
+    for (let j = Math.max(0, Math.floor((z - keep - zmin) / size)); j <= Math.min(nz - 1, Math.floor((z + keep - zmin) / size)); j++) {
+      for (let i = Math.max(0, Math.floor((x - keep - xmin) / size)); i <= Math.min(nx - 1, Math.floor((x + keep - xmin) / size)); i++) {
+        const chunk = this.near.get(this.key(i, j));
+        const layer = this.roads.current(i, j);
+        if (!chunk || !layer) continue;
+        for (let tile = 0; tile < tiles * tiles; tile++) {
+          const tx = xmin + i * size + (tile % tiles) * RAISE.tile;
+          const tz = zmin + j * size + Math.floor(tile / tiles) * RAISE.tile;
+          const d = Math.hypot(Math.max(tx - x, 0, x - tx - RAISE.tile), Math.max(tz - z, 0, z - tz - RAISE.tile));
+          const known = chunk.curbs.has(tile);
+          if (known && d > keep) {
+            const mesh = chunk.curbs.get(tile);
+            mesh?.removeFromParent();
+            mesh?.geometry.dispose();
+            chunk.curbs.delete(tile);
+          } else if (!known && d < reach && (!next || d < next.d)) next = { chunk, layer, i, j, tile, d };
+        }
+      }
+    }
+    if (next && this.curbJobs < RAISE.inFlight) void this.addCurb(next.chunk, next.layer, next.i, next.j, next.tile);
+  }
+
+  private curbJobs = 0;
+
+  private async addCurb(chunk: NearChunk, layer: RoadLayer, i: number, j: number, tile: number): Promise<void> {
+    const { size, xmin, zmin } = this.manifest.chunks;
+    const tiles = Math.round(size / RAISE.tile);
+    const [x0, z0] = [xmin + i * size, zmin + j * size];
+    const cells = Math.round((layer.side - 2) / tiles);
+    const step = size / (layer.side - 2);
+    const [tx, tz] = [tile % tiles, Math.floor(tile / tiles)];
+    // Los texeles van en el centro de sus celdas: el último de una baldosa es el primero de la que sigue.
+    const [col, row] = [tx * cells, tz * cells];
+    const n = cells + 1;
+    const [x, z] = [x0 + (col - 0.5) * step, z0 + (row - 0.5) * step];
+    const ground = new Float32Array(n * n);
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) ground[r * n + c] = this.heightmap.sample(x + c * step, z + r * step);
+    chunk.curbs.set(tile, null);
+    this.curbJobs++;
+    try {
+      const r = await this.roads.curbMesh({ cells, ground, x, z, step, x0, z0, size }, layer, col, row);
+      if (!r || !r.index.length || chunk.curbs.get(tile) !== null || this.roads.current(i, j) !== layer) return;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(r.positions, 3));
+      geometry.setAttribute('normal', new THREE.BufferAttribute(r.normals, 3));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(r.uvs, 2));
+      geometry.setIndex(new THREE.BufferAttribute(r.index, 1));
+      geometry.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geometry, chunk.material);
+      mesh.name = `curb-${i}-${j}-${tile}`;
+      mesh.receiveShadow = true;
+      // Antes que el terreno que tapa.
+      mesh.renderOrder = -1;
+      markStill(mesh);
+      await this.uploads.tree(mesh);
+      if (chunk.curbs.get(tile) !== null || this.near.get(this.key(i, j)) !== chunk || this.roads.current(i, j) !== layer) {
+        geometry.dispose();
+        return;
+      }
+      chunk.curbs.set(tile, mesh);
+      this.group.add(mesh);
+    } finally {
+      this.curbJobs--;
+    }
   }
 
   /** Pone los chunks a menos de `radius` m de un punto, sin soltar los demás: para teletransportes. */
@@ -212,7 +302,7 @@ export class Terrain {
     mesh.receiveShadow = true;
     mesh.name = `terrain-${i}-${j}`;
     markStill(mesh);
-    return { mesh, material };
+    return { mesh, material, curbs: new Map() };
   }
 
   get nearCount(): number {

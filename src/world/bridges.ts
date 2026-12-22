@@ -417,6 +417,18 @@ export class Bridges {
     }
   }
 
+  /** Tramos casi a ras del suelo (x0, z0, x1, z1, medio ancho): ahí la vereda de la calle no sube, que los taparía. */
+  footings(limit: number): number[][] {
+    const out: number[][] = [];
+    for (const { pts, width, margin } of this.records) {
+      for (let k = 0; k + 5 < pts.length; k += 3) {
+        const [x0, z0, y0, x1, z1, y1] = pts.slice(k, k + 6);
+        if (Math.min(y0 - this.heightmap.sample(x0, z0), y1 - this.heightmap.sample(x1, z1)) < limit) out.push([x0, z0, x1, z1, width / 2 + margin]);
+      }
+    }
+    return out;
+  }
+
   /** Estilo de borde de un tipo de puente (barrera de concreto o baranda). */
   private styleOf(kind: string): Style {
     const style = (this.cfg.style as Record<string, string | undefined>)[kind];
