@@ -503,6 +503,22 @@ function buildHole(strip: Strip, kit: FaceKit, h: Hole, end: number, wall: THREE
   }
 }
 
+/** Una franja que sale menos que esto (m) es un enchape o una junta del muro: no cruza los vanos. */
+const FLUSH = 0.06;
+
+/** Los tramos de [a, z] sin vanos a la altura [y0, y1]. */
+function clearOf(holes: readonly Hole[], a: number, z: number, y0: number, y1: number): number[][] {
+  const out: number[][] = [];
+  let from = a;
+  for (const h of holes.filter((o) => o.y0 < y1 && o.y1 > y0).sort((p, q) => p.s0 - q.s0)) {
+    if (h.s0 > from) out.push([from, Math.min(h.s0, z)]);
+    from = Math.max(from, h.s1);
+    if (from >= z) return out;
+  }
+  out.push([from, z]);
+  return out;
+}
+
 /** Arma una cara: el muro entre `y0` e `y1` (sobre la base) con todo lo de su fachada. */
 export function buildFace(strip: Strip, f: Facade, body: { color: string; pattern?: string; scale?: number[] }, y0: number, y1: number, kit: FaceKit): void {
   const color = kit.color(f.color ?? body.color);
@@ -524,8 +540,10 @@ export function buildFace(strip: Strip, f: Facade, body: { color: string; patter
     const s: Surface = b.pattern ? { pattern: patternOf(b.pattern), scale: b.scale } : {};
     for (let k = 0; k < times; k++) {
       const y = kit.base + b.y + step * k;
-      if (kit.lite && b.out < 0.3) strip.panel(kit.stone, a, z, y, y + b.h, FAR_GLASS + 0.04, c, s);
-      else strip.bar(kit.stone, a, z, y, y + b.h, 0, b.out, c, s, kit.lite ? 'b' : (b.faces ?? (b.out < 0.04 ? '' : 'tbe')));
+      for (const [p, q] of b.out < FLUSH ? clearOf(holes, a, z, y - kit.base, y - kit.base + b.h) : [[a, z]]) {
+        if (kit.lite && b.out < 0.3) strip.panel(kit.stone, p, q, y, y + b.h, FAR_GLASS + 0.04, c, s);
+        else strip.bar(kit.stone, p, q, y, y + b.h, 0, b.out, c, s, kit.lite ? 'b' : (b.faces ?? (b.out < 0.04 ? '' : 'tbe')));
+      }
     }
   }
   for (const r of f.ribs ?? []) {
