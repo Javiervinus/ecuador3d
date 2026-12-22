@@ -1,10 +1,10 @@
 {
   "layerNote": "Cada piso o muro: material de config/materials.json, color, dibujo (tint), relieve (bump), rugosidad y escala; bands: franjas de otro color cada `every` m, de `width` m, a lo largo (along) o a lo ancho del paseo, o en cuadrícula (both).",
   "list": {
-    "brickPavers": { "layer": "brick", "color": "#75493c", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7 },
-    "brickHerringbone": { "layer": "brick", "color": "#75493c", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7, "bands": { "every": 7, "width": 0.7, "along": false, "color": "#9a917c" } },
-    "brickBands": { "layer": "brick", "color": "#75493c", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7, "bands": { "every": 5, "width": 0.8, "along": false, "color": "#8f7350" } },
-    "brickGrid": { "layer": "brick", "color": "#75493c", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7, "bands": { "every": 5, "width": 0.4, "along": false, "both": true, "color": "#9c947f" } },
+    "brickPavers": { "layer": "brick", "color": "#724f44", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7 },
+    "brickHerringbone": { "layer": "brick", "color": "#724f44", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7, "bands": { "every": 7, "width": 0.7, "along": false, "color": "#9a917c" } },
+    "brickBands": { "layer": "brick", "color": "#724f44", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7, "bands": { "every": 5, "width": 0.8, "along": false, "color": "#8f7350" } },
+    "brickGrid": { "layer": "brick", "color": "#724f44", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7, "bands": { "every": 5, "width": 0.4, "along": false, "both": true, "color": "#9c947f" } },
     "terracottaStripes": { "layer": "pavers", "color": "#7f4d3a", "tint": 0.6, "bump": 0.5, "roughness": 0.9, "scale": 0.6, "bands": { "every": 6, "width": 3, "along": false, "color": "#937450" } },
     "ochreTiles": { "layer": "pavers", "color": "#8c7560", "tint": 0.6, "bump": 0.5, "roughness": 0.88, "scale": 0.6, "bands": { "every": 6, "width": 0.7, "along": false, "both": true, "color": "#716e68" } },
     "greyLined": { "layer": "pavers", "color": "#66635d", "tint": 0.7, "bump": 0.6, "roughness": 0.88, "scale": 0.45, "bands": { "every": 8, "width": 0.3, "along": false, "both": true, "color": "#a5a197" } },
@@ -16,7 +16,7 @@
     "rock": { "layer": "dirt", "color": "#6b6154", "tint": 0.8, "bump": 1.4, "roughness": 0.95, "scale": 1.6 },
     "riprap": { "layer": "cobble", "color": "#6f6b62", "tint": 1, "bump": 1.4, "roughness": 0.95, "scale": 2.2 },
     "creamPlaster": { "layer": "plaster", "color": "#a2977d", "tint": 0.7, "bump": 0.5, "roughness": 0.9 },
-    "marble": { "layer": "concrete", "color": "#a09c92", "tint": 0.35, "bump": 0.2, "roughness": 0.55 },
+    "marble": { "layer": "concrete", "color": "#86827a", "tint": 0.35, "bump": 0.2, "roughness": 0.55 },
     "poolTiles": { "layer": "pavers", "color": "#22586f", "tint": 0.5, "bump": 0.3, "roughness": 0.5, "scale": 0.25 },
     "greyStone": { "layer": "pavers", "color": "#6f6c66", "tint": 0.7, "bump": 0.7, "roughness": 0.85, "scale": 0.8 },
     "creamStone": { "layer": "pavers", "color": "#96907f", "tint": 0.6, "bump": 0.5, "roughness": 0.8, "scale": 0.6 },
