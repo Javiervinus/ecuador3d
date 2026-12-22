@@ -292,11 +292,12 @@ export class PlayerController {
   /** Contra un muro en diagonal sigue a lo largo de él, con lo que le queda de velocidad; falso si no hay por dónde. */
   private slide(dt: number, speed: number): boolean {
     const { position: p, velocity: v } = this;
+    const stuck = this.blocked(p.x, p.z);
     for (const turn of SLIDES) {
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
       const [x, z] = [(v.x * c - v.z * s) * c, (v.x * s + v.z * c) * c];
       const reach = dt + this.cfg.probeDistance / (speed * c);
-      if (this.blocked(p.x + x * reach, p.z + z * reach)) continue;
+      if (this.blocked(p.x + x * reach, p.z + z * reach) || (!stuck && this.blocked(p.x + x * dt, p.z + z * dt))) continue;
       p.x += x * dt;
       p.z += z * dt;
       return true;
