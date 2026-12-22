@@ -50,6 +50,7 @@ import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
+import { CurbSide } from './world/curbSide';
 import { DestinationMarker } from './world/marker';
 import { MONUMENT_CHUNK, Monuments } from './world/monuments';
 import { Palms } from './world/palms';
@@ -57,7 +58,7 @@ import { PhotoFacades } from './world/photoFacades';
 import { Roads } from './world/roads';
 import { SkyOcclusion } from './world/skyOcclusion';
 import { StreetClutter } from './world/streetClutter';
-import { StreetLamps } from './world/streetLamps';
+import { StreetLamps, concretePole } from './world/streetLamps';
 import { ParkedCars } from './world/parkedCars';
 import { type PedestrianGround, Pedestrians } from './world/pedestrians';
 import { Traffic, type TrafficObstacle } from './world/traffic';
@@ -266,6 +267,8 @@ async function main(): Promise<void> {
   trees.addFixed(monuments.streetTrees);
   scene.add(trees.group);
   // Lo que se ve en cualquier vereda y los datos no traen: arbolitos, basura, tachos y macetas.
+  const modeled = (x: number, z: number): boolean =>
+    monuments.occupied(x, z) || monuments.cleared(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false);
   const clutter = new StreetClutter({
     trees,
     index: buildings.index,
@@ -274,13 +277,25 @@ async function main(): Promise<void> {
     lamps: lamps?.data ?? null,
     ground: (x, z) => heightmap.ground(x, z),
     built: (x, z) => buildings.settled(x, z),
-    taken: (x, z) => monuments.occupied(x, z) || monuments.cleared(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false),
+    taken: modeled,
   });
   roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
   scene.add(clutter.group);
   if (lamps) scene.add(lamps.group);
+  const curbSide = new CurbSide(roads, buildings.index, modeled, game.roads.crosswalk.length / 2 + 0.6);
   const wires =
-    lamps && districts ? new OverheadWires(lamps.data, game.overheadWires, districtFinder(districts), buildings.index, uploads, (x, z) => buildings.settled(x, z)) : null;
+    lamps && districts
+      ? new OverheadWires(lamps.data, game.overheadWires, {
+          buildings: buildings.index,
+          district: districtFinder(districts),
+          uploads,
+          shadow: env.cityShadow,
+          concrete: concretePole(game.render.lighting.streetLights.poles),
+          ground: (x, z) => heightmap.ground(x, z),
+          curb: curbSide,
+          ready: (x, z) => buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
+        })
+      : null;
   if (wires) scene.add(wires.group);
   if (bridges) {
     scene.add(bridges.group);
@@ -1091,6 +1106,7 @@ async function main(): Promise<void> {
         daytime,
         env,
         lamps,
+        wires,
         bridges,
         monuments,
         palms,
