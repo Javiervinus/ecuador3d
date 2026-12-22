@@ -1212,6 +1212,7 @@
         "low": [0.6, 1],
         "curb": 0.25,
         "post": 0.24,
+        "coping": { "height": 0.07, "reach": 0.05, "width": 0.24, "every": 3, "light": 1.2 },
         "postRise": 0.12,
         "postReach": 0.05,
         "wallSides": 0.6,
@@ -1282,6 +1283,7 @@
         }
       },
       "skirt": { "tile": [0.33, 0.25], "joint": 0.008, "course": 0.2 },
+      "arch": { "rise": 0.6, "share": 0.4, "steps": 10 },
       "gate": { "inset": 0.05, "sheet": [0.35, 0.5] },
       "ac": { "width": 0.82, "height": 0.56, "depth": 0.34 },
       "fittings": {
@@ -1302,8 +1304,8 @@
         "celosia": { "tiles": [[3, 3], [4, 3], [3, 5], [6, 2]], "y": 1.5, "colors": ["#d9d3c6", "#b9b2a4", "#efece4"] },
         "vent": { "size": 0.24, "y": 2.45 },
         "number": { "digits": [2, 4], "height": 0.085, "y": 1.75, "plates": ["#24407a", "#e9e6dc", "#2a2a2c", "#e9e6dc"], "inks": ["#f1efe8", "#1d1f22", "#e8d9a0", "#8a2f28"] },
-        "patch": { "count": 2, "width": [0.5, 1.5], "height": [0.35, 1], "cement": "#8f8b82", "bare": 0.5 },
-        "lamp": { "y": 2.32, "colors": ["#22262a", "#e8e5da"] },
+        "patch": { "count": 2, "width": [0.5, 1.5], "height": [0.35, 1], "cement": "#b4b0a7", "bare": 0.5 },
+        "lamp": { "y": 2.32, "lit": 0.6, "colors": ["#22262a", "#e8e5da"] },
         "drip": { "shade": 0.62 },
         "dish": { "share": 0.22, "below": 13, "radius": 0.36, "tilt": 0.75, "colors": ["#c9cbcb", "#8f3a36", "#b9bcbd"] },
         "laundry": { "share": 0.22, "colors": ["#e9e7e2", "#3f6ea6", "#b8443f", "#d9a441", "#4f8a62", "#2f3642", "#c98aa0", "#8fb4cc"] }

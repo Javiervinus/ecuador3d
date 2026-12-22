@@ -72,6 +72,7 @@ export interface DistrictStyle {
     iron: Weighted<IronStyle>;
     fence: Weighted<IronStyle>;
     skirt: Weighted<keyof typeof SKIRT>;
+    arch: number;
     meters: number;
     pipe: number;
     spouts: number;

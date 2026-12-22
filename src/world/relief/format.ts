@@ -42,6 +42,8 @@ export const PART = {
   /** Mancha de borde irregular sobre el muro (remiendo o chorreado): u y dato van de 0 a 1. */
   patch: 40,
   drip: 41,
+  /** Vidrio del farol de una puerta: algunos quedan prendidos de noche. */
+  bulb: 42,
 } as const;
 
 /** Motivos que se dibujan por casillas. `block`: bloque calado (celosía); lo demás es hierro. */
@@ -85,13 +87,16 @@ export const FLAG = {
   wear: 11,
 } as const;
 
+/** Bit del primer valor de la cabecera: ventanas y puerta de calle terminan en arco. */
+export const ARCH_BIT = 12;
+
 /** Bit de cell.w que dice que el vano lleva reja. */
 export const GUARD_BIT = 13;
 
 /**
  * Tabla de un tramo (RGBA16UI, `width` texels de ancho). Un muro son `header` texels y después una
  * celda por crujía y piso (piso a piso, desde abajo):
- * 0: margen antes de la primera crujía (cm) | PANE << 8 | RAIL << 10, crujías | pisos << 8, ancho de crujía (cm), alto de piso (cm)
+ * 0: margen antes de la primera crujía (cm) | PANE << 8 | RAIL << 10 | arco << ARCH_BIT, crujías | pisos << 8, ancho de crujía (cm), alto de piso (cm)
  * 1: altura del primer piso (cm sobre el pie del edificio), registro de locales, azar, FLAG
  * 2: color de los remates (sRGB, dos bytes por canal: rg, b + r del zócalo, gb del zócalo), alto del muro (cm)
  * 3: portal: altura del cielo raso (cm; sin portal, la de los locales con letrero), fondo (cm), entre columnas (cm);
