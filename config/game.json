@@ -511,8 +511,8 @@
           "maxDistance": 15000
         },
         "lantern": {
-          "power": 1.8, "halo": { "size": 0.7, "maxPixels": 60, "brightness": 0.06, "maxDistance": 700 },
-          "glow": { "radius": 2.6, "spread": 0.9, "strength": 0.035, "lift": 0.12 }
+          "power": 1.8, "color": "#ffdcb0", "halo": { "size": 0.7, "maxPixels": 60, "brightness": 0.06, "maxDistance": 700 },
+          "glow": { "radius": 2.6, "spread": 0.9, "strength": 0.018, "lift": 0.12 }
         },
         "poles": {
           "radius": 400,

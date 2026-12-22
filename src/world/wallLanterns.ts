@@ -28,7 +28,7 @@ export class WallLanterns {
     fog: GameConfig['render']['fog'],
   ) {
     this.group.name = 'wall-lanterns';
-    const c = new THREE.Color(cfg.sodium);
+    const c = new THREE.Color(cfg.lantern.color);
     this.tint = c.multiplyScalar(cfg.lantern.power / (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b));
     const { radius, spread, strength } = cfg.lantern.glow;
     const material = new THREE.NodeMaterial();
