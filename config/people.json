@@ -31,27 +31,36 @@
     { "name": "talk", "fps": 15, "from": 1, "seconds": 12, "blend": 0.8 },
     { "name": "listen", "fps": 12, "from": 1, "seconds": 12, "blend": 0.8 },
     { "name": "phone_talk", "fps": 12, "from": 4, "seconds": 10, "blend": 0.8 },
-    { "name": "phone_text", "fps": 12, "from": 4, "seconds": 10, "blend": 0.8 }
+    { "name": "phone_text", "fps": 12, "from": 4, "seconds": 10, "blend": 0.8 },
+    { "name": "sit_chair_idle", "fps": 10, "from": 2, "seconds": 12, "blend": 1 }
   ],
   "props": {
+    "backpack": { "size": [0.28, 0.42, 0.16], "pocket": [0.78, 0.42, 0.5], "drop": 0.02, "strap": { "at": 0.105, "width": 0.045 } },
+    "bag": { "size": [0.27, 0.3, 0.13], "taper": 0.72, "handle": 0.1 },
     "phone": { "size": [0.074, 0.15, 0.009], "color": "#17181b", "screen": "#4d6a80" },
     "cart": {
       "boxes": [
-        { "at": [1.05, 0.62, 0], "size": [0.95, 0.5, 0.55], "color": "#d8a21c" },
-        { "at": [1.05, 0.9, 0], "size": [1.05, 0.05, 0.65], "color": "#d9dcdc" },
-        { "at": [1.05, 0.5, 0], "size": [0.97, 0.1, 0.57], "color": "#b3322c" },
-        { "at": [0.86, 1.03, 0.02], "size": [0.4, 0.22, 0.36], "color": "#2f7fb5" },
-        { "at": [0.86, 1.16, 0.02], "size": [0.42, 0.04, 0.38], "color": "#e8e8e4" },
-        { "at": [1.32, 0.98, 0.1], "size": [0.28, 0.12, 0.3], "color": "#cf6d2a" },
-        { "at": [0.72, 0.2, 0.26], "size": [0.38, 0.38, 0.05], "color": "#1f1f21" },
-        { "at": [0.72, 0.2, 0.262], "size": [0.38, 0.38, 0.05], "color": "#1f1f21", "turn": 45 },
-        { "at": [0.72, 0.2, -0.26], "size": [0.38, 0.38, 0.05], "color": "#1f1f21" },
-        { "at": [0.72, 0.2, -0.262], "size": [0.38, 0.38, 0.05], "color": "#1f1f21", "turn": 45 },
-        { "at": [1.46, 0.19, 0.22], "size": [0.05, 0.38, 0.05], "color": "#77797c" },
-        { "at": [1.46, 0.19, -0.22], "size": [0.05, 0.38, 0.05], "color": "#77797c" },
-        { "at": [1.12, 1.5, -0.2], "size": [0.03, 1.2, 0.03], "color": "#b9bcbf" }
+        { "at": [1.05, 0.62, 0], "size": [0.95, 0.44, 0.55], "color": "#a9adab" },
+        { "at": [1.05, 0.42, 0], "size": [0.97, 0.05, 0.57], "color": "#8d2f28" },
+        { "at": [1.05, 0.86, 0], "size": [1.05, 0.04, 0.65], "color": "#c3c6c4" },
+        { "at": [1.05, 0.7, 0.279], "size": [0.6, 0.2, 0.01], "color": "#c89b2b" },
+        { "at": [0.84, 0.99, 0.02], "size": [0.38, 0.22, 0.36], "color": "#e2e2da" },
+        { "at": [0.84, 1.115, 0.02], "size": [0.4, 0.04, 0.38], "color": "#2c6a94" },
+        { "at": [1.31, 0.9, 0.12], "size": [0.36, 0.05, 0.32], "color": "#7d5a35" },
+        { "at": [1.23, 0.95, 0.12], "size": [0.13, 0.09, 0.26], "color": "#cf7a2a" },
+        { "at": [1.38, 0.945, 0.12], "size": [0.13, 0.08, 0.26], "color": "#6f8f33" },
+        { "at": [0.78, 0.2, 0.27], "size": [0.4, 0.4, 0.05], "color": "#1f1f21", "round": true },
+        { "at": [0.78, 0.2, 0.275], "size": [0.27, 0.27, 0.05], "color": "#8f9294", "round": true },
+        { "at": [0.78, 0.2, -0.27], "size": [0.4, 0.4, 0.05], "color": "#1f1f21", "round": true },
+        { "at": [0.78, 0.2, -0.275], "size": [0.27, 0.27, 0.05], "color": "#8f9294", "round": true },
+        { "at": [1.46, 0.2, 0.22], "size": [0.04, 0.4, 0.04], "color": "#6d6f72" },
+        { "at": [1.46, 0.2, -0.22], "size": [0.04, 0.4, 0.04], "color": "#6d6f72" },
+        { "at": [0.5, 0.8, 0.2], "size": [0.2, 0.03, 0.03], "color": "#6d6f72" },
+        { "at": [0.5, 0.8, -0.2], "size": [0.2, 0.03, 0.03], "color": "#6d6f72" },
+        { "at": [0.41, 0.8, 0], "size": [0.03, 0.03, 0.43], "color": "#6d6f72" },
+        { "at": [1.12, 1.45, -0.2], "size": [0.035, 1.2, 0.035], "color": "#a9acaf" }
       ],
-      "umbrella": { "at": [1.12, 2.02, -0.2], "radius": 0.88, "height": 0.28, "colors": ["#c4342d", "#ece9e1"] }
+      "umbrella": { "at": [1.12, 2.02, -0.2], "radius": 0.88, "height": 0.28, "colors": ["#a8352d", "#d9d3c4"] }
     }
   },
   "draw": {
@@ -60,8 +69,18 @@
     "smoothTo": 24,
     "appearSeconds": 0.8,
     "anisotropy": 4,
+    "layersPerUpload": 6,
     "contact": { "size": [0.62, 0.5], "opacity": 0.62, "soft": [0.95, 0.95], "lift": 0.015, "far": 90 }
   },
+  "carry": {
+    "adult": { "backpack": 0.14, "bag": 0.16 },
+    "child": { "backpack": 0.65, "bag": 0 },
+    "colors": {
+      "backpack": ["#1d1f24", "#23314f", "#5b2027", "#2c4a3a", "#4b4f55", "#1d1f24", "#6b4a2b"],
+      "bag": ["#e9e7e0", "#e9e7e0", "#d8b43a", "#3d6fa8", "#c9c4b6", "#26272b"]
+    }
+  },
+  "sit": { "height": 0.49 },
   "stature": { "male": [1.6, 1.77], "female": [1.5, 1.66], "child": [1.18, 1.38] },
   "girth": [0.95, 1.1],
   "walk": [
@@ -83,6 +102,17 @@
       "#e3d08a", "#cf8a9c", "#3f7352", "#c9743a", "#3a8280", "#bfae90", "#6a5080", "#7a2f38", "#8fb39a", "#d8a0a8"
     ],
     "bottoms": ["#3a4d6b", "#2a3650", "#5d7696", "#7b93ad", "#26262a", "#a8956f", "#5b5e63", "#8b8674", "#4a4c3a"]
+  },
+  "player": {
+    "textureSize": 1024,
+    "textureQuality": 85,
+    "fps": 30,
+    "own": { "idle": "idle", "walk": "walk" },
+    "borrowed": { "model": "models/human.glb", "clips": ["Jog_Fwd_Loop", "Jump_Loop", "Swim_Fwd_Loop", "Swim_Idle_Loop", "Driving_Loop", "Push_Loop"] },
+    "models": [
+      { "id": "Male_Adult_16", "file": "people/player-man.glb" },
+      { "id": "Female_Adult_17", "file": "people/player-woman.glb" }
+    ]
   },
   "characters": [
     { "id": "Female_Adult_01", "kind": "female", "share": 1.1, "skin": "#b68b6e", "hair": "#2a1b13", "top": true, "bottom": true },

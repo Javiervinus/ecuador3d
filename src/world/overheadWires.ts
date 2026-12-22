@@ -1,17 +1,35 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
+import { InstancedMesh } from '../render/instancing';
 import { type Node, tsl } from '../render/tsl';
 import type { Uploads } from '../render/uploads';
 import type { BuildingIndex } from './buildings';
-import type { FindDistrict } from './relief/districts';
+import type { CityShadow } from '../render/cityShadow';
 import { type Rgb, lerp, palette, rand } from './rings';
 import type { LampData } from './streetLamps';
+import { type Post, type PostsWorld, UtilityPosts, type WireDistrict as District } from './utilityPosts';
 
 type WiresConfig = GameConfig['overheadWires'];
 type Point = [number, number, number];
 
 /** Azar de cada decisión de un poste. */
-const SALT = { served: 301, primary: 302, bundle: 303, drops: 304, drum: 305, coil: 306, box: 307, cross: 308, cable: 320 } as const;
+const SALT = { served: 301, facing: 302, bundle: 303, drops: 304, drum: 305, coil: 306, box: 307, corner: 308, trunk: 309, hang: 310, cable: 320, drop: 500 } as const;
+
+/** Lo que el tendido pregunta del mundo. */
+export interface WiresWorld extends PostsWorld {
+  buildings: BuildingIndex;
+  uploads: Uploads;
+  shadow: CityShadow;
+  /** Material de los postes que se agregan. */
+  concrete: THREE.Material;
+  /** ¿Ya llegaron los edificios y las calles de este punto? Sin ellos no se sabe adónde va cada cable. */
+  ready: (x: number, z: number) => boolean;
+}
+
+interface Cell {
+  meshes: THREE.Mesh[];
+  gone: boolean;
+}
 
 /** Lo que se dibuja de una celda: los cables (cintas que miran a la cámara) y los herrajes de los postes. */
 class CellBuilder {
@@ -25,13 +43,17 @@ class CellBuilder {
 
   /** Un cable de a a b que cuelga `sag` metros al medio. */
   cable(a: Point, b: Point, sag: number, width: number, color: Rgb): void {
+    const n = Math.max(5, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / this.cfg.segment));
+    this.strand(n, (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - 4 * sag * t * (1 - t), lerp(a[2], b[2], t)], width, color);
+  }
+
+  /** Un cable por la curva `at` (t de 0 a 1), en `n` pedazos. */
+  strand(n: number, at: (t: number) => Point, width: number, color: Rgb): void {
     const { line, origin } = this;
-    const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / this.cfg.segment));
-    const at = (t: number): Point => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - 4 * sag * t * (1 - t), lerp(a[2], b[2], t)];
     const first = line.position.length / 3;
     for (let k = 0; k <= n; k++) {
       const p = at(k / n);
-      const [q, r] = [at(Math.max(0, (k - 0.5) / n)), at(Math.min(1, (k + 0.5) / n))];
+      const [q, r] = [at((k - 0.5) / n), at((k + 0.5) / n)];
       const d = [r[0] - q[0], r[1] - q[1], r[2] - q[2]];
       const size = Math.hypot(d[0], d[1], d[2]) || 1;
       for (const side of [-1, 1]) {
@@ -132,190 +154,362 @@ function wireMaterial(): THREE.Material {
   return material;
 }
 
+/** Poste de hormigón liso de 10 m, con el pie en el origen. */
+function postGeometry(cfg: WiresConfig['post']): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(cfg.radius[1], cfg.radius[0], cfg.reference, 10).translate(0, cfg.reference / 2, 0);
+  const c = new THREE.Color(cfg.color);
+  const n = g.getAttribute('position').count;
+  g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from({ length: n * 3 }, (_, k) => [c.r, c.g, c.b][k % 3]), 3));
+  return g;
+}
+
 /**
- * Tendido eléctrico y de telefonía de poste a poste: los postes son los del alumbrado, y dónde sigue la
- * línea sale de hacia dónde mira su brazo. En los datos no hay cables: cuántos lleva cada barrio es una
- * estimación hecha con fotos de la calle (config/game.json → overheadWires).
+ * Tendido eléctrico y de telefonía de poste a poste (utilityPosts.ts): hacia dónde mira el brazo de cada uno
+ * dice por dónde va la calle. En los datos no hay cables: cuántos lleva cada barrio es una estimación hecha
+ * con fotos de la calle (config/game.json → overheadWires).
  */
 export class OverheadWires {
   readonly group = new THREE.Group();
-  private readonly cells = new Map<string, number[]>();
-  private readonly loaded = new Map<string, THREE.Mesh[] | null>();
+  readonly line: UtilityPosts;
+  private readonly loaded = new Map<string, Cell>();
+  /** Celdas que se están armando. */
+  private working = 0;
+  private readonly roots = new Map<Post, Post>();
   private readonly wires = wireMaterial();
   private readonly metal: THREE.Material;
-  private readonly color: (list: string[], v: number) => Rgb;
+  private readonly posts: InstancedMesh;
 
   constructor(
-    private readonly lamps: LampData,
+    lamps: LampData,
     private readonly cfg: WiresConfig,
-    private readonly district: FindDistrict,
-    private readonly buildings: BuildingIndex,
-    private readonly uploads: Uploads,
-    /** ¿Ya llegaron los edificios de este punto? Sin ellos no se sabe adónde va cada acometida. */
-    private readonly ready: (x: number, z: number) => boolean,
+    private readonly world: WiresWorld,
   ) {
+    this.line = new UtilityPosts(lamps, cfg, world);
     this.group.name = 'overhead-wires';
     this.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 });
-    const byte = (v: number): number => Math.round(v);
-    this.color = (list, v) => palette(list)[Math.min(list.length - 1, Math.floor(v * list.length))].map(byte) as Rgb;
-    for (let k = 0; k < lamps.count; k++) {
-      if (!lamps.pole[k] || lamps.elevated[k]) continue;
-      const key = this.key(lamps.x[k], lamps.z[k]);
-      const list = this.cells.get(key);
-      if (list) list.push(k);
-      else this.cells.set(key, [k]);
-    }
+    this.posts = new InstancedMesh(postGeometry(cfg.post), world.concrete, cfg.post.max);
+    this.posts.count = 0;
+    this.posts.visible = false;
+    this.posts.frustumCulled = false;
+    this.posts.castShadow = true;
+    this.posts.receiveShadow = true;
+    this.posts.name = 'wire-posts';
+    world.shadow.limitFar(this.posts, 0);
+    this.group.add(this.posts);
   }
 
-  private key(x: number, z: number): string {
-    return `${Math.floor(x / this.cfg.cell)},${Math.floor(z / this.cfg.cell)}`;
+  private color(list: string[], v: number): Rgb {
+    return palette(list)[Math.min(list.length - 1, Math.floor(v * list.length))].map(Math.round) as Rgb;
   }
 
-  /** El poste que sigue por la misma vereda, del lado de `sign` del brazo; −1 si ahí termina la línea. */
-  private next(k: number, sign: number): number {
-    const { lamps, cfg } = this;
-    const [x, z, arm] = [lamps.x[k], lamps.z[k], lamps.arm[k]];
-    const [tx, tz] = [-Math.sin(arm) * sign, Math.cos(arm) * sign];
-    let best = -1;
+  /** El poste que sigue por la misma vereda, del lado de `sign` del brazo; null si ahí termina la línea. */
+  private next(p: Post, sign: number): Post | null {
+    const { cfg } = this;
+    const [tx, tz] = [-Math.sin(p.arm) * sign, Math.cos(p.arm) * sign];
+    let best: Post | null = null;
     let score = Infinity;
-    const reach = Math.ceil(cfg.maxSpan / cfg.cell);
-    const [ci, cj] = [Math.floor(x / cfg.cell), Math.floor(z / cfg.cell)];
-    for (let j = cj - reach; j <= cj + reach; j++) {
-      for (let i = ci - reach; i <= ci + reach; i++) {
-        for (const q of this.cells.get(`${i},${j}`) ?? []) {
-          if (q === k) continue;
-          const [dx, dz] = [lamps.x[q] - x, lamps.z[q] - z];
-          const along = dx * tx + dz * tz;
-          if (along < 6 || along > cfg.maxSpan) continue;
-          const across = Math.abs(dx * tz - dz * tx);
-          if (across > along * cfg.maxTurn) continue;
-          // Del mismo lado de la calle: el brazo mira más o menos igual.
-          if (Math.cos(lamps.arm[q] - arm) < 0.8) continue;
-          const s = along + across * 3;
-          if (s < score) [best, score] = [q, s];
-        }
-      }
+    for (const q of this.line.around(p.x, p.z, cfg.maxSpan)) {
+      const [dx, dz] = [q.x - p.x, q.z - p.z];
+      const along = dx * tx + dz * tz;
+      if (q === p || along < 6 || along > cfg.maxSpan) continue;
+      const across = Math.abs(dx * tz - dz * tx);
+      if (across > along * cfg.maxTurn) continue;
+      // Del mismo lado de la calle: el brazo mira más o menos igual.
+      if (Math.cos(q.arm - p.arm) < 0.8) continue;
+      const s = along + across * 3;
+      if (s < score) [best, score] = [q, s];
     }
     return best;
   }
 
-  /** Dónde llega una acometida que sale del poste hacia (dx, dz): la primera fachada, o null. */
-  private facade(x: number, z: number, dx: number, dz: number): { x: number; z: number; top: number } | null {
-    for (let d = 1.5; d <= this.cfg.drops.reach; d += 0.4) {
-      const b = this.buildings.at(x + dx * d, z + dz * d);
-      if (b && b.y1 - b.y0 > 2.6) return { x: x + dx * (d - 0.3), z: z + dz * (d - 0.3), top: b.y1 };
+  /** Al terminar una línea en la esquina: el poste de otra calle al que cruza, o null. */
+  private turn(p: Post, sign: number): Post | null {
+    const [tx, tz] = [-Math.sin(p.arm) * sign, Math.cos(p.arm) * sign];
+    let best: Post | null = null;
+    let reach = this.cfg.corner;
+    for (const q of this.line.around(p.x, p.z, reach)) {
+      const [dx, dz] = [q.x - p.x, q.z - p.z];
+      const d = Math.hypot(dx, dz);
+      if (q === p || d < 8 || d > reach || dx * tx + dz * tz < d * 0.35) continue;
+      [best, reach] = [q, d];
+    }
+    return best;
+  }
+
+  /** Dónde empieza la línea de un poste: lo que se decide por calle sale de ahí. */
+  private root(p: Post): Post {
+    const known = this.roots.get(p);
+    if (known) return known;
+    const path = [p];
+    for (let q = this.next(p, -1); q && path.length < 14 && !path.includes(q); q = this.next(q, -1)) {
+      const end = this.roots.get(q);
+      path.push(end ?? q);
+      if (end) break;
+    }
+    const root = path[path.length - 1];
+    for (const q of path) this.roots.set(q, root);
+    return root;
+  }
+
+  /** ¿El tramo pasa por dentro de un edificio, a la altura de los cables? Rozar una fachada no cuenta. */
+  private blocked(a: Post, b: Post): boolean {
+    const { buildings } = this.world;
+    const { low, graze } = this.cfg;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const [nx, nz] = [(-(b.z - a.z) / length) * graze, ((b.x - a.x) / length) * graze];
+    const n = Math.ceil(length / 2);
+    for (let k = 1; k < n; k++) {
+      const [x, z] = [lerp(a.x, b.x, k / n), lerp(a.z, b.z, k / n)];
+      const under = lerp(a.y + a.h * low, b.y + b.h * low, k / n) - 1;
+      const wall = (px: number, pz: number): boolean => (buildings.at(px, pz)?.y1 ?? -Infinity) > under;
+      if (wall(x, z) && wall(x + nx, z + nz) && wall(x - nx, z - nz)) return true;
+    }
+    return false;
+  }
+
+  /** Dónde llega una acometida que sale hacia (dx, dz): la primera fachada, o null. */
+  private facade(x: number, z: number, dx: number, dz: number, reach: number): { x: number; z: number; top: number } | null {
+    for (let d = 1.2; d <= reach; d += 0.3) {
+      const b = this.world.buildings.at(x + dx * d, z + dz * d);
+      if (b) return b.y1 - b.y0 > 2.4 ? { x: x + dx * (d - 0.25), z: z + dz * (d - 0.25), top: b.y1 } : null;
     }
     return null;
   }
 
-  private build(key: string): THREE.Mesh[] {
-    const { lamps, cfg } = this;
-    const list = this.cells.get(key)!;
-    const [i, j] = key.split(',').map(Number);
-    const origin: Point = [(i + 0.5) * cfg.cell, lamps.y[list[0]], (j + 0.5) * cfg.cell];
-    const m = new CellBuilder(origin, cfg);
-    for (const k of list) {
-      const seed = (Math.round(lamps.x[k] * 2) * 73856093) ^ (Math.round(lamps.z[k] * 2) * 19349663);
-      const r = (salt: number): number => rand(seed, salt);
-      const about = cfg.districts[this.district(lamps.x[k], lamps.z[k], 1).id as keyof typeof cfg.districts] ?? cfg.districts.default;
-      if (r(SALT.served) >= about.share) continue;
-      const [x, y, z, h, arm] = [lamps.x[k], lamps.y[k], lamps.z[k], lamps.h[k], lamps.arm[k]];
-      const [ax, az] = [Math.cos(arm), Math.sin(arm)];
-      const [tx, tz] = [-az, ax];
-      const at = (p: number, up: number, out: number): Point => [x + ax * out + tx * p, y + up, z + az * out + tz * p];
-      const top = h * cfg.top;
-      const concrete = this.color(cfg.gear.colors, r(SALT.box));
-      const follow = this.next(k, 1);
-      const before = this.next(k, -1);
-      if (follow < 0 && before < 0) continue;
-
+  /** Herrajes, rollos y acometidas de un poste. */
+  private dress(m: CellBuilder, p: Post, about: District, power: boolean): void {
+    const { cfg } = this;
+    const r = random(p);
+    const at = local(p);
+    const { x, y, z, h, arm } = p;
+    const low = h * cfg.low;
+    const metal = this.color(cfg.gear.colors, r(SALT.box));
+    if (power) {
       // Cruceta con sus aisladores.
+      const top = h * cfg.top;
       const wing = cfg.gear.crossarm / 2;
-      m.bar(at(0, top, -wing), at(0, top, wing), 0.05, 4, concrete);
-      const phases = [-wing + 0.08, -wing * 0.25, wing - 0.08];
-      for (const p of phases) m.bar(at(0, top + 0.04, p), at(0, top + 0.24, p), 0.045, 6, [70, 48, 40]);
+      m.bar(at(0, top, -wing), at(0, top, wing), 0.05, 4, metal);
+      for (const w of phases(cfg)) m.bar(at(0, top + 0.04, w), at(0, top + 0.24, w), 0.045, 6, [70, 48, 40]);
       if (r(SALT.drum) < about.drum) {
         // Transformador con sus tapas y su soporte.
         m.bar(at(0.42, top - 1.5, 0), at(0.42, top - 0.62, 0), 0.27, 10, [118, 124, 126]);
         m.bar(at(0.42, top - 0.62, 0.1), at(0.42, top - 0.42, 0.1), 0.05, 6, [70, 48, 40]);
-        m.bar(at(0, top - 1.1, 0), at(0.42, top - 1.1, 0), 0.05, 4, concrete);
-      }
-      if (r(SALT.coil) < about.coil) {
-        // Rollo de cable que sobra, amarrado al poste.
-        const n = 9;
-        const [cy, cr] = [h * cfg.low - 0.35, 0.32];
-        for (let s = 0; s < n; s++) {
-          const [a, b] = [(s / n) * Math.PI * 2, ((s + 1) / n) * Math.PI * 2];
-          m.bar(at(0.17 + Math.cos(a) * cr * 0.25, cy + Math.sin(a) * cr, 0.16 + Math.cos(a) * cr), at(0.17 + Math.cos(b) * cr * 0.25, cy + Math.sin(b) * cr, 0.16 + Math.cos(b) * cr), 0.035, 5, [22, 22, 24], false);
-        }
-      }
-      if (r(SALT.box) < about.box) m.bar(at(0.05, h * cfg.low - 1.4, 0.2), at(0.05, h * cfg.low - 0.95, 0.2), 0.17, 4, [150, 152, 150]);
-
-      if (follow >= 0) {
-        const [qx, qy, qz, qh, qa] = [lamps.x[follow], lamps.y[follow], lamps.z[follow], lamps.h[follow], lamps.arm[follow]];
-        const [bx, bz] = [Math.cos(qa), Math.sin(qa)];
-        const end = (up: number, out: number): Point => [qx + bx * out, qy + up, qz + bz * out];
-        const span = Math.hypot(qx - x, qz - z);
-        for (const p of phases) m.cable(at(0, top + 0.24, p), end(qh * cfg.top + 0.24, p), span * cfg.sag.power, cfg.width.power, this.color(cfg.colors.power, 0));
-        // Red de baja tensión: cables juntos, un poco más abajo.
-        const mid = h * cfg.middle;
-        for (let c = 0; c < cfg.secondary; c++) m.cable(at(0, mid - c * 0.16, 0.14), end(qh * cfg.middle - c * 0.16, 0.14), span * cfg.sag.power * 1.15, cfg.width.secondary, this.color(cfg.colors.cable, r(SALT.cable + c)));
-        // Telefonía e internet: un manojo que cada cable cuelga a su manera.
-        const bundle = Math.round(lerp(about.bundle[0], about.bundle[1], r(SALT.bundle)));
-        for (let c = 0; c < bundle; c++) {
-          const [q1, q2, q3] = [r(SALT.cable + 10 + c * 3), r(SALT.cable + 11 + c * 3), r(SALT.cable + 12 + c * 3)];
-          const spread = cfg.spread;
-          m.cable(
-            at(0, h * cfg.low + (q1 - 0.5) * spread, 0.16 + q2 * 0.06), end(qh * cfg.low + (q2 - 0.5) * spread, 0.16 + q3 * 0.06),
-            span * lerp(cfg.sag.loose[0], cfg.sag.loose[1], q3 * q3), lerp(cfg.width.loose[0], cfg.width.loose[1], q1 * q1), this.color(cfg.colors.cable, q2),
-          );
-        }
-      }
-      // Acometidas: del poste a las casas de su vereda, y alguna que cruza la calle.
-      const drops = Math.round(lerp(about.drops[0], about.drops[1], r(SALT.drops)));
-      for (let c = 0; c < drops; c++) {
-        const [q1, q2] = [r(SALT.cross + 20 + c * 2), r(SALT.cross + 21 + c * 2)];
-        const across = r(SALT.cross + 60 + c) < cfg.drops.across ? 1 : -1;
-        const angle = arm + (across > 0 ? 0 : Math.PI) + (q1 - 0.5) * 2 * cfg.drops.fan;
-        const hit = this.facade(x, z, Math.cos(angle), Math.sin(angle));
-        if (!hit) continue;
-        const up = h * lerp(cfg.low, cfg.middle, q2);
-        const to: Point = [hit.x, Math.min(hit.top - 0.35, y + lerp(cfg.drops.height[0], cfg.drops.height[1], q2)), hit.z];
-        m.cable(at(0, up, across * 0.14), to, Math.hypot(hit.x - x, hit.z - z) * cfg.sag.drop, cfg.width.loose[0], this.color(cfg.colors.cable, q1));
+        m.bar(at(0, top - 1.1, 0), at(0.42, top - 1.1, 0), 0.05, 4, metal);
       }
     }
-    return m.build(this.wires, this.metal);
+    // Rollos de cable que sobran, amarrados al poste.
+    for (let c = 0; c < 2; c++) {
+      if (r(SALT.coil + c * 7) >= about.coil) continue;
+      const [cy, cr] = [low - 0.3 - c * 0.55 - r(SALT.hang) * 0.3, lerp(0.2, 0.3, r(SALT.hang + 1 + c))];
+      const side = c ? -0.17 : 0.17;
+      for (let loop = 0; loop < cfg.gear.loops; loop++) {
+        const [q1, q2] = [r(SALT.hang + 40 + loop * 2 + c * 20), r(SALT.hang + 41 + loop * 2 + c * 20)];
+        const size = cr * lerp(0.86, 1.12, q1);
+        const tilt = lerp(0.2, 0.45, q2);
+        m.strand(18, (t) => {
+          const a = t * Math.PI * 2;
+          return at(side + Math.cos(a) * size * tilt, cy - (size - cr) + Math.sin(a) * size, 0.12 + (q2 - 0.5) * 0.08 + Math.cos(a) * size);
+        }, lerp(0.014, 0.03, q1), this.color(cfg.colors.cable, q2));
+      }
+    }
+    if (r(SALT.box) < about.box) m.bar(at(0.05, low - 1.4, 0.2), at(0.05, low - 0.95, 0.2), 0.17, 4, [150, 152, 150]);
+    // Puntas sueltas que cuelgan del poste.
+    for (let c = 0; c < Math.round(about.coil * cfg.loose); c++) {
+      const [q1, q2] = [r(SALT.hang + 10 + c), r(SALT.hang + 20 + c)];
+      m.cable(at((q1 - 0.5) * 0.3, low + q2 * 0.4, 0.15), at((q2 - 0.5) * 1.3, low - 0.3 - q1 * 1.1, 0.2 + q2 * 0.3), 0.18, cfg.width.loose[0], this.color(cfg.colors.cable, q1));
+    }
+    // Acometidas: del poste a las casas de su vereda, y alguna que cruza la calle.
+    const D = cfg.drops;
+    const drops = Math.round(lerp(about.drops[0], about.drops[1], r(SALT.drops)));
+    for (let c = 0; c < drops; c++) {
+      const [q1, q2, q3] = [r(SALT.drop + c * 4), r(SALT.drop + 1 + c * 4), r(SALT.drop + 2 + c * 4)];
+      const across = r(SALT.drop + 3 + c * 4) < D.across;
+      // Repartidas en abanico, para que no lleguen todas a la misma casa.
+      const angle = arm + (across ? 0 : Math.PI) + (((c + q1) / drops) * 2 - 1) * (across ? D.fan * 0.6 : D.fan);
+      const hit = this.facade(x, z, Math.cos(angle), Math.sin(angle), across ? D.reachAcross : D.reach);
+      if (!hit) continue;
+      const color = this.color(cfg.colors.cable, q1);
+      const out = across ? 0.15 : -0.15;
+      const from = at(0, h * lerp(cfg.low, cfg.middle, q2), out);
+      const wanted = y + lerp(D.height[0], D.height[1], q3);
+      let to: Point = [hit.x, Math.min(hit.top - 0.35, wanted), hit.z];
+      if (hit.top - y < D.mast.below) {
+        // Casa baja: el cable llega a un tubo que sube por encima del techo.
+        to = [hit.x, hit.top + lerp(D.mast.rise[0], D.mast.rise[1], q3), hit.z];
+        m.bar([hit.x, y + 1.7, hit.z], to, D.mast.radius, 5, this.color(cfg.gear.colors, q1));
+      }
+      const sag = Math.hypot(hit.x - x, hit.z - z) * D.sag * lerp(0.6, 1.6, q1);
+      m.cable(from, to, sag, lerp(cfg.width.loose[0], cfg.width.drop, q2), color);
+    }
   }
 
-  /** Cada cuadro: pone las celdas cercanas (una por turno) y suelta las lejanas. */
+  /** Los cables de un tramo entre dos postes seguidos. */
+  private span(m: CellBuilder, a: Post, b: Post, about: District, power: boolean, share = 1): void {
+    const { cfg } = this;
+    const r = random(a);
+    const [from, to] = [local(a), local(b)];
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    if (power) {
+      const lift = 0.24;
+      for (const w of phases(cfg)) m.cable(from(0, a.h * cfg.top + lift, w), to(0, b.h * cfg.top + lift, w), length * cfg.sag.power, cfg.width.power, this.color(cfg.colors.power, 0));
+      // Red de baja tensión: cables juntos, un poco más abajo.
+      for (let c = 0; c < cfg.secondary; c++) {
+        m.cable(from(0, a.h * cfg.middle - c * 0.16, 0.14), to(0, b.h * cfg.middle - c * 0.16, 0.14), length * cfg.sag.power * (1.1 + c * 0.12), cfg.width.secondary, this.color(cfg.colors.cable, r(SALT.cable + c)));
+      }
+    }
+    const bundle = (salt: number, count: number, width: number[], sag: number[], spread: number, splice: number): void => {
+      for (let c = 0; c < count; c++) {
+        const [q1, q2, q3, q4] = [r(salt + c * 4), r(salt + 1 + c * 4), r(salt + 2 + c * 4), r(salt + 3 + c * 4)];
+        const start = from((q4 - 0.5) * 0.2, a.h * cfg.low + (q1 - 0.5) * spread, 0.14 + q2 * 0.1);
+        const end = to((q4 - 0.5) * 0.2, b.h * cfg.low + (q2 - 0.5) * spread, 0.14 + q3 * 0.1);
+        const drop = length * lerp(sag[0], sag[1], q3 * q3);
+        const color = this.color(cfg.colors.cable, q2);
+        const thick = lerp(width[0], width[1], q1 * q1);
+        m.cable(start, end, drop, thick, color);
+        if (q4 >= splice) continue;
+        // Manga de empalme colgada del cable, cerca de un poste.
+        const [t0, half] = [lerp(0.05, 0.13, q2), 0.22 / length];
+        const point = (t: number): Point => [lerp(start[0], end[0], t), lerp(start[1], end[1], t) - 4 * drop * t * (1 - t) - 0.07, lerp(start[2], end[2], t)];
+        m.bar(point(t0 - half), point(t0 + half), 0.055, 7, [26, 27, 29]);
+      }
+    };
+    // Telefonía e internet: unos pocos mazos gruesos y muchos cables que cuelgan cada uno a su manera.
+    const count = (range: number[], salt: number): number => Math.max(1, Math.round(lerp(range[0], range[1], r(salt)) * share));
+    bundle(SALT.cable + 100, about.trunk[1] ? Math.round(lerp(about.trunk[0], about.trunk[1], r(SALT.trunk)) * share) : 0, cfg.width.trunk, cfg.sag.trunk, cfg.spread * 0.4, cfg.splice);
+    bundle(SALT.cable + 10, count(about.bundle, SALT.bundle), cfg.width.loose, cfg.sag.loose, cfg.spread, cfg.splice * 0.25);
+  }
+
+  /** Lo que sale de un poste: el tramo hasta el que sigue, los cruces de esquina y lo que cuelga de él. */
+  private serve(m: CellBuilder, p: Post): void {
+    const about = this.line.about(p.x, p.z);
+    if (random(this.root(p))(SALT.served) >= about.share) return;
+    const [follow, before] = [this.next(p, 1), this.next(p, -1)];
+    let used = !!before;
+    if (follow && !this.blocked(p, follow)) {
+      used = true;
+      this.span(m, p, follow, about, p.power && follow.power);
+    }
+    for (const [sign, taken] of [[1, follow], [-1, before]] as const) {
+      if (taken || random(p)(SALT.corner + sign) >= about.corner) continue;
+      const q = this.turn(p, sign);
+      if (!q || this.blocked(p, q)) continue;
+      used = true;
+      this.span(m, p, q, about, false, 0.6);
+    }
+    if (used || !p.lamp) this.dress(m, p, about, p.power);
+  }
+
+  /** Arma una celda de a pocos postes por turno. */
+  private async build(i: number, j: number, entry: Cell, now = false): Promise<void> {
+    const { cfg, world } = this;
+    const turn = (job: () => void): Promise<void> | void => (now ? job() : world.uploads.run(job));
+    const reach = Math.ceil((cfg.maxSpan + 16) / cfg.cell);
+    for (let dj = -reach; dj <= reach; dj++) {
+      await turn(() => {
+        for (let di = -reach; di <= reach; di++) this.line.prepare(i + di, j + dj);
+      });
+    }
+    const list = this.line.of(i, j);
+    if (!list.length || entry.gone) return;
+    const m = new CellBuilder([(i + 0.5) * cfg.cell, list[0].y, (j + 0.5) * cfg.cell], cfg);
+    for (let k = 0; k < list.length && !entry.gone; k += cfg.perTurn) {
+      await turn(() => {
+        for (const p of list.slice(k, k + cfg.perTurn)) this.serve(m, p);
+      });
+    }
+    await turn(() => {
+      if (entry.gone) return;
+      entry.meshes = m.build(this.wires, this.metal);
+      if (entry.meshes.length) this.group.add(...entry.meshes);
+      this.stand();
+    });
+  }
+
+  /** Los postes agregados de todas las celdas cargadas, en una sola malla. */
+  private stand(): void {
+    const matrix = new THREE.Matrix4();
+    const { reference, max } = this.cfg.post;
+    let n = 0;
+    for (const [key, { meshes }] of this.loaded) {
+      if (!meshes.length) continue;
+      const [i, j] = key.split(',').map(Number);
+      for (const p of this.line.of(i, j)) if (!p.lamp && n < max) this.posts.setMatrixAt(n++, matrix.makeScale(1, p.h / reference, 1).setPosition(p.x, p.y, p.z));
+    }
+    this.posts.count = n;
+    this.posts.visible = n > 0;
+    this.posts.instanceMatrix.needsUpdate = true;
+  }
+
+  /** ¿Están las calles y los edificios de la celda y de lo que alcanza un tramo a su alrededor? */
+  ready(i: number, j: number): boolean {
+    const { cell, maxSpan } = this.cfg;
+    const [x, z] = [(i + 0.5) * cell, (j + 0.5) * cell];
+    for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) if (!this.world.ready(x + dx * (cell / 2 + maxSpan), z + dz * (cell / 2 + maxSpan))) return false;
+    return true;
+  }
+
+  /** Al llegar de un viaje: arma ya la celda de destino, si se puede. */
+  async arrive(x: number, z: number): Promise<void> {
+    const [i, j] = [Math.floor(x / this.cfg.cell), Math.floor(z / this.cfg.cell)];
+    const key = `${i},${j}`;
+    if (this.loaded.has(key) || !this.ready(i, j)) return;
+    const entry: Cell = { meshes: [], gone: false };
+    this.loaded.set(key, entry);
+    await this.build(i, j, entry, true);
+  }
+
+  /** Cada cuadro: pone las celdas cercanas (la más próxima primero, una por turno) y suelta las lejanas. */
   update(x: number, z: number): void {
     const { cell, radius } = this.cfg;
     const reach = Math.ceil(radius / cell);
     const [ci, cj] = [Math.floor(x / cell), Math.floor(z / cell)];
     const distance = (i: number, j: number): number =>
       Math.hypot(Math.max(0, Math.abs((i + 0.5) * cell - x) - cell / 2), Math.max(0, Math.abs((j + 0.5) * cell - z) - cell / 2));
-    for (const [key, meshes] of this.loaded) {
+    let dropped = false;
+    for (const [key, entry] of this.loaded) {
       const [i, j] = key.split(',').map(Number);
-      if (!meshes || distance(i, j) <= radius + cell / 2) continue;
-      for (const mesh of meshes) {
+      if (distance(i, j) <= radius + cell / 2) continue;
+      entry.gone = dropped = true;
+      for (const mesh of entry.meshes) {
         mesh.removeFromParent();
         mesh.geometry.dispose();
       }
       this.loaded.delete(key);
     }
+    if (dropped) this.stand();
+    let best: string | null = null;
+    let nearest = radius;
     for (let j = cj - reach; j <= cj + reach; j++) {
       for (let i = ci - reach; i <= ci + reach; i++) {
         const key = `${i},${j}`;
-        if (this.loaded.has(key) || !this.cells.has(key) || distance(i, j) > radius) continue;
-        if (!this.ready((i + 0.5) * cell, (j + 0.5) * cell)) continue;
-        this.loaded.set(key, null);
-        void this.uploads.run(() => {
-          const meshes = this.build(key);
-          this.loaded.set(key, meshes);
-          if (meshes.length) this.group.add(...meshes);
-        });
-        return;
+        const d = distance(i, j);
+        if (d > nearest || this.loaded.has(key) || !this.ready(i, j)) continue;
+        [best, nearest] = [key, d];
       }
     }
+    if (!best || this.working >= 2) return;
+    const entry: Cell = { meshes: [], gone: false };
+    this.loaded.set(best, entry);
+    const [i, j] = best.split(',').map(Number);
+    this.working++;
+    void this.build(i, j, entry).finally(() => this.working--);
   }
+}
+
+/** Azar propio de un poste: siempre el mismo en el mismo lugar. */
+function random(p: Post): (salt: number) => number {
+  const seed = (Math.round(p.x * 2) * 73856093) ^ (Math.round(p.z * 2) * 19349663);
+  return (salt) => rand(seed, salt);
+}
+
+/** Puntos en el marco de un poste: a lo largo de la calle, hacia arriba y hacia la calle. */
+function local(p: Post): (along: number, up: number, out: number) => Point {
+  const [ax, az] = [Math.cos(p.arm), Math.sin(p.arm)];
+  return (along, up, out) => [p.x + ax * out - az * along, p.y + up, p.z + az * out + ax * along];
+}
+
+/** Dónde van las tres fases en la cruceta. */
+function phases(cfg: WiresConfig): number[] {
+  const wing = cfg.gear.crossarm / 2;
+  return [-wing + 0.08, -wing * 0.25, wing - 0.08];
 }

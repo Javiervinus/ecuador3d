@@ -72,10 +72,17 @@ Un humano de 1,75 m con proporciones reales:
 Las piernas tienen una cadencia máxima creíble (`config/assets.json` → `maxStrideRate`, 1,8 veces
 la normal). Por encima de esa velocidad mantienen el ritmo y el cuerpo se desliza.
 
-El modelo es *Universal Base Characters* con animaciones de *Universal Animation Library*, de
-Quaternius (CC0). Va armado en un solo `.glb` de ~1 MB, con texturas WebP y solo las 8
-animaciones que se usan. La ropa (camiseta, jean, zapatillas) es procedural: se pinta en el
-shader sobre la pose de reposo, con una leve holgura en el shader de vértices.
+Hay tres personajes, y se cambia con X (`controls.keys.character`); cada uno se descarga la primera vez
+que se elige:
+
+- **Vecino** (el de siempre al empezar) y **Vecina**: dos de los peatones (Microsoft Rocketbox, MIT), con su
+  piel y su ropa a 1024 px, en un `.glb` de 2-3 MB cada uno. Quietos y caminando usan sus propios clips; ese
+  paquete no trae correr, saltar, nadar, planear ni manejar, así que esos se pasan hueso por hueso desde los
+  del Humano (`pipeline/people_player.ts`).
+- **Humano**: *Universal Base Characters* con animaciones de *Universal Animation Library*, de Quaternius
+  (CC0). Va armado en un solo `.glb` de ~1 MB, con texturas WebP y solo las 8 animaciones que se usan. La
+  ropa (camiseta, jean, zapatillas) es procedural: se pinta en el shader sobre la pose de reposo, con una
+  leve holgura en el shader de vértices.
 
 Cada personaje es una entrada de `config/game.json` → `characters.roster`, con su modelo,
 estatura, movimiento y habilidades (`abilities`: trepar, planear, manejar). Para agregar otro:

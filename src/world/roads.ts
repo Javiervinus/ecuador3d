@@ -134,6 +134,35 @@ export class Roads {
     return SURFACE.offroad;
   }
 
+  /**
+   * Junto a la calle en (x, z): distancia con signo al borde de la calzada (negativa sobre ella), ancho de la
+   * vereda y distancias al centro del paso cebra y a la esquina, a lo largo de la calle. Null si no están
+   * cargadas.
+   */
+  edgeAt(x: number, z: number): { edge: number; walk: number; crossing: number; junction: number } | null {
+    const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
+    const i = Math.floor((x - xmin) / size);
+    const j = Math.floor((z - zmin) / size);
+    if (i < 0 || j < 0 || i >= nx || j >= nz) return null;
+    const layer = this.loaded.get(this.key(i, j));
+    if (!layer) return null;
+    const t = size / (layer.side - 2);
+    const u = (x - (xmin + i * size)) / t + 0.5;
+    const v = (z - (zmin + j * size)) / t + 0.5;
+    const col = Math.min(layer.side - 2, Math.floor(u));
+    const row = Math.min(layer.side - 2, Math.floor(v));
+    const [fx, fz] = [u - col, v - row];
+    const half = DataUtils.fromHalfFloat;
+    const [t0, t1, t2] = layer.data;
+    let edge = 0;
+    for (const [c, r, w] of [[0, 0, (1 - fx) * (1 - fz)], [1, 0, fx * (1 - fz)], [0, 1, (1 - fx) * fz], [1, 1, fx * fz]]) {
+      const o = ((row + r) * layer.side + col + c) * 4;
+      edge += w * Math.min(half(t0[o]), half(t0[o + 1]), half(t0[o + 2]), half(t0[o + 3]));
+    }
+    const o = ((row + Math.round(fz)) * layer.side + col + Math.round(fx)) * 4;
+    return { edge, walk: half(t1[o]), crossing: half(t2[o + 2]), junction: half(t2[o + 1]) };
+  }
+
   /** Cuánto sube la vereda en (x, z) sobre el terreno (m): lo mismo que dibuja su malla de cerca. */
   riseAt(x: number, z: number): number {
     const { size, nx, nz, xmin, zmin } = this.manifest.chunks;

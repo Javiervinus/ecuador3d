@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { StandingPlace } from './pedestrians';
 import { InstancedMesh } from '../render/instancing';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { GeoFrame } from '../core/geo';
@@ -369,6 +370,8 @@ export class Monuments {
   private readonly clearAreas: ClearSet;
   /** Árboles de las veredas de las calles modeladas, como los de los datos (ver `streetTrees`). */
   private readonly treeData: number[] = [];
+  /** Los asientos de las bancas, para la gente. */
+  readonly seats: StandingPlace[] = [];
   /** Palmeras de los retiros de las calles modeladas (ver `streetPalms`). */
   private readonly palmData: number[][] = [];
   /** Autos estacionados en los retiros y carriles de las calles modeladas (ver `parkingSpots`). */
@@ -845,12 +848,18 @@ export class Monuments {
    * Lo que una calle o un lugar le pasa a la ciudad desde su marco local: sus árboles, palmeras y
    * autos estacionados van a los de la ciudad, y sus letreros salen del atlas compartido.
    */
-  private cityKit(root: THREE.Object3D): Pick<PlaceKit, 'tree' | 'palm' | 'car' | 'signRect' | 'signOffset'> {
+  private cityKit(root: THREE.Object3D): Pick<PlaceKit, 'tree' | 'seat' | 'palm' | 'car' | 'signRect' | 'signOffset'> {
     return {
       tree: (lx, lz, y, height, radius, color) => {
         const w = this.world(root, lx, lz);
         const photo = color.clone().convertLinearToSRGB();
         this.treeData.push(w.x, y, w.z, height, radius, photo.r, photo.g, photo.b);
+      },
+      seat: (lx, lz, face, seat) => {
+        const w = this.world(root, lx, lz);
+        const [x, z] = [w.x, w.z];
+        const ahead = this.world(root, lx + Math.cos(face), lz + Math.sin(face));
+        this.seats.push({ kind: 'seat', x, z, face: Math.atan2(ahead.z - z, ahead.x - x), seat });
       },
       palm: (lx, lz, y, height) => {
         const w = this.world(root, lx, lz);

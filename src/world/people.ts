@@ -53,7 +53,7 @@ export interface Figure {
   heading: number;
   scale: number;
   girth: number;
-  /** Colores de la ropa y tono de piel: aTop y aBottom. */
+  /** Colores de la ropa, tono de piel y color de lo que carga: aTop y aBottom. */
   look: Float32Array;
   frame: number;
   other: number;
@@ -64,8 +64,8 @@ export interface Figure {
   shown: number;
 }
 
-/** Lo que alguien puede llevar: un teléfono en la mano (mirándolo o hablando) o su carrito de ventas al lado. */
-export const PROPS = { none: 0, phone_text: 1, phone_talk: 2, cart: 3 } as const;
+/** Lo que alguien puede llevar: un teléfono en la mano (mirándolo o hablando), su carrito de ventas al lado, una mochila o una funda de compras. */
+export const PROPS = { none: 0, phone_text: 1, phone_talk: 2, cart: 3, backpack: 4, bag: 5 } as const;
 
 /** El modelo mira hacia +z; el rumbo cero, hacia +x. */
 const YAW = Math.PI / 2;
@@ -179,8 +179,22 @@ export class People {
     color.anisotropy = config.draw.anisotropy;
     color.minFilter = THREE.LinearMipmapLinearFilter;
     color.magFilter = THREE.LinearFilter;
-    color.needsUpdate = true;
-    await uploads.textures([vertices, corners, bones, color]);
+    await uploads.textures([vertices, corners, bones]);
+    // Los colores pesan casi todo: suben de a pocas capas.
+    const { depth } = color.image as unknown as { depth: number };
+    const { layersPerUpload } = config.draw;
+    if (color instanceof THREE.CompressedArrayTexture && (color.format as number) !== THREE.RGBAFormat) {
+      for (let layer = 0; layer < depth; layer += layersPerUpload) {
+        await uploads.run(() => {
+          for (let k = layer; k < Math.min(depth, layer + layersPerUpload); k++) color.addLayerUpdate(k);
+          color.needsUpdate = true;
+          renderer.initTexture(color);
+        });
+      }
+    } else {
+      color.needsUpdate = true;
+      await uploads.textures([color]);
+    }
     return new People(manifest, new PeopleMaterial({ vertices, corners, bones, color }, manifest.box), capacity);
   }
 

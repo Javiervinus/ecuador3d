@@ -1,5 +1,61 @@
 {
   "characters": {
+    "man": {
+      "publicUrl": "people/player-man.glb",
+      "credit": "Microsoft Rocketbox (MIT), con clips de Universal Animation Library de Quaternius (CC0)",
+      "yawOffsetDeg": 180,
+      "animations": {
+        "idle": "idle",
+        "walk": "walk",
+        "run": "Jog_Fwd_Loop",
+        "jump": "Jump_Loop",
+        "climb": "Swim_Fwd_Loop",
+        "glide": "Push_Loop",
+        "swim": "Swim_Fwd_Loop",
+        "swimIdle": "Swim_Idle_Loop",
+        "drive": "Driving_Loop"
+      },
+      "animationSpeed": {},
+      "strideSpeed": { "walk": 0.96, "run": 2.87, "climb": 1.2, "swim": 0.9 },
+      "maxStrideRate": 1.8,
+      "loopOnce": [],
+      "runThreshold": 2.4,
+      "poses": {
+        "glide": { "pitchDeg": 72, "rise": 0 },
+        "climb": { "pitchDeg": -90, "rise": 0.53 },
+        "swim": { "pitchDeg": 0, "rise": 0.6 },
+        "swimIdle": { "pitchDeg": 0, "rise": 0.54 }
+      },
+      "headBone": "Bip01_Head"
+    },
+    "woman": {
+      "publicUrl": "people/player-woman.glb",
+      "credit": "Microsoft Rocketbox (MIT), con clips de Universal Animation Library de Quaternius (CC0)",
+      "yawOffsetDeg": 180,
+      "animations": {
+        "idle": "idle",
+        "walk": "walk",
+        "run": "Jog_Fwd_Loop",
+        "jump": "Jump_Loop",
+        "climb": "Swim_Fwd_Loop",
+        "glide": "Push_Loop",
+        "swim": "Swim_Fwd_Loop",
+        "swimIdle": "Swim_Idle_Loop",
+        "drive": "Driving_Loop"
+      },
+      "animationSpeed": {},
+      "strideSpeed": { "walk": 1.11, "run": 2.83, "climb": 1.2, "swim": 0.9 },
+      "maxStrideRate": 1.8,
+      "loopOnce": [],
+      "runThreshold": 2.4,
+      "poses": {
+        "glide": { "pitchDeg": 72, "rise": 0 },
+        "climb": { "pitchDeg": -90, "rise": 0.53 },
+        "swim": { "pitchDeg": 0, "rise": 0.6 },
+        "swimIdle": { "pitchDeg": 0, "rise": 0.54 }
+      },
+      "headBone": "Bip01_Head"
+    },
     "human": {
       "build": {
         "baseUrl": "https://raw.githubusercontent.com/dustinc555/mygame/6f12ffb2f924af86d910ade13e6e2ba3df8cd3df/assets/vendor/quaternius/universal_base_characters/",

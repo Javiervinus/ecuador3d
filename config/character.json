@@ -1,0 +1,54 @@
+{
+  "cell": 200,
+  "radius": 130,
+  "refresh": 10,
+  "maxAltitude": 60,
+  "zebra": 0.6,
+  "capacity": { "shelter": 24, "fruit": 40, "juice": 40, "stew": 40, "chips": 40, "pole": 320, "plate": 700 },
+  "stops": {
+    "classes": ["primary", "secondary", "tertiary"],
+    "minLength": 55, "before": 26, "apart": 190, "share": 0.8,
+    "shelter": { "chance": 0.6, "length": 3.6, "seat": 0.48, "seats": [[-0.85, -0.17], [0.15, -0.17]], "waiting": [-2.6, 2.5, 3.2], "needs": { "inset": 1.15, "radius": 0.75, "free": 1.2, "slack": 3 } },
+    "post": { "height": 2.7, "waiting": [-0.9, 0.8, 1.5], "needs": { "inset": 0.4, "radius": 0.15, "free": 1, "slack": 3 } },
+    "roofs": ["#2f6f9f", "#3d8a5c", "#c26a2c", "#7a8288"]
+  },
+  "vendors": {
+    "corner": [9, 19], "every": 34, "apart": 13, "arcade": 1.7, "middle": 0.25, "clear": 1.7,
+    "classes": { "primary": 1.2, "secondary": 1.4, "tertiary": 1.2, "residential": 0.55, "unclassified": 0.6, "living_street": 0.8 },
+    "districts": { "centro": 0.5, "suburbio": 0.42, "guasmo": 0.4, "alborada": 0.3, "sauces": 0.24, "urdesa": 0.16, "penas": 0.1, "gated": 0, "default": 0.2 },
+    "kinds": { "fruit": 0.32, "juice": 0.28, "stew": 0.2, "chips": 0.2 },
+    "needs": {
+      "fruit": { "inset": 0.95, "radius": 0.62, "free": 1.2, "slack": 3 },
+      "juice": { "inset": 0.95, "radius": 0.6, "free": 1.2, "slack": 3 },
+      "stew": { "inset": 1.05, "radius": 0.7, "free": 1.2, "slack": 3 },
+      "chips": { "inset": 0.7, "radius": 0.4, "free": 1.2, "slack": 3 }
+    },
+    "behind": 1.05, "squeeze": 0.45,
+    "cloth": ["#a83a32", "#2f5f94", "#c99a3a", "#3c7551", "#b9653a", "#5d6f7c", "#dcd6c8"],
+    "glow": 2.2
+  },
+  "signs": {
+    "pole": 2.55, "plate": 2.25, "borrow": 6, "needs": { "inset": 0.4, "radius": 0.15, "free": 0.7, "slack": 3 },
+    "oneWay": 0.75, "twoWay": 0.3, "stop": 0.55, "noParking": { "every": 55, "centro": 0.7, "avenue": 0.45 },
+    "avenues": ["primary", "secondary"]
+  },
+  "posters": {
+    "districts": { "centro": 0.4, "suburbio": 0.45, "guasmo": 0.42, "alborada": 0.36, "sauces": 0.32, "urdesa": 0.26, "penas": 0.1, "gated": 0, "default": 0.25 },
+    "height": [1.35, 2], "width": [0.3, 0.42], "second": 0.4, "offset": 0.16
+  },
+  "atlas": {
+    "size": [1024, 1024], "font": "'Arial Narrow', Arial, Helvetica, sans-serif",
+    "posters": [
+      { "style": "bold", "lines": ["SE ALQUILA", "DEPARTAMENTO", "2 DORMITORIOS"], "paper": "#f3efdf", "ink": "#b8221c" },
+      { "style": "bold", "lines": ["FLETES Y", "MUDANZAS", "a todo lugar"], "paper": "#f2c81e", "ink": "#17181b" },
+      { "style": "party", "lines": ["GRAN BAILE", "SÁBADO", "orquesta en vivo"], "paper": "#d8362c", "ink": "#fff3c4" },
+      { "style": "plain", "lines": ["CLASES DE", "MATEMÁTICAS", "a domicilio"], "paper": "#f4f3ee", "ink": "#1f4f9a" },
+      { "style": "photo", "lines": ["SE BUSCA", "GATO GRIS", "recompensa"], "paper": "#f1efe6", "ink": "#17181b" },
+      { "style": "bold", "lines": ["COMPRO", "CHATARRA", "pago al instante"], "paper": "#ffffff", "ink": "#1b6b3e" },
+      { "style": "party", "lines": ["FERIA", "DEL BARRIO", "domingo 10h00"], "paper": "#1f4f9a", "ink": "#ffd94a" },
+      { "style": "bold", "lines": ["DESTAPAMOS", "CAÑERÍAS", "24 horas"], "paper": "#f7f5ee", "ink": "#c0392b" },
+      { "style": "plain", "lines": ["COSTURERA", "se hacen", "arreglos"], "paper": "#f6d5dd", "ink": "#5a2140" }
+    ],
+    "boards": { "fruit": ["FRUTAS", "#1b6b3e", "#ffe27a"], "juice": ["JUGOS", "#d9632a", "#fff7e0"], "stew": ["ENCEBOLLADO", "#b8221c", "#ffe27a"], "chips": ["CHIPS · RECARGAS", "#1f4f9a", "#ffffff"] }
+  }
+}

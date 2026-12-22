@@ -10,6 +10,8 @@
  * - people-color.ktx2: tres capas por persona (cuerpo, cabeza y pelo suelto). En el alfa del cuerpo: 0 piel,
  *   0,5 lo que no se toca y 1 la tela que se puede teñir.
  * - people.json: dónde está cada cosa, de quién es y su licencia.
+ *
+ * Con `--player` arma, en cambio, a quienes se pueden elegir para jugar (`player` en la config): un .glb cada uno.
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,12 +22,13 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import * as THREE from 'three';
+import { animate, borrow } from './people_player.ts';
 
 interface ClipSpec { name: string; fps: number; from?: number; seconds?: number; blend?: number; kids?: boolean }
 interface CharacterSpec { id: string; skin: string; hair?: string; top: boolean; bottom: boolean; legSkinBelow?: number }
 type Part = 'body' | 'head' | 'hair';
 /** Caja de color de lo que llevan: centro, tamaño y giro sobre z (m y grados, en el marco de lo que la lleva). */
-interface Box { at: number[]; size: number[]; color: string; turn?: number }
+interface Box { at: number[]; size: number[]; color: string; round?: boolean }
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const CACHE = `${ROOT}pipeline/.cache/people/`;
@@ -37,9 +40,11 @@ const config = JSON.parse(await readFile(`${ROOT}config/people.json`, 'utf8')) a
   levels: { name: string; triangles: Record<Part, number>; error: number }[];
   clips: ClipSpec[];
   characters: CharacterSpec[];
-  props: { phone: { size: number[]; color: string; screen: string }; cart: { boxes: Box[]; umbrella: { at: number[]; radius: number; height: number; colors: string[] } } };
+  player: { textureSize: number; textureQuality: number; fps: number; own: Record<string, string>; borrowed: { model: string; clips: string[] }; models: { id: string; file: string; top?: string; bottom?: string }[] };
+  props: { phone: { size: number[]; color: string; screen: string }; cart: { boxes: Box[]; umbrella: { at: number[]; radius: number; height: number; colors: string[] } }; backpack: { size: number[]; pocket: number[]; drop: number; strap: { at: number; width: number } }; bag: { size: number[]; taper: number; handle: number } };
 };
-const SIZE = config.textureSize;
+const PLAYER = process.argv.includes('--player');
+const SIZE = PLAYER ? config.player.textureSize : config.textureSize;
 const PARTS: Part[] = ['body', 'head', 'hair'];
 /** Caja en la que se cuantizan las posiciones (m). */
 const BOX = { min: [-1.1, -0.1, -1.6], size: 3.2 };
@@ -326,10 +331,20 @@ function dress(spec: CharacterSpec, body: Float32Array, head: Float32Array, hair
   const cloth = { top: [] as number[], bottom: [] as number[] };
   const smooth = blurred(body, 4, 1);
   const legs = (k: number): boolean => zone[k] === LEG || zone[k] === FOOT || zone[k] === HIP;
-  const seen = Float32Array.from(texels, (k) => {
-    if (!zone[k] || far(smooth, k, skin) > (zone[k] === HAND ? 0.1 : 0.06) || lum(smooth, k) < 0.25 * skinLum || lum(smooth, k) > 2.4 * skinLum) return 0;
-    return !legs(k) || height[k] < (spec.legSkinBelow ?? 0) ? 1 : 0;
-  });
+  const like = (k: number, limit: number): boolean => {
+    if (!zone[k] || far(smooth, k, skin) > limit || lum(smooth, k) < 0.25 * skinLum || lum(smooth, k) > 2.4 * skinLum) return false;
+    return !legs(k) || height[k] < (spec.legSkinBelow ?? 0);
+  };
+  const seen = Float32Array.from(texels, (k) => (like(k, zone[k] === HAND ? 0.1 : 0.06) ? 1 : 0));
+  // Lo enrojecido o en sombra de un brazo o una pierna también es piel si toca la que ya se reconoció.
+  const open = texels.filter((k) => seen[k]);
+  for (let k = open.pop(); k !== undefined; k = open.pop()) {
+    for (const n of [k - 1, k + 1, k - SIZE, k + SIZE]) {
+      if (seen[n] !== 0 || (zone[n] !== ARM && zone[n] !== LEG) || !like(n, 0.115)) continue;
+      seen[n] = 1;
+      open.push(n);
+    }
+  }
   // Sin motas: cada texel es lo que son sus vecinos.
   const bareness = blurred(seen, 1, 3);
   for (const k of texels) {
@@ -474,6 +489,74 @@ type Pose = Map<string, { q?: THREE.Quaternion; p?: THREE.Vector3 }>;
 const sexOf = (skeleton: Skeleton): string => (/Female/.test(skeleton.name) ? 'female' : 'male');
 const isKid = (skeleton: Skeleton): boolean => /Child/.test(skeleton.name);
 
+/** Un clip sobre un esqueleto, sin lo que avanza: lo pone quien camina, a la misma velocidad (los pies no patinan). */
+function clipOf(skeleton: Skeleton, name: string, whole = true): { duration: number; stride: number; poseAt: (t: number) => Pose } {
+  const clip = animations.get(sexOf(skeleton))!.get(name);
+  if (!clip) throw new Error(`No existe el clip ${name}`);
+  const scale = skeleton.hip / clip.pelvis;
+  const track = clip.tracks.get('Bip01 Pelvis')!.translation!;
+  const [p0, p1] = [sample(track, 0), sample(track, clip.duration)];
+  const parent = skeleton.nodes.find((n) => n.listChildren().some((c) => c.getName() === 'Bip01 Pelvis'));
+  const up = parent ? skeleton.rest.get(parent.getName())! : new THREE.Matrix4();
+  const travel = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+  const walked = travel.clone().transformDirection(up).multiplyScalar(travel.length()).length();
+  const moves = whole && walked > 0.2;
+  return {
+    duration: clip.duration,
+    stride: moves ? Number(((walked * scale) / clip.duration).toFixed(4)) : 0,
+    poseAt: (t) => {
+      const pose: Pose = new Map();
+      for (const [bone, { rotation, translation }] of clip.tracks) {
+        const at: { q?: THREE.Quaternion; p?: THREE.Vector3 } = {};
+        if (rotation) at.q = new THREE.Quaternion(...(sample(rotation, t) as [number, number, number, number]));
+        if (translation && bone === 'Bip01 Pelvis') {
+          at.p = new THREE.Vector3(...(sample(translation, t) as [number, number, number]));
+          if (moves) at.p.addScaledVector(travel, -t / clip.duration);
+          at.p.multiplyScalar(scale);
+        }
+        pose.set(bone, at);
+      }
+      return pose;
+    },
+  };
+}
+
+/** Uno de los personajes jugables: el modelo con sus colores y todos sus clips, en public/. */
+async function savePlayer(player: (typeof config)['player']['models'][number], doc: Document, skeleton: Skeleton, maps: Dressed, garment: Uint8Array, sources: Partial<Record<Part, Primitive>>): Promise<void> {
+  const { own, borrowed, fps, textureQuality } = config.player;
+  // Su ropa, del color de la ficha: se guarda la luz de cada pliegue y se cambia el tinte.
+  for (const [which, id] of [['top', 1], ['bottom', 2]] as const) {
+    const color = player[which] && hex(player[which]);
+    if (!color || !maps.means[which]) continue;
+    for (let k = 0; k < SIZE * SIZE; k++) {
+      if (garment[k] !== id || maps.body[k * 4 + 3] < 0.99) continue;
+      const light = luminance(maps.body[k * 4], maps.body[k * 4 + 1], maps.body[k * 4 + 2]) / maps.means[which];
+      for (let c = 0; c < 3; c++) maps.body[k * 4 + c] = Math.min(1, color[c] * light);
+    }
+  }
+  for (const part of PARTS) {
+    const texture = sources[part]?.getMaterial()?.getBaseColorTexture();
+    const map = maps[part];
+    if (!texture || !map) continue;
+    const file = `${CACHE}player-${part}.png`;
+    await savePng(map, file);
+    const picture = part === 'hair' ? sharp(file) : sharp(file).removeAlpha();
+    texture.setImage(new Uint8Array(await picture.webp({ quality: textureQuality }).toBuffer())).setMimeType('image/webp');
+    await rm(file);
+  }
+  const clips = Object.entries(own).map(([name, clip]) => {
+    const { duration, stride, poseAt } = clipOf(skeleton, clip);
+    if (stride) console.log('  ', name, stride, 'm/s');
+    return { name, duration, pose: poseAt };
+  });
+  const other = await io.read(`${ROOT}public/${borrowed.model}`);
+  await animate(doc, [...clips, ...borrow(doc, other, borrowed.clips)], fps);
+  // Sin compresión propia: el cargador del personaje no trae ese decodificador.
+  for (const extension of doc.getRoot().listExtensionsUsed()) if (extension.extensionName === 'EXT_meshopt_compression') extension.dispose();
+  await io.write(`${ROOT}public/${player.file}`, doc);
+  console.log(player.file, ((await stat(`${ROOT}public/${player.file}`)).size / 1e6).toFixed(2), 'MB');
+}
+
 // ---- Lo que llevan en la mano o al lado ----
 interface Prop { position: number[]; normal: number[]; color: number[]; joint: number[]; id: number[]; index: number[] }
 
@@ -503,6 +586,100 @@ function box(prop: Prop, size: number[], frame: THREE.Matrix4, color: string, jo
   quad(prop, [at(-1, 1, 1), at(1, 1, 1), at(1, 1, -1), at(-1, 1, -1)], color, joint, id);
   quad(prop, [at(-1, -1, -1), at(1, -1, -1), at(1, -1, 1), at(-1, -1, 1)], color, joint, id);
 }
+
+/** Un disco grueso acostado sobre z (las ruedas). */
+function disc(prop: Prop, [width, height, depth]: number[], [x, y, z]: number[], color: string, joint: number, id: number): void {
+  const SIDES = 14;
+  const at = (k: number, side: number): THREE.Vector3 => {
+    const a = (k / SIDES) * Math.PI * 2;
+    return new THREE.Vector3(x + (Math.cos(a) * width) / 2, y + (Math.sin(a) * height) / 2, z + (side * depth) / 2);
+  };
+  const face = Math.sign(z) || 1;
+  const middle = new THREE.Vector3(x, y, z + (face * depth) / 2);
+  for (let k = 0; k < SIDES; k++) {
+    quad(prop, [at(k, -1), at(k + 1, -1), at(k + 1, 1), at(k, 1)], color, joint, id);
+    quad(prop, face > 0 ? [at(k, 1), at(k + 1, 1), middle] : [at(k + 1, -1), at(k, -1), middle], color, joint, id);
+  }
+}
+
+/** Un bulto de tela: una caja de esquinas muy redondeadas. */
+function pillow(prop: Prop, size: number[], frame: THREE.Matrix4, joint: number, id: number, color: string): void {
+  const [ROUND, TALL] = [12, 7];
+  const bend = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.45;
+  const at = (i: number, j: number): THREE.Vector3 => {
+    const [a, b] = [(i / ROUND) * Math.PI * 2, (j / TALL - 0.5) * Math.PI];
+    return new THREE.Vector3((bend(Math.cos(a)) * bend(Math.cos(b)) * size[0]) / 2, (bend(Math.sin(b)) * size[1]) / 2, (bend(Math.sin(a)) * bend(Math.cos(b)) * size[2]) / 2).applyMatrix4(frame);
+  };
+  for (let j = 0; j < TALL; j++) for (let i = 0; i < ROUND; i++) quad(prop, j === TALL - 1 ? [at(i, j), at(i, j + 1), at(i + 1, j)] : j ? [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)] : [at(i, j), at(i, j + 1), at(i + 1, j + 1)], color, joint, id);
+}
+
+/** Una mochila a la espalda de alguien, con sus tirantes sobre los hombros: sigue el contorno de su cuerpo. */
+function wearBackpack(prop: Prop, body: Piece, skeleton: Skeleton): void {
+  const { size, pocket, drop, strap } = config.props.backpack;
+  const joint = skeleton.joints.indexOf('Bip01 Spine2');
+  const at = (bone: string): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(skeleton.rest.get(bone)!);
+  const scale = skeleton.hip / 0.9;
+  const shoulder = (at('Bip01 L UpperArm').y + at('Bip01 L Clavicle').y) / 2;
+  // Contorno del torso a cada altura, delante o detrás.
+  const surface = (x: number, y: number, side: number): number => {
+    let best = -Infinity;
+    for (let i = 0; i < body.position.length; i += 3) {
+      if (Math.abs(body.position[i] - x) < 0.05 * scale && Math.abs(body.position[i + 1] - y) < 0.045 * scale) best = Math.max(best, body.position[i + 2] * side);
+    }
+    return best;
+  };
+  const [w, h, d] = size.map((v) => v * scale);
+  const middle = shoulder - drop * scale - h / 2;
+  const back = Math.max(surface(0, middle + h * 0.3, -1), surface(0, middle, -1));
+  const frame = (z: number, y: number): THREE.Matrix4 => new THREE.Matrix4().setPosition(0, y, z);
+  pillow(prop, [w, h, d], frame(-back - d * 0.46, middle), joint, PACK, SHADES[1]);
+  pillow(prop, [w * pocket[0], h * pocket[1], d * pocket[2]], frame(-back - d * 0.93, middle - h * 0.2), joint, PACK, SHADES[0]);
+  for (const side of [-1, 1]) {
+    const x = side * strap.at * scale;
+    const line: THREE.Vector3[] = [new THREE.Vector3(x, middle - h * 0.36, -back - 0.02)];
+    for (let k = 0; k <= 5; k++) {
+      const y = THREE.MathUtils.lerp(middle - h * 0.3, shoulder - 0.05 * scale, k / 5);
+      line.push(new THREE.Vector3(x * (1.22 - 0.22 * (k / 5)), y, surface(x, y, 1) + 0.012));
+    }
+    let top = -Infinity;
+    for (let i = 0; i < body.position.length; i += 3) if (Math.abs(body.position[i] - x) < 0.03 * scale && Math.abs(body.position[i + 2] + 0.02) < 0.06) top = Math.max(top, body.position[i + 1]);
+    line.push(new THREE.Vector3(x, top + 0.012, 0.03 * scale), new THREE.Vector3(x, top + 0.008, -0.05 * scale), new THREE.Vector3(x, middle + h * 0.4, -back - 0.03));
+    const half = (strap.width * scale) / 2;
+    const edge = (p: THREE.Vector3, k: number): THREE.Vector3 => new THREE.Vector3(p.x + k * half, p.y, p.z);
+    for (let k = 1; k < line.length - 1; k++) quad(prop, [edge(line[k], -1), edge(line[k], 1), edge(line[k + 1], 1), edge(line[k + 1], -1)], SHADES[0], joint, PACK);
+  }
+}
+
+/** Una funda de compras colgada de la mano: vertical con el brazo como lo lleva al caminar. */
+function holdBag(prop: Prop, skeleton: Skeleton): void {
+  const { size: [w, h, d], taper, handle } = config.props.bag;
+  const roots = skeleton.nodes.filter((n) => !skeleton.nodes.some((o) => o.listChildren().includes(n)));
+  const { duration, poseAt } = clipOf(skeleton, 'walk');
+  // A media zancada el brazo cuelga: se busca el cuadro con la mano más baja.
+  let world = worlds(roots, poseAt(0));
+  const hand = 'Bip01 R Hand';
+  const reach = (m: Map<string, THREE.Matrix4>): number => m.get(hand)!.elements[13];
+  for (let k = 1; k < 24; k++) {
+    const next = worlds(roots, poseAt((k / 24) * duration));
+    if (reach(next) < reach(world)) world = next;
+  }
+  const grip = new THREE.Vector3().setFromMatrixPosition(world.get('Bip01 R Finger2')!).add(new THREE.Vector3().setFromMatrixPosition(world.get('Bip01 R Finger21')!)).multiplyScalar(0.5);
+  const joint = skeleton.joints.indexOf(hand);
+  const to = world.get(hand)!.clone().invert().premultiply(skeleton.rest.get(hand)!);
+  // El ancho va a lo largo de la marcha, junto a la pierna.
+  const at = (z: number, y: number, x: number): THREE.Vector3 => new THREE.Vector3(grip.x - 0.015 + x, grip.y + y, grip.z + z).applyMatrix4(to);
+  const [top, low] = [-handle, -handle - h];
+  const ring = (y: number, k: number): THREE.Vector3[] => [at((-w / 2) * k, y, (-d / 2) * k), at((w / 2) * k, y, (-d / 2) * k), at((w / 2) * k, y, (d / 2) * k), at((-w / 2) * k, y, (d / 2) * k)];
+  const levels = [ring(top, taper), ring(top - h * 0.45, 1), ring(low + h * 0.12, 1.06), ring(low, 0.8)];
+  for (let l = 0; l < 3; l++) for (let k = 0; k < 4; k++) quad(prop, [levels[l][k], levels[l][(k + 1) % 4], levels[l + 1][(k + 1) % 4], levels[l + 1][k]], SHADES[k % 2 ? 1 : 2], joint, BAG);
+  quad(prop, [...levels[3]].reverse(), SHADES[1], joint, BAG);
+  for (const x of [-d / 4, d / 4]) {
+    for (const side of [-1, 1]) quad(prop, [at(side * w * 0.3 * taper, top, x), at(side * w * 0.42 * taper, top, x), at(side * 0.03, 0.01, x * 0.2), at(side * 0.01, 0.01, x * 0.2)], SHADES[2], joint, BAG);
+  }
+}
+/** Lo que se tiñe de un color por persona (en world/people.ts, PROPS): aquí, solo cuánta luz da cada parte. */
+const [PACK, BAG] = [4, 5];
+const SHADES = ['#bdbdbd', '#d6d6d6', '#f2f2f2'];
 
 const props = new Map<Skeleton, Prop>();
 /** El teléfono en la mano de cada clip y el carrito del vendedor, en la pose de reposo de ese esqueleto. */
@@ -540,9 +717,11 @@ function propsOf(skeleton: Skeleton): Prop {
     box(prop, phone.size, frame, phone.color, skeleton.joints.indexOf(hand), k + 1, phone.screen);
     console.log('  teléfono', name, side, at.toArray().map((v) => v.toFixed(2)).join(' '));
   });
+  holdBag(prop, skeleton);
   const still = skeleton.joints.length;
-  for (const { at, size, color, turn } of cart.boxes) {
-    box(prop, size, new THREE.Matrix4().makeRotationZ(((turn ?? 0) * Math.PI) / 180).setPosition(new THREE.Vector3(...at)), color, still, 3);
+  for (const { at, size, color, round } of cart.boxes) {
+    if (round) disc(prop, size, at, color, still, 3);
+    else box(prop, size, new THREE.Matrix4().setPosition(new THREE.Vector3(...at)), color, still, 3);
   }
   const { at, radius, height, colors } = cart.umbrella;
   const rib = (k: number, r: number, y: number): THREE.Vector3 => new THREE.Vector3(at[0] + Math.sin((k * Math.PI) / 4) * r, at[1] + y, at[2] + Math.cos((k * Math.PI) / 4) * r);
@@ -561,6 +740,8 @@ const pngs: string[] = [];
 const people: object[] = [];
 
 for (const spec of config.characters) {
+  const player = config.player.models.find((m) => m.id === spec.id);
+  if (PLAYER && !player) continue;
   const doc = await io.read(`${CACHE}mid/${spec.id}.mid.glb`);
   const id = skeletonOf(doc, spec.id);
   const skeleton = skeletons[id];
@@ -572,10 +753,14 @@ for (const spec of config.characters) {
   const [body] = pieces;
   markGarments(body, skeleton);
 
-  const { zone } = paintZones(body, skeleton);
+  const { zone, garment } = paintZones(body, skeleton);
   const maps = dress(spec, await image(sources.body, false), await image(sources.head, false), sources.hair ? await image(sources.hair, true) : null, body, skeleton);
   bleed(maps.body, (k) => zone[k] !== 0);
   if (maps.hair) bleed(maps.hair, (k) => maps.hair![k * 4 + 3] > 0.5);
+  if (PLAYER) {
+    await savePlayer(player!, doc, skeleton, maps, garment, sources);
+    continue;
+  }
   const layer = pngs.length;
   for (const part of PARTS) {
     const map = maps[part];
@@ -603,7 +788,9 @@ for (const spec of config.characters) {
     vertices.push(data);
     vertexCount += count;
   });
-  const extra = propsOf(skeleton);
+  const shared = propsOf(skeleton);
+  const extra: Prop = { position: [...shared.position], normal: [...shared.normal], color: [...shared.color], joint: [...shared.joint], id: [...shared.id], index: [...shared.index] };
+  wearBackpack(extra, body, skeleton);
   const extraStart = vertexCount;
   if (extra.id.length) {
     const data = new Uint32Array(extra.id.length * 8);
@@ -632,41 +819,18 @@ for (const spec of config.characters) {
   console.log(spec.id, 'esqueleto', id, 'vértices', vertexCount - base, 'triángulos', levels.map((l) => l.count / 3).join(' '), 'tela', maps.means.top.toFixed(3), maps.means.bottom.toFixed(3), 'alto', top.toFixed(2));
 }
 
+if (PLAYER) process.exit(0);
+
 const frames: { skeleton: number; matrices: THREE.Matrix4[] }[] = [];
 const joints = Math.max(...skeletons.map((s) => s.joints.length));
 const rigs = skeletons.map((skeleton, s) => {
   const kid = isKid(skeleton);
-  const set = animations.get(sexOf(skeleton))!;
   const roots = skeleton.nodes.filter((n) => !skeleton.nodes.some((o) => o.listChildren().includes(n)));
   const inverse = skeleton.joints.map((name) => skeleton.rest.get(name)!.clone().invert());
   const clips = config.clips.filter((c) => !kid || c.kids).map((spec) => {
-    const clip = set.get(spec.name);
-    if (!clip) throw new Error(`No existe el clip ${spec.name}`);
-    const scale = skeleton.hip / clip.pelvis;
+    const { duration: whole, stride, poseAt } = clipOf(skeleton, spec.name, spec.seconds === undefined);
     const from = spec.from ?? 0;
-    const duration = spec.seconds ?? clip.duration;
-    const track = clip.tracks.get('Bip01 Pelvis')!.translation!;
-    // Lo que avanza el clip se quita: lo pone quien camina, a la misma velocidad (los pies no patinan).
-    const [p0, p1] = [sample(track, 0), sample(track, clip.duration)];
-    const parent = skeleton.nodes.find((n) => n.listChildren().some((c) => c.getName() === 'Bip01 Pelvis'));
-    const up = parent ? skeleton.rest.get(parent.getName())! : new THREE.Matrix4();
-    const travel = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
-    const walked = travel.clone().transformDirection(up).multiplyScalar(travel.length());
-    const moves = spec.seconds === undefined && walked.length() > 0.2;
-    const poseAt = (t: number): Pose => {
-      const pose: Pose = new Map();
-      for (const [name, { rotation, translation }] of clip.tracks) {
-        const at: { q?: THREE.Quaternion; p?: THREE.Vector3 } = {};
-        if (rotation) at.q = new THREE.Quaternion(...(sample(rotation, t) as [number, number, number, number]));
-        if (translation && name === 'Bip01 Pelvis') {
-          at.p = new THREE.Vector3(...(sample(translation, t) as [number, number, number]));
-          if (moves) at.p.addScaledVector(travel, -t / clip.duration);
-          at.p.multiplyScalar(scale);
-        }
-        pose.set(name, at);
-      }
-      return pose;
-    };
+    const duration = spec.seconds ?? whole;
     const count = Math.round(duration * spec.fps);
     const start = frames.length;
     for (let f = 0; f < count; f++) {
@@ -685,7 +849,7 @@ const rigs = skeletons.map((skeleton, s) => {
       const world = worlds(roots, pose);
       frames.push({ skeleton: s, matrices: skeleton.joints.map((name, j) => world.get(name)!.clone().multiply(inverse[j])) });
     }
-    return { name: spec.name, start, frames: count, duration, stride: moves ? Number(((walked.length() * scale) / clip.duration).toFixed(4)) : 0 };
+    return { name: spec.name, start, frames: count, duration, stride };
   });
   console.log('esqueleto', s, skeleton.name, skeleton.joints.length, 'huesos', clips.map((c) => `${c.name} ${c.frames}${c.stride ? ` ${c.stride} m/s` : ''}`).join(', '));
   return { name: skeleton.name, clips };

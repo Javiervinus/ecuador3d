@@ -2,9 +2,11 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { fogLight } from './fog';
 import { nightLight } from './nightLight';
-import { decodeLight, directShare, encodeLight, luminance, mirrorShare, screenColor } from './output';
+import { decodeLight, directShare, encodeLight, luminance, mirrorShare, packShare, screenColor, unpackShare } from './output';
+import { worldScale } from './screen';
 import { drawInBackground } from './shortcuts';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
+import { enlargeEdges, sharpen } from './upscale';
 
 const {
   Fn, If, Loop, abs, acos, clamp, cos, cross, dot, exp2, float, floor, fract, int, ivec2, length, max, min, mix, mrt, normalize,
@@ -69,11 +71,21 @@ export class Post {
   private readonly linear = buffer('post-depth', { ...NEAREST, format: THREE.RedFormat, type: THREE.FloatType });
   private readonly occlusion = buffer('post-occlusion', { ...NEAREST, type: THREE.HalfFloatType });
   private readonly softened = buffer('post-softened', { ...NEAREST, type: THREE.HalfFloatType });
+  /** El cuadro terminado, cuando el mundo se dibuja con menos píxeles que la pantalla. */
+  private readonly image = buffer('post-image', LINEAR);
+  /** Agrandado, antes de afilarlo. */
+  private readonly large = buffer('post-large', { ...LINEAR, type: THREE.HalfFloatType });
+  /** Con qué se agranda (`upscale.mode`; se cambia solo para comparar). */
+  mode: string;
   private readonly glow: THREE.RenderTarget[];
-  private readonly passes: { depth: THREE.QuadMesh; occlusion: Record<string, THREE.QuadMesh>; soften: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[]; final: THREE.QuadMesh };
+  private readonly passes: { depth: THREE.QuadMesh; occlusion: Record<string, THREE.QuadMesh>; soften: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[]; final: THREE.QuadMesh; plain: THREE.QuadMesh; edges: THREE.QuadMesh; sharpen: THREE.QuadMesh };
   private level: Level;
   /** Los pases de todos los niveles ya se compilaron: cambiar de nivel no traba la imagen. */
   private warm = false;
+  private ready = false;
+  /** Cuánto se ven la oclusión y el resplandor (0…1). */
+  private presence = 1;
+  private glowing = 1;
   private readonly size = new THREE.Vector2();
 
   private readonly uClip = shared(new THREE.Vector2(0.1, 1000));
@@ -89,6 +101,8 @@ export class Post {
   /** Con WebGL2 las imágenes van de abajo hacia arriba: el píxel que se dibuja y hacia dónde crece `y`. */
   private readonly pixel: Node;
   private readonly up: number;
+  /** Una sola imagen del mundo, con la parte de luz directa en la transparencia (WebGL2); sin reflejos en los charcos. */
+  private readonly packed: boolean;
   /** Para revisar (solo en desarrollo): 1 oclusión, 2 parte de luz directa, 3 sombra de contacto. */
   readonly show = shared(0);
   /** 1 mientras se dibuja la cabina: ahí no hay oclusión que valga (la de la imagen es la del mundo). */
@@ -100,26 +114,36 @@ export class Post {
     grading: GameConfig['render']['grading'],
   ) {
     this.level = cfg.levels.high;
+    this.mode = cfg.upscale.mode;
     const { isWebGLBackend } = renderer.backend as { isWebGLBackend?: boolean };
     this.up = isWebGLBackend ? 1 : -1;
     this.pixel = isWebGLBackend ? vec2(screenCoordinate.x, screenSize.y.sub(screenCoordinate.y)) : screenCoordinate.xy;
-    this.world = new THREE.RenderTarget(1, 1, { count: 2, samples: cfg.samples, type: THREE.HalfFloatType, generateMipmaps: false, ...NEAREST });
+    this.packed = !!isWebGLBackend;
+    this.world = new THREE.RenderTarget(1, 1, { count: this.packed ? 1 : 2, samples: cfg.samples, type: THREE.HalfFloatType, generateMipmaps: false, ...NEAREST });
     const [color, share] = this.world.textures;
     color.name = 'output';
-    share.name = 'share';
-    share.type = THREE.UnsignedByteType;
+    if (share) {
+      share.name = 'share';
+      share.type = THREE.UnsignedByteType;
+    }
     this.world.depthTexture = new THREE.DepthTexture(1, 1);
     this.world.depthTexture.name = 'world-depth';
     this.glow = Array.from({ length: cfg.bloom.levels }, (_, k) => buffer(`post-glow-${k}`, { ...LINEAR, type: THREE.HalfFloatType }));
 
-    const outputs = mrt({
-      output: vec4(encodeLight(tsl.output.rgb), tsl.output.a),
-      share: vec4(mix(vec3(directShare(cfg.ambientEmissive), mirrorShare(cfg.puddles)), vec3(1, 0, 1), this.uCockpit), tsl.output.a),
-    });
-    outputs.setBlendMode('share', new THREE.BlendMode(THREE.MaterialBlending));
-    outputs.setClearColor('share', 0xffffff, 1);
+    const light = encodeLight(tsl.output.rgb);
+    const direct = directShare(cfg.ambientEmissive);
+    const outputs = this.packed
+      ? mrt({ output: vec4(light, packShare(direct, this.uCockpit)) })
+      : mrt({
+          output: vec4(light, tsl.output.a),
+          share: vec4(mix(vec3(direct, mirrorShare(cfg.puddles)), vec3(1, 0, 1), this.uCockpit), tsl.output.a),
+        });
+    if (share) {
+      outputs.setBlendMode('share', new THREE.BlendMode(THREE.MaterialBlending));
+      outputs.setClearColor('share', 0xffffff, 1);
+    }
     // Los materiales se compilan de a poco entre cuadros y preguntan entonces a dónde dibujan: la imagen
-    // del mundo queda puesta siempre, y sus dos salidas valen solo para ella.
+    // del mundo queda puesta siempre, y sus salidas valen solo para ella.
     Object.defineProperty(renderer, '_mrt', { get: () => (renderer.getRenderTarget() === this.world ? outputs : null), set: () => {} });
     renderer.setRenderTarget(this.world);
 
@@ -134,6 +158,9 @@ export class Post {
       down: this.glow.map((_, k) => pass(`post-glow-down-${k}`, this.shrink(k))),
       up: this.glow.slice(1).map((_, k) => pass(`post-glow-up-${k}`, this.spread(k + 1), true)),
       final: pass('post-final', this.compose(screenColor(grading))),
+      plain: pass('post-plain', sharedTexture(this.image.texture).sample(this.pixel.div(screenSize))),
+      edges: pass('post-edges', enlargeEdges(this.image.texture, this.pixel, screenSize)),
+      sharpen: pass('post-sharpen', sharpen(this.large.texture, this.pixel, cfg.upscale.sharpness)),
     };
   }
 
@@ -151,32 +178,47 @@ export class Post {
     this.fit(camera);
     renderer.setRenderTarget(this.world);
     drawInBackground(drawWorld);
-    const shaded = level.samples > 0;
-    this.uAmbient.value = shaded ? cfg.occlusion.strength : 0;
+    // Al cambiar de nivel los efectos aparecen o se van de a poco.
+    this.presence = level.samples > 0 ? Math.min(1, this.presence + cfg.fadePerFrame) : Math.max(0, this.presence - cfg.fadePerFrame);
+    const shaded = this.presence > 0;
+    this.uAmbient.value = this.presence * cfg.occlusion.strength;
     this.uNight.value = cfg.occlusion.night * nightLight.uLightsOn.value;
     const sunny = nightLight.uLightsOn.value < 1 && fogLight.sunColor.value.g > 0;
-    this.uContact.value = shaded && sunny ? cfg.contact.strength * (1 - nightLight.uLightsOn.value) : 0;
+    this.uContact.value = shaded && sunny ? this.presence * cfg.contact.strength * (1 - nightLight.uLightsOn.value) : 0;
     if (shaded) {
       this.uSun.value.copy(fogLight.sunDirection.value).transformDirection(camera.matrixWorldInverse);
       this.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
       this.draw(passes.depth, this.linear);
       if (!this.warm) for (const other of Object.values(passes.occlusion)) this.draw(other, this.occlusion);
       this.warm = true;
-      this.draw(passes.occlusion[passOf(level)], this.occlusion);
+      this.draw(passes.occlusion[passOf(level.samples > 0 ? level : cfg.levels.medium)], this.occlusion);
       this.draw(passes.soften, this.softened);
     }
     renderer.setRenderTarget(this.world);
     this.uCockpit.value = 1;
     drawInBackground(drawCockpit);
     this.uCockpit.value = 0;
-    const glow = level.bloom ? THREE.MathUtils.lerp(cfg.bloom.day, cfg.bloom.night, nightLight.uLightsOn.value) : 0;
+    this.glowing = level.bloom ? Math.min(1, this.glowing + cfg.fadePerFrame) : Math.max(0, this.glowing - cfg.fadePerFrame);
+    const glow = this.glowing * THREE.MathUtils.lerp(cfg.bloom.day, cfg.bloom.night, nightLight.uLightsOn.value);
     this.uGlow.value = glow;
     if (glow > 0) {
       passes.down.forEach((quad, k) => this.draw(quad, this.glow[k]));
       for (let k = passes.up.length - 1; k >= 0; k--) this.draw(passes.up[k], this.glow[k], false);
     }
-    this.draw(passes.final, null);
+    this.present();
     renderer.setRenderTarget(this.world);
+  }
+
+  /** El cuadro a la pantalla, agrandado si el mundo se dibujó con menos píxeles. */
+  private present(): void {
+    const { passes } = this;
+    if (worldScale.value >= 1 && this.ready) return this.draw(passes.final, null);
+    // El primer cuadro pasa por aquí siempre: así quedan compilados y achicar el mundo no traba la imagen.
+    this.ready = true;
+    this.draw(passes.final, this.image);
+    if (this.mode === 'plain') return this.draw(passes.plain, null);
+    this.draw(passes.edges, this.large);
+    this.draw(passes.sharpen, null);
   }
 
   private draw(quad: THREE.QuadMesh, target: THREE.RenderTarget | null, clear = true): void {
@@ -188,10 +230,13 @@ export class Post {
   }
 
   private fit(camera: THREE.PerspectiveCamera): void {
-    const { width, height } = this.renderer.getDrawingBufferSize(this.size);
+    const { width, height } = this.renderer.getDrawingBufferSize(this.size).multiplyScalar(worldScale.value).round();
     if (this.world.width !== width || this.world.height !== height) {
       this.world.setSize(width, height);
       this.linear.setSize(width, height);
+      this.image.setSize(width, height);
+      const full = this.renderer.getDrawingBufferSize(this.size);
+      this.large.setSize(full.x, full.y);
       const half = (n: number, k: number): number => Math.max(1, Math.ceil(n / 2 ** k));
       this.occlusion.setSize(half(width, 1), half(height, 1));
       this.softened.setSize(half(width, 1), half(height, 1));
@@ -433,9 +478,14 @@ export class Post {
   }
 
   private compose(toScreen: (color: Node) => Node): Node {
-    const [colorTexture, shareTexture] = this.world.textures;
-    const color = sharedTexture(colorTexture);
-    const share = sharedTexture(shareTexture);
+    const color = sharedTexture(this.world.textures[0]);
+    const share = this.packed ? null : sharedTexture(this.world.textures[1]);
+    /** Parte de luz directa, espejo, reflejo del cielo (1 = cabina). */
+    const partsAt = (texel: Node): Node => {
+      if (share) return share.load(texel).xyz;
+      const { direct, untouched } = unpackShare(color.load(texel).a.toVar());
+      return vec3(direct, 0, untouched.mul(0.1).add(0.9));
+    };
     const depths = sharedTexture(this.linear.texture);
     const glow = sharedTexture(this.glow[0].texture);
     const { bounce } = this.cfg.occlusion;
@@ -443,7 +493,7 @@ export class Post {
       const texel = ivec2(this.pixel).toVar();
       const light = decodeLight(color.load(texel).rgb).toVar();
       If(this.uAmbient.greaterThan(0), () => {
-        const parts = share.load(texel).xyz.toVar();
+        const parts = partsAt(texel).toVar();
         const direct = parts.x;
         // La cabina se dibuja encima: la oclusión de ese píxel es la de la calle que tapa.
         const street = parts.z.smoothstep(0.9, 1).oneMinus().toVar();
@@ -461,7 +511,7 @@ export class Post {
         const kept = mix(1, direct.mul(this.uNight.oneMinus()), street);
         light.mulAssign(mix(lit, vec3(1), kept).mul(contact));
         const wet = parts.yz.toVar();
-        If(wet.x.greaterThan(0.02), () => this.mirror(texel, color, depths, light, wet));
+        if (share) If(wet.x.greaterThan(0.02), () => this.mirror(texel, color, depths, light, wet));
       });
       If(this.uGlow.greaterThan(0), () => {
         light.addAssign(glow.sample(this.pixel.div(vec2(color.size(int(0))))).rgb.mul(this.uGlow));
@@ -471,7 +521,7 @@ export class Post {
       const image = vec4(toScreen(light).add(grain), 1);
       if (!import.meta.env.DEV) return image;
       const o = this.occlusionAt(this.pixel, depths.load(texel).x);
-      const parts = select(this.show.equal(1), o.x, select(this.show.equal(2), share.load(texel).x, o.y));
+      const parts = select(this.show.equal(1), o.x, select(this.show.equal(2), partsAt(texel).x, o.y));
       return select(this.show.greaterThan(0), vec4(vec3(parts), 1), image);
     })();
   }

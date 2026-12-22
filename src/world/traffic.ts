@@ -60,7 +60,7 @@ export interface TrafficObstacle {
  * carriles en cada sentido, la velocidad, la clase y banderas. Además arma, por nodo, los tramos
  * por los que se puede salir (tramo·2 + 1 si es a contramano del dibujo).
  */
-class TrafficNetwork extends EdgeGraph {
+export class TrafficNetwork extends EdgeGraph {
   readonly forward: Uint8Array;
   readonly backward: Uint8Array;
   readonly speed: Uint8Array;
@@ -232,7 +232,7 @@ interface LanePoint {
  */
 export class Traffic {
   readonly group = new THREE.Group();
-  private readonly net: TrafficNetwork;
+  readonly net: TrafficNetwork;
   private readonly kinds: VehicleKind[];
   private readonly types: VehicleType[];
   private readonly fleet: Fleet;
