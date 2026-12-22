@@ -1145,7 +1145,7 @@
         "setback": 0.12,
         "fascia": 0.32,
         "plinth": 1.15,
-        "floorLift": 0.04
+        "floorLift": 0.1
       },
       "ground": {
         "shop": 3.8,
@@ -5275,6 +5275,12 @@
       "green": 12,
       "memory": 1,
       "lights": { "classes": ["trunk", "primary", "secondary", "tertiary"], "green": 16, "allRed": 2.5, "notice": 60, "block": 90 }
+    },
+    "signals": {
+      "max": 60, "radius": 230, "shortest": 14, "stand": 3.2, "reach": 4.6, "amber": 3, "settle": [0.1, 2.5, 7],
+      "post": { "height": 5.3, "radius": 0.075, "eye": 2.9, "rise": 0.07, "color": "#6d7470" },
+      "head": { "size": [0.32, 0.95, 0.2], "lens": 0.105, "color": "#d9a01e", "plate": "#17191a" },
+      "lights": ["#ff1e12", "#ffb400", "#1fe07a"], "off": 0.09, "glow": 2.6
     },
     "obstacles": {
       "lookAhead": 40,
