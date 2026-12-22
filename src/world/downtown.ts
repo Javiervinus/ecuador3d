@@ -116,6 +116,8 @@ export interface DowntownStyle {
   ao: { soffit: number; floor: number; shop: number; reveal: number; balcony: number; roof: number; band: number };
   colors: {
     wall: string;
+    /** Muros ciegos y cuarto de máquinas, si no son del color de la fachada (un edificio de vidrio). */
+    blind?: string;
     trim: string;
     frame: string;
     glass: string;
@@ -316,7 +318,7 @@ function cross(p: THREE.Vector3, d: THREE.Vector3, q: THREE.Vector3, e: THREE.Ve
  * portal se camina). Con `base` arma una torre sobre un podio (sin planta baja propia).
  */
 export class DowntownBuilder {
-  private readonly col: Record<keyof DowntownStyle['colors'], THREE.Color>;
+  private readonly col: Record<Exclude<keyof DowntownStyle['colors'], 'blind'>, THREE.Color> & { blind?: THREE.Color };
   private readonly edges: Edge[];
   private readonly inner: THREE.Vector3[];
   private readonly seed: number;
@@ -331,7 +333,7 @@ export class DowntownBuilder {
     private readonly kit: DowntownKit,
     private readonly fixedBase?: number,
   ) {
-    this.col = colorsOf(s.colors);
+    this.col = colorsOf(s.colors as Record<keyof DowntownStyle['colors'], string>);
     this.seed = seedOf(b.id);
     this.edges = this.makeEdges();
     this.inner = this.shrink((e) => (e.front ? this.s.portal.depth : 0));
@@ -1208,9 +1210,9 @@ export class DowntownBuilder {
       if (this.s.ground > 0) {
         const ua = new THREE.Vector3().subVectors(this.inner[e.i], e.a).dot(e.x);
         const ub = new THREE.Vector3().subVectors(this.inner[(e.i + 1) % E.length], e.a).dot(e.x);
-        this.face(this.kit.stone, m, Math.max(0, ua), foot, Math.min(e.len, ub), upper, 0, c.wall, wall);
+        this.face(this.kit.stone, m, Math.max(0, ua), foot, Math.min(e.len, ub), upper, 0, c.blind ?? c.wall, wall);
       }
-      this.face(this.kit.stone, m, 0, upper, e.len, this.top + this.s.crown.parapet[0], 0, c.wall, wall);
+      this.face(this.kit.stone, m, 0, upper, e.len, this.top + this.s.crown.parapet[0], 0, c.blind ?? c.wall, wall);
     }
   }
 
@@ -1238,7 +1240,7 @@ export class DowntownBuilder {
         // Las fachadas con balaustrada ya tienen su antepecho calado (en `chainParts`).
         if (e.front && s.crown.balustrade) continue;
         const m = this.frame(e);
-        this.face(this.kit.stone, m, t, top, e.len - t, top + P, -t, c.wall, roof, true);
+        this.face(this.kit.stone, m, t, top, e.len - t, top + P, -t, c.blind ?? c.wall, roof, true);
         this.kit.stone.quad(this.p(m, 0, top + P, 0), this.p(m, e.len, top + P, 0), this.p(m, e.len - t, top + P, -t), this.p(m, t, top + P, -t), c.trim);
         // En las fachadas, el muro sube hasta el tope del antepecho (los ciegos ya llegan).
         if (e.front) this.face(this.kit.stone, m, 0, top, e.len, top + P, 0, c.wall, { pattern: PATTERN.stucco });
@@ -1250,7 +1252,7 @@ export class DowntownBuilder {
       const cz = pts.reduce((acc, q) => acc + q.z, 0) / pts.length + (rand(this.seed, 37) - 0.5) * jitter;
       const e = E.find((q) => q.front) ?? E[0];
       const mm = new THREE.Matrix4().makeBasis(e.x, UP, e.n).setPosition(cx, 0, cz);
-      this.box(this.kit.stone, mm, mw, mh, md, 0, top + mh / 2, 0, c.wall, { pattern: PATTERN.stucco });
+      this.box(this.kit.stone, mm, mw, mh, md, 0, top + mh / 2, 0, c.blind ?? c.wall, { pattern: PATTERN.stucco });
     }
   }
 

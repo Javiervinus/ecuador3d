@@ -284,6 +284,7 @@
    }
   },
   "cortina": {
+   "colors": { "blind": "#b3aea4" },
    "facade": {
     "kind": "curtain",
     "module": [
