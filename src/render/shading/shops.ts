@@ -172,5 +172,8 @@ export function shopInterior({ kit, tubes, sideFace, floorFace, ceilingFace, gye
     return res.mul(ground.w);
   });
 
-  return { gyeShopInside, shopHead };
+  /** Color `n` de una lista que empieza en el texel `first`. */
+  const kitColor = (first: number, n: Node): Node => texel(int(n).add(first)).rgb;
+
+  return { gyeShopInside, shopHead, kitColor };
 }
