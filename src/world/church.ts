@@ -231,7 +231,7 @@ export interface ChurchKit {
 }
 
 /** Una cara de muro: origen, a lo largo (de izquierda a derecha vista desde afuera) y hacia afuera. */
-class Face {
+export class Face {
   private readonly basis: THREE.Matrix4;
 
   constructor(
@@ -255,7 +255,7 @@ class Face {
 }
 
 /** Las cuatro caras de un rectángulo en planta (−x, +z, +x, −z), con su pie a la altura `y`. */
-function facesOf(x0: number, x1: number, z0: number, z1: number, y: number): Face[] {
+export function facesOf(x0: number, x1: number, z0: number, z1: number, y: number): Face[] {
   return [
     new Face(new THREE.Vector3(x0, y, z0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), z1 - z0),
     new Face(new THREE.Vector3(x0, y, z1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), x1 - x0),
@@ -268,7 +268,7 @@ function facesOf(x0: number, x1: number, z0: number, z1: number, y: number): Fac
  * Recorrido cerrado alrededor de un rectángulo a la altura y. `sweep` saca la moldura hacia
  * arriba × tramo: cada lado se recorre de derecha a izquierda visto desde afuera.
  */
-function loop(x0: number, x1: number, z0: number, z1: number, y: number): THREE.Vector3[] {
+export function loop(x0: number, x1: number, z0: number, z1: number, y: number): THREE.Vector3[] {
   return [new THREE.Vector3(x0, y, z0), new THREE.Vector3(x1, y, z0), new THREE.Vector3(x1, y, z1), new THREE.Vector3(x0, y, z1)];
 }
 

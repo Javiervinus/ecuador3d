@@ -453,6 +453,11 @@ los puentes salen de `config/grounds/zones/`. Lo fino son barras repetidas que n
 de lejos se apagan en vez de titilar. Se camina por encima y por debajo de los puentes, las barandas cierran el
 paso y los faroles entran al alumbrado público.
 
+La **Catedral Metropolitana** es del tipo `cathedral` (`world/cathedral.ts`): pórtico, torres, rosetón, nave y
+cimborrio con sus medidas y colores en `config/sites/catedral-metropolitana.json`, armados con las piezas góticas de
+`world/gothic.ts`. Frente a sus puertas no se estaciona (`config/game.json` → `parking.none`) ni cruzan cables
+(`overheadWires.bare`).
+
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`
 (`malecon-*.json`, `palacio-cristal.json`, `torre-morisca.json`) con sus materiales y, por edificio, una lista de

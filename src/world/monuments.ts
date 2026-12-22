@@ -23,6 +23,7 @@ import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { HOUSE } from './house';
 import { MALL } from './mall';
 import { type Palace, PalaceBuilder } from './palace';
+import { CATHEDRAL } from './cathedral';
 import { PAVILION } from './pavilion';
 import { type LocalRoof, type Place, type PlaceKit, type PlaceSite, type PlaceType, siteFile } from './placeKit';
 import { type Church, ChurchBuilder } from './church';
@@ -109,7 +110,7 @@ interface Lighthouse extends MonumentBase {
 type MonumentConfig = FerrisWheel | Hemicycle | Lighthouse | Palace | Street | Church | VictoryColumn | Park | Place;
 
 /** Los tipos de lugar con su archivo en config/sites/ (world/placeKit.ts). */
-const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER };
+const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL };
 
 /** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
 function placeType(m: MonumentConfig): PlaceType<unknown> | undefined {

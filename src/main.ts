@@ -352,7 +352,7 @@ async function main(): Promise<void> {
           curb: curbSide,
           streets: () => traffic?.net ?? null,
           ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
-          bare: (x, z) => grounds.taken(x, z),
+          bare: (x, z) => grounds.taken(x, z) || game.overheadWires.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
         })
       : null;
   if (wires) scene.add(wires.group);
