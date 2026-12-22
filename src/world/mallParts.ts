@@ -689,7 +689,7 @@ export class Bins {
     return this.get(l.material, near);
   }
 
-  flush(group: THREE.Group, name: string, material: (key: string) => { m: THREE.Material; shadow: boolean }, site: PlaceSite, near: number): void {
+  *flush(group: THREE.Group, name: string, material: (key: string) => { m: THREE.Material; shadow: boolean }, site: PlaceSite, near: number): Generator<void> {
     for (const [key, b] of this.map) {
       if (b.batch.empty) continue;
       const { m, shadow } = material(b.material);
@@ -699,6 +699,7 @@ export class Bins {
       mesh.receiveShadow = true;
       group.add(mesh);
       if (b.near) site.near(mesh, near);
+      yield;
     }
   }
 }

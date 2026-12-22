@@ -252,6 +252,7 @@ async function main(): Promise<void> {
   });
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
   for (const monument of monuments.group.children) batchStill(monument);
+  monuments.upload = (root) => uploads.tree(root);
   const nearFirst = new NearFirst([...groundScene.unseen, ...monuments.unseen], game.streaming.uploadBudgetMs);
   dropSpares();
   const buildings = new Buildings(

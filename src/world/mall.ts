@@ -533,6 +533,7 @@ function* build(f: MallFile, kit: PlaceKit): Generator<void> {
     const mz = c.line.reduce((a, q) => a + q[1], 0) / c.line.length;
     const ref = c.on ? on(c.on).ground : kit.terrain(mx, mz);
     buildCanopy(c, ref, c.on ? on(c.on).piece : nearest(mx, mz), ctx);
+    yield;
   }
   for (const s of f.signs) {
     const glow = s.glow ?? f.lights.sign;
@@ -548,15 +549,18 @@ function* build(f: MallFile, kit: PlaceKit): Generator<void> {
       const ground = kit.terrain(x, z);
       buildSign(s, new THREE.Vector2(x, z), new THREE.Vector2(Math.cos(a), Math.sin(a)), ground + s.y, ground, glow, nearest(x, z), ctx);
     }
+    yield;
   }
   const roofOf = (id: string): number => on(id).ground + on(id).v.height;
   for (const s of f.skylights) buildSkylight(s, roofOf(s.on), on(s.on).piece, ctx);
   for (const d of f.domes) buildDome(d, roofOf(d.on), on(d.on).piece, ctx);
-  f.equipment.forEach((e, k) => {
+  yield;
+  for (const [k, e] of f.equipment.entries()) {
     const V = on(e.on);
     const area = e.area ? e.area.map((q) => new THREE.Vector2(q[0], q[1])) : inset(V.o, e.margin);
     buildEquipment(e, area, roofOf(e.on), V.piece.group, `${name}-${e.on}-equipment-${k}`, V.piece, ctx);
-  });
+    yield;
+  }
   for (const s of f.solar) buildSolar(s, roofOf(s.on), on(s.on).piece, ctx);
   for (const m of f.masts) buildMasts(m, on(m.on).ground, on(m.on).piece, ctx);
 
@@ -564,6 +568,7 @@ function* build(f: MallFile, kit: PlaceKit): Generator<void> {
     const x = (b.line[0][0] + b.line[1][0]) / 2;
     const z = (b.line[0][1] + b.line[1][1]) / 2;
     buildBridge(b, piece(b.id, x, z, kit.terrain(x, z), b.deck[0] + b.slab + b.height), ctx);
+    yield;
   }
   for (const s of f.stairs) buildStair(s, nearest((s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2), ctx);
   for (const l of f.lots) {
@@ -571,6 +576,7 @@ function* build(f: MallFile, kit: PlaceKit): Generator<void> {
     const z = l.ring.reduce((a, q) => a + q[1], 0) / l.ring.length;
     const p = piece(l.id, x, z, kit.terrain(x, z), f.ground.lift);
     buildLot(l, f.retiros, p.bins.get('rails', true), p, ctx);
+    yield;
   }
 
   const S = f.site;
@@ -578,6 +584,7 @@ function* build(f: MallFile, kit: PlaceKit): Generator<void> {
   for (const pv of S.paved) {
     const [x, z] = mid(pv.ring);
     buildPaved(pv, S.pavedStyles[pv.style], nearest(x, z), ctx);
+    yield;
   }
   for (const fe of S.fences) {
     const [x, z] = mid(fe.line);
@@ -614,11 +621,14 @@ function* build(f: MallFile, kit: PlaceKit): Generator<void> {
     const p = nearest(x, z);
     buildLamps(l, model, g, p.group, `${name}-lamps-${k}`, p, ctx);
   });
+  yield;
   park(S, ctx);
+  yield;
   plant(S, ctx);
+  yield;
 
   const material = materialOf(kit, f.finishes);
-  for (const p of pieces) p.bins.flush(p.group, p.group.name, material, p.site, f.detail.near);
+  for (const p of pieces) yield* p.bins.flush(p.group, p.group.name, material, p.site, f.detail.near);
 }
 
 /** A cuántos m del comienzo de la cadena queda la x (o la z) local dada. */
