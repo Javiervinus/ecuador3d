@@ -166,7 +166,8 @@ hormigón, piedra en Las Peñas, cemento o baldosa en las veredas) y desgaste (r
 aceite, tapas, tierra contra el bordillo, humedad). Cuánto se gasta cada calle depende del barrio, de
 la jerarquía de la vía y de un azar fijo (`src/world/streetWear.ts`); todo se dibuja en el shader del
 suelo, sin mallas nuevas. Los pasos cebra que OSM no trae se agregan en las esquinas claras, según el
-barrio. Cerca, la foto satelital solo da el tono.
+barrio. Cerca, la foto satelital solo da el tono. En las laderas de `ground.hill.places`, lo que la foto
+trae de los techos (blanco o azulado) se cambia por el tono del cerro.
 
 **Dónde termina cada calzada** (`npm run streets` → `public/streets/fit.bin`; reglas en
 `config/streets-fit.json`). Los anchos por clase a veces llegan hasta la pared: el script mide cada 5 m a
@@ -422,7 +423,7 @@ uv run pipeline/plant_grounds.py puerto-santa-ana
 El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
 lugar, su alto y su copa; la especie es una estimación. Nada cae en escaleras, agua, calles,
-edificios ni bajo los puentes. Si cambian los niveles, hay que volver a correrlo.
+edificios ni bajo los puentes, y las ramas quedan altas sobre las pasarelas. Si cambian los niveles, hay que volver a correrlo.
 
 ## Puentes y malecones
 
@@ -451,7 +452,8 @@ abiertos, faroles y mobiliario del Malecón 2000 y Puerto Santa Ana. Las formas 
 `runs` (filas de faroles o bancas a lo largo de una línea) y `spots` (piezas sueltas). Las barandas y los ejes de
 los puentes salen de `config/grounds/zones/`. Lo fino son barras repetidas que nunca bajan de un píxel de ancho:
 de lejos se apagan en vez de titilar. Se camina por encima y por debajo de los puentes, las barandas cierran el
-paso y los faroles entran al alumbrado público.
+paso y los faroles entran al alumbrado público. En la zona, `quiet` es a cuántos metros de sus suelos los
+edificios de la ciudad van sin tiendas ni letreros de barrio.
 
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`

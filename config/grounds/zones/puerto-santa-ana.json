@@ -1,6 +1,6 @@
 {
   "heading": 2.0420,
-  "quiet": 5,
+  "quiet": 12,
   "levels": [
     {"id": "pileta-conos-baja", "kind": "water", "polygon": [[-164.7, 752.9], [-157.7, 756.9], [-159.0, 759.1], [-166.0, 755.1]], "height": 2.62, "water": 2.95, "surface": "poolTiles", "rim": {"width": 0.3, "height": 0.45, "surface": "basalt"}, "wall": "basalt"},
     {"id": "pileta-conos-media", "kind": "water", "polygon": [[-166.0, 755.1], [-160.3, 758.4], [-161.5, 760.5], [-167.2, 757.2]], "height": 3.02, "water": 3.35, "surface": "poolTiles", "wall": "poolTiles"},
