@@ -1,5 +1,26 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
+import { type Node, shared } from './tsl';
+
+/** Color por intensidad de la luz de relleno: negra mientras se dibuja el mundo. */
+const fillColor = shared(new THREE.Color(0, 0, 0));
+
+/**
+ * Luz de relleno de la cabina. Está en las dos pasadas y solo cambia su valor: si apareciera en una
+ * sola, three.js vería otra lista de luces en cada pasada y rearmaría los shaders del carro sin parar.
+ */
+export class CockpitFill extends THREE.Light {}
+
+export class CockpitFillNode extends THREE.LightingNode {
+  static get type(): string {
+    return 'CockpitFillNode';
+  }
+
+  setup(builder: Node): null {
+    builder.context.irradiance.addAssign(fillColor);
+    return null;
+  }
+}
 
 /** En qué pasada va una pieza de la cabina (`userData.cockpitPass`); sin marcar, en las dos. */
 export type CockpitPass = 'world' | 'cockpit';
@@ -17,11 +38,12 @@ export type CockpitPass = 'world' | 'cockpit';
  *   calls del carro.
  * - Luz de relleno solo en esta pasada: la luz que rebota dentro de la cabina (asientos,
  *   tablero, puertas). Sin ella, bajo el techo solo llega el cielo y el interior sale casi
- *   negro. Es una luz ambiente: solo un uniforme, no crea variantes de shader.
+ *   negro.
  */
 export class Cockpit {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly layer: number;
+  private readonly fill: THREE.Color;
   private root: THREE.Object3D | null = null;
   private readonly saved = new Map<THREE.Object3D, number>();
 
@@ -33,9 +55,10 @@ export class Cockpit {
     scene.traverse((o) => {
       if ((o as THREE.Light).isLight) o.layers.enable(cfg.layer);
     });
-    const fill = new THREE.AmbientLight(cfg.fill.color, cfg.fill.intensity);
-    fill.layers.set(cfg.layer);
-    scene.add(fill);
+    this.fill = new THREE.Color(cfg.fill.color).multiplyScalar(cfg.fill.intensity);
+    const light = new CockpitFill();
+    light.layers.enable(cfg.layer);
+    scene.add(light);
   }
 
   get active(): boolean {
@@ -79,7 +102,9 @@ export class Cockpit {
     this.shadow.autoUpdate = false;
     scene.matrixWorldAutoUpdate = false;
     renderer.clearDepth();
+    fillColor.value.copy(this.fill);
     renderer.render(scene, cam);
+    fillColor.value.setScalar(0);
     renderer.autoClear = autoClear;
     this.shadow.autoUpdate = shadows;
     scene.matrixWorldAutoUpdate = matrices;

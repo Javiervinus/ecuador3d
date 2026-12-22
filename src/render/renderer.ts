@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import type { GameConfig } from '../core/types';
+import { CockpitFill, CockpitFillNode } from './cockpit';
 import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
@@ -34,6 +35,7 @@ export async function createRenderer(
   installTextureFlip();
   renderer.library.addLight(CitySunNode as unknown as LightNodeClass, SunLight);
   renderer.library.addLight(NightLightNode as unknown as LightNodeClass, NightLight);
+  renderer.library.addLight(CockpitFillNode as unknown as LightNodeClass, CockpitFill);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   await renderer.init();

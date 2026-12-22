@@ -27,6 +27,44 @@ function stageOf(renderer: THREE.WebGPURenderer): Stage {
   return stage;
 }
 
+const MAPS = ['map', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
+
+/** Lo que distingue el shader de un material del de otro de su clase. */
+function programOf(material: THREE.Material): string {
+  const m = material as THREE.MeshStandardMaterial;
+  const maps = MAPS.map((name) => Boolean(m[name as 'map']));
+  return [m.type, m.customProgramCacheKey(), m.side, m.transparent, m.blending, m.depthWrite, m.alphaTest > 0, m.alphaToCoverage, m.vertexColors, ...maps].join();
+}
+
+/**
+ * Compila los shaders de `root` aunque esté escondido o fuera de la vista: `renderer.compileAsync`
+ * solo mira lo que se vería desde la cámara, y el resto se compilaba al aparecer y trababa la imagen.
+ * Basta una pieza de cada clase: mismo shader y mismos datos por vértice.
+ */
+export function compileUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
+  const saved: { o: THREE.Object3D; visible: boolean; frustumCulled: boolean; layers: number }[] = [];
+  const kinds = new Set<string>();
+  root.traverse((o) => {
+    saved.push({ o, visible: o.visible, frustumCulled: o.frustumCulled, layers: o.layers.mask });
+    o.visible = true;
+    o.frustumCulled = false;
+    const { geometry, material } = o as THREE.Mesh;
+    if (!geometry) return;
+    const materials = Array.isArray(material) ? material : [material];
+    const kind = [o.type, o.receiveShadow, !!geometry.index, ...Object.keys(geometry.attributes), ...materials.map(programOf)].join();
+    o.layers.mask = kinds.has(kind) ? 0 : camera.layers.mask;
+    kinds.add(kind);
+  });
+  // La lista de lo que hay que compilar se arma antes de la primera espera.
+  const done = renderer.compileAsync(root, camera, scene);
+  for (const { o, visible, frustumCulled, layers } of saved) {
+    o.visible = visible;
+    o.frustumCulled = frustumCulled;
+    o.layers.mask = layers;
+  }
+  return done;
+}
+
 /**
  * Compila de antemano los shaders de profundidad (los que dibujan el mapa de sombras) de
  * objetos que todavía no han salido en pantalla. `renderer.compileAsync` solo compila los

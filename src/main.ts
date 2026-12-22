@@ -22,7 +22,7 @@ import { AdaptiveQuality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
-import { warmShadowPrograms } from './render/warmup';
+import { compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { Hud } from './ui/hud';
@@ -553,13 +553,14 @@ async function main(): Promise<void> {
   unseen.push(monuments.group);
   if (palms) unseen.push(palms.group);
   // Todo a la vez: mientras la tarjeta gráfica compila uno, se arman los demás.
-  const compile = (group: THREE.Object3D): Promise<void> => renderer.compileAsync(group, camera, scene);
+  const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
   const [carModel, avatars] = await Promise.all([
     drives ? driving.prewarm(renderer, camera) : null,
     roster.prewarm(renderer, camera, scene),
-    ...unseen.slice(1).map(compile),
-    glints && compile(glints.group),
+    ...[lamps, palms, glints].map((it) => it && compile(it.group)),
   ]);
+  // Los monumentos son lo más largo y casi todos quedan lejos: terminan de compilarse ya jugando.
+  void compile(monuments.group);
   unseen.push(...avatars.filter((a) => a !== avatar).map((a) => a.root));
   if (carModel) unseen.push(carModel);
   warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
@@ -684,7 +685,7 @@ async function main(): Promise<void> {
     })
     .catch((err: unknown) => console.error('[places]', err));
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco y ya jugando.
-  void buildings.loadSkyline((mesh) => renderer.compileAsync(mesh, camera, scene));
+  void buildings.loadSkyline(compile);
   // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo).
   let traffic: Traffic | null = null;
   const trafficGround = {
@@ -696,7 +697,7 @@ async function main(): Promise<void> {
       if (!loaded) return;
       // Sus calles son las del mapa del HUD.
       mapLayers.setRoads(loaded.roads);
-      await renderer.compileAsync(loaded.group, camera, scene);
+      await compile(loaded.group);
       scene.add(loaded.group);
       traffic = loaded;
     })
@@ -705,7 +706,7 @@ async function main(): Promise<void> {
   ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots)
     .then(async (loaded) => {
       if (!loaded) return;
-      await renderer.compileAsync(loaded.group, camera, scene);
+      await compile(loaded.group);
       scene.add(loaded.group);
       parkedCars = loaded;
     })
@@ -715,7 +716,7 @@ async function main(): Promise<void> {
   Aerialways.load(manifest, game.aerialways, game.render.fog)
     .then(async (loaded) => {
       if (!loaded) return;
-      await renderer.compileAsync(loaded.group, camera, scene);
+      await compile(loaded.group);
       scene.add(loaded.group);
       aerialways = loaded;
     })
@@ -732,7 +733,7 @@ async function main(): Promise<void> {
     .then(async (loaded) => {
       if (!loaded) return;
       // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
-      await loaded.warm((group) => renderer.compileAsync(group, camera, scene));
+      await loaded.warm(compile);
       loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
       scene.add(loaded.group);
       pedestrians = loaded;
