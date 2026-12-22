@@ -64,7 +64,7 @@
     "creamPaint": { "color": "#a1967d", "finish": "paint" },
     "greenTube": { "color": "#3d5442", "finish": "paint" },
     "timberBeam": { "color": "#4a3a2c", "finish": "concrete" },
-    "brownBoards": { "color": "#5f4b3e", "finish": "deckBoards" },
+    "brownBoards": { "color": "#645041", "finish": "deckBoards" },
     "redBoards": { "color": "#6b4a3d", "finish": "deckBoards" },
     "teakBoards": { "color": "#7d7263", "finish": "teakBoards" },
     "darkBoards": { "color": "#4c4a4a", "finish": "greyBoards" },
