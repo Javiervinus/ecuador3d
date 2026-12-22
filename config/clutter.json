@@ -27,7 +27,7 @@
     "pit": { "half": 0.5, "rim": 0.09, "up": 0.03 }
   },
   "walk": { "lamp": 0.25, "tree": 0.3, "bags": 0.5, "bin": 0.42, "pot": 0.28, "shrub": 0.34 },
-  "draw": { "radius": 95, "refresh": 12, "capacity": 220, "perFrame": 40, "maxAltitude": 60 },
+  "draw": { "radius": 95, "refresh": 12, "capacity": 220, "perFrame": 110, "maxAltitude": 60 },
   "colors": {
     "bags": ["#17181a", "#1b1d22", "#23262b", "#2c3f5a"],
     "carton": "#85694a",
