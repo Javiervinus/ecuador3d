@@ -24,12 +24,12 @@ const hasRoads = new Set(manifest.roads!.chunks.map(([i, j]) => `${i},${j}`));
 
 /** Frentes medidos en cada barrio (medidas-barrios/resumen.md); [lat, lon] del centro de la muestra. */
 const AREAS: Record<string, { at: [number, number]; front: DistrictStyle['front'] }> = {
-  Urdesa: { at: [-2.1665, -79.9075], front: { wall: 0.42, fence: 0.2, both: 0.06, height: [2, 2.9], setback: [2, 6] } },
-  Alborada: { at: [-2.1405, -79.9015], front: { wall: 0.16, fence: 0.07, both: 0.09, height: [1.9, 2.8], setback: [2, 4] } },
-  Sauces: { at: [-2.1265, -79.8945], front: { wall: 0.02, fence: 0.06, both: 0.05, height: [2.3, 2.7], setback: [1, 6] } },
-  Guasmo: { at: [-2.269, -79.893], front: { wall: 0.01, fence: 0.07, both: 0.04, height: [1.3, 2.6], setback: [1, 3] } },
-  Suburbio: { at: [-2.2115, -79.929], front: { wall: 0.03, fence: 0, both: 0.02, height: [1.7, 2.9], setback: [1, 3.2] } },
-  Centro: { at: [-2.1975, -79.8885], front: { wall: 0, fence: 0.06, both: 0, height: [2.5, 2.7], setback: [1, 3.6] } },
+  Urdesa: { at: [-2.1665, -79.9075], front: { wall: 0.42, fence: 0.2, both: 0.06, open: 0, height: [2, 2.9], setback: [2, 6] } },
+  Alborada: { at: [-2.1405, -79.9015], front: { wall: 0.16, fence: 0.07, both: 0.09, open: 0, height: [1.9, 2.8], setback: [2, 4] } },
+  Sauces: { at: [-2.1265, -79.8945], front: { wall: 0.02, fence: 0.06, both: 0.05, open: 0, height: [2.3, 2.7], setback: [1, 6] } },
+  Guasmo: { at: [-2.269, -79.893], front: { wall: 0.01, fence: 0.07, both: 0.04, open: 0, height: [1.3, 2.6], setback: [1, 3] } },
+  Suburbio: { at: [-2.2115, -79.929], front: { wall: 0.03, fence: 0, both: 0.02, open: 0, height: [1.7, 2.9], setback: [1, 3.2] } },
+  Centro: { at: [-2.1975, -79.8885], front: { wall: 0, fence: 0.06, both: 0, open: 0, height: [2.5, 2.7], setback: [1, 3.6] } },
 };
 const centres = Object.entries(AREAS).map(([name, a]) => ({ name, front: a.front, ...geo.toLocal(...a.at) }));
 
@@ -305,12 +305,12 @@ export async function checkChunk(i: number, j: number, real: boolean): Promise<u
     const near = centres.reduce((a, c) => (Math.hypot(ring[0] - c.x, ring[1] - c.z) < Math.hypot(ring[0] - a.x, ring[1] - a.z) ? c : a));
     // En la prueba dura todas quieren cerca, con las medidas de su barrio.
     const front = real ? near.front : { ...near.front, wall: 1 };
-    const fence = layFence({ seed, y0, ring, walls: walls[b], front, blocked: withShops.has(b), around: space, streets, cfg, laid }, (reason) => {
+    const fence = layFence({ seed, y0, ring, own: ring, walls: walls[b], front, blocked: withShops.has(b), around: space, streets, cfg, laid }, (reason) => {
       counts[`no:${reason}`] = (counts[`no:${reason}`] ?? 0) + 1;
       if (tally) tally[`no:${reason}`] = (tally[`no:${reason}`] ?? 0) + 1;
     });
     if (!fence) continue;
-    buildFence(mesh, fence, [200, 200, 200], cfg);
+    for (const barred of [false, true]) buildFence(mesh, fence, [200, 200, 200], cfg, barred);
     fences.push({ b, fence, blocks: fenceBlocks(fence, cfg) });
     counts.fences++;
     if (tally) {
