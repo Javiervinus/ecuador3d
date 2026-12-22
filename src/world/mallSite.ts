@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import { faceted, inward } from './classical';
 import { type LampStyle, type MedianStyle, lampModel } from './medians';
 import { Batch } from './monumentParts';
@@ -569,7 +570,7 @@ export function buildBollards(bo: MallBollards, root: THREE.Object3D, name: stri
   b.geometry(cap, new THREE.Matrix4().makeTranslation(0, bo.height, 0).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2)), top.color, surf(top, false));
   cap.dispose();
   const spots = bo.line.length === 1 ? [{ p: v2(bo.line[0][0], bo.line[0][1]) }] : along(bo.line, bo.every);
-  const mesh = new THREE.InstancedMesh(b.build(), ctx.kit.materials.stone, spots.length);
+  const mesh = new InstancedMesh(b.build(), ctx.kit.materials.stone, spots.length);
   const m = new THREE.Matrix4();
   spots.forEach(({ p }, k) => {
     const y = ctx.kit.terrain(p.x, p.y);
@@ -893,7 +894,7 @@ export function buildMotos(mt: { model: MallMotoModel; rows: MallMotoRow[] }, ro
     close();
   }
   if (!spots.length) return;
-  const mesh = new THREE.InstancedMesh(motoModel(M, ctx.detail.small), ctx.kit.materials.paint, spots.length);
+  const mesh = new InstancedMesh(motoModel(M, ctx.detail.small), ctx.kit.materials.paint, spots.length);
   const colors = M.colors.map((c) => new THREE.Color(c));
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -925,7 +926,7 @@ export function buildLamps(l: MallLamps, model: MallLampModel, geometry: THREE.B
   const spots = lampSpots(l);
   const turns = lampTurns(model);
   // Un juego de brazos por instancia: los fustes de los giros de un mismo poste coinciden.
-  const mesh = new THREE.InstancedMesh(geometry, ctx.kit.materials.stone, spots.length * turns.length);
+  const mesh = new InstancedMesh(geometry, ctx.kit.materials.stone, spots.length * turns.length);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const one = new THREE.Vector3(1, 1, 1);

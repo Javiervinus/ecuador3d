@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import {
   type FarGlow,
   type HouseModel,
@@ -250,7 +251,7 @@ class FarLayer {
     private readonly ranges: number[][],
     name: string,
   ) {
-    this.mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
+    this.mesh = new InstancedMesh(geometry, material, matrices.length);
     matrices.forEach((m, k) => {
       this.mesh.setMatrixAt(k, m);
       this.mesh.setColorAt(k, colors[k]);
@@ -286,7 +287,7 @@ class FarLayer {
 function farShadow(layer: FarLayer, name: string): THREE.InstancedMesh {
   const src = layer.mesh;
   // Sus matrices son las de la capa sin achicar (el mismo arreglo; en la GPU, su propio búfer).
-  const mesh = new THREE.InstancedMesh(src.geometry, src.material, 0);
+  const mesh = new InstancedMesh(src.geometry, src.material, 0);
   mesh.instanceMatrix = new THREE.InstancedBufferAttribute(layer.full, 16);
   mesh.count = src.count;
   mesh.instanceColor = src.instanceColor;
@@ -493,7 +494,7 @@ export function buildHouses(set: HouseSet, kit: PlaceKit): void {
     }
     for (const [geometry, houses] of bodies) {
       const l = houses[0].lot;
-      const mesh = new THREE.InstancedMesh(geometry, kit.materials.paint, houses.length);
+      const mesh = new InstancedMesh(geometry, kit.materials.paint, houses.length);
       houses.forEach((h, k) => {
         mesh.setMatrixAt(k, h.m);
         mesh.setColorAt(k, new THREE.Color(set.schemes[h.lot.scheme].palette[h.lot.wall!].color));
@@ -507,7 +508,7 @@ export function buildHouses(set: HouseSet, kit: PlaceKit): void {
     }
     const instanced = (geometry: THREE.BufferGeometry, items: { m: THREE.Matrix4; color: THREE.Color }[], name: string): void => {
       if (!items.length) return;
-      const mesh = new THREE.InstancedMesh(geometry, kit.materials.paint, items.length);
+      const mesh = new InstancedMesh(geometry, kit.materials.paint, items.length);
       items.forEach((it, k) => {
         mesh.setMatrixAt(k, it.m);
         mesh.setColorAt(k, it.color);

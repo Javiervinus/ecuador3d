@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from '../render/facade';
+import { StaticBatch } from '../render/instancing';
 import { createBuildingMaterial, setRoofImage, setSkyMap } from '../render/materials';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { BuildError, BuildRequest, BuildResult, BuildingStyle } from './buildingWorker';
@@ -339,7 +340,7 @@ export class Buildings {
         this.sky.open,
         shopTableTexture(r.shops),
       );
-      const mesh = new THREE.BatchedMesh(parts.size, vertices, indices, material);
+      const mesh = new StaticBatch(parts.size, vertices, indices, material);
       // Lejos de la sombra del sol: ni la proyecta ni la recibe.
       mesh.castShadow = false;
       mesh.receiveShadow = false;
