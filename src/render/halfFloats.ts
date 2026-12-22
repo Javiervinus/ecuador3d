@@ -1,5 +1,5 @@
 /** `Float16Array` todavía no está en todos los navegadores ni en los tipos de esta versión de TypeScript. */
-const HalfArray = (globalThis as { Float16Array?: Float32ArrayConstructor }).Float16Array ?? Float32Array;
+const HalfArray = (globalThis as unknown as { Float16Array?: Float32ArrayConstructor }).Float16Array ?? Float32Array;
 
 /**
  * Números de 16 bits para un atributo; donde no existen, de 32. Van en un `Float16Array`: el
