@@ -559,7 +559,6 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
   shadowMesh.renderOrder = -1;
   shadowMesh.userData.cockpitPass = 'world' satisfies CockpitPass;
   group.add(shadowMesh);
-  // Luz de los postes y de los propios faros sobre la carrocería de noche.
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();

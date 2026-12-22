@@ -4,7 +4,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AerialLine, GameConfig, WorldManifest } from '../core/types';
 import { Halos } from '../render/halos';
 import { nightLight } from '../render/nightLight';
-import { type Node, tsl } from '../render/tsl';
+import { pixelsPerMeter } from '../render/screen';
+import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
+import { type Node, own, shared, tsl } from '../render/tsl';
 
 type AerialConfig = GameConfig['aerialways'];
 type KindConfig = AerialConfig['kinds']['gondola'];
@@ -25,15 +27,15 @@ const BEHIND_MASK = -2;
 const MASK = -1;
 
 /** Cómo toma el color cada pieza (atributo aSurface): del color de la cabina, vidrio, baliza. */
-interface Surface {
+interface Finish {
   tint: number;
   glass: number;
   flash: number;
 }
-const PLAIN: Surface = { tint: 0, glass: 0, flash: 0 };
-const TINTED: Surface = { tint: 1, glass: 0, flash: 0 };
-const GLASS: Surface = { tint: 0, glass: 1, flash: 0 };
-const BEACON: Surface = { tint: 0, glass: 0, flash: 1 };
+const PLAIN: Finish = { tint: 0, glass: 0, flash: 0 };
+const TINTED: Finish = { tint: 1, glass: 0, flash: 0 };
+const GLASS: Finish = { tint: 0, glass: 1, flash: 0 };
+const BEACON: Finish = { tint: 0, glass: 0, flash: 1 };
 const NO_GLOW = new THREE.Color(0, 0, 0);
 
 const _m = new THREE.Matrix4();
@@ -170,60 +172,41 @@ function at(x: number, y: number, z: number, frame: THREE.Matrix4 | null = null)
   return frame ? m.premultiply(frame) : m;
 }
 
+const aSurface = tsl.attribute('aSurface', 'vec3');
+/** Rugosidad y metal de las piezas de vidrio. */
+const uGlass = own('glass', 'vec2');
+const metalness = tsl.mix(tsl.materialMetalness, uGlass.y, aSurface.y);
+
 /**
  * Material de torres, estaciones y cabinas: color por vértice; en las cabinas, las piezas con
  * aSurface.x toman el color de la instancia (blanca o azul) y las de vidrio (aSurface.y) son más
- * lisas. De noche suma la luz propia de cada pieza (aGlow: la cabina encendida por dentro, la boca
- * de una estación) y las balizas destellan con `beacon` (aSurface.z). `uLightsOn` lo declara la
- * luz de noche (withNightLight), que siempre va encadenada.
+ * lisas (`glass`: rugosidad y metal). De noche suma la luz propia de cada pieza (aGlow: la cabina
+ * encendida por dentro, la boca de una estación) y las balizas destellan con `beacon` (aSurface.z).
  */
-function createAerialMaterial(
-  roughness: number,
-  metalness: number,
-  glass: THREE.Vector2,
-  beacon: { value: number },
-): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness });
-  const uniforms = { uAerialGlass: { value: glass }, uBeaconOn: beacon };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-attribute vec3 aSurface;
-attribute vec3 aGlow;
-varying vec3 vSurface;
-varying vec3 vGlow;`,
-      )
-      .replace(
-        '#include <color_vertex>',
-        `#include <color_vertex>
-#ifdef USE_INSTANCING_COLOR
-  vColor.rgb = mix( color, color * instanceColor.rgb, aSurface.x );
-#endif
-vSurface = aSurface;
-vGlow = aGlow;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-uniform vec2 uAerialGlass;
-uniform float uBeaconOn;
-varying vec3 vSurface;
-varying vec3 vGlow;`,
-      )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, uAerialGlass.x, vSurface.y );')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix( metalnessFactor, uAerialGlass.y, vSurface.y );')
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-totalEmissiveRadiance += vGlow * ( uLightsOn * mix( 1.0, uBeaconOn, vSurface.z ) );`,
-      );
-  };
-  material.customProgramCacheKey = () => 'gye-aerial-v1';
-  return material;
+class AerialMaterial extends SurfaceMaterial {
+  static get type(): string {
+    return 'AerialMaterial';
+  }
+
+  constructor(
+    roughness: number,
+    metal: number,
+    glass: THREE.Vector2,
+    private readonly beacon: Node,
+  ) {
+    super({ vertexColors: true, roughness, metalness: metal }, { glass });
+    this.metalnessNode = metalness;
+  }
+
+  protected surface(builder: Node): Surface {
+    const { attribute, instanceColor, materialRoughness, mix, vec3 } = tsl;
+    const color = attribute('color', 'vec3');
+    return {
+      color: builder.object.instanceColor ? color.mul(mix(vec3(1), instanceColor, aSurface.x)) : undefined,
+      roughness: mix(materialRoughness, uGlass.x, aSurface.y),
+      emissive: attribute('aGlow', 'vec3').mul(nightLight.uLightsOn.mul(mix(1, this.beacon, aSurface.z))),
+    };
+  }
 }
 
 /**
@@ -232,8 +215,9 @@ totalEmissiveRadiance += vGlow * ( uLightsOn * mix( 1.0, uBeaconOn, vSurface.z )
  * de verdad cubre): de lejos se ve como una línea fina que se desvanece, sin parpadear. La luz la
  * toma como un cilindro (normal del centro hacia los bordes de la cinta).
  */
-function createCableMaterial(cfg: AerialConfig['cable']): { material: THREE.MeshStandardMaterial; uniform: THREE.Vector4 } {
-  const material = new THREE.MeshStandardMaterial({
+function createCableMaterial(cfg: AerialConfig['cable']): THREE.MeshStandardNodeMaterial {
+  const { Fn, attribute, cameraPosition, cameraViewMatrix, clamp, cross, float, length, max, normalize, positionGeometry, positionViewDirection, select, sqrt, varyingProperty, vec3, vec4 } = tsl;
+  const material = new THREE.MeshStandardNodeMaterial({
     color: cfg.color,
     roughness: cfg.roughness,
     metalness: cfg.metalness,
@@ -241,59 +225,32 @@ function createCableMaterial(cfg: AerialConfig['cable']): { material: THREE.Mesh
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  // Radio (m), medio ancho mínimo (px), píxeles por metro a 1 m (se actualiza con la cámara).
-  const uniform = new THREE.Vector4(cfg.radius, cfg.minPixels / 2, 1, 0);
-  const uniforms = { uCable: { value: uniform } };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-attribute vec3 aTangent;
-attribute float aSide;
-uniform vec4 uCable;
-varying float vCableSide;
-varying float vCableCover;
-varying vec3 vCableAcross;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-{
-  // La malla está en el origen del mundo: position ya es el punto del eje del cable.
-  vec3 toCamera = cameraPosition - position;
-  float dist = length( toCamera );
-  vec3 across = cross( aTangent, toCamera );
-  float len = length( across );
-  across = len > 1e-4 * dist ? across / len : normalize( cross( aTangent, vec3( 0.0, 1.0, 0.0 ) ) + vec3( 1e-4, 0.0, 0.0 ) );
-  float radius = max( uCable.x, uCable.y * dist / uCable.z );
-  vCableCover = uCable.x / radius;
-  vCableSide = aSide;
-  vCableAcross = normalize( ( viewMatrix * vec4( across, 0.0 ) ).xyz );
-  transformed = position + across * ( aSide * radius );
-}`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-varying float vCableSide;
-varying float vCableCover;
-varying vec3 vCableAcross;`,
-      )
-      .replace(
-        '#include <normal_fragment_begin>',
-        `#include <normal_fragment_begin>
-{
-  float u = clamp( vCableSide, -1.0, 1.0 );
-  normal = normalize( vCableAcross * u + normalize( vViewPosition ) * sqrt( max( 1.0 - u * u, 0.0 ) ) );
-}`,
-      )
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vCableCover;');
-  };
-  material.customProgramCacheKey = () => 'gye-aerial-cable-v1';
-  return { material, uniform };
+  material.name = 'aerial-cable';
+  const side = varyingProperty('float', 'vCableSide');
+  const cover = varyingProperty('float', 'vCableCover');
+  const outward = varyingProperty('vec3', 'vCableAcross');
+  material.positionNode = Fn(() => {
+    // La malla está en el origen del mundo: la posición ya es el punto del eje del cable.
+    const tangent = attribute('aTangent', 'vec3');
+    const toCamera = cameraPosition.sub(positionGeometry).toVar();
+    const dist = length(toCamera).toVar();
+    const across = cross(tangent, toCamera).toVar();
+    const len = length(across).toVar();
+    // Mirando a lo largo del cable no hay un lado: cualquiera horizontal.
+    const level = normalize(cross(tangent, vec3(0, 1, 0)).add(vec3(1e-4, 0, 0)));
+    across.assign(select(len.greaterThan(dist.mul(1e-4)), across.div(max(len, 1e-9)), level));
+    const radius = max(cfg.radius, dist.mul(cfg.minPixels / 2).div(pixelsPerMeter)).toVar();
+    cover.assign(float(cfg.radius).div(radius));
+    side.assign(attribute('aSide', 'float'));
+    outward.assign(normalize(cameraViewMatrix.mul(vec4(across, 0)).xyz));
+    return positionGeometry.add(across.mul(side.mul(radius)));
+  })();
+  material.normalNode = Fn(() => {
+    const u = clamp(side, -1, 1).toVar();
+    return normalize(outward.mul(u).add(positionViewDirection.mul(sqrt(max(u.mul(u).oneMinus(), 0)))));
+  })();
+  material.opacityNode = cover;
+  return material;
 }
 
 /** Recorrido de las cabinas de una línea, muestreado cada `step` m (ver buildLoop). */
@@ -1043,9 +1000,8 @@ export class Aerialways {
   private readonly lights: Halos;
   private readonly lightPositions: THREE.InstancedBufferAttribute;
   private readonly beacons: Halos | null = null;
-  private readonly cableUniform: THREE.Vector4;
-  private readonly beaconOn = { value: 0 };
-  private readonly structureMaterial: THREE.MeshStandardMaterial;
+  private readonly beaconOn = shared(0);
+  private readonly structureMaterial: AerialMaterial;
   /** Ruedas de las terminales de cada línea: centros (x, y, z) y giro (rad/s, el del cable). */
   private readonly wheels: { mesh: THREE.InstancedMesh; at: number[]; rate: number }[] = [];
   /** Pinza → centro de la cabina y → centro de sus ventanas (m), y radio que la envuelve (para recortar con la vista). */
@@ -1078,7 +1034,7 @@ export class Aerialways {
 
     // Torres y bocas de estación: una sola malla.
     const tc = cfg.tower;
-    this.structureMaterial = createAerialMaterial(tc.roughness, tc.metalness, new THREE.Vector2(), this.beaconOn);
+    this.structureMaterial = new AerialMaterial(tc.roughness, tc.metalness, new THREE.Vector2(), this.beaconOn);
     const parts = new Parts();
     const hall = new Parts();
     const masks: THREE.BufferGeometry[] = [];
@@ -1165,7 +1121,7 @@ export class Aerialways {
     // de los datos, que se dibuja más tarde, no tapa la boca y se ve el andén con las cabinas.
     if (!hall.empty) {
       const hc = cfg.portal.hall;
-      const hallMaterial = createAerialMaterial(hc.roughness, hc.metalness, new THREE.Vector2(), this.beaconOn);
+      const hallMaterial = new AerialMaterial(hc.roughness, hc.metalness, new THREE.Vector2(), this.beaconOn);
       const hallMesh = new THREE.Mesh(hall.merge(), hallMaterial);
       hallMesh.name = 'aerial-halls';
       hallMesh.renderOrder = BEHIND_MASK;
@@ -1181,15 +1137,13 @@ export class Aerialways {
     }
 
     // Cables: el bucle de cada línea, como cinta cerrada.
-    const cable = createCableMaterial(cfg.cable);
-    this.cableUniform = cable.uniform;
-    const cableMesh = new THREE.Mesh(this.cableGeometry(), cable.material);
+    const cableMesh = new THREE.Mesh(this.cableGeometry(), createCableMaterial(cfg.cable));
     cableMesh.name = 'aerial-cables';
     this.group.add(cableMesh);
 
     // Cabinas.
     const glass = new THREE.Vector2(c.glassRoughness, c.glassMetalness);
-    const material = createAerialMaterial(c.roughness, c.metalness, glass, this.beaconOn);
+    const material = new AerialMaterial(c.roughness, c.metalness, glass, this.beaconOn);
     const palette = c.palette.map((p) => ({ color: new THREE.Color(p.color), weight: p.weight }));
     const total = palette.reduce((sum, p) => sum + p.weight, 0);
     this.loops.forEach((loop, li) => {

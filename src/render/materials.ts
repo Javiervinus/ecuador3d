@@ -407,6 +407,3 @@ export function setRoofImage(material: THREE.Material, roof: PhotoImage): void {
   material.setData('roofMap', roof.texture);
   material.setData('roofMatrix', roof.matrix);
 }
-
-/** TEMPORAL (A1). */
-export const ROAD_SURFACE_PARS = '';

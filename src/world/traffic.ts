@@ -220,7 +220,7 @@ export class Traffic {
       return info.classes.map((name) => only.length === 0 || only.includes(name));
     });
 
-    const material = createVehicleMaterial(cfg, nightLight.uLightsOn);
+    const material = createVehicleMaterial(cfg, true);
 
     const max = cfg.maxVehicles;
     for (const kind of this.kinds) {

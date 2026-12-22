@@ -194,7 +194,7 @@ export class ParkedCars {
       this.byKey.set(key, [...(this.byKey.get(key) ?? []), chunk]);
     }
 
-    const material = createVehicleMaterial(traffic, { value: 0 });
+    const material = createVehicleMaterial(traffic, false);
     const capacity = cfg.maxVisible;
     this.sizes = this.kinds.map((kind) => {
       const near = vehicleGeometry(kind, traffic.lights);
@@ -202,8 +202,6 @@ export class ParkedCars {
       near.computeBoundingBox();
       const box = near.boundingBox ?? new THREE.Box3();
       const pair = [near, far].map((geometry, lod) => {
-        // Sin luz de freno (el material la espera por vértice).
-        geometry.setAttribute('aBrake', new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count), 1));
         const mesh = new THREE.InstancedMesh(geometry, material, capacity);
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(
