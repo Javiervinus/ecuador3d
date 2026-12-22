@@ -81,11 +81,6 @@ export class Hud {
     el('loading-label').textContent = label;
   }
 
-  failLoading(message: string): void {
-    el('loading').classList.add('error');
-    el('loading-label').textContent = message;
-  }
-
   hideLoading(): void {
     el('loading').classList.add('done');
   }

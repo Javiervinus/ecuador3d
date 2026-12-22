@@ -1,0 +1,252 @@
+import game from '../../config/game.json';
+
+const cfg = game.bootGuard;
+
+/** Con qué se abre la próxima vez: lo que decida la cuenta, o lo que eligió la persona. */
+type Mode = 'auto' | 'light' | 'normal';
+
+/** Hasta dónde llegó un intento. */
+export interface Trace {
+  /** Lo último que empezó. */
+  stage: string;
+  /** Segundos a la vista desde que se abrió la página. */
+  seconds: number;
+  /** Ya había pasado el tiempo de prueba: no cuenta como falla al entrar. */
+  settled: boolean;
+  renderer: string;
+  profiles: string;
+  reason?: string;
+}
+
+interface Attempt extends Trace {
+  /** Última señal de vida (Date.now). */
+  at: number;
+}
+
+interface Memory {
+  mode: Mode;
+  /** Intentos seguidos que murieron al entrar. */
+  deaths: number;
+  last: Trace | null;
+  /** Los intentos vivos y a la vista, por pestaña: el que sale bien, o deja de verse, se borra. */
+  open: Record<string, Attempt>;
+}
+
+const blank = (): Memory => ({ mode: 'auto', deaths: 0, last: null, open: {} });
+
+function load(): Memory {
+  const raw = localStorage.getItem(cfg.storageKey);
+  try {
+    const saved = JSON.parse(raw ?? 'null') as Partial<Memory> | null;
+    return { ...blank(), ...saved };
+  } catch {
+    return blank();
+  }
+}
+
+/** Esta pestaña: el nombre dura aunque el sistema cierre la página y la vuelva a abrir. */
+function tabId(): string {
+  const fresh = Math.random().toString(36).slice(2);
+  try {
+    const id = sessionStorage.getItem(cfg.storageKey) ?? fresh;
+    sessionStorage.setItem(cfg.storageKey, id);
+    return id;
+  } catch {
+    return fresh;
+  }
+}
+
+const trace = ({ stage, seconds, settled, renderer, profiles, reason }: Trace): Trace => ({ stage, seconds, settled, renderer, profiles, reason });
+
+/**
+ * Vigila el arranque. Safari en iPhone cierra la página si pasa su límite de memoria y la vuelve a abrir
+ * sola: sin esto, el juego se cae en bucle y no queda rastro.
+ *
+ * Mientras la página se ve, deja en localStorage una anotación con su etapa y una señal de vida. Al salir
+ * (recargar, cerrar, seguir un link) o al dejar de verse, la borra. Si al abrir hay una anotación de esta
+ * pestaña, o de otra que ya no da señales, esa página murió a la vista: el sistema no avisa cuando mata una
+ * pestaña. Una página escondida no tiene anotación, así que cerrarla en segundo plano no cuenta.
+ *
+ * Con una muerte al entrar se abre en modo liviano; con otra seguida no se carga el juego (ui/bootNotice.ts).
+ * Nada de esto sale del dispositivo. `?guard=off` lo apaga, para medir. Sin almacenamiento no vigila nada.
+ */
+class BootGuard {
+  /** Abrir con el perfil `light` (core/profile.ts). */
+  readonly light: boolean = false;
+  /** Murió demasiadas veces seguidas: no cargar el juego. */
+  readonly blocked: boolean = false;
+  /** El intento anterior, si murió. */
+  readonly previous: Trace | null = null;
+  /** El último que murió, aunque no sea el anterior. */
+  readonly last: Trace | null = null;
+  /** Con qué se dibuja. */
+  renderer = '';
+
+  private readonly enabled = new URLSearchParams(location.search).get('guard') !== 'off';
+  private readonly tab = tabId();
+  private current = 'start';
+  private stopped = false;
+  private settled = false;
+  private timer = 0;
+  /** Tiempo a la vista (ms) y desde cuándo corre; `null` si la página no se ve. */
+  private seen = 0;
+  private since: number | null = null;
+  private enteredAt = Infinity;
+
+  constructor() {
+    let previous: Trace | null = null;
+    let memory = blank();
+    // En un celular se ve una sola página a la vez: lo que quedó anotado ya murió, aunque sea de hace un instante.
+    const single = matchMedia('(pointer: coarse)').matches;
+    const works = this.update((m) => {
+      for (const [tab, attempt] of Object.entries(m.open)) {
+        // En una computadora, otra pestaña que sigue dando señales está viva en otra ventana.
+        const beat = attempt.settled ? cfg.calmBeatSeconds : cfg.beatSeconds;
+        const fresh = Math.abs(Date.now() - attempt.at) < beat * cfg.missedBeats * 1000;
+        if (fresh && !single && tab !== this.tab) continue;
+        delete m.open[tab];
+        previous = m.last = trace(attempt);
+        if (!attempt.settled) this.countDeath(m);
+      }
+      memory = m;
+    });
+    if (!works) return;
+    this.previous = previous;
+    this.last = memory.last;
+    this.blocked = memory.deaths >= cfg.stopAfter;
+    this.light = memory.mode === 'light' || (memory.mode === 'auto' && memory.deaths >= cfg.lightAfter);
+    if (this.blocked) return;
+
+    // La página entera cuenta: también lo que tardó en llegar este código.
+    if (document.visibilityState === 'visible') this.resume(0);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') this.resume();
+      else this.pause();
+    });
+    window.addEventListener('pagehide', () => this.pause());
+    // El navegador puede guardar la página al salir y devolverla tal cual con «atrás».
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && document.visibilityState === 'visible') this.resume();
+    });
+  }
+
+  /** Ver `stage`, al final. */
+  stage(name: string): void {
+    if (name === this.current) return;
+    this.current = name;
+    if (name === 'play') this.enteredAt = Math.min(this.enteredAt, this.elapsed());
+    this.write();
+  }
+
+  /** El juego se detuvo sin que se cierre la página. `died`: fue una caída, y cuenta como tal. */
+  stop(reason: string, died: boolean): Trace {
+    const end: Trace = { ...this.now(), reason };
+    const counts = died && this.since !== null && !this.settled;
+    this.pause();
+    this.stopped = true;
+    this.update((m) => {
+      m.last = end;
+      if (counts) this.countDeath(m);
+    });
+    return end;
+  }
+
+  /** Vuelve a abrir la página en modo liviano o en calidad normal (solo porque alguien lo pidió). */
+  reopen(mode: 'light' | 'normal'): void {
+    const saved = this.update((m) => {
+      m.mode = mode;
+      // Si este intento también muere, se vuelve al aviso.
+      m.deaths = Math.min(m.deaths, cfg.stopAfter - 1);
+    });
+    const url = new URL(location.href);
+    const profiles = (url.searchParams.get('profile') ?? '').split(',').filter((name) => name && name !== 'light');
+    // Sin dónde anotarlo, el modo va en el link.
+    if (mode === 'light' && !saved) profiles.push('light');
+    if (profiles.length) url.searchParams.set('profile', profiles.join(','));
+    else url.searchParams.delete('profile');
+    if (url.href === location.href) location.reload();
+    else location.assign(url);
+  }
+
+  /** Lo que se eligió a mano vale hasta que ese modo muere: después decide otra vez la cuenta. */
+  private countDeath(memory: Memory): void {
+    memory.deaths++;
+    if (memory.mode === 'normal') memory.mode = 'auto';
+  }
+
+  private elapsed(): number {
+    return this.seen + (this.since === null ? 0 : performance.now() - this.since);
+  }
+
+  private now(): Trace {
+    return {
+      stage: this.current,
+      seconds: Math.round(this.elapsed() / 1000),
+      settled: this.settled,
+      renderer: this.renderer,
+      profiles: document.documentElement.dataset.profiles ?? '',
+    };
+  }
+
+  private resume(since = performance.now()): void {
+    if (this.stopped || this.since !== null) return;
+    this.since = since;
+    this.write();
+    this.startBeat();
+  }
+
+  private pause(): void {
+    if (this.since === null) return;
+    this.seen = this.elapsed();
+    this.since = null;
+    window.clearInterval(this.timer);
+    this.update((m) => delete m.open[this.tab]);
+  }
+
+  private startBeat(): void {
+    window.clearInterval(this.timer);
+    this.timer = window.setInterval(() => this.beat(), (this.settled ? cfg.calmBeatSeconds : cfg.beatSeconds) * 1000);
+  }
+
+  private beat(): void {
+    if (!this.settled && this.elapsed() - this.enteredAt >= cfg.aliveSeconds * 1000) {
+      this.settled = true;
+      this.update((m) => {
+        m.deaths = 0;
+        // El modo que aguantó es el que se queda.
+        m.mode = this.light ? 'light' : 'auto';
+      });
+      this.startBeat();
+    }
+    this.write();
+  }
+
+  private write(): void {
+    if (this.since === null) return;
+    this.update((m) => {
+      m.open[this.tab] = { ...this.now(), at: Date.now() };
+    });
+  }
+
+  /** Lee, cambia y guarda (otra pestaña pudo escribir entre medio); `false` si no se pudo. */
+  private update(change: (memory: Memory) => void): boolean {
+    if (!this.enabled) return false;
+    try {
+      const memory = load();
+      change(memory);
+      localStorage.setItem(cfg.storageKey, JSON.stringify(memory));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+export const bootGuard = new BootGuard();
+
+/**
+ * Marca lo que empieza a cargarse, para saber qué llegaba si la página muere (una escritura por etapa). Su nombre
+ * a la vista sale de config/game.json → `bootGuard.stages`; sin él se ve tal cual. `play` es «ya en el juego, sin
+ * nada pesado en camino»: la primera vez empieza a correr el tiempo de prueba.
+ */
+export const stage = (name: string): void => bootGuard.stage(name);

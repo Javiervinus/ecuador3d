@@ -61,6 +61,17 @@ su límite de memoria. En pantallas táctiles se reducen:
 En un vuelo de 70 s a 300 m, las texturas bajan de ~262 a ~70 MB y la geometría de ~200 a
 ~170 MB.
 
+**Si la página se cierra sola** (`src/core/bootGuard.ts`, `config/game.json` → `bootGuard`): el
+navegador guarda, solo en el dispositivo, en qué etapa iba el juego y lo borra al salir. Si al abrir
+sigue ahí, la página murió a la vista:
+- una vez al entrar: se abre con el perfil `light` encima del de celular y una línea dice hasta dónde
+  llegó;
+- dos seguidas: no se carga el juego; se muestra un aviso con botones para probar otra vez.
+
+La cuenta vuelve a cero tras 60 s jugando. Si el modo liviano aguantó, se queda puesto; se quita en el
+menú de pausa. `?guard=off` lo apaga, para medir. El mismo aviso sale si se pierde la tarjeta gráfica o
+falla la carga.
+
 ## El personaje
 
 Un humano de 1,75 m con proporciones reales:

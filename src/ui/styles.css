@@ -918,6 +918,9 @@ body.map-open .radar {
   padding: 10px 12px 12px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
+.pm-foot button + button {
+  margin-top: 8px;
+}
 .pm-foot button {
   display: flex;
   align-items: center;
@@ -1167,9 +1170,6 @@ body.map-open .radar {
   width: 0;
   background: linear-gradient(90deg, #fff, var(--celeste));
   transition: width 0.2s ease;
-}
-.loading.error p {
-  color: #ffb4a8;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -25,6 +25,34 @@
       "themeColor": "#0b1a22"
     }
   },
+  "bootGuard": {
+    "storageKey": "gye3d.bootGuard",
+    "aliveSeconds": 60,
+    "lightAfter": 1,
+    "stopAfter": 2,
+    "beatSeconds": 1,
+    "calmBeatSeconds": 10,
+    "missedBeats": 3,
+    "traceSeconds": 25,
+    "stages": {
+      "start": "inicio",
+      "renderer": "gráficos",
+      "world": "relieve y agua",
+      "city": "armado de la ciudad",
+      "around": "alrededores",
+      "programs": "primera imagen",
+      "play": "juego",
+      "lights": "luces de noche",
+      "car": "carro",
+      "shadows": "sombras",
+      "skyline": "horizonte",
+      "traffic": "tráfico",
+      "parked": "carros estacionados",
+      "aerialways": "Aerovía",
+      "people": "gente",
+      "wires": "cables"
+    }
+  },
   "profiles": {
     "mobile": {
       "when": "(pointer: coarse)",
