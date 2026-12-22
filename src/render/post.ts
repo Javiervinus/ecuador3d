@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { fogLight } from './fog';
 import { nightLight } from './nightLight';
-import { decodeLight, directShare, encodeLight, luminance, screenColor } from './output';
+import { decodeLight, directShare, encodeLight, luminance, mirrorShare, screenColor } from './output';
 import { drawInBackground } from './shortcuts';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
 
@@ -80,7 +80,10 @@ export class Post {
   /** Tangente de medio ángulo de la vista (ancho, alto) y píxeles por metro a 1 m. */
   private readonly uView = shared(new THREE.Vector3(1, 1, 1));
   private readonly uSun = shared(new THREE.Vector3(0, 1, 0));
+  /** Hacia arriba, en la vista. */
+  private readonly uUp = shared(new THREE.Vector3(0, 1, 0));
   private readonly uAmbient = shared(1);
+  private readonly uNight = shared(0);
   private readonly uContact = shared(0);
   private readonly uGlow = shared(0);
   /** Con WebGL2 las imágenes van de abajo hacia arriba: el píxel que se dibuja y hacia dónde crece `y`. */
@@ -111,7 +114,7 @@ export class Post {
 
     const outputs = mrt({
       output: vec4(encodeLight(tsl.output.rgb), tsl.output.a),
-      share: vec4(max(directShare(cfg.ambientEmissive), this.uCockpit), 0, 0, tsl.output.a),
+      share: vec4(max(directShare(cfg.ambientEmissive), this.uCockpit), mirrorShare(cfg.puddles).mul(this.uCockpit.oneMinus()), tsl.output.a),
     });
     outputs.setBlendMode('share', new THREE.BlendMode(THREE.MaterialBlending));
     outputs.setClearColor('share', 0xffffff, 1);
@@ -150,10 +153,12 @@ export class Post {
     drawInBackground(drawWorld);
     const shaded = level.samples > 0;
     this.uAmbient.value = shaded ? cfg.occlusion.strength : 0;
+    this.uNight.value = cfg.occlusion.night * nightLight.uLightsOn.value;
     const sunny = nightLight.uLightsOn.value < 1 && fogLight.sunColor.value.g > 0;
     this.uContact.value = shaded && sunny ? cfg.contact.strength * (1 - nightLight.uLightsOn.value) : 0;
     if (shaded) {
       this.uSun.value.copy(fogLight.sunDirection.value).transformDirection(camera.matrixWorldInverse);
+      this.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
       this.draw(passes.depth, this.linear);
       if (!this.warm) for (const other of Object.values(passes.occlusion)) this.draw(other, this.occlusion);
       this.warm = true;
@@ -377,6 +382,56 @@ export class Post {
     })();
   }
 
+  /**
+   * El reflejo de un charco: se sigue el rayo sobre lo que ya está dibujado; si no choca con nada, lo que
+   * se ve en esa dirección (el cielo con sus nubes, los halos de los postes). Fuera de la pantalla queda el
+   * cielo que ya puso el material. Devuelve el color y cuánto se encontró.
+   */
+  private mirror(texel: Node, color: Node, depths: Node, light: Node, wet: Node): void {
+    const { steps, first, reach, thickness } = this.cfg.puddles;
+    const growth = (reach / first) ** (1 / steps);
+    const size = vec2(depths.size(int(0))).toVar();
+    const p = this.at(vec2(texel).add(0.5), size, depths.load(texel).x).toVar();
+    const eye = normalize(p).toVar();
+    const ray = tsl.reflect(eye, this.uUp).toVar();
+    const seen = (q: Node): Node => q.xy.div(q.z.negate()).div(this.uView.xy).mul(vec2(0.5, 0.5 * this.up)).add(0.5);
+    const t = float(first).toVar();
+    const found = float(0).toVar();
+    const where = seen(ray).toVar();
+    Loop({ start: int(0), end: int(steps), type: 'int', condition: '<', name: 'hop' }, () => {
+      const q = p.add(ray.mul(t)).toVar();
+      const uv = seen(q).toVar();
+      If(q.z.greaterThan(-0.1).or(uv.x.sub(0.5).abs().max(uv.y.sub(0.5).abs()).greaterThan(0.5)), () => {
+        found.assign(-1);
+        tsl.Break();
+      });
+      const gap = q.z.negate().sub(depths.load(ivec2(uv.mul(size))).x).toVar();
+      If(gap.greaterThan(0).and(gap.lessThan(t.mul(growth - 1).add(thickness))), () => {
+        found.assign(1);
+        // Entre este paso y el anterior, dónde choca de verdad.
+        const near = t.div(growth).toVar();
+        const far = t.toVar();
+        for (let k = 0; k < 4; k++) {
+          const middle = near.add(far).mul(0.5).toVar();
+          const m = p.add(ray.mul(middle)).toVar();
+          const behind = m.z.negate().greaterThan(depths.load(ivec2(seen(m).mul(size))).x).toVar();
+          far.assign(select(behind, middle, far));
+          near.assign(select(behind, near, middle));
+        }
+        where.assign(seen(p.add(ray.mul(far))));
+        tsl.Break();
+      });
+      t.mulAssign(growth);
+    });
+    const edge = where.sub(0.5).abs().toVar();
+    const inside = max(edge.x, edge.y).smoothstep(0.42, 0.5).oneMinus().mul(select(ray.z.lessThan(-0.05), 1, 0)).mul(select(found.lessThan(0), 0, 1));
+    const cosine = clamp(dot(eye, this.uUp).negate(), 0, 1);
+    const fresnel = pow(cosine.oneMinus(), 5).mul(0.98).add(0.02);
+    const amount = wet.x.mul(inside).toVar();
+    const image = decodeLight(color.load(ivec2(clamp(where, 0, 0.999).mul(size))).rgb);
+    light.assign(mix(light, light.mul(wet.y.oneMinus()).add(image.mul(fresnel)), amount));
+  }
+
   private compose(toScreen: (color: Node) => Node): Node {
     const [colorTexture, shareTexture] = this.world.textures;
     const color = sharedTexture(colorTexture);
@@ -399,7 +454,11 @@ export class Post {
         const c = albedo.mul(2.7552).add(0.6903);
         const lit = max(vec3(open), a.mul(open).add(b).mul(open).add(c).mul(open));
         const contact = o.y.oneMinus().mul(this.uContact).mul(direct).oneMinus();
-        light.mulAssign(mix(lit, vec3(1), direct).mul(contact));
+        // De noche casi toda la luz es de postes y locales, que también se pierde en los rincones.
+        const kept = direct.mul(this.uNight.oneMinus());
+        light.mulAssign(mix(lit, vec3(1), kept).mul(contact));
+        const wet = share.load(texel).yz.toVar();
+        If(wet.x.greaterThan(0.02), () => this.mirror(texel, color, depths, light, wet));
       });
       If(this.uGlow.greaterThan(0), () => {
         light.addAssign(glow.sample(this.pixel.div(vec2(color.size(int(0))))).rgb.mul(this.uGlow));

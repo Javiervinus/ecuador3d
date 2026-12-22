@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { type Node, tsl } from './tsl';
 
-const { Fn, clamp, context, dot, float, mat3, max, min, mix, property, renderGroup, rendererReference, select, sRGBTransferOETF, sqrt, vec3, vec4 } = tsl;
+const { Fn, clamp, context, dot, float, mat3, max, min, mix, property, renderGroup, rendererReference, select, sRGBTransferOETF, sqrt, vec2, vec3, vec4 } = tsl;
 
 const exposure = rendererReference('toneMappingExposure', 'float').setGroup(renderGroup);
 const LUMINANCE = [0.2126, 0.7152, 0.0722];
@@ -68,6 +68,8 @@ export const decodeLight = (stored: Node): Node => {
 
 /** Luz que no viene de una fuente (la del cielo, los reflejos): la única que oscurece un rincón. */
 const indirectLight = property('float', 'gyeIndirect');
+/** La parte de ella que es reflejo. */
+const reflectedSky = property('float', 'gyeReflected');
 
 /** Anota en el shader cuánta de su luz es indirecta (ver `directShare`). */
 function noteIndirectLight(): void {
@@ -77,6 +79,7 @@ function noteIndirectLight(): void {
     finish.call(this, builder);
     const { indirectDiffuse, indirectSpecular } = builder.context.reflectedLight;
     indirectLight.assign(luminance(indirectDiffuse.add(indirectSpecular)));
+    reflectedSky.assign(luminance(indirectSpecular));
     builder.notesIndirect = true;
   };
 }
@@ -89,6 +92,22 @@ export function directShare(ambientEmissive: Record<string, number>): Node {
     const own = ambientEmissive[builder.material.type] ?? 0;
     const indirect = own ? indirectLight.add(luminance(tsl.emissive).mul(own)) : indirectLight;
     return clamp(indirect.div(max(luminance(tsl.output.rgb), 1e-5)), 0, 1).oneMinus();
+  })();
+}
+
+/**
+ * Lo que hace falta para que un charco refleje la calle (ver `mirror` en render/post.ts): cuánto espejo
+ * es este punto y qué parte de su color es el reflejo del cielo, que se cambia por lo que haya delante.
+ */
+export function mirrorShare(cfg: { materials: string[]; roughness: number[] }): Node {
+  return Fn((_: Node, builder: Node) => {
+    if (!builder.notesIndirect || !cfg.materials.includes(builder.material.type)) return vec2(0);
+    const [smooth, rough] = cfg.roughness;
+    const flat = tsl.normalWorldGeometry.y.smoothstep(0.9, 0.98);
+    return vec2(
+      tsl.roughness.smoothstep(smooth, rough).oneMinus().mul(flat),
+      clamp(reflectedSky.div(max(luminance(tsl.output.rgb), 1e-5)), 0, 1),
+    );
   })();
 }
 

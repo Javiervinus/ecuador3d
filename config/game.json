@@ -139,7 +139,8 @@
         "maxScreen": 0.25,
         "firstPixel": 1.5,
         "bias": 0.0006,
-        "power": 1.5,
+        "power": 2.2,
+        "night": 0.5,
         "bounce": 0.5,
         "edge": 40,
         "fade": 90,
@@ -154,6 +155,14 @@
         "thickness": 0.4,
         "fade": 18,
         "far": 35
+      },
+      "puddles": {
+        "materials": ["TerrainMaterial"],
+        "roughness": [0.15, 0.4],
+        "steps": 32,
+        "first": 0.25,
+        "reach": 80,
+        "thickness": 0.5
       },
       "bloom": { "levels": 5, "threshold": 0.8, "knee": 1.4, "spread": 0.8, "day": 0, "night": 0.12 }
     },
@@ -4970,7 +4979,7 @@
           "rise": 6.4,
           "bulge": 0.07,
           "top": 0.75,
-          "steps": 24,
+          "steps": 32,
           "ribs": 8,
           "rib": [
             0.24,
