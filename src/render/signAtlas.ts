@@ -142,19 +142,16 @@ export class SignAtlas {
       }
       this.rects.set(it.key, [it.x / W, 1 - (it.y + it.h) / H, (it.x + it.w) / W, 1 - it.y / H]);
     }
-    const rgb = cc.getImageData(0, 0, W, H).data;
-    const m = mc.getImageData(0, 0, W, H).data;
+    // Un píxel entero por número (el rojo, abajo): el color de uno y, de alfa, el rojo del otro.
+    const rgb = new Uint32Array(cc.getImageData(0, 0, W, H).data.buffer);
+    const m = new Uint32Array(mc.getImageData(0, 0, W, H).data.buffer);
     // Las filas del lienzo van de arriba abajo; las de la textura, de abajo arriba.
     const data = new Uint8Array(W * H * 4);
+    const out = new Uint32Array(data.buffer);
     for (let r = 0; r < H; r++) {
-      const src = r * W * 4;
-      const dst = (H - 1 - r) * W * 4;
-      for (let k = 0; k < W * 4; k += 4) {
-        data[dst + k] = rgb[src + k];
-        data[dst + k + 1] = rgb[src + k + 1];
-        data[dst + k + 2] = rgb[src + k + 2];
-        data[dst + k + 3] = m[src + k];
-      }
+      const src = r * W;
+      const dst = (H - 1 - r) * W;
+      for (let k = 0; k < W; k++) out[dst + k] = (rgb[src + k] & 0xffffff) | (m[src + k] << 24);
     }
     const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat);
     t.colorSpace = THREE.SRGBColorSpace;

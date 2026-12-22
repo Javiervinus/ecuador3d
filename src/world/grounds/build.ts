@@ -203,7 +203,10 @@ function rugged(mesh: Mesh, floor: Floor, zone: GroundZone, along: (x: number, z
   };
   for (const face of faces) split(...(face.map((k): Corner => [points[k][0], heights[k], points[k][1]]) as [Corner, Corner, Corner]));
   // Cada cara guarda algo de su propio plano: aristas de roca, no de loma.
-  const unit = (n: readonly number[]): number[] => n.map((v) => v / (Math.hypot(...n) || 1));
+  const unit = ([x, y, z]: readonly number[]): number[] => {
+    const l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
+  };
   for (const [a, b, c, flat] of triangles) {
     const own = unit(flat);
     const at = [a, b, c].map((key) => {
