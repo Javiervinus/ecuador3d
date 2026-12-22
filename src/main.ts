@@ -118,6 +118,8 @@ async function main(): Promise<void> {
 
   const renderer = await createRenderer(container, game.render, game.quality.gpuTimer);
   const scene = new THREE.Scene();
+  // Con ella encendida, three.js recalcula en cada cuadro el lugar de todo lo que hay adentro, aunque nada se mueva.
+  scene.matrixAutoUpdate = false;
   const camera = new THREE.PerspectiveCamera(
     game.render.fov,
     container.clientWidth / container.clientHeight,
