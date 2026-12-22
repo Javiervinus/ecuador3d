@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
+import { nightLight } from '../render/nightLight';
+import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
+import { tsl } from '../render/tsl';
 
 type TrafficConfig = GameConfig['traffic'];
 export type VehicleKind = TrafficConfig['kinds'][number];
@@ -28,8 +31,8 @@ export interface VehicleLights {
 
 /**
  * Da a una pieza los atributos que usa el material de los vehículos: color (blanco donde va la
- * pintura del vehículo), aPaint (1 = se pinta con su color), aGlow (luz propia de noche) y aTail
- * (1 = luz de freno).
+ * pintura del vehículo), aFinish (x: 1 = se pinta con su color; y: 1 = luz de freno) y aGlow (luz
+ * propia de noche). WebGPU admite ocho búferes por malla, contando los de las instancias.
  */
 function finish(
   geometry: THREE.BufferGeometry,
@@ -48,9 +51,8 @@ function finish(
     return out;
   };
   g.setAttribute('color', new THREE.BufferAttribute(fill([color.r, color.g, color.b]), 3));
-  g.setAttribute('aPaint', new THREE.BufferAttribute(fill([paint]), 1));
+  g.setAttribute('aFinish', new THREE.BufferAttribute(fill([paint, tail]), 2));
   g.setAttribute('aGlow', new THREE.BufferAttribute(fill([glow.r, glow.g, glow.b]), 3));
-  g.setAttribute('aTail', new THREE.BufferAttribute(fill([tail]), 1));
   if (!g.getAttribute('normal')) g.computeVertexNormals();
   return g;
 }
@@ -126,51 +128,42 @@ export function vehicleGeometry(kind: VehicleKind, lights: TrafficConfig['lights
 }
 
 /**
- * Material de los vehículos (tráfico y estacionados): colores por vértice, el color de cada
- * vehículo solo en la pintura (aPaint), luz propia de noche (aGlow, por `lightsOn`: 0 = apagadas)
- * y luz de freno (aTail por aBrake, un atributo por vehículo). Los postes los alumbran de noche.
- * Un solo programa para todos: cambian solo los valores de sus uniformes.
+ * Material de los vehículos: colores por vértice y el color de cada uno solo en la pintura
+ * (aFinish.x). Los que circulan (`driven`) llevan además su luz propia de noche (aGlow) y la de freno
+ * (aFinish.y por aBrake, un atributo por vehículo); los estacionados van apagados.
  */
-export function createVehicleMaterial(cfg: TrafficConfig, lightsOn: THREE.IUniform<number>): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: cfg.roughness, metalness: cfg.metalness });
-  // (No `uLightsOn`: ese nombre es de la luz de noche, que se agrega después y lo pisaría.)
-  const uniforms = {
-    uVehicleLights: lightsOn,
-    uBrake: { value: new THREE.Color(cfg.lights.tail.color).multiplyScalar(cfg.lights.brake) },
-  };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-uniform float uVehicleLights;
-uniform vec3 uBrake;
-attribute float aPaint;
-attribute vec3 aGlow;
-attribute float aTail;
-attribute float aBrake;
-varying vec3 vVehicleGlow;`,
-      )
-      .replace(
-        '#include <color_vertex>',
-        `vColor = vec4( 1.0 );
-#ifdef USE_COLOR
-  vColor.rgb *= color;
-#endif
-#ifdef USE_INSTANCING_COLOR
-  // El color de cada vehículo solo en la pintura (no en vidrios, llantas ni luces).
-  vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, aPaint );
-#endif
-// Luz propia: faros, luces de atrás y letreros de noche; la de freno, siempre que frena.
-vVehicleGlow = aGlow * uVehicleLights + uBrake * ( aTail * aBrake );`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vVehicleGlow;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vVehicleGlow;');
-  };
-  material.customProgramCacheKey = () => 'gye-vehicle-v2';
-  return material;
+class VehicleMaterial extends SurfaceMaterial {
+  static get type(): string {
+    return 'VehicleMaterial';
+  }
+
+  constructor(
+    private readonly cfg: TrafficConfig,
+    private readonly driven: boolean,
+  ) {
+    super({ vertexColors: true, roughness: cfg.roughness, metalness: cfg.metalness });
+  }
+
+  customProgramCacheKey(): string {
+    return `${super.customProgramCacheKey()}|${this.driven ? 'driven' : ''}`;
+  }
+
+  protected surface(): Surface {
+    const { attribute, instanceColor, mix, varying, vec3 } = tsl;
+    const finish = attribute('aFinish', 'vec2');
+    // El color de cada vehículo solo en la pintura (no en vidrios, llantas ni luces).
+    const color = attribute('color', 'vec3').mul(mix(vec3(1), instanceColor, finish.x));
+    if (!this.driven) return { color };
+    // Luz propia: faros, luces de atrás y letreros de noche; la de freno, siempre que frena.
+    const { tail, brake } = this.cfg.lights;
+    const { r, g, b } = new THREE.Color(tail.color).multiplyScalar(brake);
+    const braking = vec3(r, g, b).mul(finish.y.mul(attribute('aBrake', 'float')));
+    return { color, emissive: varying(attribute('aGlow', 'vec3').mul(nightLight.uLightsOn).add(braking)) };
+  }
+}
+
+export function createVehicleMaterial(cfg: TrafficConfig, driven: boolean): THREE.MeshStandardMaterial {
+  return new VehicleMaterial(cfg, driven) as unknown as THREE.MeshStandardMaterial;
 }
 
 /** Dónde van las luces de un tipo de vehículo (para los halos). */

@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { ROAD_SURFACE_PARS, roadSurfaceUniforms } from '../render/materials';
+import { roadSurfaceUniforms } from '../render/materials';
+import { deckLampLight, deckSurface, railCover } from '../render/shading/deck';
+import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
+import { tsl } from '../render/tsl';
 import type { Heightmap } from './heightmap';
 import type { LampData } from './streetLamps';
 
@@ -91,7 +94,7 @@ interface Rows {
 
 /** Atributo `aDeck` de lo que no es calzada (concreto, pilas…): canal -1 = color por vértice. */
 const NOT_DECK: readonly number[] = [0, 0, -1, 0];
-/** Color por vértice de la calzada: la pinta el shader (ver createBridgeMaterial). */
+/** Color por vértice de la calzada: la pinta el shader (ver BridgeMaterial). */
 const WHITE = new THREE.Color(1, 1, 1);
 
 /** Vértices e índices de una malla en construcción (normales y color por vértice). */
@@ -200,122 +203,27 @@ interface Pier {
   dz: number;
 }
 
-/** Vértices del tablero/barandas: declaraciones y paso de atributos al fragment shader. */
-const LAMP_VERTEX_PARS = /* glsl */ `
-attribute vec3 aLamp;
-varying vec3 vLamp;`;
-const LAMP_FRAGMENT_PARS = /* glsl */ `
-varying vec3 vLamp;`;
-/** Luz de los postes del tablero (irradiancia precalculada por vértice), solo de noche. */
-const LAMP_APPLY = /* glsl */ `
-reflectedLight.directDiffuse += vLamp * uLightsOn * BRDF_Lambert( material.diffuseContribution );`;
-
-/**
- * Luz de los postes del tablero, encadenada antes de `withNightLight` (que declara
- * `uLightsOn` y suma la de los mapas del suelo y los faros).
- */
-function addLampLight(shader: THREE.WebGLProgramParametersWithUniforms): void {
-  shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', `#include <common>\n${LAMP_VERTEX_PARS}`)
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLamp = aLamp;');
-  shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>\n${LAMP_FRAGMENT_PARS}`)
-    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LAMP_APPLY}`);
-}
-
 /**
  * Concreto (color por vértice) y, en el tablero, la misma calzada que las calles del terreno
  * (color, grano y patrón de cada material, veredas con bordillo y las marcas de carril:
  * amarilla al centro en doble vía, blancas entre carriles y en los bordes), en coordenadas
  * del tablero. Un solo material para las dos cosas: una llamada de dibujo por zona.
  */
-function createBridgeMaterial(roads: GameConfig['roads'], cfg: BridgeConfig): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: cfg.roughness });
-  const uniforms = roadSurfaceUniforms(roads);
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    addLampLight(shader);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-attribute vec2 aSurfaceUv;
-attribute vec4 aDeck;
-varying vec2 vDeckUv;
-varying vec4 vDeck;
-varying vec2 vDeckWorld;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-vDeckUv = aSurfaceUv;
-vDeck = aDeck;
-vDeckWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-varying vec2 vDeckUv;
-varying vec4 vDeck;
-varying vec2 vDeckWorld;
-${ROAD_SURFACE_PARS}`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-// Calzada (canal >= 0); el resto es concreto con su color por vértice.
-if (vDeck.z > -0.5) {
-  float across = vDeckUv.x;
-  float along = vDeckUv.y;
-  vec2 fw = fwidth(vDeckUv);
-  float aa = max(fw.x, fw.y) * 0.75 + GYE_ROAD_EPS;
-  float halfC = vDeck.x;
-  float code = vDeck.y;
-  int k = int(vDeck.z + 0.5);
-  vec3 surf = gyeRoadSurface(k, vDeckWorld, along, across, 1.0, 1.0, aa);
-  // Marcas: el código trae los carriles (negativo = un solo sentido).
-  float lanes = abs(code);
-  float white = 0.0;
-  float yellow = 0.0;
-  if (lanes > 0.5 && abs(across) < halfC) {
-    float laneW = 2.0 * halfC / lanes;
-    float lh = uRoadMark.x * 0.5;
-    float period = mod(along, uRoadMarkMisc.x);
-    float dash = smoothstep(-aa, aa, period) * (1.0 - smoothstep(uRoadMark.z - aa, uRoadMark.z + aa, period));
-    float ad = abs(across);
-    if (code > 0.0) {
-      bool wide = lanes >= uRoadMarkRules.x;
-      yellow = wide ? gyeBand(ad - (uRoadMark.y * 0.5 + lh), lh, aa) : gyeBand(across, lh, aa) * dash;
-      float j = floor(ad / laneW + 0.5);
-      if (j > 0.5 && j < floor(lanes * 0.5) - 0.5) white = gyeBand(ad - j * laneW, lh, aa) * dash;
-      if (lanes >= uRoadMarkRules.y) white = max(white, gyeBand(ad - (halfC - uRoadMark.w), lh, aa));
-    } else {
-      float j = floor((across + halfC) / laneW + 0.5);
-      if (j > 0.5 && j < lanes - 0.5) white = gyeBand(across + halfC - j * laneW, lh, aa) * dash;
-      if (lanes >= uRoadMarkRules.z) white = max(white, gyeBand(ad - (halfC - uRoadMark.w), lh, aa));
-    }
-    float wear = 1.0 - uRoadMarkMisc.w * gyeRoadNoise(vDeckWorld / uRoadMarkMisc2.x);
-    float markable = uRoadMarkable[k];
-    surf = mix(surf, uRoadWhite, clamp(white, 0.0, 1.0) * wear * markable);
-    surf = mix(surf, uRoadYellow, clamp(yellow, 0.0, 1.0) * wear * markable);
+class BridgeMaterial extends SurfaceMaterial {
+  static get type(): string {
+    return 'BridgeMaterial';
   }
-  // Veredas a los lados de la calzada, con baldosas y bordillo.
-  float outside = abs(across) - halfC;
-  if (vDeck.w > 0.5 && outside > 0.0) {
-    float grain = mix(0.5, gyeRoadNoise(vDeckWorld / uRoadWalk2.y), gyeFine(uRoadWalk2.y, aa));
-    vec3 walk = uRoadSidewalk * (1.0 + (grain - 0.5) * uRoadWalk2.x);
-    float tiles = max(gyeJoint(along, uRoadWalk.y, uRoadWalk.z, aa), gyeJoint(outside - uRoadWalk.x, uRoadWalk.y, uRoadWalk.z, aa));
-    walk *= 1.0 - uRoadWalk.w * tiles * gyeFine(uRoadWalk.y, aa);
-    float curb = 1.0 - smoothstep(uRoadWalk.x - aa, uRoadWalk.x + aa, outside);
-    surf = mix(walk, uRoadCurb, curb);
+
+  private readonly road: ReturnType<typeof roadSurfaceUniforms>;
+
+  constructor(roads: GameConfig['roads'], cfg: BridgeConfig) {
+    super({ vertexColors: true, roughness: cfg.roughness });
+    this.road = roadSurfaceUniforms(roads);
   }
-  diffuseColor.rgb *= surf;
-}`,
-      );
-  };
-  material.customProgramCacheKey = () => 'gye-bridge-v2';
-  return material;
+
+  protected surface(): Surface {
+    return { color: tsl.diffuseColor.rgb.mul(deckSurface(this.road)), emissive: deckLampLight };
+  }
 }
 
 /**
@@ -323,55 +231,18 @@ if (vDeck.z > -0.5) {
  * dibujados en el shader. La cobertura de cada píxel es el filtro de caja exacto del patrón
  * (alpha-to-coverage con el MSAA): de lejos los barrotes se funden en una trama, sin moiré.
  */
-function createRailMaterial(cfg: BridgeConfig): THREE.MeshStandardMaterial {
+function createRailMaterial(cfg: BridgeConfig): THREE.MeshStandardNodeMaterial {
   const r = cfg.railing;
-  const material = new THREE.MeshStandardMaterial({
+  const material = new THREE.MeshStandardNodeMaterial({
     color: cfg.colors.railing,
     roughness: r.roughness,
     metalness: r.metalness,
     side: THREE.DoubleSide,
     alphaToCoverage: true,
   });
-  const uniforms = {
-    uRail: { value: new THREE.Vector4(r.barSpacing, r.bar, r.postSpacing, r.post) },
-    uRailRail: { value: new THREE.Vector2(r.height, r.rail) },
-  };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    addLampLight(shader);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aSurfaceUv;\nvarying vec2 vRailUv;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRailUv = aSurfaceUv;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-uniform vec4 uRail;
-uniform vec2 uRailRail;
-varying vec2 vRailUv;
-// Cuánto de [0, x] cubren franjas de ancho w cada p (integral del patrón).
-float gyeRailSum(float x, float p, float w) { return floor(x / p) * w + min(mod(x, p), w); }
-// Cobertura de las franjas en un píxel de ancho fw alrededor de x (filtro de caja).
-float gyeRailCover(float x, float p, float w, float fw) {
-  return clamp((gyeRailSum(x + fw * 0.5, p, w) - gyeRailSum(x - fw * 0.5, p, w)) / fw, 0.0, 1.0);
-}`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-{
-  vec2 fw = max(fwidth(vRailUv), vec2(1e-4));
-  float bars = gyeRailCover(vRailUv.x, uRail.x, uRail.y, fw.x);
-  float posts = gyeRailCover(vRailUv.x, uRail.z, uRail.w, fw.x);
-  // Pasamanos arriba y travesaño abajo: franjas en la altura.
-  float h = vRailUv.y;
-  float top = clamp((min(h + fw.y * 0.5, uRailRail.x) - max(h - fw.y * 0.5, uRailRail.x - uRailRail.y)) / fw.y, 0.0, 1.0);
-  float low = clamp((min(h + fw.y * 0.5, uRailRail.y) - max(h - fw.y * 0.5, 0.0)) / fw.y, 0.0, 1.0);
-  diffuseColor.a = max(max(bars, posts), max(top, low));
-}`,
-      );
-  };
-  material.customProgramCacheKey = () => 'gye-bridge-rail-v1';
+  material.name = 'bridge-rail';
+  material.opacityNode = railCover(r);
+  material.emissiveNode = deckLampLight;
   return material;
 }
 
@@ -506,7 +377,7 @@ export class Bridges {
       this.index(b, id);
     });
 
-    const solidMaterial = createBridgeMaterial(roads, cfg);
+    const solidMaterial = new BridgeMaterial(roads, cfg);
     const railMaterial = createRailMaterial(cfg);
     for (const g of groups.values()) {
       const parts: [MeshData, THREE.Material, 'solid' | 'rail', boolean][] = [

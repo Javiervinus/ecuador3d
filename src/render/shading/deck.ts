@@ -1,0 +1,117 @@
+import type { RoadShading } from '../materials';
+import { nightLight } from '../nightLight';
+import { type Node, once, tsl } from '../tsl';
+import { GYE_ROAD_EPS, roadSurface } from './roadSurface';
+
+const { BRDF_Lambert, Fn, If, abs, attribute, clamp, diffuseContribution, floor, float, fwidth, int, max, min, mix, mod, positionWorld, select, smoothstep, sub, vec2, vec3 } = tsl;
+
+/** Tablero: coordenadas en metros (a lo ancho desde el eje, a lo largo). Barandas: a lo largo y altura. */
+const aSurfaceUv = attribute('aSurfaceUv', 'vec2');
+/** Medio ancho de calzada, código de carriles, canal del material (-1 = concreto) y si tiene veredas. */
+const aDeck = attribute('aDeck', 'vec4');
+
+/**
+ * Luz de los postes del tablero (irradiancia precalculada por vértice), solo de noche. Es luz
+ * difusa ya reflejada por la superficie: se suma como luz propia del material.
+ */
+export const deckLampLight: Node = attribute('aLamp', 'vec3')
+  .mul(nightLight.uLightsOn)
+  .mul(BRDF_Lambert({ diffuseColor: diffuseContribution }));
+
+/** Color de la calzada de un tablero, con las marcas de carril y las veredas; 1 en lo que es concreto. */
+export const deckSurface = once((values: RoadShading['surface']) => {
+  const { k, gyeRoadNoise, gyeBand, gyeJoint, gyeFine, gyeRoadSurface } = roadSurface(values);
+  const { uRoadCurb, uRoadMark, uRoadMarkMisc, uRoadMarkMisc2, uRoadMarkRules, uRoadMarkable, uRoadSidewalk, uRoadWalk, uRoadWalk2, uRoadWhite, uRoadYellow } = k;
+
+  return Fn(() => {
+    const world = positionWorld.xz.toVar();
+    const across = aSurfaceUv.x.toVar();
+    const along = aSurfaceUv.y.toVar();
+    // Derivadas fuera de cualquier rama no uniforme.
+    const fw = fwidth(aSurfaceUv).toVar();
+    const surf = vec3(1).toVar();
+    If(aDeck.z.greaterThan(-0.5), () => {
+      const aa = max(fw.x, fw.y).mul(0.75).add(GYE_ROAD_EPS).toVar();
+      const halfC = aDeck.x.toVar();
+      const code = aDeck.y.toVar();
+      const channel = int(aDeck.z.add(0.5)).toVar();
+      surf.assign(gyeRoadSurface(channel, world, along, across, float(1), float(1), aa));
+      // Marcas: el código trae los carriles (negativo = un solo sentido).
+      const lanes = abs(code).toVar();
+      const ad = abs(across).toVar();
+      If(lanes.greaterThan(0.5).and(ad.lessThan(halfC)), () => {
+        const white = float(0).toVar();
+        const yellow = float(0).toVar();
+        const laneW = halfC.mul(2).div(lanes).toVar();
+        const lh = uRoadMark.x.mul(0.5).toVar();
+        const period = mod(along, uRoadMarkMisc.x).toVar();
+        const dash = smoothstep(aa.negate(), aa, period).mul(sub(1, smoothstep(uRoadMark.z.sub(aa), uRoadMark.z.add(aa), period))).toVar();
+        If(code.greaterThan(0), () => {
+          const wide = lanes.greaterThanEqual(uRoadMarkRules.x);
+          yellow.assign(select(wide, gyeBand(ad.sub(uRoadMark.y.mul(0.5).add(lh)), lh, aa), gyeBand(across, lh, aa).mul(dash)));
+          const j = floor(ad.div(laneW).add(0.5)).toVar();
+          If(j.greaterThan(0.5).and(j.lessThan(floor(lanes.mul(0.5)).sub(0.5))), () => {
+            white.assign(gyeBand(ad.sub(j.mul(laneW)), lh, aa).mul(dash));
+          });
+          If(lanes.greaterThanEqual(uRoadMarkRules.y), () => {
+            white.assign(max(white, gyeBand(ad.sub(halfC.sub(uRoadMark.w)), lh, aa)));
+          });
+        }).Else(() => {
+          const j = floor(across.add(halfC).div(laneW).add(0.5)).toVar();
+          If(j.greaterThan(0.5).and(j.lessThan(lanes.sub(0.5))), () => {
+            white.assign(gyeBand(across.add(halfC).sub(j.mul(laneW)), lh, aa).mul(dash));
+          });
+          If(lanes.greaterThanEqual(uRoadMarkRules.z), () => {
+            white.assign(max(white, gyeBand(ad.sub(halfC.sub(uRoadMark.w)), lh, aa)));
+          });
+        });
+        const wear = sub(1, uRoadMarkMisc.w.mul(gyeRoadNoise(world.div(uRoadMarkMisc2.x))));
+        const paint = wear.mul(uRoadMarkable.element(channel)).toVar();
+        surf.assign(mix(surf, uRoadWhite, clamp(white, 0, 1).mul(paint)));
+        surf.assign(mix(surf, uRoadYellow, clamp(yellow, 0, 1).mul(paint)));
+      });
+      // Veredas a los lados de la calzada, con baldosas y bordillo.
+      const outside = ad.sub(halfC).toVar();
+      If(aDeck.w.greaterThan(0.5).and(outside.greaterThan(0)), () => {
+        const grain = mix(0.5, gyeRoadNoise(world.div(uRoadWalk2.y)), gyeFine(uRoadWalk2.y, aa));
+        const walk = uRoadSidewalk.mul(grain.sub(0.5).mul(uRoadWalk2.x).add(1)).toVar();
+        const tiles = max(gyeJoint(along, uRoadWalk.y, uRoadWalk.z, aa), gyeJoint(outside.sub(uRoadWalk.x), uRoadWalk.y, uRoadWalk.z, aa));
+        walk.mulAssign(sub(1, uRoadWalk.w.mul(tiles).mul(gyeFine(uRoadWalk.y, aa))));
+        const curb = sub(1, smoothstep(uRoadWalk.x.sub(aa), uRoadWalk.x.add(aa), outside));
+        surf.assign(mix(walk, uRoadCurb, curb));
+      });
+    });
+    return surf;
+  })();
+});
+
+/** Medidas de una baranda (m): barrotes y postes (cada cuánto y de qué ancho), alto y grosor del pasamanos. */
+export interface Railing {
+  barSpacing: number;
+  bar: number;
+  postSpacing: number;
+  post: number;
+  height: number;
+  rail: number;
+}
+
+/** Cuánto de cada píxel cubre una baranda (filtro de caja exacto de sus barrotes, postes y pasamanos). */
+export function railCover(r: Railing): Node {
+  // Cuánto de [0, x] cubren franjas de ancho w cada p (integral del patrón).
+  const sum = (x: Node, p: number, w: number): Node => floor(x.div(p)).mul(w).add(min(mod(x, p), w));
+  const stripes = (x: Node, p: number, w: number, fw: Node): Node =>
+    clamp(sum(x.add(fw.mul(0.5)), p, w).sub(sum(x.sub(fw.mul(0.5)), p, w)).div(fw), 0, 1);
+  // Una franja entre las alturas y0 e y1.
+  const band = (h: Node, y0: number, y1: number, fw: Node): Node =>
+    clamp(min(h.add(fw.mul(0.5)), y1).sub(max(h.sub(fw.mul(0.5)), y0)).div(fw), 0, 1);
+  return Fn(() => {
+    const uv = aSurfaceUv.toVar();
+    const fw = max(fwidth(aSurfaceUv), vec2(1e-4)).toVar();
+    const bars = stripes(uv.x, r.barSpacing, r.bar, fw.x);
+    const posts = stripes(uv.x, r.postSpacing, r.post, fw.x);
+    // Pasamanos arriba y travesaño abajo: franjas en la altura.
+    const top = band(uv.y, r.height - r.rail, r.height, fw.y);
+    const low = band(uv.y, 0, r.rail, fw.y);
+    return max(max(bars, posts), max(top, low));
+  })();
+}
