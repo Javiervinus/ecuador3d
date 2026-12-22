@@ -869,6 +869,7 @@ async function main(): Promise<void> {
     const early = inLine ? null : load();
     early?.catch(() => {});
     const step = async (): Promise<void> => {
+      stage(name);
       const loaded = await (early ?? load());
       if (loaded) await show(loaded);
     };
@@ -915,7 +916,7 @@ async function main(): Promise<void> {
     trafficTried = true;
   });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
-  void later('parking', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots, fit), async (loaded) => {
+  void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots, fit), async (loaded) => {
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
@@ -953,7 +954,7 @@ async function main(): Promise<void> {
   });
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco.
   void later('skyline', () => entered.then(() => true), () => buildings.loadSkyline(compile));
-  void later('rest', () => entered.then(() => true), prepareRest);
+  void later('lights', () => entered.then(() => true), prepareRest).then(() => stage('play'));
   // Ante qué frena el tráfico: el jugador a pie en el suelo y su carro (manejándolo o estacionado).
   const walker: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.walk };
   const parked: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.car };
