@@ -229,7 +229,7 @@
   },
   "lamps": {
     "garden": { "light": { "height": 3.75, "power": 0.85, "led": false }, "solid": 0.2 },
-    "fin": { "light": { "height": 3.15, "power": 1.5, "led": true, "reach": 0.5 }, "solid": 0.5 },
+    "fin": { "light": { "height": 3.15, "power": 3, "led": true, "reach": 0.9 }, "solid": 0.5 },
     "curved": { "light": { "height": 4.1, "power": 1.1, "led": true, "reach": 1.15 }, "solid": 0.25 },
     "bollard": { "light": { "height": 1, "power": 0.5, "led": true }, "solid": 0.38 },
     "green": { "light": { "height": 3.25, "power": 0.95, "led": false }, "solid": 0.34 },

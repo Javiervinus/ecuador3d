@@ -89,7 +89,7 @@
   },
   "buildings": [
     {
-      "id": "club-union",
+      "id": "club-union", "flood": 0.6,
       "plan": "club-union",
       "at": [-1108, 2904.35],
       "turn": 204.9,

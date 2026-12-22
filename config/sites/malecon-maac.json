@@ -47,7 +47,7 @@
   },
   "buildings": [
     {
-      "id": "maac",
+      "id": "maac", "flood": 0.55,
       "plan": "maac",
       "at": [-340, 1081],
       "turn": 74.4,
@@ -62,7 +62,7 @@
       ]
     },
     {
-      "id": "maac-bloque",
+      "id": "maac-bloque", "flood": 0.35,
       "plan": "maac-bloque",
       "at": [-384.3, 1108.15],
       "turn": -90,
@@ -83,7 +83,7 @@
       ]
     },
     {
-      "id": "anexo-pileta",
+      "id": "anexo-pileta", "flood": 0.3,
       "plan": "anexo-pileta",
       "at": [-419.1, 1139.85],
       "turn": -0.6,
