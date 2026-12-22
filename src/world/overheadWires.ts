@@ -156,7 +156,7 @@ class CellBuilder {
  */
 function wireMaterial(): THREE.Material {
   const { attribute, cameraPosition, cameraProjectionMatrix, cross, float, max, modelWorldMatrix, normalize, positionLocal, positionWorld, screenSize, varying, vec3, vec4 } = tsl;
-  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const size: Node = attribute('aSize', 'vec2');
   const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
   const ray = cameraPosition.sub(world);
