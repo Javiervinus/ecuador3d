@@ -229,6 +229,15 @@ Configuración en `config/game.json` → `buildings.facade` (portales en
 `buildings.facade.portales`; tipos de local en `buildings.facade.shops.kinds`) y en
 `config/region.json` → `shops`.
 
+**Fachadas con foto.** En una zona de prueba (la calle Aguirre y la Av. Quito) algunos edificios
+llevan en los pisos altos la foto real de su fachada, armada con panorámicas de Mapillary, y de ella
+salen también su alto y el color de sus muros. La planta baja sigue siendo el portal en 3D. Todas las
+de una zona son un solo dibujo con una sola textura (`src/world/photoFacades.ts`), que se baja al
+acercarse. Solo entran las que pasan las medidas de calidad y alguien aprobó mirándolas; las demás
+quedan con la fachada generada. Cómo se hacen: `references/facades.md` de la skill `model-place`.
+Las texturas y sus fuentes están en `public/facades/` (CC BY-SA 4.0); configuración en
+`config/game.json` → `facades`.
+
 ## Estadios
 
 Las huellas de un estadio son sus tribunas. El paso `buildings` toma cada `leisure=stadium` de
