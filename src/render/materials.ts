@@ -210,7 +210,9 @@ export class TerrainMaterial extends SurfaceMaterial {
     // En la cara del bordillo el dibujo va a lo largo y hacia arriba.
     const face = up.y.lessThan(0.5).toVar();
     const metres = tsl.select(face, vec2(local.x.add(local.y), positionWorld.y), local).toVar();
-    If(face, () => skin.at.assign(metres));
+    If(face, () => {
+      skin.at.assign(metres);
+    });
     const read = readSkin(skin, metres, up, dist);
     // Cuánto recibe de la luz del cuadro y cuánto trae puesto (la foto ya viene iluminada).
     const share = mix(vec2(this.cfg.litShare, this.cfg.selfLight), vec2(pavement.ground.light.lit, pavement.ground.light.self), near).toVar();
