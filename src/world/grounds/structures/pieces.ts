@@ -72,6 +72,14 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
     shapes.tube(put(seat, 1.15, 0, 4.4), put(seat, 1.15, 0, 4.72), 0.03, 'greyPaint');
     up(seat, 3.92, 4.34, ball(0.21), 14, 'globe', false, 1.15);
   },
+  /** Senderos del Parque Samanes: poste recto gris con una luminaria corta hacia el sendero. */
+  parkPole(seat) {
+    const { shapes } = seat;
+    shapes.box(put(seat, 0, 0, -0.1), [0.34, 0.22, 0.34], seat.turn, 'concrete');
+    shapes.tube(put(seat, 0, 0, 0.1), put(seat, 0, 0, 5.6), 0.06, 'greyPaint', 0.045);
+    shapes.box(put(seat, 0.3, 0, 5.55), [0.62, 0.08, 0.2], seat.turn, 'greyPaint', true);
+    shapes.box(put(seat, 0.36, 0, 5.535), [0.42, 0.015, 0.15], seat.turn, 'lampGlass', true);
+  },
   /** Gran Vía del Parque Samanes: poste alto verde casi negro sobre un dado, con un brazo curvo hacia el paseo. */
   avenue(seat) {
     const { shapes } = seat;
