@@ -47,10 +47,13 @@ export interface BuildingRecord {
   roof: RoofShape | null;
   /** Portal por el que se camina debajo del edificio; sin él, es macizo desde el suelo. */
   arcade?: ArcadeShape;
+  /** Volumen en voladizo: hasta esta altura se pasa libre por debajo de toda su planta. */
+  open?: number;
 }
 
-/** ¿Se pasa por (x, z) a la altura y, debajo del edificio? Solo en su portal, y no por sus columnas. */
-function passes({ arcade }: BuildingRecord, x: number, z: number, y: number): boolean {
+/** ¿Se pasa por (x, z) a la altura y, debajo del edificio? Si está en el aire, o en su portal y no por sus columnas. */
+function passes({ arcade, open }: BuildingRecord, x: number, z: number, y: number): boolean {
+  if (open !== undefined) return y <= open;
   if (!arcade || y > arcade.top || insideRing(arcade.ring, x, z)) return false;
   const c = arcade.columns;
   for (let k = 0; k < c.length; k += 3) if (Math.abs(x - c[k]) < c[k + 2] && Math.abs(z - c[k + 1]) < c[k + 2]) return false;
@@ -134,13 +137,13 @@ export class BuildingIndex {
   /** Cielo raso del portal abierto en (x, z) a la altura y, o Infinity. */
   ceilingAt(x: number, z: number, y: number): number {
     const b = this.at(x, z);
-    return b && passes(b, x, z, y) ? b.arcade!.top : Infinity;
+    return b && passes(b, x, z, y) ? (b.open ?? b.arcade!.top) : Infinity;
   }
 
   /** Arranque del edificio en cuyo portal abierto está (x, z) a la altura y (el piso del portal va sobre él), o −Infinity. */
   arcadeBase(x: number, z: number, y: number): number {
     const b = this.at(x, z);
-    return b && passes(b, x, z, y) ? b.y0 : -Infinity;
+    return b?.arcade && passes(b, x, z, y) ? b.y0 : -Infinity;
   }
 
   /** Edificio más alto que contiene el punto, o null. Con `y`, no cuenta el que tiene ahí su portal abierto. */

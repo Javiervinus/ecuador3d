@@ -444,6 +444,14 @@ export class Batch {
     this.indices += 6;
   }
 
+  /** Una superficie de puntos compartidos: sus puntos, la normal de cada uno (o una para todos), los triángulos (antihorarios vistos de frente) y las uv de a dos. */
+  sheet(points: readonly THREE.Vector3[], normals: THREE.Vector3 | readonly THREE.Vector3[], tris: readonly number[], color: THREE.Color, surface: Surface, uv: readonly number[]): void {
+    this.reserve(points.length, tris.length);
+    const first = this.count;
+    points.forEach((p, k) => this.vertex(p, normals instanceof THREE.Vector3 ? normals : normals[k], color, surface, uv[k * 2], uv[k * 2 + 1]));
+    for (const t of tris) this.index[this.indices++] = first + t;
+  }
+
   /** Triángulo a-b-c (antihorario visto desde el lado que muestra), con uv por esquina (6 números). */
   tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: THREE.Color, surface: Surface = {}, uv: readonly number[] = [0, 0, 0, 0, 0, 0]): void {
     _bp.subVectors(b, a);

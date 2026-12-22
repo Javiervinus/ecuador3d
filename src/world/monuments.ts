@@ -30,6 +30,7 @@ import { type Park, ParkBuilder, parkLights } from './park';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
 import { lampLights, layoutFurniture } from './streetFurniture';
 import type { LanternLights } from './streetLamps';
+import { QUARTER } from './quarter';
 import { TOWER } from './tower';
 import { URBANIZATION } from './urbanization';
 
@@ -103,7 +104,7 @@ interface Lighthouse extends MonumentBase {
 type MonumentConfig = FerrisWheel | Hemicycle | Lighthouse | Palace | Street | Church | VictoryColumn | Park | Place;
 
 /** Los tipos de lugar con su archivo en config/sites/ (world/placeKit.ts). */
-const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION };
+const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER };
 
 /** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
 function placeType(m: MonumentConfig): PlaceType<unknown> | undefined {
@@ -752,7 +753,7 @@ export class Monuments {
   }
 
   /** Macizo de un monumento como edificio (planta local): se trepa y se camina encima (por sus aguas, si trae techo inclinado). */
-  private record(root: THREE.Object3D, outline: THREE.Vector3[], y0: number, y1: number, roof?: LocalRoof): void {
+  private record(root: THREE.Object3D, outline: THREE.Vector3[], y0: number, y1: number, roof?: LocalRoof, open?: number): void {
     const ring = new Float32Array(outline.length * 2);
     let minX = Infinity;
     let maxX = -Infinity;
@@ -767,7 +768,7 @@ export class Monuments {
       minZ = Math.min(minZ, w.z);
       maxZ = Math.max(maxZ, w.z);
     });
-    this.records.push({ y0, y1, rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: roof ? this.roofShape(root, roof) : null });
+    this.records.push({ y0, y1, rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: roof ? this.roofShape(root, roof) : null, open });
   }
 
   /** Un techo inclinado del marco local de un monumento, en el mundo (world/buildings.ts → roofTop). */
@@ -861,8 +862,8 @@ export class Monuments {
       site.r = Math.max(site.r, Math.hypot(x - site.x, z - site.z) + extent);
     };
     return {
-      block: (outline, y0, top, roof) => {
-        this.record(root, outline, y0, top, roof);
+      block: (outline, y0, top, roof, open) => {
+        this.record(root, outline, y0, top, roof, open);
         for (const q of outline) {
           const w = this.world(root, q.x, q.z);
           grow(w.x, w.z, 0);
