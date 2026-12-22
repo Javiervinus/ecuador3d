@@ -31,7 +31,7 @@ export const PART = {
   tile: 12,
   /** Canto del zinc en el alero, recortado con su onda. */
   ripple: 13,
-  /** Reja del cerramiento. */
+  /** Reja de una cerca: u = metros a lo largo, v = alto sobre el terreno, dato = alto total; lo que no es barrote se recorta. */
   bars: 14,
   /** Reja de una ventana. */
   guard: 15,
