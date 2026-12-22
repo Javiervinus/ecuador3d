@@ -74,6 +74,9 @@ export class Trees {
   /** Árboles que no vienen de los chunks (los de las calles modeladas): siempre cargados, con su caja. */
   private readonly fixed: { chunk: TreeChunk; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
 
+  /** Árboles de vereda por tramo (world/streetClutter.ts). */
+  private readonly street = new Map<number, TreeChunk>();
+
   constructor(
     private readonly baseUrl: string,
     private readonly manifest: WorldManifest,
@@ -133,6 +136,7 @@ export class Trees {
     let found = 0;
     const chunks: TreeChunk[] = [];
     const nearby = [...this.loaded].filter(([k]) => this.distance(k, x, z) <= reach).map(([, chunk]) => chunk);
+    for (const [k, chunk] of this.street) if (this.distance(k, x, z) <= reach) nearby.push(chunk);
     for (const f of this.fixed) {
       if (Math.hypot(Math.max(f.minX - x, 0, x - f.maxX), Math.max(f.minZ - z, 0, z - f.maxZ)) <= reach) nearby.push(f.chunk);
     }
@@ -273,6 +277,42 @@ export class Trees {
     }
     this.group.add(chunk.canopy, chunk.trunks);
     this.fixed.push({ chunk, minX, maxX, minZ, maxZ });
+    this.nearDirty = true;
+  }
+
+  /** ¿Se sabe ya qué árboles trae el tramo (i, j)? */
+  settled(i: number, j: number): boolean {
+    const k = j * this.manifest.chunks.nx + i;
+    return !this.counts.has(k) || this.loaded.has(k);
+  }
+
+  /** ¿Hay un árbol de los datos a menos de `reach` m, en el tramo (i, j)? */
+  hasNear(i: number, j: number, x: number, z: number, reach: number): boolean {
+    const chunk = this.loaded.get(j * this.manifest.chunks.nx + i);
+    const m = chunk?.canopy.instanceMatrix.array;
+    if (!chunk || !m) return false;
+    for (let t = 0; t < chunk.canopy.count; t++) {
+      const dx = m[t * 16 + 12] - x;
+      const dz = m[t * 16 + 14] - z;
+      if (dx * dx + dz * dz < reach * reach) return true;
+    }
+    return false;
+  }
+
+  /** Pone los árboles de las veredas de un tramo (en el formato de TREE_FIELDS), o los quita si no viene ninguno. */
+  setStreet(i: number, j: number, data: Float32Array | null): void {
+    const k = j * this.manifest.chunks.nx + i;
+    const old = this.street.get(k);
+    if (old) {
+      this.group.remove(old.canopy, old.trunks);
+      this.discard(old);
+      this.street.delete(k);
+      this.nearDirty = true;
+    }
+    if (!data || data.length < TREE_FIELDS) return;
+    const chunk = this.chunk(data, TREE_FIELDS, this.occupied);
+    this.group.add(chunk.canopy, chunk.trunks);
+    this.street.set(k, chunk);
     this.nearDirty = true;
   }
 

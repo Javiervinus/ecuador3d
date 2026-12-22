@@ -56,9 +56,10 @@ import { Palms } from './world/palms';
 import { PhotoFacades } from './world/photoFacades';
 import { Roads } from './world/roads';
 import { SkyOcclusion } from './world/skyOcclusion';
+import { StreetClutter } from './world/streetClutter';
 import { StreetLamps } from './world/streetLamps';
 import { ParkedCars } from './world/parkedCars';
-import { Pedestrians } from './world/pedestrians';
+import { type PedestrianGround, Pedestrians } from './world/pedestrians';
 import { Traffic, type TrafficObstacle } from './world/traffic';
 import { Terrain } from './world/terrain';
 import { Trees } from './world/trees';
@@ -185,10 +186,15 @@ async function main(): Promise<void> {
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
-  scene.add(terrain.group, water.mesh);
+  scene.add(terrain.group, water.group);
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
+  water.setBed(heightmap, [
+    ...(bridges?.columns ?? []),
+    ...monuments.exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
+    ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
+  ]);
   void loadMaterials(renderer, document.baseURI).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   roads.setDistricts(districts, {
@@ -236,6 +242,7 @@ async function main(): Promise<void> {
     parkedCars?.settle(i, j);
   });
   scene.add(buildings.group);
+  buildings.index.onAdd = (records) => water.addBuildings(records);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
@@ -258,6 +265,19 @@ async function main(): Promise<void> {
   // Los árboles de las veredas de las calles modeladas (siempre cargados).
   trees.addFixed(monuments.streetTrees);
   scene.add(trees.group);
+  // Lo que se ve en cualquier vereda y los datos no traen: arbolitos, basura, tachos y macetas.
+  const clutter = new StreetClutter({
+    trees,
+    index: buildings.index,
+    chunks: manifest.chunks,
+    shadow: env.cityShadow,
+    lamps: lamps?.data ?? null,
+    ground: (x, z) => heightmap.ground(x, z),
+    built: (x, z) => buildings.settled(x, z),
+    taken: (x, z) => monuments.occupied(x, z) || monuments.cleared(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false),
+  });
+  roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
+  scene.add(clutter.group);
   if (lamps) scene.add(lamps.group);
   const wires =
     lamps && districts ? new OverheadWires(lamps.data, game.overheadWires, districtFinder(districts), buildings.index, uploads, (x, z) => buildings.settled(x, z)) : null;
@@ -279,7 +299,7 @@ async function main(): Promise<void> {
         lamps.data,
         heightmap,
         manifest.waterLevel + game.water.offset,
-        game.water.glints,
+        { cfg: game.water, maps: water.maps },
         game.render.lighting.streetLights,
         game.render.fog,
         monuments.reflectedCount,
@@ -413,7 +433,9 @@ async function main(): Promise<void> {
   const prepare = async (x: number, z: number): Promise<void> => {
     traveling++;
     try {
-      await Promise.all([buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
+      // Primero las calles de donde se llega: sin ellas el suelo se ve liso y sin bordillos.
+      const streets = roads.ensure(x, z, game.streaming.prepareRoads);
+      await Promise.all([streets, buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
       await uploads.tree(buildings.group);
     } finally {
       traveling--;
@@ -792,15 +814,17 @@ async function main(): Promise<void> {
       aerialways = loaded;
     })
     .catch((err: unknown) => console.error('[aerialways]', err));
-  // Peatones por las veredas y senderos (con sus modelos de config/assets.json → crowd).
+  // Peatones por las veredas y senderos (config/people.json).
   let pedestrians: Pedestrians | null = null;
-  const crowdModels: Record<string, { publicUrl: string }> = assets.crowd;
-  const crowdUrl = (model: string): string => {
-    const entry = crowdModels[model];
-    if (!entry) throw new Error(`pedestrians.bodies usa el modelo "${model}", que no está en config/assets.json → crowd`);
-    return new URL(entry.publicUrl, document.baseURI).href;
+  const roadway = new Set<string>(game.roads.drawOrder);
+  const portalFloor = game.buildings.relief.sink + game.buildings.relief.arcade.floorLift;
+  const walkable: PedestrianGround = {
+    ...trafficGround,
+    floorAt: (x, z, y) => buildings.index.arcadeBase(x, z, y) + portalFloor,
+    solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y,
+    roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
   };
-  Pedestrians.load(manifestUrl, manifest, game.pedestrians, crowdUrl, trafficGround)
+  Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads)
     .then(async (loaded) => {
       if (!loaded) return;
       // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
@@ -960,7 +984,7 @@ async function main(): Promise<void> {
     if (glints) {
       const b = glints.movingBuffers;
       glints.commitMoving(monuments.reflectedLights(b.head, b.tint, b.power));
-      glints.update(dt, camera, renderer);
+      glints.update(worldTime, camera, renderer);
     }
     // Los peatones se detienen ante el jugador y su carro; los carros, además, ante quien cruza.
     const blockers = trafficObstacles();
@@ -970,8 +994,9 @@ async function main(): Promise<void> {
     parkedCars?.update(camera);
     aerialways?.update(dt, daytime.hours, camera);
     places?.update(dt, player.position, camera);
+    clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     trees.draw(camera);
-    water.update(worldTime);
+    water.update(worldTime, camera);
     marker.update(worldTime);
 
     // Carga por partes alrededor del jugador (a intervalos) y armado de meshes (tope por frame).
@@ -1052,6 +1077,7 @@ async function main(): Promise<void> {
         buildings,
         facades,
         trees,
+        clutter,
         roads,
         heightmap,
         teleport,

@@ -78,7 +78,11 @@ export class BuildingIndex {
     this.cols = Math.ceil(width / cell) + 1;
   }
 
+  /** Quien quiere saber de los edificios que llegan (el reflejo del agua). */
+  onAdd: ((records: BuildingRecord[]) => void) | null = null;
+
   addChunk(chunk: number, records: BuildingRecord[]): void {
+    this.onAdd?.(records);
     const touched = new Set<number>();
     for (const record of records) {
       const c0 = Math.floor((record.minX - this.xmin) / this.cell);
@@ -126,6 +130,12 @@ export class BuildingIndex {
   ceilingAt(x: number, z: number, y: number): number {
     const b = this.at(x, z);
     return b && passes(b, x, z, y) ? b.arcade!.top : Infinity;
+  }
+
+  /** Arranque del edificio en cuyo portal abierto está (x, z) a la altura y (el piso del portal va sobre él), o −Infinity. */
+  arcadeBase(x: number, z: number, y: number): number {
+    const b = this.at(x, z);
+    return b && passes(b, x, z, y) ? b.y0 : -Infinity;
   }
 
   /** Edificio más alto que contiene el punto, o null. Con `y`, no cuenta el que tiene ahí su portal abierto. */
