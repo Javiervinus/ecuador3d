@@ -527,7 +527,13 @@ def level_surface(zone: dict, domain: np.ndarray, fr: Frame, s: float) -> np.nda
             np.add.at(total, (r, c), level)
             np.add.at(hits, (r, c), 1)
     fixed = domain & (hits > 0)
-    out = np.where(fixed, total / np.maximum(hits, 1), 0.0)
+    return relax(np.where(fixed, total / np.maximum(hits, 1), 0.0), fixed, domain)
+
+
+def relax(values: np.ndarray, fixed: np.ndarray, domain: np.ndarray) -> np.ndarray:
+    """La superficie más suave (Laplace) de `domain` que pasa por `values` en `fixed`. Entre los
+    fijos nunca deja picos ni hoyos."""
+    out = values.astype(np.float64)
     free = domain & ~fixed
     ids = np.full(domain.shape, -1)
     ids[free] = np.arange(int(free.sum()))
@@ -549,6 +555,34 @@ def level_surface(zone: dict, domain: np.ndarray, fr: Frame, s: float) -> np.nda
     return out
 
 
+def soften_foot(out: np.ndarray, base: np.ndarray, keep: np.ndarray, water: np.ndarray, foot: dict, cliffs: np.ndarray, s: float) -> np.ndarray:
+    """Pie de un cerro guardado (`keep`) donde una zona bajó el suelo de al lado: en lugar de un
+    muro, una falda que sube del nivel de la calle al del cerro. Abarca `width` metros desde el
+    borde y sigue cerro arriba mientras haga falta para no pasar de `slope` (m por m). El cerro
+    de más adentro no cambia; en `cliffs` queda el muro."""
+    lowered = ~keep & ~water & (np.abs(out - base) > 0.3)
+    edge = ndimage.binary_dilation(keep, np.ones((3, 3))) & lowered
+    if not edge.any():
+        return out
+    start = np.argwhere(edge)
+    rows, cols = np.nonzero(keep & ~water & ~cliffs)
+    near, cap = np.full(len(rows), np.inf), np.full(len(rows), np.inf)
+    for r, c in start:
+        away = np.hypot(rows - r, cols - c) * s
+        near = np.minimum(near, away)
+        cap = np.minimum(cap, out[r, c] + float(foot["slope"]) * away)
+    chosen = (near <= float(foot["width"])) | (out[rows, cols] > cap)
+    band = np.zeros_like(keep)
+    band[rows[chosen], cols[chosen]] = True
+    around = ndimage.binary_dilation(band) & ~water
+    window = np.s_[rows.min() - 2 : rows.max() + 3, cols.min() - 2 : cols.max() + 3]
+    result = out.copy()
+    result[window] = np.where(band[window], relax(out[window], ~band[window], around[window]), out[window])
+    change = (result - out)[band]
+    log(f"Falda del cerro: {int(band.sum())} celdas, de {change.min():+.1f} a {change.max():+.1f} m")
+    return result
+
+
 def apply_levels(
     base: np.ndarray, levels: dict, fr: Frame, s: float, water_level: float
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -558,7 +592,7 @@ def apply_levels(
     `blend`, los metros hacia afuera en que se mezcla con el relieve (0 = muro); `quays`, si está,
     es la cota de los muelles que caen adentro (ver `quay_tops`). `keep`: polígonos que ninguna
     zona toca (los cerros): donde una zona llega hasta ahí, el pie queda como un muro del ancho de
-    una celda. El agua (lo hundido bajo su nivel) tampoco se toca: las orillas quedan donde están.
+    una celda, o como una falda si tiene `foot` (ver `soften_foot`). El agua (lo hundido bajo su nivel) tampoco se toca: las orillas quedan donde están.
     `river`: polígonos donde el relieve baja al fondo del río, cerros incluidos (la tierra que
     asoma delante de un paseo con su propio borde). Devuelve el relieve con y sin `river`; sobre el
     segundo se apoyan las cosas: una casa del borde no se va al fondo."""
@@ -588,6 +622,12 @@ def apply_levels(
         out[window] = before * (1 - weight) + surface * weight
         change = (out[window] - before)[weight > 0]
         log(f"Nivel {zone['name']}: {int((weight > 0).sum())} celdas, de {change.min():+.1f} a {change.max():+.1f} m")
+    for item in levels.get("keep", []):
+        if foot := item.get("foot"):
+            cliffs = np.zeros(base.shape, dtype=bool)
+            for cliff in foot.get("cliffs", []):
+                cliffs |= cells(level_polygon(cliff, fr))
+            out = soften_foot(out, base, cells(level_polygon(item, fr)), base < water_level, foot, cliffs, s)
     solid = out.astype(np.float32)
     drawn = solid.copy()
     for item in levels.get("river", []):
