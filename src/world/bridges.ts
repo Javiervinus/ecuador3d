@@ -6,6 +6,7 @@ import { tideMark } from '../render/shading/waterLine';
 import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { tsl } from '../render/tsl';
+import type { Grounds } from './grounds/grounds';
 import type { Heightmap } from './heightmap';
 import type { LampData } from './streetLamps';
 
@@ -434,7 +435,7 @@ export class Bridges {
     try {
       const res = await fetch(new URL(info.url, baseUrl));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return new Bridges((await res.json()) as BridgesFile, manifest, cfg, roads, heightmap);
+      return new Bridges(withoutGrounds((await res.json()) as BridgesFile, heightmap.grounds), manifest, cfg, roads, heightmap);
     } catch (err) {
       console.warn('[bridges] sin puentes:', err);
       return null;
@@ -1139,4 +1140,29 @@ export class Bridges {
       if (any) out.needsUpdate = true;
     }
   }
+}
+
+/** Lo que estorba un suelo propio (world/grounds/) y sus alrededores: muelles, pasarelas, postes y palmeras de los datos. */
+function withoutGrounds(data: BridgesFile, grounds: Grounds | null): BridgesFile {
+  if (!grounds?.zones.length) return data;
+  const reach = 10;
+  const free = (x: number, z: number): boolean => !grounds.near(x, z, reach);
+  const bridges = data.bridges.flatMap((b): BridgeRecord[] => {
+    if (b.kind !== 'quay' && b.kind !== 'foot') return [b];
+    const { pts, part } = b;
+    const open = part.map((_, k) => free(pts[k * 3], pts[k * 3 + 1]));
+    if (open.every(Boolean)) return [b];
+    if (b.kind === 'foot') return [];
+    // Un muelle sigue donde el suelo propio no llega.
+    const out: BridgeRecord[] = [];
+    for (let k = 0; k < open.length; k++) {
+      if (!open[k]) continue;
+      let end = k;
+      while (open[end + 1]) end++;
+      if (end - k >= 2) out.push({ ...b, pts: pts.slice(k * 3, (end + 1) * 3), part: part.slice(k, end + 1) });
+      k = end;
+    }
+    return out;
+  });
+  return { bridges, lamps: data.lamps.filter(([x, z]) => free(x, z)), palms: data.palms?.filter(([x, z]) => free(x, z)) };
 }

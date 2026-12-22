@@ -1,0 +1,70 @@
+import surfaces from '../../../config/grounds/surfaces.json';
+
+/**
+ * Suelo propio de una zona (config/grounds/<zona>.json): plataformas, gradas, rampas, jardineras y orillas
+ * con su altura, donde la malla del relieve (un punto cada 10 m) no alcanza. Todo en el marco local del
+ * mundo (x este, z sur, en m) y con alturas del mundo (el río está en `waterLevel`).
+ */
+
+export type Point = [number, number];
+
+/** De qué está hecho un piso, un muro o un borde (config/grounds/surfaces.json). */
+export type SurfaceName = keyof typeof surfaces.list;
+
+/** Altura que cambia en línea recta entre dos puntos: una rampa, un talud, una escalera. */
+export interface Slope {
+  from: Point;
+  to: Point;
+  h0: number;
+  h1: number;
+}
+
+export interface GroundLevel {
+  id: string;
+  kind: 'platform' | 'garden' | 'planter' | 'ramp' | 'steps' | 'bank' | 'slope' | 'pier' | 'water';
+  /** Contorno; los vecinos comparten vértices y no se pisan. */
+  polygon: Point[];
+  holes?: Point[][];
+  /** Altura pareja, la que cambia a lo largo de una línea, o la de cada vértice (el contorno y después cada hueco). */
+  height: number | Slope | number[][];
+  /** Una escalera: cuántas contrahuellas reparten el desnivel. */
+  steps?: number;
+  surface: SurfaceName;
+  /** De qué es el muro que baja desde sus bordes. */
+  wall?: SurfaceName;
+  /** Bordillo de su contorno: ancho y cuánto sobresale (una jardinera, el brocal de una pileta). */
+  rim?: { width: number; height: number; surface: SurfaceName };
+  /** `water`: hasta dónde llega el agua; `height` es el fondo. */
+  water?: number;
+}
+
+export interface GroundZoneFile {
+  /** Hacia dónde corre el dibujo de los pisos (rad, atan2(z, x)): la dirección del paseo. */
+  heading: number;
+  levels: GroundLevel[];
+  bridges: GroundBridge[];
+  rails: { id: string; type: string; height: number; line: number[][] }[];
+  /** Huellas de los datos que se quitan aunque su centro caiga fuera de los niveles (lo que daba al río). */
+  clear?: Point[][];
+}
+
+/** Un puente o pasarela de la zona: su eje (x, y del tablero, z) y su forma. */
+export interface GroundBridge {
+  id: string;
+  osm?: string;
+  form: string;
+  width: number;
+  rail: string;
+  axis: number[][];
+}
+
+/** ¿Está el punto dentro del anillo? */
+export function inRing(ring: readonly Point[], x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[i];
+    const [bx, bz] = ring[j];
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
+  }
+  return inside;
+}

@@ -52,6 +52,7 @@ import { Bridges } from './world/bridges';
 import { Buildings, roofTop } from './world/buildings';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
+import { GroundScene, loadGrounds } from './world/grounds/scene';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
 import { CurbSide } from './world/curbSide';
@@ -176,9 +177,15 @@ async function main(): Promise<void> {
     });
   hud.setLoading(0, loadingLabel);
   const firstCharacter = roster.initial();
+  // Zonas con su propio suelo, más fino que el relieve (config/grounds/): ahí no va nada de los datos.
+  const grounds = loadGrounds();
+  const clearedByPlaces = Monuments.clearedTest(game.monuments, geo);
   // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
   const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
-  const heightmapJob = Heightmap.load(manifestUrl, manifest.heightmap);
+  const heightmapJob = Heightmap.load(manifestUrl, manifest.heightmap).then((hm) => {
+    hm.grounds = grounds;
+    return hm;
+  });
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
   const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
@@ -199,7 +206,7 @@ async function main(): Promise<void> {
           game.render.lighting.streetLights,
           game.render.fog,
           deck?.lamps ?? null,
-          { lanterns: Monuments.lanterns(game.monuments, geo, hm), cleared: Monuments.clearedTest(game.monuments, geo) },
+          { lanterns: Monuments.lanterns(game.monuments, geo, hm), cleared: (x, z) => clearedByPlaces(x, z) || grounds.covers(x, z) },
           edges,
         ),
       ),
@@ -215,7 +222,7 @@ async function main(): Promise<void> {
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
-  scene.add(terrain.group, water.group);
+  scene.add(terrain.group, water.group, new GroundScene(heightmap).group);
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
@@ -228,10 +235,10 @@ async function main(): Promise<void> {
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   roads.setDistricts(districts, {
     circles: monuments.exclusions,
-    polygons: Monuments.clearings(game.monuments, geo).map((ring) => ring.flatMap((p) => [p.x, p.z])),
+    polygons: [...Monuments.clearings(game.monuments, geo), ...grounds.areas].map((ring) => ring.flatMap((p) => [p.x, p.z])),
     spans: bridges?.footings(2) ?? [],
   });
-  heightmap.rise = (x, z) => roads.riseAt(x, z);
+  heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
   for (const monument of monuments.group.children) batchStill(monument);
   dropSpares();
   const buildings = new Buildings(
@@ -248,7 +255,7 @@ async function main(): Promise<void> {
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
       exclude: monuments.exclusions,
-      excludeAreas: Monuments.clearings(game.monuments, geo),
+      excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.areas, ...grounds.cleared],
       portales: {
         polygon: game.buildings.facade.portales.polygon.map(([lat, lon]) => geo.toLocal(lat, lon)),
         minHeight: game.buildings.facade.portales.minHeight,
@@ -290,7 +297,7 @@ async function main(): Promise<void> {
     game.streaming,
     env.cityShadow,
     uploads,
-    (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z),
+    (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.covers(x, z),
     fit,
   );
   // Los árboles de las veredas de las calles modeladas (siempre cargados).
@@ -298,7 +305,7 @@ async function main(): Promise<void> {
   scene.add(trees.group);
   // Lo que se ve en cualquier vereda y los datos no traen: arbolitos, basura, tachos y macetas.
   const modeled = (x: number, z: number): boolean =>
-    monuments.occupied(x, z) || monuments.cleared(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false);
+    monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.covers(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false);
   const clutter = new StreetClutter({
     trees,
     index: buildings.index,

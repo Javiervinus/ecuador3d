@@ -1,4 +1,5 @@
 import type { WorldManifest } from '../core/types';
+import type { Grounds } from './grounds/grounds';
 
 /** Dónde caen las alturas de una grilla. */
 export type HeightGrid = Pick<WorldManifest['heightmap'], 'width' | 'height' | 'spacing' | 'xmin' | 'zmin'>;
@@ -81,8 +82,20 @@ export class Heightmap {
     return this.sample(x, z) + this.rise(x, z);
   }
 
-  /** Altura del terreno sin veredas, sobre los mismos triángulos que dibuja `Terrain`. */
+  /** Los suelos propios de algunas zonas (world/grounds/): donde los hay, mandan sobre la malla. */
+  grounds: Grounds | null = null;
+
+  /** Altura del terreno sin veredas: la del suelo propio de la zona o la de los triángulos que dibuja `Terrain`. */
   sample(x: number, z: number): number {
+    if (this.grounds) {
+      const own = this.grounds.heightAt(x, z);
+      if (!Number.isNaN(own)) return own;
+    }
+    return this.relief(x, z);
+  }
+
+  /** La malla del relieve, aunque ahí haya un suelo propio. */
+  relief(x: number, z: number): number {
     const fc = (x - this.xmin) / this.spacing;
     const fr = (z - this.zmin) / this.spacing;
     const c0 = Math.floor(fc);
