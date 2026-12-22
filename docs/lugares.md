@@ -197,9 +197,9 @@ exige que el resultado sea fiel a cómo está el lugar hoy. En resumen:
 - **Comparación desde el mismo punto.** Cada foto de referencia tiene su captura de la app desde
   la misma posición y con el mismo lente (`__mp.shotPhoto`).
 - **Tipos paramétricos.** Palacio, iglesia, columna, parque, calle, centro comercial (`mall`),
-  torre (`tower`), urbanización (`urbanization`) y casa (`house`). Los cuatro últimos llevan su
-  config en un archivo propio, `config/sites/<lugar>.json`, y comparten una base
-  (`src/world/placeKit.ts`): la física y el nivel de detalle por pedazos, y los letreros, luces,
+  torre (`tower`), urbanización (`urbanization`), casa (`house`) y barrio de edificios medianos
+  (`quarter`). Los cinco últimos llevan su config en un archivo propio,
+  `config/sites/<lugar>.json`, y comparten una base (`src/world/placeKit.ts`): la física y el nivel de detalle por pedazos, y los letreros, luces,
   árboles, palmeras y autos que suman a los de la ciudad.
 - **Kit de piezas**:
   - arquitectura (`src/world/classical.ts`, `src/world/monumentParts.ts`): molduras barridas,
@@ -215,7 +215,14 @@ exige que el resultado sea fiel a cómo está el lugar hoy. En resumen:
     garitas, pabellones, portones, plumas, piscinas, canchas, juegos, veredas de las calles
     internas y muros o vallas corridas;
   - casas (`house.ts`): volúmenes, techo, vanos contados, zócalo, tejadillos, balcones,
-    cerramiento, tanques y aires, todo desde la config.
+    cerramiento, tanques y aires, todo desde la config;
+  - barrios de edificios medianos (`quarter.ts`, `quarterFace.ts`, `quarterParts.ts`,
+    `quarterBronzes.ts`): volúmenes con su planta, fachadas con nombre (filas de vanos, franjas,
+    costillas, lamas, toldos), balcones y barandas, pilares, estructura en obra con su grúa, y
+    bronces. Es el tipo de Puerto Santa Ana y Ciudad del Río. Sus `config/sites/psa-*.json` no se
+    editan a mano: salen de `python3 config/sites/puerto-santa-ana/build.py` (`paseo.py`, el paseo
+    y Las Peñas; `rio.py`, Ciudad del Río). Sus bronces salen de `npm run bronzes:puerto` y
+    `bronces.json`.
 - **Materiales** (`src/render/surfacePatterns.ts`): cada vértice lleva su oclusión ambiental y un
   dibujo procedural con relieve (revoque, escamas, cortinas metálicas, terrazo, baldosas, losas,
   teja, piedra rústica, rombos, mosaico de placas de colores, franjas pintadas, plancha ondulada,
