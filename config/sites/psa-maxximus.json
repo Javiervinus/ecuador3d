@@ -36,7 +36,9 @@
   "varilla": "#5a4338",
   "grua": "#c3b98f",
   "contrapeso": "#6f6e6a",
-  "verdeborde": "#9cadab"
+  "verdeborde": "#9cadab",
+  "bronce": "#38332c",
+  "pedestal": "#8f8d87"
  },
  "finishes": {
   "glass": {
@@ -51,6 +53,10 @@
    "roughness": 0.3,
    "metalness": 0.6,
    "cutout": true
+  },
+  "bronze": {
+   "roughness": 0.36,
+   "metalness": 0.55
   },
   "railGlass": {
    "roughness": 0.05,
@@ -194,6 +200,60 @@
     "weight": "contrapeso"
    },
    "source": "Torre Maxximus.jpg (Demmerittto, 2025-09-08, CC BY 4.0): pilares, losas en arco hacia el río, mallas y cuerpo ciego; Puerto Santa Ana, Guayaquil.jpg (Commons, 2026-03-29, CC0): silueta y grúa. 43 pisos y 155 m: DECISIONES (Wikipedia, 2026-12-08). En `frame`: `floors` y `height`, porque sube cada mes; la grúa, en `crane`"
+  },
+  {
+   "id": "bustos",
+   "name": "Pedestales de los bustos",
+   "base": 2.39,
+   "masses": [
+    {
+     "ring": [[ -363.02, 370.58 ], [ -362.18, 370.58 ], [ -362.18, 371.42 ], [ -363.02, 371.42 ]],
+     "y": [0, 0.18],
+     "color": "pedestal"
+    },
+    {
+     "ring": [[ -362.9, 370.7 ], [ -362.3, 370.7 ], [ -362.3, 371.3 ], [ -362.9, 371.3 ]],
+     "y": [0.17, 1.32],
+     "color": "pedestal"
+    },
+    {
+     "ring": [[ -430.12, 339.08 ], [ -429.28, 339.08 ], [ -429.28, 339.92 ], [ -430.12, 339.92 ]],
+     "y": [0, 0.18],
+     "color": "pedestal"
+    },
+    {
+     "ring": [[ -430, 339.2 ], [ -429.4, 339.2 ], [ -429.4, 339.8 ], [ -430, 339.8 ]],
+     "y": [0.17, 1.32],
+     "color": "pedestal"
+    }
+   ],
+   "source": "OpenStreetMap: lugar. Sin foto: pedestal y busto neutros (estimado), sin letras"
   }
- ]
+ ],
+ "bronzes": {
+  "file": "monuments/puerto-santa-ana.bin",
+  "finish": "bronze",
+  "color": "bronce",
+  "near": 190,
+  "figures": [
+   {
+    "id": "busto",
+    "name": "Busto de Mahatma Gandhi",
+    "at": [-362.6, 371],
+    "y": 3.66,
+    "face": [0.94, 0.34],
+    "solid": 0.4,
+    "source": "OpenStreetMap (n5908212789): lugar. Sin foto: busto neutro (estimado)"
+   },
+   {
+    "id": "busto",
+    "name": "Busto de Galo Plaza Lasso",
+    "at": [-429.7, 339.5],
+    "y": 3.66,
+    "face": [0.94, 0.34],
+    "solid": 0.4,
+    "source": "OpenStreetMap (n6418457866): lugar. Sin foto: busto neutro (estimado)"
+   }
+  ]
+ }
 }

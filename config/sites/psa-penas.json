@@ -5,7 +5,7 @@
   "Huellas, alturas de base y pisos: plano de niveles de Puerto Santa Ana (OpenStreetMap, ODbL, © colaboradores de OpenStreetMap; satélite solo para medir)",
   "Guayaquil Ecuador312.JPG (Arabsalam, 2015-07-23, CC BY-SA 4.0)"
  ],
- "origin": [-216, 811],
+ "origin": [-217, 811],
  "clear": [
   [[ -188.4, 779.3 ], [ -193.7, 788.7 ], [ -219.9, 774.2 ], [ -214.6, 764.8 ]],
   [[ -222.1, 783.4 ], [ -212.5, 790.6 ], [ -217.9, 797.7 ], [ -227.4, 790.5 ]],
@@ -58,7 +58,7 @@
   "casaverde": "#8c9a86",
   "teja": "#7d4a35",
   "hierro": "#1d1f20",
-  "bronce": "#2b2824"
+  "bronce": "#38332c"
  },
  "finishes": {
   "glass": {
@@ -73,6 +73,10 @@
    "roughness": 0.3,
    "metalness": 0.6,
    "cutout": true
+  },
+  "bronze": {
+   "roughness": 0.36,
+   "metalness": 0.55
   },
   "railGlass": {
    "roughness": 0.05,

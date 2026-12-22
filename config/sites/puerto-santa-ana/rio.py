@@ -283,7 +283,15 @@ def bellini(key, name, sw, se, nw, ne, free, corner='right', back=None):
 BASE_N = 2.75
 rio = [*riverfront(), wyndham(), parqueo()]
 write('psa-rio', 'Ciudad del Río, frente al paseo', {'near': 230, 'far': 620}, C, {k: O[k] for k in O if k[0] in 'rwk'}, {}, RAILS, rio, [PLANO, 'Fotos en `source` de cada edificio'], [])
-write('psa-maxximus', 'Torre Maxximus', {'near': 260, 'far': 700}, C, {'m-hueco': O['m-hueco']}, {}, {}, [maxximus()], [PLANO, 'DECISIONES: 43 pisos y 155 m, en obra'], [])
+BUSTOS = [('Busto de Mahatma Gandhi', 'n5908212789', [-362.6, 371.0], 2.39, [0.94, 0.34]), ('Busto de Galo Plaza Lasso', 'n6418457866', [-429.7, 339.5], 2.39, [0.94, 0.34])]
+C['bronce'], C['pedestal'] = '#38332c', '#8f8d87'
+pedestales = {'id': 'bustos', 'name': 'Pedestales de los bustos', 'base': 2.39, 'masses': [
+    m for _, _, (x, z), y, _ in BUSTOS for m in (
+        mass([[x - 0.42, z - 0.42], [x + 0.42, z - 0.42], [x + 0.42, z + 0.42], [x - 0.42, z + 0.42]], 0, y - 2.39 + 0.18, 'pedestal'),
+        mass([[x - 0.3, z - 0.3], [x + 0.3, z - 0.3], [x + 0.3, z + 0.3], [x - 0.3, z + 0.3]], y - 2.39 + 0.17, y - 2.39 + 1.32, 'pedestal'))],
+    'source': 'OpenStreetMap: lugar. Sin foto: pedestal y busto neutros (estimado), sin letras'}
+write('psa-maxximus', 'Torre Maxximus', {'near': 260, 'far': 700}, C, {'m-hueco': O['m-hueco']}, {}, {}, [maxximus(), pedestales], [PLANO, 'DECISIONES: 43 pisos y 155 m, en obra'], [],
+      [{'id': 'busto', 'name': n, 'at': p, 'y': y + 1.27, 'face': f, 'solid': 0.4, 'source': f'OpenStreetMap ({o}): lugar. Sin foto: busto neutro (estimado)'} for n, o, p, y, f in BUSTOS], 190)
 bell = [
     emporium(),
     bellini('bellini-i', 'Bellini I', [-462.2, 321.5], [-420.6, 302.8], [-472.7, 295.9], [-430.3, 278.0], [0, 1, 2]),

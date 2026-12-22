@@ -18,6 +18,7 @@ FINISHES = {
     'glass': {'roughness': 0.12, 'metalness': 0.1},
     'open': {'roughness': 1.0, 'metalness': 0.0},
     'rails': {'roughness': 0.3, 'metalness': 0.6, 'cutout': True},
+    'bronze': {'roughness': 0.36, 'metalness': 0.55},
     'railGlass': {'roughness': 0.05, 'metalness': 0.1, 'opacity': 0.35},
 }
 WARM = {'color': '#ffe2b8', 'intensity': 0.7}
@@ -129,14 +130,18 @@ def inset(ring, d):
     return out
 
 
-def write(name, title, detail, colors, openings, facades, rails, buildings, sources, clear):
-    xs = [p for b in buildings for m in b.get('masses', []) for p in m['ring']] + [p for b in buildings if b.get('frame') for p in b['frame']['ring']]
-    origin = [round((min(p[k] for p in xs) + max(p[k] for p in xs)) / 2) for k in (0, 1)]
+# Dónde está cada archivo en el mundo (m): va con su `lat` y `lon` de config/game.json; si cambia uno, cambia el otro.
+ORIGINS = {'psa-paseo': [-182, 680], 'psa-penas': [-217, 811], 'psa-rio': [-365, 504], 'psa-maxximus': [-410, 434], 'psa-bellini': [-479, 297]}
+
+
+def write(name, title, detail, colors, openings, facades, rails, buildings, sources, clear, bronzes=None, seen=130):
+    origin = ORIGINS[name]
     used = {o['glass'] for o in openings.values()}
     data = {
         'name': title, 'generated': 'config/sites/puerto-santa-ana/build.py', 'sources': sources, 'origin': origin, 'clear': clear, 'detail': detail, 'bury': 0.6,
         'colors': colors, 'finishes': FINISHES, 'cutout': 'rails', 'glasses': {k: v for k, v in GLASSES.items() if k in used},
         'openings': openings, 'facades': facades, 'rails': rails, 'buildings': buildings,
+        **({'bronzes': {'file': 'monuments/puerto-santa-ana.bin', 'finish': 'bronze', 'color': 'bronce', 'near': seen, 'figures': bronzes}} if bronzes else {}),
     }
     text = json.dumps(r2(data), ensure_ascii=False, indent=1)
     # Las listas de números, en una línea.

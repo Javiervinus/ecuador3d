@@ -4,7 +4,7 @@ C = {
     'zocalo': '#3b3a38', 'crema': '#b4b299', 'cremaclaro': '#bcbaa5', 'verde': '#4b6350', 'verdeclaro': '#6d8570', 'marmol': '#c3c0b8', 'basalto': '#4a463f', 'amarillo': '#b4a152',
     'salmon': '#aa6864', 'ladrillo': '#844f42', 'grisclaro': '#a4a3a1', 'marfil': '#bab29f', 'toldorojo': '#5a2431', 'toldoazul': '#152c55',
     'sol': '#baa680', 'azul': '#27507f', 'piedra': '#ac8766', 'piedraclara': '#b69e82', 'raya': '#b3aca0', 'silos': '#b6998e', 'silosmarco': '#c0b8a9', 'balcon': '#bcb6a5',
-    'casa': '#b6ac8e', 'casagris': '#7f8579', 'naranja': '#b07c48', 'casablanca': '#b7b2a4', 'casaocre': '#a98a57', 'casaazul': '#7d939c', 'casarosa': '#ab8c84', 'casaverde': '#8c9a86', 'teja': '#7d4a35', 'hierro': '#1d1f20', 'bronce': '#2b2824',
+    'casa': '#b6ac8e', 'casagris': '#7f8579', 'naranja': '#b07c48', 'casablanca': '#b7b2a4', 'casaocre': '#a98a57', 'casaazul': '#7d939c', 'casarosa': '#ab8c84', 'casaverde': '#8c9a86', 'teja': '#7d4a35', 'hierro': '#1d1f20', 'bronce': '#38332c',
 }
 B3 = {'w': 0.05, 'out': 0.05, 'color': 'blanco'}
 O = {
@@ -480,9 +480,22 @@ def casas():
     return out
 
 
-paseo = [barlovento(), astillero(), torreon(), sotavento(), silos()]
+def hitos():
+    """La base de Ashton y la placa de 2007, sin letras."""
+    p = Frame([-205.1, 607.1], [-204.3, 607.1])
+    return {'id': 'hitos', 'name': 'Bases y placas', 'base': 2.6, 'masses': [
+        mass(outward([[-182.0, 703.2], [-180.8, 702.8], [-180.1, 705.0], [-181.3, 705.4]]), 0, 0.12, 'basalto', pattern='slabs', scale=[2.0, 2.0]),
+        mass(p.rect(0, p.length, 0, 0.35), 0, 1.0, 'marmol'),
+        mass(p.rect(0.08, p.length - 0.08, -0.03, 0.1), 0.3, 0.9, 'bronce', ghost=True),
+    ], 'source': 'Base de piedra oscura: Monumento a Frederick Ashton Fulcher.jpg (2024-02-02); placa (OSM n949748047): lugar de OpenStreetMap, forma estimada, sin texto'}
+
+
+paseo = [hitos(), barlovento(), astillero(), torreon(), sotavento(), silos()]
 write('psa-paseo', 'Puerto Santa Ana, edificios del paseo', {'near': 190, 'far': 520}, C, O, F, RAILS, paseo,
-      [PLANO, 'Fotos de Wikimedia Commons de Freddy eduardo (2013 y 2024), Sageo (2012), Artudesign (2015) y Mapillary de Bron (2026): en `source` de cada edificio', 'Alto de cada piso: medido en esas fotos contra el alto total del plano; colores bajados de tono para la exposición del juego'], [])
+      [PLANO, 'Fotos de Wikimedia Commons de Freddy eduardo (2013 y 2024), Sageo (2012), Artudesign (2015) y Mapillary de Bron (2026): en `source` de cada edificio', 'Alto de cada piso: medido en esas fotos contra el alto total del plano; colores bajados de tono para la exposición del juego'], [], [
+          {'id': 'jaramillo', 'name': 'Monumento a Julio Jaramillo', 'at': [-165.72, 761.72], 'y': 4.52, 'face': [-0.62, 0.78], 'solid': 0.35, 'source': 'Edificio Barlovento.jpg (Freddy eduardo, 2024-02-02, CC BY-SA 4.0): traje, guitarra y un pie sobre la banca, junto a la balaustrada; lugar exacto estimado'},
+          {'id': 'ashton', 'name': 'Monumento a Sir Frederick Ashton', 'at': [-181.2, 704.2], 'y': 2.72, 'face': [0.95, 0.31], 'solid': 0.4, 'source': 'Monumento a Frederick Ashton Fulcher.jpg (Freddy eduardo, 2024-02-02, CC BY-SA 4.0): de pie, traje, barco en la mano izquierda, base de piedra oscura; OSM: lugar'},
+      ])
 CASAS = casas()
 write('psa-penas', 'Puerto Santa Ana, casas del final de Las Peñas', {'near': 170, 'far': 420}, C, {k: v for k, v in O.items() if k[0] == 'c'}, {}, {k: RAILS[k] for k in ('balaustres', 'hierro')}, CASAS,
       [PLANO, 'Guayaquil Ecuador312.JPG (Arabsalam, 2015-07-23, CC BY-SA 4.0)'],

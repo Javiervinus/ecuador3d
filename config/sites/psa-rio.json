@@ -52,6 +52,10 @@
    "metalness": 0.6,
    "cutout": true
   },
+  "bronze": {
+   "roughness": 0.36,
+   "metalness": 0.55
+  },
   "railGlass": {
    "roughness": 0.05,
    "metalness": 0.1,

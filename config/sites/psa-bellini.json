@@ -43,7 +43,9 @@
   "varilla": "#5a4338",
   "grua": "#c3b98f",
   "contrapeso": "#6f6e6a",
-  "verdeborde": "#9cadab"
+  "verdeborde": "#9cadab",
+  "bronce": "#38332c",
+  "pedestal": "#8f8d87"
  },
  "finishes": {
   "glass": {
@@ -58,6 +60,10 @@
    "roughness": 0.3,
    "metalness": 0.6,
    "cutout": true
+  },
+  "bronze": {
+   "roughness": 0.36,
+   "metalness": 0.55
   },
   "railGlass": {
    "roughness": 0.05,

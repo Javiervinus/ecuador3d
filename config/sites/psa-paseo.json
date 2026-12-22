@@ -54,7 +54,7 @@
   "casaverde": "#8c9a86",
   "teja": "#7d4a35",
   "hierro": "#1d1f20",
-  "bronce": "#2b2824"
+  "bronce": "#38332c"
  },
  "finishes": {
   "glass": {
@@ -69,6 +69,10 @@
    "roughness": 0.3,
    "metalness": 0.6,
    "cutout": true
+  },
+  "bronze": {
+   "roughness": 0.36,
+   "metalness": 0.55
   },
   "railGlass": {
    "roughness": 0.05,
@@ -931,6 +935,32 @@
   }
  },
  "buildings": [
+  {
+   "id": "hitos",
+   "name": "Bases y placas",
+   "base": 2.6,
+   "masses": [
+    {
+     "ring": [[ -181.3, 705.4 ], [ -180.1, 705 ], [ -180.8, 702.8 ], [ -182, 703.2 ]],
+     "y": [0, 0.12],
+     "color": "basalto",
+     "pattern": "slabs",
+     "scale": [2, 2]
+    },
+    {
+     "ring": [[ -205.1, 607.1 ], [ -204.3, 607.1 ], [ -204.3, 606.75 ], [ -205.1, 606.75 ]],
+     "y": [0, 1],
+     "color": "marmol"
+    },
+    {
+     "ring": [[ -205.02, 607.13 ], [ -204.38, 607.13 ], [ -204.38, 607 ], [ -205.02, 607 ]],
+     "y": [0.3, 0.9],
+     "color": "bronce",
+     "ghost": true
+    }
+   ],
+   "source": "Base de piedra oscura: Monumento a Frederick Ashton Fulcher.jpg (2024-02-02); placa (OSM n949748047): lugar de OpenStreetMap, forma estimada, sin texto"
+  },
   {
    "id": "barlovento",
    "name": "Barlovento",
@@ -4525,5 +4555,31 @@
    ],
    "source": "Los Silos - Puerto Santa Ana.JPG (Freddy eduardo, 2013-06-30, CC BY-SA 3.0: frente, pisos, balcones y portal) y Mapillary de Bron, 2026-07-30 (?pKey=3130865813912125: color y lamas siguen igual). Atrás: estimado"
   }
- ]
+ ],
+ "bronzes": {
+  "file": "monuments/puerto-santa-ana.bin",
+  "finish": "bronze",
+  "color": "bronce",
+  "near": 130,
+  "figures": [
+   {
+    "id": "jaramillo",
+    "name": "Monumento a Julio Jaramillo",
+    "at": [-165.72, 761.72],
+    "y": 4.52,
+    "face": [-0.62, 0.78],
+    "solid": 0.35,
+    "source": "Edificio Barlovento.jpg (Freddy eduardo, 2024-02-02, CC BY-SA 4.0): traje, guitarra y un pie sobre la banca, junto a la balaustrada; lugar exacto estimado"
+   },
+   {
+    "id": "ashton",
+    "name": "Monumento a Sir Frederick Ashton",
+    "at": [-181.2, 704.2],
+    "y": 2.72,
+    "face": [0.95, 0.31],
+    "solid": 0.4,
+    "source": "Monumento a Frederick Ashton Fulcher.jpg (Freddy eduardo, 2024-02-02, CC BY-SA 4.0): de pie, traje, barco en la mano izquierda, base de piedra oscura; OSM: lugar"
+   }
+  ]
+ }
 }

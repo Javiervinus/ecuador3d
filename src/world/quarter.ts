@@ -5,6 +5,7 @@ import { seedOf } from './downtown';
 import { Batch, PATTERN, patternOf } from './monumentParts';
 import type { PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import { type Facade, type FaceKit, type Glass, type Opening, type RingPoint, Strip, areaOf, buildFace, outlineOf } from './quarterFace';
+import { type BronzeSet, bronzeMesh } from './quarterBronzes';
 import { type Balcony, type Beam, type Crane, type Frame, type PartsKit, type Plate, type Post, type Rail, buildBalcony, buildBeam, buildCrane, buildFrame, buildPlate, buildPost, buildRail, cap, sides } from './quarterParts';
 import { type PlacedSign, buildSign } from './towerBase';
 
@@ -77,6 +78,8 @@ export interface QuarterFile {
   facades: Record<string, Facade>;
   rails: Record<string, Rail>;
   buildings: QuarterBuilding[];
+  /** Estatuas y bustos cercanos, ya hechos en un archivo aparte. */
+  bronzes?: BronzeSet;
 }
 
 function check(f: QuarterFile, where: string): void {
@@ -94,6 +97,7 @@ function check(f: QuarterFile, where: string): void {
     }
   };
   for (const [k, d] of Object.entries(f.facades)) facade(d, `facades.${k}`);
+  if (f.bronzes) need(Object.hasOwn(f.finishes, f.bronzes.finish) && f.bronzes.figures.every((b) => b.at?.length === 2 && Number.isFinite(b.y) && !!b.source), 'bronzes: acabado desconocido o una figura sin at, y o source');
   for (const b of f.buildings) {
     need(Number.isFinite(b.base) && !!b.source, `${b.id}: faltan base o source`);
     for (const m of b.masses ?? []) {
@@ -172,6 +176,24 @@ class QuarterBuilder {
       add(layer.detail, this.kit.materials.stone, 'chico', false);
       add(layer.rails, this.kit.finish(f.finishes[f.cutout]), f.buildings.some((b) => b.frame) ? 'calado' : 'chico-calado', false);
     }
+    if (f.bronzes) this.bronzes(f.bronzes);
+  }
+
+  /** Las estatuas llegan solas, después de armar el lugar: no lo demoran. */
+  private bronzes(set: BronzeSet): void {
+    const group = new THREE.Group();
+    group.name = `${this.root.name}-bronces`;
+    this.root.add(group);
+    this.site.near(group, set.near);
+    for (const b of set.figures) this.site.circle(b.at[0] - this.f.origin[0], b.at[1] - this.f.origin[1], b.solid, b.y + 1.9, false, b.y);
+    bronzeMesh(set, this.kit.finish(this.f.finishes[set.finish]), this.color(set.color))
+      .then((mesh) => {
+        mesh.name = group.name;
+        group.add(mesh);
+        mesh.matrixAutoUpdate = false;
+        group.updateMatrixWorld(true);
+      })
+      .catch((err: unknown) => console.error(this.f.name, err));
   }
 
   private building(b: QuarterBuilding, layer: Layer, lite: boolean): void {
