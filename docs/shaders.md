@@ -32,7 +32,6 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
   (`world/relief/format.ts` describe la de las fachadas con volumen).
 - El pase de sombras usa otro material: un `positionNode` no puede leer valores de `own()`, solo de
   `shared()`. Además, la cámara es la del sol: lo que depende de la distancia usa `reliefView.uEye`.
-- Las texturas de enteros van en 32 bits (`RGBAIntegerFormat` + `UnsignedIntType`): con 16 bits el
-  shader de WebGPU las lee mal.
+- La tabla de las fachadas con volumen va en 32 bits (`RGBAIntegerFormat` + `UnsignedIntType`).
 
 El límite suele ser el procesador: cada objeto dibujado cuesta. Conviene juntar mallas o usar instancias.
