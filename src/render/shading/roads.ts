@@ -298,6 +298,17 @@ export const roadShading = once((roads: RoadShading) => {
         const stripeAA = aa.div(uRoadCross.y).toVar();
         const zebra = smoothstep(0.0, stripeAA, stripe).mul(sub(1.0, smoothstep(uRoadCross.z.sub(stripeAA), uRoadCross.z.add(stripeAA), stripe))).toVar();
         white.assign(max(white, zebraBand.mul(zebra).mul(frame)));
+        // Línea de pare: antes del paso cebra, en la mitad de la calle por donde se llega.
+        const { stopLine } = config;
+        If(lanes.greaterThan(0.5).and(framed).and(t2.z.lessThan(12.0)).and(codeChange.lessThan(uRoadMarkMisc2.y)), () => {
+          const line = gyeBand(t2.z.sub(uRoadCross.x.mul(0.5).add(stopLine.gap)), float(stopLine.width / 2), aa);
+          const ahead = read(uRoad2, ruv.add(vec2(normal.y, normal.x.negate()).mul(texel))).y;
+          // Hacia adelante se acerca la intersección: llega quien va en el sentido del eje.
+          const coming = step(ahead, t2.y).toVar();
+          const lane = select(code.lessThan(0.0), coming, select(coming.greaterThan(0.5), step(0.15, across), step(across, -0.15)));
+          const outside = smoothstep(0.0, 0.3, t2.y.sub(t2.z)).mul(step(t2.y, 20.0));
+          white.assign(max(white, line.mul(lane).mul(outside).mul(step(abs(across), halfW)).mul(frame)));
+        });
         // La pintura se va primero donde pisan las llantas y a manchas.
         const worn = clamp(small.mul(0.55).add(mid.mul(0.45)).add(speck.sub(0.5).mul(0.5)).add(tyre.mul(0.22)), 0.0, 1.0).toVar();
         const lost = smoothstep(sub(1.0, mul(W.paint, wear)), sub(1.25, mul(W.paint, wear)), worn).toVar();

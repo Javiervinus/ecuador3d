@@ -220,6 +220,7 @@ export class Roads {
       size,
       raster: this.cfg.raster,
       channelOf: this.channelOf,
+      crossing: this.cfg.crosswalk.length,
       stoneChannel: this.cfg.drawOrder.indexOf('paving'),
     };
     this.workers[this.nextWorker++ % this.workers.length].postMessage(message);

@@ -2,7 +2,7 @@ import { DataUtils } from 'three/webgpu';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
-import { StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
+import { type Arm, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
@@ -53,6 +53,8 @@ export interface RoadRequest {
   channelOf: number[];
   /** Canal de las calles de piedra (Las Peñas). */
   stoneChannel: number;
+  /** Largo de un paso cebra (m). */
+  crossing: number;
 }
 
 export interface RoadResult {
@@ -153,9 +155,27 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
   for (const road of roads) deepest = Math.max(deepest, road[1] + Math.max(road[12] ?? 0, road[13] ?? 0));
   const priorityWeight = 2 * (deepest + influence);
 
-  for (const road of roads) {
-    const [prio, hw, swLeft, swRight, mat, laneCount, oneway, roadTone, xz, s, boxes, crossings, parkLeft = 0, parkRight = 0] = road;
-    const look = wearSetup && new StreetWear(wearSetup.config, wearSetup.find, road.slice(0, 8) as number[], hw, xz[0], xz[1], s[0], s[s.length - 1]);
+  const looks = roads.map((road) => {
+    const s = road[9];
+    return wearSetup && new StreetWear(wearSetup.config, wearSetup.find, road.slice(0, 8) as number[], road[1], road[8][0], road[8][1], s[0], s[s.length - 1]);
+  });
+  const arms = roads.map(
+    (road, k): Arm => ({
+      priority: road[0],
+      half: road[1] + Math.max(road[12] ?? 0, road[13] ?? 0),
+      xz: road[8],
+      s: road[9],
+      boxes: [...road[10]],
+      crossings: [...road[11]],
+      zebra: looks[k]?.zebra ?? 0,
+    }),
+  );
+  if (wearSetup) paintCorners(arms, wearSetup.config.zebra, req.crossing);
+
+  for (const [n, road] of roads.entries()) {
+    const { boxes, crossings } = arms[n];
+    const look = looks[n];
+    const [prio, hw, swLeft, swRight, mat, laneCount, oneway, roadTone, xz, s, , , parkLeft = 0, parkRight = 0] = road;
     const reach = hw + Math.max(parkLeft, parkRight) + Math.max(swLeft, swRight) + influence;
     const channel = look?.stone && prio > 1 ? req.stoneChannel : req.channelOf[mat];
     // Las líneas van en la calzada de circulación (sin el estacionamiento).
