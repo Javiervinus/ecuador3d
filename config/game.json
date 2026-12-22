@@ -3156,7 +3156,7 @@
         "spacing": { "side": 0.18, "bumper": 0.15 },
         "stride": 0.2,
         "passes": 4,
-        "slip": 0.3,
+        "slip": 0.22,
         "easeOut": 4,
         "push": { "first": 0.005, "most": 0.4 },
         "restSeconds": 0.5,

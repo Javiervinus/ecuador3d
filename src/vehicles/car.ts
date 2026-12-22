@@ -825,6 +825,7 @@ export class Car {
         s.vz -= iz2 * other;
       }
     }
+    this.facing = Math.max(this.facing, Math.abs(Math.sin(this.heading) * nx + Math.cos(this.heading) * nz));
     // El centro tampoco sigue entrando: si no, un roce volvería a tocar en cada paso.
     if (!s?.mass) {
       const into = this.velocity.x * nx + this.velocity.z * nz;
@@ -836,7 +837,6 @@ export class Car {
       const facing = THREE.MathUtils.clamp(-(fx * nx + fz * nz), 0, 1);
       const side = fz * nx - fx * nz;
       this.away = facing < C.align.below ? Math.sign(side) : 0;
-      this.facing = Math.max(this.facing, Math.abs(fx * nx + fz * nz));
       if (into < 0 && speed > 1e-3) {
         this.velocity.x -= nx * into;
         this.velocity.z -= nz * into;
