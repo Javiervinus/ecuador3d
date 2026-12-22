@@ -2,9 +2,9 @@
 C = {
     'blanco': '#c2c5c6', 'blancofrio': '#b9bdc0', 'losa': '#cdd0d0', 'gris': '#85888a', 'grisoscuro': '#4a4d50', 'techo': '#8c8d8b', 'lama': '#4d3d33', 'zocalo': '#6b6d6e', 'vidriobaranda': '#7fa3a3', 'hierro': '#2a2c2e',
     'crema': '#b3ab95', 'azul': '#1b3f7a', 'barrote': '#b9b2a0', 'sombra': '#1b1c1d', 'azulborde': '#5d7f95',
-    'hormigon': '#86837b', 'hormigonclaro': '#94918a', 'hormigonbajo': '#6c6962', 'bloque': '#8b8478', 'malla': '#a9aca8', 'varilla': '#5a4338', 'grua': '#c3b98f', 'contrapeso': '#6f6e6a',
+    'hormigon': '#868580', 'hormigonclaro': '#95948f', 'hormigonbajo': '#7b7d80', 'bloque': '#8b8478', 'malla': '#a9aca8', 'varilla': '#5a4338', 'grua': '#c3b98f', 'contrapeso': '#6f6e6a',
 }
-GLASSES['franja'] = glass('#254f50', 1.35, 0.16)
+GLASSES['franja'] = glass('#35504f', 1.3, 0.16)
 O = {
     'r-cinta': opening(0, 2.5, 0.4, 0.28, 'franja', [1, 2]),
     'r-ultimo': opening(0, 3.7, 0.4, 0.28, 'franja', [1, 2]),
@@ -120,7 +120,7 @@ def riverfront():
         mass(U, 0, H, 'blancofrio', faces, roof='techo', parapet=[0.6, 0.3]),
         mass(low, 0, G + FL * 7 + 0.8, 'verdeborde', lowfaces, roof='techo', parapet=[0.5, 0.25]),
     ], 'source': 'Mapillary de Bron, 2026-07-30 (?pKey=3130865813912125: blanca, bandas curvas al sur y cuerpo bajo de vidrio verde agua) y kaartcam 2016-06-16 (?pKey=2945810029030851, lado de la calle); OSM: 17 pisos; 3,95 m por piso como la II'})
-    C['verdeborde'] = '#86a3a0'
+    C['verdeborde'] = '#9cadab'
     return out
 
 
@@ -142,7 +142,7 @@ def wyndham():
     crown = [belt(top, 3.0, 0.3, 'losa'), belt(top - 0.12, 0.14, 0.5, 'losa')]
     masses = [mass(W, 0, H, 'blanco', [
         face(outer, smooth=True, rows=[row(G, FL, N, [[0, 0, k]], *(['w-paño'] * 5 + ['w-oscuro'] + ['w-paño'] * 7 + ['w-oscuro', 'w-oscuro'] + ['w-paño'] * 8)), row(0, 4.2, 1, [[0.6, -0.6, bays(Lo, 2.8)]], 'w-local')],
-             belts=[belt(G - 0.75, 0.75, 0.3, 'losa'), *crown, belt(G + FL - 0.05, 0.1, 0.05, '#2f6d6c', every=[FL, N - 1])], ribs=[rib(G, top, 0.07, 0.07, '#4c8584', spans=[[0, 0, k // 2]])]),
+             belts=[belt(G - 0.75, 0.75, 0.3, 'losa'), *crown, belt(G + FL - 0.05, 0.1, 0.05, '#40696a', every=[FL, N - 1])], ribs=[rib(G, top, 0.07, 0.07, '#5a8080', spans=[[0, 0, k // 2]])]),
         face(inner, smooth=True, rows=[row(G, FL, N, [[1.0, -1.0, bays(Li, 2.2)]], 'w-ventana'), row(0, 4, 1, [[2, -2, bays(Li, 3.4)]], 'w-local')], belts=[belt(G - 0.4, 0.4, 0.2, 'losa'), belt(H - 0.4, 0.4, 0.2, 'losa')]),
         *[face([e], rows=[row(G, FL, N, [[path(W, [e]) / 2 - 1.6, path(W, [e]) / 2 + 1.6, 1]], 'w-ventana')], belts=[belt(H - 0.4, 0.4, 0.2, 'losa')]) for e in rest],
     ], roof='techo', parapet=[1.0, 0.3])]

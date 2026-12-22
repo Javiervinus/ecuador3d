@@ -28,15 +28,15 @@
   "barrote": "#b9b2a0",
   "sombra": "#1b1c1d",
   "azulborde": "#5d7f95",
-  "hormigon": "#86837b",
-  "hormigonclaro": "#94918a",
-  "hormigonbajo": "#6c6962",
+  "hormigon": "#868580",
+  "hormigonclaro": "#95948f",
+  "hormigonbajo": "#7b7d80",
   "bloque": "#8b8478",
   "malla": "#a9aca8",
   "varilla": "#5a4338",
   "grua": "#c3b98f",
   "contrapeso": "#6f6e6a",
-  "verdeborde": "#86a3a0"
+  "verdeborde": "#9cadab"
  },
  "finishes": {
   "glass": {

@@ -28,15 +28,15 @@
   "barrote": "#b9b2a0",
   "sombra": "#1b1c1d",
   "azulborde": "#5d7f95",
-  "hormigon": "#86837b",
-  "hormigonclaro": "#94918a",
-  "hormigonbajo": "#6c6962",
+  "hormigon": "#868580",
+  "hormigonclaro": "#95948f",
+  "hormigonbajo": "#7b7d80",
   "bloque": "#8b8478",
   "malla": "#a9aca8",
   "varilla": "#5a4338",
   "grua": "#c3b98f",
   "contrapeso": "#6f6e6a",
-  "verdeborde": "#86a3a0"
+  "verdeborde": "#9cadab"
  },
  "finishes": {
   "glass": {
@@ -83,7 +83,7 @@
    "ao": [0.8, 0.5]
   },
   "verde": {
-   "color": "#2c6463",
+   "color": "#41696a",
    "tone": 0.95,
    "finish": "glass",
    "share": 0.16,
@@ -94,7 +94,7 @@
    "ao": [0.85, 0.6]
   },
   "verdemuro": {
-   "color": "#1f5c5e",
+   "color": "#33595c",
    "tone": 0.72,
    "finish": "glass",
    "share": 0.12,
@@ -116,8 +116,8 @@
    "ao": [0.5, 0.3]
   },
   "franja": {
-   "color": "#254f50",
-   "tone": 1.35,
+   "color": "#35504f",
+   "tone": 1.3,
    "finish": "glass",
    "share": 0.16,
    "glow": {
@@ -1118,7 +1118,7 @@
           "y": 8.75,
           "h": 0.1,
           "out": 0.05,
-          "color": "#2f6d6c",
+          "color": "#40696a",
           "every": [4.2, 12]
          }
         ],
@@ -1127,7 +1127,7 @@
           "y": [4.6, 59.2],
           "w": 0.07,
           "out": 0.07,
-          "color": "#4c8584",
+          "color": "#5a8080",
           "spans": [[ 0, 0, 17 ]]
          }
         ]
