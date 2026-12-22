@@ -182,8 +182,8 @@
     "fog": {
       "color": "#c8d2d6",
       "near": 120,
-      "far": 7500,
-      "curve": 1.5,
+      "far": 6500,
+      "curve": 2,
       "baseHeight": 0,
       "scaleHeight": 600,
       "sunGlow": 0.1,
