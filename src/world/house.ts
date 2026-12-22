@@ -577,17 +577,13 @@ function union(rings: readonly number[][][]): number[][] {
  * triángulos no cambia. Busca con una tabla hash de direccionamiento abierto: es lineal.
  */
 export function weld(g: THREE.BufferGeometry, extra: readonly ArrayLike<number>[] = []): { geometry: THREE.BufferGeometry; from: Uint32Array } {
-  const names = Object.keys(g.attributes);
-  const attrs = names.map((name) => {
-    const a = g.getAttribute(name);
-    if (!(a instanceof THREE.BufferAttribute)) throw new Error(`weld: el atributo ${name} va intercalado`);
-    return a;
-  });
-  // Cada atributo como enteros (los float32, por sus bits: dos iguales tienen los mismos).
-  const cols = attrs.map((a) => {
-    const arr = a.array;
+  // Los intercalados comparten búfer: se unen por búfer, no por atributo.
+  const buffers = [...new Set(Object.values(g.attributes).map((a) => (a instanceof THREE.InterleavedBufferAttribute ? a.data : a)))];
+  // Cada búfer como enteros (los float32, por sus bits: dos iguales tienen los mismos).
+  const cols = buffers.map((b) => {
+    const arr = b.array;
     const ints: ArrayLike<number> = arr instanceof Float32Array ? new Uint32Array(arr.buffer, arr.byteOffset, arr.length) : (arr as ArrayLike<number>);
-    return { ints, size: a.itemSize };
+    return { ints, size: b instanceof THREE.InterleavedBuffer ? b.stride : b.itemSize };
   });
   const n = g.getAttribute('position').count;
   const hash = (k: number): number => {
@@ -624,13 +620,17 @@ export function weld(g: THREE.BufferGeometry, extra: readonly ArrayLike<number>[
     remap[k] = id;
   }
   const out = new THREE.BufferGeometry();
-  attrs.forEach((a, i) => {
-    const src = a.array as unknown as ArrayLike<number> & { constructor: new (n: number) => ArrayLike<number> & { [i: number]: number } };
-    const dst = new src.constructor(from.length * a.itemSize);
-    for (let j = 0; j < from.length; j++) for (let c = 0; c < a.itemSize; c++) dst[j * a.itemSize + c] = src[from[j] * a.itemSize + c];
-    const Attr = a.constructor as new (array: ArrayLike<number>, itemSize: number, normalized: boolean) => THREE.BufferAttribute;
-    out.setAttribute(names[i], new Attr(dst, a.itemSize, a.normalized));
+  const welded = buffers.map((b, i) => {
+    const { size } = cols[i];
+    const src = b.array;
+    const dst = new (src.constructor as Float32ArrayConstructor)(from.length * size);
+    for (let j = 0; j < from.length; j++) for (let c = 0; c < size; c++) dst[j * size + c] = src[from[j] * size + c];
+    return b instanceof THREE.InterleavedBuffer ? new THREE.InterleavedBuffer(dst, size) : new THREE.BufferAttribute(dst, size, b.normalized);
   });
+  for (const [name, a] of Object.entries(g.attributes)) {
+    const buffer = welded[buffers.indexOf(a instanceof THREE.InterleavedBufferAttribute ? a.data : a)];
+    out.setAttribute(name, a instanceof THREE.InterleavedBufferAttribute ? new THREE.InterleavedBufferAttribute(buffer as THREE.InterleavedBuffer, a.itemSize, a.offset, a.normalized) : (buffer as THREE.BufferAttribute));
+  }
   const index = g.index ? g.index.array : Uint32Array.from({ length: n }, (_, k) => k);
   const idx = from.length > 0xffff ? new Uint32Array(index.length) : new Uint16Array(index.length);
   for (let k = 0; k < index.length; k++) idx[k] = remap[index[k]];
