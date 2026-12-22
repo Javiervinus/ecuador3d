@@ -33,11 +33,12 @@ export function buildRoof(shapes: Shapes, walk: Walkable, roof: StructuresFile['
   const post = (s: number, t: number, top: number): void => {
     if (!style.post) return;
     const p = spot(s, t, 0);
-    const foot = Math.abs(ground(p[0], p[2]) - roof.base) < 1.5 ? ground(p[0], p[2]) : roof.base;
+    // Un techo que vuela sobre un borde baja sus postes hasta el piso de abajo.
+    const foot = Math.min(ground(p[0], p[2]), roof.base + 1.5);
     shapes.floor = foot;
     shapes.tube([p[0], foot, p[2]], [p[0], top, p[2]], style.post.r, style.post.look);
     shapes.box([p[0], foot, p[2]], [style.post.r * 3.4, 0.04, style.post.r * 3.4], Math.atan2(u[1], u[0]), style.post.look);
-    walk.post([p[0], p[2]], style.post.r + 0.05, foot, roof.height);
+    walk.post([p[0], p[2]], style.post.r + 0.05, foot, top - foot);
   };
   shapes.floor = roof.base;
   if (style.shape === 'round') {
