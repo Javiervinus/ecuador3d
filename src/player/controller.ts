@@ -169,8 +169,12 @@ export class PlayerController {
       case 'climb':
         this.updateClimb(dt, controls);
         break;
-      default:
-        this.updateWalk(dt, controls, cameraYaw);
+      default: {
+        // Un cuadro largo se parte: ningún paso es más largo que un muro delgado.
+        const reach = Math.max(this.horizontalSpeed, this.m.runSpeed * this.speedMultiplier) * dt;
+        const parts = Math.max(1, Math.ceil(reach / this.cfg.maxStride));
+        for (let k = 0; k < parts && !this.climbing; k++) this.updateWalk(dt / parts, controls, cameraYaw);
+      }
     }
     const c = this.world.clampToWorld(this.position.x, this.position.z);
     this.position.x = c.x;
@@ -227,7 +231,11 @@ export class PlayerController {
     if (hs > 1e-4) {
       const probe = this.cfg.probeDistance / hs;
       const wall = this.blockingBuilding(nx + v.x * probe, nz + v.z * probe);
-      if (!wall && !this.blocked(nx + v.x * probe, nz + v.z * probe)) {
+      // Libre: ni la mirada adelante ni el cuerpo tocan un muro (al girar en una esquina la mirada pasa y el cuerpo no).
+      // Quien ya está adentro de uno solo mira adelante, para poder salir.
+      const stuck = this.blocked(p.x, p.z);
+      const free = (x: number, z: number, vx: number, vz: number): boolean => !this.blocked(x + vx * probe, z + vz * probe) && (stuck || !this.blocked(x, z));
+      if (!wall && free(nx, nz, v.x, v.z)) {
         p.x = nx;
         p.z = nz;
       } else if (wall && moveF > 0 && !swimming && this.character.abilities.climb) {
@@ -236,10 +244,10 @@ export class PlayerController {
         v.set(0, 0, 0);
         this.mode = 'climb';
         return;
-      } else if (!this.blocked(nx + v.x * probe, p.z)) {
+      } else if (free(nx, p.z, v.x, 0)) {
         p.x = nx;
         v.z = 0;
-      } else if (!this.blocked(p.x, nz + v.z * probe)) {
+      } else if (free(p.x, nz, 0, v.z)) {
         p.z = nz;
         v.x = 0;
       } else if (!this.slide(dt, hs)) {

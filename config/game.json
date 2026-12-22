@@ -2681,6 +2681,7 @@
   },
   "player": {
     "probeDistance": 0.45,
+    "maxStride": 0.1,
     "roofLedge": 1.1,
     "spawnHeightOffset": 0.2,
     "swimDepth": 1.15,
