@@ -449,6 +449,14 @@ los puentes salen de `config/grounds/zones/`. Lo fino son barras repetidas que n
 de lejos se apagan en vez de titilar. Se camina por encima y por debajo de los puentes, las barandas cierran el
 paso y los faroles entran al alumbrado público.
 
+**Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
+museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`
+(`malecon-*.json`, `palacio-cristal.json`, `torre-morisca.json`) con sus materiales y, por edificio, una lista de
+piezas en metros: muros con vanos, losas, barandas, escaleras, techos, chapas caladas, hierro forjado, lonas y letras
+(`world/pavilionFormat.ts` dice qué lleva cada una). Lo que no se pudo confirmar con una foto dice por qué en
+`candidate`. Las letras salen de `pipeline/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
+`pipeline/build_olmedo.ts` (`config/sites/figures/`).
+
 ## Horizonte lejano
 
 El paso `skyline` agrupa los edificios de más de 9 m de toda la ciudad (~30 mil) en 44 grupos, que

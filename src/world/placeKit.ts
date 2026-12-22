@@ -89,6 +89,8 @@ export interface PlaceKit extends PlaceSite {
    * asientan en el terreno: no sirve para los pisos de un parqueo en altura.
    */
   car(x: number, z: number, angle: number, lift: number): void;
+  /** Agujas que marcan la hora del juego sobre unas esferas iguales (cada una mira hacia el +z de su matriz): [ancho, largo] de cada una. */
+  clock(faces: readonly THREE.Matrix4[], hands: { hour: number[]; minute: number[]; thickness: number; color: string }): void;
   /** Dónde está un letrero en el atlas de letreros (lo tiene que declarar `PlaceType.signs`). */
   signRect(s: SignFace): SignRect;
   /** Cuánto se separa la cara de un letrero de lo que tiene detrás (m). */

@@ -20,8 +20,8 @@ no se atraviesan.
 
 - **La Perla**, la rueda moscovita del Malecón. Tiene rayos y cabinas que giran, y de noche los LED
   de colores que recorren la rueda.
-- **Torre Morisca**. Tiene base octogonal con arcos de herradura, cúpula y un reloj que marca la
-  hora del día en el mundo.
+- **Torre Morisca**. Es octogonal, con zócalo de azulejo, ventanas de arco apuntado con celosía, una
+  cornisa de mocárabes en cada cuerpo, cúpula y un reloj que marca la hora del día en el mundo.
 - **Hemiciclo de La Rotonda**, de cara a la 9 de Octubre. Tiene diez columnas en curva con su cornisa,
   guirnalda y escudos, dos torres de mármol con cóndores y pebeteros, las banderas de diez países y las
   estatuas de Bolívar (al norte) y San Martín (al sur) dándose la mano. Llega ya hecho en un archivo,
@@ -197,7 +197,8 @@ exige que el resultado sea fiel a cómo está el lugar hoy. En resumen:
 - **Comparación desde el mismo punto.** Cada foto de referencia tiene su captura de la app desde
   la misma posición y con el mismo lente (`__mp.shotPhoto`).
 - **Tipos paramétricos.** Palacio, iglesia, columna, parque, calle, centro comercial (`mall`),
-  torre (`tower`), urbanización (`urbanization`) y casa (`house`). Los cuatro últimos llevan su
+  torre (`tower`), urbanización (`urbanization`), casa (`house`) y pabellón o edificio público bajo
+  (`pavilion`). Los cinco últimos llevan su
   config en un archivo propio, `config/sites/<lugar>.json`, y comparten una base
   (`src/world/placeKit.ts`): la física y el nivel de detalle por pedazos, y los letreros, luces,
   árboles, palmeras y autos que suman a los de la ciudad.

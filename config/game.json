@@ -4030,6 +4030,96 @@
         "flood": 0
       },
       {
+        "id": "maleconCivica",
+        "type": "pavilion",
+        "file": "malecon-civica",
+        "lat": -2.1942828,
+        "lon": -79.8798035,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.55
+      },
+      {
+        "id": "torreMorisca",
+        "type": "pavilion",
+        "file": "torre-morisca",
+        "lat": -2.1957124,
+        "lon": -79.8803959,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 1
+      },
+      {
+        "id": "maleconLetras",
+        "type": "pavilion",
+        "file": "malecon-letras",
+        "lat": -2.1919306,
+        "lon": -79.8792028,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "palacioCristal",
+        "type": "pavilion",
+        "file": "palacio-cristal",
+        "lat": -2.2019918,
+        "lon": -79.8827470,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.5
+      },
+      {
+        "id": "maleconOlmedo",
+        "type": "pavilion",
+        "file": "malecon-olmedo",
+        "lat": -2.2009329,
+        "lon": -79.8820015,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.6
+      },
+      {
+        "id": "maleconGalerias",
+        "type": "pavilion",
+        "file": "malecon-galerias",
+        "lat": -2.1982635,
+        "lon": -79.8807267,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "maleconMaac",
+        "type": "pavilion",
+        "file": "malecon-maac",
+        "lat": -2.1848727,
+        "lon": -79.8759441,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.5
+      },
+      {
+        "id": "maleconNorte",
+        "type": "pavilion",
+        "file": "malecon-norte",
+        "lat": -2.1861395,
+        "lon": -79.8765277,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.4
+      },
+      {
+        "id": "maleconJunin",
+        "type": "pavilion",
+        "file": "malecon-junin",
+        "lat": -2.1901210,
+        "lon": -79.8786377,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.45
+      },
+      {
         "id": "iglesiaSanFrancisco",
         "type": "church",
         "lat": -2.192075,
@@ -4430,116 +4520,6 @@
             "count": 40,
             "power": 26
           }
-        }
-      },
-      {
-        "id": "torreMorisca",
-        "type": "clockTower",
-        "lat": -2.195705,
-        "lon": -79.880396,
-        "headingDeg": 15,
-        "exclude": 4,
-        "flood": 1,
-        "base": {
-          "width": 5.8,
-          "height": 4.2
-        },
-        "arches": {
-          "door": [
-            1.5,
-            3
-          ],
-          "window": [
-            0.8,
-            1.7
-          ],
-          "bulge": 1.15,
-          "inset": 0.02
-        },
-        "shaft": {
-          "width": 4.3,
-          "height": 8.6,
-          "pilaster": 0.32,
-          "windows": 2
-        },
-        "cornice": {
-          "overhang": 0.25,
-          "height": 0.35
-        },
-        "clock": {
-          "width": 5,
-          "height": 3.4,
-          "radius": 1.25,
-          "ring": 0.09,
-          "lift": 0.03,
-          "thickness": 0.04,
-          "hour": [
-            0.12,
-            0.55
-          ],
-          "minute": [
-            0.08,
-            0.85
-          ]
-        },
-        "gallery": {
-          "width": 5.6,
-          "height": 0.4,
-          "rail": [
-            0.9,
-            0.12
-          ]
-        },
-        "lantern": {
-          "width": 3,
-          "height": 2.4,
-          "opening": [
-            0.9,
-            1.7
-          ]
-        },
-        "dome": {
-          "radius": 1.5,
-          "rise": 1.3,
-          "bulge": 0.12
-        },
-        "finial": {
-          "radius": 0.12,
-          "taper": 0.5,
-          "height": 0.6,
-          "ball": 0.22
-        },
-        "flag": {
-          "pole": [
-            0.04,
-            2.4
-          ],
-          "size": [
-            1.5,
-            1
-          ],
-          "thickness": 0.03,
-          "stripes": [
-            "#4ab8e8",
-            "#ffffff",
-            "#4ab8e8",
-            "#ffffff",
-            "#4ab8e8"
-          ]
-        },
-        "colors": {
-          "wall": "#ece5d3",
-          "trim": "#9fc0d4",
-          "opening": "#2f343a",
-          "clock": "#f4f1e6",
-          "hands": "#1a1a1a",
-          "dome": "#e3dccb",
-          "finial": "#c9a75a",
-          "pole": "#d8d8d8"
-        },
-        "clockGlow": {
-          "color": "#fff4dc",
-          "intensity": 1.6
         }
       },
       {
