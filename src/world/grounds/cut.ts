@@ -18,19 +18,38 @@ interface Grid {
   index: Uint32Array;
 }
 
+interface Hole {
+  triangle: Point[];
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+const known = new WeakMap<Grounds, Hole[]>();
+/** Los triángulos de todos los pisos propios, con su caja: se arman una vez para todo el relieve. */
+function holesOf(grounds: Grounds): Hole[] {
+  let holes = known.get(grounds);
+  if (!holes) {
+    holes = grounds.zones.flatMap((zone) =>
+      zone.floors.flatMap((floor) =>
+        floor.faces.map((face) => {
+          const t = face.map((k) => floor.points[k]);
+          const [xs, zs] = [t.map((v) => v[0]), t.map((v) => v[1])];
+          return { triangle: area(t) > 0 ? t : t.reverse(), x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+        }),
+      ),
+    );
+    known.set(grounds, holes);
+  }
+  return holes;
+}
+
 /**
  * Quita de un tramo del relieve lo que tapan los suelos propios: los triángulos enteros salen, y de los
  * que quedan a medias se dibuja solo la parte de afuera, sobre el mismo plano (misma foto, mismas calles).
  */
 export function cutTerrain(heightmap: Heightmap, grounds: Grounds, grid: Grid, rect: { x0: number; z0: number; size: number }): THREE.BufferGeometry {
-  const holes = grounds.zones.flatMap((zone) =>
-    zone.floors.flatMap((floor) =>
-      floor.faces.map((face) => {
-        const t = face.map((k) => floor.points[k]);
-        return area(t) > 0 ? t : t.reverse();
-      }),
-    ),
-  );
+  const holes = holesOf(grounds).filter((h) => h.x1 > rect.x0 && h.x0 < rect.x0 + rect.size && h.z1 > rect.z0 && h.z0 < rect.z0 + rect.size);
   const { positions: p, normals, uvs, index } = grid;
   const [position, normal, uv] = [Array.from(p), Array.from(normals), Array.from(uvs)];
   const out: number[] = [];
@@ -46,7 +65,7 @@ export function cutTerrain(heightmap: Heightmap, grounds: Grounds, grid: Grid, r
     let left: Point[][] = [at];
     for (const hole of holes) {
       if (!left.length) break;
-      left = subtract(left, hole);
+      if (hole.x1 > x0 && hole.x0 < x1 && hole.z1 > z0 && hole.z0 < z1) left = subtract(left, hole.triangle);
     }
     if (left.length === 1 && left[0] === at) {
       out.push(...face);

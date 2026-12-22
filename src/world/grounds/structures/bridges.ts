@@ -40,6 +40,8 @@ export class Deck {
   readonly style: BridgeStyle;
   readonly ring: Point[];
   readonly length: number;
+  /** Su caja: x mínima y máxima, z mínima y máxima. */
+  private readonly box: [number, number, number, number];
   /** Las luces de sus mástiles, puestas al construirlo. */
   readonly lights: Light[] = [];
 
@@ -50,6 +52,8 @@ export class Deck {
     this.rows = this.cut();
     this.ring = [...this.rows.map((r) => r.left), ...this.rows.map((r) => r.right).reverse()];
     this.length = lengthOf(this.line);
+    const [xs, zs] = [this.ring.map((p) => p[0]), this.ring.map((p) => p[1])];
+    this.box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   }
 
   /** El eje con esquinas redondas, las puntas a la altura del suelo y el piso siempre sobre él. */
@@ -120,6 +124,8 @@ export class Deck {
 
   /** ¿Cae el punto sobre el piso, a su altura? */
   covers(x: number, y: number, z: number, margin = 0): boolean {
+    const [x0, x1, z0, z1] = this.box;
+    if (x < x0 - margin || x > x1 + margin || z < z0 - margin || z > z1 + margin) return false;
     if (!inRing(this.ring, x, z) && !(margin && this.near(x, z, margin))) return false;
     return Math.abs(this.yAt(x, z) - y) < kit.draw.level;
   }
