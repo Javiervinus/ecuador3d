@@ -54,23 +54,26 @@ export const ledColor = once((leds: Leds) =>
 );
 
 const aSurface = attribute('aSurface', 'vec4');
-const aFlood = attribute('aFlood', 'vec3');
+/** Color de la luz propia y, en w, la fuerza de los reflectores (ver `setLightAttributes`, world/monumentParts.ts). */
+const aGlow = attribute('aGlow', 'vec4');
+/** De qué altura suben los reflectores y hasta dónde (m). */
+const aFlood = attribute('aFlood', 'vec2');
 const uSigns = ownTexture('signs', noSigns());
 const values = once(patternValues);
 
 const plain = once((cfg: MonumentsConfig['patterns']) =>
-  patternShading(values(cfg), uSigns, varying(positionWorld.y.sub(aFlood.y)), aSurface.w),
+  patternShading(values(cfg), uSigns, varying(positionWorld.y.sub(aFlood.x)), aSurface.w),
 );
 
 /** Luz de los reflectores (0…1): desde abajo alumbran los muros y lo que mira hacia abajo, casi nada lo de arriba. */
 const floodLevel = once((flood: MonumentsConfig['flood']) =>
   Fn(() => {
     const height = modelWorldMatrix.mul(vec4(positionLocal, 1)).y;
-    const h = clamp(height.sub(aFlood.y).div(max(aFlood.z, 1)), 0, 1);
+    const h = clamp(height.sub(aFlood.x).div(max(aFlood.y, 1)), 0, 1);
     const y = normalize(modelWorldMatrix.mul(vec4(normalLocal, 0)).xyz).y.toVar();
     const [up, side, down] = flood.aim;
     const aim = max(y, 0).mul(up).add(abs(y).oneMinus().mul(side)).add(max(y.negate(), 0).mul(down));
-    return aFlood.x.mul(mix(1, flood.top, h)).mul(aim);
+    return aGlow.w.mul(mix(1, flood.top, h)).mul(aim);
   })(),
 );
 
@@ -128,7 +131,7 @@ class MonumentMaterial extends SurfaceMaterial {
     if (instances) {
       // El pie, desde la base de la instancia (el modelo va con su base en y = 0).
       const origin = modelWorldMatrix.mul(vec4(instanceOrigin, 1));
-      shading = patternShading(values(cfg.patterns), uSigns, varying(positionWorld.y.sub(origin.y).sub(aFlood.y)), aSurface.w);
+      shading = patternShading(values(cfg.patterns), uSigns, varying(positionWorld.y.sub(origin.y).sub(aFlood.x)), aSurface.w);
     } else shading = plain(cfg.patterns);
 
     const mask = float(1).toVar();
@@ -147,7 +150,7 @@ class MonumentMaterial extends SurfaceMaterial {
     const ao = aSurface.x;
     const flood = new THREE.Color(cfg.flood.color).multiplyScalar(cfg.flood.intensity);
     let light = color.mul(vec3(flood.r, flood.g, flood.b)).mul(varying(floodLevel(cfg.flood))).mul(ao);
-    light = light.add(attribute('aGlow', 'vec3').mul(mask).mul(glowTint));
+    light = light.add(aGlow.xyz.mul(mask).mul(glowTint));
     if (leds) {
       const angle = tsl.atan(positionGeometry.y, positionGeometry.x).div(TAU);
       const along = clamp(length(positionGeometry.xy).sub(leds.hub.x).div(leds.hub.y - leds.hub.x), 0, 1);
