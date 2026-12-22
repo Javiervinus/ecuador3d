@@ -88,7 +88,7 @@ export function createBench(ctx: BenchContext): (only?: string[]) => Promise<Sce
       const stop = ctx.onFrame((frameMs) => {
         times.push(frameMs);
         const info = ctx.renderer.info;
-        calls += info.render.calls;
+        calls += info.render.drawCalls;
         triangles += info.render.triangles;
         each(frameMs / 1000);
         if (performance.now() - start < seconds * 1000) return;
@@ -214,7 +214,7 @@ export function createBench(ctx: BenchContext): (only?: string[]) => Promise<Sce
   }
 
   return async (only?: string[]) => {
-    if (!ctx.gpuTimer?.available) console.warn('[bench] sin EXT_disjoint_timer_query_webgl2: no hay tiempos de GPU');
+    if (!ctx.gpuTimer?.available) console.warn('[bench] sin marcas de tiempo: no hay tiempos de GPU');
     const results: ScenarioResult[] = [];
     for (const sc of bench.scenarios as Scenario[]) {
       if (only && !only.includes(sc.name)) continue;
