@@ -2,8 +2,11 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { type PhotoRect, WaterMaterial } from '../render/waterMaterial';
+import type { BuildingRecord } from './buildings';
 import type { Heightmap } from './heightmap';
 import { Hyacinths } from './hyacinth';
+import { waterLine } from '../render/shading/waterLine';
+import { ShoreHeights } from './shoreHeights';
 import { hyacinthRafts, noiseMap, rippleMap, riverBed } from './waterMaps';
 
 /**
@@ -14,6 +17,7 @@ export class Water {
   readonly group = new THREE.Group();
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, WaterMaterial>;
   private readonly hyacinths: Hyacinths;
+  private shore: ShoreHeights | null = null;
 
   private constructor(
     geometry: THREE.BufferGeometry,
@@ -28,11 +32,18 @@ export class Water {
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.name = 'water';
     this.mesh.receiveShadow = true;
+    waterLine.value = waterLevel + cfg.offset;
     const rafts = hyacinthRafts(cfg.hyacinth, cfg.flow);
     this.hyacinths = Hyacinths.create(rafts.plants, cfg, material.time, waterLevel + cfg.offset);
     this.setMaps({ waterRipples: rippleMap(cfg.waves), waterNoise: noiseMap(cfg.noise), waterRafts: rafts.cover });
     this.group.name = 'river';
     this.group.add(this.mesh, this.hyacinths.mesh);
+  }
+
+  /** Las texturas que lee el agua: los reflejos de las luces se rompen en las mismas olas. */
+  get maps(): Record<string, unknown> {
+    const { waterRipples, waterNoise } = this.mesh.material.userData;
+    return { waterRipples, waterNoise };
   }
 
   private setMaps(maps: Record<string, unknown>): void {
@@ -42,6 +53,9 @@ export class Water {
   /** El fondo del río (color y espuma de la orilla) y lo que se levanta del agua, que los lechuguines rodean. */
   setBed(heightmap: Heightmap, obstacles: readonly { x: number; z: number; r: number }[]): void {
     const { texture, origin, spacing } = riverBed(heightmap, this.waterLevel, this.fresh, obstacles, this.cfg.hyacinth.clearance);
+    this.shore = new ShoreHeights(heightmap, this.waterLevel, this.cfg.reflection);
+    this.mesh.material.setData('waterShore', this.shore.texture);
+    this.mesh.material.setData('waterShoreRect', this.shore.rect);
     const { width, height } = texture.image;
     this.setMaps({
       waterBed: texture,
@@ -91,12 +105,18 @@ export class Water {
     );
   }
 
+  /** Edificios que se cargan: el agua los refleja. */
+  addBuildings(records: readonly BuildingRecord[]): void {
+    this.shore?.add(records);
+  }
+
   /** Color del agua desde la foto satelital general (sedimento y canales reales). */
   setPhoto(texture: THREE.Texture, rect: PhotoRect): void {
     this.mesh.material.setPhoto(texture, rect);
   }
 
   update(time: number, camera: THREE.Camera): void {
+    this.shore?.update(time - this.mesh.material.time.value);
     this.mesh.material.time.value = time;
     this.hyacinths.update(time, camera.position, this.waterLevel + this.cfg.offset);
   }

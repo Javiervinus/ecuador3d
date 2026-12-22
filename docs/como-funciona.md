@@ -35,7 +35,7 @@ Los lugares modelados a mano (íconos, centros comerciales, urbanizaciones y cal
 | Edificios | Overture Maps (OSM, Google Open Buildings, Microsoft) y Google Open Buildings 2.5D | Huellas de Overture, alturas de Open Buildings 2.5D (satélite + IA), y los edificios que solo Open Buildings detecta. |
 | Calles | OpenStreetMap | Se dibujan nítidas encima de la foto satelital, que de cerca es borrosa: calzada por material, veredas, carriles y pasos cebra. |
 | Árboles | Meta y WRI, High Resolution Canopy Height Maps v2 | Cada copa con su altura real y su radio; el color sale de la foto. |
-| Agua | Overture Maps | Semitransparente sobre la foto del río. |
+| Agua | Overture Maps | Opaca, con el color de la foto del río y del sedimento. |
 
 Límites de las fuentes:
 - Donde la foto de Esri tiene menor resolución (partes del Suburbio), el suelo y los techos se
@@ -370,9 +370,29 @@ detalle.
 - **Ventanas encendidas**, vitrinas y letreros, el resplandor de la ciudad en el cielo y las
   nubes, la luna y las estrellas.
 - **Reflejos en el río**: cada luminaria cerca del agua deja una columna de luz sobre las olas,
-  estirada hacia quien mira. Usa un modelo físico del destello, con Fresnel y crestas que
-  corren. Configuración en `config/game.json` → `water.glints`.
+  estirada hacia quien mira. Usa un modelo físico del destello, con Fresnel, y se rompe en las
+  mismas olas que se ven en el agua. Configuración en `config/game.json` → `water.glints`.
 - Faros y luces de freno de los vehículos.
+
+## Agua
+
+El río es opaco: no hay transparencia, y casi todo sale de texturas que el juego arma al cargar
+(`src/world/waterMaps.ts`), con mipmaps para que nada centellee de lejos. La configuración está en
+`config/game.json` → `water`.
+
+- **Olas**: cuatro capas de la misma mancha de ondas cortas (`waves.layers`), más fuertes donde
+  sopla el viento (`waves.patches`). La inclinación que no cabe en un píxel pasa a rugosidad.
+- **Color**: la foto satelital, el color del sedimento y vetas a lo largo de la corriente (`silt`),
+  con líneas de espuma rota (`foam`). Cerca de la orilla (`shore`) el agua se aclara y se calma, y
+  termina en lodo. La hondura sale del relieve.
+- **Reflejo de la orilla**: el agua busca en un mapa de alturas (`src/world/shoreHeights.ts`:
+  relieve y edificios ya cargados) si la dirección reflejada choca con algo antes de llegar al
+  cielo. No dibuja nada otra vez, así que no cuesta procesador, pero refleja siluetas y no colores.
+- **Lechuguines** (`hyacinth`): balsas a la deriva solo en agua dulce. El agua las pinta a
+  cualquier distancia y, a menos de `plants.distance` m, las mismas matas tienen hojas. Se deshacen
+  al acercarse a pilas, torres y orillas.
+- **Marca de la marea** (`waterline`): lodo y franja mojada en las orillas, y mancha oscura en
+  muros y pilas de puentes y muelles.
 
 ## Tráfico
 

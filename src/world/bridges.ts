@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { roadSurfaceUniforms } from '../render/materials';
 import { deckLampLight, deckSurface, railCover } from '../render/shading/deck';
+import { tideMark } from '../render/shading/waterLine';
 import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { tsl } from '../render/tsl';
@@ -223,7 +224,7 @@ class BridgeMaterial extends SurfaceMaterial {
   }
 
   protected surface(): Surface {
-    return { color: tsl.diffuseColor.rgb.mul(deckSurface(this.road)), emissive: deckLampLight };
+    return { ...tideMark(tsl.diffuseColor.rgb.mul(deckSurface(this.road)), tsl.materialRoughness, tsl.float(1), 'wall'), emissive: deckLampLight };
   }
 }
 

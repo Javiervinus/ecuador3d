@@ -238,6 +238,7 @@ async function main(): Promise<void> {
     parkedCars?.settle(i, j);
   });
   scene.add(buildings.group);
+  buildings.index.onAdd = (records) => water.addBuildings(records);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
@@ -281,7 +282,7 @@ async function main(): Promise<void> {
         lamps.data,
         heightmap,
         manifest.waterLevel + game.water.offset,
-        game.water.glints,
+        { cfg: game.water, maps: water.maps },
         game.render.lighting.streetLights,
         game.render.fog,
         monuments.reflectedCount,
@@ -959,7 +960,7 @@ async function main(): Promise<void> {
     if (glints) {
       const b = glints.movingBuffers;
       glints.commitMoving(monuments.reflectedLights(b.head, b.tint, b.power));
-      glints.update(dt, camera, renderer);
+      glints.update(worldTime, camera, renderer);
     }
     // Los peatones se detienen ante el jugador y su carro; los carros, además, ante quien cruza.
     const blockers = trafficObstacles();

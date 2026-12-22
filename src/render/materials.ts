@@ -10,6 +10,7 @@ import { createSkin, readSkin } from './shading/pavement';
 import { groundShading } from './shading/ground';
 import { reliefPosition, reliefShading } from './shading/relief';
 import { roadShading } from './shading/roads';
+import { tideMark } from './shading/waterLine';
 import { gyeSkyAt, skyAmbient } from './shading/skyMap';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { type Node, once, own, ownTexture, tsl } from './tsl';
@@ -215,7 +216,8 @@ export class TerrainMaterial extends SurfaceMaterial {
     // Cuánto recibe de la luz del cuadro y cuánto trae puesto (la foto ya viene iluminada).
     const share = mix(vec2(this.cfg.litShare, this.cfg.selfLight), vec2(pavement.ground.light.lit, pavement.ground.light.self), near).toVar();
     share.assign(mix(share, vec2(pavement.light.lit, pavement.light.self), roadAlpha));
-    const albedo = mix(ground, roadColor, roadAlpha).mul(read.tint).toVar();
+    const shore = tideMark(mix(ground, roadColor, roadAlpha).mul(read.tint), read.roughness, roadAlpha.oneMinus(), 'bank');
+    const albedo = shore.color.toVar();
 
     // La luz propia de la foto sube también con la luz de los postes (en la misma escala que la del cielo).
     const night = nightIrradiance(builder, float(0));
@@ -223,7 +225,7 @@ export class TerrainMaterial extends SurfaceMaterial {
     return {
       color: albedo.mul(share.x),
       emissive: albedo.mul(share.y).mul(self),
-      roughness: read.roughness,
+      roughness: shore.roughness,
       normal: tsl.transformNormalToView(read.normal).normalize(),
       ambient: skyAmbient(sky.mul(read.occlusion)),
     };

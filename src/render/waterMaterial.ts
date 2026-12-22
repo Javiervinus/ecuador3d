@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { DEPTH_RANGE } from '../world/waterMaps';
-import { nightIrradiance } from './nightLight';
-import { depthOf, foamLines, leafColor, raftPresence, raftRoom, siltColor, WATER_MAPS, waterBedAt, waterNoise, waterRafts, waveSlope } from './shading/water';
+import { nightIrradiance, nightLight } from './nightLight';
+import { depthOf, foamLines, leafColor, raftPresence, raftRoom, SHORE_MAPS, shoreSeen, siltColor, WATER_MAPS, waterBedAt, waterNoise, waterRafts, waveSlope } from './shading/water';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { bake, type Node, own, ownTexture, shared, tsl } from './tsl';
 
-const { attribute, cameraPosition, cameraViewMatrix, clamp, distance, dot, materialRoughness, max, mix, normalView, normalViewGeometry, normalize, positionViewDirection, positionWorld, pow, smoothstep, sqrt, vec2, vec4 } = tsl;
+const { attribute, cameraPosition, cameraViewMatrix, clamp, distance, dot, materialRoughness, max, mix, normalView, normalViewGeometry, normalize, positionViewDirection, positionWorld, pow, smoothstep, sqrt, vec2, vec3, vec4 } = tsl;
 
 type WaterConfig = GameConfig['water'];
 
@@ -43,7 +43,7 @@ export class WaterMaterial extends SurfaceMaterial {
   readonly time = shared(0);
 
   constructor(private readonly cfg: WaterConfig) {
-    super({ roughness: cfg.roughness, metalness: 0 }, { ...WATER_MAPS, waterPhoto: null, photoRect: new THREE.Vector4(0, 0, 1, 1), photoMix: 0 });
+    super({ roughness: cfg.roughness, metalness: 0 }, { ...WATER_MAPS, ...SHORE_MAPS, waterPhoto: null, photoRect: new THREE.Vector4(0, 0, 1, 1), photoMix: 0 });
     this.name = 'water';
   }
 
@@ -57,7 +57,8 @@ export class WaterMaterial extends SurfaceMaterial {
   protected surface(builder: Node): Surface {
     const { cfg } = this;
     const { waves: w, hyacinth: h, shore, foam } = cfg;
-    const { river, sea, mud, shallow, froth } = bake({
+    const { river, sea, mud, shallow, froth, bank } = bake({
+      bank: { value: new THREE.Color(cfg.reflection.tint) },
       river: { value: new THREE.Color(cfg.riverColor) },
       sea: { value: new THREE.Color(cfg.seaColor) },
       mud: { value: new THREE.Color(shore.mud) },
@@ -114,14 +115,18 @@ export class WaterMaterial extends SurfaceMaterial {
     color.assign(mix(color, leafColor(cfg, leafAt, distance(cameraPosition.xz, world.xz)), covered));
     slope.mulAssign(covered.oneMinus());
 
+    const facing = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar();
+    const mirrored = facing.mul(dot(facing, toEye).mul(2)).sub(toEye).toVar();
+
     // Rugosidad del GGX (alpha = rugosidad²) con la varianza de las ondas que no se ven.
     const rough = sqrt(sqrt(pow(materialRoughness, 4).add(wave.z)));
     return {
       color,
       roughness: mix(mix(rough, foam.roughness, foamy), h.roughness, covered),
       normal: normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(slope.x.negate(), 0, slope.y.negate(), 0)).xyz)),
-      // De noche: las luces de la orilla brillan en las olas.
+      // La orilla tapa parte del cielo que se refleja; de noche, sus luces brillan en las olas.
       ambient: ({ indirectSpecular }) => {
+        indirectSpecular.mulAssign(mix(1, mix(bank, cfg.reflection.night, nightLight.uLightsOn), shoreSeen(cfg, world.xz, mirrored)));
         const fresnel = pow(clamp(dot(normalView, positionViewDirection), 0, 1).oneMinus(), 5);
         indirectSpecular.addAssign(nightIrradiance(builder).mul(fresnel.mul(covered.oneMinus()).mul(cfg.nightSpecular)));
       },

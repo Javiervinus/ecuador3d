@@ -738,7 +738,7 @@
     "seaColor": "#4c5140",
     "photoMix": 0.45,
     "photoGain": 0.95,
-    "roughness": 0.1,
+    "roughness": 0.15,
     "offset": 0.08,
     "flow": [0.04, 0.3],
     "waves": {
@@ -754,12 +754,34 @@
         { "size": 53, "strength": 0.022, "speed": 2.6, "turnDeg": -14 },
         { "size": 19.7, "strength": 0.042, "speed": 1.6, "turnDeg": 23 },
         { "size": 7.3, "strength": 0.05, "speed": 0.95, "turnDeg": -31 },
-        { "size": 2.3, "strength": 0.05, "speed": 0.5, "turnDeg": 9 }
+        { "size": 2.3, "strength": 0.06, "speed": 0.5, "turnDeg": 9 }
       ],
       "lostGain": 1,
       "bend": { "size": 340, "amount": 9 },
       "patches": { "size": [1100, 420], "low": 0.5, "high": 1.25, "edge": [0.36, 0.62] },
       "graze": { "from": 0.03, "to": 0.3, "keep": 0.45, "minReflection": 0.02 }
+    },
+    "waterline": {
+      "patch": 3.1,
+      "grain": 0.42,
+      "ragged": 0.55,
+      "bank": { "top": 1.5, "full": 0.5, "amount": 0.92, "color": "#4f4330" },
+      "wall": { "top": 1.35, "full": 0.55, "amount": 0.72, "color": "#38382a" },
+      "wetTop": 0.5,
+      "wetShade": 0.55,
+      "wetRoughness": 0.28
+    },
+    "reflection": {
+      "step": 2,
+      "range": 120,
+      "clutter": 4,
+      "refreshSeconds": 1.5,
+      "steps": 12,
+      "first": 9,
+      "growth": 1.5,
+      "soft": [0.8, 0.02],
+      "tint": "#a5a89a",
+      "night": 0.85
     },
     "noise": { "seed": 5, "texels": 256, "periods": [4, 8, 16, 32, 64], "falloff": 0.55, "lines": 0.024, "bubbles": 90 },
     "silt": {
@@ -771,13 +793,13 @@
       "fine": { "size": [210, 24], "amount": 0.14 }
     },
     "foam": {
-      "color": "#cfc4a4",
+      "color": "#b3aa90",
       "size": [1900, 105],
       "bend": 0.03,
       "bubbles": 5.5,
-      "clumps": 38,
-      "amount": 0.55,
-      "cover": 0.62,
+      "clumps": 11,
+      "amount": 0.5,
+      "cover": 0.5,
       "patches": 1300,
       "roughness": 0.7
     },
@@ -814,28 +836,28 @@
       "clearance": 7,
       "towerRadius": 4,
       "plants": {
-        "perSquareMeter": 6,
+        "perSquareMeter": 7,
         "max": 9000,
-        "distance": 120,
+        "distance": 105,
         "fade": 30,
         "recenter": 12,
         "scale": [0.75, 1.5],
-        "leaves": 6,
+        "leaves": 8,
         "sides": 6,
-        "leafRadius": 0.105,
+        "leafRadius": 0.08,
         "reach": 0.17,
         "height": [0.1, 0.34],
-        "tiltDeg": 34,
-        "cup": 0.025,
-        "flowerShare": 0.05,
+        "tiltDeg": 40,
+        "cup": 0.022,
+        "flowerShare": 0.035,
         "flower": "#a78fcb",
         "flowerHeight": 0.42,
         "bob": 0.02
       }
     },
-    "nightSpecular": 3,
+    "nightSpecular": 0.7,
     "glints": {
-      "slope": 0.12,
+      "slope": 0.09,
       "sigmas": 2.2,
       "minPixels": 1.5,
       "maxDistance": 6000,
@@ -849,14 +871,8 @@
       "shoreRings": 4,
       "shoreAngles": 12,
       "wetDepth": 0.25,
-      "waves": {
-        "length": 2.5,
-        "speed": 1.6,
-        "amount": 0.8,
-        "wobble": 1.5,
-        "wobbleLength": 6.8,
-        "wobbleSpeed": 0.7
-      }
+      "gloss": 0.3,
+      "peak": 5
     }
   },
   "trees": {

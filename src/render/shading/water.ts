@@ -2,12 +2,14 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
 import { bake, type Node, own, ownTexture, tsl } from '../tsl';
 
-const { clamp, dot, float, max, mix, smoothstep, vec2, vec3 } = tsl;
+const { clamp, dot, float, length, max, mix, smoothstep, vec2, vec3 } = tsl;
 
 type WaterConfig = GameConfig['water'];
 
 /** Oleaje, manchas, balsas y fondo (world/waterMaps.ts): los llevan el agua y los lechuguines. */
 export const WATER_MAPS = { waterRipples: null, waterNoise: null, waterRafts: null, waterBed: null, waterBedRect: new THREE.Vector4(0, 0, 1, 1) };
+/** Alturas de la orilla (world/shoreHeights.ts): solo las lee el agua. */
+export const SHORE_MAPS = { waterShore: null, waterShoreRect: new THREE.Vector4(0, 0, 1, 1) };
 
 const ripples = ownTexture('waterRipples');
 export const waterNoise = ownTexture('waterNoise');
@@ -18,6 +20,30 @@ const bedRect = own('waterBedRect', 'vec4');
 
 /** Fondo en un punto del mundo: x = altura sobre el agua (0…1, 0.5 = a ras), y = paso libre de lechuguines. */
 export const waterBedAt = (xz: Node): Node => bed.sample(xz.sub(bedRect.xy).mul(bedRect.zw));
+
+const shoreMap = ownTexture('waterShore');
+const shoreRect = own('waterShoreRect', 'vec4');
+
+/**
+ * Cuánto de la orilla (relieve y edificios) ve reflejada el agua en `from` hacia `direction`, en vez de
+ * cielo: el rayo avanza sobre el mapa de alturas con pasos que crecen, cada uno en el mipmap de su largo.
+ */
+export function shoreSeen(cfg: WaterConfig, from: Node, direction: Node): Node {
+  const r = cfg.reflection;
+  const flat = max(length(direction.xz), 1e-3).toVar();
+  const heading = direction.xz.div(flat).toVar();
+  const rise = max(direction.y, 0).div(flat).toVar();
+  const seen = float(0).toVar();
+  const cell = (r.step * 10) / Math.SQRT2;
+  for (let k = 0; k < r.steps; k++) {
+    const far = r.first * r.growth ** k;
+    const level = Math.max(Math.log2((far * (r.growth - 1)) / cell), 0);
+    const top = shoreMap.sample(from.add(heading.mul(far)).sub(shoreRect.xy).mul(shoreRect.zw)).level(level).x.mul(r.range);
+    const soft = r.soft[0] + r.soft[1] * far;
+    seen.assign(max(seen, smoothstep(-soft, soft, top.sub(rise.mul(far)).sub(soft))));
+  }
+  return seen;
+}
 
 /** Coordenadas de una mancha estirada con la corriente, de `size` m a lo largo y a lo ancho. */
 export function alongFlow(cfg: WaterConfig, p: Node, size: readonly number[]): Node {
