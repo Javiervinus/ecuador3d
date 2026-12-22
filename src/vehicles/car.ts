@@ -780,7 +780,8 @@ export class Car {
       let tz = vcz - vn * nz;
       const tl = Math.hypot(tx, tz);
       let jt = 0;
-      if (tl > 1e-6) {
+      // El roce cuenta en el golpe; ya resbalando, lo que frena es `scrape`.
+      if (tl > 1e-6 && !(sliding && this.away)) {
         tx /= tl;
         tz /= tl;
         const rt = rz * tx - rx * tz;
