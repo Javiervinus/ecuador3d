@@ -208,6 +208,12 @@ export interface PlantsConfig {
     grainDepth: number;
     /** Anillos del tronco de las palmas por metro y cuánto se notan. */
     rings: Range;
+    /**
+     * El bosquecito del Parque Seminario: su centro y su radio (m, desde dónde se funde y hasta dónde llega); los
+     * claros por donde pasa el sol entre las copas, con su tamaño (m) y cuánto se abre cada uno (parte de su
+     * casilla); y la luz que rebota bajo las copas (parte de la del sol).
+     */
+    grove: { at: [number, number]; radius: Range; size: number; open: Range; bounce: number };
     transmission: { sun: number; sky: number; back: number; glow: number; glowPower: number; tint: string };
   };
   profiles: Record<string, object>;

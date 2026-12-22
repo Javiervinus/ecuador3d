@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import kit from '../../../../config/grounds/structures/kit.json';
 import { sendOnce } from '../../../render/sendOnce';
-import { finishIndex, structureMaterial, thinMaterial } from '../../../render/structureMaterial';
+import { finishIndex, meshMaterial, structureMaterial, thinMaterial } from '../../../render/structureMaterial';
 import type { Point } from '../format';
 import type { LookName, Vec } from './format';
 
@@ -140,6 +140,8 @@ class Solid {
 
 interface Cell {
   solid: Solid;
+  /** Paños de malla de alambre. */
+  nets: Solid;
   tubes: Thin;
   bars: Thin;
 }
@@ -154,7 +156,7 @@ export class Shapes {
     const { cell } = kit.draw;
     const key = `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
     let c = this.cells.get(key);
-    if (!c) this.cells.set(key, (c = { solid: new Solid(), tubes: new Thin(), bars: new Thin() }));
+    if (!c) this.cells.set(key, (c = { solid: new Solid(), nets: new Solid(), tubes: new Thin(), bars: new Thin() }));
     return c;
   }
 
@@ -178,6 +180,43 @@ export class Shapes {
     const first = solid.position.length / 3;
     points.forEach((p, k) => this.vertex(solid, p, n, look, at?.[k] ?? facing(p, n)));
     for (let k = 1; k + 1 < points.length; k++) solid.index.push(first, first + (flip ? k + 1 : k), first + (flip ? k : k + 1));
+  }
+
+  /** Superficie curva: filas de puntos con las normales suavizadas, hacia un lado (`side` 1 o −1). Cada cuadro lleva su color. */
+  surface(rows: readonly (readonly Vec[])[], side: 1 | -1, look: (i: number, j: number) => LookName): void {
+    const last = [rows.length - 1, rows[0].length - 1];
+    const ends = Math.hypot(...sub(rows[last[0]][0], rows[last[0]][last[1]])) < 1e-3 && Math.hypot(...sub(rows[0][0], rows[0][last[1]])) < 1e-3;
+    const normal = (i: number, j: number): Vec => {
+      const [i0, i1] = [Math.max(0, i - 1), Math.min(last[0], i + 1)];
+      // En un contorno cerrado, el último punto es el primero.
+      const [j0, j1] = ends ? [j ? j - 1 : last[1] - 1, j < last[1] ? j + 1 : 1] : [Math.max(0, j - 1), Math.min(last[1], j + 1)];
+      const n = unit(cross(sub(rows[i1][j], rows[i0][j]), sub(rows[i][j1], rows[i][j0])));
+      return [n[0] * side, n[1] * side, n[2] * side];
+    };
+    const [c] = rows[0];
+    const { solid } = this.cell(c[0], c[2]);
+    for (let i = 0; i < last[0]; i++) {
+      for (let j = 0; j < last[1]; j++) {
+        const name = look(i, j);
+        const first = solid.position.length / 3;
+        for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const) {
+          const n = normal(a, b);
+          this.vertex(solid, rows[a][b], n, name, facing(rows[a][b], n));
+        }
+        const [p, q] = side > 0 ? [1, 2] : [2, 1];
+        solid.index.push(first, first + p, first + q, first, first + (side > 0 ? 2 : 3), first + (side > 0 ? 3 : 2));
+      }
+    }
+  }
+
+  /** Paño de malla parado de a a b (los dos pies), de `low` a `high` sobre ellos. */
+  net(a: Vec, b: Vec, low: number, high: number, look: LookName): void {
+    const { nets } = this.cell((a[0] + b[0]) / 2, (a[2] + b[2]) / 2);
+    const long = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    const n: Vec = [-(b[2] - a[2]) / (long || 1), 0, (b[0] - a[0]) / (long || 1)];
+    const first = nets.position.length / 3;
+    for (const [p, l, h] of [[a, 0, low], [b, long, low], [b, long, high], [a, 0, high]] as const) this.vertex(nets, [p[0], p[1] + h, p[2]], n, look, [l, h]);
+    nets.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
 
   private vertex(solid: Solid, p: Vec, n: Vec, look: LookName, at: Point): number {
@@ -265,6 +304,12 @@ export class Shapes {
       if (solid) {
         sendOnce(solid);
         add(solid, structureMaterial(), 'solid', null);
+      }
+      const nets = cell.nets.geometry();
+      if (nets) {
+        sendOnce(nets);
+        add(nets, meshMaterial(), 'nets', null);
+        out[out.length - 1].mesh.castShadow = false;
       }
       for (const kind of ['tubes', 'bars'] as const) {
         const thin = cell[kind].geometry(units[kind]);

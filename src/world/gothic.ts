@@ -18,6 +18,43 @@ export function pointedRise(width: number, sharp: number): number {
 
 const extrude = (shape: THREE.Shape, depth: number, curve: number): THREE.BufferGeometry => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: curve });
 
+/**
+ * Lo mismo para una silueta sin dibujo (sin uv), con índice y sin vértices de más: en las que llevan muchos
+ * huecos `ExtrudeGeometry` gasta casi todo en biseles que aquí no hay. Para entre triangular y levantar los cantos.
+ */
+function* plate(shape: THREE.Shape, depth: number, curve: number): Generator<void, THREE.BufferGeometry> {
+  const { shape: outline, holes } = shape.extractPoints(curve);
+  const rings = [outline, ...holes].map((ring, k) => {
+    // three.js cierra repitiendo el primer punto; el contorno va en sentido horario y los huecos al revés.
+    const points = ring.filter((p, i) => p.distanceToSquared(ring[(i + ring.length - 1) % ring.length]) > 1e-12);
+    return THREE.ShapeUtils.isClockWise(points) === (k === 0) ? points : points.reverse();
+  });
+  const faces = THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1));
+  yield;
+  const position: number[] = [];
+  const normal: number[] = [];
+  const index: number[] = [];
+  const points = rings.flat();
+  for (const [z, n] of [[0, -1], [depth, 1]]) for (const p of points) {
+    position.push(p.x, p.y, z);
+    normal.push(0, 0, n);
+  }
+  for (const [a, b, c] of faces) index.push(c, b, a, a + points.length, b + points.length, c + points.length);
+  for (const ring of rings) for (const [j, p] of ring.entries()) {
+    const q = ring[(j + ring.length - 1) % ring.length];
+    const length = Math.hypot(q.x - p.x, q.y - p.y);
+    const first = position.length / 3;
+    position.push(p.x, p.y, 0, q.x, q.y, 0, q.x, q.y, depth, p.x, p.y, depth);
+    for (let k = 0; k < 4; k++) normal.push((q.y - p.y) / length, (p.x - q.x) / length, 0);
+    index.push(first, first + 1, first + 3, first + 1, first + 2, first + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  g.setIndex(index);
+  return g;
+}
+
 /** Silueta llena de un arco apuntado (el vidrio o el tímpano detrás del vano). */
 export function pointedPanel(width: number, y0: number, impost: number, sharp: number, curve: number): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(new THREE.Shape(archPath(0, y0, width, impost, sharp, curve).map((p) => new THREE.Vector2(p.x, p.y))), curve);
@@ -43,10 +80,10 @@ function petal(a: number, from: number, to: number, width: number, neck: number,
 }
 
 /**
- * Tracería de rosetón de radio `r` centrada en el origen: el ojo, `inner` gotas alrededor y dos rondas del
+ * Por pasos: tracería de rosetón de radio `r` centrada en el origen: el ojo, `inner` gotas alrededor y dos rondas del
  * doble de gotas, trabadas como escamas, con un ojal entre cada dos cabezas de la última.
  */
-export function roseTracery(r: number, inner: number, depth: number, curve: number): THREE.BufferGeometry {
+export function* roseTracery(r: number, inner: number, depth: number, curve: number): Generator<void, THREE.BufferGeometry> {
   const shape = new THREE.Shape();
   shape.absarc(0, 0, r, 0, TAU, false);
   shape.holes.push(roundHole(0, 0, r * 0.075));
@@ -58,7 +95,8 @@ export function roseTracery(r: number, inner: number, depth: number, curve: numb
     shape.holes.push(petal(between + step / 4, r * 0.62, r * 0.925, r * 0.25, r * 0.04, curve));
     shape.holes.push(roundHole(Math.cos(between) * r * 0.92, Math.sin(between) * r * 0.92, r * 0.035));
   }
-  return extrude(shape, depth, curve * 4);
+  yield;
+  return yield* plate(shape, depth, curve * 4);
 }
 
 /** Tracería de una ventana apuntada (llena su vano): dos lancetas y un ojo encima. */
@@ -147,10 +185,10 @@ export function pinnacle(width: number, shaft: number, spire: number, leaves: nu
 }
 
 /**
- * Aguja calada de `sides` caras, de radio `r0` abajo a `r1` arriba: cada cara es una celosía de huecos
+ * Por pasos: aguja calada de `sides` caras, de radio `r0` abajo a `r1` arriba: cada cara es una celosía de huecos
  * apuntados en `rows` hileras, con un nervio de hojarasca en cada filo.
  */
-export function openSpire(sides: number, r0: number, r1: number, height: number, rows: number, thickness: number, rib: number, leaves: number, curve: number): THREE.BufferGeometry {
+export function* openSpire(sides: number, r0: number, r1: number, height: number, rows: number, thickness: number, rib: number, leaves: number, curve: number): Generator<void, THREE.BufferGeometry> {
   const half = Math.PI / sides;
   const inner = (r: number): number => r * Math.cos(half);
   const run = inner(r0) - inner(r1);
@@ -172,12 +210,15 @@ export function openSpire(sides: number, r0: number, r1: number, height: number,
     y += h;
   }
   const parts: THREE.BufferGeometry[] = [];
+  const panel = extrude(shape, thickness, curve);
   for (let k = 0; k < sides; k++) {
-    const face = extrude(shape, thickness, curve);
+    const face = panel.clone();
     // La cara se acuesta hacia el eje y gira a su lugar.
     face.translate(0, 0, -thickness).rotateX(-Math.atan2(run, height)).translate(0, 0, inner(r0)).rotateY(Math.PI / 2 - ((k + 0.5) / sides) * TAU);
     parts.push(face);
   }
+  panel.dispose();
+  yield;
   const up = new THREE.Vector3(0, 1, 0);
   const tops = ring(sides, r1, height, 0);
   ring(sides, r0, 0, 0).forEach((foot, k) => {
@@ -188,6 +229,7 @@ export function openSpire(sides: number, r0: number, r1: number, height: number,
     parts.push(bar.translate(mid.x, mid.y, mid.z));
     if (leaves > 0) parts.push(...crockets(foot, tops[k], leaves, rib * 2.6, new THREE.Vector3(foot.x, 0, foot.z).normalize()));
   });
+  yield;
   return combine(parts);
 }
 
@@ -224,30 +266,36 @@ export function share(g: THREE.BufferGeometry, keepUv: boolean): THREE.BufferGeo
   if (g.index) return g;
   const names = keepUv && g.getAttribute('uv') ? ['position', 'normal', 'uv'] : ['position', 'normal'];
   const from = names.map((name) => g.getAttribute(name) as THREE.BufferAttribute);
-  const into: number[][] = names.map(() => []);
-  const index: number[] = [];
-  const [position] = from;
+  const total = from[0].count;
+  // Todo seguido por vértice y sin funciones adentro: es lo que más se repite al armar una iglesia.
+  const stride = from.reduce((n, attr) => n + attr.itemSize, 0);
+  const into = new Float32Array(total * stride);
+  const index: number[] = new Array(total);
   let count = 0;
-  for (let k = 0; k < position.count; k++) {
-    let v = -1;
-    for (let j = count - 1; j >= Math.max(0, count - LOOK_BACK) && v < 0; j--) {
-      const same = from.every((attr, a) => {
-        const n = attr.itemSize;
-        for (let c = 0; c < n; c++) if (Math.abs((into[a][j * n + c] as number) - (attr.array[k * n + c] as number)) > 1e-4) return false;
-        return true;
-      });
-      if (same) v = j;
+  for (let k = 0; k < total; k++) {
+    const at = count * stride;
+    let c = at;
+    for (const { array, itemSize } of from) for (let i = 0; i < itemSize; i++) into[c++] = array[k * itemSize + i];
+    let v = count;
+    const last = Math.max(0, count - LOOK_BACK) * stride;
+    for (let j = at - stride; j >= last; j -= stride) {
+      let i = 0;
+      while (i < stride && Math.abs(into[j + i] - into[at + i]) <= 1e-4) i++;
+      if (i < stride) continue;
+      v = j / stride;
+      break;
     }
-    if (v < 0) {
-      v = count++;
-      from.forEach((attr, a) => {
-        for (let c = 0; c < attr.itemSize; c++) into[a].push(attr.array[k * attr.itemSize + c]);
-      });
-    }
-    index.push(v);
+    if (v === count) count++;
+    index[k] = v;
   }
   const out = new THREE.BufferGeometry();
-  names.forEach((name, a) => out.setAttribute(name, new THREE.Float32BufferAttribute(into[a], from[a].itemSize)));
+  let offset = 0;
+  for (const [a, { itemSize }] of from.entries()) {
+    const array = new Float32Array(count * itemSize);
+    for (let v = 0; v < count; v++) for (let i = 0; i < itemSize; i++) array[v * itemSize + i] = into[v * stride + offset + i];
+    out.setAttribute(names[a], new THREE.BufferAttribute(array, itemSize));
+    offset += itemSize;
+  }
   out.setIndex(index);
   g.dispose();
   return out;

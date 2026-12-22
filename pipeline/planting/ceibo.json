@@ -1,0 +1,11 @@
+{
+  "note": "Tablas de las raíces: hacia dónde sale cada una (rad), hasta dónde llega, a qué alto nace y cuánto serpentea (m). Las leen build_ceibo_roots.ts y place_seminario.py.",
+  "fins": [
+    [0.1, 3.5, 2.7, 0.28],
+    [1.05, 2.6, 2.1, -0.22],
+    [1.95, 3.7, 3.0, 0.3],
+    [3.05, 2.9, 2.4, 0.2],
+    [4.0, 3.4, 2.8, -0.3],
+    [5.15, 3.0, 2.3, 0.25]
+  ]
+}

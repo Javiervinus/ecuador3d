@@ -78,13 +78,20 @@ function copies(r: Repeat | undefined): THREE.Matrix4[] {
 
 const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1);
 
-const bytes = (text: string): ArrayBuffer => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
+function bytes(text: string): ArrayBuffer {
+  const raw = atob(text);
+  const out = new Uint8Array(raw.length);
+  for (let k = 0; k < raw.length; k++) out[k] = raw.charCodeAt(k);
+  return out.buffer;
+}
 
-function figureGeometry(name: string): THREE.BufferGeometry {
+export function figureGeometry(name: string): THREE.BufferGeometry {
   const f = Object.entries(FIGURES).find(([k]) => k.endsWith(`/${name}.json`))![1];
   const raw = new Uint16Array(bytes(f.position));
+  const position = new Float32Array(raw.length);
+  for (let k = 0; k < raw.length; k++) position[k] = f.min[k % 3] + (raw[k] / 65535) * f.size[k % 3];
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from(raw, (v, k) => f.min[k % 3] + (v / 65535) * f.size[k % 3]), 3));
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes(f.normal)), 3, true));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(f.index)), 1));
   return g;
