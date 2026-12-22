@@ -4,12 +4,13 @@ import type { Node } from './tsl';
 /**
  * Atajos sobre three.js 0.186.1: el mismo trabajo con menos procesador. Reemplazan métodos privados
  * del renderer (no se toca node_modules), así que hay que revisarlos al cambiar de versión:
- * - `NodeManager.updateForRender` y `Backend.updateBinding`, con los dos backends;
+ * - `NodeManager.updateForRender`, `Backend.updateBinding` y `createRenderPipeline`, con los dos backends;
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */
 export function installShortcuts(renderer: THREE.WebGPURenderer): void {
   const { _nodes: nodes, backend } = renderer as unknown as Node;
   updateSharedNodesOnce(nodes);
+  compileTogether(backend);
   if (backend.isWebGLBackend) {
     sendUniformsAtOnce(backend);
     bindQuickly(backend);
@@ -44,6 +45,43 @@ function updateSharedNodesOnce(nodes: Node): void {
     }
     done.renderId = frame.renderId;
   };
+}
+
+/** Programas que la tarjeta gráfica todavía compila. */
+const compiling = new Set<Promise<unknown>>();
+let inBackground = false;
+
+/**
+ * `renderer.compileAsync` espera cada programa antes de pedir el siguiente, y con WebGL2 mira si
+ * terminó una vez por cuadro. Aquí se piden todos y se espera al final (`allCompiled`): la tarjeta los
+ * compila a la vez. Lo que todavía no está listo no se dibuja.
+ */
+function compileTogether(backend: Node): void {
+  const { createRenderPipeline } = backend;
+  backend.createRenderPipeline = function (renderObject: Node, promises: Promise<unknown>[] | null) {
+    if (promises === null && !inBackground) return createRenderPipeline.call(this, renderObject, null);
+    const own: Promise<unknown>[] = [];
+    createRenderPipeline.call(this, renderObject, own);
+    for (const job of own) {
+      compiling.add(job);
+      void job.finally(() => compiling.delete(job));
+    }
+  };
+}
+
+/** Espera los programas pedidos hasta ahora. */
+export async function allCompiled(): Promise<void> {
+  await Promise.all(compiling);
+}
+
+/** Lo que `draw` necesite compilar se pide sin esperarlo (y no sale en ese dibujo). */
+export function drawInBackground(draw: () => void): void {
+  inBackground = true;
+  try {
+    draw();
+  } finally {
+    inBackground = false;
+  }
 }
 
 /** Las listas de constantes de los dibujos (`bake`) se subían en cada pasada aunque no cambien. */
