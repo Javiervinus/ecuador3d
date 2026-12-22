@@ -334,6 +334,34 @@ const BOX_FACES: readonly (readonly number[])[] = [
   [0, 0, -1, -1, 0, 0, 0, 1, 0],
 ];
 
+const FIRST_VERTICES = 128;
+
+/** Búferes de trabajo que un lote ya no usa: los toma el siguiente que crece, en vez de pedir otro. */
+let spares: (Float32Array | Uint32Array)[] = [];
+/** Al terminar de armar los modelos: suelta los búferes de trabajo. */
+export const dropSpares = (): void => {
+  spares = [];
+};
+const SPARES = 6;
+
+function grown<T extends Float32Array | Uint32Array>(old: T, length: number): T {
+  const Values = old.constructor as new (n: number) => T;
+  let best = -1;
+  spares.forEach((s, k) => {
+    if (s.constructor === Values && s.length >= length && (best < 0 || s.length < spares[best].length)) best = k;
+  });
+  const next = best < 0 ? new Values(Math.max(old.length * 2, length)) : (spares.splice(best, 1)[0] as T);
+  next.set(old);
+  spare(old);
+  return next;
+}
+
+function spare(old: Float32Array | Uint32Array): void {
+  spares.push(old);
+  // Quedan los más grandes, que son los que cuesta volver a pedir.
+  if (spares.length > SPARES) spares.sort((a, b) => b.length - a.length).pop();
+}
+
 /**
  * Como `Parts`, pero sin armar una geometría de three.js por pieza: los cuadriláteros, cajas y
  * piezas sueltas van directo a un búfer que crece, y `build` entrega la geometría ya compacta
@@ -341,9 +369,10 @@ const BOX_FACES: readonly (readonly number[])[] = [
  * calle entera de fachadas, veredas y portales.
  */
 export class Batch {
-  private v = new Float32Array(STRIDE * 4096);
+  // Arranca chico: hay cientos de lotes de pocas piezas, y tres cuartos de lo reservado se iba en ellos.
+  private v = new Float32Array(STRIDE * FIRST_VERTICES);
   private count = 0;
-  private index = new Uint32Array(3 * 4096);
+  private index = new Uint32Array(3 * FIRST_VERTICES);
   private indices = 0;
   /** Reflectores de lo que se agregue desde ahora: intensidad, base y alto (en el mundo). */
   readonly flood = [0, 0, 1];
@@ -359,14 +388,10 @@ export class Batch {
 
   private reserve(vertices: number, indices: number): void {
     if ((this.count + vertices) * STRIDE > this.v.length) {
-      const next = new Float32Array(Math.max(this.v.length * 2, (this.count + vertices) * STRIDE));
-      next.set(this.v);
-      this.v = next;
+      this.v = grown(this.v, (this.count + vertices) * STRIDE);
     }
     if (this.indices + indices > this.index.length) {
-      const next = new Uint32Array(Math.max(this.index.length * 2, this.indices + indices));
-      next.set(this.index);
-      this.index = next;
+      this.index = grown(this.index, this.indices + indices);
     }
   }
 
@@ -521,6 +546,10 @@ export class Batch {
     g.computeBoundingSphere();
     this.count = 0;
     this.indices = 0;
+    spare(this.v);
+    spare(this.index);
+    this.v = new Float32Array(STRIDE * FIRST_VERTICES);
+    this.index = new Uint32Array(3 * FIRST_VERTICES);
     return g;
   }
 }

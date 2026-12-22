@@ -99,16 +99,37 @@ const NOT_DECK: readonly number[] = [0, 0, -1, 0];
 /** Color por vértice de la calzada: la pinta el shader (ver BridgeMaterial). */
 const WHITE = new THREE.Color(1, 1, 1);
 
+/** Lista de números que crece, en 32 bits: los puentes suman medio millón de vértices y en un arreglo común ocupan el doble. */
+class Column<T extends Float32Array | Uint32Array> {
+  length = 0;
+
+  constructor(public data: T) {}
+
+  push(...values: number[]): void {
+    if (this.length + values.length > this.data.length) {
+      const next = new (this.data.constructor as new (n: number) => T)(Math.max(this.data.length * 2, this.length + values.length));
+      next.set(this.data);
+      this.data = next;
+    }
+    for (const v of values) this.data[this.length++] = v;
+  }
+
+  done(): T {
+    return this.data.slice(0, this.length) as T;
+  }
+}
+const floats = (): Column<Float32Array> => new Column(new Float32Array(256));
+
 /** Vértices e índices de una malla en construcción (normales y color por vértice). */
 class MeshData {
-  readonly pos: number[] = [];
-  readonly nor: number[] = [];
-  readonly col: number[] = [];
-  readonly idx: number[] = [];
+  readonly pos = floats();
+  readonly nor = floats();
+  readonly col = floats();
+  readonly idx = new Column(new Uint32Array(256));
   /** Tablero: coordenadas en metros (a lo ancho desde el eje, a lo largo). Barandas: a lo largo y altura. */
-  readonly uv: number[] = [];
+  readonly uv = floats();
   /** Tablero: medio ancho de calzada, código de carriles, canal del material y si tiene veredas. */
-  readonly deck: number[] = [];
+  readonly deck = floats();
 
   get count(): number {
     return this.pos.length / 3;
@@ -136,8 +157,8 @@ class MeshData {
 
   /** Cuadrilátero a-b-c-d, con la cara hacia donde apuntan las normales de sus vértices. */
   quad(a: number, b: number, c: number, d: number): void {
-    const p = this.pos;
-    const n = this.nor;
+    const p = this.pos.data;
+    const n = this.nor.data;
     const ux = p[b * 3] - p[a * 3];
     const uy = p[b * 3 + 1] - p[a * 3 + 1];
     const uz = p[b * 3 + 2] - p[a * 3 + 2];
@@ -160,16 +181,17 @@ class MeshData {
 
   geometry(kind: 'solid' | 'rail'): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('aSurfaceUv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.done(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.nor.done(), 3));
+    g.setAttribute('aSurfaceUv', new THREE.BufferAttribute(this.uv.done(), 2));
     if (kind === 'solid') {
-      g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-      g.setAttribute('aDeck', new THREE.Float32BufferAttribute(this.deck, 4));
+      g.setAttribute('color', new THREE.BufferAttribute(this.col.done(), 3));
+      g.setAttribute('aDeck', new THREE.BufferAttribute(this.deck.done(), 4));
     }
     // Luz de los postes sobre el tablero (ver `bakeNight`); en cero hasta que cargan los postes.
-    g.setAttribute('aLamp', new THREE.Float32BufferAttribute(new Float32Array(this.count * 3), 3));
-    g.setIndex(this.count > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
+    g.setAttribute('aLamp', new THREE.BufferAttribute(new Float32Array(this.count * 3), 3));
+    const index = this.idx.done();
+    g.setIndex(new THREE.BufferAttribute(this.count > 65535 ? index : Uint16Array.from(index), 1));
     g.computeBoundingSphere();
     return g;
   }
@@ -382,7 +404,8 @@ export class Bridges {
 
     const solidMaterial = new BridgeMaterial(roads, cfg);
     const railMaterial = createRailMaterial(cfg);
-    for (const g of groups.values()) {
+    for (const [key, g] of groups) {
+      groups.delete(key);
       const parts: [MeshData, THREE.Material, 'solid' | 'rail', boolean][] = [
         [g.solid, solidMaterial, 'solid', true],
         [g.rail, railMaterial, 'rail', false],

@@ -55,6 +55,7 @@ import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
 import { CurbSide } from './world/curbSide';
 import { DestinationMarker } from './world/marker';
+import { dropSpares } from './world/monumentParts';
 import { MONUMENT_CHUNK, Monuments } from './world/monuments';
 import { Palms } from './world/palms';
 import { PhotoFacades } from './world/photoFacades';
@@ -231,6 +232,7 @@ async function main(): Promise<void> {
   });
   heightmap.rise = (x, z) => roads.riseAt(x, z);
   for (const monument of monuments.group.children) batchStill(monument);
+  dropSpares();
   const buildings = new Buildings(
     manifestUrl,
     manifest,
