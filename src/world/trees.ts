@@ -17,6 +17,9 @@ interface TreeChunk {
   trunks: InstancedMesh;
   /** Por árbol: alto del centro de la copa entre su medio alto, y su semilla (ver CrownMaterial). */
   traits: Float32Array;
+  /** Todos, y cuántos se siguen dibujando a lo lejos (los más altos, que van primero). */
+  count: number;
+  far: number;
 }
 
 const luminance = (c: THREE.Color): number => Math.max(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, 1e-4);
@@ -94,6 +97,7 @@ export class Trees {
   ) {
     this.group.name = 'trees';
     let first = 0;
+    // Los de los parques que solo vio la foto van al final de su tramo y sin contar aquí (paso `park_trees`).
     for (const [i, j, count] of manifest.trees?.chunks ?? []) {
       this.counts.set(j * manifest.chunks.nx + i, count);
       this.firsts.set(j * manifest.chunks.nx + i, first);
@@ -131,8 +135,11 @@ export class Trees {
     this.cut.value.set(at.x, at.y, at.z, this.nearRadius);
     // Un tronco lejano mide menos que un píxel: no se dibuja, y su sombra se corta antes.
     const { drawDistance, shadowDistance } = this.cfg.trunk;
-    for (const [k, { trunks }] of this.loaded) {
+    const { farSmall } = this.cfg;
+    for (const [k, { canopy, trunks, count, far }] of this.loaded) {
       const away = this.distance(k, at.x, at.z);
+      canopy.count = away > farSmall.distance ? far : count;
+      canopy.visible = canopy.count > 0;
       trunks.visible = away < drawDistance;
       trunks.castShadow = away < shadowDistance;
     }
@@ -244,13 +251,13 @@ export class Trees {
   }
 
   /** Corre los árboles que caían en la calzada a su vereda, y quita los que no caben. */
-  private settle(data: Float32Array<ArrayBuffer>, stride: number, first: number): Float32Array<ArrayBuffer> {
+  private settle(data: Float32Array<ArrayBuffer>, stride: number, first: number, count: number): Float32Array<ArrayBuffer> {
     if (!this.fit) return data;
     const at = { x: 0, z: 0 };
     let kept = 0;
     for (let o = 0, t = first; o < data.length; o += stride, t++) {
       [at.x, at.z] = [data[o], data[o + 2]];
-      if (!nudge(this.fit.columns.trees, t, at)) continue;
+      if (t < first + count && !nudge(this.fit.columns.trees, t, at)) continue;
       data.copyWithin(kept, o, o + stride);
       data[kept] = at.x;
       data[kept + 2] = at.z;
@@ -268,7 +275,7 @@ export class Trees {
       const url = new URL(info.url.replace('{i}', String(k % nx)).replace('{j}', String(Math.floor(k / nx))), this.baseUrl);
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = this.settle(new Float32Array(await res.arrayBuffer()), info.stride, this.firsts.get(k) ?? 0);
+      const data = this.settle(new Float32Array(await res.arrayBuffer()), info.stride, this.firsts.get(k) ?? 0, this.counts.get(k) ?? 0);
       const far = (): boolean => this.distance(k, this.focus.x, this.focus.z) > this.stream.treeRadius + this.stream.treeHysteresis;
       if (far()) return;
       const chunk = await this.uploads.run(() => this.chunk(data, info.stride, this.occupied));
@@ -377,9 +384,11 @@ export class Trees {
     const traits = new Float32Array(count * 2);
     const uneven = this.cfg.canopyUneven;
     let tall = 0;
+    let far = 0;
     for (let t = 0; t < count; t++) {
       const o = order[t] * stride;
       if (data[o + 3] >= this.cfg.farShadowMinHeight) tall = t + 1;
+      if (data[o + 3] >= this.cfg.farSmall.height) far = t + 1;
       const [x, y, z, h, r] = [data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4]];
       // Azar estable del árbol: sale de su posición.
       const seed = Math.floor(Math.abs(x * 127.1 + z * 311.7) * 10) % 4096;
@@ -408,6 +417,6 @@ export class Trees {
       mesh.computeBoundingSphere();
       this.shadow.limitFar(mesh, tall);
     }
-    return { canopy, trunks, traits };
+    return { canopy, trunks, traits, count, far };
   }
 }

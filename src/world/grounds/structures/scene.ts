@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import kit from '../../../../config/grounds/structures/kit.json';
+import standsStyle from '../../../../config/grounds/stands.json';
 import type { CityShadow } from '../../../render/cityShadow';
 import { markStill } from '../../../render/observer';
 import { pixelsPerMeter } from '../../../render/screen';
@@ -9,13 +10,15 @@ import type { Heightmap } from '../../heightmap';
 import type { LanternLights } from '../../streetLamps';
 import type { Point } from '../format';
 import type { GroundZone } from '../grounds';
+import { buildBlocks } from './blocks';
 import { Deck, buildTerrace } from './bridges';
-import type { Light, RailName, StructuresFile, Vec } from './format';
+import type { Light, RailName, StandsStyle, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
 import { isLamp, placePiece } from './pieces';
 import { layRail } from './rails';
 import { buildRoof } from './roofs';
 import { Shapes } from './shapes';
+import { buildFloodlight, buildStand } from './stands';
 import { Walkable } from './walk';
 
 const FILES = import.meta.glob<StructuresFile>(['../../../../config/grounds/structures/*.json', '!../../../../config/grounds/structures/kit.json'], { eager: true, import: 'default' });
@@ -25,6 +28,8 @@ interface Part {
   /** De una malla de barras finas, su medio grosor de mayor a menor. */
   sizes: Float32Array | null;
 }
+
+const STANDS = standsStyle as unknown as StandsStyle;
 
 const rad = THREE.MathUtils.degToRad;
 /** Hacia dónde se busca el piso donde se apoya un poste que cae justo en un borde (m). */
@@ -107,6 +112,9 @@ export class Structures {
     for (const r of zone.file.rails) rail(r.id, file.retype?.[r.id] ?? (r.type as RailName), r.line.map(([x, y, z]): Vec => [x, y, z]), rest);
     for (const r of file.rails) rail(r.id, r.type, r.line.map(([x, z]): Vec => [x, this.highest(zone, x, z), z]), rest);
     for (const roof of file.roofs) buildRoof(shapes, walk, roof, ground);
+    for (const stand of file.stands ?? []) buildStand(shapes, walk, stand, STANDS, ground);
+    for (const site of file.blocks ?? []) buildBlocks(shapes, walk, site, ground);
+    for (const tower of file.floodlights ?? []) buildFloodlight(shapes, walk, tower, STANDS.floodlight, ground);
 
     const stand = (what: string, x: number, z: number, turn: number): void => {
       const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach));

@@ -69,6 +69,7 @@
     "photoBlur": 4,
     "photoShare": 0.4,
     "photoRange": [0.7, 1.25],
+    "fieldShare": 0.65,
     "edge": 0.35,
     "grass": { "layer": "grass", "color": "#66723a", "tint": 0.75, "bump": 1, "roughness": 1 },
     "dirt": { "layer": "dirt", "scale": 0.6, "color": "#83745c", "tint": 0.7, "bump": 1, "roughness": 1 },

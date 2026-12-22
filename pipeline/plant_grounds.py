@@ -240,6 +240,16 @@ for x, z, h, r in sorted(satellite(), key=lambda t: -t[2]):
         x, z = at.x, at.y
         if spot.distance(Point(x, z)) > 0.01:
             continue
+    seen = areas[home].get("data")
+    if isinstance(seen, dict):
+        # Solo los que se ven, con la copa y el alto medidos: un árbol joven no se agranda al tamaño de su especie.
+        species = pick(seen["mix"])
+        look = sizes[species]
+        width = min(max(2 * r, look["width"][0] * 0.45), look["width"][1])
+        if free(x, z, min(width, look["room"]) * 0.4, True):
+            put(species, x, z, width, min(max(h, look["height"][0] * 0.5), look["height"][1]))
+            kept += 1
+        continue
     mix = (areas[home].get("trees") or {"mix": {"almendro": 2, "neem": 1, "manila": 1}})["mix"]
     # Ancha y alta, un árbol de copa grande; angosta, una palma.
     fits = {s: w for s, w in mix.items() if (s in WIDE) == (r > 3) and (s != "saman" or r > 6)} or mix
@@ -311,7 +321,7 @@ for salt, (name, rule) in enumerate(areas.items()):
         for line in lines(waters.buffer(0.35)):
             for k in range(int(line.length // 0.9)):
                 at = line.interpolate(k * 0.9)
-                if shape.contains(at) and noise(at.x, at.y, 6, 900 + salt) < shore["cover"] and bridges.distance(at) > 0.4 and houses.distance(at) > 1:
+                if shape.contains(at) and noise(at.x, at.y, 6, 900 + salt) < shore["cover"] and not bridges.distance(at) <= 0.4 and not houses.distance(at) <= 1:
                     species = pick(shore["mix"], noise(at.x, at.y, 5, 700))
                     if free(at.x, at.y, sizes[species]["room"], False):
                         put(species, at.x, at.y, *size(species))

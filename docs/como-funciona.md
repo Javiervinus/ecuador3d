@@ -64,6 +64,7 @@ Límites de las fuentes:
 | `shops` | Negocios de Overture Places + calles → locales con su nombre en las plantas bajas y calles comerciales |
 | `skyline` | Los edificios altos de toda la ciudad, en grupos → el horizonte lejano |
 | `trees` | Meta/WRI → árboles con su altura real |
+| `park_trees` | Foto satelital → los árboles de parques y plazas que faltan en ese mapa (lo corre `trees`) |
 | `ao` | Edificios + copas + relieve → cielo visible desde el suelo (oclusión ambiental) |
 | `landmarks` | Nominatim → lugares emblemáticos (la lista de LUGARES y el mapa) |
 | `places` | `config/places.json` + límites de OSM → ubicación de cada ficha, fotos de Wikimedia Commons y barrios |
@@ -385,6 +386,19 @@ agua, en un edificio o sobre una superficie que hoy la foto muestra despejada. L
 la calzada se corren al borde de la calle. Resultan ~600 mil árboles con alturas reales (mediana
 ~11 m, máximo 35 m).
 
+**Parques y plazas.** Ese mapa es viejo y los parques nuevos o replantados salían casi vacíos. El paso
+`park_trees` (corre al final de `trees`, o solo) los completa en todos los parques, plazas y jardines
+de OSM con los que se ven en la foto satelital de hoy: manchas verdes más oscuras que lo claro de su
+alrededor. La mancha da el lugar y la copa; el alto sale de la copa, con la relación que tienen los
+árboles medidos de la ciudad. No toca las zonas que se plantan aparte ni los de `photo.skip`. Van al
+final del archivo de cada chunk, después de los del mapa de copas, porque `config/streets-fit.json`
+nombra a esos por su número. Son ~58 mil más; ajustes en `config/region.json` → `trees.photo`. A más de
+`farSmall.distance` m no se dibujan los de menos de `farSmall.height` m.
+
+```bash
+uv run pipeline/build_world.py --steps park_trees
+```
+
 Cada copa es una masa de hojas con bultos: perfil más lleno que una elipse, base más plana y
 pliegues oscuros. Las hojas salen de un ruido 3D en metros del mundo (una textura de 32³) que
 varía el color y la luz. La base es más oscura, y la luz del sol atraviesa las hojas. De lejos,
@@ -413,7 +427,14 @@ Dónde va cada planta está en `config/grounds/plants/<zona>.json`, que se gener
 ```bash
 uv run pipeline/plant_grounds.py malecon
 uv run pipeline/plant_grounds.py puerto-santa-ana
+uv run pipeline/plant_grounds.py samanes
 ```
+
+En el Parque Samanes el suelo propio son las tres lagunas y los paseos de la entrada sur; lo arma
+`pipeline/build_samanes.py` con el agua de OSM y las medidas de `pipeline/planting/samanes.json`.
+Ahí las plantas son solo las que se ven en la foto (`data`), con su copa y su alto. También están ahí la
+plaza redonda del estadio (`plazas`) y las huellas de los datos que se quitan (`clear`, `clearHouses`, `clearPitches`).
+El matorral del norte del parque sale de `trees.photo.thickets` (`config/region.json`), en el paso `park_trees`.
 
 El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
@@ -442,12 +463,21 @@ una hilera de palmeras que se mecen con la brisa. Configuración en `config/regi
 **Lo que se levanta sobre los suelos propios** (`world/grounds/structures/`): barandas, pasarelas, techos
 abiertos, faroles y mobiliario del Malecón 2000 y Puerto Santa Ana. Las formas y los colores están en
 `config/grounds/structures/kit.json`; dónde va cada pieza, en el archivo de su zona
-(`malecon.json`, `puerto-santa-ana.json`): `bridges` (forma, ancho y baranda de cada puente), `rails` y
+(`malecon.json`, `puerto-santa-ana.json`, `samanes.json`): `bridges` (forma, ancho y baranda de cada puente), `rails` y
 `openings` (barandas que el plano no trae y sus aberturas), `retype` (cambia el tipo de una del plano), `roofs`,
 `runs` (filas de faroles o bancas a lo largo de una línea) y `spots` (piezas sueltas). Las barandas y los ejes de
 los puentes salen de `config/grounds/zones/`. Lo fino son barras repetidas que nunca bajan de un píxel de ancho:
 de lejos se apagan en vez de titilar. Se camina por encima y por debajo de los puentes, las barandas cierran el
 paso y los faroles entran al alumbrado público.
+
+**Estadios** (`world/grounds/structures/stands.ts`): cada tribuna es una entrada de `stands` en el archivo de su
+zona, con sus medidas en metros: la primera fila de punta a punta (`front`), los bloques de gradería, los
+volúmenes laterales (`solids`), las bocas (`doors`), los paños de la fachada (`panels`) y el techo con sus
+marcos y mástiles (`roof`). Los colores y las secciones comunes están en `config/grounds/stands.json`, y las
+torres de luz van en `floodlights`. La tribuna de los datos se quita con un contorno en `clear` de la zona.
+Hoy lo usa el estadio Christian Benítez.
+Los portales y muros rectos van en `blocks`: volúmenes (`boxes`) y letras de bulto (`signs`), con los trazos de
+cada letra en `config/grounds/letters.json`.
 
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`

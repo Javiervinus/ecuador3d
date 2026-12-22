@@ -5,6 +5,21 @@ import { finishLayer, finishLook, linear, type Skin } from './pavement';
 
 const { Fn, If, abs, add, clamp, dot, floor, fract, int, max, mix, mul, select, smoothstep, step, sqrt, sub, vec2, vec3 } = tsl;
 
+const lum = (v: Node): Node => dot(v, vec3(0.2126, 0.7152, 0.0722));
+
+/** Cuánto verde y cuánta tierra tiene un color de la foto. */
+const chroma = (c: Node): { green: Node; soil: Node } => {
+  const s = sqrt(max(c, 0.0)).toVar();
+  const sum = max(s.r.add(s.g).add(s.b), 1e-3).toVar();
+  return { green: mul(2.0, s.g).sub(s.r).sub(s.b).div(sum), soil: s.r.sub(s.b).div(sum) };
+};
+
+/** El verde de la foto se vuelve azulado y brillante con la luz del juego: se acerca al del pasto de cerca, con su misma claridad. */
+export const fieldGreen = (photo: Node, low: number, high: number): Node => {
+  const grass = linear(config.ground.grass.color);
+  return mix(photo, grass.mul(lum(photo).div(lum(grass))), smoothstep(low, high, chroma(photo).green).mul(config.ground.fieldShare));
+};
+
 /**
  * Suelo fuera de las calles. De lejos es la foto satelital; de cerca la foto (borrosa, sin los carros ni
  * las sombras que trae) solo decide si ahí hay pasto, tierra o cemento y le da el tono.
@@ -32,12 +47,8 @@ export const groundShading = once((values: GroundValues) => {
    * sabe (un campo) decide la foto. Escribe `skin` con su material, `green` y `near` (0 = manda la foto).
    */
   const groundCover = (photo: Node, blurred: Node, piece: Node, local: Node, dist: Node, green: Node, near: Node, skin: Skin): Node => {
-    const chroma = (c: Node): { green: Node; soil: Node } => {
-      const s = sqrt(max(c, 0.0)).toVar();
-      const sum = max(s.r.add(s.g).add(s.b), 1e-3).toVar();
-      return { green: mul(2.0, s.g).sub(s.r).sub(s.b).div(sum), soil: s.r.sub(s.b).div(sum) };
-    };
-    const out = photo.toVar();
+    const field = fieldGreen(photo, greenLow, greenHigh);
+    const out = field.toVar();
     green.assign(smoothstep(greenLow, greenHigh, chroma(photo).green));
     near.assign(sub(1.0, smoothstep(G.near.start, G.near.end, dist)));
     If(near.greaterThan(0.0), () => {
@@ -57,10 +68,9 @@ export const groundShading = once((values: GroundValues) => {
       cover.assign(mix(cover, linear(G.grass.color).mul(blades).mul(add(0.75, small.mul(0.5))), grass));
       cover.mulAssign(add(1.0, big.sub(0.5).mul(0.3)).mul(add(1.0, mid.sub(0.5).mul(0.2))));
       // La foto da el tono general de la cuadra, dentro de un rango: sus sombras no pasan.
-      const lum = (v: Node): Node => dot(v, vec3(0.2126, 0.7152, 0.0722));
       const gain = clamp(lum(blurred).div(max(lum(cover), 0.01)), G.photoRange[0], G.photoRange[1]);
       cover.mulAssign(mix(1.0, gain, G.photoShare));
-      out.assign(mix(photo, cover, near));
+      out.assign(mix(field, cover, near));
       green.assign(mix(green, grass, near));
       skin.layer.assign(int(finishLayer(G.cement)));
       skin.look.assign(finishLook(G.cement));
