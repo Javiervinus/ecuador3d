@@ -805,7 +805,7 @@
     "canopyVerticalRatio": 0.36,
     "canopyMaxAspect": 0.8,
     "canopyColor": {
-      "albedo": 0.085,
+      "albedo": 0.115,
       "reference": 0.029,
       "variation": 0.35,
       "saturation": 1.0,
@@ -882,8 +882,8 @@
         0.6,
         1.8
       ],
-      "innerShade": 0.35,
-      "innerSky": 0.15,
+      "innerShade": 0.4,
+      "innerSky": 0.35,
       "shine": 0.3,
       "clusterTone": 0.15,
       "leafTone": 0.5,
