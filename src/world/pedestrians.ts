@@ -232,7 +232,7 @@ export class Pedestrians {
     for (const mesh of meshes) mesh.visible = true;
     const result = compile(this.group);
     const hide = (): void => {
-      for (const mesh of meshes) mesh.visible = mesh.count > 0;
+      for (const mesh of meshes) mesh.visible = mesh.shown > 0;
     };
     if (result instanceof Promise) void result.then(hide, hide);
     else hide();
@@ -932,7 +932,7 @@ export class Pedestrians {
 
   /** Arma las instancias de cada malla con quienes se ven (nivel de detalle según la distancia). */
   private draw(camera: THREE.PerspectiveCamera): void {
-    for (const body of this.bodies) for (const row of body.meshes) for (const mesh of row) mesh.count = 0;
+    for (const body of this.bodies) for (const row of body.meshes) for (const mesh of row) mesh.shown = 0;
     const distances = this.cfg.lod.distances;
     const cam = camera.position;
     for (const p of this.people) {
@@ -946,7 +946,7 @@ export class Pedestrians {
       while (lod < distances.length && d > distances[lod]) lod++;
       const mesh = body.meshes[p.hair][lod];
       const attrs = body.attributes[p.hair][lod];
-      const slot = mesh.count++;
+      const slot = mesh.shown++;
       _quat.setFromAxisAngle(_up, body.yaw + p.heading);
       _pos.set(p.x, p.y, p.z);
       _scale.setScalar(p.scale);
@@ -966,18 +966,10 @@ export class Pedestrians {
       copy4(p.look, 12, attrs.aHead.array as Float32Array, slot * 4);
     }
     for (const body of this.bodies) {
-      body.meshes.forEach((row, h) =>
-        row.forEach((mesh, lod) => {
-          mesh.visible = mesh.count > 0;
-          if (!mesh.visible) return;
-          mesh.instanceMatrix.clearUpdateRanges();
-          mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
-          mesh.instanceMatrix.needsUpdate = true;
-          for (const attr of Object.values(body.attributes[h][lod])) {
-            attr.clearUpdateRanges();
-            attr.addUpdateRange(0, mesh.count * 4);
-            attr.needsUpdate = true;
-          }
+      body.meshes.forEach((row) =>
+        row.forEach((mesh) => {
+          mesh.visible = mesh.shown > 0;
+          if (mesh.visible) mesh.upload();
         }),
       );
     }

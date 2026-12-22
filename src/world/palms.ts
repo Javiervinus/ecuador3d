@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
+import { InstancedModel } from '../render/shading/instancedModel';
+import { PalmMaterial } from '../render/shading/palms';
+import { shared } from '../render/tsl';
 
 type PalmsConfig = GameConfig['palms'];
 
@@ -125,50 +128,19 @@ function palmGeometry(cfg: PalmsConfig): THREE.BufferGeometry {
  * Palmeras de los malecones (el pipeline las pone en hilera junto a la baranda de los muelles):
  * mallas instanciadas por celda (se descartan fuera de cámara y más allá de `drawDistance`),
  * cada palmera con su alto, giro e inclinación; las hojas se mecen con la brisa del río (en el
- * shader, más cuanto más arriba) y de noche las alumbran los postes.
+ * shader, ver render/shading/palms.ts) y de noche las alumbran los postes.
  */
 export class Palms {
   readonly group = new THREE.Group();
-  private readonly cells: { mesh: THREE.InstancedMesh; x: number; z: number }[] = [];
-  private readonly time = { value: 0 };
+  private readonly cells: { mesh: InstancedModel; x: number; z: number }[] = [];
+  private readonly time = shared(0);
 
   /** `list`: x, z, y (pie), alto y semilla de cada palmera. */
   constructor(
     list: number[][],
     private readonly cfg: PalmsConfig,
   ) {
-    const material = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: cfg.roughness,
-      side: THREE.DoubleSide,
-      flatShading: true,
-    });
-    const uniforms = {
-      uTime: this.time,
-      uSway: { value: new THREE.Vector3(cfg.sway.amplitude, cfg.sway.speed, cfg.reference) },
-    };
-    material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uSway;')
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-{
-  // Se mece más cuanto más arriba (la base queda quieta); cada palmera con su propio ritmo.
-  float gyeUp = clamp( position.y / uSway.z, 0.0, 1.2 );
-  float gyePhase = 0.0;
-  #ifdef USE_INSTANCING
-    gyePhase = dot( instanceMatrix[ 3 ].xz, vec2( 0.37, 0.23 ) );
-  #endif
-  float gyeSway = uSway.x * gyeUp * gyeUp;
-  transformed.x += gyeSway * sin( uTime * uSway.y + gyePhase );
-  transformed.z += gyeSway * 0.6 * sin( uTime * uSway.y * 1.3 + gyePhase * 1.7 );
-}`,
-        );
-    };
-    material.customProgramCacheKey = () => 'gye-palm-v1';
-
+    const material = new PalmMaterial(cfg, this.time);
     const geometry = palmGeometry(cfg);
     this.group.name = 'palms';
     const byCell = new Map<string, number[][]>();
@@ -185,7 +157,7 @@ export class Palms {
     const s = new THREE.Vector3();
     const lean = THREE.MathUtils.degToRad(cfg.trunk.leanDeg);
     for (const palms of byCell.values()) {
-      const mesh = new THREE.InstancedMesh(geometry, material, palms.length);
+      const mesh = new InstancedModel(geometry, material, palms.length);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       let cx = 0;
@@ -198,8 +170,7 @@ export class Palms {
         cx += x / palms.length;
         cz += z / palms.length;
       });
-      mesh.instanceMatrix.needsUpdate = true;
-      mesh.computeBoundingSphere();
+      mesh.fitSphere();
       this.group.add(mesh);
       this.cells.push({ mesh, x: cx, z: cz });
     }
