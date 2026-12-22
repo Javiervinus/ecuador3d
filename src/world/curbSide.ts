@@ -62,7 +62,10 @@ export class CurbSide {
 
   private ruled(rule: SidewalkRule, x: number, z: number, need: CurbNeeds): CurbSpot | null {
     const spot = rule.spot(x, z, { inset: need.inset, body: need.radius, slide: need.slack / 2, reach: need.slack, strip: need.radius + need.free });
-    return spot && { x: spot.x, z: spot.z, arm: spot.toStreet };
+    if (!spot) return null;
+    // En curvas y esquinas la calzada dibujada puede comerse parte de la vereda.
+    const drawn = this.roads.edgeAt(spot.x, spot.z);
+    return drawn && drawn.edge < need.inset - 0.25 ? null : { x: spot.x, z: spot.z, arm: spot.toStreet };
   }
 
   private drawn(x: number, z: number, need: CurbNeeds): CurbSpot | null {

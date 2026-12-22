@@ -191,12 +191,16 @@ export class StreetCharacter {
     this.cells.set(`${i},${j}`, entry);
     this.working = true;
     const { uploads, posts } = this.world;
-    // Por partes: cada una en su turno.
-    const jobs = [() => posts?.prepare(i, j), () => this.stops(i, j, entry), () => this.signs(i, j, entry), () => this.stands(i, j, entry), () => this.posters(i, j, entry)];
-    void (async () => {
-      for (const job of jobs) await uploads.run(job);
-      entry.done = this.dirty = true;
-    })().finally(() => (this.working = false));
+    void uploads
+      .run(() => {
+        posts?.prepare(i, j);
+        this.stops(i, j, entry);
+        this.signs(i, j, entry);
+        this.stands(i, j, entry);
+        this.posters(i, j, entry);
+        entry.done = this.dirty = true;
+      })
+      .finally(() => (this.working = false));
   }
 
   private about(x: number, z: number): District {

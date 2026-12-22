@@ -94,7 +94,7 @@ function pile(m: Model, hex: string[], r: number, cols: number, rows: number, x:
         const at = (n: number, c: number): number => (c - (n - layer - 1) / 2) * r * 1.86;
         const smooth = mergeVertices((g.deleteAttribute('uv'), g.deleteAttribute('normal'), g), 1e-4);
         smooth.computeVertexNormals();
-        m.add(smooth, hex[Math.floor(rand(seed, k + 90) * hex.length)], x + at(cols, i), y + r * squash + layer * r * 1.45 * squash, z + at(rows, j), { glow: 0.12 });
+        m.add(smooth, hex[Math.floor(rand(seed, k + 90) * hex.length)], x + at(cols, i), y + r * squash + layer * r * 1.45 * squash, z + at(rows, j), { glow: 0.07 });
       }
     }
   }
@@ -111,16 +111,16 @@ function fruit(): THREE.BufferGeometry {
   wheel(m, 0.3, -0.35, -0.44);
   m.box(0.05, 0.7, 0.05, WOOD, 0.58, 0.35, 0.32).box(0.05, 0.7, 0.05, WOOD, 0.58, 0.35, -0.32);
   for (const z of [-0.3, 0.3]) m.box(0.34, 0.035, 0.035, STEEL, 0.84, 0.76, z);
-  pile(m, ['#d9731f', '#e08a2a'], 0.052, 6, 5, -0.42, 0.75, -0.08, 3);
+  pile(m, ['#d9731f', '#e08a2a'], 0.052, 5, 5, -0.42, 0.75, -0.08, 3);
   pile(m, ['#7d9a3a', '#97ac46', '#b7a63c'], 0.066, 4, 4, 0.02, 0.75, -0.08, 7, 0.9);
   pile(m, ['#b8402c', '#a83226', '#c76a35'], 0.056, 5, 5, 0.44, 0.75, -0.08, 11);
   // Racimos de guineo al frente y una sandía partida.
   for (let k = 0; k < 9; k++) {
     const g = new THREE.CapsuleGeometry(0.022, 0.15, 3, 6).rotateZ(1.25).rotateY((k % 5) * 0.16 - 0.3);
-    m.add(g, k % 3 ? '#d8b531' : '#b9b23c', -0.5 + Math.floor(k / 3) * 0.2 + (k % 3) * 0.03, 0.84 + (k % 3) * 0.035, 0.3 + (k % 3) * 0.02, { glow: 0.12 });
+    m.add(g, k % 3 ? '#d8b531' : '#b9b23c', -0.5 + Math.floor(k / 3) * 0.2 + (k % 3) * 0.03, 0.84 + (k % 3) * 0.035, 0.3 + (k % 3) * 0.02, { glow: 0.07 });
   }
   m.add(new THREE.SphereGeometry(0.13, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI), '#2f5a33', 0.42, 0.93, 0.3);
-  m.add(new THREE.CircleGeometry(0.125, 14).rotateX(-Math.PI / 2), '#c93f3c', 0.42, 0.932, 0.3, { glow: 0.12 });
+  m.add(new THREE.CircleGeometry(0.125, 14).rotateX(-Math.PI / 2), '#c93f3c', 0.42, 0.932, 0.3, { glow: 0.07 });
   umbrella(m, 0.98, 2.12, 0.05, -0.12);
   bulb(m, 0.05, 1.95, 0.12);
   return m.build();
@@ -189,10 +189,10 @@ function chips(): THREE.BufferGeometry {
   for (let i = 0; i < 6; i++) {
     for (let j = 0; j < 5; j++) {
       if (rand(i * 9 + j, 4) < 0.08) continue;
-      m.box(0.085, 0.14, 0.022, colors[Math.floor(rand(i * 13 + j, 2) * colors.length)], -0.3 + i * 0.12, 0.92 + j * 0.172, 0.2, { glow: 0.12 });
+      m.box(0.085, 0.14, 0.022, colors[Math.floor(rand(i * 13 + j, 2) * colors.length)], -0.3 + i * 0.12, 0.92 + j * 0.172, 0.2, { glow: 0.07 });
     }
   }
-  for (let k = 0; k < 8; k++) m.box(0.06, 0.012, 0.11, colors[k], -0.29 + k * 0.083, 0.802, -0.03 + (k % 2) * 0.09, { glow: 0.12 });
+  for (let k = 0; k < 8; k++) m.box(0.06, 0.012, 0.11, colors[k], -0.29 + k * 0.083, 0.802, -0.03 + (k % 2) * 0.09, { glow: 0.07 });
   stool(m, '#2f7d4a', 0.62, 0);
   umbrella(m, 0.8, 2.08, 0, -0.02);
   bulb(m, 0, 1.9, -0.1);
