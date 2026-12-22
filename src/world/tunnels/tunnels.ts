@@ -2,20 +2,24 @@ import * as THREE from 'three/webgpu';
 import config from '../../../config/tunnels.json';
 import type { WorldManifest } from '../../core/types';
 import { markStill } from '../../render/observer';
+import type { SignAtlasConfig } from '../../render/signAtlas';
 import { sendOnce } from '../../render/sendOnce';
 import { tunnelMaterial } from '../../render/tunnelMaterial';
 import { GroundZone } from '../grounds/grounds';
 import type { Heightmap } from '../heightmap';
-import { Bore } from './bore';
+import { Bore, type TunnelInfo } from './bore';
 import { buildTunnel } from './build';
 import { addRoads } from './roads';
+import { buildBoards } from './signs';
 
 type TrafficInfo = NonNullable<WorldManifest['traffic']>;
 
-/** ¿Están abiertos? Con `?tuneles=0` o `?tuneles=1` en la dirección se prueba sin tocar la configuración. */
-const wanted = (): boolean => {
+/** Los que están abiertos. En la dirección, `?tuneles=0`, `?tuneles=1` (todos) o sus nombres con comas prueban otros. */
+const wanted = (): TunnelInfo[] => {
+  const list: TunnelInfo[] = config.list;
   const asked = new URLSearchParams(globalThis.location?.search ?? '').get('tuneles');
-  return asked === null ? config.enabled : asked !== '0';
+  if (asked === null) return list.filter((it) => it.open);
+  return asked === '1' ? list : list.filter((it) => asked.split(',').includes(it.id));
 };
 
 /**
@@ -28,7 +32,7 @@ export class Tunnels {
 
   constructor(heightmap: Heightmap) {
     this.group.name = 'tunnels';
-    this.bores = wanted() ? config.list.map((info) => new Bore(info, config, heightmap)) : [];
+    this.bores = wanted().map((info) => new Bore(info, config, heightmap));
   }
 
   /** Las zonas donde quitan el relieve (se ponen antes de armar nada). */
@@ -36,7 +40,7 @@ export class Tunnels {
     return this.bores.map((bore) => new GroundZone(`tunel-${bore.info.id}`, bore.zone(), true));
   }
 
-  build(): void {
+  build(atlas: SignAtlasConfig): void {
     for (const bore of this.bores) {
       const geometry = buildTunnel(bore);
       sendOnce(geometry);
@@ -47,6 +51,12 @@ export class Tunnels {
       markStill(mesh);
       this.group.add(mesh);
     }
+    const list = config.boards.list.filter((board) => this.bores.some((bore) => bore.info.id === board.tunnel));
+    const boards = list.length ? buildBoards(list, config.boards.style, atlas, this.bores[0].heightmap) : null;
+    if (!boards) return;
+    sendOnce(boards.geometry);
+    markStill(boards);
+    this.group.add(boards);
   }
 
   /** Piso del túnel para quien está ahí a esa altura, o NaN si no va por dentro de ninguno. */

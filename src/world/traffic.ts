@@ -1305,7 +1305,7 @@ export class Traffic {
       if (distance < cfg.detail.shadows || this.frustum.intersectsSphere(_sphere)) {
         v.level = detailAt(distance * zoom, v.level, this.detail);
         const spin = (v.rolled / axles[0].radius) % (Math.PI * 2);
-        const signals = Math.min(v.brake, 0.99) + SIGNAL.driven + (v.signal < 0 ? SIGNAL.left : v.signal > 0 ? SIGNAL.right : 0);
+        const signals = Math.min(v.brake, 0.99) + SIGNAL.driven + (this.net.flags[v.edge] & TUNNEL_FLAG ? SIGNAL.lit : 0) + (v.signal < 0 ? SIGNAL.left : v.signal > 0 ? SIGNAL.right : 0);
         this.fleet.add(v.kind, v.level, _m.elements, 0, v.color, spin, v.steer, signals, v.wear);
       }
       if (!lights) continue;

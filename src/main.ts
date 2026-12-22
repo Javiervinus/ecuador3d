@@ -240,7 +240,7 @@ async function main(): Promise<void> {
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
   const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
-  tunnels.build();
+  tunnels.build(game.monuments.signs);
   scene.add(terrain.group, water.group, groundScene.group, tunnels.group);
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
@@ -426,9 +426,10 @@ async function main(): Promise<void> {
 
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
-  /** Barandas, muros, monumentos y troncos de la ribera. */
-  const wallTop = (x: number, z: number, y: number): number =>
-    Math.max(
+  /** Barandas, muros, monumentos y troncos de la ribera; adentro de un túnel, solo sus paredes. */
+  const wallTop = (x: number, z: number, y: number): number => {
+    if (tunnels.inside(x, z, y)) return tunnels.wallTop(x, z, y);
+    return Math.max(
       bridges ? bridges.wallTop(x, z, y) : -Infinity,
       monuments.wallTop(x, z, y),
       tunnels.wallTop(x, z, y),
@@ -436,6 +437,7 @@ async function main(): Promise<void> {
       // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso.
       grounds.taken(x, z) ? heightmap.ground(x, z) : -Infinity,
     );
+  };
   const world: WorldQuery = {
     terrainAt: (x, z, y) => {
       // Bajo un cerro hay dos suelos: el del túnel, para quien va a su altura, y el de arriba.
@@ -453,7 +455,7 @@ async function main(): Promise<void> {
       if (hit) hit.surface = 'concrete';
       return slab;
     },
-    wallTop: (x, z, y) => Math.max(wallTop(x, z, y), parkedCars ? parkedCars.topAt(x, z) : -Infinity),
+    wallTop: (x, z, y) => Math.max(wallTop(x, z, y), parkedCars && !tunnels.inside(x, z, y) ? parkedCars.topAt(x, z) : -Infinity),
     waterLevel: manifest.waterLevel,
     clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin),
   };

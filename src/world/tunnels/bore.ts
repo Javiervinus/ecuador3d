@@ -4,7 +4,29 @@ import type { Heightmap } from '../heightmap';
 import { Line } from './line';
 
 export type TunnelConfig = typeof config;
-export type TunnelInfo = TunnelConfig['list'][number];
+export interface TunnelInfo {
+  id: string;
+  open: boolean;
+  name: string;
+  osm: number;
+  /** Calle antes de la boca, eje de boca a boca y calle después. */
+  before: number[][];
+  axis: number[][];
+  after: number[][];
+  /** Puntas de las calles que une el tráfico, si no llegan justo a las bocas. */
+  nodes?: number[][];
+  /** Calles que en los datos cruzan la rampa a otra altura (de punta a punta: x, z, x, z). */
+  closed?: number[][];
+  /** Metros desde la entrada y altura del piso. */
+  floor: number[][];
+  profile: (string | number)[][];
+  portals: string[];
+  fans: number[];
+  mural?: { width: number; sides: (string | number)[][][] };
+  bands?: { metres: number; rows: number[][]; color: string };
+  /** Puertas de galería: metros desde la entrada y lado (-1 izquierda, 1 derecha). */
+  doors?: number[][];
+}
 
 const smooth = (t: number): number => {
   const u = Math.min(1, Math.max(0, t));
@@ -26,6 +48,8 @@ export class Bore {
   readonly line: Line;
   /** Medio ancho con sus muros. */
   readonly wide: number;
+  /** Cuánto se abre la rampa a cada lado al llegar a la boca de entrada (m): ahí van las jardineras. */
+  readonly apron: number;
   /** Metros en que empieza y termina lo que va bajo el cerro. */
   readonly from: number;
   readonly to: number;
@@ -41,12 +65,13 @@ export class Bore {
   ) {
     const { section, line } = cfg;
     this.wide = section.half + section.wall;
-    this.line = new Line(info.before, info.axis, info.after, line.round, line.step, this.wide + 1);
+    this.apron = info.portals[0] === 'arrows' ? cfg.apron.width : 0;
+    this.line = new Line(info.before, info.axis, info.after, line.round, line.step, this.wide + this.apron + 1);
     this.length = this.line.length;
     this.shapes = info.profile.map(([s, name]) => ({ s: s as number, vault: name === 'vault' ? 1 : 0 }));
     const rows = this.line.rows;
     const [xs, zs] = [rows.map((r) => r.x), rows.map((r) => r.z)];
-    const pad = this.wide + 1;
+    const pad = this.wide + this.apron + 1;
     this.box = [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...zs) - pad, Math.max(...zs) + pad];
 
     // Piso: de punto a punto, con los quiebres suavizados; en las puntas, el terreno.
@@ -80,7 +105,13 @@ export class Bore {
   /** ¿Puede tocar (x, z)? Lo primero que se mira: casi siempre es que no. */
   private near(x: number, z: number): boolean {
     const b = this.box;
-    return x > b[0] && x < b[1] && z > b[2] && z < b[3] && this.line.project(x, z) && Math.abs(this.line.at.side) <= this.wide;
+    return x > b[0] && x < b[1] && z > b[2] && z < b[3] && this.line.project(x, z) && Math.abs(this.line.at.side) <= this.wide + this.flare(this.line.at.s);
+  }
+
+  /** Lo que se abre la rampa a cada lado en `s`. */
+  flare(s: number): number {
+    const { metres, ease } = this.cfg.apron;
+    return this.apron && s < 0.01 ? this.apron * smooth((s + metres + ease) / ease) : 0;
   }
 
   /** Piso en el eje. */
@@ -99,10 +130,12 @@ export class Bore {
   floor(s: number, side: number): number {
     const { half, sidewalk, curb } = this.cfg.section;
     const own = this.own(s);
-    const y = this.middle(s) + (Math.abs(side) > half - sidewalk ? curb : 0);
+    const planter = Math.abs(side) > half + 0.01 && Math.abs(side) < half + this.flare(s) ? this.cfg.apron.height : 0;
+    const y = this.middle(s) + (Math.abs(side) > half - sidewalk ? curb * own : 0) + planter;
     if (own >= 1) return y;
-    const p = this.line.point(s, side);
-    return y * own + this.heightmap.relief(p.x, p.z) * (1 - own);
+    // En las puntas toma la caída de la calle hacia los lados.
+    const [p, c] = [this.line.point(s, side), this.line.point(s, 0)];
+    return y + (this.heightmap.relief(p.x, p.z) - this.heightmap.relief(c.x, c.z)) * (1 - own);
   }
 
   /** 0 = cajón, 1 = bóveda. */
@@ -121,6 +154,13 @@ export class Bore {
     return box + (arch - box) * this.vault(s);
   }
 
+  /** Lado interior de la pared a `h` m del piso. */
+  wallAt(s: number, h: number): number {
+    const { half, vault } = this.cfg.section;
+    const u = Math.min(1, Math.max(0, (h - vault.spring) / (vault.crown - vault.spring)));
+    return half * (1 + (Math.sqrt(1 - u * u) - 1) * this.vault(s));
+  }
+
   /** Altura de encima del túnel: la losa del falso túnel. */
   roof(s: number): number {
     return this.middle(s) + this.clear(s, 0) + this.cfg.section.roof;
@@ -136,13 +176,13 @@ export class Bore {
     return s < this.from || s > this.to;
   }
 
-  /** Alto del muro de la rampa a un lado: el del terreno, con su antepecho donde ya hay caída. */
+  /** Alto del muro de la rampa a un lado: el del terreno, o el de la calzada donde va en terraplén, con antepecho donde hay caída. */
   side(s: number, side: number): number {
-    const p = this.line.point(s, side < 0 ? -this.wide - 0.05 : this.wide + 0.05);
+    const p = this.line.point(s, Math.sign(side) * (this.wide + this.flare(s) + 0.05));
     const ground = this.heightmap.relief(p.x, p.z);
-    const { height, from } = this.cfg.parapet;
-    const drop = ground - this.floor(s, side);
-    return ground + height * smooth((drop - from) / 0.3);
+    const { ramp, from } = this.cfg.parapet;
+    const floor = this.floor(s, side);
+    return Math.max(ground, floor) + ramp * smooth((Math.abs(ground - floor) - from) / 0.3);
   }
 
   /** Piso del túnel para quien está en (x, z) a la altura `y`, o NaN si va por fuera o por encima. */
@@ -188,13 +228,14 @@ export class Bore {
     const off = Math.abs(side);
     if (!this.tube(s)) {
       if (off < half) return -Infinity;
-      const top = this.side(s, side);
+      if (off < half + this.flare(s)) return s > -0.5 ? this.roof(0) : this.floor(s, side);
+      const top = this.side(s, Math.sign(side) * half);
       return top - this.floor(s, side) > this.cfg.parapet.from ? top : -Infinity;
     }
     const top = this.roof(s);
     if (y < top - 0.2) return off > half || y > this.middle(s) + this.clear(s, side) ? top : -Infinity;
     if (!this.open(s)) return -Infinity;
-    const edge = off > this.wide - EDGE ? this.side(s, side) - this.cfg.parapet.height < top - this.cfg.parapet.from : s < EDGE || s > this.length - EDGE;
+    const edge = off > this.wide - EDGE ? this.side(s, side) - this.cfg.parapet.ramp < top - this.cfg.parapet.from : s < EDGE || s > this.length - EDGE;
     return edge ? top + this.cfg.parapet.height : -Infinity;
   }
 
@@ -207,6 +248,10 @@ export class Bore {
     for (let k = 0; k + 1 < rows.length; k++) {
       const [a, b] = [rows[k].s, rows[k + 1].s];
       if (a >= this.from - 0.01 && b <= this.to + 0.01) continue;
+      if (this.flare(a) + this.flare(b) > 0) {
+        levels.push(...this.flared(a, b, k));
+        continue;
+      }
       for (let c = 0; c < 3; c++) {
         const inner = c === 1 ? 0 : 0.001;
         const corner = (s: number, side: number): Point => {
@@ -225,6 +270,32 @@ export class Bore {
       }
     }
     return levels;
+  }
+
+  /** El piso de la rampa donde se abre: calzada, veredas y jardineras. */
+  private flared(a: number, b: number, k: number): GroundLevel[] {
+    const { half, sidewalk } = this.cfg.section;
+    const edges = (s: number): number[] => {
+      const out = this.wide + this.flare(s);
+      return [-out, -half, -(half - sidewalk), half - sidewalk, half, out];
+    };
+    const [ea, eb] = [edges(a), edges(b)];
+    return [0, 1, 2, 3, 4].map((c) => {
+      const corner = (s: number, side: number): Point => {
+        const p = this.line.point(s, side);
+        return [p.x, p.z];
+      };
+      // La altura sale de adentro de cada franja, no de su borde.
+      const middle = (e: number[]): number => (c === 0 || c === 4 ? Math.sign(e[c]) * (half + 0.02) : (e[c] + e[c + 1]) / 2);
+      const [ya, yb] = [this.floor(a, middle(ea)), this.floor(b, middle(eb))];
+      return {
+        id: `${this.info.id}-${k}-f${c}`,
+        kind: 'road',
+        surface: 'concrete',
+        polygon: [corner(a, ea[c]), corner(a, ea[c + 1]), corner(b, eb[c + 1]), corner(b, eb[c])],
+        height: [[ya, ya, yb, yb]],
+      };
+    });
   }
 
   zone(): GroundZoneFile {

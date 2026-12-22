@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import cfg from '../../config/tunnels.json';
+import { nightLight } from './nightLight';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { type Node, once, tsl } from './tsl';
 
@@ -94,13 +95,14 @@ class TunnelMaterial extends SurfaceMaterial {
     const glow = look.equal(LOOK.glow);
     const open = daylight().toVar();
     const light = lamps(cfg).mul(color(L.color));
-    // De noche, afuera de las bocas llega la misma luz que a la calle.
-    const lit = tone.mul(light).mul(0.32);
+    // De noche la imagen se abre más: la misma luz se vería el doble de fuerte.
+    const lit = tone.mul(light).mul(0.32).mul(mix(1, L.night, nightLight.uLightsOn));
     return {
       color: select(glow, vec3(0), tone),
       roughness: rough,
       emissive: select(glow, paint.mul(L.glow), lit),
-      above: max(at.z, 0),
+      // Adentro no llega la luz de los postes del cerro de encima.
+      above: max(at.z, 0).add(select(facing.w.greaterThan(0), max(min(at.x, facing.w.sub(at.x)), 0).mul(1.5), float(0))),
       sunlit: () => select(min(at.x, facing.w.sub(at.x)).greaterThan(0).and(facing.w.greaterThan(0)), open.mul(0.25), float(1)),
       ambient: ({ indirectDiffuse, indirectSpecular }: { indirectDiffuse: Node; indirectSpecular: Node }) => {
         indirectDiffuse.mulAssign(open);
