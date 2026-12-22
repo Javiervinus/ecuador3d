@@ -204,7 +204,7 @@
           "far": {"sides": 8}
         },
         {
-          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 100, "size": [0.26, 0.38], "center": [0, 0.88, 0], "radius": [0.62, 0.27, 0.62], "box": 2.6, "up": 0.5, "tumble": 0.6, "palette": [["#6f7a1c", "#c0c034"], ["#5d6d1c", "#a9b232", 0.6]], "core": [["#2a3512", "#3a4718"]],
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 130, "size": [0.26, 0.38], "center": [0, 0.88, 0], "radius": [0.62, 0.27, 0.62], "box": 2.6, "up": 0.5, "tumble": 0.6, "palette": [["#6f7a1c", "#c0c034"], ["#5d6d1c", "#a9b232", 0.6]], "core": [["#48551b", "#626e20"]],
           "far": {"cells": ["clump"], "cards": 8, "size": [0.6, 0.8], "core": null}
         },
         {

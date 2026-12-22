@@ -75,7 +75,10 @@ export class PlantMaterial extends SurfaceMaterial {
         const last = aHigh.w.mul(view.range).toVar();
         grown.mulAssign(smoothstep(last, last.mul(0.88), away));
       }
-      const size = select(leaf.or(turn.greaterThan(0.99)), grown, select(grown.greaterThan(0), 1, 0));
+      const core = leaf.not().and(turn.greaterThan(0.99));
+      // El cuerpo de una mata se aparta antes que las hojas que se borran al pegarse la cámara.
+      if (!far) grown.mulAssign(select(core, smoothstep(cfg.look.close[1], cfg.look.close[1] * 2, away), 1));
+      const size = select(leaf.or(core), grown, select(grown.greaterThan(0), 1, 0));
       const at = center.add(reach.mul(size)).toVar();
       if (!far) {
         const phase = dot(center.xz, vec2(0.61, 0.43));

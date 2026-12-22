@@ -38,6 +38,8 @@ interface Tufts {
 }
 
 const TILE = 4;
+/** Dónde se mira si la hierba está junto a un borde (m). */
+const EDGE = [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]] as const;
 
 function geometryOf(arrays: PlantArrays, sphere?: THREE.Sphere): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -244,12 +246,14 @@ export class Plants {
 
   private tile({ cfg, surfaces }: Tufts, i: number, j: number): Float32Array {
     const out: number[] = [];
+    const zoneAt = (x: number, z: number) => this.heightmap.grounds?.zones.map((zone) => zone.at(x, z)).find((it) => it);
     const count = Math.round(TILE * TILE * cfg.perMeter);
     for (let k = 0; k < count; k++) {
       const seed = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) + k * 4;
       const [x, z] = [(i + hash(seed)) * TILE, (j + hash(seed + 1)) * TILE];
-      const floor = this.heightmap.grounds?.zones.map((zone) => zone.at(x, z)).find((it) => it);
-      if (!floor || !surfaces.has(floor.level.surface)) continue;
+      const floor = zoneAt(x, z);
+      // Lejos del borde: si no, asoma por el muro de una jardinera.
+      if (!floor || !surfaces.has(floor.level.surface) || EDGE.some(([dx, dz]) => zoneAt(x + dx, z + dz) !== floor)) continue;
       const size = cfg.scale[0] + (cfg.scale[1] - cfg.scale[0]) * hash(seed + 2);
       out.push(x, floor.y(x, z) - 0.02, z, hash(seed + 3) * Math.PI * 2, size, 0, k, (hash(seed + 5) - 0.5) * 0.5, 0);
     }

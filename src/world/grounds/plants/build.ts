@@ -465,9 +465,9 @@ function mound(kit: Kit, part: MoundPart, rects: Rects, random: Random, detail: 
     // hojas que cierran las puntas.
     const arc = ((k + 0.5) / count) * Math.PI * 1.56 - Math.PI * 0.28;
     const d = part.row ? shell([0, Math.sin(arc), Math.cos(arc)]) : shell([Math.cos(turn) * ring, y, Math.sin(turn) * ring]);
-    const end = part.row && k % 8 === 0;
-    if (part.row) d[0] = end ? (k % 16 ? 0.98 : -0.98) : ((k * 0.618) % 1) * 2 - 1;
-    if (end) [d[1], d[2]] = [random() * 1.7 - 0.8, random() * 1.6 - 0.8];
+    const end = part.row && k % 5 === 0;
+    if (part.row) d[0] = end ? (k % 2 ? 0.96 : -0.96) : ((k * 0.618) % 1) * 2 - 1;
+    if (end) [d[1], d[2]] = [random() * 1.8 - 0.95, random() * 1.7 - 0.85];
     const away = part.stand ? Math.sqrt(random()) : between([0.78, 1], random);
     const at: V = [c[0] + d[0] * r[0] * away, c[1] + d[1] * r[1] * away, c[2] + d[2] * r[2] * away];
     const n: V = unit([part.row && !end ? 0 : d[0] / r[0], d[1] / r[1] + 0.25, d[2] / r[2]]);
@@ -503,7 +503,7 @@ function mound(kit: Kit, part: MoundPart, rects: Rects, random: Random, detail: 
       const d: V = [Math.cos(a) * wide * k, y, Math.sin(a) * wide * k];
       // El de un seto llega a sus puntas y se une con el del siguiente.
       const at: V = [c[0], c[1] + y * r[1] * 0.86, c[2]];
-      kit.vertex(at, [c[0] + d[0] * r[0] * (box > 3 ? 1 : 0.84), at[1], c[2] + d[2] * r[2] * 0.84], [d[0], 0.3 + y, d[2]], lerp(box > 3 ? 0.35 : 0.15, box > 3 ? 0.7 : 0.4, (y + 1) / 2), 0, 0, inside);
+      kit.vertex(at, [c[0] + d[0] * r[0] * (box > 3 ? 0.92 : 0.84), at[1], c[2] + d[2] * r[2] * 0.84], [d[0], 0.3 + y, d[2]], lerp(box > 3 ? 0.35 : 0.15, box > 3 ? 0.7 : 0.4, (y + 1) / 2), 0, 0, inside);
       if (!i || s === sides) continue;
       const v = first + i * (sides + 1) + s;
       kit.quad(v - sides - 1, v, v + 1, v - sides);
