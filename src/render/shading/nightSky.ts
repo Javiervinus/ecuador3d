@@ -79,7 +79,7 @@ export function nightSkyShading(uniforms: Record<string, Node>) {
     c.addAssign(uCityGlow.mul(exp(h.negate().mul(uCityGlowFalloff))));
     const dh = normalize(d.xz.add(1e-5)).toVar();
     const sh = normalize(sunDir.xz.add(1e-5)).toVar();
-    c.addAssign(uTwilight.mul(pow(dot(dh, sh).mul(0.5).add(0.5), 3.0)).mul(exp(h.negate().mul(uTwilightFalloff))));
+    c.addAssign(uTwilight.mul(pow(max(dot(dh, sh).mul(0.5).add(0.5), 0.0), 3.0)).mul(exp(h.negate().mul(uTwilightFalloff))));
     return c;
   });
 

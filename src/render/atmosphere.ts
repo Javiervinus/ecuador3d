@@ -1,25 +1,39 @@
 import * as THREE from 'three/webgpu';
 
 /**
- * Modelo del cielo en la CPU: el mismo cielo analítico de Preetham que dibuja el shader
- * (three/addons/objects/Sky.js, sin nubes), evaluado en JavaScript. Sirve para lo que tiene
- * que coincidir con el cielo que se ve sin leer nada de la GPU: el color del horizonte (la
- * bruma lejana se funde con él), la luz que el cielo manda al suelo (el rebote del suelo en
- * los reflejos) y la del sol que atraviesa la atmósfera (dorado al amanecer y al atardecer).
- * Unidades: las del shader (ya con su factor de exposición 0,04).
+ * Modelo del cielo despejado en la CPU: el mismo que dibuja el shader (ver skyDome.ts), evaluado en
+ * JavaScript. Sirve para lo que tiene que coincidir con el cielo que se ve sin leer nada de la GPU:
+ * el color del horizonte (la bruma lejana se funde con él), la luz que el cielo manda al suelo (el
+ * rebote del suelo en los reflejos) y la del sol que atraviesa la atmósfera (dorado al amanecer y al
+ * atardecer).
+ *
+ * El aire es una capa plana con moléculas (azules) y bruma (blanca). Cada dirección suma la luz del sol
+ * dispersada una vez a lo largo de la vista, con lo que se pierde en los dos caminos, y un resplandor
+ * parejo por la que rebota varias veces, que en el aire húmedo llena de luz el cenit. Unidades:
+ * relativas a la luz del sol en el cenit (`Environment` las lleva a las del juego).
  */
 
 export interface SkyParams {
-  turbidity: number;
-  rayleigh: number;
-  mieCoefficient: number;
+  /** Espesor óptico del aire (R, G, B) y de la bruma: los mismos que atraviesa la luz del sol. */
+  rayleighDepth: readonly number[];
+  aerosolDepth: number;
+  /** El ozono, que deja azul el cenit del atardecer. */
+  ozoneDepth: readonly number[];
+  mieAlbedo: number;
   mieDirectionalG: number;
+  mieBackward: number;
+  /** Luz de varios rebotes por canal (más azul que la de uno solo). */
+  multiple: readonly number[];
+  /** Con el sol en el horizonte el aire de arriba sigue iluminado: lo que queda de esa luz. */
+  multipleFloor: number;
+  /** Cuánto se apaga el cielo por grado con el sol bajo el horizonte. */
+  twilightFade: number;
 }
 
 /**
- * Lo que el shader del cielo le hace al modelo de Preetham (ver skyDome.ts), en el mismo orden:
- * escala a las unidades del juego, bruma húmeda hacia el horizonte (misma luminancia, color de
- * la bruma) y saturación general.
+ * Lo que el shader del cielo le hace al modelo (ver skyDome.ts), en el mismo orden: escala a las
+ * unidades del juego, bruma húmeda hacia el horizonte (misma luminancia, color de la bruma) y
+ * saturación general.
  */
 export interface SkyLook {
   scale: number;
@@ -39,68 +53,71 @@ export function applyLook(c: THREE.Color, dirY: number, look: SkyLook): THREE.Co
   _haze.copy(look.hazeColor).multiplyScalar(lum(c) / Math.max(lum(look.hazeColor), 1e-4));
   c.lerp(_haze, mix);
   const l = lum(c);
-  return c.setRGB(l + (c.r - l) * look.saturation, l + (c.g - l) * look.saturation, l + (c.b - l) * look.saturation);
+  const s = (v: number): number => Math.max(l + (v - l) * look.saturation, 0);
+  return c.setRGB(s(c.r), s(c.g), s(c.b));
 }
 
-// Constantes del shader de three.js (Preetham): longitudes de onda R, G, B y dispersión.
-const TOTAL_RAYLEIGH = [5.804542996261093e-6, 1.3562911419845635e-5, 3.0265902468824876e-5];
-const MIE_CONST = [1.8399918514433978e14, 2.7798023919660528e14, 4.0790479543861094e14];
-const CUTOFF_ANGLE = 1.6110731556870734;
-const STEEPNESS = 1.5;
-const EE = 1000;
-const RAYLEIGH_ZENITH_LENGTH = 8.4e3;
-const MIE_ZENITH_LENGTH = 1.25e3;
-const EXPOSURE = 0.04;
-const NIGHT_FLOOR = [0, 0.0003, 0.00075];
-const THREE_OVER_SIXTEEN_PI = 3 / (16 * Math.PI);
-const ONE_OVER_FOUR_PI = 1 / (4 * Math.PI);
+const OZONE_MAX_MASS = 14;
+/** La luz que rebota viene de arriba, donde el sol bajo atraviesa menos aire. */
+const GLOW_MAX_MASS = 10;
+const BACKWARD_G = -0.3;
 
-function sunIntensity(zenithAngleCos: number): number {
-  const c = THREE.MathUtils.clamp(zenithAngleCos, -1, 1);
-  return EE * Math.max(0, 1 - Math.exp(-((CUTOFF_ANGLE - Math.acos(c)) / STEEPNESS)));
+/** Masa de aire que atraviesa la vista a esa altura (Kasten y Young; 1 = hacia el cenit). */
+function airMass(altitudeDeg: number): number {
+  const alt = Math.max(altitudeDeg, 0);
+  return 1 / (Math.sin(THREE.MathUtils.degToRad(alt)) + 0.50572 * Math.pow(alt + 6.07995, -1.6364));
 }
 
-/** Lo que el shader calcula por vértice: depende solo del sol y de los parámetros. */
-interface Coefficients {
-  betaR: number[];
-  betaM: number[];
-  sunE: number;
+/** Lo que es igual en todo el cielo: depende solo del sol y de los parámetros. */
+export interface AirLight {
+  /** Espesor óptico total por canal. */
+  depth: THREE.Vector3;
+  sunMass: number;
+  /** Luz del sol que se dispersa una vez y la que rebota varias. */
+  sun: THREE.Color;
+  glow: THREE.Color;
 }
 
-function coefficients(sun: THREE.Vector3, p: SkyParams): Coefficients {
-  // Igual que el shader con la dirección unitaria del sol como `sunPosition` (queda casi en 1).
-  const sunfade = 1 - THREE.MathUtils.clamp(1 - Math.exp(sun.y / 450000), 0, 1);
-  const rayleighCoefficient = p.rayleigh - (1 - sunfade);
-  const c = 0.2 * p.turbidity * 10e-18;
+export function airLight(sun: THREE.Vector3, p: SkyParams): AirLight {
+  const altitude = THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(sun.y, -1, 1)));
+  const sunMass = airMass(altitude);
+  const fade = Math.exp(Math.min(altitude, 0) * p.twilightFade);
+  const depth = p.rayleighDepth.map((r) => r + p.aerosolDepth);
+  // El sol llega al suelo con luz 1 en el cenit: arriba del aire trae lo que el aire le quita.
+  const top = p.ozoneDepth.map((o) => (fade * Math.exp(-o * Math.min(sunMass, OZONE_MAX_MASS))) / (4 * Math.PI));
+  const height = Math.hypot(Math.max(sun.y, 0), p.multipleFloor);
+  const glow = p.rayleighDepth.map((r, c) => top[c] * p.multiple[c] * height * Math.exp(-0.25 * (r + 0.3 * p.aerosolDepth) * Math.min(sunMass, GLOW_MAX_MASS)));
+  const once = top.map((t, c) => t * Math.exp(depth[c]));
   return {
-    betaR: TOTAL_RAYLEIGH.map((b) => b * rayleighCoefficient),
-    betaM: MIE_CONST.map((m) => 0.434 * c * m * p.mieCoefficient),
-    sunE: sunIntensity(sun.y),
+    depth: new THREE.Vector3(depth[0], depth[1], depth[2]),
+    sunMass,
+    sun: new THREE.Color().setRGB(once[0], once[1], once[2], THREE.LinearSRGBColorSpace),
+    glow: new THREE.Color().setRGB(glow[0], glow[1], glow[2], THREE.LinearSRGBColorSpace),
   };
 }
 
+/** Fase de Henyey-Greenstein (media 1). */
+const lobe = (g: number, cos: number): number => (1 - g * g) / Math.pow(1 + g * g - 2 * g * cos, 1.5);
+
 /** Radiancia del cielo en la dirección `dir` (unitaria), sin disco solar ni nubes. */
-export function skyRadiance(dir: THREE.Vector3, sun: THREE.Vector3, p: SkyParams, out: THREE.Color, k = coefficients(sun, p)): THREE.Color {
-  const zenithAngle = Math.acos(Math.max(0, dir.y));
-  const inverse = 1 / (Math.cos(zenithAngle) + 0.15 * Math.pow(93.885 - (zenithAngle * 180) / Math.PI, -1.253));
-  const sR = RAYLEIGH_ZENITH_LENGTH * inverse;
-  const sM = MIE_ZENITH_LENGTH * inverse;
-  const cosTheta = dir.dot(sun);
-  const rc = cosTheta * 0.5 + 0.5;
-  const rPhase = THREE_OVER_SIXTEEN_PI * (1 + rc * rc);
-  const g2 = p.mieDirectionalG * p.mieDirectionalG;
-  const mPhase = ONE_OVER_FOUR_PI * ((1 - g2) / Math.pow(1 - 2 * p.mieDirectionalG * cosTheta + g2, 1.5));
-  const horizonMix = THREE.MathUtils.clamp(Math.pow(1 - sun.y, 5), 0, 1);
-  const rgb = [0, 0, 0];
-  for (let c = 0; c < 3; c++) {
-    const fex = Math.exp(-(k.betaR[c] * sR + k.betaM[c] * sM));
-    const ratio = (k.betaR[c] * rPhase + k.betaM[c] * mPhase) / (k.betaR[c] + k.betaM[c]);
-    let lin = Math.pow(k.sunE * ratio * (1 - fex), 1.5);
-    lin *= THREE.MathUtils.lerp(1, Math.pow(k.sunE * ratio * fex, 0.5), horizonMix);
-    const l0 = 0.1 * fex;
-    rgb[c] = (lin + l0) * EXPOSURE + NIGHT_FLOOR[c];
-  }
-  return out.setRGB(rgb[0], rgb[1], rgb[2], THREE.LinearSRGBColorSpace);
+export function skyRadiance(dir: THREE.Vector3, sun: THREE.Vector3, p: SkyParams, out: THREE.Color, k = airLight(sun, p)): THREE.Color {
+  const mass = airMass(THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(dir.y, 0, 1))));
+  const cos = dir.dot(sun);
+  const rayleigh = 0.75 * (1 + cos * cos);
+  const mie = p.mieAlbedo * p.aerosolDepth * THREE.MathUtils.lerp(lobe(p.mieDirectionalG, cos), lobe(BACKWARD_G, cos), p.mieBackward);
+  const difference = k.sunMass - mass;
+  const gap = difference < 0 ? Math.min(difference, -0.02) : Math.max(difference, 0.02);
+  const channel = (depth: number, r: number, light: number, glow: number): number => {
+    const through = Math.exp(-depth * mass);
+    return light * (r * rayleigh + mie) * mass * ((through * (1 - Math.exp(-depth * gap))) / (depth * gap)) + glow * (1 - through);
+  };
+  const [r, g, b] = p.rayleighDepth;
+  return out.setRGB(
+    channel(k.depth.x, r, k.sun.r, k.glow.r),
+    channel(k.depth.y, g, k.sun.g, k.glow.g),
+    channel(k.depth.z, b, k.sun.b, k.glow.b),
+    THREE.LinearSRGBColorSpace,
+  );
 }
 
 const _dir = new THREE.Vector3();
@@ -111,7 +128,7 @@ const _c = new THREE.Color();
  * ponderada por el coseno): lo que ilumina el suelo aparte del sol directo.
  */
 export function skyAmbient(sun: THREE.Vector3, p: SkyParams, look: SkyLook, out: THREE.Color, rings = 8, sectors = 24): THREE.Color {
-  const k = coefficients(sun, p);
+  const k = airLight(sun, p);
   let r = 0;
   let g = 0;
   let b = 0;
@@ -159,9 +176,8 @@ export function sunTransmittance(
   out: THREE.Color,
 ): THREE.Color {
   if (altitudeDeg <= -0.5) return out.setRGB(0, 0, 0);
-  const alt = Math.max(altitudeDeg, 0);
-  const airMass = 1 / (Math.sin(THREE.MathUtils.degToRad(alt)) + 0.50572 * Math.pow(alt + 6.07995, -1.6364));
-  const t = (c: number): number => Math.exp(-(rayleighDepth[c] + aerosolDepth) * (airMass - 1));
+  const mass = airMass(altitudeDeg);
+  const t = (c: number): number => Math.exp(-(rayleighDepth[c] + aerosolDepth) * (mass - 1));
   // Se apaga suave en el último medio grado (el disco se hunde en el horizonte).
   const sink = THREE.MathUtils.smoothstep(altitudeDeg, -0.5, 0.5);
   return out.setRGB(t(0) * sink, t(1) * sink, t(2) * sink, THREE.LinearSRGBColorSpace);
