@@ -106,6 +106,9 @@ class MaterialState {
   }
 }
 
+/** Las caras que dan sombra, según las que se ven (como three.js). */
+const CASTING_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+
 const versionsOf = (object: Node, buffers: { version: number }[], index: THREE.BufferAttribute | null): number => {
   let sum = index === null ? 0 : index.version;
   for (let i = 0; i < buffers.length; i++) sum += buffers[i].version;
@@ -289,8 +292,20 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
       }
       if (casting) object.onBeforeShadow(this, object, camera, camera, geometry, overrideMaterial, group);
       object.onBeforeRender(this, scene, camera, geometry, material, group);
-      if (back) drawSeen(back, object, camera, renderId);
+      // WebGL2 lee del material, en cada dibujo, qué caras van y cómo se mezclan (WebGPU ya lo tiene en su programa).
+      const used = casting ? overrideMaterial : material;
+      const usual = used.side;
+      if (casting) {
+        used.side = material.shadowSide ?? CASTING_SIDE[material.side as THREE.Side];
+        used.transparent = material.transparent;
+      }
+      if (back) {
+        used.side = THREE.BackSide;
+        drawSeen(back, object, camera, renderId);
+        used.side = THREE.FrontSide;
+      }
       drawSeen(seen, object, camera, renderId);
+      used.side = usual;
       object.onAfterRender(this, scene, camera, geometry, material, group);
       if (casting) object.onAfterShadow(this, object, camera, camera, geometry, overrideMaterial, group);
     }
