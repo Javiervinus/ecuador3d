@@ -115,7 +115,6 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     return vec3(r, g, b);
   };
   const { uSkyFacade, uWindowGlow, uWindowLit } = lighting;
-  const portal2 = v.uFacPortal2.value as THREE.Vector4;
   const portal3 = v.uFacPortal3.value as THREE.Vector4;
   const portalLight = v.uFacPortalLight.value as THREE.Vector3;
   const room = v.uFacRoom.value as THREE.Vector4;
