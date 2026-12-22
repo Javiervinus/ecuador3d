@@ -8,6 +8,7 @@ import { type Node, tsl } from '../render/tsl';
 import type { Uploads } from '../render/uploads';
 import type { BuildingIndex } from './buildings';
 import { MODELS, type ModelName, characterModels, plateGeometry } from './characterModels';
+import type { Solids } from '../vehicles/solids';
 import type { CurbNeeds, CurbSide, CurbSpot } from './curbSide';
 import type { StandingPlace } from './pedestrians';
 import type { FindDistrict } from './relief/districts';
@@ -78,6 +79,9 @@ interface Side {
   dx: number;
   dz: number;
 }
+
+/** Alto (m) de lo que ocupa lugar. */
+const SOLID_HEIGHT = 2;
 
 type District = keyof typeof config.vendors.districts;
 const WHITE = new THREE.Color('#ffffff');
@@ -161,6 +165,21 @@ export class StreetCharacter {
   blocks(x: number, z: number, margin = 0.25): boolean {
     const cell = this.cells.get(`${Math.floor(x / config.cell)},${Math.floor(z / config.cell)}`);
     return !!cell && hits(cell.solids, x, z, margin);
+  }
+
+  /** Paraderos, tubos y puestos cercanos, para chocar con ellos (ver vehicles/solids.ts). */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    const { cell } = config;
+    for (let j = Math.floor((z - reach) / cell); j <= Math.floor((z + reach) / cell); j++) {
+      for (let i = Math.floor((x - reach) / cell); i <= Math.floor((x + reach) / cell); i++) {
+        const solids = this.cells.get(`${i},${j}`)?.solids;
+        for (let o = 0; solids && o < solids.length; o += 3) {
+          if (Math.abs(solids[o] - x) > reach || Math.abs(solids[o + 1] - z) > reach) continue;
+          const y = this.world.ground(solids[o], solids[o + 1]);
+          out.round(solids[o], solids[o + 1], solids[o + 2], y, y + SOLID_HEIGHT);
+        }
+      }
+    }
   }
 
   update(camera: THREE.Camera, altitude: number): void {

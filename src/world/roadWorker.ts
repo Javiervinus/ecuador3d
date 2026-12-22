@@ -323,6 +323,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
         const rx = g.x0 + (i + d.i0 - 0.5) * g.t - cx;
         ground[p * 4 + 1] = sd;
         ground[p * 4 + 2] = sport * PITCH_CODE_STRIDE + kind;
+        // En el borde del alcance sigue el estado del suelo: mezclado con el marco, se leería como pasto.
+        if (sd > influence - 1.5 * g.t) continue;
         frame[p * 4] = rx * ax + rz * az;
         frame[p * 4 + 1] = rz * ax - rx * az;
         frame[p * 4 + 2] = hl;

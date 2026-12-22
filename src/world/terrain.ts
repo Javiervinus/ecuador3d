@@ -180,7 +180,10 @@ export class Terrain {
     const n = cells + 1;
     const [x, z] = [x0 + (col - 0.5) * step, z0 + (row - 0.5) * step];
     const ground = new Float32Array(n * n);
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) ground[r * n + c] = this.heightmap.sample(x + c * step, z + r * step);
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        const [px, pz] = [x + c * step, z + r * step];
+        ground[r * n + c] = this.heightmap.grounds?.sunken(px, pz) ? this.heightmap.relief(px, pz) : this.heightmap.sample(px, pz);
+      }
     chunk.curbs.set(tile, null);
     this.curbJobs++;
     try {

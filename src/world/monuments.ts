@@ -3,7 +3,7 @@ import type { StandingPlace } from './pedestrians';
 import { InstancedMesh } from '../render/instancing';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { GeoFrame } from '../core/geo';
-import type { Task } from '../core/nearFirst';
+import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
 import { beamMaterial } from '../render/beamMaterial';
 import { Halos } from '../render/halos';
@@ -11,7 +11,7 @@ import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../ren
 import { nightLight } from '../render/nightLight';
 import { markStill } from '../render/observer';
 import { type SignFace, SignAtlas } from '../render/signAtlas';
-import { batchStill } from '../render/stillBatch';
+import { batchSteps } from '../render/stillBatch';
 import { shared, tsl } from '../render/tsl';
 import type { DeckHit } from './bridges';
 import type { BuildingRecord, RoofShape } from './buildings';
@@ -23,6 +23,8 @@ import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { HOUSE } from './house';
 import { MALL } from './mall';
 import { type Palace, PalaceBuilder } from './palace';
+import { CATHEDRAL } from './cathedral';
+import { SCATTER } from './scatter';
 import { PAVILION } from './pavilion';
 import { type LocalRoof, type Place, type PlaceKit, type PlaceSite, type PlaceType, siteFile } from './placeKit';
 import { type Church, ChurchBuilder } from './church';
@@ -109,7 +111,7 @@ interface Lighthouse extends MonumentBase {
 type MonumentConfig = FerrisWheel | Hemicycle | Lighthouse | Palace | Street | Church | VictoryColumn | Park | Place;
 
 /** Los tipos de lugar con su archivo en config/sites/ (world/placeKit.ts). */
-const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER };
+const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL, scatter: SCATTER };
 
 /** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
 function placeType(m: MonumentConfig): PlaceType<unknown> | undefined {
@@ -311,6 +313,8 @@ export class Monuments {
   private rotonda: THREE.Object3D | null = null;
   private readonly beams: { group: THREE.Group; speed: number }[] = [];
   private readonly leds: Halos[] = [];
+  /** Cómo sube a la tarjeta lo que se acaba de armar, de a poco (render/uploads.ts). */
+  upload: ((root: THREE.Object3D) => Promise<unknown>) | null = null;
   private readonly time = shared(0);
   /** Píxeles por metro a 1 m de la cámara (tamaño de los LED en pantalla). */
   private readonly material: THREE.MeshStandardMaterial;
@@ -873,20 +877,33 @@ export class Monuments {
     this.unseen.push({ x, z, radius, reach: base + height * perMeter, steps: () => this.reveal(root, build(false)) });
   }
 
-  private *reveal(root: THREE.Group, steps: Generator<void>): Generator<void> {
+  private *reveal(root: THREE.Group, steps: Generator<void>): Steps {
     yield* steps;
-    this.arrive(root);
-    batchStill(root);
+    const sphere = this.still(root);
+    yield;
+    yield* batchSteps(root);
     dropSpares();
+    // Hasta que está en la tarjeta no se muestra: si no, sube entero en un solo cuadro.
+    if (this.upload) yield this.upload(root);
+    this.showIn(root, sphere);
   }
 
   /** Lo nuevo de un monumento queda quieto en su lugar, y su círculo de la vista lo incluye. */
   private arrive(root: THREE.Object3D): void {
+    this.showIn(root, this.still(root));
+  }
+
+  /** Deja quieto lo que cuelga de `root` y dice cuánto ocupa. */
+  private still(root: THREE.Object3D): THREE.Sphere {
     root.updateMatrixWorld(true);
     markStill(root);
+    return sphereOf(root);
+  }
+
+  private showIn(root: THREE.Object3D, sphere: THREE.Sphere): void {
     const known = this.extents.find((e) => e.root === root);
-    if (known) known.sphere.copy(sphereOf(root));
-    else this.extents.push({ root, sphere: sphereOf(root) });
+    if (known) known.sphere.copy(sphere);
+    else this.extents.push({ root, sphere });
   }
 
   /**

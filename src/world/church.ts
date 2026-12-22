@@ -202,10 +202,10 @@ export interface Church extends MonumentBase {
      * piso queda el fondo; surtidores: cantidad, radio del anillo, grosor abajo y arriba, altos.
      */
     fountain: { center: number[]; radius: number; rim: number[]; water: number; depth: number; jets: number[]; heights: number[] };
-    /** Pedestal escalonado: gradas (ancho, alto), dado (ancho, alto), cornisa (ancho, alto), plinto (ancho, alto). */
-    pedestal: { steps: number[][]; die: number[]; cap: number[]; plinth: number[] };
+    /** Pedestal escalonado en medio de la pila: gradas (ancho, alto), dado (ancho, alto), cornisa (ancho, alto), plinto (ancho, alto). Sin él ni `statue`, el monumento es otro lugar. */
+    pedestal?: { steps: number[][]; die: number[]; cap: number[]; plinth: number[] };
     /** Estatua: alto, hacia dónde mira (rad, atan2(z, x) local) y su figura. */
-    statue: { height: number; facing: number; shape: FigureShape };
+    statue?: { height: number; facing: number; shape: FigureShape };
     /** Bolardos del borde con la avenida: de dónde a dónde (x, z), separación, radio y alto. */
     bollards: { from: number[]; to: number[]; spacing: number; radius: number; height: number };
   };
@@ -231,7 +231,7 @@ export interface ChurchKit {
 }
 
 /** Una cara de muro: origen, a lo largo (de izquierda a derecha vista desde afuera) y hacia afuera. */
-class Face {
+export class Face {
   private readonly basis: THREE.Matrix4;
 
   constructor(
@@ -255,7 +255,7 @@ class Face {
 }
 
 /** Las cuatro caras de un rectángulo en planta (−x, +z, +x, −z), con su pie a la altura `y`. */
-function facesOf(x0: number, x1: number, z0: number, z1: number, y: number): Face[] {
+export function facesOf(x0: number, x1: number, z0: number, z1: number, y: number): Face[] {
   return [
     new Face(new THREE.Vector3(x0, y, z0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), z1 - z0),
     new Face(new THREE.Vector3(x0, y, z1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), x1 - x0),
@@ -268,7 +268,7 @@ function facesOf(x0: number, x1: number, z0: number, z1: number, y: number): Fac
  * Recorrido cerrado alrededor de un rectángulo a la altura y. `sweep` saca la moldura hacia
  * arriba × tramo: cada lado se recorre de derecha a izquierda visto desde afuera.
  */
-function loop(x0: number, x1: number, z0: number, z1: number, y: number): THREE.Vector3[] {
+export function loop(x0: number, x1: number, z0: number, z1: number, y: number): THREE.Vector3[] {
   return [new THREE.Vector3(x0, y, z0), new THREE.Vector3(x1, y, z0), new THREE.Vector3(x1, y, z1), new THREE.Vector3(x0, y, z1)];
 }
 
@@ -895,16 +895,17 @@ export class ChurchBuilder {
     }
     this.kit.ring(fx, fz, inner, F.radius, y + rimH, true);
     // Pedestal escalonado con su dado, cornisa y plinto, y la estatua encima.
-    const D = P.pedestal;
-    let h = y + F.depth;
-    for (const [w, sh] of [...D.steps, D.die, D.cap, D.plinth]) {
-      this.stone.box(new THREE.Matrix4().makeTranslation(fx, h + sh / 2, fz), w, sh, w, this.col.basin, this.stucco);
-      h += sh;
+    const [D, S] = [P.pedestal, P.statue];
+    if (D && S) {
+      let h = y + F.depth;
+      for (const [w, sh] of [...D.steps, D.die, D.cap, D.plinth]) {
+        this.stone.box(new THREE.Matrix4().makeTranslation(fx, h + sh / 2, fz), w, sh, w, this.col.basin, this.stucco);
+        h += sh;
+      }
+      this.kit.box(fx, fz, D.steps[0][0] / 2, D.steps[0][0] / 2, 0, h, true, -Infinity);
+      // La figura mira a +z: girarla para que mire hacia `facing`.
+      this.put(figure(S.height, S.shape, c.detail.sides).geometry, new THREE.Matrix4().makeTranslation(fx, h, fz).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 - S.facing)), this.col.bronze);
     }
-    this.kit.box(fx, fz, D.steps[0][0] / 2, D.steps[0][0] / 2, 0, h, true, -Infinity);
-    const S = P.statue;
-    // La figura mira a +z: girarla para que mire hacia `facing`.
-    this.put(figure(S.height, S.shape, c.detail.sides).geometry, new THREE.Matrix4().makeTranslation(fx, h, fz).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2 - S.facing)), this.col.bronze);
     // Bolardos del borde con la avenida.
     const B = P.bollards;
     const from = new THREE.Vector2(B.from[0], B.from[1]);

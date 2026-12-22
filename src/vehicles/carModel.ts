@@ -571,7 +571,7 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
   const inside = [body, tires, rims, shadowMesh];
   const stand = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 0, (zF + zR) / 2 - aDist);
   const outsideColor = new THREE.Color(cfg.paint);
-  const rolling = { steer: 0, spin: 0, brake: 0 };
+  const rolling = { steer: 0, spin: 0, brake: 0, lit: false };
   const dress = (): void => {
     if (!outside) {
       if (!isPrepared(ext.type)) return;
@@ -585,7 +585,7 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
     // El conductor va adentro: se sigue moviendo aunque su carrocería no se dibuje.
     if (seated) return;
     outside.group.rotation.set(body.rotation.x * ext.sway, 0, body.rotation.z * ext.sway);
-    const signals = rolling.brake * 0.99 + (seatNode.children.length ? SIGNAL.driven : 0);
+    const signals = rolling.brake * 0.99 + (seatNode.children.length ? SIGNAL.driven : 0) + (rolling.lit ? SIGNAL.lit : 0);
     outside.begin();
     outside.add(0, 0, stand.elements, 0, outsideColor, rolling.spin, rolling.steer, signals, ext.dust);
     outside.end();
@@ -632,6 +632,7 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
       reverseMat.emissiveIntensity = rev ? cfg.reverseGlow : 0;
     },
     setHeadlights(level) {
+      rolling.lit = level > 0.2;
       dress();
       headMat.emissiveIntensity = THREE.MathUtils.lerp(cfg.headlightGlow, cfg.headlights.lensGlow, level);
     },

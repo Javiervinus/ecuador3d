@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import kit from '../../../../config/grounds/structures/kit.json';
+import standsStyle from '../../../../config/grounds/stands.json';
 import type { CityShadow } from '../../../render/cityShadow';
 import { markStill } from '../../../render/observer';
 import { pixelsPerMeter } from '../../../render/screen';
@@ -9,13 +10,17 @@ import type { Heightmap } from '../../heightmap';
 import type { LanternLights } from '../../streetLamps';
 import type { Point } from '../format';
 import type { GroundZone } from '../grounds';
+import { buildBlocks } from './blocks';
 import { Deck, buildTerrace } from './bridges';
-import type { Light, RailName, StructuresFile, Vec } from './format';
+import { buildFence } from './fences';
+import { buildDome, buildFan, buildMat, buildRaft, buildShell, buildTrack } from './shells';
+import type { Light, RailName, StandsStyle, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
 import { isLamp, placePiece } from './pieces';
 import { layRail } from './rails';
 import { buildRoof } from './roofs';
 import { Shapes } from './shapes';
+import { buildFloodlight, buildStand } from './stands';
 import { Walkable } from './walk';
 
 const FILES = import.meta.glob<StructuresFile>(['../../../../config/grounds/structures/*.json', '!../../../../config/grounds/structures/kit.json'], { eager: true, import: 'default' });
@@ -25,6 +30,8 @@ interface Part {
   /** De una malla de barras finas, su medio grosor de mayor a menor. */
   sizes: Float32Array | null;
 }
+
+const STANDS = standsStyle as unknown as StandsStyle;
 
 const rad = THREE.MathUtils.degToRad;
 /** Hacia dónde se busca el piso donde se apoya un poste que cae justo en un borde (m). */
@@ -107,9 +114,19 @@ export class Structures {
     for (const r of zone.file.rails) rail(r.id, file.retype?.[r.id] ?? (r.type as RailName), r.line.map(([x, y, z]): Vec => [x, y, z]), rest);
     for (const r of file.rails) rail(r.id, r.type, r.line.map(([x, z]): Vec => [x, this.highest(zone, x, z), z]), rest);
     for (const roof of file.roofs) buildRoof(shapes, walk, roof, ground);
+    for (const stand of file.stands ?? []) buildStand(shapes, walk, stand, STANDS, ground);
+    for (const fence of file.fences ?? []) buildFence(shapes, walk, fence.style, fence.line, ground);
+    for (const site of file.shells ?? []) buildShell(shapes, walk, site, ground);
+    for (const site of file.domes ?? []) buildDome(shapes, walk, site, ground);
+    for (const site of file.tracks ?? []) buildTrack(shapes, site, ground);
+    (file.mats ?? []).forEach((site, k) => buildMat(shapes, site, k % 5, ground));
+    for (const site of file.rafts ?? []) buildRaft(shapes, site);
+    for (const site of file.fans ?? []) buildFan(shapes, walk, site, ground);
+    for (const site of file.blocks ?? []) buildBlocks(shapes, walk, site, ground);
+    for (const tower of file.floodlights ?? []) buildFloodlight(shapes, walk, tower, STANDS.floodlight, ground);
 
-    const stand = (what: string, x: number, z: number, turn: number): void => {
-      const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach));
+    const stand = (what: string, x: number, z: number, turn: number, lift = 0): void => {
+      const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach)) + lift;
       if (isLamp(what)) lamp(what, [x, y, z], turn);
       else placePiece(shapes, walk, what, [x, y, z], turn);
     };
@@ -122,7 +139,7 @@ export class Structures {
         stand(run.what, at[0] - dir[1] * side, at[2] + dir[0] * side, Math.atan2(dir[1], dir[0]) + rad(run.turn ?? 0));
       }
     }
-    for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0));
+    for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0), s.lift);
   }
 
   private highest(zone: GroundZone, x: number, z: number): number {

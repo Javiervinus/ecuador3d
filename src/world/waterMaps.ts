@@ -59,12 +59,19 @@ export function rippleMap(w: WaterConfig['waves']): THREE.DataTexture {
     const ax = (kx / size) * amplitude;
     const az = (kz / size) * amplitude;
     const phase = Math.floor(random() * n);
-    for (let j = 0, at = 0; j < n; j++) {
-      for (let i = 0; i < n; i++, at++) {
-        const c = cosine[(((kx * i + kz * j + phase) % n) + n) % n];
+    // El lugar en `cosine` avanza `right` por columna y `down` por fila, dando la vuelta en n.
+    const right = ((kx % n) + n) % n;
+    const down = ((kz % n) + n) % n;
+    for (let j = 0, at = 0, first = phase; j < n; j++) {
+      for (let i = 0, k = first; i < n; i++, at++) {
+        const c = cosine[k];
         sx[at] += ax * c;
         sz[at] += az * c;
+        k += right;
+        if (k >= n) k -= n;
       }
+      first += down;
+      if (first >= n) first -= n;
     }
   }
   let total = 0;

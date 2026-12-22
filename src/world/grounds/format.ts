@@ -34,6 +34,8 @@ export interface GroundLevel {
   surface: SurfaceName;
   /** Dirección propia de su dibujo, si no es la de la zona. */
   heading?: number;
+  /** Centro de su dibujo, cuando es de rayos y anillos. */
+  center?: Point;
   /** Ladera quebrada: cuánto sube y baja su cara (m). Sus bordes no se mueven. */
   rugged?: number;
   /** De qué es el muro que baja desde sus bordes. */
@@ -47,6 +49,8 @@ export interface GroundLevel {
 export interface GroundZoneFile {
   /** Hacia dónde corre el dibujo de los pisos (rad, atan2(z, x)): la dirección del paseo. */
   heading: number;
+  /** Ni tiendas ni letreros de barrio en la zona ni a menos de tantos metros de ella. */
+  quiet?: number;
   levels: GroundLevel[];
   bridges: GroundBridge[];
   /** Río que falta en los datos delante de la zona: ahí el relieve baja al lecho y hay agua. */
@@ -54,6 +58,8 @@ export interface GroundZoneFile {
   rails: { id: string; type: string; height: number; line: number[][] }[];
   /** Huellas de los datos que se quitan aunque su centro caiga fuera de los niveles (lo que daba al río). */
   clear?: Point[][];
+  /** Donde no cruzan los cables de la calle, aunque el suelo sea el de los datos. */
+  wireless?: Point[][];
   /** Casas de los datos que se quedan, apoyadas en este suelo: un punto de adentro, la altura de su base y, si solo espera al edificio de verdad (sin tiendas), 1. Las demás salen. */
   seats?: number[][];
 }

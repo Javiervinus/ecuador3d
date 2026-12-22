@@ -33,7 +33,7 @@ export const NO_GLOW = new THREE.Color(0, 0, 0);
  * letrero (sus uv van en el atlas de letreros), losas de hormigón, tierra con hierba, teja,
  * mampostería de piedra, placas con rombos, un mosaico de placas en los colores de la config
  * (cada placa toma uno al azar, según su peso), franjas pintadas a lo largo (el bordillo amarillo y
- * negro de un acceso), plancha ondulada (fibrocemento, zinc) y bloque, ladrillo o piedra en
+ * negro de un acceso), la piel de un reptil, plancha ondulada (fibrocemento, zinc) y bloque, ladrillo o piedra en
  * hiladas. Estos dos últimos se miden en la posición desde el origen de la malla, orientada como
  * el mundo (sirven en piezas instanciadas y escaladas, y siguen de una instancia a la de al lado);
  * en el bloque, las uv de la pieza van fijas en 1 y su `scale` dice cuánto mide cada pieza
@@ -60,6 +60,7 @@ export const PATTERN = {
   diamonds: 16,
   mosaic: 17,
   stripes: 18,
+  skin: 19,
   corrugated: 20,
   blocks: 21,
   chainLink: 22,
@@ -240,20 +241,21 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v
 type Sample = (k: number, c: number) => number;
 
 /**
- * Luz propia (`aGlow`) y reflectores (`aFlood`) en half float (ver `halfFloats`). Juntos en un
- * búfer: caben ocho por dibujo y las piezas repetidas ya suman el de sus matrices y el de su color.
+ * Luz propia y reflectores en half float (ver `halfFloats`), seis números seguidos: `aGlow` = el color de su
+ * luz y la fuerza de los reflectores; `aFlood` = de qué altura suben y hasta dónde. Juntos en un búfer:
+ * caben ocho por dibujo y las piezas repetidas ya suman el de sus matrices y el de su color.
  */
 function setLightAttributes(g: THREE.BufferGeometry, count: number, glow: Sample, flood: Sample): void {
-  const array = halfFloats(count * 8);
+  const array = halfFloats(count * 6);
   for (let k = 0; k < count; k++) {
     for (let c = 0; c < 3; c++) {
-      array[k * 8 + c] = glow(k, c);
-      array[k * 8 + 4 + c] = flood(k, c);
+      array[k * 6 + c] = glow(k, c);
+      array[k * 6 + 3 + c] = flood(k, c);
     }
   }
-  const buffer = new THREE.InterleavedBuffer(array, 8);
+  const buffer = new THREE.InterleavedBuffer(array, 6);
   g.setAttribute('aGlow', new THREE.InterleavedBufferAttribute(buffer, 4, 0));
-  g.setAttribute('aFlood', new THREE.InterleavedBufferAttribute(buffer, 4, 4));
+  g.setAttribute('aFlood', new THREE.InterleavedBufferAttribute(buffer, 2, 4));
 }
 
 /**

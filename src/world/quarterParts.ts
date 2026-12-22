@@ -315,7 +315,7 @@ export function buildFrame(f: Frame, kit: PartsKit): void {
     const y0 = y1 - f.slab;
     const pts = outline(k);
     cap(kit.stone, pts, y1, true, slabColor, { ao: 0.75 });
-    cap(kit.stone, pts, y0, false, soffit, { ao: 0.45 });
+    cap(kit.stone, pts, y0, false, soffit, { ao: 0.8 });
     // El canto, un lado a la vez: así los quiebres de la onda comparten puntos.
     const corner = f.ring.map(([x, z]) => pts.findIndex((p) => Math.hypot(p.x - x, p.y - z) < 1e-4));
     corner.forEach((from, i) => {

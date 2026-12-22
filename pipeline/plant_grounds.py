@@ -28,8 +28,8 @@ from shapely.prepared import prep
 ROOT = Path(__file__).resolve().parent.parent
 WALK = {"platform", "ramp", "pier", "road", "street"}
 BLOCKED = {"steps", "water", "road", "street", "building", "floor"}
-TREES = {"saman", "ficus", "almendro", "neem", "guayacan", "flamboyan", "monoon", "cipres", "palma_real", "washingtonia", "bismarckia", "coco", "manila", "viajera"}
-WIDE = {"saman", "ficus", "almendro", "neem", "guayacan", "flamboyan"}
+TREES = {"ceibo", "saman", "ficus", "almendro", "neem", "guayacan", "flamboyan", "monoon", "cipres", "palma_real", "washingtonia", "bismarckia", "coco", "manila", "viajera"}
+WIDE = {"ceibo", "saman", "ficus", "almendro", "neem", "guayacan", "flamboyan"}
 
 zone = sys.argv[1]
 source = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / f"config/grounds/zones/{zone}.json"
@@ -127,7 +127,7 @@ def satellite() -> list[tuple[float, float, float, float]]:
                 continue
             for x, _, z, h, r, *_ in struct.iter_unpack(f"<{info['stride']}f", path.read_bytes()):
                 if inside.contains(Point(x, z)):
-                    out.append((x, z, h, r))
+                    out.append((x, z, h, abs(r)))
     return out
 
 
@@ -240,6 +240,16 @@ for x, z, h, r in sorted(satellite(), key=lambda t: -t[2]):
         x, z = at.x, at.y
         if spot.distance(Point(x, z)) > 0.01:
             continue
+    seen = areas[home].get("data")
+    if isinstance(seen, dict):
+        # Solo los que se ven, con la copa y el alto medidos: un árbol joven no se agranda al tamaño de su especie.
+        species = pick(seen["mix"])
+        look = sizes[species]
+        width = min(max(2 * r, look["width"][0] * 0.45), look["width"][1])
+        if free(x, z, min(width, look["room"]) * 0.4, True):
+            put(species, x, z, width, min(max(h, look["height"][0] * 0.5), look["height"][1]))
+            kept += 1
+        continue
     mix = (areas[home].get("trees") or {"mix": {"almendro": 2, "neem": 1, "manila": 1}})["mix"]
     # Ancha y alta, un árbol de copa grande; angosta, una palma.
     fits = {s: w for s, w in mix.items() if (s in WIDE) == (r > 3) and (s != "saman" or r > 6)} or mix
@@ -311,7 +321,7 @@ for salt, (name, rule) in enumerate(areas.items()):
         for line in lines(waters.buffer(0.35)):
             for k in range(int(line.length // 0.9)):
                 at = line.interpolate(k * 0.9)
-                if shape.contains(at) and noise(at.x, at.y, 6, 900 + salt) < shore["cover"] and bridges.distance(at) > 0.4 and houses.distance(at) > 1:
+                if shape.contains(at) and noise(at.x, at.y, 6, 900 + salt) < shore["cover"] and not bridges.distance(at) <= 0.4 and not houses.distance(at) <= 1:
                     species = pick(shore["mix"], noise(at.x, at.y, 5, 700))
                     if free(at.x, at.y, sizes[species]["room"], False):
                         put(species, at.x, at.y, *size(species))
@@ -326,7 +336,39 @@ for salt, (name, rule) in enumerate(areas.items()):
             if free(x, z, sizes[species]["room"], False):
                 put(species, x, z, *size(species))
 
-# 6. Las vistas que se conservan (`views`, p. ej. La Rotonda desde la 9 de Octubre): ahí no entra ninguna copa.
+# 6. Las ramas quedan altas sobre los puentes: el árbol crece hasta dejar `HEADROOM` m libres sobre el tablero, y el que no llega sale.
+HEADROOM = 3.4
+crowns = {name: next((part for part in kind["parts"] if part["kind"] == "tree"), None) for name, kind in json.loads((ROOT / "config/plants.json").read_text())["species"].items()}
+
+
+def floor_at(at: Point) -> float:
+    """Altura media del nivel donde está un árbol."""
+    level = next((v for v in file["levels"] if levels[v["id"]][1].contains(at)), None)
+    h = level["height"] if level else 0
+    return h if isinstance(h, (int, float)) else (h["h0"] + h["h1"]) / 2 if isinstance(h, dict) else sum(h[0]) / len(h[0])
+
+
+raised_trees, felled = 0, 0
+for species in sorted(WIDE & plants.keys()):
+    crown = crowns[species]["crown"]
+    keep = []
+    for row in plants[species]:
+        x, z, turn, width, height = row[:5]
+        at, reach = Point(x, z), width / 20 + 1
+        deck = max((p[1] for b in file.get("bridges", []) for p, q in zip(b["axis"], b["axis"][1:]) if LineString([(p[0], p[2]), (q[0], q[2])]).distance(at) < reach + b["width"] / 2 for p in (p, q)), default=None)
+        if deck is not None:
+            deep = (crown["height"] + 2 * crown["size"][1] * crown["flat"]) * width / 20 / crowns[species]["radius"]
+            need = deck + HEADROOM - floor_at(at) + deep
+            if need > sizes[species]["height"][1] + 5:
+                felled += 1
+                continue
+            if need * 10 > height:
+                row[4], raised_trees = round(need * 10), raised_trees + 1
+        keep.append(row)
+    plants[species] = keep
+print(f"Sobre los puentes: {raised_trees} árboles más altos, {felled} fuera")
+
+# 7. Las vistas que se conservan (`views`, p. ej. La Rotonda desde la 9 de Octubre): ahí no entra ninguna copa.
 views = unary_union([Polygon(r).buffer(0) for r in rules.get("views", [])] or [Polygon()])
 hidden = {(p[0], p[1]) for s in TREES & plants.keys() for p in plants[s] if views.intersects(Point(p[0], p[1]).buffer(p[3] / 20 * 0.8))}
 for species in list(plants):

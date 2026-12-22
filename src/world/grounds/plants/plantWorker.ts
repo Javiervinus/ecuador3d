@@ -1,5 +1,5 @@
 import { type Kit, buildSpecies, sizeOf } from './build';
-import { type CellMade, type CellRequest, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantSpeciesMade, type PlantsMade, REACH } from './format';
+import { type CellMade, type CellRequest, type FarArrays, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantSpeciesMade, type PlantsMade, REACH } from './format';
 import { hash } from './random';
 import { paintSheet } from './sheet';
 
@@ -54,12 +54,18 @@ class Cell {
   }
 
   /** El corrimiento y el tono de cada masa salen de las mismas cuentas que en el shader de cerca. */
-  bake(clusterTone: number): PlantArrays {
+  bake(clusterTone: number): FarArrays {
     const vertices = this.parts.reduce((n, { kit }) => n + kit.count, 0);
     const indices = this.parts.reduce((n, { kit }) => n + kit.index.length, 0);
-    const out: PlantArrays = {
-      position: new Float32Array(vertices * 3),
-      offset: new Int16Array(vertices * 4),
+    // El radio de la esfera llega al centro de cada pieza más lejana.
+    const [cx, cy, cz, span] = this.sphere();
+    const near = (metres: number): number => Math.round(Math.min(Math.max(metres / span, -1), 1) * 32767);
+    // En la raíz, lo chico queda con más detalle que lo grande.
+    const root = (part: number): number => Math.round(Math.sign(part) * Math.sqrt(Math.min(Math.abs(part) / 32767, 1)) * 127);
+    const out: FarArrays = {
+      span,
+      position: new Int16Array(vertices * 4),
+      offset: new Int8Array(vertices * 4),
       bytes: new Uint8Array(vertices * 16),
       uv: new Uint16Array(vertices * 2),
       index: vertices < 65536 ? new Uint16Array(indices) : new Uint32Array(indices),
@@ -77,13 +83,13 @@ class Cell {
         const move = (salt: number): number => (cluster ? (hash(seed * 64 + cluster + salt * 7919) - 0.5) * 2 * shift : 0);
         const px = (kit.position[k * 3] + move(1)) * size;
         const pz = (kit.position[k * 3 + 2] + move(3)) * size;
-        out.position[v * 3] = x + px * c + pz * s;
-        out.position[v * 3 + 1] = y + (kit.position[k * 3 + 1] + move(2) + free * extra) * size;
-        out.position[v * 3 + 2] = z - px * s + pz * c;
+        out.position[v * 4] = near(x + px * c + pz * s - cx);
+        out.position[v * 4 + 1] = near(y + (kit.position[k * 3 + 1] + move(2) + free * extra) * size - cy);
+        out.position[v * 4 + 2] = near(z - px * s + pz * c - cz);
         const [ox, oy, oz] = [0, 1, 2].map((a) => Math.min(Math.max(kit.offset[k * 4 + a] * size, -32767), 32767));
-        out.offset[v * 4] = ox * c + oz * s;
-        out.offset[v * 4 + 1] = oy;
-        out.offset[v * 4 + 2] = oz * c - ox * s;
+        out.offset[v * 4] = root(ox * c + oz * s);
+        out.offset[v * 4 + 1] = root(oy);
+        out.offset[v * 4 + 2] = root(oz * c - ox * s);
         const [nx, nz] = [kit.bytes[k * 16] - 127.5, kit.bytes[k * 16 + 2] - 127.5];
         out.bytes[v * 16] = nx * c + nz * s + 127.5;
         out.bytes[v * 16 + 2] = nz * c - nx * s + 127.5;
@@ -99,7 +105,7 @@ class Cell {
 let kept: Cell[] = [];
 let clusterTone = 0;
 
-const buffersOf = (mesh: PlantArrays): ArrayBuffer[] => [mesh.position, mesh.offset, mesh.bytes, mesh.uv, mesh.index].map((a) => a.buffer);
+const buffersOf = (mesh: PlantArrays | FarArrays): ArrayBuffer[] => [mesh.position, mesh.offset, mesh.bytes, mesh.uv, mesh.index].map((a) => a.buffer);
 
 scope.onmessage = ({ data }) => {
   if ('bake' in data) {

@@ -14,7 +14,8 @@ import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { Heightmap, HeightPatch } from './heightmap';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
 import type { Imagery } from './imagery';
-import { ReliefView } from './relief/view';
+import { RELIEF_TABLE } from './relief/format';
+import { ReliefView, reliefSample } from './relief/view';
 import type { StreetSources } from './relief/streets';
 import { insideRing } from './rings';
 import type { SkyOcclusion } from './skyOcclusion';
@@ -232,6 +233,20 @@ function splitByChunk(r: BuildResult, chunkOf: Uint16Array): Map<number, Skyline
   return parts;
 }
 
+/** Los medianos de un cuadro de `streaming.skylineCell` tramos de un grupo del horizonte. */
+interface SkylineCell {
+  group: SkylineGroup;
+  id: number;
+  chunks: number[];
+  mesh: THREE.BatchedMesh | null;
+}
+
+interface SkylineGroup {
+  gi: number;
+  gj: number;
+  material: THREE.Material;
+}
+
 /** Terreno (m) que se le manda al worker más allá del tramo: hasta ahí se asoma una huella que cruza su borde. */
 const TERRAIN_MARGIN = 120;
 
@@ -248,6 +263,10 @@ export class Buildings {
   private readonly skyline = new THREE.Group();
   /** Trozos del horizonte de cada chunk: su BatchedMesh, la instancia y si son los altos. */
   private readonly skylineParts = new Map<number, { mesh: THREE.BatchedMesh; instance: number; tall: boolean }[]>();
+  /** Los medianos del horizonte por cuadros, donde van y vienen con la distancia (`streaming.skylineAhead`; en 0, siempre en memoria). */
+  private readonly skylineCells: SkylineCell[] = [];
+  private skylineBusy = false;
+  private prepareSkyline?: (mesh: THREE.Mesh) => Promise<unknown>;
   /** Último foco de la carga (los medianos del horizonte se ven hasta `skylineMidRadius` de él). */
   private readonly focus = { x: 0, z: 0 };
   private readonly counts = new Map<number, number>();
@@ -277,11 +296,12 @@ export class Buildings {
     private readonly heightmap: Heightmap,
     private readonly uploads: Uploads,
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
-    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'portales' | 'measured' | 'relief' | 'districts'> = {
+    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'quiet' | 'portales' | 'measured' | 'relief' | 'districts'> = {
       zones: [],
       exclude: [],
       excludeAreas: [],
       seats: [],
+      quiet: [],
       portales: { polygon: [], minHeight: Infinity, minArea: Infinity, probability: 0 },
       measured: [],
       relief: null,
@@ -317,6 +337,7 @@ export class Buildings {
       exclude: placement.exclude,
       excludeAreas: placement.excludeAreas,
       seats: placement.seats,
+      quiet: placement.quiet,
       portales: placement.portales,
       measured: placement.measured,
       relief: placement.relief,
@@ -460,9 +481,18 @@ export class Buildings {
     return mesh;
   }
 
+  /** Una pieza vacía de las casas con volumen y otra de sus detalles de cerca, con los programas de todas las demás. */
+  reliefSample(): THREE.Group {
+    const { size, xmin, zmin } = this.manifest.chunks;
+    const rect = { x0: xmin, z0: zmin, size };
+    return reliefSample(createReliefMaterials(this.cfg, this.imagery.overviewSpan(0, 0, 1), rect, this.sky.open, shopTableTexture(null), reliefTableTexture(new Uint16Array(4 * RELIEF_TABLE.width)), this.riseOf(0, 1)));
+  }
+
   async loadSkyline(prepare?: (mesh: THREE.Mesh) => Promise<unknown>): Promise<void> {
     const info = this.manifest.skyline;
     if (!info) return;
+    this.prepareSkyline = prepare;
+    this.skylineBusy = true;
     const { size, xmin, zmin } = this.manifest.chunks;
     const span = info.group;
     const pace = new Pace(this.stream.uploadBudgetMs);
@@ -471,12 +501,6 @@ export class Buildings {
       if (!r?.chunk) continue;
       if (pace.spent) await pace.rest();
       const parts = splitByChunk(r, r.chunk);
-      let vertices = 0;
-      let indices = 0;
-      for (const p of parts.values()) {
-        vertices += p.positions.length / 3;
-        indices += p.index.length;
-      }
       const i0 = gi * span;
       const j0 = gj * span;
       const material = createBuildingMaterial(
@@ -486,34 +510,111 @@ export class Buildings {
         this.sky.open,
         shopTableTexture(r.shops),
       );
-      const mesh = new StaticBatch(parts.size, vertices, indices, material);
-      // Lejos de la sombra del sol: ni la proyecta ni la recibe.
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
-      mesh.name = `skyline-${gi}-${gj}`;
-      for (const [code, p] of parts) {
-        if (pace.spent) await pace.rest();
-        // "c" = 2·chunk + nivel (1: los altos, que se ven desde toda la ciudad).
-        const chunk = code >> 1;
-        const tall = (code & 1) === 1;
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.BufferAttribute(p.positions, 3));
-        geometry.setAttribute('aFacade', new THREE.BufferAttribute(p.facade, 4));
-        geometry.setAttribute('aTint', new THREE.BufferAttribute(p.tint, 4, true));
-        geometry.setIndex(new THREE.BufferAttribute(p.index, 1));
-        const id = mesh.addGeometry(geometry);
-        // three.js la calcula con los vértices la primera vez que la pide.
-        mesh.getBoundingSphereAt(id, new THREE.Sphere());
-        const instance = mesh.addInstance(id);
-        mesh.setVisibleAt(instance, this.skylineShown(chunk, tall));
-        const list = this.skylineParts.get(chunk);
-        if (list) list.push({ mesh, instance, tall });
-        else this.skylineParts.set(chunk, [{ mesh, instance, tall }]);
+      if (!this.stream.skylineAhead) {
+        await this.addSkyline(`skyline-${gi}-${gj}`, material, parts, pace);
+        continue;
       }
-      sendOnce(mesh.geometry);
-      if (prepare) await prepare(mesh);
-      this.skyline.add(mesh);
+      const group = { gi, gj, material };
+      const cells = this.cellsOf(group, parts.keys());
+      this.skylineCells.push(...cells);
+      await this.addSkyline(`skyline-${gi}-${gj}`, material, new Map([...parts].filter(([code]) => code & 1)), pace);
+      await this.fillCells(cells, parts, pace);
     }
+    this.skylineBusy = false;
+  }
+
+  /** Una malla del horizonte con un trozo por tramo y nivel. */
+  private async addSkyline(name: string, material: THREE.Material, parts: Map<number, SkylinePart>, pace: Pace): Promise<THREE.BatchedMesh | null> {
+    if (!parts.size) return null;
+    let vertices = 0;
+    let indices = 0;
+    for (const p of parts.values()) {
+      vertices += p.positions.length / 3;
+      indices += p.index.length;
+    }
+    const mesh = new StaticBatch(parts.size, vertices, indices, material);
+    // Lejos de la sombra del sol: ni la proyecta ni la recibe.
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.name = name;
+    const pieces: { chunk: number; instance: number; tall: boolean }[] = [];
+    for (const [code, p] of parts) {
+      if (pace.spent) await pace.rest();
+      // "c" = 2·chunk + nivel (1: los altos, que se ven desde toda la ciudad).
+      const chunk = code >> 1;
+      const tall = (code & 1) === 1;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(p.positions, 3));
+      geometry.setAttribute('aFacade', new THREE.BufferAttribute(p.facade, 4));
+      geometry.setAttribute('aTint', new THREE.BufferAttribute(p.tint, 4, true));
+      geometry.setIndex(new THREE.BufferAttribute(p.index, 1));
+      const id = mesh.addGeometry(geometry);
+      // three.js la calcula con los vértices la primera vez que la pide.
+      mesh.getBoundingSphereAt(id, new THREE.Sphere());
+      pieces.push({ chunk, instance: mesh.addInstance(id), tall });
+    }
+    sendOnce(mesh.geometry);
+    if (this.prepareSkyline) await this.prepareSkyline(mesh);
+    for (const { chunk, instance, tall } of pieces) {
+      mesh.setVisibleAt(instance, this.skylineShown(chunk, tall));
+      const list = this.skylineParts.get(chunk);
+      if (list) list.push({ mesh, instance, tall });
+      else this.skylineParts.set(chunk, [{ mesh, instance, tall }]);
+    }
+    this.skyline.add(mesh);
+    return mesh;
+  }
+
+  /** Los cuadros de un grupo que tienen medianos. */
+  private cellsOf(group: SkylineGroup, codes: Iterable<number>): SkylineCell[] {
+    const { nx } = this.manifest.chunks;
+    const side = this.stream.skylineCell;
+    const cells = new Map<number, SkylineCell>();
+    for (const code of codes) {
+      if (code & 1) continue;
+      const chunk = code >> 1;
+      const id = Math.floor(Math.floor(chunk / nx) / side) * nx + Math.floor((chunk % nx) / side);
+      const cell = cells.get(id);
+      if (cell) cell.chunks.push(chunk);
+      else cells.set(id, { group, id, chunks: [chunk], mesh: null });
+    }
+    return [...cells.values()];
+  }
+
+  /** ¿Se ve, o está por verse, algún trozo de ese cuadro? Con `slack`, ya no hace falta pasada esa distancia de más. */
+  private cellNear(cell: SkylineCell, slack = 0): boolean {
+    const reach = this.stream.skylineMidRadius + this.stream.skylineAhead + slack;
+    return cell.chunks.some((k) => this.distance(k, this.focus.x, this.focus.z) <= reach);
+  }
+
+  private async fillCells(cells: SkylineCell[], parts: Map<number, SkylinePart>, pace: Pace): Promise<void> {
+    for (const cell of cells) {
+      if (cell.mesh || !this.cellNear(cell)) continue;
+      const { gi, gj, material } = cell.group;
+      const own = new Map(cell.chunks.map((k) => [k * 2, parts.get(k * 2)!]));
+      cell.mesh = await this.addSkyline(`skyline-${gi}-${gj}-mid`, material, own, pace);
+    }
+  }
+
+  /** Suelta los medianos que quedaron lejos y pide los que están por verse, un grupo a la vez. */
+  private keepSkyline(): void {
+    if (!this.stream.skylineAhead) return;
+    for (const cell of this.skylineCells) {
+      const { mesh } = cell;
+      if (!mesh || this.cellNear(cell, this.stream.skylineAhead)) continue;
+      cell.mesh = null;
+      for (const k of cell.chunks) this.skylineParts.set(k, this.skylineParts.get(k)!.filter((part) => part.mesh !== mesh));
+      this.skyline.remove(mesh);
+      mesh.dispose();
+    }
+    if (this.skylineBusy) return;
+    const missing = this.skylineCells.find((cell) => !cell.mesh && this.cellNear(cell));
+    if (!missing) return;
+    this.skylineBusy = true;
+    const { group } = missing;
+    void this.work(this.manifest.skyline!.url, group.gi, group.gj)
+      .then((r) => r?.chunk && this.fillCells(this.skylineCells.filter((cell) => cell.group === group), splitByChunk(r, r.chunk), new Pace(this.stream.uploadBudgetMs)))
+      .finally(() => (this.skylineBusy = false));
   }
 
   /**
@@ -534,6 +635,7 @@ export class Buildings {
     this.focus.x = focusX;
     this.focus.z = focusZ;
     for (const k of this.skylineParts.keys()) this.refreshSkyline(k);
+    this.keepSkyline();
     const s = this.stream;
     const radius = Math.min(s.buildingRadiusMax, s.buildingRadius + Math.max(0, altitude) * s.buildingRadiusPerMeterAltitude);
     const candidates: { k: number; d: number }[] = [];

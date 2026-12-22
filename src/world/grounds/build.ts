@@ -69,9 +69,9 @@ export function tilesOf(zone: GroundZone): GroundTile[] {
 export function* buildTile(zone: GroundZone, floors: readonly Floor[], relief: (x: number, z: number) => number): Generator<void, { floor: THREE.BufferGeometry; water: THREE.BufferGeometry | null }> {
   const mesh = new Mesh();
   const water = new Mesh();
-  const turned = (heading: number) => {
+  const turned = (heading: number, [cx, cz]: Point = [0, 0]) => {
     const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
-    return (x: number, z: number): Point => [x * cos + z * sin, z * cos - x * sin];
+    return (x: number, z: number): Point => [(x - cx) * cos + (z - cz) * sin, (z - cz) * cos - (x - cx) * sin];
   };
   const usual = turned(zone.heading);
   /** Altura al otro lado de un borde, y si ahí manda el relieve. */
@@ -82,7 +82,7 @@ export function* buildTile(zone: GroundZone, floors: readonly Floor[], relief: (
 
   for (const f of floors) {
     const { level } = f;
-    const along = level.heading === undefined ? usual : turned(level.heading);
+    const along = level.heading === undefined && !level.center ? usual : turned(level.heading ?? zone.heading, level.center);
     const floor = pavingIndex(level.surface);
     const wall = pavingIndex(level.wall ?? 'concreteWall');
     if (level.rugged) rugged(mesh, f, zone, along, floor);
@@ -203,7 +203,10 @@ function rugged(mesh: Mesh, floor: Floor, zone: GroundZone, along: (x: number, z
   };
   for (const face of faces) split(...(face.map((k): Corner => [points[k][0], heights[k], points[k][1]]) as [Corner, Corner, Corner]));
   // Cada cara guarda algo de su propio plano: aristas de roca, no de loma.
-  const unit = (n: readonly number[]): number[] => n.map((v) => v / (Math.hypot(...n) || 1));
+  const unit = ([x, y, z]: readonly number[]): number[] => {
+    const l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
+  };
   for (const [a, b, c, flat] of triangles) {
     const own = unit(flat);
     const at = [a, b, c].map((key) => {

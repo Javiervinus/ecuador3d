@@ -3,6 +3,8 @@ import { giveWay } from './pace';
 /** Cuánto sigue `around` sin dejar pasar a los demás (ms). */
 const SLICE = 12;
 
+export type Steps = Generator<Promise<unknown> | void>;
+
 /** Una parte del mundo que se arma de a pasos: lo que se ve de un lugar, un cuadro del suelo de una zona. */
 export interface Task {
   /** Centro y hasta dónde llega (m). */
@@ -11,8 +13,8 @@ export interface Task {
   radius: number;
   /** A cuántos metros de su borde empieza a hacer falta. */
   reach: number;
-  /** El trabajo: entre un `yield` y el siguiente hay unos pocos milisegundos. */
-  steps(): Generator<void>;
+  /** El trabajo: entre un `yield` y el siguiente hay unos pocos milisegundos. Con `yield` de una promesa sigue cuando se cumple. */
+  steps(): Steps;
 }
 
 /**
@@ -22,7 +24,9 @@ export interface Task {
  */
 export class NearFirst {
   private readonly waiting: Set<Task>;
-  private current: { task: Task; steps: Generator<void> } | null = null;
+  private current: { task: Task; steps: Steps } | null = null;
+  /** El trabajo en curso espera algo. */
+  private held = false;
 
   constructor(
     tasks: Iterable<Task>,
@@ -47,7 +51,8 @@ export class NearFirst {
     }
     let until = performance.now() + SLICE;
     for (const steps of all) {
-      while (!steps.next().done) {
+      for (let step = steps.next(); !step.done; step = steps.next()) {
+        if (step.value) await step.value;
         if (performance.now() < until) continue;
         await giveWay();
         until = performance.now() + SLICE;
@@ -57,6 +62,7 @@ export class NearFirst {
 
   /** Sigue con lo más cercano que haga falta desde (x, z), sin pasarse del tiempo de un cuadro. */
   pump(x: number, z: number): void {
+    if (this.held) return;
     if (!this.current) {
       const next = this.nearest(x, z);
       if (!next) return;
@@ -65,7 +71,13 @@ export class NearFirst {
     }
     const until = performance.now() + this.budgetMs;
     while (this.current) {
-      if (this.current.steps.next().done) this.current = null;
+      const { done, value } = this.current.steps.next();
+      if (done) this.current = null;
+      else if (value) {
+        this.held = true;
+        void value.finally(() => (this.held = false));
+        return;
+      }
       if (performance.now() >= until) return;
     }
   }

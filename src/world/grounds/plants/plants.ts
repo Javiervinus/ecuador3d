@@ -9,7 +9,7 @@ import { shared } from '../../../render/tsl';
 import type { Uploads } from '../../../render/uploads';
 import type { Heightmap } from '../../heightmap';
 import { overlay } from './build';
-import { type CellMade, type CellRequest, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from './format';
+import { type CellMade, type CellRequest, type FarArrays, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from './format';
 import { hash } from './random';
 
 const base = file as unknown as PlantsConfig;
@@ -47,9 +47,9 @@ const TILE = 4;
 /** Dónde se mira si la hierba está junto a un borde (m). */
 const EDGE = [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]] as const;
 
-function geometryOf(arrays: PlantArrays, sphere?: THREE.Sphere): THREE.BufferGeometry {
+function geometryOf(arrays: PlantArrays | FarArrays, sphere?: THREE.Sphere): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(arrays.position, 3));
+  g.setAttribute('position', 'span' in arrays ? new THREE.BufferAttribute(arrays.position, 4, true) : new THREE.BufferAttribute(arrays.position, 3));
   g.setAttribute('aOffset', new THREE.BufferAttribute(arrays.offset, 4, true));
   // Un solo búfer para los cuatro grupos: WebGPU acepta ocho por dibujo.
   const bytes = new THREE.InterleavedBuffer(arrays.bytes, 16);
@@ -174,7 +174,10 @@ export class Plants {
   private async arrive({ cell, mesh: arrays }: CellMade): Promise<void> {
     const it = this.far[cell];
     const [x, y, z, radius] = it.sphere;
-    const mesh = new THREE.Mesh(geometryOf(arrays, new THREE.Sphere(new THREE.Vector3(x, y, z), radius)), this.farMaterial!);
+    const mesh = new THREE.Mesh(geometryOf(arrays, new THREE.Sphere(new THREE.Vector3(), radius / arrays.span)), this.farMaterial!);
+    mesh.position.set(x, y, z);
+    mesh.scale.setScalar(arrays.span);
+    mesh.updateMatrix();
     mesh.name = it.tall ? 'plants-far-tall' : 'plants-far-low';
     mesh.castShadow = it.tall;
     mesh.receiveShadow = true;
@@ -236,10 +239,9 @@ export class Plants {
     const { view } = this.cfg;
     this.view.time.value += dt;
     this.view.cut.value.set(at.x, at.y, at.z, this.shown ? view.near : 0);
-    for (const { mesh, steps } of this.far) {
+    for (const { mesh, steps, sphere } of this.far) {
       if (!mesh) continue;
-      const { center, radius } = mesh.geometry.boundingSphere!;
-      const away = at.distanceTo(center) - radius;
+      const away = at.distanceTo(mesh.position) - sphere[3];
       let count = 0;
       for (const [range, index] of steps) if (away < range) count = index;
       mesh.visible = count > 0;

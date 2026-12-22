@@ -208,6 +208,12 @@ export interface PlantsConfig {
     grainDepth: number;
     /** Anillos del tronco de las palmas por metro y cuánto se notan. */
     rings: Range;
+    /**
+     * El bosquecito del Parque Seminario: su centro y su radio (m, desde dónde se funde y hasta dónde llega); los
+     * claros por donde pasa el sol entre las copas, con su tamaño (m) y cuánto se abre cada uno (parte de su
+     * casilla); y la luz que rebota bajo las copas (parte de la del sol).
+     */
+    grove: { at: [number, number]; radius: Range; size: number; open: Range; bounce: number };
     transmission: { sun: number; sky: number; back: number; glow: number; glowPower: number; tint: string };
   };
   profiles: Record<string, object>;
@@ -270,7 +276,14 @@ export interface CellRequest {
 }
 export interface CellMade {
   cell: number;
-  mesh: PlantArrays;
+  mesh: FarArrays;
+}
+
+/** Lo de un cuadro lejano, en la mitad de lugar: la posición, en partes de `span` desde el centro del cuadro, y la raíz del corrimiento en 8 bits. */
+export interface FarArrays extends Pick<PlantArrays, 'bytes' | 'uv' | 'index'> {
+  position: Int16Array<ArrayBuffer>;
+  offset: Int8Array<ArrayBuffer>;
+  span: number;
 }
 
 export interface PlantsMade {

@@ -13,9 +13,9 @@
     "vidrio": {"roughness": 0.07, "metalness": 0.3}
   },
   "looks": {
-    "piedra": {"color": "#aca595", "pattern": "blocks", "scale": [3.6, 2.9], "tone": 0.12},
-    "hilada": {"color": "#8b877c"},
-    "remate": {"color": "#a8a293"},
+    "piedra": {"color": "#d0ccc0", "pattern": "blocks", "scale": [3.6, 2.9], "tone": 0.12},
+    "hilada": {"color": "#aeaa9f"},
+    "remate": {"color": "#d3cfc4"},
     "techo": {"color": "#77756f", "pattern": "stucco"},
     "letra": {"color": "#4e555a"},
     "vidrio": {"color": "#171c1f", "finish": "vidrio", "glow": {"color": "#ffe0b0", "intensity": 0.12}},
@@ -54,9 +54,9 @@
       "base": 2.65,
       "candidate": "vestíbulo norte y lado curvo al río: no salen en la foto",
       "parts": [
-        {"is": "mass", "ring": [[-27.91, 16.295, "letras"], [26.802, 16.308, "sur"], [25.645, -11.528, "curva"], [20.961, -11.486, "curva"], [18.31, -18.352, "curva"], [12.648, -23.359, "curva"], [5.196, -26.79, "curva"], [-4.111, -28.038, "curva"], [-8.941, -27.103, "curva"], [-14.474, -24.391, "curva"], [-19.929, -20.1, "curva"], [-24.735, -12.928, "curva"], [-27.815, -6.728, "norte"]], "y": [-0.3, 17], "wall": "piedra", "facades": [{"on": "sur", "rows": [{"style": "cuadrada", "y": 10.6, "h": 1, "at": [4.2, 7.2, 10.2, 13.2], "w": 1}, {"style": "cuadrada", "y": 7.6, "h": 1, "at": [4.2, 7.2, 10.2, 13.2], "w": 1}, {"style": "cuadrada", "y": 13.4, "h": 1, "at": [4.2, 7.2, 10.2, 13.2], "w": 1}]}, {"on": "letras", "rows": [{"style": "ranura", "y": 10.2, "h": 0.5, "at": [9.5], "w": 13}]}, {"on": "norte", "rows": [{"style": "vestibulo", "y": 0.45, "h": 5.2, "count": 1, "w": 11, "margin": 3}]}], "bands": [{"look": "hilada", "size": [2.3, 0.05, 0.012]}, {"look": "hilada", "size": [4.65, 0.05, 0.012]}, {"look": "hilada", "size": [6.95, 0.05, 0.012]}, {"look": "hilada", "size": [9.3, 0.05, 0.012]}, {"look": "hilada", "size": [11.6, 0.05, 0.012]}, {"look": "hilada", "size": [13.95, 0.05, 0.012]}, {"look": "remate", "size": [16.3, 0.7, 0.05]}], "parapet": {"drop": 1, "thickness": 0.45}, "top": "techo"},
-        {"is": "letters", "flush": true, "text": "MAAC", "font": "bold", "height": 2.05, "depth": 0.22, "at": [-7.41, 13.65, 16.345], "spacing": 0.1, "face": "letra", "side": "letra"},
-        {"is": "letters", "flush": true, "text": "MUSEO ANTROPOLOGICO Y DE ARTE CONTEMPORANEO", "font": "bold", "height": 0.62, "depth": 0.12, "at": [-0.41, 12.35, 16.345], "spacing": 0.2, "face": "letra", "side": "letra"},
+        {"is": "mass", "ring": [[-27.91, 16.295, "letras"], [26.802, 16.308, "sur"], [25.645, -11.528, "curva"], [20.961, -11.486, "curva"], [18.31, -18.352, "curva"], [12.648, -23.359, "curva"], [5.196, -26.79, "curva"], [-4.111, -28.038, "curva"], [-8.941, -27.103, "curva"], [-14.474, -24.391, "curva"], [-19.929, -20.1, "curva"], [-24.735, -12.928, "curva"], [-27.815, -6.728, "norte"]], "y": [-0.3, 17], "wall": "piedra", "facades": [{"on": "sur", "rows": [{"style": "cuadrada", "y": 10.6, "h": 1, "at": [4.2, 7.2, 10.2, 13.2], "w": 1}, {"style": "cuadrada", "y": 7.6, "h": 1, "at": [4.2, 7.2, 10.2, 13.2], "w": 1}, {"style": "cuadrada", "y": 13.4, "h": 1, "at": [4.2, 7.2, 10.2, 13.2], "w": 1}]}, {"on": "letras", "rows": [{"style": "ranura", "y": 9.75, "h": 0.5, "at": [9.5], "w": 13}]}, {"on": "norte", "rows": [{"style": "vestibulo", "y": 0.45, "h": 5.2, "count": 1, "w": 11, "margin": 3}]}], "bands": [{"look": "hilada", "size": [2.3, 0.05, 0.012]}, {"look": "hilada", "size": [4.65, 0.05, 0.012]}, {"look": "hilada", "size": [6.95, 0.05, 0.012]}, {"look": "hilada", "size": [9.3, 0.05, 0.012]}, {"look": "hilada", "size": [11.6, 0.05, 0.012]}, {"look": "hilada", "size": [13.95, 0.05, 0.012]}, {"look": "remate", "size": [16.3, 0.7, 0.05]}], "parapet": {"drop": 1, "thickness": 0.45}, "top": "techo"},
+        {"is": "letters", "flush": true, "text": "MAAC", "font": "bold", "height": 2.95, "depth": 0.3, "at": [-9.5, 13.05, 16.345], "spacing": 0.1, "face": "letra", "side": "letra"},
+        {"is": "letters", "flush": true, "text": "MUSEO ANTROPOLOGICO Y DE ARTE CONTEMPORANEO", "font": "bold", "height": 0.92, "depth": 0.16, "at": [-1.5, 11.75, 16.345], "spacing": 0.2, "face": "letra", "side": "letra"},
         {"is": "mass", "ring": [[-18.91, 16.095, "lado"], [6.09, 16.095, "lado"], [6.09, 18.595, "frente"], [-18.91, 18.595, "lado"]], "y": [3.9, 9], "wall": "verde", "facades": [{"on": "frente", "rows": [{"style": "lamas", "y": 0.5, "h": 3.9, "at": [20.4], "w": 6.4}, {"style": "puertaMetal", "y": 0.05, "h": 2.4, "at": [4.2], "w": 1.8}]}], "bands": [{"look": "verdeLama", "size": [4.9, 0.2, 0.12]}], "top": "techo"},
         {"is": "mass", "ring": [[8.09, 16.695, "lado"], [16.09, 16.695, "lado"], [16.09, 17.295, "frente"], [8.09, 17.295, "lado"]], "y": [3.9, 7], "wall": "salmon", "top": "salmonClaro"}
       ]

@@ -7,17 +7,25 @@ const CELL = 4;
 /** ¿Toca el anillo el rectángulo? (algún lado lo cruza, o uno contiene al otro). */
 function touches(ring: readonly Point[], x0: number, z0: number, x1: number, z1: number): boolean {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    // Recorte del lado contra el rectángulo (Liang-Barsky).
-    const [ax, az] = ring[j];
-    const [dx, dz] = [ring[i][0] - ax, ring[i][1] - az];
-    let [t0, t1] = [0, 1];
-    let hit = true;
-    for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dz, az - z0], [dz, z1 - az]]) {
-      if (p === 0) hit &&= q >= 0;
-      else if (p < 0) t0 = Math.max(t0, q / p);
-      else t1 = Math.min(t1, q / p);
+    const a = ring[j];
+    const b = ring[i];
+    if ((a[0] < x0 && b[0] < x0) || (a[0] > x1 && b[0] > x1) || (a[1] < z0 && b[1] < z0) || (a[1] > z1 && b[1] > z1)) continue;
+    // Recorte del lado contra el rectángulo (Liang-Barsky); lo que es paralelo a un borde ya está del lado bueno.
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    let t0 = 0;
+    let t1 = 1;
+    if (dx !== 0) {
+      const [p, q] = [(x0 - a[0]) / dx, (x1 - a[0]) / dx];
+      t0 = Math.max(t0, Math.min(p, q));
+      t1 = Math.min(t1, Math.max(p, q));
     }
-    if (hit && t0 <= t1) return true;
+    if (dz !== 0) {
+      const [p, q] = [(z0 - a[1]) / dz, (z1 - a[1]) / dz];
+      t0 = Math.max(t0, Math.min(p, q));
+      t1 = Math.min(t1, Math.max(p, q));
+    }
+    if (t0 <= t1) return true;
   }
   return false;
 }
@@ -37,6 +45,8 @@ export class GroundZone {
   constructor(
     readonly name: string,
     readonly file: GroundZoneFile,
+    /** La dibuja quien la puso, no `GroundScene` (un túnel). */
+    readonly drawnApart = false,
   ) {
     this.floors = file.levels.map((level) => new Floor(level));
     this.heading = file.heading;
@@ -97,11 +107,20 @@ export class GroundZone {
 export class Grounds {
   private readonly wetAreas: { ring: Point[]; box: [number, number, number, number] }[];
 
-  constructor(readonly zones: readonly GroundZone[]) {
+  constructor(private readonly list: GroundZone[]) {
     this.wetAreas = this.river.map((ring) => {
       const [xs, zs] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
       return { ring, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
     });
+  }
+
+  get zones(): readonly GroundZone[] {
+    return this.list;
+  }
+
+  /** Más zonas, antes de que nadie las use. */
+  add(zones: readonly GroundZone[]): void {
+    this.list.push(...zones);
   }
 
   /** Altura del suelo propio en un punto, o NaN donde manda el relieve. */
@@ -128,6 +147,11 @@ export class Grounds {
     return this.covers(x, z) || this.wet(x, z);
   }
 
+  /** ¿Ahí no cruza ningún cable de la calle? */
+  wireless(x: number, z: number): boolean {
+    return this.taken(x, z) || this.zones.some((zone) => zone.file.wireless?.some((ring) => inRing(ring, x, z)));
+  }
+
   /** Hasta dónde llega el agua de un estanque o del río de una zona en un punto, o −Infinity. */
   waterAt(x: number, z: number): number {
     for (const zone of this.zones) {
@@ -147,6 +171,11 @@ export class Grounds {
     return this.zones.flatMap((zone) => zone.file.seats ?? []);
   }
 
+  /** Donde las casas de los datos van sin tiendas ni letreros. */
+  get quiet(): { ring: Point[]; reach: number }[] {
+    return this.zones.flatMap(({ file, floors }) => (file.quiet === undefined ? [] : floors.map((floor) => ({ ring: floor.rings[0], reach: file.quiet! }))));
+  }
+
   /** Los contornos de todos los niveles, y el de su río. */
   get areas(): { x: number; z: number }[][] {
     return [...this.zones.flatMap((zone) => zone.floors.map((floor) => floor.rings[0])), ...this.river].map((ring) => ring.map(([x, z]) => ({ x, z })));
@@ -160,6 +189,11 @@ export class Grounds {
   /** ¿Hay suelo propio ahí? */
   covers(x: number, z: number): boolean {
     return this.zones.some((zone) => zone.at(x, z) !== null);
+  }
+
+  /** ¿Es suelo de un túnel? Está muy por debajo del terreno de al lado: lo que se apoya en el borde mide el relieve. */
+  sunken(x: number, z: number): boolean {
+    return this.zones.some((zone) => zone.drawnApart && zone.at(x, z) !== null);
   }
 
   touches(x0: number, z0: number, x1: number, z1: number): boolean {

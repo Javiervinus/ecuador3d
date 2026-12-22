@@ -1,5 +1,5 @@
 {
-  "layerNote": "Cada piso o muro: material de config/materials.json, color, dibujo (tint), relieve (bump), rugosidad y escala; bands: franjas de otro color cada `every` m, de `width` m, a lo largo (along) o a lo ancho del paseo, o en cuadrícula (both); stains: manchas de humedad y musgo de unos `metres` m.",
+  "layerNote": "Cada piso o muro: material de config/materials.json, color, dibujo (tint), relieve (bump), rugosidad y escala; bands: franjas de otro color cada `every` m, de `width` m, a lo largo (along) o a lo ancho del paseo, en cuadrícula (both), o en anillos y rayos (rays) alrededor del `center` del nivel, o lajas irregulares de unos `every` m (flags) con la junta de ese color; stains: manchas de humedad y musgo de unos `metres` m.",
   "list": {
     "brickPavers": { "layer": "brick", "color": "#724f44", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7 },
     "brickHerringbone": { "layer": "brick", "color": "#724f44", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7, "bands": { "every": 7, "width": 0.7, "along": false, "color": "#9a917c" } },
@@ -8,6 +8,8 @@
     "terracottaStripes": { "layer": "pavers", "color": "#7f4d3a", "tint": 0.6, "bump": 0.5, "roughness": 0.9, "scale": 0.6, "bands": { "every": 6, "width": 3, "along": false, "color": "#937450" } },
     "ochreTiles": { "layer": "pavers", "color": "#8c7560", "tint": 0.6, "bump": 0.5, "roughness": 0.88, "scale": 0.6, "bands": { "every": 6, "width": 0.7, "along": false, "both": true, "color": "#716e68" } },
     "greyLined": { "layer": "pavers", "color": "#66635d", "tint": 0.7, "bump": 0.6, "roughness": 0.88, "scale": 0.45, "bands": { "every": 8, "width": 0.3, "along": false, "both": true, "color": "#a5a197" } },
+    "greyRays": { "layer": "brick", "color": "#5b5852", "tint": 0.6, "bump": 0.6, "roughness": 0.92, "scale": 0.8, "bands": { "every": 8, "width": 0.34, "along": false, "rays": 24, "color": "#a5a197" } },
+    "stairStone": { "layer": "pavers", "color": "#66645f", "tint": 0.55, "bump": 0.7, "roughness": 0.85, "scale": 0.7 },
     "basalt": { "layer": "pavers", "color": "#4b4a48", "tint": 0.7, "bump": 0.8, "roughness": 0.8, "scale": 0.7 },
     "sett": { "layer": "cobble", "color": "#66625a", "tint": 0.8, "bump": 1, "roughness": 0.9, "scale": 0.8 },
     "yellowPavers": { "layer": "pavers", "color": "#857250", "tint": 0.6, "bump": 0.6, "roughness": 0.9, "scale": 0.4, "bands": { "every": 3.2, "width": 0.6, "along": false, "both": true, "color": "#74463a" } },
@@ -24,10 +26,18 @@
     "brick": { "layer": "brick", "color": "#70463a", "tint": 0.9, "bump": 0.9, "roughness": 0.92 },
     "concrete": { "layer": "concrete", "color": "#7c7870", "tint": 0.6, "bump": 0.5, "roughness": 0.9 },
     "concreteWall": { "layer": "cement", "color": "#85817a", "tint": 0.7, "bump": 0.6, "roughness": 0.92 },
+    "paleCurb": { "layer": "concrete", "color": "#929f9a", "tint": 0.4, "bump": 0.4, "roughness": 0.8 },
     "curbStone": { "layer": "concrete", "color": "#8f8a80", "tint": 0.5, "bump": 0.5, "roughness": 0.85 },
     "timber": { "layer": "planks", "color": "#6a523b", "tint": 0.9, "bump": 0.9, "roughness": 0.8 },
     "grass": { "layer": "grass", "color": "#4a5a2c", "tint": 0.9, "bump": 1, "roughness": 1 },
     "soil": { "layer": "dirt", "color": "#5a4a39", "tint": 0.8, "bump": 1, "roughness": 1 },
-    "pondBed": { "layer": "dirt", "color": "#3a4030", "tint": 0.6, "bump": 0.6, "roughness": 1 }
+    "pondBed": { "layer": "dirt", "color": "#3a4030", "tint": 0.6, "bump": 0.6, "roughness": 1 },
+    "laja": { "layer": "cliff", "color": "#89857b", "tint": 0.45, "bump": 0.45, "roughness": 0.9, "scale": 1.3, "bands": { "every": 0.42, "width": 0.045, "along": false, "flags": true, "color": "#4b463d" } },
+    "trackRed": { "layer": "concrete", "color": "#6f3a30", "tint": 0.25, "bump": 0.15, "roughness": 0.92 },
+    "meadow": { "layer": "grass", "color": "#49562b", "tint": 0.9, "bump": 1, "roughness": 1 },
+    "tanPavers": { "layer": "pavers", "color": "#83786a", "tint": 0.7, "bump": 0.6, "roughness": 0.9, "scale": 0.5 },
+    "canalBed": { "layer": "dirt", "color": "#2e2a26", "tint": 0.5, "bump": 0.8, "roughness": 1 },
+    "trackLine": { "layer": "plaster", "color": "#b9b4ab", "tint": 0.2, "bump": 0.1, "roughness": 0.85 },
+    "avenuePavers": { "layer": "pavers", "color": "#766c63", "tint": 0.65, "bump": 0.6, "roughness": 0.9, "scale": 0.45 }
   }
 }

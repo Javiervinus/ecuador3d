@@ -48,6 +48,7 @@ import { SearchBox } from './ui/searchBox';
 import { type TouchContext, TouchControls } from './ui/touch';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
+import { Surroundings } from './vehicles/solids';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
@@ -57,6 +58,7 @@ import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Plants } from './world/grounds/plants/plants';
 import { GroundScene, loadGrounds } from './world/grounds/scene';
 import { Structures } from './world/grounds/structures/scene';
+import { Tunnels } from './world/tunnels/tunnels';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
 import { CurbSide } from './world/curbSide';
@@ -186,8 +188,12 @@ async function main(): Promise<void> {
   const clearedByPlaces = Monuments.clearedTest(game.monuments, geo);
   // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
   const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
+  let tunnels!: Tunnels;
   const heightmapJob = Heightmap.load(manifestUrl, manifest.heightmap).then((hm) => {
     hm.sink(grounds.river);
+    // Los túneles quitan el relieve en sus rampas y bocas: sus zonas van antes de armar nada.
+    tunnels = new Tunnels(hm);
+    grounds.add(tunnels.zones());
     hm.grounds = grounds;
     return hm;
   });
@@ -234,7 +240,8 @@ async function main(): Promise<void> {
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
   const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
-  scene.add(terrain.group, water.group, groundScene.group);
+  tunnels.build(game.monuments.signs);
+  scene.add(terrain.group, water.group, groundScene.group, tunnels.group);
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
@@ -270,6 +277,7 @@ async function main(): Promise<void> {
       exclude: monuments.exclusions,
       excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
       seats: grounds.seats,
+      quiet: grounds.quiet,
       portales: {
         polygon: game.buildings.facade.portales.polygon.map(([lat, lon]) => geo.toLocal(lat, lon)),
         minHeight: game.buildings.facade.portales.minHeight,
@@ -352,7 +360,7 @@ async function main(): Promise<void> {
           curb: curbSide,
           streets: () => traffic?.net ?? null,
           ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
-          bare: (x, z) => grounds.taken(x, z),
+          bare: (x, z) => grounds.wireless(x, z) || game.overheadWires.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
         })
       : null;
   if (wires) scene.add(wires.group);
@@ -418,29 +426,57 @@ async function main(): Promise<void> {
 
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
+  /** Barandas, muros, monumentos y troncos de la ribera; adentro de un túnel, solo sus paredes. */
+  const wallTop = (x: number, z: number, y: number): number => {
+    if (tunnels.inside(x, z, y)) return tunnels.wallTop(x, z, y);
+    return Math.max(
+      bridges ? bridges.wallTop(x, z, y) : -Infinity,
+      monuments.wallTop(x, z, y),
+      tunnels.wallTop(x, z, y),
+      plants.wallTop(x, z, y),
+      // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso.
+      grounds.taken(x, z) ? heightmap.ground(x, z) : -Infinity,
+    );
+  };
   const world: WorldQuery = {
-    terrainAt: (x, z) => heightmap.ground(x, z),
-    curbAt: (x, z) => heightmap.rise(x, z),
-    buildingAt: (x, z, y) => buildings.index.at(x, z, y),
-    ceilingAt: (x, z, y) => buildings.index.ceilingAt(x, z, y),
-    surfaceAt: (x, z) => roads.surfaceAt(x, z),
-    deckAt: (x, z, maxY, hit) => monuments.deckAt(x, z, maxY, bridges ? bridges.deckAt(x, z, maxY, hit) : -Infinity, hit),
-    wallTop: (x, z, y) =>
-      Math.max(
-        bridges ? bridges.wallTop(x, z, y) : -Infinity,
-        monuments.wallTop(x, z, y),
-        parkedCars ? parkedCars.topAt(x, z) : -Infinity,
-        plants.wallTop(x, z, y),
-        // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso.
-        grounds.taken(x, z) ? heightmap.ground(x, z) : -Infinity,
-      ),
+    terrainAt: (x, z, y) => {
+      // Bajo un cerro hay dos suelos: el del túnel, para quien va a su altura, y el de arriba.
+      const floor = y === undefined ? NaN : tunnels.floorAt(x, z, y);
+      return Number.isNaN(floor) ? heightmap.ground(x, z) : floor;
+    },
+    curbAt: (x, z, y) => tunnels.curbAt(x, z, y) ?? heightmap.rise(x, z),
+    buildingAt: (x, z, y) => (y !== undefined && tunnels.inside(x, z, y) ? null : buildings.index.at(x, z, y)),
+    ceilingAt: (x, z, y) => Math.min(tunnels.ceilingAt(x, z, y), buildings.index.ceilingAt(x, z, y)),
+    surfaceAt: (x, z, y) => (y !== undefined && tunnels.inside(x, z, y) ? 'concrete' : roads.surfaceAt(x, z)),
+    deckAt: (x, z, maxY, hit) => {
+      const other = monuments.deckAt(x, z, maxY, bridges ? bridges.deckAt(x, z, maxY, hit) : -Infinity, hit);
+      const slab = tunnels.deckAt(x, z, maxY);
+      if (slab <= other) return other;
+      if (hit) hit.surface = 'concrete';
+      return slab;
+    },
+    wallTop: (x, z, y) => Math.max(wallTop(x, z, y), parkedCars && !tunnels.inside(x, z, y) ? parkedCars.topAt(x, z) : -Infinity),
     waterLevel: manifest.waterLevel,
     clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin),
   };
   const player = new PlayerController(world, game.player, game.glider, firstCharacter);
   const controls = new Controls(new Input(container), game.controls);
   const touch = new TouchControls(game.touch, controls, container, element('touch'));
-  const driving = new Driving(game.vehicles.car, world, scene);
+  const driving = new Driving(game.vehicles.car, world, scene, {
+    // Los estacionados van con su forma exacta: no se preguntan otra vez punto por punto.
+    world: { ...world, wallTop },
+    around: new Surroundings(
+      game.vehicles.car.crash.solids,
+      () => [trees, lamps, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
+      () => [traffic],
+    ),
+    street: (x, z, reach) => (traffic ? traffic.lanesNear(x, z, reach).filter((p) => !traffic!.busy(p.x, p.z, game.vehicles.car.crash.rescue.apart)) : []),
+    rescued: () => {
+      follow.snap();
+      hud.toast('De vuelta a la calle');
+    },
+    dark: (x, z, y) => tunnels.shade(x, z, y),
+  });
 
   // Personaje visible: cada modelo lleva su propia ala delta (el trapecio depende de su altura).
   const gliders = new Map<Avatar, THREE.Group>();
@@ -528,12 +564,14 @@ async function main(): Promise<void> {
 
   /** Superficie visible en (x, z): techo, terreno o agua, lo que esté más alto. */
   const surfaceAt = (x: number, z: number, y = Infinity): number => {
+    const floor = tunnels.floorAt(x, z, y);
+    if (!Number.isNaN(floor)) return floor;
     const b = buildings.index.at(x, z, y);
-    return Math.max(heightmap.ground(x, z), manifest.waterLevel, b ? roofTop(b, x, z) : -Infinity);
+    return Math.max(heightmap.ground(x, z), tunnels.deckAt(x, z, y), manifest.waterLevel, b ? roofTop(b, x, z) : -Infinity);
   };
   const follow = new FollowCamera(camera, game.camera, surfaceAt, (x, z, y) => {
-    const b = buildings.index.at(x, z, y);
-    return Math.max(b ? roofTop(b, x, z) : -Infinity, monuments.wallTop(x, z, y));
+    const b = tunnels.inside(x, z, y) ? null : buildings.index.at(x, z, y);
+    return Math.max(b ? roofTop(b, x, z) : -Infinity, monuments.wallTop(x, z, y), tunnels.wallTop(x, z, y));
   });
   const marker = new DestinationMarker(game.destinationMarker);
   scene.add(marker.group);
@@ -750,6 +788,8 @@ async function main(): Promise<void> {
   // El del horizonte es otro igual de largo: se escribe mientras llegan las casas, no al aparecer.
   const horizon = oneByOne ? null : buildings.skylineSample();
   if (horizon) void compileUnseen(renderer, horizon, camera, scene);
+  // Los de las casas con volumen también: sus detalles de cerca llegan al final, y la entrada los esperaba.
+  if (!oneByOne && game.buildings.relief.enabled) void compileUnseen(renderer, buildings.reliefSample(), camera, scene);
   await teleport(start.x, start.z);
 
   hud.setLoading(progress, 'Preparando la ciudad…');
@@ -953,6 +993,8 @@ async function main(): Promise<void> {
   const trafficGround = {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
+    walled: (x: number, z: number, y: number) => !!world.buildingAt(x, z, y) || world.wallTop(x, z, y) > y,
+    tunnels,
   };
   void later('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit), async (loaded) => {
     // Sus calles son las del mapa del HUD.
@@ -1016,6 +1058,7 @@ async function main(): Promise<void> {
     if (car && car.model.group.visible) {
       parked.x = car.position.x;
       parked.z = car.position.z;
+      parked.shape = car.shape;
       obstacles.push(parked);
     }
     if (player.mode === 'ground') {
@@ -1029,6 +1072,8 @@ async function main(): Promise<void> {
   // De estos nada cambia de lugar una vez puesto: lo que se mueve va en los datos de sus piezas repetidas.
   for (const it of [buildings, trees, clutter, wires, character, lamps, palms, terrain]) if (it) restHere(it.group);
 
+  // Desde aquí, un lugar nuevo sube antes de mostrarse; durante la carga, eso solo haría esperar más.
+  monuments.upload = (root) => uploads.tree(root);
   // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
   if (game.streaming.uploadAhead) {
     for (const child of scene.children) void uploads.treeLater(child);
@@ -1162,6 +1207,7 @@ async function main(): Promise<void> {
 
     follow.update(dt, controls, updateSubject());
     const cam = camera.position;
+    env.indoors = tunnels.shade(cam.x, cam.z, cam.y);
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
     wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
@@ -1180,10 +1226,11 @@ async function main(): Promise<void> {
     pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, traffic, blockers);
     pedestrians?.obstacles(blockers);
     traffic?.update(dt, player.position.x, player.position.z, camera, blockers, daytime.hours);
-    parkedCars?.update(camera);
+    parkedCars?.update(camera, driving.car?.shape);
     aerialways?.update(dt, daytime.hours, camera);
     places?.update(dt, player.position, camera);
-    clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
+    if (driving.active && driving.car) clutter.knock(driving.car.shape);
+    clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z), dt);
     character?.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     trees.draw(camera);
     water.update(worldTime, camera);
@@ -1285,6 +1332,7 @@ async function main(): Promise<void> {
         character,
         bridges,
         structures,
+        tunnels,
         monuments,
         nearFirst,
         palms,

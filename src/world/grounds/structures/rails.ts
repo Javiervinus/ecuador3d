@@ -48,15 +48,15 @@ export function layRail(shapes: Shapes, walk: Walkable, name: RailName, line: re
     const slope = (p: Vec, q: Vec): number => (q[1] - p[1]) / (distance(p, q) || 1);
     return Math.abs(u[0] * v[1] - u[1] * v[0]) < 0.004 && Math.abs(slope(a, b) - slope(b, c)) < 0.004;
   };
-  const runs: [Vec, Vec][] = [];
+  const runs: [from: Vec, to: Vec, bays: number][] = [];
   let start = 0;
   for (let k = 1; k < posts.length; k++) {
     if (k + 1 < posts.length && straight(k)) continue;
-    runs.push([posts[start], posts[k]]);
+    runs.push([posts[start], posts[k], k - start]);
     start = k;
   }
 
-  for (const [a, b] of runs) {
+  for (const [a, b, bays] of runs) {
     shapes.floor = a[1];
     const dir = heading(a, b);
     const turn = Math.atan2(dir[1], dir[0]);
@@ -65,11 +65,12 @@ export function layRail(shapes: Shapes, walk: Walkable, name: RailName, line: re
     const base = style.curb?.height ?? 0;
     if (style.curb) curb(shapes, a, b, style.curb);
     if (style.pickets) {
-      const { every, size, from, to } = style.pickets;
-      const n = Math.round(distance(a, b) / every);
+      const { every, size, from, to, short } = style.pickets;
+      // Con cortos, un número par entre poste y poste: junto a cada poste queda siempre uno corto.
+      const n = short ? bays * 2 * Math.round(distance(a, b) / bays / every / 2) : Math.round(distance(a, b) / every);
       for (let i = 1; i < n; i++) {
         const p = mix(a, b, i / n);
-        shapes.bar(lift(p, base + from), lift(p, to), size, size, look, turn);
+        shapes.bar(lift(p, base + from), lift(p, short && i % 2 ? short : to), size, size, look, turn);
       }
     }
     if (style.balusters) {

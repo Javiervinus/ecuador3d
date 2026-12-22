@@ -249,7 +249,7 @@ export class StreetBuilder {
 
   *build(): Generator<void> {
     for (const block of this.f.blocks) {
-      this.block(block);
+      yield* this.block(block);
       yield;
     }
     for (const m of this.f.medians ?? []) {
@@ -336,7 +336,7 @@ export class StreetBuilder {
     return deepMerge(deepMerge(this.f.defaults, preset), set);
   }
 
-  private block(block: StreetBlock): void {
+  private *block(block: StreetBlock): Generator<void> {
     const f = this.f;
     // Centro de la cuadra (para el LOD y la física): el promedio de sus puntos.
     const pts = [...block.buildings.flatMap((b) => b.ring), ...block.sidewalks.flatMap((s) => s.ring)];
@@ -366,6 +366,7 @@ export class StreetBuilder {
     for (const b of block.buildings) {
       const podium = new DowntownBuilder(b, this.style(b.style, b.set), kit);
       const { top } = podium.build();
+      yield;
       const t = b.tower;
       if (!t) continue;
       // Torre retranqueada sobre el podio: sin planta baja, con el estilo del podio retocado.
@@ -379,15 +380,23 @@ export class StreetBuilder {
       };
       const style = deepMerge(deepMerge(this.style(tower.style, t.style ? undefined : b.set), t.set), { ground: 0 });
       new DowntownBuilder(tower, style, kit, top).build();
+      yield;
     }
     const S = f.sidewalks;
-    for (const s of block.sidewalks) this.pavement(s, { height: S.height, curb: S.curb, color: S.color, curbColor: S.curbColor, pattern: S.pattern, scale: S.scale }, stone, site);
+    for (const s of block.sidewalks) {
+      this.pavement(s, { height: S.height, curb: S.curb, color: S.color, curbColor: S.curbColor, pattern: S.pattern, scale: S.scale }, stone, site);
+      yield;
+    }
     const lots = lotKit(this.kit, { stone, detail, rails }, site, f.ground, this.where);
-    for (const r of block.retiros ?? []) buildRetiro(r, this.retiroStyle(r), lots);
+    for (const r of block.retiros ?? []) {
+      buildRetiro(r, this.retiroStyle(r), lots);
+      yield;
+    }
     if (block.lane) {
       if (!f.lane) throw new Error(`config/streets (${f.name}): la cuadra ${block.id} tiene carril y falta "lane"`);
       checkLane(f.lane, `${block.id} (config/streets: ${f.name})`);
       buildLane(block.lane, f.lane, lots, block.id, this.entrances(block));
+      yield;
     }
 
     const group = new THREE.Group();
@@ -402,11 +411,15 @@ export class StreetBuilder {
       group.add(mesh);
       return mesh;
     };
+    yield;
     add(stone, this.kit.materials.stone, 'stone', true);
+    yield;
     add(glass, this.kit.materials.glass, 'glass', false);
+    yield;
     // Lo chico no proyecta sombra (medio píxel en el mapa de sombras) y de lejos no se dibuja.
     const near = add(detail, this.kit.materials.stone, 'detail', false);
     if (near) site.near(near, f.detail.near);
+    yield;
     const calado = add(rails, this.kit.materials.rails, 'rails', false);
     if (calado) site.near(calado, f.detail.near);
     this.kit.root.add(group);

@@ -39,6 +39,7 @@ export function patternValues(cfg: PatternsConfig) {
   // Los pesos de los colores del mosaico, acumulados: la placa toma el primero por debajo de su azar.
   const moTotal = mo.weights.reduce((a, b) => a + b, 0);
   const st = cfg.stripes;
+  const sk = cfg.skin;
   const co = cfg.corrugated;
   const bk = cfg.blocks;
   const cl = cfg.chainLink;
@@ -77,6 +78,8 @@ export function patternValues(cfg: PatternsConfig) {
     uMosaicB: { value: new THREE.Color(mo.colors[1]) },
     uMosaicC: { value: new THREE.Color(mo.colors[2]) },
     uStripes: { value: new THREE.Vector3(st.period, st.duty, st.shade) },
+    uSkin: { value: new THREE.Vector4(sk.size[0], sk.size[1], sk.rim, sk.variation) },
+    uSkinTone: { value: new THREE.Vector3(sk.blotch, sk.contrast, sk.bump) },
     uCorrugated: { value: new THREE.Vector3(co.pitch, co.contrast, co.depth) },
     uCorrugated2: { value: new THREE.Vector4(co.streaks.width, co.streaks.length, co.streaks.contrast, co.streaks.threshold) },
     uBlocks: { value: new THREE.Vector4(bk.size[0], bk.size[1], bk.joint, bk.jointShade) },

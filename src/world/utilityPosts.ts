@@ -1,4 +1,5 @@
 import type { GameConfig } from '../core/types';
+import type { Solids } from '../vehicles/solids';
 import type { CurbSide } from './curbSide';
 import type { EdgeGraph } from './graph';
 import type { FindDistrict } from './relief/districts';
@@ -101,6 +102,11 @@ export class UtilityPosts {
     for (let j = Math.floor((z - radius) / cell); j <= Math.floor((z + radius) / cell); j++) {
       for (let i = Math.floor((x - radius) / cell); i <= Math.floor((x + radius) / cell); i++) yield* this.of(i, j);
     }
+  }
+
+  /** Los postes agregados cercanos, para chocar con ellos (los faroles los da el alumbrado). */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    for (const p of this.around(x, z, reach)) if (!p.lamp && Math.abs(p.x - x) < reach && Math.abs(p.z - z) < reach) out.round(p.x, p.z, this.cfg.post.radius[0], p.y, p.y + p.h);
   }
 
   /** Los faroles de la celda y los postes que le faltan, de a una cuadra por paso. Hay que llamarla con sus calles y edificios ya puestos. */

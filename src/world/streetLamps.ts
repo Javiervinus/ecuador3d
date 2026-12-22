@@ -7,6 +7,7 @@ import { Halos } from '../render/halos';
 import { nightLight } from '../render/nightLight';
 import { tsl } from '../render/tsl';
 import type { DeckLamps } from './bridges';
+import type { Solids } from '../vehicles/solids';
 import type { Heightmap } from './heightmap';
 import { nudge, type StreetFit } from './streets/fit';
 import { WallLanterns } from './wallLanterns';
@@ -437,6 +438,23 @@ export class StreetLamps {
     this.nearTexture.needsUpdate = true;
     nightLight.uNightNearRect.value.copy(this.nearRect);
     nightLight.uNightNearGround.value.set(result.groundBase, result.groundRange);
+  }
+
+  /** Los postes cercanos, para chocar con ellos (ver vehicles/solids.ts). */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    const l = this.lamps;
+    const { radius, referenceHeight, shaft } = this.cfg.poles;
+    const at = (v: number, min: number): number => Math.floor((v - min) / radius);
+    for (let j = at(z - reach, this.chunks.zmin); j <= at(z + reach, this.chunks.zmin); j++) {
+      for (let i = at(x - reach, this.chunks.xmin); i <= at(x + reach, this.chunks.xmin); i++) {
+        const list = this.cells.get(j * this.cellCols + i);
+        if (!list) continue;
+        for (const k of list) {
+          if (!l.pole[k] || Math.abs(l.x[k] - x) > reach || Math.abs(l.z[k] - z) > reach) continue;
+          out.round(l.x[k], l.z[k], (shaft.baseRadius * l.h[k]) / referenceHeight, l.y[k], l.y[k] + l.h[k]);
+        }
+      }
+    }
   }
 
   /** Postes en 3D a menos de `radius` del foco. */
