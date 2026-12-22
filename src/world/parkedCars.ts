@@ -1,12 +1,14 @@
 import * as THREE from 'three/webgpu';
-import { InstancedMesh } from '../render/instancing';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { Heightmap } from './heightmap';
-import { createVehicleMaterial, type VehicleKind, vehicleGeometry } from './vehicleModels';
+import { detailAt, Fleet, prepareVehicles } from '../vehicles/fleet';
+import { vehicleType } from '../vehicles/models';
+import { ZoneMix } from '../vehicles/zones';
 
 type ParkingConfig = GameConfig['parking'];
 type ParkingInfo = NonNullable<WorldManifest['parking']>;
 type TrafficConfig = GameConfig['traffic'];
+type VehicleKind = TrafficConfig['kinds'][number];
 type ChunkGrid = WorldManifest['chunks'];
 
 /** Lo calculado de un chunk cercano: cómo se dibuja cada auto y dónde está, para chocar. */
@@ -56,7 +58,6 @@ interface KindSize {
 const _frustum = new THREE.Frustum();
 const _matrix = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
-const _color = new THREE.Color();
 const _f = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _u = new THREE.Vector3();
@@ -74,15 +75,14 @@ function hash01(a: number, b: number): number {
  * Autos estacionados (pipeline, paso `roads`: parking.bin) junto al bordillo, en los carriles de
  * estacionamiento de las calles, más los de los parqueaderos y carriles de las calles modeladas
  * (`ExtraSpots`, cada uno sobre su piso). Tipo y color salen de la semilla de cada puesto (tipos y
- * pesos en `parking.kinds`, con los modelos y pinturas del tráfico); de noche no llevan luces:
- * los alumbran los postes.
+ * pesos en `parking.kinds`, y cuáles abundan según el barrio, con los modelos y pinturas del tráfico);
+ * de noche no llevan luces: los alumbran los postes. Van con más polvo que los que circulan.
  *
  * - Cada chunk a menos de `radius` m de la cámara se prepara una vez (a lo sumo uno por
  *   cuadro): cada auto asentado en la pendiente (cuatro muestras del relieve) y una grilla de
  *   `cell` m para chocar. Los chunks que quedan lejos se sueltan.
- * - Se dibujan con una malla instanciada por tipo y detalle: cerca (a menos de `near` m, con
- *   sombra) el modelo completo; lejos, el de ruedas con menos lados y sin faros. Solo los
- *   que entran en la vista, y se rearma solo cuando la cámara se mueve.
+ * - Se dibujan como el tráfico (vehicles/fleet.ts: una malla por tipo y nivel de detalle). Solo los que
+ *   entran en la vista, y se rearma solo cuando la cámara se mueve.
  * - Son obstáculos: `topAt` da el techo del auto en (x, z) para el jugador y su carro.
  */
 export class ParkedCars {
@@ -100,8 +100,9 @@ export class ParkedCars {
   private readonly kinds: VehicleKind[];
   private readonly sizes: KindSize[];
   private readonly palettes: THREE.Color[][];
-  /** Mallas por tipo: [cerca, lejos]. */
-  private readonly meshes: THREE.InstancedMesh[][] = [];
+  private readonly fleet: Fleet;
+  /** Nivel de detalle con que se dibujó cada uno, más 1 (0 = todavía ninguno). */
+  private readonly level: Uint8Array;
   private readonly lastCamera = new THREE.Matrix4();
   private readonly lastProjection = new THREE.Matrix4();
   private dirty = true;
@@ -110,7 +111,7 @@ export class ParkedCars {
     buffer: ArrayBuffer,
     info: ParkingInfo,
     private readonly cfg: ParkingConfig,
-    traffic: TrafficConfig,
+    private readonly traffic: TrafficConfig,
     private readonly grid: ChunkGrid,
     private readonly heightmap: Heightmap,
     extra: ExtraSpots,
@@ -129,6 +130,7 @@ export class ParkedCars {
     this.kind = new Uint8Array(all);
     this.paint = new Uint8Array(all);
     this.lift = new Float32Array(all);
+    this.level = new Uint8Array(all);
 
     const weights = cfg.kinds as Record<string, number>;
     this.kinds = Object.keys(weights).map((name) => {
@@ -136,13 +138,16 @@ export class ParkedCars {
       if (!k) throw new Error(`parking.kinds en config/game.json: "${name}" no es un tipo de traffic.kinds`);
       return k;
     });
-    const total = Object.values(weights).reduce((a, b) => a + b, 0);
-    const cumulative: number[] = [];
-    let acc = 0;
-    for (const name of Object.keys(weights)) {
-      acc += weights[name] / total;
-      cumulative.push(acc);
-    }
+    const names = Object.keys(weights);
+    const zones = new ZoneMix(names);
+    const cumulative = new Float32Array(names.length);
+    /** Reparto de tipos en el barrio de (x, z). */
+    const settle = (x: number, z: number): void => {
+      const mix = zones.at(x, z);
+      let acc = 0;
+      names.forEach((name, k) => (cumulative[k] = acc += weights[name] * mix[k]));
+      for (let k = 0; k < cumulative.length; k++) cumulative[k] /= acc;
+    };
     this.palettes = this.kinds.map((k) => k.paint.map((hex) => new THREE.Color(hex)));
 
     const step = 65535;
@@ -157,6 +162,7 @@ export class ParkedCars {
     this.chunks = info.chunks.map(([i, j, first, n]) => {
       const x0 = grid.xmin + i * grid.size;
       const z0 = grid.zmin + j * grid.size;
+      settle(x0 + grid.size / 2, z0 + grid.size / 2);
       for (let c = first; c < first + n; c++) {
         const o = c * info.stride;
         this.x[c] = x0 + (view.getUint16(o, true) / step) * grid.size;
@@ -179,6 +185,7 @@ export class ParkedCars {
     let next = count;
     for (const [key, list] of groups) {
       const first = next;
+      settle(extra.x[list[0]], extra.z[list[0]]);
       for (const k of list) {
         this.x[next] = extra.x[k];
         this.z[next] = extra.z[k];
@@ -195,28 +202,12 @@ export class ParkedCars {
       this.byKey.set(key, [...(this.byKey.get(key) ?? []), chunk]);
     }
 
-    const material = createVehicleMaterial(traffic, false);
-    const capacity = cfg.maxVisible;
-    this.sizes = this.kinds.map((kind) => {
-      const near = vehicleGeometry(kind, traffic.lights);
-      const far = vehicleGeometry(kind, traffic.lights, { wheelSegments: cfg.wheelSegments });
-      near.computeBoundingBox();
-      const box = near.boundingBox ?? new THREE.Box3();
-      const pair = [near, far].map((geometry, lod) => {
-        const mesh = new InstancedMesh(geometry, material, capacity);
-        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-        mesh.count = 0;
-        mesh.castShadow = lod === 0;
-        mesh.receiveShadow = true;
-        mesh.frustumCulled = false;
-        mesh.name = `parked-${kind.name}-${lod === 0 ? 'near' : 'far'}`;
-        this.group.add(mesh);
-        return mesh;
-      });
-      this.meshes.push(pair);
-      const halfLength = Math.max(-box.min.x, box.max.x);
-      const halfWidth = Math.max(-box.min.z, box.max.z);
-      return { halfLength, halfWidth, height: box.max.y, radius: Math.hypot(halfLength, halfWidth, box.max.y / 2) };
+    this.fleet = new Fleet('parked', names, [traffic.detail.nearest, cfg.maxMiddle, cfg.maxVisible]);
+    this.group.add(this.fleet.group);
+    this.sizes = names.map((name) => {
+      const { length, width, height } = vehicleType(name);
+      const [halfLength, halfWidth] = [length / 2, width / 2];
+      return { halfLength, halfWidth, height, radius: Math.hypot(halfLength, halfWidth, height / 2) };
     });
   }
 
@@ -232,14 +223,18 @@ export class ParkedCars {
     if (!info) return null;
     const res = await fetch(new URL(info.url, baseUrl));
     if (!res.ok) throw new Error(`No se pudieron cargar los autos estacionados (${res.status})`);
-    return new ParkedCars(await res.arrayBuffer(), info, cfg, traffic, manifest.chunks, heightmap, extra);
+    const buffer = await res.arrayBuffer();
+    await prepareVehicles(Object.keys(cfg.kinds));
+    return new ParkedCars(buffer, info, cfg, traffic, manifest.chunks, heightmap, extra);
   }
 
-  /** Autos dibujados ahora (para depurar). */
+  /** Cuánto se dibuja ahora (para depurar). */
+  get drawn(): Fleet['drawn'] {
+    return this.fleet.drawn;
+  }
+
   get visible(): number {
-    let n = 0;
-    for (const pair of this.meshes) for (const mesh of pair) n += mesh.count;
-    return n;
+    return this.drawn.vehicles;
   }
 
   /** Prepara los chunks cercanos, suelta los lejanos y, si la cámara se movió, rearma lo que se dibuja. */
@@ -378,12 +373,13 @@ export class ParkedCars {
   private draw(camera: THREE.PerspectiveCamera): void {
     const cfg = this.cfg;
     _frustum.setFromProjectionMatrix(_matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const pair of this.meshes) for (const mesh of pair) mesh.count = 0;
+    this.fleet.begin();
+    const { detail } = this.traffic;
+    const zoom = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((detail.fov * Math.PI) / 360);
     const cx = camera.position.x;
     const cy = camera.position.y;
     const cz = camera.position.z;
     const radius2 = cfg.radius * cfg.radius;
-    const near2 = cfg.near * cfg.near;
     const half = this.grid.size / 2;
     for (const chunk of this.chunks) {
       const ready = chunk.ready;
@@ -402,27 +398,18 @@ export class ParkedCars {
         const kind = this.kind[car];
         _sphere.center.set(x, y, z);
         _sphere.radius = this.sizes[kind].radius;
-        if (!_frustum.intersectsSphere(_sphere)) continue;
-        const mesh = this.meshes[kind][d2 < near2 ? 0 : 1];
-        if (mesh.count >= cfg.maxVisible) continue;
-        const slot = mesh.count++;
-        (mesh.instanceMatrix.array as Float32Array).set(ready.matrices.subarray(local * 16, local * 16 + 16), slot * 16);
-        mesh.setColorAt(slot, _color.copy(this.palettes[kind][this.paint[car]]));
+        const distance = Math.sqrt(d2);
+        // Los de al lado, aunque no se vean: su sombra sí puede verse.
+        if (distance > detail.shadows && !_frustum.intersectsSphere(_sphere)) continue;
+        const level = detailAt(distance * zoom, this.level[car] - 1, detail);
+        this.level[car] = level + 1;
+        // Cada uno con sus ruedas como quedaron, y su polvo.
+        const chance = hash01(car, 7);
+        const steer = chance < cfg.turned ? (hash01(car, 11) * 2 - 1) * this.traffic.driving.maxSteer : 0;
+        const wear = Math.floor(chance * 60) + cfg.dust[0] + (cfg.dust[1] - cfg.dust[0]) * hash01(car, 13) ** 2;
+        this.fleet.add(kind, level, ready.matrices, local * 16, this.palettes[kind][this.paint[car]], chance * 6.28, steer, 0, wear);
       }
     }
-    for (const pair of this.meshes) {
-      for (const mesh of pair) {
-        if (mesh.count === 0) continue;
-        mesh.instanceMatrix.clearUpdateRanges();
-        mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
-        mesh.instanceMatrix.needsUpdate = true;
-        const colors = mesh.instanceColor;
-        if (colors) {
-          colors.clearUpdateRanges();
-          colors.addUpdateRange(0, mesh.count * 3);
-          colors.needsUpdate = true;
-        }
-      }
-    }
+    this.fleet.end();
   }
 }
