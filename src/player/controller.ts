@@ -30,6 +30,9 @@ export interface WorldQuery {
 
 const forwardOf = (yaw: number, out = new THREE.Vector3()): THREE.Vector3 => out.set(-Math.sin(yaw), 0, -Math.cos(yaw));
 
+/** Cuánto puede girar quien camina para seguir a lo largo de un muro (rad). */
+const SLIDES = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2];
+
 interface GlideState {
   heading: number;
   pitch: number;
@@ -239,7 +242,7 @@ export class PlayerController {
       } else if (!this.blocked(p.x, nz + v.z * probe)) {
         p.z = nz;
         v.x = 0;
-      } else {
+      } else if (!this.slide(dt, hs)) {
         v.x = 0;
         v.z = 0;
       }
@@ -276,6 +279,21 @@ export class PlayerController {
         this.mode = water ? 'swim' : 'ground';
       }
     }
+  }
+
+  /** Contra un muro en diagonal sigue a lo largo de él, con lo que le queda de velocidad; falso si no hay por dónde. */
+  private slide(dt: number, speed: number): boolean {
+    const { position: p, velocity: v } = this;
+    for (const turn of SLIDES) {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const [x, z] = [(v.x * c - v.z * s) * c, (v.x * s + v.z * c) * c];
+      const reach = dt + this.cfg.probeDistance / (speed * c);
+      if (this.blocked(p.x + x * reach, p.z + z * reach)) continue;
+      p.x += x * dt;
+      p.z += z * dt;
+      return true;
+    }
+    return false;
   }
 
   /** Edificio que impide pasar a (x, z) desde la altura actual. */
