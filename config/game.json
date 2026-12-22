@@ -46,6 +46,10 @@
         },
         "trees": { "visibleRadius": 900 },
         "palms": { "drawDistance": 900 },
+        "facades": {
+          "atlas": "half",
+          "radius": 300
+        },
         "imagery": {
           "levels": [
             { "zoom": 18, "radius": 400 },
@@ -1968,6 +1972,20 @@
         ]
       }
     ]
+  },
+  "facades": {
+    "enabled": true,
+    "atlas": "full",
+    "radius": 500,
+    "hysteresis": 150,
+    "offset": 0.05,
+    "anisotropy": 8,
+    "tint": "#ffffff",
+    "roughness": 0.9,
+    "envMapIntensity": 1,
+    "alphaTest": 0.5,
+    "nightColor": "#ffc27a",
+    "nightGlow": 0.05
   },
   "player": {
     "probeDistance": 0.45,

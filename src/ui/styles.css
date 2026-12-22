@@ -889,6 +889,18 @@ body.map-open .radar {
   gap: 8px;
   padding: 14px 4px;
 }
+.pm-photos {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.pm-photos a {
+  color: inherit;
+}
+.pm-logo img {
+  display: block;
+  height: 40px;
+}
 .pm-about {
   display: grid;
   gap: 8px;

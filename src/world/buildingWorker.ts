@@ -62,6 +62,11 @@ export interface BuildingStyle {
    */
   portales: { polygon: { x: number; z: number }[]; minHeight: number; minArea: number; probability: number };
   /**
+   * Edificios medidos en fotos de la calle (world/photoFacades.ts): el de la huella que contiene el
+   * punto (marco local) toma ese alto y ese color de muros, con techo plano y portal.
+   */
+  measured: { x: number; z: number; height: number; color: string }[];
+  /**
    * Locales comerciales (listas "s" y "sn" del chunk, paso `shops`): ancho mínimo y máximo de una
    * crujía (m), cuántas crujías puede correrse un letrero si la suya ya está ocupada, letras de la
    * fuente de los letreros (en el orden de sus índices), tipo de la config del juego de cada tipo
@@ -198,6 +203,8 @@ function rand(seed: number, salt: number): number {
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Salt de rand() para el ancho de las crujías de locales de un edificio. */
 const SHOP_WIDTH_SALT = 12;
+/** A qué distancia (m) del primer vértice de su huella puede quedar el punto de un edificio medido. */
+const MEASURED_REACH = 150;
 
 /** Array que crece sin copiar en cada push (se recorta al final). */
 class Grow<T extends Float32Array | Uint32Array | Uint16Array | Uint8Array> {
@@ -720,12 +727,18 @@ function waterTank(m: MeshBuilder, ring: number[], y1: number, seed: number, are
   }
 }
 
+/** El edificio medido en fotos que corresponde a una huella (ver BuildingStyle.measured). */
+function measuredFor(ring: number[], style: BuildingStyle): BuildingStyle['measured'][number] | undefined {
+  // Primero de lejos: casi ningún edificio de la ciudad tiene uno cerca.
+  return style.measured.find((p) => Math.hypot(p.x - ring[0], p.z - ring[1]) < MEASURED_REACH && insideRing(ring, p.x, p.z));
+}
+
 /**
  * `chunks`: el "c" de cada edificio (solo en los grupos del horizonte lejano); `shops` y `signs`:
  * listas "s" y "sn" del chunk (locales comerciales, ver buildingFormat.ts).
  */
 function build(
-  raw: RawBuilding[],
+  data: RawBuilding[],
   roofs: RawRoof[],
   style: BuildingStyle,
   chunks?: number[],
@@ -733,6 +746,11 @@ function build(
   shops: number[][] = [],
   signs: string[] = [],
 ): Omit<BuildResult, 'id' | 'ok'> {
+  const measured = data.map((b) => measuredFor(b[3], style));
+  const raw = data.map((b, k): RawBuilding => {
+    const own = measured[k];
+    return own ? ([b[0], b[0] + own.height, ...b.slice(2)] as RawBuilding) : b;
+  });
   const m = new MeshBuilder(chunks !== undefined);
   const shopOf = new Map(shops.map((s) => [s[0], s]));
   const table = new ShopTable(style.shops, signs);
@@ -801,12 +819,11 @@ function build(
             ? BUILDING_STYLE.high
             : BUILDING_STYLE.low;
     const pz = style.portales;
+    const own = measured[b];
     const portal =
       (kind === BUILDING_STYLE.low || kind === BUILDING_STYLE.high) &&
-      height >= pz.minHeight &&
-      area >= pz.minArea &&
-      rand(seed, 11) < pz.probability &&
-      inPolygon(cx, cz, pz.polygon);
+      (own !== undefined ||
+        (height >= pz.minHeight && area >= pz.minArea && rand(seed, 11) < pz.probability && inPolygon(cx, cz, pz.polygon)));
     const zone = style.zones.findIndex((z) => Math.hypot(cx - z.x, cz - z.z) <= z.radius);
     const colors = stand
       ? concrete
@@ -817,8 +834,8 @@ function build(
           : kind === BUILDING_STYLE.industrial
             ? shed
             : high;
-    const color = colors[seed % colors.length];
-    const roof = rings.length === 1 && !stand ? roofOf.get(b) : undefined;
+    const color = own ? palette([own.color])[0] : colors[seed % colors.length];
+    const roof = rings.length === 1 && !stand && !own ? roofOf.get(b) : undefined;
 
     // Locales (paso `shops`): los negocios con letrero de la lista "s" en cualquier edificio que no
     // sea galpón ni gradería; los genéricos (todas las crujías locales) solo en edificios bajos o
@@ -892,8 +909,8 @@ function build(
     collisions[b] = collision;
     m.segments = null;
     if (record) {
-      const own = entry ? kindOf(entry[2]) : -1;
-      const mix = entry && own >= 0 ? packShopMix(own, Math.max(kindOf(entry[3]), 0), entry[4] / 100) : style.shops.fallback;
+      const first = entry ? kindOf(entry[2]) : -1;
+      const mix = entry && first >= 0 ? packShopMix(first, Math.max(kindOf(entry[3]), 0), entry[4] / 100) : style.shops.fallback;
       const width = lerp(style.shops.width[0], style.shops.width[1], rand(seed, SHOP_WIDTH_SALT));
       table.fill(record, width, perimeter, full, mix, entry, segments);
     }

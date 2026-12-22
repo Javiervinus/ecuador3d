@@ -45,6 +45,7 @@ import { Imagery } from './world/imagery';
 import { DestinationMarker } from './world/marker';
 import { MONUMENT_CHUNK, Monuments } from './world/monuments';
 import { Palms } from './world/palms';
+import { PhotoFacades } from './world/photoFacades';
 import { Roads } from './world/roads';
 import { SkyOcclusion } from './world/skyOcclusion';
 import { StreetLamps } from './world/streetLamps';
@@ -213,11 +214,18 @@ async function main(): Promise<void> {
         minArea: game.buildings.facade.portales.minArea,
         probability: game.buildings.facade.portales.probability,
       },
+      measured: PhotoFacades.measured(game.facades, geo),
     },
   );
   scene.add(buildings.group);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
+  // Fachadas con foto: se bajan al acercarse a su zona.
+  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.capabilities.getMaxAnisotropy(), (mesh) => {
+    renderer.initTexture((mesh.material as THREE.MeshStandardMaterial).map!);
+    return renderer.compileAsync(mesh, camera, scene);
+  });
+  scene.add(facades.group);
   const trees = new Trees(
     manifestUrl,
     manifest,
@@ -498,7 +506,7 @@ async function main(): Promise<void> {
     daytime.current.id,
   );
   pauseMenu.setControls(controlSections(controls, player.character, canSwitch));
-  pauseMenu.setCredits(app.name, app.about, app.source, manifest.attributions);
+  pauseMenu.setCredits(app.name, app.about, app.source, manifest.attributions, PhotoFacades.credits(game.facades));
   bigMap.setPlaces(directory.categories, directory.entries);
   // Las teclas que se ven en el minimapa, el reloj, la pausa y el mapa salen de la config.
   for (const [id, action] of [
@@ -801,6 +809,7 @@ async function main(): Promise<void> {
     clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
   };
   const draw = (): void => {
+    facades.draw();
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
     renderer.info.reset();
     gpuTimer?.begin();
@@ -910,6 +919,7 @@ async function main(): Promise<void> {
       const p = player.position;
       const altitude = p.y - heightmap.sample(p.x, p.z);
       buildings.update(p.x, p.z, altitude);
+      facades.update(p.x, p.z);
       terrain.update(p.x, p.z);
       trees.update(p.x, p.z);
       roads.update(p.x, p.z);
@@ -977,6 +987,7 @@ async function main(): Promise<void> {
         imagery,
         terrain,
         buildings,
+        facades,
         trees,
         roads,
         heightmap,
