@@ -1065,7 +1065,7 @@ function build(
       const fence =
         streets && plan.house
           ? layFence({
-              seed, y0, ring, own: subject.own, walls: plan.walls, front: district.style.front, blocked: !!plan.arcade || record > 0 || plan.jut > 0,
+              seed, y0, ring, own: subject.own, walls: plan.walls, front: district.style.front, iron: district.style.dressing.fence, blocked: !!plan.arcade || record > 0 || plan.jut > 0,
               around: around!, streets, cfg: relief.cfg.fences, laid,
             })
           : null;
@@ -1271,7 +1271,7 @@ function buildCell({ id, url, cell, level }: DetailRequest, relief: ReliefSetup)
     const { plan } = compose(subject, wallsOf(subject.ring, subject.own, known!.around, relief), known!.around, relief, address);
     if (level === 'near') buildDetail(mesh, plan, relief.cfg);
     else buildVolume(mesh, plan, relief);
-    if (fence) buildFence(mesh, fence, plan.color, relief.cfg.fences, level === 'near');
+    if (fence) buildFence(mesh, fence, plan.color, relief.cfg.fences, relief.cfg.iron, level === 'near');
     if (tall) farShadowCount = mesh.indices;
   }
   return { id, ok: true, detail: mesh.finish(), farShadowCount };

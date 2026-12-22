@@ -14,7 +14,7 @@ export const PEOPLE_ATTRIBUTES = [
   'aSource',
   /** color de la prenda de arriba (rojo negativo: la suya) y tono de piel */
   'aTop',
-  /** color de la prenda de abajo */
+  /** color de la prenda de abajo y, en un solo número, el de la mochila o la funda que lleva (0xRRGGBB) */
   'aBottom',
 ] as const;
 export type PeopleAttribute = (typeof PEOPLE_ATTRIBUTES)[number];
@@ -83,7 +83,8 @@ function placeVertex(textures: PeopleTextures, box: { min: number[]; size: numbe
       const n = vec3(o.x.sub(fold.mul(step(0, o.x).mul(2).sub(1))), o.y.sub(fold.mul(step(0, o.y).mul(2).sub(1))), z).toVar();
       normalLocal.assign(instanceVector(turn(vec4(n, 0))).normalize());
       const part = float(a.w.bitAnd(uint(3))).toVar();
-      const plain = vec3(...[0, 1, 2].map((k) => float(byte(a.z, k)).div(255)));
+      const tint = uint(aBottom.w.add(0.5)).toVar();
+      const plain = vec3(...[0, 1, 2].map((k) => float(byte(a.z, k)).div(255))).mul(mix(vec3(1), vec3(...[2, 1, 0].map((k) => float(byte(tint, k)).div(255))), step(3.5, float(kind))));
       const lower = float(a.w.shiftRight(uint(2)).bitAnd(uint(1)));
       vSkin.assign(mix(vec4(low(a.z), high(a.z), aSource.z.add(part), lower), vec4(plain, 0), step(2.5, part)));
       vPart.assign(part);

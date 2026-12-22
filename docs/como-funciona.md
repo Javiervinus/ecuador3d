@@ -128,7 +128,23 @@ hormigón, piedra en Las Peñas, cemento o baldosa en las veredas) y desgaste (r
 aceite, tapas, tierra contra el bordillo, humedad). Cuánto se gasta cada calle depende del barrio, de
 la jerarquía de la vía y de un azar fijo (`src/world/streetWear.ts`); todo se dibuja en el shader del
 suelo, sin mallas nuevas. Los pasos cebra que OSM no trae se agregan en las esquinas claras, según el
-barrio. A menos de unos 100 m la foto satelital solo decide si hay pasto, tierra o cemento, y su tono.
+barrio. Cerca, la foto satelital solo da el tono.
+
+**Dónde termina cada calzada** (`npm run streets` → `public/streets/fit.bin`; reglas en
+`config/streets-fit.json`). Los anchos por clase a veces llegan hasta la pared: el script mide cada 5 m a
+cuánto están las fachadas y angosta lo dibujado hasta que quepa una vereda (1,8 m; mínimo 1 m), sin bajar del
+ancho mínimo de carril de su clase, corriendo la calzada hacia el lado libre y, si no alcanza, quitando el
+estacionamiento. Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
+el bordillo, las líneas, los carriles del tráfico, los peatones y los autos estacionados. **Hay que correrlo de
+nuevo si cambia `public/world`**; si no coincide, el juego avisa en la consola y usa los anchos de los datos.
+
+- **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
+  los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
+  semáforos, árboles, paradas y vendedores.
+- **Un material por pieza**: la ciudad se separa en manzanas y parterres, y cada uno es entero de baldosa,
+  cemento, tierra o pasto, por lo que más se ve en la foto y por el barrio. Solo en los terrenos muy grandes
+  decide la foto punto por punto.
+- **Charcos**: `wear.damp.wet` en `config/pavement.json` (0 = seco; el juego no tiene lluvia).
 
 **Vereda levantada** (`src/world/curb.ts`): cerca de la cámara la vereda es una malla 14 cm más alta,
 con la cara del bordillo y rebajes en los pasos cebra. Lo que se apoya en el suelo pregunta su altura
@@ -139,6 +155,12 @@ modelados (tienen su propia vereda) ni al pie de los puentes.
   propone los sitios según el barrio (`config/clutter.json`) y `world/streetClutter.ts` descarta lo que cae en
   un edificio, un poste, un lugar modelado o al lado de un árbol real. Son cinco mallas instanciadas alrededor
   de la cámara; los árboles se dibujan con los demás. Los sumideros los pinta el shader, junto a las tapas.
+- **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan;
+  `world/overheadWires.ts` tiende entre ellos los mazos, los cruces de esquina y las acometidas, con la densidad
+  de cada barrio (`config/game.json` → `overheadWires`). Es una estimación hecha con fotos.
+- **Paradas, puestos y letreros.** Los datos cargados no los traen: `world/streetCharacter.ts` los pone por regla
+  desde la red de calles (`config/character.json`), pegados al bordillo y dejando paso. Son supuestos, con textos
+  inventados; `character.places()` dice dónde va la gente.
 
 ## Parques y canchas
 
@@ -458,17 +480,21 @@ parar para no pisar la calzada de las otras calles del cruce.
   - en las esquinas doblan o cruzan la calle, esperando a que no vengan carros; los carros frenan
     ante quien cruza;
   - algunos se detienen o conversan de a dos;
-  - ante la persona que explora se detienen y, si no se mueve, se dan la vuelta.
+  - ante la persona que explora se detienen y, si no se mueve, se dan la vuelta;
   - otros están parados: esperando, con el teléfono o vendiendo junto a su carrito;
+  - algunos ocupan un lugar fijo: detrás de los puestos de venta, esperando el bus o un cruce, o sentados
+    en las bancas y paraderos;
   - rodean columnas, postes, árboles, basura y carros estacionados, y solo pisan la calzada para cruzar.
 - **Aspecto**: 23 personas de *Microsoft Rocketbox* (MIT) elegidas para Guayaquil, con estatura, contextura,
-  tono y colores de ropa propios de cada una. Dos iguales casi nunca quedan cerca.
+  tono y colores de ropa propios de cada una. Algunas llevan mochila o bolsa. Dos iguales casi nunca quedan
+  cerca.
 - **Cómo se dibujan**: vértices, triángulos y huesos de todas van en texturas, y una sola malla instanciada
   por nivel de detalle (cuatro, de ~8 mil triángulos a ~200) saca de ahí a la persona que le toca. Son los
   mismos dibujos con una persona que con doscientas. Los cambios de nivel se funden con un tramado, y la
   sombra de los cercanos usa el nivel simple. La velocidad de la zancada sale del clip: los pies no patinan.
 - **Datos**: `npm run people` (`pipeline/build_people.ts`, necesita `ktx`) baja el paquete, comprueba su
-  suma y arma `public/people/`: 6,4 MB, que se descargan después de empezar y suben de a poco.
+  suma y arma `public/people/`: 6,7 MB, que se descargan después de empezar y suben de a poco. También
+  arma los personajes Vecino y Vecina (4,8 MB, uno solo al empezar) con dos de esas personas.
 
 Configuración: el comportamiento en `config/game.json` → `pedestrians`; las personas, en `config/people.json`.
 

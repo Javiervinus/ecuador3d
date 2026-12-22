@@ -420,15 +420,15 @@
         "lit": [
           [
             -14,
-            0.26
+            0.42
           ],
           [
             -4,
-            0.34
+            0.46
           ],
           [
             0,
-            0.18
+            0.22
           ],
           [
             3,
@@ -1146,7 +1146,7 @@
     }
   },
   "overheadWires": {
-    "cell": 200, "radius": 260, "segment": 4, "maxSpan": 74, "maxTurn": 0.3, "corner": 34, "minHeight": 7, "perTurn": 8,
+    "cell": 200, "radius": 260, "segment": 4, "maxSpan": 74, "maxTurn": 0.3, "corner": 40, "minHeight": 7, "perTurn": 8,
     "top": 0.93, "middle": 0.74, "low": 0.62, "secondary": 3, "spread": 0.8, "splice": 0.3, "loose": 8,
     "sag": { "power": 0.012, "loose": [0.01, 0.048], "trunk": [0.018, 0.04] },
     "width": { "power": 0.014, "secondary": 0.022, "loose": [0.012, 0.034], "trunk": [0.045, 0.085], "drop": 0.02 },
@@ -1154,24 +1154,25 @@
     "post": { "reference": 10, "radius": [0.15, 0.09], "max": 900, "color": "#a19d94" }, "graze": 0.9,
     "plant": {
       "classes": ["secondary", "tertiary", "residential", "unclassified", "road", "living_street"],
-      "spacing": 33, "corner": 5, "minLength": 22, "height": 9.5, "apart": 21, "near": 5, "reach": 14, "shifts": [0, 4, -4, 8, -8, 12],
+      "spacing": 33, "corner": 5, "minLength": 22, "height": 9.5, "apart": 21, "near": 6, "reach": 14, "shifts": [0, 4, -4, 8, -8, 12],
       "needs": { "inset": 0.4, "radius": 0.2, "free": 0.6, "slack": 3 }
     },
     "drops": {
-      "reach": 17, "reachAcross": 24, "fan": 1.2, "across": 0.3, "height": [3.3, 6], "sag": 0.03,
+      "reach": 17, "reachAcross": 24, "fan": 1.2, "across": 0.3, "height": [4.2, 4.9], "eaves": 8.5, "minArea": 12, "under": [0.28, 0.48], "sag": 0.03,
+      "arm": 0.24, "box": { "share": 0.5, "size": 0.26, "depth": 0.12, "below": 0.42 },
       "mast": { "below": 4.3, "rise": [0.5, 1.1], "radius": 0.03 }
     },
     "gear": { "crossarm": 1.9, "loops": 6, "colors": ["#8f8d86", "#7f7d77", "#6b5a48"] },
     "districts": {
       "centro": { "share": 0.3, "plant": 0, "facing": 0, "corner": 0.2, "trunk": [0, 1], "bundle": [2, 6], "drops": [0, 2], "drum": 0.06, "coil": 0.12, "box": 0.15 },
-      "urdesa": { "share": 1, "plant": 1, "facing": 0.85, "corner": 0.6, "trunk": [1, 3], "bundle": [14, 24], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
-      "alborada": { "share": 1, "plant": 1, "facing": 0.7, "corner": 0.5, "trunk": [1, 3], "bundle": [10, 18], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
-      "suburbio": { "share": 1, "plant": 1, "facing": 0.85, "corner": 0.7, "trunk": [1, 3], "bundle": [14, 24], "drops": [5, 10], "drum": 0.16, "coil": 0.5, "box": 0.25 },
-      "guasmo": { "share": 1, "plant": 1, "facing": 0.8, "corner": 0.7, "trunk": [1, 3], "bundle": [10, 20], "drops": [5, 11], "drum": 0.14, "coil": 0.5, "box": 0.2 },
-      "sauces": { "share": 1, "plant": 1, "facing": 0.5, "corner": 0.4, "trunk": [1, 2], "bundle": [5, 11], "drops": [3, 7], "drum": 0.14, "coil": 0.3, "box": 0.2 },
+      "urdesa": { "share": 1, "plant": 1, "facing": 0.85, "corner": 0.85, "trunk": [1, 3], "bundle": [14, 24], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
+      "alborada": { "share": 1, "plant": 1, "facing": 0.7, "corner": 0.8, "trunk": [1, 3], "bundle": [10, 18], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
+      "suburbio": { "share": 1, "plant": 1, "facing": 0.85, "corner": 0.95, "trunk": [1, 3], "bundle": [14, 24], "drops": [5, 10], "drum": 0.16, "coil": 0.5, "box": 0.25 },
+      "guasmo": { "share": 1, "plant": 1, "facing": 0.8, "corner": 0.95, "trunk": [1, 3], "bundle": [10, 20], "drops": [5, 11], "drum": 0.14, "coil": 0.5, "box": 0.2 },
+      "sauces": { "share": 1, "plant": 1, "facing": 0.5, "corner": 0.7, "trunk": [1, 2], "bundle": [5, 11], "drops": [3, 7], "drum": 0.14, "coil": 0.3, "box": 0.2 },
       "penas": { "share": 0.1, "plant": 0, "facing": 0, "corner": 0, "trunk": [0, 0], "bundle": [1, 2], "drops": [0, 1], "drum": 0, "coil": 0, "box": 0 },
       "gated": { "share": 0.85, "plant": 0, "facing": 0, "corner": 0.2, "trunk": [0, 1], "bundle": [3, 6], "drops": [0, 1], "drum": 0.08, "coil": 0.1, "box": 0.1 },
-      "default": { "share": 1, "plant": 0.8, "facing": 0.5, "corner": 0.4, "trunk": [1, 2], "bundle": [7, 14], "drops": [3, 6], "drum": 0.12, "coil": 0.3, "box": 0.2 }
+      "default": { "share": 1, "plant": 0.8, "facing": 0.5, "corner": 0.6, "trunk": [1, 2], "bundle": [7, 14], "drops": [3, 6], "drum": 0.12, "coil": 0.3, "box": 0.2 }
     }
   },
   "buildings": {
@@ -1182,6 +1183,7 @@
       "depth": 0.16,
       "materials": { "strength": 0.85, "relief": 0.9, "rust": 0.35, "peeling": 0.45 },
       "near": { "cell": 62.5, "radius": 130, "hysteresis": 25, "morph": [55, 105], "inFlight": 4 },
+      "flatRoof": { "slab": "#b9b4aa", "photo": 0.7, "stain": 0.24, "patch": 0.08, "reach": [90, 260] },
       "shops": { "day": 0.75 },
       "bounce": {
         "color": "#f8f3ef",
@@ -1211,6 +1213,7 @@
         "low": [0.6, 1],
         "curb": 0.25,
         "post": 0.24,
+        "coping": { "height": 0.07, "reach": 0.05, "width": 0.24, "every": 3, "light": 1.2 },
         "postRise": 0.12,
         "postReach": 0.05,
         "wallSides": 0.6,
@@ -1247,12 +1250,12 @@
         "door": [1, 2.15],
         "awning": { "depth": [0.8, 1.3], "drop": 0.4, "below": 0.82, "shops": 2 },
         "garage": [2.6, 2.7, 2.3],
-        "plinth": 0.7
+        "plinth": [0.55, 1.05]
       },
       "band": 0.24,
       "fin": 0.3,
       "frame": { "width": 0.14, "depth": 0.1 },
-      "sill": { "painted": 0.3, "height": 0.09, "depth": 0.1, "overhang": 0.08 },
+      "sill": { "stain": [0.42, 0.45], "painted": 0.3, "height": 0.09, "depth": 0.1, "overhang": 0.08 },
       "balcony": { "slab": 0.15, "parapet": 0.95, "wall": 0.1, "door": 2.15, "railStep": 0.13, "railBar": 0.022, "railTop": 0.05 },
       "guards": {
         "depth": 0.12,
@@ -1262,10 +1265,49 @@
         "rail": 0.42,
         "colors": ["#e8e6df", "#1d1f22", "#1d1f22", "#4a3a30", "#d9d5c8"]
       },
+      "iron": {
+        "gap": 0.11,
+        "frame": 0.032,
+        "bandMin": 2,
+        "tiles": { "lattice": 0.17, "rings": 0.24, "arches": 0.22, "scrolls": 0.4, "grid": 0.15, "mesh": 0.075, "block": 0.24 },
+        "strokes": { "lattice": 0.016, "rings": 0.018, "arches": 0.018, "scrolls": 0.016, "grid": 0.016, "mesh": 0.006, "block": 0.05 },
+        "styles": {
+          "bars": { "body": "bars" },
+          "lattice": { "body": "lattice" },
+          "rings": { "body": "bars", "band": "rings", "at": [0.8] },
+          "girdle": { "body": "bars", "band": "rings", "at": [0.3, 0.72] },
+          "arches": { "body": "bars", "band": "arches", "at": [1] },
+          "scrolls": { "body": "scrolls" },
+          "medallion": { "body": "bars", "band": "scrolls", "at": [0.5] },
+          "grid": { "body": "grid" },
+          "mesh": { "body": "mesh" }
+        }
+      },
+      "skirt": { "tile": [0.33, 0.25], "joint": 0.008, "course": 0.2 },
+      "arch": { "rise": 0.6, "share": 0.4, "steps": 10 },
+      "gate": { "inset": 0.05, "sheet": [0.35, 0.5] },
       "ac": { "width": 0.82, "height": 0.56, "depth": 0.34 },
       "fittings": {
-        "pipe": { "share": 0.4, "width": 0.09, "colors": ["#c9c7bf", "#e4e2da", "#8f8d86", "#b9b08c"] },
-        "meter": { "share": 0.75, "width": 0.3, "height": 0.42, "depth": 0.17, "y": 1.35, "tube": 3.6, "colors": ["#a9aba8", "#8c9092", "#c4c2ba"] },
+        "pipe": { "width": 0.09, "clamp": 1.4, "colors": ["#c9c7bf", "#e4e2da", "#8f8d86", "#b9b08c"] },
+        "meter": {
+          "width": 0.26,
+          "height": 0.36,
+          "depth": 0.15,
+          "gap": 0.04,
+          "y": 1.35,
+          "tube": 3.4,
+          "beside": 0.22,
+          "count": [0.62, 0.2, 0.06, 0.12],
+          "colors": ["#a9aba8", "#8c9092", "#dcdad2", "#c4c2ba"]
+        },
+        "wire": { "sag": 0.05, "width": 0.018, "span": 1.6, "colors": ["#1c1d1f", "#d8d6cf", "#2a2b2e"] },
+        "spout": { "every": 3.2, "size": 0.07, "reach": 0.16, "below": 0.12, "stain": [0.5, 1.3], "color": "#a7a298" },
+        "celosia": { "tiles": [[3, 3], [4, 3], [3, 5], [6, 2]], "y": 1.5, "colors": ["#d9d3c6", "#b9b2a4", "#efece4"] },
+        "vent": { "size": 0.24, "y": 2.45 },
+        "number": { "digits": [2, 4], "height": 0.085, "y": 1.75, "plates": ["#24407a", "#e9e6dc", "#2a2a2c", "#e9e6dc"], "inks": ["#f1efe8", "#1d1f22", "#e8d9a0", "#8a2f28"] },
+        "patch": { "count": 2, "width": [0.5, 1.5], "height": [0.35, 1], "cement": "#b4b0a7", "bare": 0.5 },
+        "lamp": { "y": 2.32, "lit": 0.6, "colors": ["#22262a", "#e8e5da"] },
+        "drip": { "shade": 0.62 },
         "dish": { "share": 0.22, "below": 13, "radius": 0.36, "tilt": 0.75, "colors": ["#c9cbcb", "#8f3a36", "#b9bcbd"] },
         "laundry": { "share": 0.22, "colors": ["#e9e7e2", "#3f6ea6", "#b8443f", "#d9a441", "#4f8a62", "#2f3642", "#c98aa0", "#8fb4cc"] }
       },
@@ -2056,11 +2098,11 @@
               11.5
             ],
             "close": [
-              16,
-              23
+              18.5,
+              23.5
             ],
             "allDay": 0.02,
-            "signLit": 0.65,
+            "signLit": 0.8,
             "signLate": 0.15,
             "words": [
               "COMEDOR",
@@ -2096,7 +2138,7 @@
               22
             ],
             "allDay": 0,
-            "signLit": 0.65,
+            "signLit": 0.8,
             "signLate": 0.1,
             "words": [
               "CAFETERIA",
@@ -2127,7 +2169,7 @@
               23
             ],
             "allDay": 0.03,
-            "signLit": 0.35,
+            "signLit": 0.55,
             "signLate": 0.05,
             "words": [
               "TIENDA",
@@ -2344,7 +2386,7 @@
               20
             ],
             "allDay": 0.04,
-            "signLit": 0.6,
+            "signLit": 0.75,
             "signLate": 0.3,
             "words": [
               "CONSULTORIO",
@@ -2377,7 +2419,7 @@
               20.5
             ],
             "allDay": 0,
-            "signLit": 0.4,
+            "signLit": 0.55,
             "signLate": 0.1,
             "words": [
               "BAZAR",
@@ -5648,15 +5690,23 @@
       "step": 0.4,
       "steps": 8,
       "corner": 5,
-      "curb": 0.3
+      "curb": 0.3,
+      "post": 0.55
     },
     "cast": {
       "apart": 28
     },
+    "places": {
+      "every": 1,
+      "settle": 8,
+      "vendor": { "share": 0.92, "hours": [6, 21.5], "clips": [{ "clip": "idle", "share": 0.6 }, { "clip": "idle_look_around", "share": 0.3 }, { "clip": "phone_text", "share": 0.1 }] },
+      "wait": { "share": 0.55, "hours": [5.5, 22.5], "clips": [{ "clip": "idle", "share": 0.4 }, { "clip": "idle_look_around", "share": 0.3 }, { "clip": "phone_text", "share": 0.3 }] },
+      "seat": { "share": 0.45, "hours": [6, 23], "clips": [{ "clip": "sit_chair_idle", "share": 1 }] }
+    },
     "standing": {
       "chance": 0.24,
       "corner": 0.3,
-      "vendor": 0.12,
+      "vendor": 0.03,
       "vendorReach": 9,
       "vendorLane": [
         0.12,

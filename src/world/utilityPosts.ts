@@ -189,13 +189,16 @@ export class UtilityPosts {
     }
   }
 
-  /** ¿Ya hay un poste de esa vereda cerca? */
+  /** ¿Ya hay un poste de esa vereda cerca? Cuenta los faroles de las celdas vecinas, aunque no estén listas. */
   private occupied(x: number, z: number, ax: number, az: number): boolean {
     const { apart, near } = this.cfg.plant;
-    for (const q of this.around(x, z, apart)) {
-      const d = Math.hypot(q.x - x, q.z - z);
-      if (d < near || (d < apart && Math.cos(q.arm) * ax + Math.sin(q.arm) * az > 0.7)) return true;
-    }
-    return false;
+    const close = (qx: number, qz: number, arm: number): boolean => {
+      const d = Math.hypot(qx - x, qz - z);
+      return d < near || (d < apart && Math.cos(arm) * ax + Math.sin(arm) * az > 0.7);
+    };
+    for (const q of this.around(x, z, apart)) if (close(q.x, q.z, q.arm)) return true;
+    const { lamps } = this;
+    return this.neighbours(x, z).some(([i, j]) =>
+      !this.cells.has(`${i},${j}`) && this.index.get(`${i},${j}`)?.some((k) => lamps.pole[k] && close(lamps.x[k], lamps.z[k], lamps.arm[k])));
   }
 }

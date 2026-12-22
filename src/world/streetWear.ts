@@ -27,7 +27,7 @@ type Patch = [number, number, number, number];
 
 /**
  * Estado de una calle, siempre el mismo para la misma calle: qué tan gastada está, sus remiendos,
- * las tapas y con qué se terminó la vereda frente a cada lote. Se arma con el barrio, la jerarquía
+ * y las tapas. Se arma con el barrio, la jerarquía
  * de la vía y un azar que sale de sus datos (no cambia entre tramos).
  */
 export class StreetWear {
@@ -35,9 +35,8 @@ export class StreetWear {
   readonly stone: boolean;
   readonly tone: number;
   readonly seed: number;
-  private readonly tiles: number;
-  private readonly oneway: boolean;
-  private readonly paved: boolean;
+  /** Lo que sigue a la vereda: PAVED si ahí también es vereda (barrios sin retiro ni jardín). */
+  readonly behind: number;
   /** Parte de las esquinas con paso cebra en este barrio. */
   readonly zebra: number;
   private readonly patches: Patch[] = [];
@@ -52,10 +51,8 @@ export class StreetWear {
     this.wear = Math.min(1, Math.max(0, byClass * look.wear + cfg.wearSpread * (rand(seed, 1) - 0.5)));
     this.stone = !!look.stone && priority <= cfg.stone.maxPriority;
     this.tone = this.stone ? cfg.stone.tone : 1;
-    this.tiles = look.walkTiles;
-    this.oneway = header[6] === 1;
     this.zebra = look.zebra;
-    this.paved = !!look.paved;
+    this.behind = look.paved ? PAVED : WEAR_REACH;
 
     const p = cfg.patches;
     for (let c = Math.floor(from / p.every); c <= Math.floor(to / p.every); c++) {
@@ -73,24 +70,6 @@ export class StreetWear {
         this.covers.push([(c + 0.2 + 0.6 * rand(seed + c, 10)) * m.every, side]);
       }
     }
-    this.lot = cfg.lot;
-  }
-
-  private readonly lot: number;
-
-  /** A la izquierda de una vía de un solo sentido suele ir el parterre, salvo en el centro. */
-  private median(side: number): boolean {
-    return this.oneway && side < 0 && this.tiles < 0.5;
-  }
-
-  /** Lo que sigue a la vereda: PAVED si ahí también es vereda (barrios sin retiro ni jardín). */
-  behind(side: number): number {
-    return this.paved && !this.median(side) ? PAVED : WEAR_REACH;
-  }
-
-  private tiled(lot: number, side: number): boolean {
-    if (this.median(side)) return false;
-    return rand(this.seed + lot, side < 0 ? 11 : 12) < this.tiles;
   }
 
   /** Distancia con signo al borde del remiendo más cercano (negativa adentro). */
@@ -115,17 +94,6 @@ export class StreetWear {
       out[o] = u;
       out[o + 1] = across - side;
     }
-  }
-
-  /** Acabado de la vereda: positivo = baldosa, negativo = cemento; el valor es la distancia al cambio. */
-  finishAt(along: number, side: number): number {
-    const lot = Math.floor(along / this.lot);
-    const tiled = this.tiled(lot, side);
-    const at = along - lot * this.lot;
-    let d = WEAR_REACH;
-    if (this.tiled(lot - 1, side) !== tiled) d = Math.min(d, at);
-    if (this.tiled(lot + 1, side) !== tiled) d = Math.min(d, this.lot - at);
-    return tiled ? d : -d;
   }
 }
 

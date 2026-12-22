@@ -911,6 +911,10 @@ async function main(): Promise<void> {
     floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
     solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
+    *places() {
+      if (character) yield* character.places();
+      yield* monuments.seats;
+    },
   };
   Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit)
     .then(async (loaded) => {

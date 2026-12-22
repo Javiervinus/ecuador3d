@@ -101,6 +101,17 @@ class WalkNetwork extends EdgeGraph {
   }
 }
 
+/** Un sitio donde alguien se queda: atendiendo un puesto, esperando el bus o sentado en una banca. */
+export interface StandingPlace {
+  kind: 'vendor' | 'wait' | 'seat';
+  x: number;
+  z: number;
+  /** Hacia dónde mira: rad, atan2(z, x). */
+  face: number;
+  /** Alto del asiento sobre el piso (m). */
+  seat?: number;
+}
+
 /** Qué hace cada persona. */
 const WALK = 0;
 /** De un tramo al siguiente: una esquina o, si es largo, cruzando la calle. */
@@ -134,6 +145,12 @@ interface Person extends Figure {
   looked: number;
   /** Su vereda se acabó antes de la punta. */
   ended: boolean;
+  /** Lo que carga siempre (mochila, funda): PROPS. */
+  carry: number;
+  /** El sitio fijo que ocupa (ver `post`), o null si anda por ahí. */
+  place: string | null;
+  /** Cuánto queda por encima del piso (m): sentado. */
+  lift: number;
   /** Piso del portal en que está, y dónde se miró. */
   floor: number;
   floorX: number;
@@ -185,6 +202,8 @@ export interface PedestrianGround {
   solid: (x: number, z: number, y: number) => boolean;
   /** ¿Es la calzada de los carros? */
   roadway: (x: number, z: number) => boolean;
+  /** Los sitios cargados donde siempre hay alguien (o casi). */
+  places: () => Iterable<StandingPlace>;
 }
 
 /** Lo que necesitan del tráfico: saber si pueden cruzar. */
@@ -212,6 +231,11 @@ export class Pedestrians {
   private readonly seen = new Set<number>();
   private weights = new Float64Array(0);
   private expected = 0;
+  /** Quién ocupa cada sitio fijo, por su posición. */
+  private readonly posted = new Map<string, Person>();
+  /** Segundos desde que se llegó aquí y hasta volver a mirar los sitios fijos. */
+  private arrived = 0;
+  private placesIn = 0;
   private filling: number;
   private hourFactor = 1;
   private readonly crossers: TrafficObstacle[] = [];
@@ -307,11 +331,13 @@ export class Pedestrians {
       this.spawn(camera, this.filling > 0);
       this.filling--;
     }
+    this.arrived += dt;
+    this.post(dt, focusX, focusZ, camera);
     // Si sobra gente (se hizo tarde), se van de a poco quienes no están a la vista ni conversando.
     let extra = Math.min(this.people.length - target, cfg.spawnPerFrame);
     for (let i = this.people.length - 1; i >= 0 && extra > 0; i--) {
       const p = this.people[i];
-      if (p.partner || this.visible(p, camera)) continue;
+      if (p.partner || p.place || this.visible(p, camera)) continue;
       this.remove(i);
       extra--;
     }
@@ -442,6 +468,7 @@ export class Pedestrians {
         // Con un margen: los pies tampoco pisan el borde del bordillo.
         const curb = at - side * c.curb;
         if (side && ground.roadway(x + nx * curb, z + nz * curb)) return false;
+        for (const q of this.posted.values()) if (Math.abs(q.x - x - nx * at) + Math.abs(q.z - z - nz * at) < c.post) return false;
         for (const d of [-c.side, c.side]) if (ground.solid(x + nx * (at + d), z + nz * (at + d), y + c.height)) return false;
       }
       return true;
@@ -496,6 +523,7 @@ export class Pedestrians {
   private clear(): void {
     for (let i = this.people.length - 1; i >= 0; i--) this.remove(i);
     this.filling = this.cfg.maxPeople;
+    this.arrived = this.placesIn = 0;
   }
 
   /** Personas que le tocan a cada tramo cercano: largo dentro del radio × veredas × densidad de su clase × hora. */
@@ -525,6 +553,8 @@ export class Pedestrians {
     const p = this.people[i];
     if (p.partner) p.partner.partner = null;
     p.partner = null;
+    if (p.place) this.posted.delete(p.place);
+    p.place = null;
     this.people[i] = this.people[this.people.length - 1];
     this.people.pop();
     this.pool.push(p);
@@ -611,6 +641,8 @@ export class Pedestrians {
       a.mode = CHAT;
       a.timer = seconds;
       a.partner = b;
+      // Conversando se mueven las manos.
+      if (a.prop === PROPS.bag) a.prop = a.carry = PROPS.none;
       a.v = 0;
       this.setClip(a, this.crowd.clip(a.character, a === p ? 'talk' : 'listen'), true);
       a.heading = Math.atan2(-(b.z - a.z), b.x - a.x);
@@ -650,7 +682,7 @@ export class Pedestrians {
     if (vendor) {
       p.prop = PROPS.cart;
       p.timer = Infinity;
-    } else p.prop = PROPS[clip.name as keyof typeof PROPS] ?? PROPS.none;
+    } else p.prop = PROPS[clip.name as keyof typeof PROPS] ?? p.carry;
     return true;
   }
 
@@ -702,8 +734,20 @@ export class Pedestrians {
     p.look[3] = THREE.MathUtils.randFloat(look.skin[0], look.skin[1]);
   }
 
+  /** Lo que lleva encima, con su color. */
+  private load(p: Person, { cfg }: Character): number {
+    const { carry } = people;
+    const share = cfg.kind === 'child' ? carry.child : carry.adult;
+    const luck = Math.random();
+    const what = luck < share.backpack ? 'backpack' : luck < share.backpack + share.bag ? 'bag' : null;
+    if (!what) return PROPS.none;
+    const colors = carry.colors[what];
+    p.look[7] = Number.parseInt(colors[Math.floor(Math.random() * colors.length)].slice(1), 16);
+    return PROPS[what];
+  }
+
   /** Arma una persona al azar (quién es, estatura, ropa…) parada en ese punto. */
-  private create(e: number, back: number, side: number, s: number, adult = false): Person {
+  private create(e: number, back: number, side: number, s: number, adult = false, at: { x: number; z: number } = this.centerAt(e, back ? this.net.length[e] - s : s, _edge)): Person {
     const cfg = this.cfg;
     const p =
       this.pool.pop() ??
@@ -711,15 +755,16 @@ export class Pedestrians {
         look: new Float32Array(8),
         hop: { x0: 0, z0: 0, x1: 0, z1: 0, length: 0, s: 0 },
       } as Person);
-    this.centerAt(e, back ? this.net.length[e] - s : s, _edge);
-    p.character = this.cast(_edge.x, _edge.z, adult);
+    p.character = this.cast(at.x, at.z, adult);
     const character = this.crowd.characters[p.character];
     const [low, high] = people.stature[character.cfg.kind as keyof typeof people.stature];
     p.scale = THREE.MathUtils.randFloat(low, high) / character.data.height;
     p.girth = THREE.MathUtils.randFloat(people.girth[0], people.girth[1]);
     p.shown = 0;
-    p.prop = PROPS.none;
     this.dress(p, character);
+    p.prop = p.carry = this.load(p, character);
+    p.place = null;
+    p.lift = 0;
     p.walk = character.cfg.slow ? this.crowd.clip(p.character, 'stroll') : this.pickClip(p, people.walk);
     p.idle = this.pickClip(p, people.idle);
     p.edge = e;
@@ -1004,7 +1049,7 @@ export class Pedestrians {
       face = p.face;
       if (p.timer <= 0 || this.cornered(p, dt)) {
         p.mode = WALK;
-        p.prop = PROPS.none;
+        p.prop = p.carry;
         this.setClip(p, p.walk);
       }
     } else if (p.mode === PAUSE) {
@@ -1099,7 +1144,7 @@ export class Pedestrians {
       p.floorZ = p.z;
       p.floor = this.ground.floorAt(p.x, p.z, p.y + w.stepHeight);
     }
-    p.y = Math.max(this.surface(p.x, p.z, p.y + w.stepHeight), p.floor);
+    p.y = Math.max(this.surface(p.x, p.z, p.y - p.lift + w.stepHeight), p.floor) + p.lift;
 
     p.shown = Math.min(1, p.shown + dt / people.draw.appearSeconds);
 
@@ -1114,9 +1159,56 @@ export class Pedestrians {
     }
   }
 
+  /**
+   * Los sitios fijos (puestos, paraderos, bancas): cada tanto llena los que tocan a esta hora y vacía los
+   * que ya no. Nadie aparece ni se va a la vista, salvo recién llegado, cuando la calle se está armando.
+   */
+  private post(dt: number, focusX: number, focusZ: number, camera: THREE.Camera): void {
+    const cfg = this.cfg.places;
+    this.placesIn -= dt;
+    if (this.placesIn > 0 || !this.candidates.length) return;
+    this.placesIn = cfg.every;
+    const taken = new Set<string>();
+    for (const place of this.ground.places()) {
+      const { share, hours, clips } = cfg[place.kind];
+      if (this.hours < hours[0] || this.hours > hours[1] || Math.hypot(place.x - focusX, place.z - focusZ) > this.cfg.radius) continue;
+      // El mismo sitio, a la misma hora, siempre igual.
+      const luck = Math.abs(Math.sin(place.x * 12.9898 + place.z * 78.233 + Math.floor(this.hours) * 3.7) * 43758.5453) % 1;
+      if (luck >= share) continue;
+      const key = `${place.x.toFixed(1)},${place.z.toFixed(1)}`;
+      taken.add(key);
+      if (this.posted.has(key) || this.people.length >= this.cfg.maxPeople) continue;
+      // Un puesto que asoma a la calzada se queda sin nadie: su lugar cae entre los carros.
+      if (this.ground.roadway(place.x, place.z)) continue;
+      const p = this.create(this.candidates[0], 0, 0, 0, true, place);
+      p.x = place.x;
+      p.z = place.z;
+      p.y = this.surface(p.x, p.z, this.ground.heightmap.ground(p.x, p.z) + this.cfg.walking.stepHeight);
+      if (this.arrived > cfg.settle && this.visible(p, camera)) {
+        this.pool.push(p);
+        continue;
+      }
+      p.place = key;
+      // No está en ningún tramo: nadie lo cuenta al caminar por el suyo (ver freeLane).
+      p.edge = -1;
+      p.mode = STAND;
+      p.timer = Infinity;
+      p.face = p.heading = -place.face + THREE.MathUtils.randFloatSpread(place.kind === 'wait' ? 0.7 : 0.1);
+      p.lift = place.seat === undefined ? 0 : place.seat - people.sit.height * p.scale;
+      const clip = this.pickClip(p, clips);
+      p.prop = PROPS[clip.name as keyof typeof PROPS] ?? (place.kind === 'wait' ? p.carry : PROPS.none);
+      this.setClip(p, clip, true);
+      this.posted.set(key, p);
+      this.people.push(p);
+    }
+    for (const [key, p] of this.posted) {
+      if (!taken.has(key) && !this.visible(p, camera)) this.remove(this.people.indexOf(p));
+    }
+  }
+
   /** ¿Le apareció encima un árbol, un poste o un carro a quien está de pie? (llegan después que la gente; se mira cada tanto) */
   private cornered(p: Person, dt: number): boolean {
-    return Math.random() < dt && this.ground.solid(p.x, p.z, p.y + this.cfg.clearance.height);
+    return !p.place && Math.random() < dt && this.ground.solid(p.x, p.z, p.y + this.cfg.clearance.height);
   }
 
   /** Sale hacia el tramo siguiente: si hay que cruzar la calle, primero espera en el borde. */

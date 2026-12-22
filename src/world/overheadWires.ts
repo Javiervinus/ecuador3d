@@ -1,9 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { InstancedMesh } from '../render/instancing';
+import { lighting } from '../render/lightingUniforms';
+import { nightLight } from '../render/nightLight';
+import { nightShading } from '../render/shading/night';
 import { type Node, tsl } from '../render/tsl';
 import type { Uploads } from '../render/uploads';
-import type { BuildingIndex } from './buildings';
+import { type BuildingIndex, roofTop } from './buildings';
 import type { CityShadow } from '../render/cityShadow';
 import { type Rgb, lerp, palette, rand } from './rings';
 import type { LampData } from './streetLamps';
@@ -29,6 +32,15 @@ export interface WiresWorld extends PostsWorld {
 interface Cell {
   meshes: THREE.Mesh[];
   gone: boolean;
+}
+
+/** Un punto de una fachada, hacia dónde mira (nx, nz) y la altura de su techo. */
+interface Wall {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  top: number;
 }
 
 /** Lo que se dibuja de una celda: los cables (cintas que miran a la cámara) y los herrajes de los postes. */
@@ -139,10 +151,11 @@ class CellBuilder {
 
 /**
  * Cable que nunca baja de un píxel de ancho: si su grosor real es menor, se dibuja de un píxel y más
- * transparente. Así una línea lejana se apaga en vez de titilar.
+ * transparente. Así una línea lejana se apaga en vez de titilar. De noche es casi negro contra el cielo y
+ * solo lo aclara el farol que tiene cerca.
  */
 function wireMaterial(): THREE.Material {
-  const { attribute, cameraPosition, cameraProjectionMatrix, cross, max, modelWorldMatrix, normalize, positionLocal, screenSize, varying, vec4 } = tsl;
+  const { attribute, cameraPosition, cameraProjectionMatrix, cross, float, max, modelWorldMatrix, normalize, positionLocal, positionWorld, screenSize, varying, vec3, vec4 } = tsl;
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const size: Node = attribute('aSize', 'vec2');
   const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
@@ -150,7 +163,8 @@ function wireMaterial(): THREE.Material {
   const pixel = max(ray.length(), 0.1).mul(2).div(cameraProjectionMatrix.element(1).element(1).mul(screenSize.y));
   const width = max(size.y, pixel);
   material.positionNode = positionLocal.add(normalize(cross(attribute('aDirection', 'vec3'), ray)).mul(size.x).mul(width).mul(0.5));
-  material.colorNode = vec4(attribute('aColor', 'vec3'), varying(size.y.div(width)));
+  const lamps = nightShading(nightLight).gyeNightLight(positionWorld, vec3(0, 1, 0), float(0)).mul(nightLight.uNightSurface.z);
+  material.colorNode = vec4(attribute('aColor', 'vec3').mul(lighting.uSelfLight.add(lamps)), varying(size.y.div(width)));
   return material;
 }
 
@@ -267,13 +281,49 @@ export class OverheadWires {
     return false;
   }
 
-  /** Dónde llega una acometida que sale hacia (dx, dz): la primera fachada, o null. */
-  private facade(x: number, z: number, dx: number, dz: number, reach: number): { x: number; z: number; top: number } | null {
+  /** Dónde llega una acometida que sale hacia (dx, dz): el punto de la primera fachada, hacia dónde mira y su alto; o null. */
+  private facade(x: number, z: number, dx: number, dz: number, reach: number): Wall | null {
     for (let d = 1.2; d <= reach; d += 0.3) {
       const b = this.world.buildings.at(x + dx * d, z + dz * d);
-      if (b) return b.y1 - b.y0 > 2.4 ? { x: x + dx * (d - 0.25), z: z + dz * (d - 0.25), top: b.y1 } : null;
+      // Los tramos de reja y de muro también están en el índice: la acometida va a la casa de atrás.
+      if (!b || (b.maxX - b.minX) * (b.maxZ - b.minZ) < this.cfg.drops.minArea || (b.rings[0] && ringArea(b.rings[0]) < this.cfg.drops.minArea)) continue;
+      if (b.y1 - b.y0 <= 2.4) return null;
+      const [px, pz] = [x + dx * (d - 0.15), z + dz * (d - 0.15)];
+      let best: Wall | null = null;
+      let nearest = 1;
+      for (const ring of b.rings) {
+        for (let k = 0, m = ring.length - 2; k < ring.length; m = k, k += 2) {
+          const [ex, ez] = [ring[k] - ring[m], ring[k + 1] - ring[m + 1]];
+          const length = Math.hypot(ex, ez);
+          if (length < 0.8) continue;
+          // Ni en el filo de la esquina.
+          const t = Math.min(length - 0.3, Math.max(0.3, ((px - ring[m]) * ex + (pz - ring[m + 1]) * ez) / length));
+          const [wx, wz] = [ring[m] + (ex / length) * t, ring[m + 1] + (ez / length) * t];
+          const gap = Math.hypot(wx - px, wz - pz);
+          if (gap >= nearest) continue;
+          const out = dx * ez - dz * ex > 0 ? -1 : 1;
+          const [nx, nz] = [(ez / length) * out, (-ex / length) * out];
+          nearest = gap;
+          // De refilo no llega ningún cable.
+          best = -(nx * dx + nz * dz) > 0.3 ? { x: wx, z: wz, nx, nz, top: roofTop(b, wx, wz) } : null;
+        }
+      }
+      return best;
     }
     return null;
+  }
+
+  /** La llegada a un muro: el soporte con su aislador, y a veces la caja debajo. Devuelve dónde se amarra el cable. */
+  private bracket(m: CellBuilder, w: Wall, y: number, q: number, color: Rgb): Point {
+    const { arm, box } = this.cfg.drops;
+    const off = (d: number, up: number): Point => [w.x + w.nx * d, y + up, w.z + w.nz * d];
+    m.bar(off(-0.05, 0), off(arm, 0), 0.02, 4, [96, 97, 96], false);
+    m.bar(off(arm, -0.03), off(arm, 0.1), 0.04, 6, [70, 48, 40]);
+    if (q < box.share) {
+      m.bar(off(-0.05, -box.below), off(box.depth, -box.below), box.size * Math.SQRT1_2, 4, this.color(this.cfg.gear.colors, q / box.share));
+      m.strand(6, (t) => off(lerp(arm, box.depth * 0.5, t), lerp(0, box.size / 2 - box.below, t) - 0.25 * t * (1 - t)), 0.016, color);
+    }
+    return off(arm, 0.05);
   }
 
   /** Herrajes, rollos y acometidas de un poste. */
@@ -331,12 +381,17 @@ export class OverheadWires {
       const color = this.color(cfg.colors.cable, q1);
       const out = across ? 0.15 : -0.15;
       const from = at(0, h * lerp(cfg.low, cfg.middle, q2), out);
-      const wanted = y + lerp(D.height[0], D.height[1], q3);
-      let to: Point = [hit.x, Math.min(hit.top - 0.35, wanted), hit.z];
-      if (hit.top - y < D.mast.below) {
-        // Casa baja: el cable llega a un tubo que sube por encima del techo.
-        to = [hit.x, hit.top + lerp(D.mast.rise[0], D.mast.rise[1], q3), hit.z];
-        m.bar([hit.x, y + 1.7, hit.z], to, D.mast.radius, 5, this.color(cfg.gear.colors, q1));
+      const wall = hit.top - y;
+      let to: Point;
+      if (wall < D.mast.below) {
+        // Casa baja: el cable llega a un tubo pegado al muro que sube del medidor y pasa el techo.
+        const up = (d: number, h: number): Point => [hit.x + hit.nx * d, h, hit.z + hit.nz * d];
+        to = up(0.05, hit.top + lerp(D.mast.rise[0], D.mast.rise[1], q3));
+        m.bar(up(0.05, y + 1.7), to, D.mast.radius, 5, this.color(cfg.gear.colors, q1));
+        m.bar(up(-0.05, y + 1.6), up(D.box.depth, y + 1.6), D.box.size * Math.SQRT1_2, 4, [150, 152, 150]);
+      } else {
+        // Bajo el alero; en un edificio alto, en la franja lisa entre los letreros y el primer piso.
+        to = this.bracket(m, hit, wall < D.eaves ? hit.top - lerp(D.under[0], D.under[1], q3) : y + lerp(D.height[0], D.height[1], q3), q2, color);
       }
       const sag = Math.hypot(hit.x - x, hit.z - z) * D.sag * lerp(0.6, 1.6, q1);
       m.cable(from, to, sag, lerp(cfg.width.loose[0], cfg.width.drop, q2), color);
@@ -494,6 +549,13 @@ export class OverheadWires {
     this.working++;
     void this.build(i, j, entry).finally(() => this.working--);
   }
+}
+
+/** Área de un anillo x, z, x, z… (m²). */
+function ringArea(ring: ArrayLike<number>): number {
+  let sum = 0;
+  for (let k = 0, m = ring.length - 2; k < ring.length; m = k, k += 2) sum += ring[m] * ring[k + 1] - ring[k] * ring[m + 1];
+  return Math.abs(sum) / 2;
 }
 
 /** Azar propio de un poste: siempre el mismo en el mismo lugar. */
