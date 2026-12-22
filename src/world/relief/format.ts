@@ -24,6 +24,8 @@ export const PART = {
   photo: 9,
   /** Columna del portal: de un solo color, alumbrada de noche por sus lámparas. */
   column: 10,
+  /** Reja de una cerca: u = metros a lo largo, v = alto sobre el terreno, dato = alto total; lo que no es barrote se recorta. */
+  bars: 14,
 } as const;
 
 /** Tipo de vano de una celda (un piso de una crujía). */
