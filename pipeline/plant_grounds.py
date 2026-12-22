@@ -336,7 +336,39 @@ for salt, (name, rule) in enumerate(areas.items()):
             if free(x, z, sizes[species]["room"], False):
                 put(species, x, z, *size(species))
 
-# 6. Las vistas que se conservan (`views`, p. ej. La Rotonda desde la 9 de Octubre): ahí no entra ninguna copa.
+# 6. Las ramas quedan altas sobre los puentes: el árbol crece hasta dejar `HEADROOM` m libres sobre el tablero, y el que no llega sale.
+HEADROOM = 3.4
+crowns = {name: next((part for part in kind["parts"] if part["kind"] == "tree"), None) for name, kind in json.loads((ROOT / "config/plants.json").read_text())["species"].items()}
+
+
+def floor_at(at: Point) -> float:
+    """Altura media del nivel donde está un árbol."""
+    level = next((v for v in file["levels"] if levels[v["id"]][1].contains(at)), None)
+    h = level["height"] if level else 0
+    return h if isinstance(h, (int, float)) else (h["h0"] + h["h1"]) / 2 if isinstance(h, dict) else sum(h[0]) / len(h[0])
+
+
+raised_trees, felled = 0, 0
+for species in sorted(WIDE & plants.keys()):
+    crown = crowns[species]["crown"]
+    keep = []
+    for row in plants[species]:
+        x, z, turn, width, height = row[:5]
+        at, reach = Point(x, z), width / 20 + 1
+        deck = max((p[1] for b in file.get("bridges", []) for p, q in zip(b["axis"], b["axis"][1:]) if LineString([(p[0], p[2]), (q[0], q[2])]).distance(at) < reach + b["width"] / 2 for p in (p, q)), default=None)
+        if deck is not None:
+            deep = (crown["height"] + 2 * crown["size"][1] * crown["flat"]) * width / 20 / crowns[species]["radius"]
+            need = deck + HEADROOM - floor_at(at) + deep
+            if need > sizes[species]["height"][1] + 5:
+                felled += 1
+                continue
+            if need * 10 > height:
+                row[4], raised_trees = round(need * 10), raised_trees + 1
+        keep.append(row)
+    plants[species] = keep
+print(f"Sobre los puentes: {raised_trees} árboles más altos, {felled} fuera")
+
+# 7. Las vistas que se conservan (`views`, p. ej. La Rotonda desde la 9 de Octubre): ahí no entra ninguna copa.
 views = unary_union([Polygon(r).buffer(0) for r in rules.get("views", [])] or [Polygon()])
 hidden = {(p[0], p[1]) for s in TREES & plants.keys() for p in plants[s] if views.intersects(Point(p[0], p[1]).buffer(p[3] / 20 * 0.8))}
 for species in list(plants):

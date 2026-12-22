@@ -104,6 +104,10 @@ suelo sin hundir las orillas de `river`: ahí se apoyan los muelles y las casas 
 agua. El juego solo usa `heightmap.bin`. `ao` no se rehace, porque el suelo y los edificios se mueven
 juntos. `check_ground.py` cuenta lo que flota o quedó enterrado.
 
+La base de un edificio va `baseSink` m bajo lo más bajo del suelo **que se dibuja** (dos triángulos por
+celda). `--steps seat` pasa esa regla por toda la ciudad y corrige los que se apartan más de
+`seatTolerance` m, sin mover los techos.
+
 Los celulares usan la vista general achicada y comprimida (4,6 MB): la arma `npm run overview`
 (`pipeline/build_overview.ts`, necesita `ktx`) después de `npm run data`, y antes de publicar. Sin ese
 archivo se achica al cargar, y ocupa cuatro veces más memoria.
@@ -163,7 +167,8 @@ hormigón, piedra en Las Peñas, cemento o baldosa en las veredas) y desgaste (r
 aceite, tapas, tierra contra el bordillo, humedad). Cuánto se gasta cada calle depende del barrio, de
 la jerarquía de la vía y de un azar fijo (`src/world/streetWear.ts`); todo se dibuja en el shader del
 suelo, sin mallas nuevas. Los pasos cebra que OSM no trae se agregan en las esquinas claras, según el
-barrio. Cerca, la foto satelital solo da el tono.
+barrio. Cerca, la foto satelital solo da el tono. En las laderas de `ground.hill.places`, lo que la foto
+trae de los techos (blanco o azulado) se cambia por el tono del cerro.
 
 **Dónde termina cada calzada** (`npm run streets` → `public/streets/fit.bin`; reglas en
 `config/streets-fit.json`). Los anchos por clase a veces llegan hasta la pared: el script mide cada 5 m a
@@ -439,7 +444,7 @@ El matorral del norte del parque sale de `trees.photo.thickets` (`config/region.
 El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
 lugar, su alto y su copa; la especie es una estimación. Nada cae en escaleras, agua, calles,
-edificios ni bajo los puentes. Si cambian los niveles, hay que volver a correrlo.
+edificios ni bajo los puentes, y las ramas quedan altas sobre las pasarelas. Si cambian los niveles, hay que volver a correrlo.
 
 ## Puentes y malecones
 
@@ -468,7 +473,8 @@ abiertos, faroles y mobiliario del Malecón 2000 y Puerto Santa Ana. Las formas 
 `runs` (filas de faroles o bancas a lo largo de una línea) y `spots` (piezas sueltas). Las barandas y los ejes de
 los puentes salen de `config/grounds/zones/`. Lo fino son barras repetidas que nunca bajan de un píxel de ancho:
 de lejos se apagan en vez de titilar. Se camina por encima y por debajo de los puentes, las barandas cierran el
-paso y los faroles entran al alumbrado público.
+paso y los faroles entran al alumbrado público. En la zona, `quiet` es a cuántos metros de sus suelos los
+edificios de la ciudad van sin tiendas ni letreros de barrio.
 
 **Estadios** (`world/grounds/structures/stands.ts`): cada tribuna es una entrada de `stands` en el archivo de su
 zona, con sus medidas en metros: la primera fila de punta a punta (`front`), los bloques de gradería, los

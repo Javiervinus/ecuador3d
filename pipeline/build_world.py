@@ -361,6 +361,16 @@ class Heightmap:
         r = (np.asarray(z) - self.zmin) / self.spacing
         return ndimage.map_coordinates(self.data, [np.atleast_1d(r), np.atleast_1d(c)], order=1, mode="nearest")
 
+    def drawn(self, x, z) -> np.ndarray:
+        """El suelo como lo dibuja el juego (dos triángulos por celda, `Heightmap.relief`). En una ladera se
+        aparta hasta más de un metro de `sample`: lo que se apoya va con este."""
+        c = np.clip((np.asarray(x, float) - self.xmin) / self.spacing, 0, self.data.shape[1] - 1.001)
+        r = np.clip((np.asarray(z, float) - self.zmin) / self.spacing, 0, self.data.shape[0] - 1.001)
+        c0, r0 = c.astype(int), r.astype(int)
+        tx, tz = c - c0, r - r0
+        h00, h10, h01, h11 = (self.data[r0 + j, c0 + i] for j, i in ((0, 0), (0, 1), (1, 0), (1, 1)))
+        return np.where(tx + tz <= 1, h00 + tx * (h10 - h00) + tz * (h01 - h00), h11 + (1 - tx) * (h01 - h11) + (1 - tz) * (h10 - h11))
+
 
 # Cómo se guarda el relieve (heightmap.bin): alturas en 16 bits (paso = rango / 65535, menos de un
 # centímetro), diferencias a lo largo de cada fila y gzip. El relieve es suave, así que las
@@ -1367,7 +1377,7 @@ def step_buildings(ctx: Ctx) -> None:
     # Base = punto más bajo del terreno bajo el contorno (vectorizado: una sola consulta al heightmap).
     ring_xy, ring_idx = shapely.get_coordinates(shapely.get_exterior_ring(polys), return_index=True)
     ground_min = np.full(n, np.inf)
-    np.minimum.at(ground_min, ring_idx, hm.sample(ring_xy[:, 0], ring_xy[:, 1]))
+    np.minimum.at(ground_min, ring_idx, hm.drawn(ring_xy[:, 0], ring_xy[:, 1]))
     y0s = np.round(ground_min - float(bc["baseSink"]), 2)
     y1s = np.round(ground_center + height, 2)
     ci = np.clip(np.floor((rx - fr.xmin) / fr.chunk).astype(int), 0, fr.nx - 1)
@@ -7054,7 +7064,7 @@ def settle_buildings(ctx: Ctx, new: Heightmap, delta: Heightmap, chunks: list[tu
         touched = np.abs(rise) > 0
         touched[owner[np.abs(delta.sample(xy[:, 0], xy[:, 1])) > 0]] = True
         low = np.full(len(items), np.inf)
-        np.minimum.at(low, owner, new.sample(xy[:, 0], xy[:, 1]))
+        np.minimum.at(low, owner, new.drawn(xy[:, 0], xy[:, 1]))
         for k in np.flatnonzero(touched):
             b = items[k]
             b[0] = round(b[0] + float(rise[k]), 2) if stands[k] else round(float(low[k]) - sink, 2)
@@ -7240,6 +7250,36 @@ def step_settle(ctx: Ctx) -> None:
     step_skyline(ctx)
 
 
+def step_seat(ctx: Ctx) -> None:
+    """Pasa por toda la ciudad la regla con que nace un edificio (la base, `baseSink` m bajo lo más bajo
+    del suelo en su contorno) y corrige los que se apartan más de `seatTolerance` m: los que flotan y los
+    que quedaron hundidos. El techo no se mueve. Las gradas de estadio tienen su propia base."""
+    bc = ctx.cfg["buildings"]
+    sink, tolerance, least = float(bc["baseSink"]), float(bc["seatTolerance"]), float(bc["minHeight"])
+    ground = load_heightmap(ctx, "solid")
+    floated = buried = 0
+    for path in sorted((ctx.out / "buildings").glob("*.json")):
+        data = json.loads(path.read_text())
+        items = data["b"]
+        if not items:
+            continue
+        rings = [np.reshape(b[3], (-1, 2)) for b in items]
+        xy, owner = np.concatenate(rings), np.repeat(np.arange(len(items)), [len(r) for r in rings])
+        low = np.full(len(items), np.inf)
+        np.minimum.at(low, owner, ground.drawn(xy[:, 0], xy[:, 1]))
+        off = np.array([b[0] for b in items]) - (low - sink)
+        off[data.get("g", [])] = 0
+        wrong = np.flatnonzero((off > sink + tolerance) | (off < -tolerance))
+        for k in wrong:
+            items[k][0] = round(float(low[k]) - sink, 2)
+            items[k][1] = max(items[k][1], round(float(low[k]) + least, 2))
+        floated += int((off[wrong] > 0).sum())
+        buried += int((off[wrong] < 0).sum())
+        if len(wrong):
+            write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    log(f"Edificios apoyados de nuevo: {floated} que flotaban y {buried} hundidos")
+
+
 def write_manifest(ctx: Ctx) -> None:
     fr = ctx.frame
     cfg = ctx.cfg
@@ -7310,6 +7350,7 @@ RUNNERS = {
     "search": step_search,
     "assets": step_assets,
     "settle": step_settle,
+    "seat": step_seat,
 }
 
 

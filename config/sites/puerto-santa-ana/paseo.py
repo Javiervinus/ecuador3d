@@ -4,7 +4,7 @@ C = {
     'zocalo': '#3b3a38', 'crema': '#b4b299', 'cremaclaro': '#bcbaa5', 'verde': '#4b6350', 'verdeclaro': '#6d8570', 'marmol': '#c3c0b8', 'basalto': '#4a463f', 'amarillo': '#b4a152',
     'salmon': '#aa6864', 'ladrillo': '#844f42', 'grisclaro': '#a4a3a1', 'marfil': '#bab29f', 'toldorojo': '#5a2431', 'toldoazul': '#152c55',
     'sol': '#baa680', 'azul': '#27507f', 'piedra': '#ac8766', 'piedraclara': '#b69e82', 'raya': '#b3aca0', 'silos': '#b6998e', 'silosmarco': '#c0b8a9', 'balcon': '#bcb6a5',
-    'casa': '#b6ac8e', 'casagris': '#7f8579', 'naranja': '#b07c48', 'casablanca': '#b7b2a4', 'casaocre': '#a98a57', 'casaazul': '#7d939c', 'casarosa': '#ab8c84', 'casaverde': '#8c9a86', 'teja': '#7d4a35', 'hierro': '#1d1f20', 'bronce': '#38332c',
+    'casa': '#b6ac8e', 'casagris': '#7f8579', 'pilsener': '#54585a', 'casajunta': '#5d6163', 'naranja': '#b07c48', 'casablanca': '#b7b2a4', 'casaocre': '#a98a57', 'casaazul': '#7d939c', 'casarosa': '#ab8c84', 'casaverde': '#8c9a86', 'teja': '#7d4a35', 'hierro': '#1d1f20', 'bronce': '#38332c',
 }
 B3 = {'w': 0.05, 'out': 0.05, 'color': 'blanco'}
 O = {
@@ -414,7 +414,7 @@ def casas():
              belts=[belt(3.65, 0.22, 0.25, 'casablanca'), belt(6.45, 0.18, 0.12, 'casablanca'), *cor], ribs=[rib(9.75, 10.2, 0.16, 0.42, 'casablanca', spans=[[0.3, -0.3, 12]])]),
         face([1, 3], rows=[row(3.9, 3.0, 2, [[1.5, -1.5, 3]], 'c-simple')], belts=[belt(3.65, 0.22, 0.25, 'casablanca'), *cor]),
     ], roof='techo', parapet=[0.5, 0.25])
-    socle = mass(fr.rect(-0.06, W + 0.06, -0.06, 12.0), 0, 3.65, 'casagris', [face([0], rows=[row(0.2, 3.4, 1, [[0.66, 5.06, 2], [5.86, 10.26, 2]], 'c-reja')], belts=[belt(-0.6, 1.3, 0.05, '#6b7a6c')])], pattern='slabs', scale=[0.6, 6.0], ghost=True)
+    socle = mass(fr.rect(-0.06, W + 0.06, -0.06, 12.0), 0, 3.65, 'pilsener', [face([0], rows=[row(0.2, 3.4, 1, [[0.66, 5.06, 2], [5.86, 10.26, 2]], 'c-reja')], belts=[belt(-0.6, 0.75, 0.07, '#4d534e'), belt(0.19, 0.36, 0.035, 'casajunta', every=[0.43, 8])])], ghost=True)
     balconies = [{'ring': fr.rect(u0, u1, -0.75, 0.0), 'y': [6.95], 'slab': 0.3, 'color': 'casablanca', 'rail': 'balaustres', 'edges': [0, 1, 3]} for u0, u1 in ((0.6, 4.9), (5.9, 10.2))]
     # El cuerpo naranja y crema sobre pilares, hacia la plataforma.
     L = 29.95

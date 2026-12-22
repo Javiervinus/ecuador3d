@@ -4,7 +4,7 @@ import { materialLayer, sampleMaterial } from './materialArray';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { type Node, once, tsl } from './tsl';
 
-const { If, abs, attribute, cameraViewMatrix, dFdx, dFdy, float, fract, int, max, mix, normalWorldGeometry, positionView, positionWorld, select, smoothstep, uv, varying, vec2, vec3, vec4 } = tsl;
+const { If, abs, atan, attribute, cameraViewMatrix, dFdx, dFdy, float, fract, int, max, mix, normalWorldGeometry, positionView, positionWorld, select, smoothstep, uv, varying, vec2, vec3, vec4 } = tsl;
 
 interface Paving {
   layer: string;
@@ -13,8 +13,8 @@ interface Paving {
   bump: number;
   roughness: number;
   scale?: number;
-  /** Franjas de otro color cada `every` m, de `width` m; `along`: a lo largo del paseo; `both`: en cuadrícula. */
-  bands?: { every: number; width: number; along: boolean; both?: boolean; color: string };
+  /** Franjas de otro color cada `every` m, de `width` m; `along`: a lo largo del paseo; `both`: en cuadrícula; `rays`: anillos cada `every` m y tantos rayos alrededor del `center` del nivel. */
+  bands?: { every: number; width: number; along: boolean; both?: boolean; rays?: number; color: string };
   /** Manchas de humedad y musgo, de unos `metres` m: se ven también de lejos. */
   stains?: { metres: number; amount: number; color: string };
 }
@@ -34,7 +34,7 @@ const table = once((_: object) =>
         new THREE.Vector4(c.r, c.g, c.b, materialLayer(s.layer as never)),
         new THREE.Vector4(s.tint, s.bump, s.roughness, 1 / (s.scale ?? 1)),
         new THREE.Vector4(b.r, b.g, b.b, s.bands ? s.bands.width / 2 : 0),
-        new THREE.Vector4(s.stains?.metres ?? s.bands?.every ?? 1, s.bands?.along ? 1 : 0, s.bands?.both ? 1 : 0, s.stains?.amount ?? 0),
+        new THREE.Vector4(s.stains?.metres ?? s.bands?.every ?? 1, s.bands?.rays ? 2 : s.bands?.along ? 1 : 0, s.bands?.rays ?? (s.bands?.both ? 1 : 0), s.stains?.amount ?? 0),
       ];
     }),
     'vec4',
@@ -77,7 +77,16 @@ class PavingMaterial extends SurfaceMaterial {
       return smoothstep(band.w.sub(wide), band.w.add(wide), off).oneMinus();
     };
     const [across, along2] = [stripe(at.x).toVar(), stripe(at.y).toVar()];
-    const striped = select(every.z.greaterThan(0.5), max(across, along2), select(every.y.greaterThan(0.5), along2, across));
+    const striped = select(every.z.greaterThan(0.5), max(across, along2), select(every.y.greaterThan(0.5), along2, across)).toVar();
+    // Rayos y anillos: `uv` cuenta desde el centro.
+    If(every.y.greaterThan(1.5), () => {
+      const away = at.length().toVar();
+      const wide = dx.length().max(dy.length()).mul(0.7).max(0.004).toVar();
+      const line = (off: Node): Node => smoothstep(band.w.sub(wide), band.w.add(wide), off).oneMinus();
+      const step = float(Math.PI * 2).div(every.z).toVar();
+      const ray = abs(fract(atan(at.y, at.x).div(step)).sub(0.5)).mul(step).mul(away);
+      striped.assign(max(line(abs(fract(away.div(every.x)).sub(0.5)).mul(every.x)), line(ray).mul(tsl.step(every.x.mul(0.5), away))));
+    });
     color.assign(mix(color, band.rgb, striped.mul(tsl.step(1e-4, band.w))));
     // El mismo dibujo, enorme y estirado hacia abajo como lo que escurre, dice dónde está más oscuro o con musgo.
     If(every.w.greaterThan(0), () => {

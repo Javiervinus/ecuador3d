@@ -427,6 +427,7 @@
     "maxHeight": 180,
     "heightPercentile": 75,
     "baseSink": 0.4,
+    "seatTolerance": 0.3,
     "overlaps": { "minOverlap": 0.01 },
     "openBuildings": {
       "listUrl": "https://storage.googleapis.com/storage/v1/b/open-buildings-temporal-data/o",
