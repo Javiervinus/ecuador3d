@@ -327,7 +327,7 @@ function dress(spec: CharacterSpec, body: Float32Array, head: Float32Array, hair
   const smooth = blurred(body, 4, 1);
   const legs = (k: number): boolean => zone[k] === LEG || zone[k] === FOOT || zone[k] === HIP;
   const seen = Float32Array.from(texels, (k) => {
-    if (!zone[k] || far(smooth, k, skin) > (zone[k] === HAND ? 0.12 : 0.06) || lum(smooth, k) < 0.25 * skinLum || lum(smooth, k) > 2.4 * skinLum) return 0;
+    if (!zone[k] || far(smooth, k, skin) > (zone[k] === HAND ? 0.1 : 0.06) || lum(smooth, k) < 0.25 * skinLum || lum(smooth, k) > 2.4 * skinLum) return 0;
     return !legs(k) || height[k] < (spec.legSkinBelow ?? 0) ? 1 : 0;
   });
   // Sin motas: cada texel es lo que son sus vecinos.
@@ -340,7 +340,7 @@ function dress(spec: CharacterSpec, body: Float32Array, head: Float32Array, hair
     body[k * 4 + 3] = 0.5 * (1 - share);
     if (share > 0.02) continue;
     if (garment[k] === 2 && !(spec.legSkinBelow && height[k] < spec.legSkinBelow - 0.12)) cloth.bottom.push(k);
-    else if (garment[k] === 1 && z !== HAND) cloth.top.push(k);
+    else if (garment[k] === 1) cloth.top.push(k);
   }
   const means = { top: 0, bottom: 0 };
   for (const which of ['top', 'bottom'] as const) {

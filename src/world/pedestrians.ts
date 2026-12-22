@@ -637,7 +637,15 @@ export class Pedestrians {
         p.look[at] = -1;
         return;
       }
-      _color.set(list[Math.floor(Math.random() * list.length)]).multiplyScalar(1 / mean);
+      // Una tela muy oscura no guarda pliegues para aclararla: se queda en tonos oscuros.
+      let tries = list.length;
+      do _color.set(list[Math.floor(Math.random() * list.length)]);
+      while (--tries && 0.2126 * _color.r + 0.7152 * _color.g + 0.0722 * _color.b > mean * look.lighten);
+      if (!tries) {
+        p.look[at] = -1;
+        return;
+      }
+      _color.multiplyScalar(1 / mean);
       _color.toArray(p.look, at);
     };
     color(look.tops, data.means.top, 0);
