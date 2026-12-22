@@ -557,7 +557,7 @@
       },
       "concrete": {
         "style": "slabs",
-        "color": "#7c7870",
+        "color": "#706c65",
         "marked": true
       },
       "paving": {
@@ -582,7 +582,7 @@
       "rutShade": 0.14
     },
     "sidewalk": {
-      "color": "#8d887d",
+      "color": "#807b71",
       "curbColor": "#8f8a80",
       "curbWidth": 0.2,
       "tile": 0.5,
