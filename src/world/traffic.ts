@@ -971,7 +971,9 @@ export class Traffic {
     let middle = 0;
     // Donde la calzada se angostó o se corrió, los carriles van con ella.
     if (this.fit?.edge('drive', e, along / (L || 1), _section)) {
-      const [left, right] = _section;
+      // Sin desarmar el arreglo: en uno tipado eso crea un iterador por carro y cuadro.
+      const left = _section[0];
+      const right = _section[1];
       out.lane = Math.min(out.lane, (left + right) / (lanesHere + lanesThere || 1));
       middle = ((right - left) / 2) * (back ? -1 : 1);
     }

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
+import { Growable } from '../core/growable';
 import type { GameConfig } from '../core/types';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh, withOnePiece } from '../render/instancing';
 import { lighting } from '../render/lightingUniforms';
 import { nightLight } from '../render/nightLight';
 import { sendOnce } from '../render/sendOnce';
@@ -44,77 +45,222 @@ interface Wall {
   top: number;
 }
 
+/** Las listas donde se arma una celda: se prestan y se devuelven. */
+interface Scratch {
+  linePosition: Growable<Float32Array>;
+  lineDirection: Growable<Float32Array>;
+  lineSize: Growable<Float32Array>;
+  lineColor: Growable<Uint8Array>;
+  lineIndex: Growable<Uint32Array>;
+  gearPosition: Growable<Float32Array>;
+  gearNormal: Growable<Float32Array>;
+  gearColor: Growable<Uint8Array>;
+  gearIndex: Growable<Uint32Array>;
+}
+
+const spare: Scratch[] = [];
+
+function borrow(): Scratch {
+  const s = spare.pop();
+  if (s) return s;
+  const floats = (n: number): Growable<Float32Array> => new Growable(new Float32Array(n));
+  return {
+    linePosition: floats(3 << 14),
+    lineDirection: floats(3 << 14),
+    lineSize: floats(2 << 14),
+    lineColor: new Growable(new Uint8Array(4 << 14)),
+    lineIndex: new Growable(new Uint32Array(6 << 14)),
+    gearPosition: floats(3 << 13),
+    gearNormal: floats(3 << 13),
+    gearColor: new Growable(new Uint8Array(4 << 13)),
+    gearIndex: new Growable(new Uint32Array(6 << 13)),
+  };
+}
+
+function giveBack(s: Scratch): void {
+  for (const list of Object.values(s) as Growable<Float32Array>[]) list.length = 0;
+  spare.push(s);
+}
+
+const _here = new Float64Array(6);
+
+/** Caras de un prisma: el coseno y el seno de cada arista. */
+const turns = new Map<number, Float64Array>();
+
+function turnsOf(sides: number): Float64Array {
+  let list = turns.get(sides);
+  if (!list) {
+    list = new Float64Array(sides * 2);
+    for (let k = 0; k < sides; k++) {
+      const angle = ((k + 0.5) / sides) * Math.PI * 2;
+      list[k * 2] = Math.cos(angle);
+      list[k * 2 + 1] = Math.sin(angle);
+    }
+    turns.set(sides, list);
+  }
+  return list;
+}
+
 /** Lo que se dibuja de una celda: los cables (cintas que miran a la cámara) y los herrajes de los postes. */
 class CellBuilder {
-  private readonly line = { position: [] as number[], direction: [] as number[], size: [] as number[], color: [] as number[], index: [] as number[] };
-  private readonly gear = { position: [] as number[], normal: [] as number[], color: [] as number[], index: [] as number[] };
+  private readonly s = borrow();
 
   constructor(
     private readonly origin: Point,
     private readonly cfg: WiresConfig,
   ) {}
 
+  /** Dos vértices de una cinta: `_here` es el punto y hacia dónde va ahí (como argumentos, cada número suelto sería basura). */
+  private pair(width: number, color: Rgb): void {
+    const { origin, s } = this;
+    const [px, py, pz] = [_here[0], _here[1], _here[2]];
+    const [dx, dy, dz] = [_here[3], _here[4], _here[5]];
+    const size = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+    const position = s.linePosition.reserve(6);
+    const direction = s.lineDirection.reserve(6);
+    const sizes = s.lineSize.reserve(4);
+    const colors = s.lineColor.reserve(8);
+    for (let side = -1; side <= 1; side += 2) {
+      let o = s.linePosition.length;
+      position[o] = px - origin[0];
+      position[o + 1] = py - origin[1];
+      position[o + 2] = pz - origin[2];
+      s.linePosition.length = o + 3;
+      o = s.lineDirection.length;
+      direction[o] = dx / size;
+      direction[o + 1] = dy / size;
+      direction[o + 2] = dz / size;
+      s.lineDirection.length = o + 3;
+      o = s.lineSize.length;
+      sizes[o] = side;
+      sizes[o + 1] = width;
+      s.lineSize.length = o + 2;
+      o = s.lineColor.length;
+      colors[o] = color[0];
+      colors[o + 1] = color[1];
+      colors[o + 2] = color[2];
+      colors[o + 3] = 255;
+      s.lineColor.length = o + 4;
+    }
+  }
+
+  /** Une los `n` pedazos de la cinta que empieza en el vértice `first`. */
+  private ribbon(first: number, n: number): void {
+    const list = this.s.lineIndex;
+    const index = list.reserve(n * 6);
+    let o = list.length;
+    for (let k = 0; k < n; k++) {
+      const v = first + k * 2;
+      index[o++] = v;
+      index[o++] = v + 1;
+      index[o++] = v + 2;
+      index[o++] = v + 2;
+      index[o++] = v + 1;
+      index[o++] = v + 3;
+    }
+    list.length = o;
+  }
+
   /** Un cable de a a b que cuelga `sag` metros al medio. */
   cable(a: Point, b: Point, sag: number, width: number, color: Rgb): void {
-    const n = Math.max(5, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / this.cfg.segment));
-    this.strand(n, (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - 4 * sag * t * (1 - t), lerp(a[2], b[2], t)], width, color);
+    const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const n = Math.max(5, Math.ceil(Math.hypot(dx, dz) / this.cfg.segment));
+    const first = this.s.linePosition.length / 3;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      _here[0] = a[0] + dx * t;
+      _here[1] = a[1] + dy * t - 4 * sag * t * (1 - t);
+      _here[2] = a[2] + dz * t;
+      _here[3] = dx;
+      _here[4] = dy - 4 * sag * (1 - 2 * t);
+      _here[5] = dz;
+      this.pair(width, color);
+    }
+    this.ribbon(first, n);
   }
 
   /** Un cable por la curva `at` (t de 0 a 1), en `n` pedazos. */
   strand(n: number, at: (t: number) => Point, width: number, color: Rgb): void {
-    const { line, origin } = this;
-    const first = line.position.length / 3;
+    const first = this.s.linePosition.length / 3;
     for (let k = 0; k <= n; k++) {
       const p = at(k / n);
-      const [q, r] = [at((k - 0.5) / n), at((k + 0.5) / n)];
-      const d = [r[0] - q[0], r[1] - q[1], r[2] - q[2]];
-      const size = Math.hypot(d[0], d[1], d[2]) || 1;
-      for (const side of [-1, 1]) {
-        line.position.push(p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]);
-        line.direction.push(d[0] / size, d[1] / size, d[2] / size);
-        line.size.push(side, width);
-        line.color.push(...color);
+      const q = at((k - 0.5) / n);
+      const r = at((k + 0.5) / n);
+      for (let c = 0; c < 3; c++) {
+        _here[c] = p[c];
+        _here[c + 3] = r[c] - q[c];
       }
-      if (k < n) {
-        const v = first + k * 2;
-        line.index.push(v, v + 1, v + 2, v + 2, v + 1, v + 3);
-      }
+      this.pair(width, color);
     }
+    this.ribbon(first, n);
   }
 
   /** Prisma de `sides` caras alrededor de un eje de a a b. */
   bar(a: Point, b: Point, radius: number, sides: number, color: Rgb, caps = true): void {
-    const { gear, origin } = this;
-    const axis = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
-    const u = new THREE.Vector3(0, 1, 0).cross(axis);
-    if (u.lengthSq() < 1e-4) u.set(1, 0, 0);
-    u.normalize();
-    const v = axis.clone().cross(u);
-    const push = (p: Point, r: THREE.Vector3, normal: THREE.Vector3): number => {
-      gear.position.push(p[0] + r.x * radius - origin[0], p[1] + r.y * radius - origin[1], p[2] + r.z * radius - origin[2]);
-      gear.normal.push(normal.x, normal.y, normal.z);
-      gear.color.push(...color);
-      return gear.position.length / 3 - 1;
+    const { s, origin } = this;
+    let [ax, ay, az] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const length = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
+    [ax, ay, az] = [ax / length, ay / length, az / length];
+    // u = arriba × eje; en un eje vertical, x.
+    let [ux, uz] = [az, -ax];
+    const flat = Math.sqrt(ux * ux + uz * uz);
+    if (flat < 1e-2) [ux, uz] = [1, 0];
+    else [ux, uz] = [ux / flat, uz / flat];
+    const [vx, vy, vz] = [ay * uz, az * ux - ax * uz, -ay * ux];
+    const around = turnsOf(sides);
+    const vertices = sides * (caps ? 6 : 4);
+    const position = s.gearPosition.reserve(vertices * 3);
+    const normal = s.gearNormal.reserve(vertices * 3);
+    const colors = s.gearColor.reserve(vertices * 4);
+    const index = s.gearIndex.reserve(sides * 6 + (caps ? (sides - 2) * 6 : 0));
+    let v = s.gearPosition.length / 3;
+    let o = s.gearIndex.length;
+    // El vértice `k` de la punta `p`; su normal es la de su arista, o la de la tapa (`end` ±1).
+    const push = (p: Point, k: number, end: number): number => {
+      const [c, d] = [around[k * 2], around[k * 2 + 1]];
+      const [rx, ry, rz] = [ux * c + vx * d, vy * d, uz * c + vz * d];
+      position[v * 3] = p[0] + rx * radius - origin[0];
+      position[v * 3 + 1] = p[1] + ry * radius - origin[1];
+      position[v * 3 + 2] = p[2] + rz * radius - origin[2];
+      normal[v * 3] = end ? ax * end : rx;
+      normal[v * 3 + 1] = end ? ay * end : ry;
+      normal[v * 3 + 2] = end ? az * end : rz;
+      colors[v * 4] = color[0];
+      colors[v * 4 + 1] = color[1];
+      colors[v * 4 + 2] = color[2];
+      colors[v * 4 + 3] = 255;
+      return v++;
     };
-    const ring = Array.from({ length: sides }, (_, k) => {
-      const angle = ((k + 0.5) / sides) * Math.PI * 2;
-      return u.clone().multiplyScalar(Math.cos(angle)).addScaledVector(v, Math.sin(angle));
-    });
-    ring.forEach((r, k) => {
-      const next = ring[(k + 1) % sides];
-      const [p, q, s, t] = [push(a, r, r), push(a, next, next), push(b, next, next), push(b, r, r)];
-      gear.index.push(p, q, s, p, s, t);
-    });
-    if (!caps) return;
-    for (const [end, sign] of [[a, -1], [b, 1]] as const) {
-      const normal = axis.clone().multiplyScalar(sign);
-      const ids = ring.map((r) => push(end, r, normal));
-      for (let k = 1; k + 1 < sides; k++) gear.index.push(ids[0], ids[sign > 0 ? k : k + 1], ids[sign > 0 ? k + 1 : k]);
+    for (let k = 0; k < sides; k++) {
+      const next = (k + 1) % sides;
+      const first = push(a, k, 0);
+      push(a, next, 0);
+      push(b, next, 0);
+      push(b, k, 0);
+      for (const corner of QUAD) index[o++] = first + corner;
     }
+    for (const end of caps ? ENDS : []) {
+      const first = v;
+      for (let k = 0; k < sides; k++) push(end > 0 ? b : a, k, end);
+      for (let k = 1; k + 1 < sides; k++) {
+        index[o++] = first;
+        index[o++] = first + (end > 0 ? k : k + 1);
+        index[o++] = first + (end > 0 ? k + 1 : k);
+      }
+    }
+    s.gearPosition.length = s.gearNormal.length = v * 3;
+    s.gearColor.length = v * 4;
+    s.gearIndex.length = o;
   }
 
-  build(wires: THREE.Material, metal: THREE.Material): THREE.Mesh[] {
-    const { line, gear, origin } = this;
+  /** Lo que se arma en la celda no se usa: devuelve sus listas. */
+  drop(): void {
+    giveBack(this.s);
+  }
+
+  /** Las mallas, de a una lista por paso: copiarlas todas juntas se nota. */
+  *build(wires: THREE.Material, metal: THREE.Material): Generator<void, THREE.Mesh[]> {
+    const { s, origin } = this;
     const out: THREE.Mesh[] = [];
     const add = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string): THREE.Mesh => {
       const mesh = new THREE.Mesh(geometry, material);
@@ -126,30 +272,43 @@ class CellBuilder {
       out.push(mesh);
       return mesh;
     };
-    if (line.index.length) {
+    if (s.lineIndex.length) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(line.position, 3));
-      g.setAttribute('aDirection', new THREE.Float32BufferAttribute(line.direction, 3));
-      g.setAttribute('aSize', new THREE.Float32BufferAttribute(line.size, 2));
-      g.setAttribute('aColor', new THREE.BufferAttribute(Uint8Array.from(line.color), 3, true));
-      g.setIndex(line.index);
-      g.computeBoundingSphere();
+      g.setAttribute('position', new THREE.BufferAttribute(s.linePosition.cut(), 3));
+      yield;
+      g.setAttribute('aDirection', new THREE.BufferAttribute(s.lineDirection.cut(), 3));
+      yield;
+      g.setAttribute('aSize', new THREE.BufferAttribute(s.lineSize.cut(), 2));
+      // De a cuatro: con tres, three.js los separa de a uno al subirlos (decenas de milisegundos).
+      g.setAttribute('aColor', new THREE.BufferAttribute(s.lineColor.cut(), 4, true));
+      yield;
+      g.setIndex(new THREE.BufferAttribute(s.lineIndex.cut(), 1));
+      yield;
+      sendOnce(g);
       add(g, wires, 'wires').renderOrder = 1;
+      yield;
     }
-    if (gear.index.length) {
+    if (s.gearIndex.length) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(gear.position, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(gear.normal, 3));
-      g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(gear.color), 3, true));
-      g.setIndex(gear.index);
-      g.computeBoundingSphere();
+      g.setAttribute('position', new THREE.BufferAttribute(s.gearPosition.cut(), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(s.gearNormal.cut(), 3));
+      yield;
+      g.setAttribute('color', new THREE.BufferAttribute(s.gearColor.cut(), 4, true));
+      g.setIndex(new THREE.BufferAttribute(s.gearIndex.cut(), 1));
+      yield;
+      sendOnce(g);
       const mesh = add(g, metal, 'pole-gear');
       mesh.castShadow = false;
       mesh.receiveShadow = true;
     }
+    this.drop();
     return out;
   }
 }
+
+/** Los dos triángulos de una cara, y las dos tapas de un prisma. */
+const QUAD = [0, 1, 2, 0, 2, 3];
+const ENDS = [-1, 1];
 
 /**
  * Cable que nunca baja de un píxel de ancho: si su grosor real es menor, se dibuja de un píxel y más
@@ -214,8 +373,23 @@ export class OverheadWires {
     this.group.add(this.posts);
   }
 
+  /** Corre `prepare` (compilar sus shaders) con un cable, un herraje y un poste de muestra: en el centro no hay ninguno. */
+  async warm(prepare: (group: THREE.Group) => Promise<void>): Promise<void> {
+    const sample = new CellBuilder([0, 0, 0], this.cfg);
+    sample.cable([0, 0, 0], [1, 0, 0], 0, 0, [0, 0, 0]);
+    sample.bar([0, 0, 0], [1, 0, 0], 0, 3, [0, 0, 0]);
+    const job = sample.build(this.wires, this.metal);
+    let step = job.next();
+    while (!step.done) step = job.next();
+    // Quedan escondidas: al soltarlas, three.js olvida sus programas.
+    for (const mesh of step.value) mesh.visible = false;
+    this.group.add(...step.value);
+    await withOnePiece(this.group, prepare);
+    this.stand();
+  }
+
   private color(list: string[], v: number): Rgb {
-    return palette(list)[Math.min(list.length - 1, Math.floor(v * list.length))].map(Math.round) as Rgb;
+    return palette(list)[Math.min(list.length - 1, Math.floor(v * list.length))];
   }
 
   /** El poste que sigue por la misma vereda, del lado de `sign` del brazo; null si ahí termina la línea. */
@@ -437,7 +611,7 @@ export class OverheadWires {
   }
 
   /** Lo que sale de un poste: el tramo hasta el que sigue, los cruces de esquina y lo que cuelga de él. */
-  private serve(m: CellBuilder, p: Post): void {
+  private *serve(m: CellBuilder, p: Post): Generator<void> {
     const about = this.line.about(p.x, p.z);
     if (random(this.root(p))(SALT.served) >= about.share) return;
     const [follow, before] = [this.next(p, 1), this.next(p, -1)];
@@ -446,40 +620,62 @@ export class OverheadWires {
       used = true;
       this.span(m, p, follow, about, p.power && follow.power);
     }
+    yield;
     for (const [sign, taken] of [[1, follow], [-1, before]] as const) {
       if (taken || random(p)(SALT.corner + sign) >= about.corner) continue;
       const q = this.turn(p, sign);
       if (!q || this.blocked(p, q)) continue;
       used = true;
       this.span(m, p, q, about, false, 0.6);
+      yield;
     }
     if (used || !p.lamp) this.dress(m, p, about, p.power);
   }
 
-  /** Arma una celda de a pocos postes por turno. */
-  private async build(i: number, j: number, entry: Cell, now = false): Promise<void> {
-    const { cfg, world } = this;
-    const turn = (job: () => void): Promise<void> | void => (now ? job() : world.uploads.run(job));
+  /** Arma una celda de a un poste por paso, y la muestra cuando ya subió. */
+  private *assemble(i: number, j: number, entry: Cell): Generator<void, THREE.Mesh[]> {
+    const { cfg } = this;
     const reach = Math.ceil((cfg.maxSpan + 16) / cfg.cell);
     for (let dj = -reach; dj <= reach; dj++) {
-      await turn(() => {
-        for (let di = -reach; di <= reach; di++) this.line.prepare(i + di, j + dj);
-      });
+      for (let di = -reach; di <= reach; di++) {
+        yield* this.line.prepare(i + di, j + dj);
+        yield;
+      }
     }
     const list = this.line.of(i, j);
-    if (!list.length || entry.gone) return;
+    if (!list.length || entry.gone) return [];
     const m = new CellBuilder([(i + 0.5) * cfg.cell, list[0].y, (j + 0.5) * cfg.cell], cfg);
-    for (let k = 0; k < list.length && !entry.gone; k += cfg.perTurn) {
-      await turn(() => {
-        for (const p of list.slice(k, k + cfg.perTurn)) this.serve(m, p);
-      });
+    for (const p of list) {
+      if (entry.gone) {
+        m.drop();
+        return [];
+      }
+      yield* this.serve(m, p);
+      yield;
     }
-    await turn(() => {
-      if (entry.gone) return;
-      entry.meshes = m.build(this.wires, this.metal);
-      if (entry.meshes.length) this.group.add(...entry.meshes);
-      this.stand();
-    });
+    return yield* m.build(this.wires, this.metal);
+  }
+
+  private async build(i: number, j: number, entry: Cell, now = false): Promise<void> {
+    const { uploads } = this.world;
+    const job = this.assemble(i, j, entry);
+    let meshes: THREE.Mesh[];
+    if (now) {
+      let step = job.next();
+      while (!step.done) step = job.next();
+      meshes = step.value;
+    } else {
+      meshes = await uploads.steps(job);
+      await Promise.all(meshes.map((mesh) => uploads.tree(mesh)));
+    }
+    if (entry.gone) {
+      for (const mesh of meshes) mesh.geometry.dispose();
+      return;
+    }
+    if (!meshes.length) return;
+    entry.meshes = meshes;
+    this.group.add(...meshes);
+    this.stand();
   }
 
   /** Los postes agregados de todas las celdas cargadas, en una sola malla. */

@@ -11,6 +11,7 @@ import { PART, RELIEF_REACH, SHELL_STRIDE } from './format';
 
 type Config = GameConfig['buildings']['relief'];
 type Level = 'volume' | 'near';
+const LEVELS: readonly Level[] = ['volume', 'near'];
 
 /** Lo que pisa el suelo sigue al terreno y a la vereda, que el worker no conoce. Devuelve si algo cambió. */
 function layFloors(g: Pick<ReliefGeometry, 'positions' | 'relief' | 'tint'>, lift: number, groundAt: (x: number, z: number) => number): boolean {
@@ -41,6 +42,7 @@ function geometryOf(g: ReliefGeometry): THREE.BufferGeometry {
 
 /** Una celda de un tramo: sus piezas se piden al worker al acercarse y se sueltan al alejarse. */
 interface Cell {
+  id: string;
   x: number;
   z: number;
   half: number;
@@ -55,6 +57,8 @@ interface Cell {
 class ReliefChunk {
   readonly shell: THREE.Mesh;
   readonly cells: Record<Level, Map<string, Cell>>;
+  /** Las mismas, para recorrerlas en cada cuadro sin dejar basura. */
+  readonly lists: Record<Level, Cell[]>;
   /** Primeros índices de lo que se dibuja ahora de los lisos que dan sombra de lejos. */
   tall = 0;
   private readonly index: Uint32Array;
@@ -80,10 +84,11 @@ class ReliefChunk {
       new Map(
         list.map((cell) => {
           const [i, j] = cell.split(',').map(Number);
-          return [cell, { x: (i + 0.5) * size, z: (j + 0.5) * size, half: size / 2, mesh: null, asked: false }];
+          return [cell, { id: cell, x: (i + 0.5) * size, z: (j + 0.5) * size, half: size / 2, mesh: null, asked: false }];
         }),
       );
     this.cells = { volume: cellsOf(data.far, cfg.far.cell), near: cellsOf(data.near, cfg.near.cell) };
+    this.lists = { volume: [...this.cells.volume.values()], near: [...this.cells.near.values()] };
     this.refresh();
   }
 
@@ -166,29 +171,36 @@ export class ReliefView {
   /** Cada cuadro: desde dónde se mira, y qué celdas entran o salen (las más cercanas primero). */
   update(eye: THREE.Vector3): void {
     reliefView.uEye.value.copy(eye);
-    let next: { key: number; chunk: ReliefChunk; cell: string; level: Level; d: number } | null = null;
+    let next: { key: number; chunk: ReliefChunk; level: Level } | null = null;
+    let found: Cell | null = null;
+    let nearest = Infinity;
     const ground = this.groundAt(eye.x, eye.z);
     for (const [key, chunk] of this.chunks) {
       let changed = false;
-      for (const level of ['volume', 'near'] as const) {
+      for (const level of LEVELS) {
         if (level === 'near' && !this.details) continue;
         const { radius, hysteresis } = level === 'near' ? this.cfg.near : this.cfg.far;
         const up = Math.max(0, eye.y - ground - this.cfg.house.maxHeight);
-        for (const [cell, state] of chunk.cells[level]) {
+        for (const state of chunk.lists[level]) {
           const dx = Math.max(0, Math.abs(eye.x - state.x) - state.half);
           const dz = Math.max(0, Math.abs(eye.z - state.z) - state.half);
-          const d = Math.hypot(dx, up, dz);
+          const d = Math.sqrt(dx * dx + up * up + dz * dz);
           if (d > radius + hysteresis) {
             if (state.mesh && level === 'volume') changed = true;
             this.drop(state.mesh);
             state.mesh = null;
             state.asked = false;
-          } else if (d <= radius && !state.asked && (!next || d < next.d)) next = { key, chunk, cell, level, d };
+          } else if (d <= radius && !state.asked && d < nearest) {
+            if (!next) next = { key, chunk, level };
+            else [next.key, next.chunk, next.level] = [key, chunk, level];
+            found = state;
+            nearest = d;
+          }
         }
       }
       if (changed) chunk.refresh();
     }
-    if (next && this.busy < this.cfg.near.inFlight) void this.load(next);
+    if (next && found && this.busy < this.cfg.near.inFlight) void this.load({ ...next, cell: found.id });
   }
 
   private async load({ key, chunk, cell, level }: { key: number; chunk: ReliefChunk; cell: string; level: Level }): Promise<void> {

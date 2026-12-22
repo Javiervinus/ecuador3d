@@ -388,7 +388,9 @@ export class ParkedCars {
     const { size, xmin, zmin } = this.grid;
     const x0 = xmin + chunk.i * size;
     const z0 = zmin + chunk.j * size;
-    return Math.hypot(Math.max(x0 - x, 0, x - (x0 + size)), Math.max(z0 - z, 0, z - (z0 + size)));
+    const dx = Math.max(x0 - x, 0, x - (x0 + size));
+    const dz = Math.max(z0 - z, 0, z - (z0 + size));
+    return Math.sqrt(dx * dx + dz * dz);
   }
 
   /** Matrices (cada auto sobre la pendiente, con cuatro muestras del relieve) y grilla de un chunk. */

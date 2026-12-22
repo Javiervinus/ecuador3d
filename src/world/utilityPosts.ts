@@ -58,6 +58,8 @@ export class UtilityPosts {
   /** Faroles de cada celda, por si cambian de lugar antes de llegar a ella. */
   private readonly index = new Map<string, number[]>();
   private readonly cells = new Map<string, Post[]>();
+  /** Celdas a medio llenar: quien las pida sigue donde quedaron. */
+  private readonly filling = new Map<string, Generator<void>>();
   private readonly classes: Set<string>;
   private readonly edges: number[] = [];
   private readonly seen = new Set<number>();
@@ -101,9 +103,11 @@ export class UtilityPosts {
     }
   }
 
-  /** Los faroles de la celda y los postes que le faltan. Hay que llamarla con sus calles y edificios ya puestos. */
-  prepare(i: number, j: number): void {
+  /** Los faroles de la celda y los postes que le faltan, de a una cuadra por paso. Hay que llamarla con sus calles y edificios ya puestos. */
+  *prepare(i: number, j: number): Generator<void> {
     const key = `${i},${j}`;
+    const started = this.filling.get(key);
+    if (started) for (let step = started.next(); !step.done; step = started.next()) yield;
     if (this.cells.has(key)) return;
     const { lamps } = this;
     const list: Post[] = [];
@@ -112,10 +116,14 @@ export class UtilityPosts {
     }
     this.cells.set(key, list);
     const net = this.world.streets();
-    if (net) this.fill(net, i, j);
+    if (!net) return;
+    const job = this.fill(net, i, j);
+    this.filling.set(key, job);
+    for (let step = job.next(); !step.done; step = job.next()) yield;
+    this.filling.delete(key);
   }
 
-  private fill(net: TrafficNetwork, i: number, j: number): void {
+  private *fill(net: TrafficNetwork, i: number, j: number): Generator<void> {
     const { cell, plant } = this.cfg;
     net.near((i + 0.5) * cell, (j + 0.5) * cell, cell * 0.71, this.edges, this.seen);
     for (const e of [...this.edges].sort((a, b) => a - b)) {
@@ -132,6 +140,7 @@ export class UtilityPosts {
         const s = plant.corner + ((net.length[e] - 2 * plant.corner) * k) / n;
         for (const side of both ? [main, -main] : [main]) this.put(net, e, s, side * street.fold, side === main, i, j);
       }
+      yield;
     }
   }
 

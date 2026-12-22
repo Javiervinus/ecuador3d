@@ -893,6 +893,12 @@ async function main(): Promise<void> {
     await compile(avatar.root);
     if (carModel && !driving.active) unseen.push(carModel);
     await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
+    // En el centro casi no hay cables, paraderos ni puestos: sin esto se compilaban al entrar manejando a un barrio.
+    const warm = async (group: THREE.Object3D): Promise<void> => {
+      await compile(group);
+      await warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize);
+    };
+    for (const it of [wires, clutter, character]) await it?.warm(warm);
   };
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   let places: PlaceGuide | null = null;

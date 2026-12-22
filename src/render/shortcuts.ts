@@ -6,6 +6,7 @@ import type { Node } from './tsl';
  * Atajos sobre three.js 0.186.1: el mismo trabajo con menos procesador. Reemplazan métodos privados
  * del renderer (no se toca node_modules), así que hay que revisarlos al cambiar de versión:
  * - `NodeManager.updateForRender` y `_createNodeBuilderState`, `Backend.updateBinding` y `createRenderPipeline`, con los dos backends;
+ * - `WebGPUBackend.createAttribute`;
  * - `Renderer._renderObjects`, `_renderObjectDirect` y `_projectObject`, con los dos (render/quickDraw.ts);
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */
@@ -19,6 +20,7 @@ export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDra
     bindQuickly(backend);
     drawQuickly(backend);
   }
+  if (backend.isWebGPUBackend) padQuickly(backend);
   skipSameBuffers(backend);
   drawKnownQuickly(renderer, cfg, mayBuild(nodes, cfg.programMsPerFrame));
 }
@@ -141,6 +143,33 @@ function mayBuild(nodes: Node, budgetMs: number): (renderObject: Node) => boolea
       used = 0;
     }
     return used < budgetMs || renderObject._nodeBuilderState !== null || nodes.nodeBuilderCache.has(renderObject.initialCacheKey);
+  };
+}
+
+/**
+ * WebGPU no acepta colores ni normales de tres bytes: three.js los pasa a cuatro creando una vista por
+ * vértice, y un monumento que recién aparece traba la imagen. Aquí se copian de corrido.
+ */
+function padQuickly(backend: Node): void {
+  const { createAttribute } = backend;
+  backend.createAttribute = function (attribute: THREE.BufferAttribute, ...rest: unknown[]) {
+    const { array, itemSize, normalized } = attribute;
+    const interleaved = (attribute as Node).isInterleavedBufferAttribute;
+    if (interleaved || itemSize !== 3 || !normalized || array.BYTES_PER_ELEMENT > 2 || this.get(attribute).buffer) return createAttribute.call(this, attribute, ...rest);
+    const padded = new (array.constructor as Uint8ArrayConstructor)((array.length / 3) * 4);
+    for (let o = 0, k = 0; o < array.length; o += 3, k += 4) {
+      padded[k] = array[o];
+      padded[k + 1] = array[o + 1];
+      padded[k + 2] = array[o + 2];
+    }
+    Object.assign(attribute, { array: padded, itemSize: 4 });
+    try {
+      createAttribute.call(this, attribute, ...rest);
+    } finally {
+      Object.assign(attribute, { array, itemSize });
+    }
+    // Como lo anota three.js, por si después se actualiza.
+    Object.assign(this.get(attribute), { _itemSize: 3, _paddedItemSize: 4 });
   };
 }
 

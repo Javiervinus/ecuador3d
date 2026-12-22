@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Pace } from '../core/pace';
+import { measure } from '../render/bounds';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from '../render/facade';
 import { StaticBatch } from '../render/instancing';
@@ -623,7 +624,7 @@ export class Buildings {
     geometry.setAttribute('aFacade', new THREE.BufferAttribute(r.facade, 4));
     geometry.setAttribute('aTint', new THREE.BufferAttribute(r.tint, 4, true));
     geometry.setIndex(new THREE.BufferAttribute(r.index, 1));
-    geometry.computeBoundingSphere();
+    measure(geometry);
     const shops = shopTableTexture(r.shops);
     const material = createBuildingMaterial(
       this.cfg,
