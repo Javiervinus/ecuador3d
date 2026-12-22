@@ -47,12 +47,36 @@ export class SharedObserver extends THREE.NodeMaterialObserver {
     // El tramo que se dibuja no va en ningún recurso: el mapa de sombras lo recorta y lo devuelve.
     const { geometry } = renderObject;
     Object.assign((this as Node).getGeometryData(geometry).drawRange, geometry.drawRange);
-    // @ts-expect-error Falta en @types/three.
-    const type = super.needsRefresh(renderObject, frame) as Node;
+    const type = this.refreshOf(renderObject, frame);
     const stamp = this.stampOf(renderObject.material as THREE.Material, frame.renderId as number);
     if (this.seen.get(renderObject) === stamp) return type;
     this.seen.set(renderObject, stamp);
     return THREE.RenderObjectRefreshType.FULL;
+  }
+
+  /**
+   * Lo que decide three.js, pero si solo cambiaron los datos por vértice o por instancia (los que
+   * caminan, los autos) se suben esos y ya: repasar además todos los valores costaba lo mismo que dibujar.
+   */
+  private refreshOf(renderObject: Node, frame: Node): Node {
+    const self = this as Node;
+    const seen = self.renderObjects.get(renderObject);
+    const first = self.renderId !== frame.renderId;
+    const before = seen?.geometryVersion;
+    const { object } = renderObject;
+    if (seen && object.sharesShader) {
+      // Las matrices y los colores de `InstancedMesh` ya son datos de la geometría.
+      seen.instanceMatrixVersion = object.instanceMatrix.version;
+      seen.instanceColorVersion = object.instanceColor?.version ?? null;
+    }
+    // @ts-expect-error Falta en @types/three.
+    const type = super.needsRefresh(renderObject, frame) as Node;
+    if (type !== THREE.RenderObjectRefreshType.FULL || !seen || seen.geometryVersion === before) return type;
+    frame.renderer._geometries.updateForRender(renderObject);
+    // Lo que three.js revisa después de la geometría.
+    // @ts-expect-error Falta en @types/three.
+    const rest = super.needsRefresh(renderObject, frame) as Node;
+    return first && rest === THREE.RenderObjectRefreshType.NONE ? THREE.RenderObjectRefreshType.SHARED : rest;
   }
 
   /** El estado de lo que lee el material; se arma una vez por pasada. */

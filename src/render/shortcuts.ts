@@ -1,0 +1,225 @@
+import * as THREE from 'three/webgpu';
+import type { Node } from './tsl';
+
+/**
+ * Atajos sobre three.js 0.186.1: el mismo trabajo con menos procesador. Reemplazan métodos privados
+ * del renderer (no se toca node_modules), así que hay que revisarlos al cambiar de versión:
+ * - `NodeManager.updateForRender` y `Backend.updateBinding`, con los dos backends;
+ * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
+ */
+export function installShortcuts(renderer: THREE.WebGPURenderer): void {
+  const { _nodes: nodes, backend } = renderer as unknown as Node;
+  updateSharedNodesOnce(nodes);
+  if (backend.isWebGLBackend) {
+    sendUniformsAtOnce(backend);
+    bindQuickly(backend);
+    drawQuickly(backend);
+  }
+  skipSameBuffers(backend);
+}
+
+/**
+ * three.js repasa por cada objeto todos los nodos de su shader, también los comunes a la pasada (que
+ * ya están al día desde el primero). Aquí esos se repasan una vez por shader y pasada.
+ */
+function updateSharedNodesOnce(nodes: Node): void {
+  interface Done {
+    renderId: number;
+    perObject: Node[];
+  }
+  const states = new WeakMap<object, Done>();
+  nodes.updateForRender = (renderObject: Node) => {
+    const frame = nodes.getNodeFrameForRender(renderObject);
+    const state = renderObject.getNodeBuilderState();
+    let done = states.get(state);
+    if (done?.renderId === frame.renderId) {
+      for (const node of done!.perObject) frame.updateNode(node);
+      return;
+    }
+    if (!done) states.set(state, (done = { renderId: -1, perObject: [] }));
+    done.perObject = [];
+    for (const node of state.updateNodes) {
+      if (node.getUpdateType(frame) === THREE.NodeUpdateType.OBJECT) done.perObject.push(node);
+      frame.updateNode(node);
+    }
+    done.renderId = frame.renderId;
+  };
+}
+
+/** Las listas de constantes de los dibujos (`bake`) se subían en cada pasada aunque no cambien. */
+function skipSameBuffers(backend: Node): void {
+  const sent = new WeakMap<object, Float32Array>();
+  const { createUniformBuffer, updateBinding } = backend;
+  backend.createUniformBuffer = function (binding: Node, ...rest: unknown[]) {
+    sent.delete(binding);
+    return createUniformBuffer.call(this, binding, ...rest);
+  };
+  backend.updateBinding = function (binding: Node) {
+    if (binding.isUniformsGroup || binding.updateRanges.length) return updateBinding.call(this, binding);
+    const values = binding.buffer as Float32Array;
+    const last = sent.get(binding);
+    if (last?.length === values.length) {
+      let k = 0;
+      while (k < values.length && last[k] === values[k]) k++;
+      if (k === values.length) return;
+      last.set(values);
+    } else sent.set(binding, values.slice());
+    updateBinding.call(this, binding);
+  };
+}
+
+/** Los valores que cambiaron de un grupo van en una sola subida (three.js hace una por tramo suelto). */
+function sendUniformsAtOnce(backend: Node): void {
+  const gl = backend.gl as WebGL2RenderingContext;
+  const { updateBinding } = backend;
+  backend.updateBinding = function (binding: Node) {
+    const ranges = binding.updateRanges as { start: number; count: number }[];
+    if (!binding.isUniformsGroup || ranges.length < 2) return updateBinding.call(this, binding);
+    let start = Infinity;
+    let end = 0;
+    for (const r of ranges) {
+      start = Math.min(start, r.start);
+      end = Math.max(end, r.start + r.count);
+    }
+    const values = binding.buffer as Float32Array;
+    gl.bindBuffer(gl.UNIFORM_BUFFER, backend.get(binding).bufferGPU);
+    gl.bufferSubData(gl.UNIFORM_BUFFER, start * values.BYTES_PER_ELEMENT, values, start, end - start);
+  };
+}
+
+/** Enlaza búferes y texturas desde una lista armada una vez por objeto, sin buscar cada uno en mapas. */
+function bindQuickly(backend: Node): void {
+  const gl = backend.gl as WebGL2RenderingContext;
+  const { state } = backend;
+  interface Links {
+    buffers: { bufferGPU: WebGLBuffer }[];
+    textures: { glTextureType: number; textureGPU: WebGLTexture }[];
+  }
+  const known = new WeakMap<object, Links>();
+  const bindBufferBase = state.bindBufferBase;
+  state.bindBufferBase = function (target: number, index: number, buffer: WebGLBuffer) {
+    if (target !== gl.UNIFORM_BUFFER) return bindBufferBase.call(this, target, index, buffer);
+    if (this.currentBoundBufferBases[index] === buffer) return false;
+    gl.bindBufferBase(target, index, buffer);
+    this.currentBoundBufferBases[index] = buffer;
+    return true;
+  };
+  backend._bindUniforms = (groups: Node[]) => {
+    let links = known.get(groups);
+    if (!links) {
+      links = { buffers: [], textures: [] };
+      for (const group of groups) {
+        for (const binding of group.bindings) {
+          if (binding.isUniformsGroup || binding.isUniformBuffer) links.buffers.push(backend.get(binding));
+          else if (binding.isSampledTexture) links.textures.push(backend.get(binding));
+        }
+      }
+      known.set(groups, links);
+    }
+    const { buffers, textures } = links;
+    for (let i = 0; i < buffers.length; i++) state.bindBufferBase(gl.UNIFORM_BUFFER, i, buffers[i].bufferGPU);
+    for (let i = 0; i < textures.length; i++) state.bindTexture(textures[i].glTextureType, textures[i].textureGPU, gl.TEXTURE0 + i);
+  };
+}
+
+/**
+ * Dibuja una malla con un VAO que ya trae su índice: three.js lo enlaza aparte en cada dibujo, y busca
+ * el VAO por una clave de texto. También suelta los VAO de la geometría que se va: three.js los guarda
+ * para siempre, y con ellos la memoria de sus búferes.
+ */
+function drawQuickly(backend: Node): void {
+  const gl = backend.gl as WebGL2RenderingContext;
+  const { state, attributeUtils, bufferRenderer: target } = backend;
+  interface Vertices {
+    vao: WebGLVertexArrayObject;
+    index: WebGLBuffer | null;
+    key: string;
+    /** Los atributos que siguen vivos. */
+    left: Set<object>;
+  }
+  const byObject = new WeakMap<object, Vertices>();
+  const byKey = new Map<string, Vertices>();
+  const users = new WeakMap<object, Set<Vertices>>();
+
+  const create = (attributes: Node[], indexAttribute: Node | null, index: WebGLBuffer | null): Vertices => {
+    const ids = attributes.map((a) => backend.get(a).id);
+    const key = `${ids.join()}|${indexAttribute ? backend.get(indexAttribute).id : ''}`;
+    let found = byKey.get(key);
+    if (!found) {
+      // Deja el VAO enlazado.
+      const vao = backend._createVao(attributes);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
+      state.currentVAO = vao;
+      state.currentIndex = index;
+      const left = new Set<object>(indexAttribute ? [...attributes, indexAttribute] : attributes);
+      byKey.set(key, (found = { vao, index, key, left }));
+      for (const a of left) {
+        const list = users.get(a);
+        if (list) list.add(found);
+        else users.set(a, new Set([found]));
+      }
+    }
+    return found;
+  };
+
+  // Enlazar un índice con un VAO puesto se lo cambiaría a ese VAO.
+  const createBuffer = attributeUtils._createBuffer;
+  attributeUtils._createBuffer = function (context: unknown, type: number, ...rest: unknown[]) {
+    if (type === gl.ELEMENT_ARRAY_BUFFER) state.resetVertexState();
+    return createBuffer.call(this, context, type, ...rest);
+  };
+  const updateAttribute = attributeUtils.updateAttribute;
+  attributeUtils.updateAttribute = function (attribute: Node) {
+    if (backend.get(attribute.isInterleavedBufferAttribute ? attribute.data : attribute).bufferType === gl.ELEMENT_ARRAY_BUFFER) state.resetVertexState();
+    updateAttribute.call(this, attribute);
+  };
+  const destroyAttribute = attributeUtils.destroyAttribute;
+  attributeUtils.destroyAttribute = function (attribute: Node) {
+    for (const vertices of users.get(attribute) ?? []) {
+      vertices.left.delete(attribute);
+      // Las repeticiones de una pieza comparten búferes: el VAO sirve mientras le quede alguno suyo.
+      if (vertices.left.size) continue;
+      if (state.currentVAO === vertices.vao) state.resetVertexState();
+      gl.deleteVertexArray(vertices.vao);
+      byKey.delete(vertices.key);
+    }
+    users.delete(attribute);
+    destroyAttribute.call(this, attribute);
+  };
+
+  const draw = backend.draw;
+  backend.draw = function (renderObject: Node, info: unknown) {
+    const { object, material, context, camera } = renderObject;
+    const special =
+      !object.isMesh || material.wireframe || context.mrt !== null || camera.isArrayCamera || backend.get(context).lastOcclusionObject !== undefined;
+    if (special) return draw.call(this, renderObject, info);
+    const params = renderObject.getDrawParameters();
+    if (params === null) return;
+
+    backend._bindUniforms(renderObject.getBindings());
+    state.setMaterial(material, object.matrixWorld.determinantAffine() < 0, renderObject.hardwareClippingPlanes);
+    state.useProgram(backend.get(renderObject.pipeline).programGPU);
+
+    const attributes = renderObject.getAttributes();
+    const indexAttribute = renderObject.getIndex();
+    const indexData = indexAttribute === null ? null : backend.get(indexAttribute);
+    const index = indexData === null ? null : indexData.bufferGPU;
+    let vertices = byObject.get(attributes);
+    if (!vertices || vertices.index !== index) byObject.set(attributes, (vertices = create(attributes, indexAttribute, index)));
+    if (state.currentVAO !== vertices.vao) {
+      gl.bindVertexArray(vertices.vao);
+      state.currentVAO = vertices.vao;
+      state.currentIndex = index;
+    }
+
+    target.mode = gl.TRIANGLES;
+    target.object = object;
+    let first = params.firstVertex;
+    if (indexData !== null) {
+      first *= indexAttribute.array.BYTES_PER_ELEMENT;
+      target.index = indexAttribute.count;
+      target.type = indexData.type;
+    } else target.index = 0;
+    backend._draw(object, target, first, params.vertexCount, params.instanceCount, state.currentProgram);
+  };
+}

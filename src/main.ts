@@ -18,12 +18,14 @@ import { createGlider } from './player/glider';
 import { Environment } from './render/environment';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
+import { markStill } from './render/observer';
 import { createRenderer } from './render/renderer';
 import { AdaptiveQuality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
+import { batchStill } from './render/stillBatch';
 import { compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -182,6 +184,7 @@ async function main(): Promise<void> {
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
+  for (const monument of monuments.group.children) batchStill(monument);
   const buildings = new Buildings(
     manifestUrl,
     manifest,
@@ -241,6 +244,8 @@ async function main(): Promise<void> {
   if (bridges) {
     scene.add(bridges.group);
     if (lamps) bridges.bakeNight(lamps.data, game.render.lighting.streetLights);
+    markStill(bridges.group);
+    batchStill(bridges.group);
   }
   // Palmeras de los malecones (junto a la baranda de los muelles) y de los retiros de las calles modeladas.
   const palmList = [...(bridges?.palms ?? []), ...monuments.streetPalms];
