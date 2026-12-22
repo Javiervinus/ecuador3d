@@ -1109,7 +1109,7 @@ async function main(): Promise<void> {
       imagery.update(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     }
     if (!traveling) terrain.updateCurbs(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
-    buildings.pump();
+    buildings.pump(dt);
 
     lastPlace.tick(dt, here);
     hudTimer -= dt;

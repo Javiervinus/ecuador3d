@@ -5,6 +5,7 @@ import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from 
 import { StaticBatch } from '../render/instancing';
 import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
 import { reliefTableTexture } from '../render/shading/relief';
+import type { SurfaceMaterial } from '../render/surfaceMaterial';
 import type { Uploads } from '../render/uploads';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
@@ -153,6 +154,8 @@ export class BuildingIndex {
   }
 }
 
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
 interface LoadedChunk {
   mesh: THREE.Mesh;
   material: THREE.MeshStandardMaterial;
@@ -164,6 +167,10 @@ interface LoadedChunk {
   /** El archivo del tramo y el worker que lo armó (recuerda sus edificios con volumen). */
   url: string;
   worker: Worker;
+  /** Altura de su suelo, cuánto subieron sus casas (0…1) y hacia dónde van: 0 = se está yendo. */
+  ground: number;
+  grown: number;
+  goal: number;
 }
 
 /** Lo que armó un worker, y cuál fue. */
@@ -507,7 +514,11 @@ export class Buildings {
         budget -= count;
       }
     }
-    for (const k of [...this.loaded.keys()]) if (!this.wanted.has(k)) this.unload(k);
+    for (const [k, chunk] of this.loaded) {
+      if (this.wanted.has(k)) chunk.goal = 1;
+      else if (this.isFar(k)) chunk.goal = 0;
+      else this.unload(k);
+    }
     for (const k of this.wanted) {
       if (this.loaded.has(k) || this.requests.has(k)) continue;
       if (this.requests.size >= s.workers * 2) break;
@@ -518,11 +529,29 @@ export class Buildings {
   }
 
   /** Convierte en meshes los chunks que ya armaron los workers (tope por frame). */
-  pump(): void {
+  pump(dt: number): void {
+    for (const [k, chunk] of this.loaded) if (chunk.grown !== chunk.goal) this.grow(k, chunk, dt);
     for (let n = 0; n < this.stream.maxMeshesPerFrame && this.ready.length; n++) {
       const { key, result } = this.ready.shift()!;
-      if (this.wanted.has(key) && !this.loaded.has(key)) this.install(key, result);
+      if (this.wanted.has(key) && !this.loaded.has(key)) this.install(key, result, this.isFar(key) ? 0 : 1);
     }
+  }
+
+  private isFar(k: number): boolean {
+    return this.distance(k, this.focus.x, this.focus.z) > this.cfg.rise.fromDistance;
+  }
+
+  /** Las casas de un tramo lejano suben del suelo al llegar y se hunden antes de irse. */
+  private grow(k: number, chunk: LoadedChunk, dt: number): void {
+    const step = dt / this.cfg.rise.seconds;
+    chunk.grown = chunk.goal > chunk.grown ? Math.min(1, chunk.grown + step) : Math.max(0, chunk.grown - step);
+    if (chunk.grown === 0 && chunk.goal === 0) return this.unload(k);
+    const rise = this.riseOf(chunk.ground, chunk.grown);
+    for (const material of this.relief.materialsOf(k)) (material as unknown as SurfaceMaterial).setData('rise', rise);
+  }
+
+  private riseOf(ground: number, grown: number): THREE.Vector3 {
+    return new THREE.Vector3(ground, smooth(grown), this.cfg.rise.below);
   }
 
   /** Carga ya (sin esperar turno) los chunks alrededor de un punto: para teletransportes. */
@@ -535,13 +564,13 @@ export class Buildings {
         const result = await this.request(k);
         // De a uno por turno: cinco tramos juntos traban la imagen.
         if (result) await this.uploads.run(() => {
-          if (!this.loaded.has(k)) this.install(k, result);
+          if (!this.loaded.has(k)) this.install(k, result, 1);
         });
       }),
     );
   }
 
-  private install(k: number, r: Built): void {
+  private install(k: number, r: Built, grown: number): void {
     const { size, nx, xmin, zmin } = this.manifest.chunks;
     const i = k % nx;
     const j = Math.floor(k / nx);
@@ -607,11 +636,14 @@ export class Buildings {
       records.push({ y0: ground - 1, y1: ground + top, minX, maxX, minZ, maxZ, rings: [Float32Array.from(ring)], chunk: k, roof: null });
     }
     this.index.addChunk(k, records);
-    this.loaded.set(k, { mesh, material, shops, count, shopStats: r.shopStats, url: r.url, worker: r.worker });
+    // El décimo más bajo, no el mínimo: una casa suelta en una hondonada no baja a las demás.
+    const feet = records.map((b) => b.y0).sort((a, b) => a - b);
+    const ground = feet[Math.floor(feet.length / 10)] ?? 0;
+    this.loaded.set(k, { mesh, material, shops, count, shopStats: r.shopStats, url: r.url, worker: r.worker, ground, grown, goal: 1 });
     if (r.relief) {
       const table = reliefTableTexture(r.relief.table);
       const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
-      const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table);
+      const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table, this.riseOf(ground, grown));
       this.relief.add(k, r.relief, materials, table, (cell, level) => this.detail(r.url, r.worker, cell, level));
     }
     this.refreshSkyline(k);

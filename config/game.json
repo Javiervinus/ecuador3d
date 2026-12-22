@@ -182,7 +182,8 @@
     "fog": {
       "color": "#c8d2d6",
       "near": 120,
-      "far": 4600,
+      "far": 6500,
+      "curve": 2,
       "baseHeight": 0,
       "scaleHeight": 600,
       "sunGlow": 0.1,
@@ -1444,6 +1445,7 @@
     "windowSpacing": 2.7,
     "highRiseThreshold": 16,
     "glassMinHeight": 34,
+    "rise": { "below": 9, "seconds": 0.6, "fromDistance": 600 },
     "glassProbability": 0.4,
     "roofImageryMix": 0.92,
     "roofShade": 0.8,
