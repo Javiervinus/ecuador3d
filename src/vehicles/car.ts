@@ -231,7 +231,7 @@ export class Car {
   }
 
   private wallAt(x: number, z: number, y: number): boolean {
-    const b = this.world.buildingAt(x, z);
+    const b = this.world.buildingAt(x, z, y);
     const top = Math.max(b ? roofTop(b, x, z) : -Infinity, this.world.wallTop(x, z, y));
     return top > y + this.P.stepHeight;
   }

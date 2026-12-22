@@ -6,6 +6,7 @@ import { lighting } from './lightingUniforms';
 import { nightIrradiance, nightLight } from './nightLight';
 import { facadeShading } from './shading/facades';
 import { groundShading } from './shading/ground';
+import { reliefPosition, reliefShading } from './shading/relief';
 import { roadShading } from './shading/roads';
 import { gyeSkyAt, skyAmbient } from './shading/skyMap';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
@@ -389,6 +390,99 @@ export function createBuildingMaterial(
   return new BuildingMaterial(cfg, roof, rect, sky, shops) as unknown as THREE.MeshStandardMaterial;
 }
 
+/** Dibujo de las fachadas con volumen: uno para todos los tramos. */
+const reliefSurface = once((cfg: GameConfig['buildings']) => {
+  const shared = buildingValues(cfg);
+  const { goods, ...look } = cfg.relief.shops;
+  const shops = cfg.facade.shops;
+  const values = facadeValues({ ...cfg.facade, shops: { ...shops, goods: { ...shops.goods, shelf: goods[0], width: goods[1], fill: goods[2], run: look.run, muted: look.muted, shape: 1 } } }).values;
+  return reliefShading({ ...shared, values: { ...shared.values, ...values } }, cfg.relief);
+});
+
+/**
+ * Edificios con volumen: la misma tabla con la que el worker armó sus piezas dice qué se pinta en cada
+ * muro (ver world/relief/format.ts). `near` = las piezas que solo se ven de cerca, con sus barandas.
+ */
+class ReliefMaterial extends SurfaceMaterial {
+  static get type(): string {
+    return 'ReliefMaterial';
+  }
+
+  constructor(
+    private readonly cfg: GameConfig['buildings'],
+    near: boolean,
+    data: Record<string, unknown>,
+  ) {
+    super(
+      { roughness: cfg.roughness, metalness: 0, flatShading: true, alphaToCoverage: near, side: near ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide },
+      data,
+    );
+    this.positionNode = reliefPosition;
+  }
+
+  protected surface(): Surface {
+    const { cameraViewMatrix, float, materialRoughness, max, mix, normalWorld, step, vec2, vec3, vec4 } = tsl;
+    const values = buildingValues(this.cfg).values;
+    const s = reliefSurface(this.cfg)();
+    const normal = normalWorld.toVar();
+    const { depth } = this.cfg.relief;
+    const { r, g, b } = new THREE.Color(this.cfg.relief.bounce.color).multiplyScalar(this.cfg.relief.bounce.gain);
+    const bounce = vec3(r, g, b);
+    return {
+      color: s.color,
+      alpha: this.alphaToCoverage ? s.alpha : undefined,
+      roughness: mix(materialRoughness, values.uGlassRough.value as number, s.glass),
+      emissive: s.lit
+        .mul(lighting.uWindowGlow)
+        .add(s.inside.mul(lighting.uSelfLight).mul((values.uFacRoom.value as THREE.Vector4).z))
+        .add(s.glow),
+      above: s.above,
+      ambient: (light) => {
+        skyAmbient(s.sky)(light);
+        // Bajo techo la luz que llega es la que rebota de la calle, no el azul del cielo.
+        light.indirectDiffuse.mulAssign(mix(vec3(1), bounce, s.sky.oneMinus()));
+      },
+      // Sombra del espesor del muro sobre el vidrio: se ve igual de cerca y de lejos, sin gastar mapa de sombras.
+      sunlit: (direction) => {
+        const world = vec4(direction, 0).mul(cameraViewMatrix).xyz;
+        const along = vec3(normal.z, 0, normal.x.negate());
+        const reach = vec2(world.dot(along), world.y).mul(float(depth).div(max(world.dot(normal), 0.05))).toVar();
+        const soft = 0.012;
+        const inside = tsl
+          .smoothstep(s.recess.x.sub(soft), s.recess.x.add(soft), reach.x)
+          .mul(tsl.smoothstep(s.recess.z.sub(soft), s.recess.z.add(soft), reach.x).oneMinus())
+          .mul(tsl.smoothstep(s.recess.w.sub(soft), s.recess.w.add(soft), reach.y).oneMinus());
+        return inside.mul(step(0, world.dot(normal)));
+      },
+    };
+  }
+}
+
+export interface ReliefMaterials {
+  volume: THREE.Material;
+  near: THREE.Material;
+}
+
+export function createReliefMaterials(
+  cfg: GameConfig['buildings'],
+  roof: PhotoImage,
+  rect: ChunkRect,
+  sky: THREE.Texture,
+  shops: THREE.Texture,
+  table: THREE.Texture,
+): ReliefMaterials {
+  const data = () => ({
+    roofMap: roof.texture,
+    roofMatrix: roof.matrix,
+    roofRect: new THREE.Vector4(rect.x0, rect.z0, rect.size, cfg.roofImageryMix),
+    shopTable: shops,
+    reliefTable: table,
+    skyMap: sky,
+    skyRect: skyRect(rect),
+  });
+  return { volume: new ReliefMaterial(cfg, false, data()), near: new ReliefMaterial(cfg, true, data()) };
+}
+
 /** Cambia la oclusión ambiental de un chunk de terreno o de edificios (ver world/skyOcclusion.ts). */
 export function setSkyMap(material: THREE.Material, texture: THREE.Texture): void {
   if (material instanceof SurfaceMaterial) material.setData('skyMap', texture);
@@ -403,7 +497,7 @@ export function setPhoto(material: THREE.Material, image: PhotoImage): void {
 
 /** Cambia la foto de los techos de un chunk de edificios. */
 export function setRoofImage(material: THREE.Material, roof: PhotoImage): void {
-  if (!(material instanceof BuildingMaterial)) return;
+  if (!(material instanceof BuildingMaterial || material instanceof ReliefMaterial)) return;
   material.setData('roofMap', roof.texture);
   material.setData('roofMatrix', roof.matrix);
 }

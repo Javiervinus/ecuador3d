@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GeoFrame } from '../core/geo';
 import type { GameConfig } from '../core/types';
 import { createPhotoFacadeMaterial } from '../render/photoFacade';
+import { reliefView } from '../render/shading/relief';
 import type { BuildingIndex } from './buildings';
 import type { BuildingStyle } from './buildingWorker';
 
@@ -104,6 +105,8 @@ export class PhotoFacades {
     private readonly index: BuildingIndex,
     private readonly cfg: Config,
     private readonly maxAnisotropy: number,
+    /** De cuánto más abajo que la vereda arranca el pie de un edificio (m). */
+    private readonly sink: number,
     /** Compila el material y sube la textura antes de mostrarla (sin tirones). */
     private readonly prepare: (mesh: THREE.Mesh, map: THREE.Texture) => Promise<unknown>,
   ) {
@@ -116,6 +119,18 @@ export class PhotoFacades {
     if (!cfg.enabled) return [];
     return Object.values(FILES).flatMap((zone) =>
       zone.buildings.map((b) => ({ ...geo.toLocal(b.at[0], b.at[1]), height: b.height, color: b.color })),
+    );
+  }
+
+  /** Los muros que cubre una foto, para que el edificio no ponga ahí sus propias ventanas. */
+  static walls(cfg: Config, geo: GeoFrame): { ax: number; az: number; bx: number; bz: number }[] {
+    if (!cfg.enabled) return [];
+    return Object.values(FILES).flatMap((zone) =>
+      zone.facades.map((f) => {
+        const a = geo.toLocal(f.from[0], f.from[1]);
+        const b = geo.toLocal(f.to[0], f.to[1]);
+        return { ax: a.x, az: a.z, bx: b.x, bz: b.z };
+      }),
     );
   }
 
@@ -146,12 +161,13 @@ export class PhotoFacades {
       const material = createPhotoFacadeMaterial(this.cfg, map);
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
       mesh.name = `photo-facades-${zone.data.name}`;
-      // La sombra ya la proyecta el edificio.
+      mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.refresh(zone, mesh);
       await this.prepare(mesh, map);
       zone.mesh = mesh;
       this.group.add(mesh);
+      reliefView.uPhotos.value = 1;
     } catch (err) {
       zone.failed = true;
       console.warn('[facades]', file, err);
@@ -161,6 +177,7 @@ export class PhotoFacades {
   private unload(zone: Zone): void {
     if (!zone.mesh) return;
     zone.mesh.removeFromParent();
+    reliefView.uPhotos.value = 0;
     zone.mesh.geometry.dispose();
     zone.map?.dispose();
     zone.mesh.material.dispose();
@@ -173,7 +190,7 @@ export class PhotoFacades {
   private refresh(zone: Zone, mesh: THREE.Mesh): void {
     const shown = zone.facades.flatMap((f) => {
       const record = this.index.at(f.inside.x, f.inside.z);
-      return record ? [{ f, y: record.y0 }] : [];
+      return record ? [{ f, y: record.y0 + this.sink }] : [];
     });
     const key = shown.map(({ f, y }) => `${f.id}:${y}`).join();
     if (key === zone.key && zone.mesh) return;

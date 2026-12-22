@@ -75,7 +75,7 @@ export const facadeShading = once((building: BuildingValues) => {
   const GYE_FAC_GOODS = int(counts.goods);
   const uShopFallback = uint(building.shopFallback);
   const { uShopHour, uSkyFacade, uWindowCool, uWindowCoolShare, uWindowGlow, uWindowLit, uWindowWarm } = lighting;
-  const { uAO, uFacAC, uFacACColor, uFacACFan, uFacBarColor, uFacBars, uFacCounter, uFacCounterColor, uFacCurtain, uFacCurtains, uFacDeskColor, uFacDetail, uFacDoor, uFacFrames, uFacGlass, uFacGlassFrame, uFacGlassRoom, uFacGoods, uFacGoodsMean, uFacGoodsRun, uFacGrime, uFacGrimeScale, uFacLod, uFacPortal, uFacPortal2, uFacPortal3, uFacPortalCeiling, uFacPortalFloor, uFacPortalLamp, uFacPortalLight, uFacRoom, uGlassRough, uFacRoomCeiling, uFacRoomFloors, uFacRoomWalls, uFacShop, uFacShop2, uFacShop3, uFacShopGoods, uFacShopWidth, uFacShutter, uFacSpandrel, uFacText, uFacTextLook, uFacWin, uFacWin2, uFacWin3, uFloorH, uGlassColor, uRoofShade, uRoofTrim, uShedA, uShedB, uShedC, uShedSlat, uShopHours, uShopKind, uShopLight, uShopLook, uShopSigns, uShopSignsMean, uStand, uStandSeat, uWinW, uWindowColor } = bake(building.values);
+  const { uAO, uFacAC, uFacACColor, uFacACFan, uFacBarColor, uFacBars, uFacCounter, uFacCounterColor, uFacCurtain, uFacCurtains, uFacDeskColor, uFacDetail, uFacDoor, uFacFrames, uFacGlass, uFacGlassFrame, uFacGlassRoom, uFacGoods, uFacGoodsMean, uFacGoodsRun, uFacGoodsShape, uFacGrime, uFacGrimeScale, uFacLod, uFacPortal, uFacPortal2, uFacPortal3, uFacPortalCeiling, uFacPortalFloor, uFacPortalLamp, uFacPortalLight, uFacRoom, uGlassRough, uFacRoomCeiling, uFacRoomFloors, uFacRoomWalls, uFacShop, uFacShop2, uFacShop3, uFacShopGoods, uFacShopWidth, uFacShutter, uFacSpandrel, uFacText, uFacTextLook, uFacWin, uFacWin2, uFacWin3, uFloorH, uGlassColor, uRoofShade, uRoofTrim, uShedA, uShedB, uShedC, uShedSlat, uShopHours, uShopKind, uShopLight, uShopLook, uShopSigns, uShopSignsMean, uStand, uStandSeat, uWinW, uWindowColor } = bake(building.values);
 
   const gyeHash = Fn(([p]: Node[]) => {
     return fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
@@ -185,7 +185,12 @@ export const facadeShading = once((building: BuildingValues) => {
         const blur = smoothstep(0.35, 0.8, alongAA.div(uFacShopGoods.y)).toVar();
         goods.assign(mix(goods, uFacGoodsMean, blur));
         const stocked = mix(step(g.z, uFacShopGoods.z), uFacShopGoods.z, blur).mul(step(hit.y, top)).toVar();
-        res.assign(mix(mix(c, goods, stocked), c.mul(0.55), shelf));
+        // Cada unidad con su alto, un filo entre una y otra y la sombra de la repisa de arriba (fachadas con volumen).
+        const cell = fract(vec2(along.div(uFacShopGoods.y), hit.y.div(uFacShopGoods.x))).toVar();
+        const solid = step(cell.y, add(0.55, mul(0.35, kind.y))).mul(step(0.07, cell.x)).toVar();
+        solid.assign(mix(1.0, mix(solid, 0.72, blur), uFacGoodsShape));
+        const under = mix(1.0, sub(1.0, mul(0.5, smoothstep(0.35, 1.0, cell.y))), uFacGoodsShape);
+        res.assign(mix(mix(c, mix(c.mul(0.3), goods, solid).mul(under), stocked), c.mul(0.55), shelf));
       });
     });
     return res;
@@ -687,5 +692,7 @@ export const facadeShading = once((building: BuildingValues) => {
     return res;
   });
 
-  return { buildingSurface, gyeFacadeSky, uGlassRough, uFacRoom };
+  // Las piezas sueltas las usan también las fachadas con volumen (relief.ts).
+  const parts = { gyeRect, gyeSpan, gyeStripes, gyeFacHash, gyeFacNoise, gyeWindowLight, gyeRoom, gyeShop, gyeShopTexel, gyeShopBay, gyePortalLamp };
+  return { buildingSurface, gyeFacadeSky, uGlassRough, uFacRoom, parts };
 });

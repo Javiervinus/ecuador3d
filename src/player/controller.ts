@@ -15,7 +15,10 @@ export interface WorldQuery {
   deckAt(x: number, z: number, maxY: number, hit?: DeckHit): number;
   /** Tope de barandas, pilas o costados de rampas en (x, z) para alguien a la altura y (-Infinity si no hay). */
   wallTop(x: number, z: number, y: number): number;
-  buildingAt(x: number, z: number): BuildingRecord | null;
+  /** Edificio en (x, z); con la altura de los pies, no cuenta el que tiene ahí un portal abierto. */
+  buildingAt(x: number, z: number, y?: number): BuildingRecord | null;
+  /** Cielo raso del portal bajo el que se está (Infinity al aire libre). */
+  ceilingAt(x: number, z: number, y: number): number;
   /** Superficie bajo (x, z) según las calles cargadas (material, vereda, parque…) o null si no hay datos. */
   surfaceAt(x: number, z: number): string | null;
   waterLevel: number;
@@ -95,7 +98,7 @@ export class PlayerController {
   /** Suelo transitable bajo (x, z): terreno, tableros de puentes y techos alcanzables. */
   groundAt(x: number, z: number, maxY: number): number {
     let ground = Math.max(this.world.terrainAt(x, z), this.world.deckAt(x, z, maxY));
-    const b = this.world.buildingAt(x, z);
+    const b = this.world.buildingAt(x, z, maxY);
     const top = b ? roofTop(b, x, z) : -Infinity;
     if (top <= maxY) ground = Math.max(ground, top);
     return ground;
@@ -184,7 +187,7 @@ export class PlayerController {
     const v = this.velocity;
     const m = this.m;
     // Los edificios se cargan por partes: si uno apareció con el jugador adentro, sube al techo.
-    const around = this.world.buildingAt(p.x, p.z);
+    const around = this.world.buildingAt(p.x, p.z, p.y);
     const aroundTop = around ? roofTop(around, p.x, p.z) : -Infinity;
     if (p.y < aroundTop - m.stepHeight) {
       p.y = aroundTop;
@@ -259,6 +262,11 @@ export class PlayerController {
     if (this.mode === 'air') {
       v.y -= m.gravity * dt;
       p.y += v.y * dt;
+      const headroom = this.world.ceilingAt(p.x, p.z, p.y) - this.height;
+      if (p.y > headroom) {
+        p.y = headroom;
+        v.y = Math.min(v.y, 0);
+      }
       if (p.y <= floor && v.y <= 0) {
         p.y = floor;
         v.y = 0;
@@ -269,7 +277,7 @@ export class PlayerController {
 
   /** Edificio que impide pasar a (x, z) desde la altura actual. */
   private blockingBuilding(x: number, z: number): BuildingRecord | null {
-    const b = this.world.buildingAt(x, z);
+    const b = this.world.buildingAt(x, z, this.position.y);
     return b && roofTop(b, x, z) > this.position.y + this.m.stepHeight ? b : null;
   }
 
@@ -343,7 +351,7 @@ export class PlayerController {
     p.addScaledVector(this.velocity, dt);
     this.facing = g.heading;
 
-    const b = this.world.buildingAt(p.x, p.z);
+    const b = this.world.buildingAt(p.x, p.z, p.y);
     const top = b ? roofTop(b, p.x, p.z) : -Infinity;
     if (b && p.y < top) {
       if (top - p.y <= c.grabHeight) {

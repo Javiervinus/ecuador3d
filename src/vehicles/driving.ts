@@ -175,7 +175,7 @@ export class Driving {
     for (const [lx, lz] of spots) {
       const x = car.position.x + lx * c + lz * s;
       const z = car.position.z - lx * s + lz * c;
-      const b = this.world.buildingAt(x, z);
+      const b = this.world.buildingAt(x, z, y);
       const floor = Math.max(this.world.terrainAt(x, z), this.world.deckAt(x, z, reach));
       if (b && roofTop(b, x, z) > floor + player.stepHeight) continue;
       // Ni contra la baranda de un puente ni al vacío por el borde del tablero.

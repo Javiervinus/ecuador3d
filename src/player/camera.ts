@@ -45,7 +45,7 @@ export class FollowCamera {
   constructor(
     readonly camera: THREE.PerspectiveCamera,
     private readonly cfg: GameConfig['camera'],
-    private readonly groundAt: (x: number, z: number) => number,
+    private readonly groundAt: (x: number, z: number, y: number) => number,
     /**
      * Tope de lo que ocupa (x, z) a la altura y (edificio, alero de un monumento) o -Infinity: para
      * que la cámara no quede dentro.
@@ -111,7 +111,8 @@ export class FollowCamera {
     const free = this.freeDistance(dir, dist);
     this.arm = free < this.arm ? free : this.arm + (free - this.arm) * Math.min(1, c.armReturnRate * dt);
     this.camera.position.copy(this.target).addScaledVector(dir, -this.arm);
-    const floor = this.groundAt(this.camera.position.x, this.camera.position.z) + c.groundClearance;
+    const { x, y, z } = this.camera.position;
+    const floor = this.groundAt(x, z, y) + c.groundClearance;
     if (this.camera.position.y < floor) this.camera.position.y = floor;
     this.camera.lookAt(this.target);
   }

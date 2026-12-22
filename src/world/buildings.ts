@@ -3,10 +3,14 @@ import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from '../render/facade';
 import { StaticBatch } from '../render/instancing';
-import { createBuildingMaterial, setRoofImage, setSkyMap } from '../render/materials';
+import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
+import { reliefTableTexture } from '../render/shading/relief';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
-import type { BuildError, BuildRequest, BuildResult, BuildingStyle } from './buildingWorker';
+import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest } from './buildingWorker';
 import type { Imagery } from './imagery';
+import type { ReliefGeometry } from './relief/build';
+import { ReliefView } from './relief/view';
+import { insideRing } from './rings';
 import type { SkyOcclusion } from './skyOcclusion';
 
 /** Techo inclinado: centro, dirección de la cumbrera, medio ancho/largo, pendiente y altura del borde. */
@@ -35,6 +39,16 @@ export interface BuildingRecord {
   chunk: number;
   /** null = losa plana a la altura y1. */
   roof: RoofShape | null;
+  /** Portal por el que se camina debajo del edificio; sin él, es macizo desde el suelo. */
+  arcade?: ArcadeShape;
+}
+
+/** ¿Se pasa por (x, z) a la altura y, debajo del edificio? Solo en su portal, y no por sus columnas. */
+function passes({ arcade }: BuildingRecord, x: number, z: number, y: number): boolean {
+  if (!arcade || y > arcade.top || insideRing(arcade.ring, x, z)) return false;
+  const c = arcade.columns;
+  for (let k = 0; k < c.length; k += 3) if (Math.abs(x - c[k]) < c[k + 2] && Math.abs(z - c[k + 1]) < c[k + 2]) return false;
+  return true;
 }
 
 /** Altura del techo del edificio en (x, z): la losa, o la superficie de las aguas si es de teja. */
@@ -107,8 +121,14 @@ export class BuildingIndex {
     return hit;
   }
 
-  /** Edificio más alto que contiene el punto, o null. */
-  at(x: number, z: number): BuildingRecord | null {
+  /** Cielo raso del portal abierto en (x, z) a la altura y, o Infinity. */
+  ceilingAt(x: number, z: number, y: number): number {
+    const b = this.at(x, z);
+    return b && passes(b, x, z, y) ? b.arcade!.top : Infinity;
+  }
+
+  /** Edificio más alto que contiene el punto, o null. Con `y`, no cuenta el que tiene ahí su portal abierto. */
+  at(x: number, z: number, y = Infinity): BuildingRecord | null {
     const c = Math.floor((x - this.xmin) / this.cell);
     const r = Math.floor((z - this.zmin) / this.cell);
     const list = this.cells.get(r * this.cols + c);
@@ -116,7 +136,7 @@ export class BuildingIndex {
     let best: BuildingRecord | null = null;
     for (const b of list) {
       if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
-      if (BuildingIndex.inside(b, x, z) && (!best || b.y1 > best.y1)) best = b;
+      if (BuildingIndex.inside(b, x, z) && !passes(b, x, z, y) && (!best || b.y1 > best.y1)) best = b;
     }
     return best;
   }
@@ -130,7 +150,13 @@ interface LoadedChunk {
   count: number;
   /** Edificios con locales y negocios con letrero (para el banco de pruebas). */
   shopStats: BuildResult['shopStats'];
+  /** El archivo del tramo y el worker que lo armó (recuerda sus edificios con volumen). */
+  url: string;
+  worker: Worker;
 }
+
+/** Lo que armó un worker, y cuál fue. */
+type Built = BuildResult & { url: string; worker: Worker };
 
 /** Los edificios de un chunk dentro de un grupo del horizonte lejano. */
 interface SkylinePart {
@@ -195,11 +221,13 @@ export class Buildings {
   private readonly focus = { x: 0, z: 0 };
   private readonly counts = new Map<number, number>();
   private readonly loaded = new Map<number, LoadedChunk>();
-  private readonly requests = new Map<number, Promise<BuildResult | null>>();
-  private readonly ready: { key: number; result: BuildResult }[] = [];
+  private readonly requests = new Map<number, Promise<Built | null>>();
+  private readonly ready: { key: number; result: Built }[] = [];
   private readonly wanted = new Set<number>();
   private readonly workers: Worker[];
-  private readonly pending = new Map<number, (r: BuildResult | BuildError) => void>();
+  private readonly pending = new Map<number, (r: BuildResult | BuildError | DetailResult) => void>();
+  /** Edificios con volumen. */
+  readonly relief: ReliefView;
   private readonly style: BuildingStyle;
   private nextId = 0;
   private nextWorker = 0;
@@ -213,16 +241,20 @@ export class Buildings {
     private readonly cfg: GameConfig['buildings'],
     private readonly stream: GameConfig['streaming'],
     collisionCell: number,
+    groundAt: (x: number, z: number) => number,
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
-    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'portales' | 'measured'> = {
+    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'portales' | 'measured' | 'relief'> = {
       zones: [],
       exclude: [],
       excludeAreas: [],
       portales: { polygon: [], minHeight: Infinity, minArea: Infinity, probability: 0 },
       measured: [],
+      relief: null,
     },
   ) {
     this.group.name = 'buildings';
+    this.relief = new ReliefView(cfg.relief, shadow, groundAt);
+    this.group.add(this.relief.group);
     const { size, nx, xmin, zmin } = manifest.chunks;
     this.index = new BuildingIndex(xmin, zmin, nx * size, collisionCell);
     this.skyline.name = 'skyline';
@@ -250,6 +282,7 @@ export class Buildings {
       excludeAreas: placement.excludeAreas,
       portales: placement.portales,
       measured: placement.measured,
+      relief: placement.relief,
       shops: {
         width: shops.width,
         maxShift: shops.maxShift,
@@ -260,7 +293,7 @@ export class Buildings {
     };
     this.workers = Array.from({ length: stream.workers }, () => {
       const worker = new Worker(new URL('./buildingWorker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = (e: MessageEvent<BuildResult | BuildError>) => {
+      worker.onmessage = (e: MessageEvent<BuildResult | BuildError | DetailResult>) => {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
@@ -268,11 +301,13 @@ export class Buildings {
     });
     imagery.onChange((i, j, image) => {
       const chunk = this.loaded.get(this.key(i, j));
-      if (chunk) setRoofImage(chunk.material, image);
+      if (!chunk) return;
+      for (const material of [chunk.material, ...this.relief.materialsOf(this.key(i, j))]) setRoofImage(material, image);
     });
     sky.onChange((i, j, texture) => {
       const chunk = this.loaded.get(this.key(i, j));
-      if (chunk) setSkyMap(chunk.material, texture);
+      if (!chunk) return;
+      for (const material of [chunk.material, ...this.relief.materialsOf(this.key(i, j))]) setSkyMap(material, texture);
     });
   }
 
@@ -291,20 +326,29 @@ export class Buildings {
   }
 
   /** Arma en un worker el archivo de edificios `template` ({i}, {j} → i, j). */
-  private work(template: string, i: number, j: number): Promise<BuildResult | null> {
+  private work(template: string, i: number, j: number): Promise<Built | null> {
     const url = new URL(template.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href;
-    const id = this.nextId++;
-    return new Promise<BuildResult | null>((resolve) => {
-      this.pending.set(id, (r) => {
-        if (!r.ok) console.warn('[buildings]', url, r.error);
+    const worker = this.workers[this.nextWorker++ % this.workers.length];
+    return this.ask({ id: this.nextId++, url, style: this.style }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
+  }
+
+  /** Manda un pedido a un worker y espera su respuesta (null si falló). */
+  private ask(message: BuildRequest | DetailRequest, worker: Worker): Promise<BuildResult | DetailResult | null> {
+    return new Promise((resolve) => {
+      this.pending.set(message.id, (r) => {
+        if (!r.ok) console.warn('[buildings]', message.url, r.error);
         resolve(r.ok ? r : null);
       });
-      const message: BuildRequest = { id, url, style: this.style };
-      this.workers[this.nextWorker++ % this.workers.length].postMessage(message);
+      worker.postMessage(message);
     });
   }
 
-  private request(k: number): Promise<BuildResult | null> {
+  private async detail(url: string, worker: Worker, cell: string): Promise<ReliefGeometry | null> {
+    const r = await this.ask({ id: this.nextId++, url, cell, style: this.style }, worker);
+    return r && 'detail' in r ? r.detail : null;
+  }
+
+  private request(k: number): Promise<Built | null> {
     const existing = this.requests.get(k);
     if (existing) return existing;
     const { nx } = this.manifest.chunks;
@@ -435,7 +479,7 @@ export class Buildings {
     );
   }
 
-  private install(k: number, r: BuildResult): void {
+  private install(k: number, r: Built): void {
     const { size, nx, xmin, zmin } = this.manifest.chunks;
     const i = k % nx;
     const j = Math.floor(k / nx);
@@ -493,8 +537,15 @@ export class Buildings {
               },
       };
     }
+    for (const arcade of r.relief?.arcades ?? []) records[arcade.building].arcade = arcade;
     this.index.addChunk(k, records);
-    this.loaded.set(k, { mesh, material, shops, count, shopStats: r.shopStats });
+    this.loaded.set(k, { mesh, material, shops, count, shopStats: r.shopStats, url: r.url, worker: r.worker });
+    if (r.relief) {
+      const table = reliefTableTexture(r.relief.table);
+      const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
+      const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table);
+      this.relief.add(k, r.relief, materials, table, (cell) => this.detail(r.url, r.worker, cell));
+    }
     this.refreshSkyline(k);
   }
 
@@ -505,6 +556,9 @@ export class Buildings {
     chunk.mesh.geometry.dispose();
     chunk.material.dispose();
     if (!isSharedShopTable(chunk.shops)) chunk.shops.dispose();
+    this.relief.remove(k);
+    const forget: ForgetRequest = { forget: chunk.url };
+    chunk.worker.postMessage(forget);
     this.index.removeChunk(k);
     this.loaded.delete(k);
     this.refreshSkyline(k);

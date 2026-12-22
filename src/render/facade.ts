@@ -229,6 +229,7 @@ export function facadeValues(cfg: FacadeConfig) {
     },
     uFacShopGoods: { value: new THREE.Vector4(s.goods.shelf, s.goods.width, s.goods.fill, s.goods.tubes) },
     uFacGoodsRun: { value: s.goods.run },
+    uFacGoodsShape: { value: s.goods.shape },
     uFacGoods: { value: goods },
     uFacGoodsMean: { value: mean(goods) },
     uFacAC: { value: new THREE.Vector4(a.probability, a.width, a.height, a.shadow) },

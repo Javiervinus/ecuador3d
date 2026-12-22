@@ -1,4 +1,4 @@
-import { Color, ShapeUtils, Vector2 } from 'three/webgpu';
+import { ShapeUtils, Vector2 } from 'three/webgpu';
 import {
   BUILDING_STYLE,
   META_STRIDE,
@@ -13,6 +13,9 @@ import {
   SURFACE,
   packShopMix,
 } from './buildingFormat';
+import { type Rgb, type Vec3, edgeDistance, inPolygon, insideRing, lerp, palette, rand, reversedRing, signedArea } from './rings';
+import { type ReliefGeometry, ReliefMesh, buildDetail, buildVolume, columns } from './relief/build';
+import { type Footprint, type Plan, type ReliefSetup, Surroundings, compose, packPlans } from './relief/compose';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
@@ -65,7 +68,9 @@ export interface BuildingStyle {
    * Edificios medidos en fotos de la calle (world/photoFacades.ts): el de la huella que contiene el
    * punto (marco local) toma ese alto y ese color de muros, con techo plano y portal.
    */
-  measured: { x: number; z: number; height: number; color: string }[];
+  measured: { x: number; z: number; height: number; color: string; portal?: number }[];
+  /** Edificios con volumen (portal, balcones, ventanas hundidas); null = ninguno. */
+  relief: ReliefSetup | null;
   /**
    * Locales comerciales (listas "s" y "sn" del chunk, paso `shops`): ancho mínimo y máximo de una
    * crujía (m), cuántas crujías puede correrse un letrero si la suya ya está ocupada, letras de la
@@ -80,6 +85,39 @@ export interface BuildRequest {
   id: number;
   url: string;
   style: BuildingStyle;
+}
+
+/** Los detalles de cerca de una celda de un tramo ya armado por este mismo worker. */
+export interface DetailRequest {
+  id: number;
+  url: string;
+  cell: string;
+  style: BuildingStyle;
+}
+
+/** El tramo se fue: el worker olvida cómo eran sus edificios con volumen. */
+export interface ForgetRequest {
+  forget: string;
+}
+
+/** Portal de un edificio, para las colisiones: hasta qué altura está abierto, su planta baja y sus columnas. */
+export interface ArcadeShape {
+  building: number;
+  top: number;
+  ring: number[];
+  /** x, z y medio ancho de cada columna. */
+  columns: number[];
+}
+
+/** Lo que un tramo trae de sus edificios con volumen. */
+export interface ReliefResult {
+  volume: ReliefGeometry;
+  /** Primeros índices que proyectan sombra de lejos (ver BuildResult.farShadowCount). */
+  farShadowCount: number;
+  table: Uint16Array;
+  /** Celdas ("i,j" de relief.near.cell metros) que tienen detalle de cerca. */
+  cells: string[];
+  arcades: ArcadeShape[];
 }
 
 export interface BuildResult {
@@ -108,6 +146,13 @@ export interface BuildResult {
   shops: Uint16Array | null;
   /** Edificios con locales, con letrero y los que se quedaron sin lugar en la tabla (para el banco). */
   shopStats: { records: number; named: number; dropped: number };
+  relief: ReliefResult | null;
+}
+
+export interface DetailResult {
+  id: number;
+  ok: true;
+  detail: ReliefGeometry;
 }
 
 export interface BuildError {
@@ -119,88 +164,9 @@ export interface BuildError {
 type RawBuilding = [number, number, number, number[], ...number[][]];
 /** Índice del edificio en el chunk, tipo (ROOF_KIND), ángulo de la cumbrera, pendiente (tangente), altura de la cumbrera. */
 type RawRoof = [number, number, number, number, number];
-type Vec3 = [number, number, number];
-type Rgb = [number, number, number];
-
 const UP: Vec3 = [0, 1, 0];
 const DOWN: Vec3 = [0, -1, 0];
 
-const paletteCache = new Map<string, Rgb[]>();
-function palette(colors: string[]): Rgb[] {
-  const key = colors.join(',');
-  let bytes = paletteCache.get(key);
-  if (!bytes) {
-    bytes = colors.map((hex) => {
-      const c = new Color(hex);
-      return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)] as Rgb;
-    });
-    paletteCache.set(key, bytes);
-  }
-  return bytes;
-}
-
-function signedArea(ring: number[]): number {
-  let a = 0;
-  const n = ring.length / 2;
-  for (let k = 0; k < n; k++) {
-    const m = (k + 1) % n;
-    a += ring[k * 2] * ring[m * 2 + 1] - ring[m * 2] * ring[k * 2 + 1];
-  }
-  return a / 2;
-}
-
-function reversedRing(ring: number[]): number[] {
-  const out: number[] = [];
-  for (let k = ring.length / 2 - 1; k >= 0; k--) out.push(ring[k * 2], ring[k * 2 + 1]);
-  return out;
-}
-
-function insideRing(ring: number[], x: number, z: number): boolean {
-  let hit = false;
-  const n = ring.length / 2;
-  for (let k = 0, m = n - 1; k < n; m = k++) {
-    const xk = ring[k * 2];
-    const zk = ring[k * 2 + 1];
-    const xm = ring[m * 2];
-    const zm = ring[m * 2 + 1];
-    if (zk > z !== zm > z && x < ((xm - xk) * (z - zk)) / (zm - zk) + xk) hit = !hit;
-  }
-  return hit;
-}
-
-function edgeDistance(ring: number[], x: number, z: number): number {
-  let best = Infinity;
-  const n = ring.length / 2;
-  for (let k = 0, m = n - 1; k < n; m = k++) {
-    const ax = ring[m * 2];
-    const az = ring[m * 2 + 1];
-    const ex = ring[k * 2] - ax;
-    const ez = ring[k * 2 + 1] - az;
-    const len2 = ex * ex + ez * ez;
-    const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / len2)) : 0;
-    best = Math.min(best, Math.hypot(x - ax - t * ex, z - az - t * ez));
-  }
-  return best;
-}
-
-/** ¿(x, z) está dentro del polígono? (cruces de un rayo hacia +x). */
-function inPolygon(x: number, z: number, polygon: { x: number; z: number }[]): boolean {
-  let inside = false;
-  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-    const a = polygon[i];
-    const b = polygon[j];
-    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside;
-  }
-  return inside;
-}
-
-/** Pseudoaleatorio estable a partir de la semilla del edificio (0..1); cada `salt`, uno distinto. */
-function rand(seed: number, salt: number): number {
-  const x = Math.sin(seed * 12.9898 + salt * 78.233) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Salt de rand() para el ancho de las crujías de locales de un edificio. */
 const SHOP_WIDTH_SALT = 12;
 /** A qué distancia (m) del primer vértice de su huella puede quedar el punto de un edificio medido. */
@@ -727,6 +693,27 @@ function waterTank(m: MeshBuilder, ring: number[], y1: number, seed: number, are
   }
 }
 
+function boundsOf(ring: number[]): Omit<Footprint, 'ring'> {
+  const out = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (let k = 0; k < ring.length; k += 2) {
+    out.minX = Math.min(out.minX, ring[k]);
+    out.maxX = Math.max(out.maxX, ring[k]);
+    out.minZ = Math.min(out.minZ, ring[k + 1]);
+    out.maxZ = Math.max(out.maxZ, ring[k + 1]);
+  }
+  return out;
+}
+
+const footprints = (raw: RawBuilding[]): Footprint[] => raw.map((b) => ({ ring: b[3], ...boundsOf(b[3]) }));
+
+/** Datos de colisión de un edificio de losa plana (ver META_STRIDE). */
+function flatMeta(ring: number[], y0: number, y1: number): number[] {
+  const { minX, maxX, minZ, maxZ } = boundsOf(ring);
+  const meta = new Array<number>(META_STRIDE).fill(0);
+  meta.splice(0, 7, y0, y1, minX, maxX, minZ, maxZ, ROOF_KIND.flat);
+  return meta;
+}
+
 /** El edificio medido en fotos que corresponde a una huella (ver BuildingStyle.measured). */
 function measuredFor(ring: number[], style: BuildingStyle): BuildingStyle['measured'][number] | undefined {
   // Primero de lejos: casi ningún edificio de la ciudad tiene uno cerca.
@@ -745,11 +732,13 @@ function build(
   stands: number[] = [],
   shops: number[][] = [],
   signs: string[] = [],
-): Omit<BuildResult, 'id' | 'ok'> {
+): Omit<BuildResult, 'id' | 'ok'> & { plans: Plan[] } {
+  // De lejos (los grupos del horizonte) no hay volumen que se note.
+  const relief = chunks === undefined ? style.relief : null;
   const measured = data.map((b) => measuredFor(b[3], style));
   const raw = data.map((b, k): RawBuilding => {
     const own = measured[k];
-    return own ? ([b[0], b[0] + own.height, ...b.slice(2)] as RawBuilding) : b;
+    return own ? ([b[0], b[0] + (relief?.cfg.sink ?? 0) + own.height, ...b.slice(2)] as RawBuilding) : b;
   });
   const m = new MeshBuilder(chunks !== undefined);
   const shopOf = new Map(shops.map((s) => [s[0], s]));
@@ -778,6 +767,12 @@ function build(
   // de colisión siguen el orden original (los techos inclinados se refieren a ese índice).
   const order = raw.map((_, b) => b).sort((a, b) => raw[b][1] - raw[b][0] - (raw[a][1] - raw[a][0]));
   let farShadowCount = -1;
+  const plans: Plan[] = [];
+  const volume = new ReliefMesh();
+  let volumeFarCount = 0;
+  let texels = 1;
+  let around: Surroundings | null = null;
+  const arcades: ArcadeShape[] = [];
 
   for (const b of order) {
     const [y0, y1, seed, ...rawRings] = raw[b];
@@ -850,9 +845,35 @@ function build(
     m.segments = record ? segments : null;
     let perimeter = 0;
 
+    const raised =
+      relief && street && !roof && rings.length === 1 && zone < 0 && relief.areas.some((polygon) => inPolygon(cx, cz, polygon));
     const pitched = roof ? pitchedHouse(m, y0, rings[0], roof, color, style) : null;
     let collision: Collision;
-    if (pitched) {
+    if (raised) {
+      around ??= new Surroundings(footprints(raw));
+      const composed = compose(
+        { seed, y0, height, ring: rings[0], color, portal: portal ? (own?.portal ?? 0) : null, shops: record, fullShops: full },
+        around,
+        relief,
+        texels,
+      );
+      const { plan } = composed;
+      texels = composed.address;
+      const { roof: slab } = buildVolume(volume, plan, relief.cfg);
+      if (height >= style.farShadowMinHeight) volumeFarCount = volume.indices;
+      plans.push(plan);
+      for (const w of plan.walls) segments.push({ ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, u0: w.perimeter, u1: w.perimeter + w.length });
+      perimeter = segments[segments.length - 1].u1;
+      if (plan.arcade) {
+        arcades.push({
+          building: b,
+          top: y0 + plan.arcade.height,
+          ring: plan.arcade.ring,
+          columns: columns(plan, relief.cfg).flatMap((c) => [c.x, c.z, c.half]),
+        });
+      }
+      collision = { rings, meta: flatMeta(rings[0], y0, y0 + slab) };
+    } else if (pitched) {
       collision = pitched;
       perimeter = segments.length ? segments[segments.length - 1].u1 : 0;
     } else {
@@ -892,19 +913,7 @@ function build(
         waterTank(m, rings[0], y1, seed, area, style);
       }
 
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minZ = Infinity;
-      let maxZ = -Infinity;
-      for (const p of contour) {
-        minX = Math.min(minX, p.x);
-        maxX = Math.max(maxX, p.x);
-        minZ = Math.min(minZ, p.y);
-        maxZ = Math.max(maxZ, p.y);
-      }
-      const flat = new Array<number>(META_STRIDE).fill(0);
-      flat.splice(0, 7, y0, y1, minX, maxX, minZ, maxZ, ROOF_KIND.flat);
-      collision = { rings, meta: flat };
+      collision = { rings, meta: flatMeta(rings[0], y0, y1) };
     }
     collisions[b] = collision;
     m.segments = null;
@@ -941,11 +950,47 @@ function build(
     chunk: m.chunks?.trimmed(),
     shops: table.pack(),
     shopStats: { records: table.size, named: table.named, dropped: table.dropped },
+    relief: relief && plans.length
+      ? {
+          volume: volume.finish(),
+          farShadowCount: volumeFarCount,
+          table: packPlans(plans, texels, relief.cfg),
+          cells: [...new Set(plans.map((p) => cellOf(p, relief.cfg.near.cell)))],
+          arcades,
+        }
+      : null,
+    plans,
   };
 }
 
-scope.onmessage = async (event: MessageEvent<BuildRequest>) => {
+/** Los edificios con volumen de los tramos que armó este worker: de ahí salen sus detalles de cerca. */
+const planned = new Map<string, Plan[]>();
+
+/** Celda de los detalles de cerca donde cae un edificio (por el centro de su huella). */
+function cellOf(plan: Plan, size: number): string {
+  const { minX, maxX, minZ, maxZ } = boundsOf(plan.ring);
+  return `${Math.floor((minX + maxX) / 2 / size)},${Math.floor((minZ + maxZ) / 2 / size)}`;
+}
+
+function buffersOf(g: ReliefGeometry): Transferable[] {
+  return [g.positions.buffer, g.facade.buffer, g.tint.buffer, g.relief.buffer, g.index.buffer];
+}
+
+scope.onmessage = async (event: MessageEvent<BuildRequest | DetailRequest | ForgetRequest>) => {
+  if ('forget' in event.data) {
+    planned.delete(event.data.forget);
+    return;
+  }
   const { id, url, style } = event.data;
+  if ('cell' in event.data) {
+    const { cell } = event.data;
+    const mesh = new ReliefMesh();
+    const { cfg } = style.relief!;
+    for (const plan of planned.get(url) ?? []) if (cellOf(plan, cfg.near.cell) === cell) buildDetail(mesh, plan, cfg);
+    const result: DetailResult = { id, ok: true, detail: mesh.finish() };
+    scope.postMessage(result, buffersOf(result.detail));
+    return;
+  }
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -959,7 +1004,9 @@ scope.onmessage = async (event: MessageEvent<BuildRequest>) => {
       s?: number[][];
       sn?: string[];
     };
-    const result: BuildResult = { id, ok: true, ...build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn) };
+    const { plans, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn);
+    if (plans.length) planned.set(url, plans);
+    const result: BuildResult = { id, ok: true, ...built };
     const transfer: Transferable[] = [
       result.positions.buffer,
       result.facade.buffer,
@@ -972,6 +1019,7 @@ scope.onmessage = async (event: MessageEvent<BuildRequest>) => {
     ];
     if (result.chunk) transfer.push(result.chunk.buffer);
     if (result.shops) transfer.push(result.shops.buffer);
+    if (result.relief) transfer.push(...buffersOf(result.relief.volume), result.relief.table.buffer);
     scope.postMessage(result, transfer);
   } catch (err) {
     const error: BuildError = { id, ok: false, error: err instanceof Error ? err.message : String(err) };

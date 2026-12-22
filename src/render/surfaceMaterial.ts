@@ -17,11 +17,21 @@ export interface Surface {
   above?: Node;
   /** Ajustes finales de la luz del cielo y los reflejos (oclusión). */
   ambient?: (light: { indirectDiffuse: Node; indirectSpecular: Node }) => void;
+  /** Cuánto del píxel está cubierto (con `alphaToCoverage`). */
+  alpha?: Node;
+  /** Parte del sol que llega a este punto, según de dónde viene (dirección en la vista). */
+  sunlit?: (direction: Node) => Node;
 }
 
 class SurfaceLighting extends THREE.PhysicalLightingModel {
   constructor(private readonly surface: Surface) {
     super();
+  }
+
+  direct(input: Parameters<THREE.PhysicalLightingModel['direct']>[0], builder: THREE.NodeBuilder): void {
+    const { sunlit } = this.surface;
+    const light = input as Node;
+    super.direct(sunlit ? { ...light, lightColor: light.lightColor.mul(sunlit(light.lightDirection)) } : input, builder);
   }
 
   indirect(builder: THREE.NodeBuilder): void {
@@ -59,6 +69,7 @@ export abstract class SurfaceMaterial extends THREE.MeshStandardNodeMaterial {
     const surface = this.surface(builder);
     builder.context.surface = surface;
     if (surface.color) tsl.diffuseColor.rgb.assign(surface.color);
+    if (surface.alpha) tsl.diffuseColor.a.assign(surface.alpha);
   }
 
   // @ts-expect-error En los tipos no recibe el builder; three.js sí se lo pasa.

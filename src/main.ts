@@ -186,6 +186,7 @@ async function main(): Promise<void> {
     game.buildings,
     game.streaming,
     game.collision.gridCell,
+    (x, z) => heightmap.sample(x, z),
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
       exclude: monuments.exclusions,
@@ -197,17 +198,25 @@ async function main(): Promise<void> {
         probability: game.buildings.facade.portales.probability,
       },
       measured: PhotoFacades.measured(game.facades, geo),
+      relief: game.buildings.relief.enabled
+        ? {
+            cfg: game.buildings.relief,
+            areas: game.buildings.relief.areas.map((a) => a.polygon.map(([lat, lon]) => geo.toLocal(lat, lon))),
+            photos: PhotoFacades.walls(game.facades, geo),
+          }
+        : null,
     },
   );
   scene.add(buildings.group);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
-  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), (mesh, map) => {
+  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), game.buildings.relief.enabled ? game.buildings.relief.sink : 0, (mesh, map) => {
     renderer.initTexture(map);
     return compileUnseen(renderer, mesh, camera, scene);
   });
   scene.add(facades.group);
+  buildings.relief.prepare = (mesh) => compileUnseen(renderer, mesh, camera, scene);
   const trees = new Trees(
     manifestUrl,
     manifest,
@@ -256,7 +265,8 @@ async function main(): Promise<void> {
   let parkedCars: ParkedCars | null = null;
   const world: WorldQuery = {
     terrainAt: (x, z) => heightmap.sample(x, z),
-    buildingAt: (x, z) => buildings.index.at(x, z),
+    buildingAt: (x, z, y) => buildings.index.at(x, z, y),
+    ceilingAt: (x, z, y) => buildings.index.ceilingAt(x, z, y),
     surfaceAt: (x, z) => roads.surfaceAt(x, z),
     deckAt: (x, z, maxY, hit) => monuments.deckAt(x, z, maxY, bridges ? bridges.deckAt(x, z, maxY, hit) : -Infinity, hit),
     wallTop: (x, z, y) =>
@@ -350,12 +360,12 @@ async function main(): Promise<void> {
   };
 
   /** Superficie visible en (x, z): techo, terreno o agua, lo que esté más alto. */
-  const surfaceAt = (x: number, z: number): number => {
-    const b = buildings.index.at(x, z);
+  const surfaceAt = (x: number, z: number, y = Infinity): number => {
+    const b = buildings.index.at(x, z, y);
     return Math.max(heightmap.sample(x, z), manifest.waterLevel, b ? roofTop(b, x, z) : -Infinity);
   };
   const follow = new FollowCamera(camera, game.camera, surfaceAt, (x, z, y) => {
-    const b = buildings.index.at(x, z);
+    const b = buildings.index.at(x, z, y);
     return Math.max(b ? roofTop(b, x, z) : -Infinity, monuments.wallTop(x, z, y));
   });
   const marker = new DestinationMarker(game.destinationMarker);
@@ -795,6 +805,7 @@ async function main(): Promise<void> {
     fitScreen(camera, renderer);
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
     monuments.cull(camera, env.cityShadow.far);
+    buildings.relief.update(camera.position);
     renderer.info.reset();
     renderer.render(scene, camera);
     cockpit.render(renderer, scene, camera);
