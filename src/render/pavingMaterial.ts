@@ -4,7 +4,7 @@ import { materialLayer, sampleMaterial } from './materialArray';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { type Node, once, tsl } from './tsl';
 
-const { If, abs, attribute, cameraViewMatrix, dFdx, dFdy, float, fract, int, max, mix, normalWorldGeometry, positionView, positionWorld, select, smoothstep, uv, varying, vec3, vec4 } = tsl;
+const { If, abs, attribute, cameraViewMatrix, dFdx, dFdy, float, fract, int, max, mix, normalWorldGeometry, positionView, positionWorld, select, smoothstep, uv, varying, vec2, vec3, vec4 } = tsl;
 
 interface Paving {
   layer: string;
@@ -15,6 +15,8 @@ interface Paving {
   scale?: number;
   /** Franjas de otro color cada `every` m, de `width` m; `along`: a lo largo del paseo; `both`: en cuadrícula. */
   bands?: { every: number; width: number; along: boolean; both?: boolean; color: string };
+  /** Manchas de humedad y musgo, de unos `metres` m: se ven también de lejos. */
+  stains?: { metres: number; amount: number; color: string };
 }
 
 const LIST = Object.values(file.list) as Paving[];
@@ -26,12 +28,13 @@ const table = once((_: object) =>
   tsl.uniformArray(
     LIST.flatMap((s) => {
       const c = new THREE.Color(s.color);
-      const b = new THREE.Color(s.bands?.color ?? s.color);
+      // Una superficie lleva franjas o manchas: comparten su segundo color.
+      const b = new THREE.Color(s.stains?.color ?? s.bands?.color ?? s.color);
       return [
         new THREE.Vector4(c.r, c.g, c.b, materialLayer(s.layer as never)),
         new THREE.Vector4(s.tint, s.bump, s.roughness, 1 / (s.scale ?? 1)),
         new THREE.Vector4(b.r, b.g, b.b, s.bands ? s.bands.width / 2 : 0),
-        new THREE.Vector4(s.bands?.every ?? 1, s.bands?.along ? 1 : 0, s.bands?.both ? 1 : 0, 0),
+        new THREE.Vector4(s.stains?.metres ?? s.bands?.every ?? 1, s.bands?.along ? 1 : 0, s.bands?.both ? 1 : 0, s.stains?.amount ?? 0),
       ];
     }),
     'vec4',
@@ -76,6 +79,14 @@ class PavingMaterial extends SurfaceMaterial {
     const [across, along2] = [stripe(at.x).toVar(), stripe(at.y).toVar()];
     const striped = select(every.z.greaterThan(0.5), max(across, along2), select(every.y.greaterThan(0.5), along2, across));
     color.assign(mix(color, band.rgb, striped.mul(tsl.step(1e-4, band.w))));
+    // El mismo dibujo, enorme y estirado hacia abajo como lo que escurre, dice dónde está más oscuro o con musgo.
+    If(every.w.greaterThan(0), () => {
+      const wide = vec2(at.x.div(every.x), at.y.div(every.x.mul(2.2))).toVar();
+      const grain = (k: number): Node => sampleMaterial(int(base.w.add(0.5)), wide.mul(k), { dx: dFdx(wide).mul(k), dy: dFdy(wide).mul(k) }).tint.g;
+      const [large, small] = [grain(1).toVar(), grain(3.7).toVar()];
+      color.mulAssign(mix(1, large.mul(0.6).add(small.mul(0.4)).clamp(0.35, 1.7), every.w));
+      color.assign(mix(color, band.rgb, smoothstep(0.95, 0.45, large.mul(0.7).add(small.mul(0.3))).mul(every.w)));
+    });
     const normal = normalWorldGeometry.toVar();
     const rough = look.z.toVar();
     const occlusion = float(1).toVar();

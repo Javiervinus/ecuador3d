@@ -20,6 +20,7 @@
     { "name": "sheet", "id": "corrugated_iron_03", "metres": 2, "mean": [0.1521, 0.1825, 0.1816] },
     { "name": "sheetRust", "id": "rusty_corrugated_iron", "metres": 2, "mean": [0.1002, 0.0246, 0.0102] },
     { "name": "roofTile", "id": "clay_roof_tiles_02", "metres": 2.5, "mean": [0.3108, 0.0864, 0.0269] },
-    { "name": "planks", "id": "white_planks_clean", "metres": 1.8, "turn": true, "mean": [0.4605, 0.3849, 0.3405] }
+    { "name": "planks", "id": "white_planks_clean", "metres": 1.8, "turn": true, "mean": [0.4605, 0.3849, 0.3405] },
+    { "name": "cliff", "id": "cliff_side", "metres": 5, "mean": [0.2127, 0.0917, 0.0341] }
   ]
 }
