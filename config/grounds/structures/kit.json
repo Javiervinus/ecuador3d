@@ -109,8 +109,15 @@
     "tileRed": { "color": "#d0492f", "finish": "paint" },
     "shellWhite": { "color": "#c3c5c3", "finish": "paint" },
     "shellInside": { "color": "#8f9396", "finish": "paint" },
-    "climber": { "color": "#46543a", "finish": "soil" },
+    "climber": { "color": "#3f4d31", "finish": "soil" },
     "seatWhite": { "color": "#b9b8b2", "finish": "concrete" },
+    "climberDry": { "color": "#454a31", "finish": "soil" },
+    "climberDark": { "color": "#38462c", "finish": "soil" },
+    "woodSlat": { "color": "#3f3d2c", "finish": "paint" },
+    "matRed": { "color": "#8a5048", "finish": "concrete" },
+    "matSalmon": { "color": "#b08a7c", "finish": "concrete" },
+    "matWhite": { "color": "#c4c2bb", "finish": "concrete" },
+    "matBlue": { "color": "#71889a", "finish": "concrete" },
     "jogBlue": { "color": "#6a747c", "finish": "concrete" },
     "raftLeaf": { "color": "#4c6030", "finish": "soil" },
     "raftDark": { "color": "#3c5029", "finish": "soil" },
@@ -290,6 +297,8 @@
     "goal": "Arco de fútbol 11 con su red",
     "smallGoal": "Arco de cancha chica con su red",
     "pedalBoat": "Bote a pedal de dos asientos",
+    "playTower": "Torre de juegos con tobogán",
+    "swing": "Columpio de dos asientos",
     "hoop": "Aro de básquet con su tablero"
   }
 }

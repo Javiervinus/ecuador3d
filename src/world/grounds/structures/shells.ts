@@ -1,5 +1,5 @@
 import type { Point } from '../format';
-import type { DomeSite, FanSite, LookName, RaftSite, ShellSite, TrackSite, Vec } from './format';
+import type { DomeSite, FanSite, LookName, MatSite, RaftSite, ShellSite, TrackSite, Vec } from './format';
 import type { Shapes } from './shapes';
 import type { Walkable } from './walk';
 
@@ -120,6 +120,21 @@ export function buildTrack(shapes: Shapes, site: TrackSite, ground: Ground): voi
   for (let k = 1; k < sides.length; k++) {
     shapes.floor = sides[k][0][1];
     shapes.face([sides[k - 1][0], sides[k][0], sides[k][1], sides[k - 1][1]], [0, 1, 0], look);
+  }
+}
+
+/** Un anillo de color sobre el suelo, en gajos; `k` lo separa de los que tapa. */
+export function buildMat(shapes: Shapes, site: MatSite, k: number, ground: Ground): void {
+  const { at, r, parts, looks } = site;
+  const n = Math.max(parts, Math.ceil((r[1] * Math.PI * 2) / 2.2 / parts) * parts);
+  const p = (e: number, far: number): Vec => {
+    const [x, z] = [at[0] + Math.cos(e) * far, at[1] + Math.sin(e) * far];
+    return [x, ground(x, z) + LIFT + k * 0.008, z];
+  };
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
+    shapes.floor = ground(at[0], at[1]);
+    shapes.face(r[0] ? [p(a, r[0]), p(a, r[1]), p(b, r[1]), p(b, r[0])] : [p(0, 0), p(a, r[1]), p(b, r[1])], [0, 1, 0], looks[Math.floor((i / n) * parts) % looks.length]);
   }
 }
 

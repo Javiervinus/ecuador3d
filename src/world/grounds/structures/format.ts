@@ -153,6 +153,8 @@ export interface StructuresFile {
   /** Pistas pintadas sobre el suelo y plantas flotantes de una laguna. */
   tracks?: TrackSite[];
   rafts?: RaftSite[];
+  /** Anillos de color pintados en el piso de un juego infantil. */
+  mats?: MatSite[];
   /** Portales y muros hechos de volúmenes rectos. */
   blocks?: BlockSite[];
 }
@@ -217,6 +219,15 @@ export interface TrackSite {
   line: Point[];
   width: number;
   look: LookName;
+}
+
+export interface MatSite {
+  at: Point;
+  /** Radio de adentro (0 = disco) y de afuera. */
+  r: [number, number];
+  /** Los tonos se turnan en `parts` gajos. */
+  parts: number;
+  looks: LookName[];
 }
 
 export interface RaftSite {

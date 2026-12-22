@@ -1695,7 +1695,8 @@ def pitch_surface(ctx: Ctx, sport: int, tagged: int, frame) -> int:
     if PITCH_SPORTS[sport] == "soccer" or PITCH_SURFACES[tagged] in ("grass", "turf"):
         dark = np.mean(light < pc["dark"])
         green = np.mean((g > r * 1.03) & (g > b * 1.12) & (light >= pc["dark"]))
-        if dark >= pc["turfShare"] or (green >= pc["greenShare"] and half <= pc["smallHalf"]):
+        small = half <= pc["smallHalf"] and (green >= pc["greenShare"] or np.median(light) < pc["smallDark"])
+        if dark >= pc["turfShare"] or small:
             return PITCH_SURFACES.index("turf")
         if green >= pc["greenShare"]:
             return PITCH_SURFACES.index("grass")

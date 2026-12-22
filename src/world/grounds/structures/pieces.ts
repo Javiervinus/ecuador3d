@@ -151,6 +151,40 @@ const PIECES: Record<PieceName, Piece> = {
   woodBench: { make: (seat) => bench(seat, 'black', 'benchWood', 1.8), solid: [0.85, 0.28, 0.6] },
   goal: { make: (seat) => goal(seat, 7.32, 2.44, 2, 0.06), solid: [3.66, 0.1, 2.44] },
   smallGoal: { make: (seat) => goal(seat, 4, 2, 1.2, 0.045), solid: [2, 0.1, 2] },
+  /** Juego infantil: una torre con techo a cuatro aguas, su tobogán y su escalera. */
+  playTower: {
+    make(seat) {
+      const { shapes } = seat;
+      for (const s of [-0.7, 0.7]) for (const t of [-0.7, 0.7]) shapes.tube(put(seat, s, t, 0), put(seat, s, t, 2.9), 0.055, 'tileBlue');
+      shapes.box(put(seat, 0, 0, 1.4), [1.5, 0.08, 1.5], seat.turn, 'tileYellow', true);
+      for (const t of [-0.7, 0.7]) shapes.box(put(seat, 0, t, 1.5), [1.4, 0.6, 0.05], seat.turn, 'tileRed', true);
+      const [top, ...foot] = [put(seat, 0, 0, 3.7), put(seat, -0.95, -0.95, 2.8), put(seat, 0.95, -0.95, 2.8), put(seat, 0.95, 0.95, 2.8), put(seat, -0.95, 0.95, 2.8)];
+      foot.forEach((p, k) => {
+        const q = foot[(k + 1) % 4];
+        const out: Vec = [(p[0] + q[0]) / 2 - top[0], 0.6, (p[2] + q[2]) / 2 - top[2]];
+        shapes.face([p, q, top], out, 'tileRed');
+        shapes.face([p, q, top], [-out[0], -0.6, -out[2]], 'tileRed');
+      });
+      for (const side of [1, -1]) shapes.face([put(seat, 0.75, -0.3, 1.45), put(seat, 0.75, 0.3, 1.45), put(seat, 3, 0.3, 0.25), put(seat, 3, -0.3, 0.25)], [0, side, 0], 'tileYellow');
+      for (const t of [-0.3, 0.3]) shapes.bar(put(seat, 0.75, t, 1.55), put(seat, 3, t, 0.35), 0.04, 0.2, 'tileYellow');
+      for (let k = 1; k < 5; k++) shapes.tube(put(seat, -1.5 + k * 0.17, -0.3, k * 0.3), put(seat, -1.5 + k * 0.17, 0.3, k * 0.3), 0.025, 'greyPaint');
+      for (const t of [-0.3, 0.3]) shapes.tube(put(seat, -1.5, t, 0), put(seat, -0.72, t, 1.45), 0.03, 'greyPaint');
+    },
+    solid: [0.8, 0.8, 1.4],
+  },
+  /** Columpio de dos asientos. */
+  swing: {
+    make(seat) {
+      const { shapes } = seat;
+      for (const t of [-1.5, 1.5]) for (const s of [-0.9, 0.9]) shapes.tube(put(seat, s, t, 0), put(seat, 0, t, 2.3), 0.045, 'tileRed');
+      shapes.tube(put(seat, 0, -1.5, 2.3), put(seat, 0, 1.5, 2.3), 0.05, 'tileBlue');
+      for (const t of [-0.65, 0.65]) {
+        for (const e of [-0.22, 0.22]) shapes.tube(put(seat, 0, t + e, 2.3), put(seat, 0, t + e, 0.5), 0.012, 'black');
+        shapes.box(put(seat, 0, t, 0.46), [0.2, 0.05, 0.5], seat.turn, 'black', true);
+      }
+    },
+    solid: [0.2, 1.5, 2],
+  },
   /** Bote a pedal: dos flotadores, un piso, dos asientos y una caña. */
   pedalBoat: {
     make(seat) {

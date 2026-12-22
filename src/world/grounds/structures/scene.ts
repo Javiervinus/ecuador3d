@@ -13,7 +13,7 @@ import type { GroundZone } from '../grounds';
 import { buildBlocks } from './blocks';
 import { Deck, buildTerrace } from './bridges';
 import { buildFence } from './fences';
-import { buildDome, buildFan, buildRaft, buildShell, buildTrack } from './shells';
+import { buildDome, buildFan, buildMat, buildRaft, buildShell, buildTrack } from './shells';
 import type { Light, RailName, StandsStyle, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
 import { isLamp, placePiece } from './pieces';
@@ -119,6 +119,7 @@ export class Structures {
     for (const site of file.shells ?? []) buildShell(shapes, walk, site, ground);
     for (const site of file.domes ?? []) buildDome(shapes, walk, site, ground);
     for (const site of file.tracks ?? []) buildTrack(shapes, site, ground);
+    (file.mats ?? []).forEach((site, k) => buildMat(shapes, site, k % 5, ground));
     for (const site of file.rafts ?? []) buildRaft(shapes, site);
     for (const site of file.fans ?? []) buildFan(shapes, walk, site, ground);
     for (const site of file.blocks ?? []) buildBlocks(shapes, walk, site, ground);

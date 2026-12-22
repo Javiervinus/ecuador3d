@@ -108,6 +108,27 @@ for track in look["tracks"]:
         sides = [edges[0], hole]
         levels.append({"id": f"{track['id']}-cesped", "kind": "garden", "polygon": ring(sides[0]), "holes": [ring(sides[1])], "height": [[round(float(h), 3) for h in relief.sample(e[:, 0], e[:, 1])] for e in sides], "surface": "grass"})
 
+for canal in look["canals"]:
+    # Zanja con orillas de hierba: el agua, a una sola altura de punta a punta; las orillas suben hasta el relieve.
+    axis = shapely.LineString(line(canal["way"])[canal["from"]:canal["to"]]).offset_curve(canal["shift"])
+    axis = shapely.segmentize(axis.simplify(0.5).buffer(0.01).exterior, 1e9) if axis.geom_type != "LineString" else axis
+    away = canal["width"] / 2, canal["width"] / 2 + canal["bank"]
+    path = np.array([axis.interpolate(d).coords[0] for d in np.arange(0, axis.length + 1, 8)])
+    run = np.gradient(path, axis=0)
+    side = np.column_stack([-run[:, 1], run[:, 0]]) / np.hypot(*run.T)[:, None]
+    ground = lambda points: relief.sample(points[:, 0], points[:, 1])
+    outer = {s: path + side * s * away[1] for s in (-1, 1)}
+    level = round(float(min(np.median(ground(outer[s])) for s in (-1, 1))) - canal["below"], 2)
+    print(f"{canal['id']}: agua a {level} m, suelo de {min(ground(outer[1]).min(), ground(outer[-1]).min()):.2f} a {max(ground(outer[1]).max(), ground(outer[-1]).max()):.2f} m, {axis.length:.0f} m")
+    for k, a in enumerate(range(0, len(path) - 1, 20)):
+        part = slice(a, a + 21)
+        water = np.concatenate([path[part] + side[part] * away[0], (path[part] - side[part] * away[0])[::-1]])
+        levels.append({"id": f"{canal['id']}-agua-{k}", "kind": "water", "polygon": ring(water), "height": round(level - canal["depth"], 2), "water": level, "surface": "canalBed", "wall": "soil"})
+        for name, s in (("norte", -1), ("sur", 1)):
+            near, far = path[part] + side[part] * s * away[0], outer[s][part]
+            y = [[level - 0.15] * len(near), [round(float(h), 3) for h in ground(far)][::-1]]
+            levels.append({"id": f"{canal['id']}-{name}-{k}", "kind": "bank", "polygon": ring(np.concatenate([near, far[::-1]])), "height": [y[0] + y[1]], "surface": look["lawn"]})
+
 for bowl in look["bowls"]:
     # Auditorio al aire libre: el piso baja de la última fila hasta el pie del escenario.
     centre, arc = np.array(bowl["at"]), np.radians(np.linspace(*bowl["angles"], 21))

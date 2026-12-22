@@ -1470,6 +1470,7 @@
       "turfShare": 0.4,
       "greenShare": 0.45,
       "smallHalf": 25,
+      "smallDark": 85,
       "paintShare": 0.23
     },
     "sports": {
