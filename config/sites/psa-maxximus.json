@@ -38,6 +38,7 @@
   "grua": "#c3b98f",
   "contrapeso": "#6f6e6a",
   "verdeborde": "#9cadab",
+  "plancha": "#a9b1b3",
   "bronce": "#38332c",
   "pedestal": "#8f8d87"
  },
@@ -201,6 +202,70 @@
     "weight": "contrapeso"
    },
    "source": "Torre Maxximus.jpg (Demmerittto, 2025-09-08, CC BY 4.0): pilares, losas en arco hacia el río, mallas y cuerpo ciego; Puerto Santa Ana, Guayaquil.jpg (Commons, 2026-03-29, CC0): silueta y grúa. 43 pisos y 155 m: DECISIONES (Wikipedia, 2026-12-08). En `frame`: `floors` y `height`, porque sube cada mes; la grúa, en `crane`"
+  },
+  {
+   "id": "cerco-maxximus",
+   "name": "Cerco de la obra",
+   "base": 2.1,
+   "masses": [
+    {
+     "ring": [[ -430.452, 412.253 ], [ -443.029, 415.921 ], [ -443.001, 416.017 ], [ -430.424, 412.349 ]],
+     "y": [0, 2.5],
+     "color": "plancha",
+     "pattern": "slabs",
+     "scale": [1.1, 2.5]
+    },
+    {
+     "ring": [[ -442.962, 415.861 ], [ -451.027, 434.784 ], [ -450.935, 434.823 ], [ -442.87, 415.9 ]],
+     "y": [0, 2.5],
+     "color": "plancha",
+     "pattern": "slabs",
+     "scale": [1.1, 2.5]
+    },
+    {
+     "ring": [[ -450.989, 434.692 ], [ -461.969, 461.567 ], [ -461.876, 461.605 ], [ -450.896, 434.729 ]],
+     "y": [0, 2.5],
+     "color": "plancha",
+     "pattern": "slabs",
+     "scale": [1.1, 2.5]
+    },
+    {
+     "ring": [[ -461.996, 461.5 ], [ -424.322, 478.374 ], [ -424.282, 478.282 ], [ -461.955, 461.409 ]],
+     "y": [0, 2.5],
+     "color": "plancha",
+     "pattern": "slabs",
+     "scale": [1.1, 2.5]
+    },
+    {
+     "ring": [[ -424.392, 478.397 ], [ -409.505, 450.472 ], [ -409.593, 450.425 ], [ -424.48, 478.35 ]],
+     "y": [0, 2.5],
+     "color": "plancha",
+     "pattern": "slabs",
+     "scale": [1.1, 2.5]
+    },
+    {
+     "ring": [[ -409.574, 450.538 ], [ -358.887, 426.721 ], [ -358.93, 426.63 ], [ -409.616, 450.447 ]],
+     "y": [0, 2.5],
+     "color": "plancha",
+     "pattern": "slabs",
+     "scale": [1.1, 2.5]
+    },
+    {
+     "ring": [[ -358.908, 426.786 ], [ -378.792, 390.634 ], [ -378.88, 390.682 ], [ -358.996, 426.834 ]],
+     "y": [0, 2.5],
+     "color": "plancha",
+     "pattern": "slabs",
+     "scale": [1.1, 2.5]
+    },
+    {
+     "ring": [[ -378.722, 390.658 ], [ -430.546, 412.286 ], [ -430.508, 412.378 ], [ -378.683, 390.751 ]],
+     "y": [0, 2.5],
+     "color": "plancha",
+     "pattern": "slabs",
+     "scale": [1.1, 2.5]
+    }
+   ],
+   "source": "Estimado: toda obra de la ciudad lleva cerco; medidas neutras"
   },
   {
    "id": "bustos",

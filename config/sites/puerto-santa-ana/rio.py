@@ -284,6 +284,12 @@ def bellini(key, name, sw, se, nw, ne, free, corner='right', back=None):
 BASE_N = 2.75
 rio = [*riverfront(), wyndham(), parqueo()]
 write('psa-rio', 'Ciudad del Río, frente al paseo', {'near': 230, 'far': 620}, C, {k: O[k] for k in O if k[0] in 'rwk'}, {}, RAILS, rio, [PLANO, 'Fotos en `source` de cada edificio'], [])
+# El cerco de la obra, de plancha, pegado a la vereda. Sin foto a la altura de la calle: alto y color neutros (estimado), y sin letreros.
+C['plancha'] = '#a9b1b3'
+lote = inset(outward([[-430.1, 413.4], [-442.1, 416.9], [-449.9, 435.2], [-460.4, 460.9], [-424.9, 476.8], [-410.4, 449.6], [-360.6, 426.2], [-379.3, 392.2]]), -1.2)
+cerco = {'id': 'cerco-maxximus', 'name': 'Cerco de la obra', 'base': 2.1, 'masses': [
+    mass(f.rect(-0.05, f.length + 0.05, 0, 0.1), 0, 2.5, 'plancha', pattern='slabs', scale=[1.1, 2.5]) for f in (Frame(a, b) for a, b in zip(lote, lote[1:] + lote[:1]))],
+    'source': 'Estimado: toda obra de la ciudad lleva cerco; medidas neutras'}
 BUSTOS = [('Busto de Mahatma Gandhi', 'n5908212789', [-362.6, 371.0], 2.39, [0.94, 0.34]), ('Busto de Galo Plaza Lasso', 'n6418457866', [-429.7, 339.5], 2.39, [0.94, 0.34])]
 C['bronce'], C['pedestal'] = '#38332c', '#8f8d87'
 pedestales = {'id': 'bustos', 'name': 'Pedestales de los bustos', 'base': 2.39, 'masses': [
@@ -291,7 +297,7 @@ pedestales = {'id': 'bustos', 'name': 'Pedestales de los bustos', 'base': 2.39, 
         mass([[x - 0.42, z - 0.42], [x + 0.42, z - 0.42], [x + 0.42, z + 0.42], [x - 0.42, z + 0.42]], 0, y - 2.39 + 0.18, 'pedestal'),
         mass([[x - 0.3, z - 0.3], [x + 0.3, z - 0.3], [x + 0.3, z + 0.3], [x - 0.3, z + 0.3]], y - 2.39 + 0.17, y - 2.39 + 1.32, 'pedestal'))],
     'source': 'OpenStreetMap: lugar. Sin foto: pedestal y busto neutros (estimado), sin letras'}
-write('psa-maxximus', 'Torre Maxximus', {'near': 260, 'far': 700}, C, {'m-hueco': O['m-hueco']}, {}, {}, [maxximus(), pedestales], [PLANO, 'DECISIONES: 43 pisos y 155 m, en obra'], [],
+write('psa-maxximus', 'Torre Maxximus', {'near': 260, 'far': 700}, C, {'m-hueco': O['m-hueco']}, {}, {}, [maxximus(), cerco, pedestales], [PLANO, 'DECISIONES: 43 pisos y 155 m, en obra'], [],
       [{'id': 'busto', 'name': n, 'at': p, 'y': y + 1.27, 'face': f, 'solid': 0.4, 'source': f'OpenStreetMap ({o}): lugar. Sin foto: busto neutro (estimado)'} for n, o, p, y, f in BUSTOS], 190)
 bell = [
     emporium(),
