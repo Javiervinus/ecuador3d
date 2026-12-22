@@ -103,8 +103,17 @@
 body.paused .boot-trace {
   visibility: hidden;
 }
+/* Entre el joystick y los botones; en vertical no cabe ahí y va más arriba. */
+body.touch .boot-trace {
+  max-width: min(360px, calc(100vw - 24px));
+}
 @media (orientation: portrait) {
   body.touch .boot-trace {
     bottom: 236px;
+  }
+}
+@media (orientation: landscape) and (max-width: 800px) {
+  body.touch .boot-trace {
+    bottom: 104px;
   }
 }
