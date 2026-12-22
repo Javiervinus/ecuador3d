@@ -387,7 +387,11 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
 - **Conducción**: modelo del conductor inteligente (IDM). Los vehículos aceleran hasta su
   velocidad, guardan distancia, frenan antes de doblar según la curva y se detienen ante una
   persona o un carro en la calle.
-- **Cruces**: turnos de acceso, como un semáforo adaptativo.
+- **Cruces**: turnos de acceso, como un semáforo adaptativo. Donde se cortan dos calles principales
+  hay además rojo y verde fijos (`traffic.junction.lights`), con filas de espera: los tiempos y los
+  lugares son un supuesto, y los postes del semáforo no se dibujan.
+- **Manejo**: cada quien deja su propia distancia (`care`), frena de a poco (`jerk`) y va un poco
+  corrido dentro de su carril (`drift`).
 - **Flujo por calle**: no hay aforos abiertos de toda la ciudad, así que se estima como en los
   modelos de transporte. El paso `traffic` simula ~24 mil viajes por el camino más rápido, entre
   orígenes y destinos ponderados por lo construido alrededor (Open Buildings), y cuenta cuántos
@@ -409,6 +413,9 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
   - Tres niveles: ~12 mil triángulos a menos de 34 m, ~2.600 hasta 115 m y ~300 más lejos
     (`traffic.detail`). Un dibujo por tipo y nivel; el tráfico y los estacionados comparten mallas y
     material (`fleet.ts`). Las ruedas giran y doblan en el shader.
+  - Los estacionados que se tocarían pasan a un tipo más corto o no se dibujan (`parking.apart`).
+  - El carro del jugador usa por fuera la misma carrocería (`vehicles.car.exterior`); su interior es
+    el de `carModel.ts` y solo se ve en primera persona.
 
 Configuración en `config/game.json` → `traffic`.
 
