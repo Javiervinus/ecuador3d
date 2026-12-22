@@ -541,26 +541,27 @@ async function main(): Promise<void> {
   // (carro, otros personajes y sus variantes de sombra) para que usarlos no dé tirones.
   hud.setLoading(progress, 'Preparando personajes y carro…');
   const drives = roster.list.some((c) => c.abilities.drive);
-  const carModel = drives ? await driving.prewarm(renderer, camera) : null;
   for (const a of await roster.loadAll()) gliderOf(a);
-  const avatars = await roster.prewarm(renderer, camera, scene);
-  const unseen: THREE.Object3D[] = [...avatars.filter((a) => a !== avatar).map((a) => a.root), gliderOf(avatar)];
-  if (carModel) unseen.push(carModel);
+  const unseen: THREE.Object3D[] = [gliderOf(avatar)];
   if (lamps) {
     // Postes alrededor del punto de partida y los halos (ocultos de día) ya compilados.
     lamps.update(player.position.x, player.position.z);
-    await renderer.compileAsync(lamps.group, camera, scene);
     unseen.push(lamps.group);
   }
   // Monumentos (luces y haces de noche incluidos, aunque de día estén ocultos).
   monuments.update(0, daytime.hours, camera);
-  await renderer.compileAsync(monuments.group, camera, scene);
   unseen.push(monuments.group);
-  if (palms) {
-    await renderer.compileAsync(palms.group, camera, scene);
-    unseen.push(palms.group);
-  }
-  if (glints) await renderer.compileAsync(glints.group, camera, scene);
+  if (palms) unseen.push(palms.group);
+  // Todo a la vez: mientras la tarjeta gráfica compila uno, se arman los demás.
+  const compile = (group: THREE.Object3D): Promise<void> => renderer.compileAsync(group, camera, scene);
+  const [carModel, avatars] = await Promise.all([
+    drives ? driving.prewarm(renderer, camera) : null,
+    roster.prewarm(renderer, camera, scene),
+    ...unseen.slice(1).map(compile),
+    glints && compile(glints.group),
+  ]);
+  unseen.push(...avatars.filter((a) => a !== avatar).map((a) => a.root));
+  if (carModel) unseen.push(carModel);
   warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   hud.setLoading(1, 'Listo');
 
