@@ -483,8 +483,8 @@ export class Post {
     /** Parte de luz directa, espejo, reflejo del cielo (1 = cabina). */
     const partsAt = (texel: Node): Node => {
       if (share) return share.load(texel).xyz;
-      const { direct, cockpit } = unpackShare(color.load(texel).a.toVar());
-      return vec3(direct, 0, select(cockpit, 1, 0));
+      const { direct, untouched } = unpackShare(color.load(texel).a.toVar());
+      return vec3(direct, 0, untouched.mul(0.1).add(0.9));
     };
     const depths = sharedTexture(this.linear.texture);
     const glow = sharedTexture(this.glow[0].texture);
