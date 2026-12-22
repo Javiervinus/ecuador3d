@@ -133,6 +133,7 @@
         "medium": { "slices": 1, "samples": 4, "bloom": true },
         "low": { "slices": 0, "samples": 0, "bloom": false }
       },
+      "fadePerFrame": 0.02,
       "ambientEmissive": { "TerrainMaterial": 0.6 },
       "occlusion": {
         "strength": 1,
@@ -741,9 +742,10 @@
       { "pixelRatio": 1.25, "shadowMapSize": 4096, "post": "high" },
       { "pixelRatio": 1, "shadowMapSize": 4096, "post": "high" },
       { "pixelRatio": 1, "shadowMapSize": 2048, "post": "medium" },
-      { "pixelRatio": 1, "shadowMapSize": 1536, "post": "medium" },
-      { "pixelRatio": 0.85, "shadowMapSize": 1024, "post": "low" },
-      { "pixelRatio": 0.75, "shadowMapSize": 1024, "post": "low" }
+      { "pixelRatio": 0.85, "shadowMapSize": 2048, "post": "medium" },
+      { "pixelRatio": 0.77, "shadowMapSize": 1536, "post": "medium" },
+      { "pixelRatio": 0.67, "shadowMapSize": 1024, "post": "low" },
+      { "pixelRatio": 0.59, "shadowMapSize": 1024, "post": "low" }
     ]
   },
   "water": {

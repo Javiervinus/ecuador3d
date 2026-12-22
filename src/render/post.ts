@@ -3,6 +3,7 @@ import type { GameConfig } from '../core/types';
 import { fogLight } from './fog';
 import { nightLight } from './nightLight';
 import { decodeLight, directShare, encodeLight, luminance, mirrorShare, screenColor } from './output';
+import { worldScale } from './screen';
 import { drawInBackground } from './shortcuts';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
 
@@ -69,11 +70,16 @@ export class Post {
   private readonly linear = buffer('post-depth', { ...NEAREST, format: THREE.RedFormat, type: THREE.FloatType });
   private readonly occlusion = buffer('post-occlusion', { ...NEAREST, type: THREE.HalfFloatType });
   private readonly softened = buffer('post-softened', { ...NEAREST, type: THREE.HalfFloatType });
+  /** El cuadro terminado, cuando el mundo se dibuja con menos píxeles que la pantalla. */
+  private readonly image = buffer('post-image', LINEAR);
   private readonly glow: THREE.RenderTarget[];
-  private readonly passes: { depth: THREE.QuadMesh; occlusion: Record<string, THREE.QuadMesh>; soften: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[]; final: THREE.QuadMesh };
+  private readonly passes: { depth: THREE.QuadMesh; occlusion: Record<string, THREE.QuadMesh>; soften: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[]; final: THREE.QuadMesh; enlarge: THREE.QuadMesh };
   private level: Level;
   /** Los pases de todos los niveles ya se compilaron: cambiar de nivel no traba la imagen. */
   private warm = false;
+  /** Cuánto se ven la oclusión y el resplandor (0…1). */
+  private presence = 1;
+  private glowing = 1;
   private readonly size = new THREE.Vector2();
 
   private readonly uClip = shared(new THREE.Vector2(0.1, 1000));
@@ -134,6 +140,7 @@ export class Post {
       down: this.glow.map((_, k) => pass(`post-glow-down-${k}`, this.shrink(k))),
       up: this.glow.slice(1).map((_, k) => pass(`post-glow-up-${k}`, this.spread(k + 1), true)),
       final: pass('post-final', this.compose(screenColor(grading))),
+      enlarge: pass('post-enlarge', this.enlarge()),
     };
   }
 
@@ -151,32 +158,43 @@ export class Post {
     this.fit(camera);
     renderer.setRenderTarget(this.world);
     drawInBackground(drawWorld);
-    const shaded = level.samples > 0;
-    this.uAmbient.value = shaded ? cfg.occlusion.strength : 0;
+    // Al cambiar de nivel los efectos aparecen o se van de a poco.
+    this.presence = level.samples > 0 ? Math.min(1, this.presence + cfg.fadePerFrame) : Math.max(0, this.presence - cfg.fadePerFrame);
+    const shaded = this.presence > 0;
+    this.uAmbient.value = this.presence * cfg.occlusion.strength;
     this.uNight.value = cfg.occlusion.night * nightLight.uLightsOn.value;
     const sunny = nightLight.uLightsOn.value < 1 && fogLight.sunColor.value.g > 0;
-    this.uContact.value = shaded && sunny ? cfg.contact.strength * (1 - nightLight.uLightsOn.value) : 0;
+    this.uContact.value = shaded && sunny ? this.presence * cfg.contact.strength * (1 - nightLight.uLightsOn.value) : 0;
     if (shaded) {
       this.uSun.value.copy(fogLight.sunDirection.value).transformDirection(camera.matrixWorldInverse);
       this.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
       this.draw(passes.depth, this.linear);
       if (!this.warm) for (const other of Object.values(passes.occlusion)) this.draw(other, this.occlusion);
       this.warm = true;
-      this.draw(passes.occlusion[passOf(level)], this.occlusion);
+      this.draw(passes.occlusion[passOf(level.samples > 0 ? level : cfg.levels.medium)], this.occlusion);
       this.draw(passes.soften, this.softened);
     }
     renderer.setRenderTarget(this.world);
     this.uCockpit.value = 1;
     drawInBackground(drawCockpit);
     this.uCockpit.value = 0;
-    const glow = level.bloom ? THREE.MathUtils.lerp(cfg.bloom.day, cfg.bloom.night, nightLight.uLightsOn.value) : 0;
+    this.glowing = level.bloom ? Math.min(1, this.glowing + cfg.fadePerFrame) : Math.max(0, this.glowing - cfg.fadePerFrame);
+    const glow = this.glowing * THREE.MathUtils.lerp(cfg.bloom.day, cfg.bloom.night, nightLight.uLightsOn.value);
     this.uGlow.value = glow;
     if (glow > 0) {
       passes.down.forEach((quad, k) => this.draw(quad, this.glow[k]));
       for (let k = passes.up.length - 1; k >= 0; k--) this.draw(passes.up[k], this.glow[k], false);
     }
-    this.draw(passes.final, null);
+    if (worldScale.value < 1) {
+      this.draw(passes.final, this.image);
+      this.draw(passes.enlarge, null);
+    } else this.draw(passes.final, null);
     renderer.setRenderTarget(this.world);
+  }
+
+  private enlarge(): Node {
+    const image = sharedTexture(this.image.texture);
+    return image.sample(this.pixel.div(screenSize));
   }
 
   private draw(quad: THREE.QuadMesh, target: THREE.RenderTarget | null, clear = true): void {
@@ -188,10 +206,11 @@ export class Post {
   }
 
   private fit(camera: THREE.PerspectiveCamera): void {
-    const { width, height } = this.renderer.getDrawingBufferSize(this.size);
+    const { width, height } = this.renderer.getDrawingBufferSize(this.size).multiplyScalar(worldScale.value).round();
     if (this.world.width !== width || this.world.height !== height) {
       this.world.setSize(width, height);
       this.linear.setSize(width, height);
+      this.image.setSize(width, height);
       const half = (n: number, k: number): number => Math.max(1, Math.ceil(n / 2 ** k));
       this.occlusion.setSize(half(width, 1), half(height, 1));
       this.softened.setSize(half(width, 1), half(height, 1));
