@@ -228,7 +228,6 @@ class QuarterBuilder {
       if (!lite) this.block(b.frame.ring, b.base - f.bury, b.base + b.frame.height);
     }
     if (b.crane) buildCrane(b.crane, parts);
-    if (lite) return;
     for (const s of b.signs ?? []) {
       buildSign(s, { base: b.base, detail: layer.stone, signRect: (q) => this.kit.signRect(q), signOffset: this.kit.signOffset } as Parameters<typeof buildSign>[1]);
     }
