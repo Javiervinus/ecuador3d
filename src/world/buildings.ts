@@ -5,6 +5,7 @@ import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from 
 import { StaticBatch } from '../render/instancing';
 import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
 import { reliefTableTexture } from '../render/shading/relief';
+import type { Uploads } from '../render/uploads';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
 import type { Imagery } from './imagery';
@@ -242,6 +243,7 @@ export class Buildings {
     private readonly stream: GameConfig['streaming'],
     collisionCell: number,
     private readonly groundAt: (x: number, z: number) => number,
+    private readonly uploads: Uploads,
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
     placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'portales' | 'measured' | 'relief' | 'districts'> = {
       zones: [],
@@ -512,7 +514,10 @@ export class Buildings {
         this.wanted.add(k);
         if (this.loaded.has(k)) return;
         const result = await this.request(k);
-        if (result && !this.loaded.has(k)) this.install(k, result);
+        // De a uno por turno: cinco tramos juntos traban la imagen.
+        if (result) await this.uploads.run(() => {
+          if (!this.loaded.has(k)) this.install(k, result);
+        });
       }),
     );
   }

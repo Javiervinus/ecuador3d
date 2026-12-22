@@ -197,6 +197,7 @@ async function main(): Promise<void> {
     game.streaming,
     game.collision.gridCell,
     (x, z) => heightmap.sample(x, z),
+    uploads,
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
       exclude: monuments.exclusions,
