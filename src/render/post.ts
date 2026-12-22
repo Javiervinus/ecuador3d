@@ -6,6 +6,7 @@ import { decodeLight, directShare, encodeLight, luminance, mirrorShare, screenCo
 import { worldScale } from './screen';
 import { drawInBackground } from './shortcuts';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
+import { enlargeEdges, sharpen } from './upscale';
 
 const {
   Fn, If, Loop, abs, acos, clamp, cos, cross, dot, exp2, float, floor, fract, int, ivec2, length, max, min, mix, mrt, normalize,
@@ -72,11 +73,16 @@ export class Post {
   private readonly softened = buffer('post-softened', { ...NEAREST, type: THREE.HalfFloatType });
   /** El cuadro terminado, cuando el mundo se dibuja con menos píxeles que la pantalla. */
   private readonly image = buffer('post-image', LINEAR);
+  /** Agrandado, antes de afilarlo. */
+  private readonly large = buffer('post-large', { ...LINEAR, type: THREE.HalfFloatType });
+  /** Con qué se agranda (`upscale.mode`; se cambia solo para comparar). */
+  mode: string;
   private readonly glow: THREE.RenderTarget[];
-  private readonly passes: { depth: THREE.QuadMesh; occlusion: Record<string, THREE.QuadMesh>; soften: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[]; final: THREE.QuadMesh; enlarge: THREE.QuadMesh };
+  private readonly passes: { depth: THREE.QuadMesh; occlusion: Record<string, THREE.QuadMesh>; soften: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[]; final: THREE.QuadMesh; plain: THREE.QuadMesh; edges: THREE.QuadMesh; sharpen: THREE.QuadMesh };
   private level: Level;
   /** Los pases de todos los niveles ya se compilaron: cambiar de nivel no traba la imagen. */
   private warm = false;
+  private ready = false;
   /** Cuánto se ven la oclusión y el resplandor (0…1). */
   private presence = 1;
   private glowing = 1;
@@ -106,6 +112,7 @@ export class Post {
     grading: GameConfig['render']['grading'],
   ) {
     this.level = cfg.levels.high;
+    this.mode = cfg.upscale.mode;
     const { isWebGLBackend } = renderer.backend as { isWebGLBackend?: boolean };
     this.up = isWebGLBackend ? 1 : -1;
     this.pixel = isWebGLBackend ? vec2(screenCoordinate.x, screenSize.y.sub(screenCoordinate.y)) : screenCoordinate.xy;
@@ -140,7 +147,9 @@ export class Post {
       down: this.glow.map((_, k) => pass(`post-glow-down-${k}`, this.shrink(k))),
       up: this.glow.slice(1).map((_, k) => pass(`post-glow-up-${k}`, this.spread(k + 1), true)),
       final: pass('post-final', this.compose(screenColor(grading))),
-      enlarge: pass('post-enlarge', this.enlarge()),
+      plain: pass('post-plain', sharedTexture(this.image.texture).sample(this.pixel.div(screenSize))),
+      edges: pass('post-edges', enlargeEdges(this.image.texture, this.pixel, screenSize)),
+      sharpen: pass('post-sharpen', sharpen(this.large.texture, this.pixel, cfg.upscale.sharpness)),
     };
   }
 
@@ -185,16 +194,20 @@ export class Post {
       passes.down.forEach((quad, k) => this.draw(quad, this.glow[k]));
       for (let k = passes.up.length - 1; k >= 0; k--) this.draw(passes.up[k], this.glow[k], false);
     }
-    if (worldScale.value < 1) {
-      this.draw(passes.final, this.image);
-      this.draw(passes.enlarge, null);
-    } else this.draw(passes.final, null);
+    this.present();
     renderer.setRenderTarget(this.world);
   }
 
-  private enlarge(): Node {
-    const image = sharedTexture(this.image.texture);
-    return image.sample(this.pixel.div(screenSize));
+  /** El cuadro a la pantalla, agrandado si el mundo se dibujó con menos píxeles. */
+  private present(): void {
+    const { passes } = this;
+    if (worldScale.value >= 1 && this.ready) return this.draw(passes.final, null);
+    // El primer cuadro pasa por aquí siempre: así quedan compilados y achicar el mundo no traba la imagen.
+    this.ready = true;
+    this.draw(passes.final, this.image);
+    if (this.mode === 'plain') return this.draw(passes.plain, null);
+    this.draw(passes.edges, this.large);
+    this.draw(passes.sharpen, null);
   }
 
   private draw(quad: THREE.QuadMesh, target: THREE.RenderTarget | null, clear = true): void {
@@ -211,6 +224,8 @@ export class Post {
       this.world.setSize(width, height);
       this.linear.setSize(width, height);
       this.image.setSize(width, height);
+      const full = this.renderer.getDrawingBufferSize(this.size);
+      this.large.setSize(full.x, full.y);
       const half = (n: number, k: number): number => Math.max(1, Math.ceil(n / 2 ** k));
       this.occlusion.setSize(half(width, 1), half(height, 1));
       this.softened.setSize(half(width, 1), half(height, 1));
