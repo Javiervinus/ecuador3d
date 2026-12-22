@@ -5,6 +5,7 @@ import { createFarTerrainMaterial, createTerrainMaterial, setPhoto, setRoadLayer
 import { measure } from '../render/bounds';
 import { markStill } from '../render/observer';
 import type { Uploads } from '../render/uploads';
+import { cutTerrain, outside } from './grounds/cut';
 import type { Heightmap } from './heightmap';
 import type { ChunkImage, Imagery } from './imagery';
 import type { RoadLayer, Roads } from './roads';
@@ -184,12 +185,13 @@ export class Terrain {
     this.curbJobs++;
     try {
       const r = await this.roads.curbMesh({ cells, ground, x, z, step, x0, z0, size }, layer, col, row);
-      if (!r || !r.index.length || chunk.curbs.get(tile) !== null || this.roads.current(i, j) !== layer) return;
+      const index = r && this.heightmap.grounds?.touches(x, z, x + cells * step, z + cells * step) ? outside(this.heightmap.grounds, r.positions, r.index) : r?.index;
+      if (!r || !index?.length || chunk.curbs.get(tile) !== null || this.roads.current(i, j) !== layer) return;
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(r.positions, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(r.normals, 3));
       geometry.setAttribute('uv', new THREE.BufferAttribute(r.uvs, 2));
-      geometry.setIndex(new THREE.BufferAttribute(r.index, 1));
+      geometry.setIndex(new THREE.BufferAttribute(index, 1));
       measure(geometry);
       const mesh = new THREE.Mesh(geometry, chunk.material);
       mesh.name = `curb-${i}-${j}-${tile}`;
@@ -283,11 +285,18 @@ export class Terrain {
       }
     }
     const { uvs, index } = (this.grid ??= { uvs: gridUv(n), index: gridIndex(n, n) });
+    if (hm.grounds?.touches(x0, z0, x0 + size, z0 + size)) return this.finish(i, j, cutTerrain(hm.grounds, { positions, normals, uvs, index }, { x0, z0, size }));
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    return this.finish(i, j, geometry);
+  }
+
+  private finish(i: number, j: number, geometry: THREE.BufferGeometry): NearChunk {
+    const { size, xmin, zmin } = this.manifest.chunks;
+    const [x0, z0] = [xmin + i * size, zmin + j * size];
     measure(geometry);
 
     const roads = this.roads.enabled ? this.roads.shading : null;

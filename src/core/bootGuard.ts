@@ -16,6 +16,10 @@ export interface Trace {
   renderer: string;
   profiles: string;
   reason?: string;
+  /** Qué hacía el jugador y cuánto ocupaba la tarjeta gráfica (ver `describe`). */
+  doing?: string;
+  memory?: string;
+  browser?: string;
 }
 
 interface Attempt extends Trace {
@@ -27,12 +31,14 @@ interface Memory {
   mode: Mode;
   /** Intentos seguidos que murieron al entrar. */
   deaths: number;
+  /** Intentos seguidos que murieron ya jugando, sin aguantar `calmSeconds`. */
+  late: number;
   last: Trace | null;
   /** Los intentos vivos y a la vista, por pestaña: el que sale bien, o deja de verse, se borra. */
   open: Record<string, Attempt>;
 }
 
-const blank = (): Memory => ({ mode: 'auto', deaths: 0, last: null, open: {} });
+const blank = (): Memory => ({ mode: 'auto', deaths: 0, late: 0, last: null, open: {} });
 
 function load(): Memory {
   const raw = localStorage.getItem(cfg.storageKey);
@@ -56,7 +62,10 @@ function tabId(): string {
   }
 }
 
-const trace = ({ stage, seconds, settled, renderer, profiles, reason }: Trace): Trace => ({ stage, seconds, settled, renderer, profiles, reason });
+const trace = ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser }: Trace): Trace => ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser });
+
+/** «Safari 26.1», si el navegador lo dice. */
+const browser = (): string => /(CriOS|FxiOS|Chrome|Firefox|Version)\/([\d.]+)/.exec(navigator.userAgent)?.slice(1).join(' ').replace('Version', 'Safari') ?? '';
 
 /**
  * Vigila el arranque. Safari en iPhone cierra la página si pasa su límite de memoria y la vuelve a abrir
@@ -66,7 +75,7 @@ const trace = ({ stage, seconds, settled, renderer, profiles, reason }: Trace): 
  * (recargar, cerrar, seguir un link) o al dejar de verse, la borra. Si al abrir todavía hay una, esa página
  * murió a la vista: el sistema no avisa cuando mata una pestaña. Una página escondida no tiene anotación, así que cerrarla en segundo plano no cuenta.
  *
- * Con una muerte al entrar se abre en modo liviano; con otra seguida no se carga el juego (ui/bootNotice.ts).
+ * Con una muerte al entrar, o `lightAfterLate` ya jugando, se abre en modo liviano; con otra seguida no se carga el juego (ui/bootNotice.ts).
  * Nada de esto sale del dispositivo. `?guard=off` lo apaga, para medir. Sin almacenamiento no vigila nada.
  */
 class BootGuard {
@@ -80,12 +89,15 @@ class BootGuard {
   readonly last: Trace | null = null;
   /** Con qué se dibuja. */
   renderer = '';
+  /** Lo que se anota con cada señal de vida: qué hace el jugador y cuánto ocupa la tarjeta gráfica. */
+  describe: () => Pick<Trace, 'doing' | 'memory'> = () => ({});
 
   private readonly enabled = new URLSearchParams(location.search).get('guard') !== 'off';
   private readonly tab = tabId();
   private current = 'start';
   private stopped = false;
   private settled = false;
+  private lasted = false;
   private timer = 0;
   /** Tiempo a la vista (ms) y desde cuándo corre; `null` si la página no se ve. */
   private seen = 0;
@@ -109,6 +121,10 @@ class BootGuard {
         delete m.open[tab];
         previous = m.last = trace(attempt);
         if (!attempt.settled) this.countDeath(m);
+        else {
+          m.late++;
+          if (m.mode === 'normal') m.mode = 'auto';
+        }
       }
       memory = m;
     });
@@ -116,7 +132,7 @@ class BootGuard {
     this.previous = previous;
     this.last = memory.last;
     this.blocked = memory.deaths >= cfg.stopAfter;
-    this.light = memory.mode === 'light' || (memory.mode === 'auto' && memory.deaths >= cfg.lightAfter);
+    this.light = memory.mode === 'light' || (memory.mode === 'auto' && (memory.deaths >= cfg.lightAfter || memory.late >= cfg.lightAfterLate));
     if (this.blocked) return;
 
     // La página entera cuenta: también lo que tardó en llegar este código.
@@ -159,6 +175,7 @@ class BootGuard {
       m.mode = mode;
       // Si este intento también muere, se vuelve al aviso.
       m.deaths = Math.min(m.deaths, cfg.stopAfter - 1);
+      if (mode === 'normal') m.late = 0;
     });
     const url = new URL(location.href);
     const profiles = (url.searchParams.get('profile') ?? '').split(',').filter((name) => name && name !== 'light');
@@ -187,6 +204,8 @@ class BootGuard {
       settled: this.settled,
       renderer: this.renderer,
       profiles: document.documentElement.dataset.profiles ?? '',
+      browser: browser(),
+      ...this.describe(),
     };
   }
 
@@ -219,6 +238,13 @@ class BootGuard {
         m.mode = this.light ? 'light' : 'auto';
       });
       this.startBeat();
+    }
+    if (!this.lasted && this.elapsed() - this.enteredAt >= cfg.calmSeconds * 1000) {
+      this.lasted = true;
+      this.update((m) => {
+        // En liviano no se sabe si el normal aguantaría: ahí se queda hasta que lo cambien.
+        if (!this.light) m.late = 0;
+      });
     }
     this.write();
   }

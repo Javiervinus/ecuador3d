@@ -23,7 +23,7 @@ function where(verb: string, trace: Trace): string {
 
 /** Lo técnico de un intento: con qué se dibujaba, sus perfiles y el motivo. */
 function technical(trace: Trace): string {
-  return [trace.renderer, trace.profiles, trace.reason].filter(Boolean).join(' · ');
+  return [trace.doing, trace.memory, trace.renderer, trace.browser, trace.profiles, trace.reason].filter(Boolean).join(' · ');
 }
 
 interface Action {

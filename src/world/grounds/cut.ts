@@ -1,0 +1,81 @@
+import * as THREE from 'three/webgpu';
+import { area, subtract } from './clip';
+import type { Point } from './format';
+import type { Grounds } from './grounds';
+
+interface Grid {
+  positions: Float32Array;
+  normals: Float32Array;
+  uvs: Float32Array;
+  index: Uint32Array;
+}
+
+/**
+ * Quita de un tramo del relieve lo que tapan los suelos propios: los triángulos enteros salen, y de los
+ * que quedan a medias se dibuja solo la parte de afuera, sobre el mismo plano (misma foto, mismas calles).
+ */
+export function cutTerrain(grounds: Grounds, grid: Grid, rect: { x0: number; z0: number; size: number }): THREE.BufferGeometry {
+  const holes = grounds.zones.flatMap((zone) =>
+    zone.floors.flatMap((floor) =>
+      floor.faces.map((face) => {
+        const t = face.map((k) => floor.points[k]);
+        return area(t) > 0 ? t : t.reverse();
+      }),
+    ),
+  );
+  const { positions: p, normals, uvs, index } = grid;
+  const [position, normal, uv] = [Array.from(p), Array.from(normals), Array.from(uvs)];
+  const out: number[] = [];
+  for (let k = 0; k < index.length; k += 3) {
+    const face = [index[k], index[k + 1], index[k + 2]];
+    const at = face.map((v): Point => [p[v * 3], p[v * 3 + 2]]);
+    const [x0, x1] = [Math.min(at[0][0], at[1][0], at[2][0]), Math.max(at[0][0], at[1][0], at[2][0])];
+    const [z0, z1] = [Math.min(at[0][1], at[1][1], at[2][1]), Math.max(at[0][1], at[1][1], at[2][1])];
+    if (!grounds.touches(x0, z0, x1, z1)) {
+      out.push(...face);
+      continue;
+    }
+    let left: Point[][] = [at];
+    for (const hole of holes) {
+      if (!left.length) break;
+      left = subtract(left, hole);
+    }
+    if (left.length === 1 && left[0] === at) {
+      out.push(...face);
+      continue;
+    }
+    // Cada vértice nuevo, por su peso en el triángulo.
+    const [a, b, c] = at;
+    const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    for (const piece of left) {
+      const first = position.length / 3;
+      for (const [x, z] of piece) {
+        const wa = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / det;
+        const wb = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / det;
+        const w = [wa, wb, 1 - wa - wb];
+        const mix = (from: Float32Array, stride: number, axis: number): number => face.reduce((sum, v, q) => sum + from[v * stride + axis] * w[q], 0);
+        position.push(x, mix(p, 3, 1), z);
+        normal.push(mix(normals, 3, 0), mix(normals, 3, 1), mix(normals, 3, 2));
+        uv.push((x - rect.x0) / rect.size, 1 - (z - rect.z0) / rect.size);
+      }
+      const up = area(piece) < 0;
+      for (let q = 1; q < piece.length - 1; q++) out.push(first, first + (up ? q : q + 1), first + (up ? q + 1 : q));
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normal), 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(out), 1));
+  return geometry;
+}
+
+/** Las caras de una malla que quedan fuera de los suelos propios (veredas levantadas del relieve). */
+export function outside(grounds: Grounds, positions: ArrayLike<number>, index: Uint32Array | Uint16Array): Uint32Array {
+  const out: number[] = [];
+  for (let k = 0; k < index.length; k += 3) {
+    const [a, b, c] = [index[k] * 3, index[k + 1] * 3, index[k + 2] * 3];
+    if (!grounds.covers((positions[a] + positions[b] + positions[c]) / 3, (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3)) out.push(index[k], index[k + 1], index[k + 2]);
+  }
+  return new Uint32Array(out);
+}

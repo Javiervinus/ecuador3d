@@ -207,14 +207,17 @@ export class Roads {
   }
 
   /** Decide qué chunks deben tener calles y pide a los workers los que faltan (los más cercanos primero). */
-  update(focusX: number, focusZ: number): void {
+  update(focusX: number, focusZ: number, altitude: number): void {
     if (!this.enabled) return;
     const s = this.stream;
+    // Desde lo alto ya no se distinguen (`fade`): esas no ocupan memoria.
+    const { end } = this.cfg.fade;
+    const seen = (d: number, slack: number): boolean => d <= s.roadRadius + slack && Math.hypot(d, Math.max(altitude, 0)) <= end + slack;
     this.wanted.clear();
     for (const k of this.available.keys()) {
       const d = this.distance(k, focusX, focusZ);
       const keep = this.loaded.has(k) || this.requested.has(k);
-      if (d <= s.roadRadius || (keep && d <= s.roadRadius + s.roadHysteresis)) this.wanted.add(k);
+      if (seen(d, keep ? s.roadHysteresis : 0)) this.wanted.add(k);
     }
     for (const k of [...this.loaded.keys()]) if (!this.wanted.has(k)) this.unload(k);
     const todo = [...this.wanted]

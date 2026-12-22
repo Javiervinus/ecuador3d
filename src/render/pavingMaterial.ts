@@ -1,0 +1,120 @@
+import * as THREE from 'three/webgpu';
+import file from '../../config/grounds/surfaces.json';
+import { materialLayer, sampleMaterial } from './materialArray';
+import { type Surface, SurfaceMaterial } from './surfaceMaterial';
+import { type Node, once, tsl } from './tsl';
+
+const { If, abs, attribute, cameraViewMatrix, dFdx, dFdy, float, fract, int, max, mix, normalWorldGeometry, positionView, positionWorld, select, smoothstep, uv, varying, vec3, vec4 } = tsl;
+
+interface Paving {
+  layer: string;
+  color: string;
+  tint: number;
+  bump: number;
+  roughness: number;
+  scale?: number;
+  /** Franjas de otro color cada `every` m, de `width` m; `along`: a lo largo del paseo; `both`: en cuadrícula. */
+  bands?: { every: number; width: number; along: boolean; both?: boolean; color: string };
+}
+
+const LIST = Object.values(file.list) as Paving[];
+/** Cuántos vec4 ocupa cada superficie en la lista del shader. */
+const STRIDE = 4;
+
+/** Todo lo de cada superficie en una sola lista (cada una gasta un búfer del material). */
+const table = once((_: object) =>
+  tsl.uniformArray(
+    LIST.flatMap((s) => {
+      const c = new THREE.Color(s.color);
+      const b = new THREE.Color(s.bands?.color ?? s.color);
+      return [
+        new THREE.Vector4(c.r, c.g, c.b, materialLayer(s.layer as never)),
+        new THREE.Vector4(s.tint, s.bump, s.roughness, 1 / (s.scale ?? 1)),
+        new THREE.Vector4(b.r, b.g, b.b, s.bands ? s.bands.width / 2 : 0),
+        new THREE.Vector4(s.bands?.every ?? 1, s.bands?.along ? 1 : 0, s.bands?.both ? 1 : 0, 0),
+      ];
+    }),
+    'vec4',
+  ),
+);
+
+/** Lista compartida por todos los pisos. */
+const SHARED = {};
+
+/**
+ * Pisos, muros y bordes de los suelos propios (world/grounds/): adoquín, piedra, ladrillo, césped… de los
+ * materiales con relieve, cada vértice con su superficie. `uv` = metros sobre la cara (en los pisos, x a lo
+ * largo del paseo).
+ */
+class PavingMaterial extends SurfaceMaterial {
+  static get type(): string {
+    return 'PavingMaterial';
+  }
+
+  constructor() {
+    super({ roughness: 1, metalness: 0 });
+  }
+
+  protected surface(): Surface {
+    const info = table(SHARED);
+    const row = int(varying(attribute('aSurface', 'float')).add(0.5)).mul(STRIDE).toVar();
+    const base = info.element(row).toVar();
+    const look = info.element(row.add(1)).toVar();
+    const band = info.element(row.add(2)).toVar();
+    const every = info.element(row.add(3)).toVar();
+    const at = uv().toVar();
+    const [dx, dy] = [dFdx(at).toVar(), dFdy(at).toVar()];
+    const dist = positionView.z.negate().toVar();
+    const color = base.rgb.toVar();
+    // Franja: su borde se funde con el tamaño del píxel, para que de lejos no titile.
+    const stripe = (metres: Node): Node => {
+      const t = metres.div(every.x).toVar();
+      const wide = abs(dFdx(metres)).add(abs(dFdy(metres))).mul(0.5).max(0.004).toVar();
+      const off = abs(fract(t).sub(0.5)).mul(every.x);
+      return smoothstep(band.w.sub(wide), band.w.add(wide), off).oneMinus();
+    };
+    const [across, along2] = [stripe(at.x).toVar(), stripe(at.y).toVar()];
+    const striped = select(every.z.greaterThan(0.5), max(across, along2), select(every.y.greaterThan(0.5), along2, across));
+    color.assign(mix(color, band.rgb, striped.mul(tsl.step(1e-4, band.w))));
+    const normal = normalWorldGeometry.toVar();
+    const rough = look.z.toVar();
+    const occlusion = float(1).toVar();
+    // Ejes del dibujo sobre la cara, de cómo cambian la posición y los metros entre píxeles vecinos.
+    const [px, py] = [dFdx(positionWorld).toVar(), dFdy(positionWorld).toVar()];
+    const det = dx.x.mul(dy.y).sub(dy.x.mul(dx.y)).toVar();
+    const along = px.mul(dy.y).sub(py.mul(dx.y)).mul(tsl.sign(det)).toVar();
+    const up = py.mul(dx.x).sub(px.mul(dy.x)).mul(tsl.sign(det)).toVar();
+    If(dist.lessThan(FAR), () => {
+      const m = sampleMaterial(int(base.w.add(0.5)), at.mul(look.w), { dx: dx.mul(look.w), dy: dy.mul(look.w) });
+      const fade = smoothstep(FAR / 2, FAR, dist).oneMinus().toVar();
+      color.mulAssign(mix(vec3(1), m.tint, look.x.mul(fade)).max(0.05));
+      const slope = m.slope.mul(look.y).mul(fade).toVar();
+      normal.assign(normal.add(along.div(max(along.length(), 1e-6)).mul(slope.x)).add(up.div(max(up.length(), 1e-6)).mul(slope.y)).normalize());
+      rough.assign(rough.mul(mix(1, m.roughness.mul(0.35).add(0.72), fade)).clamp(0.45, 1));
+      occlusion.assign(mix(1, m.occlusion, fade));
+    });
+    return {
+      color,
+      roughness: rough,
+      normal: cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize(),
+      ambient: ({ indirectDiffuse, indirectSpecular }: { indirectDiffuse: Node; indirectSpecular: Node }) => {
+        indirectDiffuse.mulAssign(occlusion);
+        indirectSpecular.mulAssign(occlusion);
+      },
+    };
+  }
+}
+
+/** Desde aquí (m) el piso es de un solo color: el dibujo ya no se distingue. */
+const FAR = 90;
+
+let shared: PavingMaterial | null = null;
+/** El material de todos los suelos propios (uno solo). */
+export const pavingMaterial = (): THREE.Material => (shared ??= new PavingMaterial()) as unknown as THREE.Material;
+
+/** Índice de una superficie en el atributo `aSurface`. */
+export const pavingIndex = (name: string): number => {
+  const k = Object.keys(file.list).indexOf(name);
+  if (k < 0) throw new Error(`config/grounds/surfaces.json no tiene la superficie "${name}"`);
+  return k;
+};

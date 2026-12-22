@@ -1,0 +1,132 @@
+import { Floor } from './floor';
+import type { GroundZoneFile, Point } from './format';
+
+/** Lado de los cuadros en que se reparten los niveles (m). */
+const CELL = 4;
+
+/** ¿Toca el anillo el rectángulo? (algún lado lo cruza, o uno contiene al otro). */
+function touches(ring: readonly Point[], x0: number, z0: number, x1: number, z1: number): boolean {
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    // Recorte del lado contra el rectángulo (Liang-Barsky).
+    const [ax, az] = ring[j];
+    const [dx, dz] = [ring[i][0] - ax, ring[i][1] - az];
+    let [t0, t1] = [0, 1];
+    let hit = true;
+    for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dz, az - z0], [dz, z1 - az]]) {
+      if (p === 0) hit &&= q >= 0;
+      else if (p < 0) t0 = Math.max(t0, q / p);
+      else t1 = Math.min(t1, q / p);
+    }
+    if (hit && t0 <= t1) return true;
+  }
+  return false;
+}
+
+/** El suelo propio de una zona: qué nivel hay en cada punto y a qué altura. */
+export class GroundZone {
+  readonly floors: readonly Floor[];
+  readonly heading: number;
+  readonly x0: number;
+  readonly z0: number;
+  readonly x1: number;
+  readonly z1: number;
+  private readonly cols: number;
+  /** Por cuadro: los niveles que lo tocan. Uno solo que lo llena va directo (−1 − índice). */
+  private readonly cells: (readonly number[] | number | undefined)[];
+
+  constructor(
+    readonly name: string,
+    readonly file: GroundZoneFile,
+  ) {
+    this.floors = file.levels.map((level) => new Floor(level));
+    this.heading = file.heading;
+    const all = file.levels.flatMap((l) => l.polygon);
+    [this.x0, this.x1] = [Math.min(...all.map((p) => p[0])), Math.max(...all.map((p) => p[0]))];
+    [this.z0, this.z1] = [Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[1]))];
+    this.cols = Math.floor((this.x1 - this.x0) / CELL) + 1;
+    const rows = Math.floor((this.z1 - this.z0) / CELL) + 1;
+    const lists: number[][] = [];
+    this.cells = new Array(this.cols * rows);
+    this.floors.forEach((floor, k) => {
+      const xs = floor.points.map((p) => p[0]);
+      const zs = floor.points.map((p) => p[1]);
+      const [c0, c1] = [this.col(Math.min(...xs)), this.col(Math.max(...xs))];
+      const [r0, r1] = [this.row(Math.min(...zs)), this.row(Math.max(...zs))];
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const [x, z] = [this.x0 + c * CELL, this.z0 + r * CELL];
+          const edge = floor.rings.some((ring) => touches(ring, x, z, x + CELL, z + CELL));
+          const i = r * this.cols + c;
+          if (edge) (lists[i] ??= []).push(k);
+          else if (floor.contains(x + CELL / 2, z + CELL / 2)) this.cells[i] = -1 - k;
+        }
+      }
+    });
+    lists.forEach((list, i) => (this.cells[i] ??= list));
+  }
+
+  private col(x: number): number {
+    return Math.floor((x - this.x0) / CELL);
+  }
+
+  private row(z: number): number {
+    return Math.floor((z - this.z0) / CELL);
+  }
+
+  /** El piso de un punto, o nada fuera de la zona. */
+  at(x: number, z: number): Floor | null {
+    if (x < this.x0 || x > this.x1 || z < this.z0 || z > this.z1) return null;
+    const cell = this.cells[this.row(z) * this.cols + this.col(x)];
+    if (cell === undefined) return null;
+    if (typeof cell === 'number') return this.floors[-1 - cell];
+    for (const k of cell) if (this.floors[k].contains(x, z)) return this.floors[k];
+    return null;
+  }
+
+  /** ¿Algún nivel toca el rectángulo? */
+  touches(x0: number, z0: number, x1: number, z1: number): boolean {
+    if (x1 < this.x0 || x0 > this.x1 || z1 < this.z0 || z0 > this.z1) return false;
+    for (let r = Math.max(0, this.row(z0)); r <= this.row(Math.min(z1, this.z1)); r++) {
+      for (let c = Math.max(0, this.col(x0)); c <= this.col(Math.min(x1, this.x1)); c++) if (this.cells[r * this.cols + c] !== undefined) return true;
+    }
+    return false;
+  }
+}
+
+/** Todos los suelos propios del mundo. */
+export class Grounds {
+  constructor(readonly zones: readonly GroundZone[]) {}
+
+  /** Altura del suelo propio en un punto, o NaN donde manda el relieve. */
+  heightAt(x: number, z: number): number {
+    for (const zone of this.zones) {
+      const floor = zone.at(x, z);
+      if (floor) return floor.y(x, z);
+    }
+    return NaN;
+  }
+
+  /** Los contornos de todos los niveles. */
+  get areas(): { x: number; z: number }[][] {
+    return this.zones.flatMap((zone) => zone.floors.map((floor) => floor.rings[0].map(([x, z]) => ({ x, z }))));
+  }
+
+  /** Las huellas de los datos que estorban fuera de los niveles. */
+  get cleared(): { x: number; z: number }[][] {
+    return this.zones.flatMap((zone) => (zone.file.clear ?? []).map((ring) => ring.map(([x, z]) => ({ x, z }))));
+  }
+
+  /** ¿Hay suelo propio a menos de `margin` m (hacia los cuatro lados)? */
+  near(x: number, z: number, margin: number): boolean {
+    return this.covers(x, z) || this.covers(x + margin, z) || this.covers(x - margin, z) || this.covers(x, z + margin) || this.covers(x, z - margin);
+  }
+
+  /** ¿Hay suelo propio ahí? */
+  covers(x: number, z: number): boolean {
+    return this.zones.some((zone) => zone.at(x, z) !== null);
+  }
+
+  touches(x0: number, z0: number, x1: number, z1: number): boolean {
+    return this.zones.some((zone) => zone.touches(x0, z0, x1, z1));
+  }
+}
