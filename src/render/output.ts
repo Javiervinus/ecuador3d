@@ -2,11 +2,27 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { type Node, tsl } from './tsl';
 
-const { Fn, clamp, context, dot, float, mat3, max, min, mix, neutralToneMapping, property, renderGroup, rendererReference, sRGBTransferOETF, sqrt, vec3, vec4 } = tsl;
+const { Fn, clamp, context, dot, float, mat3, max, min, mix, property, renderGroup, rendererReference, select, sRGBTransferOETF, sqrt, vec3, vec4 } = tsl;
 
 const exposure = rendererReference('toneMappingExposure', 'float').setGroup(renderGroup);
 const LUMINANCE = [0.2126, 0.7152, 0.0722];
 export const luminance = (c: Node): Node => dot(c, vec3(...LUMINANCE));
+
+/**
+ * El tone mapping Neutral de Khronos (three.js, `neutralToneMapping`), que conserva el tono de cada
+ * color y dobla solo lo muy claro. El original resta además un pie fijo a los tres canales: el asfalto
+ * a la sombra quedaba negro y lo que alumbra un poste, naranja puro. Aquí `toe` dice cuánto se resta.
+ */
+const toneCurve = (light: Node, toe: number): Node => {
+  const start = 0.8 - 0.04;
+  const room = 1 - start;
+  const x = min(light.r, min(light.g, light.b)).toVar();
+  const c = light.sub(select(x.lessThan(0.08), x.sub(x.mul(x).mul(6.25)), 0.04).mul(toe)).toVar();
+  const peak = max(c.r, max(c.g, c.b)).toVar();
+  const bent = float(1).sub(float(room * room).div(peak.add(room - start))).toVar();
+  const fade = float(1).div(peak.sub(bent).mul(0.15).add(1));
+  return select(peak.lessThan(start), c, mix(vec3(bent), c.mul(bent.div(max(peak, 1e-4))), fade));
+};
 
 /**
  * De luz ya expuesta al color de la pantalla (sRGB): tone mapping Neutral y el ajuste de color final
@@ -25,7 +41,7 @@ export function screenColor(cfg: GameConfig['render']['grading']): (color: Node)
     ),
   );
   return Fn(([color]: Node[]) => {
-    const c = sRGBTransferOETF(clamp(neutralToneMapping(color, float(1)), 0, 1)).toVar();
+    const c = sRGBTransferOETF(clamp(toneCurve(color.toVar(), cfg.toe), 0, 1)).toVar();
     c.assign(clamp(saturate.mul(c), 0, 1));
     // Curva en S: x^k hasta el pivote y su simétrica después (0, el pivote y 1 quedan en su lugar).
     const p = cfg.pivot;

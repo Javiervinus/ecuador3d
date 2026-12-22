@@ -155,12 +155,13 @@
         "fade": 18,
         "far": 35
       },
-      "bloom": { "levels": 5, "threshold": 1.2, "knee": 2, "spread": 0.8, "day": 0, "night": 0.12 }
+      "bloom": { "levels": 5, "threshold": 0.8, "knee": 1.4, "spread": 0.8, "day": 0, "night": 0.12 }
     },
     "grading": {
-      "saturate": 1.12,
-      "contrast": 1.06,
+      "saturate": 1.2,
+      "contrast": 1.12,
       "pivot": 0.5,
+      "toe": 0.4,
       "brightness": 1
     },
     "fog": {
@@ -344,12 +345,12 @@
         "zenith": "#060b16",
         "horizon": "#0d121c",
         "cityGlow": {
-          "color": "#c27a3a",
+          "color": "#7c8199",
           "intensity": 0.011,
           "falloff": 9,
           "clouds": 1.4
         },
-        "groundBounce": "#3a2a1a",
+        "groundBounce": "#2b2827",
         "twilight": {
           "color": "#ff8243",
           "intensity": 0.06,
@@ -359,25 +360,25 @@
           "to": 3
         },
         "stars": {
-          "brightness": 0.6,
+          "brightness": 0.3,
           "grid": 160,
-          "density": 0.2,
-          "size": 1,
+          "density": 0.12,
+          "size": 0.6,
           "exponent": 7
         }
       },
       "groundAlbedo": "#7b715e",
       "ambient": [
         [-6, 1],
-        [8, 0.8],
-        [25, 0.72],
-        [50, 0.6]
+        [8, 0.95],
+        [25, 0.82],
+        [50, 0.62]
       ],
       "selfLight": [
         [-6, 1],
-        [8, 0.7],
-        [25, 0.58],
-        [50, 0.45]
+        [8, 0.85],
+        [25, 0.72],
+        [50, 0.5]
       ],
       "selfLightReferenceAltitude": 50,
       "exposure": [
@@ -387,9 +388,9 @@
         [0, 4],
         [5, 3.4],
         [12, 2.45],
-        [25, 1.65],
-        [45, 1.32],
-        [65, 1.16]
+        [25, 1.72],
+        [45, 1.42],
+        [65, 1.27]
       ],
       "environment": {
         "size": 128
@@ -449,7 +450,7 @@
         }
       },
       "streetLights": {
-        "sodium": "#ffb468",
+        "sodium": "#ffc083",
         "led": "#ffe9d6",
         "underLamp": 0.6,
         "armShare": 0.15,
