@@ -1,0 +1,9 @@
+{
+ "id": "aguirre",
+ "title": "Calle Aguirre y Av. Quito",
+ "frame": "nueve-de-octubre",
+ "corridors": [
+  {"name": "Aguirre", "x": [878, 1198], "z": [-332, -270]},
+  {"name": "Av. Quito", "x": [1095, 1110], "z": [-420, -185]}
+ ]
+}

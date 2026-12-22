@@ -61,5 +61,9 @@ No son parte de esta licencia y conservan la suya; la app los acredita en **Paus
 - Relieve: Copernicus DEM GLO-30 (© DLR e.V. y © Airbus Defence and Space, bajo COPERNICUS).
 - Árboles: Meta y World Resources Institute, High Resolution Canopy Height Maps (CC BY 4.0).
 - Imagen satelital: © Esri, Maxar, Earthstar Geographics (uso no comercial con atribución).
+- Fachadas con foto (`public/facades/`): obras derivadas de panorámicas de
+  [Mapillary](https://www.mapillary.com/) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es)),
+  con la misma licencia; cada foto y su autor, en el `manifest.json` de su carpeta. El logo de Mapillary
+  es una marca de su dueño y solo se usa para dar el crédito.
 - Fotos de las fichas: Wikimedia Commons (cada ficha muestra autor y licencia).
 - Personajes: Quaternius, Universal Base Characters y Universal Animation Library (CC0).
