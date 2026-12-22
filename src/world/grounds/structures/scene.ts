@@ -159,6 +159,7 @@ export class Structures {
     for (const { mesh, sizes } of this.parts) {
       const { center, radius } = mesh.geometry.boundingSphere!;
       const away = Math.max(0, camera.position.distanceTo(center) - radius);
+      mesh.castShadow = away < kit.draw.shadow[sizes ? 1 : 0];
       if (!sizes) {
         mesh.visible = away < kit.draw.far;
         continue;
