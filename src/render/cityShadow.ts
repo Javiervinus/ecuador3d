@@ -87,11 +87,13 @@ export class CityShadow extends SunLightShadow {
 
     // Esquinas de la vista en el espacio de la luz (la rotación conserva distancias).
     const inverseProjection = viewCamera.projectionMatrixInverse;
+    // El plano cercano queda en 0 con WebGPU y en −1 con WebGL2.
+    const nearZ = viewCamera.coordinateSystem === THREE.WebGPUCoordinateSystem ? 0 : -1;
     let maxZ = -Infinity;
     for (let i = 0; i < 4; i++) {
       const x = i === 0 || i === 1 ? 1 : -1;
       const y = i === 0 || i === 3 ? 1 : -1;
-      const nc = _near[i].set(x, y, -1).applyMatrix4(inverseProjection);
+      const nc = _near[i].set(x, y, nearZ).applyMatrix4(inverseProjection);
       _far[i].copy(nc).multiplyScalar(far / near);
       nc.applyMatrix4(_viewToLight);
       _far[i].applyMatrix4(_viewToLight);
