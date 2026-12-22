@@ -35,12 +35,13 @@ export class CityShadow extends SunLightShadow {
    * más bajo: de lejos solo los altos dibujan su sombra (las de las casas y árboles bajos, a
    * cientos de metros, no se distinguen y son la mayor parte del costo del mapa de sombras).
    */
-  limitFar(mesh: THREE.Mesh, count: number): void {
+  limitFar(mesh: THREE.Mesh, limit: number | (() => number)): void {
     const near = this.getCamera(0);
     const instanced = (mesh as THREE.InstancedMesh).isInstancedMesh ? (mesh as THREE.InstancedMesh) : null;
     let saved = -1;
     mesh.onBeforeShadow = (_renderer, _object, cascade) => {
       if (cascade === near) return;
+      const count = typeof limit === 'number' ? limit : limit();
       if (instanced) {
         saved = instanced.count;
         instanced.count = Math.min(saved, count);

@@ -1,7 +1,8 @@
 import { ShapeUtils, Vector2 } from 'three/webgpu';
-import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand } from '../rings';
-import { type Cell, type Plan, type ReliefConfig, type Wall, acRect } from './compose';
-import { AC_AT, FLAG, OPENING, PART, RELIEF_REACH } from './format';
+import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
+import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect } from './compose';
+import { AC_AT, FLAG, OPENING, PART, RAIL, RELIEF_REACH } from './format';
+import { type PitchedFrame, frameAt, outset, roofHeight } from './roofs';
 
 /** Geometría con volumen lista para la GPU (atributos en relief/format.ts). */
 export interface ReliefGeometry {
@@ -15,7 +16,7 @@ export interface ReliefGeometry {
 type Point2 = [number, number];
 
 /** Un vértice: dónde está, cuánto se corre con el relieve completo y lo que lee el shader. */
-interface Vertex {
+export interface Vertex {
   p: Vec3;
   move: Vec3;
   u: number;
@@ -28,23 +29,53 @@ interface Vertex {
 
 /** Junta piezas en una sola malla. */
 export class ReliefMesh {
-  private readonly position: number[] = [];
-  private readonly facade: number[] = [];
-  private readonly tint: number[] = [];
-  private readonly relief: number[] = [];
-  private readonly index: number[] = [];
+  private positions = new Float32Array(3072);
+  private facades = new Float32Array(4096);
+  private tints = new Uint8Array(4096);
+  private reliefs = new Int16Array(4096);
+  private index = new Uint32Array(6144);
   private count = 0;
+  private used = 0;
   color: Rgb = [0, 0, 0];
   part: number = PART.wall;
   address = 0;
 
   private vertex(q: Vertex): number {
-    this.position.push(...q.p);
-    this.facade.push(q.u, q.v, q.w, this.address);
-    this.tint.push(...this.color, this.part);
-    for (const m of q.move) this.relief.push(Math.round((m / RELIEF_REACH) * 0x7fff));
-    this.relief.push(Math.round(q.sky * 0x7fff));
-    return this.count++;
+    const n = this.count++;
+    if (n * 4 >= this.facades.length) {
+      const grown = <T extends Float32Array | Uint8Array | Int16Array>(old: T): T => {
+        const next = new (old.constructor as new (length: number) => T)(old.length * 2);
+        next.set(old);
+        return next;
+      };
+      this.positions = grown(this.positions);
+      this.facades = grown(this.facades);
+      this.tints = grown(this.tints);
+      this.reliefs = grown(this.reliefs);
+    }
+    for (let k = 0; k < 3; k++) {
+      this.positions[n * 3 + k] = q.p[k];
+      this.tints[n * 4 + k] = this.color[k];
+      this.reliefs[n * 4 + k] = Math.round((q.move[k] / RELIEF_REACH) * 0x7fff);
+    }
+    this.tints[n * 4 + 3] = this.part;
+    this.reliefs[n * 4 + 3] = Math.round(q.sky * 0x7fff);
+    this.facades[n * 4] = q.u;
+    this.facades[n * 4 + 1] = q.v;
+    this.facades[n * 4 + 2] = q.w;
+    this.facades[n * 4 + 3] = this.address;
+    return n;
+  }
+
+  private triangle(a: number, b: number, c: number): void {
+    if (this.used + 3 > this.index.length) {
+      const next = new Uint32Array(this.index.length * 2);
+      next.set(this.index);
+      this.index = next;
+    }
+    this.index[this.used++] = a;
+    this.index[this.used++] = b;
+    this.index[this.used++] = c;
   }
 
   /** Polígono convexo mirando hacia `out` (con el relieve completo). */
@@ -56,26 +87,26 @@ export class ReliefMesh {
     const facing = (e[1] * f[2] - e[2] * f[1]) * out[0] + (e[2] * f[0] - e[0] * f[2]) * out[1] + (e[0] * f[1] - e[1] * f[0]) * out[2];
     const ids = corners.map((q) => this.vertex(q));
     for (let k = 1; k + 1 < ids.length; k++) {
-      if (facing >= 0) this.index.push(ids[0], ids[k], ids[k + 1]);
-      else this.index.push(ids[0], ids[k + 1], ids[k]);
+      if (facing >= 0) this.triangle(ids[0], ids[k], ids[k + 1]);
+      else this.triangle(ids[0], ids[k + 1], ids[k]);
     }
   }
 
-  /** Superficie plana con huecos, triangulada (techos). */
-  flat(ring: number[], y: number, v: number): void {
+  /** Superficie casi horizontal sobre un anillo, triangulada: mira hacia arriba o hacia abajo. */
+  cover(ring: number[], at: (x: number, z: number) => Vertex, up: boolean): void {
     const points: Vector2[] = [];
     for (let k = 0; k < ring.length; k += 2) points.push(new Vector2(ring[k], ring[k + 1]));
-    const ids = points.map((q) => this.vertex({ p: [q.x, y, q.y], move: [0, 0, 0], u: 0, v, w: 0, sky: 1 }));
+    const ids = points.map((q) => this.vertex(at(q.x, q.y)));
     for (const [a, b, c] of ShapeUtils.triangulateShape(points, [])) {
       const [p, q, s] = [points[a], points[b], points[c]];
-      // Mirando hacia arriba.
-      if ((q.y - p.y) * (s.x - p.x) - (q.x - p.x) * (s.y - p.y) >= 0) this.index.push(ids[a], ids[b], ids[c]);
-      else this.index.push(ids[a], ids[c], ids[b]);
+      const faces = (q.y - p.y) * (s.x - p.x) - (q.x - p.x) * (s.y - p.y) >= 0;
+      if (faces === up) this.triangle(ids[a], ids[b], ids[c]);
+      else this.triangle(ids[a], ids[c], ids[b]);
     }
   }
 
   get indices(): number {
-    return this.index.length;
+    return this.used;
   }
 
   get empty(): boolean {
@@ -84,11 +115,11 @@ export class ReliefMesh {
 
   finish(): ReliefGeometry {
     return {
-      positions: new Float32Array(this.position),
-      facade: new Float32Array(this.facade),
-      tint: new Uint8Array(this.tint),
-      relief: new Int16Array(this.relief),
-      index: new Uint32Array(this.index),
+      positions: this.positions.slice(0, this.count * 3),
+      facade: this.facades.slice(0, this.count * 4),
+      tint: this.tints.slice(0, this.count * 4),
+      relief: this.reliefs.slice(0, this.count * 4),
+      index: this.index.slice(0, this.used),
     };
   }
 }
@@ -104,20 +135,23 @@ const NONE: Vec3 = [0, 0, 0];
 const FACES = { front: 1, top: 2, bottom: 4, left: 8, right: 16, back: 32 } as const;
 const ALL = FACES.front | FACES.top | FACES.bottom | FACES.left | FACES.right;
 
-/** Un muro como marco de trabajo: u a lo largo, v hacia arriba desde el pie del edificio, d hacia afuera. */
+/**
+ * Un muro como marco de trabajo: u a lo largo, v hacia arriba desde el pie del edificio, d hacia afuera. Todo
+ * nace pegado al muro (`p`) y se corre a su lugar al acercarse (`move`): de lejos queda el muro liso.
+ */
 class Bench {
   /** Cuánto se corren los extremos por metro de saliente, para que dos muros de una esquina se junten. */
   readonly startShift: number;
   readonly endShift: number;
+  /** Cuánto se retira lo que se está armando (la planta baja metida bajo el piso de arriba). */
+  back = 0;
 
   constructor(
     readonly plan: Plan,
     readonly wall: Wall,
-    prev: Wall,
-    next: Wall,
+    private readonly prev: Wall,
+    private readonly next: Wall,
     private readonly mesh: ReliefMesh,
-    /** Las piezas nacen pegadas al muro y crecen al acercarse. */
-    private readonly grows: boolean,
   ) {
     const miter = (a: Wall, b: Wall): number => {
       if (!detailed(a) || !detailed(b)) return NaN;
@@ -133,17 +167,20 @@ class Bench {
     return [w.ax + w.tx * u + w.nx * d, plan.y0 + v, w.az + w.tz * u + w.nz * d];
   }
 
-  /** Un punto que sale `d` del muro; en la cara, u y v siguen siendo las del muro. */
-  at(u: number, v: number, d: number, sky = 1, w = this.wall.perimeter, shift = 0): Vertex {
+  /** Un punto que sale `d` del muro y baja `drop`; en la cara, u y v siguen siendo las del muro. */
+  at(u: number, v: number, d: number, sky = 1, w = this.wall.perimeter, shift = 0, drop = 0): Vertex {
     const { tx, tz, nx, nz } = this.wall;
-    if (!this.grows) return { p: this.point(u + shift, v, d), move: NONE, u, v, w, sky };
-    return { p: this.point(u, v, 0), move: [nx * d + tx * shift, 0, nz * d + tz * shift], u, v, w, sky };
+    const out = d - this.back;
+    return { p: this.point(u, v, 0), move: [nx * out + tx * shift, -drop, nz * out + tz * shift], u, v, w, sky };
   }
 
   /** Corrimiento de un extremo del muro a `d` de profundidad (0 si ahí no hay esquina que cerrar). */
   shift(u: number, d: number): number {
-    if (u <= 1e-3) return (this.startShift || 0) * d;
-    return u >= this.wall.length - 1e-3 ? (this.endShift || 0) * d : 0;
+    const side = u <= 1e-3 ? this.prev : u >= this.wall.length - 1e-3 ? this.next : null;
+    if (!side) return 0;
+    const slope = (side === this.prev && u <= 1e-3 ? this.startShift : this.endShift) || 0;
+    // La planta baja retirada solo dobla la esquina con otra que también lo esté.
+    return this.back ? (side.side === 'street' ? slope * (d - this.back) : 0) : slope * d;
   }
 
   quad(corners: Vertex[], out: Vec3): void {
@@ -234,75 +271,237 @@ const detailed = (w: Wall): boolean => w.side !== 'party' && !w.photo;
 
 const scale = (c: Rgb, k: number): Rgb => c.map((v) => Math.min(255, Math.round(v * k))) as Rgb;
 
-function benches(plan: Plan, mesh: ReliefMesh, grows: boolean): Bench[] {
+function benches(plan: Plan, mesh: ReliefMesh): Bench[] {
   const n = plan.walls.length;
-  return plan.walls.map((w, k) => new Bench(plan, w, plan.walls[(k + n - 1) % n], plan.walls[(k + 1) % n], mesh, grows));
+  return plan.walls.map((w, k) => new Bench(plan, w, plan.walls[(k + n - 1) % n], plan.walls[(k + 1) % n], mesh));
+}
+
+const DOWN: Vec3 = [0, -1, 0];
+const UP: Vec3 = [0, 1, 0];
+
+/** Lo que un muro sube por encima del alero hasta un techo inclinado (el hastial). */
+function crown(b: Bench, d: number): void {
+  const { plan, wall: w } = b;
+  const { roof } = plan;
+  if (roof.kind !== 'pitched' && roof.kind !== 'shed') return;
+  const top = (u: number): number => roofHeight(roof, w.ax + w.tx * u, w.az + w.tz * u) - plan.y0 - 0.02;
+  const ends = [top(0), top(w.length)];
+  const peak = roof.kind === 'pitched' && !roof.frame.hip && Math.abs(w.tx * roof.frame.ax + w.tz * roof.frame.az) < 0.5 ? top(w.length / 2) : -1;
+  if (Math.max(...ends, peak) < plan.height + 0.03) return;
+  const v = (u: number, y: number): Vertex => b.at(u, Math.max(plan.height, y), d, 1, undefined, b.shift(u, d));
+  const corners = [v(0, plan.height), v(w.length, plan.height), v(w.length, ends[1])];
+  if (peak > 0) corners.push(v(w.length / 2, peak));
+  corners.push(v(0, ends[0]));
+  // El primer triángulo no puede ser una línea: es el que dice hacia dónde mira la cara.
+  if (ends[1] < plan.height + 0.01) corners.splice(2, 1);
+  b.quad(corners, b.out);
+}
+
+/** De lejos: los muros lisos, con todo pintado, y el techo. */
+export function buildShell(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void {
+  const { arcade, height } = plan;
+  for (const b of benches(plan, m)) {
+    const w = b.wall;
+    m.address = w.address;
+    m.color = plan.color;
+    m.part = PART.wall;
+    let from = 0;
+    if (w.photo) {
+      // La foto no llega al portal: esa parte se queda.
+      if (arcade) b.sheet({ u0: 0, u1: w.length, v0: 0, v1: (from = arcade.height) }, 0);
+      m.part = PART.photo;
+    }
+    b.sheet({ u0: 0, u1: w.length, v0: from, v1: height }, 0);
+    m.part = PART.wall;
+    crown(b, 0);
+  }
+  buildRoof(m, plan, setup, 0);
 }
 
 /**
  * Lo que cambia la silueta o da sombra propia: portal, balcones, losas y cornisas anchas, antepecho y
- * casa de la escalera. Está siempre, de cerca y de lejos.
+ * planta baja retirada. Nace de los muros lisos y crece al acercarse.
  */
-export function buildVolume(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): { roof: number } {
-  const { arcade, height, y0 } = plan;
-  const trim = palette([plan.trim])[0];
-  const wallTop = height;
+export function buildVolume(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void {
+  const { cfg } = setup;
+  const { arcade, height, trim } = plan;
   const slab = height - plan.parapet;
 
-  benches(plan, m, false).forEach((b, k) => {
+  benches(plan, m).forEach((b, k) => {
     const w = b.wall;
     m.address = w.address;
     m.color = plan.color;
     m.part = w.photo ? PART.photo : PART.wall;
-    const open = arcade && w.side === 'street';
+    const street = w.side === 'street';
     const holes = [...b.openings()].filter((o) => o.cell.kind === OPENING.loggia).map((o) => o.rect);
-    b.panel({ u0: 0, u1: w.length, v0: arcade ? arcade.height : 0, v1: wallTop }, holes, 0);
-    if (arcade && !open) {
+    let from = arcade ? arcade.height : 0;
+    if (plan.jut && street) {
+      from = plan.base + plan.storey;
+      b.back = plan.jut;
+      b.sheet({ u0: 0, u1: w.length, v0: 0, v1: from }, 0);
+      b.back = 0;
+      m.part = PART.solid;
+      const [c, d] = [-plan.jut, 0];
+      b.quad([b.at(0, from, c, 0.35), b.at(w.length, from, c, 0.35), b.at(w.length, from, d, 0.5), b.at(0, from, d, 0.5)], DOWN);
+      m.part = w.photo ? PART.photo : PART.wall;
+    }
+    b.panel({ u0: 0, u1: w.length, v0: from, v1: height }, holes, 0);
+    m.part = PART.wall;
+    crown(b, 0);
+    if (arcade && !street) {
       // La planta baja de una medianera termina donde empieza el portal: así se pasa al del vecino.
       const s = arcade.inner[k];
       const u0 = (s.ax - w.ax) * w.tx + (s.az - w.az) * w.tz;
       const u1 = (s.bx - w.ax) * w.tx + (s.bz - w.az) * w.tz;
-      m.part = PART.wall;
       b.sheet({ u0, u1, v0: 0, v1: arcade.height }, 0, 0.8);
     }
 
-    // Antepecho del techo: la losa queda más abajo que el borde.
-    m.part = PART.solid;
-    m.color = scale(plan.color, 0.86);
-    const inner = -cfg.coping.wall;
-    b.quad([b.at(0, slab, inner), b.at(w.length, slab, inner), b.at(w.length, wallTop, inner), b.at(0, wallTop, inner)], [-w.nx, 0, -w.nz]);
-    b.quad([b.at(0, wallTop, inner), b.at(w.length, wallTop, inner), b.at(w.length, wallTop, 0), b.at(0, wallTop, 0)], [0, 1, 0]);
+    if (plan.parapet) {
+      // Antepecho del techo: la losa queda más abajo que el borde.
+      m.part = PART.solid;
+      m.color = scale(plan.color, 0.86);
+      const inner = -cfg.coping.wall;
+      const low = (u: number): Vertex => b.at(u, height, inner, 1, undefined, 0, plan.parapet);
+      b.quad([low(0), low(w.length), b.at(w.length, height, inner), b.at(0, height, inner)], [-w.nx, 0, -w.nz]);
+      b.quad([b.at(0, height, inner), b.at(w.length, height, inner), b.at(w.length, height, 0), b.at(0, height, 0)], UP);
+    }
 
-    if (w.side !== 'street' || w.photo) return;
+    if (!street || w.photo) return;
+    m.part = PART.solid;
     m.color = trim;
     if (plan.cornice) b.box({ u0: 0, u1: w.length, v0: slab - 0.06, v1: slab + 0.16 }, 0, plan.cornice);
     if (plan.awning) {
       const a = cfg.ground.awning;
       const v = plan.base - a.below;
       const [i, o] = [cfg.depth, cfg.depth + plan.awning];
-      m.color = palette([plan.plinth])[0];
+      m.color = plan.plinth;
       for (const s of [1, -1]) b.quad([b.at(0.2, v, i), b.at(w.length - 0.2, v, i), b.at(w.length - 0.2, v - a.drop, o), b.at(0.2, v - a.drop, o)], [w.nx * 0.2 * s, s, w.nz * 0.2 * s]);
     }
     for (const o of b.openings()) balcony(m, b, o, plan, cfg, trim);
   });
 
-  m.address = plan.walls[0].address;
-  m.part = PART.roof;
-  m.color = plan.color;
-  m.flat(plan.ring, y0 + slab, slab);
+  buildRoof(m, plan, setup, plan.parapet);
   if (arcade) buildArcade(m, plan, cfg);
-  stairHouse(m, plan, cfg, slab);
-  return { roof: slab };
+}
+
+/** El remate: losa (con antepecho o con alero) y lo que lleva encima, o techo inclinado de zinc o teja. */
+function buildRoof(m: ReliefMesh, plan: Plan, setup: ReliefSetup, drop: number): void {
+  const { cfg } = setup;
+  const { roof, y0, height, ring } = plan;
+  m.address = plan.walls[0].address;
+  m.color = plan.color;
+  if (roof.kind === 'parapet' || roof.kind === 'eave') {
+    let top = height;
+    let edge: number[] | null = null;
+    if (roof.kind === 'eave') {
+      edge = outset(ring, reachOf(plan, roof.reach));
+      if (edge) top += cfg.eave.slab;
+    }
+    const flat = (y: number, sky: number) => (x: number, z: number): Vertex => ({ p: [x, y0 + y, z], move: [0, -drop, 0], u: 0, v: y, w: 0, sky });
+    m.part = PART.roof;
+    m.cover(edge ?? ring, flat(top, 1), true);
+    if (edge) {
+      m.part = PART.solid;
+      m.color = plan.trim;
+      rim(m, edge, () => y0 + height, () => y0 + top);
+      m.color = scale(plan.color, 0.95);
+      m.cover(edge, flat(height, 0.6), false);
+    }
+    const slab = height - plan.parapet + (edge ? cfg.eave.slab : 0);
+    if (!stairHouse(m, plan, cfg, slab)) waterTank(m, plan, setup, slab);
+    return;
+  }
+  const tiled = roof.kind === 'pitched' && roof.tiled;
+  const thick = tiled ? cfg.sheet.tile : cfg.sheet.zinc;
+  m.color = roof.color;
+  m.part = tiled ? PART.tile : PART.zinc;
+  if (roof.kind === 'shed') {
+    const s = roof.frame;
+    const edge = outset(ring, reachOf(plan, s.overhang)) ?? ring;
+    const y = (x: number, z: number): number => roofHeight(roof, x, z);
+    const at = (lift: number, sky: number) => (x: number, z: number): Vertex => ({
+      p: [x, y(x, z) + lift, z], move: NONE, u: -(x - s.x) * s.uz + (z - s.z) * s.ux, v: (x - s.x) * s.ux + (z - s.z) * s.uz, w: 0, sky,
+    });
+    m.cover(edge, at(0, 1), true);
+    m.part = PART.solid;
+    m.color = scale(roof.color, 0.5);
+    m.cover(edge, at(-thick, 0.5), false);
+    m.color = scale(roof.color, 0.85);
+    rim(m, edge, (x, z) => y(x, z) - thick, y);
+    return;
+  }
+  pitchedRoof(m, roof.frame, thick, roof.color);
+}
+
+/** Cuánto sale el techo de cada muro: nada sobre el vecino. */
+const reachOf = (plan: Plan, reach: number): number[] => {
+  // Un muro cortísimo no está en `walls`, pero sí en la huella.
+  const { ring, walls } = plan;
+  const n = ring.length / 2;
+  return Array.from({ length: n }, (_, k) => {
+    const w = walls.find((q) => q.ax === ring[k * 2] && q.az === ring[k * 2 + 1]);
+    return w && w.side !== 'party' ? (w.side === 'street' ? reach : reach * 0.4) : 0;
+  });
+};
+
+/** El canto de un techo todo alrededor. */
+function rim(m: ReliefMesh, ring: number[], low: (x: number, z: number) => number, high: (x: number, z: number) => number): void {
+  const n = ring.length / 2;
+  for (let k = 0; k < n; k++) {
+    const [ax, az] = [ring[k * 2], ring[k * 2 + 1]];
+    const [bx, bz] = [ring[((k + 1) % n) * 2], ring[((k + 1) % n) * 2 + 1]];
+    const q = (x: number, z: number, y: number, u: number): Vertex => ({ p: [x, y, z], move: NONE, u, v: y, w: 0, sky: 1 });
+    const run = Math.hypot(bx - ax, bz - az);
+    if (run < 1e-2) continue;
+    m.face([q(ax, az, low(ax, az), 0), q(bx, bz, low(bx, bz), run), q(bx, bz, high(bx, bz), run), q(ax, az, high(ax, az), 0)], [-(bz - az), 0, bx - ax]);
+  }
+}
+
+/** Techo a dos o cuatro aguas, con canto y cara inferior. */
+function pitchedRoof(m: ReliefMesh, f: PitchedFrame, thick: number, color: Rgb): void {
+  const { halfWidth: W, halfLength: L, hip } = f;
+  const part = m.part;
+  const half = hip ? Math.max(0, L - W) : L;
+  const y = (u: number, v: number): number => f.edge + f.slope * (hip ? Math.min(W - Math.abs(u), L - Math.abs(v)) : W - Math.abs(u));
+  // La dirección cuesta arriba de cada agua, para las hiladas de tejas o la onda del zinc.
+  const planes: { corners: Point2[]; up: Point2 }[] = [
+    { corners: [[0, -half], [0, half], [W, L], [W, -L]], up: [-1, 0] },
+    { corners: [[0, half], [0, -half], [-W, -L], [-W, L]], up: [1, 0] },
+  ];
+  if (hip) planes.push({ corners: [[0, half], [-W, L], [W, L]], up: [0, -1] }, { corners: [[0, -half], [W, -L], [-W, -L]], up: [0, 1] });
+  for (const { corners, up } of planes) {
+    const at = (lift: number, sky: number) => ([u, v]: Point2): Vertex => {
+      const [x, z] = frameAt(f, u, v);
+      return { p: [x, y(u, v) + lift, z], move: NONE, u: up[0] ? v : u, v: up[0] ? W - Math.abs(u) : L - Math.abs(v), w: 0, sky };
+    };
+    m.part = part;
+    m.color = color;
+    m.face(corners.map(at(0, 1)), UP);
+    m.part = PART.solid;
+    m.color = scale(color, 0.5);
+    m.face(corners.map(at(-thick, 0.5)), DOWN);
+  }
+  m.color = scale(color, 0.85);
+  const outline: Point2[] = hip ? [[-W, -L], [W, -L], [W, L], [-W, L]] : [[-W, -L], [0, -L], [W, -L], [W, L], [0, L], [-W, L]];
+  outline.forEach((p, k) => {
+    const q = outline[(k + 1) % outline.length];
+    const at = ([u, v]: Point2, lift: number): Vertex => {
+      const [x, z] = frameAt(f, u, v);
+      return { p: [x, y(u, v) + lift, z], move: NONE, u, v: lift, w: 0, sky: 1 };
+    };
+    const [mx, mz] = frameAt(f, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+    m.face([at(p, -thick), at(q, -thick), at(q, 0), at(p, 0)], [mx - f.cx, 0, mz - f.cz]);
+  });
 }
 
 /** Un balcón que sale (losa y pretil) o que se hunde en el edificio (el cuarto abierto detrás del hueco). */
 function balcony(m: ReliefMesh, b: Bench, o: { cell: Cell; rect: Rect; u: number; v: number }, plan: Plan, cfg: ReliefConfig, trim: Rgb): void {
   const { cell, rect, u, v } = o;
+  if (!cell.balcony) return;
   const c = cfg.balcony;
   const wall = plan.color;
   if (cell.balcony > 0) {
-    const share = lerp(plan.style.balcony.share[0], plan.style.balcony.share[1], 0.5);
-    const half = (b.wall.bay * share) / 2;
+    const half = cell.span / 2;
     const mid = u + b.wall.bay / 2;
     const slab: Rect = { u0: mid - half, u1: mid + half, v0: v - c.slab, v1: v };
     const d = cell.balcony;
@@ -369,9 +568,10 @@ function column(m: ReliefMesh, c: Column, round: boolean, y0: number, top: numbe
     // La cara que mira a la calle ve más cielo que la de adentro.
     for (const [v0, v1, paint] of [[0, plinth, base], [plinth, top, color]] as const) {
       m.color = paint;
-      const q = (px: number, pz: number, v: number): Vertex => ({
-        p: [px, y0 + v, pz], move: NONE, u: (px - x0) * tx + (pz - z0) * tz, v, w: (x0 - px) * nx + (z0 - pz) * nz, sky: lerp(0.75, 0.4, v / top),
-      });
+      const q = (px: number, pz: number, v: number): Vertex => {
+        const deep = (x0 - px) * nx + (z0 - pz) * nz;
+        return { p: [px + nx * deep, y0 + v, pz + nz * deep], move: [-nx * deep, 0, -nz * deep], u: (px - x0) * tx + (pz - z0) * tz, v, w: deep, sky: lerp(0.75, 0.4, v / top) };
+      };
       m.face([q(ax, az, v0), q(bx, bz, v0), q(bx, bz, v1), q(ax, az, v1)], out);
     }
   });
@@ -381,7 +581,7 @@ function column(m: ReliefMesh, c: Column, round: boolean, y0: number, top: numbe
 function buildArcade(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void {
   const a = plan.arcade!;
   const { y0, walls } = plan;
-  const base = palette([plan.plinth])[0];
+  const base = plan.plinth;
   const lift = cfg.sink + cfg.arcade.floorLift;
   walls.forEach((w, k) => {
     if (w.side !== 'street') return;
@@ -393,8 +593,9 @@ function buildArcade(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void {
       return [lerp(w.ax + w.tx * u, lerp(s.ax, s.bx, f), t), lerp(w.az + w.tz * u, lerp(s.az, s.bz, f), t)];
     };
     const vertex = (u: number, t: number, v: number, sky: number): Vertex => {
+      const [x0, z0] = across(u, 0);
       const [x, z] = across(u, t);
-      return { p: [x, y0 + v, z], move: NONE, u: (x - w.ax) * w.tx + (z - w.az) * w.tz, v, w: a.depth * t, sky };
+      return { p: [x0, y0 + v, z0], move: [x - x0, 0, z - z0], u: (x - w.ax) * w.tx + (z - w.az) * w.tz, v, w: a.depth * t, sky };
     };
     const steps = Math.max(1, Math.round(w.length / a.bay));
     for (let i = 0; i < steps; i++) {
@@ -407,9 +608,11 @@ function buildArcade(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void {
     }
     // Los locales siguen el perímetro del edificio: cada negocio queda frente a su punto.
     m.part = PART.shop;
-    const shop = (x: number, z: number, v: number, sky: number): Vertex => ({
-      p: [x, y0 + v, z], move: NONE, u: w.perimeter + (x - w.ax) * w.tx + (z - w.az) * w.tz, v, w: (x - w.ax) * w.tx + (z - w.az) * w.tz, sky,
-    });
+    const shop = (x: number, z: number, v: number, sky: number): Vertex => {
+      const u = (x - w.ax) * w.tx + (z - w.az) * w.tz;
+      const deep = (w.ax - x) * w.nx + (w.az - z) * w.nz;
+      return { p: [x + w.nx * deep, y0 + v, z + w.nz * deep], move: [-w.nx * deep, 0, -w.nz * deep], u: w.perimeter + u, v, w: u, sky };
+    };
     m.face([shop(s.ax, s.az, 0, 0.45), shop(s.bx, s.bz, 0, 0.45), shop(s.bx, s.bz, a.height, 0.24), shop(s.ax, s.az, a.height, 0.24)], [w.nx, 0, w.nz]);
   });
 
@@ -452,11 +655,10 @@ export function columns(plan: Plan, cfg: ReliefConfig): Column[] {
 }
 
 /** Casa de la escalera sobre la losa, con su tapa, su puerta y a veces el tanque encima. */
-function stairHouse(m: ReliefMesh, plan: Plan, cfg: ReliefConfig, slab: number): void {
+function stairHouse(m: ReliefMesh, plan: Plan, cfg: ReliefConfig, slab: number): boolean {
   const c = cfg.stairHouse;
   const { ring, seed } = plan;
-  const area = Math.abs(ring.reduce((sum, _, k) => (k % 2 ? sum : sum + ring[k] * ring[(k + 3) % ring.length] - ring[(k + 2) % ring.length] * ring[k + 1]), 0)) / 2;
-  if (area < c.minArea || rand(seed, 61) >= c.probability) return;
+  if (Math.abs(signedArea(ring)) < c.minArea || rand(seed, 61) >= (plan.house ? c.house : c.probability)) return false;
   const long = plan.walls.reduce((a, b) => (b.length > a.length ? b : a));
   const [hw, hd, tall] = [c.size[1] / 2, c.size[0] / 2, c.size[2]];
   // Lejos de la calle: pegada al fondo del edificio si cabe.
@@ -495,6 +697,43 @@ function stairHouse(m: ReliefMesh, plan: Plan, cfg: ReliefConfig, slab: number):
       for (let k = 0; k < 10; k++) rim.push([cx + Math.cos((k / 10) * Math.PI * 2) * 0.65, cz + Math.sin((k / 10) * Math.PI * 2) * 0.65]);
       box(rim, slab + tall + 0.16, slab + tall + 1.5, [18, 22, 26], true);
     }
+    return true;
+  }
+  return false;
+}
+
+/** Tanque de agua sobre una losa: cerca de una esquina, donde quepa entero. */
+function waterTank(m: ReliefMesh, plan: Plan, { tanks: t }: ReliefSetup, slab: number): void {
+  const { ring, seed, y0 } = plan;
+  if (plan.height > t.maxBuildingHeight || Math.abs(signedArea(ring)) < t.minArea || rand(seed, 7) >= t.probability) return;
+  const radius = lerp(t.radius[0], t.radius[1], rand(seed, 8));
+  const height = lerp(t.height[0], t.height[1], rand(seed, 9));
+  const n = ring.length / 2;
+  const clear = radius + t.margin;
+  const first = Math.floor(rand(seed, 10) * n);
+  for (let k = 0; k < n; k++) {
+    const i = (first + k) % n;
+    const to = (j: number): Point2 => [ring[j * 2] - ring[i * 2], ring[j * 2 + 1] - ring[i * 2 + 1]];
+    const [ax, az] = to((i + n - 1) % n);
+    const [bx, bz] = to((i + 1) % n);
+    const la = Math.hypot(ax, az);
+    const lb = Math.hypot(bx, bz);
+    // Sobre la bisectriz de la esquina, a `clear` de los dos muros que la forman.
+    const sin = Math.abs(ax * bz - az * bx) / (la * lb);
+    if (!(sin > 0)) continue;
+    const x = ring[i * 2] + ((ax / la + bx / lb) * clear) / sin;
+    const z = ring[i * 2 + 1] + ((az / la + bz / lb) * clear) / sin;
+    if (!insideRing(ring, x, z) || edgeDistance(ring, x, z) < clear) continue;
+    const colors = palette(t.colors);
+    m.part = PART.solid;
+    m.color = colors[seed % colors.length];
+    const rim = Array.from({ length: 8 }, (_, s): Point2 => [x + Math.cos((s / 8) * Math.PI * 2) * radius, z + Math.sin((s / 8) * Math.PI * 2) * radius]);
+    const q = ([px, pz]: Point2, v: number): Vertex => ({ p: [px, y0 + slab + v, pz], move: NONE, u: 0, v: slab + v, w: 0, sky: 1 });
+    rim.forEach((a, s) => {
+      const b = rim[(s + 1) % 8];
+      m.face([q(a, 0), q(b, 0), q(b, height), q(a, height)], [(a[0] + b[0]) / 2 - x, 0, (a[1] + b[1]) / 2 - z]);
+    });
+    m.face(rim.map((a) => q(a, height)), UP);
     return;
   }
 }
@@ -505,8 +744,10 @@ function stairHouse(m: ReliefMesh, plan: Plan, cfg: ReliefConfig, slab: number):
  */
 export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void {
   const r = cfg.depth;
-  const trim = palette([plan.trim])[0];
-  for (const b of benches(plan, m, true)) {
+  const { trim } = plan;
+  const ripple = plan.roof.kind === 'shed' || (plan.roof.kind === 'pitched' && !plan.roof.tiled);
+  if (ripple) buildRipple(m, plan, cfg);
+  for (const b of benches(plan, m)) {
     const w = b.wall;
     if (!detailed(w) || !w.cells.length) continue;
     m.address = w.address;
@@ -516,13 +757,25 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
     const area: Rect = { u0: 0, u1: w.length, v0: from, v1: plan.height };
     m.part = PART.wall;
     m.color = plan.color;
-    b.panel(area, openings.map((o) => o.rect), r);
+    const holes = openings.map((o) => o.rect);
+    if (plan.jut && street) {
+      const v = plan.base + plan.storey;
+      b.back = plan.jut;
+      b.panel({ ...area, v1: v }, holes.filter((h) => h.v0 < v - 0.01), r);
+      b.back = 0;
+      b.panel({ ...area, v0: v }, holes.filter((h) => h.v0 >= v - 0.01), r);
+      m.part = PART.solid;
+      b.box({ ...area, v0: v }, 0, r, FACES.bottom, 0.6);
+      m.part = PART.wall;
+    } else b.panel(area, holes, r);
+    crown(b, r);
     m.part = PART.solid;
     // Canto del paño abajo, y a los lados donde no sigue en otro muro.
     if (from > 0) b.box({ ...area, v1: from }, 0, r, FACES.bottom, 0.8);
     b.box(area, 0, r, FACES.left | FACES.right);
 
     for (const { cell, rect, u, v } of openings) {
+      b.back = plan.jut && street && v < plan.base + plan.storey - 0.01 ? plan.jut : 0;
       m.part = PART.solid;
       m.color = scale(plan.color, 0.92);
       b.reveal(rect, 0, r, 0.55, 0.85, cell.kind === OPENING.loggia && cell.rail ? ALL & ~FACES.bottom : ALL);
@@ -538,6 +791,9 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
           b.box({ u0: rect.u0 - f.width, u1: rect.u1 + f.width, v0: rect.v1, v1: rect.v1 + f.width }, r, r + f.depth);
         }
       }
+      if (cell.guard && cell.kind === OPENING.window) grille(m, b, rect, r, plan, cfg);
+      m.part = PART.solid;
+      m.color = trim;
       if (street && plan.eyebrow && (cell.kind === OPENING.window || cell.kind === OPENING.door)) {
         const top = Math.min(rect.v1 + 0.16, v + plan.storey - 0.12);
         b.box({ u0: Math.max(0.02, rect.u0 - 0.2), u1: Math.min(w.length - 0.02, rect.u1 + 0.2), v0: top, v1: top + 0.09 }, r, r + plan.eyebrow);
@@ -552,6 +808,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
           airUnit(b, { u0, u1: u0 + cfg.ac.width, v0, v1: v0 + cfg.ac.height }, r, r + cfg.ac.depth);
         }
       }
+      b.back = 0;
     }
     m.part = PART.solid;
     m.color = trim;
@@ -568,7 +825,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
         b.box({ u0: mid - cfg.fin / 2, u1: mid + cfg.fin / 2, v0: from, v1: plan.height }, r, r + plan.fin, FACES.front | FACES.left | FACES.right | FACES.bottom);
       }
     }
-    if (!plan.cornice || !street) {
+    if (plan.parapet && (!plan.cornice || !street)) {
       const c = cfg.coping;
       b.box({ u0: 0, u1: w.length, v0: plan.height - c.height, v1: plan.height + 0.01 }, 0, r + c.depth);
     }
@@ -592,7 +849,9 @@ function rail(m: ReliefMesh, b: Bench, cell: Cell, rect: Rect, u: number, v: num
   const c = cfg.balcony;
   const w = b.wall;
   m.part = PART.rail;
-  m.color = [22, 24, 26];
+  m.address = w.address;
+  // De hierro, de balaustres de cemento o de vidrio: el dibujo lo dice la tabla.
+  m.color = plan.rail === RAIL.balusters ? scale(plan.trim, 0.95) : plan.rail === RAIL.glass ? [150, 175, 180] : [22, 24, 26];
   // La baranda no nace pegada al muro: ya está en su lugar y aparece (la corta el shader con la distancia).
   const pane = (ua: number, da: number, ub: number, db: number): void => {
     const q = (uu: number, d: number, up: number, along: number): Vertex => ({ p: b.point(uu, v + up * c.parapet, d), move: NONE, u: along, v: v + up * c.parapet, w: up * c.parapet, sky: 0.9 });
@@ -603,7 +862,7 @@ function rail(m: ReliefMesh, b: Bench, cell: Cell, rect: Rect, u: number, v: num
     pane(rect.u0, 0.04, rect.u1, 0.04);
     return;
   }
-  const half = (w.bay * lerp(plan.style.balcony.share[0], plan.style.balcony.share[1], 0.5)) / 2;
+  const half = cell.span / 2;
   const mid = u + w.bay / 2;
   const d = cell.balcony - 0.05;
   pane(mid - half + 0.05, d, mid + half - 0.05, d);
@@ -623,4 +882,52 @@ function airUnit(b: Bench, rect: Rect, d0: number, d1: number): void {
   b.quad([side(u0, v0, d0, 0.5), side(u1, v0, d0, 0.5), side(u1, v0, d1, 0.5), side(u0, v0, d1, 0.5)], [0, -1, 0]);
   b.quad([side(u0, v0, d0, 0.8), side(u0, v0, d1, 0.8), side(u0, v1, d1, 0.8), side(u0, v1, d0, 0.8)], b.along(-1));
   b.quad([side(u1, v0, d0, 0.8), side(u1, v0, d1, 0.8), side(u1, v1, d1, 0.8), side(u1, v1, d0, 0.8)], b.along(1));
+}
+
+/** Reja de una ventana: una jaula que sale un poco del muro. */
+function grille(m: ReliefMesh, b: Bench, rect: Rect, d0: number, plan: Plan, cfg: ReliefConfig): void {
+  const g = cfg.guards;
+  const { u0, u1, v0, v1 } = { u0: rect.u0 - g.margin, u1: rect.u1 + g.margin, v0: rect.v0 - g.margin, v1: rect.v1 + g.margin };
+  const d1 = d0 + g.depth;
+  const colors = palette(g.colors);
+  m.part = PART.guard;
+  m.color = colors[Math.floor(rand(plan.seed, 66) * colors.length)];
+  const q = (u: number, v: number, d: number, along: number): Vertex => ({ ...b.at(u, v, d), u: along, w: v - v0 });
+  b.quad([q(u0, v0, d1, 0), q(u1, v0, d1, u1 - u0), q(u1, v1, d1, u1 - u0), q(u0, v1, d1, 0)], b.out);
+  b.quad([q(u0, v0, d0, 0), q(u0, v0, d1, g.depth), q(u0, v1, d1, g.depth), q(u0, v1, d0, 0)], b.along(-1));
+  b.quad([q(u1, v0, d0, 0), q(u1, v0, d1, g.depth), q(u1, v1, d1, g.depth), q(u1, v1, d0, 0)], b.along(1));
+}
+
+/** El canto ondulado del zinc a lo largo del alero, apenas delante del canto liso. */
+function buildRipple(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void {
+  const { roof } = plan;
+  if (roof.kind !== 'shed' && roof.kind !== 'pitched') return;
+  m.address = plan.walls[0].address;
+  m.part = PART.ripple;
+  m.color = scale(roof.color, 0.9);
+  const hang = cfg.sheet.ripple;
+  const strip = (a: Point2, b: Point2, ya: number, yb: number, out: Point2): void => {
+    const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const q = ([x, z]: Point2, y: number, u: number, w: number): Vertex => ({ p: [x + out[0] * 0.015, y, z + out[1] * 0.015], move: NONE, u, v: y - plan.y0, w, sky: 1 });
+    m.face([q(a, ya - hang, 0, 0), q(b, yb - hang, run, 0), q(b, yb + 0.01, run, hang + 0.01), q(a, ya + 0.01, 0, hang + 0.01)], [out[0], 0, out[1]]);
+  };
+  if (roof.kind === 'pitched') {
+    const f = roof.frame;
+    const [W, L] = [f.halfWidth, f.halfLength];
+    for (const s of [-1, 1]) strip(frameAt(f, W * s, -L), frameAt(f, W * s, L), f.edge, f.edge, [-f.az * s, f.ax * s]);
+    if (f.hip) for (const s of [-1, 1]) strip(frameAt(f, -W, L * s), frameAt(f, W, L * s), f.edge, f.edge, [f.ax * s, f.az * s]);
+    return;
+  }
+  const f = roof.frame;
+  const edge = outset(plan.ring, reachOf(plan, f.overhang)) ?? plan.ring;
+  const n = edge.length / 2;
+  for (let k = 0; k < n; k++) {
+    const a: Point2 = [edge[k * 2], edge[k * 2 + 1]];
+    const b: Point2 = [edge[((k + 1) % n) * 2], edge[((k + 1) % n) * 2 + 1]];
+    const run = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (run < 0.3) continue;
+    const out: Point2 = [-(b[1] - a[1]) / run, (b[0] - a[0]) / run];
+    // La onda se ve en los bordes que cruzan la pendiente.
+    if (Math.abs(out[0] * f.ux + out[1] * f.uz) > 0.7) strip(a, b, roofHeight(roof, ...a), roofHeight(roof, ...b), out);
+  }
 }

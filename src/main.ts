@@ -2,6 +2,7 @@
 import './core/profile';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
+import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
 import { Controls } from './core/controls';
 import { currentPosition } from './core/deviceLocation';
@@ -39,6 +40,7 @@ import { Driving } from './vehicles/driving';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { Buildings, roofTop } from './world/buildings';
+import { loadDistricts } from './world/relief/districts';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
 import { DestinationMarker } from './world/marker';
@@ -177,6 +179,7 @@ async function main(): Promise<void> {
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
+  const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   const buildings = new Buildings(
     manifestUrl,
     manifest,
@@ -201,10 +204,11 @@ async function main(): Promise<void> {
       relief: game.buildings.relief.enabled
         ? {
             cfg: game.buildings.relief,
-            areas: game.buildings.relief.areas.map((a) => a.polygon.map(([lat, lon]) => geo.toLocal(lat, lon))),
+            tanks: game.buildings.waterTanks,
             photos: PhotoFacades.walls(game.facades, geo),
           }
         : null,
+      districts,
     },
   );
   scene.add(buildings.group);

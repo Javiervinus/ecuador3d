@@ -1,14 +1,16 @@
 import type { GameConfig } from '../../core/types';
-import { type Rgb, insideRing, lerp, rand, signedArea } from '../rings';
-import { AC_AT, FINISH, FLAG, OPENING, RELIEF_TABLE } from './format';
+import { type Rgb, insideRing, lerp, palette, rand, signedArea } from '../rings';
+import { type DistrictStyle, type WeightedColor, weighted } from './districts';
+import { AC_AT, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE } from './format';
+import type { RoofPlan } from './roofs';
 
 export type ReliefConfig = GameConfig['buildings']['relief'];
 type StyleConfig = ReliefConfig['styles'][number];
 
-/** Lo que el worker recibe para armar el relieve: la config y, en el marco local, dónde se aplica. */
+/** Lo que el worker recibe para armar el relieve: la config y lo que ya está en el marco local. */
 export interface ReliefSetup {
   cfg: ReliefConfig;
-  areas: { x: number; z: number }[][];
+  tanks: GameConfig['buildings']['waterTanks'];
   /** Muros con foto (world/photoFacades.ts): extremos y alturas; ahí el relieve lo pone la foto. */
   photos: { ax: number; az: number; bx: number; bz: number }[];
 }
@@ -31,8 +33,10 @@ export interface Cell {
   h: number;
   ac: number;
   random: number;
-  /** Balcón que sale (m) o que se hunde (negativo); 0 = no hay. */
+  guard: boolean;
+  /** Balcón que sale (m) o que se hunde (negativo), y su ancho; 0 = no hay. */
   balcony: number;
+  span: number;
   rail: boolean;
 }
 
@@ -80,27 +84,38 @@ export interface Arcade {
 export interface Plan {
   seed: number;
   y0: number;
+  /** Alto de los muros (hasta el alero, si el techo es inclinado). */
   height: number;
   ring: number[];
   walls: Wall[];
   arcade: Arcade | null;
+  roof: RoofPlan;
+  /** Casa de barrio (y no edificio de varios pisos). */
+  house: boolean;
   /** Altura del primer piso con ventanas, pisos y alto de cada uno. */
   base: number;
   storeys: number;
   storey: number;
+  /** Cuánto baja la losa del borde del muro (0 si el techo cubre los muros). */
   parapet: number;
-  style: StyleConfig;
+  /** Cuánto se retira la planta baja bajo el piso de arriba, sin columnas (0 = nada). */
+  jut: number;
   /** Cuánto salen las bandas, las pilastras, el alero de las ventanas y la cornisa (0 = no hay). */
   band: number;
   fin: number;
   eyebrow: number;
   cornice: number;
   color: Rgb;
-  trim: string;
-  plinth: string;
-  /** Registro de locales del edificio y si toda la planta baja son locales. */
+  trim: Rgb;
+  plinth: Rgb;
+  /** Ventanas (PANE) y barandas (RAIL) del edificio. */
+  pane: number;
+  rail: number;
+  wear: number;
+  /** Registro de locales del edificio, si toda la planta baja son locales y, si no, hasta qué altura llegan. */
   shops: number;
   fullShops: boolean;
+  shopTop: number;
   /** Toldo sobre los locales sin portal (m que sale; 0 = no hay). */
   awning: number;
 }
@@ -110,7 +125,8 @@ const SALT = {
   style: 21, rhythm: 22, bay: 23, share: 24, height: 25, trim: 26, plinth: 27, band: 28, bandDepth: 29, fin: 30, finDepth: 31,
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
-  partyFinish: 49, storey: 50, awning: 51, awningDepth: 52, cells: 1000,
+  side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, wear: 56, jut: 57, jutDepth: 58,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -215,30 +231,27 @@ function carve(walls: Wall[], ring: number[], depth: number, cfg: ReliefConfig):
   return { inner, ring: out };
 }
 
-/** Tipo de cada crujía: el ritmo se repite desde los dos extremos, así la fachada queda simétrica. */
-function rhythmAt(rhythm: string, bay: number, bays: number): string {
-  return rhythm[Math.min(bay, bays - 1 - bay) % rhythm.length];
-}
-
 export interface Subject {
   seed: number;
   y0: number;
   height: number;
+  /** Huella de los muros; la normal hacia afuera queda a la derecha de cada lado. */
   ring: number[];
+  /** La huella en los datos del tramo. */
+  own: number[];
   color: Rgb;
+  roof: RoofPlan;
+  district: DistrictStyle;
   /** Con portal: alto medido en una foto (m sobre la vereda), 0 si no se midió, o null si no lleva. */
   portal: number | null;
   shops: number;
   fullShops: boolean;
+  /** Tramos del perímetro con un local de los datos (de u0 a u1, seguidos), si no son todos. */
+  shopSpans: number[];
 }
 
-/** Decide todo lo que se ve de un edificio. `address` = primer texel libre de la tabla. */
-export function compose(subject: Subject, around: Surroundings, setup: ReliefSetup, address: number): { plan: Plan; address: number } {
-  const { cfg } = setup;
-  const { ring, seed, height } = subject;
-  const r = (salt: number): number => rand(seed, salt);
-  const range = (list: number[], salt: number): number => lerp(list[0], list[1], r(salt));
-
+/** Los muros de una huella y qué tiene cada uno delante (`own`: la huella del propio edificio en los datos, que no cuenta). */
+export function wallsOf(ring: number[], own: number[], around: Surroundings, setup: ReliefSetup): Wall[] {
   const walls: Wall[] = [];
   let perimeter = 0;
   const n = ring.length / 2;
@@ -256,96 +269,199 @@ export function compose(subject: Subject, around: Surroundings, setup: ReliefSet
     perimeter += length;
   }
   for (const w of walls) {
-    w.side = sideOf(w, ring, around, cfg);
+    w.side = sideOf(w, own, around, setup.cfg);
     w.photo = hasPhoto(w, setup);
     if (w.photo) w.side = 'street';
   }
+  return walls;
+}
+
+/** Cómo se reparten los vanos de un edificio: lo mismo para todos sus muros a la calle. */
+interface Look {
+  bay: number;
+  sill: number;
+  /** Ancho y alto de una ventana (m). */
+  width: (bay: number) => number;
+  height: number;
+  /** ¿La crujía `bay` de `bays` lleva ventana (W), balcón (B) o respiradero (V) en los pisos de arriba? */
+  kind: (bay: number, bays: number) => string;
+  balcony: { depth: number; share: number; sunk: boolean };
+  frame: boolean;
+  /** En qué pisos lleva rejas. */
+  guards: (storey: number) => boolean;
+  ac: number;
+  /** Alto de la puerta de calle, y si hay un garaje. */
+  garage: boolean;
+}
+
+/** Los remates sin color propio: el del muro, un poco más claro. */
+const lighter = (c: Rgb): Rgb => c.map((v) => Math.min(255, Math.round(v * 1.12 + 6))) as Rgb;
+
+/** Decide todo lo que se ve de un edificio. `address` = primer texel libre de la tabla. */
+export function compose(subject: Subject, walls: Wall[], around: Surroundings, setup: ReliefSetup, address: number): { plan: Plan; address: number } {
+  const { cfg } = setup;
+  const { ring, seed, height, district } = subject;
+  const r = (salt: number): number => rand(seed, salt);
+  const range = (list: readonly number[], salt: number): number => lerp(list[0], list[1], r(salt));
 
   let arcade: Arcade | null = null;
   if (subject.portal !== null && walls.some((w) => w.side === 'street')) {
     const a = cfg.arcade;
-    const tall = snap(cfg.sink + (subject.portal || Math.min(range(a.height, SALT.arcadeHeight), height - cfg.storey[0] - 1)));
+    const tall = snap(cfg.sink + (subject.portal || Math.min(range(district.arcade.height, SALT.arcadeHeight), height - district.storey[0] - 1)));
     for (let depth = range(a.depth, SALT.arcadeDepth); depth >= a.minDepth && !arcade; depth -= 0.4) {
       const carved = carve(walls, ring, depth, cfg);
       if (carved) {
         arcade = {
-          height: tall, depth, bay: range(a.bay, SALT.arcadeBay), column: range(a.column, SALT.column), round: r(SALT.round) < a.round, ...carved,
+          height: tall, depth, bay: range(district.arcade.bay, SALT.arcadeBay), column: range(a.column, SALT.column), round: r(SALT.round) < a.round, ...carved,
         };
       }
     }
   }
 
-  const parapet = range(cfg.parapet, SALT.parapet);
+  const parapet = subject.roof.kind === 'parapet' ? Math.min(range(cfg.parapet, SALT.parapet), height * 0.2) : 0;
   const shopFront = subject.fullShops && !arcade;
   const base = snap(arcade ? arcade.height + cfg.arcade.fascia : cfg.sink + (shopFront ? Math.min(cfg.ground.shop, height * 0.7) : 0));
   const room = height - parapet - base;
-  const storeys = Math.max(0, Math.round(room / range(cfg.storey, SALT.storey)));
+  const storeys = Math.max(0, Math.min(31, Math.round(room / range(district.storey, SALT.storey))));
   const storey = storeys ? snap(room / storeys) : 0;
+  const house = height <= cfg.house.maxHeight && storeys <= cfg.house.maxStoreys;
 
-  const fitting = cfg.styles.filter((s) => storeys >= s.storeys[0] && storeys <= s.storeys[1]);
-  const styles = fitting.length ? fitting : [cfg.styles[cfg.styles.length - 1]];
-  let left = r(SALT.style) * styles.reduce((sum, s) => sum + s.weight, 0);
-  const style = styles.find((s) => (left -= s.weight) < 0) ?? styles[0];
-  const some = (o: { probability: number; depth: number[] }, salt: number, depthSalt: number): number =>
-    r(salt) < o.probability ? range(o.depth, depthSalt) : 0;
-
+  const some = (probability: number, depth: readonly number[], salt: number, depthSalt: number): number => (r(salt) < probability ? range(depth, depthSalt) : 0);
+  const tint = (list: WeightedColor[], salt: number): Rgb => {
+    let left = r(salt) * list.reduce((sum, c) => sum + c.weight, 0);
+    return palette([(list.find((c) => (left -= c.weight) < 0) ?? list[0]).color])[0];
+  };
+  const jut = house && !arcade && !shopFront && storeys > 1 && !subject.shopSpans.length ? some(district.overhang, cfg.house.jut, SALT.jut, SALT.jutDepth) : 0;
   const plan: Plan = {
-    seed, y0: subject.y0, height, ring, walls, arcade, base, storeys, storey, parapet, style,
-    band: some(style.band, SALT.band, SALT.bandDepth),
-    fin: some(style.fin, SALT.fin, SALT.finDepth),
-    eyebrow: some(style.eyebrow, SALT.eyebrow, SALT.eyebrowDepth),
-    cornice: some(style.cornice, SALT.cornice, SALT.corniceDepth),
+    seed, y0: subject.y0, height, ring, walls, arcade, roof: subject.roof, house, base, storeys, storey, parapet, jut,
+    band: 0, fin: 0, eyebrow: 0, cornice: 0,
     color: subject.color,
-    trim: pick(cfg.trims, r(SALT.trim)),
-    plinth: pick(cfg.plinths, r(SALT.plinth)),
+    trim: r(SALT.trimmed) < district.trimmed ? tint(district.trims, SALT.trim) : lighter(subject.color),
+    plinth: tint(district.plinths, SALT.plinth),
+    pane: PANE[weighted(district.window.kind, r(SALT.pane)) as keyof typeof PANE],
+    rail: RAIL[weighted(district.balcony.rail, r(SALT.rail)) as keyof typeof RAIL],
+    wear: range(district.wear, SALT.wear),
     shops: subject.shops,
     fullShops: subject.fullShops,
-    awning: shopFront && r(SALT.awning) < cfg.ground.awning.probability ? range(cfg.ground.awning.depth, SALT.awningDepth) : 0,
+    shopTop: arcade || shopFront || !subject.shopSpans.length ? 0 : cfg.sink + Math.min(cfg.ground.shop, storeys ? storey - 0.1 : height * 0.7),
+    awning: shopFront ? some(district.awning * cfg.ground.awning.shops, cfg.ground.awning.depth, SALT.awning, SALT.awningDepth) : 0,
   };
 
-  const rhythm = pick(style.rhythms, r(SALT.rhythm));
-  const finish = FINISH[pick(style.finishes, r(SALT.finish)) as keyof typeof FINISH];
-  const guards = r(SALT.guards) < cfg.guards.probability;
+  const { none, out } = district.balcony;
+  const drawn = r(SALT.balcony);
+  const balcony = drawn < none ? null : { sunk: drawn >= none + out, share: range(district.balcony.share, SALT.balconyShare) };
+  const guards = r(SALT.guards) < district.guards.probability ? weighted(district.guards.where, r(SALT.guardWhere)) : 'none';
+  const guarded = (s: number): boolean => guards === 'all' || (guards === 'ground' ? s === 0 && !arcade && !shopFront : guards === 'upper' && (s > 0 || plan.base > cfg.sink));
+  let look: Look;
+  if (house) {
+    const h = cfg.house;
+    const width = range(district.window.width, SALT.share);
+    const from = Math.floor(r(SALT.balconyFrom) * 3);
+    plan.eyebrow = some(district.eyebrow, h.eyebrow, SALT.eyebrow, SALT.eyebrowDepth);
+    plan.band = r(SALT.band) < district.ledge ? range(h.ledge, SALT.bandDepth) : r(SALT.band) < district.ledge + h.painted ? 0.02 : 0;
+    look = {
+      bay: clamp(width / range(district.window.share, SALT.bay), h.bay[0], h.bay[1]),
+      sill: h.sill,
+      width: () => width,
+      height: range(district.window.height, SALT.height),
+      kind: (bay, bays) => {
+        if (!balcony) return 'W';
+        const count = Math.max(1, Math.round(balcony.share * bays));
+        const first = from === 0 ? 0 : from === 1 ? bays - count : Math.floor((bays - count) / 2);
+        return bay >= first && bay < first + count ? 'B' : 'W';
+      },
+      balcony: { sunk: !!balcony?.sunk, share: 0.96, depth: range(balcony?.sunk ? h.sunk : h.out, SALT.balconyDepth) },
+      frame: false,
+      guards: guarded,
+      ac: district.ac,
+      garage: r(SALT.garage) < district.garage,
+    };
+  } else {
+    const fitting = cfg.styles.filter((s) => storeys >= s.storeys[0] && storeys <= s.storeys[1] && (district.blocks[s.id] ?? 0) > 0);
+    const styles = fitting.length ? fitting : [cfg.styles[cfg.styles.length - 1]];
+    const weight = (s: StyleConfig): number => district.blocks[s.id] ?? 1;
+    let left = r(SALT.style) * styles.reduce((sum, s) => sum + weight(s), 0);
+    const style = styles.find((s) => (left -= weight(s)) < 0) ?? styles[0];
+    plan.band = some(style.band.probability, style.band.depth, SALT.band, SALT.bandDepth);
+    plan.fin = some(style.fin.probability, style.fin.depth, SALT.fin, SALT.finDepth);
+    plan.eyebrow = some(style.eyebrow.probability, style.eyebrow.depth, SALT.eyebrow, SALT.eyebrowDepth);
+    plan.cornice = plan.roof.kind === 'parapet' ? some(style.cornice.probability, style.cornice.depth, SALT.cornice, SALT.corniceDepth) : 0;
+    const rhythm = pick(style.rhythms, r(SALT.rhythm));
+    const share = range(style.window.share, SALT.share);
+    const b = style.balcony;
+    look = {
+      bay: range(style.bay, SALT.bay),
+      sill: style.window.sill,
+      width: (bay) => bay * share,
+      height: range(style.window.height, SALT.height),
+      // El ritmo se repite desde los dos extremos, así la fachada queda simétrica.
+      kind: (bay, bays) => {
+        const k = rhythm[Math.min(bay, bays - 1 - bay) % rhythm.length];
+        return k === 'B' && !balcony ? 'W' : k === 'W' && balcony && !rhythm.includes('B') && Math.min(bay, bays - 1 - bay) % 2 === 0 && share < 0.8 ? 'B' : k;
+      },
+      balcony: { sunk: !!balcony?.sunk, share: range(b.share, SALT.balconyShare), depth: range(balcony?.sunk ? b.sunkDepth : b.depth, SALT.balconyDepth) },
+      frame: style.frame > 0,
+      guards: guarded,
+      ac: district.ac,
+      garage: false,
+    };
+  }
+
+  const finish = FINISH[weighted(district.finish, r(SALT.finish)) as keyof typeof FINISH];
+  // Una fachada sin revestir tampoco lo está a los costados.
+  const bare = finish === FINISH.block || finish === FINISH.brick || finish === FINISH.cement;
+  const side = bare ? finish : FINISH[weighted(district.side, r(SALT.side)) as keyof typeof FINISH];
+  const plinth = r(SALT.plinthed) < district.plinth ? FLAG.base : 0;
+  const front = walls.reduce<Wall | null>((best, w) => (w.side === 'street' && (!best || w.length > best.length) ? w : best), null);
   walls.forEach((w, k) => {
     w.address = address;
     const street = w.side === 'street';
+    w.flags = ((street ? finish : side) << FLAG.finish) | (Math.round(clamp(plan.wear, 0, 1) * 31) << FLAG.wear);
     // Un muro con foto lleva ventanas pintadas: es lo que se ve de lejos, antes de que llegue la foto.
-    if (w.side === 'party' || !storeys || storey < 2.2) {
-      const bare = FINISH[pick(cfg.party.finishes, r(SALT.partyFinish)) as keyof typeof FINISH];
-      w.flags = (w.side === 'party' ? bare : finish) << FLAG.finish;
-    } else {
-      const target = street ? range(style.bay, SALT.bay) : range(cfg.yard.bay, SALT.yard);
-      w.bays = Math.max(1, Math.round(w.length / target));
+    if (w.side !== 'party' && storeys && storey >= 2.2) {
+      const target = street ? look.bay : range(cfg.yard.bay, SALT.yard);
+      w.bays = Math.min(250, Math.max(1, Math.round(w.length / target)));
       // Un muro muy corto no lleva ventanas.
-      if (w.length < target * 0.45) w.bays = 0;
+      if (w.length < Math.max(1.2, target * 0.45)) w.bays = 0;
       w.margin = w.bays ? snap(Math.min(0.35, w.length * 0.04)) : 0;
       w.bay = snap((w.length - 2 * w.margin) / Math.max(1, w.bays));
-      w.flags = (finish << FLAG.finish) | FLAG.base;
+      if (street) w.flags |= plinth;
       if (street && plan.band) w.flags |= FLAG.band;
       if (street && plan.fin) w.flags |= FLAG.fin;
-      if (street && style.frame) w.flags |= FLAG.frame;
-      if (guards) w.flags |= FLAG.guards;
+      if (street && look.frame) w.flags |= FLAG.frame;
+      if (street && jut) w.flags |= FLAG.jut;
       // Una crujía tapada por el edificio de al lado no lleva vano, aunque el resto del muro dé a la calle.
       const hidden = Array.from({ length: w.bays }, (_, b) =>
         [0.1, 0.5, 0.9].some((f) => {
           const u = w.margin + (b + f) * w.bay;
-          return around.occupied(w.ax + w.tx * u + w.nx * cfg.sides.party, w.az + w.tz * u + w.nz * cfg.sides.party, ring);
+          return around.occupied(w.ax + w.tx * u + w.nx * cfg.sides.party, w.az + w.tz * u + w.nz * cfg.sides.party, subject.own);
         }),
       );
-      for (let s = 0; s < storeys; s++) for (let b = 0; b < w.bays; b++) w.cells.push(cellOf(plan, w, k, b, s, rhythm, cfg, r, hidden[b]));
+      for (let s = 0; s < storeys; s++) for (let b = 0; b < w.bays; b++) w.cells.push(cellOf(plan, look, w, k, b, s, cfg, r, hidden[b], w === front));
     }
     if (arcade && street) w.flags |= FLAG.arcade;
+    // Los locales de los datos ocupan su tramo de la planta baja.
+    if (plan.shopTop && storeys) {
+      for (let q = 0; q < subject.shopSpans.length; q += 2) {
+        const [u0, u1] = [subject.shopSpans[q] - w.perimeter, subject.shopSpans[q + 1] - w.perimeter];
+        for (let b = 0; b < w.bays; b++) {
+          const at = w.margin + b * w.bay;
+          if (at < u1 - 0.05 && at + w.bay > u0 + 0.05) Object.assign(w.cells[b], { kind: OPENING.shop, ac: AC_AT.none, balcony: 0, guard: false });
+        }
+      }
+    }
     address += RELIEF_TABLE.header + w.cells.length;
   });
   return { plan, address };
 }
 
-function cellOf(plan: Plan, w: Wall, wall: number, bay: number, storey: number, rhythm: string, cfg: ReliefConfig, r: (salt: number) => number, hidden: boolean): Cell {
-  const { style } = plan;
+function cellOf(plan: Plan, look: Look, w: Wall, wall: number, bay: number, storey: number, cfg: ReliefConfig, r: (salt: number) => number, hidden: boolean, front: boolean): Cell {
   const own = (k: number): number => rand(plan.seed, SALT.cells + k + 8 * (bay + 64 * (storey + 32 * wall)));
   const street = w.side === 'street';
   const ground = storey === 0 && plan.base <= cfg.sink;
-  const cell: Cell = { kind: OPENING.none, x: 0, w: 0, y: 0, h: 0, ac: AC_AT.none, random: Math.floor(own(0) * 0x4000), balcony: 0, rail: false };
+  const cell: Cell = {
+    kind: OPENING.none, x: 0, w: 0, y: 0, h: 0, ac: AC_AT.none, random: Math.floor(own(0) * (1 << GUARD_BIT)), guard: false, balcony: 0, span: 0, rail: false,
+  };
   if (hidden) return cell;
   const place = (kind: number, width: number, y: number, height: number): void => {
     cell.kind = kind;
@@ -356,37 +472,43 @@ function cellOf(plan: Plan, w: Wall, wall: number, bay: number, storey: number, 
   };
   if (!street) {
     if (own(1) < cfg.yard.missing) return cell;
-    place(OPENING.window, w.bay * cfg.yard.share, cfg.yard.sill, cfg.yard.height);
+    place(OPENING.window, Math.min(w.bay * cfg.yard.share, cfg.yard.width), cfg.yard.sill, cfg.yard.height);
   } else {
-    // Planta baja sin portal ni locales: una puerta y las demás crujías con ventana.
-    if (ground && bay === Math.floor(r(SALT.yard) * w.bays)) {
+    // Planta baja sin portal ni locales: una puerta (y a veces un garaje) y las demás crujías con ventana.
+    const door = ground && front && !w.photo ? Math.floor(r(SALT.door) * w.bays) : -1;
+    if (bay === door) {
       place(OPENING.entrance, cfg.ground.door[0], 0.02, cfg.ground.door[1]);
+      cell.guard = look.guards(0);
       return cell;
     }
-    const type = ground || w.photo ? 'W' : rhythmAt(rhythm, bay, w.bays);
+    if (door >= 0 && look.garage && w.bay >= cfg.ground.garage[0] && bay === (door + 1) % w.bays) {
+      place(OPENING.garage, cfg.ground.garage[1], 0.02, cfg.ground.garage[2]);
+      return cell;
+    }
+    const type = ground || w.photo ? 'W' : look.kind(bay, w.bays);
     if (type === 'V') place(OPENING.vent, cfg.vent[0], plan.storey - 0.5 - cfg.vent[1], cfg.vent[1]);
-    else if (type === 'B' && w.bay > 2.2) {
-      const b = style.balcony;
-      const sunk = r(SALT.balcony) < b.sunk;
-      cell.rail = r(SALT.rail) < b.rail;
-      const share = lerp(b.share[0], b.share[1], r(SALT.balconyShare));
+    else if (type === 'B' && w.bay > 1.8) {
+      const { sunk, share, depth } = look.balcony;
+      cell.rail = plan.rail !== RAIL.solid;
+      cell.span = w.bay * share;
       if (sunk) {
         const from = cell.rail ? 0.02 : cfg.balcony.parapet;
-        place(OPENING.loggia, w.bay * share, from, plan.storey - from - 0.35);
-        cell.balcony = -lerp(b.sunkDepth[0], b.sunkDepth[1], r(SALT.balconyDepth));
+        place(OPENING.loggia, cell.span, from, plan.storey - from - 0.35);
+        cell.balcony = -depth;
       } else {
-        place(OPENING.door, w.bay * share * 0.72, 0.02, cfg.balcony.door);
-        cell.balcony = lerp(b.depth[0], b.depth[1], r(SALT.balconyDepth));
+        place(cell.rail ? OPENING.door : OPENING.parapetDoor, Math.min(cell.span * 0.72, 2.6), 0.02, cfg.balcony.door);
+        cell.balcony = depth;
       }
-    } else {
-      const { share, sill, height } = style.window;
-      place(OPENING.window, w.bay * lerp(share[0], share[1], r(SALT.share)), sill, lerp(height[0], height[1], r(SALT.height)));
-    }
+      return cell;
+    } else place(OPENING.window, look.width(w.bay), look.sill, look.height);
   }
-  if (cell.kind === OPENING.window && own(2) < (street ? style.ac : style.ac * 0.6)) {
-    // Debajo de la ventana si cabe; si no, al lado.
-    const beside = cell.x > cfg.ac.width + 0.15;
-    cell.ac = beside && own(3) < 0.5 ? (own(4) < 0.5 ? AC_AT.left : AC_AT.right) : AC_AT.below;
+  if (cell.kind === OPENING.window) {
+    cell.guard = look.guards(storey);
+    if (own(2) < (street ? look.ac : look.ac * 0.6)) {
+      // Debajo de la ventana si cabe; si no, al lado.
+      const beside = cell.x > cfg.ac.width + 0.15;
+      cell.ac = beside && own(3) < 0.5 ? (own(4) < 0.5 ? AC_AT.left : AC_AT.right) : AC_AT.below;
+    }
   }
   return cell;
 }
@@ -399,35 +521,35 @@ export function acRect(cell: Cell, cfg: ReliefConfig): { x: number; y: number } 
   return { x, y };
 }
 
-const srgb = (hex: string): number[] => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+/** Un canal de luz lineal (byte) en sRGB (byte). */
+const srgb = (v: number): number => {
+  const l = v / 255;
+  return Math.round(255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055));
+};
 const cm = (m: number): number => clamp(Math.round(m * 100), 0, 0xffff);
 
-/** La tabla del tramo (ver RELIEF_TABLE). */
-export function packPlans(plans: Plan[], texels: number, cfg: ReliefConfig): Uint16Array {
-  const { width, header } = RELIEF_TABLE;
-  const data = new Uint16Array(Math.max(1, Math.ceil(texels / width)) * width * 4);
-  for (const p of plans) {
-    const trim = srgb(p.trim);
-    const plinth = srgb(p.plinth);
-    p.walls.forEach((w, index) => {
-      const a = p.arcade;
-      const plinthTop = a && w.side === 'street' ? cfg.arcade.plinth : p.base > cfg.sink ? 0 : 0.7;
+/** Escribe un edificio en la tabla del tramo (ver RELIEF_TABLE). */
+export function packPlan(data: Uint16Array, p: Plan, cfg: ReliefConfig): void {
+  const trim = p.trim.map(srgb);
+  const plinth = p.plinth.map(srgb);
+  p.walls.forEach((w, index) => {
+    const a = p.arcade;
+    const street = w.side === 'street';
+    const plinthTop = a && street ? cfg.arcade.plinth : p.base > cfg.sink ? 0 : cfg.ground.plinth;
+    data.set(
+      [
+        cm(w.margin) | (p.pane << 8) | (p.rail << 10), w.bays | (p.storeys << 8), cm(w.bay), cm(p.storey),
+        cm(p.base), street ? p.shops : 0, Math.floor(rand(p.seed, 90 + index) * 0xffff), w.flags,
+        trim[0] | (trim[1] << 8), trim[2] | (plinth[0] << 8), plinth[1] | (plinth[2] << 8), cm(p.height),
+        a ? cm(a.height) : street ? cm(p.shopTop) : 0, a ? cm(a.depth) : 0, a ? cm(w.length / Math.max(1, Math.round(w.length / a.bay))) : 0, cm(plinthTop),
+      ],
+      w.address * 4,
+    );
+    w.cells.forEach((c, k) => {
       data.set(
-        [
-          cm(w.margin), w.bays | (p.storeys << 8), cm(w.bay), cm(p.storey),
-          cm(p.base), w.side === 'street' ? p.shops : 0, Math.floor(rand(p.seed, 90 + index) * 0xffff), w.flags,
-          trim[0] | (trim[1] << 8), trim[2] | (plinth[0] << 8), plinth[1] | (plinth[2] << 8), cm(p.height),
-          a ? cm(a.height) : 0, a ? cm(a.depth) : 0, a ? cm(w.length / Math.max(1, Math.round(w.length / a.bay))) : 0, cm(plinthTop),
-        ],
-        w.address * 4,
+        [cm(c.x), cm(c.w) | (c.kind << 12), Math.round(c.y * 50) | (Math.round(c.h * 50) << 8), c.random | (c.guard ? 1 << GUARD_BIT : 0) | (c.ac << 14)],
+        (w.address + RELIEF_TABLE.header + k) * 4,
       );
-      w.cells.forEach((c, k) => {
-        data.set(
-          [cm(c.x), cm(c.w) | (c.kind << 12), Math.round(c.y * 50) | (Math.round(c.h * 50) << 8), c.random | (c.ac << 14)],
-          (w.address + header + k) * 4,
-        );
-      });
     });
-  }
-  return data;
+  });
 }

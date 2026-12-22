@@ -417,7 +417,7 @@ class ReliefMaterial extends SurfaceMaterial {
       { roughness: cfg.roughness, metalness: 0, flatShading: true, alphaToCoverage: near, side: near ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide },
       data,
     );
-    this.positionNode = reliefPosition;
+    this.positionNode = near ? reliefPosition.near : reliefPosition.volume;
   }
 
   protected surface(): Surface {

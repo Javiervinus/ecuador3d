@@ -6,9 +6,8 @@ import { StaticBatch } from '../render/instancing';
 import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
 import { reliefTableTexture } from '../render/shading/relief';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
-import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest } from './buildingWorker';
+import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
 import type { Imagery } from './imagery';
-import type { ReliefGeometry } from './relief/build';
 import { ReliefView } from './relief/view';
 import { insideRing } from './rings';
 import type { SkyOcclusion } from './skyOcclusion';
@@ -243,13 +242,14 @@ export class Buildings {
     collisionCell: number,
     groundAt: (x: number, z: number) => number,
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
-    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'portales' | 'measured' | 'relief'> = {
+    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'portales' | 'measured' | 'relief' | 'districts'> = {
       zones: [],
       exclude: [],
       excludeAreas: [],
       portales: { polygon: [], minHeight: Infinity, minArea: Infinity, probability: 0 },
       measured: [],
       relief: null,
+      districts: null,
     },
   ) {
     this.group.name = 'buildings';
@@ -283,6 +283,7 @@ export class Buildings {
       portales: placement.portales,
       measured: placement.measured,
       relief: placement.relief,
+      districts: placement.districts,
       shops: {
         width: shops.width,
         maxShift: shops.maxShift,
@@ -297,6 +298,8 @@ export class Buildings {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
+      const setup: SetupRequest = { setup: this.style, grid: { size, xmin, zmin } };
+      worker.postMessage(setup);
       return worker;
     });
     imagery.onChange((i, j, image) => {
@@ -329,15 +332,9 @@ export class Buildings {
     return new URL(template.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href;
   }
 
-  /** Los tramos vecinos de uno con volumen: sin ellos, un muro del borde no sabe que tiene un edificio pegado. */
+  /** Los tramos vecinos: sin ellos, un muro del borde no sabe que tiene un edificio pegado. */
   private beside(i: number, j: number): string[] | undefined {
-    const { size, xmin, zmin } = this.manifest.chunks;
-    const [x, z] = [xmin + i * size, zmin + j * size];
-    const touched = this.style.relief?.areas.some((area) => {
-      const box = new THREE.Box2().setFromPoints(area.map((p) => new THREE.Vector2(p.x, p.z)));
-      return box.intersectsBox(new THREE.Box2(new THREE.Vector2(x, z), new THREE.Vector2(x + size, z + size)));
-    });
-    if (!touched) return undefined;
+    if (!this.style.relief) return undefined;
     const urls: string[] = [];
     for (let dj = -1; dj <= 1; dj++) {
       for (let di = -1; di <= 1; di++) {
@@ -351,7 +348,7 @@ export class Buildings {
   private work(template: string, i: number, j: number, beside?: string[]): Promise<Built | null> {
     const url = this.fileOf(template, i, j);
     const worker = this.workers[this.nextWorker++ % this.workers.length];
-    return this.ask({ id: this.nextId++, url, style: this.style, beside }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
+    return this.ask({ id: this.nextId++, url, beside }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
   }
 
   /** Manda un pedido a un worker y espera su respuesta (null si falló). */
@@ -365,9 +362,9 @@ export class Buildings {
     });
   }
 
-  private async detail(url: string, worker: Worker, cell: string): Promise<ReliefGeometry | null> {
-    const r = await this.ask({ id: this.nextId++, url, cell, style: this.style }, worker);
-    return r && 'detail' in r ? r.detail : null;
+  private async detail(url: string, worker: Worker, cell: string, level: DetailRequest['level']): Promise<DetailResult | null> {
+    const r = await this.ask({ id: this.nextId++, url, cell, level }, worker);
+    return r && 'detail' in r ? r : null;
   }
 
   private request(k: number): Promise<Built | null> {
@@ -567,7 +564,7 @@ export class Buildings {
       const table = reliefTableTexture(r.relief.table);
       const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
       const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table);
-      this.relief.add(k, r.relief, materials, table, (cell) => this.detail(r.url, r.worker, cell));
+      this.relief.add(k, r.relief, materials, table, (cell, level) => this.detail(r.url, r.worker, cell, level));
     }
     this.refreshSkyline(k);
   }
