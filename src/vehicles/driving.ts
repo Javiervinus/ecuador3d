@@ -133,7 +133,7 @@ export class Driving {
     if (player.mode !== 'ground') return 'Para subirte al carro tienes que estar de pie en el suelo';
     const p = player.position;
     // En la calle o en el tablero de un puente (no en un techo).
-    const street = Math.max(this.world.terrainAt(p.x, p.z), this.world.deckAt(p.x, p.z, p.y + player.stepHeight));
+    const street = Math.max(this.world.terrainAt(p.x, p.z, p.y), this.world.deckAt(p.x, p.z, p.y + player.stepHeight));
     if (p.y - street > player.stepHeight * 2) return 'Baja a la calle para usar el carro';
     return this.board(player, avatar, cameraYaw);
   }
@@ -192,7 +192,7 @@ export class Driving {
       const x = car.position.x + lx * c + lz * s;
       const z = car.position.z - lx * s + lz * c;
       const b = this.world.buildingAt(x, z, y);
-      const floor = Math.max(this.world.terrainAt(x, z), this.world.deckAt(x, z, reach));
+      const floor = Math.max(this.world.terrainAt(x, z, reach), this.world.deckAt(x, z, reach));
       if (b && roofTop(b, x, z) > floor + player.stepHeight) continue;
       // Ni contra la baranda de un puente ni al vacío por el borde del tablero.
       if (this.world.wallTop(x, z, y) > reach || floor < y - player.stepHeight * 2) continue;

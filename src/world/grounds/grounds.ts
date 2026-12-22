@@ -37,6 +37,8 @@ export class GroundZone {
   constructor(
     readonly name: string,
     readonly file: GroundZoneFile,
+    /** La dibuja quien la puso, no `GroundScene` (un túnel). */
+    readonly drawnApart = false,
   ) {
     this.floors = file.levels.map((level) => new Floor(level));
     this.heading = file.heading;
@@ -97,11 +99,20 @@ export class GroundZone {
 export class Grounds {
   private readonly wetAreas: { ring: Point[]; box: [number, number, number, number] }[];
 
-  constructor(readonly zones: readonly GroundZone[]) {
+  constructor(private readonly list: GroundZone[]) {
     this.wetAreas = this.river.map((ring) => {
       const [xs, zs] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
       return { ring, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
     });
+  }
+
+  get zones(): readonly GroundZone[] {
+    return this.list;
+  }
+
+  /** Más zonas, antes de que nadie las use. */
+  add(zones: readonly GroundZone[]): void {
+    this.list.push(...zones);
   }
 
   /** Altura del suelo propio en un punto, o NaN donde manda el relieve. */

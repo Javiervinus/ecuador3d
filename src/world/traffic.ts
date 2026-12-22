@@ -12,6 +12,8 @@ import { ZoneMix } from '../vehicles/zones';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
 import type { StreetFit } from './streets/fit';
+import { TUNNEL_FLAG } from './tunnels/roads';
+import type { Tunnels } from './tunnels/tunnels';
 
 type TrafficConfig = GameConfig['traffic'];
 /** Un tipo del tráfico (config/game.json → traffic.kinds); su forma está en config/vehicles.json. */
@@ -55,6 +57,8 @@ export interface TrafficGround {
   deckAt: (x: number, z: number, maxY: number) => number;
   /** ¿Hay un muro, un poste o un auto estacionado en (x, z) para algo a la altura y? */
   walled?: (x: number, z: number, y: number) => boolean;
+  /** Las calles de los túneles y su piso. */
+  tunnels?: Pick<Tunnels, 'roads' | 'floorAt' | 'under'>;
 }
 
 /** Algo en la calle ante lo que el tráfico frena: el jugador a pie o su carro. */
@@ -373,10 +377,11 @@ export class Traffic {
     if (!info) return null;
     const res = await fetch(new URL(info.url, baseUrl));
     if (!res.ok) throw new Error(`No se pudo cargar el tráfico (${res.status})`);
-    const buffer = await res.arrayBuffer();
+    const net = { buffer: await res.arrayBuffer(), info };
+    const { buffer, info: all } = ground.tunnels?.roads(net.buffer, info) ?? net;
     await prepareVehicles(running(cfg).map((k) => k.name));
     await nextFrame();
-    return new Traffic(buffer, info, cfg, ground, fog, fit);
+    return new Traffic(buffer, all, cfg, ground, fog, fit);
   }
 
   /** Las calles por las que circula (las dibuja el mapa del HUD). */
@@ -614,10 +619,12 @@ export class Traffic {
     this.pointAt(e, back, lane, s, _p);
     // Solo la parte del tramo dentro del radio (la que contó gather).
     if (Math.hypot(_p.x - this.center.x, _p.z - this.center.y) > cfg.radius) return;
+    const tunnel = (net.flags[e] & TUNNEL_FLAG) !== 0;
+    const street = (tunnel && this.ground.tunnels?.under(_p.x, _p.z)) || this.ground.heightmap.sample(_p.x, _p.z);
     // Nunca encima del jugador ni de su carro.
     if (obstacles.some((o) => Math.hypot(_p.x - o.x, _p.z - o.z) < length / 2 + o.radius + cfg.minSpacing)) return;
     if (!anywhere) {
-      _v.set(_p.x, this.ground.heightmap.sample(_p.x, _p.z), _p.z);
+      _v.set(_p.x, street, _p.z);
       if (_v.distanceTo(camera.position) < cfg.popDistance && this.frustum.containsPoint(_v)) return;
     }
     const v = this.pool[kind].pop() ?? this.blank();
@@ -654,7 +661,7 @@ export class Traffic {
     v.done = false;
     // Sobre un puente, el tablero más alto; si no, el suelo (aunque pase un puente por encima).
     const bridge = (net.flags[e] & net.info.flags.bridge) !== 0;
-    v.y = this.surface(_p.x, _p.z, bridge ? Infinity : this.ground.heightmap.sample(_p.x, _p.z) + cfg.climb);
+    v.y = this.surface(_p.x, _p.z, bridge ? Infinity : street + cfg.climb);
     v.x = _p.x;
     v.z = _p.z;
     v.dirX = _p.dx;
@@ -1238,7 +1245,8 @@ export class Traffic {
 
   /** Alto de la calzada: el tablero de un puente (hasta `maxY`) o el suelo. */
   private surface(x: number, z: number, maxY: number): number {
-    return Math.max(this.ground.heightmap.sample(x, z), this.ground.deckAt(x, z, maxY));
+    const floor = this.ground.tunnels?.floorAt(x, z, maxY) ?? NaN;
+    return Number.isNaN(floor) ? Math.max(this.ground.heightmap.sample(x, z), this.ground.deckAt(x, z, maxY)) : floor;
   }
 
   /** Dónde queda cada vehículo, con qué detalle se dibuja, y sus halos. */

@@ -10,10 +10,10 @@ export type Mode = 'ground' | 'air' | 'climb' | 'glide' | 'swim' | 'drive';
 
 /** Lo que el jugador (y los vehículos) necesitan saber del mundo. */
 export interface WorldQuery {
-  /** Suelo que se pisa: el terreno con las veredas. */
-  terrainAt(x: number, z: number): number;
+  /** Suelo que se pisa: el terreno con las veredas. Con la altura `y` de quien pasa, el piso del túnel por el que va. */
+  terrainAt(x: number, z: number, y?: number): number;
   /** Cuánto de eso es la vereda levantada: un escalón, no una loma. */
-  curbAt(x: number, z: number): number;
+  curbAt(x: number, z: number, y: number): number;
   /** Tablero de puente más alto bajo (x, z) que no pase de `maxY` (-Infinity si no hay); con `hit`, su material. */
   deckAt(x: number, z: number, maxY: number, hit?: DeckHit): number;
   /** Tope de barandas, pilas o costados de rampas en (x, z) para alguien a la altura y (-Infinity si no hay). */
@@ -23,7 +23,7 @@ export interface WorldQuery {
   /** Cielo raso del portal bajo el que se está (Infinity al aire libre). */
   ceilingAt(x: number, z: number, y: number): number;
   /** Superficie bajo (x, z) según las calles cargadas (material, vereda, parque…) o null si no hay datos. */
-  surfaceAt(x: number, z: number): string | null;
+  surfaceAt(x: number, z: number, y?: number): string | null;
   waterLevel: number;
   clampToWorld(x: number, z: number): { x: number; z: number };
 }
@@ -100,7 +100,7 @@ export class PlayerController {
 
   /** Suelo transitable bajo (x, z): terreno, tableros de puentes y techos alcanzables. */
   groundAt(x: number, z: number, maxY: number): number {
-    let ground = Math.max(this.world.terrainAt(x, z), this.world.deckAt(x, z, maxY));
+    let ground = Math.max(this.world.terrainAt(x, z, maxY), this.world.deckAt(x, z, maxY));
     const b = this.world.buildingAt(x, z, maxY);
     const top = b ? roofTop(b, x, z) : -Infinity;
     if (top <= maxY) ground = Math.max(ground, top);
@@ -139,7 +139,7 @@ export class PlayerController {
 
   /** Baja del vehículo de pie en (x, z), mirando hacia `facing`; `y`: altura del carro (sobre un puente). */
   exitVehicle(x: number, z: number, facing: number, y = -Infinity): void {
-    const ground = this.groundAt(x, z, Math.max(this.world.terrainAt(x, z), y) + this.m.stepHeight);
+    const ground = this.groundAt(x, z, Math.max(this.world.terrainAt(x, z, y), y) + this.m.stepHeight);
     this.position.set(x, Math.max(ground, this.world.waterLevel - this.cfg.swimDepth), z);
     this.velocity.set(0, 0, 0);
     this.facing = facing;
@@ -375,7 +375,7 @@ export class PlayerController {
       return;
     }
     // Aterrizar en el tablero de un puente (lo que quede al alcance para agarrarse) o en el suelo.
-    const ground = Math.max(this.world.terrainAt(p.x, p.z), this.world.deckAt(p.x, p.z, p.y + c.grabHeight));
+    const ground = Math.max(this.world.terrainAt(p.x, p.z, p.y), this.world.deckAt(p.x, p.z, p.y + c.grabHeight));
     const water = ground < this.world.waterLevel;
     const floor = water ? this.world.waterLevel - this.cfg.swimDepth : ground;
     if (p.y <= floor) {

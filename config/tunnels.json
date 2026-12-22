@@ -1,0 +1,43 @@
+{
+  "enabled": false,
+  "section": {
+    "half": 6.1,
+    "wall": 0.45,
+    "roof": 0.6,
+    "sidewalk": 0.98,
+    "curb": 0.18,
+    "lanes": 3,
+    "lane": 3.25,
+    "box": 5.5,
+    "vault": { "spring": 3.2, "crown": 7.5 },
+    "blend": 2.5
+  },
+  "line": { "round": 34, "step": 4, "ease": 18, "meet": 9, "cover": 0.4 },
+  "parapet": { "height": 0.9, "from": 0.35 },
+  "traffic": { "speed": 50, "kind": "primary", "flow": 120, "snap": 4, "points": 8 },
+  "light": {
+    "every": 11, "side": 3.6, "height": 5.2, "power": 9, "bounce": 0.05, "color": "#e8f2e6",
+    "entrance": { "metres": 55, "gain": 1.6 }, "day": 9,
+    "ambient": { "inside": 0.1, "metres": 30 }
+  },
+  "colors": {
+    "road": "#8a877e", "walk": "#7d7a72", "wall": "#666c60", "dirt": "#34352f", "ceiling": "#1a1b19",
+    "concrete": "#a39e92", "cream": "#c9b999", "white": "#cfcdc4", "blue": "#3f8fc4",
+    "pipe": "#8c1d14", "metal": "#1c1d1c", "green": "#17e06a", "paint": "#5c6157"
+  },
+  "wall": { "painted": 5, "joint": 8.2 },
+  "list": [
+    {
+      "id": "santa-ana",
+      "name": "Túnel Cerro Santa Ana",
+      "osm": 28786869,
+      "before": [[-413, 973.5], [-417, 965.5], [-427.5, 947]],
+      "axis": [[-446.3, 920.5], [-488, 853.2], [-519.5, 780.7], [-534.8, 700.4], [-637.3, 485.5], [-645.4, 463.1], [-650.9, 438], [-652.5, 424.8]],
+      "after": [[-659, 372.5], [-660.2, 358]],
+      "floor": [[0, 1.1], [541, 6]],
+      "profile": [[0, "box"], [249, "vault"]],
+      "portals": ["south", "arch"],
+      "fans": [309, 391]
+    }
+  ]
+}
