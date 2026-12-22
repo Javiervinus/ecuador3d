@@ -802,7 +802,7 @@
       "amount": 0.16,
       "clear": "#474932",
       "clearMix": 0.22,
-      "fine": { "size": [210, 24], "amount": 0.14 }
+      "fine": { "size": [210, 24], "amount": 0.09 }
     },
     "foam": {
       "color": "#a39b84",
