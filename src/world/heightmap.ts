@@ -135,7 +135,7 @@ export class Heightmap {
     if (!grounds || low >= RIVER_BED) return null;
     const [xs, zs] = [nodes.map((n) => n[0]), nodes.map((n) => n[2])];
     if (!grounds.touches(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs))) return null;
-    return nodes.every(([x, y, z]) => y < RIVER_BED || grounds.covers(x, z)) ? low : null;
+    return nodes.every(([x, y, z]) => y < RIVER_BED || grounds.near(x, z, 0.5)) ? low : null;
   }
 
   /** La malla del relieve, aunque ahí haya un suelo propio. */

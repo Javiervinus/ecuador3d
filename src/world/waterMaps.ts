@@ -231,7 +231,20 @@ export function riverBed(
   const [width, height, spacing] = [Math.floor(hm.width / every), Math.floor(hm.height / every), hm.spacing * every];
   const data = new Uint8Array(width * height * 2);
   const depth = 0.5 / DEPTH_RANGE;
-  for (let r = 0, at = 0; r < height; r++) for (let c = 0; c < width; c++, at += 2) data[at] = byte((hm.at(c * every, r * every) - waterLevel) * depth + 0.5);
+  const level = (height: number): number => byte((height - waterLevel) * depth + 0.5);
+  for (let r = 0, at = 0; r < height; r++) for (let c = 0; c < width; c++, at += 2) data[at] = level(hm.at(c * every, r * every));
+  // Un muelle cae a plomo: su primera fila de alturas no es una playa, el agua le llega honda.
+  for (const zone of hm.grounds?.zones ?? []) {
+    const [c0, c1, r0, r1] = [zone.x0 - xmin, zone.x1 - xmin, zone.z0 - zmin, zone.z1 - zmin].map((v) => Math.round(v / spacing));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (!zone.at(xmin + c * spacing, zmin + r * spacing)) continue;
+        let low = Infinity;
+        for (let j = -every; j <= every; j++) for (let i = -every; i <= every; i++) low = Math.min(low, hm.at(c * every + i, r * every + j));
+        if (low < waterLevel) data[(r * width + c) * 2] = level(low);
+      }
+    }
+  }
   // Agua dulce: relleno por filas de sus polígonos (par-impar).
   const crossings: number[] = [];
   for (const rings of fresh) {
