@@ -234,9 +234,16 @@ export class StreetFit {
     const c = this.columns;
     const way = (net === 'walk' ? c.walkWay : c.driveWay)[e];
     if (way < 0) return false;
-    const [from, to] = net === 'walk' ? [c.walkFrom[e], c.walkTo[e]] : [c.driveFrom[e], c.driveTo[e]];
+    const from = (net === 'walk' ? c.walkFrom : c.driveFrom)[e];
+    const to = (net === 'walk' ? c.walkTo : c.driveTo)[e];
     this.section(way, (from + (to - from) * f) / 100, out);
-    if (to < from) for (let p = 0; p < PARTS; p += 2) [out[p], out[p + 1]] = [out[p + 1], out[p]];
+    if (to < from) {
+      for (let p = 0; p < PARTS; p += 2) {
+        const swap = out[p];
+        out[p] = out[p + 1];
+        out[p + 1] = swap;
+      }
+    }
     return true;
   }
 
