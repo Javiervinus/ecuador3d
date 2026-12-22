@@ -424,7 +424,9 @@ async function main(): Promise<void> {
   const prepare = async (x: number, z: number): Promise<void> => {
     traveling++;
     try {
-      await Promise.all([buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
+      // Primero las calles de donde se llega: sin ellas el suelo se ve liso y sin bordillos.
+      const streets = roads.ensure(x, z, game.streaming.prepareRoads);
+      await Promise.all([streets, buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
       await uploads.tree(buildings.group);
     } finally {
       traveling--;

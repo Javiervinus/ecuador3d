@@ -38,6 +38,8 @@ export class Roads {
   private readonly requested = new Set<number>();
   private readonly failed = new Set<number>();
   private readonly wanted = new Set<number>();
+  /** Quién espera las calles de cada tramo (ver `ensure`). */
+  private readonly waiting = new Map<number, (() => void)[]>();
   private readonly listeners = new Set<Listener>();
   private readonly pending = new Map<number, (r: RoadResult | RoadError) => void>();
   private readonly curbs = new Map<number, (r: CurbResult) => void>();
@@ -199,6 +201,35 @@ export class Roads {
     }
   }
 
+  /**
+   * Para teletransportes: pide ya las calles a menos de `radius` m de un punto (las más cercanas primero), sin
+   * soltar las demás, y espera a que estén.
+   */
+  async ensure(x: number, z: number, radius: number): Promise<void> {
+    if (!this.enabled) return;
+    const near = [...this.available]
+      .filter((k) => !this.loaded.has(k) && !this.failed.has(k) && this.distance(k, x, z) <= radius)
+      .sort((a, b) => this.distance(a, x, z) - this.distance(b, x, z));
+    await Promise.all(
+      near.map((k) => {
+        this.wanted.add(k);
+        if (!this.requested.has(k)) this.request(k);
+        return new Promise<void>((resolve) => {
+          const list = this.waiting.get(k);
+          if (list) list.push(resolve);
+          else this.waiting.set(k, [resolve]);
+        });
+      }),
+    );
+  }
+
+  /** Terminó un pedido (o falló): sigue quien lo esperaba. */
+  private settle(k: number): void {
+    this.requested.delete(k);
+    for (const resolve of this.waiting.get(k) ?? []) resolve();
+    this.waiting.delete(k);
+  }
+
   private request(k: number): void {
     const info = this.manifest.roads!;
     const { size, nx, xmin, zmin } = this.manifest.chunks;
@@ -208,10 +239,10 @@ export class Roads {
     this.requested.add(k);
     this.pending.set(id, (r) => {
       if (r.ok) {
-        void this.install(k, r).finally(() => this.requested.delete(k));
+        void this.install(k, r).finally(() => this.settle(k));
         return;
       }
-      this.requested.delete(k);
+      this.settle(k);
       this.failed.add(k);
       console.warn('[roads] chunk', i, j, r.error);
     });

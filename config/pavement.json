@@ -23,6 +23,7 @@
     "height": 0.14,
     "minPriority": 2,
     "walk": [0.35, 0.9],
+    "wide": [0.8, 1.4],
     "back": 1.2,
     "ramp": { "share": 0.12, "from": 0.8, "to": 2.3, "depth": 1.5 },
     "tile": 100,

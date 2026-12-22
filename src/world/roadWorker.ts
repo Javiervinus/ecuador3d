@@ -149,6 +149,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
   // Lo mismo, solo con las calles de carros: de ahí sale la vereda levantada.
   const curb = new Float32Array(count).fill(influence);
   const curbWalk = new Float32Array(count);
+  // Ancho de la vereda que cubre el texel, sea o no de la calle más cercana (el parterre entre dos calzadas).
+  const strip = new Float32Array(count);
+  const curbStrip = new Float32Array(count);
   const curbCrossing = new Float32Array(count).fill(eventFar);
   const state = new Float32Array(count * 4);
   for (let p = 0; p < count; p++) state.set([-WEAR_REACH, WEAR_REACH, NO_COVER, NO_COVER], p * 4);
@@ -206,9 +209,15 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           const side = (ex * rz - ez * rx) / len;
           const sd = dist - hw - (side < 0 ? parkLeft : parkRight);
           if (sd < surface[p * 4 + channel]) surface[p * 4 + channel] = sd;
-          if (sd < curb[p] && raise && prio >= raise.minPriority) {
+          const own = side < 0 ? swLeft : swRight;
+          const drives = !!raise && prio >= raise.minPriority;
+          if (own > 0 && sd > -g.t * 1.5 && sd <= own) {
+            strip[p] = Math.max(strip[p], own);
+            if (drives) curbStrip[p] = Math.max(curbStrip[p], own);
+          }
+          if (sd < curb[p] && drives) {
             curb[p] = sd;
-            curbWalk[p] = side < 0 ? swLeft : swRight;
+            curbWalk[p] = own;
             const at = s[k] + u * (s[k + 1] - s[k]);
             let near = eventFar;
             for (const c of crossings) near = Math.min(near, Math.abs(at - c));
@@ -218,7 +227,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           if (key >= ownKey[p]) continue;
           ownKey[p] = key;
           owned[p] = 1;
-          sidewalk[p] = side < 0 ? swLeft : swRight;
+          sidewalk[p] = own;
           across[p] = side;
           const at = s[k] + u * (s[k + 1] - s[k]);
           along[p] = at;
@@ -239,6 +248,11 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
         }
       }
     }
+  }
+
+  for (let p = 0; p < count; p++) {
+    sidewalk[p] = Math.max(sidewalk[p], strip[p]);
+    curbWalk[p] = Math.max(curbWalk[p], curbStrip[p]);
   }
 
   for (const [mat, ...rings] of areas) {
@@ -360,9 +374,18 @@ function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Arr
       }
     }
   }
+  // Un parterre más angosto que un par de texeles saldría hecho pedazos: se queda al ras. Lo ancho que es cada
+  // lugar es la mayor distancia al borde que hay cerca.
+  const { side } = g;
+  const spread = (from: Float32Array, stride: number): Float32Array => {
+    const to = from.slice();
+    for (let p = 2 * stride; p < count - 2 * stride; p++) to[p] = Math.max(from[p], from[p - stride], from[p + stride], from[p - 2 * stride], from[p + 2 * stride]);
+    return to;
+  };
+  const wide = spread(spread(curb, 1), side);
   for (let p = 0; p < count; p++) {
     const d = curb[p];
-    const up = smoothstep(cfg.walk[0], cfg.walk[1], walk[p]) * (1 - smoothstep(influence - cfg.back, influence - 0.05, d)) * smoothstep(0, 1.8, away[p]);
+    const up = smoothstep(cfg.wide[0], cfg.wide[1], wide[p]) * smoothstep(cfg.walk[0], cfg.walk[1], walk[p]) * (1 - smoothstep(influence - cfg.back, influence - 0.05, d)) * smoothstep(0, 1.8, away[p]);
     if (up <= 0) continue;
     const { ramp } = cfg;
     const flush = Math.max(smoothstep(ramp.from, ramp.to, crossing[p]), smoothstep(0.1, ramp.depth, d));

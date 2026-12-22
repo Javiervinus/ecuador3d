@@ -232,13 +232,15 @@ export const roadShading = once((roads: RoadShading) => {
         // Huella: las llantas pulen dos franjas y entre ellas gotea el aceite.
         const code = t2.x.toVar();
         const lanes = floor(abs(code).div(uRoadMarkMisc.y)).toVar();
-        const laneW = select(lanes.greaterThan(0.5), abs(code).sub(lanes.mul(uRoadMarkMisc.y)), max(abs(across).sub(sdMin), 1.0)).toVar();
+        // Entre dos calles el código interpolado pasa por cualquier valor: un ancho cero daría puntos negros.
+        const laneW = max(select(lanes.greaterThan(0.5), abs(code).sub(lanes.mul(uRoadMarkMisc.y)), abs(across).sub(sdMin)), 1.0).toVar();
+        const steady = frame.mul(step(codeChange, uRoadMarkMisc2.y)).toVar();
         const lanePos = select(lanes.greaterThan(0.5).and(mod(lanes, 2.0).greaterThan(0.5)), across.add(laneW.mul(0.5)), across).toVar();
         const laneOff = abs(mod(lanePos, laneW).sub(laneW.mul(0.5))).toVar();
         const oil = exp(laneOff.div(W.oilWidth).pow(2.0).negate()).mul(smoothstep(0.35, 0.75, mid)).mul(add(0.55, small.mul(0.9))).toVar();
         const tyre = exp(laneOff.sub(0.78).div(0.24).pow(2.0).negate()).toVar();
-        road.mulAssign(sub(1.0, oil.mul(W.oil).mul(frame).mul(hard)));
-        road.mulAssign(sub(1.0, tyre.mul(0.09).mul(frame).mul(hard)));
+        road.mulAssign(sub(1.0, oil.mul(W.oil).mul(steady).mul(hard)));
+        road.mulAssign(sub(1.0, tyre.mul(0.09).mul(steady).mul(hard)));
 
         // Remiendos: asfalto más nuevo, con la junta de brea alrededor.
         const inPatch = sub(1.0, smoothstep(aa.negate(), aa, patch.add(small.sub(0.5).mul(0.08)))).mul(hard).mul(smoothstep(0.0, 0.15, frame)).toVar();

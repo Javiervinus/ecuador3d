@@ -523,6 +523,7 @@
     "workers": 2,
     "maxMeshesPerFrame": 1,
     "prepareRadius": 450,
+    "prepareRoads": 160,
     "terrainMeshesPerUpdate": 8,
     "roadRadius": 700,
     "roadHysteresis": 200,
