@@ -73,6 +73,9 @@ function hash01(a: number, b: number): number {
   return (h >>> 0) / 4294967296;
 }
 
+/** Cuánto puede torcerse el suelo bajo un carro estacionado (m). */
+const ASTRIDE = 0.3;
+
 /**
  * Autos estacionados (pipeline, paso `roads`: parking.bin) junto al bordillo, en los carriles de
  * estacionamiento de las calles, más los de los parqueaderos y carriles de las calles modeladas
@@ -222,6 +225,24 @@ export class ParkedCars {
     this.group.add(this.fleet.group);
   }
 
+  /** ¿Quedó a caballo de un muro o una grada, donde una zona tiene su propio suelo? */
+  private astride(a: number): boolean {
+    const { grounds } = this.heightmap;
+    if (!grounds?.near(this.x[a], this.z[a], 4)) return false;
+    const { halfLength, halfWidth } = this.sizes[this.kind[a]];
+    const [ux, uz] = [this.cos[a] * halfLength, this.sin[a] * halfLength];
+    const [vx, vz] = [-this.sin[a] * halfWidth, this.cos[a] * halfWidth];
+    const at = (u: number, v: number): number => this.heightmap.ground(this.x[a] + ux * u + vx * v, this.z[a] + uz * u + vz * v);
+    const [front, back, middle] = [
+      [at(1, -1), at(1, 1)],
+      [at(-1, -1), at(-1, 1)],
+      [at(0, -1), at(0, 1)],
+    ];
+    const uneven = Math.abs(front[0] + back[1] - front[1] - back[0]);
+    const bent = Math.max(...[0, 1].map((k) => Math.abs(front[k] + back[k] - 2 * middle[k])));
+    return Math.max(uneven, bent) > ASTRIDE || Math.abs(front[0] - back[0]) > halfLength || Math.abs(front[0] - front[1]) > halfWidth;
+  }
+
   /**
    * Los puestos se reparten sin saber qué auto les toca: si dos quedan a menos de `apart` m, uno pasa a ser
    * del tipo más corto y, si ni así cabe, no va.
@@ -260,6 +281,10 @@ export class ParkedCars {
       };
       if (this.gone[a]) continue;
       if ((a & 255) === 0 && pace.spent) await pace.rest();
+      if (this.astride(a)) {
+        this.gone[a] = 1;
+        continue;
+      }
       if (!free()) {
         if (small >= 0 && sizes[small].halfLength < sizes[this.kind[a]].halfLength) {
           this.kind[a] = small;
