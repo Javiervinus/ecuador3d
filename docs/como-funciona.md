@@ -498,6 +498,9 @@ cimborrio con sus medidas y colores en `config/sites/catedral-metropolitana.json
 `world/gothic.ts`. Frente a sus puertas no se estaciona (`config/game.json` → `parking.none`) ni cruzan cables
 (`overheadWires.bare`).
 
+La **Plaza Rocafuerte** (piso, bolardos y taza de la pileta) es de la iglesia de San Francisco, en `config/game.json`; sus
+maceteros, bancas, faroles y el monumento los dibuja `pipeline/plan_rocafuerte.py` en `config/sites/plaza-rocafuerte.json`.
+
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`
 (`malecon-*.json`, `palacio-cristal.json`, `torre-morisca.json`) con sus materiales y, por edificio, una lista de
