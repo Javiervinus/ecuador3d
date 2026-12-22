@@ -60,6 +60,7 @@ Límites de las fuentes:
 | `aerial` | Teleféricos de OSM (la Aerovía) → torres con su altura, estaciones y cable |
 | `traffic` | OSM → red de tramos entre cruces para el tráfico (sentido, carriles, velocidad, puentes) |
 | `walks` | OSM + `roads` + muelles → red peatonal (veredas a cada lado, senderos, paseos junto al agua) |
+| `overpasses` | Lo ya hecho por `bridges`, `roads`, `traffic` y `walks` → cómo se juntan los pasos a desnivel con sus calles; va una vez, sin descargar nada |
 | `roofs` | Foto + forma → techos de teja o losa |
 | `shops` | Negocios de Overture Places + calles → locales con su nombre en las plantas bajas y calles comerciales |
 | `skyline` | Los edificios altos de toda la ciudad, en grupos → el horizonte lejano |
@@ -432,6 +433,16 @@ una tiene:
 - postes de luz.
 
 Se caminan, se manejan y el tráfico pasa por encima.
+
+El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos con la red de calles:
+- la rampa baja al 7 % (9 % como tope) y termina antes de la primera esquina si le alcanza;
+- con ella suben solo los ramales y las avenidas que de verdad desembocan en el puente. Una calle de
+  barrio sube 1 m como máximo; si necesita más, termina antes de la rampa y deja de tocarla;
+- la calle que corre pegada a la rampa se aparta; si no cabe y queda sin altura, se cierra;
+- cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
+  por otro tablero), el mismo para el dibujo y para el choque.
+
+Las medidas están en `config/region.json` → `bridges.overpass`.
 
 Los **malecones** (Malecón 2000, Puerto Santa Ana, Malecón del Salado, Jardines del Malecón,
 Malecón Eloy Alfaro y Malecón del Guasmo) salen del borde real del agua junto a los paseos de
