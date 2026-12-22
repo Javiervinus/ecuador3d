@@ -22,8 +22,11 @@ no se atraviesan.
   de colores que recorren la rueda.
 - **Torre Morisca**. Tiene base octogonal con arcos de herradura, cúpula y un reloj que marca la
   hora del día en el mundo.
-- **Hemiciclo de La Rotonda**. Tiene gradas, columnas, banderas y las estatuas de Bolívar y San
-  Martín.
+- **Hemiciclo de La Rotonda**, de cara a la 9 de Octubre. Tiene diez columnas en curva con su cornisa,
+  guirnalda y escudos, dos torres de mármol con cóndores y pebeteros, las banderas de diez países y las
+  estatuas de Bolívar (al norte) y San Martín (al sur) dándose la mano. Llega ya hecho en un archivo,
+  que hace `pipeline/build_rotonda.ts` con las medidas de `config/rotonda.json`; el piso y las gradas
+  de afuera son de `config/grounds/zones/malecon.json`.
 - **Faro del cerro Santa Ana**. Tiene franjas en espiral, galería, linterna y haces que giran de
   noche.
 - **Palacio Municipal** (Maccaferri, 1924-1929). Ocupa la manzana entera, en su huella de OSM de

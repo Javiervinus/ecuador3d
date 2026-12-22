@@ -19,7 +19,7 @@
     "bounce": 0.5,
     "shade": [0.5, 1.5],
     "veins": { "size": 0.85, "warp": 2.4, "width": 0.02, "strength": 0.45, "tint": "#8d7a60", "cloud": 0.13 },
-    "lamps": { "color": "#fff8ec", "marble": 0.5, "crown": 0.17, "crownFrom": 7.1, "bronze": 0.22, "aim": [0.2, 1, 0.75] }
+    "lamps": { "color": "#fff8ec", "marble": 0.5, "crown": 0.17, "crownFrom": 7.1, "bronze": 0.65, "bronzeFrom": [0.72, -0.42, 0.55], "bronzeSpot": 1.8, "bronzeFill": 0.06, "aim": [0.2, 1, 0.75] }
   },
   "hemicycle": {
     "detail": {
@@ -27,15 +27,16 @@
       "sides": [12, 6],
       "bury": 0.3
     },
+    "skirt": 0.75,
     "colors": {
       "marble": "#e9e2d6",
       "plaque": "#2b231b",
       "pole": "#1d1c1b",
       "fence": "#1f2a22",
-      "hedge": "#7f8b35",
-      "shrub": "#6d8a3e",
+      "hedge": "#4a5a22",
+      "shrub": "#2f4420",
       "trunk": "#5b4a38",
-      "frond": "#7f9a4c"
+      "frond": "#3a5226"
     },
     "lamps": {
       "colonnade": 0.5,
@@ -539,12 +540,12 @@
       "hedge": [0.2, 0.42, 0.05],
       "fence": [0.5, 0.035, 1.0, 0.02, 0.13],
       "shrub": [0.24, 0.36],
-      "leaves": [16, 5],
-      "leaf": [0.17, 0.3]
+      "leaves": [14, 5],
+      "leaf": [0.13, 0.3]
     },
     "flowers": {
       "colors": ["#d9541e", "#e0701f", "#c5302a"],
-      "size": 0.035,
+      "size": 0.03,
       "perMetre": 6
     },
     "palm": {

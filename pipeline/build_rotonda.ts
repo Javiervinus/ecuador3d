@@ -231,7 +231,7 @@ const size = Buffer.alloc(4);
 size.writeUInt32LE(Math.ceil(head.length / 4) * 4);
 mkdirSync('public/monuments', { recursive: true });
 writeFileSync(`public/${config.files.mesh}`, Buffer.concat([size, head, Buffer.alloc(size.readUInt32LE() - head.length, ' '), ...chunks]));
-execFileSync(process.env.KTX ?? 'ktx', [
+if (reuse !== 'bake') execFileSync(process.env.KTX ?? 'ktx', [
   'create', '--format', 'R8G8B8A8_UNORM', '--assign-tf', 'linear', '--assign-primaries', 'none', '--layers', String(sheets.length), '--generate-mipmap',
   '--encode', 'uastc', '--uastc-quality', '3', '--uastc-rdo', '--uastc-rdo-l', '0.5', '--zstd', '18', ...sheets, `public/${config.files.relief}`,
 ]);

@@ -4,7 +4,7 @@ import { nightLight } from '../nightLight';
 import { type Surface, SurfaceMaterial } from '../surfaceMaterial';
 import { type Node, sharedTexture, tsl } from '../tsl';
 
-const { Fn, If, abs, attribute, cos, float, floor, fract, fwidth, int, max, min, mix, mod, normalGeometry, positionGeometry, select, sin, smoothstep, transformNormalToView, uv, varying, vec3, vec4 } = tsl;
+const { Fn, If, abs, attribute, cos, dot, float, floor, fract, fwidth, int, max, min, mix, mod, normalGeometry, positionGeometry, select, sin, smoothstep, transformNormalToView, uv, varying, vec3, vec4 } = tsl;
 
 const TAU = Math.PI * 2;
 /** El valor de la capa que dice «sin dibujo»: lo de color liso. */
@@ -109,9 +109,12 @@ export class BronzeMaterial extends SurfaceMaterial {
       const wet = smoothstep(0.2, 0.95, up).mul(look.rain).add(smoothstep(0.75, 0.25, open).mul(look.hollow)).min(1).toVar();
       color.assign(select(marble, paint(look.marble), mix(paint(look.bronze), paint(look.patina), wet)));
       rough.assign(select(marble, float(look.stoneRoughness), mix(look.roughness[0], look.roughness[1], wet)));
-      // De noche los reflectores alumbran la columnata, su remate bastante menos, y las estatuas quedan a contraluz.
+      // De noche los reflectores alumbran la columnata, su remate bastante menos, y a los bronces apenas uno
+      // desde el piso, de lado, que les marca el relieve.
       const aim = max(up, 0).mul(L.aim[0]).add(abs(up).oneMinus().mul(L.aim[1])).add(max(up.negate(), 0).mul(L.aim[2]));
-      glow.assign(select(marble, select(at.y.greaterThan(L.crownFrom), float(L.crown), float(L.marble)), float(L.bronze)).mul(aim));
+      const lit = dot(turned.div(vec3(...size)), vec3(...L.bronzeFrom).normalize()).max(0).pow(L.bronzeSpot).add(L.bronzeFill).mul(L.bronze);
+      const crowned = at.y.greaterThan(L.crownFrom);
+      glow.assign(select(marble, select(crowned, float(L.crown), float(L.marble)).mul(aim), select(crowned, lit.mul(L.crown), lit)));
     });
     return {
       color,

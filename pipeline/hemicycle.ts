@@ -30,6 +30,8 @@ type Loft = number[][];
 export interface Body {
   /** Tramos de la curva, lados de lo torneado y cuánto se entierra. */
   detail: { segments: number[]; sides: number[]; bury: number };
+  /** Cuánto bajan las torres y los pebeteros, que tapan el canto de la plataforma. */
+  skirt: number;
   colors: Record<'marble' | 'plaque' | 'pole' | 'fence' | 'hedge' | 'shrub' | 'trunk' | 'frond', string>;
   /** De noche: cuánto alumbran la columnata, su remate, las torres, el pedestal con las gradas, las plantas y las banderas; y según a dónde mira la cara (arriba, al costado, abajo) y si da al río. */
   lamps: { colonnade: number; crown: number; towers: number; pedestal: number; garden: number; flags: number; aim: number[]; river: number };
@@ -192,12 +194,12 @@ export function hemicycle(h: Body, level: 0 | 1, palette: string[]): Plain {
     const [n, w, s, e] = corners(body[body.length - 1]);
     quad(n, w, s, e, look);
   }
-  const buried = (body: Loft): Loft => [[-h.detail.bury, ...body[0].slice(1)], ...body];
+  const buried = (body: Loft, down = h.detail.bury): Loft => [[-down, ...body[0].slice(1)], ...body];
 
   function towers(): void {
     const { towers: T, lamps } = h;
     const [half, deep] = T.joint;
-    let body = buried(T.body);
+    let body = buried(T.body, h.skirt);
     if (!level) {
       // Las juntas del mármol: el cuerpo se angosta un pelo en cada una.
       for (const y of T.joints) {
@@ -214,7 +216,7 @@ export function hemicycle(h: Body, level: 0 | 1, palette: string[]): Plain {
     for (const side of [-1, 1]) {
       loft(body, 0, side * T.z, marble(50 + side, lamps.towers));
       const cap = lip * 1.5;
-      loft([[-h.detail.bury, w, x1, x0], [high - cap - lip, w, x1, x0], [high - cap, w + lip, x1 + lip, x0], [high, w + lip, x1 + lip, x0]], 0, side * T.z, marble(53 + side, lamps.towers));
+      loft([[-h.skirt, w, x1, x0], [high - cap - lip, w, x1, x0], [high - cap, w + lip, x1 + lip, x0], [high, w + lip, x1 + lip, x0]], 0, side * T.z, marble(53 + side, lamps.towers));
     }
   }
 
@@ -434,7 +436,7 @@ export function hemicycle(h: Body, level: 0 | 1, palette: string[]): Plain {
       const width = (t: number): number => reach * Math.min(1, 0.4 + t * 3) * (t > 0.6 ? 1.6 - t : 1);
       for (let j = 0; j < leaflets; j++) {
         const [t0, t1] = [j / leaflets, (j + 1) / leaflets];
-        const [p0, p1] = [spine(t0), spine(t0 + (t1 - t0) * (level ? 1 : 0.6))];
+        const [p0, p1] = [spine(t0), spine(t0 + (t1 - t0) * (level ? 1 : 0.42))];
         for (const side of [-1, 1]) {
           // Los folíolos salen inclinados hacia la punta y cuelgan un poco.
           const w = width(t0) * (0.85 + 0.3 * rand(s * 31 + j, side));
