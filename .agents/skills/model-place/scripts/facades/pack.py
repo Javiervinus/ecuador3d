@@ -4,13 +4,14 @@
 # dependencies = ["pyproj>=3.6", "numpy>=2", "scipy>=1.14", "opencv-python-headless>=4.10", "pillow>=11"]
 # ///
 """Lleva al juego las fachadas aprobadas de una zona: las junta en un atlas y escribe dónde va cada
-una, el alto y el color medidos de sus edificios y la lista de fotos con su autor y licencia.
+una, su relieve, el alto y el color medidos de sus edificios y la lista de fotos con su autor y licencia.
 
   uv run .agents/skills/model-place/scripts/facades/pack.py aguirre
 
 Entra una fachada solo si pasa los umbrales de `quality` y alguien la miró y la aprobó en
 config/facades/<zona>/review.json ({"<id>": {"ok": true, "note": "…"}}). Todas las demás quedan en
-el juego exactamente como estaban.
+el juego exactamente como estaban. Si config/facades/<zona>/relief.json trae la fachada (relief.py),
+la foto empieza en la losa real del portal y sus piezas van en `relief`; si no, desde el portal del juego.
 
 Escribe:
   config/facades/<zona>.json         lo que lee el juego (src/world/photoFacades.ts)
@@ -25,19 +26,20 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import median_filter
 
-from facadelib import REPO, Wall, Zone
+from facadelib import REPO, Fit, Wall, Zone, fits
+from relief import problems
 
 
-def facade_image(zone: Zone, f: dict, t: dict, P: dict) -> tuple:
-    """La foto lista para el juego y su muro medido (color sRGB): del portal al techo. Bajo la losa
-    del portal real (más alto que el del juego) y donde el techo baja se prolonga el muro vecino."""
+def facade_image(zone: Zone, f: dict, t: dict, fit: Fit, P: dict) -> tuple:
+    """La foto lista para el juego y su muro medido (color sRGB): del portal al techo. Donde el techo
+    baja, y bajo la losa real si la foto empieza antes, se prolonga el muro vecino."""
     ppm = zone.cfg['texture']['ppm']
     image = cv2.imread(str(zone.path('textures', f"{f['id']}.png")), cv2.IMREAD_UNCHANGED)
     rgb, alpha = image[..., :3].astype(np.float32), image[..., 3] > 0
     h, w = alpha.shape
     y1 = f['top'] + zone.cfg['texture']['above']
     row = lambda y: int(np.clip(round((y1 - y) * ppm), 0, h))
-    if t['base'] is not None:
+    if t['base'] is not None and t['base'] > fit.photo:
         # La franja de losa que falta: el promedio de la que sí se ve, a lo largo.
         at, band = row(t['base'] + P['beam']['skip']), round(P['beam']['band'] * ppm)
         strip = np.median(rgb[at - band : at], 0, keepdims=True)
@@ -52,8 +54,10 @@ def facade_image(zone: Zone, f: dict, t: dict, P: dict) -> tuple:
         # transparente, evita un filo oscuro al achicar la textura.
         rgb[: first[c], c] = rgb[min(first[c] + 2, h - 1), c]
     alpha[top:] = True
+    end = row(fit.photo)
+    rgb, alpha = rgb[:end], alpha[:end]
     # Un color y una luz parecidos entre fachadas: las panorámicas vienen con exposiciones distintas.
-    body = rgb[top : row((t['base'] or f['top'] - 3) + P['beam']['skip'])].reshape(-1, 3)
+    body = rgb[top : row(max(t['base'] or f['top'] - 3, fit.photo) + P['beam']['skip'])].reshape(-1, 3)
     light = cv2.cvtColor((body[None] / 255).astype(np.float32), cv2.COLOR_BGR2LAB)[0]
     level = float(np.percentile(light[:, 0], P['light']['percentile']))
     gain = float(np.clip(P['light']['target'] / max(level, 1), *P['light']['gain'])) ** P['light']['share']
@@ -88,15 +92,18 @@ def main() -> None:
     args = ap.parse_args()
     zone = Zone(args.zone)
     P = zone.cfg['pack']
-    review = json.loads((zone.folder / 'review.json').read_text())
-    textures = {t['id']: t for t in zone.read('textures.json')}
-    chosen = [f for f in zone.read('facades.json') if review.get(f['id'], {}).get('ok') and not textures[f['id']]['fail']]
-    portal = json.loads((REPO / 'config' / 'game.json').read_text())['buildings']['facade']['portales']['height']
+    textures = {f['id']: t for f, t in zone.approved()}
+    chosen = [f for f, _ in zone.approved()]
+    relief = zone.own('relief')
+    wrong = problems(zone, relief)
+    if wrong:
+        raise SystemExit('config/facades/%s/relief.json:\n  %s' % (zone.name, '\n  '.join(wrong)))
+    heights, portals, fitted = fits(zone, relief)
     ppm = zone.cfg['texture']['ppm']
 
     built = {}
     for f in chosen:
-        built[f['id']] = facade_image(zone, f, textures[f['id']], P)
+        built[f['id']] = facade_image(zone, f, textures[f['id']], fitted[f['id']], P)
     # Un edificio con dos fachadas tiene un solo alto: el promedio (difieren en centímetros).
     height, color = {}, {}
     for f in chosen:
@@ -123,16 +130,16 @@ def main() -> None:
         h, w = image.shape[:2]
         atlas[y - gap : y + h + gap, x - gap : x + w + gap] = cv2.copyMakeBorder(image, gap, gap, gap, gap, cv2.BORDER_REPLICATE)
         wall = Wall(np.array(f['a']), np.array(f['u']), np.array(f['n']), f['length'], f['ground'])
-        # Lo medido sobre el portal se reparte en el alto del edificio (el promedio de sus fachadas).
-        real = float(np.mean(height[f['building']]))
-        fit = (real - portal) / (f['top'] - portal)
+        fit, pieces = fitted[f['id']], relief.get(f['id'], {}).get('pieces')
         facades.append({
             'id': f['id'], 'building': str(f['building']), 'from': ll(wall.a), 'to': ll(wall.a + wall.u * wall.length),
-            'bottom': portal, 'top': round(portal + (built[f['id']][1] - portal) * fit, 2),
-            'uv': [round(v, 5) for v in (x / P['width'], 1 - (y + h) / tall, (x + w) / P['width'], 1 - y / tall)]})
+            'bottom': fit.bottom, 'top': round(fit.game(built[f['id']][1]), 2),
+            'uv': [round(v, 5) for v in (x / P['width'], 1 - (y + h) / tall, (x + w) / P['width'], 1 - y / tall)],
+            **({'relief': pieces} if pieces is not None else {})})
     buildings = [{
-        'id': str(b), 'at': ll(next(f['inside'] for f in chosen if f['building'] == b)), 'height': round(float(np.mean(tops)), 1),
-        'color': '#' + ''.join(f'{round(v):02x}' for v in np.mean(color[b], 0)[::-1])} for b, tops in height.items()]
+        'id': str(b), 'at': ll(next(f['inside'] for f in chosen if f['building'] == b)), 'height': round(heights[b], 1),
+        'color': '#' + ''.join(f'{round(v):02x}' for v in np.mean(color[b], 0)[::-1]),
+        **({'portal': portals[b]} if b in portals else {})} for b in height]
 
     folder = REPO / 'public' / 'facades' / zone.name
     folder.mkdir(parents=True, exist_ok=True)
