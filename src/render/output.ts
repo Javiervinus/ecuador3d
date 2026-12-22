@@ -113,6 +113,30 @@ export function mirrorShare(cfg: { materials: string[]; roughness: number[] }): 
 }
 
 /**
+ * Con WebGL2, una segunda imagen de salida obliga a compilar cada programa dos veces (varios segundos al
+ * abrir), así que la parte de luz directa viaja en la transparencia de la primera: los opacos la llevan
+ * entre `SHARE[0]` y `SHARE[1]` (la cobertura de una reja sigue siendo «todo el píxel») y 1 es lo que no se
+ * toca: la cabina y los vidrios enteros. Por debajo hay un borde recortado: cuenta como directa.
+ */
+const SHARE = [0.94, 0.99];
+
+export function packShare(share: Node, cockpit: Node): Node {
+  return Fn((_: Node, builder: Node) => {
+    const alpha = tsl.output.a;
+    const { transparent, alphaToCoverage } = builder.material as THREE.Material;
+    if (transparent) return alpha;
+    const packed = mix(mix(float(SHARE[0]), SHARE[1], share), 1, cockpit);
+    return alphaToCoverage ? select(alpha.lessThan(0.99), alpha, packed) : packed;
+  })();
+}
+
+/** Parte de luz directa y si es algo que no se toca (0…1). */
+export const unpackShare = (alpha: Node): { direct: Node; untouched: Node } => ({
+  direct: select(alpha.lessThan(SHARE[0] - 0.01), 1, clamp(alpha.sub(SHARE[0]).div(SHARE[1] - SHARE[0]), 0, 1)),
+  untouched: clamp(alpha.sub(SHARE[1]).div(1 - SHARE[1]), 0, 1),
+});
+
+/**
  * Sin post-proceso (el nivel más liviano), cada material va directo a la pantalla: el tone mapping, el
  * ajuste de color y la conversión a sRGB van al final de su propio shader. Con post-proceso
  * (render/post.ts) los materiales dibujan en la imagen del mundo y eso se hace una vez por píxel.

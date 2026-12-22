@@ -1,0 +1,584 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
+import districtsConfig from '../config/districts.json';
+import game from '../config/game.json';
+import pavement from '../config/pavement.json';
+import cfg from '../config/streets-fit.json';
+import type { WorldManifest } from '../src/core/types';
+import { districtFinder, loadDistricts } from '../src/world/relief/districts';
+import { signedArea } from '../src/world/rings';
+import { encodeFit, type FitColumns, GONE, StreetFit } from '../src/world/streets/fit';
+import { EdgeGraph } from '../src/world/graph';
+import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
+import { fitSection, narrowest, type Section, type StreetClass } from '../src/world/streets/rule';
+
+/** La cuenta de pipeline/fit_streets.ts (se arma con vite para usar el mismo código del juego). */
+
+const world = new URL('../../../public/world/', import.meta.url);
+globalThis.fetch = async (url) => new Response(await readFile(new URL(String(url).replace('http://world/', ''), world)));
+const manifest = JSON.parse(await readFile(new URL('manifest.json', world), 'utf8')) as WorldManifest;
+const { size, nx, nz, xmin, zmin } = manifest.chunks;
+const quiet = process.argv.includes('--quiet');
+const started = performance.now();
+const say = (text: string): void => {
+  if (!quiet) console.log(`${((performance.now() - started) / 1000).toFixed(1)} s  ${text}`);
+};
+
+// ---------------------------------------------------------------- calles: los pedazos de cada tramo, unidos por vía
+
+type Row = [number, number, number, number, number, number, number, number, number[], number[], number[], number[], number?, number?];
+interface Way extends StreetClass {
+  full: Section;
+  s: number[];
+  xz: number[];
+  /** Una muestra cada `step` m desde s = 0. */
+  sections: Section[];
+  front: [number, number][];
+  median: [boolean, boolean][];
+  changed: boolean;
+}
+const ways: Way[] = [];
+const roadChunks = manifest.roads!.chunks;
+const rowsOf: number[][] = [];
+{
+  const known = new Map<string, number>();
+  for (const [i, j] of roadChunks) {
+    const { r } = JSON.parse(await readFile(new URL(`roads/${i}_${j}.json`, world), 'utf8')) as { r: Row[] };
+    const mine: number[] = [];
+    for (const row of r) {
+      const [priority, half, left, right, mat, lanes, oneway, tone, xz, s, , , parkL = 0, parkR = 0] = row;
+      const head = [priority, half, left, right, mat, lanes, oneway, tone, parkL, parkR].map((v) => Math.round(v * 1000)).join();
+      const keys = s.map((at, k) => `${head}|${Math.round(xz[k * 2] * 5)},${Math.round(xz[k * 2 + 1] * 5)},${Math.round(at * 2)}`);
+      let id = -1;
+      for (const key of keys) id = Math.max(id, known.get(key) ?? -1);
+      if (id < 0) {
+        id = ways.length;
+        ways.push({ priority, lanes, oneway: oneway === 1, full: { travel: [half, half], park: [parkL, parkR], walk: [left, right] }, s: [...s], xz: [...xz], sections: [], front: [], median: [], changed: false });
+      } else {
+        const way = ways[id];
+        s.forEach((at, k) => {
+          let to = way.s.findIndex((v) => v > at - 0.05);
+          if (to < 0) to = way.s.length;
+          else if (Math.abs(way.s[to] - at) <= 0.05) return;
+          way.s.splice(to, 0, at);
+          way.xz.splice(to * 2, 0, xz[k * 2], xz[k * 2 + 1]);
+        });
+      }
+      for (const key of keys) known.set(key, id);
+      mine.push(id);
+    }
+    rowsOf.push(mine);
+  }
+}
+say(`${ways.length} vías en ${roadChunks.length} tramos`);
+
+// ---------------------------------------------------------------- grillas
+
+class Grid {
+  private start: Int32Array | null = null;
+  private items = new Int32Array(0);
+  private readonly cols: number;
+  private readonly rows: number;
+  constructor(private readonly cell: number, readonly segments: number[]) {
+    this.cols = Math.ceil((nx * size) / cell);
+    this.rows = Math.ceil((nz * size) / cell);
+  }
+  private span(o: number, pad: number): [number, number, number, number] {
+    const g = this.segments;
+    const c = (v: number, origin: number, n: number): number => Math.min(n - 1, Math.max(0, Math.floor((v - origin) / this.cell)));
+    return [
+      c(Math.min(g[o], g[o + 2]) - pad, xmin, this.cols), c(Math.max(g[o], g[o + 2]) + pad, xmin, this.cols),
+      c(Math.min(g[o + 1], g[o + 3]) - pad, zmin, this.rows), c(Math.max(g[o + 1], g[o + 3]) + pad, zmin, this.rows),
+    ];
+  }
+  build(stride: number): this {
+    const count = new Int32Array(this.cols * this.rows + 1);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let o = 0; o < this.segments.length; o += stride) {
+        const [a, b, c, d] = this.span(o, 0);
+        for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) {
+          const cell = j * this.cols + i;
+          if (pass) this.items[count[cell]++] = o;
+          else count[cell + 1]++;
+        }
+      }
+      if (pass) break;
+      for (let k = 0; k < this.cols * this.rows; k++) count[k + 1] += count[k];
+      this.items = new Int32Array(count[this.cols * this.rows]);
+      this.start = count.slice();
+    }
+    return this;
+  }
+  /** Segmentos (con repetidos) en las celdas del recuadro. */
+  each(x0: number, z0: number, x1: number, z1: number, visit: (o: number) => void): void {
+    const c = (v: number, origin: number, n: number): number => Math.min(n - 1, Math.max(0, Math.floor((v - origin) / this.cell)));
+    const [i0, i1, j0, j1] = [c(Math.min(x0, x1), xmin, this.cols), c(Math.max(x0, x1), xmin, this.cols), c(Math.min(z0, z1), zmin, this.rows), c(Math.max(z0, z1), zmin, this.rows)];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const cell = j * this.cols + i;
+      for (let k = this.start![cell]; k < this.start![cell + 1]; k++) visit(this.items[k]);
+    }
+  }
+}
+
+const walls = new Grid(8, []);
+for (const [i, j] of manifest.buildings.chunks) {
+  const { b } = JSON.parse(await readFile(new URL(`buildings/${i}_${j}.json`, world), 'utf8')) as { b: [number, number, number, number[]][] };
+  for (const [, , , ring] of b) {
+    if (Math.abs(signedArea(ring)) < cfg.minFootprint) continue;
+    for (let k = 0; k < ring.length; k += 2) {
+      const m = (k + 2) % ring.length;
+      walls.segments.push(ring[k], ring[k + 1], ring[m], ring[m + 1]);
+    }
+  }
+}
+walls.build(4);
+say(`${walls.segments.length / 4} muros`);
+
+/** ax, az, bx, bz, vía, s del inicio. */
+const axes = new Grid(16, []);
+ways.forEach((way, id) => {
+  for (let k = 0; k + 1 < way.s.length; k++) axes.segments.push(way.xz[k * 2], way.xz[k * 2 + 1], way.xz[k * 2 + 2], way.xz[k * 2 + 3], id, way.s[k]);
+});
+axes.build(6);
+
+/** Del punto hacia (dx, dz), a cuánto está la primera pared (Infinity si no hay antes de `reach`). */
+function wallAt(x: number, z: number, dx: number, dz: number, reach: number): number {
+  let best = Infinity;
+  const g = walls.segments;
+  walls.each(x, z, x + dx * reach, z + dz * reach, (o) => {
+    const [ex, ez] = [g[o + 2] - g[o], g[o + 3] - g[o + 1]];
+    const det = dx * ez - dz * ex;
+    if (Math.abs(det) < 1e-9) return;
+    const [rx, rz] = [g[o] - x, g[o + 1] - z];
+    const d = (rx * ez - rz * ex) / det;
+    const u = (rx * dz - rz * dx) / det;
+    if (u >= 0 && u <= 1 && d > 0 && d < best && d <= reach) best = d;
+  });
+  return best;
+}
+
+/** ¿Está el punto sobre la calzada de otra calle de carros? */
+function onOther(x: number, z: number, self: number): boolean {
+  let hit = false;
+  const g = axes.segments;
+  axes.each(x - 10, z - 10, x + 10, z + 10, (o) => {
+    if (hit || g[o + 4] === self) return;
+    const other = ways[g[o + 4]];
+    if (other.priority < cfg.minPriority) return;
+    const [ex, ez] = [g[o + 2] - g[o], g[o + 3] - g[o + 1]];
+    const u = Math.min(1, Math.max(0, ((x - g[o]) * ex + (z - g[o + 1]) * ez) / (ex * ex + ez * ez || 1)));
+    if (Math.hypot(x - g[o] - u * ex, z - g[o + 1] - u * ez) < other.full.travel[0]) hit = true;
+  });
+  return hit;
+}
+
+// ---------------------------------------------------------------- medidas y ajuste
+
+const { step } = cfg;
+const at = (way: Way, s: number): [number, number, number, number] => {
+  let k = 0;
+  while (k + 2 < way.s.length && way.s[k + 1] < s) k++;
+  const [ax, az, bx, bz] = [way.xz[k * 2], way.xz[k * 2 + 1], way.xz[k * 2 + 2], way.xz[k * 2 + 3]];
+  const l = Math.hypot(bx - ax, bz - az) || 1;
+  const t = Math.min(1, Math.max(0, (s - way.s[k]) / ((way.s[k + 1] - way.s[k]) || 1)));
+  return [ax + (bx - ax) * t, az + (bz - az) * t, (bx - ax) / l, (bz - az) / l];
+};
+const inScope = (way: Way): boolean => way.priority >= cfg.minPriority && way.priority <= cfg.maxPriority && way.s.length > 1;
+/** A la izquierda del dibujo queda (dz, −dx): x = este, z = sur. */
+const outward = (side: number, dx: number, dz: number): [number, number] => (side === 0 ? [dz, -dx] : [-dz, dx]);
+
+for (const [id, way] of ways.entries()) {
+  if (!inScope(way)) continue;
+  const count = Math.floor(way.s[way.s.length - 1] / step) + 2;
+  for (let n = 0; n < count; n++) {
+    const front: [number, number] = [Infinity, Infinity];
+    const median: [boolean, boolean] = [false, false];
+    if (n * step >= way.s[0] - step && n * step <= way.s[way.s.length - 1] + step) {
+      for (const side of [0, 1]) {
+        const curb = way.full.travel[side] + way.full.park[side];
+        const reach = curb + cfg.reach;
+        for (let q = 0; q < cfg.rays; q++) {
+          const s = (n + (q - (cfg.rays - 1) / 2) / cfg.rays) * step;
+          if (s < way.s[0] || s > way.s[way.s.length - 1]) continue;
+          const [x, z, dx, dz] = at(way, s);
+          const [ox, oz] = outward(side, dx, dz);
+          const d = wallAt(x, z, ox, oz, reach);
+          // Otra calzada antes de la pared: es un parterre o una esquina.
+          let cut = Infinity;
+          for (let r = curb * 0.6; r < Math.min(d, curb + 5); r += 0.8) {
+            if (!onOther(x + ox * r, z + oz * r, id)) continue;
+            cut = r;
+            break;
+          }
+          if (cut < Infinity) median[side] = true;
+          // El borde de afuera de la vereda no se mueve: ahí empiezan los cerramientos (relief/streets.ts).
+          else if (d < Infinity) front[side] = Math.min(front[side], d, curb + (way.full.walk[side] || cfg.verge));
+        }
+      }
+    }
+    way.front.push(front);
+    way.median.push(median);
+  }
+}
+say('fachadas medidas');
+
+const copy = (s: Section): Section => ({ travel: [...s.travel], park: [...s.park], walk: [...s.walk] });
+const SMALL = 1.5;
+for (const way of ways) {
+  if (!inScope(way)) continue;
+  const n = way.front.length;
+  // La pared más cercana a lo largo de una muestra a cada lado; una que tapa el eje es un error de los datos.
+  const near = way.front.map((_, k) =>
+    [0, 1].map((side) => Math.min(...[k - 1, k, k + 1].filter((q) => q >= 0 && q < n).map((q) => (way.front[q][side] < SMALL ? Infinity : way.front[q][side])))) as [number, number],
+  );
+  way.sections = near.map((front) => copy(fitSection(cfg, way, way.full, front)));
+  // Sin quiebres: el borde se mete y se sale de a poco.
+  for (const side of [0, 1]) {
+    for (const key of ['park', 'travel'] as const) {
+      const v = way.sections.map((s) => s[key][side]);
+      for (let k = 1; k < n; k++) v[k] = Math.min(v[k], v[k - 1] + cfg.slope * step);
+      for (let k = n - 2; k >= 0; k--) v[k] = Math.min(v[k], v[k + 1] + cfg.slope * step);
+      way.sections.forEach((s, k) => (s[key][side] = v[k]));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- vereda, y continuidad entre vías que se siguen
+
+{
+  // Donde termina una vía y sigue otra derecho, las dos quedan con el borde más angosto.
+  const ends = new Map<string, { way: Way; k: number; dx: number; dz: number }[]>();
+  for (const way of ways) {
+    if (!inScope(way)) continue;
+    const last = way.s.length - 1;
+    for (const end of [0, 1]) {
+      const v = end ? last : 0;
+      const [, , dx, dz] = at(way, end ? way.s[last] : way.s[0]);
+      const key = `${Math.round(way.xz[v * 2] * 2)},${Math.round(way.xz[v * 2 + 1] * 2)}`;
+      const list = ends.get(key) ?? [];
+      list.push({ way, k: end ? 1 : 0, dx, dz });
+      ends.set(key, list);
+    }
+  }
+  const edge = (w: Way, end: number): number => (end ? w.sections.length - 1 : Math.floor(w.s[0] / step));
+  for (const list of ends.values()) {
+    for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
+      const [p, q] = [list[a], list[b]];
+      const along = p.dx * q.dx + p.dz * q.dz;
+      if (Math.abs(along) < 0.94 || p.way.priority !== q.way.priority || p.way === q.way) continue;
+      for (const side of [0, 1]) {
+        const other = along > 0 ? side : 1 - side;
+        const [u, w] = [p.way.sections[edge(p.way, p.k)], q.way.sections[edge(q.way, q.k)]];
+        for (const key of ['travel', 'park'] as const) {
+          const cutU = p.way.full[key][side] - u[key][side];
+          const cutW = q.way.full[key][other] - w[key][other];
+          const cut = Math.max(cutU, cutW);
+          if (key === 'park' && (!p.way.full.park[side] || !q.way.full.park[other])) continue;
+          u[key][side] = Math.max(0, p.way.full[key][side] - cut);
+          w[key][other] = Math.max(0, q.way.full[key][other] - cut);
+        }
+      }
+    }
+  }
+  for (const way of ways) {
+    if (!inScope(way)) continue;
+    const n = way.sections.length;
+    for (const side of [0, 1]) for (const key of ['park', 'travel'] as const) {
+      const v = way.sections.map((s) => s[key][side]);
+      for (let k = 1; k < n; k++) v[k] = Math.min(v[k], v[k - 1] + cfg.slope * step);
+      for (let k = n - 2; k >= 0; k--) v[k] = Math.min(v[k], v[k + 1] + cfg.slope * step);
+      way.sections.forEach((s, k) => (s[key][side] = v[k]));
+    }
+  }
+}
+for (const way of ways) {
+  if (!inScope(way)) continue;
+  const { target, max } = cfg.sidewalk;
+  const least = narrowest(cfg, way, way.full.travel[0] + way.full.travel[1], true);
+  for (const s of way.sections) {
+    const lack = (least - s.travel[0] - s.travel[1]) / 2;
+    if (lack > 0) s.travel = [s.travel[0] + lack, s.travel[1] + lack];
+  }
+  way.sections.forEach((s, k) => {
+    for (const side of [0, 1]) {
+      const curb = s.travel[side] + s.park[side];
+      const old = way.full.travel[side] + way.full.park[side];
+      const own = way.full.walk[side];
+      const front = way.front[k][side] < SMALL ? Infinity : way.front[k][side];
+      let walk = own > 0 ? own + (old - curb) : 0;
+      if (!way.median[k][side] && front < Infinity) walk = Math.max(walk, target);
+      s.walk[side] = Math.max(0, Math.min(walk, max, front - curb));
+    }
+  });
+  way.changed = way.sections.some((s) => [0, 1].some((side) => way.full.travel[side] - s.travel[side] > 0.04 || way.full.park[side] - s.park[side] > 0.04 || Math.abs(s.walk[side] - way.full.walk[side]) > 0.04));
+}
+say('calzadas ajustadas');
+
+// ---------------------------------------------------------------- informe
+
+const districts = await loadDistricts(districtsConfig as never, 'http://world/manifest.json', manifest);
+const find = districtFinder(districts);
+interface Tally { fronts: number; before: number; after: number; runsBefore: number; runsAfter: number; narrow: number; parks: number }
+const tally = new Map<string, Tally>();
+const examples: string[] = [];
+for (const way of ways) {
+  if (!inScope(way)) continue;
+  for (const side of [0, 1]) {
+    let [wasBad, isBad] = [false, false];
+    way.sections.forEach((s, k) => {
+      const curb = way.full.travel[side] + way.full.park[side];
+      const front = way.front[k][side];
+      const applies = front < curb + cfg.sidewalk.max && front >= SMALL && !way.median[k][side];
+      const [x, z] = at(way, Math.min(way.s[way.s.length - 1], Math.max(way.s[0], k * step)));
+      const name = applies || wasBad || isBad ? find(x, z, 1).id : '';
+      const old = applies && Math.min(way.full.walk[side], front - curb) < cfg.sidewalk.min - 0.05;
+      const now = applies && Math.min(s.walk[side], front - s.travel[side] - s.park[side]) < cfg.sidewalk.min - 0.05;
+      if (applies) {
+        for (const id of [name, 'TODA']) {
+          const t = tally.get(id) ?? tally.set(id, { fronts: 0, before: 0, after: 0, runsBefore: 0, runsAfter: 0, narrow: 0, parks: 0 }).get(id)!;
+          t.fronts += step;
+          if (old) t.before += step;
+          if (now) t.after += step;
+          if (old && !wasBad) t.runsBefore++;
+          if (now && !isBad) t.runsAfter++;
+          if (way.full.travel[side] - s.travel[side] > 0.04) t.narrow += step;
+          if (way.full.park[side] - s.park[side] > 0.5) t.parks += step;
+        }
+      }
+      if (now && !isBad && examples.length < 4000) examples.push(`${way.priority} ${way.lanes} ${way.oneway} (${x.toFixed(0)}, ${z.toFixed(0)}) lado ${side} pared ${front.toFixed(1)} borde ${(s.travel[side] + s.park[side]).toFixed(1)} vereda ${s.walk[side].toFixed(1)}`);
+      [wasBad, isBad] = [old, now];
+    });
+  }
+}
+console.log('barrio            frente km | sin 1 m: antes km (trechos) → después km (trechos) | angostado km | sin estacionar km');
+for (const [id, t] of [...tally].sort((a, b) => b[1].fronts - a[1].fronts)) {
+  const km = (v: number): string => (v / 1000).toFixed(1).padStart(8);
+  console.log(`${id.padEnd(16)} ${km(t.fronts)} | ${km(t.before)} (${t.runsBefore}) → ${km(t.after)} (${t.runsAfter}) | ${km(t.narrow)} | ${km(t.parks)}`);
+}
+console.log(examples.filter((_, k) => k % Math.ceil(examples.length / 12) === 0).join('\n'));
+const changed = ways.filter((w) => w.changed);
+say(`${changed.length} vías cambian, ${changed.reduce((sum, w) => sum + w.sections.length, 0)} muestras`);
+if (process.argv.includes('--dry')) process.exit(0);
+
+// ---------------------------------------------------------------- el archivo
+
+const cm = (v: number): number => Math.round(v * 100);
+const q = (v: number): number => Math.min(255, Math.max(0, Math.round(v / cfg.quantum)));
+const parts = (s: Section): number[] => [...s.travel, ...s.park, ...s.walk].map(q);
+
+// Las que pisa un carro, enteras (las de servicio no se ajustan); los senderos no van.
+const slot = new Map<Way, number>();
+for (const way of ways) if (way.priority >= 2 && way.s.length > 1) slot.set(way, slot.size);
+const kept = [...slot.keys()];
+
+/** Pasos cebra e intersecciones de cada vía: los mismos que pinta roadWorker.ts en cada tramo. */
+const marks = new Map<Way, [number, number][]>();
+for (const [c, [i, j]] of roadChunks.entries()) {
+  const { r } = JSON.parse(await readFile(new URL(`roads/${i}_${j}.json`, world), 'utf8')) as { r: Row[] };
+  const arms = r.map((row): Arm => ({
+    priority: row[0], half: row[1] + Math.max(row[12] ?? 0, row[13] ?? 0), xz: row[8], s: row[9], boxes: [...row[10]], crossings: [...row[11]],
+    zebra: new StreetWear(pavement.streets, find, row.slice(0, 8) as number[], row[1], row[8][0], row[8][1], row[9][0], row[9][row[9].length - 1]).zebra,
+  }));
+  paintCorners(arms, pavement.streets.zebra, game.roads.crosswalk.length);
+  const [x0, z0] = [xmin + i * size, zmin + j * size];
+  arms.forEach((arm, n) => {
+    const way = ways[rowsOf[c][n]];
+    if (!slot.has(way)) return;
+    const list = marks.get(way) ?? marks.set(way, []).get(way)!;
+    const add = (s: number, half: number): void => {
+      const [x, z] = at(way, s);
+      if (x < x0 || z < z0 || x >= x0 + size || z >= z0 + size) return;
+      if (!list.some(([o, h]) => (h > 0) === half > 0 && Math.abs(o - s) < 0.5)) list.push([s, half]);
+    };
+    for (const s of arm.crossings) add(s, 0);
+    for (let b = 0; b < arm.boxes.length; b += 2) add(arm.boxes[b], arm.boxes[b + 1]);
+  });
+}
+
+const changedCount = kept.reduce((sum, w) => sum + (w.changed ? w.sections.length : 0), 0);
+const columns: FitColumns = {
+  priority: Uint8Array.from(kept, (w) => w.priority),
+  start: new Int32Array(kept.length + 1),
+  x: Int32Array.from(kept.flatMap((w) => w.xz.filter((_, k) => k % 2 === 0).map(cm))),
+  z: Int32Array.from(kept.flatMap((w) => w.xz.filter((_, k) => k % 2 === 1).map(cm))),
+  s: Int32Array.from(kept.flatMap((w) => w.s.map(cm))),
+  full: Uint8Array.from(kept.flatMap((w) => parts(w.full))),
+  first: new Int32Array(kept.length).fill(-1),
+  count: new Int32Array(kept.length),
+  samples: new Uint8Array(changedCount * 6),
+  markStart: new Int32Array(kept.length + 1),
+  markAt: Int32Array.from(kept.flatMap((w) => (marks.get(w) ?? []).map(([s]) => cm(s)))),
+  markHalf: Int32Array.from(kept.flatMap((w) => (marks.get(w) ?? []).map(([, half]) => cm(half)))),
+  rowStart: new Int32Array(rowsOf.length + 1),
+  rowWay: Int32Array.from(rowsOf.flatMap((rows) => rows.map((id) => slot.get(ways[id]) ?? -1))),
+  walkWay: new Int32Array(0), walkFrom: new Int32Array(0), walkTo: new Int32Array(0),
+  driveWay: new Int32Array(0), driveFrom: new Int32Array(0), driveTo: new Int32Array(0),
+  parking: new Int8Array(manifest.parking!.count * 2),
+  lamps: new Int8Array(manifest.lamps!.count * 2),
+  trees: new Int8Array(manifest.trees!.count * 2),
+};
+let filled = 0;
+kept.forEach((w, k) => {
+  columns.start[k + 1] = columns.start[k] + w.s.length;
+  columns.markStart[k + 1] = columns.markStart[k] + (marks.get(w)?.length ?? 0);
+  if (!w.changed) return;
+  columns.first[k] = filled;
+  columns.count[k] = w.sections.length;
+  w.sections.forEach((s, n) => parts(s).forEach((v, p) => (columns.samples[p * changedCount + filled + n] = v)));
+  filled += w.sections.length;
+});
+rowsOf.forEach((rows, k) => (columns.rowStart[k + 1] = columns.rowStart[k] + rows.length));
+
+/** La vía que pasa por un punto en esa dirección, y su `s` ahí. */
+function wayAt(x: number, z: number, dx: number, dz: number, reach: number): { id: number; s: number; along: number } | null {
+  let best = reach;
+  let found: { id: number; s: number; along: number } | null = null;
+  const g = axes.segments;
+  axes.each(x - reach, z - reach, x + reach, z + reach, (o) => {
+    if (!slot.has(ways[g[o + 4]])) return;
+    const [ex, ez] = [g[o + 2] - g[o], g[o + 3] - g[o + 1]];
+    const l = Math.hypot(ex, ez);
+    const along = (ex * dx + ez * dz) / (l || 1);
+    if (Math.abs(along) < 0.9) return;
+    const u = Math.min(1, Math.max(0, ((x - g[o]) * ex + (z - g[o + 1]) * ez) / (l * l || 1)));
+    const d = Math.hypot(x - g[o] - u * ex, z - g[o + 1] - u * ez);
+    if (d >= best) return;
+    best = d;
+    found = { id: g[o + 4], s: g[o + 5] + u * l, along };
+  });
+  return found;
+}
+
+/** Cada tramo de una red (walks, traffic) con su vía: se busca por el medio y de ahí se sabe `s` en las puntas. */
+async function edges(name: 'walks' | 'traffic'): Promise<[Int32Array, Int32Array, Int32Array]> {
+  const info = manifest[name]!;
+  const file = await readFile(new URL(info.url, world));
+  const graph = new EdgeGraph(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info, 500);
+  const [way, from, to] = [new Int32Array(graph.edges).fill(-1), new Int32Array(graph.edges), new Int32Array(graph.edges)];
+  let missing = 0;
+  for (let e = 0; e < graph.edges; e++) {
+    const mid = graph.length[e] / 2;
+    let k = graph.start[e];
+    while (k + 2 < graph.start[e + 1] && graph.arc[k + 1] < mid) k++;
+    const l = graph.arc[k + 1] - graph.arc[k] || 1;
+    const [dx, dz] = [(graph.x[k + 1] - graph.x[k]) / l, (graph.z[k + 1] - graph.z[k]) / l];
+    const t = mid - graph.arc[k];
+    const hit = wayAt(graph.x[k] + dx * t, graph.z[k] + dz * t, dx, dz, 1.2);
+    if (!hit) {
+      missing++;
+      continue;
+    }
+    way[e] = slot.get(ways[hit.id])!;
+    const sign = Math.sign(hit.along);
+    from[e] = cm(hit.s - sign * mid);
+    to[e] = cm(hit.s + sign * mid);
+  }
+  say(`${name}: ${graph.edges} tramos, ${missing} sin vía de carros`);
+  return [way, from, to];
+}
+[columns.walkWay, columns.walkFrom, columns.walkTo] = await edges('walks');
+[columns.driveWay, columns.driveFrom, columns.driveTo] = await edges('traffic');
+
+const fit = new StreetFit(columns);
+const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
+  const [a, b] = [Math.round(dx / cfg.nudge), Math.round(dz / cfg.nudge)];
+  const far = Math.max(Math.abs(a), Math.abs(b)) > 127;
+  column.set(far ? [GONE, GONE] : [a, b], k * 2);
+};
+
+// Autos estacionados: al medio del carril que quedó, o no van.
+{
+  const info = manifest.parking!;
+  const file = await readFile(new URL(info.url, world));
+  let [moved, gone] = [0, 0];
+  for (const [i, j, first, n] of info.chunks) for (let k = first; k < first + n; k++) {
+    const o = k * info.stride;
+    const x = xmin + i * size + (file.readUInt16LE(o) / 65535) * size;
+    const z = zmin + j * size + (file.readUInt16LE(o + 2) / 65535) * size;
+    const hit = nearestLane(x, z);
+    if (!hit) continue;
+    const { way, side, s, nx, nz } = hit;
+    const now = way.sections[Math.min(way.sections.length - 1, Math.max(0, Math.round(s / step)))];
+    if (now.park[side] < cfg.parked) {
+      columns.parking.set([GONE, GONE], k * 2);
+      gone++;
+      continue;
+    }
+    const by = now.travel[side] + now.park[side] - way.full.travel[side] - way.full.park[side];
+    if (Math.abs(by) < 0.03) continue;
+    move(columns.parking, k, nx * by, nz * by);
+    moved++;
+  }
+  say(`estacionados: ${moved} se corren, ${gone} no van`);
+}
+function nearestLane(x: number, z: number): { way: Way; side: number; s: number; nx: number; nz: number } | null {
+  let best = 1;
+  let found: { way: Way; side: number; s: number; nx: number; nz: number } | null = null;
+  const g = axes.segments;
+  axes.each(x - 14, z - 14, x + 14, z + 14, (o) => {
+    const way = ways[g[o + 4]];
+    if (!way.changed) return;
+    const [ex, ez] = [g[o + 2] - g[o], g[o + 3] - g[o + 1]];
+    const l = Math.hypot(ex, ez) || 1;
+    const u = ((x - g[o]) * ex + (z - g[o + 1]) * ez) / (l * l);
+    if (u < -0.02 || u > 1.02) return;
+    const across = (ex * (z - g[o + 1]) - ez * (x - g[o])) / l;
+    const side = across < 0 ? 0 : 1;
+    if (!way.full.park[side]) return;
+    const off = Math.abs(Math.abs(across) - way.full.travel[side] - way.full.park[side] / 2);
+    if (off >= best) return;
+    best = off;
+    const [nx, nz] = outward(side, ex / l, ez / l);
+    found = { way, side, s: g[o + 5] + u * l, nx, nz };
+  });
+  return found;
+}
+
+// Postes: siempre por la regla; donde no hay vereda (carreteras) se quedan si no pisan la calzada.
+{
+  const info = manifest.lamps!;
+  const file = await readFile(new URL(info.url, world));
+  let [moved, gone, stay] = [0, 0, 0];
+  for (let k = 0; k < info.count; k++) {
+    const [x, z] = [file.readInt16LE(k * info.stride) * info.unit, file.readInt16LE(k * info.stride + 2) * info.unit];
+    const spot = fit.spot(x, z);
+    if (spot) {
+      move(columns.lamps, k, spot.x - x, spot.z - z);
+      moved++;
+    } else if (fit.sidewalkNear(x, z) || fit.roadway(x, z, 0.3)) {
+      columns.lamps.set([GONE, GONE], k * 2);
+      gone++;
+    } else stay++;
+  }
+  say(`postes: ${moved} en su vereda, ${stay} sin vereda cerca, ${gone} no van`);
+}
+
+// Árboles de la foto: los que caen en la calzada o en una vereda, por la misma regla.
+{
+  const info = manifest.trees!;
+  let [moved, gone] = [0, 0];
+  let k = 0;
+  for (const [i, j, n] of info.chunks) {
+    const file = await readFile(new URL(info.url.replace('{i}', String(i)).replace('{j}', String(j)), world));
+    for (let t = 0; t < n; t++, k++) {
+      const o = t * info.stride * 4;
+      const [x, z] = [file.readFloatLE(o), file.readFloatLE(o + 8)];
+      if (!fit.roadway(x, z, cfg.tree.body) && !fit.sidewalkNear(x, z, 0)) continue;
+      const spot = fit.spot(x, z, cfg.tree);
+      if (spot) {
+        move(columns.trees, k, spot.x - x, spot.z - z);
+        moved++;
+      } else {
+        columns.trees.set([GONE, GONE], k * 2);
+        gone++;
+      }
+    }
+  }
+  say(`árboles: ${moved} se corren, ${gone} no van`);
+}
+const out = new URL('../../../public/streets/', import.meta.url);
+await mkdir(out, { recursive: true });
+const raw = encodeFit(columns);
+const packed = gzipSync(raw, { level: 9 });
+await writeFile(new URL('fit.bin', out), packed);
+say(`public/streets/fit.bin: ${(packed.length / 1e6).toFixed(2)} MB (${(raw.length / 1e6).toFixed(1)} MB sin comprimir)`);

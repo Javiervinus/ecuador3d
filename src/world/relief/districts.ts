@@ -43,6 +43,11 @@ export interface DistrictStyle {
   };
   /** Rejas: qué parte de los edificios las lleva, en qué pisos y en qué parte de las ventanas de esos pisos. */
   guards: { probability: number; where: Weighted<'ground' | 'all' | 'upper'>; share: Range };
+  /** Casas con marco de otro color en las ventanas y pilastras entre crujías. */
+  frame?: number;
+  pilaster?: number;
+  /** Pintura de este barrio, si no es la general (ver DistrictSetup.paint). */
+  paint?: DistrictSetup['paint'];
   /** Alerito sobre cada ventana, losa corrida, aires por ventana y toldos. */
   eyebrow: number;
   ledge: number;
@@ -54,10 +59,12 @@ export interface DistrictStyle {
   /** Azoteas: parte con un techo de zinc sobre postes, y parte a medio construir (columnas en espera). */
   terrace: number;
   unfinished: number;
+  /** Parte de las calles comerciales con locales sin nombre en toda la planta baja (los negocios con nombre siempre están). */
+  shops?: number;
   /** Planta baja sin negocios en los datos: parte con garaje. */
   garage: number;
   /** Frente del lote: muro, reja, muro con reja o abierto (jardín o parqueo) si la casa está retirada; el resto, al ras. */
-  front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range };
+  front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range; /** Portones: parte con entrada de carro y parte de plancha maciza, si no son los generales. */ gate?: { cars: number; solid: number } };
   /** Peso de cada estilo de edificio de varios pisos (config/game.json → buildings.relief.styles). */
   blocks: Weighted;
 }
@@ -294,13 +301,15 @@ const paintOf = (style: DistrictStyle): { style: DistrictStyle; colors: Rgb[]; s
  */
 export function districtFinder(setup: DistrictSetup): FindDistrict {
   const { areas, blend, wall: tint } = setup;
-  const { paint } = setup;
-  const aged = (style: DistrictStyle): DistrictStyle => ({
-    ...style,
-    walls: sunned(style.walls, paint.walls, paint),
-    trims: sunned(style.trims, paint.trims, paint),
-    plinths: sunned(style.plinths, paint.trims, paint),
-  });
+  const aged = (style: DistrictStyle): DistrictStyle => {
+    const paint = style.paint ?? setup.paint;
+    return {
+      ...style,
+      walls: sunned(style.walls, paint.walls, paint),
+      trims: sunned(style.trims, paint.trims, paint),
+      plinths: sunned(style.plinths, paint.trims, paint),
+    };
+  };
   const paints = new Map(Object.entries(setup.styles).map(([id, style]) => [id, paintOf(aged(style))]));
   const areaAt = areaFinder(areas, setup.reach);
   const [dust] = palette([tint.dust]);

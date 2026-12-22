@@ -133,6 +133,7 @@
         "medium": { "slices": 1, "samples": 4, "bloom": true },
         "low": { "slices": 0, "samples": 0, "bloom": false }
       },
+      "fadePerFrame": 0.02,
       "ambientEmissive": { "TerrainMaterial": 0.6 },
       "occlusion": {
         "strength": 1,
@@ -165,6 +166,10 @@
         "reach": 80,
         "thickness": 0.5
       },
+      "upscale": {
+        "mode": "fsr",
+        "sharpness": 0.4
+      },
       "bloom": { "levels": 5, "threshold": 0.8, "knee": 1.4, "spread": 0.8, "day": 0, "night": 0.08 }
     },
     "grading": {
@@ -176,10 +181,10 @@
     },
     "fog": {
       "color": "#c8d2d6",
-      "near": 150,
-      "far": 9000,
+      "near": 120,
+      "far": 4600,
       "baseHeight": 0,
-      "scaleHeight": 900,
+      "scaleHeight": 600,
       "sunGlow": 0.1,
       "sunGlowPower": 10,
       "sunHalo": 0.03,
@@ -226,7 +231,9 @@
         "haze": {
           "amount": 0.7,
           "falloff": 5,
-          "color": "#eef1f2"
+          "color": "#eef1f2",
+          "warmColor": "#ffe4b4",
+          "warmth": [[-6, 0], [2, 0.8], [14, 0.7], [26, 0.45], [50, 0]]
         },
         "saturation": 1.2,
         "clouds": {
@@ -494,7 +501,8 @@
           "maxPixels": 40,
           "farFalloff": 1,
           "core": 12,
-          "glow": 0.25,
+          "glow": 0.32,
+          "mist": 3,
           "brightness": 1.5,
           "drop": 0.25,
           "depthPull": 0.02,
@@ -716,7 +724,8 @@
   "prewarm": {
     "shadowMapSize": 16,
     "quietFrames": 3,
-    "maxWaitMs": 15000
+    "maxWaitMs": 15000,
+    "later": ["BuildingMaterial", "MonumentMaterial", "AerialMaterial", "halo", "light-beam", "aerial-cable", "lamp-poles", "PalmMaterial", "fleet"]
   },
   "quality": {
     "adaptive": true,
@@ -741,9 +750,10 @@
       { "pixelRatio": 1.25, "shadowMapSize": 4096, "post": "high" },
       { "pixelRatio": 1, "shadowMapSize": 4096, "post": "high" },
       { "pixelRatio": 1, "shadowMapSize": 2048, "post": "medium" },
-      { "pixelRatio": 1, "shadowMapSize": 1536, "post": "medium" },
-      { "pixelRatio": 0.85, "shadowMapSize": 1024, "post": "low" },
-      { "pixelRatio": 0.75, "shadowMapSize": 1024, "post": "low" }
+      { "pixelRatio": 0.85, "shadowMapSize": 2048, "post": "medium" },
+      { "pixelRatio": 0.77, "shadowMapSize": 1536, "post": "medium" },
+      { "pixelRatio": 0.67, "shadowMapSize": 1024, "post": "low" },
+      { "pixelRatio": 0.59, "shadowMapSize": 1024, "post": "low" }
     ]
   },
   "water": {
@@ -803,7 +813,7 @@
       "amount": 0.16,
       "clear": "#474932",
       "clearMix": 0.22,
-      "fine": { "size": [210, 24], "amount": 0.14 }
+      "fine": { "size": [210, 24], "amount": 0.09 }
     },
     "foam": {
       "color": "#a39b84",
@@ -1135,23 +1145,32 @@
     }
   },
   "overheadWires": {
-    "cell": 200, "radius": 260, "segment": 4.5, "maxSpan": 62, "maxTurn": 0.3,
-    "top": 0.93, "middle": 0.74, "low": 0.6, "secondary": 3, "spread": 0.55,
-    "sag": { "power": 0.012, "loose": [0.012, 0.042], "drop": 0.03 },
-    "width": { "power": 0.014, "secondary": 0.022, "loose": [0.011, 0.034] },
+    "cell": 200, "radius": 260, "segment": 4, "maxSpan": 74, "maxTurn": 0.3, "corner": 34, "minHeight": 7, "perTurn": 8,
+    "top": 0.93, "middle": 0.74, "low": 0.62, "secondary": 3, "spread": 0.8, "splice": 0.3, "loose": 8,
+    "sag": { "power": 0.012, "loose": [0.01, 0.048], "trunk": [0.018, 0.04] },
+    "width": { "power": 0.014, "secondary": 0.022, "loose": [0.012, 0.034], "trunk": [0.045, 0.085], "drop": 0.02 },
     "colors": { "power": ["#5c5f61"], "cable": ["#0d0d0f", "#111214", "#17181a", "#2a2b2d"] },
-    "drops": { "reach": 16, "fan": 1.05, "across": 0.3, "height": [3.2, 5.6] },
-    "gear": { "crossarm": 1.9, "colors": ["#8f8d86", "#7f7d77", "#6b5a48"] },
+    "post": { "reference": 10, "radius": [0.15, 0.09], "max": 900, "color": "#a19d94" }, "graze": 0.9,
+    "plant": {
+      "classes": ["secondary", "tertiary", "residential", "unclassified", "road", "living_street"],
+      "spacing": 33, "corner": 5, "minLength": 22, "height": 9.5, "apart": 21, "near": 5, "reach": 14, "shifts": [0, 4, -4, 8, -8, 12],
+      "needs": { "inset": 0.4, "radius": 0.2, "free": 0.6, "slack": 3 }
+    },
+    "drops": {
+      "reach": 17, "reachAcross": 24, "fan": 1.2, "across": 0.3, "height": [3.3, 6], "sag": 0.03,
+      "mast": { "below": 4.3, "rise": [0.5, 1.1], "radius": 0.03 }
+    },
+    "gear": { "crossarm": 1.9, "loops": 6, "colors": ["#8f8d86", "#7f7d77", "#6b5a48"] },
     "districts": {
-      "centro": { "share": 0.25, "bundle": [2, 6], "drops": [0, 2], "drum": 0.06, "coil": 0.1, "box": 0.15 },
-      "urdesa": { "share": 1, "bundle": [8, 15], "drops": [2, 5], "drum": 0.16, "coil": 0.3, "box": 0.25 },
-      "alborada": { "share": 1, "bundle": [6, 12], "drops": [2, 5], "drum": 0.16, "coil": 0.3, "box": 0.25 },
-      "suburbio": { "share": 1, "bundle": [8, 15], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
-      "guasmo": { "share": 1, "bundle": [5, 12], "drops": [3, 8], "drum": 0.14, "coil": 0.35, "box": 0.2 },
-      "sauces": { "share": 1, "bundle": [3, 7], "drops": [2, 5], "drum": 0.14, "coil": 0.2, "box": 0.2 },
-      "penas": { "share": 0.1, "bundle": [1, 2], "drops": [0, 1], "drum": 0, "coil": 0, "box": 0 },
-      "gated": { "share": 0.85, "bundle": [3, 6], "drops": [0, 1], "drum": 0.08, "coil": 0.1, "box": 0.1 },
-      "default": { "share": 1, "bundle": [4, 9], "drops": [2, 5], "drum": 0.12, "coil": 0.25, "box": 0.2 }
+      "centro": { "share": 0.3, "plant": 0, "facing": 0, "corner": 0.2, "trunk": [0, 1], "bundle": [2, 6], "drops": [0, 2], "drum": 0.06, "coil": 0.12, "box": 0.15 },
+      "urdesa": { "share": 1, "plant": 1, "facing": 0.85, "corner": 0.6, "trunk": [1, 3], "bundle": [14, 24], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
+      "alborada": { "share": 1, "plant": 1, "facing": 0.7, "corner": 0.5, "trunk": [1, 3], "bundle": [10, 18], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
+      "suburbio": { "share": 1, "plant": 1, "facing": 0.85, "corner": 0.7, "trunk": [1, 3], "bundle": [14, 24], "drops": [5, 10], "drum": 0.16, "coil": 0.5, "box": 0.25 },
+      "guasmo": { "share": 1, "plant": 1, "facing": 0.8, "corner": 0.7, "trunk": [1, 3], "bundle": [10, 20], "drops": [5, 11], "drum": 0.14, "coil": 0.5, "box": 0.2 },
+      "sauces": { "share": 1, "plant": 1, "facing": 0.5, "corner": 0.4, "trunk": [1, 2], "bundle": [5, 11], "drops": [3, 7], "drum": 0.14, "coil": 0.3, "box": 0.2 },
+      "penas": { "share": 0.1, "plant": 0, "facing": 0, "corner": 0, "trunk": [0, 0], "bundle": [1, 2], "drops": [0, 1], "drum": 0, "coil": 0, "box": 0 },
+      "gated": { "share": 0.85, "plant": 0, "facing": 0, "corner": 0.2, "trunk": [0, 1], "bundle": [3, 6], "drops": [0, 1], "drum": 0.08, "coil": 0.1, "box": 0.1 },
+      "default": { "share": 1, "plant": 0.8, "facing": 0.5, "corner": 0.4, "trunk": [1, 2], "bundle": [7, 14], "drops": [3, 6], "drum": 0.12, "coil": 0.3, "box": 0.2 }
     }
   },
   "buildings": {
@@ -1202,11 +1221,13 @@
           "cars": 0.45,
           "solid": 0.5,
           "height": 2.3,
-          "lift": 0.08
+          "lift": 0.08,
+          "frame": 0.09,
+          "panel": 1.5
         },
         "colors": {
           "walls": ["#ede9df", "#e4dfc4", "#d9cfb4", "#cfcabd", "#c9b08a", "#b9b2a6"],
-          "metal": ["#22262a", "#22262a", "#3a3f42", "#e3e2dc", "#4a3428", "#2f4a3c"]
+          "metal": ["#22262a", "#3a3f42", "#e3e2dc", "#cfccc2", "#4a3428", "#6b4a34", "#2f4a3c", "#24563f"]
         }
       },
       "arcade": {
@@ -1352,6 +1373,7 @@
         "ledge": [0.12, 0.35],
         "painted": 0.25,
         "jut": [0.5, 0.9],
+        "pilaster": 0.06,
         "out": [0.8, 1.15],
         "sunk": [1, 1.5]
       },
@@ -2363,7 +2385,6 @@
               "LIBRERIA",
               "REGALOS",
               "VARIEDADES",
-              "MUEBLES",
               "IMPRENTA"
             ]
           }
@@ -2374,7 +2395,8 @@
             "moda"
           ],
           "share": 0.6
-        }
+        },
+        "scarce": { "kinds": { "bar": 0.15 }, "filler": "comida" }
       },
       "ac": {
         "probability": 0.35,
@@ -5416,7 +5438,7 @@
       "lights": { "classes": ["trunk", "primary", "secondary", "tertiary"], "green": 16, "allRed": 2.5, "notice": 60, "block": 90 }
     },
     "signals": {
-      "max": 60, "radius": 230, "shortest": 14, "stand": 3.2, "reach": 4.6, "amber": 3, "settle": [0.1, 2.5, 7],
+      "max": 60, "radius": 230, "shortest": 14, "stand": 3.2, "reach": 4.6, "place": { "inset": 0.45, "body": 0.2, "slide": 9, "reach": 6, "strip": 2.5 }, "amber": 3, "settle": [0.1, 2.5, 7],
       "post": { "height": 5.3, "radius": 0.075, "eye": 2.9, "rise": 0.07, "color": "#6d7470" },
       "head": { "size": [0.32, 0.95, 0.2], "lens": 0.105, "color": "#d9a01e", "plate": "#17191a" },
       "lights": ["#ff1e12", "#ffb400", "#1fe07a"], "off": 0.09, "glow": 2.6

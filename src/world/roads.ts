@@ -6,6 +6,7 @@ import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
 import type { Uploads } from '../render/uploads';
 import { type CurbRequest, type CurbResult, type FlatAreas, type RaiseField, riseIn } from './curb';
+import type { StreetFit } from './streets/fit';
 import type { DistrictSetup } from './relief/districts';
 import type { RoadError, RoadRequest, RoadResult, WorkerSetup } from './roadWorker';
 
@@ -33,7 +34,8 @@ type Listener = (i: number, j: number, layer: RoadLayer | null) => void;
  */
 export class Roads {
   readonly shading: RoadShading;
-  private readonly available = new Set<number>();
+  /** Tramos con calles, y su lugar en la lista del manifest. */
+  private readonly available = new Map<number, number>();
   private readonly loaded = new Map<number, RoadLayer>();
   private readonly requested = new Set<number>();
   private readonly failed = new Set<number>();
@@ -54,9 +56,11 @@ export class Roads {
     private readonly cfg: GameConfig['roads'],
     private readonly stream: GameConfig['streaming'],
     private readonly uploads: Uploads,
+    /** Dónde termina cada calzada (null: lo que digan los datos). */
+    private readonly fit: StreetFit | null = null,
   ) {
     const info = manifest.roads;
-    for (const [i, j] of info?.chunks ?? []) this.available.add(this.key(i, j));
+    info?.chunks.forEach(([i, j], at) => this.available.set(this.key(i, j), at));
     this.channelOf = (info?.materials ?? []).map((name) => {
       const channel = cfg.drawOrder.indexOf(name);
       if (channel < 0) throw new Error(`Material de calle sin orden de dibujo en config/game.json: ${name}`);
@@ -130,6 +134,35 @@ export class Roads {
     return SURFACE.offroad;
   }
 
+  /**
+   * Junto a la calle en (x, z): distancia con signo al borde de la calzada (negativa sobre ella), ancho de la
+   * vereda y distancias al centro del paso cebra y a la esquina, a lo largo de la calle. Null si no están
+   * cargadas.
+   */
+  edgeAt(x: number, z: number): { edge: number; walk: number; crossing: number; junction: number } | null {
+    const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
+    const i = Math.floor((x - xmin) / size);
+    const j = Math.floor((z - zmin) / size);
+    if (i < 0 || j < 0 || i >= nx || j >= nz) return null;
+    const layer = this.loaded.get(this.key(i, j));
+    if (!layer) return null;
+    const t = size / (layer.side - 2);
+    const u = (x - (xmin + i * size)) / t + 0.5;
+    const v = (z - (zmin + j * size)) / t + 0.5;
+    const col = Math.min(layer.side - 2, Math.floor(u));
+    const row = Math.min(layer.side - 2, Math.floor(v));
+    const [fx, fz] = [u - col, v - row];
+    const half = DataUtils.fromHalfFloat;
+    const [t0, t1, t2] = layer.data;
+    let edge = 0;
+    for (const [c, r, w] of [[0, 0, (1 - fx) * (1 - fz)], [1, 0, fx * (1 - fz)], [0, 1, (1 - fx) * fz], [1, 1, fx * fz]]) {
+      const o = ((row + r) * layer.side + col + c) * 4;
+      edge += w * Math.min(half(t0[o]), half(t0[o + 1]), half(t0[o + 2]), half(t0[o + 3]));
+    }
+    const o = ((row + Math.round(fz)) * layer.side + col + Math.round(fx)) * 4;
+    return { edge, walk: half(t1[o]), crossing: half(t2[o + 2]), junction: half(t2[o + 1]) };
+  }
+
   /** Cuánto sube la vereda en (x, z) sobre el terreno (m): lo mismo que dibuja su malla de cerca. */
   riseAt(x: number, z: number): number {
     const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
@@ -186,7 +219,7 @@ export class Roads {
     if (!this.enabled) return;
     const s = this.stream;
     this.wanted.clear();
-    for (const k of this.available) {
+    for (const k of this.available.keys()) {
       const d = this.distance(k, focusX, focusZ);
       const keep = this.loaded.has(k) || this.requested.has(k);
       if (d <= s.roadRadius || (keep && d <= s.roadRadius + s.roadHysteresis)) this.wanted.add(k);
@@ -207,7 +240,7 @@ export class Roads {
    */
   async ensure(x: number, z: number, radius: number): Promise<void> {
     if (!this.enabled) return;
-    const near = [...this.available]
+    const near = [...this.available.keys()]
       .filter((k) => !this.loaded.has(k) && !this.failed.has(k) && this.distance(k, x, z) <= radius)
       .sort((a, b) => this.distance(a, x, z) - this.distance(b, x, z));
     await Promise.all(
@@ -246,6 +279,7 @@ export class Roads {
       this.failed.add(k);
       console.warn('[roads] chunk', i, j, r.error);
     });
+    const fit = this.fit?.tile(this.available.get(k)!) ?? null;
     const message: RoadRequest = {
       id,
       url: new URL(info.url.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href,
@@ -256,8 +290,9 @@ export class Roads {
       channelOf: this.channelOf,
       crossing: this.cfg.crosswalk.length,
       stoneChannel: this.cfg.drawOrder.indexOf('paving'),
+      fit,
     };
-    this.workers[this.nextWorker++ % this.workers.length].postMessage(message);
+    this.workers[this.nextWorker++ % this.workers.length].postMessage(message, fit ? [fit.rows.buffer, fit.bytes.buffer] : []);
   }
 
   /** Sube a la GPU las texturas que armó el worker y, cuando están todas, las muestra. */
