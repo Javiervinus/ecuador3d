@@ -1,6 +1,6 @@
 import { type Node, tsl } from '../tsl';
 
-const { Fn, If, abs, add, cos, cross, dot, exp, floor, fract, fwidth, length, max, mix, mul, normalize, pow, property, select, sin, smoothstep, sqrt, sub, vec2, vec3 } = tsl;
+const { Fn, If, abs, add, cos, cross, dot, exp, floor, fract, fwidth, length, max, mix, mul, normalize, pow, property, select, sin, smoothstep, sqrt, step, sub, vec2, vec3 } = tsl;
 
 /** Lo que el cielo de día no tiene: estrellas, luna, crepúsculo y resplandor de la ciudad (uniformes: ver render/skyDome.ts). */
 export function nightSkyShading(uniforms: Record<string, Node>) {
@@ -41,15 +41,13 @@ export function nightSkyShading(uniforms: Record<string, Node>) {
     });
     const g = uv.mul(0.5).add(0.5).mul(uStars.x).toVar();
     const seed = floor(g).add(face.mul(157.0)).toVar();
-    const res = vec3(0.0).toVar();
-    If(gyeSkyHash(seed).lessThanEqual(uStars.y), () => {
-      const center = add(0.2, mul(0.6, vec2(gyeSkyHash(seed.add(11.3)), gyeSkyHash(seed.add(27.9))))).toVar();
-      const r = length(fract(g).sub(center)).div(px.mul(uStars.z)).toVar();
-      const magnitude = pow(gyeSkyHash(seed.add(41.7)), uStars.w).toVar();
-      const tint = mix(vec3(1.0, 0.82, 0.62), vec3(0.78, 0.86, 1.0), gyeSkyHash(seed.add(63.1))).toVar();
-      res.assign(tint.mul(magnitude).mul(exp(r.negate().mul(r))));
-    });
-    return res;
+    const center = add(0.2, mul(0.6, vec2(gyeSkyHash(seed.add(11.3)), gyeSkyHash(seed.add(27.9))))).toVar();
+    const r = length(fract(g).sub(center)).div(px.mul(uStars.z)).toVar();
+    const magnitude = pow(gyeSkyHash(seed.add(41.7)), uStars.w).toVar();
+    const tint = mix(vec3(1.0, 0.82, 0.62), vec3(0.78, 0.86, 1.0), gyeSkyHash(seed.add(63.1))).toVar();
+    // Qué celdas tienen estrella, sin `If`: en el respaldo WebGL2 el compilador mete ahí adentro la
+    // derivada de `px`, que falla si el píxel vecino no entra, y casi todas las estrellas se pierden.
+    return tint.mul(magnitude).mul(exp(r.negate().mul(r))).mul(step(gyeSkyHash(seed), uStars.y));
   });
 
   // Luna: la parte del disco que mira al sol está iluminada (fase y orientación reales), con
