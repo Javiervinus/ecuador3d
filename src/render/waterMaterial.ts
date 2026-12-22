@@ -102,6 +102,10 @@ export class WaterMaterial extends SurfaceMaterial {
     // Se dobla de a poco: con un corte, muchas caras quedarían iguales y saldrían manchas lisas.
     const away = max(dot(slope, eyeDir), 0).toVar();
     slope.subAssign(eyeDir.mul(away.sub(away.mul(room).div(away.add(room).add(1e-4)))));
+    // Las olas que ya no caben en un píxel también muestran más sus caras de frente: de lejos el río
+    // refleja cielo más alto y deja ver su color, en vez de ser un espejo del horizonte blanco.
+    const hidden = wave.z.mul(0.5).toVar();
+    slope.subAssign(eyeDir.mul(hidden.mul(w.graze.lean).div(max(toEye.y, 0).add(sqrt(hidden)).add(1e-3))));
 
     // Espuma: líneas de la corriente y la que se junta en la orilla, sobre un borde de lodo.
     const bubbles = waterNoise.sample(drift.div(foam.bubbles)).z.toVar();
@@ -121,6 +125,10 @@ export class WaterMaterial extends SurfaceMaterial {
     const facing = normalize(vec3(slope.x.negate(), 1, slope.y.negate())).toVar();
     const mirrored = facing.mul(dot(facing, toEye).mul(2)).sub(toEye).toVar();
 
+    // La luz que refleja la superficie no entra al agua: mirando al ras casi no se ve su color, solo cielo.
+    const turned = pow(clamp(dot(facing, toEye), 0, 1).oneMinus(), 5).mul(0.98).add(0.02).mul(covered.oneMinus()).mul(foamy.oneMinus()).toVar();
+    color.mulAssign(turned.mul(w.graze.body).oneMinus());
+
     // Rugosidad del GGX (alpha = rugosidad²) con la varianza de las ondas que no se ven.
     const rough = sqrt(sqrt(pow(materialRoughness, 4).add(wave.z)));
     return {
@@ -129,6 +137,7 @@ export class WaterMaterial extends SurfaceMaterial {
       normal: normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(slope.x.negate(), 0, slope.y.negate(), 0)).xyz)),
       // La orilla tapa parte del cielo que se refleja; de noche, sus luces brillan en las olas.
       ambient: ({ indirectSpecular }) => {
+        indirectSpecular.mulAssign(turned.mul(cfg.reflection.sky).add(1));
         indirectSpecular.mulAssign(mix(1, mix(bank, cfg.reflection.night, nightLight.uLightsOn), shoreSeen(cfg, world.xz, mirrored)));
         const fresnel = pow(clamp(dot(normalView, positionViewDirection), 0, 1).oneMinus(), 5);
         indirectSpecular.addAssign(nightIrradiance(builder).mul(fresnel.mul(covered.oneMinus()).mul(cfg.nightSpecular)));
