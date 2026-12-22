@@ -429,6 +429,8 @@ async function main(): Promise<void> {
         monuments.wallTop(x, z, y),
         parkedCars ? parkedCars.topAt(x, z) : -Infinity,
         plants.wallTop(x, z, y),
+        // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso.
+        grounds.taken(x, z) ? heightmap.ground(x, z) : -Infinity,
       ),
     waterLevel: manifest.waterLevel,
     clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin),
