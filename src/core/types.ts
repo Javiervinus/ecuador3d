@@ -1,6 +1,10 @@
+import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
 
 export type GameConfig = typeof gameConfig;
+
+/** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */
+export type DistrictsConfig = typeof districtsConfig;
 
 /** Personaje jugable (config/game.json → characters.roster). */
 export type CharacterConfig = GameConfig['characters']['roster']['human'];

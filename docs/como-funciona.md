@@ -258,6 +258,32 @@ aires, rejas, pretil, casa de la escalera y tanque.
   aparece de golpe.
 - **Colisiones.** El portal está abierto hasta su cielo raso; atajan las columnas y el muro del fondo.
 
+**Estilos por barrio.** `config/districts.json` dice cómo se construye en cada barrio: alto de piso,
+colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lote. Lo usa
+`src/world/relief/districts.ts`.
+
+- **De dónde salen.** De 484 edificios contados a mano en fotos de Mapillary de siete barrios: Centro,
+  Urdesa, Alborada, Suburbio, Guasmo, Las Peñas y Sauces. Los rangos van del 10 % más bajo al 10 % más
+  alto. Un dato visto en menos de 15 edificios pesa n/15 y el resto sale del barrio medido más
+  parecido (`notes` dice cuáles). Las Peñas conserva la paleta que ya tenía.
+- **Remates y portales.** El zinc y la teja conservan su parte contada; el antepecho y el alero se
+  reparten el resto. La parte de portales y vuelos se cuenta sobre los edificios de 2 pisos o más.
+- **Sin medir.** El color del zócalo sale de los segundos colores oscuros del barrio, y `blocks`
+  (el peso de cada estilo de varios pisos) es una estimación. `gated` es un estilo general de
+  urbanización, también supuesto.
+- **Dónde va cada uno.** Cada entrada de `areas` une zonas de `zones.json` con un estilo y dice si se
+  midió ahí (`measured`) o se supuso por parecido (`assumed`, con su `why`). Donde OSM no tiene
+  límite hay un polígono a mano, en el mismo marco local, con su fuente. Gana la zona más chica que
+  contiene al edificio.
+- **Límites sin raya.** Cada edificio busca su barrio desde un punto corrido al azar hasta `blend`
+  metros, así que cerca de un límite se mezclan casas de los dos lados. Una zona `background` (la
+  que también cubre ríos y campo) no toma edificios de las demás.
+- **Color.** Cada edificio saca el suyo según los pesos y lo varía un poco en claridad y calidez; el
+  desgaste lo acerca al polvo (`wall`).
+
+`npm run check:districts` revisa la config, cuenta los edificios por barrio y compara los colores
+obtenidos con los medidos.
+
 ## Estadios
 
 Las huellas de un estadio son sus tribunas. El paso `buildings` toma cada `leisure=stadium` de
