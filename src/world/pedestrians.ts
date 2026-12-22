@@ -180,6 +180,10 @@ interface Person extends Figure {
   partner: Person | null;
   /** Hacia dónde mira mientras está parada. */
   face: number;
+  /** Cuánto se apartó de su lugar para dejar pasar al carro del jugador (m), y a qué velocidad. */
+  awayX: number;
+  awayZ: number;
+  haste: number;
   clip: PeopleClip;
   phase: number;
   prev: PeopleClip | null;
@@ -823,6 +827,7 @@ export class Pedestrians {
     p.prop = p.carry = this.load(p, character);
     p.place = null;
     p.lift = 0;
+    p.awayX = p.awayZ = p.haste = 0;
     p.walk = character.cfg.slow ? this.crowd.clip(p.character, 'stroll') : this.pickClip(p, people.walk);
     p.idle = this.pickClip(p, people.idle);
     p.edge = e;
@@ -1102,6 +1107,8 @@ export class Pedestrians {
     let target = p.speed;
     let face = p.heading;
     this.dt = dt;
+    p.x -= p.awayX;
+    p.z -= p.awayZ;
 
     if (p.mode === CHAT) {
       p.timer -= dt;
@@ -1206,6 +1213,10 @@ export class Pedestrians {
     }
 
     if (p.mode !== HOP && p.mode !== WAIT) this.giveWay(p, obstacles);
+    this.dodge(p, obstacles, dt);
+    p.x += p.awayX;
+    p.z += p.awayZ;
+    if (p.haste > 1) face = Math.atan2(-p.awayZ, p.awayX);
 
     // Gira de a poco hacia donde va; sube o baja de a un escalón (rampas, puentes).
     let turn = face - p.heading;
@@ -1222,7 +1233,7 @@ export class Pedestrians {
 
     // Animación: la de caminar al ritmo de sus pasos (sin patinar), las demás a ritmo normal.
     const c = p.clip;
-    const rate = c.stride > 0 ? p.v / (c.stride * p.scale) : 1;
+    const rate = c.stride > 0 ? Math.max(p.v, p.haste) / (c.stride * p.scale) : 1;
     p.phase = (p.phase + (dt * rate) / c.duration) % 1;
     if (p.prev) {
       p.prevPhase = (p.prevPhase + dt / p.prev.duration) % 1;
@@ -1305,6 +1316,54 @@ export class Pedestrians {
         return;
       }
     }
+  }
+
+  /**
+   * Viene el carro del jugador: se hace a un lado con tiempo y, si hace falta, de un salto. Nunca se
+   * atropella a nadie. Cuando ya pasó, vuelve a su lugar.
+   */
+  private dodge(p: Person, obstacles: readonly TrafficObstacle[], dt: number): void {
+    const { look, margin, hurry, back, reach } = this.cfg.dodge;
+    p.haste = 0;
+    if (p.lift) return;
+    for (const { shape } of obstacles) {
+      if (!shape || Math.abs(shape.low - p.y) > 2) continue;
+      const speed = shape.vx * shape.dirX + shape.vz * shape.dirZ;
+      const [x, z] = [p.x + p.awayX, p.z + p.awayZ];
+      const [dx, dz] = [x - shape.x, z - shape.z];
+      if (Math.abs(dx) + Math.abs(dz) > shape.halfLength * 2 + Math.abs(speed) * look + 3) continue;
+      const u = dx * shape.dirX + dz * shape.dirZ;
+      const w = dz * shape.dirX - dx * shape.dirZ;
+      const ahead = shape.halfLength + margin / 2;
+      if (u > ahead + Math.max(0, speed) * look || u < -ahead + Math.min(0, speed) * look) continue;
+      const lane = shape.halfWidth + margin;
+      if (Math.abs(w) >= lane) {
+        // Ya está a un lado: ahí espera a que pase.
+        if (Math.abs(w) < lane + 0.5 && (p.awayX || p.awayZ)) return;
+        continue;
+      }
+      // El lado más cercano, salvo que ahí haya una pared.
+      let side = w < 0 ? -1 : 1;
+      const spot = (s: number): [number, number] => [x - shape.dirZ * (s * lane - w), z + shape.dirX * (s * lane - w)];
+      const height = p.y + this.cfg.clearance.height;
+      if (this.ground.solid(...spot(side), height) && !this.ground.solid(...spot(-side), height)) side = -side;
+      const need = side * lane - w;
+      // Encima ya del carro no hay tiempo de correr.
+      const inside = Math.abs(u) < shape.halfLength + 0.2 && Math.abs(w) < shape.halfWidth + 0.2;
+      const step = inside ? need - side * (margin - 0.25) : Math.sign(need) * Math.min(Math.abs(need), hurry * dt);
+      const move = Math.abs(step) < hurry * dt ? Math.sign(need) * Math.min(Math.abs(need), hurry * dt) : step;
+      const [ax, az] = [p.awayX - shape.dirZ * move, p.awayZ + shape.dirX * move];
+      if (Math.hypot(ax, az) > reach) continue;
+      p.awayX = ax;
+      p.awayZ = az;
+      p.haste = hurry;
+      return;
+    }
+    const far = Math.hypot(p.awayX, p.awayZ);
+    if (!far) return;
+    const keep = Math.max(0, 1 - (back * dt) / far);
+    p.awayX *= keep;
+    p.awayZ *= keep;
   }
 
   /** ¿Le apareció encima un árbol, un poste o un carro a quien está de pie? (llegan después que la gente; se mira cada tanto) */
