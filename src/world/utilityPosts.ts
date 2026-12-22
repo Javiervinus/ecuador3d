@@ -1,5 +1,6 @@
 import type { GameConfig } from '../core/types';
 import type { CurbSide } from './curbSide';
+import type { EdgeGraph } from './graph';
 import type { FindDistrict } from './relief/districts';
 import { rand } from './rings';
 import type { LampData } from './streetLamps';
@@ -7,6 +8,22 @@ import type { TrafficNetwork } from './traffic';
 
 type WiresConfig = GameConfig['overheadWires'];
 export type WireDistrict = WiresConfig['districts']['default'];
+
+/** Un punto a `s` m del comienzo de un tramo, y hacia dónde va ahí. */
+export function pointOn(net: EdgeGraph, e: number, s: number): { x: number; z: number; dx: number; dz: number } {
+  let k = net.start[e];
+  while (k + 2 < net.start[e + 1] && net.arc[k + 1] < s) k++;
+  const len = net.arc[k + 1] - net.arc[k] || 1;
+  const [dx, dz] = [(net.x[k + 1] - net.x[k]) / len, (net.z[k + 1] - net.z[k]) / len];
+  return { x: net.x[k] + dx * (s - net.arc[k]), z: net.z[k] + dz * (s - net.arc[k]), dx, dz };
+}
+
+/** Metros desde el eje de una calle hasta salir de la calzada hacia (nx, nz). */
+export function edgeFrom(curb: CurbSide, x: number, z: number, nx: number, nz: number, reach: number): number {
+  let d = 1;
+  while (d < reach && curb.road(x + nx * d, z + nz * d)) d += 0.5;
+  return d;
+}
 
 /** Un poste de la línea: el de un farol o uno que se agrega. */
 export interface Post {
@@ -128,18 +145,10 @@ export class UtilityPosts {
     return { seed: Math.round(turn * 40) * 7919 + across, fold };
   }
 
-  private point(net: TrafficNetwork, e: number, s: number): { x: number; z: number; dx: number; dz: number } {
-    let k = net.start[e];
-    while (k + 2 < net.start[e + 1] && net.arc[k + 1] < s) k++;
-    const len = net.arc[k + 1] - net.arc[k] || 1;
-    const [dx, dz] = [(net.x[k + 1] - net.x[k]) / len, (net.z[k + 1] - net.z[k]) / len];
-    return { x: net.x[k] + dx * (s - net.arc[k]), z: net.z[k] + dz * (s - net.arc[k]), dx, dz };
-  }
-
   /** De qué lado van sus faroles (0 = no tiene). */
   private lampSide(net: TrafficNetwork, e: number, fold: number): number {
     let sum = 0;
-    const p = this.point(net, e, net.length[e] / 2);
+    const p = pointOn(net, e, net.length[e] / 2);
     const [nx, nz] = [-p.dz * fold, p.dx * fold];
     const half = net.length[e] / 2;
     for (const [i, j] of this.neighbours(p.x, p.z)) {
@@ -163,13 +172,12 @@ export class UtilityPosts {
   /** Un poste a `s` m de la cuadra, junto al bordillo de ese lado, si es de esta celda, falta y cabe. */
   private put(net: TrafficNetwork, e: number, s: number, side: number, power: boolean, i: number, j: number): void {
     const { cell, plant } = this.cfg;
-    const p = this.point(net, e, s);
+    const p = pointOn(net, e, s);
     if (Math.floor(p.x / cell) !== i || Math.floor(p.z / cell) !== j) return;
     for (const shift of plant.shifts) {
-      const q = shift ? this.point(net, e, Math.min(net.length[e], Math.max(0, s + shift))) : p;
+      const q = shift ? pointOn(net, e, Math.min(net.length[e], Math.max(0, s + shift))) : p;
       const [nx, nz] = [-q.dz * side, q.dx * side];
-      let d = 1;
-      while (d < plant.reach && this.world.curb.road(q.x + nx * d, q.z + nz * d)) d += 0.5;
+      const d = edgeFrom(this.world.curb, q.x, q.z, nx, nz, plant.reach);
       const [x, z] = [q.x + nx * d, q.z + nz * d];
       if (this.occupied(x, z, -nx, -nz)) return;
       const spot = this.world.curb.stand(x, z, plant.needs);

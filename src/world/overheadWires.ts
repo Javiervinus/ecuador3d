@@ -441,7 +441,7 @@ export class OverheadWires {
   }
 
   /** ¿Están las calles y los edificios de la celda y de lo que alcanza un tramo a su alrededor? */
-  private ready(i: number, j: number): boolean {
+  ready(i: number, j: number): boolean {
     const { cell, maxSpan } = this.cfg;
     const [x, z] = [(i + 0.5) * cell, (j + 0.5) * cell];
     for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) if (!this.world.ready(x + dx * (cell / 2 + maxSpan), z + dz * (cell / 2 + maxSpan))) return false;

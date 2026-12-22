@@ -216,6 +216,13 @@ export class StreetClutter {
     if (spots?.length) this.chunks.set(key, { i, j, spots, next: 0, trees: [], items: [] });
   }
 
+  /** ¿Ya se puso lo de la vereda en el tramo de (x, z)? */
+  settled(x: number, z: number): boolean {
+    const { chunks: grid } = this.world;
+    const chunk = this.chunks.get(`${Math.floor((x - grid.xmin) / grid.size)},${Math.floor((z - grid.zmin) / grid.size)}`);
+    return !chunk || chunk.next >= chunk.spots.length / SPOT_STRIDE;
+  }
+
   /** ¿Hay en el punto un poste, un árbol o algo que quien camina debe rodear? */
   blocks(x: number, z: number): boolean {
     const { chunks: grid, trees } = this.world;
