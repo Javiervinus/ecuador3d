@@ -51,8 +51,11 @@ export interface GroundTile {
 /** Arma los pisos, muros y bordes de una zona; `relief` = la malla del mundo, para los bordes de afuera. */
 export function buildZone(zone: GroundZone, relief: (x: number, z: number) => number): GroundTile[] {
   const tiles = new Map<string, { mesh: Mesh; water: Mesh; at: Point }>();
-  const [cos, sin] = [Math.cos(zone.heading), Math.sin(zone.heading)];
-  const along = (x: number, z: number): Point => [x * cos + z * sin, z * cos - x * sin];
+  const turned = (heading: number) => {
+    const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
+    return (x: number, z: number): Point => [x * cos + z * sin, z * cos - x * sin];
+  };
+  const usual = turned(zone.heading);
   /** Altura al otro lado de un borde, y si ahí manda el relieve. */
   const beyond = (x: number, z: number): [number, boolean] => {
     const floor = zone.at(x, z);
@@ -67,14 +70,16 @@ export function buildZone(zone: GroundZone, relief: (x: number, z: number) => nu
     let tile = tiles.get(key);
     if (!tile) tiles.set(key, (tile = { mesh: new Mesh(), water: new Mesh(), at }));
     const { mesh } = tile;
+    const along = level.heading === undefined ? usual : turned(level.heading);
     const floor = pavingIndex(level.surface);
     const wall = pavingIndex(level.wall ?? 'concreteWall');
+    if (level.rugged) rugged(mesh, f, along, floor);
     for (const piece of f.pieces()) {
-      cover(mesh, piece.rings, piece.y, along, floor);
+      if (!level.rugged) cover(mesh, piece.rings, piece.y, along, floor);
       for (const [k, ring] of piece.rings.entries()) edges(mesh, ring, k > 0, piece, wall, beyond);
     }
     if (level.rim) rim(mesh, f, along);
-    if (level.water !== undefined) cover(tile.water, f.rings, () => level.water!, along, 0);
+    if (level.water !== undefined) cover(tile.water, f.rings, () => level.water!, along, level.surface === 'poolTiles' ? 1 : 0);
   }
   return [...tiles.values()].map(({ mesh, water, at }) => ({
     x: (at[0] + 0.5) * TILE,
@@ -99,6 +104,72 @@ function cover(mesh: Mesh, rings: readonly Point[][], y: (x: number, z: number) 
     const up = (points[b].x - points[a].x) * (points[c].y - points[a].y) - (points[b].y - points[a].y) * (points[c].x - points[a].x) < 0;
     mesh.index.push(first + a, first + (up ? b : c), first + (up ? c : b));
   }
+}
+
+/** Lado de las caras de una ladera quebrada, y a qué distancia de su borde está entera (m). */
+const FACET = 2.6;
+const EASE = 5;
+
+const lattice = (x: number, z: number): number => {
+  const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** Ruido suave de −1 a 1, de celda 1. */
+function noise(x: number, z: number): number {
+  const [i, j] = [Math.floor(x), Math.floor(z)];
+  const ease = (t: number): number => t * t * (3 - 2 * t);
+  const [u, v] = [ease(x - i), ease(z - j)];
+  const row = (k: number): number => lattice(i, k) * (1 - u) + lattice(i + 1, k) * u;
+  return (row(j) * (1 - v) + row(j + 1) * v) * 2 - 1;
+}
+
+/** Ladera de roca: sus triángulos partidos en caras chicas que suben y bajan, quietas en el contorno. */
+function rugged(mesh: Mesh, floor: Floor, along: (x: number, z: number) => Point, surface: number): void {
+  const { rings, points, faces, heights } = floor;
+  const amount = floor.level.rugged!;
+  const away = (x: number, z: number): number => {
+    let d = Infinity;
+    for (const ring of rings) {
+      for (let i = 0; i < ring.length; i++) {
+        const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
+        const [ux, uz] = [b[0] - a[0], b[1] - a[1]];
+        const t = Math.min(1, Math.max(0, ((x - a[0]) * ux + (z - a[1]) * uz) / (ux * ux + uz * uz || 1)));
+        d = Math.min(d, Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t));
+      }
+    }
+    return d;
+  };
+  type Corner = [number, number, number];
+  // La roca sale en capas: el ruido se estira a lo largo de la ladera.
+  const lift = ([x, y, z]: Corner): Corner => {
+    const [u, v] = along(x, z);
+    const n = noise(u / 7, v / 3.4) * 0.6 + noise(u / 2.7 + 9, v / 1.5) * 0.4;
+    return [x, y + n * amount * Math.min(1, away(x, z) / EASE), z];
+  };
+  const long = (a: Corner, b: Corner): number => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const middle = (a: Corner, b: Corner): Corner => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  const split = (a: Corner, b: Corner, c: Corner): void => {
+    const [ab, bc, ca] = [long(a, b), long(b, c), long(c, a)];
+    const most = Math.max(ab, bc, ca);
+    if (most > FACET) {
+      if (most === ab) return split(a, middle(a, b), c), split(middle(a, b), b, c);
+      if (most === bc) return split(b, middle(b, c), a), split(middle(b, c), c, a);
+      return split(c, middle(c, a), b), split(middle(c, a), a, b);
+    }
+    const [p, q, r] = [lift(a), lift(b), lift(c)];
+    const [e, f] = [q.map((v, k) => v - p[k]), r.map((v, k) => v - p[k])];
+    let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    const l = Math.hypot(...n) || 1;
+    const up = n[1] > 0;
+    n = n.map((v) => (up ? v : -v) / l);
+    const at = [p, q, r].map(([x, y, z]) => {
+      const [u, v] = along(x, z);
+      return mesh.vertex(x, y, z, n, u, y + v * 0.4, surface);
+    });
+    mesh.index.push(at[0], at[up ? 1 : 2], at[up ? 2 : 1]);
+  };
+  for (const face of faces) split(...(face.map((k): Corner => [points[k][0], heights[k], points[k][1]]) as [Corner, Corner, Corner]));
 }
 
 /** Muros de un contorno: donde el otro lado queda más bajo, y donde el relieve de afuera queda más alto. */

@@ -29,6 +29,8 @@ export interface WiresWorld extends PostsWorld {
   concrete: THREE.Material;
   /** ¿Ya llegaron los edificios y las calles de este punto? Sin ellos no se sabe adónde va cada cable. */
   ready: (x: number, z: number) => boolean;
+  /** Donde no cruza ningún cable (los suelos propios: un malecón, el pie de un cerro). */
+  bare: (x: number, z: number) => boolean;
 }
 
 interface Cell {
@@ -450,6 +452,7 @@ export class OverheadWires {
     const n = Math.ceil(length / 2);
     for (let k = 1; k < n; k++) {
       const [x, z] = [lerp(a.x, b.x, k / n), lerp(a.z, b.z, k / n)];
+      if (this.world.bare(x, z)) return true;
       const under = lerp(a.y + a.h * low, b.y + b.h * low, k / n) - 1;
       const wall = (px: number, pz: number): boolean => (buildings.at(px, pz)?.y1 ?? -Infinity) > under;
       if (wall(x, z) && wall(x + nx, z + nz) && wall(x - nx, z - nz)) return true;

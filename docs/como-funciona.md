@@ -31,7 +31,7 @@ Los lugares modelados a mano (íconos, centros comerciales, urbanizaciones y cal
 | Capa | Fuente | Uso |
 |---|---|---|
 | Suelo | Esri World Imagery: z18 (~0,6 m/px) y z17 cerca; una vista general de 7 m/px lejos | Se dibuja casi sin iluminar, porque la foto ya trae el sol y las sombras reales; solo una parte recibe luz para mostrar las sombras propias. De cerca, el color de la foto decide el detalle: pasto donde es verde, tierra con piedras donde es cálida. |
-| Relieve | Copernicus DEM GLO-30 | Es un modelo de superficie (incluye edificios). Una apertura morfológica quita los bultos de los edificios sin borrar los cerros. En las zonas planas y densas (`config/region.json` → `terrain.flatZones`, hoy el centro) se usa una ventana mayor, que solo baja el suelo. |
+| Relieve | Copernicus DEM GLO-30 | Es un modelo de superficie (incluye edificios). Una apertura morfológica quita los bultos de los edificios sin borrar los cerros. En las zonas planas y densas (`config/region.json` → `terrain.flatZones`, hoy el centro) se usa una ventana mayor, que solo baja el suelo. Donde se conoce la altura real (centro, malecón y Puerto Santa Ana), manda `terrain.levels`: ver «Niveles del suelo». |
 | Edificios | Overture Maps (OSM, Google Open Buildings, Microsoft) y Google Open Buildings 2.5D | Huellas de Overture, alturas de Open Buildings 2.5D (satélite + IA), y los edificios que solo Open Buildings detecta. |
 | Calles | OpenStreetMap | Se dibujan nítidas encima de la foto satelital, que de cerca es borrosa: calzada por material, veredas, carriles y pasos cebra. |
 | Árboles | Meta y WRI, High Resolution Canopy Height Maps v2 | Cada copa con su altura real y su radio; el color sale de la foto. |
@@ -72,6 +72,36 @@ Límites de las fuentes:
 
 Los pasos corren en ese orden. Al rehacer uno, conviene rehacer también los que dependen de él:
 `roofs`, `shops` y `skyline` después de `buildings`, y `skyline` después de `shops`.
+
+### Niveles del suelo
+
+El satélite confunde los edificios altos con terreno: en el centro el suelo salía hasta 8 m más
+alto de lo real. `config/region.json` → `terrain.levels` fija la altura por zonas, en metros sobre
+el río (0) y con puntos `[lat, lon]`:
+
+- `zones`: se aplican en orden, y la última manda donde se pisan. Cada una lleva un polígono y un
+  `level` único, o `lines` con puntos `[lat, lon, altura]`: entre ellas el suelo pasa suave de una
+  altura a otra. `blend` son los metros que tarda en unirse con el relieve de afuera (0 = corte
+  seco) y `quays`, la altura de los tableros de los muelles que tocan la zona.
+- `keep`: lo que no se toca (los cerros). Con `foot`, el pie sube como una falda: `width` metros
+  desde el borde, y más adentro mientras haga falta para no pasar de `slope` (metros por metro). En
+  `cliffs`, y donde no hay `foot`, el borde queda como una pared.
+- `river`: orillas que sobresalen del río y bajan hasta el lecho.
+
+Al cambiar un nivel no hace falta rehacer el mundo:
+
+```
+uv run pipeline/build_world.py --steps settle
+uv run pipeline/check_ground.py <public/world de antes> public/world
+```
+
+`settle` calcula el suelo nuevo desde `heightmap-base.bin` (el relieve antes de los niveles) y
+vuelve a apoyar lo que guarda alturas absolutas: edificios, horizonte, árboles, puentes, muelles y
+teleféricos. Solo reescribe los archivos que cambian, y repetirlo no cambia nada. Lo demás (calles,
+veredas, postes, gente, carros) toma la altura del suelo al dibujarse. `heightmap-solid.bin` es el
+suelo sin hundir las orillas de `river`: ahí se apoyan los muelles y las casas que asoman sobre el
+agua. El juego solo usa `heightmap.bin`. `ao` no se rehace, porque el suelo y los edificios se mueven
+juntos. `check_ground.py` cuenta lo que flota o quedó enterrado.
 
 Los celulares usan la vista general achicada y comprimida (4,6 MB): la arma `npm run overview`
 (`pipeline/build_overview.ts`, necesita `ktx`) después de `npm run data`, y antes de publicar. Sin ese

@@ -34,6 +34,10 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
   search     calles y cruces de OSM, negocios de Overture, barrios -> índice del buscador (search.json)
   assets     personaje y peatones (humanos CC0 armados con pipeline/build_model.ts)
 
+Aparte, solo si se pide:
+  settle     cambia los niveles del suelo (terrain.levels) de un mundo ya hecho y vuelve a apoyar
+             edificios, horizonte, árboles, puentes y teleféricos, sin descargar nada
+
 Uso:
   uv run pipeline/build_world.py                 # todo
   uv run pipeline/build_world.py --steps imagery  # solo algunos pasos
@@ -78,7 +82,8 @@ from rasterio.merge import merge
 from rasterio.transform import Affine
 from rasterio.warp import reproject
 from rasterio.windows import from_bounds
-from scipy import ndimage
+from scipy import ndimage, sparse
+from scipy.sparse.linalg import spsolve as sparse_solve
 from scipy.spatial import cKDTree
 from shapely.ops import substring
 
@@ -225,6 +230,11 @@ class Ctx:
         self.parts.mkdir(parents=True, exist_ok=True)
         (self.parts / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
 
+    def terrain_part(self) -> dict:
+        """El relieve guardado: del último paso `terrain`/`settle` o, sin caché, del manifest."""
+        path = self.parts / "terrain.json"
+        return json.loads((path if path.exists() else self.out / "manifest.json").read_text())
+
 
 def http_get(url: str, user_agent: str, retries: int = 4, timeout: int = 90) -> bytes:
     last: Exception | None = None
@@ -251,6 +261,19 @@ def cached_download(ctx: Ctx, url: str, path: Path) -> Path:
         tmp.write_bytes(data)
         tmp.replace(path)
     return path
+
+
+def write_file(path: Path, data: bytes | str) -> bool:
+    """Guarda un archivo del mundo con un renombre: quien lo esté leyendo (u otra copia del mundo
+    enlazada al mismo archivo) se queda con el de antes. Si ya dice lo mismo, no lo toca."""
+    raw = data.encode() if isinstance(data, str) else data
+    if path.exists() and path.read_bytes() == raw:
+        return False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_bytes(raw)
+    tmp.replace(path)
+    return True
 
 
 def wkb_array(table: pa.Table) -> np.ndarray:
@@ -346,14 +369,15 @@ class Heightmap:
 HEIGHTMAP_FORMAT = "u16-rowdelta-gzip"
 
 
-def encode_heightmap(heights: np.ndarray) -> tuple[bytes, float, float]:
-    """Alturas (m) → bytes del formato HEIGHTMAP_FORMAT, escala y desplazamiento."""
-    lo, hi = float(heights.min()), float(heights.max())
+def encode_heightmap(heights: np.ndarray, span: tuple[float, float] | None = None) -> tuple[bytes, float, float]:
+    """Alturas (m) → bytes del formato HEIGHTMAP_FORMAT, escala y desplazamiento. `span`: la altura
+    mínima y la máxima, si hace falta compartir la escala con otro relieve."""
+    lo, hi = span or (float(heights.min()), float(heights.max()))
     scale = (hi - lo) / 65535 if hi > lo else 1.0
     q = np.round((heights - lo) / scale).astype(np.int32)
     # La diferencia con el anterior de la fila, con vuelta en 16 bits (exacta al sumar de nuevo).
     delta = (np.diff(q, axis=1, prepend=0) & 0xFFFF).astype("<u2")
-    return gzip.compress(delta.tobytes(), compresslevel=9), scale, lo
+    return gzip.compress(delta.tobytes(), compresslevel=9, mtime=0), scale, lo
 
 
 def decode_heightmap(raw: bytes, part: dict) -> np.ndarray:
@@ -365,10 +389,20 @@ def decode_heightmap(raw: bytes, part: dict) -> np.ndarray:
     return (part["offset"] + q.astype(np.float64) * part["scale"]).astype(np.float32)
 
 
-def load_heightmap(ctx: Ctx) -> Heightmap:
-    part = json.loads((ctx.parts / "terrain.json").read_text())["heightmap"]
-    data = decode_heightmap((ctx.out / part["url"]).read_bytes(), part)
+def read_heightmap(out: Path, part: dict, layer: str | None = None) -> Heightmap:
+    """El relieve de `out`. `layer`: con el recorte de `base` (el de antes de `terrain.levels`) o de
+    `solid` (con los niveles pero sin hundir `river`), ver `leveled_heightmap`."""
+    data = decode_heightmap((out / part["url"]).read_bytes(), part)
+    patch = part.get(layer) if layer else None
+    if patch:
+        window = decode_heightmap((out / patch["url"]).read_bytes(), {**part, **patch})
+        r, c = patch["row"], patch["col"]
+        data[r : r + patch["height"], c : c + patch["width"]] = window
     return Heightmap(data, part["xmin"], part["zmin"], part["spacing"])
+
+
+def load_heightmap(ctx: Ctx, layer: str | None = None) -> Heightmap:
+    return read_heightmap(ctx.out, ctx.terrain_part()["heightmap"], layer)
 
 
 # ---------------------------------------------------------------------------
@@ -472,6 +506,171 @@ def flatten_zones(dst: np.ndarray, zones: list[dict], fr: Frame, s: float, water
         dst[r0:r1, c0:c1] = result
 
 
+def level_polygon(item: dict, fr: Frame) -> shapely.Polygon:
+    return shapely.Polygon([tuple(float(v) for v in fr.lonlat_to_local(lon, lat)) for lat, lon in item["polygon"]])
+
+
+def level_surface(zone: dict, domain: np.ndarray, fr: Frame, s: float) -> np.ndarray:
+    """Cota de cada celda de `domain` para una zona con nivel: la fija (`level`) o, con `lines`
+    (polilíneas de [lat, lon, cota]), la superficie más suave que pasa por ellas (ecuación de
+    Laplace: entre dos líneas reparte el desnivel; más allá de la última, sigue llana)."""
+    if "level" in zone:
+        return np.full(domain.shape, float(zone["level"]))
+    total = np.zeros(domain.shape)
+    hits = np.zeros(domain.shape)
+    for line in zone["lines"]:
+        pts = np.array([[*fr.lonlat_to_local(lon, lat), level] for lat, lon, level in line], dtype=np.float64)
+        for a, b in itertools.pairwise(pts):
+            t = np.linspace(0, 1, max(2, math.ceil(math.hypot(*(b - a)[:2]) / (s / 4))))[:, None]
+            x, z, level = (a + (b - a) * t).T
+            r, c = np.round((z - fr.zmin) / s).astype(int), np.round((x - fr.xmin) / s).astype(int)
+            np.add.at(total, (r, c), level)
+            np.add.at(hits, (r, c), 1)
+    fixed = domain & (hits > 0)
+    return relax(np.where(fixed, total / np.maximum(hits, 1), 0.0), fixed, domain)
+
+
+def relax(values: np.ndarray, fixed: np.ndarray, domain: np.ndarray) -> np.ndarray:
+    """La superficie más suave (Laplace) de `domain` que pasa por `values` en `fixed`. Entre los
+    fijos nunca deja picos ni hoyos."""
+    out = values.astype(np.float64)
+    free = domain & ~fixed
+    ids = np.full(domain.shape, -1)
+    ids[free] = np.arange(int(free.sum()))
+    rows, cols = np.nonzero(free)
+    me = ids[free]
+    diag, rhs = np.zeros(len(me)), np.zeros(len(me))
+    links = []
+    for dr, dc in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        nr, nc = np.clip(rows + dr, 0, domain.shape[0] - 1), np.clip(cols + dc, 0, domain.shape[1] - 1)
+        # Las celdas de afuera no cuentan: el borde queda llano.
+        near = domain[nr, nc]
+        diag += near
+        rhs += np.where(near & fixed[nr, nc], out[nr, nc], 0.0)
+        link = near & free[nr, nc]
+        links.append((me[link], ids[nr[link], nc[link]]))
+    i, j = (np.concatenate(v) for v in zip(*links, strict=True))
+    system = sparse.csr_matrix((np.full(len(i), -1.0), (i, j)), shape=(len(me), len(me))) + sparse.diags(np.maximum(diag, 1e-9))
+    out[free] = sparse_solve(system.tocsc(), rhs)
+    return out
+
+
+def soften_foot(out: np.ndarray, base: np.ndarray, keep: np.ndarray, water: np.ndarray, foot: dict, cliffs: np.ndarray, s: float) -> np.ndarray:
+    """Pie de un cerro guardado (`keep`) donde una zona bajó el suelo de al lado: en lugar de un
+    muro, una falda que sube del nivel de la calle al del cerro. Abarca `width` metros desde el
+    borde y sigue cerro arriba mientras haga falta para no pasar de `slope` (m por m). El cerro
+    de más adentro no cambia; en `cliffs` queda el muro."""
+    lowered = ~keep & ~water & (np.abs(out - base) > 0.3)
+    edge = ndimage.binary_dilation(keep, np.ones((3, 3))) & lowered
+    if not edge.any():
+        return out
+    start = np.argwhere(edge)
+    rows, cols = np.nonzero(keep & ~water & ~cliffs)
+    near, cap = np.full(len(rows), np.inf), np.full(len(rows), np.inf)
+    for r, c in start:
+        away = np.hypot(rows - r, cols - c) * s
+        near = np.minimum(near, away)
+        cap = np.minimum(cap, out[r, c] + float(foot["slope"]) * away)
+    chosen = (near <= float(foot["width"])) | (out[rows, cols] > cap)
+    band = np.zeros_like(keep)
+    band[rows[chosen], cols[chosen]] = True
+    around = ndimage.binary_dilation(band) & ~water
+    window = np.s_[rows.min() - 2 : rows.max() + 3, cols.min() - 2 : cols.max() + 3]
+    result = out.copy()
+    result[window] = np.where(band[window], relax(out[window], ~band[window], around[window]), out[window])
+    change = (result - out)[band]
+    log(f"Falda del cerro: {int(band.sum())} celdas, de {change.min():+.1f} a {change.max():+.1f} m")
+    return result
+
+
+def apply_levels(
+    base: np.ndarray, levels: dict, fr: Frame, s: float, water_level: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Zonas con nivel propio (config → terrain.levels): mandan sobre el satélite, suben o bajan.
+
+    `zones`: en orden (la última gana), cada una con su polígono, su cota (ver `level_surface`) y
+    `blend`, los metros hacia afuera en que se mezcla con el relieve (0 = muro); `quays`, si está,
+    es la cota de los muelles que caen adentro (ver `quay_tops`). `keep`: polígonos que ninguna
+    zona toca (los cerros): donde una zona llega hasta ahí, el pie queda como un muro del ancho de
+    una celda, o como una falda si tiene `foot` (ver `soften_foot`). El agua (lo hundido bajo su nivel) tampoco se toca: las orillas quedan donde están.
+    `river`: polígonos donde el relieve baja al fondo del río, cerros incluidos (la tierra que
+    asoma delante de un paseo con su propio borde). Devuelve el relieve con y sin `river`; sobre el
+    segundo se apoyan las cosas: una casa del borde no se va al fondo."""
+    transform = Affine(s, 0, fr.xmin - s / 2, 0, s, fr.zmin - s / 2)
+
+    def cells(shape) -> np.ndarray:
+        return rasterize([(shape, 1)], out_shape=base.shape, transform=transform, fill=0, dtype="uint8").astype(bool)
+
+    out = base.astype(np.float64)
+    locked = base < water_level
+    for item in levels.get("keep", []):
+        locked |= cells(level_polygon(item, fr))
+    for zone in levels.get("zones", []):
+        poly, blend = level_polygon(zone, fr), float(zone["blend"])
+        inside = cells(poly)
+        if not inside.any():
+            log(f"Aviso: la zona con nivel {zone['name']} no cae en el mapa")
+            continue
+        domain = cells(poly.buffer(blend)) | inside
+        rows, cols = np.nonzero(domain)
+        window = np.s_[rows.min() : rows.max() + 1, cols.min() : cols.max() + 1]
+        dist = ndimage.distance_transform_edt(~np.pad(inside, 1))[1:-1, 1:-1][window] * s
+        t = np.clip(1 - dist / blend, 0, 1) if blend > 0 else inside[window].astype(np.float64)
+        weight = np.where(locked[window] | ~domain[window], 0.0, t * t * (3 - 2 * t))
+        surface = level_surface(zone, domain, fr, s)[window]
+        before = out[window].copy()
+        out[window] = before * (1 - weight) + surface * weight
+        change = (out[window] - before)[weight > 0]
+        log(f"Nivel {zone['name']}: {int((weight > 0).sum())} celdas, de {change.min():+.1f} a {change.max():+.1f} m")
+    for item in levels.get("keep", []):
+        if foot := item.get("foot"):
+            cliffs = np.zeros(base.shape, dtype=bool)
+            for cliff in foot.get("cliffs", []):
+                cliffs |= cells(level_polygon(cliff, fr))
+            out = soften_foot(out, base, cells(level_polygon(item, fr)), base < water_level, foot, cliffs, s)
+    solid = out.astype(np.float32)
+    drawn = solid.copy()
+    for item in levels.get("river", []):
+        drawn[cells(level_polygon(item, fr))] = base.min()  # el fondo, como el resto del agua
+    return drawn, solid
+
+
+def leveled_heightmap(ctx: Ctx, base: np.ndarray, water_level: float) -> tuple[dict[str, bytes], dict]:
+    """Aplica `terrain.levels` a un relieve y lo deja listo para guardar: archivos y parte del
+    manifest. Aparte de `heightmap.bin` (el único que baja el juego) quedan dos recortes con las
+    zonas: `heightmap-base.bin`, el relieve de antes, con el que `settle` puede poner otros niveles
+    sin bajar el DEM; y `heightmap-solid.bin`, sin lo hundido por `river`, donde se apoyan las cosas."""
+    tc = ctx.cfg["terrain"]
+    fr = ctx.frame
+    s = float(tc["gridSpacing"])
+    levels = tc.get("levels", {})
+    info = {"format": HEIGHTMAP_FORMAT, "width": base.shape[1], "height": base.shape[0]}
+    # Los niveles van sobre lo que se guarda, no sobre el DEM: así `settle` da después lo mismo.
+    raw, scale, offset = encode_heightmap(base)
+    base = decode_heightmap(raw, {**info, "scale": scale, "offset": offset})
+    drawn, solid = apply_levels(base, levels, fr, s, water_level)
+    span = (float(min(base.min(), drawn.min())), float(max(base.max(), solid.max())))
+    raw, scale, offset = encode_heightmap(drawn, span)
+    files = {"heightmap.bin": raw}
+    part = {
+        "url": "heightmap.bin",
+        **info,
+        "scale": scale,
+        "offset": offset,
+        "spacing": s,
+        "xmin": fr.xmin,
+        "zmin": fr.zmin,
+    }
+    rows, cols = np.nonzero((drawn != base) | (solid != base))
+    if len(rows):
+        r0, r1, c0, c1 = int(rows.min()), int(rows.max()) + 1, int(cols.min()), int(cols.max()) + 1
+        for layer, heights in (("base", base), ("solid", solid)):
+            url = f"heightmap-{layer}.bin"
+            files[url] = encode_heightmap(heights[r0:r1, c0:c1], span)[0]
+            part[layer] = {"url": url, "row": r0, "col": c0, "height": r1 - r0, "width": c1 - c0}
+    return files, {"heightmap": part, "waterLevel": round(water_level, 3)}
+
+
 def step_terrain(ctx: Ctx) -> None:
     tc = ctx.cfg["terrain"]
     fr = ctx.frame
@@ -538,26 +737,11 @@ def step_terrain(ctx: Ctx) -> None:
         water_level = float(np.median(dst[mask]))
         dst[mask] = water_level - float(tc["waterDepth"])
 
-    encoded, scale, offset = encode_heightmap(dst)
-    (ctx.out / "heightmap.bin").write_bytes(encoded)
+    files, part = leveled_heightmap(ctx, dst, water_level)
+    for name, data in files.items():
+        write_file(ctx.out / name, data)
     log(f"Terreno {width}×{height} @ {s} m · min {dst.min():.1f} · max {dst.max():.1f} · agua {water_level:.2f} m")
-    ctx.save_part(
-        "terrain",
-        {
-            "heightmap": {
-                "url": "heightmap.bin",
-                "format": HEIGHTMAP_FORMAT,
-                "scale": scale,
-                "offset": offset,
-                "width": width,
-                "height": height,
-                "spacing": s,
-                "xmin": fr.xmin,
-                "zmin": fr.zmin,
-            },
-            "waterLevel": round(water_level, 3),
-        },
-    )
+    ctx.save_part("terrain", part)
 
 
 def list_gcs(list_url: str, prefix: str, user_agent: str) -> list[str]:
@@ -1154,7 +1338,7 @@ def step_buildings(ctx: Ctx) -> None:
         fill_km2 = shapely.area(fill).sum() / 1e6
         log(f"Edificios sin huella en Overture, desde Open Buildings 2.5D: {len(fill)} ({fill_km2:.2f} km²)")
 
-    hm = load_heightmap(ctx)
+    hm = load_heightmap(ctx, "solid")
     stand_mask, stand_rows, stadiums = stadium_stands(ctx, fr, hm, polys, height)
     if stand_mask.any():
         keep = ~stand_mask
@@ -2943,6 +3127,42 @@ def line_parts(geom) -> list:
     return [p for p in parts if shapely.get_type_id(p) in (1, 2)]  # 1 = LineString, 2 = LinearRing
 
 
+def quay_probe(hq: dict) -> np.ndarray:
+    """Distancias tierra adentro (m) donde un muelle mira el relieve."""
+    return np.arange(hq["from"], hq["to"] + 1e-9, hq["step"])
+
+
+def quay_tops(
+    ctx: Ctx, p: np.ndarray, right: np.ndarray, hm: Heightmap, water_level: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Altura del paseo a lo largo del borde del agua `p` (tierra hacia `right`) y el relieve que
+    mira en cada punto (`quay_probe`). Donde el muelle cae en una zona de `terrain.levels` con
+    `quays`, esa es su cota."""
+    qc = ctx.cfg["bridges"]["quays"]
+    hq = qc["height"]
+    dists = quay_probe(hq)
+    # El relieve tierra adentro (un percentil alto), suavizado a lo largo.
+    gx = p[:, 0, None] + right[:, 0, None] * dists[None, :]
+    gz = p[:, 1, None] + right[:, 1, None] * dists[None, :]
+    ground = hm.sample(gx.ravel(), gz.ravel()).reshape(gx.shape)
+    top = np.percentile(ground, hq["percentile"], axis=1)
+    win = int(round(hq["smooth"] / qc["sample"]))
+    if win > 0:
+        top = np.convolve(np.pad(top, win, mode="edge"), np.ones(2 * win + 1) / (2 * win + 1), mode="valid")
+    # Un malecón es casi plano: entre un mínimo y un máximo sobre el agua (el relieve es de
+    # superficie: árboles, edificios y el cerro lo levantan) y con poca pendiente a lo largo.
+    top = np.clip(top, water_level + hq["minFreeboard"], water_level + hq["maxFreeboard"])
+    for zone in ctx.cfg["terrain"].get("levels", {}).get("zones", []):
+        if "quays" in zone:
+            top[shapely.contains_xy(level_polygon(zone, ctx.frame), p[:, 0], p[:, 1])] = float(zone["quays"])
+    rise = hq["maxGrade"] * np.hypot(*np.diff(p, axis=0).T)
+    for i in range(1, len(p)):
+        top[i] = np.clip(top[i], top[i - 1] - rise[i - 1], top[i - 1] + rise[i - 1])
+    for i in range(len(p) - 2, -1, -1):
+        top[i] = np.clip(top[i], top[i + 1] - rise[i], top[i + 1] + rise[i])
+    return top, ground
+
+
 def quay_records(
     ctx: Ctx,
     water: np.ndarray,
@@ -2966,7 +3186,7 @@ def quay_records(
     lines = [shapely.LineString(p) for _, p in promenades]
     corridor = shapely.union_all(shapely.buffer(np.asarray(lines, dtype=object), qc["reach"]))
     hq, wq, lq = qc["height"], qc["width"], qc["lamps"]
-    dists = np.arange(hq["from"], hq["to"] + 1e-9, hq["step"])
+    dists = quay_probe(hq)
     records: list[dict] = []
     lamps: list[list] = []
     palms: list[list] = []
@@ -2990,22 +3210,7 @@ def quay_records(
             if shapely.contains_xy(poly, probe[:, 0], probe[:, 1]).mean() > 0.5:
                 p, t = p[::-1].copy(), -t[::-1]
                 right = np.column_stack([-t[:, 1], t[:, 0]])
-            # Altura del paseo: el relieve tierra adentro (un percentil alto), suavizado a lo largo.
-            gx = p[:, 0, None] + right[:, 0, None] * dists[None, :]
-            gz = p[:, 1, None] + right[:, 1, None] * dists[None, :]
-            ground = hm.sample(gx.ravel(), gz.ravel()).reshape(gx.shape)
-            top = np.percentile(ground, hq["percentile"], axis=1)
-            win = int(round(hq["smooth"] / qc["sample"]))
-            if win > 0:
-                top = np.convolve(np.pad(top, win, mode="edge"), np.ones(2 * win + 1) / (2 * win + 1), mode="valid")
-            # Un malecón es casi plano: entre un mínimo y un máximo sobre el agua (el relieve es de
-            # superficie: árboles, edificios y el cerro lo levantan) y con poca pendiente a lo largo.
-            top = np.clip(top, water_level + hq["minFreeboard"], water_level + hq["maxFreeboard"])
-            rise = hq["maxGrade"] * np.hypot(*np.diff(p, axis=0).T)
-            for i in range(1, n):
-                top[i] = np.clip(top[i], top[i - 1] - rise[i - 1], top[i - 1] + rise[i - 1])
-            for i in range(n - 2, -1, -1):
-                top[i] = np.clip(top[i], top[i + 1] - rise[i], top[i + 1] + rise[i])
+            top, ground = quay_tops(ctx, p, right, hm, water_level)
             # Ancho: hasta donde el relieve llega a la altura del paseo (ahí el tablero queda a ras).
             reached = ground >= (top - wq["tolerance"])[:, None]
             need = np.where(reached.any(axis=1), dists[np.argmax(reached, axis=1)], wq["max"])
@@ -3102,8 +3307,8 @@ def step_bridges(ctx: Ctx) -> None:
         x, z = fr.lonlat_to_local(lon, lat)
         return np.column_stack([x, z])
 
-    hm = load_heightmap(ctx)
-    water_level = json.loads((ctx.parts / "terrain.json").read_text())["waterLevel"]
+    hm = load_heightmap(ctx, "solid")
+    water_level = ctx.terrain_part()["waterLevel"]
     water = local_polygons_from_rings(json.loads((ctx.out / "water.json").read_text())["polygons"])
     water_index = shapely.STRtree(water)
 
@@ -3953,9 +4158,7 @@ _TREE_STATE: dict = {}
 def _tree_worker_state(out: str, frame_dict: dict, canopy_path: str) -> dict:
     """Heightmap, agua y altura de copas se cargan una vez por proceso."""
     if not _TREE_STATE:
-        part = json.loads((Path(frame_dict["_parts"]) / "terrain.json").read_text())["heightmap"]
-        data = decode_heightmap((Path(out) / part["url"]).read_bytes(), part)
-        _TREE_STATE["hm"] = Heightmap(data, part["xmin"], part["zmin"], part["spacing"])
+        _TREE_STATE["hm"] = read_heightmap(Path(out), frame_dict["_heightmap"], "solid")
         water = local_polygons_from_rings(json.loads((Path(out) / "water.json").read_text())["polygons"])
         _TREE_STATE["water"] = water
         _TREE_STATE["water_index"] = shapely.STRtree(water)
@@ -4125,7 +4328,7 @@ def step_trees(ctx: Ctx) -> None:
     for old in ("trees.bin", "trees-color.bin"):
         (ctx.out / old).unlink(missing_ok=True)
 
-    frame_dict = {**fr.__dict__, "_parts": str(ctx.parts)}
+    frame_dict = {**fr.__dict__, "_heightmap": ctx.terrain_part()["heightmap"]}
     jobs = [
         (i, j, frame_dict, ctx.cfg["trees"], ctx.cfg["imagery"], str(ctx.cache), str(ctx.out), str(canopy_path), res)
         for j in range(fr.nz)
@@ -4154,9 +4357,7 @@ _AO_STATE: dict = {}
 def _ao_worker_state(out: str, frame_dict: dict, canopy_path: str) -> dict:
     """Relieve y altura de copas: se cargan una vez por proceso."""
     if not _AO_STATE:
-        part = json.loads((Path(frame_dict["_parts"]) / "terrain.json").read_text())["heightmap"]
-        data = decode_heightmap((Path(out) / part["url"]).read_bytes(), part)
-        _AO_STATE["hm"] = Heightmap(data, part["xmin"], part["zmin"], part["spacing"])
+        _AO_STATE["hm"] = read_heightmap(Path(out), frame_dict["_heightmap"])
         _AO_STATE["canopy"] = np.load(canopy_path, mmap_mode="r")
     return _AO_STATE
 
@@ -4298,16 +4499,15 @@ def step_skyline(ctx: Ctx) -> None:
             group["c"].append((i + j * fr.nx) * 2 + (1 if b[1] - b[0] >= sc["tallHeight"] else 0))
             total += 1
     out_dir = ctx.out / "skyline"
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True)
     index = []
     for (gi, gj), group in sorted(groups.items()):
         if not group["b"]:
             continue
         group["sn"] = list(sign_ids[(gi, gj)])
-        (out_dir / f"{gi}_{gj}.json").write_text(json.dumps(group, ensure_ascii=False, separators=(",", ":")))
+        write_file(out_dir / f"{gi}_{gj}.json", json.dumps(group, ensure_ascii=False, separators=(",", ":")))
         index.append([gi, gj, len(group["b"])])
+    for old in set(out_dir.glob("*.json")) - {out_dir / f"{gi}_{gj}.json" for gi, gj, _ in index}:
+        old.unlink()
     size = sum(f.stat().st_size for f in out_dir.glob("*.json"))
     log(f"Horizonte: {total} edificios de ≥ {sc['minHeight']} m en {len(index)} grupos · {size / 1e6:.1f} MB")
     ctx.save_part(
@@ -4341,7 +4541,7 @@ def step_ao(ctx: Ctx) -> None:
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
-    frame_dict = {**fr.__dict__, "_parts": str(ctx.parts)}
+    frame_dict = {**fr.__dict__, "_heightmap": ctx.terrain_part()["heightmap"]}
     nodata = int(ctx.cfg["trees"]["canopy"]["nodata"])
     jobs = [
         (i, j, frame_dict, ac, nodata, str(ctx.out), str(canopy_path), canopy_res)
@@ -4401,7 +4601,7 @@ def arrival_snapper(ctx: Ctx) -> Callable[[float, float], tuple[float, float, st
     ac = ctx.cfg["geocoder"]["arrival"]
     snap = float(ac["snap"])
     hm = load_heightmap(ctx)
-    water_level = json.loads((ctx.parts / "terrain.json").read_text())["waterLevel"]
+    water_level = ctx.terrain_part()["waterLevel"]
     footprints = shapely.STRtree(building_footprints(ctx, 0.0)[0])
     networks = [network_points(ctx, name, float(ac["step"])) for name in ac["networks"]]
     trees = [cKDTree(pts) for pts in networks]
@@ -5533,7 +5733,7 @@ def search_arrivals(ctx: Ctx, xy: np.ndarray, sidewalk: np.ndarray) -> np.ndarra
     gc = ctx.cfg["geocoder"]["arrival"]
     ar = ctx.cfg["search"]["arrival"]
     hm = load_heightmap(ctx)
-    wet = hm.sample(xy[:, 0], xy[:, 1]) < json.loads((ctx.parts / "terrain.json").read_text())["waterLevel"]
+    wet = hm.sample(xy[:, 0], xy[:, 1]) < ctx.terrain_part()["waterLevel"]
     footprints = shapely.STRtree(building_footprints(ctx, 0.0)[0])
 
     def covered(pts: np.ndarray, margin: float) -> np.ndarray:
@@ -6448,8 +6648,8 @@ def step_aerial(ctx: Ctx) -> None:
         log("Sin teleféricos en el bbox")
         ctx.save_part("aerial", {})
         return
-    hm = load_heightmap(ctx)
-    water_level = float(json.loads((ctx.parts / "terrain.json").read_text())["waterLevel"])
+    hm = load_heightmap(ctx, "solid")
+    water_level = float(ctx.terrain_part()["waterLevel"])
     tagged = {el["id"]: el.get("tags", {}) for el in elements if el["type"] == "node"}
     areas = osm_area_geometries(
         fr, [el for el in elements if el["type"] != "node" and el.get("tags", {}).get("aerialway") == "station"]
@@ -6614,6 +6814,220 @@ def step_aerial(ctx: Ctx) -> None:
 
 
 
+# ---------------------------------------------------------------------------
+# Volver a apoyar el mundo en otro suelo
+# ---------------------------------------------------------------------------
+
+
+def settle_buildings(ctx: Ctx, new: Heightmap, delta: Heightmap, chunks: list[tuple[int, int]]) -> tuple[dict[Path, str], int]:
+    """Edificios de `chunks` sobre el suelo nuevo, con las mismas reglas que el paso `buildings`: la
+    base, en lo más bajo de su contorno; el techo sube o baja lo que su punto interior (conserva su
+    altura). Las gradas de estadio se corren enteras."""
+    sink = float(ctx.cfg["buildings"]["baseSink"])
+    files: dict[Path, str] = {}
+    moved = 0
+    for i, j in chunks:
+        path = ctx.out / "buildings" / f"{i}_{j}.json"
+        if not path.exists():
+            continue
+        data = json.loads(path.read_text())
+        items = data["b"]
+        stands = np.zeros(len(items), dtype=bool)
+        stands[data.get("g", [])] = True
+        rings = [[np.reshape(r, (-1, 2)) for r in b[3:]] for b in items]
+        polys = np.asarray([shapely.Polygon(shell, holes) for shell, *holes in rings], dtype=object)
+        reps = shapely.point_on_surface(polys)
+        rise = delta.sample(shapely.get_x(reps), shapely.get_y(reps))
+        xy, owner = shapely.get_coordinates(shapely.get_exterior_ring(polys), return_index=True)
+        touched = np.abs(rise) > 0
+        touched[owner[np.abs(delta.sample(xy[:, 0], xy[:, 1])) > 0]] = True
+        low = np.full(len(items), np.inf)
+        np.minimum.at(low, owner, new.sample(xy[:, 0], xy[:, 1]))
+        for k in np.flatnonzero(touched):
+            b = items[k]
+            b[0] = round(b[0] + float(rise[k]), 2) if stands[k] else round(float(low[k]) - sink, 2)
+            b[1] = round(b[1] + float(rise[k]), 2)
+        if touched.any():
+            files[path] = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+            moved += int(touched.sum())
+    return files, moved
+
+
+def settle_trees(ctx: Ctx, new: Heightmap, delta: Heightmap, chunks: list[tuple[int, int]]) -> tuple[dict[Path, bytes], int]:
+    files: dict[Path, bytes] = {}
+    moved = 0
+    for i, j in chunks:
+        path = ctx.out / "trees" / f"{i}_{j}.bin"
+        if not path.exists():
+            continue
+        rows = np.fromfile(path, dtype="<f4").reshape(-1, 8)
+        touched = np.abs(delta.sample(rows[:, 0], rows[:, 2])) > 0
+        if touched.any():
+            rows[touched, 1] = new.sample(rows[touched, 0], rows[touched, 2])
+            files[path] = rows.tobytes()
+            moved += int(touched.sum())
+    return files, moved
+
+
+def settle_bridges(ctx: Ctx, new: Heightmap, delta: Heightmap, water_level: float) -> tuple[str, int]:
+    """Puentes sobre el suelo nuevo, sin volver a pedir OSM. Cada punto del tablero sube o baja lo
+    que el suelo debajo: las rampas y estribos siguen en tierra, los pasos elevados conservan su
+    gálibo, los puentes que comparten un punto siguen unidos, y sobre el agua (que no se mueve) la
+    altura es la misma. Una pasarela sobre el agua baja hacia su orilla nueva con la pendiente de
+    su tipo. Los muelles se calculan de nuevo (`quay_tops`). Postes y palmeras van con su tablero."""
+    bc = ctx.cfg["bridges"]
+    path = ctx.out / "bridges.json"
+    data = json.loads(path.read_text())
+    decks = []
+    for bridge in data["bridges"]:
+        pts = np.array(bridge["pts"], dtype=np.float64).reshape(-1, 3)
+        xz, y = pts[:, :2], pts[:, 2]
+        rise = delta.sample(xz[:, 0], xz[:, 1])
+        if not np.abs(rise).any():
+            continue
+        step = np.hypot(*np.diff(xz, axis=0).T)
+        half = bridge["width"] / 2 + bridge["margin"]
+        if bridge["kind"] == "quay":
+            # El borde del agua, medio ancho a la izquierda del eje guardado.
+            edge = xz.copy()
+            for _ in range(8):
+                t = np.gradient(edge, axis=0)
+                t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-9)[:, None]
+                right = np.column_stack([-t[:, 1], t[:, 0]])
+                edge = (edge + xz - right * half) / 2
+            after, _ = quay_tops(ctx, edge, right, new, water_level)
+        else:
+            after = y + rise
+            ground = new.sample(xz[:, 0], xz[:, 1])
+            if bridge["kind"] != "road" and (ground < water_level).any():
+                climb = np.maximum(np.abs(np.diff(y)), step * float(bc["grade"][bridge["kind"]]))
+                cap = np.full(len(y), np.inf)
+                cap[0], cap[-1] = after[0], after[-1]
+                for k in range(1, len(y)):
+                    cap[k] = min(cap[k], cap[k - 1] + climb[k - 1])
+                for k in range(len(y) - 2, -1, -1):
+                    cap[k] = min(cap[k], cap[k + 1] + climb[k])
+                after[1:-1] = np.maximum(np.minimum(after, cap), ground)[1:-1]
+        bridge["pts"] = [round(float(v), 2) for trio in zip(xz[:, 0], xz[:, 1], after, strict=True) for v in trio]
+        decks.append((shapely.LineString(xz), np.concatenate([[0.0], np.cumsum(step)]), y, after, half))
+    lines = np.asarray([d[0] for d in decks], dtype=object)
+    for item in (*data["lamps"], *data["palms"]):
+        best, shift = math.inf, None
+        point = shapely.Point(item[0], item[1])
+        for k in np.flatnonzero(shapely.distance(lines, point) <= [d[4] + 0.5 for d in decks]) if len(decks) else ():
+            line, arc, y, after, _ = decks[k]
+            at = line.project(point)
+            gap = abs(float(np.interp(at, arc, y)) - item[2])
+            if gap < best:
+                best, shift = gap, float(np.interp(at, arc, after - y))
+        if shift is not None and best < 0.5:
+            item[2] = round(item[2] + shift, 2)
+    return json.dumps(data, separators=(",", ":"), ensure_ascii=False), len(decks)
+
+
+def aerial_heights(ctx: Ctx, line: dict, hm: Heightmap, water_level: float, polys: np.ndarray, tops: np.ndarray, roofs: list) -> np.ndarray:
+    """Suelo, cable y punta de cada apoyo de una línea ya guardada sobre `hm`, con las reglas de
+    `step_aerial`. `roofs`: el edificio de cada estación (índice en `polys`; None = abierta)."""
+    ac = ctx.cfg["aerialways"]
+    sc, pc = ac["station"], ac["pylon"]
+    tree = shapely.STRtree(polys)
+    owner = {p: k for k, s in enumerate(line["stations"]) for p in (s["point"], *(b[0] for b in s["portals"]))}
+    skip = {int(c) for r in roofs if r is not None for c in tree.query(polys[r], predicate="intersects")}
+    points, tips = [], []
+    for k, (kind, x, z, *_) in enumerate(line["points"]):
+        at = line["points"][line["stations"][owner[k]]["point"]] if k in owner else line["points"][k]
+        ground = float(hm.sample(at[1], at[2])[0])
+        base = ground if k in owner else max(ground, water_level)
+        if k in owner:
+            roof = roofs[owner[k]]
+            cable = ground + float(sc["cableHeight"])
+            if roof is not None:
+                cable = min(cable, float(tops[roof]) - float(sc["headroom"]))
+            cable = max(cable, ground + float(sc["minCableHeight"]))
+            tips.append(float(tops[roof]) if roof is not None else None)
+        else:
+            cable = base + float(pc["waterHeight"] if ground < water_level else pc["height"]) - float(pc["cableBelowTop"])
+            tips.append(None)
+        points.append({"kind": kind, "x": x, "z": z, "ground": ground, "base": base, "cable": cable, "free": k not in owner})
+    aerial_clearance(ac, points, hm, water_level, tree, tops, skip, line["gauge"], line["catenary"])
+    below = float(pc["cableBelowTop"])
+    return np.array(
+        [[p["ground"], p["cable"], tip if tip is not None else p["cable"] + (below if p["free"] else 0)] for p, tip in zip(points, tips, strict=True)]
+    )
+
+
+def step_settle(ctx: Ctx) -> None:
+    """Pone los niveles de `terrain.levels` en un mundo ya hecho y vuelve a apoyar lo que guarda
+    alturas absolutas (edificios, horizonte, árboles, puentes y muelles, teleféricos), sin caché ni
+    descargas. Lo demás (calles, veredas, postes, carros, gente, monumentos) lee el suelo al jugar.
+
+    El relieve nuevo sale del de antes de los niveles (`heightmap-base.bin`), así que da lo mismo
+    correrlo una vez o varias, y sirve para cambiar los niveles cuando haga falta. El `ao` no se
+    toca: guarda cuánto cielo se ve desde el suelo, y suelo y edificios se mueven juntos."""
+    # Las cosas están sobre el suelo firme (`solid`): lo que baja con `river` no las arrastra.
+    old = load_heightmap(ctx, "solid")
+    water_level = float(ctx.terrain_part()["waterLevel"])
+    files, part = leveled_heightmap(ctx, load_heightmap(ctx, "base").data, water_level)
+    drawn_same = files["heightmap.bin"] == (ctx.out / "heightmap.bin").read_bytes()
+    after = part["heightmap"]
+    firm = decode_heightmap(files["heightmap.bin"], after)
+    if "solid" in after:
+        r, c, h, w = (after["solid"][k] for k in ("row", "col", "height", "width"))
+        firm[r : r + h, c : c + w] = decode_heightmap(files["heightmap-solid.bin"], {**after, **after["solid"]})
+    new = Heightmap(firm, old.xmin, old.zmin, old.spacing)
+    delta = Heightmap(new.data - old.data, old.xmin, old.zmin, old.spacing)
+    rows, cols = np.nonzero(delta.data)
+    if len(rows):
+        fr = ctx.frame
+        reach = old.spacing
+        (x0, z0), (x1, z1) = [(old.xmin + c * old.spacing, old.zmin + r * old.spacing) for r, c in ((rows.min(), cols.min()), (rows.max(), cols.max()))]
+        # Un chunk más por lado: un edificio va en el de su punto interior y puede asomar al vecino.
+        i0, j0 = fr.chunk_of(x0 - reach - fr.chunk, z0 - reach - fr.chunk)
+        i1, j1 = fr.chunk_of(x1 + reach + fr.chunk, z1 + reach + fr.chunk)
+        chunks = [(i, j) for i in range(i0, i1 + 1) for j in range(j0, j1 + 1)]
+        houses, n_houses = settle_buildings(ctx, new, delta, chunks)
+        trees, n_trees = settle_trees(ctx, new, delta, chunks)
+        bridges, n_bridges = settle_bridges(ctx, new, delta, water_level)
+        aerial = json.loads((ctx.out / "manifest.json").read_text()).get("aerialways")
+        before = []
+        for line in aerial["lines"] if aerial else []:
+            xs, zs = [p[1] for p in line["points"]], [p[2] for p in line["points"]]
+            margin = float(ctx.cfg["aerialways"]["buildingMargin"])
+            bounds = (min(xs) - margin, min(zs) - margin, max(xs) + margin, max(zs) + margin)
+            polys, tops = aerial_building_tops(ctx, bounds)
+            # El edificio de cada estación es el que hoy tiene su techo, el más cercano al centro.
+            roofs = []
+            for s in line["stations"]:
+                same = np.flatnonzero(np.abs(tops - s["top"]) < 0.011) if s["top"] is not None else []
+                here = shapely.Point(line["points"][s["point"]][1:3])
+                roofs.append(int(same[np.argmin(shapely.distance(polys[same], here))]) if len(same) else None)
+            before.append((line, bounds, roofs, aerial_heights(ctx, line, old, water_level, polys, tops, roofs)))
+        for path, content in {**houses, **trees, ctx.out / "bridges.json": bridges}.items():
+            write_file(path, content)
+        chunk_building_tops.cache_clear()
+        for line, bounds, roofs, was in before:
+            polys, tops = aerial_building_tops(ctx, bounds)
+            shift = aerial_heights(ctx, line, new, water_level, polys, tops, roofs) - was
+            for p, d in zip(line["points"], shift, strict=True):
+                p[3:6] = [round(v + float(s), 2) for v, s in zip(p[3:6], d, strict=True)]
+            for s in line["stations"]:
+                if s["top"] is not None:
+                    s["top"] = line["points"][s["point"]][5]
+        if aerial:
+            ctx.save_part("aerial", {"aerialways": aerial})
+        d = delta.data[rows, cols]
+        log(
+            f"Suelo: {len(rows)} celdas, de {d.min():+.1f} a {d.max():+.1f} m · vuelven a apoyarse {n_houses} edificios"
+            f" ({len(houses)} chunks), {n_trees} árboles y {n_bridges} puentes y muelles"
+        )
+    elif drawn_same:
+        log("El suelo ya tiene los niveles de config")
+    for name, content in files.items():
+        write_file(ctx.out / name, content)
+    ctx.save_part("terrain", part)
+    step_skyline(ctx)
+
+
 def write_manifest(ctx: Ctx) -> None:
     fr = ctx.frame
     cfg = ctx.cfg
@@ -6649,7 +7063,15 @@ def write_manifest(ctx: Ctx) -> None:
             manifest.update(json.loads(p.read_text()))
         else:
             missing.append(step)
-    (ctx.out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1))
+    # Sin la parte de un paso (caché vacía) vale lo que ya decía el manifest.
+    path = ctx.out / "manifest.json"
+    before = json.loads(path.read_text()) if path.exists() else {}
+    if missing:
+        manifest = {**before, **manifest}
+    if {**before, "generatedAt": ""} == {**manifest, "generatedAt": ""}:
+        log("El manifest no cambia")
+        return
+    write_file(path, json.dumps(manifest, ensure_ascii=False, indent=1))
     if missing:
         log(f"Aviso: faltan pasos en el manifest: {', '.join(missing)}")
     log(f"Manifest listo en {ctx.out / 'manifest.json'}")
@@ -6674,6 +7096,7 @@ RUNNERS = {
     "places": step_places,
     "search": step_search,
     "assets": step_assets,
+    "settle": step_settle,
 }
 
 
@@ -6681,7 +7104,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--config", default=str(ROOT / "config" / "region.json"))
     parser.add_argument("--assets", default=str(ROOT / "config" / "assets.json"))
-    parser.add_argument("--steps", default=",".join(STEPS), help=f"Pasos separados por coma: {','.join(STEPS)}")
+    parser.add_argument("--steps", default=",".join(STEPS), help=f"Pasos separados por coma: {','.join(RUNNERS)}")
     args = parser.parse_args()
 
     cfg = json.loads(Path(args.config).read_text())
@@ -6691,7 +7114,7 @@ def main() -> None:
     steps = [s.strip() for s in args.steps.split(",") if s.strip()]
     unknown = [s for s in steps if s not in RUNNERS]
     if unknown:
-        sys.exit(f"Pasos desconocidos: {unknown}. Válidos: {', '.join(STEPS)}")
+        sys.exit(f"Pasos desconocidos: {unknown}. Válidos: {', '.join(RUNNERS)}")
 
     frame = build_frame(cfg)
     ctx = Ctx(cfg=cfg, assets=assets, frame=frame, out=ROOT / cfg["outputDir"], cache=ROOT / cfg["cacheDir"])
@@ -6701,7 +7124,7 @@ def main() -> None:
         f"{cfg['name']}: {frame.nx}×{frame.nz} chunks de {frame.chunk:.0f} m · origen UTM {frame.e0:.0f}, {frame.n0:.0f}"
     )
 
-    for step in STEPS:
+    for step in RUNNERS:
         if step in steps:
             t0 = time.time()
             RUNNERS[step](ctx)
