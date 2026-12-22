@@ -100,7 +100,7 @@ export function shopSigns(t: Tools) {
     }).ElseIf(is(TYPE.awning), () => {
       // Toldo: la tela inclinada arriba, a rayas o lisa, y la cenefa con ondas donde va el nombre.
       glow.assign(0);
-      const fold = box.y.add(box.w.sub(box.y).mul(0.62)).toVar();
+      const fold = box.y.add(box.w.sub(box.y).mul(0.74)).toVar();
       const slope = step(fold, p.y).toVar();
       const striped = t.gyeStripes(p.x, float(0.44), float(0.22), fw.x).mul(step(0.4, luck.w)).mul(slope);
       color.assign(mix(color, vec3(0.86, 0.84, 0.78), striped));
@@ -113,7 +113,7 @@ export function shopSigns(t: Tools) {
     // Franja de abajo con algo escrito que no llega a leerse.
     const tall = box.w.sub(box.y).toVar();
     const foot = box.y.toVar();
-    const top = select(is(TYPE.awning), frame.y.add(tall.mul(0.6)), box.w).toVar();
+    const top = select(is(TYPE.awning), frame.y.add(tall.mul(0.74)), box.w).toVar();
     const strip = step(luck.z, t.extras.x).mul(step(kind, 2.5)).toVar();
     If(strip.greaterThan(0), () => {
       const edge = box.y.add(tall.mul(0.24)).toVar();
@@ -128,7 +128,7 @@ export function shopSigns(t: Tools) {
     const painted = fract(luck.y.mul(5.7).add(luck.z.mul(3.1))).lessThan(t.text.x).toVar();
     const units = select(painted, widths.y, widths.x).div(unit).toVar();
     const room = box.z.sub(box.x).mul(t.text.z).toVar();
-    const size = min(top.sub(foot).mul(t.text.y), room.div(units.mul(t.text.w))).toVar();
+    const size = min(top.sub(foot).mul(select(is(TYPE.awning), 0.78, t.text.y)), room.div(units.mul(t.text.w))).toVar();
     const wide = min(units.mul(size), room).toVar();
     const q = vec2(p.x.sub(frame.x.add(frame.z).sub(wide).mul(0.5)).div(wide).mul(units), p.y.sub(foot.add(top).sub(size).mul(0.5)).div(size)).toVar();
     If(is(TYPE.lona), () => {
@@ -142,7 +142,7 @@ export function shopSigns(t: Tools) {
     If(far.lessThan(1).and(q.x.greaterThan(-0.1)).and(q.x.lessThan(units.add(0.1))).and(q.y.greaterThan(-0.3)).and(q.y.lessThan(1.4)), () => {
       const away = gyeInk(q, letters, painted, named, start, row, px).toVar();
       letter.assign(mix(clamp(away.div(px).add(0.5), 0, 1), mean, far));
-      const outlined = step(fract(luck.z.mul(7.3).add(luck.y)), t.extras.y);
+      const outlined = step(fract(luck.z.mul(7.3).add(luck.y)), t.extras.y).mul(step(kind, 3.5));
       rim.assign(clamp(away.add(0.075).div(px).add(0.5), 0, 1).mul(sub(1, far)).mul(outlined).mul(sub(1, letter)));
     });
     const contrast = select(dot(ink, vec3(0.2126, 0.7152, 0.0722)).greaterThan(0.3), vec3(0.03), vec3(0.85)).toVar();

@@ -1,7 +1,7 @@
 import type { GameConfig } from '../../core/types';
 import { type Rgb, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { type DistrictStyle, type WeightedColor, weighted } from './districts';
-import { AC_AT, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE } from './format';
+import { AC_AT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE } from './format';
 import type { RoofPlan } from './roofs';
 
 export type ReliefConfig = GameConfig['buildings']['relief'];
@@ -541,6 +541,9 @@ const srgb = (v: number): number => {
 };
 const cm = (m: number): number => clamp(Math.round(m * 100), 0, 0xffff);
 
+/** Una medida (cm) y, en los bits de arriba, lo que se come la esquina (ver CORNER). */
+const withCorner = (size: number, inset: number): number => Math.min(size, (1 << CORNER.shift) - 1) | (clamp(Math.ceil(inset / CORNER.step - 0.01), 0, 63) << CORNER.shift);
+
 /** Escribe un edificio en la tabla del tramo (ver RELIEF_TABLE). */
 export function packPlan(data: Uint16Array, p: Plan, cfg: ReliefConfig): void {
   const trim = p.trim.map(srgb);
@@ -548,13 +551,16 @@ export function packPlan(data: Uint16Array, p: Plan, cfg: ReliefConfig): void {
   p.walls.forEach((w, index) => {
     const a = p.arcade;
     const street = w.side === 'street';
+    const s = a?.inner[index];
+    const from = s ? (s.ax - w.ax) * w.tx + (s.az - w.az) * w.tz : 0;
+    const to = s ? w.length - (s.bx - w.ax) * w.tx - (s.bz - w.az) * w.tz : 0;
     const plinthTop = a && street ? cfg.arcade.plinth : p.base > cfg.sink ? 0 : cfg.ground.plinth;
     data.set(
       [
         cm(w.margin) | (p.pane << 8) | (p.rail << 10), w.bays | (p.storeys << 8), cm(w.bay), cm(p.storey),
         cm(p.base), street ? p.shops : 0, Math.floor(rand(p.seed, 90 + index) * 0xffff), w.flags,
         trim[0] | (trim[1] << 8), trim[2] | (plinth[0] << 8), plinth[1] | (plinth[2] << 8), cm(p.height),
-        a ? cm(a.height) : street ? cm(p.shopTop) : 0, a ? cm(a.depth) : 0, a ? cm(w.length / Math.max(1, Math.round(w.length / a.bay))) : 0, cm(plinthTop),
+        a ? cm(a.height) : street ? cm(p.shopTop) : 0, a ? withCorner(cm(a.depth), from) : 0, a ? withCorner(cm(w.length / Math.max(1, Math.round(w.length / a.bay))), to) : 0, cm(plinthTop),
       ],
       w.address * 4,
     );
