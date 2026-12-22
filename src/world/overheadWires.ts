@@ -5,49 +5,29 @@ import { type Node, tsl } from '../render/tsl';
 import type { Uploads } from '../render/uploads';
 import type { BuildingIndex } from './buildings';
 import type { CityShadow } from '../render/cityShadow';
-import type { CurbSide } from './curbSide';
-import type { FindDistrict } from './relief/districts';
 import { type Rgb, lerp, palette, rand } from './rings';
 import type { LampData } from './streetLamps';
+import { type Post, type PostsWorld, UtilityPosts, type WireDistrict as District } from './utilityPosts';
 
 type WiresConfig = GameConfig['overheadWires'];
-type District = WiresConfig['districts']['default'];
 type Point = [number, number, number];
 
 /** Azar de cada decisión de un poste. */
 const SALT = { served: 301, facing: 302, bundle: 303, drops: 304, drum: 305, coil: 306, box: 307, corner: 308, trunk: 309, hang: 310, cable: 320, drop: 500 } as const;
 
-/** Un poste de la línea: el de un farol o uno que se agrega (ver `OverheadWires`). */
-interface Post {
-  x: number;
-  y: number;
-  z: number;
-  h: number;
-  /** Hacia la calle (rad, desde +x hacia +z). */
-  arm: number;
-  /** Farol que lo agregó: su celda lo dibuja y cuelga de él lo que lleva. */
-  owner?: number;
-}
-
 /** Lo que el tendido pregunta del mundo. */
-export interface WiresWorld {
+export interface WiresWorld extends PostsWorld {
   buildings: BuildingIndex;
-  district: FindDistrict;
   uploads: Uploads;
   shadow: CityShadow;
   /** Material de los postes que se agregan. */
   concrete: THREE.Material;
-  ground: (x: number, z: number) => number;
-  /** Dónde cabe un poste en la vereda. */
-  curb: CurbSide;
   /** ¿Ya llegaron los edificios y las calles de este punto? Sin ellos no se sabe adónde va cada cable. */
   ready: (x: number, z: number) => boolean;
 }
 
 interface Cell {
   meshes: THREE.Mesh[];
-  /** Postes que no son faroles: x, y, z y alto de cada uno. */
-  posts: number[];
   gone: boolean;
 }
 
@@ -184,28 +164,27 @@ function postGeometry(cfg: WiresConfig['post']): THREE.BufferGeometry {
 }
 
 /**
- * Tendido eléctrico y de telefonía de poste a poste. Sigue los postes del alumbrado (hacia dónde mira su
- * brazo dice por dónde va la calle); donde quedan muy separados agrega uno al medio, y en algunas calles
- * lleva otra línea por la vereda de enfrente. En los datos no hay cables ni estos postes: cuántos lleva
- * cada barrio es una estimación hecha con fotos de la calle (config/game.json → overheadWires).
+ * Tendido eléctrico y de telefonía de poste a poste (utilityPosts.ts): hacia dónde mira el brazo de cada uno
+ * dice por dónde va la calle. En los datos no hay cables: cuántos lleva cada barrio es una estimación hecha
+ * con fotos de la calle (config/game.json → overheadWires).
  */
 export class OverheadWires {
   readonly group = new THREE.Group();
-  private readonly cells = new Map<string, number[]>();
+  readonly line: UtilityPosts;
   private readonly loaded = new Map<string, Cell>();
-  private readonly roots = new Map<number, number>();
-  private readonly mirrors = new Map<number, Post | null>();
-  /** Los postes agregados, para no poner dos juntos. */
-  private readonly added = new Map<string, Post[]>();
+  /** Celdas que se están armando. */
+  private working = 0;
+  private readonly roots = new Map<Post, Post>();
   private readonly wires = wireMaterial();
   private readonly metal: THREE.Material;
   private readonly posts: InstancedMesh;
 
   constructor(
-    private readonly lamps: LampData,
+    lamps: LampData,
     private readonly cfg: WiresConfig,
     private readonly world: WiresWorld,
   ) {
+    this.line = new UtilityPosts(lamps, cfg, world);
     this.group.name = 'overhead-wires';
     this.metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.1 });
     this.posts = new InstancedMesh(postGeometry(cfg.post), world.concrete, cfg.post.max);
@@ -217,131 +196,59 @@ export class OverheadWires {
     this.posts.name = 'wire-posts';
     world.shadow.limitFar(this.posts, 0);
     this.group.add(this.posts);
-    for (let k = 0; k < lamps.count; k++) {
-      if (!lamps.pole[k] || lamps.elevated[k] || lamps.h[k] < cfg.minHeight) continue;
-      const key = this.key(lamps.x[k], lamps.z[k]);
-      const list = this.cells.get(key);
-      if (list) list.push(k);
-      else this.cells.set(key, [k]);
-    }
   }
 
   private color(list: string[], v: number): Rgb {
     return palette(list)[Math.min(list.length - 1, Math.floor(v * list.length))].map(Math.round) as Rgb;
   }
 
-  private key(x: number, z: number): string {
-    return `${Math.floor(x / this.cfg.cell)},${Math.floor(z / this.cfg.cell)}`;
-  }
-
-  private *around(x: number, z: number, radius: number): Generator<number> {
-    const { cell } = this.cfg;
-    for (let j = Math.floor((z - radius) / cell); j <= Math.floor((z + radius) / cell); j++) {
-      for (let i = Math.floor((x - radius) / cell); i <= Math.floor((x + radius) / cell); i++) {
-        // Un poste que se quitó después de armar el índice ya no cuenta.
-        for (const k of this.cells.get(`${i},${j}`) ?? []) if (this.lamps.pole[k]) yield k;
-      }
-    }
-  }
-
-  private lamp(k: number): Post {
-    const { lamps } = this;
-    return { x: lamps.x[k], y: lamps.y[k], z: lamps.z[k], h: lamps.h[k], arm: lamps.arm[k] };
-  }
-
-  /** El farol que sigue por la misma vereda, del lado de `sign` del brazo; −1 si ahí termina la línea. */
-  private next(k: number, sign: number): number {
-    const { lamps, cfg } = this;
-    const [x, z, arm] = [lamps.x[k], lamps.z[k], lamps.arm[k]];
-    const [tx, tz] = [-Math.sin(arm) * sign, Math.cos(arm) * sign];
-    let best = -1;
+  /** El poste que sigue por la misma vereda, del lado de `sign` del brazo; null si ahí termina la línea. */
+  private next(p: Post, sign: number): Post | null {
+    const { cfg } = this;
+    const [tx, tz] = [-Math.sin(p.arm) * sign, Math.cos(p.arm) * sign];
+    let best: Post | null = null;
     let score = Infinity;
-    for (const q of this.around(x, z, cfg.maxSpan)) {
-      if (q === k) continue;
-      const [dx, dz] = [lamps.x[q] - x, lamps.z[q] - z];
+    for (const q of this.line.around(p.x, p.z, cfg.maxSpan)) {
+      const [dx, dz] = [q.x - p.x, q.z - p.z];
       const along = dx * tx + dz * tz;
-      if (along < 6 || along > cfg.maxSpan) continue;
+      if (q === p || along < 6 || along > cfg.maxSpan) continue;
       const across = Math.abs(dx * tz - dz * tx);
       if (across > along * cfg.maxTurn) continue;
       // Del mismo lado de la calle: el brazo mira más o menos igual.
-      if (Math.cos(lamps.arm[q] - arm) < 0.8) continue;
+      if (Math.cos(q.arm - p.arm) < 0.8) continue;
       const s = along + across * 3;
       if (s < score) [best, score] = [q, s];
     }
     return best;
   }
 
-  /** Al terminar una línea en la esquina: el farol de otra calle al que cruza, o −1. */
-  private turn(k: number, sign: number): number {
-    const { lamps, cfg } = this;
-    const [x, z, arm] = [lamps.x[k], lamps.z[k], lamps.arm[k]];
-    const [tx, tz] = [-Math.sin(arm) * sign, Math.cos(arm) * sign];
-    let best = -1;
-    let reach = cfg.corner;
-    for (const q of this.around(x, z, reach)) {
-      const [dx, dz] = [lamps.x[q] - x, lamps.z[q] - z];
+  /** Al terminar una línea en la esquina: el poste de otra calle al que cruza, o null. */
+  private turn(p: Post, sign: number): Post | null {
+    const [tx, tz] = [-Math.sin(p.arm) * sign, Math.cos(p.arm) * sign];
+    let best: Post | null = null;
+    let reach = this.cfg.corner;
+    for (const q of this.line.around(p.x, p.z, reach)) {
+      const [dx, dz] = [q.x - p.x, q.z - p.z];
       const d = Math.hypot(dx, dz);
-      if (q === k || d < 8 || d > reach || dx * tx + dz * tz < d * 0.35) continue;
+      if (q === p || d < 8 || d > reach || dx * tx + dz * tz < d * 0.35) continue;
       [best, reach] = [q, d];
     }
     return best;
   }
 
-  /** Dónde empieza la línea de un farol: lo que se decide por calle sale de ahí. */
-  private root(k: number): number {
-    const known = this.roots.get(k);
-    if (known !== undefined) return known;
-    const path = [k];
-    for (let q = this.next(k, -1); q >= 0 && path.length < 14 && !path.includes(q); q = this.next(q, -1)) {
+  /** Dónde empieza la línea de un poste: lo que se decide por calle sale de ahí. */
+  private root(p: Post): Post {
+    const known = this.roots.get(p);
+    if (known) return known;
+    const path = [p];
+    for (let q = this.next(p, -1); q && path.length < 14 && !path.includes(q); q = this.next(q, -1)) {
       const end = this.roots.get(q);
       path.push(end ?? q);
-      if (end !== undefined) break;
+      if (end) break;
     }
     const root = path[path.length - 1];
     for (const q of path) this.roots.set(q, root);
     return root;
-  }
-
-  /** Un poste nuevo junto al bordillo más cercano a (x, z), o el que ya se agregó ahí; null si no cabe. */
-  private plant(x: number, z: number, h: number, owner: number): Post | null {
-    const { needs, apart } = this.cfg.post;
-    const spot = this.world.curb.stand(x, z, needs);
-    if (!spot) return null;
-    const cell = (v: number): number => Math.floor(v / apart);
-    for (let i = cell(spot.x) - 1; i <= cell(spot.x) + 1; i++) {
-      for (let j = cell(spot.z) - 1; j <= cell(spot.z) + 1; j++) {
-        for (const q of this.added.get(`${i},${j}`) ?? []) if (Math.hypot(q.x - spot.x, q.z - spot.z) < apart) return q;
-      }
-    }
-    const post: Post = { ...spot, y: this.world.ground(spot.x, spot.z), h, owner };
-    const key = `${cell(spot.x)},${cell(spot.z)}`;
-    this.added.set(key, [...(this.added.get(key) ?? []), post]);
-    return post;
-  }
-
-  /** El poste de enfrente de un farol, junto al otro bordillo; null si ahí ya hay faroles o no cabe. */
-  private mirror(k: number): Post | null {
-    const known = this.mirrors.get(k);
-    if (known !== undefined) return known;
-    const p = this.lamp(k);
-    const [ax, az] = [Math.cos(p.arm), Math.sin(p.arm)];
-    let out: Post | null = null;
-    let entered = false;
-    for (let d = 0.4; d < this.cfg.facing.reach; d += 0.4) {
-      if (this.world.curb.road(p.x + ax * d, p.z + az * d)) entered = true;
-      else if (entered) {
-        out = this.plant(p.x + ax * d, p.z + az * d, p.h, k);
-        break;
-      } else if (d > 3) break;
-    }
-    if (out) {
-      for (const q of this.around(out.x, out.z, this.cfg.facing.apart)) {
-        if (Math.hypot(this.lamps.x[q] - out.x, this.lamps.z[q] - out.z) < this.cfg.facing.apart && Math.cos(this.lamps.arm[q] - out.arm) > 0.5) out = null;
-        if (!out) break;
-      }
-    }
-    this.mirrors.set(k, out);
-    return out;
   }
 
   /** ¿El tramo pasa por dentro de un edificio, a la altura de los cables? Rozar una fachada no cuenta. */
@@ -472,82 +379,48 @@ export class OverheadWires {
     bundle(SALT.cable + 10, count(about.bundle, SALT.bundle), cfg.width.loose, cfg.sag.loose, cfg.spread, cfg.splice * 0.25);
   }
 
-  /** Un tramo, con postes agregados al medio si los faroles quedan muy lejos; los devuelve. */
-  private stretch(m: CellBuilder, a: Post, b: Post, about: District, power: boolean, owner: number): Post[] {
-    const { cfg } = this;
-    const length = Math.hypot(b.x - a.x, b.z - a.z);
-    const between: Post[] = [];
-    if (length > cfg.post.beyond || this.blocked(a, b)) {
-      for (const shift of [0, 0.06, -0.06, 0.12, -0.12, 0.18, -0.18]) {
-        const t = 0.5 + shift;
-        const post = this.plant(lerp(a.x, b.x, t), lerp(a.z, b.z, t), lerp(a.h, b.h, t), owner);
-        if (!post || Math.cos(post.arm - a.arm) < 0.7) continue;
-        between.push(post);
-        break;
-      }
-    }
-    const line = [a, ...between, b];
-    for (let k = 0; k + 1 < line.length; k++) if (!this.blocked(line[k], line[k + 1])) this.span(m, line[k], line[k + 1], about, power);
-    return between;
-  }
-
-  /** Lo que sale de un farol: su línea, la de enfrente y lo que cuelga de cada poste. */
-  private serve(m: CellBuilder, k: number, posts: number[]): void {
-    const { cfg } = this;
-    const p = this.lamp(k);
-    const about: District = cfg.districts[this.world.district(p.x, p.z, 1).id as keyof typeof cfg.districts] ?? cfg.districts.default;
-    const street = random(this.lamp(this.root(k)));
-    if (street(SALT.served) >= about.share) return;
-    const follow = this.next(k, 1);
-    const added: Post[] = [];
-    let used = this.next(k, -1) >= 0;
-    if (follow >= 0) {
+  /** Lo que sale de un poste: el tramo hasta el que sigue, los cruces de esquina y lo que cuelga de él. */
+  private serve(m: CellBuilder, p: Post): void {
+    const about = this.line.about(p.x, p.z);
+    if (random(this.root(p))(SALT.served) >= about.share) return;
+    const [follow, before] = [this.next(p, 1), this.next(p, -1)];
+    let used = !!before;
+    if (follow && !this.blocked(p, follow)) {
       used = true;
-      const extra = this.stretch(m, p, this.lamp(follow), about, true, k);
-      for (const q of extra) if (q.owner === k) this.dress(m, q, about, true);
-      added.push(...extra);
+      this.span(m, p, follow, about, p.power && follow.power);
     }
-    for (const sign of [1, -1]) {
-      if ((sign > 0 ? follow : this.next(k, -1)) >= 0 || random(p)(SALT.corner + sign) >= about.corner) continue;
-      const q = this.turn(k, sign);
-      if (q < 0 || this.blocked(p, this.lamp(q))) continue;
+    for (const [sign, taken] of [[1, follow], [-1, before]] as const) {
+      if (taken || random(p)(SALT.corner + sign) >= about.corner) continue;
+      const q = this.turn(p, sign);
+      if (!q || this.blocked(p, q)) continue;
       used = true;
-      this.span(m, p, this.lamp(q), about, false, 0.6);
+      this.span(m, p, q, about, false, 0.6);
     }
-    if (used) this.dress(m, p, about, true);
-    // La otra vereda: solo telefonía, en postes propios.
-    if (street(SALT.facing) < about.facing) {
-      const near = this.mirror(k);
-      const far = follow >= 0 ? this.mirror(follow) : null;
-      if (near) {
-        if (near.owner === k) this.dress(m, near, about, false);
-        added.push(near);
-      }
-      if (near && far && near !== far) {
-        const extra = this.stretch(m, near, far, about, false, k);
-        for (const q of extra) if (q.owner === k) this.dress(m, q, about, false);
-        added.push(...extra);
-      }
-    }
-    for (const q of added) if (q.owner === k) posts.push(q.x, q.y, q.z, q.h);
+    if (used || !p.lamp) this.dress(m, p, about, p.power);
   }
 
   /** Arma una celda de a pocos postes por turno. */
-  private async build(key: string, cell: Cell): Promise<void> {
-    const { cfg, lamps, world } = this;
-    const list = this.cells.get(key)!;
-    const [i, j] = key.split(',').map(Number);
-    const m = new CellBuilder([(i + 0.5) * cfg.cell, lamps.y[list[0]], (j + 0.5) * cfg.cell], cfg);
-    for (let k = 0; k < list.length && !cell.gone; k += cfg.perTurn) {
-      await world.uploads.run(() => {
-        for (const lamp of list.slice(k, k + cfg.perTurn)) if (lamps.pole[lamp]) this.serve(m, lamp, cell.posts);
+  private async build(i: number, j: number, entry: Cell, now = false): Promise<void> {
+    const { cfg, world } = this;
+    const turn = (job: () => void): Promise<void> | void => (now ? job() : world.uploads.run(job));
+    const reach = Math.ceil((cfg.maxSpan + 16) / cfg.cell);
+    for (let dj = -reach; dj <= reach; dj++) {
+      await turn(() => {
+        for (let di = -reach; di <= reach; di++) this.line.prepare(i + di, j + dj);
       });
     }
-    if (cell.gone) return;
-    await world.uploads.run(() => {
-      if (cell.gone) return;
-      cell.meshes = m.build(this.wires, this.metal);
-      if (cell.meshes.length) this.group.add(...cell.meshes);
+    const list = this.line.of(i, j);
+    if (!list.length || entry.gone) return;
+    const m = new CellBuilder([(i + 0.5) * cfg.cell, list[0].y, (j + 0.5) * cfg.cell], cfg);
+    for (let k = 0; k < list.length && !entry.gone; k += cfg.perTurn) {
+      await turn(() => {
+        for (const p of list.slice(k, k + cfg.perTurn)) this.serve(m, p);
+      });
+    }
+    await turn(() => {
+      if (entry.gone) return;
+      entry.meshes = m.build(this.wires, this.metal);
+      if (entry.meshes.length) this.group.add(...entry.meshes);
       this.stand();
     });
   }
@@ -557,15 +430,32 @@ export class OverheadWires {
     const matrix = new THREE.Matrix4();
     const { reference, max } = this.cfg.post;
     let n = 0;
-    for (const { posts, meshes } of this.loaded.values()) {
-      for (let o = 0; meshes.length && o < posts.length && n < max; o += 4) {
-        const s = posts[o + 3] / reference;
-        this.posts.setMatrixAt(n++, matrix.makeScale(1, s, 1).setPosition(posts[o], posts[o + 1], posts[o + 2]));
-      }
+    for (const [key, { meshes }] of this.loaded) {
+      if (!meshes.length) continue;
+      const [i, j] = key.split(',').map(Number);
+      for (const p of this.line.of(i, j)) if (!p.lamp && n < max) this.posts.setMatrixAt(n++, matrix.makeScale(1, p.h / reference, 1).setPosition(p.x, p.y, p.z));
     }
     this.posts.count = n;
     this.posts.visible = n > 0;
     this.posts.instanceMatrix.needsUpdate = true;
+  }
+
+  /** ¿Están las calles y los edificios de la celda y de lo que alcanza un tramo a su alrededor? */
+  ready(i: number, j: number): boolean {
+    const { cell, maxSpan } = this.cfg;
+    const [x, z] = [(i + 0.5) * cell, (j + 0.5) * cell];
+    for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) if (!this.world.ready(x + dx * (cell / 2 + maxSpan), z + dz * (cell / 2 + maxSpan))) return false;
+    return true;
+  }
+
+  /** Al llegar de un viaje: arma ya la celda de destino, si se puede. */
+  async arrive(x: number, z: number): Promise<void> {
+    const [i, j] = [Math.floor(x / this.cfg.cell), Math.floor(z / this.cfg.cell)];
+    const key = `${i},${j}`;
+    if (this.loaded.has(key) || !this.ready(i, j)) return;
+    const entry: Cell = { meshes: [], gone: false };
+    this.loaded.set(key, entry);
+    await this.build(i, j, entry, true);
   }
 
   /** Cada cuadro: pone las celdas cercanas (la más próxima primero, una por turno) y suelta las lejanas. */
@@ -593,14 +483,16 @@ export class OverheadWires {
       for (let i = ci - reach; i <= ci + reach; i++) {
         const key = `${i},${j}`;
         const d = distance(i, j);
-        if (d > nearest || this.loaded.has(key) || !this.cells.has(key) || !this.world.ready((i + 0.5) * cell, (j + 0.5) * cell)) continue;
+        if (d > nearest || this.loaded.has(key) || !this.ready(i, j)) continue;
         [best, nearest] = [key, d];
       }
     }
-    if (!best) return;
-    const entry: Cell = { meshes: [], posts: [], gone: false };
+    if (!best || this.working >= 2) return;
+    const entry: Cell = { meshes: [], gone: false };
     this.loaded.set(best, entry);
-    void this.build(best, entry);
+    const [i, j] = best.split(',').map(Number);
+    this.working++;
+    void this.build(i, j, entry).finally(() => this.working--);
   }
 }
 

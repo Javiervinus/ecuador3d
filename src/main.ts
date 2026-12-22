@@ -57,6 +57,7 @@ import { Palms } from './world/palms';
 import { PhotoFacades } from './world/photoFacades';
 import { Roads } from './world/roads';
 import { SkyOcclusion } from './world/skyOcclusion';
+import { StreetCharacter } from './world/streetCharacter';
 import { StreetClutter } from './world/streetClutter';
 import { StreetLamps, concretePole } from './world/streetLamps';
 import { StreetFit } from './world/streets/fit';
@@ -287,7 +288,10 @@ async function main(): Promise<void> {
   roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
   scene.add(clutter.group);
   if (lamps) scene.add(lamps.group);
-  const curbSide = new CurbSide(roads, buildings.index, modeled, game.roads.crosswalk.length / 2 + 0.6);
+  let traffic: Traffic | null = null;
+  /** La red de calles ya llegó, o no se pudo cargar. */
+  let trafficTried = !manifest.traffic;
+  const curbSide = new CurbSide(roads, buildings.index, modeled, game.roads.crosswalk.length / 2 + 0.6, fit);
   const wires =
     lamps && districts
       ? new OverheadWires(lamps.data, game.overheadWires, {
@@ -298,10 +302,34 @@ async function main(): Promise<void> {
           concrete: concretePole(game.render.lighting.streetLights.poles),
           ground: (x, z) => heightmap.ground(x, z),
           curb: curbSide,
-          ready: (x, z) => buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
+          streets: () => traffic?.net ?? null,
+          ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
         })
       : null;
   if (wires) scene.add(wires.group);
+  // Paraderos, puestos con sombrilla, señales y carteles.
+  const character =
+    wires && districts
+      ? new StreetCharacter({
+          curb: curbSide,
+          buildings: buildings.index,
+          district: districtFinder(districts),
+          streets: () => traffic?.net ?? null,
+          posts: wires.line,
+          ground: (x, z) => heightmap.ground(x, z),
+          busy: (x, z, reach) => {
+            const { size, xmin, zmin } = manifest.chunks;
+            return clutter.blocks(x, z) || trees.hasNear(Math.floor((x - xmin) / size), Math.floor((z - zmin) / size), x, z, reach);
+          },
+          ready: (i, j) => {
+            const size = game.overheadWires.cell;
+            return wires.ready(i, j) && [0, 1].every((a) => [0, 1].every((b) => clutter.settled((i + a) * size, (j + b) * size)));
+          },
+          shadow: env.cityShadow,
+          uploads,
+        })
+      : null;
+  if (character) scene.add(character.group);
   if (bridges) {
     scene.add(bridges.group);
     if (lamps) bridges.bakeNight(lamps.data, game.render.lighting.streetLights);
@@ -465,6 +493,7 @@ async function main(): Promise<void> {
       const streets = roads.ensure(x, z, game.streaming.prepareRoads);
       await Promise.all([streets, buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
       await uploads.tree(buildings.group);
+      await wires?.arrive(x, z);
     } finally {
       traveling--;
     }
@@ -833,7 +862,6 @@ async function main(): Promise<void> {
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco y ya jugando.
   void entered.then(() => buildings.loadSkyline(compile));
   // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo).
-  let traffic: Traffic | null = null;
   const trafficGround = {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
@@ -848,7 +876,10 @@ async function main(): Promise<void> {
       scene.add(loaded.group);
       traffic = loaded;
     })
-    .catch((err: unknown) => console.error('[traffic]', err));
+    .catch((err: unknown) => console.error('[traffic]', err))
+    .finally(() => {
+      trafficTried = true;
+    });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
   ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots, fit)
     .then(async (loaded) => {
@@ -878,7 +909,7 @@ async function main(): Promise<void> {
     ...trafficGround,
     // El de los portales y el de las veredas y plazas de los lugares modelados.
     floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
-    solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z),
+    solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
   };
   Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit)
@@ -1054,6 +1085,7 @@ async function main(): Promise<void> {
     aerialways?.update(dt, daytime.hours, camera);
     places?.update(dt, player.position, camera);
     clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
+    character?.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     trees.draw(camera);
     water.update(worldTime, camera);
     marker.update(worldTime);
@@ -1149,6 +1181,7 @@ async function main(): Promise<void> {
         env,
         lamps,
         wires,
+        character,
         bridges,
         monuments,
         palms,
