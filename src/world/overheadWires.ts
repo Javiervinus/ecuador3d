@@ -5,6 +5,7 @@ import { type Node, tsl } from '../render/tsl';
 import type { Uploads } from '../render/uploads';
 import type { BuildingIndex } from './buildings';
 import type { CityShadow } from '../render/cityShadow';
+import type { CurbSide } from './curbSide';
 import type { FindDistrict } from './relief/districts';
 import { type Rgb, lerp, palette, rand } from './rings';
 import type { LampData } from './streetLamps';
@@ -24,6 +25,8 @@ interface Post {
   h: number;
   /** Hacia la calle (rad, desde +x hacia +z). */
   arm: number;
+  /** Farol que lo agregó: su celda lo dibuja y cuelga de él lo que lleva. */
+  owner?: number;
 }
 
 /** Lo que el tendido pregunta del mundo. */
@@ -35,10 +38,8 @@ export interface WiresWorld {
   /** Material de los postes que se agregan. */
   concrete: THREE.Material;
   ground: (x: number, z: number) => number;
-  /** ¿Es calzada? */
-  road: (x: number, z: number) => boolean;
-  /** Lugares con su propio mobiliario y puentes. */
-  taken: (x: number, z: number) => boolean;
+  /** Dónde cabe un poste en la vereda. */
+  curb: CurbSide;
   /** ¿Ya llegaron los edificios y las calles de este punto? Sin ellos no se sabe adónde va cada cable. */
   ready: (x: number, z: number) => boolean;
 }
@@ -62,13 +63,17 @@ class CellBuilder {
 
   /** Un cable de a a b que cuelga `sag` metros al medio. */
   cable(a: Point, b: Point, sag: number, width: number, color: Rgb): void {
+    const n = Math.max(5, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / this.cfg.segment));
+    this.strand(n, (t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - 4 * sag * t * (1 - t), lerp(a[2], b[2], t)], width, color);
+  }
+
+  /** Un cable por la curva `at` (t de 0 a 1), en `n` pedazos. */
+  strand(n: number, at: (t: number) => Point, width: number, color: Rgb): void {
     const { line, origin } = this;
-    const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / this.cfg.segment));
-    const at = (t: number): Point => [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - 4 * sag * t * (1 - t), lerp(a[2], b[2], t)];
     const first = line.position.length / 3;
     for (let k = 0; k <= n; k++) {
       const p = at(k / n);
-      const [q, r] = [at(Math.max(0, (k - 0.5) / n)), at(Math.min(1, (k + 0.5) / n))];
+      const [q, r] = [at((k - 0.5) / n), at((k + 0.5) / n)];
       const d = [r[0] - q[0], r[1] - q[1], r[2] - q[2]];
       const size = Math.hypot(d[0], d[1], d[2]) || 1;
       for (const side of [-1, 1]) {
@@ -190,6 +195,8 @@ export class OverheadWires {
   private readonly loaded = new Map<string, Cell>();
   private readonly roots = new Map<number, number>();
   private readonly mirrors = new Map<number, Post | null>();
+  /** Los postes agregados, para no poner dos juntos. */
+  private readonly added = new Map<string, Post[]>();
   private readonly wires = wireMaterial();
   private readonly metal: THREE.Material;
   private readonly posts: InstancedMesh;
@@ -230,7 +237,10 @@ export class OverheadWires {
   private *around(x: number, z: number, radius: number): Generator<number> {
     const { cell } = this.cfg;
     for (let j = Math.floor((z - radius) / cell); j <= Math.floor((z + radius) / cell); j++) {
-      for (let i = Math.floor((x - radius) / cell); i <= Math.floor((x + radius) / cell); i++) yield* this.cells.get(`${i},${j}`) ?? [];
+      for (let i = Math.floor((x - radius) / cell); i <= Math.floor((x + radius) / cell); i++) {
+        // Un poste que se quitó después de armar el índice ya no cuenta.
+        for (const k of this.cells.get(`${i},${j}`) ?? []) if (this.lamps.pole[k]) yield k;
+      }
     }
   }
 
@@ -292,12 +302,21 @@ export class OverheadWires {
     return root;
   }
 
-  /** ¿Se puede parar un poste ahí? */
-  private clear(x: number, z: number): boolean {
-    const { road, buildings, taken } = this.world;
-    if (road(x, z) || taken(x, z)) return false;
-    for (const [dx, dz] of [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) if (buildings.at(x + dx, z + dz)) return false;
-    return true;
+  /** Un poste nuevo junto al bordillo más cercano a (x, z), o el que ya se agregó ahí; null si no cabe. */
+  private plant(x: number, z: number, h: number, owner: number): Post | null {
+    const { needs, apart } = this.cfg.post;
+    const spot = this.world.curb.stand(x, z, needs);
+    if (!spot) return null;
+    const cell = (v: number): number => Math.floor(v / apart);
+    for (let i = cell(spot.x) - 1; i <= cell(spot.x) + 1; i++) {
+      for (let j = cell(spot.z) - 1; j <= cell(spot.z) + 1; j++) {
+        for (const q of this.added.get(`${i},${j}`) ?? []) if (Math.hypot(q.x - spot.x, q.z - spot.z) < apart) return q;
+      }
+    }
+    const post: Post = { ...spot, y: this.world.ground(spot.x, spot.z), h, owner };
+    const key = `${cell(spot.x)},${cell(spot.z)}`;
+    this.added.set(key, [...(this.added.get(key) ?? []), post]);
+    return post;
   }
 
   /** El poste de enfrente de un farol, junto al otro bordillo; null si ahí ya hay faroles o no cabe. */
@@ -309,11 +328,9 @@ export class OverheadWires {
     let out: Post | null = null;
     let entered = false;
     for (let d = 0.4; d < this.cfg.facing.reach; d += 0.4) {
-      const road = this.world.road(p.x + ax * d, p.z + az * d);
-      if (road) entered = true;
+      if (this.world.curb.road(p.x + ax * d, p.z + az * d)) entered = true;
       else if (entered) {
-        const [x, z] = [p.x + ax * (d + this.cfg.facing.inset), p.z + az * (d + this.cfg.facing.inset)];
-        if (this.clear(x, z)) out = { x, y: this.world.ground(x, z), z, h: p.h, arm: p.arm + Math.PI };
+        out = this.plant(p.x + ax * d, p.z + az * d, p.h, k);
         break;
       } else if (d > 3) break;
     }
@@ -327,12 +344,18 @@ export class OverheadWires {
     return out;
   }
 
-  /** ¿El tramo pasa por dentro de un edificio a la altura de los cables? */
+  /** ¿El tramo pasa por dentro de un edificio, a la altura de los cables? Rozar una fachada no cuenta. */
   private blocked(a: Post, b: Post): boolean {
-    const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 2);
+    const { buildings } = this.world;
+    const { low, graze } = this.cfg;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const [nx, nz] = [(-(b.z - a.z) / length) * graze, ((b.x - a.x) / length) * graze];
+    const n = Math.ceil(length / 2);
     for (let k = 1; k < n; k++) {
-      const hit = this.world.buildings.at(lerp(a.x, b.x, k / n), lerp(a.z, b.z, k / n));
-      if (hit && hit.y1 > lerp(a.y, b.y, k / n) + lerp(a.h, b.h, k / n) * this.cfg.low - 1.2) return true;
+      const [x, z] = [lerp(a.x, b.x, k / n), lerp(a.z, b.z, k / n)];
+      const under = lerp(a.y + a.h * low, b.y + b.h * low, k / n) - 1;
+      const wall = (px: number, pz: number): boolean => (buildings.at(px, pz)?.y1 ?? -Infinity) > under;
+      if (wall(x, z) && wall(x + nx, z + nz) && wall(x - nx, z - nz)) return true;
     }
     return false;
   }
@@ -370,12 +393,16 @@ export class OverheadWires {
     // Rollos de cable que sobran, amarrados al poste.
     for (let c = 0; c < 2; c++) {
       if (r(SALT.coil + c * 7) >= about.coil) continue;
-      const n = 10;
-      const [cy, cr, ct] = [low - 0.3 - c * 0.55 - r(SALT.hang) * 0.3, lerp(0.22, 0.34, r(SALT.hang + 1 + c)), 0.028 + r(SALT.hang + 3 + c) * 0.022];
-      const [side, tilt] = [c ? -0.17 : 0.17, 0.35];
-      for (let s = 0; s < n; s++) {
-        const ring = (q: number): Point => at(side + Math.cos(q) * cr * tilt, cy + Math.sin(q) * cr, 0.12 + Math.cos(q) * cr);
-        m.bar(ring((s / n) * Math.PI * 2), ring(((s + 1) / n) * Math.PI * 2), ct, 5, [22, 22, 24], false);
+      const [cy, cr] = [low - 0.3 - c * 0.55 - r(SALT.hang) * 0.3, lerp(0.2, 0.3, r(SALT.hang + 1 + c))];
+      const side = c ? -0.17 : 0.17;
+      for (let loop = 0; loop < cfg.gear.loops; loop++) {
+        const [q1, q2] = [r(SALT.hang + 40 + loop * 2 + c * 20), r(SALT.hang + 41 + loop * 2 + c * 20)];
+        const size = cr * lerp(0.86, 1.12, q1);
+        const tilt = lerp(0.2, 0.45, q2);
+        m.strand(18, (t) => {
+          const a = t * Math.PI * 2;
+          return at(side + Math.cos(a) * size * tilt, cy - (size - cr) + Math.sin(a) * size, 0.12 + (q2 - 0.5) * 0.08 + Math.cos(a) * size);
+        }, lerp(0.014, 0.03, q1), this.color(cfg.colors.cable, q2));
       }
     }
     if (r(SALT.box) < about.box) m.bar(at(0.05, low - 1.4, 0.2), at(0.05, low - 0.95, 0.2), 0.17, 4, [150, 152, 150]);
@@ -434,9 +461,9 @@ export class OverheadWires {
         m.cable(start, end, drop, thick, color);
         if (q4 >= splice) continue;
         // Manga de empalme colgada del cable, cerca de un poste.
-        const [t0, half] = [lerp(0.06, 0.2, q2), 0.3 / length];
+        const [t0, half] = [lerp(0.05, 0.13, q2), 0.22 / length];
         const point = (t: number): Point => [lerp(start[0], end[0], t), lerp(start[1], end[1], t) - 4 * drop * t * (1 - t) - 0.07, lerp(start[2], end[2], t)];
-        m.bar(point(t0 - half), point(t0 + half), 0.075, 7, [26, 27, 29]);
+        m.bar(point(t0 - half), point(t0 + half), 0.055, 7, [26, 27, 29]);
       }
     };
     // Telefonía e internet: unos pocos mazos gruesos y muchos cables que cuelgan cada uno a su manera.
@@ -446,22 +473,21 @@ export class OverheadWires {
   }
 
   /** Un tramo, con postes agregados al medio si los faroles quedan muy lejos; los devuelve. */
-  private stretch(m: CellBuilder, a: Post, b: Post, about: District, power: boolean): Post[] {
-    const { cfg, world } = this;
+  private stretch(m: CellBuilder, a: Post, b: Post, about: District, power: boolean, owner: number): Post[] {
+    const { cfg } = this;
     const length = Math.hypot(b.x - a.x, b.z - a.z);
-    if (this.blocked(a, b)) return [];
     const between: Post[] = [];
-    if (length > cfg.post.beyond) {
+    if (length > cfg.post.beyond || this.blocked(a, b)) {
       for (const shift of [0, 0.06, -0.06, 0.12, -0.12, 0.18, -0.18]) {
         const t = 0.5 + shift;
-        const [x, z] = [lerp(a.x, b.x, t), lerp(a.z, b.z, t)];
-        if (!this.clear(x, z)) continue;
-        between.push({ x, y: world.ground(x, z), z, h: lerp(a.h, b.h, t), arm: a.arm });
+        const post = this.plant(lerp(a.x, b.x, t), lerp(a.z, b.z, t), lerp(a.h, b.h, t), owner);
+        if (!post || Math.cos(post.arm - a.arm) < 0.7) continue;
+        between.push(post);
         break;
       }
     }
     const line = [a, ...between, b];
-    for (let k = 0; k + 1 < line.length; k++) this.span(m, line[k], line[k + 1], about, power);
+    for (let k = 0; k + 1 < line.length; k++) if (!this.blocked(line[k], line[k + 1])) this.span(m, line[k], line[k + 1], about, power);
     return between;
   }
 
@@ -477,8 +503,8 @@ export class OverheadWires {
     let used = this.next(k, -1) >= 0;
     if (follow >= 0) {
       used = true;
-      const extra = this.stretch(m, p, this.lamp(follow), about, true);
-      for (const q of extra) this.dress(m, q, about, true);
+      const extra = this.stretch(m, p, this.lamp(follow), about, true, k);
+      for (const q of extra) if (q.owner === k) this.dress(m, q, about, true);
       added.push(...extra);
     }
     for (const sign of [1, -1]) {
@@ -494,16 +520,16 @@ export class OverheadWires {
       const near = this.mirror(k);
       const far = follow >= 0 ? this.mirror(follow) : null;
       if (near) {
-        this.dress(m, near, about, false);
+        if (near.owner === k) this.dress(m, near, about, false);
         added.push(near);
       }
-      if (near && far) {
-        const extra = this.stretch(m, near, far, about, false);
-        for (const q of extra) this.dress(m, q, about, false);
+      if (near && far && near !== far) {
+        const extra = this.stretch(m, near, far, about, false, k);
+        for (const q of extra) if (q.owner === k) this.dress(m, q, about, false);
         added.push(...extra);
       }
     }
-    for (const q of added) posts.push(q.x, q.y, q.z, q.h);
+    for (const q of added) if (q.owner === k) posts.push(q.x, q.y, q.z, q.h);
   }
 
   /** Arma una celda de a pocos postes por turno. */
@@ -514,7 +540,7 @@ export class OverheadWires {
     const m = new CellBuilder([(i + 0.5) * cfg.cell, lamps.y[list[0]], (j + 0.5) * cfg.cell], cfg);
     for (let k = 0; k < list.length && !cell.gone; k += cfg.perTurn) {
       await world.uploads.run(() => {
-        for (const lamp of list.slice(k, k + cfg.perTurn)) this.serve(m, lamp, cell.posts);
+        for (const lamp of list.slice(k, k + cfg.perTurn)) if (lamps.pole[lamp]) this.serve(m, lamp, cell.posts);
       });
     }
     if (cell.gone) return;

@@ -50,6 +50,7 @@ import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
+import { CurbSide } from './world/curbSide';
 import { DestinationMarker } from './world/marker';
 import { MONUMENT_CHUNK, Monuments } from './world/monuments';
 import { Palms } from './world/palms';
@@ -281,6 +282,7 @@ async function main(): Promise<void> {
   roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
   scene.add(clutter.group);
   if (lamps) scene.add(lamps.group);
+  const curbSide = new CurbSide(roads, buildings.index, modeled, game.roads.crosswalk.length / 2 + 0.6);
   const wires =
     lamps && districts
       ? new OverheadWires(lamps.data, game.overheadWires, {
@@ -290,8 +292,7 @@ async function main(): Promise<void> {
           shadow: env.cityShadow,
           concrete: concretePole(game.render.lighting.streetLights.poles),
           ground: (x, z) => heightmap.ground(x, z),
-          road: (x, z) => roads.pavedAt(x, z),
-          taken: modeled,
+          curb: curbSide,
           ready: (x, z) => buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
         })
       : null;
