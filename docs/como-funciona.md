@@ -433,6 +433,7 @@ Dónde va cada planta está en `config/grounds/plants/<zona>.json`, que se gener
 uv run pipeline/plant_grounds.py malecon
 uv run pipeline/plant_grounds.py puerto-santa-ana
 uv run pipeline/plant_grounds.py samanes
+uv run pipeline/plan_seminario.py && uv run pipeline/plant_grounds.py seminario
 ```
 
 En el Parque Samanes el suelo propio son las tres lagunas y los paseos de la entrada sur; lo arma
@@ -445,6 +446,9 @@ El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué 
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
 lugar, su alto y su copa; la especie es una estimación. Nada cae en escaleras, agua, calles,
 edificios ni bajo los puentes, y las ramas quedan altas sobre las pasarelas. Si cambian los niveles, hay que volver a correrlo.
+
+El **Parque Seminario** es otro suelo propio con las mismas piezas y especies. Su plano (jardines, caminos,
+pileta, reja, faroles y bancas) lo dibuja `pipeline/plan_seminario.py` en el marco de las calles.
 
 ## Puentes y malecones
 
@@ -484,6 +488,11 @@ torres de luz van en `floodlights`. La tribuna de los datos se quita con un cont
 Hoy lo usa el estadio Christian Benítez.
 Los portales y muros rectos van en `blocks`: volúmenes (`boxes`) y letras de bulto (`signs`), con los trazos de
 cada letra en `config/grounds/letters.json`.
+
+La **Catedral Metropolitana** es del tipo `cathedral` (`world/cathedral.ts`): pórtico, torres, rosetón, nave y
+cimborrio con sus medidas y colores en `config/sites/catedral-metropolitana.json`, armados con las piezas góticas de
+`world/gothic.ts`. Frente a sus puertas no se estaciona (`config/game.json` → `parking.none`) ni cruzan cables
+(`overheadWires.bare`).
 
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`

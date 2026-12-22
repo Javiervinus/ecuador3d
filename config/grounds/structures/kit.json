@@ -132,6 +132,13 @@
       "lines": [{ "y": 1.08, "r": 0.018 }, { "y": 0.12, "r": 0.014 }],
       "pickets": { "every": 0.12, "size": 0.016, "from": 0.12, "to": 1.08 }
     },
+    "park-railing": {
+      "look": "greenPaint", "height": 2.3,
+      "post": { "every": 2.4, "w": 0.07, "d": 0.07, "top": 2.34 },
+      "lines": [{ "y": 2.06, "r": 0.018 }, { "y": 1.86, "r": 0.014 }, { "y": 0.5, "r": 0.018 }],
+      "pickets": { "every": 0.13, "size": 0.02, "from": 0.36, "to": 2.26 },
+      "curb": { "width": 0.3, "height": 0.36, "look": "whiteStone" }
+    },
     "black-vertical-bars-red-bases": {
       "look": "black", "height": 2.6,
       "post": { "every": 3, "w": 0.09, "d": 0.09, "top": 2.7, "look": "navy" },
@@ -237,7 +244,8 @@
     "curved": { "light": { "height": 4.1, "power": 1.1, "led": true, "reach": 1.15 }, "solid": 0.25 },
     "bollard": { "light": { "height": 1, "power": 0.5, "led": true }, "solid": 0.38 },
     "green": { "light": { "height": 3.25, "power": 0.95, "led": false }, "solid": 0.34 },
-    "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 }
+    "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 },
+    "seminario": { "light": { "height": 3.35, "power": 0.95, "led": false }, "solid": 0.36 }
   },
   "pieces": {
     "woodBench": "Banca de listones de madera con patas negras (Jardines)",
@@ -245,6 +253,7 @@
     "bin": "Tacho azul marino",
     "post": "Bolardo gris",
     "steelPot": "Macetero redondo de acero",
-    "sail": "Vela de metal azul marino (Plaza Cívica)"
+    "sail": "Vela de metal azul marino (Plaza Cívica)",
+    "greenBench": "Banca de hierro verde oscuro (Parque Seminario)"
   }
 }

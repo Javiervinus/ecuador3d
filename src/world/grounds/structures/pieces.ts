@@ -83,6 +83,11 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
     up(seat, 3.0, 3.42, [[0.07, 0], [0.11, 0.06], [0.24, 0.36]], 12, 'lampGlass', false);
     up(seat, 3.34, 3.46, [[0.27, 0], [0.27, 0.07], [0.05, 0.12]], 12, 'greyPaint');
   },
+  /** Parque Seminario: columna de hierro verde oscuro con un globo en la punta. */
+  seminario(seat) {
+    up(seat, 0, 3.12, [[0.18, 0], [0.18, 0.1], [0.13, 0.16], [0.12, 0.6], [0.075, 0.7], [0.06, 2.8], [0.09, 2.84], [0.06, 2.9], [0.12, 3.06], [0.1, 3.12]], 12, 'greenPaint');
+    up(seat, 3.1, 3.58, ball(0.24), 14, 'globe', false);
+  },
   /** El mismo farol, corto, sobre el pedestal de una baranda. */
   greenShort(seat) {
     up(seat, 0, 1.75, [[0.14, 0], [0.14, 0.12], [0.1, 0.16], [0.092, 1.1], [0.115, 1.12], [0.115, 1.2], [0.092, 1.22], [0.09, 1.55], [0.125, 1.58], [0.125, 1.66], [0.07, 1.75]], 12, 'greenPaint');
@@ -115,6 +120,7 @@ interface Piece {
 const PIECES: Record<PieceName, Piece> = {
   woodBench: { make: (seat) => bench(seat, 'black', 'benchWood', 1.8), solid: [0.85, 0.28, 0.6] },
   ironBench: { make: (seat) => bench(seat, 'black', 'black', 1.6), solid: [0.75, 0.28, 0.6] },
+  greenBench: { make: (seat) => bench(seat, 'greenPaint', 'greenPaint', 1.6), solid: [0.75, 0.28, 0.6] },
   bin: {
     make(seat) {
       up(seat, 0.06, 0.86, [[0.21, 0], [0.23, 0.02], [0.24, 0.74], [0.25, 0.76], [0.25, 0.8]], 14, 'navy');

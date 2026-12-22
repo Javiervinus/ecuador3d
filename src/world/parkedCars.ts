@@ -179,6 +179,8 @@ export class ParkedCars {
         spot.z = z0 + (view.getUint16(o + 2, true) / step) * grid.size;
         // Donde la calzada se angostó, el auto se corre con ella; si se quedó sin su carril, no va.
         if (fit && !nudge(fit.columns.parking, c, spot)) this.gone[c] = 1;
+        // Frente a un lugar que no se tapa (`none`), tampoco.
+        if (cfg.none.some(([nx, nz, r]) => Math.hypot(spot.x - nx, spot.z - nz) < r)) this.gone[c] = 1;
         this.x[c] = spot.x;
         this.z[c] = spot.z;
         const heading = (view.getUint8(o + 4) / 256) * Math.PI * 2;

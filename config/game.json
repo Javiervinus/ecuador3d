@@ -1244,6 +1244,7 @@
     }
   },
   "overheadWires": {
+    "bare": [[-1240, 2169.4, 46]],
     "cell": 200, "radius": 260, "segment": 4, "maxSpan": 74, "maxTurn": 0.3, "corner": 40, "minHeight": 7,
     "top": 0.93, "middle": 0.74, "low": 0.62, "secondary": 3, "spread": 0.8, "splice": 0.3, "loose": 8,
     "sag": { "power": 0.012, "loose": [0.01, 0.048], "trunk": [0.018, 0.04] },
@@ -4176,6 +4177,26 @@
         "flood": 0.45
       },
       {
+        "id": "catedralMetropolitana",
+        "type": "cathedral",
+        "file": "catedral-metropolitana",
+        "lat": -2.19462998,
+        "lon": -79.88367993,
+        "headingDeg": 282.7805,
+        "exclude": 0,
+        "flood": 0.5
+      },
+      {
+        "id": "parqueSeminario",
+        "type": "pavilion",
+        "file": "parque-seminario",
+        "lat": -2.1946744,
+        "lon": -79.8831962,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.5
+      },
+      {
         "id": "iglesiaSanFrancisco",
         "type": "church",
         "lat": -2.192075,
@@ -5602,6 +5623,7 @@
     }
   },
   "parking": {
+    "none": [[-1237, 2171.2, 14]],
     "radius": 320,
     "maxVisible": 2400,
     "maxMiddle": 420,
