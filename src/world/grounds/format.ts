@@ -29,6 +29,8 @@ export interface GroundLevel {
   height: number | Slope | number[][];
   /** Una escalera: cuántas contrahuellas reparten el desnivel. */
   steps?: number;
+  /** Built without a photo that confirms it. */
+  candidate?: boolean;
   surface: SurfaceName;
   /** Dirección propia de su dibujo, si no es la de la zona. */
   heading?: number;
