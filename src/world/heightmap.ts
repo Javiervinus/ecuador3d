@@ -9,6 +9,9 @@ export interface HeightPatch {
 }
 
 /** Heightmap global (fila = z, columna = x). */
+/** Alturas por lado de cada bloque de `floorAround`. */
+const BLOCK = 16;
+
 export class Heightmap {
   readonly width: number;
   readonly height: number;
@@ -94,6 +97,36 @@ export class Heightmap {
     }
     const h11 = this.at(c0 + 1, r0 + 1);
     return h11 + (1 - tx) * (h01 - h11) + (1 - tz) * (h10 - h11);
+  }
+
+  /** Lo más bajo de cada bloque de `BLOCK` × `BLOCK` alturas (con las de sus bordes); se arma la primera vez que se pide. */
+  private low: { data: Float32Array; width: number } | null = null;
+
+  /** Ningún punto a menos de `reach` m de (x, z) está más abajo que esto (puede ser menos que el más bajo de verdad). */
+  floorAround(x: number, z: number, reach: number): number {
+    const low = (this.low ??= this.blocks());
+    const size = BLOCK * this.spacing;
+    const last = low.data.length / low.width - 1;
+    const clamp = (v: number, max: number): number => Math.min(Math.max(Math.floor(v), 0), max);
+    const i1 = clamp((x + reach - this.xmin) / size, low.width - 1);
+    const j1 = clamp((z + reach - this.zmin) / size, last);
+    let min = Infinity;
+    for (let j = clamp((z - reach - this.zmin) / size, last); j <= j1; j++) {
+      for (let i = clamp((x - reach - this.xmin) / size, low.width - 1); i <= i1; i++) min = Math.min(min, low.data[j * low.width + i]);
+    }
+    return min;
+  }
+
+  private blocks(): { data: Float32Array; width: number } {
+    const width = Math.ceil(this.width / BLOCK);
+    const data = new Float32Array(width * Math.ceil(this.height / BLOCK));
+    for (let k = 0; k < data.length; k++) {
+      const [c0, r0] = [(k % width) * BLOCK, Math.floor(k / width) * BLOCK];
+      let min = Infinity;
+      for (let r = r0; r <= Math.min(r0 + BLOCK, this.height - 1); r++) for (let c = c0; c <= Math.min(c0 + BLOCK, this.width - 1); c++) min = Math.min(min, this.data[r * this.width + c]);
+      data[k] = this.zero + min * this.unit;
+    }
+    return { data, width };
   }
 
   /** Normal por diferencias centrales en un vértice de la grilla (sin costuras entre chunks). */

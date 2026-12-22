@@ -138,7 +138,7 @@ const versionsOf = (object: Node, buffers: { version: number }[], index: THREE.B
  * lee cada shader) y lo raro (grupos, esqueletos) sigue el camino de siempre. `render.quickDraw` en falso
  * (config/game.json) lo apaga, también en marcha.
  */
-export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean }): void {
+export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean }, mayBuild: (renderObject: Node) => boolean): void {
   const r = renderer as unknown as Node;
   const passes = new WeakMap<object, Map<string, Pass>>();
   const states = new WeakMap<THREE.Material, MaterialState>();
@@ -236,6 +236,13 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDra
     const renderObject = objects.get(object, material, scene, camera, lightsNode, this._currentRenderContext, clipping, passId);
     renderObject.drawRange = object.geometry.drawRange;
     renderObject.group = group;
+    // La vuelta de la cara de atrás la agrega `renderObject` a la pasada de siempre.
+    const into = passId === current?.passId ? current?.seen : passId === 'backSide' ? current?.back : undefined;
+    // Todavía sin shader y ya no alcanza el cuadro para escribirlo.
+    if (!mayBuild(renderObject)) {
+      into?.delete(object);
+      return;
+    }
     if (this._currentRenderBundle !== null) {
       backend.get(this._currentRenderBundle).renderObjects.push(renderObject);
       renderObject.bundle = this._currentRenderBundle.bundleGroup;
@@ -252,8 +259,6 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDra
       else bindings.updateSharedForRender(renderObject);
     }
     pipelines.updateForRender(renderObject);
-    // La vuelta de la cara de atrás la agrega `renderObject` a la pasada de siempre.
-    const into = passId === current?.passId ? current?.seen : passId === 'backSide' ? current?.back : undefined;
     if (!pipelines.isReady(renderObject)) {
       into?.delete(object);
       return;

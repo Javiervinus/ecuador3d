@@ -1062,18 +1062,31 @@ export class Bridges {
     let maxH = 0;
     for (const k of own) maxH = Math.max(maxH, lamps.h[k]);
     const cell = maxH * light.reach * light.stretch;
-    const grid = new Map<string, number[]>();
-    const keyOf = (i: number, j: number): string => `${i},${j}`;
+    const grid = new Map<number, number[]>();
+    const keyOf = (i: number, j: number): number => i * 65536 + j;
+    const n = lamps.count;
+    const [cos, sin, headX, headZ] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
     for (const k of own) {
-      const ax = Math.cos(lamps.arm[k]);
-      const az = Math.sin(lamps.arm[k]);
-      const fx = lamps.x[k] + ax * lamps.h[k] * light.armShare;
-      const fz = lamps.z[k] + az * lamps.h[k] * light.armShare;
-      const key = keyOf(Math.floor(fx / cell), Math.floor(fz / cell));
-      let list = grid.get(key);
-      if (!list) grid.set(key, (list = []));
-      list.push(k);
+      cos[k] = Math.cos(lamps.arm[k]);
+      sin[k] = Math.sin(lamps.arm[k]);
+      headX[k] = lamps.x[k] + cos[k] * lamps.h[k] * light.armShare;
+      headZ[k] = lamps.z[k] + sin[k] * lamps.h[k] * light.armShare;
+      const key = keyOf(Math.floor(headX[k] / cell), Math.floor(headZ[k] / cell));
+      const list = grid.get(key);
+      if (list) list.push(k);
+      else grid.set(key, [k]);
     }
+    /** Los postes de una celda y sus vecinas. Los vértices seguidos caen casi siempre en la misma. */
+    let near: number[] = [];
+    let last = NaN;
+    const around = (ci: number, cj: number): number[] => {
+      const key = keyOf(ci, cj);
+      if (key === last) return near;
+      last = key;
+      near = [];
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) near.push(...(grid.get(keyOf(ci + di, cj + dj)) ?? []));
+      return near;
+    };
     const inv = 1 / (light.stretch * light.stretch);
     const power = light.falloff;
     for (const mesh of this.meshes) {
@@ -1089,43 +1102,34 @@ export class Bridges {
         const nx = nor.getX(v);
         const ny = nor.getY(v);
         const nz = nor.getZ(v);
-        const ci = Math.floor(px / cell);
-        const cj = Math.floor(pz / cell);
+        const list = around(Math.floor(px / cell), Math.floor(pz / cell));
         let r = 0;
         let gr = 0;
         let bl = 0;
-        for (let dj = -1; dj <= 1; dj++) {
-          for (let di = -1; di <= 1; di++) {
-            const list = grid.get(keyOf(ci + di, cj + dj));
-            if (!list) continue;
-            for (const k of list) {
-              const h = lamps.h[k];
-              const ax = Math.cos(lamps.arm[k]);
-              const az = Math.sin(lamps.arm[k]);
-              const lx = lamps.x[k] + ax * h * light.armShare;
-              const lz = lamps.z[k] + az * h * light.armShare;
-              const ly = lamps.y[k] + h;
-              const dx = px - lx;
-              const dz = pz - lz;
-              const across = dx * ax + dz * az;
-              const along = dz * ax - dx * az;
-              const d2 = across * across + along * along * inv;
-              const limit = h * light.reach;
-              if (d2 > limit * limit) continue;
-              const above = ly - py;
-              // Lo que queda bajo el tablero (su canto, la panza, las pilas) no ve el poste.
-              if (above < light.minHeight || py < lamps.y[k] - this.cfg.lampShadowDepth) continue;
-              const q = d2 + above * above;
-              const rq = Math.sqrt(q);
-              // Coseno con la normal hacia la luz (con las distancias estiradas, como en el suelo).
-              const facing = Math.max((-dx * nx + above * ny - dz * nz) / rq, 0);
-              if (facing <= 0) continue;
-              const e = (light.underLamp * h * h * Math.pow(above / rq, power) * facing) / q;
-              r += lamps.tint[k * 3] * e;
-              gr += lamps.tint[k * 3 + 1] * e;
-              bl += lamps.tint[k * 3 + 2] * e;
-            }
-          }
+        for (const k of list) {
+          const h = lamps.h[k];
+          const ax = cos[k];
+          const az = sin[k];
+          const ly = lamps.y[k] + h;
+          const dx = px - headX[k];
+          const dz = pz - headZ[k];
+          const across = dx * ax + dz * az;
+          const along = dz * ax - dx * az;
+          const d2 = across * across + along * along * inv;
+          const limit = h * light.reach;
+          if (d2 > limit * limit) continue;
+          const above = ly - py;
+          // Lo que queda bajo el tablero (su canto, la panza, las pilas) no ve el poste.
+          if (above < light.minHeight || py < lamps.y[k] - this.cfg.lampShadowDepth) continue;
+          const q = d2 + above * above;
+          const rq = Math.sqrt(q);
+          // Coseno con la normal hacia la luz (con las distancias estiradas, como en el suelo).
+          const facing = Math.max((-dx * nx + above * ny - dz * nz) / rq, 0);
+          if (facing <= 0) continue;
+          const e = (light.underLamp * h * h * Math.pow(above / rq, power) * facing) / q;
+          r += lamps.tint[k * 3] * e;
+          gr += lamps.tint[k * 3 + 1] * e;
+          bl += lamps.tint[k * 3 + 2] * e;
         }
         if (r + gr + bl > 0) any = true;
         arr[v * 3] = r;

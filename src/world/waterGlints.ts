@@ -97,6 +97,8 @@ export class WaterGlints {
     const powers: number[] = [];
     for (let k = 0; k < lamps.count; k++) {
       if (lamps.tint[k * 3] + lamps.tint[k * 3 + 1] + lamps.tint[k * 3 + 2] <= 0) continue;
+      // La mayoría está lejos del agua: basta ver que no hay nada tan bajo por ahí.
+      if (heightmap.floorAround(lamps.x[k], lamps.z[k], cfg.shoreDistance) > waterY - cfg.wetDepth + 1e-3) continue;
       let wet = false;
       for (let i = 1; i <= cfg.shoreRings && !wet; i++) {
         const r = (cfg.shoreDistance * i) / cfg.shoreRings;

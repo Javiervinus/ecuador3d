@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
+import { Pace } from '../core/pace';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from '../render/facade';
 import { StaticBatch } from '../render/instancing';
@@ -210,12 +211,15 @@ function splitByChunk(r: BuildResult, chunkOf: Uint16Array): Map<number, Skyline
       filled: 0,
     });
   }
+  const { positions, facade, tint } = r;
   for (let v = 0; v < vertices; v++) {
     const p = parts.get(chunkOf[v])!;
     const l = local[v];
-    p.positions.set(r.positions.subarray(v * 3, v * 3 + 3), l * 3);
-    p.facade.set(r.facade.subarray(v * 4, v * 4 + 4), l * 4);
-    p.tint.set(r.tint.subarray(v * 4, v * 4 + 4), l * 4);
+    for (let k = 0; k < 3; k++) p.positions[l * 3 + k] = positions[v * 3 + k];
+    for (let k = 0; k < 4; k++) {
+      p.facade[l * 4 + k] = facade[v * 4 + k];
+      p.tint[l * 4 + k] = tint[v * 4 + k];
+    }
   }
   for (let t = 0; t < r.index.length; t += 3) {
     const p = parts.get(chunkOf[r.index[t]])!;
@@ -436,14 +440,30 @@ export class Buildings {
    * cerca), empezando por los grupos con más edificios altos (el centro). `prepare` compila el
    * material antes de mostrarlo (sin tirones al aparecer).
    */
+  /** Un horizonte vacío: con su programa listo de antes, el de verdad no traba la imagen al llegar. */
+  skylineSample(): THREE.Mesh {
+    const { size, xmin, zmin } = this.manifest.chunks;
+    const material = createBuildingMaterial(this.cfg, this.imagery.overviewSpan(0, 0, 1), { x0: xmin, z0: zmin, size }, this.sky.open, shopTableTexture(null));
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    geometry.setAttribute('aFacade', new THREE.BufferAttribute(new Float32Array(12), 4));
+    geometry.setAttribute('aTint', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
+    geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1));
+    const mesh = new StaticBatch(1, 3, 3, material);
+    mesh.addInstance(mesh.addGeometry(geometry));
+    return mesh;
+  }
+
   async loadSkyline(prepare?: (mesh: THREE.Mesh) => Promise<unknown>): Promise<void> {
     const info = this.manifest.skyline;
     if (!info) return;
     const { size, xmin, zmin } = this.manifest.chunks;
     const span = info.group;
+    const pace = new Pace(this.stream.uploadBudgetMs);
     for (const [gi, gj] of [...info.groups].sort((a, b) => b[2] - a[2])) {
       const r = await this.work(info.url, gi, gj);
       if (!r?.chunk) continue;
+      if (pace.spent) await pace.rest();
       const parts = splitByChunk(r, r.chunk);
       let vertices = 0;
       let indices = 0;
@@ -466,6 +486,7 @@ export class Buildings {
       mesh.receiveShadow = false;
       mesh.name = `skyline-${gi}-${gj}`;
       for (const [code, p] of parts) {
+        if (pace.spent) await pace.rest();
         // "c" = 2·chunk + nivel (1: los altos, que se ven desde toda la ciudad).
         const chunk = code >> 1;
         const tall = (code & 1) === 1;

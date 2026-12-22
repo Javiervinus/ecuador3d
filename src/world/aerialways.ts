@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AerialLine, GameConfig, WorldManifest } from '../core/types';
+import { nextFrame } from '../core/pace';
 import { Halos } from '../render/halos';
 import { InstancedMesh } from '../render/instancing';
 import { nightLight } from '../render/nightLight';
@@ -994,7 +995,6 @@ interface Cabin {
  */
 export class Aerialways {
   readonly group = new THREE.Group();
-  private readonly loops: Loop[];
   private readonly cabins: Cabin[] = [];
   private readonly nearMesh: THREE.InstancedMesh;
   private readonly farMesh: THREE.InstancedMesh;
@@ -1013,17 +1013,12 @@ export class Aerialways {
 
   private constructor(
     lines: AerialLine[],
+    private readonly loops: Loop[],
     private readonly cfg: AerialConfig,
     waterLevel: number,
     fog: FogConfig,
   ) {
     this.group.name = 'aerialways';
-    const kinds = cfg.kinds as Record<string, KindConfig | undefined>;
-    this.loops = lines.map((line) => {
-      const kind = kinds[line.kind];
-      if (!kind) throw new Error(`config/game.json → aerialways.kinds no tiene "${line.kind}" (línea ${line.name ?? '?'})`);
-      return buildLoop(line, kind, cfg);
-    });
     const c = cfg.cabin;
     this.hang = c.hanger.drop + c.height / 2;
     this.lightDrop = c.hanger.drop + c.height * (1 - (c.glass[0] + c.glass[1]) / 2);
@@ -1210,7 +1205,16 @@ export class Aerialways {
   ): Promise<Aerialways | null> {
     const lines = manifest.aerialways?.lines ?? [];
     if (!lines.length) return null;
-    return new Aerialways(lines, cfg, manifest.waterLevel, fog);
+    const kinds = cfg.kinds as Record<string, KindConfig | undefined>;
+    const loops: Loop[] = [];
+    for (const line of lines) {
+      const kind = kinds[line.kind];
+      if (!kind) throw new Error(`config/game.json → aerialways.kinds no tiene "${line.kind}" (línea ${line.name ?? '?'})`);
+      loops.push(buildLoop(line, kind, cfg));
+      // Cada línea toma decenas de milisegundos.
+      await nextFrame();
+    }
+    return new Aerialways(lines, loops, cfg, manifest.waterLevel, fog);
   }
 
   /** Para depurar: cabinas en el bucle y dibujadas, vuelta y viaje de punta a punta (s). */

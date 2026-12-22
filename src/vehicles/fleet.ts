@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/vehicles.json';
+import { nextFrame } from '../core/pace';
 import { InstancedMesh } from '../render/instancing';
 import { createContactMaterial, createFleetMaterial } from './fleetMaterial';
 import { LEVELS, vehicleGeometry, vehicleType } from './models';
@@ -19,6 +20,17 @@ class Garage {
     return this.geometries.has(name);
   }
 
+  async prepare(name: string): Promise<void> {
+    if (this.has(name)) return;
+    const list: THREE.BufferGeometry[] = [];
+    for (let level = 0; level < LEVELS; level++) {
+      await nextFrame();
+      list.push(vehicleGeometry(name, level));
+    }
+    // Otro pudo pedirlo entero mientras tanto.
+    if (!this.has(name)) this.geometries.set(name, list);
+  }
+
   geometry(name: string): THREE.BufferGeometry[] {
     let list = this.geometries.get(name);
     if (!list) {
@@ -35,13 +47,10 @@ export const garage = (): Garage => (shop ??= new Garage());
 /** ¿Ya está armado este tipo? (Armarlo recién cuando hace falta trabaría la imagen.) */
 export const isPrepared = (name: string): boolean => shop?.has(name) ?? false;
 
-/** Arma los tipos de a uno, dejando pasar cuadros entre uno y otro: cada uno toma decenas de milisegundos. */
+/** Arma los tipos de a uno y por nivel, dejando pasar un cuadro entre uno y otro: cada uno toma decenas de milisegundos. */
 export async function prepareVehicles(names: readonly string[]): Promise<void> {
   await loadSkins();
-  for (const name of names) {
-    garage().geometry(name);
-    await new Promise((resolve) => setTimeout(resolve));
-  }
+  for (const name of names) await garage().prepare(name);
 }
 
 /** Distancias (m) a las que cambia el detalle y cuánto hay que pasarse para volver (parte de la distancia). */

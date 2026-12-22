@@ -9,7 +9,7 @@ import type { Node } from './tsl';
  * - `Renderer._renderObjects`, `_renderObjectDirect` y `_projectObject`, con los dos (render/quickDraw.ts);
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */
-export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean }): void {
+export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean; programMsPerFrame: number }): void {
   const { _nodes: nodes, backend } = renderer as unknown as Node;
   updateSharedNodesOnce(nodes);
   forgetBuilders(nodes);
@@ -20,7 +20,7 @@ export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDra
     drawQuickly(backend);
   }
   skipSameBuffers(backend);
-  drawKnownQuickly(renderer, cfg);
+  drawKnownQuickly(renderer, cfg, mayBuild(nodes, cfg.programMsPerFrame));
 }
 
 /**
@@ -114,6 +114,34 @@ export function drawInBackground(draw: () => void): void {
   } finally {
     inBackground = false;
   }
+}
+
+/**
+ * Escribir el shader de algo nuevo toma de 20 a 400 ms: al girar hacia un lugar nuevo se juntaban varios en
+ * un cuadro. Ya jugando, cada cuadro escribe los que alcanza en `budgetMs` y el resto queda para el siguiente.
+ */
+function mayBuild(nodes: Node, budgetMs: number): (renderObject: Node) => boolean {
+  let used = 0;
+  let frame = -1;
+  const { _createNodeBuilder: begin, _createNodeBuilderState: end } = nodes;
+  let since = 0;
+  nodes._createNodeBuilder = function (...args: unknown[]) {
+    since = performance.now();
+    return begin.apply(this, args);
+  };
+  nodes._createNodeBuilderState = function (builder: Node) {
+    if (inBackground) used += performance.now() - since;
+    return end.call(this, builder);
+  };
+  return (renderObject) => {
+    if (entering || !inBackground) return true;
+    const { frameId } = nodes.nodeFrame;
+    if (frame !== frameId) {
+      frame = frameId;
+      used = 0;
+    }
+    return used < budgetMs || renderObject._nodeBuilderState !== null || nodes.nodeBuilderCache.has(renderObject.initialCacheKey);
+  };
 }
 
 /** Las listas de constantes de los dibujos (`bake`) se subían en cada pasada aunque no cambien. */

@@ -1,0 +1,36 @@
+/** El comienzo del próximo cuadro. */
+export const nextFrame = (): Promise<number> => new Promise((resolve) => requestAnimationFrame(resolve));
+
+/** Cuándo se da por fluida la imagen: `frames` cuadros seguidos de menos de `underMs`, o `maxWaitMs` esperando. */
+export interface Calm {
+  frames: number;
+  underMs: number;
+  maxWaitMs: number;
+}
+
+/** Espera a que la imagen vaya fluida: lo pesado que sigue no se junta con lo que todavía se acomoda. */
+export async function calm({ frames, underMs, maxWaitMs }: Calm): Promise<void> {
+  const start = await nextFrame();
+  let last = start;
+  for (let quiet = 0; quiet < frames && last - start < maxWaitMs; ) {
+    const now = await nextFrame();
+    quiet = now - last < underMs ? quiet + 1 : 0;
+    last = now;
+  }
+}
+
+/** Reparte entre cuadros un trabajo largo: `if (pace.spent) await pace.rest()` cada tantas vueltas. */
+export class Pace {
+  private since = performance.now();
+
+  constructor(private readonly budgetMs: number) {}
+
+  get spent(): boolean {
+    return performance.now() - this.since > this.budgetMs;
+  }
+
+  async rest(): Promise<void> {
+    await nextFrame();
+    this.since = performance.now();
+  }
+}

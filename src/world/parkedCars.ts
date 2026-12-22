@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
+import { Pace } from '../core/pace';
 import type { Heightmap } from './heightmap';
 import { nudge, type StreetFit } from './streets/fit';
 import { detailAt, Fleet, prepareVehicles } from '../vehicles/fleet';
@@ -212,7 +213,6 @@ export class ParkedCars {
       const [halfLength, halfWidth] = [length / 2, width / 2];
       return { halfLength, halfWidth, height, radius: Math.hypot(halfLength, halfWidth, height / 2) };
     });
-    this.untangle(names);
     for (const chunk of this.chunks) {
       const key = chunk.j * grid.nx + chunk.i;
       this.byKey.set(key, [...(this.byKey.get(key) ?? []), chunk]);
@@ -226,7 +226,7 @@ export class ParkedCars {
    * Los puestos se reparten sin saber qué auto les toca: si dos quedan a menos de `apart` m, uno pasa a ser
    * del tipo más corto y, si ni así cabe, no va.
    */
-  private untangle(names: readonly string[]): void {
+  private async untangle(names: readonly string[], pace: Pace): Promise<void> {
     const { apart } = this.cfg;
     const cell = 8;
     const buckets = 1 << 18;
@@ -259,6 +259,7 @@ export class ParkedCars {
         return true;
       };
       if (this.gone[a]) continue;
+      if ((a & 255) === 0 && pace.spent) await pace.rest();
       if (!free()) {
         if (small >= 0 && sizes[small].halfLength < sizes[this.kind[a]].halfLength) {
           this.kind[a] = small;
@@ -283,6 +284,8 @@ export class ParkedCars {
     heightmap: Heightmap,
     extra: ExtraSpots,
     fit: StreetFit | null,
+    /** Cuánto se puede ocupar de cada cuadro mientras se arma. */
+    budgetMs: number,
   ): Promise<ParkedCars | null> {
     const info = manifest.parking;
     if (!info) return null;
@@ -290,7 +293,9 @@ export class ParkedCars {
     if (!res.ok) throw new Error(`No se pudieron cargar los autos estacionados (${res.status})`);
     const buffer = await res.arrayBuffer();
     await prepareVehicles(Object.keys(cfg.kinds));
-    return new ParkedCars(buffer, info, cfg, traffic, manifest.chunks, heightmap, extra, fit);
+    const cars = new ParkedCars(buffer, info, cfg, traffic, manifest.chunks, heightmap, extra, fit);
+    await cars.untangle(Object.keys(cfg.kinds), new Pace(budgetMs));
+    return cars;
   }
 
   /** Cuánto se dibuja ahora (para depurar). */

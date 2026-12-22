@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, RoadNetwork, WorldManifest } from '../core/types';
+import { nextFrame } from '../core/pace';
 import { Halos } from '../render/halos';
 import { type Signal, TrafficSignals } from './trafficSignals';
 import { nightLight } from '../render/nightLight';
@@ -334,6 +335,7 @@ export class Traffic {
     if (!res.ok) throw new Error(`No se pudo cargar el tráfico (${res.status})`);
     const buffer = await res.arrayBuffer();
     await prepareVehicles(running(cfg).map((k) => k.name));
+    await nextFrame();
     return new Traffic(buffer, info, cfg, ground, fog, fit);
   }
 

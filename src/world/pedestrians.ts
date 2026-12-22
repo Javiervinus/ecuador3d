@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import people from '../../config/people.json';
 import type { GameConfig, WorldManifest } from '../core/types';
+import { nextFrame } from '../core/pace';
 import type { Uploads } from '../render/uploads';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
@@ -278,7 +279,10 @@ export class Pedestrians {
       }),
       People.load(renderer, uploads, document.baseURI, cfg.maxPeople),
     ]);
-    return new Pedestrians(new WalkNetwork(buffer, info, cfg.cell, fit), cfg, crowd, ground);
+    await nextFrame();
+    const network = new WalkNetwork(buffer, info, cfg.cell, fit);
+    await nextFrame();
+    return new Pedestrians(network, cfg, crowd, ground);
   }
 
   /** Personas en la calle ahora. */
