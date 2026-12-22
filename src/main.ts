@@ -57,7 +57,7 @@ import { Roads } from './world/roads';
 import { SkyOcclusion } from './world/skyOcclusion';
 import { StreetLamps } from './world/streetLamps';
 import { ParkedCars } from './world/parkedCars';
-import { Pedestrians } from './world/pedestrians';
+import { type PedestrianGround, Pedestrians } from './world/pedestrians';
 import { Traffic, type TrafficObstacle } from './world/traffic';
 import { Terrain } from './world/terrain';
 import { Trees } from './world/trees';
@@ -789,15 +789,17 @@ async function main(): Promise<void> {
       aerialways = loaded;
     })
     .catch((err: unknown) => console.error('[aerialways]', err));
-  // Peatones por las veredas y senderos (con sus modelos de config/assets.json → crowd).
+  // Peatones por las veredas y senderos (config/people.json).
   let pedestrians: Pedestrians | null = null;
-  const crowdModels: Record<string, { publicUrl: string }> = assets.crowd;
-  const crowdUrl = (model: string): string => {
-    const entry = crowdModels[model];
-    if (!entry) throw new Error(`pedestrians.bodies usa el modelo "${model}", que no está en config/assets.json → crowd`);
-    return new URL(entry.publicUrl, document.baseURI).href;
+  const roadway = new Set<string>(game.roads.drawOrder);
+  const portalFloor = game.buildings.relief.sink + game.buildings.relief.arcade.floorLift;
+  const walkable: PedestrianGround = {
+    ...trafficGround,
+    floorAt: (x, z, y) => buildings.index.arcadeBase(x, z, y) + portalFloor,
+    solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y,
+    roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
   };
-  Pedestrians.load(manifestUrl, manifest, game.pedestrians, crowdUrl, trafficGround)
+  Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads)
     .then(async (loaded) => {
       if (!loaded) return;
       // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.

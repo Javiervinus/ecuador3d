@@ -9,6 +9,7 @@
     ],
     "attributions": [
       "Materiales de calles, paredes y techos: Poly Haven (CC0)",
+      "Peatones: Microsoft Rocketbox (© 2020 Microsoft, MIT), convertidos por rocketbox-threejs (MIT)",
       "Letras de los letreros: Bebas Neue © Dharma Type y Lilita One © Juan Montoreano (SIL OFL 1.1)"
     ],
     "source": { "label": "CÓDIGO Y LICENCIA", "url": "https://github.com/Javiervinus/ecuador3d" },
@@ -5432,10 +5433,6 @@
       ]
     ],
     "walking": {
-      "speed": [
-        0.9,
-        1.3
-      ],
       "accel": 2.0,
       "idleBelow": 0.25,
       "lane": [
@@ -5463,8 +5460,67 @@
       "patience": 18,
       "obstacle": 0.7
     },
+    "blend": 0.3,
+    "clearance": {
+      "side": 0.24,
+      "height": 0.7,
+      "ahead": 0.9,
+      "every": 0.45,
+      "step": 0.4,
+      "steps": 6
+    },
+    "cast": {
+      "apart": 28
+    },
+    "standing": {
+      "chance": 0.24,
+      "corner": 0.3,
+      "vendor": 0.12,
+      "vendorReach": 9,
+      "vendorLane": [
+        0.12,
+        0.2
+      ],
+      "vendorRoom": 1.3,
+      "vendorApart": 14,
+      "cornerReach": 2.5,
+      "wallLane": [
+        0.76,
+        0.9
+      ],
+      "curbLane": [
+        0.2,
+        0.45
+      ],
+      "room": 0.35,
+      "apart": 1.1,
+      "spread": 1.3,
+      "seconds": [
+        40,
+        180
+      ],
+      "clips": [
+        {
+          "clip": "idle",
+          "share": 0.28
+        },
+        {
+          "clip": "idle_look_around",
+          "share": 0.22
+        },
+        {
+          "clip": "phone_text",
+          "share": 0.32
+        },
+        {
+          "clip": "phone_talk",
+          "share": 0.18
+        }
+      ]
+    },
     "chat": {
-      "chance": 0.06,
+      "chance": 0.08,
+      "turn": 7,
       "seconds": [
         30,
         120
@@ -5480,264 +5536,7 @@
     },
     "player": {
       "patience": 2.5
-    },
-    "animation": {
-      "fps": 60,
-      "blend": 0.3,
-      "walk": [
-        {
-          "clip": "Walk_Loop",
-          "share": 0.8
-        },
-        {
-          "clip": "Walk_Formal_Loop",
-          "share": 0.2
-        }
-      ],
-      "idle": [
-        {
-          "clip": "Idle_Loop",
-          "share": 1
-        }
-      ],
-      "talk": [
-        {
-          "clip": "Idle_Talking_Loop",
-          "share": 1
-        }
-      ],
-      "feet": [
-        "foot_l",
-        "foot_r"
-      ]
-    },
-    "lod": {
-      "distances": [
-        14,
-        45
-      ],
-      "shadows": 1
-    },
-    "look": {
-      "roughness": {
-        "skin": 0.6,
-        "cloth": 0.9,
-        "hair": 0.5,
-        "eyes": 0.15
-      },
-      "hem": 0.012,
-      "hemShade": 0.82,
-      "grain": 0.07,
-      "grainScale": 260,
-      "inflate": 0.014,
-      "sole": "#e6e3dc",
-      "skin": [
-        1.15,
-        1.05,
-        1.0,
-        0.9,
-        0.8,
-        0.68,
-        0.5,
-        0.36
-      ],
-      "tops": [
-        "#ecebe6",
-        "#f4f1e8",
-        "#9cc3e0",
-        "#5a9bd4",
-        "#2a3a5c",
-        "#1f1f22",
-        "#8a8d91",
-        "#b8322e",
-        "#e3c34a",
-        "#f0dc82",
-        "#e39bb0",
-        "#3f7d4f",
-        "#d9772b",
-        "#2f8c8c",
-        "#cdbb9a",
-        "#6a4c8c",
-        "#1f4fa0",
-        "#7a2a33"
-      ],
-      "bottoms": [
-        "#2a3850",
-        "#1e2636",
-        "#56708f",
-        "#1d1d20",
-        "#b9a47c",
-        "#5b5e63",
-        "#26304a",
-        "#d9d6cf",
-        "#5d5f3e"
-      ],
-      "shoes": [
-        "#1c1c1e",
-        "#e2e0da",
-        "#6a6c70",
-        "#4a3423",
-        "#28324a",
-        "#9c2b28"
-      ],
-      "hair": [
-        "#120d0a",
-        "#1b130e",
-        "#2a1d15",
-        "#3a281c",
-        "#4d3526",
-        "#6a4a30",
-        "#8a5a34"
-      ]
-    },
-    "bodies": [
-      {
-        "model": "male",
-        "share": 0.5,
-        "height": [
-          1.6,
-          1.76
-        ],
-        "body": "RegularMale",
-        "eyebrows": "Eyebrows",
-        "eyes": "Eyes",
-        "hair": [
-          {
-            "node": "Hair_SimpleParted",
-            "share": 0.35
-          },
-          {
-            "node": "Hair_Buzzed",
-            "share": 0.3
-          },
-          {
-            "node": "Hair_SlickBack",
-            "share": 0.2
-          },
-          {
-            "node": "Hair_Balding",
-            "share": 0.15
-          }
-        ],
-        "outfit": {
-          "sole": 0.028,
-          "shoes": [
-            {
-              "top": 0.11,
-              "share": 0.72
-            },
-            {
-              "top": 0.035,
-              "share": 0.28
-            }
-          ],
-          "pants": {
-            "top": 1.02,
-            "bottoms": [
-              {
-                "bottom": 0.11,
-                "share": 0.62
-              },
-              {
-                "bottom": 0.48,
-                "share": 0.38
-              }
-            ]
-          },
-          "top": {
-            "bottom": 0.98,
-            "top": 1.545,
-            "collarRadius": 0.075,
-            "collarDrop": 0.045,
-            "sleeves": [
-              {
-                "reach": 0.36,
-                "share": 0.66
-              },
-              {
-                "reach": 0.72,
-                "share": 0.18
-              },
-              {
-                "reach": 0.22,
-                "share": 0.16
-              }
-            ]
-          }
-        }
-      },
-      {
-        "model": "female",
-        "share": 0.5,
-        "height": [
-          1.49,
-          1.63
-        ],
-        "body": "Female_Regular",
-        "eyebrows": "Eyebrows",
-        "eyes": "Eyes",
-        "hair": [
-          {
-            "node": "Hair_Long",
-            "share": 0.5
-          },
-          {
-            "node": "Hair_Bob",
-            "share": 0.25
-          },
-          {
-            "node": "Hair_Buns",
-            "share": 0.25
-          }
-        ],
-        "outfit": {
-          "sole": 0.028,
-          "shoes": [
-            {
-              "top": 0.1,
-              "share": 0.6
-            },
-            {
-              "top": 0.035,
-              "share": 0.4
-            }
-          ],
-          "pants": {
-            "top": 1.0,
-            "bottoms": [
-              {
-                "bottom": 0.11,
-                "share": 0.55
-              },
-              {
-                "bottom": 0.5,
-                "share": 0.45
-              }
-            ]
-          },
-          "top": {
-            "bottom": 0.95,
-            "top": 1.5,
-            "collarRadius": 0.07,
-            "collarDrop": 0.06,
-            "sleeves": [
-              {
-                "reach": 0.34,
-                "share": 0.55
-              },
-              {
-                "reach": 0.7,
-                "share": 0.15
-              },
-              {
-                "reach": 0.2,
-                "share": 0.3
-              }
-            ]
-          }
-        }
-      }
-    ]
+    }
   },
   "aerialways": {
     "service": {

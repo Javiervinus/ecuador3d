@@ -128,6 +128,12 @@ export class BuildingIndex {
     return b && passes(b, x, z, y) ? b.arcade!.top : Infinity;
   }
 
+  /** Arranque del edificio en cuyo portal abierto está (x, z) a la altura y (el piso del portal va sobre él), o −Infinity. */
+  arcadeBase(x: number, z: number, y: number): number {
+    const b = this.at(x, z);
+    return b && passes(b, x, z, y) ? b.y0 : -Infinity;
+  }
+
   /** Edificio más alto que contiene el punto, o null. Con `y`, no cuenta el que tiene ahí su portal abierto. */
   at(x: number, z: number, y = Infinity): BuildingRecord | null {
     const c = Math.floor((x - this.xmin) / this.cell);
