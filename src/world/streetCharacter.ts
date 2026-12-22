@@ -9,6 +9,7 @@ import type { Uploads } from '../render/uploads';
 import type { BuildingIndex } from './buildings';
 import { MODELS, type ModelName, characterModels, plateGeometry } from './characterModels';
 import type { CurbNeeds, CurbSide, CurbSpot } from './curbSide';
+import type { StandingPlace } from './pedestrians';
 import type { FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
 import type { TrafficNetwork } from './traffic';
@@ -63,6 +64,8 @@ interface Cell {
   items: Item[];
   plates: Plate[];
   vendors: VendorPlace[];
+  /** Dónde se espera el bus, de pie o en la banca. */
+  waiting: StandingPlace[];
   /** Lo que ocupa lugar: x, z y radio. */
   solids: number[];
   done: boolean;
@@ -140,6 +143,14 @@ export class StreetCharacter {
     return [...this.cells.values()].flatMap((c) => c.vendors);
   }
 
+  /** Dónde se para o se sienta la gente: quien atiende cada puesto y quienes esperan el bus. */
+  *places(): Generator<StandingPlace> {
+    for (const { vendors, waiting } of this.cells.values()) {
+      for (const { person } of vendors) yield { kind: 'vendor', ...person };
+      yield* waiting;
+    }
+  }
+
   /** ¿Hay en el punto algo que quien camina debe rodear? */
   blocks(x: number, z: number, margin = 0.25): boolean {
     const cell = this.cells.get(`${Math.floor(x / config.cell)},${Math.floor(z / config.cell)}`);
@@ -176,7 +187,7 @@ export class StreetCharacter {
     }
     if (!best) return;
     const [i, j] = best;
-    const entry: Cell = { items: [], plates: [], vendors: [], solids: [], done: false };
+    const entry: Cell = { items: [], plates: [], vendors: [], waiting: [], solids: [], done: false };
     this.cells.set(`${i},${j}`, entry);
     this.working = true;
     const { uploads, posts } = this.world;
@@ -262,9 +273,16 @@ export class StreetCharacter {
       if (!at || !this.open(cell, at.spot.x, at.spot.z, 0.15)) continue;
       const it = this.item(cell, 'pole', at.spot, WHITE, cfg.post.height);
       cell.solids.push(it.x, it.z, 0.12);
+      for (const u of cfg.post.waiting) this.wait(cell, at.spot, at.dx, at.dz, u, 0.35);
       this.facing(cell, it, 'bus', cfg.post.height - 0.34, 0.6, -at.dx, -at.dz);
       this.facing(cell, it, 'bus', cfg.post.height - 0.34, 0.6, at.dx, at.dz);
     }
+  }
+
+  /** Alguien de pie a `along` m de la parada, un paso más adentro, mirando a la calle y a por dónde viene el bus. */
+  private wait(cell: Cell, spot: CurbSpot, dx: number, dz: number, along: number, inward: number): void {
+    const [nx, nz] = [Math.cos(spot.arm), Math.sin(spot.arm)];
+    cell.waiting.push({ kind: 'wait', x: spot.x + dx * along - nx * inward, z: spot.z + dz * along - nz * inward, face: Math.atan2(nz - dz * 0.7, nx - dx * 0.7) });
   }
 
   private shelter(net: TrafficNetwork, e: number, back: number, s: number, cell: Cell): boolean {
@@ -282,6 +300,9 @@ export class StreetCharacter {
     const { roofs } = config.stops;
     const it = this.item(cell, 'shelter', spot, new THREE.Color(roofs[Math.floor(rand(e * 2 + back, SALT.roof) * roofs.length)]));
     for (const u of [-1, -0.5, 0, 0.5, 1]) cell.solids.push(spot.x + dx * u * half, spot.z + dz * u * half, 0.62);
+    const [cos, sin] = [Math.cos(it.turn), Math.sin(it.turn)];
+    for (const [along, out] of cfg.seats) cell.waiting.push({ kind: 'seat', x: it.x + along * cos + out * sin, z: it.z - along * sin + out * cos, face: Math.atan2(cos, sin), seat: cfg.seat });
+    for (const u of cfg.waiting) this.wait(cell, spot, dx, dz, u, 0.3);
     const { posters } = this.atlas;
     const panel = cfg.length / 2 - 0.06;
     const pick = Math.floor(rand(e, SALT.poster) * posters.length);

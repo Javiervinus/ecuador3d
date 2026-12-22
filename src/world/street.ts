@@ -118,6 +118,8 @@ export interface StreetKit {
   site(x: number, z: number): PlaceSite;
   /** Un árbol de la vereda (marco local, pie a la altura `y` del mundo) para los árboles de la ciudad. */
   tree(x: number, z: number, y: number, height: number, radius: number, color: THREE.Color): void;
+  /** Un asiento a `seat` m del piso, mirando hacia `face` (marco local, atan2(z, x)). */
+  seat(x: number, z: number, face: number, seat: number): void;
   /** Una palmera (marco local, pie a la altura `y` del mundo) para las palmeras de la ciudad. */
   palm(x: number, z: number, y: number, height: number): void;
   /** Un auto estacionado (marco local): centro, trompa (atan2(z, x) local) y cuánto queda sobre el terreno. */
@@ -447,6 +449,8 @@ export class StreetBuilder {
     const B = F.bench;
     // Al asiento de una banca se puede subir.
     for (const b of benches) site.box(b.x, b.z, B.depth / 2, B.length / 2, b.angle, top(b.x, b.z) + B.seat, true, -Infinity);
+    // Dos personas por banca, mirando hacia donde mira ella (+x).
+    for (const b of benches) for (const u of [-0.26, 0.26]) this.kit.seat(b.x - Math.sin(b.angle) * u * B.length, b.z + Math.cos(b.angle) * u * B.length, b.angle, B.seat);
   }
 
   /** Vereda (o el piso de un parterre) de esta calle: ver `pavement`. */

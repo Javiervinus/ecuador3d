@@ -5646,15 +5646,23 @@
       "step": 0.4,
       "steps": 8,
       "corner": 5,
-      "curb": 0.3
+      "curb": 0.3,
+      "post": 0.55
     },
     "cast": {
       "apart": 28
     },
+    "places": {
+      "every": 1,
+      "settle": 8,
+      "vendor": { "share": 0.92, "hours": [6, 21.5], "clips": [{ "clip": "idle", "share": 0.6 }, { "clip": "idle_look_around", "share": 0.3 }, { "clip": "phone_text", "share": 0.1 }] },
+      "wait": { "share": 0.55, "hours": [5.5, 22.5], "clips": [{ "clip": "idle", "share": 0.4 }, { "clip": "idle_look_around", "share": 0.3 }, { "clip": "phone_text", "share": 0.3 }] },
+      "seat": { "share": 0.45, "hours": [6, 23], "clips": [{ "clip": "sit_chair_idle", "share": 1 }] }
+    },
     "standing": {
       "chance": 0.24,
       "corner": 0.3,
-      "vendor": 0.12,
+      "vendor": 0.03,
       "vendorReach": 9,
       "vendorLane": [
         0.12,

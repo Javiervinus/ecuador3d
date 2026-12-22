@@ -31,9 +31,12 @@
     { "name": "talk", "fps": 15, "from": 1, "seconds": 12, "blend": 0.8 },
     { "name": "listen", "fps": 12, "from": 1, "seconds": 12, "blend": 0.8 },
     { "name": "phone_talk", "fps": 12, "from": 4, "seconds": 10, "blend": 0.8 },
-    { "name": "phone_text", "fps": 12, "from": 4, "seconds": 10, "blend": 0.8 }
+    { "name": "phone_text", "fps": 12, "from": 4, "seconds": 10, "blend": 0.8 },
+    { "name": "sit_chair_idle", "fps": 10, "from": 2, "seconds": 12, "blend": 1 }
   ],
   "props": {
+    "backpack": { "size": [0.28, 0.42, 0.16], "pocket": [0.78, 0.42, 0.5], "drop": 0.02, "strap": { "at": 0.105, "width": 0.045 } },
+    "bag": { "size": [0.27, 0.3, 0.13], "taper": 0.72, "handle": 0.1 },
     "phone": { "size": [0.074, 0.15, 0.009], "color": "#17181b", "screen": "#4d6a80" },
     "cart": {
       "boxes": [
@@ -69,6 +72,15 @@
     "layersPerUpload": 6,
     "contact": { "size": [0.62, 0.5], "opacity": 0.62, "soft": [0.95, 0.95], "lift": 0.015, "far": 90 }
   },
+  "carry": {
+    "adult": { "backpack": 0.14, "bag": 0.16 },
+    "child": { "backpack": 0.65, "bag": 0 },
+    "colors": {
+      "backpack": ["#1d1f24", "#23314f", "#5b2027", "#2c4a3a", "#4b4f55", "#1d1f24", "#6b4a2b"],
+      "bag": ["#e9e7e0", "#e9e7e0", "#d8b43a", "#3d6fa8", "#c9c4b6", "#26272b"]
+    }
+  },
+  "sit": { "height": 0.49 },
   "stature": { "male": [1.6, 1.77], "female": [1.5, 1.66], "child": [1.18, 1.38] },
   "girth": [0.95, 1.1],
   "walk": [
