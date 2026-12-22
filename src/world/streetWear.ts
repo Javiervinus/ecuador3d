@@ -17,7 +17,7 @@ export const WEAR_REACH = 3;
  * Hasta dónde (m, a lo largo) se guarda el vector a una tapa, y el que va donde no hay ninguna: bien lejos a
  * lo ancho, para que al cambiar de una tapa a otra el filtrado no invente un cero en el medio.
  */
-const COVER_REACH = 4;
+const COVER_REACH = 2.4;
 export const NO_COVER = 64;
 /** Valor de `patchAt` fuera de la calzada donde la vereda llega hasta las fachadas (el shader corta en WEAR_REACH + 1). */
 const PAVED = WEAR_REACH + 2;
