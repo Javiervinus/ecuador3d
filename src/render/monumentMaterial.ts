@@ -142,7 +142,9 @@ class MonumentMaterial extends SurfaceMaterial {
     // Sin la traslación de la malla: la misma posición del mundo menos el origen de la malla, con
     // números de cientos de metros aunque el lugar quede a kilómetros del origen del mundo.
     const local = varying(modelWorldMatrix.mul(vec4(positionLocal, 0)).xyz);
-    const drawn = shading.gyePattern(detail, positionWorld, local, normalViewGeometry, mask, glowTint).toVar();
+    // Fuera de las ramas del dibujo: calculada dentro de una, la normal quedaría en cero para el resto.
+    const flat = normalViewGeometry.toVar();
+    const drawn = shading.gyePattern(detail, positionWorld, local, flat, mask, glowTint).toVar();
     if (this.finish.cutout) {
       If(mask.lessThan(0.5), () => {
         Discard();
@@ -165,7 +167,7 @@ class MonumentMaterial extends SurfaceMaterial {
     return {
       color,
       emissive: light.mul(nightLight.uLightsOn),
-      normal: shading.gyePerturbNormal(positionView, normalViewGeometry.mul(faceDirection), bump, faceDirection),
+      normal: shading.gyePerturbNormal(positionView, flat.mul(faceDirection), bump, faceDirection),
       ambient: ({ indirectDiffuse, indirectSpecular }) => {
         indirectDiffuse.mulAssign(ao);
         indirectSpecular.mulAssign(mix(1, ao, shading.uAoSpecular));

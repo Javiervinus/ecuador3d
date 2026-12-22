@@ -69,7 +69,8 @@ export class Halos extends THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeM
       const clip = cameraProjectionMatrix.mul(vec4(view.mul(1 - h.depthPull), 1)).toVar();
       const spread = positionGeometry.xy.mul(clamp(px, h.minPixels, h.maxPixels)).div(screenSize).mul(clip.w);
       // Apagadas o demasiado lejos: fuera de la pantalla.
-      const hidden = dot(glow, glow).lessThanEqual(0).or(dist.greaterThan(h.maxDistance));
+      let hidden = dot(glow, glow).lessThanEqual(0);
+      if (Number.isFinite(h.maxDistance)) hidden = hidden.or(dist.greaterThan(h.maxDistance));
       return select(hidden, vec4(2, 2, 2, 1), vec4(clip.xy.add(spread), clip.zw));
     })();
     material.colorNode = Fn(() => {
