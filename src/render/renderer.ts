@@ -44,7 +44,7 @@ export async function createRenderer(
   renderer.shadowMap.type = THREE.PCFShadowMap;
   await renderer.init();
   keepShaders(renderer);
-  installShortcuts(renderer);
+  installShortcuts(renderer, cfg);
   installSendOnce(renderer);
   container.append(renderer.domElement);
   return renderer;

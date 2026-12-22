@@ -9,7 +9,7 @@ import type { Node } from './tsl';
  * - `Renderer._renderObjects`, `_renderObjectDirect` y `_projectObject`, con los dos (render/quickDraw.ts);
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */
-export function installShortcuts(renderer: THREE.WebGPURenderer): void {
+export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean }): void {
   const { _nodes: nodes, backend } = renderer as unknown as Node;
   updateSharedNodesOnce(nodes);
   forgetBuilders(nodes);
@@ -20,7 +20,7 @@ export function installShortcuts(renderer: THREE.WebGPURenderer): void {
     drawQuickly(backend);
   }
   skipSameBuffers(backend);
-  drawKnownQuickly(renderer);
+  drawKnownQuickly(renderer, cfg);
 }
 
 /**

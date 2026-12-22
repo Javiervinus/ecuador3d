@@ -56,6 +56,11 @@ class MaterialState {
     const picture = (t: THREE.Texture | null | undefined): void => {
       see(t);
       see(t?.version);
+      see(t?.offset.x);
+      see(t?.offset.y);
+      see(t?.repeat.x);
+      see(t?.repeat.y);
+      see(t?.rotation);
     };
     see(m.version);
     see(m.userData.revision);
@@ -83,6 +88,11 @@ class MaterialState {
     see(m.metalness);
     see(m.emissiveIntensity);
     see(m.envMapIntensity);
+    see(m.aoMapIntensity);
+    see(m.lightMapIntensity);
+    see(m.bumpScale);
+    see(m.normalScale?.x);
+    see(m.normalScale?.y);
     see(m.color?.r);
     see(m.color?.g);
     see(m.color?.b);
@@ -101,6 +111,8 @@ class MaterialState {
     picture(m.metalnessMap);
     picture(m.emissiveMap);
     picture(m.aoMap);
+    picture(m.lightMap);
+    picture(m.bumpMap);
     picture(m.envMap);
     if (changed) this.revision++;
     return this.revision;
@@ -123,9 +135,10 @@ const versionsOf = (object: Node, buffers: { version: number }[], index: THREE.B
  * de procesador. Aquí se recuerda lo que tenía la última vez que three.js lo revisó, y mientras sea lo
  * mismo pasa derecho a dibujarse; si solo cambiaron sus datos por vértice o por instancia, se suben esos.
  * Lo que cambió, lo que usa otro observador (`SharedObserver` sabe qué
- * lee cada shader) y lo raro (grupos, esqueletos) sigue el camino de siempre.
+ * lee cada shader) y lo raro (grupos, esqueletos) sigue el camino de siempre. `render.quickDraw` en falso
+ * (config/game.json) lo apaga, también en marcha.
  */
-export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
+export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean }): void {
   const r = renderer as unknown as Node;
   const passes = new WeakMap<object, Map<string, Pass>>();
   const states = new WeakMap<THREE.Material, MaterialState>();
@@ -256,7 +269,7 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
   r._projectObject = function (object: Node, camera: Node, order: number, list: Node, clipping: Node) {
     if (object.visible === false) return;
     // Un pase de pantalla completa se dibuja sin escena.
-    if (object.parent === null) onlyCasters = !!object.overrideMaterial?.isShadowPassMaterial && this.shadowMap.type !== THREE.VSMShadowMap;
+    if (object.parent === null) onlyCasters = cfg.quickDraw && !!object.overrideMaterial?.isShadowPassMaterial && this.shadowMap.type !== THREE.VSMShadowMap;
     if (!onlyCasters || !object.isMesh || object.castShadow) return projectObject.call(this, object, camera, order, list, clipping);
     const { children } = object;
     for (let i = 0; i < children.length; i++) this._projectObject(children[i], camera, order, list, clipping);
@@ -271,7 +284,7 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
     const context = this._currentRenderContext;
     // `compileAsync` recorre la misma lista sin dibujar.
     const drawing = this._handleObjectFunction === this._renderObjectDirect;
-    if (!plain || !drawing || camera.isArrayCamera || this._currentRenderBundle !== null || this.getMRT()?.has('velocity')) {
+    if (!cfg.quickDraw || !plain || !drawing || camera.isArrayCamera || this._currentRenderBundle !== null || this.getMRT()?.has('velocity')) {
       const outer = current;
       current = null;
       renderObjects.call(this, list, camera, scene, lightsNode, passId);
