@@ -130,6 +130,12 @@ export class Roads {
     return SURFACE.offroad;
   }
 
+  /** ¿Es calzada en (x, z)? */
+  pavedAt(x: number, z: number): boolean {
+    const surface = this.surfaceAt(x, z);
+    return surface !== null && !(surface in SURFACE);
+  }
+
   /** Cuánto sube la vereda en (x, z) sobre el terreno (m): lo mismo que dibuja su malla de cerca. */
   riseAt(x: number, z: number): number {
     const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
