@@ -24,6 +24,7 @@
     "brick": { "layer": "brick", "color": "#70463a", "tint": 0.9, "bump": 0.9, "roughness": 0.92 },
     "concrete": { "layer": "concrete", "color": "#7c7870", "tint": 0.6, "bump": 0.5, "roughness": 0.9 },
     "concreteWall": { "layer": "cement", "color": "#85817a", "tint": 0.7, "bump": 0.6, "roughness": 0.92 },
+    "paleCurb": { "layer": "concrete", "color": "#8f9690", "tint": 0.4, "bump": 0.4, "roughness": 0.8 },
     "curbStone": { "layer": "concrete", "color": "#8f8a80", "tint": 0.5, "bump": 0.5, "roughness": 0.85 },
     "timber": { "layer": "planks", "color": "#6a523b", "tint": 0.9, "bump": 0.9, "roughness": 0.8 },
     "grass": { "layer": "grass", "color": "#4a5a2c", "tint": 0.9, "bump": 1, "roughness": 1 },
