@@ -678,7 +678,9 @@
   },
   "hudRefreshSeconds": 0.12,
   "prewarm": {
-    "shadowMapSize": 16
+    "shadowMapSize": 16,
+    "quietFrames": 3,
+    "maxWaitMs": 15000
   },
   "quality": {
     "adaptive": true,

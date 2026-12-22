@@ -27,6 +27,7 @@ import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { batchStill } from './render/stillBatch';
+import { drawInBackground, stillCompiling } from './render/shortcuts';
 import { compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -715,7 +716,16 @@ async function main(): Promise<void> {
   let hudTimer = 0;
   let streamTimer = 0;
   container.focus();
-  hud.hideLoading();
+  // La pantalla de carga se va cuando lo que se ve ya tiene sus programas (o si tardan demasiado).
+  let covered = 0;
+  const uncover = (): void => {
+    if (covered < 0) return;
+    covered = stillCompiling() ? 0 : covered + 1;
+    if (covered < game.prewarm.quietFrames && performance.now() - loopStart < game.prewarm.maxWaitMs) return;
+    covered = -1;
+    hud.hideLoading();
+  };
+  const loopStart = performance.now();
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   let places: PlaceGuide | null = null;
   PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void goTo(x, z, label))
@@ -842,8 +852,11 @@ async function main(): Promise<void> {
     monuments.cull(camera, env.cityShadow.far);
     buildings.relief.update(camera.position);
     renderer.info.reset();
-    renderer.render(scene, camera);
-    cockpit.render(renderer, scene, camera);
+    // Un programa que falta no detiene la imagen: lo suyo aparece unos cuadros después.
+    drawInBackground(() => {
+      renderer.render(scene, camera);
+      cockpit.render(renderer, scene, camera);
+    });
     gpuTimer?.end();
   };
   /** Luces y cielo de lo que se ve (la hora cambió en pausa): todo quieto, `dt` 0. */
@@ -984,6 +997,7 @@ async function main(): Promise<void> {
     mapLayers.pump(game.minimap.tileBudgetMs);
 
     draw();
+    uncover();
     controls.input.endFrame();
     for (const hook of frameHooks) hook(frameSeconds * 1000);
   });
