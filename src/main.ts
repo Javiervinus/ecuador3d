@@ -28,7 +28,7 @@ import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { batchStill } from './render/stillBatch';
-import { drawInBackground, stillCompiling } from './render/shortcuts';
+import { drawInBackground, entered as doneEntering, stillCompiling } from './render/shortcuts';
 import { compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -634,35 +634,27 @@ async function main(): Promise<void> {
     player.facing = resume.yaw;
   }
   hud.setLoading(progress, 'Cargando los alrededores…');
+  const oneByOne = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
+  buildings.relief.details = !oneByOne;
+  // Los programas de la ciudad son los más largos: se piden con la primera pieza de cada clase, mientras llega el resto.
+  const asked = new Set<unknown>();
+  for (const group of oneByOne ? [terrain.group, buildings.relief.group] : [terrain.group, buildings.group, buildings.relief.group]) {
+    const ask = (o: THREE.Object3D): void => {
+      const { material } = o as THREE.Mesh;
+      if (asked.has(group) || !material) return;
+      asked.add(group);
+      void compileUnseen(renderer, o, camera, scene);
+    };
+    group.children.forEach(ask);
+    group.addEventListener('childadded', ({ child }) => ask(child));
+  }
   await teleport(start.x, start.z);
 
-  // Detrás de la pantalla de carga: compilar los shaders de lo que aún no salió en pantalla
-  // (carro, otros personajes y sus variantes de sombra) para que usarlos no dé tirones.
-  hud.setLoading(progress, 'Preparando personajes y carro…');
+  hud.setLoading(progress, 'Preparando la ciudad…');
   const drives = roster.list.some((c) => c.abilities.drive);
-  for (const a of await roster.loadAll()) gliderOf(a);
-  const unseen: THREE.Object3D[] = [gliderOf(avatar)];
-  if (lamps) {
-    // Postes alrededor del punto de partida y los halos (ocultos de día) ya compilados.
-    lamps.update(player.position.x, player.position.z);
-    unseen.push(lamps.group);
-  }
-  // Monumentos (luces y haces de noche incluidos, aunque de día estén ocultos).
+  if (resume?.driving && drives) await driving.prewarm(renderer, camera);
+  lamps?.update(player.position.x, player.position.z);
   monuments.update(0, daytime.hours, camera);
-  unseen.push(monuments.group);
-  if (palms) unseen.push(palms.group);
-  // Todo a la vez: mientras la tarjeta gráfica compila uno, se arman los demás.
-  const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
-  const [carModel, avatars] = await Promise.all([
-    drives ? driving.prewarm(renderer, camera) : null,
-    roster.prewarm(renderer, camera, scene),
-    ...[lamps, palms, glints].map((it) => it && compile(it.group)),
-  ]);
-  // Los monumentos son lo más largo y casi todos quedan lejos: terminan de compilarse ya jugando.
-  void compile(monuments.group);
-  unseen.push(...avatars.filter((a) => a !== avatar).map((a) => a.root));
-  if (carModel) unseen.push(carModel);
-  await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   hud.setLoading(1, 'Listo');
 
   // Si ibas manejando, retomas en el carro.
@@ -775,8 +767,43 @@ async function main(): Promise<void> {
     if (covered < game.prewarm.quietFrames && performance.now() - loopStart < game.prewarm.maxWaitMs) return;
     covered = -1;
     hud.hideLoading();
+    doneEntering();
+    enter();
   };
   const loopStart = performance.now();
+  // Lo que no está a la vista al entrar se compila ya jugando, para no hacer cola delante de la ciudad.
+  let enter = (): void => {};
+  const entered = new Promise<void>((resolve) => (enter = resolve));
+  const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
+  // Con el respaldo los programas se compilan uno tras otro: primero la calle y las casas, y el resto aparece al entrar.
+  const laterKinds = new Set<string>(oneByOne ? game.prewarm.later : []);
+  const held: THREE.Object3D[] = [];
+  const holdBack = (): void => {
+    if (covered < 0 || !laterKinds.size) return;
+    scene.traverseVisible((o) => {
+      const { material } = o as THREE.Mesh;
+      if (material && !Array.isArray(material) && laterKinds.has(material.name || material.type)) held.push(o);
+    });
+    for (const o of held) o.visible = false;
+  };
+  void entered.then(() => {
+    for (const o of held) o.visible = true;
+    buildings.relief.details = true;
+  });
+  /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
+  const prepareRest = async (): Promise<void> => {
+    await entered;
+    for (const a of await roster.loadAll()) gliderOf(a);
+    const unseen: THREE.Object3D[] = [gliderOf(avatar)];
+    for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
+    for (const it of [lamps, palms, glints, monuments]) if (it) await compile(it.group);
+    const carModel = drives ? await driving.prewarm(renderer, camera) : null;
+    const avatars = await roster.prewarm(renderer, camera, scene);
+    unseen.push(...avatars.filter((a) => a !== avatar).map((a) => a.root));
+    if (carModel && !driving.active) unseen.push(carModel);
+    await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
+  };
+  void prepareRest().catch((err: unknown) => console.error('[prewarm]', err));
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   let places: PlaceGuide | null = null;
   PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void goTo(x, z, label))
@@ -793,7 +820,7 @@ async function main(): Promise<void> {
     })
     .catch((err: unknown) => console.error('[places]', err));
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco y ya jugando.
-  void buildings.loadSkyline(compile);
+  void entered.then(() => buildings.loadSkyline(compile));
   // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo).
   let traffic: Traffic | null = null;
   const trafficGround = {
@@ -805,6 +832,7 @@ async function main(): Promise<void> {
       if (!loaded) return;
       // Sus calles son las del mapa del HUD.
       mapLayers.setRoads(loaded.roads);
+      await entered;
       await compile(loaded.group);
       scene.add(loaded.group);
       traffic = loaded;
@@ -814,6 +842,7 @@ async function main(): Promise<void> {
   ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots)
     .then(async (loaded) => {
       if (!loaded) return;
+      await entered;
       await compile(loaded.group);
       scene.add(loaded.group);
       parkedCars = loaded;
@@ -824,6 +853,7 @@ async function main(): Promise<void> {
   Aerialways.load(manifest, game.aerialways, game.render.fog)
     .then(async (loaded) => {
       if (!loaded) return;
+      await entered;
       await compile(loaded.group);
       scene.add(loaded.group);
       aerialways = loaded;
@@ -845,6 +875,7 @@ async function main(): Promise<void> {
     .then(async (loaded) => {
       if (!loaded) return;
       // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
+      await entered;
       await loaded.warm(compile);
       await loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
       scene.add(loaded.group);
@@ -907,6 +938,7 @@ async function main(): Promise<void> {
     monuments.cull(camera, env.cityShadow.far);
     buildings.relief.update(camera.position);
     renderer.info.reset();
+    holdBack();
     // Un programa que falta no detiene la imagen: lo suyo aparece unos cuadros después.
     const drawWorld = (): void => renderer.render(scene, camera);
     const drawCockpit = (): void => cockpit.render(renderer, scene, camera);

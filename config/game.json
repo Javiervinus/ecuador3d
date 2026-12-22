@@ -721,7 +721,8 @@
   "prewarm": {
     "shadowMapSize": 16,
     "quietFrames": 3,
-    "maxWaitMs": 15000
+    "maxWaitMs": 15000,
+    "later": ["BuildingMaterial", "MonumentMaterial", "AerialMaterial", "halo", "light-beam", "aerial-cable", "lamp-poles", "PalmMaterial", "fleet"]
   },
   "quality": {
     "adaptive": true,
