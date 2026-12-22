@@ -178,7 +178,7 @@ export const facadeShading = once((building: BuildingValues) => {
         const along = select(face.equal(GYE_FACE_BACK), hit.x, hit.z).toVar();
         // Con volumen, cada local vende lo suyo: cajas grandes o chicas, repisas más altas y un color que manda.
         const own = fract(rnd.mul(vec3(5.3, 9.1, 13.7)).add(0.19)).toVar();
-        const wide = uFacShopGoods.y.mul(mix(1.0, add(1.0, floor(own.x.mul(3.0)).mul(1.1)), uFacGoodsShape)).toVar();
+        const wide = uFacShopGoods.y.mul(mix(1.0, add(1.0, floor(own.x.mul(3.0)).mul(0.5)), uFacGoodsShape)).toVar();
         const tall = uFacShopGoods.x.mul(mix(1.0, add(0.85, own.y.mul(0.9)), uFacGoodsShape)).toVar();
         const upTo = mix(top, min(top, add(1.5, own.z.mul(1.3))), uFacGoodsShape).toVar();
         const shelf = gyeStripes(hit.y, tall, tall.mul(0.1), aa).mul(mix(1.0, step(hit.y, upTo.add(tall.mul(0.1))), uFacGoodsShape)).toVar();

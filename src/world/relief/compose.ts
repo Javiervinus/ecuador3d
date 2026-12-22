@@ -309,7 +309,8 @@ export function compose(subject: Subject, around: Surroundings, setup: ReliefSet
   walls.forEach((w, k) => {
     w.address = address;
     const street = w.side === 'street';
-    if (w.photo || w.side === 'party' || !storeys || storey < 2.2) {
+    // Un muro con foto lleva ventanas pintadas: es lo que se ve de lejos, antes de que llegue la foto.
+    if (w.side === 'party' || !storeys || storey < 2.2) {
       const bare = FINISH[pick(cfg.party.finishes, r(SALT.partyFinish)) as keyof typeof FINISH];
       w.flags = (w.side === 'party' ? bare : finish) << FLAG.finish;
     } else {
@@ -362,7 +363,7 @@ function cellOf(plan: Plan, w: Wall, wall: number, bay: number, storey: number, 
       place(OPENING.entrance, cfg.ground.door[0], 0.02, cfg.ground.door[1]);
       return cell;
     }
-    const type = ground ? 'W' : rhythmAt(rhythm, bay, w.bays);
+    const type = ground || w.photo ? 'W' : rhythmAt(rhythm, bay, w.bays);
     if (type === 'V') place(OPENING.vent, cfg.vent[0], plan.storey - 0.5 - cfg.vent[1], cfg.vent[1]);
     else if (type === 'B' && w.bay > 2.2) {
       const b = style.balcony;
@@ -408,13 +409,13 @@ export function packPlans(plans: Plan[], texels: number, cfg: ReliefConfig): Uin
   for (const p of plans) {
     const trim = srgb(p.trim);
     const plinth = srgb(p.plinth);
-    for (const w of p.walls) {
+    p.walls.forEach((w, index) => {
       const a = p.arcade;
       const plinthTop = a && w.side === 'street' ? cfg.arcade.plinth : p.base > cfg.sink ? 0 : 0.7;
       data.set(
         [
           cm(w.margin), w.bays | (p.storeys << 8), cm(w.bay), cm(p.storey),
-          cm(p.base), w.side === 'street' ? p.shops : 0, Math.floor(rand(p.seed, 90 + (w.address % 7)) * 0xffff), w.flags,
+          cm(p.base), w.side === 'street' ? p.shops : 0, Math.floor(rand(p.seed, 90 + index) * 0xffff), w.flags,
           trim[0] | (trim[1] << 8), trim[2] | (plinth[0] << 8), plinth[1] | (plinth[2] << 8), cm(p.height),
           a ? cm(a.height) : 0, a ? cm(a.depth) : 0, a ? cm(w.length / Math.max(1, Math.round(w.length / a.bay))) : 0, cm(plinthTop),
         ],
@@ -426,7 +427,7 @@ export function packPlans(plans: Plan[], texels: number, cfg: ReliefConfig): Uin
           (w.address + header + k) * 4,
         );
       });
-    }
+    });
   }
   return data;
 }

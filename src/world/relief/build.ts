@@ -278,7 +278,7 @@ export function buildVolume(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): { roo
     if (plan.cornice) b.box({ u0: 0, u1: w.length, v0: slab - 0.06, v1: slab + 0.16 }, 0, plan.cornice);
     if (plan.awning) {
       const a = cfg.ground.awning;
-      const v = plan.base - 0.35;
+      const v = plan.base - a.below;
       const [i, o] = [cfg.depth, cfg.depth + plan.awning];
       m.color = palette([plan.plinth])[0];
       for (const s of [1, -1]) b.quad([b.at(0.2, v, i), b.at(w.length - 0.2, v, i), b.at(w.length - 0.2, v - a.drop, o), b.at(0.2, v - a.drop, o)], [w.nx * 0.2 * s, s, w.nz * 0.2 * s]);
