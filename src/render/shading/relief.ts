@@ -89,6 +89,8 @@ export interface ReliefSurface {
   above: Node;
   /** Cielo que ve la pieza. */
   sky: Node;
+  /** Bajo el portal: parte de su vista que da a la calle y a las fachadas de enfrente, al sol. */
+  street: Node;
 }
 
 export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () => ReliefSurface {
@@ -209,6 +211,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       const local = vec2(positionWorld.x.sub(uRoofRect.x).div(uRoofRect.z), sub(1, positionWorld.z.sub(uRoofRect.y).div(uRoofRect.z)));
       return uRoofMap.sample(clamp(uRoofMatrix.mul(vec3(local, 1)).xy, 0.001, 0.999)).rgb;
     };
+    const street = float(0).toVar();
 
     const address = uint(vAddress.add(0.5)).toVar();
     const h0 = texel(address).toVar();
@@ -224,6 +227,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
     const depth = float(h3.y).mul(0.01).toVar();
     const spacing = max(float(h3.z).mul(0.01), 0.5).toVar();
     const sink = float(cfg.sink);
+    const facing = cfg.bounce.street;
 
     /** Los locales de este muro en (us, h): `us` sigue el perímetro del edificio. */
     const shopFront = (us: Node, h: Node, top: Node): void => {
@@ -427,6 +431,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       c.mulAssign(sub(1, run.mul(add(0.35, streak.mul(0.65))).mul(mix(0.55, 1.7, worn)).mul(sub(1, glass))));
     }).ElseIf(isPart(part, PART.shop), () => {
       shopFront(u, y.sub(sink), ceiling.sub(sink));
+      street.assign(mix(facing.shop[0], facing.shop[1], y.div(ceiling)));
       If(nightOn, () => {
         lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(data, y, depth), vec3(0, 0, -1), spacing, depth, ceiling, seed)));
       });
@@ -436,6 +441,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       const joints = max(gyeStripes(q.x, float(tile), float(tile * 0.05), fw.x), gyeStripes(q.y, float(tile), float(tile * 0.05), fw.x));
       const tone = mix(1, add(0.88, gyeFacHash(floor(q.div(tile))).x.mul(0.2)), detail);
       c.assign(color(v.uFacPortalFloor).mul(tone).mul(sub(1, joints.mul(0.2))));
+      street.assign(mix(facing.floor[0], facing.floor[1], data.div(depth)));
       If(nightOn, () => {
         lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(u, y, data), vec3(0, 1, 0), spacing, depth, ceiling, seed)));
       });
@@ -444,12 +450,14 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       const lampAt = vec2(bay.add(0.5).mul(spacing), depth.mul(0.5));
       const lamp = sub(1, smoothstep(sub(portal3.z, fw.x), add(portal3.z, fw.x), length(vec2(u, data).sub(lampAt)))).toVar();
       c.assign(mix(mix(color(v.uFacPortalCeiling), tint, 0.25), lampColor, lamp));
+      street.assign(mix(facing.ceiling[0], facing.ceiling[1], data.div(depth)));
       If(nightOn, () => {
         const on = gyePortalLamp(bay, seed).toVar();
         lit.addAssign(lampColor.mul(portal3.y).mul(lamp).mul(on));
         lit.addAssign(c.mul(lampColor).mul(portalLight.y).mul(on));
       });
     }).ElseIf(isPart(part, PART.column), () => {
+      street.assign(facing.column);
       If(nightOn, () => {
         // Las cuatro caras: la luz llega de costado.
         lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(u, y, data), vec3(dot(normal, along).mul(0), 0.5, 0.35), spacing, depth, ceiling, seed)));
@@ -524,6 +532,6 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
     const open = mix(low, 1, smoothstep(0, max(s.y.mul(uSkyFacade.w), 1), y));
     const upright = abs(normal.y).lessThan(0.5);
     const sky = select(upright.or(vSky.lessThan(0.95)), open, 1).mul(vSky).mul(sheltered);
-    return { color: c, glass, lit, inside, glow, alpha, recess, above: max(y.sub(sink), 0), sky };
+    return { color: c, glass, lit, inside, glow, alpha, recess, above: max(y.sub(sink), 0), sky, street };
   };
 }
