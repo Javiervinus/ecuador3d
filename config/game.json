@@ -139,9 +139,9 @@
         "maxScreen": 0.25,
         "firstPixel": 1.5,
         "bias": 0.0006,
-        "power": 2.2,
+        "power": 1.9,
         "night": 0.5,
-        "bounce": 0.5,
+        "bounce": 1.4,
         "edge": 40,
         "fade": 90,
         "far": 160
@@ -164,7 +164,7 @@
         "reach": 80,
         "thickness": 0.5
       },
-      "bloom": { "levels": 5, "threshold": 0.8, "knee": 1.4, "spread": 0.8, "day": 0, "night": 0.12 }
+      "bloom": { "levels": 5, "threshold": 0.8, "knee": 1.4, "spread": 0.8, "day": 0, "night": 0.08 }
     },
     "grading": {
       "saturate": 1.2,
@@ -380,8 +380,8 @@
       "ambient": [
         [-6, 1],
         [8, 0.95],
-        [25, 0.82],
-        [50, 0.62]
+        [25, 0.88],
+        [50, 0.72]
       ],
       "selfLight": [
         [-6, 1],
@@ -399,7 +399,7 @@
         [12, 2.45],
         [25, 1.72],
         [45, 1.42],
-        [65, 1.27]
+        [65, 1.32]
       ],
       "environment": {
         "size": 128
