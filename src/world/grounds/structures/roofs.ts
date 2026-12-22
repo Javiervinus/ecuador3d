@@ -31,6 +31,7 @@ export function buildRoof(shapes: Shapes, walk: Walkable, roof: StructuresFile['
   /** Punto a `s` m a lo largo y `t` a lo ancho del centro. */
   const spot = (s: number, t: number, y: number): Vec => [at[0] + u[0] * s - u[1] * t, y, at[1] + u[1] * s + u[0] * t];
   const post = (s: number, t: number, top: number): void => {
+    if (!style.post) return;
     const p = spot(s, t, 0);
     const foot = Math.abs(ground(p[0], p[2]) - roof.base) < 1.5 ? ground(p[0], p[2]) : roof.base;
     shapes.floor = foot;
@@ -65,21 +66,35 @@ export function buildRoof(shapes: Shapes, walk: Walkable, roof: StructuresFile['
   }
   // Vigas de alero, a lo largo de los dos lados.
   const { rib } = style;
-  const inset = Math.min(style.post.inset, W / 4);
+  const inset = Math.min(style.post?.inset ?? 0.3, W / 4);
   for (const e of [-1, 1]) {
     const t = (W / 2 - 0.03) * e;
     shapes.beam(spot(-L / 2, t, eave + rise(t) + T / 2), spot(L / 2, t, eave + rise(t) + T / 2), 0.08, T + 0.08, style.frame);
     const p = (W / 2 - inset) * e;
     shapes.beam(spot(-L / 2, p, eave + rise(p) - rib.height * 1.2), spot(L / 2, p, eave + rise(p) - rib.height * 1.2), rib.width * 1.4, rib.height * 1.3, style.frame);
   }
+  const [seamWidth, seamHeight] = kit.draw.seam;
   const ribs = Math.max(1, Math.round(L / rib.every));
   for (let k = 0; k <= ribs; k++) {
     const s = -L / 2 + (L * k) / ribs;
     for (let c = 0; c < cuts; c++) {
       const [t0, t1] = [-W / 2 + (W * c) / cuts, -W / 2 + (W * (c + 1)) / cuts];
       shapes.bar(spot(s, t0, eave + rise(t0) - rib.height / 2), spot(s, t1, eave + rise(t1) - rib.height / 2), rib.width, rib.height, style.frame);
+      // La junta entre dos paños, por encima.
+      if (style.shape !== 'pergola') shapes.bar(spot(s, t0, eave + rise(t0) + T), spot(s, t1, eave + rise(t1) + T), seamWidth, seamHeight, style.look);
     }
   }
+  if (style.body) {
+    const { inset: e, look, shutter, from, to } = style.body;
+    const [l, w] = [L - e * 2, W - e * 2];
+    const turn = Math.atan2(u[1], u[0]);
+    shapes.box(spot(0, 0, roof.base - 0.1), [l, roof.height + 0.1, w], turn, look);
+    shapes.box(spot(0, 0, roof.base + from), [l * 0.8, to - from, w + 0.06], turn, shutter);
+    shapes.box(spot(0, 0, roof.base + from), [l + 0.06, to - from, w * 0.8], turn, shutter);
+    const [a, b] = [spot(-l / 2 + w / 2, 0, 0), spot(l / 2 - w / 2, 0, 0)];
+    walk.wall([a[0], a[2]], [b[0], b[2]], [roof.base, roof.base], roof.height, w / 2 + 0.1);
+  }
+  if (!style.post) return;
   const spans = Math.max(1, Math.round((L - inset * 2) / style.post.every));
   for (let k = 0; k <= spans; k++) {
     const s = -L / 2 + inset + ((L - inset * 2) * k) / spans;

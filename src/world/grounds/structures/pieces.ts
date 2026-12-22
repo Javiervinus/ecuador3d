@@ -1,21 +1,10 @@
 import kit from '../../../../config/grounds/structures/kit.json';
 import type { Point } from '../format';
-import type { LampName, LampStyle, LookName, PieceName, Vec } from './format';
+import type { LampName, LampStyle, Light, LookName, PieceName, Vec } from './format';
 import type { Shapes } from './shapes';
 import type { Walkable } from './walk';
 
 const LAMPS = kit.lamps as unknown as Record<LampName, LampStyle>;
-
-/** Una luz para el alumbrado: dónde está, el suelo bajo ella y su potencia. */
-export interface Light {
-  x: number;
-  z: number;
-  y: number;
-  h: number;
-  arm: number;
-  power: number;
-  led: boolean;
-}
 
 /** El marco de una pieza: su pie, y hacia dónde mira. */
 interface Seat {

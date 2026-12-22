@@ -397,14 +397,14 @@ export class StreetLamps {
     nightLight.uNightRegionRect.value.set(xmin, zmin, width, depth);
   }
 
-  /** Suelo de un cuadrado (con un margen), tomado de la grilla del mapa de alturas. */
+  /** Suelo de un cuadrado (con un margen) en los puntos de la grilla del mapa de alturas; en las zonas con suelo propio, el suyo. */
   private groundPatch(x0: number, z0: number, size: number): GroundGrid {
     const hm = this.heightmap;
     const c0 = Math.floor((x0 - hm.xmin) / hm.spacing) - 1;
     const r0 = Math.floor((z0 - hm.zmin) / hm.spacing) - 1;
     const cols = Math.ceil(size / hm.spacing) + 3;
     const data = new Float32Array(cols * cols);
-    for (let r = 0; r < cols; r++) for (let c = 0; c < cols; c++) data[r * cols + c] = hm.at(c0 + c, r0 + r);
+    for (let r = 0; r < cols; r++) for (let c = 0; c < cols; c++) data[r * cols + c] = hm.sample(hm.xmin + (c0 + c) * hm.spacing, hm.zmin + (r0 + r) * hm.spacing);
     return { data, cols, rows: cols, x0: hm.xmin + c0 * hm.spacing, z0: hm.zmin + r0 * hm.spacing, spacing: hm.spacing };
   }
 

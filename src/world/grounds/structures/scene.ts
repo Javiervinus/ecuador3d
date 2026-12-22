@@ -10,9 +10,9 @@ import type { LanternLights } from '../../streetLamps';
 import type { Point } from '../format';
 import type { GroundZone } from '../grounds';
 import { Deck, buildTerrace } from './bridges';
-import type { RailName, StructuresFile, Vec } from './format';
+import type { Light, RailName, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
-import { type Light, isLamp, placePiece } from './pieces';
+import { isLamp, placePiece } from './pieces';
 import { layRail } from './rails';
 import { buildRoof } from './roofs';
 import { Shapes } from './shapes';
@@ -80,6 +80,7 @@ export class Structures {
 
     for (const [id, deck] of decks) {
       deck.build(shapes, walk);
+      this.lights.push(...deck.lights);
       const { rail: type } = file.bridges[id];
       const raise = deck.style.parapet?.height ?? 0;
       if (type) for (const edge of deck.edges(deck.style.parapet ? deck.style.parapet.width / 2 : kit.draw.railInset)) rail(id, type, edge.map((p): Vec => [p[0], p[1] + raise, p[2]]), (p) => p[1]);

@@ -74,12 +74,24 @@ export interface BridgeStyle {
     vane: { length: number; height: number; look: LookName };
     fin: { height: number; width: number; lean: number; look: LookName };
     stay: { r: number; at: number; look: LookName };
-    lamp: number;
+    /** Caja de luz en el mástil, hacia el piso. */
+    lamp: { height: number; size: number; look: LookName; power: number };
   };
   /** Dados de piedra en las cuatro puntas. */
   block?: { size: number; height: number; look: LookName };
   /** Murete a cada lado, con la baranda encima. */
   parapet?: { height: number; width: number; look: LookName };
+}
+
+/** Una luz para el alumbrado: dónde está, el suelo bajo ella y su potencia. */
+export interface Light {
+  x: number;
+  z: number;
+  y: number;
+  h: number;
+  arm: number;
+  power: number;
+  led: boolean;
 }
 
 export interface LampStyle {
@@ -94,7 +106,9 @@ export interface RoofStyle {
   shape: 'flat' | 'vault' | 'awning' | 'pergola' | 'round';
   look: LookName;
   frame: LookName;
-  post: { r: number; every: number; look: LookName; inset: number };
+  post?: { r: number; every: number; look: LookName; inset: number };
+  /** En lugar de postes, un quiosco cerrado: cuánto se mete del alero y sus cortinas metálicas. */
+  body?: { inset: number; look: LookName; shutter: LookName; from: number; to: number };
   thickness: number;
   /** Cuánto sube el centro (bóveda) o un lado (a un agua). */
   rise: number;

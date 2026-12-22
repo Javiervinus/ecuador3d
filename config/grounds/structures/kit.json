@@ -26,6 +26,7 @@
     "balusterSides": 8,
     "baluster": [[1, 0], [1, 0.08], [0.55, 0.12], [1, 0.34], [0.8, 0.52], [0.42, 0.82], [0.95, 0.92], [0.95, 1]],
     "vault": 8,
+    "seam": [0.05, 0.035],
     "round": 12,
     "narrow": 2.6
   },
@@ -59,6 +60,7 @@
     "redPaint": { "color": "#7c211c", "finish": "paint" },
     "greenPaint": { "color": "#1d2f28", "finish": "paint" },
     "creamTube": { "color": "#a39c82", "finish": "paint" },
+    "creamPaint": { "color": "#a1967d", "finish": "paint" },
     "greenTube": { "color": "#3d5442", "finish": "paint" },
     "timberBeam": { "color": "#4a3a2c", "finish": "concrete" },
     "brownBoards": { "color": "#5f4b3e", "finish": "deckBoards" },
@@ -78,7 +80,7 @@
     "darkMetal": { "color": "#3d4145", "finish": "sheet" },
     "whiteMetal": { "color": "#aeb1b0", "finish": "paint" },
     "clearPane": { "color": "#a9b0ad", "finish": "pane" },
-    "whiteCanvas": { "color": "#b8b5aa", "finish": "canvas" },
+    "whiteCanvas": { "color": "#96948b", "finish": "canvas" },
     "redCanvas": { "color": "#7e1f1c", "finish": "canvas" },
     "soil": { "color": "#4a3c2e", "finish": "soil" }
   },
@@ -145,7 +147,7 @@
       "look": "whiteStone", "height": 1.0,
       "post": { "every": 2.6 },
       "lines": [],
-      "pedestal": { "every": 2.6, "size": 0.36, "height": 0.98, "look": "whiteStone", "cap": 0.1 },
+      "pedestal": { "every": 2.6, "size": 0.36, "height": 0.98, "look": "whiteStone", "cap": 0.1, "lamp": "green", "lampEvery": 4 },
       "balusters": { "every": 0.21, "r": 0.075, "from": 0.17, "to": 0.82, "look": "whiteStone", "rail": 0.12 }
     }
   },
@@ -178,7 +180,7 @@
         "vane": { "length": 0.95, "height": 0.42, "look": "darkMetal" },
         "fin": { "height": 3.1, "width": 0.62, "lean": 1, "look": "whitePaint" },
         "stay": { "r": 0.009, "at": 4.4, "look": "cable" },
-        "lamp": 4.7
+        "lamp": { "height": 4.7, "size": 0.24, "look": "globe", "power": 2.2 }
       }
     },
     "teak": {
@@ -198,7 +200,7 @@
         "vane": { "length": 0.8, "height": 0.36, "look": "darkMetal" },
         "fin": { "height": 2.7, "width": 0.5, "lean": 0.8, "look": "whitePaint" },
         "stay": { "r": 0.009, "at": 3.8, "look": "cable" },
-        "lamp": 4.1
+        "lamp": { "height": 4.1, "size": 0.22, "look": "globe", "power": 2.2 }
       }
     },
     "claddedRamp": {
@@ -220,16 +222,17 @@
     "busStop": { "shape": "flat", "look": "darkMetal", "frame": "greyPaint", "post": { "r": 0.06, "every": 4.5, "look": "greyPaint", "inset": 0.5 }, "thickness": 0.06, "rise": 0, "rib": { "every": 2.2, "width": 0.05, "height": 0.1 } },
     "glass": { "shape": "vault", "look": "clearPane", "frame": "black", "post": { "r": 0.08, "every": 5, "look": "black", "inset": 0.7 }, "thickness": 0.025, "rise": 0.5, "rib": { "every": 1.2, "width": 0.05, "height": 0.09 } },
     "umbrella": { "shape": "round", "look": "clearPane", "frame": "black", "post": { "r": 0.13, "every": 5, "look": "greenPaint", "inset": 0 }, "thickness": 0.025, "rise": 0.45, "rib": { "every": 1, "width": 0.05, "height": 0.09 } },
+    "kiosk": { "shape": "flat", "look": "darkMetal", "frame": "black", "body": { "inset": 1, "look": "creamPaint", "shutter": "greyPaint", "from": 1.02, "to": 2.3 }, "thickness": 0.14, "rise": 0, "rib": { "every": 1.3, "width": 0.05, "height": 0.08 } },
     "redUmbrella": { "shape": "round", "look": "redCanvas", "frame": "whiteMetal", "post": { "r": 0.11, "every": 5, "look": "whiteMetal", "inset": 0 }, "thickness": 0.02, "rise": 1.3, "rib": { "every": 1, "width": 0.04, "height": 0.06 } },
     "slab": { "shape": "flat", "look": "whiteMetal", "frame": "greyPaint", "post": { "r": 0.1, "every": 6, "look": "greyPaint", "inset": 0.8 }, "thickness": 0.16, "rise": 0, "rib": { "every": 3, "width": 0.1, "height": 0.16 } }
   },
   "lamps": {
-    "garden": { "light": { "height": 3.75, "power": 0.45, "led": false }, "solid": 0.2 },
-    "fin": { "light": { "height": 3.15, "power": 0.6, "led": true, "reach": 0.5 }, "solid": 0.5 },
-    "curved": { "light": { "height": 4.1, "power": 0.6, "led": true, "reach": 1.15 }, "solid": 0.25 },
-    "bollard": { "light": { "height": 1, "power": 0.25, "led": true }, "solid": 0.38 },
-    "green": { "light": { "height": 3.25, "power": 0.55, "led": false }, "solid": 0.34 },
-    "greenShort": { "light": { "height": 1.95, "power": 0.35, "led": false }, "solid": 0.3 }
+    "garden": { "light": { "height": 3.75, "power": 0.85, "led": false }, "solid": 0.2 },
+    "fin": { "light": { "height": 3.15, "power": 1.5, "led": true, "reach": 0.5 }, "solid": 0.5 },
+    "curved": { "light": { "height": 4.1, "power": 1.1, "led": true, "reach": 1.15 }, "solid": 0.25 },
+    "bollard": { "light": { "height": 1, "power": 0.5, "led": true }, "solid": 0.38 },
+    "green": { "light": { "height": 3.25, "power": 0.95, "led": false }, "solid": 0.34 },
+    "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 }
   },
   "pieces": {
     "woodBench": "Banca de listones de madera con patas negras (Jardines)",

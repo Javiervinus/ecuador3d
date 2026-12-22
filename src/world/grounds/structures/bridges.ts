@@ -1,6 +1,6 @@
 import kit from '../../../../config/grounds/structures/kit.json';
 import { type Point, inRing } from '../format';
-import type { BridgeLook, BridgeStyle, LookName, Vec } from './format';
+import type { BridgeLook, BridgeStyle, Light, LookName, Vec } from './format';
 import { distance, heading, lengthOf, pointAt, resampled, rounded, turnAt } from './lines';
 import type { Shapes } from './shapes';
 import type { Walkable } from './walk';
@@ -40,6 +40,8 @@ export class Deck {
   readonly style: BridgeStyle;
   readonly ring: Point[];
   readonly length: number;
+  /** Las luces de sus mástiles, puestas al construirlo. */
+  readonly lights: Light[] = [];
 
   constructor(readonly input: DeckInput) {
     this.style = STYLES[input.style];
@@ -331,8 +333,9 @@ export class Deck {
         shapes.tube([top[0], y + 0.72, top[2]], tip, 0.018, v.look);
         shapes.tube([top[0], y + 0.72 - v.height, top[2]], tip, 0.018, v.look);
         // La caja de luz a media altura.
-        const box = spot(s, m.out - m.r0 * 0.9, m.lamp);
-        shapes.box([box[0], box[1], box[2]], [0.22, 0.3, 0.22], Math.atan2(dir[1], dir[0]), m.look, true);
+        const box = spot(s, m.out - m.r0 * 0.9, m.lamp.height);
+        shapes.box(box, [m.lamp.size, m.lamp.size * 1.3, m.lamp.size], Math.atan2(dir[1], dir[0]), m.lamp.look, true);
+        this.lights.push({ x: box[0], z: box[2], y: box[1] - m.lamp.height, h: m.lamp.height, arm: Math.atan2(-dir[0] * side, dir[1] * side), power: m.lamp.power, led: true });
         heads.push(spot(s, m.out - m.r0 * 0.7, m.stay.at));
         const pin = spot(s, -0.05, 0.05);
         shapes.tube(heads[k], [pin[0] + dir[0] * 1.6, pin[1], pin[2] + dir[1] * 1.6], m.stay.r, m.stay.look);
