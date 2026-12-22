@@ -31,5 +31,6 @@
   "duranta": {"width": [1.2, 1.6], "height": [0, 0], "room": 1.2},
   "seto": {"width": [1.06, 1.06], "height": [0, 0], "room": 1.03},
   "seto_dorado": {"width": [1.06, 1.06], "height": [0, 0], "room": 1.03},
-  "sansevieria": {"width": [0.65, 0.8], "height": [0, 0], "room": 0.7}
+  "sansevieria": {"width": [0.65, 0.8], "height": [0, 0], "room": 0.7},
+  "ceibo": {"width": [14, 19], "height": [17, 21], "room": 9}
 }

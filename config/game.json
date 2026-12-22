@@ -4197,6 +4197,16 @@
         "flood": 0.5
       },
       {
+        "id": "parqueSeminarioDetalle",
+        "type": "scatter",
+        "file": "parque-seminario-detalle",
+        "lat": -2.1946744,
+        "lon": -79.8831962,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
         "id": "iglesiaSanFrancisco",
         "type": "church",
         "lat": -2.192075,

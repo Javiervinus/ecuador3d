@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { LEAF, REACH, SMOOTH, type PlantsConfig } from '../../world/grounds/plants/format';
 import { fogLight } from '../fog';
+import { bounce, fleck } from './grove';
 import { instanceOrigin, instanceVector } from '../instancing';
 import { type Surface, SurfaceMaterial } from '../surfaceMaterial';
 import { type Node, sharedTexture, tsl } from '../tsl';
@@ -91,7 +92,7 @@ export class PlantMaterial extends SurfaceMaterial {
       }
       return far ? at.sub(origin).div(span) : at;
     })();
-    this.maskShadowNode = this.sample.a.greaterThan(cfg.sheet.cut).or(this.leafy.not());
+    this.maskShadowNode = this.sample.a.greaterThan(cfg.sheet.cut).and(fleck(cfg.look.grove).not()).or(this.leafy.not());
   }
 
   customProgramCacheKey(): string {
@@ -148,6 +149,7 @@ export class PlantMaterial extends SurfaceMaterial {
         const lit = reflected as Node;
         const diffuse = tsl.BRDF_Lambert({ diffuseColor: tsl.diffuseContribution }).toVar();
         const inside = mix(look.innerSky, 1, open).toVar();
+        lit.indirectDiffuse.addAssign(bounce(look.grove).mul(diffuse));
         lit.indirectDiffuse.mulAssign(this.mode === 'tuft' ? inside.mul(look.tuftSky) : inside);
         lit.indirectSpecular.mulAssign(inside.mul(look.shine));
         lit.directSpecular.mulAssign(smoothstep(0, 0.5, dot(tsl.normalView, positionViewDirection)).mul(look.shine));

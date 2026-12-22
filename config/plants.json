@@ -409,6 +409,7 @@
         }
       ]
     },
+    "ceibo": {"name": "Ceibo (Ceiba pentandra)", "near": 1, "range": 1, "variants": 2, "solid": [1.3, 6], "shift": 0.45, "tone": 0.1, "sink": 0.15, "parts": [{"kind": "tree", "stem": 10.5, "radius": 8.5, "crown": {"jitter": 0.6, "density": 0.3, "layout": "umbrella", "clusters": 26, "size": [2.0, 2.9], "flat": 0.6, "height": 5.2}, "wood": {"flare": 1.12, "flutes": 0.05, "fork": 0.7, "limbs": 6, "lean": 0.25, "trunks": 1, "sides": 14, "twigs": 3, "palette": [["#4a443b", "#8f8678"]], "radius": 0.72}, "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.6, "tumble": 0.7, "whole": 0.4, "cells": ["smallA", "smallB"], "cards": 820, "size": [1.5, 2.2], "palette": [["#24361b", "#64803a"], ["#22331a", "#5b7633", 0.7], ["#2f411d", "#7c9443", 0.35]]}, "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 200, "size": [1.7, 3.9]}}}]},
     "hierba": {
       "name": "Hierba de los pies", "near": 0.14, "range": 0,
       "parts": [
@@ -421,6 +422,6 @@
   "view": {"near": 80, "refresh": 5, "blend": 0.28, "range": 1400, "cell": 160, "ahead": 200, "detail": 1, "farDetail": 1, "tall": 3.5},
   "wind": {"sway": 0.35, "speed": 1.1},
   "tufts": [{"species": "hierba", "surface": ["grass"], "radius": 11, "perMeter": 7, "refresh": 2.5, "scale": [0.6, 1.15]}],
-  "look": {"roughness": 0.62, "woodRoughness": 0.95, "innerShade": 0.4, "innerSky": 0.32, "tuftSky": 1.5, "shine": 0.35, "clusterTone": 0.12, "leafTilt": 0.55, "edgeOn": [0.1, 0.42], "close": [0.35, 1.1], "grain": [6, 1.2, 6], "grainDepth": 0.45, "rings": [7, 0.55], "transmission": {"sun": 0.35, "sky": 0.45, "back": 0.35, "glow": 0.8, "glowPower": 4, "tint": "#fff4a0"}},
+  "look": {"roughness": 0.62, "woodRoughness": 0.95, "innerShade": 0.4, "innerSky": 0.32, "tuftSky": 1.5, "shine": 0.35, "clusterTone": 0.12, "leafTilt": 0.55, "edgeOn": [0.1, 0.42], "close": [0.35, 1.1], "grain": [6, 1.2, 6], "grainDepth": 0.45, "rings": [7, 0.55], "grove": {"at": [-1192, 2173], "radius": [46, 64], "size": 0.9, "open": [-0.04, 0.49], "bounce": 0.13}, "transmission": {"sun": 0.35, "sky": 0.45, "back": 0.35, "glow": 0.8, "glowPower": 4, "tint": "#fff4a0"}},
   "profiles": {"mobile": {"sheet": {"size": 1024, "anisotropy": 4}, "view": {"near": 55, "range": 900, "detail": 0.6, "farDetail": 0.65}, "tufts": [{"species": "hierba", "surface": ["grass"], "radius": 8, "perMeter": 5, "refresh": 2.5, "scale": [0.7, 1.25]}]}, "light": {"view": {"near": 35, "range": 600, "detail": 0.45, "farDetail": 0.5}}}
 }

@@ -28,8 +28,8 @@ from shapely.prepared import prep
 ROOT = Path(__file__).resolve().parent.parent
 WALK = {"platform", "ramp", "pier", "road", "street"}
 BLOCKED = {"steps", "water", "road", "street", "building", "floor"}
-TREES = {"saman", "ficus", "almendro", "neem", "guayacan", "flamboyan", "monoon", "cipres", "palma_real", "washingtonia", "bismarckia", "coco", "manila", "viajera"}
-WIDE = {"saman", "ficus", "almendro", "neem", "guayacan", "flamboyan"}
+TREES = {"ceibo", "saman", "ficus", "almendro", "neem", "guayacan", "flamboyan", "monoon", "cipres", "palma_real", "washingtonia", "bismarckia", "coco", "manila", "viajera"}
+WIDE = {"ceibo", "saman", "ficus", "almendro", "neem", "guayacan", "flamboyan"}
 
 zone = sys.argv[1]
 source = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / f"config/grounds/zones/{zone}.json"
