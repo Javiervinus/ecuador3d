@@ -939,7 +939,9 @@ export class Car {
         p.y = ballistic;
         this.airborne = true;
       } else {
-        this.vertical = (ground - this.curbStep - p.y) / h;
+        // Una rampa lo lanza; un escalón del terreno lo levanta, pero no lo lanza.
+        const rise = (ground - this.curbStep - p.y) / h;
+        this.vertical = rise > this.speed * P.launchSlope ? 0 : rise;
         p.y = ground;
       }
     }
