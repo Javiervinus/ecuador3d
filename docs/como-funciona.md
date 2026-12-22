@@ -413,12 +413,16 @@ Dónde va cada planta está en `config/grounds/plants/<zona>.json`, que se gener
 ```bash
 uv run pipeline/plant_grounds.py malecon
 uv run pipeline/plant_grounds.py puerto-santa-ana
+uv run pipeline/plan_seminario.py && uv run pipeline/plant_grounds.py seminario
 ```
 
 El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
 lugar, su alto y su copa; la especie es una estimación. Nada cae en escaleras, agua, calles,
 edificios ni bajo los puentes. Si cambian los niveles, hay que volver a correrlo.
+
+El **Parque Seminario** es otro suelo propio con las mismas piezas y especies. Su plano (jardines, caminos,
+pileta, reja, faroles y bancas) lo dibuja `pipeline/plan_seminario.py` en el marco de las calles.
 
 ## Puentes y malecones
 

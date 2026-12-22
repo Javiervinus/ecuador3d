@@ -1,0 +1,18 @@
+{
+  "pits": ["mani"],
+  "views": [[[-1234.4, 2169.1], [-1233.5, 2165.2], [-1203.6, 2169.0], [-1193.1, 2167.8], [-1183.8, 2171.9], [-1185.6, 2179.7], [-1198.7, 2178.8], [-1206.4, 2181.2], [-1211.0, 2192.4], [-1218.3, 2192.8], [-1217.8, 2181.7], [-1211.1, 2175.0]]],
+  "river": [0.975, 0.221],
+  "buildings": [],
+  "roofs": [],
+  "areas": [
+    {"area": "jardin-1", "trees": {"every": 5, "mix": {"ficus": 3, "saman": 3, "almendro": 1.8, "neem": 1.6, "palma_real": 1.1, "washingtonia": 0.6}}, "beds": [{"cover": 0.5, "patch": 6, "mix": {"hoja_ancha": 5, "ginger": 2, "cordyline": 1.5, "hoja_ancha2": 2, "croto": 1.5, "ixora": 1.5}}, {"cover": 0.2, "patch": 5, "mix": {"mani": 1}}], "hedge": ["seto", "seto", "ixora"]},
+    {"area": "jardin-2", "trees": {"every": 5, "mix": {"ficus": 3, "saman": 3, "almendro": 1.8, "neem": 1.6, "palma_real": 1.1, "washingtonia": 0.6}}, "beds": [{"cover": 0.5, "patch": 6, "mix": {"hoja_ancha": 5, "ginger": 2, "cordyline": 1.5, "hoja_ancha2": 2, "croto": 1.5, "ixora": 1.5}}, {"cover": 0.2, "patch": 5, "mix": {"mani": 1}}], "hedge": ["seto", "seto", "ixora"]},
+    {"area": "jardin-3", "trees": {"every": 5, "mix": {"ficus": 3, "saman": 3, "almendro": 1.8, "neem": 1.6, "palma_real": 1.1, "washingtonia": 0.6}}, "beds": [{"cover": 0.5, "patch": 6, "mix": {"hoja_ancha": 5, "ginger": 2, "cordyline": 1.5, "hoja_ancha2": 2, "croto": 1.5, "ixora": 1.5}}, {"cover": 0.2, "patch": 5, "mix": {"mani": 1}}], "hedge": ["seto", "seto", "ixora"]},
+    {"area": "jardin-4", "trees": {"every": 5, "mix": {"ficus": 3, "saman": 3, "almendro": 1.8, "neem": 1.6, "palma_real": 1.1, "washingtonia": 0.6}}, "beds": [{"cover": 0.5, "patch": 6, "mix": {"hoja_ancha": 5, "ginger": 2, "cordyline": 1.5, "hoja_ancha2": 2, "croto": 1.5, "ixora": 1.5}}, {"cover": 0.2, "patch": 5, "mix": {"mani": 1}}], "hedge": ["seto", "seto", "ixora"]},
+    {"area": "jardin-5", "trees": {"every": 5, "mix": {"ficus": 3, "saman": 3, "almendro": 1.8, "neem": 1.6, "palma_real": 1.1, "washingtonia": 0.6}}, "beds": [{"cover": 0.5, "patch": 6, "mix": {"hoja_ancha": 5, "ginger": 2, "cordyline": 1.5, "hoja_ancha2": 2, "croto": 1.5, "ixora": 1.5}}, {"cover": 0.2, "patch": 5, "mix": {"mani": 1}}], "hedge": ["seto", "seto", "ixora"]},
+    {"area": "jardin-6", "trees": {"every": 5, "mix": {"ficus": 3, "saman": 3, "almendro": 1.8, "neem": 1.6, "palma_real": 1.1, "washingtonia": 0.6}}, "beds": [{"cover": 0.5, "patch": 6, "mix": {"hoja_ancha": 5, "ginger": 2, "cordyline": 1.5, "hoja_ancha2": 2, "croto": 1.5, "ixora": 1.5}}, {"cover": 0.2, "patch": 5, "mix": {"mani": 1}}], "hedge": ["seto", "seto", "ixora"]},
+    {"area": "jardin-7", "trees": {"every": 5, "mix": {"ficus": 3, "saman": 3, "almendro": 1.8, "neem": 1.6, "palma_real": 1.1, "washingtonia": 0.6}}, "beds": [{"cover": 0.5, "patch": 6, "mix": {"hoja_ancha": 5, "ginger": 2, "cordyline": 1.5, "hoja_ancha2": 2, "croto": 1.5, "ixora": 1.5}}, {"cover": 0.2, "patch": 5, "mix": {"mani": 1}}], "hedge": ["seto", "seto", "ixora"]},
+    {"area": "jardin-8", "trees": {"every": 5, "mix": {"ficus": 3, "saman": 3, "almendro": 1.8, "neem": 1.6, "palma_real": 1.1, "washingtonia": 0.6}}, "beds": [{"cover": 0.5, "patch": 6, "mix": {"hoja_ancha": 5, "ginger": 2, "cordyline": 1.5, "hoja_ancha2": 2, "croto": 1.5, "ixora": 1.5}}, {"cover": 0.2, "patch": 5, "mix": {"mani": 1}}], "hedge": ["seto", "seto", "ixora"]},
+    {"area": "isla-bolivar", "beds": [{"cover": 0.6, "patch": 3, "mix": {"ixora": 2, "croto": 2, "cordyline": 1}}, {"cover": 0.9, "patch": 3, "mix": {"mani": 1}}], "hedge": ["seto"]}
+  ]
+}

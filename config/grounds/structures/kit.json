@@ -233,7 +233,8 @@
     "curved": { "light": { "height": 4.1, "power": 1.1, "led": true, "reach": 1.15 }, "solid": 0.25 },
     "bollard": { "light": { "height": 1, "power": 0.5, "led": true }, "solid": 0.38 },
     "green": { "light": { "height": 3.25, "power": 0.95, "led": false }, "solid": 0.34 },
-    "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 }
+    "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 },
+    "seminario": { "light": { "height": 3.35, "power": 0.95, "led": false }, "solid": 0.36 }
   },
   "pieces": {
     "woodBench": "Banca de listones de madera con patas negras (Jardines)",
@@ -241,6 +242,7 @@
     "bin": "Tacho azul marino",
     "post": "Bolardo gris",
     "steelPot": "Macetero redondo de acero",
-    "sail": "Vela de metal azul marino (Plaza Cívica)"
+    "sail": "Vela de metal azul marino (Plaza Cívica)",
+    "greenBench": "Banca de hierro verde oscuro (Parque Seminario)"
   }
 }

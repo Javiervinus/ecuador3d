@@ -28,6 +28,7 @@
     "timber": { "layer": "planks", "color": "#6a523b", "tint": 0.9, "bump": 0.9, "roughness": 0.8 },
     "grass": { "layer": "grass", "color": "#4a5a2c", "tint": 0.9, "bump": 1, "roughness": 1 },
     "soil": { "layer": "dirt", "color": "#5a4a39", "tint": 0.8, "bump": 1, "roughness": 1 },
-    "pondBed": { "layer": "dirt", "color": "#3a4030", "tint": 0.6, "bump": 0.6, "roughness": 1 }
+    "pondBed": { "layer": "dirt", "color": "#3a4030", "tint": 0.6, "bump": 0.6, "roughness": 1 },
+    "laja": { "layer": "cobble", "color": "#5d5a55", "tint": 0.8, "bump": 0.7, "roughness": 0.9, "scale": 1.5 }
   }
 }
