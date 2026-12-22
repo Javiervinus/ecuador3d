@@ -1,0 +1,1900 @@
+{
+ "name": "Puerto Santa Ana, casas del final de Las Peñas",
+ "generated": "config/sites/puerto-santa-ana/build.py",
+ "sources": [
+  "Huellas, alturas de base y pisos: plano de niveles de Puerto Santa Ana (OpenStreetMap, ODbL, © colaboradores de OpenStreetMap; satélite solo para medir)",
+  "Guayaquil Ecuador312.JPG (Arabsalam, 2015-07-23, CC BY-SA 4.0)"
+ ],
+ "origin": [-216, 811],
+ "clear": [
+  [[ -188.4, 779.3 ], [ -193.7, 788.7 ], [ -219.9, 774.2 ], [ -214.6, 764.8 ]],
+  [[ -222.1, 783.4 ], [ -212.5, 790.6 ], [ -217.9, 797.7 ], [ -227.4, 790.5 ]],
+  [[ -186.6, 808 ], [ -171.8, 817 ], [ -177.7, 826.8 ], [ -192.6, 817.8 ]],
+  [[ -262, 846.2 ], [ -254.3, 857.3 ], [ -234.9, 845.2 ], [ -215.2, 825.1 ], [ -199.3, 797.4 ], [ -208.1, 791.9 ], [ -217, 805.1 ], [ -233.7, 793.5 ], [ -245.2, 805.3 ], [ -226.9, 822.1 ], [ -230.5, 825.5 ], [ -242.2, 815.7 ], [ -253.1, 824.1 ], [ -245.4, 836.1 ]]
+ ],
+ "detail": {
+  "near": 170,
+  "far": 420
+ },
+ "bury": 0.6,
+ "colors": {
+  "durazno": "#b8a088",
+  "ocre": "#8e6a41",
+  "blanco": "#c9c9c4",
+  "gris": "#8f9294",
+  "acero": "#5d6468",
+  "azulviga": "#1f3a52",
+  "cielo": "#a9a69c",
+  "techo": "#85827a",
+  "zocalo": "#3b3a38",
+  "crema": "#b4b299",
+  "cremaclaro": "#bcbaa5",
+  "verde": "#4b6350",
+  "verdeclaro": "#6d8570",
+  "marmol": "#c3c0b8",
+  "basalto": "#4a463f",
+  "amarillo": "#b4a152",
+  "salmon": "#aa6864",
+  "ladrillo": "#844f42",
+  "grisclaro": "#a4a3a1",
+  "marfil": "#bab29f",
+  "toldorojo": "#5a2431",
+  "toldoazul": "#152c55",
+  "sol": "#baa680",
+  "azul": "#27507f",
+  "piedra": "#ac8766",
+  "piedraclara": "#b69e82",
+  "raya": "#b3aca0",
+  "silos": "#b6998e",
+  "silosmarco": "#c0b8a9",
+  "balcon": "#bcb6a5",
+  "casa": "#b6ac8e",
+  "casagris": "#7f8579",
+  "naranja": "#b07c48",
+  "casablanca": "#b7b2a4",
+  "casaocre": "#a98a57",
+  "casaazul": "#7d939c",
+  "casarosa": "#ab8c84",
+  "casaverde": "#8c9a86",
+  "teja": "#7d4a35",
+  "hierro": "#1d1f20",
+  "bronce": "#2b2824"
+ },
+ "finishes": {
+  "glass": {
+   "roughness": 0.12,
+   "metalness": 0.1
+  },
+  "open": {
+   "roughness": 1,
+   "metalness": 0
+  },
+  "rails": {
+   "roughness": 0.3,
+   "metalness": 0.6,
+   "cutout": true
+  },
+  "railGlass": {
+   "roughness": 0.05,
+   "metalness": 0.1,
+   "opacity": 0.35
+  }
+ },
+ "cutout": "rails",
+ "glasses": {
+  "oscuro": {
+   "color": "#141b22",
+   "tone": 0.45,
+   "finish": "glass",
+   "share": 0.18,
+   "glow": {
+    "color": "#ffe2b8",
+    "intensity": 0.7
+   },
+   "ao": [0.85, 0.6]
+  },
+  "puerta": {
+   "color": "#3b2a1e",
+   "tone": 0.33,
+   "finish": "open",
+   "share": 0,
+   "glow": {
+    "color": "#000000",
+    "intensity": 0
+   },
+   "ao": [0.85, 0.6]
+  }
+ },
+ "openings": {
+  "c-doble": {
+   "w": 1.05,
+   "h": 1.95,
+   "sill": 0.75,
+   "reveal": 0.18,
+   "glass": "oscuro",
+   "panes": [2, 1],
+   "frame": {
+    "w": 0.16,
+    "out": 0.08,
+    "color": "casablanca"
+   }
+  },
+  "c-reja": {
+   "w": 1.15,
+   "h": 2.4,
+   "sill": 0.6,
+   "reveal": 0.2,
+   "glass": "oscuro",
+   "panes": [1, 1],
+   "bars": {
+    "n": [6, 2],
+    "w": 0.03,
+    "out": 0.14,
+    "color": "hierro"
+   }
+  },
+  "c-ancha": {
+   "w": 2.6,
+   "h": 1.9,
+   "sill": 0.75,
+   "reveal": 0.2,
+   "glass": "oscuro",
+   "panes": [3, 1],
+   "frame": {
+    "w": 0.14,
+    "out": 0.08,
+    "color": "casablanca"
+   }
+  },
+  "c-puerta": {
+   "w": 1.5,
+   "h": 2.6,
+   "sill": 0.02,
+   "reveal": 0.18,
+   "glass": "puerta",
+   "panes": [2, 3],
+   "frame": {
+    "w": 0.2,
+    "out": 0.08,
+    "color": "naranja"
+   }
+  },
+  "c-simple": {
+   "w": 1,
+   "h": 1.4,
+   "sill": 0.95,
+   "reveal": 0.16,
+   "glass": "oscuro",
+   "panes": [2, 1],
+   "frame": {
+    "w": 0.1,
+    "out": 0.05,
+    "color": "casablanca"
+   }
+  },
+  "c-larga": {
+   "w": 1.05,
+   "h": 2.35,
+   "sill": 0.08,
+   "reveal": 0.18,
+   "glass": "oscuro",
+   "panes": [2, 3],
+   "frame": {
+    "w": 0.13,
+    "out": 0.06,
+    "color": "casablanca"
+   }
+  },
+  "c-llana": {
+   "w": 1,
+   "h": 2.2,
+   "sill": 0.02,
+   "reveal": 0.14,
+   "glass": "puerta",
+   "panes": [1, 2]
+  }
+ },
+ "facades": {},
+ "rails": {
+  "balaustres": {
+   "kind": "balusters",
+   "h": 0.95,
+   "post": 1.2,
+   "size": 0.1,
+   "color": "casablanca"
+  },
+  "hierro": {
+   "kind": "tubes",
+   "h": 0.95,
+   "post": 0.16,
+   "size": 0.028,
+   "color": "hierro",
+   "lines": 1
+  }
+ },
+ "buildings": [
+  {
+   "id": "casa-pilsener",
+   "name": "Casa Pilsener",
+   "base": 7.08,
+   "masses": [
+    {
+     "ring": [[ -193.7, 788.7 ], [ -188.4, 779.3 ], [ -199.289, 773.161 ], [ -204.589, 782.561 ]],
+     "y": [0, 11],
+     "color": "casa",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.4,
+          "n": 1,
+          "spans": [[ 0.6, 5, 2 ], [ 5.8, 10.2, 2 ]],
+          "seq": [
+           "c-reja"
+          ]
+         },
+         {
+          "y": 3.9,
+          "h": 3,
+          "n": 1,
+          "spans": [[ 0.7, 5, 1 ], [ 5.8, 10.1, 1 ]],
+          "seq": [
+           "c-ancha"
+          ]
+         },
+         {
+          "y": 6.7,
+          "h": 3,
+          "n": 1,
+          "spans": [[ 0.9, 4.6, 2 ], [ 6.2, 9.9, 2 ]],
+          "seq": [
+           "c-doble"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 3.65,
+          "h": 0.22,
+          "out": 0.25,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.45,
+          "h": 0.18,
+          "out": 0.12,
+          "color": "casablanca"
+         },
+         {
+          "y": 9.3,
+          "h": 0.18,
+          "out": 0.12,
+          "color": "casablanca"
+         },
+         {
+          "y": 10,
+          "h": 0.22,
+          "out": 0.3,
+          "color": "casablanca"
+         },
+         {
+          "y": 10.22,
+          "h": 0.25,
+          "out": 0.55,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [9.75, 10.2],
+          "w": 0.16,
+          "out": 0.42,
+          "color": "casablanca",
+          "spans": [[ 0.3, -0.3, 12 ]]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 3],
+       "add": {
+        "rows": [
+         {
+          "y": 3.9,
+          "h": 3,
+          "n": 2,
+          "spans": [[ 1.5, -1.5, 3 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 3.65,
+          "h": 0.22,
+          "out": 0.25,
+          "color": "casablanca"
+         },
+         {
+          "y": 9.3,
+          "h": 0.18,
+          "out": 0.12,
+          "color": "casablanca"
+         },
+         {
+          "y": 10,
+          "h": 0.22,
+          "out": 0.3,
+          "color": "casablanca"
+         },
+         {
+          "y": 10.22,
+          "h": 0.25,
+          "out": 0.55,
+          "color": "casablanca"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.25]
+    },
+    {
+     "ring": [[ -193.677, 788.782 ], [ -188.318, 779.277 ], [ -198.823, 773.354 ], [ -204.182, 782.859 ]],
+     "y": [0, 3.65],
+     "color": "casagris",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.4,
+          "n": 1,
+          "spans": [[ 0.66, 5.06, 2 ], [ 5.86, 10.26, 2 ]],
+          "seq": [
+           "c-reja"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.3,
+          "out": 0.05,
+          "color": "#6b7a6c"
+         }
+        ]
+       }
+      }
+     ],
+     "pattern": "slabs",
+     "scale": [0.6, 6],
+     "ghost": true
+    },
+    {
+     "ring": [[ -204.354, 782.349 ], [ -199.3, 773.384 ], [ -214.587, 764.765 ], [ -219.642, 773.729 ]],
+     "y": [0, 7.6],
+     "color": "casa",
+     "faces": [
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 3.5,
+          "h": 3.2,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 6 ]],
+          "seq": [
+           "c-puerta"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 3.2,
+          "n": 1,
+          "spans": [[ 1, -1, 5 ]],
+          "seq": [
+           "c-llana",
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 3.2,
+          "h": 0.3,
+          "out": 0.25,
+          "color": "naranja"
+         },
+         {
+          "y": 6.6,
+          "h": 0.3,
+          "out": 0.3,
+          "color": "naranja"
+         },
+         {
+          "y": 7.3,
+          "h": 0.3,
+          "out": 0.15,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [3.5, 6.6],
+          "w": 0.3,
+          "out": 0.12,
+          "color": "naranja",
+          "spans": [[ 0.6, -0.6, 6 ]],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2, 3],
+       "add": {
+        "rows": [
+         {
+          "y": 0.4,
+          "h": 3.3,
+          "n": 2,
+          "spans": [[ 1, -1, 4 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 6.6,
+          "h": 0.3,
+          "out": 0.3,
+          "color": "casablanca"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.25]
+    }
+   ],
+   "balconies": [
+    {
+     "ring": [[ -192.752, 788.546 ], [ -190.64, 784.8 ], [ -191.293, 784.432 ], [ -193.405, 788.177 ]],
+     "y": [6.95],
+     "slab": 0.3,
+     "color": "casablanca",
+     "rail": "balaustres",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -190.149, 783.929 ], [ -188.037, 780.183 ], [ -188.69, 779.815 ], [ -190.802, 783.561 ]],
+     "y": [6.95],
+     "slab": 0.3,
+     "color": "casablanca",
+     "rail": "balaustres",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -199.01, 772.055 ], [ -213.6, 763.829 ], [ -214.239, 764.961 ], [ -199.648, 773.188 ]],
+     "y": [3.5],
+     "slab": 0.25,
+     "color": "naranja",
+     "rail": "hierro",
+     "edges": [0, 1, 3]
+    }
+   ],
+   "source": "Guayaquil Ecuador312.JPG (Arabsalam, 2015-07-23, CC BY-SA 4.0): frente crema con cornisa y balcones de balaustres, y el cuerpo naranja y crema de al lado. Sin letreros"
+  },
+  {
+   "id": "casa-1",
+   "name": "Casa",
+   "base": 6.97,
+   "masses": [
+    {
+     "ring": [[ -217.9, 797.7 ], [ -212.5, 790.6 ], [ -222.051, 783.336 ], [ -227.451, 790.436 ]],
+     "y": [0, 7],
+     "color": "casaocre",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 3 ]],
+          "seq": [
+           "c-reja",
+           "c-reja",
+           "c-llana"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 3 ]],
+          "seq": [
+           "c-larga"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 6.55],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casablanca",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1, -1, 3 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 3],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1.2, -1.2, 4 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    }
+   ],
+   "balconies": [
+    {
+     "ring": [[ -215.603, 796.085 ], [ -212.035, 791.393 ], [ -212.712, 790.879 ], [ -216.28, 795.57 ]],
+     "y": [3.27],
+     "slab": 0.18,
+     "color": "casablanca",
+     "rail": "balaustres",
+     "edges": [0, 1, 3]
+    }
+   ],
+   "source": "Sin foto: huella de OpenStreetMap, forma y colores neutros de casa de Las Peñas (estimado)"
+  },
+  {
+   "id": "casa-2",
+   "name": "Casa",
+   "base": 6.76,
+   "masses": [
+    {
+     "ring": [[ -186.6, 808 ], [ -192.6, 817.8 ], [ -177.846, 826.833 ], [ -171.846, 817.033 ]],
+     "y": [0, 7],
+     "color": "casablanca",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-llana",
+           "c-reja",
+           "c-reja",
+           "c-reja"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-larga"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casagris"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casagris"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casagris"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 6.55],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casagris",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1, -1, 4 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 3],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1.2, -1.2, 5 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casagris"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casagris"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casagris"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    }
+   ],
+   "balconies": [
+    {
+     "ring": [[ -187.508, 807.855 ], [ -193.142, 817.058 ], [ -192.417, 817.502 ], [ -186.783, 808.298 ]],
+     "y": [3.27],
+     "slab": 0.18,
+     "color": "casagris",
+     "rail": "hierro",
+     "edges": [0, 1, 3]
+    }
+   ],
+   "source": "Sin foto: huella de OpenStreetMap, forma y colores neutros de casa de Las Peñas (estimado)"
+  },
+  {
+   "id": "casa-3",
+   "name": "Casa",
+   "base": 7.45,
+   "masses": [
+    {
+     "ring": [[ -215, 806.5 ], [ -233.7, 793.5 ], [ -245.2, 805.3 ], [ -225.5, 823.3 ]],
+     "y": [0, 6.2],
+     "color": "casagris",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3,
+          "n": 2,
+          "spans": [[ 1, -1, 7 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 5.9,
+          "h": 0.2,
+          "out": 0.12,
+          "color": "casablanca"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3,
+          "n": 2,
+          "spans": [[ 1, -1, 5 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 5.9,
+          "h": 0.2,
+          "out": 0.12,
+          "color": "casablanca"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3,
+          "n": 2,
+          "spans": [[ 1, -1, 8 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 5.9,
+          "h": 0.2,
+          "out": 0.12,
+          "color": "casablanca"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3,
+          "n": 2,
+          "spans": [[ 1, -1, 6 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 5.9,
+          "h": 0.2,
+          "out": 0.12,
+          "color": "casablanca"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.2]
+    },
+    {
+     "ring": [[ -229.5, 826.5 ], [ -242.2, 815.7 ], [ -253.1, 824.1 ], [ -244.5, 837 ]],
+     "y": [0, 5.9],
+     "color": "casaocre",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3,
+          "n": 2,
+          "spans": [[ 1, -1, 5 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 5.6,
+          "h": 0.2,
+          "out": 0.12,
+          "color": "casablanca"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3,
+          "n": 2,
+          "spans": [[ 1, -1, 4 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 5.6,
+          "h": 0.2,
+          "out": 0.12,
+          "color": "casablanca"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3,
+          "n": 2,
+          "spans": [[ 1, -1, 5 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 5.6,
+          "h": 0.2,
+          "out": 0.12,
+          "color": "casablanca"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3,
+          "n": 2,
+          "spans": [[ 1, -1, 5 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 5.6,
+          "h": 0.2,
+          "out": 0.12,
+          "color": "casablanca"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.2]
+    },
+    {
+     "ring": [[ -254.3, 857.3 ], [ -244.6, 851.25 ], [ -249.892, 842.765 ], [ -259.592, 848.815 ]],
+     "y": [0, 7],
+     "color": "casaocre",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-reja",
+           "c-reja",
+           "c-reja",
+           "c-llana"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-larga"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 6.55],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casablanca",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1, -1, 4 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1.2, -1.2, 3 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    },
+    {
+     "ring": [[ -244.6, 851.25 ], [ -234.9, 845.2 ], [ -240.113, 836.842 ], [ -249.813, 842.892 ]],
+     "y": [0, 10.25],
+     "color": "casaazul",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-llana",
+           "c-reja",
+           "c-reja",
+           "c-reja"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-larga"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 9.8,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 10,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 9.8],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casablanca",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 3,
+          "spans": [[ 1, -1, 4 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    },
+    {
+     "ring": [[ -234.9, 845.2 ], [ -228.333, 838.5 ], [ -235.261, 831.71 ], [ -241.828, 838.41 ]],
+     "y": [0, 7],
+     "color": "casarosa",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 3 ]],
+          "seq": [
+           "c-reja",
+           "c-reja",
+           "c-llana"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 3 ]],
+          "seq": [
+           "c-doble"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 6.55],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casablanca",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1, -1, 3 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    },
+    {
+     "ring": [[ -228.333, 838.5 ], [ -221.767, 831.8 ], [ -228.908, 824.8 ], [ -235.475, 831.5 ]],
+     "y": [0, 7],
+     "color": "casablanca",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 3 ]],
+          "seq": [
+           "c-llana",
+           "c-reja",
+           "c-reja"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 3 ]],
+          "seq": [
+           "c-larga"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casagris"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casagris"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casagris"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 6.55],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casagris",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1, -1, 3 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    },
+    {
+     "ring": [[ -221.767, 831.8 ], [ -215.2, 825.1 ], [ -222.235, 818.205 ], [ -228.801, 824.905 ]],
+     "y": [0, 10.25],
+     "color": "casaverde",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 3 ]],
+          "seq": [
+           "c-reja",
+           "c-reja",
+           "c-llana"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 0.6, -0.6, 3 ]],
+          "seq": [
+           "c-larga"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 9.8,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 10,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 9.8],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casablanca",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 3,
+          "spans": [[ 1, -1, 3 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    },
+    {
+     "ring": [[ -215.2, 825.1 ], [ -209.9, 815.867 ], [ -218.313, 811.038 ], [ -223.613, 820.271 ]],
+     "y": [0, 7],
+     "color": "casa",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-llana",
+           "c-reja",
+           "c-reja",
+           "c-reja"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-doble"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 6.55],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casablanca",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1, -1, 4 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    },
+    {
+     "ring": [[ -209.9, 815.867 ], [ -204.6, 806.633 ], [ -213.273, 801.655 ], [ -218.573, 810.888 ]],
+     "y": [0, 10.25],
+     "color": "casaazul",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-reja",
+           "c-reja",
+           "c-reja",
+           "c-llana"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-larga"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 9.8,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 10,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 9.8],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casablanca",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 3,
+          "spans": [[ 1, -1, 4 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    },
+    {
+     "ring": [[ -204.6, 806.633 ], [ -199.3, 797.4 ], [ -207.843, 792.496 ], [ -213.143, 801.73 ]],
+     "y": [0, 7],
+     "color": "casarosa",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-llana",
+           "c-reja",
+           "c-reja",
+           "c-reja"
+          ]
+         },
+         {
+          "y": 3.25,
+          "h": 3.25,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "c-larga"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.75, 6.55],
+          "w": 0.32,
+          "out": 0.07,
+          "color": "casablanca",
+          "s": [0.16, -0.16],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0.2,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1, -1, 4 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 0.1,
+          "h": 3.25,
+          "n": 2,
+          "spans": [[ 1.2, -1.2, 3 ]],
+          "seq": [
+           "c-simple"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": -0.6,
+          "h": 1.35,
+          "out": 0.05,
+          "color": "#77746c"
+         },
+         {
+          "y": 3.13,
+          "h": 0.2,
+          "out": 0.1,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.55,
+          "h": 0.2,
+          "out": 0.16,
+          "color": "casablanca"
+         },
+         {
+          "y": 6.75,
+          "h": 0.22,
+          "out": 0.32,
+          "color": "casablanca"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.55, 0.2]
+    }
+   ],
+   "balconies": [
+    {
+     "ring": [[ -250.94, 856.206 ], [ -244.447, 852.156 ], [ -244.897, 851.435 ], [ -251.39, 855.485 ]],
+     "y": [3.27],
+     "slab": 0.18,
+     "color": "casablanca",
+     "rail": "balaustres",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -243.853, 851.786 ], [ -234.747, 846.106 ], [ -235.197, 845.385 ], [ -244.303, 851.065 ]],
+     "y": [3.27],
+     "slab": 0.18,
+     "color": "casablanca",
+     "rail": "hierro",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -243.853, 851.786 ], [ -234.747, 846.106 ], [ -235.197, 845.385 ], [ -244.303, 851.065 ]],
+     "y": [6.52],
+     "slab": 0.18,
+     "color": "casablanca",
+     "rail": "hierro",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -227.481, 838.845 ], [ -221.405, 832.645 ], [ -222.012, 832.05 ], [ -228.088, 838.25 ]],
+     "y": [3.27],
+     "slab": 0.18,
+     "color": "casagris",
+     "rail": "hierro",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -219.19, 830.385 ], [ -214.838, 825.945 ], [ -215.445, 825.35 ], [ -219.797, 829.79 ]],
+     "y": [3.27],
+     "slab": 0.18,
+     "color": "casablanca",
+     "rail": "balaustres",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -219.19, 830.385 ], [ -214.838, 825.945 ], [ -215.445, 825.35 ], [ -219.797, 829.79 ]],
+     "y": [6.52],
+     "slab": 0.18,
+     "color": "casablanca",
+     "rail": "balaustres",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -207.573, 813.52 ], [ -204.037, 807.36 ], [ -204.774, 806.937 ], [ -208.31, 813.097 ]],
+     "y": [3.27],
+     "slab": 0.18,
+     "color": "casablanca",
+     "rail": "balaustres",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -207.573, 813.52 ], [ -204.037, 807.36 ], [ -204.774, 806.937 ], [ -208.31, 813.097 ]],
+     "y": [6.52],
+     "slab": 0.18,
+     "color": "casablanca",
+     "rail": "balaustres",
+     "edges": [0, 1, 3]
+    },
+    {
+     "ring": [[ -203.689, 806.753 ], [ -198.737, 798.127 ], [ -199.474, 797.704 ], [ -204.426, 806.33 ]],
+     "y": [3.27],
+     "slab": 0.18,
+     "color": "casablanca",
+     "rail": "hierro",
+     "edges": [0, 1, 3]
+    }
+   ],
+   "plates": [
+    {
+     "ring": [[ -234.291, 846.007 ], [ -227.514, 839.093 ], [ -228.3, 838.323 ], [ -235.076, 845.237 ]],
+     "heights": [6.4, 6.4, 6.82, 6.82],
+     "h": 0.12,
+     "color": "teja",
+     "top": "teja",
+     "soffit": "casablanca"
+    },
+    {
+     "ring": [[ -214.407, 825.728 ], [ -208.958, 816.234 ], [ -209.912, 815.687 ], [ -215.361, 825.18 ]],
+     "heights": [6.4, 6.4, 6.82, 6.82],
+     "h": 0.12,
+     "color": "teja",
+     "top": "teja",
+     "soffit": "casablanca"
+    }
+   ],
+   "source": "Sin foto: huella de OpenStreetMap, forma y colores neutros de casa de Las Peñas (estimado)"
+  }
+ ]
+}

@@ -1,0 +1,1416 @@
+{
+ "name": "Ciudad del Río, frente al paseo",
+ "generated": "config/sites/puerto-santa-ana/build.py",
+ "sources": [
+  "Huellas, alturas de base y pisos: plano de niveles de Puerto Santa Ana (OpenStreetMap, ODbL, © colaboradores de OpenStreetMap; satélite solo para medir)",
+  "Fotos en `source` de cada edificio"
+ ],
+ "origin": [-365, 504],
+ "clear": [],
+ "detail": {
+  "near": 230,
+  "far": 620
+ },
+ "bury": 0.6,
+ "colors": {
+  "blanco": "#c2c5c6",
+  "blancofrio": "#b9bdc0",
+  "losa": "#cdd0d0",
+  "gris": "#85888a",
+  "grisoscuro": "#4a4d50",
+  "techo": "#8c8d8b",
+  "lama": "#4d3d33",
+  "zocalo": "#6b6d6e",
+  "vidriobaranda": "#7fa3a3",
+  "hierro": "#2a2c2e",
+  "crema": "#b3ab95",
+  "azul": "#1b3f7a",
+  "barrote": "#b9b2a0",
+  "sombra": "#1b1c1d",
+  "azulborde": "#5d7f95",
+  "hormigon": "#86837b",
+  "hormigonclaro": "#94918a",
+  "hormigonbajo": "#6c6962",
+  "bloque": "#8b8478",
+  "malla": "#a9aca8",
+  "varilla": "#5a4338",
+  "grua": "#c3b98f",
+  "contrapeso": "#6f6e6a",
+  "verdeborde": "#86a3a0"
+ },
+ "finishes": {
+  "glass": {
+   "roughness": 0.12,
+   "metalness": 0.1
+  },
+  "open": {
+   "roughness": 1,
+   "metalness": 0
+  },
+  "rails": {
+   "roughness": 0.3,
+   "metalness": 0.6,
+   "cutout": true
+  },
+  "railGlass": {
+   "roughness": 0.05,
+   "metalness": 0.1,
+   "opacity": 0.35
+  }
+ },
+ "cutout": "rails",
+ "glasses": {
+  "oscuro": {
+   "color": "#141b22",
+   "tone": 0.45,
+   "finish": "glass",
+   "share": 0.18,
+   "glow": {
+    "color": "#ffe2b8",
+    "intensity": 0.7
+   },
+   "ao": [0.85, 0.6]
+  },
+  "vitrina": {
+   "color": "#33414a",
+   "tone": 0.6,
+   "finish": "glass",
+   "share": 0.75,
+   "glow": {
+    "color": "#fff1d6",
+    "intensity": 1.3
+   },
+   "ao": [0.8, 0.5]
+  },
+  "verde": {
+   "color": "#2c6463",
+   "tone": 0.95,
+   "finish": "glass",
+   "share": 0.16,
+   "glow": {
+    "color": "#ffe2b8",
+    "intensity": 0.7
+   },
+   "ao": [0.85, 0.6]
+  },
+  "verdemuro": {
+   "color": "#1f5c5e",
+   "tone": 0.72,
+   "finish": "glass",
+   "share": 0.12,
+   "glow": {
+    "color": "#ffe2b8",
+    "intensity": 0.7
+   },
+   "ao": [0.85, 0.6]
+  },
+  "hueco": {
+   "color": "#141516",
+   "tone": 0.33,
+   "finish": "open",
+   "share": 0.12,
+   "glow": {
+    "color": "#ffd9a0",
+    "intensity": 0.25
+   },
+   "ao": [0.5, 0.3]
+  },
+  "franja": {
+   "color": "#254f50",
+   "tone": 1.35,
+   "finish": "glass",
+   "share": 0.16,
+   "glow": {
+    "color": "#ffe2b8",
+    "intensity": 0.7
+   },
+   "ao": [0.85, 0.6]
+  }
+ },
+ "openings": {
+  "r-cinta": {
+   "w": 0,
+   "h": 2.5,
+   "sill": 0.4,
+   "reveal": 0.28,
+   "glass": "franja",
+   "panes": [1, 2]
+  },
+  "r-ultimo": {
+   "w": 0,
+   "h": 3.7,
+   "sill": 0.4,
+   "reveal": 0.28,
+   "glass": "franja",
+   "panes": [1, 2]
+  },
+  "r-vitrina": {
+   "w": 0,
+   "h": 3.6,
+   "sill": 0.1,
+   "reveal": 0.4,
+   "glass": "vitrina",
+   "panes": [1, 2]
+  },
+  "r-ventana": {
+   "w": 3.3,
+   "h": 1.75,
+   "sill": 0.95,
+   "reveal": 0.3,
+   "glass": "franja",
+   "panes": [2, 1]
+  },
+  "r-tramo": {
+   "w": 0,
+   "h": 1.75,
+   "sill": 0.95,
+   "reveal": 0.3,
+   "glass": "franja",
+   "panes": [2, 1]
+  },
+  "r-lama": {
+   "w": 2.4,
+   "h": 2.6,
+   "sill": 0.3,
+   "reveal": 0.25,
+   "glass": "hueco",
+   "panes": [1, 1],
+   "bars": {
+    "n": [1, 9],
+    "w": 0.13,
+    "out": 0.12,
+    "color": "lama",
+    "far": true
+   }
+  },
+  "r-verde": {
+   "w": 0,
+   "h": 2.9,
+   "sill": 0.35,
+   "reveal": 0.12,
+   "glass": "verde",
+   "panes": [1, 2]
+  },
+  "w-paño": {
+   "w": 0,
+   "h": 4.2,
+   "sill": 0,
+   "reveal": 0.12,
+   "glass": "verdemuro",
+   "panes": [1, 3]
+  },
+  "w-oscuro": {
+   "w": 0,
+   "h": 4.2,
+   "sill": 0,
+   "reveal": 0.12,
+   "glass": "oscuro",
+   "panes": [1, 3]
+  },
+  "w-ventana": {
+   "w": 0,
+   "h": 1.7,
+   "sill": 1.1,
+   "reveal": 0.25,
+   "glass": "franja",
+   "panes": [1, 1]
+  },
+  "w-local": {
+   "w": 0,
+   "h": 3.6,
+   "sill": 0.1,
+   "reveal": 0.5,
+   "glass": "vitrina",
+   "panes": [1, 2]
+  },
+  "k-nivel": {
+   "w": 0,
+   "h": 1.95,
+   "sill": 1.3,
+   "reveal": 2.2,
+   "glass": "hueco",
+   "panes": [1, 1],
+   "jamb": "sombra"
+  },
+  "k-bajo": {
+   "w": 0,
+   "h": 2.75,
+   "sill": 0.6,
+   "reveal": 1.5,
+   "glass": "hueco",
+   "panes": [1, 1],
+   "jamb": "sombra"
+  }
+ },
+ "facades": {},
+ "rails": {
+  "vidrio": {
+   "kind": "glass",
+   "h": 1.05,
+   "post": 1.5,
+   "size": 0.05,
+   "color": "losa",
+   "finish": "railGlass",
+   "pane": "vidriobaranda"
+  },
+  "negra": {
+   "kind": "tubes",
+   "h": 1.05,
+   "post": 1.8,
+   "size": 0.05,
+   "color": "hierro",
+   "lines": 4
+  }
+ },
+ "buildings": [
+  {
+   "id": "riverfront-ii",
+   "name": "Riverfront II",
+   "base": 3.23,
+   "masses": [
+    {
+     "ring": [[ -337.5, 481.4 ], [ -350.2, 494.8 ], [ -343.3, 497.5 ], [ -338.5, 500.2 ], [ -334.3, 504 ], [ -328.1, 509.1 ], [ -323.5, 511.9 ], [ -303.1, 522 ], [ -297.9, 510 ], [ -311, 504 ], [ -316.8, 501.2 ], [ -321, 499 ], [ -324.7, 496.4 ], [ -328, 493.5 ], [ -331, 490.4 ], [ -334.2, 486.7 ], [ -335.2, 484.7 ], [ -334.8, 481.9 ]],
+     "y": [0, 70.25],
+     "color": "blancofrio",
+     "faces": [
+      {
+       "edges": [8, 9, 10, 11, 12, 13, 14, 15],
+       "smooth": true,
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 15,
+          "spans": [[ 0.25, -0.25, 28 ]],
+          "seq": [
+           "r-cinta"
+          ]
+         },
+         {
+          "y": 64.45,
+          "h": 5.25,
+          "n": 1,
+          "spans": [[ 0.25, -0.25, 28 ]],
+          "seq": [
+           "r-ultimo"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 18 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 1.38,
+          "out": 0.24,
+          "color": "blanco",
+          "every": [3.95, 16]
+         },
+         {
+          "y": 5.15,
+          "h": 0.12,
+          "out": 0.36,
+          "color": "losa",
+          "every": [3.95, 16]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [16],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 15,
+          "spans": [[ 0.25, -0.25, 1 ]],
+          "seq": [
+           "r-cinta"
+          ]
+         },
+         {
+          "y": 64.45,
+          "h": 5.25,
+          "n": 1,
+          "spans": [[ 0.25, -0.25, 1 ]],
+          "seq": [
+           "r-ultimo"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 1 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 1.38,
+          "out": 0.24,
+          "color": "blanco",
+          "every": [3.95, 16]
+         },
+         {
+          "y": 5.15,
+          "h": 0.12,
+          "out": 0.36,
+          "color": "losa",
+          "every": [3.95, 16]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [17],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 15,
+          "spans": [[ 0.25, -0.25, 1 ]],
+          "seq": [
+           "r-cinta"
+          ]
+         },
+         {
+          "y": 64.45,
+          "h": 5.25,
+          "n": 1,
+          "spans": [[ 0.25, -0.25, 1 ]],
+          "seq": [
+           "r-ultimo"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 1 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 1.38,
+          "out": 0.24,
+          "color": "blanco",
+          "every": [3.95, 16]
+         },
+         {
+          "y": 5.15,
+          "h": 0.12,
+          "out": 0.36,
+          "color": "losa",
+          "every": [3.95, 16]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 2, 3, 4, 5],
+       "smooth": true,
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 16,
+          "spans": [[ 0.8, 11.518, 4 ], [ 15.118, 21.756, 4 ], [ 25.356, 31.194, 3 ]],
+          "seq": [
+           "r-tramo"
+          ]
+         },
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 16,
+          "spans": [[ 11.518, 15.118, 1 ], [ 21.756, 25.356, 1 ]],
+          "seq": [
+           "r-lama"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 12 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.85,
+          "h": 0.35,
+          "out": 0.18,
+          "color": "losa",
+          "every": [3.95, 17]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [6],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 16,
+          "spans": [[ 0.8, 8.195, 4 ], [ 11.795, 15.479, 4 ], [ 19.079, 21.963, 3 ]],
+          "seq": [
+           "r-tramo"
+          ]
+         },
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 16,
+          "spans": [[ 8.195, 11.795, 1 ], [ 15.479, 19.079, 1 ]],
+          "seq": [
+           "r-lama"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 9 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.85,
+          "h": 0.35,
+          "out": 0.18,
+          "color": "losa",
+          "every": [3.95, 17]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [7],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 16,
+          "spans": [[ 3.2, 9.4, 1 ]],
+          "seq": [
+           "r-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 69.75,
+          "h": 0.5,
+          "out": 0.2,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 16,
+          "spans": [[ 3, 14, 2 ]],
+          "seq": [
+           "r-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 69.75,
+          "h": 0.5,
+          "out": 0.2,
+          "color": "losa"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.6, 0.3]
+    },
+    {
+     "ring": [[ -318.806, 511.434 ], [ -309.844, 515.871 ], [ -306.96, 510.046 ], [ -315.922, 505.609 ]],
+     "y": [69.65, 73.45],
+     "color": "blancofrio",
+     "roof": "techo"
+    }
+   ],
+   "source": "Puerto Santa Ana. Guayaquil, Guayas, Ecuador.jpg (Commons, 2015-09-03, CC0): fachada cóncava, bandas, punta sur con una ventana por piso y último piso alto; alto por piso 3,95 m medido ahí contra The Point (OSM: 16 pisos). Lado de la calle: Mapillary kaartcam 2016-06-16 (?pKey=761325727875044, ?pKey=154314399985062)"
+  },
+  {
+   "id": "riverfront-i",
+   "name": "Riverfront I",
+   "base": 3.23,
+   "masses": [
+    {
+     "ring": [[ -262.8, 530.2 ], [ -266.5, 532.3 ], [ -298.2, 517.9 ], [ -303.7, 529.1 ], [ -281.9, 540.1 ], [ -257.2, 553.1 ], [ -254.4, 554.6 ], [ -252.2, 550.6 ], [ -251.5, 549.1 ], [ -251.8, 536.8 ], [ -252.1, 536.1 ], [ -252.9, 533.7 ], [ -254, 531.5 ], [ -255.3, 529.1 ], [ -256.4, 527.2 ], [ -258.1, 525 ], [ -260.3, 522.7 ], [ -265.8, 527.7 ]],
+     "y": [0, 74.2],
+     "color": "blancofrio",
+     "faces": [
+      {
+       "edges": [9, 10, 11, 12, 13, 14, 15],
+       "smooth": true,
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 16,
+          "spans": [[ 0.25, -0.25, 10 ]],
+          "seq": [
+           "r-cinta"
+          ]
+         },
+         {
+          "y": 68.4,
+          "h": 5.25,
+          "n": 1,
+          "spans": [[ 0.25, -0.25, 10 ]],
+          "seq": [
+           "r-ultimo"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 6 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 1.38,
+          "out": 0.24,
+          "color": "blanco",
+          "every": [3.95, 17]
+         },
+         {
+          "y": 5.15,
+          "h": 0.12,
+          "out": 0.36,
+          "color": "losa",
+          "every": [3.95, 17]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 16,
+          "spans": [[ 0.25, -0.25, 21 ]],
+          "seq": [
+           "r-cinta"
+          ]
+         },
+         {
+          "y": 68.4,
+          "h": 5.25,
+          "n": 1,
+          "spans": [[ 0.25, -0.25, 21 ]],
+          "seq": [
+           "r-ultimo"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 13 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 1.38,
+          "out": 0.24,
+          "color": "blanco",
+          "every": [3.95, 17]
+         },
+         {
+          "y": 5.15,
+          "h": 0.12,
+          "out": 0.36,
+          "color": "losa",
+          "every": [3.95, 17]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [16],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 16,
+          "spans": [[ 0.25, -0.25, 4 ]],
+          "seq": [
+           "r-cinta"
+          ]
+         },
+         {
+          "y": 68.4,
+          "h": 5.25,
+          "n": 1,
+          "spans": [[ 0.25, -0.25, 4 ]],
+          "seq": [
+           "r-ultimo"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 3 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 1.38,
+          "out": 0.24,
+          "color": "blanco",
+          "every": [3.95, 17]
+         },
+         {
+          "y": 5.15,
+          "h": 0.12,
+          "out": 0.36,
+          "color": "losa",
+          "every": [3.95, 17]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [4],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 17,
+          "spans": [[ 0.9, 11.723, 3 ], [ 15.323, 27.012, 4 ]],
+          "seq": [
+           "r-tramo"
+          ]
+         },
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 17,
+          "spans": [[ 11.723, 15.323, 1 ]],
+          "seq": [
+           "r-lama"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 11 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.85,
+          "h": 0.35,
+          "out": 0.18,
+          "color": "losa",
+          "every": [3.95, 18]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 17,
+          "spans": [[ 0.9, 10.256, 3 ], [ 13.856, 23.518, 4 ]],
+          "seq": [
+           "r-tramo"
+          ]
+         },
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 17,
+          "spans": [[ 10.256, 13.856, 1 ]],
+          "seq": [
+           "r-lama"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 9 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.85,
+          "h": 0.35,
+          "out": 0.18,
+          "color": "losa",
+          "every": [3.95, 18]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 17,
+          "spans": [[ 3, 9.2, 1 ]],
+          "seq": [
+           "r-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 73.7,
+          "h": 0.5,
+          "out": 0.2,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [8],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 17,
+          "spans": [[ 3, 9.2, 1 ]],
+          "seq": [
+           "r-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 73.7,
+          "h": 0.5,
+          "out": 0.2,
+          "color": "losa"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.6, 0.3]
+    },
+    {
+     "ring": [[ -252.2, 549 ], [ -249.6, 550.2 ], [ -244.8, 540.3 ], [ -251.9, 536.7 ]],
+     "y": [0, 33.65],
+     "color": "verdeborde",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 7,
+          "spans": [[ 0.15, -0.15, 2 ]],
+          "seq": [
+           "r-verde"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.4, -0.4, 1 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 32.75,
+          "h": 0.9,
+          "out": 0.25,
+          "color": "losa"
+         },
+         {
+          "y": 4.6,
+          "h": 0.7,
+          "out": 0.25,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 7,
+          "spans": [[ 0.15, -0.15, 7 ]],
+          "seq": [
+           "r-verde"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.4, -0.4, 5 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 32.75,
+          "h": 0.9,
+          "out": 0.25,
+          "color": "losa"
+         },
+         {
+          "y": 4.6,
+          "h": 0.7,
+          "out": 0.25,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 7,
+          "spans": [[ 0.15, -0.15, 5 ]],
+          "seq": [
+           "r-verde"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.4, -0.4, 3 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 32.75,
+          "h": 0.9,
+          "out": 0.25,
+          "color": "losa"
+         },
+         {
+          "y": 4.6,
+          "h": 0.7,
+          "out": 0.25,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.95,
+          "n": 7,
+          "spans": [[ 0.15, -0.15, 8 ]],
+          "seq": [
+           "r-verde"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.4, -0.4, 5 ]],
+          "seq": [
+           "r-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 32.75,
+          "h": 0.9,
+          "out": 0.25,
+          "color": "losa"
+         },
+         {
+          "y": 4.6,
+          "h": 0.7,
+          "out": 0.25,
+          "color": "losa"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.25]
+    }
+   ],
+   "source": "Mapillary de Bron, 2026-07-30 (?pKey=3130865813912125: blanca, bandas curvas al sur y cuerpo bajo de vidrio verde agua) y kaartcam 2016-06-16 (?pKey=2945810029030851, lado de la calle); OSM: 17 pisos; 3,95 m por piso como la II"
+  },
+  {
+   "id": "wyndham",
+   "name": "Wyndham",
+   "base": 3.8,
+   "masses": [
+    {
+     "ring": [[ -393, 454.9 ], [ -386.4, 469.8 ], [ -380.3, 468.4 ], [ -374.6, 468.2 ], [ -370.2, 469.1 ], [ -366.3, 470.6 ], [ -363, 472.7 ], [ -360, 475.3 ], [ -357.9, 478.9 ], [ -356.3, 483 ], [ -355.9, 487.2 ], [ -349.1, 493.2 ], [ -339.1, 482.3 ], [ -340.7, 477.4 ], [ -343.2, 472.8 ], [ -346.2, 468.8 ], [ -348.9, 465.6 ], [ -352.6, 462.2 ], [ -356.6, 459.4 ], [ -360.6, 457.4 ], [ -365.3, 455.4 ], [ -369.7, 454.1 ], [ -374.4, 453.1 ], [ -379.7, 452.9 ], [ -384.7, 453.2 ], [ -389.3, 453.9 ]],
+     "y": [0, 62.2],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25],
+       "smooth": true,
+       "add": {
+        "rows": [
+         {
+          "y": 4.6,
+          "h": 4.2,
+          "n": 13,
+          "spans": [[ 0, 0, 35 ]],
+          "seq": [
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-oscuro",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-oscuro",
+           "w-oscuro",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño",
+           "w-paño"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4.2,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 24 ]],
+          "seq": [
+           "w-local"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 3.85,
+          "h": 0.75,
+          "out": 0.3,
+          "color": "losa"
+         },
+         {
+          "y": 59.2,
+          "h": 3,
+          "out": 0.3,
+          "color": "losa"
+         },
+         {
+          "y": 59.08,
+          "h": 0.14,
+          "out": 0.5,
+          "color": "losa"
+         },
+         {
+          "y": 8.75,
+          "h": 0.1,
+          "out": 0.05,
+          "color": "#2f6d6c",
+          "every": [4.2, 12]
+         }
+        ],
+        "ribs": [
+         {
+          "y": [4.6, 59.2],
+          "w": 0.07,
+          "out": 0.07,
+          "color": "#4c8584",
+          "spans": [[ 0, 0, 17 ]]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 2, 3, 4, 5, 6, 7, 8, 9],
+       "smooth": true,
+       "add": {
+        "rows": [
+         {
+          "y": 4.6,
+          "h": 4.2,
+          "n": 13,
+          "spans": [[ 1, -1, 19 ]],
+          "seq": [
+           "w-ventana"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 2, -2, 12 ]],
+          "seq": [
+           "w-local"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 0.4,
+          "out": 0.2,
+          "color": "losa"
+         },
+         {
+          "y": 61.8,
+          "h": 0.4,
+          "out": 0.2,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 4.6,
+          "h": 4.2,
+          "n": 13,
+          "spans": [[ 6.548, 9.748, 1 ]],
+          "seq": [
+           "w-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 61.8,
+          "h": 0.4,
+          "out": 0.2,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [10],
+       "add": {
+        "rows": [
+         {
+          "y": 4.6,
+          "h": 4.2,
+          "n": 13,
+          "spans": [[ 2.934, 6.134, 1 ]],
+          "seq": [
+           "w-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 61.8,
+          "h": 0.4,
+          "out": 0.2,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [11],
+       "add": {
+        "rows": [
+         {
+          "y": 4.6,
+          "h": 4.2,
+          "n": 13,
+          "spans": [[ 5.796, 8.996, 1 ]],
+          "seq": [
+           "w-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 61.8,
+          "h": 0.4,
+          "out": 0.2,
+          "color": "losa"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [1, 0.3]
+    }
+   ],
+   "signs": [
+    {
+     "text": "WYNDHAM",
+     "size": [9, 1.7],
+     "background": "#cdd0d0",
+     "color": "#1d3f73",
+     "fill": 0.7,
+     "depth": 0,
+     "at": [-348.718, 464.839],
+     "y": 60.75,
+     "angle": -44.119,
+     "glow": {
+      "color": "#ffffff",
+      "intensity": 1
+     },
+     "source": "Letras sobre el muro blanco de arriba: Mapillary kaartcam 2016-06-16 (?pKey=132657435563759); el lado del río: DECISIONES (lugar exacto estimado)"
+    }
+   ],
+   "source": "Puerto Santa Ana. Guayaquil, Guayas, Ecuador.jpg (Commons, 2015-09-03, CC0): muro cortina curvo verde azulado con corona blanca; alto medido ahí contra The Point (62 m; OSM: 14 pisos). Lado de la calle: Mapillary kaartcam 2016-06-16 (?pKey=317715749749025)"
+  },
+  {
+   "id": "edificio-de-parqueo",
+   "name": "Edificio de parqueo",
+   "base": 4.2,
+   "masses": [
+    {
+     "ring": [[ -380.4, 514.6 ], [ -478.1, 476.1 ], [ -486.166, 496.568 ], [ -388.466, 535.068 ]],
+     "y": [0, 13.6],
+     "color": "crema",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.4,
+          "n": 1,
+          "spans": [[ 5.9, -0.4, 12 ]],
+          "seq": [
+           "k-bajo"
+          ]
+         },
+         {
+          "y": 2.9,
+          "h": 3.4,
+          "n": 3,
+          "spans": [[ 5.9, -0.4, 12 ]],
+          "seq": [
+           "k-nivel"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 2.85,
+          "h": 1.35,
+          "out": 0.35,
+          "color": "crema",
+          "every": [3.4, 3]
+         },
+         {
+          "y": 2.8,
+          "h": 0.1,
+          "out": 0.5,
+          "color": "crema",
+          "every": [3.4, 3]
+         },
+         {
+          "y": 0,
+          "h": 0.6,
+          "out": 0.12,
+          "color": "azul"
+         },
+         {
+          "y": 13.25,
+          "h": 0.35,
+          "out": 0.8,
+          "color": "azulborde"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [0.6, 2.85],
+          "w": 0.11,
+          "out": 0.06,
+          "color": "barrote",
+          "spans": [[ 6, -0.5, 250 ]]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 3],
+       "add": {
+        "rows": [
+         {
+          "y": 2.9,
+          "h": 3.4,
+          "n": 3,
+          "spans": [[ 1, -1, 3 ]],
+          "seq": [
+           "k-nivel"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 2.85,
+          "h": 1.35,
+          "out": 0.35,
+          "color": "crema",
+          "every": [3.4, 3]
+         },
+         {
+          "y": 2.8,
+          "h": 0.1,
+          "out": 0.5,
+          "color": "crema",
+          "every": [3.4, 3]
+         },
+         {
+          "y": 13.25,
+          "h": 0.35,
+          "out": 0.8,
+          "color": "azulborde"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "gris",
+     "parapet": [0.15, 0.3]
+    },
+    {
+     "ring": [[ -380.18, 514.042 ], [ -385.297, 512.025 ], [ -387.717, 518.166 ], [ -382.6, 520.182 ]],
+     "y": [0, 15.2],
+     "color": "azul",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3,
+          "n": 1,
+          "spans": [[ 1.2, -1.2, 1 ]],
+          "seq": [
+           "k-bajo"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "gris",
+     "parapet": [0.3, 0.25]
+    }
+   ],
+   "source": "Mapillary kaartcam 2016-06-16 (?pKey=809730416346186, ?pKey=804670003543695): zócalo azul, barrotes crema, antepechos crema y esquina azul, sin carteles; OSM: 4 pisos"
+  }
+ ]
+}

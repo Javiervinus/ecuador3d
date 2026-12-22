@@ -1,0 +1,1787 @@
+{
+ "name": "Ciudad del Río, norte",
+ "generated": "config/sites/puerto-santa-ana/build.py",
+ "sources": [
+  "Huellas, alturas de base y pisos: plano de niveles de Puerto Santa Ana (OpenStreetMap, ODbL, © colaboradores de OpenStreetMap; satélite solo para medir)",
+  "Fotos en `source` de cada edificio"
+ ],
+ "origin": [-479, 297],
+ "clear": [
+  [[ -498.7, 358.5 ], [ -492.9, 373.1 ], [ -457.1, 358.9 ], [ -459.3, 354.5 ], [ -464, 349.9 ], [ -470.1, 348.7 ], [ -477.4, 349.7 ]],
+  [[ -462.2, 321.5 ], [ -420.6, 302.8 ], [ -430.3, 278 ], [ -472.7, 295.9 ]],
+  [[ -504.3, 338.6 ], [ -462.2, 321.5 ], [ -472.7, 295.9 ], [ -514.8, 313 ]],
+  [[ -491, 260.9 ], [ -445.2, 243.1 ], [ -454.7, 220.8 ], [ -500.8, 237 ]],
+  [[ -528.5, 276 ], [ -491, 260.9 ], [ -500.8, 237 ], [ -538.3, 252.2 ]],
+  [[ -514.8, 313 ], [ -488.4, 302.3 ], [ -503.3, 265.8 ], [ -528.5, 276 ]]
+ ],
+ "detail": {
+  "near": 260,
+  "far": 700
+ },
+ "bury": 0.6,
+ "colors": {
+  "blanco": "#c2c5c6",
+  "blancofrio": "#b9bdc0",
+  "losa": "#cdd0d0",
+  "gris": "#85888a",
+  "grisoscuro": "#4a4d50",
+  "techo": "#8c8d8b",
+  "lama": "#4d3d33",
+  "zocalo": "#6b6d6e",
+  "vidriobaranda": "#7fa3a3",
+  "hierro": "#2a2c2e",
+  "crema": "#b3ab95",
+  "azul": "#1b3f7a",
+  "barrote": "#b9b2a0",
+  "sombra": "#1b1c1d",
+  "azulborde": "#5d7f95",
+  "hormigon": "#86837b",
+  "hormigonclaro": "#94918a",
+  "hormigonbajo": "#6c6962",
+  "bloque": "#8b8478",
+  "malla": "#a9aca8",
+  "varilla": "#5a4338",
+  "grua": "#c3b98f",
+  "contrapeso": "#6f6e6a",
+  "verdeborde": "#86a3a0"
+ },
+ "finishes": {
+  "glass": {
+   "roughness": 0.12,
+   "metalness": 0.1
+  },
+  "open": {
+   "roughness": 1,
+   "metalness": 0
+  },
+  "rails": {
+   "roughness": 0.3,
+   "metalness": 0.6,
+   "cutout": true
+  },
+  "railGlass": {
+   "roughness": 0.05,
+   "metalness": 0.1,
+   "opacity": 0.35
+  }
+ },
+ "cutout": "rails",
+ "glasses": {
+  "vitrina": {
+   "color": "#33414a",
+   "tone": 0.6,
+   "finish": "glass",
+   "share": 0.75,
+   "glow": {
+    "color": "#fff1d6",
+    "intensity": 1.3
+   },
+   "ao": [0.8, 0.5]
+  },
+  "noche": {
+   "color": "#10151d",
+   "tone": 0.4,
+   "finish": "glass",
+   "share": 0.1,
+   "glow": {
+    "color": "#ffe2b8",
+    "intensity": 0.7
+   },
+   "ao": [0.85, 0.6]
+  },
+  "azul": {
+   "color": "#142036",
+   "tone": 0.45,
+   "finish": "glass",
+   "share": 0.14,
+   "glow": {
+    "color": "#ffe2b8",
+    "intensity": 0.7
+   },
+   "ao": [0.85, 0.6]
+  }
+ },
+ "openings": {
+  "e-larga": {
+   "w": 0,
+   "h": 1.55,
+   "sill": 1.15,
+   "reveal": 0.3,
+   "glass": "azul",
+   "panes": [3, 1]
+  },
+  "e-chica": {
+   "w": 0,
+   "h": 1.4,
+   "sill": 1.2,
+   "reveal": 0.3,
+   "glass": "azul",
+   "panes": [1, 1]
+  },
+  "e-curva": {
+   "w": 0,
+   "h": 2.2,
+   "sill": 0.75,
+   "reveal": 0.25,
+   "glass": "azul",
+   "panes": [2, 1]
+  },
+  "b-podio": {
+   "w": 0,
+   "h": 1.65,
+   "sill": 1.35,
+   "reveal": 0.45,
+   "glass": "noche",
+   "panes": [2, 1]
+  },
+  "b-paño": {
+   "w": 0,
+   "h": 4.15,
+   "sill": 0,
+   "reveal": 0.06,
+   "glass": "noche",
+   "panes": [2, 3]
+  },
+  "b-lobby": {
+   "w": 0,
+   "h": 4.2,
+   "sill": 0.1,
+   "reveal": 0.8,
+   "glass": "vitrina",
+   "panes": [1, 2]
+  }
+ },
+ "facades": {},
+ "rails": {
+  "vidrio": {
+   "kind": "glass",
+   "h": 1.05,
+   "post": 1.5,
+   "size": 0.05,
+   "color": "losa",
+   "finish": "railGlass",
+   "pane": "vidriobaranda"
+  },
+  "negra": {
+   "kind": "tubes",
+   "h": 1.05,
+   "post": 1.8,
+   "size": 0.05,
+   "color": "hierro",
+   "lines": 4
+  }
+ },
+ "buildings": [
+  {
+   "id": "emporium",
+   "name": "Emporium",
+   "base": 2.75,
+   "masses": [
+    {
+     "ring": [[ -498.7, 358.5 ], [ -492.9, 373.1 ], [ -457.1, 358.9 ], [ -459.3, 354.5 ], [ -464, 349.9 ], [ -470.1, 348.7 ], [ -477.4, 349.7 ]],
+     "y": [0, 81.4],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 6.2,
+          "h": 3.7,
+          "n": 20,
+          "spans": [[ 0.8, 7.7, 1 ], [ 8.4, 15.4, 1 ], [ 16.2, 23.4, 1 ]],
+          "seq": [
+           "e-larga"
+          ]
+         },
+         {
+          "y": 6.2,
+          "h": 3.7,
+          "n": 20,
+          "spans": [[ 26.4, 29.1, 1 ], [ 32.6, 35.2, 1 ]],
+          "seq": [
+           "e-chica"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 1.2, -1.2, 9 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 81.05,
+          "h": 0.35,
+          "out": 0.25,
+          "color": "losa"
+         },
+         {
+          "y": 5.7,
+          "h": 0.5,
+          "out": 0.25,
+          "color": "gris"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [6.2, 81.4],
+          "w": 0.06,
+          "out": 0.04,
+          "color": "gris",
+          "s": [8.05]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 6.2,
+          "h": 3.7,
+          "n": 20,
+          "spans": [[ 4, -4, 2 ]],
+          "seq": [
+           "e-chica"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 81.05,
+          "h": 0.35,
+          "out": 0.25,
+          "color": "losa"
+         },
+         {
+          "y": 5.7,
+          "h": 0.5,
+          "out": 0.25,
+          "color": "gris"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2, 3, 4, 5, 6],
+       "smooth": true,
+       "add": {
+        "rows": [
+         {
+          "y": 6.2,
+          "h": 3.7,
+          "n": 20,
+          "spans": [[ 0.6, -0.6, 19 ]],
+          "seq": [
+           "e-curva"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 1, -1, 15 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 81.05,
+          "h": 0.35,
+          "out": 0.25,
+          "color": "losa"
+         },
+         {
+          "y": 5.7,
+          "h": 0.5,
+          "out": 0.25,
+          "color": "gris"
+         },
+         {
+          "y": 6.2,
+          "h": 0.5,
+          "out": 0.18,
+          "color": "losa",
+          "every": [3.7, 20]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.8, 0.3]
+    },
+    {
+     "ring": [[ -492.651, 369.469 ], [ -478.515, 363.776 ], [ -480.726, 358.026 ], [ -494.506, 363.728 ]],
+     "y": [80.6, 84.8],
+     "color": "blanco",
+     "roof": "techo"
+    }
+   ],
+   "source": "Puerto Santa Ana. Guayaquil, Guayas, Ecuador.jpg (Commons, 2015-09-03, CC0) y Mapillary kaartcam 2016-06-16 (?pKey=317715749749025): torre blanca con ventanas oscuras corridas; unos 80 m y 3,7 m por piso medidos ahí contra The Point. Vidrio azul oscuro y zócalo gris: DECISIONES. Lado norte: estimado"
+  },
+  {
+   "id": "bellini-i",
+   "name": "Bellini I",
+   "base": 2.75,
+   "masses": [
+    {
+     "ring": [[ -462.2, 321.5 ], [ -420.6, 302.8 ], [ -430.3, 278 ], [ -472.7, 295.9 ]],
+     "y": [0, 28.35],
+     "color": "blancofrio",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 13 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 13 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 7 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 8 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 13 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 14 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.1, 0.3]
+    },
+    {
+     "ring": [[ -461.96, 320.899 ], [ -421.175, 302.565 ], [ -430.551, 278.594 ], [ -472.115, 296.141 ]],
+     "y": [28.2, 69.2],
+     "color": "grisoscuro",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 25 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [-6.3, 0]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 14 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [0, 25.739]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 25 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [0, 6.3]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.3]
+    },
+    {
+     "ring": [[ -427.69, 307.028 ], [ -426.048, 306.29 ], [ -427.052, 304.056 ], [ -428.694, 304.794 ]],
+     "y": [0, 71.8],
+     "color": "blanco",
+     "ghost": true
+    },
+    {
+     "ring": [[ -437.905, 311.62 ], [ -432.432, 309.16 ], [ -434.052, 305.558 ], [ -439.524, 308.018 ]],
+     "y": [0, 72.6],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "ribs": [
+         {
+          "y": [5, 72.2],
+          "w": 0.05,
+          "out": 0.03,
+          "color": "gris",
+          "s": [3]
+         }
+        ]
+       }
+      }
+     ],
+     "ghost": true,
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -426.355, 305.606 ], [ -420.153, 302.818 ], [ -422.285, 298.076 ], [ -428.487, 300.864 ]],
+     "y": [69.15, 69.8],
+     "color": "losa",
+     "ghost": true,
+     "soffit": "losa"
+    },
+    {
+     "ring": [[ -436.566, 279.614 ], [ -438.224, 280.314 ], [ -437.271, 282.571 ], [ -435.613, 281.871 ]],
+     "y": [0, 71.8],
+     "color": "blanco",
+     "ghost": true
+    },
+    {
+     "ring": [[ -443.014, 282.336 ], [ -448.542, 284.67 ], [ -447.006, 288.309 ], [ -441.478, 285.975 ]],
+     "y": [0, 72.6],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "ribs": [
+         {
+          "y": [5, 72.2],
+          "w": 0.05,
+          "out": 0.03,
+          "color": "gris",
+          "s": [3]
+         }
+        ]
+       }
+      }
+     ],
+     "ghost": true,
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -430.009, 277.66 ], [ -436.274, 280.305 ], [ -434.251, 285.095 ], [ -427.987, 282.451 ]],
+     "y": [69.15, 69.8],
+     "color": "losa",
+     "ghost": true,
+     "soffit": "losa"
+    },
+    {
+     "ring": [[ -449.954, 306.47 ], [ -439.97, 301.982 ], [ -444.2, 292.572 ], [ -454.184, 297.06 ]],
+     "y": [68.7, 73.2],
+     "color": "blancofrio",
+     "roof": "techo"
+    }
+   ],
+   "plates": [
+    {
+     "ring": [[ -417.417, 299.408 ], [ -425.66, 278.333 ], [ -429.571, 279.863 ], [ -421.329, 300.937 ]],
+     "y": 4.4,
+     "h": 0.45,
+     "color": "losa",
+     "soffit": "blanco"
+    }
+   ],
+   "posts": [
+    {
+     "at": [[ -418.247, 298.658 ], [ -422.004, 289.052 ], [ -425.761, 279.446 ]],
+     "y": [0, 4.4],
+     "size": [0.35],
+     "round": 12,
+     "color": "losa"
+    }
+   ],
+   "source": "Puerto Santa Ana. Guayaquil, Guayas, Ecuador.jpg (Commons, 2015-09-03, CC0) y Puerto Santa Ana, Guayaquil.jpg (Commons, 2026-03-29, CC0): podio de bandas blancas, vidrio oscuro con líneas de losa y dos planos blancos que suben; alto medido ahí contra The Point (~71 m; OSM: 17 pisos). Los lados que no se ven en ellas: estimados"
+  },
+  {
+   "id": "bellini-ii",
+   "name": "Bellini II",
+   "base": 2.75,
+   "masses": [
+    {
+     "ring": [[ -504.3, 338.6 ], [ -462.2, 321.5 ], [ -472.7, 295.9 ], [ -514.8, 313 ]],
+     "y": [0, 28.35],
+     "color": "blancofrio",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 13 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 13 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 8 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 8 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 13 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 13 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.1, 0.3]
+    },
+    {
+     "ring": [[ -504.054, 338.014 ], [ -462.788, 321.253 ], [ -472.946, 296.486 ], [ -514.212, 313.247 ]],
+     "y": [28.2, 69.2],
+     "color": "grisoscuro",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 25 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [0, 6.3]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 15 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [0, 26.77]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 25 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [-6.3, 0]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.3]
+    },
+    {
+     "ring": [[ -498.013, 337.072 ], [ -496.345, 336.394 ], [ -497.267, 334.124 ], [ -498.935, 334.802 ]],
+     "y": [0, 71.8],
+     "color": "blanco",
+     "ghost": true
+    },
+    {
+     "ring": [[ -491.528, 334.438 ], [ -485.969, 332.18 ], [ -487.455, 328.52 ], [ -493.014, 330.778 ]],
+     "y": [0, 72.6],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "ribs": [
+         {
+          "y": [5, 72.2],
+          "w": 0.05,
+          "out": 0.03,
+          "color": "gris",
+          "s": [3]
+         }
+        ]
+       }
+      }
+     ],
+     "ghost": true,
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -504.595, 338.936 ], [ -498.295, 336.377 ], [ -500.252, 331.559 ], [ -506.552, 334.118 ]],
+     "y": [69.15, 69.8],
+     "color": "losa",
+     "ghost": true,
+     "soffit": "losa"
+    },
+    {
+     "ring": [[ -507.56, 309.034 ], [ -509.228, 309.711 ], [ -508.306, 311.981 ], [ -506.638, 311.304 ]],
+     "y": [0, 71.8],
+     "color": "blanco",
+     "ghost": true
+    },
+    {
+     "ring": [[ -497.184, 304.819 ], [ -502.743, 307.077 ], [ -501.256, 310.737 ], [ -495.697, 308.479 ]],
+     "y": [0, 72.6],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "ribs": [
+         {
+          "y": [5, 72.2],
+          "w": 0.05,
+          "out": 0.03,
+          "color": "gris",
+          "s": [3]
+         }
+        ]
+       }
+      }
+     ],
+     "ghost": true,
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -508.946, 310.406 ], [ -515.246, 312.965 ], [ -513.289, 317.783 ], [ -506.989, 315.224 ]],
+     "y": [69.15, 69.8],
+     "color": "losa",
+     "ghost": true,
+     "soffit": "losa"
+    },
+    {
+     "ring": [[ -491.634, 323.899 ], [ -481.53, 319.795 ], [ -485.487, 310.053 ], [ -495.591, 314.157 ]],
+     "y": [68.7, 73.2],
+     "color": "blancofrio",
+     "roof": "techo"
+    }
+   ],
+   "plates": [
+    {
+     "ring": [[ -517.927, 316.444 ], [ -508.945, 338.343 ], [ -505.059, 336.75 ], [ -514.041, 314.85 ]],
+     "y": 4.4,
+     "h": 0.45,
+     "color": "losa",
+     "soffit": "blanco"
+    }
+   ],
+   "posts": [
+    {
+     "at": [[ -517.085, 317.18 ], [ -512.973, 327.204 ], [ -508.862, 337.228 ]],
+     "y": [0, 4.4],
+     "size": [0.35],
+     "round": 12,
+     "color": "losa"
+    }
+   ],
+   "source": "Puerto Santa Ana. Guayaquil, Guayas, Ecuador.jpg (Commons, 2015-09-03, CC0) y Puerto Santa Ana, Guayaquil.jpg (Commons, 2026-03-29, CC0): podio de bandas blancas, vidrio oscuro con líneas de losa y dos planos blancos que suben; alto medido ahí contra The Point (~71 m; OSM: 17 pisos). Sin foto propia: igual a Bellini I y III, del mismo conjunto (estimado)"
+  },
+  {
+   "id": "bellini-iii",
+   "name": "Bellini III",
+   "base": 2.75,
+   "masses": [
+    {
+     "ring": [[ -491, 260.9 ], [ -445.2, 243.1 ], [ -454.7, 220.8 ], [ -500.8, 237 ]],
+     "y": [0, 28.35],
+     "color": "blancofrio",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 14 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 14 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 7 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 7 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 14 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 14 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.1, 0.3]
+    },
+    {
+     "ring": [[ -490.751, 260.321 ], [ -445.796, 242.849 ], [ -454.949, 221.364 ], [ -500.204, 237.268 ]],
+     "y": [28.2, 69.2],
+     "color": "grisoscuro",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 27 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [-6.3, 0]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 13 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [0, 23.353]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 27 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [0, 6.3]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.3]
+    },
+    {
+     "ring": [[ -452.499, 246.956 ], [ -450.821, 246.304 ], [ -451.709, 244.02 ], [ -453.386, 244.672 ]],
+     "y": [0, 71.8],
+     "color": "blanco",
+     "ghost": true
+    },
+    {
+     "ring": [[ -462.938, 251.013 ], [ -457.346, 248.84 ], [ -458.777, 245.158 ], [ -464.369, 247.331 ]],
+     "y": [0, 72.6],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "ribs": [
+         {
+          "y": [5, 72.2],
+          "w": 0.05,
+          "out": 0.03,
+          "color": "gris",
+          "s": [3]
+         }
+        ]
+       }
+      }
+     ],
+     "ghost": true,
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -451.093, 245.605 ], [ -444.755, 243.142 ], [ -446.638, 238.295 ], [ -452.977, 240.758 ]],
+     "y": [69.15, 69.8],
+     "color": "losa",
+     "ghost": true,
+     "soffit": "losa"
+    },
+    {
+     "ring": [[ -461.053, 222.026 ], [ -462.751, 222.622 ], [ -461.939, 224.934 ], [ -460.241, 224.337 ]],
+     "y": [0, 71.8],
+     "color": "blanco",
+     "ghost": true
+    },
+    {
+     "ring": [[ -467.657, 224.346 ], [ -473.318, 226.336 ], [ -472.008, 230.062 ], [ -466.348, 228.073 ]],
+     "y": [0, 72.6],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "ribs": [
+         {
+          "y": [5, 72.2],
+          "w": 0.05,
+          "out": 0.03,
+          "color": "gris",
+          "s": [3]
+         }
+        ]
+       }
+      }
+     ],
+     "ghost": true,
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -454.389, 220.479 ], [ -460.804, 222.733 ], [ -459.08, 227.639 ], [ -452.665, 225.385 ]],
+     "y": [69.15, 69.8],
+     "color": "losa",
+     "ghost": true,
+     "soffit": "losa"
+    },
+    {
+     "ring": [[ -476.498, 246.669 ], [ -465.506, 242.397 ], [ -468.952, 233.53 ], [ -479.944, 237.802 ]],
+     "y": [68.7, 73.2],
+     "color": "blancofrio",
+     "roof": "techo"
+    }
+   ],
+   "plates": [
+    {
+     "ring": [[ -442.12, 239.614 ], [ -450.052, 220.994 ], [ -453.916, 222.64 ], [ -445.984, 241.26 ]],
+     "y": 4.4,
+     "h": 0.45,
+     "color": "losa",
+     "soffit": "blanco"
+    }
+   ],
+   "posts": [
+    {
+     "at": [[ -442.972, 238.89 ], [ -446.546, 230.5 ], [ -450.12, 222.11 ]],
+     "y": [0, 4.4],
+     "size": [0.35],
+     "round": 12,
+     "color": "losa"
+    }
+   ],
+   "source": "Puerto Santa Ana. Guayaquil, Guayas, Ecuador.jpg (Commons, 2015-09-03, CC0) y Puerto Santa Ana, Guayaquil.jpg (Commons, 2026-03-29, CC0): podio de bandas blancas, vidrio oscuro con líneas de losa y dos planos blancos que suben; alto medido ahí contra The Point (~71 m; OSM: 17 pisos). Los lados que no se ven en ellas: estimados"
+  },
+  {
+   "id": "bellini-iv",
+   "name": "Bellini IV",
+   "base": 2.75,
+   "masses": [
+    {
+     "ring": [[ -528.5, 276 ], [ -491, 260.9 ], [ -500.8, 237 ], [ -538.3, 252.2 ]],
+     "y": [0, 28.35],
+     "color": "blancofrio",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 11 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 12 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 7 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 8 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 11 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 12 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.1, 0.3]
+    },
+    {
+     "ring": [[ -528.254, 275.416 ], [ -491.588, 260.652 ], [ -501.046, 237.585 ], [ -537.712, 252.447 ]],
+     "y": [28.2, 69.2],
+     "color": "grisoscuro",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 22 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [0, 6.3]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 14 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [0, 24.84]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 22 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [-6.3, 0]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.3]
+    },
+    {
+     "ring": [[ -522.208, 274.491 ], [ -520.539, 273.818 ], [ -521.454, 271.546 ], [ -523.124, 272.218 ]],
+     "y": [0, 71.8],
+     "color": "blanco",
+     "ghost": true
+    },
+    {
+     "ring": [[ -515.715, 271.876 ], [ -510.149, 269.635 ], [ -511.625, 265.971 ], [ -517.19, 268.212 ]],
+     "y": [0, 72.6],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "ribs": [
+         {
+          "y": [5, 72.2],
+          "w": 0.05,
+          "out": 0.03,
+          "color": "gris",
+          "s": [3]
+         }
+        ]
+       }
+      }
+     ],
+     "ghost": true,
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -528.796, 276.335 ], [ -522.489, 273.795 ], [ -524.431, 268.971 ], [ -530.739, 271.511 ]],
+     "y": [69.15, 69.8],
+     "color": "losa",
+     "ghost": true,
+     "soffit": "losa"
+    },
+    {
+     "ring": [[ -531.057, 248.239 ], [ -532.726, 248.915 ], [ -531.805, 251.186 ], [ -530.137, 250.51 ]],
+     "y": [0, 71.8],
+     "color": "blanco",
+     "ghost": true
+    },
+    {
+     "ring": [[ -520.678, 244.032 ], [ -526.238, 246.286 ], [ -524.754, 249.947 ], [ -519.194, 247.693 ]],
+     "y": [0, 72.6],
+     "color": "blanco",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "ribs": [
+         {
+          "y": [5, 72.2],
+          "w": 0.05,
+          "out": 0.03,
+          "color": "gris",
+          "s": [3]
+         }
+        ]
+       }
+      }
+     ],
+     "ghost": true,
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -532.444, 249.611 ], [ -538.746, 252.165 ], [ -536.792, 256.984 ], [ -530.49, 254.43 ]],
+     "y": [69.15, 69.8],
+     "color": "losa",
+     "ghost": true,
+     "soffit": "losa"
+    },
+    {
+     "ring": [[ -517.332, 262.608 ], [ -508.332, 258.984 ], [ -511.992, 249.895 ], [ -520.992, 253.519 ]],
+     "y": [68.7, 73.2],
+     "color": "blancofrio",
+     "roof": "techo"
+    }
+   ],
+   "plates": [
+    {
+     "ring": [[ -541.422, 255.649 ], [ -533.145, 275.75 ], [ -529.261, 274.151 ], [ -537.539, 254.049 ]],
+     "y": 4.4,
+     "h": 0.45,
+     "color": "losa",
+     "soffit": "blanco"
+    }
+   ],
+   "posts": [
+    {
+     "at": [[ -540.579, 256.383 ], [ -536.821, 265.509 ], [ -533.064, 274.635 ]],
+     "y": [0, 4.4],
+     "size": [0.35],
+     "round": 12,
+     "color": "losa"
+    }
+   ],
+   "source": "Puerto Santa Ana. Guayaquil, Guayas, Ecuador.jpg (Commons, 2015-09-03, CC0) y Puerto Santa Ana, Guayaquil.jpg (Commons, 2026-03-29, CC0): podio de bandas blancas, vidrio oscuro con líneas de losa y dos planos blancos que suben; alto medido ahí contra The Point (~71 m; OSM: 17 pisos). Sin foto propia: igual a Bellini I y III, del mismo conjunto (estimado)"
+  },
+  {
+   "id": "spazio",
+   "name": "Spazio",
+   "base": 2.75,
+   "masses": [
+    {
+     "ring": [[ -514.8, 313 ], [ -488.4, 302.3 ], [ -503.3, 265.8 ], [ -528.5, 276 ]],
+     "y": [0, 28.35],
+     "color": "blancofrio",
+     "faces": [
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 11 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 12 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 5.2,
+          "h": 3.75,
+          "n": 6,
+          "spans": [[ 0.5, -0.5, 11 ]],
+          "seq": [
+           "b-podio"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 5,
+          "n": 1,
+          "spans": [[ 0.8, -0.8, 12 ]],
+          "seq": [
+           "b-lobby"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.65,
+          "h": 1.75,
+          "out": 0.4,
+          "color": "blanco",
+          "every": [3.75, 7]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.1, 0.3]
+    },
+    {
+     "ring": [[ -514.539, 312.409 ], [ -488.987, 302.052 ], [ -503.547, 266.385 ], [ -527.926, 276.253 ]],
+     "y": [28.2, 69.2],
+     "color": "grisoscuro",
+     "faces": [
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 21 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 27.7,
+          "h": 4.15,
+          "n": 10,
+          "spans": [[ 0, 0, 21 ]],
+          "seq": [
+           "b-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 31.5,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "losa",
+          "every": [4.15, 9],
+          "at": [0, 38.554]
+         },
+         {
+          "y": 68.7,
+          "h": 0.55,
+          "out": 0.3,
+          "color": "losa"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.3]
+    },
+    {
+     "ring": [[ -509.509, 297.238 ], [ -503.173, 294.67 ], [ -508.802, 280.78 ], [ -515.138, 283.348 ]],
+     "y": [68.7, 73.2],
+     "color": "blancofrio",
+     "roof": "techo"
+    }
+   ],
+   "plates": [
+    {
+     "ring": [[ -531.744, 279.334 ], [ -519.433, 312.583 ], [ -515.494, 311.124 ], [ -527.806, 277.876 ]],
+     "y": 4.4,
+     "h": 0.45,
+     "color": "losa",
+     "soffit": "blanco"
+    }
+   ],
+   "posts": [
+    {
+     "at": [[ -530.928, 280.098 ], [ -525.12, 295.785 ], [ -519.311, 311.471 ]],
+     "y": [0, 4.4],
+     "size": [0.35],
+     "round": 12,
+     "color": "losa"
+    }
+   ],
+   "source": "Puerto Santa Ana. Guayaquil, Guayas, Ecuador.jpg (Commons, 2015-09-03, CC0) y Puerto Santa Ana, Guayaquil.jpg (Commons, 2026-03-29, CC0): podio de bandas blancas, vidrio oscuro con líneas de losa y dos planos blancos que suben; alto medido ahí contra The Point (~71 m; OSM: 17 pisos). Sin foto propia: igual a Bellini I y III, del mismo conjunto (estimado)"
+  }
+ ]
+}

@@ -1,0 +1,199 @@
+{
+ "name": "Torre Maxximus",
+ "generated": "config/sites/puerto-santa-ana/build.py",
+ "sources": [
+  "Huellas, alturas de base y pisos: plano de niveles de Puerto Santa Ana (OpenStreetMap, ODbL, © colaboradores de OpenStreetMap; satélite solo para medir)",
+  "DECISIONES: 43 pisos y 155 m, en obra"
+ ],
+ "origin": [-410, 434],
+ "clear": [],
+ "detail": {
+  "near": 260,
+  "far": 700
+ },
+ "bury": 0.6,
+ "colors": {
+  "blanco": "#c2c5c6",
+  "blancofrio": "#b9bdc0",
+  "losa": "#cdd0d0",
+  "gris": "#85888a",
+  "grisoscuro": "#4a4d50",
+  "techo": "#8c8d8b",
+  "lama": "#4d3d33",
+  "zocalo": "#6b6d6e",
+  "vidriobaranda": "#7fa3a3",
+  "hierro": "#2a2c2e",
+  "crema": "#b3ab95",
+  "azul": "#1b3f7a",
+  "barrote": "#b9b2a0",
+  "sombra": "#1b1c1d",
+  "azulborde": "#5d7f95",
+  "hormigon": "#86837b",
+  "hormigonclaro": "#94918a",
+  "hormigonbajo": "#6c6962",
+  "bloque": "#8b8478",
+  "malla": "#a9aca8",
+  "varilla": "#5a4338",
+  "grua": "#c3b98f",
+  "contrapeso": "#6f6e6a",
+  "verdeborde": "#86a3a0"
+ },
+ "finishes": {
+  "glass": {
+   "roughness": 0.12,
+   "metalness": 0.1
+  },
+  "open": {
+   "roughness": 1,
+   "metalness": 0
+  },
+  "rails": {
+   "roughness": 0.3,
+   "metalness": 0.6,
+   "cutout": true
+  },
+  "railGlass": {
+   "roughness": 0.05,
+   "metalness": 0.1,
+   "opacity": 0.35
+  }
+ },
+ "cutout": "rails",
+ "glasses": {
+  "hueco": {
+   "color": "#141516",
+   "tone": 0.33,
+   "finish": "open",
+   "share": 0.12,
+   "glow": {
+    "color": "#ffd9a0",
+    "intensity": 0.25
+   },
+   "ao": [0.5, 0.3]
+  }
+ },
+ "openings": {
+  "m-hueco": {
+   "w": 5,
+   "h": 2.8,
+   "sill": 0.3,
+   "reveal": 1.2,
+   "glass": "hueco",
+   "panes": [1, 1]
+  }
+ },
+ "facades": {},
+ "rails": {},
+ "buildings": [
+  {
+   "id": "maxximus",
+   "name": "Torre Maxximus (en obra)",
+   "base": 2.1,
+   "masses": [
+    {
+     "ring": [[ -442.1, 416.9 ], [ -449.9, 435.2 ], [ -460.4, 460.9 ], [ -424.9, 476.8 ], [ -410.4, 449.6 ], [ -430.1, 413.4 ]],
+     "y": [0, 41],
+     "color": "hormigon",
+     "faces": [
+      {
+       "edges": [0, 1, 2, 3, 4, 5],
+       "add": {
+        "belts": [
+         {
+          "y": 3.6,
+          "h": 0.3,
+          "out": 0.06,
+          "color": "hormigonclaro",
+          "every": [3.6, 11]
+         }
+        ]
+       }
+      }
+     ],
+     "pattern": "slabs",
+     "scale": [1, 2.4],
+     "roof": "hormigonbajo",
+     "parapet": [0.9, 0.2]
+    }
+   ],
+   "plates": [
+    {
+     "ring": [[ -431.931, 412.755 ], [ -410.956, 451.298 ], [ -358.793, 426.787 ], [ -378.723, 390.551 ]],
+     "y": 6.4,
+     "h": 0.7,
+     "color": "hormigonclaro",
+     "soffit": "hormigonbajo"
+    }
+   ],
+   "frame": {
+    "ring": [[ -379.3, 392.2 ], [ -360.6, 426.2 ], [ -410.4, 449.6 ], [ -430.1, 413.4 ]],
+    "floors": 43,
+    "height": 155,
+    "slab": 0.32,
+    "overhang": 1.2,
+    "waves": [
+     {
+      "edge": 0,
+      "sag": 5.2,
+      "swing": 2.4,
+      "period": 26,
+      "phase": 4
+     },
+     {
+      "edge": 1,
+      "sag": 0.5,
+      "swing": 0.7,
+      "period": 17,
+      "phase": 0
+     },
+     {
+      "edge": 3,
+      "sag": 0.5,
+      "swing": 0.7,
+      "period": 21,
+      "phase": 8
+     }
+    ],
+    "columns": {
+     "along": [0.045, 0.33, 0.67, 0.955],
+     "deep": [0.17, 0.37, 0.56, 0.75, 0.94],
+     "size": [1.15, 1.7],
+     "color": "hormigonclaro"
+    },
+    "core": {
+     "ring": [[ -391, 434 ], [ -404.5, 409.5 ], [ -414.134, 414.809 ], [ -400.634, 439.309 ]],
+     "over": 2.5,
+     "color": "hormigonbajo"
+    },
+    "infill": {
+     "floors": 14,
+     "share": 0.25,
+     "color": "bloque"
+    },
+    "color": "hormigonclaro",
+    "soffit": "hormigonbajo",
+    "nets": {
+     "floors": 3,
+     "out": 1.6,
+     "over": 2.2,
+     "color": "malla"
+    },
+    "rebar": {
+     "h": 2.2,
+     "spacing": 1.6,
+     "color": "varilla"
+    }
+   },
+   "crane": {
+    "at": [-410.45, 428.748],
+    "y": [120, 182],
+    "jib": [46, 13],
+    "turn": 205,
+    "size": 2,
+    "color": "grua",
+    "weight": "contrapeso"
+   },
+   "source": "Torre Maxximus.jpg (Demmerittto, 2025-09-08, CC BY 4.0): pilares, losas en arco hacia el río, mallas y cuerpo ciego; Puerto Santa Ana, Guayaquil.jpg (Commons, 2026-03-29, CC0): silueta y grúa. 43 pisos y 155 m: DECISIONES (Wikipedia, 2026-12-08). En `frame`: `floors` y `height`, porque sube cada mes; la grúa, en `crane`"
+  }
+ ]
+}

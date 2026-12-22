@@ -4019,6 +4019,56 @@
         "flood": 0
       },
       {
+        "id": "puertoSantaAna",
+        "type": "quarter",
+        "file": "psa-paseo",
+        "lat": -2.1811627,
+        "lon": -79.8741216,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
+        "id": "casasPenas",
+        "type": "quarter",
+        "file": "psa-penas",
+        "lat": -2.1823478,
+        "lon": -79.8744355,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
+        "id": "ciudadDelRio",
+        "type": "quarter",
+        "file": "psa-rio",
+        "lat": -2.1795719,
+        "lon": -79.8757683,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
+        "id": "maxximus",
+        "type": "quarter",
+        "file": "psa-maxximus",
+        "lat": -2.178939,
+        "lon": -79.8761733,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
+        "id": "bellini",
+        "type": "quarter",
+        "file": "psa-bellini",
+        "lat": -2.1777003,
+        "lon": -79.8767947,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
         "id": "duranCity",
         "type": "urbanization",
         "file": "duran-city",

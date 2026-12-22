@@ -1,0 +1,4529 @@
+{
+ "name": "Puerto Santa Ana, edificios del paseo",
+ "generated": "config/sites/puerto-santa-ana/build.py",
+ "sources": [
+  "Huellas, alturas de base y pisos: plano de niveles de Puerto Santa Ana (OpenStreetMap, ODbL, © colaboradores de OpenStreetMap; satélite solo para medir)",
+  "Fotos de Wikimedia Commons de Freddy eduardo (2013 y 2024), Sageo (2012), Artudesign (2015) y Mapillary de Bron (2026): en `source` de cada edificio",
+  "Alto de cada piso: medido en esas fotos contra el alto total del plano; colores bajados de tono para la exposición del juego"
+ ],
+ "origin": [-182, 680],
+ "clear": [],
+ "detail": {
+  "near": 190,
+  "far": 520
+ },
+ "bury": 0.6,
+ "colors": {
+  "durazno": "#b8a088",
+  "ocre": "#8e6a41",
+  "blanco": "#c9c9c4",
+  "gris": "#8f9294",
+  "acero": "#5d6468",
+  "azulviga": "#1f3a52",
+  "cielo": "#a9a69c",
+  "techo": "#85827a",
+  "zocalo": "#3b3a38",
+  "crema": "#b4b299",
+  "cremaclaro": "#bcbaa5",
+  "verde": "#4b6350",
+  "verdeclaro": "#6d8570",
+  "marmol": "#c3c0b8",
+  "basalto": "#4a463f",
+  "amarillo": "#b4a152",
+  "salmon": "#aa6864",
+  "ladrillo": "#844f42",
+  "grisclaro": "#a4a3a1",
+  "marfil": "#bab29f",
+  "toldorojo": "#5a2431",
+  "toldoazul": "#152c55",
+  "sol": "#baa680",
+  "azul": "#27507f",
+  "piedra": "#ac8766",
+  "piedraclara": "#b69e82",
+  "raya": "#b3aca0",
+  "silos": "#b6998e",
+  "silosmarco": "#c0b8a9",
+  "balcon": "#bcb6a5",
+  "casa": "#b6ac8e",
+  "casagris": "#7f8579",
+  "naranja": "#b07c48",
+  "casablanca": "#b7b2a4",
+  "casaocre": "#a98a57",
+  "casaazul": "#7d939c",
+  "casarosa": "#ab8c84",
+  "casaverde": "#8c9a86",
+  "teja": "#7d4a35",
+  "hierro": "#1d1f20",
+  "bronce": "#2b2824"
+ },
+ "finishes": {
+  "glass": {
+   "roughness": 0.12,
+   "metalness": 0.1
+  },
+  "open": {
+   "roughness": 1,
+   "metalness": 0
+  },
+  "rails": {
+   "roughness": 0.3,
+   "metalness": 0.6,
+   "cutout": true
+  },
+  "railGlass": {
+   "roughness": 0.05,
+   "metalness": 0.1,
+   "opacity": 0.35
+  }
+ },
+ "cutout": "rails",
+ "glasses": {
+  "oscuro": {
+   "color": "#141b22",
+   "tone": 0.45,
+   "finish": "glass",
+   "share": 0.18,
+   "glow": {
+    "color": "#ffe2b8",
+    "intensity": 0.7
+   },
+   "ao": [0.85, 0.6]
+  },
+  "apagado": {
+   "color": "#0f1418",
+   "tone": 0.45,
+   "finish": "glass",
+   "share": 0,
+   "glow": {
+    "color": "#ffe2b8",
+    "intensity": 0.7
+   },
+   "ao": [0.85, 0.6]
+  },
+  "vitrina": {
+   "color": "#33414a",
+   "tone": 0.6,
+   "finish": "glass",
+   "share": 0.75,
+   "glow": {
+    "color": "#fff1d6",
+    "intensity": 1.3
+   },
+   "ao": [0.8, 0.5]
+  },
+  "cerrada": {
+   "color": "#1c2327",
+   "tone": 0.5,
+   "finish": "glass",
+   "share": 0,
+   "glow": {
+    "color": "#000000",
+    "intensity": 0
+   },
+   "ao": [0.75, 0.45]
+  },
+  "hueco": {
+   "color": "#141516",
+   "tone": 0.33,
+   "finish": "open",
+   "share": 0.12,
+   "glow": {
+    "color": "#ffd9a0",
+    "intensity": 0.25
+   },
+   "ao": [0.5, 0.3]
+  },
+  "puerta": {
+   "color": "#3b2a1e",
+   "tone": 0.33,
+   "finish": "open",
+   "share": 0,
+   "glow": {
+    "color": "#000000",
+    "intensity": 0
+   },
+   "ao": [0.85, 0.6]
+  },
+  "metal": {
+   "color": "#59615f",
+   "tone": 0.33,
+   "finish": "open",
+   "share": 0,
+   "glow": {
+    "color": "#000000",
+    "intensity": 0
+   },
+   "ao": [0.85, 0.6]
+  },
+  "cuadro": {
+   "color": "#a8623a",
+   "tone": 0.33,
+   "finish": "open",
+   "share": 0,
+   "glow": {
+    "color": "#000000",
+    "intensity": 0
+   },
+   "ao": [0.85, 0.6]
+  }
+ },
+ "openings": {
+  "b-ventana": {
+   "w": 0,
+   "h": 2.2,
+   "sill": 0.85,
+   "reveal": 0.14,
+   "glass": "oscuro",
+   "panes": [2, 1],
+   "bars": {
+    "n": [2, 3],
+    "w": 0.05,
+    "out": 0.05,
+    "color": "blanco"
+   }
+  },
+  "b-alta": {
+   "w": 0,
+   "h": 2.75,
+   "sill": 0.7,
+   "reveal": 0.14,
+   "glass": "oscuro",
+   "panes": [2, 1],
+   "bars": {
+    "n": [2, 4],
+    "w": 0.05,
+    "out": 0.05,
+    "color": "blanco"
+   }
+  },
+  "b-atico": {
+   "w": 0,
+   "h": 1.7,
+   "sill": 0.7,
+   "reveal": 0.1,
+   "glass": "oscuro",
+   "panes": [2, 1],
+   "bars": {
+    "n": [2, 2],
+    "w": 0.05,
+    "out": 0.05,
+    "color": "blanco"
+   }
+  },
+  "b-vitrina": {
+   "w": 0,
+   "h": 3.2,
+   "sill": 0.15,
+   "reveal": 0.1,
+   "glass": "vitrina",
+   "panes": [1, 1],
+   "bars": {
+    "n": [1, 4],
+    "w": 0.07,
+    "out": 0.06,
+    "color": "blanco"
+   }
+  },
+  "a-arco": {
+   "w": 8.2,
+   "h": 9.5,
+   "sill": 0,
+   "reveal": 0.35,
+   "glass": "apagado",
+   "panes": [1, 1],
+   "arch": 1.1,
+   "bars": {
+    "n": [6, 8],
+    "w": 0.05,
+    "out": 0.03,
+    "color": "#23292d",
+    "far": false
+   }
+  },
+  "a-tira": {
+   "w": 2.2,
+   "h": 11,
+   "sill": 0,
+   "reveal": 0.3,
+   "glass": "apagado",
+   "panes": [1, 1],
+   "arch": 0.25,
+   "bars": {
+    "n": [2, 9],
+    "w": 0.05,
+    "out": 0.03,
+    "color": "#23292d"
+   }
+  },
+  "a-tirab": {
+   "w": 2.2,
+   "h": 7.2,
+   "sill": 0,
+   "reveal": 0.3,
+   "glass": "apagado",
+   "panes": [1, 1],
+   "arch": 0.25,
+   "bars": {
+    "n": [2, 6],
+    "w": 0.05,
+    "out": 0.03,
+    "color": "#23292d"
+   }
+  },
+  "a-paño": {
+   "w": 0,
+   "h": 9.4,
+   "sill": 0,
+   "reveal": 0.3,
+   "glass": "apagado",
+   "panes": [1, 1],
+   "bars": {
+    "n": [4, 8],
+    "w": 0.05,
+    "out": 0.03,
+    "color": "#23292d"
+   }
+  },
+  "a-cuadrada": {
+   "w": 1.9,
+   "h": 1.5,
+   "sill": 0,
+   "reveal": 0.2,
+   "glass": "apagado",
+   "panes": [2, 1],
+   "frame": {
+    "w": 0.16,
+    "out": 0.08,
+    "color": "amarillo"
+   },
+   "bars": {
+    "n": [2, 1],
+    "w": 0.05,
+    "out": 0.04,
+    "color": "blanco"
+   }
+  },
+  "a-porton": {
+   "w": 3.4,
+   "h": 3.2,
+   "sill": 0.05,
+   "reveal": 0.6,
+   "glass": "cerrada",
+   "panes": [1, 1],
+   "bars": {
+    "n": [4, 3],
+    "w": 0.09,
+    "out": 0.06,
+    "color": "amarillo"
+   }
+  },
+  "a-entrada": {
+   "w": 7.6,
+   "h": 3.3,
+   "sill": 0.05,
+   "reveal": 0.5,
+   "glass": "cerrada",
+   "panes": [1, 1],
+   "bars": {
+    "n": [6, 2],
+    "w": 0.08,
+    "out": 0.06,
+    "color": "blanco"
+   }
+  },
+  "a-reja": {
+   "w": 3.2,
+   "h": 1.9,
+   "sill": 0.1,
+   "reveal": 0.12,
+   "glass": "metal",
+   "panes": [1, 1],
+   "bars": {
+    "n": [4, 8],
+    "w": 0.05,
+    "out": 0.03,
+    "color": "#2b3230"
+   }
+  },
+  "t-paño": {
+   "w": 0,
+   "h": 15,
+   "sill": 0,
+   "reveal": 0.35,
+   "glass": "oscuro",
+   "panes": [5, 12],
+   "bars": {
+    "n": [5, 16],
+    "w": 0.075,
+    "out": 0.06,
+    "color": "blanco",
+    "far": true
+   }
+  },
+  "t-arco": {
+   "w": 0,
+   "h": 14.2,
+   "sill": 0,
+   "reveal": 0.35,
+   "glass": "oscuro",
+   "panes": [5, 12],
+   "arch": 0.9,
+   "bars": {
+    "n": [5, 16],
+    "w": 0.075,
+    "out": 0.06,
+    "color": "blanco",
+    "far": true
+   }
+  },
+  "t-tira": {
+   "w": 0,
+   "h": 18.6,
+   "sill": 0,
+   "reveal": 0.3,
+   "glass": "oscuro",
+   "panes": [2, 18],
+   "bars": {
+    "n": [2, 19],
+    "w": 0.07,
+    "out": 0.05,
+    "color": "blanco",
+    "far": true
+   }
+  },
+  "t-vitrina": {
+   "w": 0,
+   "h": 3.3,
+   "sill": 0.1,
+   "reveal": 0.12,
+   "glass": "vitrina",
+   "panes": [1, 1],
+   "bars": {
+    "n": [2, 3],
+    "w": 0.07,
+    "out": 0.05,
+    "color": "grisclaro"
+   }
+  },
+  "t-atico": {
+   "w": 0,
+   "h": 0.9,
+   "sill": 0,
+   "reveal": 0.2,
+   "glass": "oscuro",
+   "panes": [3, 1]
+  },
+  "t-ojo": {
+   "w": 0.55,
+   "h": 0.4,
+   "sill": 0,
+   "reveal": 0.25,
+   "glass": "hueco",
+   "panes": [1, 1]
+  },
+  "t-ventana": {
+   "w": 1.5,
+   "h": 1.6,
+   "sill": 0.9,
+   "reveal": 0.18,
+   "glass": "oscuro",
+   "panes": [2, 1],
+   "frame": {
+    "w": 0.14,
+    "out": 0.06,
+    "color": "marfil"
+   },
+   "bars": {
+    "n": [2, 1],
+    "w": 0.05,
+    "out": 0.04,
+    "color": "blanco"
+   }
+  },
+  "s-ventana": {
+   "w": 1.05,
+   "h": 1.65,
+   "sill": 0.75,
+   "reveal": 0.16,
+   "glass": "oscuro",
+   "panes": [2, 2],
+   "bars": {
+    "n": [2, 2],
+    "w": 0.05,
+    "out": 0.05,
+    "color": "blanco"
+   },
+   "ledge": {
+    "h": 0.1,
+    "out": 0.1,
+    "over": 0.08,
+    "color": "raya"
+   },
+   "hood": {
+    "h": 0.13,
+    "out": 0.12,
+    "over": 0.17,
+    "color": "raya",
+    "key": true
+   }
+  },
+  "s-azul": {
+   "w": 1,
+   "h": 1.6,
+   "sill": 0.8,
+   "reveal": 0.14,
+   "glass": "oscuro",
+   "panes": [2, 2],
+   "bars": {
+    "n": [2, 2],
+    "w": 0.05,
+    "out": 0.05,
+    "color": "blanco"
+   }
+  },
+  "s-angosta": {
+   "w": 0.78,
+   "h": 1.6,
+   "sill": 0.8,
+   "reveal": 0.14,
+   "glass": "oscuro",
+   "panes": [2, 2],
+   "bars": {
+    "n": [2, 2],
+    "w": 0.045,
+    "out": 0.05,
+    "color": "blanco"
+   }
+  },
+  "s-puerta": {
+   "w": 1.9,
+   "h": 2.3,
+   "sill": 0.05,
+   "reveal": 0.16,
+   "glass": "oscuro",
+   "panes": [2, 1],
+   "bars": {
+    "n": [2, 3],
+    "w": 0.06,
+    "out": 0.05,
+    "color": "blanco"
+   },
+   "hood": {
+    "h": 0.14,
+    "out": 0.12,
+    "over": 0.17,
+    "color": "raya",
+    "key": true
+   }
+  },
+  "s-estrella": {
+   "w": 0.95,
+   "h": 0.95,
+   "sill": 1.35,
+   "reveal": 0.14,
+   "glass": "oscuro",
+   "panes": [1, 1],
+   "bars": {
+    "n": [2, 2],
+    "w": 0.055,
+    "out": 0.05,
+    "color": "blanco",
+    "cross": true
+   }
+  },
+  "s-tira": {
+   "w": 1.9,
+   "h": 11.6,
+   "sill": 0,
+   "reveal": 0.25,
+   "glass": "oscuro",
+   "panes": [2, 14],
+   "frame": {
+    "w": 0.22,
+    "out": 0.1,
+    "color": "raya"
+   },
+   "bars": {
+    "n": [2, 14],
+    "w": 0.06,
+    "out": 0.05,
+    "color": "blanco",
+    "far": true
+   }
+  },
+  "s-rejilla": {
+   "w": 0.8,
+   "h": 0.4,
+   "sill": 2.55,
+   "reveal": 0.08,
+   "glass": "hueco",
+   "panes": [1, 3],
+   "bars": {
+    "n": [1, 4],
+    "w": 0.04,
+    "out": 0.04,
+    "color": "azul"
+   }
+  },
+  "s-vitrina": {
+   "w": 2.5,
+   "h": 3,
+   "sill": 0.1,
+   "reveal": 0.25,
+   "glass": "vitrina",
+   "panes": [1, 1],
+   "bars": {
+    "n": [3, 3],
+    "w": 0.07,
+    "out": 0.06,
+    "color": "raya"
+   }
+  },
+  "s-alta": {
+   "w": 0.75,
+   "h": 0.75,
+   "sill": 2.3,
+   "reveal": 0.14,
+   "glass": "oscuro",
+   "panes": [1, 1],
+   "frame": {
+    "w": 0.09,
+    "out": 0.05,
+    "color": "piedraclara"
+   },
+   "bars": {
+    "n": [1, 1],
+    "w": 0.05,
+    "out": 0.04,
+    "color": "raya"
+   }
+  },
+  "s-cuadro": {
+   "w": 0.55,
+   "h": 0.55,
+   "sill": 0.35,
+   "reveal": 0.08,
+   "glass": "metal",
+   "panes": [1, 1]
+  },
+  "l-ventana": {
+   "w": 0.75,
+   "h": 1.45,
+   "sill": 0.8,
+   "reveal": 0.14,
+   "glass": "oscuro",
+   "panes": [1, 2],
+   "frame": {
+    "w": 0.13,
+    "out": 0.06,
+    "color": "silosmarco"
+   }
+  },
+  "l-eje": {
+   "w": 0.55,
+   "h": 1.35,
+   "sill": 0.85,
+   "reveal": 0.14,
+   "glass": "oscuro",
+   "panes": [1, 1]
+  },
+  "l-puerta": {
+   "w": 0.95,
+   "h": 2.1,
+   "sill": 0.02,
+   "reveal": 0.14,
+   "glass": "puerta",
+   "panes": [1, 1]
+  },
+  "l-local": {
+   "w": 1.7,
+   "h": 2.2,
+   "sill": 0.05,
+   "reveal": 0.16,
+   "glass": "oscuro",
+   "panes": [2, 1]
+  },
+  "l-portal": {
+   "w": 2.9,
+   "h": 5.9,
+   "sill": 0,
+   "reveal": 1,
+   "glass": "oscuro",
+   "panes": [2, 4],
+   "jamb": "silosmarco",
+   "bars": {
+    "n": [2, 4],
+    "w": 0.06,
+    "out": 0.05,
+    "color": "grisclaro"
+   }
+  },
+  "c-doble": {
+   "w": 1.05,
+   "h": 1.95,
+   "sill": 0.75,
+   "reveal": 0.18,
+   "glass": "oscuro",
+   "panes": [2, 1],
+   "frame": {
+    "w": 0.16,
+    "out": 0.08,
+    "color": "casablanca"
+   }
+  },
+  "c-reja": {
+   "w": 1.15,
+   "h": 2.4,
+   "sill": 0.6,
+   "reveal": 0.2,
+   "glass": "oscuro",
+   "panes": [1, 1],
+   "bars": {
+    "n": [6, 2],
+    "w": 0.03,
+    "out": 0.14,
+    "color": "hierro"
+   }
+  },
+  "c-ancha": {
+   "w": 2.6,
+   "h": 1.9,
+   "sill": 0.75,
+   "reveal": 0.2,
+   "glass": "oscuro",
+   "panes": [3, 1],
+   "frame": {
+    "w": 0.14,
+    "out": 0.08,
+    "color": "casablanca"
+   }
+  },
+  "c-puerta": {
+   "w": 1.5,
+   "h": 2.6,
+   "sill": 0.02,
+   "reveal": 0.18,
+   "glass": "puerta",
+   "panes": [2, 3],
+   "frame": {
+    "w": 0.2,
+    "out": 0.08,
+    "color": "naranja"
+   }
+  },
+  "c-simple": {
+   "w": 1,
+   "h": 1.4,
+   "sill": 0.95,
+   "reveal": 0.16,
+   "glass": "oscuro",
+   "panes": [2, 1],
+   "frame": {
+    "w": 0.1,
+    "out": 0.05,
+    "color": "casablanca"
+   }
+  },
+  "c-larga": {
+   "w": 1.05,
+   "h": 2.35,
+   "sill": 0.08,
+   "reveal": 0.18,
+   "glass": "oscuro",
+   "panes": [2, 3],
+   "frame": {
+    "w": 0.13,
+    "out": 0.06,
+    "color": "casablanca"
+   }
+  },
+  "c-llana": {
+   "w": 1,
+   "h": 2.2,
+   "sill": 0.02,
+   "reveal": 0.14,
+   "glass": "puerta",
+   "panes": [1, 2]
+  },
+  "s-arco": {
+   "w": 5.6,
+   "h": 0.6,
+   "sill": 0,
+   "reveal": 0.9,
+   "glass": "oscuro",
+   "panes": [4, 1],
+   "arch": 1.9,
+   "jamb": "sol"
+  },
+  "s-cuadro2": {
+   "w": 0.6,
+   "h": 0.55,
+   "sill": 0.05,
+   "reveal": 0.03,
+   "glass": "cuadro",
+   "panes": [1, 1]
+  }
+ },
+ "facades": {
+  "piedra-alta": {
+   "belts": [
+    {
+     "y": 4.3,
+     "h": 0.16,
+     "out": 0.025,
+     "color": "raya"
+    },
+    {
+     "y": 6.75,
+     "h": 0.16,
+     "out": 0.025,
+     "color": "raya"
+    },
+    {
+     "y": 5.55,
+     "h": 0.42,
+     "out": 0.03,
+     "color": "raya"
+    }
+   ],
+   "rows": [
+    {
+     "y": 4.25,
+     "h": 3,
+     "n": 1,
+     "spans": [[ 1.4, -1.4, 6 ]],
+     "seq": [
+      "s-estrella",
+      "s-estrella",
+      ""
+     ]
+    }
+   ]
+  },
+  "piedra-larga": {
+   "belts": [
+    {
+     "y": 4.3,
+     "h": 0.16,
+     "out": 0.025,
+     "color": "raya"
+    },
+    {
+     "y": 5.55,
+     "h": 0.16,
+     "out": 0.025,
+     "color": "raya"
+    },
+    {
+     "y": 6.75,
+     "h": 0.16,
+     "out": 0.025,
+     "color": "raya"
+    }
+   ],
+   "rows": [
+    {
+     "y": 5,
+     "h": 0.8,
+     "n": 2,
+     "spans": [[ 4.4, -0.4, 5 ]],
+     "seq": [
+      "s-cuadro"
+     ]
+    }
+   ]
+  },
+  "punta": {
+   "rows": [
+    {
+     "y": 7.6,
+     "h": 3.3,
+     "n": 3,
+     "spans": [[ 0.9, 3.9, 1 ], [ -3.9, -0.9, 1 ]],
+     "seq": [
+      "s-puerta"
+     ]
+    }
+   ],
+   "belts": [
+    {
+     "y": 10.6,
+     "h": 0.3,
+     "out": 0.12,
+     "color": "raya",
+     "every": [3.3, 3]
+    },
+    {
+     "y": 9.55,
+     "h": 0.05,
+     "out": 0.02,
+     "color": "#94805a",
+     "every": [3.3, 3]
+    }
+   ]
+  },
+  "remate": {
+   "belts": [
+    {
+     "y": 26.4,
+     "h": 0.3,
+     "out": 0.25,
+     "color": "raya"
+    },
+    {
+     "y": 28,
+     "h": 0.4,
+     "out": 0.35,
+     "color": "raya"
+    }
+   ],
+   "rows": [
+    {
+     "y": 23.4,
+     "h": 3,
+     "n": 1,
+     "spans": [[ 2.2, -2.2, 1 ]],
+     "seq": [
+      "s-arco"
+     ]
+    }
+   ]
+  }
+ },
+ "rails": {
+  "aspas": {
+   "kind": "cross",
+   "h": 1,
+   "post": 1.15,
+   "size": 0.055,
+   "color": "blanco"
+  },
+  "tubo": {
+   "kind": "tubes",
+   "h": 1,
+   "post": 1.6,
+   "size": 0.045,
+   "color": "gris",
+   "lines": 4
+  },
+  "silos": {
+   "kind": "tubes",
+   "h": 0.55,
+   "post": 1.2,
+   "size": 0.05,
+   "color": "acero",
+   "lines": 2
+  },
+  "balaustres": {
+   "kind": "balusters",
+   "h": 0.95,
+   "post": 1.2,
+   "size": 0.1,
+   "color": "casablanca"
+  },
+  "hierro": {
+   "kind": "tubes",
+   "h": 0.95,
+   "post": 0.16,
+   "size": 0.028,
+   "color": "hierro",
+   "lines": 1
+  }
+ },
+ "buildings": [
+  {
+   "id": "barlovento",
+   "name": "Barlovento",
+   "base": 2.6,
+   "masses": [
+    {
+     "ring": [[ -163.1, 738.2 ], [ -134.8, 733.7 ], [ -142.7, 689 ], [ -169.8, 692.9 ]],
+     "y": [3.9, 14.15],
+     "color": "durazno",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 4.25,
+          "h": 3.3,
+          "n": 3,
+          "spans": [[ 0.75, 11.05, 6 ], [ 12, 18.9, 4 ], [ 19.75, 28, 5 ]],
+          "seq": [
+           "b-ventana"
+          ]
+         }
+        ],
+        "ribs": [
+         {
+          "y": [4.5, 7.3],
+          "w": 0.13,
+          "out": 0.13,
+          "color": "blanco",
+          "every": [3.3, 3],
+          "spans": [[ 0.75, 11.05, 6 ], [ 12, 18.9, 4 ], [ 19.75, 28, 5 ]],
+          "far": true
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 0.28,
+          "out": 0.12,
+          "color": "durazno"
+         },
+         {
+          "y": 14.03,
+          "h": 0.12,
+          "out": 0.06,
+          "color": "durazno"
+         }
+        ],
+        "racks": [
+         {
+          "y": [4.23],
+          "out": 1,
+          "rise": 0.1,
+          "slats": 6,
+          "thick": 0.05,
+          "brackets": 4.4,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0
+         },
+         {
+          "y": [6.97, 10.27, 13.57],
+          "at": [0.2, -0.2],
+          "out": 1.35,
+          "rise": 0.12,
+          "slats": 8,
+          "thick": 0.05,
+          "brackets": 2.9,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0.75
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 4.25,
+          "h": 3.3,
+          "n": 3,
+          "spans": [[ 0.8, 5.8, 3 ], [ 6.8, 15.2, 5 ], [ 16.2, 19.5, 2 ], [ 20.6, 29, 5 ], [ 30, 38.4, 5 ], [ 39.4, 44.5, 3 ]],
+          "seq": [
+           "b-ventana"
+          ]
+         }
+        ],
+        "ribs": [
+         {
+          "y": [4.5, 7.3],
+          "w": 0.13,
+          "out": 0.13,
+          "color": "blanco",
+          "every": [3.3, 3],
+          "spans": [[ 0.8, 5.8, 3 ], [ 6.8, 15.2, 5 ], [ 16.2, 19.5, 2 ], [ 20.6, 29, 5 ], [ 30, 38.4, 5 ], [ 39.4, 44.5, 3 ]],
+          "far": true
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 0.28,
+          "out": 0.12,
+          "color": "durazno"
+         },
+         {
+          "y": 14.03,
+          "h": 0.12,
+          "out": 0.06,
+          "color": "durazno"
+         }
+        ],
+        "racks": [
+         {
+          "y": [4.23],
+          "out": 1,
+          "rise": 0.1,
+          "slats": 6,
+          "thick": 0.05,
+          "brackets": 4.4,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0
+         },
+         {
+          "y": [6.97, 10.27, 13.57],
+          "at": [0.2, -0.2],
+          "out": 1.35,
+          "rise": 0.12,
+          "slats": 8,
+          "thick": 0.05,
+          "brackets": 2.9,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0.75
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 4.25,
+          "h": 3.3,
+          "n": 3,
+          "spans": [[ 0.6, 2.2, 1 ], [ 3.1, 10.1, 4 ], [ 10.9, 17.9, 4 ], [ 18.8, 24, 3 ], [ 24.9, 26.6, 1 ]],
+          "seq": [
+           "b-ventana"
+          ]
+         }
+        ],
+        "ribs": [
+         {
+          "y": [4.5, 7.3],
+          "w": 0.13,
+          "out": 0.13,
+          "color": "blanco",
+          "every": [3.3, 3],
+          "spans": [[ 0.6, 2.2, 1 ], [ 3.1, 10.1, 4 ], [ 10.9, 17.9, 4 ], [ 18.8, 24, 3 ], [ 24.9, 26.6, 1 ]],
+          "far": true
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 0.28,
+          "out": 0.12,
+          "color": "durazno"
+         },
+         {
+          "y": 14.03,
+          "h": 0.12,
+          "out": 0.06,
+          "color": "durazno"
+         }
+        ],
+        "racks": [
+         {
+          "y": [4.23],
+          "out": 1,
+          "rise": 0.1,
+          "slats": 6,
+          "thick": 0.05,
+          "brackets": 4.4,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0
+         },
+         {
+          "y": [6.97, 10.27, 13.57],
+          "at": [0.2, -0.2],
+          "out": 1.35,
+          "rise": 0.12,
+          "slats": 8,
+          "thick": 0.05,
+          "brackets": 2.9,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0.75
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 4.25,
+          "h": 3.3,
+          "n": 3,
+          "spans": [[ 0.8, 7.6, 4 ], [ 8.7, 17.1, 5 ], [ 18.2, 26.6, 5 ], [ 27.7, 36.1, 5 ], [ 37.2, 44.9, 4 ]],
+          "seq": [
+           "b-ventana"
+          ]
+         }
+        ],
+        "ribs": [
+         {
+          "y": [4.5, 7.3],
+          "w": 0.13,
+          "out": 0.13,
+          "color": "blanco",
+          "every": [3.3, 3],
+          "spans": [[ 0.8, 7.6, 4 ], [ 8.7, 17.1, 5 ], [ 18.2, 26.6, 5 ], [ 27.7, 36.1, 5 ], [ 37.2, 44.9, 4 ]],
+          "far": true
+         }
+        ],
+        "belts": [
+         {
+          "y": 4.2,
+          "h": 0.28,
+          "out": 0.12,
+          "color": "durazno"
+         },
+         {
+          "y": 14.03,
+          "h": 0.12,
+          "out": 0.06,
+          "color": "durazno"
+         }
+        ],
+        "racks": [
+         {
+          "y": [4.23],
+          "out": 1,
+          "rise": 0.1,
+          "slats": 6,
+          "thick": 0.05,
+          "brackets": 4.4,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0
+         },
+         {
+          "y": [6.97, 10.27, 13.57],
+          "at": [0.2, -0.2],
+          "out": 1.35,
+          "rise": 0.12,
+          "slats": 8,
+          "thick": 0.05,
+          "brackets": 2.9,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0.75
+         }
+        ]
+       }
+      }
+     ],
+     "soffit": "cielo",
+     "roof": "techo",
+     "parapet": [0.02, 0.3],
+     "rail": {
+      "kind": "tubo",
+      "edges": [0, 1, 2, 3],
+      "inset": 0.25
+     }
+    },
+    {
+     "ring": [[ -160.492, 734.646 ], [ -138.402, 731.134 ], [ -145.23, 692.496 ], [ -166.278, 695.525 ]],
+     "y": [0, 3.95],
+     "color": "zocalo",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.6,
+          "n": 1,
+          "spans": [[ 0.3, -0.3, 9 ]],
+          "seq": [
+           "b-vitrina"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.6,
+          "n": 1,
+          "spans": [[ 0.3, -0.3, 16 ]],
+          "seq": [
+           "b-vitrina"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.6,
+          "n": 1,
+          "spans": [[ 0.3, -0.3, 9 ]],
+          "seq": [
+           "b-vitrina"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 3.6,
+          "n": 1,
+          "spans": [[ 0.3, -0.3, 16 ]],
+          "seq": [
+           "b-vitrina"
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "ring": [[ -160.576, 734.761 ], [ -138.285, 731.217 ], [ -145.149, 692.383 ], [ -166.392, 695.44 ]],
+     "y": [14.05, 17.2],
+     "color": "durazno",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 14.15,
+          "h": 3.05,
+          "n": 1,
+          "spans": [[ 1.2, -1.2, 12 ]],
+          "seq": [
+           "b-atico"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 14.15,
+          "h": 3.05,
+          "n": 1,
+          "spans": [[ 1.2, -1.2, 21 ]],
+          "seq": [
+           "b-atico"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 14.15,
+          "h": 3.05,
+          "n": 1,
+          "spans": [[ 1.2, -1.2, 11 ]],
+          "seq": [
+           "b-atico"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 14.15,
+          "h": 3.05,
+          "n": 1,
+          "spans": [[ 1.2, -1.2, 21 ]],
+          "seq": [
+           "b-atico"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.15, 0.2]
+    },
+    {
+     "ring": [[ -151.743, 736.394 ], [ -143.99, 735.161 ], [ -144.932, 729.236 ], [ -152.685, 730.469 ]],
+     "y": [14.15, 18.75],
+     "color": "durazno",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 14.15,
+          "h": 4.6,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "b-alta"
+          ]
+         }
+        ],
+        "ribs": [
+         {
+          "y": [14.25, 17.6],
+          "w": 0.13,
+          "out": 0.13,
+          "color": "blanco",
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "far": true
+         }
+        ],
+        "racks": [
+         {
+          "y": [17.7],
+          "at": [0, 0],
+          "out": 1.35,
+          "rise": 0.12,
+          "slats": 8,
+          "thick": 0.05,
+          "brackets": 2.6,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0.7
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.25]
+    },
+    {
+     "ring": [[ -137.532, 718.24 ], [ -139.934, 704.65 ], [ -145.843, 705.694 ], [ -143.441, 719.284 ]],
+     "y": [14.15, 18.75],
+     "color": "durazno",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 14.15,
+          "h": 4.6,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 7 ]],
+          "seq": [
+           "b-alta"
+          ]
+         }
+        ],
+        "ribs": [
+         {
+          "y": [14.25, 17.6],
+          "w": 0.13,
+          "out": 0.13,
+          "color": "blanco",
+          "spans": [[ 0.6, -0.6, 7 ]],
+          "far": true
+         }
+        ],
+        "racks": [
+         {
+          "y": [17.7],
+          "at": [0, 0],
+          "out": 1.35,
+          "rise": 0.12,
+          "slats": 8,
+          "thick": 0.05,
+          "brackets": 2.6,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0.7
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.25]
+    },
+    {
+     "ring": [[ -152.994, 690.481 ], [ -160.912, 691.621 ], [ -160.058, 697.56 ], [ -152.139, 696.42 ]],
+     "y": [14.15, 18.75],
+     "color": "durazno",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 14.15,
+          "h": 4.6,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "seq": [
+           "b-alta"
+          ]
+         }
+        ],
+        "ribs": [
+         {
+          "y": [14.25, 17.6],
+          "w": 0.13,
+          "out": 0.13,
+          "color": "blanco",
+          "spans": [[ 0.6, -0.6, 4 ]],
+          "far": true
+         }
+        ],
+        "racks": [
+         {
+          "y": [17.7],
+          "at": [0, 0],
+          "out": 1.35,
+          "rise": 0.12,
+          "slats": 8,
+          "thick": 0.05,
+          "brackets": 2.6,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0.7
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.25]
+    },
+    {
+     "ring": [[ -167.225, 710.311 ], [ -165.82, 719.807 ], [ -159.885, 718.929 ], [ -161.289, 709.433 ]],
+     "y": [14.15, 18.75],
+     "color": "durazno",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 14.15,
+          "h": 4.6,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 5 ]],
+          "seq": [
+           "b-alta"
+          ]
+         }
+        ],
+        "ribs": [
+         {
+          "y": [14.25, 17.6],
+          "w": 0.13,
+          "out": 0.13,
+          "color": "blanco",
+          "spans": [[ 0.6, -0.6, 5 ]],
+          "far": true
+         }
+        ],
+        "racks": [
+         {
+          "y": [17.7],
+          "at": [0, 0],
+          "out": 1.35,
+          "rise": 0.12,
+          "slats": 8,
+          "thick": 0.05,
+          "brackets": 2.6,
+          "color": "blanco",
+          "steel": "grisclaro",
+          "tie": 0.7
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.25]
+    }
+   ],
+   "plates": [
+    {
+     "ring": [[ -163.847, 739.23 ], [ -151.601, 737.283 ], [ -152.261, 733.135 ], [ -160.359, 734.423 ]],
+     "heights": [17.45, 17.45, 16.7, 16.7],
+     "h": 0.12,
+     "color": "azulviga",
+     "top": "techo",
+     "soffit": "cielo"
+    },
+    {
+     "ring": [[ -143.849, 736.05 ], [ -133.77, 734.447 ], [ -138.577, 730.959 ], [ -144.508, 731.902 ]],
+     "heights": [17.45, 17.45, 16.7, 16.7],
+     "h": 0.12,
+     "color": "azulviga",
+     "top": "techo",
+     "soffit": "cielo"
+    },
+    {
+     "ring": [[ -133.757, 734.43 ], [ -136.646, 718.083 ], [ -140.782, 718.814 ], [ -138.624, 731.025 ]],
+     "heights": [17.45, 17.45, 16.7, 16.7],
+     "h": 0.12,
+     "color": "azulviga",
+     "top": "techo",
+     "soffit": "cielo"
+    },
+    {
+     "ring": [[ -139.048, 704.494 ], [ -141.97, 687.957 ], [ -145.375, 692.824 ], [ -143.184, 705.225 ]],
+     "heights": [17.45, 17.45, 16.7, 16.7],
+     "h": 0.12,
+     "color": "azulviga",
+     "top": "techo",
+     "soffit": "cielo"
+    },
+    {
+     "ring": [[ -141.937, 687.981 ], [ -153.122, 689.591 ], [ -152.524, 693.748 ], [ -145.496, 692.736 ]],
+     "heights": [17.45, 17.45, 16.7, 16.7],
+     "h": 0.12,
+     "color": "azulviga",
+     "top": "techo",
+     "soffit": "cielo"
+    },
+    {
+     "ring": [[ -161.041, 690.73 ], [ -170.819, 692.137 ], [ -166.064, 695.696 ], [ -160.442, 694.887 ]],
+     "heights": [17.45, 17.45, 16.7, 16.7],
+     "h": 0.12,
+     "color": "azulviga",
+     "top": "techo",
+     "soffit": "cielo"
+    },
+    {
+     "ring": [[ -170.822, 692.141 ], [ -168.115, 710.442 ], [ -163.96, 709.828 ], [ -166.053, 695.682 ]],
+     "heights": [17.45, 17.45, 16.7, 16.7],
+     "h": 0.12,
+     "color": "azulviga",
+     "top": "techo",
+     "soffit": "cielo"
+    },
+    {
+     "ring": [[ -166.711, 719.939 ], [ -163.859, 739.222 ], [ -160.318, 734.453 ], [ -162.556, 719.324 ]],
+     "heights": [17.45, 17.45, 16.7, 16.7],
+     "h": 0.12,
+     "color": "azulviga",
+     "top": "techo",
+     "soffit": "cielo"
+    }
+   ],
+   "posts": [
+    {
+     "at": [[ -162.072, 737.024 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": -9.035,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -153.429, 735.65 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": -9.035,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -144.785, 734.275 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": -9.035,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -135.994, 732.692 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": -100.023,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -137.49, 724.225 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": -100.023,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -138.987, 715.758 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": -100.023,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -140.483, 707.29 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": -100.023,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -141.979, 698.823 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": -100.023,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -143.745, 690.161 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": 171.811,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -151.987, 691.347 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": 171.811,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -160.228, 692.533 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": 171.811,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -168.635, 693.941 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": 81.587,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -167.365, 702.526 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": 81.587,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -166.096, 711.111 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": 81.587,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -164.826, 719.696 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": 81.587,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    },
+    {
+     "at": [[ -163.556, 728.281 ]],
+     "y": [0, 3.9],
+     "size": [0.85, 0.75],
+     "head": [1.55, 1],
+     "turn": 81.587,
+     "color": "ocre",
+     "foot": {
+      "h": 0.12,
+      "out": 0.04,
+      "color": "zocalo"
+     }
+    }
+   ],
+   "beams": [
+    {
+     "lines": [
+      [[ -159.53, 16.58, 734.544 ], [ -158.925, 17.33, 738.346 ]],
+      [[ -155.876, 16.58, 733.963 ], [ -155.271, 17.33, 737.765 ]],
+      [[ -152.222, 16.58, 733.382 ], [ -151.617, 17.33, 737.184 ]],
+      [[ -144.469, 16.58, 732.149 ], [ -143.864, 17.33, 735.951 ]],
+      [[ -140.072, 16.58, 731.45 ], [ -139.467, 17.33, 735.252 ]],
+      [[ -160.567, 16.58, 734.709 ], [ -163.764, 17.33, 739.116 ]],
+      [[ -163.723, 17.35, 739.058 ], [ -151.625, 17.35, 737.135 ]],
+      [[ -143.872, 17.35, 735.902 ], [ -133.942, 17.35, 734.323 ]],
+      [[ -138.539, 16.58, 730.07 ], [ -134.748, 17.33, 729.4 ]],
+      [[ -139.204, 16.58, 726.304 ], [ -135.413, 17.33, 725.634 ]],
+      [[ -139.87, 16.58, 722.537 ], [ -136.079, 17.33, 721.867 ]],
+      [[ -140.536, 16.58, 718.77 ], [ -136.745, 17.33, 718.1 ]],
+      [[ -142.938, 16.58, 705.181 ], [ -139.146, 17.33, 704.511 ]],
+      [[ -143.612, 16.58, 701.367 ], [ -139.82, 17.33, 700.697 ]],
+      [[ -144.286, 16.58, 697.553 ], [ -140.494, 17.33, 696.883 ]],
+      [[ -144.96, 16.58, 693.739 ], [ -141.169, 17.33, 693.069 ]],
+      [[ -138.334, 16.58, 731.227 ], [ -133.873, 17.33, 734.349 ]],
+      [[ -133.931, 17.35, 734.308 ], [ -136.794, 17.35, 718.109 ]],
+      [[ -139.196, 17.35, 704.52 ], [ -142.092, 17.35, 688.131 ]],
+      [[ -145.961, 16.58, 692.551 ], [ -146.509, 17.33, 688.74 ]],
+      [[ -149.26, 16.58, 693.026 ], [ -149.809, 17.33, 689.215 ]],
+      [[ -152.559, 16.58, 693.5 ], [ -153.108, 17.33, 689.69 ]],
+      [[ -160.478, 16.58, 694.64 ], [ -161.026, 17.33, 690.829 ]],
+      [[ -164.724, 16.58, 695.251 ], [ -165.272, 17.33, 691.44 ]],
+      [[ -145.284, 16.58, 692.453 ], [ -142.022, 17.33, 688.094 ]],
+      [[ -142.064, 17.35, 688.151 ], [ -153.101, 17.35, 689.739 ]],
+      [[ -161.019, 17.35, 690.879 ], [ -170.649, 17.35, 692.264 ]],
+      [[ -166.221, 16.58, 696.252 ], [ -170.03, 17.33, 696.816 ]],
+      [[ -165.718, 16.58, 699.655 ], [ -169.526, 17.33, 700.219 ]],
+      [[ -165.214, 16.58, 703.058 ], [ -169.023, 17.33, 703.622 ]],
+      [[ -164.711, 16.58, 706.461 ], [ -168.52, 17.33, 707.025 ]],
+      [[ -164.208, 16.58, 709.864 ], [ -168.016, 17.33, 710.428 ]],
+      [[ -162.803, 16.58, 719.361 ], [ -166.612, 17.33, 719.924 ]],
+      [[ -162.271, 16.58, 722.96 ], [ -166.079, 17.33, 723.524 ]],
+      [[ -161.738, 16.58, 726.56 ], [ -165.547, 17.33, 727.123 ]],
+      [[ -161.206, 16.58, 730.159 ], [ -165.015, 17.33, 730.723 ]],
+      [[ -160.674, 16.58, 733.759 ], [ -164.482, 17.33, 734.322 ]],
+      [[ -166.337, 16.58, 695.471 ], [ -170.708, 17.33, 692.226 ]],
+      [[ -170.652, 17.35, 692.268 ], [ -167.967, 17.35, 710.42 ]],
+      [[ -166.562, 17.35, 719.917 ], [ -163.732, 17.35, 739.052 ]]
+     ],
+     "size": [0.16, 0.24],
+     "color": "azulviga",
+     "far": true
+    }
+   ],
+   "source": "Edificio Barlovento.jpg y Edificio en Puerto Santa Ana.jpg (Freddy eduardo, 2024-02-02, CC BY-SA 4.0), Barlovento (1) y (2) (el mismo, 2013-06-30, CC BY-SA 3.0): ventanas por tramos, lamas, planta baja y cubierta. Lado oeste: estimado"
+  },
+  {
+   "id": "el-astillero",
+   "name": "El Astillero",
+   "base": 2.6,
+   "masses": [
+    {
+     "ring": [[ -187.2, 746.4 ], [ -173.003, 745.3 ], [ -173.62, 737.324 ], [ -187.818, 738.424 ]],
+     "y": [0, 20.4],
+     "color": "crema",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 7,
+          "h": 13,
+          "n": 1,
+          "spans": [[ 2.2, 11, 1 ]],
+          "seq": [
+           "a-arco"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 6.5,
+          "h": 0.35,
+          "out": 0.28,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 6.15,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "verde"
+         },
+         {
+          "y": 18.65,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "verde"
+         },
+         {
+          "y": 18.95,
+          "h": 0.4,
+          "out": 0.38,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 20.28,
+          "h": 0.12,
+          "out": 0.12,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 9.6,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#98906a",
+          "at": [0, 2.45]
+         },
+         {
+          "y": 9.6,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#98906a",
+          "at": [10.75, 0]
+         },
+         {
+          "y": 13,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#98906a",
+          "at": [0, 2.45]
+         },
+         {
+          "y": 13,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#98906a",
+          "at": [10.75, 0]
+         },
+         {
+          "y": 16.4,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#98906a",
+          "at": [0, 2.45]
+         },
+         {
+          "y": 16.4,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#98906a",
+          "at": [10.75, 0]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 7,
+          "h": 13,
+          "n": 1,
+          "spans": [[ 0.6, 3.4, 1 ]],
+          "seq": [
+           "a-tira"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 6.5,
+          "h": 0.35,
+          "out": 0.28,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 6.15,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "verde"
+         },
+         {
+          "y": 18.65,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "verde"
+         },
+         {
+          "y": 18.95,
+          "h": 0.4,
+          "out": 0.38,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 20.28,
+          "h": 0.12,
+          "out": 0.12,
+          "color": "verdeclaro"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "belts": [
+         {
+          "y": 6.5,
+          "h": 0.35,
+          "out": 0.28,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 6.15,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "verde"
+         },
+         {
+          "y": 18.65,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "verde"
+         },
+         {
+          "y": 18.95,
+          "h": 0.4,
+          "out": 0.38,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 20.28,
+          "h": 0.12,
+          "out": 0.12,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 9.6,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#98906a"
+         },
+         {
+          "y": 13,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#98906a"
+         },
+         {
+          "y": 16.4,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#98906a"
+         }
+        ]
+       }
+      }
+     ],
+     "parapet": [0.7, 0.3],
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -173.5, 710.3 ], [ -197.1, 713.6 ], [ -193.7, 742.4 ], [ -188.2, 741.8 ], [ -173.9, 738.9 ], [ -168.5, 738.7 ]],
+     "y": [0, 18.6],
+     "color": "crema",
+     "faces": [
+      {
+       "edges": [5],
+       "add": {
+        "rows": [
+         {
+          "y": 6.95,
+          "h": 13,
+          "n": 1,
+          "spans": [[ 1.2, 7.6, 1 ], [ 9.6, 18.8, 1 ], [ 20.8, 27.4, 1 ]],
+          "seq": [
+           "a-paño"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4.5,
+          "n": 1,
+          "spans": [[ 3.2, 8.2, 1 ], [ 11.6, 16.6, 1 ], [ 20, 25, 1 ]],
+          "seq": [
+           "a-porton"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 6.5,
+          "h": 0.35,
+          "out": 0.28,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 6.15,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "verde"
+         },
+         {
+          "y": 16.85,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "verde"
+         },
+         {
+          "y": 17.15,
+          "h": 0.4,
+          "out": 0.38,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 18.48,
+          "h": 0.12,
+          "out": 0.12,
+          "color": "verdeclaro"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [6.9, 16.8],
+          "w": 0.35,
+          "out": 0.18,
+          "color": "cremaclaro",
+          "s": [0.6, 8.6, 19.8, 28.2],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [4],
+       "add": {
+        "rows": [
+         {
+          "y": 7,
+          "h": 9,
+          "n": 1,
+          "spans": [[ 1.4, 4.4, 1 ]],
+          "seq": [
+           "a-tirab"
+          ]
+         },
+         {
+          "y": 15,
+          "h": 2,
+          "n": 1,
+          "spans": [[ 1.6, 4.4, 1 ]],
+          "seq": [
+           "a-cuadrada"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 6.5,
+          "h": 0.35,
+          "out": 0.28,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 6.15,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "verde"
+         },
+         {
+          "y": 16.85,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "verde"
+         },
+         {
+          "y": 17.15,
+          "h": 0.4,
+          "out": 0.38,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 18.48,
+          "h": 0.12,
+          "out": 0.12,
+          "color": "verdeclaro"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 8,
+          "h": 3.3,
+          "n": 3,
+          "spans": [[ 2.5, 20.5, 5 ]],
+          "seq": [
+           "b-ventana"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4.5,
+          "n": 1,
+          "spans": [[ 6, 11, 1 ]],
+          "seq": [
+           "a-porton"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 6.5,
+          "h": 0.35,
+          "out": 0.28,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 6.15,
+          "h": 0.35,
+          "out": 0.16,
+          "color": "verde"
+         },
+         {
+          "y": 16.85,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "verde"
+         },
+         {
+          "y": 17.15,
+          "h": 0.4,
+          "out": 0.38,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 18.48,
+          "h": 0.12,
+          "out": 0.12,
+          "color": "verdeclaro"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "belts": [
+         {
+          "y": 16.85,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "verde"
+         },
+         {
+          "y": 17.15,
+          "h": 0.4,
+          "out": 0.38,
+          "color": "verdeclaro"
+         },
+         {
+          "y": 18.48,
+          "h": 0.12,
+          "out": 0.12,
+          "color": "verdeclaro"
+         }
+        ]
+       }
+      }
+     ],
+     "parapet": [0.7, 0.3],
+     "roof": "techo"
+    },
+    {
+     "ring": [[ -168.378, 738.699 ], [ -173.382, 710.279 ], [ -174.485, 710.473 ], [ -169.481, 738.893 ]],
+     "y": [0, 4.45],
+     "color": "basalto",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 4.45,
+          "n": 1,
+          "spans": [[ 3.2, 8.2, 1 ], [ 11.6, 16.6, 1 ], [ 20, 25, 1 ]],
+          "seq": [
+           "a-porton"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "pattern": "blocks",
+     "scale": [0.5, 0.5],
+     "ghost": true
+    },
+    {
+     "ring": [[ -173.896, 739.02 ], [ -168.396, 738.816 ], [ -168.422, 738.097 ], [ -173.922, 738.3 ]],
+     "y": [0, 6.1],
+     "color": "basalto",
+     "pattern": "blocks",
+     "scale": [0.5, 0.5],
+     "ghost": true
+    },
+    {
+     "ring": [[ -188.311, 747.589 ], [ -172.559, 746.369 ], [ -172.721, 744.275 ], [ -188.474, 745.496 ]],
+     "y": [0, 6.27],
+     "color": "marmol",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 1.92,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 2.4, 11.6, 1 ]],
+          "seq": [
+           "a-entrada"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 5.87,
+          "h": 0.4,
+          "out": 0.3,
+          "color": "verdeclaro"
+         }
+        ],
+        "racks": [
+         {
+          "y": [5.37],
+          "at": [1.6, -2.4],
+          "out": 1.5,
+          "rise": 0.05,
+          "slats": 8,
+          "gap": 0,
+          "thick": 0.07,
+          "brackets": 1.9,
+          "color": "verdeclaro",
+          "steel": "verde",
+          "tie": 0
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 3],
+       "add": {
+        "belts": [
+         {
+          "y": 5.87,
+          "h": 0.4,
+          "out": 0.3,
+          "color": "verdeclaro"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.2, 0.25]
+    }
+   ],
+   "source": "Astillero - Puerto Santa Ana.JPG (Freddy eduardo, 2013-06-30, CC BY-SA 3.0), psa-piletas (Sageo, 2012-04-11, CC BY-SA 3.0) y la foto de prensa del 2026-11-14 (solo mirada): vidrio espejado, banda verde y base crema siguen igual. Evacuado desde el 14-nov-2026: entero, cerrado y sin luces. Lados norte y oeste: estimados"
+  },
+  {
+   "id": "torreon",
+   "name": "Torreón",
+   "base": 2.6,
+   "masses": [
+    {
+     "ring": [[ -186.6, 666.6 ], [ -190.5, 668 ], [ -200.4, 672.6 ], [ -207.3, 674.6 ], [ -195, 705.3 ], [ -175.7, 698 ]],
+     "y": [4, 22.55],
+     "color": "grisclaro",
+     "faces": [
+      {
+       "edges": [5],
+       "add": {
+        "rows": [
+         {
+          "y": 5.7,
+          "h": 16,
+          "n": 1,
+          "spans": [[ 0.95, 6.458, 1 ], [ 7.408, 12.915, 1 ]],
+          "seq": [
+           "t-paño"
+          ]
+         },
+         {
+          "y": 5.7,
+          "h": 16,
+          "n": 1,
+          "spans": [[ 13.865, 19.373, 1 ]],
+          "seq": [
+           "t-arco"
+          ]
+         },
+         {
+          "y": 5.7,
+          "h": 16,
+          "n": 1,
+          "spans": [[ 20.323, 25.83, 1 ], [ 26.78, 32.288, 1 ]],
+          "seq": [
+           "t-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 21.2,
+          "h": 0.3,
+          "out": 0.18,
+          "color": "marfil"
+         },
+         {
+          "y": 21.5,
+          "h": 0.35,
+          "out": 0.36,
+          "color": "marfil"
+         },
+         {
+          "y": 22.3,
+          "h": 0.25,
+          "out": 0.3,
+          "color": "marfil"
+         },
+         {
+          "y": 4.2,
+          "h": 0.28,
+          "out": 0.32,
+          "color": "marfil"
+         },
+         {
+          "y": 5.45,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "marfil"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [5.67, 21.2],
+          "w": 0.95,
+          "out": 0.32,
+          "color": "salmon",
+          "s": [0.475, 6.933, 13.39, 19.848, 26.305, 32.763],
+          "far": true
+         },
+         {
+          "y": [4.48, 5.67],
+          "w": 1.2,
+          "out": 0.42,
+          "color": "marfil",
+          "s": [0.475, 6.933, 13.39, 19.848, 26.305, 32.763],
+          "far": true
+         },
+         {
+          "y": [21, 21.75],
+          "w": 1.15,
+          "out": 0.46,
+          "color": "marfil",
+          "s": [0.475, 6.933, 13.39, 19.848, 26.305, 32.763],
+          "far": true
+         }
+        ],
+        "awnings": [
+         {
+          "y": 4.1,
+          "at": [0.95, 6.458],
+          "out": 1.7,
+          "drop": 0.75,
+          "skirt": 0.28,
+          "color": "toldorojo"
+         },
+         {
+          "y": 4.1,
+          "at": [7.408, 12.915],
+          "out": 1.7,
+          "drop": 0.75,
+          "skirt": 0.28,
+          "color": "toldorojo"
+         },
+         {
+          "y": 4.1,
+          "at": [13.865, 19.373],
+          "out": 1.7,
+          "drop": 0.75,
+          "skirt": 0.28,
+          "color": "toldorojo"
+         },
+         {
+          "y": 4.1,
+          "at": [20.323, 25.83],
+          "out": 1.7,
+          "drop": 0.75,
+          "skirt": 0.28,
+          "color": "toldorojo"
+         },
+         {
+          "y": 4.1,
+          "at": [26.78, 32.288],
+          "out": 1.7,
+          "drop": 0.75,
+          "skirt": 0.28,
+          "color": "toldorojo"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [4],
+       "add": {
+        "rows": [
+         {
+          "y": 5.7,
+          "h": 16,
+          "n": 1,
+          "spans": [[ 1.2, 6.2, 1 ]],
+          "seq": [
+           "t-paño"
+          ]
+         },
+         {
+          "y": 6.2,
+          "h": 3.7,
+          "n": 4,
+          "spans": [[ 9, 18.6, 3 ]],
+          "seq": [
+           "t-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 21.2,
+          "h": 0.3,
+          "out": 0.18,
+          "color": "marfil"
+         },
+         {
+          "y": 21.5,
+          "h": 0.35,
+          "out": 0.36,
+          "color": "marfil"
+         },
+         {
+          "y": 22.3,
+          "h": 0.25,
+          "out": 0.3,
+          "color": "marfil"
+         },
+         {
+          "y": 4.2,
+          "h": 0.28,
+          "out": 0.32,
+          "color": "marfil"
+         },
+         {
+          "y": 5.45,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "marfil"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [5.67, 21.2],
+          "w": 0.9,
+          "out": 0.3,
+          "color": "salmon",
+          "s": [0.45, 7, -0.45],
+          "far": true
+         },
+         {
+          "y": [4.48, 5.67],
+          "w": 1.15,
+          "out": 0.4,
+          "color": "marfil",
+          "s": [0.55, 7, -0.55],
+          "far": true
+         }
+        ],
+        "awnings": [
+         {
+          "y": 4.1,
+          "at": [1.2, 6.2],
+          "out": 1.5,
+          "drop": 0.75,
+          "skirt": 0.28,
+          "color": "toldorojo"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 5.7,
+          "h": 16,
+          "n": 1,
+          "spans": [[ 0.9, -0.9, 1 ]],
+          "seq": [
+           "t-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 21.2,
+          "h": 0.3,
+          "out": 0.18,
+          "color": "marfil"
+         },
+         {
+          "y": 21.5,
+          "h": 0.35,
+          "out": 0.36,
+          "color": "marfil"
+         },
+         {
+          "y": 22.3,
+          "h": 0.25,
+          "out": 0.3,
+          "color": "marfil"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [4, 21.2],
+          "w": 0.9,
+          "out": 0.25,
+          "color": "salmon",
+          "s": [0.45],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 5.7,
+          "h": 16,
+          "n": 1,
+          "spans": [[ 0.8, -0.9, 1 ]],
+          "seq": [
+           "t-paño"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 21.2,
+          "h": 0.3,
+          "out": 0.18,
+          "color": "marfil"
+         },
+         {
+          "y": 21.5,
+          "h": 0.35,
+          "out": 0.36,
+          "color": "marfil"
+         },
+         {
+          "y": 22.3,
+          "h": 0.25,
+          "out": 0.3,
+          "color": "marfil"
+         },
+         {
+          "y": 4.2,
+          "h": 0.28,
+          "out": 0.32,
+          "color": "marfil"
+         },
+         {
+          "y": 5.45,
+          "h": 0.22,
+          "out": 0.2,
+          "color": "marfil"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [5.67, 21.2],
+          "w": 0.8,
+          "out": 0.28,
+          "color": "salmon",
+          "s": [-0.4],
+          "far": true
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "belts": [
+         {
+          "y": 21.2,
+          "h": 0.3,
+          "out": 0.18,
+          "color": "marfil"
+         },
+         {
+          "y": 21.5,
+          "h": 0.35,
+          "out": 0.36,
+          "color": "marfil"
+         },
+         {
+          "y": 22.3,
+          "h": 0.25,
+          "out": 0.3,
+          "color": "marfil"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.1, 0.3],
+     "soffit": "grisclaro"
+    },
+    {
+     "ring": [[ -187.52, 668.524 ], [ -189.929, 669.389 ], [ -199.872, 674.009 ], [ -205.292, 675.58 ], [ -194.155, 703.377 ], [ -177.596, 697.113 ]],
+     "y": [0, 4.1],
+     "color": "ladrillo",
+     "faces": [
+      {
+       "edges": [5],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 0.6, -0.6, 10 ]],
+          "seq": [
+           "t-vitrina"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [4],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 1, -4, 5 ]],
+          "seq": [
+           "t-vitrina"
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "ring": [[ -177.605, 697.391 ], [ -187.718, 668.258 ], [ -199.432, 672.325 ], [ -189.319, 701.457 ]],
+     "y": [22.4, 24.3],
+     "color": "grisclaro",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 22.75,
+          "h": 1.5,
+          "n": 1,
+          "spans": [[ 1.5, 10, 3 ], [ -10, -1.5, 3 ]],
+          "seq": [
+           "t-atico"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 24.05,
+          "h": 0.25,
+          "out": 0.25,
+          "color": "marfil"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.05, 0.2]
+    },
+    {
+     "ring": [[ -179.614, 685.687 ], [ -182.043, 678.69 ], [ -188.033, 680.769 ], [ -185.604, 687.767 ]],
+     "y": [20.85, 25.6],
+     "color": "salmon",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 23.9,
+          "h": 1,
+          "n": 1,
+          "spans": [[ 1.2, -1.2, 5 ]],
+          "seq": [
+           "t-ojo"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 22.6,
+          "h": 0.3,
+          "out": 0.18,
+          "color": "marfil"
+         },
+         {
+          "y": 24.75,
+          "h": 0.3,
+          "out": 0.2,
+          "color": "marfil"
+         },
+         {
+          "y": 25.35,
+          "h": 0.25,
+          "out": 0.1,
+          "color": "marfil"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "soffit": "salmon",
+     "parapet": [0.1, 0.3]
+    },
+    {
+     "ring": [[ -193, 662.6 ], [ -202.9, 666.5 ], [ -199.418, 675.339 ], [ -189.518, 671.439 ]],
+     "y": [0, 24.8],
+     "color": "grisclaro",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0.4,
+          "h": 19,
+          "n": 1,
+          "spans": [[ 3.6, 7, 1 ]],
+          "seq": [
+           "t-tira"
+          ]
+         },
+         {
+          "y": 19,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 3.6, 7, 1 ]],
+          "seq": [
+           "t-atico"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 21.9,
+          "h": 0.3,
+          "out": 0.2,
+          "color": "marfil"
+         },
+         {
+          "y": 23.2,
+          "h": 0.35,
+          "out": 0.3,
+          "color": "marfil"
+         },
+         {
+          "y": 5,
+          "h": 0.25,
+          "out": 0.12,
+          "color": "marfil",
+          "at": [0, 3.5]
+         },
+         {
+          "y": 5,
+          "h": 0.25,
+          "out": 0.12,
+          "color": "marfil",
+          "at": [7.1, 0]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 3],
+       "add": {
+        "belts": [
+         {
+          "y": 21.9,
+          "h": 0.3,
+          "out": 0.2,
+          "color": "marfil"
+         },
+         {
+          "y": 23.2,
+          "h": 0.35,
+          "out": 0.3,
+          "color": "marfil"
+         },
+         {
+          "y": 5,
+          "h": 0.25,
+          "out": 0.12,
+          "color": "marfil"
+         }
+        ],
+        "ribs": [
+         {
+          "y": [5.2, 21.9],
+          "w": 0.05,
+          "out": 0.03,
+          "color": "#8b8b8e",
+          "s": [4.7]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.3]
+    },
+    {
+     "ring": [[ -192.932, 662.444 ], [ -196.3, 663.771 ], [ -192.738, 672.815 ], [ -189.37, 671.488 ]],
+     "y": [0, 5],
+     "color": "ladrillo",
+     "ghost": true,
+     "roof": "marfil"
+    },
+    {
+     "ring": [[ -199.65, 665.091 ], [ -203.056, 666.432 ], [ -199.493, 675.476 ], [ -196.087, 674.134 ]],
+     "y": [0, 5],
+     "color": "ladrillo",
+     "ghost": true,
+     "roof": "marfil"
+    },
+    {
+     "ring": [[ -193.933, 663.505 ], [ -201.6, 666.525 ], [ -199.035, 673.038 ], [ -191.368, 670.018 ]],
+     "y": [24.7, 26.6],
+     "color": "salmon",
+     "faces": [
+      {
+       "edges": [0, 1, 2, 3],
+       "add": {
+        "belts": [
+         {
+          "y": 26.35,
+          "h": 0.25,
+          "out": 0.15,
+          "color": "marfil"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo"
+    }
+   ],
+   "posts": [
+    {
+     "at": [[ -176.186, 697.666 ]],
+     "y": [0, 4.1],
+     "size": [0.95, 0.8],
+     "turn": -109.144,
+     "color": "ladrillo",
+     "foot": {
+      "h": 0.18,
+      "out": 0.03,
+      "color": "zocalo"
+     },
+     "cap": {
+      "h": 0.3,
+      "out": 0.07,
+      "color": "marfil"
+     }
+    },
+    {
+     "at": [[ -178.304, 691.566 ]],
+     "y": [0, 4.1],
+     "size": [0.95, 0.8],
+     "turn": -109.144,
+     "color": "ladrillo",
+     "foot": {
+      "h": 0.18,
+      "out": 0.03,
+      "color": "zocalo"
+     },
+     "cap": {
+      "h": 0.3,
+      "out": 0.07,
+      "color": "marfil"
+     }
+    },
+    {
+     "at": [[ -180.422, 685.465 ]],
+     "y": [0, 4.1],
+     "size": [0.95, 0.8],
+     "turn": -109.144,
+     "color": "ladrillo",
+     "foot": {
+      "h": 0.18,
+      "out": 0.03,
+      "color": "zocalo"
+     },
+     "cap": {
+      "h": 0.3,
+      "out": 0.07,
+      "color": "marfil"
+     }
+    },
+    {
+     "at": [[ -182.539, 679.365 ]],
+     "y": [0, 4.1],
+     "size": [0.95, 0.8],
+     "turn": -109.144,
+     "color": "ladrillo",
+     "foot": {
+      "h": 0.18,
+      "out": 0.03,
+      "color": "zocalo"
+     },
+     "cap": {
+      "h": 0.3,
+      "out": 0.07,
+      "color": "marfil"
+     }
+    },
+    {
+     "at": [[ -184.657, 673.264 ]],
+     "y": [0, 4.1],
+     "size": [0.95, 0.8],
+     "turn": -109.144,
+     "color": "ladrillo",
+     "foot": {
+      "h": 0.18,
+      "out": 0.03,
+      "color": "zocalo"
+     },
+     "cap": {
+      "h": 0.3,
+      "out": 0.07,
+      "color": "marfil"
+     }
+    },
+    {
+     "at": [[ -186.775, 667.164 ]],
+     "y": [0, 4.1],
+     "size": [0.95, 0.8],
+     "turn": -109.144,
+     "color": "ladrillo",
+     "foot": {
+      "h": 0.18,
+      "out": 0.03,
+      "color": "zocalo"
+     },
+     "cap": {
+      "h": 0.3,
+      "out": 0.07,
+      "color": "marfil"
+     }
+    },
+    {
+     "at": [[ -188.577, 702.496 ]],
+     "y": [0, 4.1],
+     "size": [0.95, 0.8],
+     "turn": -20.719,
+     "color": "ladrillo",
+     "foot": {
+      "h": 0.18,
+      "out": 0.03,
+      "color": "zocalo"
+     },
+     "cap": {
+      "h": 0.3,
+      "out": 0.07,
+      "color": "marfil"
+     }
+    },
+    {
+     "at": [[ -182.497, 700.197 ]],
+     "y": [0, 4.1],
+     "size": [0.95, 0.8],
+     "turn": -20.719,
+     "color": "ladrillo",
+     "foot": {
+      "h": 0.18,
+      "out": 0.03,
+      "color": "zocalo"
+     },
+     "cap": {
+      "h": 0.3,
+      "out": 0.07,
+      "color": "marfil"
+     }
+    },
+    {
+     "at": [[ -176.338, 697.867 ]],
+     "y": [0, 4.1],
+     "size": [0.95, 0.8],
+     "turn": -20.719,
+     "color": "ladrillo",
+     "foot": {
+      "h": 0.18,
+      "out": 0.03,
+      "color": "zocalo"
+     },
+     "cap": {
+      "h": 0.3,
+      "out": 0.07,
+      "color": "marfil"
+     }
+    }
+   ],
+   "source": "Torreón (1) y (2) y Puerto Santa Ana.JPG (Freddy eduardo, 2013-06-30, CC BY-SA 3.0); Monumento a Frederick Ashton Fulcher.jpg (el mismo, 2024-02-02, CC BY-SA 4.0: lado sur, salmón, gris y toldos granate siguen); Mapillary de Bron, 2026-07-30 (vidrio, junquillos blancos y salmón, igual). Lado oeste: estimado"
+  },
+  {
+   "id": "sotavento",
+   "name": "Sotavento",
+   "base": 2.6,
+   "masses": [
+    {
+     "ring": [[ -161.513, 656.444 ], [ -178.81, 615.701 ], [ -190.5, 620.664 ], [ -173.203, 661.407 ]],
+     "y": [0, 4.1],
+     "color": "piedra",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 1.5, -1.5, 12 ]],
+          "seq": [
+           "s-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 0.55,
+          "h": 0.16,
+          "out": 0.025,
+          "color": "raya"
+         },
+         {
+          "y": 1.9,
+          "h": 0.16,
+          "out": 0.025,
+          "color": "raya"
+         },
+         {
+          "y": 3.3,
+          "h": 0.16,
+          "out": 0.025,
+          "color": "raya"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 2, -2, 11 ]],
+          "seq": [
+           "s-vitrina",
+           "s-vitrina",
+           ""
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 0.55,
+          "h": 0.16,
+          "out": 0.025,
+          "color": "raya"
+         },
+         {
+          "y": 1.9,
+          "h": 0.16,
+          "out": 0.025,
+          "color": "raya"
+         },
+         {
+          "y": 3.3,
+          "h": 0.16,
+          "out": 0.025,
+          "color": "raya"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 3],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ 1, 6.2, 4 ]],
+          "seq": [
+           "s-alta"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 4,
+          "n": 1,
+          "spans": [[ -5, -1.2, 1 ]],
+          "seq": [
+           "s-vitrina"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 0.55,
+          "h": 0.16,
+          "out": 0.025,
+          "color": "raya"
+         },
+         {
+          "y": 1.9,
+          "h": 0.16,
+          "out": 0.025,
+          "color": "raya"
+         },
+         {
+          "y": 3.3,
+          "h": 0.16,
+          "out": 0.025,
+          "color": "raya"
+         }
+        ]
+       }
+      }
+     ],
+     "pattern": "slabs",
+     "scale": [2.4, 2.9]
+    },
+    {
+     "ring": [[ -158.4, 656.1 ], [ -176.4, 613.7 ], [ -191.22, 619.991, 0.187 ], [ -173.22, 662.391 ]],
+     "y": [4, 7.72],
+     "color": "sol",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 4.4,
+          "h": 3,
+          "n": 1,
+          "spans": [[ 11.2, 19.831, 4 ], [ 26.231, 34.863, 4 ]],
+          "seq": [
+           "s-estrella"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4,
+          "h": 0.22,
+          "out": 0.3,
+          "color": "raya"
+         },
+         {
+          "y": 4.22,
+          "h": 0.3,
+          "out": 0.2,
+          "color": "raya"
+         },
+         {
+          "y": 7.25,
+          "h": 0.35,
+          "out": 0.12,
+          "color": "raya"
+         },
+         {
+          "y": 4.95,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#94805a",
+          "every": [0.85, 3]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 4.4,
+          "h": 3,
+          "n": 1,
+          "spans": [[ 10.5, 20.631, 5 ], [ 27.431, 38.063, 5 ]],
+          "seq": [
+           "s-estrella"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 4,
+          "h": 0.22,
+          "out": 0.3,
+          "color": "raya"
+         },
+         {
+          "y": 4.22,
+          "h": 0.3,
+          "out": 0.2,
+          "color": "raya"
+         },
+         {
+          "y": 7.25,
+          "h": 0.35,
+          "out": 0.12,
+          "color": "raya"
+         },
+         {
+          "y": 4.95,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#94805a",
+          "every": [0.85, 3]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1, 3],
+       "style": "piedra-alta"
+      }
+     ],
+     "soffit": "raya",
+     "roof": "piedraclara",
+     "rail": {
+      "kind": "aspas",
+      "edges": [0, 2],
+      "inset": 0.15
+     },
+     "parapet": [0.12, 0.35]
+    },
+    {
+     "ring": [[ -157.744, 656.365 ], [ -161.222, 648.173 ], [ -176.871, 654.816 ], [ -173.393, 663.008 ]],
+     "y": [3.55, 7.6],
+     "color": "piedra",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "style": "piedra-larga"
+      },
+      {
+       "edges": [3],
+       "style": "piedra-alta"
+      }
+     ],
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "soffit": "piedraclara",
+     "roof": "piedraclara",
+     "rail": {
+      "kind": "aspas",
+      "edges": [3],
+      "inset": 0.12
+     }
+    },
+    {
+     "ring": [[ -172.657, 621.237 ], [ -176.135, 613.044 ], [ -191.783, 619.688 ], [ -188.306, 627.88 ]],
+     "y": [3.55, 7.6],
+     "color": "piedra",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "style": "piedra-larga"
+      },
+      {
+       "edges": [1],
+       "style": "piedra-alta"
+      }
+     ],
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "soffit": "piedraclara",
+     "roof": "piedraclara",
+     "rail": {
+      "kind": "aspas",
+      "edges": [1],
+      "inset": 0.12
+     }
+    },
+    {
+     "ring": [[ -158.752, 655.272 ], [ -161.917, 647.816 ], [ -176.737, 654.107 ], [ -173.572, 661.563 ]],
+     "y": [5.9, 18.05],
+     "color": "sol",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "add": {
+        "rows": [
+         {
+          "y": 7.6,
+          "h": 3.3,
+          "n": 3,
+          "spans": [[ 0.7, -0.5, 3 ]],
+          "seq": [
+           "s-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 10.6,
+          "h": 0.3,
+          "out": 0.12,
+          "color": "raya",
+          "every": [3.3, 3]
+         },
+         {
+          "y": 8.5,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#94805a",
+          "every": [1.1, 1]
+         },
+         {
+          "y": 8.45,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#94805a",
+          "every": [3.3, 3]
+         },
+         {
+          "y": 9.55,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#94805a",
+          "every": [3.3, 3]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "style": "punta"
+      }
+     ],
+     "roof": "piedraclara",
+     "parapet": [0.55, 0.3]
+    },
+    {
+     "ring": [[ -160.15, 653.258 ], [ -162.377, 648.011 ], [ -176.277, 653.912 ], [ -174.049, 659.158 ]],
+     "y": [17.5, 21.3],
+     "color": "sol",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "add": {
+        "rows": [
+         {
+          "y": 17.5,
+          "h": 3.3,
+          "n": 1,
+          "spans": [[ 0.6, -0.5, 2 ]],
+          "seq": [
+           "s-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 20.9,
+          "h": 0.4,
+          "out": 0.2,
+          "color": "raya"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 17.5,
+          "h": 3.3,
+          "n": 1,
+          "spans": [[ 3, -3, 3 ]],
+          "seq": [
+           "s-puerta"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 20.9,
+          "h": 0.4,
+          "out": 0.2,
+          "color": "raya"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.3]
+    },
+    {
+     "ring": [[ -172.883, 621.984 ], [ -176.048, 614.528 ], [ -190.868, 620.82 ], [ -187.703, 628.276 ]],
+     "y": [5.9, 18.05],
+     "color": "sol",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "add": {
+        "rows": [
+         {
+          "y": 7.6,
+          "h": 3.3,
+          "n": 3,
+          "spans": [[ 0.7, -0.5, 3 ]],
+          "seq": [
+           "s-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 10.6,
+          "h": 0.3,
+          "out": 0.12,
+          "color": "raya",
+          "every": [3.3, 3]
+         },
+         {
+          "y": 8.5,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#94805a",
+          "every": [1.1, 1]
+         },
+         {
+          "y": 8.45,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#94805a",
+          "every": [3.3, 3]
+         },
+         {
+          "y": 9.55,
+          "h": 0.05,
+          "out": 0.02,
+          "color": "#94805a",
+          "every": [3.3, 3]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "style": "punta"
+      }
+     ],
+     "roof": "piedraclara",
+     "parapet": [0.55, 0.3]
+    },
+    {
+     "ring": [[ -173.343, 622.18 ], [ -175.571, 616.933 ], [ -189.47, 622.834 ], [ -187.243, 628.08 ]],
+     "y": [17.5, 21.3],
+     "color": "sol",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "add": {
+        "rows": [
+         {
+          "y": 17.5,
+          "h": 3.3,
+          "n": 1,
+          "spans": [[ 0.6, -0.5, 2 ]],
+          "seq": [
+           "s-ventana"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 20.9,
+          "h": 0.4,
+          "out": 0.2,
+          "color": "raya"
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 17.5,
+          "h": 3.3,
+          "n": 1,
+          "spans": [[ 3, -3, 3 ]],
+          "seq": [
+           "s-puerta"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 20.9,
+          "h": 0.4,
+          "out": 0.2,
+          "color": "raya"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.3]
+    },
+    {
+     "ring": [[ -162.745, 648.167 ], [ -173.711, 622.336 ], [ -186.874, 627.924 ], [ -175.908, 653.755 ]],
+     "y": [7.6, 23.3],
+     "color": "grisclaro",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "add": {
+        "rows": [
+         {
+          "y": 10.2,
+          "h": 13,
+          "n": 1,
+          "spans": [[ 0.4, 2.8, 1 ], [ 10.531, 13.431, 1 ], [ 14.631, 17.531, 1 ], [ 25.263, 27.663, 1 ]],
+          "seq": [
+           "s-tira"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 9.55,
+          "h": 0.22,
+          "out": 0.16,
+          "color": "raya"
+         },
+         {
+          "y": 22.4,
+          "h": 0.35,
+          "out": 0.25,
+          "color": "raya"
+         },
+         {
+          "y": 23.05,
+          "h": 0.25,
+          "out": 0.4,
+          "color": "raya"
+         }
+        ],
+        "awnings": [
+         {
+          "y": 10.05,
+          "at": [0.3, 2.9],
+          "out": 1,
+          "drop": 0.7,
+          "skirt": 0.15,
+          "color": "toldoazul"
+         },
+         {
+          "y": 10.05,
+          "at": [10.331, 17.731],
+          "out": 1,
+          "drop": 0.7,
+          "skirt": 0.15,
+          "color": "toldoazul"
+         },
+         {
+          "y": 10.05,
+          "at": [25.163, 27.763],
+          "out": 1,
+          "drop": 0.7,
+          "skirt": 0.15,
+          "color": "toldoazul"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.3]
+    },
+    {
+     "ring": [[ -163.22, 645.001 ], [ -165.851, 638.805 ], [ -180.487, 645.018 ], [ -177.856, 651.214 ]],
+     "y": [7.6, 25.855],
+     "color": "azul",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "add": {
+        "rows": [
+         {
+          "y": 7.6,
+          "h": 3.3,
+          "n": 5,
+          "spans": [[ 0.5, -0.5, 3 ]],
+          "seq": [
+           "s-azul"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 10.55,
+          "h": 0.28,
+          "out": 0.1,
+          "color": "raya"
+         },
+         {
+          "y": 24.955,
+          "h": 0.3,
+          "out": 0.22,
+          "color": "azul"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.3]
+    },
+    {
+     "ring": [[ -169.133, 631.073 ], [ -171.764, 624.877 ], [ -186.399, 631.09 ], [ -183.769, 637.286 ]],
+     "y": [7.6, 25.855],
+     "color": "azul",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "add": {
+        "rows": [
+         {
+          "y": 7.6,
+          "h": 3.3,
+          "n": 5,
+          "spans": [[ 0.5, -0.5, 3 ]],
+          "seq": [
+           "s-azul"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 10.55,
+          "h": 0.28,
+          "out": 0.1,
+          "color": "raya"
+         },
+         {
+          "y": 24.955,
+          "h": 0.3,
+          "out": 0.22,
+          "color": "azul"
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.3]
+    },
+    {
+     "ring": [[ -166.026, 640.183 ], [ -170.247, 630.242 ], [ -183.594, 635.908 ], [ -179.373, 645.849 ]],
+     "y": [23.2, 28.4],
+     "color": "sol",
+     "faces": [
+      {
+       "edges": [0, 2],
+       "style": "remate"
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.3],
+     "soffit": "sol"
+    },
+    {
+     "ring": [[ -162.157, 658.51 ], [ -162.958, 656.623 ], [ -170.23, 659.71 ], [ -169.429, 661.597 ]],
+     "y": [6.7, 19.1],
+     "color": "azul",
+     "faces": [
+      {
+       "edges": [3],
+       "add": {
+        "rows": [
+         {
+          "y": 7.6,
+          "h": 3.3,
+          "n": 3,
+          "spans": [[ 0.55, -0.55, 7 ]],
+          "seq": [
+           "s-angosta",
+           "s-angosta",
+           "",
+           "s-rejilla",
+           "",
+           "s-angosta",
+           "s-angosta"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "soffit": "azul",
+     "parapet": [0.4, 0.3]
+    },
+    {
+     "ring": [[ -179.942, 616.616 ], [ -180.743, 614.729 ], [ -188.015, 617.816 ], [ -187.214, 619.703 ]],
+     "y": [6.7, 19.1],
+     "color": "azul",
+     "faces": [
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 7.6,
+          "h": 3.3,
+          "n": 3,
+          "spans": [[ 0.55, -0.55, 7 ]],
+          "seq": [
+           "s-angosta",
+           "s-angosta",
+           "",
+           "s-rejilla",
+           "",
+           "s-angosta",
+           "s-angosta"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "soffit": "azul",
+     "parapet": [0.4, 0.3]
+    },
+    {
+     "ring": [[ -186.637, 640.894 ], [ -187.419, 639.053 ], [ -187.879, 639.248 ], [ -187.098, 641.089 ]],
+     "y": [4.6, 10.2],
+     "color": "azul",
+     "faces": [
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 6.6,
+          "h": 0.72,
+          "n": 4,
+          "spans": [[ 0.25, -0.25, 2 ]],
+          "seq": [
+           "s-cuadro2"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "ghost": true,
+     "soffit": "azul"
+    }
+   ],
+   "balconies": [
+    {
+     "ring": [[ -158.147, 657.079 ], [ -158.89, 655.33 ], [ -162.802, 656.991 ], [ -162.059, 658.74 ]],
+     "y": [10.9, 14.2, 17.5],
+     "slab": 0.42,
+     "color": "raya",
+     "rail": "aspas",
+     "edges": [3, 0]
+    },
+    {
+     "ring": [[ -169.331, 661.827 ], [ -170.074, 660.078 ], [ -173.433, 661.504 ], [ -172.691, 663.253 ]],
+     "y": [10.9, 14.2, 17.5],
+     "slab": 0.42,
+     "color": "raya",
+     "rail": "aspas",
+     "edges": [3, 2]
+    },
+    {
+     "ring": [[ -176.186, 614.587 ], [ -176.929, 612.838 ], [ -180.841, 614.499 ], [ -180.098, 616.248 ]],
+     "y": [10.9, 14.2, 17.5],
+     "slab": 0.42,
+     "color": "raya",
+     "rail": "aspas",
+     "edges": [1, 0]
+    },
+    {
+     "ring": [[ -187.37, 619.335 ], [ -188.113, 617.586 ], [ -191.473, 619.012 ], [ -190.73, 620.761 ]],
+     "y": [10.9, 14.2, 17.5],
+     "slab": 0.42,
+     "color": "raya",
+     "rail": "aspas",
+     "edges": [1, 2]
+    }
+   ],
+   "posts": [
+    {
+     "at": [[ -163.154, 646.82 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -113.003,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -165.129, 642.169 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -113.003,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -167.103, 637.518 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -113.003,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -169.078, 632.868 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -113.003,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -171.052, 628.217 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -113.003,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -173.026, 623.566 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -113.003,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -176.349, 657.715 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -128.919,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -179.418, 653.585 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -124.299,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -182.103, 649.291 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -119.752,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -184.419, 644.842 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -115.248,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -186.374, 640.238 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -110.757,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -187.966, 635.481 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -106.253,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -189.189, 630.567 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -101.707,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    },
+    {
+     "at": [[ -190.029, 625.491 ]],
+     "y": [0, 4.05],
+     "size": [0.95, 0.95],
+     "turn": -97.087,
+     "color": "piedra",
+     "pattern": "slabs",
+     "scale": [2.4, 2.9],
+     "foot": {
+      "h": 0.25,
+      "out": 0.05,
+      "color": "piedraclara"
+     },
+     "cap": {
+      "h": 0.35,
+      "out": 0.08,
+      "color": "piedraclara"
+     }
+    }
+   ],
+   "source": "Edificio Sotavento.jpg y Edificio Sotavento junto al río.jpg (Freddy eduardo, 2024-02-02, CC BY-SA 4.0); Sotavento y Sotavento (2) (2013-06-30, CC BY-SA 3.0: lado de la calle); Vista del Puerto Santa Ana.jpg (Artudesign, 2015-10-04, CC BY-SA 4.0: frente al río). La punta norte, igual a la sur: estimado"
+  },
+  {
+   "id": "los-silos",
+   "name": "Los Silos",
+   "base": 2.1,
+   "masses": [
+    {
+     "ring": [[ -211.218, 639.994, 0.453 ], [ -209.958, 633.095 ], [ -211.969, 634.312 ], [ -214.092, 630.805 ], [ -222.989, 636.19 ], [ -218.846, 643.034 ], [ -216.864, 643.412 ]],
+     "y": [0, 22.3],
+     "color": "silos",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 3.55,
+          "h": 2.87,
+          "n": 6,
+          "spans": [[ 3.3, 7.5, 3 ]],
+          "seq": [
+           "l-ventana"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 3,
+          "n": 1,
+          "spans": [[ 3.6, 6, 1 ]],
+          "seq": [
+           "l-local"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 3,
+          "h": 0.1,
+          "out": 0.08,
+          "color": "silosmarco"
+         },
+         {
+          "y": 22.15,
+          "h": 0.15,
+          "out": 0.1,
+          "color": "silos"
+         }
+        ],
+        "racks": [
+         {
+          "y": [3.4, 9.35, 15.1, 21],
+          "at": [0.2, 7.822],
+          "out": 1,
+          "rise": 0.02,
+          "slats": 6,
+          "thick": 0.05,
+          "brackets": 1.5,
+          "color": "gris",
+          "steel": "gris",
+          "tie": 0
+         }
+        ]
+       }
+      },
+      {
+       "edges": [6],
+       "add": {
+        "rows": [
+         {
+          "y": 3.55,
+          "h": 2.87,
+          "n": 6,
+          "spans": [[ 1.2, -1.2, 2 ]],
+          "seq": [
+           "l-ventana"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [2],
+       "add": {
+        "rows": [
+         {
+          "y": 3.55,
+          "h": 2.87,
+          "n": 6,
+          "spans": [[ 0.5, 2.3, 1 ]],
+          "seq": [
+           "l-puerta"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.25]
+    },
+    {
+     "ring": [[ -215.97, 623.164, 0.453 ], [ -222.666, 621.08 ], [ -228.312, 624.498 ], [ -228.897, 626.429 ], [ -224.754, 633.273 ], [ -215.857, 627.888 ], [ -217.98, 624.38 ]],
+     "y": [0, 22.3],
+     "color": "silos",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 3.55,
+          "h": 2.87,
+          "n": 6,
+          "spans": [[ 0.422, 4.622, 3 ]],
+          "seq": [
+           "l-ventana"
+          ]
+         },
+         {
+          "y": 0,
+          "h": 3,
+          "n": 1,
+          "spans": [[ 1.922, 4.322, 1 ]],
+          "seq": [
+           "l-local"
+          ]
+         }
+        ],
+        "belts": [
+         {
+          "y": 3,
+          "h": 0.1,
+          "out": 0.08,
+          "color": "silosmarco"
+         },
+         {
+          "y": 22.15,
+          "h": 0.15,
+          "out": 0.1,
+          "color": "silos"
+         }
+        ],
+        "racks": [
+         {
+          "y": [3.4, 9.35, 15.1, 21],
+          "at": [0.1, 7.722],
+          "out": 1,
+          "rise": 0.02,
+          "slats": 6,
+          "thick": 0.05,
+          "brackets": 1.5,
+          "color": "gris",
+          "steel": "gris",
+          "tie": 0
+         }
+        ]
+       }
+      },
+      {
+       "edges": [1],
+       "add": {
+        "rows": [
+         {
+          "y": 3.55,
+          "h": 2.87,
+          "n": 6,
+          "spans": [[ 1.2, -1.2, 2 ]],
+          "seq": [
+           "l-ventana"
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "edges": [4],
+       "add": {
+        "rows": [
+         {
+          "y": 3.55,
+          "h": 2.87,
+          "n": 6,
+          "spans": [[ 1.8, 3.6, 1 ]],
+          "seq": [
+           "l-puerta"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.5, 0.25]
+    },
+    {
+     "ring": [[ -211.606, 631.048, 0.16 ], [ -214.92, 625.573 ], [ -225.101, 631.735 ], [ -221.787, 637.21 ]],
+     "y": [0, 24.6],
+     "color": "silos",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 6.95,
+          "h": 2.87,
+          "n": 6,
+          "spans": [[ 1.4, -1.4, 2 ]],
+          "seq": [
+           "l-eje"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "techo",
+     "parapet": [0.4, 0.25]
+    },
+    {
+     "ring": [[ -210.445, 629.878 ], [ -213.344, 625.087 ], [ -215.911, 626.64 ], [ -213.011, 631.431 ]],
+     "y": [0, 7.1],
+     "color": "silosmarco",
+     "faces": [
+      {
+       "edges": [0],
+       "add": {
+        "rows": [
+         {
+          "y": 0,
+          "h": 6,
+          "n": 1,
+          "spans": [[ 1.2, -1.2, 1 ]],
+          "seq": [
+           "l-portal"
+          ]
+         }
+        ]
+       }
+      }
+     ],
+     "roof": "silosmarco"
+    }
+   ],
+   "balconies": [
+    {
+     "ring": [[ -210, 633.413, 0.55 ], [ -212.123, 629.905 ], [ -214.005, 631.044 ], [ -211.882, 634.552 ]],
+     "y": [4.17, 7.04, 9.91, 12.78, 15.65, 18.52, 21.39],
+     "slab": 0.92,
+     "color": "balcon",
+     "rail": "silos",
+     "edges": [0]
+    },
+    {
+     "ring": [[ -214.147, 626.561, 0.55 ], [ -216.27, 623.053 ], [ -218.152, 624.192 ], [ -216.029, 627.7 ]],
+     "y": [4.17, 7.04, 9.91, 12.78, 15.65, 18.52, 21.39],
+     "slab": 0.92,
+     "color": "balcon",
+     "rail": "silos",
+     "edges": [0]
+    }
+   ],
+   "signs": [
+    {
+     "text": "LOS SILOS",
+     "size": [3.9, 0.62],
+     "background": "#c6b794",
+     "color": "#5f5a52",
+     "fill": 0.8,
+     "depth": 0,
+     "at": [-211.894, 627.482],
+     "y": 6.55,
+     "angle": -31.185,
+     "source": "Letras del portal: Los Silos - Puerto Santa Ana.JPG (Freddy eduardo, 2013-06-30)"
+    }
+   ],
+   "source": "Los Silos - Puerto Santa Ana.JPG (Freddy eduardo, 2013-06-30, CC BY-SA 3.0: frente, pisos, balcones y portal) y Mapillary de Bron, 2026-07-30 (?pKey=3130865813912125: color y lamas siguen igual). Atrás: estimado"
+  }
+ ]
+}
