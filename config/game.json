@@ -3884,6 +3884,17 @@
         "duty": 0.5,
         "shade": 0.08
       },
+      "skin": {
+        "size": [
+          0.0085,
+          0.0065
+        ],
+        "rim": 0.45,
+        "variation": 0.3,
+        "blotch": 0.06,
+        "contrast": 0.45,
+        "bump": 0.0008
+      },
       "corrugated": {
         "pitch": 0.177,
         "contrast": 0.14,

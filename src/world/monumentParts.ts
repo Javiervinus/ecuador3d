@@ -33,7 +33,7 @@ export const NO_GLOW = new THREE.Color(0, 0, 0);
  * letrero (sus uv van en el atlas de letreros), losas de hormigón, tierra con hierba, teja,
  * mampostería de piedra, placas con rombos, un mosaico de placas en los colores de la config
  * (cada placa toma uno al azar, según su peso), franjas pintadas a lo largo (el bordillo amarillo y
- * negro de un acceso), plancha ondulada (fibrocemento, zinc) y bloque, ladrillo o piedra en
+ * negro de un acceso), la piel de un reptil, plancha ondulada (fibrocemento, zinc) y bloque, ladrillo o piedra en
  * hiladas. Estos dos últimos se miden en la posición desde el origen de la malla, orientada como
  * el mundo (sirven en piezas instanciadas y escaladas, y siguen de una instancia a la de al lado);
  * en el bloque, las uv de la pieza van fijas en 1 y su `scale` dice cuánto mide cada pieza
@@ -60,6 +60,7 @@ export const PATTERN = {
   diamonds: 16,
   mosaic: 17,
   stripes: 18,
+  skin: 19,
   corrugated: 20,
   blocks: 21,
   chainLink: 22,

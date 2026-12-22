@@ -135,8 +135,8 @@
     "park-railing": {
       "look": "greenPaint", "height": 2.3,
       "post": { "every": 2.4, "w": 0.07, "d": 0.07, "top": 2.34 },
-      "lines": [{ "y": 2.06, "r": 0.018 }, { "y": 1.86, "r": 0.014 }, { "y": 0.5, "r": 0.018 }],
-      "pickets": { "every": 0.13, "size": 0.02, "from": 0.36, "to": 2.26 },
+      "lines": [{ "y": 2.06, "r": 0.018 }, { "y": 1.31, "r": 0.016 }, { "y": 0.44, "r": 0.018 }],
+      "pickets": { "every": 0.13, "size": 0.02, "from": 0.05, "to": 2.26, "short": 1.53 },
       "curb": { "width": 0.3, "height": 0.36, "look": "whiteStone" }
     },
     "black-vertical-bars-red-bases": {
