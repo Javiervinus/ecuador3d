@@ -64,9 +64,12 @@ function standInFor(texture: THREE.Texture): THREE.Texture {
  */
 class OwnTextureNode extends PlainTextureNode {
   key = '';
+  /** La del material que no trae ninguna. */
+  private readonly empty: THREE.Texture;
 
   constructor(...args: ConstructorParameters<typeof PlainTextureNode>) {
     super(...args);
+    this.empty = this.value;
     // La imagen cambia con cada objeto, pero three.js apaga la actualización de las texturas sin matriz.
     Object.defineProperty(this, 'updateType', { get: () => THREE.NodeUpdateType.OBJECT, set: () => {} });
   }
@@ -79,18 +82,30 @@ class OwnTextureNode extends PlainTextureNode {
     return `own-texture-${this.source.key}`;
   }
 
+  private textureOf(material: THREE.Material): THREE.Texture {
+    return (material.userData[this.key] as THREE.Texture | null | undefined) ?? this.empty;
+  }
+
   /** El shader depende del filtro de la imagen con que se compila (sin filtro se lee texel a texel). */
   setup(builder: Node): undefined {
-    const base = this.source;
-    const texture = builder.material.userData[base.key] as THREE.Texture | null;
-    base.value = standInFor(texture ?? base.value);
+    this.compileWith(builder);
     (super.setup as (builder: Node) => void).call(this, builder);
+  }
+
+  /** Otra vez: entre `setup` y esto se puede dibujar un cuadro, que deja puesta la imagen de otro. */
+  generate(builder: Node, output: Node): Node {
+    this.compileWith(builder);
+    return (super.generate as (builder: Node, output: Node) => Node).call(this, builder, output);
+  }
+
+  private compileWith(builder: Node): void {
+    const base = this.source;
+    base.value = standInFor(base.textureOf(builder.material));
   }
 
   update(frame: Node): undefined {
     const base = this.source;
-    const texture = frame.material.userData[base.key] as THREE.Texture | null;
-    if (texture) base.value = texture;
+    base.value = base.textureOf(frame.material);
     (super.update as (frame: Node) => void).call(this, frame);
   }
 }
