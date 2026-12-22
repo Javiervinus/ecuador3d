@@ -3,6 +3,7 @@ import type { GameConfig } from '../core/types';
 import { InstancedMesh } from '../render/instancing';
 import { lighting } from '../render/lightingUniforms';
 import { nightLight } from '../render/nightLight';
+import { sendOnce } from '../render/sendOnce';
 import { nightShading } from '../render/shading/night';
 import { type Node, tsl } from '../render/tsl';
 import type { Uploads } from '../render/uploads';
@@ -121,6 +122,7 @@ class CellBuilder {
       mesh.name = name;
       mesh.updateMatrixWorld();
       mesh.matrixAutoUpdate = false;
+      sendOnce(geometry);
       out.push(mesh);
       return mesh;
     };
