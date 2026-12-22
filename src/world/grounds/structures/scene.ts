@@ -1,0 +1,191 @@
+import * as THREE from 'three/webgpu';
+import kit from '../../../../config/grounds/structures/kit.json';
+import type { CityShadow } from '../../../render/cityShadow';
+import { markStill } from '../../../render/observer';
+import { pixelsPerMeter } from '../../../render/screen';
+import { thinnest } from '../../../render/structureMaterial';
+import type { DeckHit } from '../../bridges';
+import type { Heightmap } from '../../heightmap';
+import type { LanternLights } from '../../streetLamps';
+import type { Point } from '../format';
+import type { GroundZone } from '../grounds';
+import { Deck, buildTerrace } from './bridges';
+import type { Light, RailName, StructuresFile, Vec } from './format';
+import { lengthOf, pieces, pointAt } from './lines';
+import { isLamp, placePiece } from './pieces';
+import { layRail } from './rails';
+import { buildRoof } from './roofs';
+import { Shapes } from './shapes';
+import { Walkable } from './walk';
+
+const FILES = import.meta.glob<StructuresFile>(['../../../../config/grounds/structures/*.json', '!../../../../config/grounds/structures/kit.json'], { eager: true, import: 'default' });
+
+interface Part {
+  mesh: THREE.Mesh;
+  /** De una malla de barras finas, su medio grosor de mayor a menor. */
+  sizes: Float32Array | null;
+}
+
+const rad = THREE.MathUtils.degToRad;
+/** Hacia dónde se busca el piso donde se apoya un poste que cae justo en un borde (m). */
+const AROUND: readonly Point[] = [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]];
+
+/**
+ * Barandas, puentes, cubiertas, faroles y mobiliario de los suelos propios (config/grounds/structures/), en
+ * pocas mallas por celda. También dicen por dónde se camina y qué cierra el paso, como los puentes de la ciudad.
+ */
+export class Structures {
+  readonly group = new THREE.Group();
+  readonly walk = new Walkable();
+  private readonly parts: Part[];
+  private readonly lights: Light[] = [];
+  private readonly shapes = new Shapes();
+
+  constructor(
+    private readonly heightmap: Heightmap,
+    private readonly waterLevel: number,
+  ) {
+    this.group.name = 'structures';
+    for (const zone of heightmap.grounds?.zones ?? []) {
+      const file = Object.entries(FILES).find(([path]) => path.endsWith(`/${zone.name}.json`))?.[1];
+      if (file) this.zone(zone, file);
+    }
+    this.parts = this.shapes.build(kit.draw.tubeSides);
+    for (const { mesh } of this.parts) this.group.add(mesh);
+    markStill(this.group);
+  }
+
+  private ground = (x: number, z: number): number => this.heightmap.sample(x, z);
+
+  private zone(zone: GroundZone, file: StructuresFile): void {
+    const { shapes, walk, ground } = this;
+    const water = (x: number, z: number): number => zone.at(x, z)?.level.water ?? this.waterLevel;
+    const decks = new Map<string, Deck>();
+    for (const b of zone.file.bridges) {
+      const look = file.bridges[b.id];
+      if (!look) continue;
+      decks.set(b.id, new Deck({ id: b.id, style: look.style, width: look.width ?? b.width, axis: b.axis, round: look.round ?? 0, sink: look.sink ?? 0, flat: look.flat ?? [], ground, water }));
+    }
+    /** ¿Hay ahí otro piso a la misma altura, o una abertura? */
+    const open = (own: string, kind: string) => (p: Vec): boolean =>
+      [...decks].some(([id, deck]) => id !== own && deck.covers(p[0], p[1], p[2], kit.draw.passage)) ||
+      file.openings.some((o) => (!o.only || o.only === own || o.only === kind) && Math.hypot(p[0] - o.at[0], p[2] - o.at[1]) < o.width / 2);
+    const lamp = (name: string, at: Vec, turn = 0, floor?: number): void => {
+      const light = placePiece(shapes, walk, name, at, turn, floor);
+      if (light) this.lights.push(light);
+    };
+    const rail = (id: string, type: RailName, line: readonly Vec[], foot: (p: Vec) => number): void => {
+      for (const run of pieces(line, open(id, type))) layRail(shapes, walk, type, run, { foot, lamp: (name, at) => lamp(name, at, 0, foot(at)) });
+    };
+
+    for (const [id, deck] of decks) {
+      deck.build(shapes, walk);
+      this.lights.push(...deck.lights);
+      const { rail: type } = file.bridges[id];
+      const raise = deck.style.parapet?.height ?? 0;
+      if (type) for (const edge of deck.edges(deck.style.parapet ? deck.style.parapet.width / 2 : kit.draw.railInset)) rail(id, type, edge.map((p): Vec => [p[0], p[1] + raise, p[2]]), (p) => p[1]);
+    }
+    for (const t of file.terraces ?? []) {
+      const deck = decks.get(t.bridge);
+      if (!deck) throw new Error(`El mirador ${t.id} pide el puente ${t.bridge}, que no está`);
+      const ring = buildTerrace(shapes, walk, t.style, t.polygon, deck, 0.012);
+      const [cx, cz] = [0, 2].map((c) => ring.reduce((sum, p) => sum + p[c] / ring.length, 0));
+      const inner = [...ring, ring[0]].map((p): Vec => [p[0] + (cx - p[0]) * 0.012, p[1], p[2] + (cz - p[2]) * 0.012]);
+      rail(t.id, t.rail, inner, (p) => p[1]);
+    }
+
+    // En el suelo: el piso más alto a un paso, si está a la altura que dice la línea.
+    const rest = (p: Vec): number => {
+      let y = -Infinity;
+      for (const [dx, dz] of AROUND) {
+        const h = heightAt(p[0] + dx, p[2] + dz);
+        if (Math.abs(h - p[1]) < kit.draw.reach && h > y) y = h;
+      }
+      return y > -Infinity ? y : p[1];
+    };
+    const heightAt = (x: number, z: number): number => zone.at(x, z)?.y(x, z) ?? NaN;
+    for (const r of zone.file.rails) rail(r.id, file.retype?.[r.id] ?? (r.type as RailName), r.line.map(([x, y, z]): Vec => [x, y, z]), rest);
+    for (const r of file.rails) rail(r.id, r.type, r.line.map(([x, z]): Vec => [x, this.highest(zone, x, z), z]), rest);
+    for (const roof of file.roofs) buildRoof(shapes, walk, roof, ground);
+
+    const stand = (what: string, x: number, z: number, turn: number): void => {
+      const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach));
+      if (isLamp(what)) lamp(what, [x, y, z], turn);
+      else placePiece(shapes, walk, what, [x, y, z], turn);
+    };
+    for (const run of file.runs) {
+      const line = run.line.map(([x, z]): Vec => [x, 0, z]);
+      const n = Math.max(1, Math.round(lengthOf(line) / run.every));
+      for (let k = 0; k < n; k++) {
+        const { at, dir } = pointAt(line, (lengthOf(line) * (k + 0.5)) / n);
+        const side = run.side ?? 0;
+        stand(run.what, at[0] - dir[1] * side, at[2] + dir[0] * side, Math.atan2(dir[1], dir[0]) + rad(run.turn ?? 0));
+      }
+    }
+    for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0));
+  }
+
+  private highest(zone: GroundZone, x: number, z: number): number {
+    return Math.max(...AROUND.map(([dx, dz]) => zone.at(x + dx, z + dz)?.y(x + dx, z + dz) ?? -Infinity));
+  }
+
+  /** Las luces de sus faroles, detrás de las de los lugares modelados (`others`). */
+  lanterns(others: LanternLights): LanternLights {
+    const join = <T extends Float32Array | Uint8Array>(list: T, value: (l: Light) => number): T => {
+      const out = new (list.constructor as new (n: number) => T)(list.length + this.lights.length);
+      out.set(list);
+      this.lights.forEach((l, k) => (out[list.length + k] = value(l)));
+      return out;
+    };
+    return {
+      count: others.count + this.lights.length,
+      x: join(others.x, (l) => l.x),
+      z: join(others.z, (l) => l.z),
+      y: join(others.y, (l) => l.y),
+      h: join(others.h, (l) => l.h),
+      arm: join(others.arm, (l) => l.arm),
+      power: join(others.power, (l) => l.power),
+      led: join(others.led, (l) => (l.led ? 1 : 0)),
+    };
+  }
+
+  /** De lejos, lo fino no llega al mapa de sombras. */
+  castWith(shadow: CityShadow): void {
+    for (const { mesh, sizes } of this.parts) if (sizes) shadow.limitFar(mesh, 0);
+  }
+
+  /** Lo que se ve desde la cámara: de cada celda, solo las barras que todavía cubren algo de un píxel. */
+  update(camera: THREE.Camera): void {
+    for (const { mesh, sizes } of this.parts) {
+      const { center, radius } = mesh.geometry.boundingSphere!;
+      const away = Math.max(0, camera.position.distanceTo(center) - radius);
+      mesh.castShadow = away < kit.draw.shadow[sizes ? 1 : 0];
+      if (!sizes) {
+        mesh.visible = away < kit.draw.far;
+        continue;
+      }
+      const least = thinnest(away, pixelsPerMeter.value);
+      let [lo, hi] = [0, sizes.length];
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (sizes[mid] >= least) lo = mid + 1;
+        else hi = mid;
+      }
+      (mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = lo;
+      mesh.visible = lo > 0;
+    }
+  }
+
+  deckAt(x: number, z: number, maxY: number, hit?: DeckHit): number {
+    const y = this.walk.deckAt(x, z, maxY);
+    if (hit && y > -Infinity) {
+      hit.y = y;
+      hit.surface = kit.walk.surface;
+    }
+    return y;
+  }
+
+  wallTop(x: number, z: number, y: number): number {
+    return this.walk.wallTop(x, z, y);
+  }
+}

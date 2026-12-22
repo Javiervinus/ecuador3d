@@ -415,6 +415,16 @@ OSM. Cada uno es un muelle a la altura de la orilla, con baranda del lado del r�
 una hilera de palmeras que se mecen con la brisa. Configuración en `config/region.json` →
 `bridges` (incluido `quays`) y `config/game.json` → `bridges` y `palms`.
 
+**Lo que se levanta sobre los suelos propios** (`world/grounds/structures/`): barandas, pasarelas, techos
+abiertos, faroles y mobiliario del Malecón 2000 y Puerto Santa Ana. Las formas y los colores están en
+`config/grounds/structures/kit.json`; dónde va cada pieza, en el archivo de su zona
+(`malecon.json`, `puerto-santa-ana.json`): `bridges` (forma, ancho y baranda de cada puente), `rails` y
+`openings` (barandas que el plano no trae y sus aberturas), `retype` (cambia el tipo de una del plano), `roofs`,
+`runs` (filas de faroles o bancas a lo largo de una línea) y `spots` (piezas sueltas). Las barandas y los ejes de
+los puentes salen de `config/grounds/zones/`. Lo fino son barras repetidas que nunca bajan de un píxel de ancho:
+de lejos se apagan en vez de titilar. Se camina por encima y por debajo de los puentes, las barandas cierran el
+paso y los faroles entran al alumbrado público.
+
 ## Horizonte lejano
 
 El paso `skyline` agrupa los edificios de más de 9 m de toda la ciudad (~30 mil) en 44 grupos, que
