@@ -186,10 +186,15 @@ async function main(): Promise<void> {
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
-  scene.add(terrain.group, water.mesh);
+  scene.add(terrain.group, water.group);
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
+  water.setBed(heightmap, [
+    ...(bridges?.columns ?? []),
+    ...monuments.exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
+    ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
+  ]);
   void loadMaterials(renderer, document.baseURI).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   roads.setDistricts(districts, {
@@ -237,6 +242,7 @@ async function main(): Promise<void> {
     parkedCars?.settle(i, j);
   });
   scene.add(buildings.group);
+  buildings.index.onAdd = (records) => water.addBuildings(records);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
@@ -293,7 +299,7 @@ async function main(): Promise<void> {
         lamps.data,
         heightmap,
         manifest.waterLevel + game.water.offset,
-        game.water.glints,
+        { cfg: game.water, maps: water.maps },
         game.render.lighting.streetLights,
         game.render.fog,
         monuments.reflectedCount,
@@ -980,7 +986,7 @@ async function main(): Promise<void> {
     if (glints) {
       const b = glints.movingBuffers;
       glints.commitMoving(monuments.reflectedLights(b.head, b.tint, b.power));
-      glints.update(dt, camera, renderer);
+      glints.update(worldTime, camera, renderer);
     }
     // Los peatones se detienen ante el jugador y su carro; los carros, además, ante quien cruza.
     const blockers = trafficObstacles();
@@ -992,7 +998,7 @@ async function main(): Promise<void> {
     places?.update(dt, player.position, camera);
     clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     trees.draw(camera);
-    water.update(worldTime);
+    water.update(worldTime, camera);
     marker.update(worldTime);
 
     // Carga por partes alrededor del jugador (a intervalos) y armado de meshes (tope por frame).

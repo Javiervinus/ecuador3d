@@ -4,13 +4,10 @@ import { fogTransmittance } from '../fog';
 import { nightLight } from '../nightLight';
 import { pixelsPerMeter } from '../screen';
 import { type Node, shared, tsl } from '../tsl';
+import { WATER_MAPS, waveSlope } from './water';
 
-const { Fn, If, Loop, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, distance, dot, exp, float, fwidth, length, log, max, min, mix, positionGeometry, select, sin, sqrt, varyingProperty, vec2, vec3, vec4 } = tsl;
+const { Fn, If, Loop, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, distance, dot, exp, float, length, log, max, min, mix, positionGeometry, select, smoothstep, sqrt, varyingProperty, vec2, vec3, vec4 } = tsl;
 
-type GlintConfig = GameConfig['water']['glints'];
-
-/** Media de crest² con crest = (1 + sen)/2: dividir por ella deja igual la luz total de las crestas. */
-const CREST_MEAN = 3 / 8;
 /** Pasos de las bisecciones que buscan los extremos de cada tira (precisión 1/2^pasos del tramo). */
 const BISECTION_STEPS = 10;
 
@@ -48,22 +45,23 @@ const glintAt = Fn(([s, D, hl, hc]: Node[]) => {
  * vista; `edgeTan`: tangente del doble de la inclinación del borde de la tira.
  */
 export function glintMaterial(
-  cfg: GlintConfig,
+  water: GameConfig['water'],
   halo: GameConfig['render']['lighting']['streetLights']['halo'],
   fog: GameConfig['render']['fog'],
   waterY: number,
   planes: THREE.Vector4[],
   edgeTan: number,
 ): { material: THREE.NodeMaterial; time: { value: number } } {
-  const { slope: deviation, sigmas, minPixels, cutoff, waves: w } = cfg;
+  const cfg = water.glints;
+  const { slope: deviation, sigmas, minPixels, cutoff } = cfg;
   /** Escala del brillo: la normalización de p y el 1/4 de la fórmula. */
   const scale = cfg.gain / (8 * Math.PI * deviation * deviation);
   /** Tope del reflejo en espejo. */
   const mirror = cfg.mirror * halo.brightness;
   /** Valor de la pendiente normal en el borde de la tira. */
   const edge = Math.exp(-0.5 * sigmas * sigmas);
-  /** Cuánto sube la luz en la cresta más alta. */
-  const highest = 1 + w.amount * (1 / CREST_MEAN - 1);
+  /** Cuánto sube la luz en la ola que la devuelve entera. */
+  const highest = cfg.peak;
   const time = shared(0);
   const sides = tsl.uniformArray(planes, 'vec4').setGroup(tsl.renderGroup);
 
@@ -84,9 +82,12 @@ export function glintMaterial(
   // Distancia al pie de la luminaria a lo largo de la tira, y posición a lo ancho en desviaciones.
   const vS = varyingProperty('float', 'vGlintS');
   const vAcross = varyingProperty('float', 'vGlintAcross');
+  /** Punto del agua (xz) y rumbo de la tira hacia la cámara. */
+  const vSpot = varyingProperty('vec4', 'vGlintSpot');
 
   const material = new THREE.NodeMaterial();
   material.name = 'water-glints';
+  material.userData = { ...WATER_MAPS };
   material.fog = false;
   material.transparent = true;
   material.depthWrite = false;
@@ -187,6 +188,7 @@ export function glintMaterial(
         vGeom.assign(vec3(hl, hc, D));
         vS.assign(s);
         vAcross.assign(across);
+        vSpot.assign(vec4(xz, u));
         clip.assign(cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(world, 1)));
       });
     });
@@ -196,15 +198,16 @@ export function glintMaterial(
   material.colorNode = Fn(() => {
     const t = tilt(vS, vGeom.z, vGeom.x, vGeom.y).div(deviation).toVar();
     const glint = glintAt(vS, vGeom.z, vGeom.x, vGeom.y).toVar();
-    // Crestas que corren hacia la cámara, con vaivén (la luz total no cambia). Se apagan donde
-    // medio periodo cabe en un píxel (fwidth ≥ π).
-    const sway = sin(vS.mul((2 * Math.PI) / w.wobbleLength).add(time.mul(w.wobbleSpeed))).mul(w.wobble);
-    const phase = vS.mul((2 * Math.PI) / w.length).sub(time.mul(w.speed)).add(sway).toVar();
-    const crisp = clamp(fwidth(phase).div(Math.PI).oneMinus(), 0, 1);
-    const crest = sin(phase).mul(0.5).add(0.5).toVar();
-    const waves = mix(1, crest.mul(crest).div(CREST_MEAN), crisp.mul(w.amount));
-    const slope = slopeLight(t.mul(t).add(vAcross.mul(vAcross)));
-    const light = glintLight(glint, slope.mul(waves), vPower).mul(vKeep);
+    // Las mismas olas que se ven en el agua: brilla la que ya tiene la inclinación que hace falta, y
+    // alrededor queda la rugosidad de las que no caben en el píxel. De lejos queda la columna pareja.
+    const wave = waveSlope(water, vSpot.xy, time).toVar();
+    const lean = vec2(dot(wave.xy, vSpot.zw), dot(wave.xy, vec2(vSpot.w.negate(), vSpot.z))).div(deviation);
+    const spread = clamp(wave.z.div(2 * deviation * deviation).add(cfg.gloss * cfg.gloss), 0, 1).toVar();
+    const miss = vec2(t, vAcross).sub(lean.mul(sqrt(spread.oneMinus()))).toVar();
+    const broken = min(exp(dot(miss, miss).div(spread).mul(-0.5)).div(spread), cfg.peak);
+    // Hacia el borde de la tira, a cero.
+    const rim = smoothstep(1, 0.6, t.mul(t).add(vAcross.mul(vAcross)).div(sigmas * sigmas));
+    const light = glintLight(glint, broken.mul(rim), vPower).mul(vKeep);
     // Sin el mínimo visible: llega a 0 justo en el borde de lo dibujado.
     return vec4(vTint.mul(max(light.sub(cutoff), 0)), 1);
   })();

@@ -7,7 +7,7 @@ import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { noSigns, patternValues } from './surfacePatterns';
 import { type Node, once, ownTexture, tsl } from './tsl';
 
-const { Discard, Fn, If, abs, attribute, clamp, dFdx, dFdy, diffuseColor, faceDirection, float, floor, fract, int, length, max, mix, modelWorldMatrix, normalLocal, normalViewGeometry, normalize, positionGeometry, positionLocal, positionView, positionWorld, smoothstep, varying, vec2, vec3, vec4 } =
+const { Fn, abs, attribute, clamp, dFdx, dFdy, diffuseColor, faceDirection, float, floor, fract, int, length, max, mix, modelWorldMatrix, normalLocal, normalViewGeometry, normalize, positionGeometry, positionLocal, positionView, positionWorld, smoothstep, varying, vec2, vec3, vec4 } =
   tsl;
 
 type MonumentsConfig = GameConfig['monuments'];
@@ -105,6 +105,7 @@ class MonumentMaterial extends SurfaceMaterial {
         transparent: glass,
         opacity: finish.opacity ?? 1,
         depthWrite: !glass,
+        alphaToCoverage: !!finish.cutout && !glass,
         side: glass || finish.cutout ? THREE.DoubleSide : THREE.FrontSide,
       },
       { signs },
@@ -139,11 +140,6 @@ class MonumentMaterial extends SurfaceMaterial {
     // Fuera de las ramas del dibujo: calculada dentro de una, la normal quedaría en cero para el resto.
     const flat = normalViewGeometry.toVar();
     const drawn = shading.gyePattern(detail, positionWorld, local, flat, mask, glowTint).toVar();
-    if (this.finish.cutout) {
-      If(mask.lessThan(0.5), () => {
-        Discard();
-      });
-    }
     let base = diffuseColor.rgb;
     if (instances?.instanceColor) base = attribute('color', 'vec3').mul(mix(vec3(1), tsl.instanceColor, aSurface.y));
     const color = base.mul(drawn.rgb).toVar();
@@ -160,6 +156,7 @@ class MonumentMaterial extends SurfaceMaterial {
     const bump = vec2(dFdx(drawn.a), dFdy(drawn.a)).mul(shading.uPatternBump);
     return {
       color,
+      alpha: this.finish.cutout ? mask : undefined,
       emissive: light.mul(nightLight.uLightsOn),
       normal: shading.gyePerturbNormal(positionView, flat.mul(faceDirection), bump, faceDirection),
       ambient: ({ indirectDiffuse, indirectSpecular }) => {

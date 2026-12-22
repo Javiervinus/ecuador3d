@@ -78,7 +78,11 @@ export class BuildingIndex {
     this.cols = Math.ceil(width / cell) + 1;
   }
 
+  /** Quien quiere saber de los edificios que llegan (el reflejo del agua). */
+  onAdd: ((records: BuildingRecord[]) => void) | null = null;
+
   addChunk(chunk: number, records: BuildingRecord[]): void {
+    this.onAdd?.(records);
     const touched = new Set<number>();
     for (const record of records) {
       const c0 = Math.floor((record.minX - this.xmin) / this.cell);
