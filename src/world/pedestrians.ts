@@ -109,6 +109,8 @@ interface Person extends Figure {
   /** Por dónde hay paso libre a lo ancho (m; ver `steer`), y hasta dónde del tramo está mirado. */
   lane: number;
   looked: number;
+  /** Su vereda se acabó antes de la punta. */
+  ended: boolean;
   /** Piso del portal en que está, y dónde se miró. */
   floor: number;
   floorX: number;
@@ -124,6 +126,8 @@ interface Person extends Figure {
   nextEdge: number;
   nextBack: number;
   nextSide: number;
+  /** A qué distancia del comienzo del siguiente entra. */
+  nextS: number;
   hop: { x0: number; z0: number; x1: number; z1: number; length: number; s: number };
   crossing: boolean;
   /** Cuánto lleva detenida frente a algo (el jugador): al rato se da la vuelta. */
@@ -185,7 +189,7 @@ export class Pedestrians {
   private readonly seen = new Set<number>();
   private weights = new Float64Array(0);
   private expected = 0;
-  private filled = false;
+  private filling: number;
   private hourFactor = 1;
   private readonly crossers: TrafficObstacle[] = [];
   private crossing = 0;
@@ -205,6 +209,7 @@ export class Pedestrians {
     this.density = Float32Array.from(classes, (name) => density[name] ?? 0);
     this.shares = new Array<number>(crowd.characters.length).fill(0);
     this.group = crowd.group;
+    this.filling = cfg.maxPeople;
   }
 
   /** Descarga la red y a las personas. */
@@ -271,9 +276,13 @@ export class Pedestrians {
       if (Math.hypot(p.x - focusX, p.z - focusZ) > far) this.remove(i);
     }
     const target = Math.min(cfg.maxPeople, Math.round(this.expected));
-    const tries = this.filled ? cfg.spawnPerFrame : target;
-    for (let t = 0; t < tries && this.people.length < target; t++) this.spawn(camera, !this.filled);
-    this.filled = true;
+    // Recién llegado aparecen todos, repartidos en unos pocos cuadros; después, de a poco y sin que se note.
+    const start = performance.now();
+    if (this.people.length >= target) this.filling = 0;
+    for (let t = 0; this.people.length < target && (this.filling > 0 ? performance.now() - start < cfg.fillMs : t < cfg.spawnPerFrame); t++) {
+      this.spawn(camera, this.filling > 0);
+      this.filling--;
+    }
     // Si sobra gente (se hizo tarde), se van de a poco quienes no están a la vista ni conversando.
     let extra = Math.min(this.people.length - target, cfg.spawnPerFrame);
     for (let i = this.people.length - 1; i >= 0 && extra > 0; i--) {
@@ -372,6 +381,15 @@ export class Pedestrians {
         } else lane = pass;
       }
     }
+    // Hacerse a un lado no puede ser contra un poste ni bajando a la calzada.
+    if (lane !== p.lane) {
+      const free = this.freeLane(p.edge, p.back, p.side, Math.min(p.s + this.cfg.clearance.ahead, L), lane, p.y);
+      if (!(Math.abs(free - lane) < 1e-3)) {
+        lane = p.lane;
+        speed = 0;
+        blocked = true;
+      }
+    }
     p.offset = lane;
     if (blocked) {
       p.blocked += this.dt;
@@ -383,28 +401,34 @@ export class Pedestrians {
   /**
    * A lo ancho, por dónde hay paso a `s` m del comienzo del tramo: su lugar de siempre o, si ahí hay una
    * columna, una pared o la calzada (la calle dibujada puede ser más ancha que en la red), lo libre más
-   * cercano. NaN si no hay por dónde.
+   * cercano. NaN si no hay por dónde: por la calzada solo se cruza. Con `from`, libre desde ahí hasta `s`
+   * (si no, volvería a su lugar antes de terminar de pasar el poste).
    */
-  private freeLane(e: number, back: number, side: number, s: number, lane: number, y: number): number {
+  private freeLane(e: number, back: number, side: number, s: number, lane: number, y: number, from = s): number {
     const { ground } = this;
     const c = this.cfg.clearance;
-    this.centerAt(e, back ? this.net.length[e] - s : s, _edge2);
-    const { x, z, nx, nz } = _edge2;
-    const wall = (at: number): boolean => {
-      for (const d of [-c.side, c.side]) if (ground.solid(x + nx * (at + d), z + nz * (at + d), y + c.height)) return true;
-      return false;
+    const looks = s > from ? _looks.length : 1;
+    for (let k = 0; k < looks; k++) {
+      const at = s + ((from - s) * k) / Math.max(1, looks - 1);
+      this.centerAt(e, back ? this.net.length[e] - at : at, _looks[k]);
+    }
+    const free = (at: number): boolean => {
+      for (let k = 0; k < looks; k++) {
+        const { x, z, nx, nz } = _looks[k];
+        // Con un margen: los pies tampoco pisan el borde del bordillo.
+        const curb = at - side * c.curb;
+        if (side && ground.roadway(x + nx * curb, z + nz * curb)) return false;
+        for (const d of [-c.side, c.side]) if (ground.solid(x + nx * (at + d), z + nz * (at + d), y + c.height)) return false;
+      }
+      return true;
     };
-    const road = (at: number): boolean => side !== 0 && ground.roadway(x + nx * at, z + nz * at);
-    let best = NaN;
     for (let k = 0; k <= c.steps * 2; k++) {
       // 0, 1, −1, 2, −2… pasos: el más cercano primero, y antes hacia la pared.
       const at = lane + ((k & 1 ? 1 : -1) * Math.ceil(k / 2) * c.step * (side || 1));
       if (side && at * side < 0) continue;
-      if (wall(at)) continue;
-      if (!road(at)) return at;
-      if (Number.isNaN(best)) best = at;
+      if (free(at)) return at;
     }
-    return best;
+    return NaN;
   }
 
   /** Mira un poco más adelante de vez en cuando y corrige por dónde va; falso si no hay paso. */
@@ -412,10 +436,15 @@ export class Pedestrians {
     const c = this.cfg.clearance;
     if (p.s < p.looked) return true;
     const [, s1] = this.range(p.edge, p.back, p.side);
-    const lane = this.freeLane(p.edge, p.back, p.side, Math.min(p.s + c.ahead, Math.max(s1, p.s)), this.offsetFor(p.edge, p.back, p.side, p.u), p.y);
-    if (Number.isNaN(lane)) return false;
+    const lane = this.freeLane(p.edge, p.back, p.side, Math.min(p.s + c.ahead, Math.max(s1, p.s)), this.offsetFor(p.edge, p.back, p.side, p.u), p.y, p.s);
+    if (Number.isNaN(lane)) {
+      // Cerca de la punta (la esquina redondeada, un poste): ahí termina su vereda y sigue por otra.
+      p.ended = s1 - p.s < c.corner;
+      return p.ended;
+    }
     p.lane = lane;
-    p.looked = p.s + c.every;
+    // De lejos no se nota si roza algo: mira más espaciado.
+    p.looked = p.s + c.every * (Math.hypot(p.x - this.center.x, p.z - this.center.y) > c.near ? c.sparse : 1);
     return true;
   }
 
@@ -441,7 +470,7 @@ export class Pedestrians {
 
   private clear(): void {
     for (let i = this.people.length - 1; i >= 0; i--) this.remove(i);
-    this.filled = false;
+    this.filling = this.cfg.maxPeople;
   }
 
   /** Personas que le tocan a cada tramo cercano: largo dentro del radio × veredas × densidad de su clase × hora. */
@@ -519,7 +548,7 @@ export class Pedestrians {
       const y = this.surface(p.x, p.z, p.y + cfg.walking.stepHeight);
       const lane = this.freeLane(e, back, side, s, p.offset, y);
       // En medio de la calzada o de una pared no aparece nadie.
-      if (Number.isNaN(lane) || (side && this.onRoad(e, back, s, lane))) {
+      if (Number.isNaN(lane)) {
         this.pool.push(p);
         return;
       }
@@ -544,7 +573,7 @@ export class Pedestrians {
     q.u = p.u;
     q.lane = q.offset = q.lateral = p.lateral;
     this.place(q);
-    if (this.ground.solid(q.x, q.z, q.y + cfg.clearance.height)) {
+    if (this.ground.solid(q.x, q.z, q.y + cfg.clearance.height) || (side && this.ground.roadway(q.x, q.z))) {
       this.pool.push(q);
       return;
     }
@@ -598,11 +627,6 @@ export class Pedestrians {
       p.timer = Infinity;
     } else p.prop = PROPS[clip.name as keyof typeof PROPS] ?? PROPS.none;
     return true;
-  }
-
-  private onRoad(e: number, back: number, s: number, lane: number): boolean {
-    this.centerAt(e, back ? this.net.length[e] - s : s, _edge2);
-    return this.ground.roadway(_edge2.x + _edge2.nx * lane, _edge2.z + _edge2.nz * lane);
   }
 
   /** Lado al azar de un tramo (entre los que tienen vereda), o 0 si es un sendero. */
@@ -681,6 +705,7 @@ export class Pedestrians {
     p.lateral = p.offset;
     p.lane = p.offset;
     p.looked = -1;
+    p.ended = false;
     p.floorX = p.floorZ = Infinity;
     p.floor = -Infinity;
     p.s = s;
@@ -820,16 +845,27 @@ export class Pedestrians {
     p.z = _edge.z + _edge.nz * p.lateral;
   }
 
-  /** Punto de partida en un tramo (su comienzo en ese lado y sentido) para alguien con ese desplazamiento; con `y`, donde haya paso. */
-  private entry(e: number, back: number, side: number, u: number, out: { x: number; z: number; lane: number }, y?: number): void {
-    const [s0] = this.range(e, back, side);
+  /**
+   * Punto de partida en un tramo (su comienzo en ese lado y sentido) para alguien con ese desplazamiento;
+   * con `y`, el primero donde haya paso (en la punta puede haber un poste o la esquina redondeada).
+   */
+  private entry(e: number, back: number, side: number, u: number, out: { x: number; z: number; lane: number; s: number }, y?: number): void {
+    const c = this.cfg.clearance;
+    const [s0, s1] = this.range(e, back, side);
     const L = this.net.length[e];
-    this.centerAt(e, back ? L - s0 : s0, _edge);
     const offset = this.offsetFor(e, back, side, u);
-    const lane = y === undefined ? offset : this.freeLane(e, back, side, s0, offset, y);
-    out.lane = Number.isNaN(lane) ? offset : lane;
-    out.x = _edge.x + _edge.nx * out.lane;
-    out.z = _edge.z + _edge.nz * out.lane;
+    let s = s0;
+    let lane = y === undefined ? offset : NaN;
+    for (let at = s0; Number.isNaN(lane) && at <= Math.min(s0 + c.corner, s1); at += c.ahead) lane = this.freeLane(e, back, side, (s = at), offset, y!);
+    if (Number.isNaN(lane)) {
+      s = s0;
+      lane = offset;
+    }
+    this.centerAt(e, back ? L - s : s, _edge);
+    out.s = s;
+    out.lane = lane;
+    out.x = _edge.x + _edge.nx * lane;
+    out.z = _edge.z + _edge.nz * lane;
   }
 
   /** Suelo o tablero más alto por debajo de maxY. */
@@ -900,6 +936,7 @@ export class Pedestrians {
     p.nextSide = side;
     this.entry(e, back, side, p.u, _point, p.y);
     p.lane = _point.lane;
+    p.nextS = _point.s;
     const h = p.hop;
     h.x0 = p.x;
     h.z0 = p.z;
@@ -907,7 +944,7 @@ export class Pedestrians {
     h.z1 = _point.z;
     h.length = Math.hypot(h.x1 - h.x0, h.z1 - h.z0);
     h.s = 0;
-    p.crossing = h.length > this.cfg.walking.crossingMin;
+    p.crossing = h.length > this.cfg.walking.crossingMin || this.ground.roadway((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2);
   }
 
   private exitWeight(code: number, dx: number, dz: number): number {
@@ -930,7 +967,7 @@ export class Pedestrians {
     if (p.mode === CHAT) {
       p.timer -= dt;
       if (p.partner) face = Math.atan2(-(p.partner.z - p.z), p.partner.x - p.x);
-      if (p.timer <= 0) this.leaveChat(p);
+      if (p.timer <= 0 || this.cornered(p, dt)) this.leaveChat(p);
       else if (p.partner && p.clip.name === 'talk' && Math.random() < dt / this.cfg.chat.turn) {
         // Ahora habla la otra persona.
         this.setClip(p.partner, this.crowd.clip(p.partner.character, 'talk'));
@@ -941,7 +978,7 @@ export class Pedestrians {
       p.timer -= dt;
       target = 0;
       face = p.face;
-      if (p.timer <= 0) {
+      if (p.timer <= 0 || this.cornered(p, dt)) {
         p.mode = WALK;
         p.prop = PROPS.none;
         this.setClip(p, p.walk);
@@ -990,7 +1027,8 @@ export class Pedestrians {
       this.place(p);
       const sign = p.back ? -1 : 1;
       face = Math.atan2(-_edge.dz * sign, _edge.dx * sign);
-      if (p.s >= s1) {
+      if (p.s >= s1 || p.ended) {
+        p.ended = false;
         // Al final del tramo: elige por dónde sigue y a veces se detiene un rato antes.
         this.choose(p);
         if (Math.random() < w.pause.chance) {
@@ -1010,7 +1048,7 @@ export class Pedestrians {
         p.offset = p.lane;
         p.lateral = p.offset;
         p.looked = -1;
-        p.s = this.range(p.edge, p.back, p.side)[0];
+        p.s = p.nextS;
         p.mode = WALK;
         p.crossing = false;
         this.place(p);
@@ -1035,7 +1073,7 @@ export class Pedestrians {
     if (Math.abs(p.x - p.floorX) + Math.abs(p.z - p.floorZ) > cfg.clearance.every) {
       p.floorX = p.x;
       p.floorZ = p.z;
-      p.floor = this.ground.floorAt(p.x, p.z, p.y + 1);
+      p.floor = this.ground.floorAt(p.x, p.z, p.y + w.stepHeight);
     }
     p.y = Math.max(this.surface(p.x, p.z, p.y + w.stepHeight), p.floor);
 
@@ -1050,6 +1088,11 @@ export class Pedestrians {
       p.fade -= dt;
       if (p.fade <= 0) p.prev = null;
     }
+  }
+
+  /** ¿Le apareció encima un árbol, un poste o un carro a quien está de pie? (llegan después que la gente; se mira cada tanto) */
+  private cornered(p: Person, dt: number): boolean {
+    return Math.random() < dt && this.ground.solid(p.x, p.z, p.y + this.cfg.clearance.height);
   }
 
   /** Sale hacia el tramo siguiente: si hay que cruzar la calle, primero espera en el borde. */
@@ -1123,7 +1166,9 @@ const _bounds: [number, number] = [0, 0];
 const SPHERE_MARGIN = 0.5;
 const _edge: EdgePoint = { x: 0, z: 0, dx: 1, dz: 0, nx: 0, nz: 1 };
 const _edge2: EdgePoint = { x: 0, z: 0, dx: 1, dz: 0, nx: 0, nz: 1 };
-const _point = { x: 0, z: 0, lane: 0 };
+/** Los puntos del eje donde se mira si hay paso. */
+const _looks: EdgePoint[] = Array.from({ length: 3 }, () => ({ x: 0, z: 0, dx: 0, dz: 0, nx: 0, nz: 0 }));
+const _point = { x: 0, z: 0, lane: 0, s: 0 };
 const _color = new THREE.Color();
 const _v = new THREE.Vector3();
 const _matrix = new THREE.Matrix4();

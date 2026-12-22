@@ -149,7 +149,7 @@ function decode(
 }
 
 /** Concreto a la vista en el fuste, sucio y rozado al pie; el brazo y la luminaria quedan lisos. */
-function concretePole(p: LightsConfig['poles']): THREE.MeshStandardNodeMaterial {
+export function concretePole(p: LightsConfig['poles']): THREE.MeshStandardNodeMaterial {
   const { positionGeometry: at, attribute, atan, float, mix, smoothstep, vec2, vec3, length } = tsl;
   const material = new THREE.MeshStandardNodeMaterial({ roughness: p.roughness });
   const around = atan(at.z, at.x).mul(p.shaft.baseRadius);

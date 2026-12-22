@@ -179,8 +179,22 @@ export class People {
     color.anisotropy = config.draw.anisotropy;
     color.minFilter = THREE.LinearMipmapLinearFilter;
     color.magFilter = THREE.LinearFilter;
-    color.needsUpdate = true;
-    await uploads.textures([vertices, corners, bones, color]);
+    await uploads.textures([vertices, corners, bones]);
+    // Los colores pesan casi todo: suben de a pocas capas.
+    const { depth } = color.image as unknown as { depth: number };
+    const { layersPerUpload } = config.draw;
+    if (color instanceof THREE.CompressedArrayTexture && (color.format as number) !== THREE.RGBAFormat) {
+      for (let layer = 0; layer < depth; layer += layersPerUpload) {
+        await uploads.run(() => {
+          for (let k = layer; k < Math.min(depth, layer + layersPerUpload); k++) color.addLayerUpdate(k);
+          color.needsUpdate = true;
+          renderer.initTexture(color);
+        });
+      }
+    } else {
+      color.needsUpdate = true;
+      await uploads.textures([color]);
+    }
     return new People(manifest, new PeopleMaterial({ vertices, corners, bones, color }, manifest.box), capacity);
   }
 

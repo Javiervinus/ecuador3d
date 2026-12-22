@@ -123,6 +123,9 @@ export class ReliefView {
     reliefView.uFarMorph.value.set(cfg.far.morph[0], cfg.far.morph[1], cfg.far.flat);
   }
 
+  /** Si ya se pueden pedir los detalles de cerca (rejas, barandas): su programa es otro. */
+  details = true;
+
   /** Compila los dos materiales antes de mostrar nada (sin tirones). */
   prepare: ((mesh: THREE.Mesh) => Promise<unknown>) | null = null;
 
@@ -163,6 +166,7 @@ export class ReliefView {
     for (const [key, chunk] of this.chunks) {
       let changed = false;
       for (const level of ['volume', 'near'] as const) {
+        if (level === 'near' && !this.details) continue;
         const { radius, hysteresis } = level === 'near' ? this.cfg.near : this.cfg.far;
         const up = Math.max(0, eye.y - ground - this.cfg.house.maxHeight);
         for (const [cell, state] of chunk.cells[level]) {

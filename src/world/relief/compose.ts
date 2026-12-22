@@ -131,7 +131,7 @@ const SALT = {
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, cells: 1000,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -363,7 +363,8 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     if (r(SALT.terrace) < district.terrace) plan.terrace = range(top.height, SALT.terraceHeight);
     else plan.unfinished = r(SALT.unfinished) < district.unfinished;
   }
-  if (r(SALT.sill) < cfg.sill.painted) plan.sill = plan.trim;
+  const framed = house && r(SALT.framed) < (district.frame ?? 0);
+  if (framed || r(SALT.sill) < cfg.sill.painted) plan.sill = plan.trim;
   const { none, out } = district.balcony;
   const drawn = r(SALT.balcony);
   const balcony = drawn < none ? null : { sunk: drawn >= none + out, share: range(district.balcony.share, SALT.balconyShare) };
@@ -376,6 +377,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     const from = Math.floor(r(SALT.balconyFrom) * 3);
     plan.eyebrow = some(district.eyebrow, h.eyebrow, SALT.eyebrow, SALT.eyebrowDepth);
     plan.band = r(SALT.band) < district.ledge ? range(h.ledge, SALT.bandDepth) : r(SALT.band) < district.ledge + h.painted ? 0.02 : 0;
+    plan.fin = r(SALT.pilaster) < (district.pilaster ?? 0) ? h.pilaster : 0;
     look = {
       bay: clamp(width / range(district.window.share, SALT.bay), h.bay[0], h.bay[1]),
       sill: h.sill,
@@ -388,7 +390,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
         return bay >= first && bay < first + count ? 'B' : 'W';
       },
       balcony: { sunk: !!balcony?.sunk, share: 0.96, depth: range(balcony?.sunk ? h.sunk : h.out, SALT.balconyDepth) },
-      frame: false,
+      frame: framed,
       guards: guarded,
       ac: district.ac,
       garage: r(SALT.garage) < district.garage,
