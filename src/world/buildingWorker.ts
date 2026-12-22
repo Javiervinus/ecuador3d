@@ -68,6 +68,8 @@ export interface BuildingStyle {
   excludeAreas: { x: number; z: number }[][];
   /** Casas que se apoyan en un suelo propio (world/grounds/): un punto de adentro, la altura de ese suelo y, si solo espera al edificio de verdad, 1. */
   seats: number[][];
+  /** Zonas sin tiendas ni letreros de barrio: el contorno de cada nivel y hasta cuántos metros de él. */
+  quiet: { ring: [number, number][]; reach: number }[];
   /**
    * Portales (galería en la planta baja): los edificios de al menos `minHeight` m y `minArea`
    * m² cuyo centro cae en el polígono (marco local), con esa probabilidad.
@@ -1300,7 +1302,7 @@ function buildCell({ id, url, cell, level }: DetailRequest, relief: ReliefSetup)
 
 /** Casas de `seats`: se quedan aunque su centro caiga en `excludeAreas`. */
 const seated = new WeakSet<RawBuilding>();
-/** Las que solo guardan el sitio del edificio de verdad, que todavía no está: sin tiendas. */
+/** Las que van sin tiendas: esperan al edificio de verdad, o están en una zona `quiet`. */
 const waiting = new WeakSet<RawBuilding>();
 /** Baja o sube cada casa de `seats` hasta su suelo, con el mismo alto. */
 function reseat(raw: RawBuilding[], seats: number[][]): void {
@@ -1321,6 +1323,31 @@ function reseat(raw: RawBuilding[], seats: number[][]): void {
 }
 /** Cuánto entra la base en el suelo, como en los datos (m). */
 const SEAT_SINK = 0.4;
+
+/** Deja sin tiendas las casas que pisan una zona `quiet` o están a menos de `reach` m. */
+function hush(raw: RawBuilding[], quiet: BuildingStyle['quiet']): void {
+  const all = around(raw, 0);
+  const here = quiet
+    .map(({ ring, reach }) => ({ flat: ring.flat(), reach, box: boundsOf(ring.flat()) }))
+    .filter(({ box, reach }) => box.minX - reach < all.maxX && box.maxX + reach > all.minX && box.minZ - reach < all.maxZ && box.maxZ + reach > all.minZ);
+  if (!here.length) return;
+  const away = (ring: number[], x: number, z: number): number => {
+    let best = insideRing(ring, x, z) ? 0 : Infinity;
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      const [ux, uz] = [ring[i] - ring[j], ring[i + 1] - ring[j + 1]];
+      const t = Math.min(1, Math.max(0, ((x - ring[j]) * ux + (z - ring[j + 1]) * uz) / (ux * ux + uz * uz || 1)));
+      best = Math.min(best, Math.hypot(x - ring[j] - ux * t, z - ring[j + 1] - uz * t));
+    }
+    return best;
+  };
+  for (const b of raw) {
+    const box = boundsOf(b[3]);
+    const close = here.filter((q) => q.box.minX - q.reach < box.maxX && q.box.maxX + q.reach > box.minX && q.box.minZ - q.reach < box.maxZ && q.box.maxZ + q.reach > box.minZ);
+    // Las esquinas de cada uno contra los lados del otro.
+    const touches = (from: number[], to: number[], reach: number): boolean => from.some((_, k) => k % 2 === 0 && away(to, from[k], from[k + 1]) <= reach);
+    if (close.some((q) => touches(b[3], q.flat, q.reach) || touches(q.flat, b[3], q.reach))) waiting.add(b);
+  }
+}
 
 scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | DetailRequest | ForgetRequest>) => {
   const { data: message } = event;
@@ -1354,6 +1381,7 @@ scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | Detai
       sn?: string[];
     };
     reseat(data.b, style.seats);
+    hush(data.b, style.quiet);
     if (message.beside) remember(url, footprints(data.b), grid);
     const beside = message.beside ? await footprintsBeside(data.b, message.beside, grid) : [];
     const streets = message.streets ? await loadStreets(message.streets, around(data.b, STREET_MARGIN)) : null;

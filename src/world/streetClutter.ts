@@ -4,6 +4,7 @@ import config from '../../config/clutter.json';
 import type { WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
 import { InstancedMesh, withOnePiece } from '../render/instancing';
+import type { Solid } from '../vehicles/solids';
 import type { BuildingIndex } from './buildings';
 import { CLUTTER, SPOT_STRIDE } from './clutterSpots';
 import { lerp, rand } from './rings';
@@ -31,6 +32,22 @@ export interface ClutterWorld {
   taken: (x: number, z: number) => boolean;
 }
 
+/** Algo que un carro tumbó y todavía se mueve. */
+interface Loose {
+  items: number[];
+  o: number;
+  vx: number;
+  vz: number;
+  fallen: Fallen;
+}
+
+/** Cuánto está volcado (rad) y hacia dónde cayó. */
+interface Fallen {
+  tilt: number;
+  goal: number;
+  axis: THREE.Vector3;
+}
+
 interface ClutterChunk {
   i: number;
   j: number;
@@ -39,12 +56,15 @@ interface ClutterChunk {
   next: number;
   trees: number[];
   items: number[];
+  /** Lo volcado, por su lugar en `items`. */
+  fallen: Map<number, Fallen>;
 }
 
 const _matrix = new THREE.Matrix4();
 const _turn = new THREE.Quaternion();
 const _place = new THREE.Vector3();
 const _size = new THREE.Vector3();
+const _tip = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** Junta piezas de un solo color en una geometría con color por vértice. */
@@ -167,6 +187,7 @@ export class StreetClutter {
   private readonly center = new THREE.Vector3(Infinity, 0, Infinity);
   private readonly lamps = new Map<string, number[]>();
   private dirty = true;
+  private readonly loose: Loose[] = [];
 
   constructor(private readonly world: ClutterWorld) {
     this.group.name = 'street-clutter';
@@ -219,7 +240,7 @@ export class StreetClutter {
     const key = `${i},${j}`;
     if (this.chunks.delete(key)) this.dirty = true;
     this.world.trees.setStreet(i, j, null);
-    if (spots?.length) this.chunks.set(key, { i, j, spots, next: 0, trees: [], items: [] });
+    if (spots?.length) this.chunks.set(key, { i, j, spots, next: 0, trees: [], items: [], fallen: new Map() });
   }
 
   /** ¿Ya se puso lo de la vereda en el tramo de (x, z)? */
@@ -246,8 +267,74 @@ export class StreetClutter {
     return false;
   }
 
-  update(camera: THREE.Camera, altitude: number): void {
+  /** El carro pasa por encima: tachos, fundas y macetas salen empujados y se vuelcan, sin frenarlo. */
+  knock(car: Solid): void {
+    const K = config.knock;
+    const speed = Math.hypot(car.vx, car.vz);
+    if (speed < 0.3) return;
+    const { chunks: grid } = this.world;
+    const reach = car.halfLength + 1;
+    const cell = (v: number, min: number): number => Math.floor((v - min) / grid.size);
+    for (let i = cell(car.x - reach, grid.xmin); i <= cell(car.x + reach, grid.xmin); i++) {
+      for (let j = cell(car.z - reach, grid.zmin); j <= cell(car.z + reach, grid.zmin); j++) {
+        const chunk = this.chunks.get(`${i},${j}`);
+        const items = chunk?.items;
+        for (let o = 0; chunk && items && o < items.length; o += STRIDE) {
+          const dx = items[o + 1] - car.x;
+          const dz = items[o + 3] - car.z;
+          if (Math.abs(dx) > reach || Math.abs(dz) > reach || items[o] === 0) continue;
+          const size = REACH[items[o]] * 0.8;
+          const u = dx * car.dirX + dz * car.dirZ;
+          const w = dz * car.dirX - dx * car.dirZ;
+          if (Math.abs(u) > car.halfLength + size || Math.abs(w) > car.halfWidth + size) continue;
+          // Hacia adelante y un poco hacia el lado por el que lo tocó.
+          const push = Math.min(speed * K.push, K.most) / speed;
+          const aside = (w / car.halfWidth) * 0.6 * speed;
+          const vx = (car.vx - car.dirZ * aside) * push;
+          const vz = (car.vz + car.dirX * aside) * push;
+          let it = this.loose.find((l) => l.items === items && l.o === o);
+          if (!it) {
+            const name = MODELS[items[o]] as keyof typeof K.tilt;
+            const fallen = chunk.fallen.get(o) ?? { tilt: 0, goal: K.tilt[name], axis: new THREE.Vector3(vz, 0, -vx).normalize() };
+            chunk.fallen.set(o, fallen);
+            it = { items, o, vx, vz, fallen };
+            this.loose.push(it);
+          }
+          it.vx = vx;
+          it.vz = vz;
+        }
+      }
+    }
+  }
+
+  /** Lo tumbado rueda hasta frenar, o hasta una pared. */
+  private roll(dt: number): void {
+    const K = config.knock;
+    const { index, ground } = this.world;
+    for (let k = this.loose.length - 1; k >= 0; k--) {
+      const it = this.loose[k];
+      const { items, o, fallen } = it;
+      const speed = Math.hypot(it.vx, it.vz);
+      const x = items[o + 1] + it.vx * dt;
+      const z = items[o + 3] + it.vz * dt;
+      if (index.at(x, z)) it.vx = it.vz = 0;
+      else {
+        items[o + 1] = x;
+        items[o + 2] = ground(x, z);
+        items[o + 3] = z;
+        const keep = Math.max(0, 1 - (K.friction * dt) / Math.max(speed, 1e-3));
+        it.vx *= keep;
+        it.vz *= keep;
+      }
+      fallen.tilt = Math.min(fallen.goal, fallen.tilt + K.fall * dt);
+      if (speed < 0.05 && fallen.tilt >= fallen.goal) this.loose.splice(k, 1);
+      this.dirty = true;
+    }
+  }
+
+  update(camera: THREE.Camera, altitude: number, dt: number): void {
     this.resolve(camera.position);
+    this.roll(dt);
     this.group.visible = altitude < config.draw.maxAltitude;
     if (!this.group.visible) return;
     const { x, z } = camera.position;
@@ -329,13 +416,18 @@ export class StreetClutter {
     const { size, xmin, zmin } = this.world.chunks;
     const { radius, capacity } = config.draw;
     const counts = MODELS.map(() => 0);
-    for (const { i, j, items } of this.chunks.values()) {
+    for (const { i, j, items, fallen } of this.chunks.values()) {
       if (Math.hypot(Math.max(xmin + i * size - x, 0, x - (xmin + (i + 1) * size)), Math.max(zmin + j * size - z, 0, z - (zmin + (j + 1) * size))) > radius) continue;
       for (let o = 0; o < items.length; o += STRIDE) {
         if (Math.hypot(items[o + 1] - x, items[o + 3] - z) > radius) continue;
         const kind = items[o];
         if (counts[kind] >= capacity) continue;
-        _matrix.compose(_place.set(items[o + 1], items[o + 2], items[o + 3]), _turn.setFromAxisAngle(UP, items[o + 4]), _size.setScalar(items[o + 5]));
+        _turn.setFromAxisAngle(UP, items[o + 4]);
+        const tipped = fallen.size ? fallen.get(o) : undefined;
+        // Volcado sobre su costado: la base se levanta su radio.
+        if (tipped) _turn.premultiply(_tip.setFromAxisAngle(tipped.axis, tipped.tilt));
+        const lift = tipped ? Math.sin(tipped.tilt) * REACH[kind] * 0.6 : 0;
+        _matrix.compose(_place.set(items[o + 1], items[o + 2] + lift, items[o + 3]), _turn, _size.setScalar(items[o + 5]));
         this.meshes[kind].setMatrixAt(counts[kind]++, _matrix);
       }
     }

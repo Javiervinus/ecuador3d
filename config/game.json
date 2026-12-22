@@ -91,6 +91,7 @@
         },
         "trees": {
           "visibleRadius": 900,
+          "farSmall": { "distance": 300 },
           "near": { "radius": 60, "capacity": 400 },
           "leafTexture": { "size": 512 }
         },
@@ -997,6 +998,7 @@
   },
   "trees": {
     "visibleRadius": 1400,
+    "farSmall": { "height": 4.2, "distance": 500 },
     "canopyShape": {
       "seed": 7,
       "clusters": 14,
@@ -1051,7 +1053,7 @@
     },
     "farShadowMinHeight": 12,
     "trunkRadius": 0.05,
-    "trunk": { "drawDistance": 350, "shadowDistance": 120 },
+    "trunk": { "drawDistance": 350, "shadowDistance": 120, "solidFrom": 1.2 },
     "trunkTaper": 0.7,
     "trunkColor": "#6f665a",
     "roughness": 0.9,
@@ -1242,6 +1244,7 @@
     }
   },
   "overheadWires": {
+    "bare": [[-1240, 2169.4, 46]],
     "cell": 200, "radius": 260, "segment": 4, "maxSpan": 74, "maxTurn": 0.3, "corner": 40, "minHeight": 7,
     "top": 0.93, "middle": 0.74, "low": 0.62, "secondary": 3, "spread": 0.8, "splice": 0.3, "loose": 8,
     "sag": { "power": 0.012, "loose": [0.01, 0.048], "trunk": [0.018, 0.04] },
@@ -3148,18 +3151,33 @@
         "stallDepth": 0.55,
         "floatDepth": 0.85,
         "waterDamping": 2.5,
-        "restitution": 0.2,
-        "wallFriction": 0.4,
-        "contactSpacing": 0.9,
-        "contactProbe": 0.75,
         "accelSmoothing": 12,
         "launchTolerance": 0.03,
-        "pushOutStep": 0.3,
-        "pushOutSteps": 12,
+        "launchSlope": 0.35,
         "pitchPerAccel": 0.009,
         "rollPerLatAccel": 0.016,
         "bodyStiffness": 60,
         "bodyDamping": 11
+      },
+      "crash": {
+        "spacing": { "side": 0.18, "bumper": 0.15 },
+        "stride": 0.2,
+        "passes": 4,
+        "slip": 0.22,
+        "easeOut": 4,
+        "push": { "first": 0.005, "most": 0.4 },
+        "restSeconds": 0.5,
+        "restBelow": 14,
+        "probe": { "radius": 0.6, "looks": 12, "halvings": 5 },
+        "bounce": { "share": 0.2, "from": 1, "most": 1.3 },
+        "friction": 0.08,
+        "maxSpin": 2.5,
+        "align": { "below": 0.92, "rate": 2.4, "seconds": 0.15 },
+        "scrape": 0.25,
+        "pivot": { "seconds": 0.35, "below": 2.5, "rate": 1.6, "facing": 0.6 },
+        "escape": { "seconds": 1, "below": 3, "accel": 3 },
+        "rescue": { "seconds": 2, "meters": 0.9, "touched": 1, "still": 0.05, "reach": 90, "apart": 5 },
+        "solids": { "reach": 45, "refreshSeconds": 0.5, "refreshMeters": 12 }
       },
       "surfaces": {
         "asphalt": {
@@ -4172,6 +4190,26 @@
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.45
+      },
+      {
+        "id": "catedralMetropolitana",
+        "type": "cathedral",
+        "file": "catedral-metropolitana",
+        "lat": -2.19462998,
+        "lon": -79.88367993,
+        "headingDeg": 282.7805,
+        "exclude": 0,
+        "flood": 0.5
+      },
+      {
+        "id": "parqueSeminario",
+        "type": "pavilion",
+        "file": "parque-seminario",
+        "lat": -2.1946744,
+        "lon": -79.8831962,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.5
       },
       {
         "id": "iglesiaSanFrancisco",
@@ -5515,6 +5553,7 @@
       "head": { "size": [0.32, 0.95, 0.2], "lens": 0.105, "color": "#d9a01e", "plate": "#17191a" },
       "lights": ["#ff1e12", "#ffb400", "#1fe07a"], "off": 0.09, "glow": 2.6
     },
+    "crash": { "density": 110, "most": 3, "spin": 1.2, "seconds": 1.4, "reach": 1.1, "maxTurn": 0.35, "friction": 5, "back": 7, "hurry": 5, "ahead": 0.35 },
     "obstacles": {
       "lookAhead": 40,
       "walk": 0.6,
@@ -5600,6 +5639,7 @@
     }
   },
   "parking": {
+    "none": [[-1237, 2171.2, 14]],
     "radius": 320,
     "maxVisible": 2400,
     "maxMiddle": 420,
@@ -5796,7 +5836,8 @@
     },
     "player": {
       "patience": 2.5
-    }
+    },
+    "dodge": { "look": 1, "margin": 0.7, "hurry": 4.5, "back": 1.2, "reach": 6 }
   },
   "aerialways": {
     "service": {

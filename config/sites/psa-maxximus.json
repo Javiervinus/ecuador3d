@@ -31,7 +31,7 @@
   "azulborde": "#5d7f95",
   "hormigon": "#868580",
   "hormigonclaro": "#95948f",
-  "hormigonbajo": "#7b7d80",
+  "hormigonbajo": "#a8b4c6",
   "bloque": "#8b8478",
   "malla": "#a9aca8",
   "varilla": "#5a4338",
@@ -171,7 +171,7 @@
     "core": {
      "ring": [[ -391, 434 ], [ -404.5, 409.5 ], [ -414.134, 414.809 ], [ -400.634, 439.309 ]],
      "over": 2.5,
-     "color": "hormigonbajo"
+     "color": "hormigon"
     },
     "infill": {
      "floors": 14,

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
+import type { Solids } from '../vehicles/solids';
 import { InstancedMesh } from '../render/instancing';
 import { type Node, tsl } from '../render/tsl';
 
@@ -132,6 +133,13 @@ export class TrafficSignals {
     this.heads.instanceMatrix.needsUpdate = true;
     this.lit.array.fill(-1);
     this.update();
+  }
+
+  /** Los postes cercanos, para chocar con ellos (ver vehicles/solids.ts). */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    const { radius, height } = this.cfg.post;
+    // El pie es más ancho que el tubo.
+    for (const s of this.list) if (Math.abs(s.x - x) < reach && Math.abs(s.z - z) < reach) out.round(s.x, s.z, radius * 2, s.y, s.y + height);
   }
 
   /** Cada cuadro: enciende la luz que toca. */

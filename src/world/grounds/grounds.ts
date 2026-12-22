@@ -155,6 +155,11 @@ export class Grounds {
     return this.zones.flatMap((zone) => zone.file.seats ?? []);
   }
 
+  /** Donde las casas de los datos van sin tiendas ni letreros. */
+  get quiet(): { ring: Point[]; reach: number }[] {
+    return this.zones.flatMap(({ file, floors }) => (file.quiet === undefined ? [] : floors.map((floor) => ({ ring: floor.rings[0], reach: file.quiet! }))));
+  }
+
   /** Los contornos de todos los niveles, y el de su río. */
   get areas(): { x: number; z: number }[][] {
     return [...this.zones.flatMap((zone) => zone.floors.map((floor) => floor.rings[0])), ...this.river].map((ring) => ring.map(([x, z]) => ({ x, z })));

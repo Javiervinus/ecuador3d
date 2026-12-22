@@ -361,6 +361,16 @@ class Heightmap:
         r = (np.asarray(z) - self.zmin) / self.spacing
         return ndimage.map_coordinates(self.data, [np.atleast_1d(r), np.atleast_1d(c)], order=1, mode="nearest")
 
+    def drawn(self, x, z) -> np.ndarray:
+        """El suelo como lo dibuja el juego (dos triángulos por celda, `Heightmap.relief`). En una ladera se
+        aparta hasta más de un metro de `sample`: lo que se apoya va con este."""
+        c = np.clip((np.asarray(x, float) - self.xmin) / self.spacing, 0, self.data.shape[1] - 1.001)
+        r = np.clip((np.asarray(z, float) - self.zmin) / self.spacing, 0, self.data.shape[0] - 1.001)
+        c0, r0 = c.astype(int), r.astype(int)
+        tx, tz = c - c0, r - r0
+        h00, h10, h01, h11 = (self.data[r0 + j, c0 + i] for j, i in ((0, 0), (0, 1), (1, 0), (1, 1)))
+        return np.where(tx + tz <= 1, h00 + tx * (h10 - h00) + tz * (h01 - h00), h11 + (1 - tx) * (h01 - h11) + (1 - tz) * (h10 - h11))
+
 
 # Cómo se guarda el relieve (heightmap.bin): alturas en 16 bits (paso = rango / 65535, menos de un
 # centímetro), diferencias a lo largo de cada fila y gzip. El relieve es suave, así que las
@@ -1367,7 +1377,7 @@ def step_buildings(ctx: Ctx) -> None:
     # Base = punto más bajo del terreno bajo el contorno (vectorizado: una sola consulta al heightmap).
     ring_xy, ring_idx = shapely.get_coordinates(shapely.get_exterior_ring(polys), return_index=True)
     ground_min = np.full(n, np.inf)
-    np.minimum.at(ground_min, ring_idx, hm.sample(ring_xy[:, 0], ring_xy[:, 1]))
+    np.minimum.at(ground_min, ring_idx, hm.drawn(ring_xy[:, 0], ring_xy[:, 1]))
     y0s = np.round(ground_min - float(bc["baseSink"]), 2)
     y1s = np.round(ground_center + height, 2)
     ci = np.clip(np.floor((rx - fr.xmin) / fr.chunk).astype(int), 0, fr.nx - 1)
@@ -1499,6 +1509,11 @@ def download_tiles(ctx: Ctx, zoom: int) -> int:
     tiles = [
         (tx, ty) for tx in range(int(x0 // ts), int(x1 // ts) + 1) for ty in range(int(y0 // ts), int(y1 // ts) + 1)
     ]
+    return fetch_tiles(ctx, zoom, tiles)
+
+
+def fetch_tiles(ctx: Ctx, zoom: int, tiles: list[tuple[int, int]]) -> int:
+    im = ctx.cfg["imagery"]
     todo = [t for t in tiles if not tile_path(ctx.cache, zoom, *t).exists()]
     log(f"Imagen z{zoom}: {len(tiles)} tiles ({len(todo)} por descargar)")
 
@@ -4155,14 +4170,14 @@ def canopy_raster(ctx: Ctx) -> tuple[Path, float]:
 _TREE_STATE: dict = {}
 
 
-def _tree_worker_state(out: str, frame_dict: dict, canopy_path: str) -> dict:
+def _tree_worker_state(out: str, frame_dict: dict, canopy_path: str | None) -> dict:
     """Heightmap, agua y altura de copas se cargan una vez por proceso."""
     if not _TREE_STATE:
         _TREE_STATE["hm"] = read_heightmap(Path(out), frame_dict["_heightmap"], "solid")
         water = local_polygons_from_rings(json.loads((Path(out) / "water.json").read_text())["polygons"])
         _TREE_STATE["water"] = water
         _TREE_STATE["water_index"] = shapely.STRtree(water)
-        _TREE_STATE["canopy"] = np.load(canopy_path, mmap_mode="r")
+        _TREE_STATE["canopy"] = np.load(canopy_path, mmap_mode="r") if canopy_path else None
     return _TREE_STATE
 
 
@@ -4349,6 +4364,213 @@ def step_trees(ctx: Ctx) -> None:
         "trees",
         {"trees": {"url": "trees/{i}_{j}.bin", "stride": 8, "count": total, "chunks": sorted(index)}},
     )
+    step_park_trees(ctx)
+
+
+def park_areas(ctx: Ctx) -> object:
+    """Parques, plazas y jardines de OSM donde la foto manda: sin canchas, sin las zonas que se plantan
+    aparte (config/grounds/zones) y sin los de `photo.skip`."""
+    pc = ctx.cfg["trees"]["photo"]
+    fr = ctx.frame
+    parks, pitches = ground_features(ctx)
+    # El contorno que OSM dejó abierto se cierra en línea recta.
+    elements = overpass_fetch(ctx, ctx.cfg["grounds"]["select"], "grounds", "parques y canchas")["elements"]
+    for m in (m for el in elements for m in el.get("members", []) if m["ref"] in pc["closeWays"]):
+        xy = fr.lonlat_to_local([p["lon"] for p in m["geometry"]], [p["lat"] for p in m["geometry"]])
+        parks.append(shapely.make_valid(shapely.Polygon(np.column_stack(xy))))
+    at = [shapely.Point(*map(float, fr.lonlat_to_local(lon, lat))) for lat, lon in (s["at"] for s in pc["skip"])]
+    own = [
+        shapely.make_valid(shapely.Polygon(level["polygon"]))
+        for path in sorted((ROOT / pc["zonesDir"]).glob("*.json"))
+        if path.stem not in pc["zonesFromPhoto"]
+        for level in json.loads(path.read_text())["levels"]
+    ]
+    planted = shapely.union_all(np.asarray(own, dtype=object))
+    # Un parque que es parte de una zona ya plantada queda entero como está, también en sus orillas.
+    share = float(pc["zoneShare"])
+    parks = [p for p in parks if not any(p.contains(q) for q in at) and p.intersection(planted).area < p.area * share]
+    world = shapely.box(fr.xmin, fr.zmin, fr.xmax, fr.zmax)
+    out = shapely.union_all(np.asarray([*(poly for *_, poly in pitches), planted], dtype=object))
+    return shapely.intersection(shapely.difference(shapely.union_all(np.asarray(parks, dtype=object)), out), world)
+
+
+def photo_crowns(img: np.ndarray, pc: dict) -> np.ndarray:
+    """Copas que se ven en la foto: manchas verdes más oscuras que lo claro de su alrededor (césped,
+    tierra o adoquín). Devuelve fila, columna y radio (m) de cada una."""
+    res = float(pc["resolution"])
+    soft = float(pc["smooth"]) / res
+    img = ndimage.gaussian_filter(img.astype(np.float32), (soft, soft, 0))
+    light = img @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    bg = pc["background"]
+    k = max(1, round(float(bg["step"]) / res))
+    around = ndimage.percentile_filter(light[::k, ::k], bg["percentile"], footprint=disk(float(bg["radius"]) / (res * k)))
+    around = ndimage.gaussian_filter(around, 2).repeat(k, 0).repeat(k, 1)[: light.shape[0], : light.shape[1]]
+    leafy = (img[..., 1] - img[..., 0] > pc["green"]["overRed"]) & (img[..., 1] - img[..., 2] > pc["green"]["overBlue"])
+    mask = ndimage.binary_opening((light < around * float(pc["ratio"])) & (light < float(pc["lightMax"])) & leafy)
+    inside = ndimage.distance_transform_edt(mask) * res
+    deep = ndimage.gaussian_filter(inside, float(pc["merge"]) / res)
+    peaks = mask & (deep >= ndimage.maximum_filter(deep, footprint=disk(float(pc["apart"]) / res)))
+    labels, n = ndimage.label(peaks)
+    if not n:
+        return np.zeros((0, 3))
+    centers = np.rint(np.asarray(ndimage.center_of_mass(peaks, labels, range(1, n + 1)))).astype(int)
+    seeds = np.zeros(mask.shape, dtype=np.int32)
+    seeds[centers[:, 0], centers[:, 1]] = np.arange(1, n + 1)
+    dist, (nr, nc) = ndimage.distance_transform_edt(seeds == 0, return_indices=True)
+    near = mask & (dist * res <= float(pc["crown"]["max"]))
+    area = np.bincount(seeds[nr, nc][near], minlength=n + 1)[1:] * res * res
+    radius = np.minimum(np.sqrt(area / math.pi), float(pc["crown"]["max"]))
+    keep = radius >= float(pc["crown"]["min"])
+    return np.column_stack([centers, radius])[keep]
+
+
+def park_tree_chunk(args: tuple) -> tuple[int, int, int, int]:
+    """Proceso aparte: árboles de los parques de un chunk que la foto ve y el mapa de copas no.
+
+    El mapa de copas es de 2011-2019 y los parques nuevos o replantados salen casi vacíos. Van al final
+    del archivo del chunk, después de los `base` del paso `trees`, que no cambian de lugar ni de orden
+    (config/streets los nombra por su número). Devuelve i, j, `base` y cuántos se agregaron."""
+    i, j, base, area_wkb, frame_dict, tc, im, cache, out, thickets = args
+    fr = Frame(**{k: v for k, v in frame_dict.items() if not k.startswith("_")})
+    pc = tc["photo"]
+    res = float(pc["resolution"])
+    x0, z0 = fr.chunk_origin(i, j)
+    path = Path(out) / "trees" / f"{i}_{j}.bin"
+    old = np.fromfile(path, dtype="<f4").reshape(-1, 8)[:base] if path.exists() else np.zeros((0, 8), dtype="<f4")
+    area = shapely.from_wkb(area_wkb)
+    margin = math.ceil(float(pc["background"]["radius"]) + float(pc["crown"]["max"]))
+    ax, az, bx, bz = area.bounds
+    ax, az = max(math.floor(ax), x0) - margin, max(math.floor(az), z0) - margin
+    bx, bz = min(math.ceil(bx), x0 + fr.chunk) + margin, min(math.ceil(bz), z0 + fr.chunk) + margin
+    size = round((bx - ax) / res), round((bz - az) / res)
+    img = render_local(fr, pc["zoom"], im["tileSize"], cache, (ax, az, bx - ax, bz - az), *size)
+    found = photo_crowns(img, pc)
+    rows, cols = found[:, 0].astype(int), found[:, 1].astype(int)
+    xs, zs, radius = ax + (cols + 0.5) * res, az + (rows + 0.5) * res, found[:, 2]
+    rgb = ndimage.uniform_filter(img.astype(np.float32), size=(5, 5, 1))[rows, cols]
+
+    rings = [ring for di in (-1, 0, 1) for dj in (-1, 0, 1) for ring in chunk_building_rings(out, i + di, j + dj)]
+    houses = local_polygons_from_rings([list(x) for x in rings]) if rings else np.zeros(0, dtype=object)
+    state = _tree_worker_state(out, frame_dict, None)
+    water = state["water"][state["water_index"].query(area)]
+    solid = shapely.STRtree(np.concatenate([shapely.buffer(houses, float(tc["buildingBuffer"])), water]))
+
+    def blocked_at(px: np.ndarray, pz: np.ndarray) -> np.ndarray:
+        hit = np.ones(len(px), dtype=bool)
+        points = shapely.points(px, pz)
+        hit[:] = ~shapely.contains(area, points)
+        hit[np.unique(solid.query(points, predicate="intersects")[0])] = True
+        return hit
+
+    keep = ~blocked_at(xs, zs) & (xs >= x0) & (xs < x0 + fr.chunk) & (zs >= z0) & (zs < z0 + fr.chunk)
+    # Los que el mapa de copas ya trae, no se repiten.
+    if len(old):
+        near = cKDTree(old[:, [0, 2]]).query_ball_point(np.column_stack([xs, zs]), float(tc["crown"]["max"]))
+        for t, ids in enumerate(near):
+            if ids and (np.hypot(old[ids, 0] - xs[t], old[ids, 2] - zs[t]) < np.maximum(old[ids, 4], radius[t]) * float(pc["inCrown"])).any():
+                keep[t] = False
+    xs, zs, keep_roads = keep_off_roads(out, i, j, xs, zs, pc["roads"], blocked_at)
+    keep &= keep_roads
+    xs, zs, radius, rgb = xs[keep], zs[keep], radius[keep], rgb[keep]
+    # De la copa más ancha a la más angosta; la que nace dentro de otra es la misma, o su sombra.
+    order = np.argsort(-radius, kind="stable")
+    if len(order):
+        touching = cKDTree(np.column_stack([xs, zs])).query_ball_point(np.column_stack([xs, zs]), radius * float(pc["inCrown"]))
+        gone = np.zeros(len(order), dtype=bool)
+        for t in order:
+            if not gone[t]:
+                gone[[k for k in touching[t] if k != t and radius[k] <= radius[t]]] = True
+        order = order[~gone[order]]
+    order = order[: int(pc["maxPerChunk"])]
+    xs, zs, radius, rgb = xs[order], zs[order], radius[order], rgb[order]
+    rng = np.random.default_rng([tc["seed"], i, j, 18])
+    spread = float(pc["heightSpread"])
+    height = np.interp(radius, *np.array(pc["heightByCrown"], dtype=float).T) * rng.uniform(1 - spread, 1 + spread, len(radius))
+    new = np.column_stack([xs, zs, height, radius, rgb / 255.0])
+    for thicket, ring_wkb in zip(pc["thickets"], thickets):
+        here = shapely.intersection(shapely.from_wkb(ring_wkb), area)
+        if here.is_empty:
+            continue
+        # Monte cerrado: entre los árboles, un matorral por celda, en su punto más oscuro (la sombra de la mata).
+        step = max(1, round(float(thicket["every"]) / res))
+        soft = ndimage.gaussian_filter(img.astype(np.float32), (1, 1, 0))
+        light = soft @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+        leafy = (soft[..., 1] - soft[..., 0] > pc["green"]["overRed"]) & (soft[..., 1] - soft[..., 2] > pc["green"]["overBlue"])
+        light = np.where(leafy, light, 255.0)
+        h, w = light.shape[0] // step * step, light.shape[1] // step * step
+        cells = light[:h, :w].reshape(h // step, step, w // step, step).swapaxes(1, 2).reshape(h // step, w // step, -1)
+        darkest = cells.argmin(axis=2)
+        cr, cc = np.nonzero(cells.min(axis=2) < float(thicket["lightMax"]))
+        rows, cols = cr * step + darkest[cr, cc] // step, cc * step + darkest[cr, cc] % step
+        bx, bz = ax + (cols + 0.5) * res, az + (rows + 0.5) * res
+        ok = shapely.contains_xy(here, bx, bz) & ~blocked_at(bx, bz) & (bx >= x0) & (bx < x0 + fr.chunk) & (bz >= z0) & (bz < z0 + fr.chunk)
+        bx, bz, clear = keep_off_roads(out, i, j, bx, bz, pc["roads"], blocked_at)
+        tone = ndimage.uniform_filter(img.astype(np.float32), size=(5, 5, 1))[rows, cols]
+        size = rng.uniform(0, 1, len(bx))
+        r = np.interp(size, [0, 1], thicket["radius"])
+        others = np.vstack([old[:, [0, 2, 4]], new[:, [0, 1, 3]]])
+        ok &= clear
+        if len(others):
+            tree = cKDTree(others[:, :2])
+            for t in np.flatnonzero(ok):
+                ids = tree.query_ball_point([bx[t], bz[t]], float(tc["crown"]["max"]))
+                if ids and (np.hypot(others[ids, 0] - bx[t], others[ids, 1] - bz[t]) < others[ids, 2] * float(thicket["gap"])).any():
+                    ok[t] = False
+        height = np.interp(size, [0, 1], thicket["height"])
+        new = np.vstack([new, np.column_stack([bx, bz, height, r, tone / 255.0])[ok]])
+    ys = state["hm"].sample(new[:, 0], new[:, 1])
+    new = np.column_stack([new[:, 0], ys, new[:, 1:]]).astype("<f4")
+    if len(old) or len(new):
+        write_file(path, np.vstack([old, new]).tobytes())
+    return i, j, len(old), len(new)
+
+
+def step_park_trees(ctx: Ctx) -> None:
+    """Completa los árboles de todos los parques y plazas con los que ve la foto satelital de hoy."""
+    fr = ctx.frame
+    pc = ctx.cfg["trees"]["photo"]
+    part = ctx.parts / "trees.json"
+    info = json.loads((part if part.exists() else ctx.out / "manifest.json").read_text())["trees"]
+    base = {(i, j): n for i, j, n, *_ in info["chunks"]}
+    parks = park_areas(ctx)
+    tree = shapely.STRtree(polygon_parts(np.asarray([parks], dtype=object)))
+    frame_dict = {**fr.__dict__, "_heightmap": ctx.terrain_part()["heightmap"]}
+    thickets = []
+    for thicket in pc["thickets"]:
+        lat, lon = np.array(thicket["ring"], dtype=float).T
+        thickets.append(shapely.to_wkb(shapely.Polygon(np.column_stack(fr.lonlat_to_local(lon, lat)))))
+    jobs, tiles = [], set()
+    margin = float(pc["background"]["radius"]) + float(pc["crown"]["max"]) + 1
+    for i in range(fr.nx):
+        for j in range(fr.nz):
+            x0, z0 = fr.chunk_origin(i, j)
+            box = shapely.box(x0, z0, x0 + fr.chunk, z0 + fr.chunk)
+            here = tree.query(box, predicate="intersects")
+            if not len(here):
+                if (i, j) in base:
+                    path = ctx.out / info["url"].format(i=i, j=j)
+                    rows = path.read_bytes()
+                    write_file(path, rows[: base[i, j] * info["stride"] * 4])
+                    jobs.append((i, j, base[i, j]))
+                continue
+            area = shapely.intersection(shapely.union_all(tree.geometries[here]), box)
+            ax, az, bx, bz = area.bounds
+            lon, lat = fr.local_to_lonlat([ax - margin, bx + margin], [bz + margin, az - margin])
+            px, py = lonlat_to_px(lon, lat, pc["zoom"], 1)
+            tiles |= {(x, y) for x in range(int(px[0]), int(px[1]) + 1) for y in range(int(py[1]), int(py[0]) + 1)}
+            jobs.append((i, j, base.get((i, j), 0), shapely.to_wkb(area), frame_dict, ctx.cfg["trees"], ctx.cfg["imagery"], str(ctx.cache), str(ctx.out), thickets))
+    failed = fetch_tiles(ctx, pc["zoom"], sorted(tiles))
+    if failed:
+        log(f"  Aviso: {failed} tiles z{pc['zoom']} no se pudieron descargar")
+    chunks = {(i, j): [i, j, n] for i, j, n in (job for job in jobs if len(job) == 3)}
+    jobs = [job for job in jobs if len(job) > 3]
+    with ProcessPoolExecutor(max_workers=min(3, os.cpu_count() or 1)) as pool:
+        for i, j, n, more in pool.map(park_tree_chunk, jobs, chunksize=8):
+            if n or more:
+                chunks[i, j] = [i, j, n, more] if more else [i, j, n]
+    added = sum(c[3] for c in chunks.values() if len(c) > 3)
+    log(f"Árboles de parques vistos en la foto: {added} en {sum(len(c) > 3 for c in chunks.values())} chunks")
+    ctx.save_part("trees", {"trees": {**info, "chunks": sorted(chunks.values())}})
 
 
 _AO_STATE: dict = {}
@@ -6842,7 +7064,7 @@ def settle_buildings(ctx: Ctx, new: Heightmap, delta: Heightmap, chunks: list[tu
         touched = np.abs(rise) > 0
         touched[owner[np.abs(delta.sample(xy[:, 0], xy[:, 1])) > 0]] = True
         low = np.full(len(items), np.inf)
-        np.minimum.at(low, owner, new.sample(xy[:, 0], xy[:, 1]))
+        np.minimum.at(low, owner, new.drawn(xy[:, 0], xy[:, 1]))
         for k in np.flatnonzero(touched):
             b = items[k]
             b[0] = round(b[0] + float(rise[k]), 2) if stands[k] else round(float(low[k]) - sink, 2)
@@ -7028,6 +7250,36 @@ def step_settle(ctx: Ctx) -> None:
     step_skyline(ctx)
 
 
+def step_seat(ctx: Ctx) -> None:
+    """Pasa por toda la ciudad la regla con que nace un edificio (la base, `baseSink` m bajo lo más bajo
+    del suelo en su contorno) y corrige los que se apartan más de `seatTolerance` m: los que flotan y los
+    que quedaron hundidos. El techo no se mueve. Las gradas de estadio tienen su propia base."""
+    bc = ctx.cfg["buildings"]
+    sink, tolerance, least = float(bc["baseSink"]), float(bc["seatTolerance"]), float(bc["minHeight"])
+    ground = load_heightmap(ctx, "solid")
+    floated = buried = 0
+    for path in sorted((ctx.out / "buildings").glob("*.json")):
+        data = json.loads(path.read_text())
+        items = data["b"]
+        if not items:
+            continue
+        rings = [np.reshape(b[3], (-1, 2)) for b in items]
+        xy, owner = np.concatenate(rings), np.repeat(np.arange(len(items)), [len(r) for r in rings])
+        low = np.full(len(items), np.inf)
+        np.minimum.at(low, owner, ground.drawn(xy[:, 0], xy[:, 1]))
+        off = np.array([b[0] for b in items]) - (low - sink)
+        off[data.get("g", [])] = 0
+        wrong = np.flatnonzero((off > sink + tolerance) | (off < -tolerance))
+        for k in wrong:
+            items[k][0] = round(float(low[k]) - sink, 2)
+            items[k][1] = max(items[k][1], round(float(low[k]) + least, 2))
+        floated += int((off[wrong] > 0).sum())
+        buried += int((off[wrong] < 0).sum())
+        if len(wrong):
+            write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    log(f"Edificios apoyados de nuevo: {floated} que flotaban y {buried} hundidos")
+
+
 def write_manifest(ctx: Ctx) -> None:
     fr = ctx.frame
     cfg = ctx.cfg
@@ -7091,12 +7343,14 @@ RUNNERS = {
     "shops": step_shops,
     "skyline": step_skyline,
     "trees": step_trees,
+    "park_trees": step_park_trees,
     "ao": step_ao,
     "landmarks": step_landmarks,
     "places": step_places,
     "search": step_search,
     "assets": step_assets,
     "settle": step_settle,
+    "seat": step_seat,
 }
 
 
