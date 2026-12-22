@@ -6,7 +6,7 @@ import { facadeValues } from './facade';
 import { lighting } from './lightingUniforms';
 import { nightIrradiance, nightLight } from './nightLight';
 import { facadeShading } from './shading/facades';
-import { createSkin, readSkin } from './shading/pavement';
+import { createSkin, finishLayer, finishLook, readSkin } from './shading/pavement';
 import { fieldGreen, groundShading } from './shading/ground';
 import { reliefPosition, reliefShading } from './shading/relief';
 import { roadShading } from './shading/roads';
@@ -29,6 +29,11 @@ export interface PhotoImage {
 }
 
 const color = (hex: string): THREE.Color => new THREE.Color(hex);
+/** Un color (luz lineal) con un número al lado. */
+const colorAnd = (hex: string, w: number): THREE.Vector4 => {
+  const c = new THREE.Color(hex);
+  return new THREE.Vector4(c.r, c.g, c.b, w);
+};
 
 /** Patrón de cada material de calle en el shader (config/game.json → roads.materials[*].style). */
 const ROAD_STYLES: Record<string, number> = { asphalt: 0, slabs: 1, pavers: 2, dirt: 3 };
@@ -110,6 +115,10 @@ function roadLayoutValues(cfg: GameConfig['roads'], cells: number, side: number)
     uPitchSurface: {
       value: new THREE.Vector4(pitches.stripeWidth, pitches.stripeShade, pitches.hardGrain, pitches.wear),
     },
+    uPitchLawn: { value: colorAnd(pitches.lawn.color, pitches.lawn.light) },
+    uPitchTurf: { value: colorAnd(pitches.turf.color, pitches.turf.below) },
+    uPitchBlue: { value: pitches.blue.map(color) },
+    uPitchTeal: { value: pitches.teal.map(color) },
     uPitchScales: { value: new THREE.Vector2(pitches.hardGrainScale, pitches.wearScale) },
   };
 }
@@ -204,7 +213,19 @@ export class TerrainMaterial extends SurfaceMaterial {
     const known = roads?.groundRead(world);
     const ground = groundCover(image, blurred, known?.piece ?? float(-1), local, dist, green, near, skin).toVar();
     const sky = gyeSkyAt(world).x.toVar();
-    if (roads && known) roads.groundAreas(known.t3, known.t4, local, aa, dist, green, ground);
+    if (roads && known) {
+      const tone = photoMap.sample(photoUv).level(pavement.ground.pitchBlur).rgb.toVar();
+      const cover = float(0).toVar();
+      roads.groundAreas(known.t3, known.t4, local, aa, dist, green, ground, tone, near, cover);
+      for (const [k, finish] of [pavement.ground.pitchLawn, pavement.ground.pitchCourt].entries()) {
+        If(tsl.abs(cover.sub(k + 1)).lessThan(0.5), () => {
+          skin.layer.assign(tsl.int(finishLayer(finish)));
+          skin.look.assign(finishLook(finish));
+          skin.look.x.mulAssign(near);
+          skin.look.y.mulAssign(near);
+        });
+      }
+    }
     const roadColor = vec3(0).toVar();
     const roadAlpha = float(0).toVar();
     roads?.roadMain(roadColor, roadAlpha, skin, dist, up.y.lessThan(0.5));

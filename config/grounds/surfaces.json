@@ -28,6 +28,10 @@
     "timber": { "layer": "planks", "color": "#6a523b", "tint": 0.9, "bump": 0.9, "roughness": 0.8 },
     "grass": { "layer": "grass", "color": "#4a5a2c", "tint": 0.9, "bump": 1, "roughness": 1 },
     "soil": { "layer": "dirt", "color": "#5a4a39", "tint": 0.8, "bump": 1, "roughness": 1 },
-    "pondBed": { "layer": "dirt", "color": "#3a4030", "tint": 0.6, "bump": 0.6, "roughness": 1 }
+    "pondBed": { "layer": "dirt", "color": "#3a4030", "tint": 0.6, "bump": 0.6, "roughness": 1 },
+    "trackRed": { "layer": "concrete", "color": "#6f3a30", "tint": 0.25, "bump": 0.15, "roughness": 0.92 },
+    "meadow": { "layer": "grass", "color": "#4f5a2a", "tint": 0.9, "bump": 1, "roughness": 1 },
+    "trackLine": { "layer": "plaster", "color": "#b9b4ab", "tint": 0.2, "bump": 0.1, "roughness": 0.85 },
+    "avenuePavers": { "layer": "pavers", "color": "#766c63", "tint": 0.65, "bump": 0.6, "roughness": 0.9, "scale": 0.45 }
   }
 }

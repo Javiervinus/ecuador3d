@@ -128,6 +128,11 @@ export class Grounds {
     return this.covers(x, z) || this.wet(x, z);
   }
 
+  /** ¿Ahí no cruza ningún cable de la calle? */
+  wireless(x: number, z: number): boolean {
+    return this.taken(x, z) || this.zones.some((zone) => zone.file.wireless?.some((ring) => inRing(ring, x, z)));
+  }
+
   /** Hasta dónde llega el agua de un estanque o del río de una zona en un punto, o −Infinity. */
   waterAt(x: number, z: number): number {
     for (const zone of this.zones) {

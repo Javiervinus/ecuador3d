@@ -206,8 +206,9 @@ parte:
 - **Parques**: baldosas grandes con el tono de la foto donde no es verde, y pasto donde lo es.
 - **Canchas**: cada una guarda su rectángulo orientado, y el shader pinta las líneas
   reglamentarias escaladas a su tamaño: fútbol, básquet, vóley y ecuavóley, tenis, o solo el
-  contorno y la media cancha. El césped lleva franjas de corte. La superficie sale de `surface`
-  de OSM o de la foto.
+  contorno y la media cancha. El césped lleva franjas de corte. La superficie sale de la foto
+  (`grounds.pitchPhoto`): césped, césped sintético, o piso pintado azul o turquesa; si la foto no lo dice, de
+  `surface` de OSM. El paso `pitch_surfaces` la vuelve a decidir sin rehacer las calles.
 
 Configuración en `config/game.json` → `roads.parks`, `roads.pitches` y `terrain.ground`.
 
@@ -434,7 +435,10 @@ En el Parque Samanes el suelo propio son las tres lagunas y los paseos de la ent
 `pipeline/build_samanes.py` con el agua de OSM y las medidas de `pipeline/planting/samanes.json`.
 Ahí las plantas son solo las que se ven en la foto (`data`), con su copa y su alto. También están ahí la
 plaza redonda del estadio (`plazas`) y las huellas de los datos que se quitan (`clear`, `clearHouses`, `clearPitches`).
+La pista de atletismo (`tracks`), el auditorio de la concha (`bowls`) y las zonas sin cables de la calle (`wireless`)
+también salen de ese archivo.
 El matorral del norte del parque sale de `trees.photo.thickets` (`config/region.json`), en el paso `park_trees`.
+En los archivos de árboles, un radio negativo es una mata: copa desde el suelo, sin tronco.
 
 El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
@@ -477,7 +481,10 @@ marcos y mástiles (`roof`). Los colores y las secciones comunes están en `conf
 torres de luz van en `floodlights`. La tribuna de los datos se quita con un contorno en `clear` de la zona.
 Hoy lo usa el estadio Christian Benítez.
 Los portales y muros rectos van en `blocks`: volúmenes (`boxes`) y letras de bulto (`signs`), con los trazos de
-cada letra en `config/grounds/letters.json`.
+cada letra en `config/grounds/letters.json`. Con `clad`, un volumen va enchapado con losas de varios tonos; `tiles` son
+cuadros de color pegados a su cara.
+Otras formas del mismo archivo: `fences` (cercas de malla), `shells` (concha acústica), `domes` (edificio de techo
+abovedado), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo) y `rafts` (plantas flotantes).
 
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`

@@ -61,8 +61,8 @@ for pond in look["ponds"]:
     levels += [
         {"id": name, "kind": "water", "polygon": ring(edge(water)), "height": round(level - pond["depth"], 2), "water": level, "surface": "pondBed", "wall": look["curbSurface"]},
         {"id": f"{name}-bordillo", "kind": "platform", "polygon": ring(edge(curb)), "holes": [ring(edge(water))], "height": top, "surface": look["curbSurface"], "wall": look["curbSurface"]},
-        {"id": f"{name}-orilla", "kind": "bank", "polygon": ring(edge(lawn)), "holes": [ring(edge(curb))], "height": [own(edge(lawn)), [top - 0.02] * len(edge(curb))], "surface": "grass"},
-        {"id": f"{name}-cesped", "kind": "garden", "polygon": ring(outer), "holes": [ring(edge(lawn))], "height": [meet, own(edge(lawn))], "surface": "grass"},
+        {"id": f"{name}-orilla", "kind": "bank", "polygon": ring(edge(lawn)), "holes": [ring(edge(curb))], "height": [own(edge(lawn)), [top - 0.02] * len(edge(curb))], "surface": look["lawn"]},
+        {"id": f"{name}-cesped", "kind": "garden", "polygon": ring(outer), "holes": [ring(edge(lawn))], "height": [meet, own(edge(lawn))], "surface": look["lawn"]},
     ]
     print(f"{name}: agua a {level} m, suelo de {min(meet)} a {max(meet)} m, {round(water.area)} m2")
 
@@ -73,7 +73,7 @@ for walk in look["bands"]:
             # Los lados que comparte con el de al lado llevan los mismos puntos, y todo va sobre el relieve.
             sides = [np.linspace(a[m], a[m + 1], 4), np.linspace(a[m + 1], b[m + 1], 5), np.linspace(b[m + 1], b[m], 4), np.linspace(b[m], a[m], 5)]
             points = np.concatenate([side[:-1] for side in sides]).round(2)
-            kind = "garden" if surface == "grass" else "platform"
+            kind = "garden" if surface == look["lawn"] else "platform"
             heights = [round(float(h), 3) for h in relief.sample(points[:, 0], points[:, 1])]
             levels.append({"id": f"{walk['id']}-{part}-{k}", "kind": kind, "polygon": ring(points), "height": [heights], "surface": surface})
 
@@ -84,10 +84,46 @@ for plaza in look["plazas"]:
     for k, (disk, (_, part, surface)) in enumerate(zip(disks, plaza["rings"])):
         sides = [ring(shapely.get_coordinates(shapely.segmentize(d.exterior, 7))[:-1]) for d in (disk, *disks[max(0, k - 1) : k])]
         heights = [[round(float(h), 3) for h in relief.sample(*np.array(side).T)] for side in sides]
-        kind = "garden" if surface == "grass" else "platform"
+        kind = "garden" if surface == look["lawn"] else "platform"
         levels.append({"id": f"{plaza['id']}-{part}", "kind": kind, "polygon": sides[0], "holes": sides[1:], "height": heights, "surface": surface})
+
+for track in look["tracks"]:
+    # Anillos seguidos, carril y raya, sobre el relieve: comparten los puntos del borde.
+    axis = np.array(track["axis"]) * track["straight"]
+    spine = shapely.LineString([np.array(track["at"]) - axis, np.array(track["at"]) + axis])
+    lane = track["width"] / track["lanes"]
+    cuts = [(track["inner"], "trackRed")]
+    for k in range(1, track["lanes"]):
+        cuts += [(track["inner"] + lane * k - track["line"] / 2, "trackLine"), (track["inner"] + lane * k + track["line"] / 2, "trackRed")]
+    radii = [r for r, _ in cuts] + [track["inner"] + track["width"]]
+    edges = [shapely.get_coordinates(shapely.segmentize(spine.buffer(r, quad_segs=10).exterior, 9))[:-1] for r in radii]
+    heights = [[round(float(h), 3) for h in relief.sample(e[:, 0], e[:, 1])] for e in edges]
+    for k, (_, surface) in enumerate(cuts):
+        levels.append({"id": f"{track['id']}-{k}", "kind": "platform", "polygon": ring(edges[k + 1]), "holes": [ring(edges[k])], "height": [heights[k + 1], heights[k]], "surface": surface})
+
+    if "field" in track:
+        # El césped de las dos medias lunas, alrededor de la cancha.
+        shapely_field = shapely.Polygon(track["field"])
+        hole = shapely.get_coordinates(shapely.segmentize(shapely_field.exterior, 9))[:-1]
+        sides = [edges[0], hole]
+        levels.append({"id": f"{track['id']}-cesped", "kind": "garden", "polygon": ring(sides[0]), "holes": [ring(sides[1])], "height": [[round(float(h), 3) for h in relief.sample(e[:, 0], e[:, 1])] for e in sides], "surface": "grass"})
+
+for bowl in look["bowls"]:
+    # Auditorio al aire libre: el piso baja de la última fila hasta el pie del escenario.
+    centre, arc = np.array(bowl["at"]), np.radians(np.linspace(*bowl["angles"], 21))
+    ray = np.column_stack([np.cos(arc), np.sin(arc)])
+    radii = np.linspace(bowl["low"], bowl["rim"], 6)
+    rows = [centre + ray * r for r in radii]
+    fall = [-bowl["depth"] * (1 - k / 5) for k in range(6)]
+    y = [[round(float(h) + d * (1 if d else 0), 3) for h in relief.sample(row[:, 0], row[:, 1])] for row, d in zip(rows, fall)]
+    flat = np.concatenate([np.array(bowl["stage"]), rows[0]])
+    levels.append({"id": f"{bowl['id']}-pie", "kind": "platform", "polygon": ring(flat), "height": [[y[0][0]] * len(flat)], "surface": bowl["surface"], "wall": "concrete"})
+    y[0] = [y[0][0]] * len(y[0])
+    for k in range(5):
+        points = np.concatenate([rows[k], rows[k + 1][::-1]])
+        levels.append({"id": f"{bowl['id']}-{k}", "kind": "platform", "polygon": ring(points), "height": [y[k] + y[k + 1][::-1]], "surface": bowl["surface"], "wall": "concrete"})
 
 out = ROOT / "config/grounds/zones/samanes.json"
 rows = ",\n".join("    " + json.dumps(level, ensure_ascii=False, separators=(",", ":")) for level in levels)
-out.write_text(f'{{\n  "heading": {look["heading"]},\n  "levels": [\n{rows}\n  ],\n  "bridges": [],\n  "rails": [],\n  "clear": {json.dumps(look["clear"] + look["clearHouses"] + look["clearPitches"], separators=(",", ":"))}\n}}\n')
+out.write_text(f'{{\n  "heading": {look["heading"]},\n  "levels": [\n{rows}\n  ],\n  "bridges": [],\n  "rails": [],\n  "wireless": {json.dumps(look["wireless"], separators=(",", ":"))},\n  "clear": {json.dumps(look["clear"] + look["clearHouses"] + look["clearPitches"], separators=(",", ":"))}\n}}\n')
 print(f"{len(levels)} niveles, {out.stat().st_size // 1024} KB")

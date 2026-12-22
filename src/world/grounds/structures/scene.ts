@@ -12,6 +12,8 @@ import type { Point } from '../format';
 import type { GroundZone } from '../grounds';
 import { buildBlocks } from './blocks';
 import { Deck, buildTerrace } from './bridges';
+import { buildFence } from './fences';
+import { buildDome, buildFan, buildRaft, buildShell, buildTrack } from './shells';
 import type { Light, RailName, StandsStyle, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
 import { isLamp, placePiece } from './pieces';
@@ -113,11 +115,17 @@ export class Structures {
     for (const r of file.rails) rail(r.id, r.type, r.line.map(([x, z]): Vec => [x, this.highest(zone, x, z), z]), rest);
     for (const roof of file.roofs) buildRoof(shapes, walk, roof, ground);
     for (const stand of file.stands ?? []) buildStand(shapes, walk, stand, STANDS, ground);
+    for (const fence of file.fences ?? []) buildFence(shapes, walk, fence.style, fence.line, ground);
+    for (const site of file.shells ?? []) buildShell(shapes, walk, site, ground);
+    for (const site of file.domes ?? []) buildDome(shapes, walk, site, ground);
+    for (const site of file.tracks ?? []) buildTrack(shapes, site, ground);
+    for (const site of file.rafts ?? []) buildRaft(shapes, site);
+    for (const site of file.fans ?? []) buildFan(shapes, walk, site, ground);
     for (const site of file.blocks ?? []) buildBlocks(shapes, walk, site, ground);
     for (const tower of file.floodlights ?? []) buildFloodlight(shapes, walk, tower, STANDS.floodlight, ground);
 
-    const stand = (what: string, x: number, z: number, turn: number): void => {
-      const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach));
+    const stand = (what: string, x: number, z: number, turn: number, lift = 0): void => {
+      const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach)) + lift;
       if (isLamp(what)) lamp(what, [x, y, z], turn);
       else placePiece(shapes, walk, what, [x, y, z], turn);
     };
@@ -130,7 +138,7 @@ export class Structures {
         stand(run.what, at[0] - dir[1] * side, at[2] + dir[0] * side, Math.atan2(dir[1], dir[0]) + rad(run.turn ?? 0));
       }
     }
-    for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0));
+    for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0), s.lift);
   }
 
   private highest(zone: GroundZone, x: number, z: number): number {

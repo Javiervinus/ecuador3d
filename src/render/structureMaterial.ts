@@ -139,6 +139,29 @@ class StructureMaterial extends SurfaceMaterial {
   }
 }
 
+/** Malla de alambre soldado: de cerca, sus hilos; de lejos, lo que tapan en promedio. */
+class MeshMaterial extends SurfaceMaterial {
+  static get type(): string {
+    return 'MeshMaterial';
+  }
+
+  constructor() {
+    super({ roughness: 0.7, metalness: 0, alphaToCoverage: true, side: THREE.DoubleSide });
+  }
+
+  protected surface(): Surface {
+    const at = varying(attribute('aAt', 'vec3')).xy;
+    const { wire, gap, share } = D.net;
+    const thread = (v: Node, step: number): Node => {
+      const px = max(fwidth(v), 1e-4).toVar();
+      const off = abs(fract(v.div(step)).sub(0.5)).mul(step);
+      const sharp = clamp(float(wire / 2).sub(off).div(px).add(0.5), 0, 1);
+      return mix(sharp, float(share), smoothstep(step * 0.2, step * 0.5, px));
+    };
+    return { color: albedo, roughness: float(0.7), above: float(1), alpha: max(thread(at.x, gap[0]), thread(at.y, gap[1])) };
+  }
+}
+
 type ThinKind = 'tubes' | 'bars';
 
 /**
@@ -202,9 +225,11 @@ function place(kind: ThinKind, thicken: boolean): Node {
 }
 
 let solid: THREE.Material | null = null;
+let nets: THREE.Material | null = null;
 const thin = new Map<ThinKind, THREE.Material>();
 
 export const structureMaterial = (): THREE.Material => (solid ??= new StructureMaterial() as unknown as THREE.Material);
+export const meshMaterial = (): THREE.Material => (nets ??= new MeshMaterial() as unknown as THREE.Material);
 export function thinMaterial(kind: ThinKind): THREE.Material {
   let material = thin.get(kind);
   if (!material) thin.set(kind, (material = new ThinMaterial(kind) as unknown as THREE.Material));

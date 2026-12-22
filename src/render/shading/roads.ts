@@ -16,7 +16,8 @@ const GYE_SPORT_TENNIS = float(PITCH_SPORT.tennis);
 const GYE_SURFACE_PHOTO = float(PITCH_SURFACE.photo);
 const GYE_SURFACE_GRASS = float(PITCH_SURFACE.grass);
 const GYE_SURFACE_TURF = float(PITCH_SURFACE.turf);
-const GYE_SURFACE_HARD = float(PITCH_SURFACE.hard);
+const GYE_SURFACE_BLUE = float(PITCH_SURFACE.blue);
+const GYE_SURFACE_TEAL = float(PITCH_SURFACE.teal);
 const GYE_LAST_SPORT = Object.keys(PITCH_SPORT).length - 1;
 
 /** Cuánto entra la calzada bajo el bordillo (m): el contorno de la vereda levantada pasa por ahí. */
@@ -32,7 +33,7 @@ export const roadShading = once((roads: RoadShading) => {
   const { k, gyeRoadHash, gyeRoadNoise, gyeBand, gyeJoint, gyeFine, gyeRoadSurface } = roadSurface(roads.surface);
   const { uRoadColor, uRoadMark, uRoadMarkMisc, uRoadMarkMisc2, uRoadMarkRules, uRoadWalk, uRoadWhite, uRoadYellow } = k;
   const { drawOrder } = roads;
-  const { uParkColor, uParkFade, uParkMix, uParkTile, uPitchLineColor, uPitchLineW, uPitchScales, uPitchSurface, uRoadCross, uRoadFade, uRoadFeather, uRoadGrid } = bake(roads.layout);
+  const { uParkColor, uParkFade, uParkMix, uParkTile, uPitchBlue, uPitchLawn, uPitchLineColor, uPitchLineW, uPitchScales, uPitchSurface, uPitchTeal, uPitchTurf, uRoadCross, uRoadFade, uRoadFeather, uRoadGrid } = bake(roads.layout);
 
   const gyeLine = Fn(([d, w, aa]: Node[]) => {
     return gyeBand(d, w.mul(0.5), aa);
@@ -107,7 +108,7 @@ export const roadShading = once((roads: RoadShading) => {
     return { t3, t4, piece: select(known, t4.x, float(-1)).toVar() };
   };
 
-  const groundAreas = Fn(([t3, t4, gyeLocal, gyeAA, gyeDist, gyeGreen, gyeGround]: Node[]) => {
+  const groundAreas = Fn(([t3, t4, gyeLocal, gyeAA, gyeDist, gyeGreen, gyeGround, gyeTone, gyeNear, gyeCover]: Node[]) => {
     If(uRoadOn.greaterThan(0.5), () => {
       const pitch = sub(1.0, smoothstep(gyeAA.negate(), gyeAA, t3.y)).toVar();
       // Las canchas dentro de un parque tapan sus baldosas.
@@ -126,13 +127,31 @@ export const roadShading = once((roads: RoadShading) => {
         const sport = floor(code.add(0.5).div(GYE_PITCH_STRIDE)).toVar();
         const kind = code.sub(sport.mul(GYE_PITCH_STRIDE)).toVar();
         const surf = gyeGround.toVar();
-        const grassy = gyeIs(kind, GYE_SURFACE_GRASS).or(gyeIs(kind, GYE_SURFACE_TURF)).or(gyeIs(kind, GYE_SURFACE_PHOTO).and(gyeGreen.greaterThan(0.5))).toVar();
-        If(grassy, () => {
+        const light = dot(gyeTone, vec3(0.2126, 0.7152, 0.0722)).toVar();
+        const soccer = gyeIs(sport, GYE_SPORT_SOCCER).toVar();
+        // El césped sintético sale casi negro en la foto: en una cancha de fútbol, lo oscuro es césped.
+        const untold = gyeIs(kind, GYE_SURFACE_PHOTO).or(gyeIs(kind, GYE_SURFACE_GRASS)).toVar();
+        const turf = gyeIs(kind, GYE_SURFACE_TURF).or(untold.and(soccer).and(light.lessThan(uPitchTurf.w)).and(gyeTone.g.greaterThan(gyeTone.b))).toVar();
+        const lawn = turf.not().and(gyeIs(kind, GYE_SURFACE_GRASS).or(gyeIs(kind, GYE_SURFACE_PHOTO).and(gyeGreen.greaterThan(0.5)))).toVar();
+        If(turf.or(lawn), () => {
           // Franjas de corte del césped, a lo ancho de la cancha.
           const stripe = mod(floor(t4.x.div(uPitchSurface.x)), 2.0).toVar();
+          surf.assign(select(turf, uPitchTurf.xyz, uPitchLawn.xyz.mul(clamp(light.div(uPitchLawn.w), 0.85, 1.15))));
           surf.mulAssign(add(1.0, stripe.sub(0.5).mul(2.0).mul(uPitchSurface.y)));
-        }).ElseIf(gyeIs(kind, GYE_SURFACE_HARD), () => {
+          gyeCover.assign(mix(gyeCover, 1.0, pitch));
+        }).Else(() => {
+          // El piso pintado o de tierra: su color es el de la foto, también de cerca.
+          surf.assign(mix(gyeGround, gyeTone, gyeNear));
+          // Las pintadas van en dos tonos: más claro dentro del triple.
+          const [blue, teal] = [gyeIs(kind, GYE_SURFACE_BLUE), gyeIs(kind, GYE_SURFACE_TEAL)];
+          If(blue.or(teal), () => {
+            const k = t4.z.div(14.0).toVar();
+            const hoop = length(vec2(t4.z.sub(k.mul(1.575)).sub(abs(t4.x)), t4.y)).toVar();
+            const outer = smoothstep(gyeAA.negate(), gyeAA, hoop.sub(k.mul(6.75))).toVar();
+            surf.assign(select(blue, mix(uPitchBlue.element(int(0)), uPitchBlue.element(int(1)), outer), mix(uPitchTeal.element(int(0)), uPitchTeal.element(int(1)), outer)));
+          });
           surf.mulAssign(add(1.0, gyeRoadNoise(gyeLocal.div(uPitchScales.x)).sub(0.5).mul(uPitchSurface.z).mul(gyeFine(uPitchScales.x, gyeAA))));
+          gyeCover.assign(mix(gyeCover, 2.0, pitch));
         });
         const width = uPitchLineW.element(int(clamp(sport, 0.0, float(GYE_LAST_SPORT)))).toVar();
         const lines = gyePitchLines(sport, t4.xy, t4.zw, width, gyeAA).toVar();

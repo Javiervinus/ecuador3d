@@ -72,6 +72,20 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
     shapes.tube(put(seat, 1.15, 0, 4.4), put(seat, 1.15, 0, 4.72), 0.03, 'greyPaint');
     up(seat, 3.92, 4.34, ball(0.21), 14, 'globe', false, 1.15);
   },
+  /** Gran Vía del Parque Samanes: poste alto verde casi negro sobre un dado, con un brazo curvo hacia el paseo. */
+  avenue(seat) {
+    const { shapes } = seat;
+    up(seat, 0, 0.55, [[0.36, 0], [0.36, 0.3], [0.22, 0.55]], 4, 'greenPaint');
+    shapes.tube(put(seat, 0, 0, 0.5), put(seat, 0, 0, 6.1), 0.085, 'greenPaint', 0.075);
+    let last = put(seat, 0, 0, 5.75);
+    for (let k = 1; k <= 6; k++) {
+      const next = put(seat, 1.9 * (k / 6), 0, 5.75 + 0.75 * Math.sin((k / 6) * Math.PI * 0.5));
+      shapes.tube(last, next, 0.045, 'greenPaint');
+      last = next;
+    }
+    shapes.box(put(seat, 2.12, 0, 6.43), [0.5, 0.1, 0.2], seat.turn, 'greyPaint', true);
+    shapes.box(put(seat, 2.12, 0, 6.415), [0.4, 0.015, 0.15], seat.turn, 'lampGlass', true);
+  },
   /** Bolardo negro con un globo grande. */
   bollard(seat) {
     up(seat, 0, 0.82, [[0.17, 0], [0.17, 0.72], [0.19, 0.74], [0.19, 0.8], [0.12, 0.82]], 14, 'black');
@@ -90,6 +104,22 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
     up(seat, 2.03, 2.14, [[0.225, 0], [0.225, 0.06], [0.04, 0.11]], 12, 'greyPaint');
   },
 };
+
+/** Arco de cancha: postes blancos, soportes y su red. `width` × `height` por dentro; mira hacia la cancha. */
+function goal(seat: Seat, width: number, height: number, depth: number, r: number): void {
+  const { shapes } = seat;
+  const post = (s: number, t: number, y: number): Vec => put(seat, s, t, y);
+  for (const e of [-1, 1]) {
+    const t = (width / 2 + r) * e;
+    shapes.tube(post(0, t, 0), post(0, t, height + r), r, 'signWhite');
+    shapes.tube(post(0, t, height), post(-depth * 0.45, t, height), r * 0.5, 'signWhite');
+    shapes.tube(post(-depth * 0.45, t, height), post(-depth, t, 0), r * 0.5, 'signWhite');
+    shapes.net(post(0, t, 0), post(-depth * 0.7, t, 0), 0.02, height, 'signWhite');
+  }
+  shapes.tube(post(0, -width / 2 - r, height + r), post(0, width / 2 + r, height + r), r, 'signWhite');
+  shapes.tube(post(-depth, -width / 2, 0.03), post(-depth, width / 2, 0.03), r * 0.5, 'signWhite');
+  shapes.net(post(-depth * 0.7, -width / 2, 0), post(-depth * 0.7, width / 2, 0), 0.02, height, 'signWhite');
+}
 
 /** Banca de listones: `legs` y `slats` dicen de qué es. */
 function bench(seat: Seat, legs: LookName, slats: LookName, length: number): void {
@@ -114,6 +144,34 @@ interface Piece {
 
 const PIECES: Record<PieceName, Piece> = {
   woodBench: { make: (seat) => bench(seat, 'black', 'benchWood', 1.8), solid: [0.85, 0.28, 0.6] },
+  goal: { make: (seat) => goal(seat, 7.32, 2.44, 2, 0.06), solid: [3.66, 0.1, 2.44] },
+  smallGoal: { make: (seat) => goal(seat, 4, 2, 1.2, 0.045), solid: [2, 0.1, 2] },
+  /** Bote a pedal: dos flotadores, un piso, dos asientos y una caña. */
+  pedalBoat: {
+    make(seat) {
+      const { shapes } = seat;
+      for (const e of [-0.55, 0.55]) {
+        shapes.box(put(seat, -0.1, e, -0.14), [2.2, 0.38, 0.42], seat.turn, 'seatYellow', true);
+        shapes.face([put(seat, 1, e - 0.21, 0.24), put(seat, 1, e + 0.21, 0.24), put(seat, 1.4, e, 0.26)], [0, 1, 0], 'seatYellow');
+        shapes.box(put(seat, -0.25, e * 0.6, 0.3), [0.45, 0.1, 0.5], seat.turn, 'signWhite', true);
+        shapes.box(put(seat, -0.5, e * 0.6, 0.35), [0.08, 0.5, 0.5], seat.turn, 'signWhite', true);
+      }
+      shapes.box(put(seat, -0.1, 0, 0.2), [1.7, 0.06, 0.9], seat.turn, 'signWhite', true);
+      shapes.tube(put(seat, 0.25, 0, 0.2), put(seat, 0.12, 0, 0.75), 0.02, 'black');
+    },
+    solid: [0.7, 1.1, 1],
+  },
+  hoop: {
+    make(seat) {
+      const { shapes } = seat;
+      shapes.tube(put(seat, -1.4, 0, 0), put(seat, -1.4, 0, 3), 0.08, 'black');
+      shapes.tube(put(seat, -1.4, 0, 3), put(seat, 0, 0, 3.3), 0.06, 'black');
+      shapes.box(put(seat, 0.02, 0, 2.9), [0.05, 1.05, 1.8], seat.turn, 'signWhite', true);
+      const ring = Array.from({ length: 9 }, (_, k) => put(seat, 0.3 + Math.cos((k / 4) * Math.PI) * 0.23, Math.sin((k / 4) * Math.PI) * 0.23, 3.05));
+      for (let k = 1; k < ring.length; k++) shapes.tube(ring[k - 1], ring[k], 0.012, 'redPaint');
+    },
+    solid: [0, 0.15, 3],
+  },
   ironBench: { make: (seat) => bench(seat, 'black', 'black', 1.6), solid: [0.75, 0.28, 0.6] },
   bin: {
     make(seat) {

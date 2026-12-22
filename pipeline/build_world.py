@@ -1668,7 +1668,49 @@ def osm_area_geometries(fr: Frame, elements: list[dict]) -> list[tuple[dict, obj
 
 
 PITCH_SPORTS = ("other", "soccer", "basketball", "volleyball", "tennis")  # contrato con src/world/groundFormat.ts
-PITCH_SURFACES = ("photo", "grass", "turf", "hard", "earth", "sand")
+PITCH_SURFACES = ("photo", "grass", "turf", "hard", "earth", "sand", "blue", "teal")
+
+
+def pitch_surface(ctx: Ctx, sport: int, tagged: int, frame) -> int:
+    """Superficie de una cancha según la foto aérea: la etiqueta de OSM falta o se equivoca en muchas.
+
+    Cuenta qué parte de la cancha es azul, turquesa, oscura (césped sintético) o verde; si nada alcanza, vale la etiqueta.
+    """
+    pc = ctx.cfg["grounds"]["pitchPhoto"]
+    cx, cz, ax, az, half, side = frame[:6]
+    u, v = (np.linspace(-pc["inside"], pc["inside"], 2 * int(max(6, h)) + 1) * h for h in (half, side))
+    u, v = (m.ravel() for m in np.meshgrid(u, v))
+    r, g, b = sample_tiles(ctx, cx + ax * u - az * v, cz + az * u + ax * v, pc["zoom"]).astype(float).T
+    light = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    if PITCH_SPORTS[sport] == "soccer" or PITCH_SURFACES[tagged] in ("grass", "turf"):
+        dark = np.mean(light < pc["dark"])
+        green = np.mean((g > r * 1.03) & (g > b * 1.12) & (light >= pc["dark"]))
+        if dark >= pc["turfShare"] or (green >= pc["greenShare"] and half <= pc["smallHalf"]):
+            return PITCH_SURFACES.index("turf")
+        if green >= pc["greenShare"]:
+            return PITCH_SURFACES.index("grass")
+    blue = np.mean((b > r * 1.12) & (b > g * 1.02))
+    teal = np.mean((g > r * 1.12) & (b > r * 1.08) & (b <= g * 1.02) & (light > pc["dark"]))
+    if blue + teal >= pc["paintShare"] and np.median(light) < pc["pale"]:
+        return PITCH_SURFACES.index("blue" if blue >= teal * 0.8 else "teal")
+    return tagged
+
+
+def step_pitch_surfaces(ctx: Ctx) -> None:
+    """Vuelve a decidir la superficie de las canchas en los chunks de calles ya hechos."""
+    changed = files = 0
+    for path in sorted((ctx.out / "roads").glob("*.json")):
+        text = path.read_text()
+        content = json.loads(text)
+        for pitch in content.get("f", []):
+            surface = pitch_surface(ctx, pitch[0], pitch[1], pitch[2:8])
+            changed += surface != pitch[1]
+            pitch[1] = surface
+        now = json.dumps(content, separators=(",", ":"))
+        if now != text:
+            write_file(path, now)
+            files += 1
+    log(f"Canchas: {changed} con otra superficie, en {files} chunks")
 
 
 def ground_features(ctx: Ctx) -> tuple[list, list]:
@@ -1706,7 +1748,7 @@ def ground_features(ctx: Ctx) -> tuple[list, list]:
                 axis = sides[k] / lens[k]
                 center = rect.mean(axis=0)
                 frame = (*center, *axis, lens[k] / 2, lens[1 - k] / 2)
-                pitches.append((sport, surface, frame, poly))
+                pitches.append((sport, pitch_surface(ctx, sport, surface, frame), frame, poly))
         elif any_tag(tags, gc["parks"]):
             parks += polys
     return parks, pitches
@@ -4481,7 +4523,8 @@ def park_tree_chunk(args: tuple) -> tuple[int, int, int, int]:
         here = shapely.intersection(shapely.from_wkb(ring_wkb), area)
         if here.is_empty:
             continue
-        # Monte cerrado: entre los árboles, un matorral por celda, en su punto más oscuro (la sombra de la mata).
+        # Monte cerrado: entre los árboles, una mata por celda, en su punto más oscuro (su sombra). Lleva el
+        # radio en negativo: el juego la dibuja sin tronco.
         step = max(1, round(float(thicket["every"]) / res))
         soft = ndimage.gaussian_filter(img.astype(np.float32), (1, 1, 0))
         light = soft @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
@@ -4507,7 +4550,7 @@ def park_tree_chunk(args: tuple) -> tuple[int, int, int, int]:
                 if ids and (np.hypot(others[ids, 0] - bx[t], others[ids, 1] - bz[t]) < others[ids, 2] * float(thicket["gap"])).any():
                     ok[t] = False
         height = np.interp(size, [0, 1], thicket["height"])
-        new = np.vstack([new, np.column_stack([bx, bz, height, r, tone / 255.0])[ok]])
+        new = np.vstack([new, np.column_stack([bx, bz, height, -r, tone / 255.0])[ok]])
     ys = state["hm"].sample(new[:, 0], new[:, 1])
     new = np.column_stack([new[:, 0], ys, new[:, 1:]]).astype("<f4")
     if len(old) or len(new):
@@ -7304,6 +7347,7 @@ RUNNERS = {
     "skyline": step_skyline,
     "trees": step_trees,
     "park_trees": step_park_trees,
+    "pitch_surfaces": step_pitch_surfaces,
     "ao": step_ao,
     "landmarks": step_landmarks,
     "places": step_places,
