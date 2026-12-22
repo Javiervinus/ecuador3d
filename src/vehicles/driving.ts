@@ -245,7 +245,7 @@ export class Driving {
 
   /** Lleva un rato acelerando sin moverse: vuelve solo a la calle más cercana. */
   private rescue(car: Car, dt: number): void {
-    const { seconds, meters, reach } = this.cfg.crash.rescue;
+    const { seconds, meters, reach, touched, still } = this.cfg.crash.rescue;
     const { throttle, brake, handbrake } = this.input;
     const { x, y, z } = car.position;
     if (!car.buried && Math.hypot(x - this.anchor.x, z - this.anchor.y) > meters) {
@@ -254,6 +254,8 @@ export class Driving {
       return;
     }
     if (!car.buried && (handbrake || Math.max(throttle, brake) < 0.3)) return;
+    // Avanzar despacio en una fila no es estar trabado: tiene que haber tocado algo, o no moverse nada.
+    if (!car.buried && car.sinceHit > touched && car.speed > still) return;
     this.trapped += dt;
     if (this.trapped < seconds) return;
     this.trapped = 0;
