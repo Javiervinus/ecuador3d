@@ -6,7 +6,7 @@ import { lighting } from '../lightingUniforms';
 import { bumped, footprint, materialLayer, sampleMaterial } from '../materialArray';
 import type { BuildingValues } from '../materials';
 import { nightLight } from '../nightLight';
-import { type Node, own, ownTexture, shared, tsl } from '../tsl';
+import { type Node, own, ownShape, ownTexture, shared, tsl } from '../tsl';
 import { facadeShading } from './facades';
 import { gyeSkyAt } from './skyMap';
 
@@ -73,6 +73,16 @@ const farness = mix(uFarMorph.z, 1, sub(1, smoothstep(uFarMorph.x, uFarMorph.y, 
 const vNear = varying(nearness);
 
 /**
+ * Un tramo lejano que llega o se va sube del suelo o se hunde: `rise` = (altura de su suelo, cuánto subió
+ * 0…1, alto desde el que un vértice ya no se mueve: esos edificios venían del horizonte lejano).
+ */
+const uRise = ownShape('rise', 'vec3');
+const sunk = (y: Node): Node => {
+  const above = max(y.sub(uRise.x), 0);
+  return above.mul(uRise.y.oneMinus()).mul(sub(1, smoothstep(uRise.z, uRise.z.mul(1.2), above)));
+};
+
+/**
  * Dónde va cada vértice: el relieve crece al acercarse. Un muro con foto se recoge en un punto cuando la
  * foto está puesta. La misma cuenta sirve para el mapa de sombras (el ojo es el del jugador, no el del sol).
  */
@@ -80,6 +90,7 @@ const grown = (amount: Node): Node =>
   Fn(() => {
     const part = floor(vTint.w.mul(255).add(0.5));
     const moved = positionLocal.add(aRelief.xyz.mul(RELIEF_REACH).mul(amount)).toVar();
+    moved.y.subAssign(sunk(moved.y));
     return moved.mul(select(isPart(part, PART.photo).and(reliefView.uPhotos.greaterThan(0.5)), 0, 1));
   })();
 export const reliefPosition = { volume: grown(farness), near: grown(nearness) };

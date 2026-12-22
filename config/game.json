@@ -1403,6 +1403,7 @@
     "windowSpacing": 2.7,
     "highRiseThreshold": 16,
     "glassMinHeight": 34,
+    "rise": { "below": 9, "seconds": 0.6, "fromDistance": 600 },
     "glassProbability": 0.4,
     "roofImageryMix": 0.92,
     "roofShade": 0.8,

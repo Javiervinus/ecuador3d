@@ -48,7 +48,10 @@ export class SharedObserver extends THREE.NodeMaterialObserver {
     const { geometry } = renderObject;
     Object.assign((this as Node).getGeometryData(geometry).drawRange, geometry.drawRange);
     const type = this.refreshOf(renderObject, frame);
-    const stamp = this.stampOf(renderObject.material as THREE.Material, frame.renderId as number);
+    let stamp = this.stampOf(renderObject.material as THREE.Material, frame.renderId as number);
+    // En el mapa de sombras el material es otro, pero la forma sale del que lleva el objeto (`ownShape`).
+    const owner = renderObject.object.material as THREE.Material;
+    if (owner !== renderObject.material && owner.userData?.revision) stamp += `|${owner.userData.revision}`;
     if (this.seen.get(renderObject) === stamp) return type;
     this.seen.set(renderObject, stamp);
     return THREE.RenderObjectRefreshType.FULL;

@@ -28,6 +28,18 @@ export function own(name: string, type: string): Node {
   return tsl.materialReference(`userData.${name}`, type);
 }
 
+/** Como `own`, pero también en el mapa de sombras, que dibuja todo con un material suyo: el valor sale del que lleva el objeto. */
+class ObjectMaterialNode extends THREE.MaterialReferenceNode {
+  updateReference(state: Node): object {
+    return ((this as Node).reference = state.object.material);
+  }
+}
+
+/** Valor propio del material para mover vértices: el objeto y su sombra se mueven juntos. */
+export function ownShape(name: string, type: string): Node {
+  return tsl.nodeObject(new ObjectMaterialNode(`userData.${name}`, type));
+}
+
 /** Textura que se lee tal cual con `.sample(uv)`: la matriz de la textura no cuenta. */
 class PlainTextureNode extends THREE.TextureNode {
   constructor(value?: THREE.Texture, uvNode?: Node, levelNode?: Node, biasNode?: Node) {
