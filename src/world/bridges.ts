@@ -417,6 +417,11 @@ export class Bridges {
     }
   }
 
+  /** Dónde están las pilas y su radio. */
+  get columns(): readonly { x: number; z: number; r: number }[] {
+    return this.piers;
+  }
+
   /** Tramos casi a ras del suelo (x0, z0, x1, z1, medio ancho): ahí la vereda de la calle no sube, que los taparía. */
   footings(limit: number): number[][] {
     const out: number[][] = [];

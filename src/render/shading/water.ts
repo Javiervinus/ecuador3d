@@ -1,96 +1,103 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
-import { bake, type Node, once, tsl } from '../tsl';
+import { bake, type Node, own, ownTexture, tsl } from '../tsl';
 
-const { Fn, cos, dot, float, floor, fract, int, min, mix, mul, sin, smoothstep, sub, vec2, vec3 } = tsl;
+const { clamp, dot, float, max, mix, smoothstep, vec2, vec3 } = tsl;
 
-const GRAVITY = 9.81;
-const GOLDEN_ANGLE = 2.39996323;
-const TAU = Math.PI * 2;
+type WaterConfig = GameConfig['water'];
 
-// Hash sin seno (Dave Hoskins) y ruido de valor, estables con coordenadas grandes.
-const waterHash = Fn(([p]: Node[]) => {
-  const p3 = fract(vec3(p.xyx).mul(0.1031)).toVar();
-  p3.addAssign(dot(p3, p3.yzx.add(33.33)));
-  return fract(p3.x.add(p3.y).mul(p3.z));
-}, { p: 'vec2', return: 'float' });
+/** Oleaje, manchas, balsas y fondo (world/waterMaps.ts): los llevan el agua y los lechuguines. */
+export const WATER_MAPS = { waterRipples: null, waterNoise: null, waterRafts: null, waterBed: null, waterBedRect: new THREE.Vector4(0, 0, 1, 1) };
 
-export const waterNoise = Fn(([p]: Node[]) => {
-  const i = floor(p).toVar();
-  const f = fract(p).toVar();
-  f.assign(f.mul(f).mul(sub(3, mul(2, f))));
-  return mix(mix(waterHash(i), waterHash(i.add(vec2(1, 0))), f.x), mix(waterHash(i.add(vec2(0, 1))), waterHash(i.add(vec2(1, 1))), f.x), f.y);
-}, { p: 'vec2', return: 'float' });
+const ripples = ownTexture('waterRipples');
+export const waterNoise = ownTexture('waterNoise');
+export const waterRafts = ownTexture('waterRafts');
+const bed = ownTexture('waterBed');
+/** Esquina del primer texel (x, z) y el inverso del tamaño del mapa (1/m). */
+const bedRect = own('waterBedRect', 'vec4');
 
-/** Oleaje y lechuguines del río (los usa render/waterMaterial.ts). */
-export const waterShading = once((cfg: GameConfig['water']) => {
-  const { waves: w, hyacinth: h, flow } = cfg;
-  const spread = THREE.MathUtils.degToRad(w.spreadDeg);
+/** Fondo en un punto del mundo: x = altura sobre el agua (0…1, 0.5 = a ras), y = paso libre de lechuguines. */
+export const waterBedAt = (xz: Node): Node => bed.sample(xz.sub(bedRect.xy).mul(bedRect.zw));
 
-  // Pendiente del oleaje (xy: dh/dx, dh/dz) de ondas de aguas profundas en varias direcciones,
-  // cada escala más corta. La que ya no cabe en el píxel (aa, en metros) se apaga y su pendiente
-  // pasa a rugosidad (z: varianza perdida, Toksvig/LEAN): de lejos el agua es un reflejo borroso
-  // y no rayas.
-  const waveSlope = Fn(([p, t, aa, strength]: Node[]) => {
-    const slope = vec2(0).toVar();
-    const lost = float(0).toVar();
-    for (let k = 0; k < w.octaves; k++) {
-      const len = w.length * w.lengthFalloff ** k;
-      const wn = TAU / len;
-      const speed = Math.sqrt(GRAVITY / wn) * w.speed;
-      const amp = strength.mul(w.amplitudeFalloff ** k).toVar();
-      const fine = smoothstep(w.fade[0], w.fade[1], aa.div(len)).oneMinus().toVar();
-      // Dos trenes por escala, abiertos a ambos lados de su dirección y cortados en grupos a lo
-      // largo de la cresta: sin grupos, unas pocas ondas planas iguales forman rosetas y anillos.
-      for (let j = 0; j < 2; j++) {
-        const angle = k * GOLDEN_ANGLE + (j - 0.5) * spread;
-        const d = vec2(Math.cos(angle), Math.sin(angle));
-        const across = vec2(-Math.sin(angle), Math.cos(angle));
-        const phase = (k * 2 + j) * GOLDEN_ANGLE;
-        const group = sin(dot(across, p).mul(wn * w.groups.frequency).add(phase)).mul(0.5).add(0.5).mul(w.groups.depth).oneMinus();
-        const wave = cos(dot(d, p).mul(wn).sub(t.mul(wn * speed * (1 + 0.07 * j))).add(phase));
-        slope.addAssign(d.mul(wave.mul(amp).mul(group).mul(fine)));
-        // Varianza de la pendiente de un coseno: amplitud² / 2.
-        lost.addAssign(amp.mul(amp).mul(0.5).mul(fine.oneMinus()));
-      }
-    }
-    return vec3(slope, lost);
-  }, { p: 'vec2', t: 'float', aa: 'float', strength: 'float', return: 'vec3' });
+/** Coordenadas de una mancha estirada con la corriente, de `size` m a lo largo y a lo ancho. */
+export function alongFlow(cfg: WaterConfig, p: Node, size: readonly number[]): Node {
+  const flow = new THREE.Vector2(cfg.flow[0], cfg.flow[1]).normalize();
+  return vec2(dot(p, vec2(flow.x, flow.y)).div(size[0]), dot(p, vec2(-flow.y, flow.x)).div(size[1]));
+}
 
-  // Lechuguines: matas a la deriva (1 dentro), estiradas a lo largo de la corriente, con bordes
-  // irregulares (coordenadas torcidas) y matas sueltas más chicas alrededor de las grandes.
-  const along = new THREE.Vector2(flow[0] + 1e-5, flow[1]).normalize();
-  const hyacinth = Fn(([p]: Node[]) => {
-    const q = vec2(dot(p, vec2(along.x, along.y)).div(h.stretch), dot(p, vec2(-along.y, along.x))).toVar();
-    const ragged = q.div(h.scale * 0.5).toVar();
-    q.addAssign(vec2(waterNoise(ragged), waterNoise(ragged.add(7.7))).sub(0.5).mul(h.scale * h.ragged));
-    const n = waterNoise(q.div(h.scale)).mul(0.55)
-      .add(waterNoise(q.div(h.scale * 0.37).add(13.1)).mul(0.3))
-      .add(waterNoise(q.div(h.scale * 0.12).add(5.3)).mul(0.15));
-    return smoothstep(1 - h.coverage - h.edge, 1 - h.coverage + h.edge, n);
-  }, { p: 'vec2', return: 'float' });
+/** Cuánto hay de lechuguín en un punto de la deriva: la baldosa de balsas, con zonas enteras sin ninguna. */
+export function raftPresence(cfg: WaterConfig, noise: Node): Node {
+  const [low, high] = cfg.hyacinth.presence.edge;
+  return smoothstep(low, high, noise);
+}
 
-  const { palette, rim } = bake({
-    palette: { value: h.colors.map((hex) => new THREE.Color(hex)) },
-    rim: { value: new THREE.Color(h.rim) },
+/**
+ * Pendiente del oleaje (xy: dh/dx, dh/dz) y la varianza que no cabe en el píxel (z), que pasa a
+ * rugosidad: capas de la misma mancha de ondas a varias escalas, cada una con su rumbo y su paso.
+ */
+export function waveSlope(cfg: WaterConfig, p: Node, time: Node): Node {
+  const { waves: w } = cfg;
+  // Torcidas de a poco: si no, de lejos se nota la baldosa.
+  const bent = p.add(waterNoise.sample(p.div(w.bend.size)).level(3).xy.sub(0.5).mul(w.bend.amount)).toVar();
+  const total = vec3(0).toVar();
+  for (const layer of w.layers) {
+    const angle = THREE.MathUtils.degToRad(w.windDeg + layer.turnDeg);
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    const at = vec2(dot(bent, vec2(c, s)).sub(time.mul(layer.speed)), dot(bent, vec2(-s, c))).div(layer.size);
+    const texel = ripples.sample(at).toVar();
+    const local = texel.xy.mul(2).sub(1).mul(w.range).toVar();
+    const lost = max(texel.z.mul(w.range * w.range).sub(dot(local, local)), 0);
+    const slope = vec2(local.x.mul(c).sub(local.y.mul(s)), local.x.mul(s).add(local.y.mul(c)));
+    total.addAssign(vec3(slope.mul(layer.strength), lost.mul(layer.strength * layer.strength)));
+  }
+  return total;
+}
+
+/** Color del agua: sedimento en vetas a lo largo de la corriente, más verde donde está más quieta. */
+export function siltColor(cfg: WaterConfig, body: Node, p: Node): { color: Node; vein: Node } {
+  const { silt } = cfg;
+  const { clear } = bake({ clear: { value: new THREE.Color(silt.clear) } });
+  const at = alongFlow(cfg, p, silt.size).toVar();
+  const bend = waterNoise.sample(at.mul(0.31)).xy.sub(0.5).mul(silt.warp).toVar();
+  const vein = waterNoise.sample(at.add(bend)).x.toVar();
+  const fine = waterNoise.sample(alongFlow(cfg, p, silt.fine.size).add(bend.mul(4))).y;
+  const tone = vein.sub(0.5).mul(silt.amount).add(fine.sub(0.5).mul(silt.fine.amount)).add(1);
+  return { color: mix(body, clear, smoothstep(0.75, 0.1, vein).mul(silt.clearMix)).mul(tone), vein };
+}
+
+/** Líneas de espuma que junta la corriente, rotas en burbujas de cerca. */
+export function foamLines(cfg: WaterConfig, p: Node, bubbles: Node): Node {
+  const { foam } = cfg;
+  const at = alongFlow(cfg, p, foam.size).toVar();
+  const bend = waterNoise.sample(at.mul(0.7).add(0.37)).yx.sub(0.5).mul(foam.bend);
+  const line = waterNoise.sample(at.add(bend)).w;
+  const where = smoothstep(0.42, 0.8, waterNoise.sample(p.div(foam.patches).add(0.21)).y);
+  // Cuánto cubre la línea decide qué burbujas y qué grumos quedan: se rompe en vez de aclararse.
+  const cover = line.mul(where).mul(foam.cover).toVar();
+  const grain = bubbles.mul(0.45).add(waterNoise.sample(p.div(foam.clumps)).x.mul(0.55));
+  return smoothstep(cover.oneMinus().sub(0.12), cover.oneMinus().add(0.12), grain).mul(smoothstep(0, 0.15, cover)).mul(foam.amount);
+}
+
+/** Lechuguín visto de lejos: rosetas claras sobre el hueco oscuro entre hojas. */
+export function leafColor(cfg: WaterConfig, p: Node, distance: Node): Node {
+  const h = cfg.hyacinth;
+  const { base, a, b, c } = bake({
+    base: { value: new THREE.Color(h.base) },
+    a: { value: new THREE.Color(h.colors[0]) },
+    b: { value: new THREE.Color(h.colors[1]) },
+    c: { value: new THREE.Color(h.colors[2]) },
   });
-  const last = h.colors.length - 1;
-  // Color de las matas: `leaf` es cuánto cubren y `clump` su ruido, de 0 a 1.
-  const leafColor = Fn(([p, leaf, clump]: Node[]) => {
-    const pick = waterNoise(p.div(h.clumpScale * 7).add(3.7)).mul(h.colors.length).toVar();
-    const tone = mix(palette.element(int(min(pick, last))), palette.element(int(min(pick.add(1), last))), fract(pick)).mul(clump.mul(0.5).add(0.75));
-    // Borde oscuro (raíces y sombra sobre el agua).
-    return mix(rim, tone, smoothstep(0, h.rimWidth, leaf));
-  });
+  const fine = waterNoise.sample(p.div(h.rosette * cfg.noise.bubbles)).z.toVar();
+  const clump = waterNoise.sample(p.div(h.pattern * 16)).y;
+  const wide = waterNoise.sample(p.div(h.pattern * 90)).y;
+  const tone = mix(mix(a, b, smoothstep(0.1, 0.6, wide)), c, smoothstep(0.55, 1, wide.mul(0.5).add(clump.mul(0.5))));
+  // Bajo las matas con volumen queda la sombra entre las hojas.
+  const { distance: far, fade } = h.plants;
+  return mix(base, tone, smoothstep(0.25, 0.75, fine)).mul(mix(h.underPlants, 1, smoothstep(far - fade, far, distance)));
+}
 
-  // Relieve de las matas: gradiente del ruido de matas en el mundo (diferencias centrales).
-  const leafSlope = Fn(([p, aa]: Node[]) => {
-    const e = h.clumpScale * 0.25;
-    const slope = (x: number, z: number): Node =>
-      waterNoise(p.add(vec2(x, z)).div(h.clumpScale)).sub(waterNoise(p.sub(vec2(x, z)).div(h.clumpScale)));
-    const fine = smoothstep(0.25, 0.6, aa.div(h.clumpScale)).oneMinus();
-    return vec2(slope(e, 0), slope(0, e)).div(2 * e).mul(h.clumpScale * h.bump).mul(fine);
-  }, { p: 'vec2', aa: 'float', return: 'vec2' });
+/** Cuánto pasa de lechuguín según el fondo: agua honda, dulce y sin nada en medio. */
+export const raftRoom = (at: Node): Node => smoothstep(0.45, 0.95, at.y);
 
-  return { waveSlope, hyacinth, leafColor, leafSlope };
-});
+/** Metros de agua que hay debajo (`half`: lo que vale el mapa a ras del agua, `range` en metros). */
+export const depthOf = (at: Node, range: number): Node => clamp(float(0.5).sub(at.x).mul(2 * range), 0, range);

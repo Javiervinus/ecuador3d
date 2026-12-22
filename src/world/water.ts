@@ -2,23 +2,51 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { type PhotoRect, WaterMaterial } from '../render/waterMaterial';
+import type { Heightmap } from './heightmap';
+import { Hyacinths } from './hyacinth';
+import { hyacinthRafts, noiseMap, rippleMap, riverBed } from './waterMaps';
 
 /**
  * Río Guayas, Daule, Babahoyo y esteros a partir de los polígonos de Overture (paso `water`).
  * Cada polígono dice si es río de agua dulce (`fresh`): ahí flotan los lechuguines.
  */
 export class Water {
+  readonly group = new THREE.Group();
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, WaterMaterial>;
+  private readonly hyacinths: Hyacinths;
 
   private constructor(
     geometry: THREE.BufferGeometry,
     material: WaterMaterial,
+    private readonly cfg: GameConfig['water'],
+    private readonly waterLevel: number,
     /** Polígonos del agua (anillos [x, z, …] en el marco local): también los dibuja el mapa del HUD. */
     readonly polygons: number[][][],
+    /** Los de agua dulce. */
+    private readonly fresh: number[][][],
   ) {
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.name = 'water';
     this.mesh.receiveShadow = true;
+    const rafts = hyacinthRafts(cfg.hyacinth, cfg.flow);
+    this.hyacinths = Hyacinths.create(rafts.plants, cfg, material.time, waterLevel + cfg.offset);
+    this.setMaps({ waterRipples: rippleMap(cfg.waves), waterNoise: noiseMap(cfg.noise), waterRafts: rafts.cover });
+    this.group.name = 'river';
+    this.group.add(this.mesh, this.hyacinths.mesh);
+  }
+
+  private setMaps(maps: Record<string, unknown>): void {
+    for (const material of [this.mesh.material, this.hyacinths.material]) for (const [name, value] of Object.entries(maps)) material.setData(name, value);
+  }
+
+  /** El fondo del río (color y espuma de la orilla) y lo que se levanta del agua, que los lechuguines rodean. */
+  setBed(heightmap: Heightmap, obstacles: readonly { x: number; z: number; r: number }[]): void {
+    const { texture, origin, spacing } = riverBed(heightmap, this.waterLevel, this.fresh, obstacles, this.cfg.hyacinth.clearance);
+    const { width, height } = texture.image;
+    this.setMaps({
+      waterBed: texture,
+      waterBedRect: new THREE.Vector4(origin.x - spacing / 2, origin.y - spacing / 2, 1 / (width * spacing), 1 / (height * spacing)),
+    });
   }
 
   static async load(baseUrl: string, manifest: WorldManifest, cfg: GameConfig['water']): Promise<Water> {
@@ -53,7 +81,14 @@ export class Water {
     geometry.rotateX(-Math.PI / 2);
     geometry.translate(0, manifest.waterLevel + cfg.offset, 0);
     geometry.computeBoundingSphere();
-    return new Water(geometry, new WaterMaterial(cfg), data.polygons);
+    return new Water(
+      geometry,
+      new WaterMaterial(cfg),
+      cfg,
+      manifest.waterLevel,
+      data.polygons,
+      data.polygons.filter((_, k) => data.fresh?.[k]),
+    );
   }
 
   /** Color del agua desde la foto satelital general (sedimento y canales reales). */
@@ -61,7 +96,8 @@ export class Water {
     this.mesh.material.setPhoto(texture, rect);
   }
 
-  update(time: number): void {
+  update(time: number, camera: THREE.Camera): void {
     this.mesh.material.time.value = time;
+    this.hyacinths.update(time, camera.position, this.waterLevel + this.cfg.offset);
   }
 }

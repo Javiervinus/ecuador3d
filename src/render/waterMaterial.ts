@@ -1,11 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
+import { DEPTH_RANGE } from '../world/waterMaps';
 import { nightIrradiance } from './nightLight';
-import { waterNoise, waterShading } from './shading/water';
+import { depthOf, foamLines, leafColor, raftPresence, raftRoom, siltColor, WATER_MAPS, waterBedAt, waterNoise, waterRafts, waveSlope } from './shading/water';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { bake, type Node, own, ownTexture, shared, tsl } from './tsl';
 
-const { If, attribute, cameraPosition, cameraViewMatrix, clamp, dot, float, fwidth, length, materialRoughness, max, mix, normalView, normalViewGeometry, normalize, positionViewDirection, positionWorld, pow, smoothstep, sqrt, vec2, vec4 } = tsl;
+const { attribute, cameraPosition, cameraViewMatrix, clamp, distance, dot, materialRoughness, max, mix, normalView, normalViewGeometry, normalize, positionViewDirection, positionWorld, pow, smoothstep, sqrt, vec2, vec4 } = tsl;
 
 type WaterConfig = GameConfig['water'];
 
@@ -17,9 +18,6 @@ export interface PhotoRect {
   depth: number;
 }
 
-/** Cobertura de lechuguines (0…1) desde la que ya no se ve agua entre las hojas. */
-const LEAF_FULL = 0.25;
-
 /** La foto satelital general, el rectángulo del mundo que cubre y cuánto pesa (0 mientras no llega). */
 const photo = ownTexture('waterPhoto');
 const photoRect = own('photoRect', 'vec4');
@@ -27,14 +25,13 @@ const photoMix = own('photoMix', 'float');
 
 /**
  * Agua del Guayas, el Daule, el Babahoyo y los esteros:
- * - Color de cuerpo: el río es opaco de sedimento ("café con leche"); se mezcla el color de la
- *   foto satelital (las plumas de sedimento y los canales reales) con el de la configuración,
- *   más oscuro y verdoso en los esteros y brazos de mar.
- * - Oleaje: varias escalas de ondas (de decenas de metros a uno) que viajan con la corriente,
- *   más o menos picadas por zonas; las que ya no caben en un píxel se apagan (sin centelleo).
- *   El reflejo del cielo y el brillo del sol los pone el material físico (Fresnel).
- * - Lechuguines: manchas de jacinto de agua a la deriva con la corriente, solo en los ríos de
- *   agua dulce (atributo `aFresh`), con matas, borde oscuro y superficie rugosa.
+ * - Color de cuerpo: el río es opaco de sedimento; se mezcla el color de la foto satelital (las plumas
+ *   y los canales reales) con el de la configuración, con vetas a lo largo de la corriente.
+ * - Oleaje corto de viento en parches: donde no sopla el agua queda lisa y refleja el cielo. Lo que no
+ *   cabe en un píxel pasa a rugosidad (sin centelleo). El reflejo del cielo y el brillo del sol los
+ *   pone el material físico (Fresnel).
+ * - Líneas de espuma, y en la orilla agua más clara, un borde de lodo y espuma sucia.
+ * - Lechuguines a la deriva, solo en agua dulce; de cerca encima van las matas (world/hyacinth.ts).
  * - De noche, las luces de la orilla brillan sobre el agua (reflejo en las olas).
  */
 export class WaterMaterial extends SurfaceMaterial {
@@ -46,7 +43,7 @@ export class WaterMaterial extends SurfaceMaterial {
   readonly time = shared(0);
 
   constructor(private readonly cfg: WaterConfig) {
-    super({ roughness: cfg.roughness, metalness: 0 }, { waterPhoto: null, photoRect: new THREE.Vector4(0, 0, 1, 1), photoMix: 0 });
+    super({ roughness: cfg.roughness, metalness: 0 }, { ...WATER_MAPS, waterPhoto: null, photoRect: new THREE.Vector4(0, 0, 1, 1), photoMix: 0 });
     this.name = 'water';
   }
 
@@ -59,33 +56,37 @@ export class WaterMaterial extends SurfaceMaterial {
 
   protected surface(builder: Node): Surface {
     const { cfg } = this;
-    const { waves: w, hyacinth: h } = cfg;
-    const { waveSlope, hyacinth, leafColor, leafSlope } = waterShading(cfg);
-    const { river, sea } = bake({ river: { value: new THREE.Color(cfg.riverColor) }, sea: { value: new THREE.Color(cfg.seaColor) } });
+    const { waves: w, hyacinth: h, shore, foam } = cfg;
+    const { river, sea, mud, shallow, froth } = bake({
+      river: { value: new THREE.Color(cfg.riverColor) },
+      sea: { value: new THREE.Color(cfg.seaColor) },
+      mud: { value: new THREE.Color(shore.mud) },
+      shallow: { value: new THREE.Color(shore.shallow) },
+      froth: { value: new THREE.Color(foam.color) },
+    });
 
     const world = positionWorld.toVar();
     const fresh = attribute('aFresh', 'float').toVar();
     const carried = vec2(cfg.flow[0], cfg.flow[1]).mul(this.time);
     const drift = world.xz.sub(carried).toVar();
-    const aa = length(fwidth(world.xz)).toVar();
-    // Oleaje más o menos picado por zonas, con las crestas torcidas (sin grilla regular).
-    const patchy = waterNoise(drift.div(w.patchScale)).sub(0.5).mul(w.patchAmount).add(1);
-    const bend = drift.div(w.warpScale).toVar();
-    const warp = vec2(waterNoise(bend), waterNoise(bend.add(17.3))).sub(0.5);
-    const wave = waveSlope(drift.add(warp.mul(w.warp)), this.time, aa, patchy.mul(w.strength)).toVar();
+    const floor = waterBedAt(world.xz).toVar();
+    const depth = depthOf(floor, DEPTH_RANGE).toVar();
 
     // Color de cuerpo: el de la foto satelital (sedimento, canales) mezclado con el configurado.
     const uv = world.xz.sub(photoRect.xy).div(photoRect.zw).toVar();
     const seen = photo.sample(vec2(uv.x, uv.y.oneMinus())).rgb.mul(cfg.photoGain);
-    const color = mix(mix(sea, river, fresh), seen, photoMix).toVar();
+    const { color: silty, vein } = siltColor(cfg, mix(mix(sea, river, fresh), seen, photoMix), drift);
+    const color = silty.toVar();
+    color.assign(mix(color, shallow, smoothstep(shore.shallowDepth, 0, depth).mul(shore.shallowMix)));
 
-    // Lechuguines (solo en los ríos de agua dulce), a la deriva un poco más lento que el agua.
-    const leafAt = world.xz.sub(carried.mul(h.drift)).toVar();
-    const leaf = float(0).toVar();
-    If(fresh.greaterThan(0.01), () => {
-      leaf.assign(hyacinth(leafAt).mul(fresh));
-    });
-    const covered = smoothstep(0, LEAF_FULL, leaf).toVar();
+    // El viento riza por parches; pegado a la orilla y en las vetas quietas el agua va más lisa.
+    const gust = waterNoise.sample(vec2(dot(world.xz, vec2(0.6, 0.8)).div(w.patches.size[0]), dot(world.xz, vec2(-0.8, 0.6)).div(w.patches.size[1])).sub(this.time.mul(0.0012)));
+    const wind = mix(w.patches.low, w.patches.high, smoothstep(w.patches.edge[0], w.patches.edge[1], gust.x.mul(0.7).add(vein.mul(0.3))))
+      .mul(mix(shore.calm, 1, smoothstep(0, shore.calmDepth, depth)))
+      .toVar();
+    const wave = waveSlope(cfg, world.xz, this.time).toVar();
+    wave.xy.mulAssign(wind);
+    wave.z.mulAssign(wind.mul(wind).mul(w.lostGain));
 
     // Mirando al ras, las caras de las olas que dan la espalda quedan tapadas por las crestas
     // (enmascaramiento): la pendiente visible se aplana, y ninguna refleja por debajo del
@@ -94,19 +95,30 @@ export class WaterMaterial extends SurfaceMaterial {
     const slope = wave.xy.mul(mix(w.graze.keep, 1, smoothstep(w.graze.from, w.graze.to, toEye.y))).toVar();
     const eyeDir = normalize(toEye.xz.add(vec2(1e-5, 0))).toVar();
     const room = max(toEye.y.sub(w.graze.minReflection), 0).mul(0.5);
-    slope.subAssign(eyeDir.mul(max(dot(slope, eyeDir).sub(room), 0)));
+    // Se dobla de a poco: con un corte, muchas caras quedarían iguales y saldrían manchas lisas.
+    const away = max(dot(slope, eyeDir), 0).toVar();
+    slope.subAssign(eyeDir.mul(away.sub(away.mul(room).div(away.add(room).add(1e-4)))));
 
-    If(leaf.greaterThan(0), () => {
-      const clump = waterNoise(leafAt.div(h.clumpScale));
-      color.assign(mix(color, leafColor(leafAt, leaf, clump), covered));
-      slope.assign(mix(slope, leafSlope(leafAt, aa), covered));
-    });
+    // Espuma: líneas de la corriente y la que se junta en la orilla, sobre un borde de lodo.
+    const bubbles = waterNoise.sample(drift.div(foam.bubbles)).z.toVar();
+    const ragged = gust.y.sub(0.5).add(bubbles.sub(0.5).mul(0.5)).mul(shore.edgeDepth);
+    const scum = smoothstep(shore.foamDepth, shore.edgeDepth * 0.5, depth.add(ragged)).mul(smoothstep(0.35, 0.8, bubbles)).mul(shore.foamAmount);
+    const foamy = max(foamLines(cfg, drift, bubbles), scum).toVar();
+    color.assign(mix(color, mud, smoothstep(shore.edgeDepth, 0, depth.add(ragged))));
+    color.assign(mix(color, froth, foamy));
 
-    // Rugosidad del GGX (alpha = rugosidad²) con la varianza de las ondas que no se ven: alpha² += 2σ².
-    const rough = sqrt(sqrt(pow(materialRoughness, 4).add(wave.z.mul(2))));
+    // Lechuguines, a la deriva con el agua.
+    const leafAt = world.xz.sub(carried.mul(h.drift)).toVar();
+    const presence = raftPresence(cfg, waterNoise.sample(leafAt.div(h.presence.size)).x);
+    const covered = waterRafts.sample(leafAt.div(h.tile)).x.mul(presence).mul(raftRoom(floor)).toVar();
+    color.assign(mix(color, leafColor(cfg, leafAt, distance(cameraPosition.xz, world.xz)), covered));
+    slope.mulAssign(covered.oneMinus());
+
+    // Rugosidad del GGX (alpha = rugosidad²) con la varianza de las ondas que no se ven.
+    const rough = sqrt(sqrt(pow(materialRoughness, 4).add(wave.z)));
     return {
       color,
-      roughness: mix(rough, h.roughness, covered),
+      roughness: mix(mix(rough, foam.roughness, foamy), h.roughness, covered),
       normal: normalize(normalViewGeometry.add(cameraViewMatrix.mul(vec4(slope.x.negate(), 0, slope.y.negate(), 0)).xyz)),
       // De noche: las luces de la orilla brillan en las olas.
       ambient: ({ indirectSpecular }) => {

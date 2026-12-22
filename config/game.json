@@ -734,60 +734,104 @@
     ]
   },
   "water": {
-    "riverColor": "#6e5c40",
-    "seaColor": "#4f5040",
-    "photoMix": 0.6,
+    "riverColor": "#6b5c3f",
+    "seaColor": "#4c5140",
+    "photoMix": 0.45,
     "photoGain": 0.95,
     "roughness": 0.1,
     "offset": 0.08,
-    "flow": [
-      0.04,
-      0.3
-    ],
+    "flow": [0.04, 0.3],
     "waves": {
-      "length": 9,
-      "lengthFalloff": 0.52,
-      "amplitudeFalloff": 0.88,
-      "octaves": 5,
-      "strength": 0.09,
-      "speed": 0.55,
-      "patchScale": 90,
-      "patchAmount": 0.7,
-      "fade": [
-        0.1,
-        0.35
+      "seed": 11,
+      "texels": 256,
+      "count": 72,
+      "cycles": [4, 26],
+      "tilt": 0.35,
+      "spreadDeg": 42,
+      "range": 3.4,
+      "windDeg": -52,
+      "layers": [
+        { "size": 53, "strength": 0.022, "speed": 2.6, "turnDeg": -14 },
+        { "size": 19.7, "strength": 0.042, "speed": 1.6, "turnDeg": 23 },
+        { "size": 7.3, "strength": 0.05, "speed": 0.95, "turnDeg": -31 },
+        { "size": 2.3, "strength": 0.05, "speed": 0.5, "turnDeg": 9 }
       ],
-      "warp": 22,
-      "warpScale": 45,
-      "graze": {
-        "from": 0.03,
-        "to": 0.3,
-        "keep": 0.35,
-        "minReflection": 0.02
-      },
-      "spreadDeg": 38,
-      "groups": {
-        "frequency": 0.21,
-        "depth": 0.7
-      }
+      "lostGain": 1,
+      "bend": { "size": 340, "amount": 9 },
+      "patches": { "size": [1100, 420], "low": 0.5, "high": 1.25, "edge": [0.36, 0.62] },
+      "graze": { "from": 0.03, "to": 0.3, "keep": 0.45, "minReflection": 0.02 }
+    },
+    "noise": { "seed": 5, "texels": 256, "periods": [4, 8, 16, 32, 64], "falloff": 0.55, "lines": 0.024, "bubbles": 90 },
+    "silt": {
+      "size": [900, 130],
+      "warp": 0.05,
+      "amount": 0.2,
+      "clear": "#55553a",
+      "clearMix": 0.28,
+      "fine": { "size": [210, 24], "amount": 0.14 }
+    },
+    "foam": {
+      "color": "#cfc4a4",
+      "size": [1900, 105],
+      "bend": 0.03,
+      "bubbles": 5.5,
+      "clumps": 38,
+      "amount": 0.55,
+      "cover": 0.62,
+      "patches": 1300,
+      "roughness": 0.7
+    },
+    "shore": {
+      "mud": "#4d4129",
+      "shallow": "#7d6b46",
+      "shallowDepth": 2.6,
+      "shallowMix": 0.5,
+      "edgeDepth": 0.3,
+      "foamDepth": 0.55,
+      "foamAmount": 0.6,
+      "calmDepth": 3.2,
+      "calm": 0.55
     },
     "hyacinth": {
-      "scale": 30,
-      "coverage": 0.24,
-      "edge": 0.05,
-      "clumpScale": 2.6,
-      "colors": [
-        "#3d5c27",
-        "#56773a",
-        "#6a7d3b"
-      ],
-      "rim": "#2f3a22",
-      "rimWidth": 0.08,
-      "roughness": 0.8,
-      "bump": 0.55,
+      "seed": 23,
+      "tile": 384,
+      "texels": 1024,
+      "rafts": 70,
+      "raftLength": [3, 34],
+      "raftPower": 2.4,
+      "raftAspect": 4.5,
+      "discsPerMeter": 2.6,
+      "disc": [0.35, 1.5],
+      "loose": 420,
+      "presence": { "size": 1700, "edge": [0.44, 0.56] },
       "drift": 1,
-      "stretch": 2.2,
-      "ragged": 0.35
+      "colors": ["#3a5624", "#4b692c", "#667d38"],
+      "base": "#1f2a16",
+      "roughness": 0.62,
+      "pattern": 1.6,
+      "rosette": 0.24,
+      "underPlants": 0.4,
+      "clearance": 7,
+      "towerRadius": 4,
+      "plants": {
+        "perSquareMeter": 6,
+        "max": 9000,
+        "distance": 120,
+        "fade": 30,
+        "recenter": 12,
+        "scale": [0.75, 1.5],
+        "leaves": 6,
+        "sides": 6,
+        "leafRadius": 0.105,
+        "reach": 0.17,
+        "height": [0.1, 0.34],
+        "tiltDeg": 34,
+        "cup": 0.025,
+        "flowerShare": 0.05,
+        "flower": "#a78fcb",
+        "flowerHeight": 0.42,
+        "bob": 0.02
+      }
     },
     "nightSpecular": 3,
     "glints": {

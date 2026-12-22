@@ -182,10 +182,15 @@ async function main(): Promise<void> {
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
-  scene.add(terrain.group, water.mesh);
+  scene.add(terrain.group, water.group);
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
+  water.setBed(heightmap, [
+    ...(bridges?.columns ?? []),
+    ...monuments.exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
+    ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
+  ]);
   void loadMaterials(renderer, document.baseURI).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   roads.setDistricts(districts, {
@@ -965,7 +970,7 @@ async function main(): Promise<void> {
     aerialways?.update(dt, daytime.hours, camera);
     places?.update(dt, player.position, camera);
     trees.draw(camera);
-    water.update(worldTime);
+    water.update(worldTime, camera);
     marker.update(worldTime);
 
     // Carga por partes alrededor del jugador (a intervalos) y armado de meshes (tope por frame).
