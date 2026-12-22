@@ -71,7 +71,13 @@
           "overviewMaxSize": 2048
         },
         "map": { "maxPixelRatio": 1.5, "spareTiles": 12 }
-      }
+      },
+      "files": {}
+    },
+    "light": {
+      "when": "light",
+      "overrides": {},
+      "files": {}
     }
   },
   "worldUrl": "world/manifest.json",
