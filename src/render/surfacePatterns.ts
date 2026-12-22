@@ -3,9 +3,14 @@ import type { GameConfig } from '../core/types';
 
 type PatternsConfig = GameConfig['monuments']['patterns'];
 
-/** Atlas vacío mientras no hay letreros (1×1 transparente). */
+/**
+ * Atlas vacío mientras no hay letreros (1×1 transparente). Con filtro, como el de verdad: una textura sin
+ * filtro no lleva sampler, y los materiales con y sin letreros comparten el shader.
+ */
 export function noSigns(): THREE.DataTexture {
   const t = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
 }
