@@ -3,7 +3,7 @@ import type { DistrictSetup, FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
 
 type Config = (typeof pavement)['streets'];
-type Look = { wear: number; walkTiles: number; zebra: number; stone?: boolean };
+type Look = { wear: number; walkTiles: number; zebra: number; stone?: boolean; paved?: boolean };
 
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */
 export interface WearSetup {
@@ -13,8 +13,14 @@ export interface WearSetup {
 
 /** Hasta dónde se guarda la distancia al borde de un parche o de un cambio de acabado (m). */
 export const WEAR_REACH = 3;
-/** Vector a la tapa más cercana donde no hay ninguna. */
-const NO_COVER = 8;
+/**
+ * Hasta dónde (m, a lo largo) se guarda el vector a una tapa, y el que va donde no hay ninguna: bien lejos a
+ * lo ancho, para que al cambiar de una tapa a otra el filtrado no invente un cero en el medio.
+ */
+const COVER_REACH = 2.4;
+export const NO_COVER = 64;
+/** Valor de `patchAt` fuera de la calzada donde la vereda llega hasta las fachadas (el shader corta en WEAR_REACH + 1). */
+const PAVED = WEAR_REACH + 2;
 
 /** Un remiendo: centro y medio tamaño, a lo largo y a lo ancho de la calle. */
 type Patch = [number, number, number, number];
@@ -28,8 +34,10 @@ export class StreetWear {
   readonly wear: number;
   readonly stone: boolean;
   readonly tone: number;
-  private readonly seed: number;
+  readonly seed: number;
   private readonly tiles: number;
+  private readonly oneway: boolean;
+  private readonly paved: boolean;
   /** Parte de las esquinas con paso cebra en este barrio. */
   readonly zebra: number;
   private readonly patches: Patch[] = [];
@@ -45,7 +53,9 @@ export class StreetWear {
     this.stone = !!look.stone && priority <= cfg.stone.maxPriority;
     this.tone = this.stone ? cfg.stone.tone : 1;
     this.tiles = look.walkTiles;
+    this.oneway = header[6] === 1;
     this.zebra = look.zebra;
+    this.paved = !!look.paved;
 
     const p = cfg.patches;
     for (let c = Math.floor(from / p.every); c <= Math.floor(to / p.every); c++) {
@@ -68,7 +78,18 @@ export class StreetWear {
 
   private readonly lot: number;
 
+  /** A la izquierda de una vía de un solo sentido suele ir el parterre, salvo en el centro. */
+  private median(side: number): boolean {
+    return this.oneway && side < 0 && this.tiles < 0.5;
+  }
+
+  /** Lo que sigue a la vereda: PAVED si ahí también es vereda (barrios sin retiro ni jardín). */
+  behind(side: number): number {
+    return this.paved && !this.median(side) ? PAVED : WEAR_REACH;
+  }
+
   private tiled(lot: number, side: number): boolean {
+    if (this.median(side)) return false;
     return rand(this.seed + lot, side < 0 ? 11 : 12) < this.tiles;
   }
 
@@ -79,18 +100,20 @@ export class StreetWear {
     return d;
   }
 
-  /** Vector desde el centro de la tapa más cercana, a lo largo y a lo ancho. */
+  /**
+   * Vector desde el centro de la tapa que toca, a lo largo y a lo ancho. Se elige solo por lo largo: los
+   * sumideros van en la misma línea, contra los dos bordillos.
+   */
   coverAt(along: number, across: number, out: Float32Array, o: number): void {
-    let best = NO_COVER * NO_COVER;
+    let best = COVER_REACH;
     out[o] = NO_COVER;
     out[o + 1] = NO_COVER;
     for (const [at, side] of this.covers) {
       const u = along - at;
-      const v = across - side;
-      if (u * u + v * v >= best) continue;
-      best = u * u + v * v;
+      if (Math.abs(u) >= best) continue;
+      best = Math.abs(u);
       out[o] = u;
-      out[o + 1] = v;
+      out[o + 1] = across - side;
     }
   }
 

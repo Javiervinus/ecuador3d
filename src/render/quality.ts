@@ -2,11 +2,13 @@ import type * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import type { GpuTimer } from './gpuTimer';
 import { refreshAll } from './observer';
+import type { Post, PostLevel } from './post';
 
 type QualityConfig = GameConfig['quality'];
 interface Level {
   pixelRatio: number;
   shadowMapSize: number;
+  post: PostLevel;
 }
 
 const median = (values: number[]): number => {
@@ -27,7 +29,7 @@ const trimmedMean = (values: number[], trim: number): number => {
 
 /**
  * Calidad adaptativa: si el equipo no llega a `targetFps` porque la GPU no da abasto, baja
- * la resolución interna por escalones (y al final el mapa de sombras); cuando sobra margen,
+ * la resolución interna por escalones (y después las sombras y los efectos); cuando sobra margen,
  * la vuelve a subir. En un equipo que llega holgado no cambia nada.
  *
  * - Decide con el promedio recortado de ventanas de `windowSeconds` (los picos sueltos de carga
@@ -53,6 +55,7 @@ export class AdaptiveQuality {
 
   constructor(
     private readonly renderer: THREE.WebGPURenderer,
+    private readonly post: Post | null,
     private readonly sun: { shadow: THREE.LightShadow },
     private readonly cfg: QualityConfig,
     private readonly maxPixelRatio: number,
@@ -68,9 +71,10 @@ export class AdaptiveQuality {
     this.cap = Math.min(window.devicePixelRatio || 1, this.maxPixelRatio);
     const levels: Level[] = [];
     for (const l of this.cfg.levels) {
-      const level = { pixelRatio: Math.min(l.pixelRatio, this.cap), shadowMapSize: l.shadowMapSize };
+      const level = { ...l, post: l.post as PostLevel, pixelRatio: Math.min(l.pixelRatio, this.cap) };
       const prev = levels[levels.length - 1];
-      if (!prev || prev.pixelRatio !== level.pixelRatio || prev.shadowMapSize !== level.shadowMapSize) levels.push(level);
+      const same = prev?.pixelRatio === level.pixelRatio && prev.shadowMapSize === level.shadowMapSize && prev.post === level.post;
+      if (!same) levels.push(level);
     }
     this.levels = levels;
     this.level = Math.min(this.level, levels.length - 1);
@@ -80,6 +84,7 @@ export class AdaptiveQuality {
   private apply(): void {
     const l = this.levels[this.level];
     if (this.renderer.getPixelRatio() !== l.pixelRatio) this.renderer.setPixelRatio(l.pixelRatio);
+    this.post?.setLevel(l.post);
     const shadow = this.sun.shadow;
     if (shadow.mapSize.x !== l.shadowMapSize) {
       // El mapa toma el tamaño nuevo al dibujarse.
@@ -156,7 +161,7 @@ export class AdaptiveQuality {
     this.apply();
     if (import.meta.env.DEV) {
       const l = this.levels[this.level];
-      console.info(`[calidad] resolución ×${l.pixelRatio} · sombras ${l.shadowMapSize}`);
+      console.info(`[calidad] resolución ×${l.pixelRatio} · sombras ${l.shadowMapSize} · efectos ${l.post}`);
     }
   }
 }
