@@ -141,4 +141,78 @@ export interface StructuresFile {
   runs: Run[];
   /** Piezas sueltas: qué, dónde y hacia dónde miran (grados, 0 = este, 90 = sur). */
   spots: { what: string; at: Point; turn?: number }[];
+  /** Tribunas de estadio, con sus medidas, y las torres de luz de las canchas. */
+  stands?: StandSite[];
+  floodlights?: FloodlightSite[];
+  /** Portales y muros hechos de volúmenes rectos. */
+  blocks?: BlockSite[];
+}
+
+export interface BlockSite {
+  id: string;
+  at: Point;
+  /** Hacia dónde corre `s` (grados, 0 = este, 90 = sur); `t` queda a 90° más. */
+  turn: number;
+  /** Cada volumen: s0, s1, y0, y1, t0, t1. */
+  boxes: { box: [number, number, number, number, number, number]; look: LookName }[];
+  /** Letras de bulto (config/grounds/letters.json): `at` = centro en s, pie en y, cara en t. `mirror`: se lee con `s` hacia la izquierda. */
+  signs?: { text: string; at: [number, number, number]; size: number; stroke: number; depth: number; gap: number; look: LookName; mirror?: boolean }[];
+}
+
+/** Una tribuna. Medidas en m: `s` a lo largo de la primera fila desde `front[0]`, `t` hacia atrás, alturas sobre el suelo. */
+export interface StandSite {
+  id: string;
+  /** La primera fila, de punta a punta. */
+  front: [Point, Point];
+  /** De qué lado de esa línea sube la tribuna. */
+  back: 'left' | 'right';
+  row: { depth: number; rise: number; first: number };
+  /** Tramos de gradería: hasta dónde llega el muro de atrás (`depth`) y su alto. */
+  blocks: { from: number; to: number; rows: number; depth: number; height: number }[];
+  /** Volúmenes de hormigón detrás o al lado, de contorno convexo. */
+  solids?: { ring: Point[]; height: number }[];
+  /** Bocas de entrada desde la pista: su centro. */
+  doors?: number[];
+  /** Paños oscuros de la fachada; con `slats`, lamas verticales cada tantos metros. */
+  panels?: { from: number; to: number; low: number; high: number; slats?: number }[];
+  roof?: {
+    from: number;
+    to: number;
+    front: number;
+    back: number;
+    /** Alto de la cara de abajo y de la de arriba, en el borde de la cancha y en el de atrás. */
+    under: [number, number];
+    over: [number, number];
+    /** Separación entre marcos, cuánto se meten los de las puntas y cuáles van dobles. */
+    bay: number;
+    edge: number;
+    double?: number[];
+    /** Patas de cada marco: de (t, alto) al techo en t. */
+    legs: [number, number, number][];
+    /** Mástil sobre el techo: del pie `t` a la punta (t, alto). */
+    mast: [number, number, number];
+  };
+}
+
+export interface FloodlightSite {
+  at: Point;
+  /** Hacia dónde alumbra. */
+  toward: Point;
+  height: number;
+}
+
+/** Lo que comparten todos los estadios (config/grounds/stands.json). */
+export interface StandsStyle {
+  looks: Record<'tread' | 'riser' | 'wall' | 'back' | 'aisle' | 'dark' | 'slat' | 'roof' | 'roofBack' | 'fascia' | 'under' | 'truss' | 'leg' | 'mast', LookName>;
+  /** Cuánto se entierran los muros. */
+  foot: number;
+  wall: number;
+  aisle: { every: number; width: number };
+  /** Boca: ancho, alto y fondo. */
+  door: [number, number, number];
+  truss: { every: number; size: number; drop: number; taper: number };
+  /** Sección de las patas y de los mástiles (con la separación de su tirante). */
+  leg: [number, number];
+  mast: [number, number, number];
+  floodlight: { look: LookName; lamp: LookName; r: [number, number]; /** Columnas, filas y separación. */ grid: [number, number, number] };
 }

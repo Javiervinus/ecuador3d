@@ -432,7 +432,9 @@ uv run pipeline/plant_grounds.py samanes
 
 En el Parque Samanes el suelo propio son las tres lagunas y los paseos de la entrada sur; lo arma
 `pipeline/build_samanes.py` con el agua de OSM y las medidas de `pipeline/planting/samanes.json`.
-Ahí las plantas son solo las que se ven en la foto (`data`), con su copa y su alto.
+Ahí las plantas son solo las que se ven en la foto (`data`), con su copa y su alto. También están ahí la
+plaza redonda del estadio (`plazas`) y las huellas de los datos que se quitan (`clear`, `clearHouses`, `clearPitches`).
+El matorral del norte del parque sale de `trees.photo.thickets` (`config/region.json`), en el paso `park_trees`.
 
 El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
@@ -461,12 +463,21 @@ una hilera de palmeras que se mecen con la brisa. Configuración en `config/regi
 **Lo que se levanta sobre los suelos propios** (`world/grounds/structures/`): barandas, pasarelas, techos
 abiertos, faroles y mobiliario del Malecón 2000 y Puerto Santa Ana. Las formas y los colores están en
 `config/grounds/structures/kit.json`; dónde va cada pieza, en el archivo de su zona
-(`malecon.json`, `puerto-santa-ana.json`): `bridges` (forma, ancho y baranda de cada puente), `rails` y
+(`malecon.json`, `puerto-santa-ana.json`, `samanes.json`): `bridges` (forma, ancho y baranda de cada puente), `rails` y
 `openings` (barandas que el plano no trae y sus aberturas), `retype` (cambia el tipo de una del plano), `roofs`,
 `runs` (filas de faroles o bancas a lo largo de una línea) y `spots` (piezas sueltas). Las barandas y los ejes de
 los puentes salen de `config/grounds/zones/`. Lo fino son barras repetidas que nunca bajan de un píxel de ancho:
 de lejos se apagan en vez de titilar. Se camina por encima y por debajo de los puentes, las barandas cierran el
 paso y los faroles entran al alumbrado público.
+
+**Estadios** (`world/grounds/structures/stands.ts`): cada tribuna es una entrada de `stands` en el archivo de su
+zona, con sus medidas en metros: la primera fila de punta a punta (`front`), los bloques de gradería, los
+volúmenes laterales (`solids`), las bocas (`doors`), los paños de la fachada (`panels`) y el techo con sus
+marcos y mástiles (`roof`). Los colores y las secciones comunes están en `config/grounds/stands.json`, y las
+torres de luz van en `floodlights`. La tribuna de los datos se quita con un contorno en `clear` de la zona.
+Hoy lo usa el estadio Christian Benítez.
+Los portales y muros rectos van en `blocks`: volúmenes (`boxes`) y letras de bulto (`signs`), con los trazos de
+cada letra en `config/grounds/letters.json`.
 
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`

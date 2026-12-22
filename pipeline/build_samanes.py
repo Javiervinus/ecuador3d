@@ -77,7 +77,17 @@ for walk in look["bands"]:
             heights = [round(float(h), 3) for h in relief.sample(points[:, 0], points[:, 1])]
             levels.append({"id": f"{walk['id']}-{part}-{k}", "kind": kind, "polygon": ring(points), "height": [heights], "surface": surface})
 
+for plaza in look["plazas"]:
+    # Anillos alrededor de un jardín, sobre el relieve; se cortan donde empieza el estadio.
+    keep = shapely.Polygon(plaza["beside"]).buffer(plaza["gap"])
+    disks = [shapely.Point(plaza["at"]).buffer(r, quad_segs=10).difference(keep) for r, _, _ in plaza["rings"]]
+    for k, (disk, (_, part, surface)) in enumerate(zip(disks, plaza["rings"])):
+        sides = [ring(shapely.get_coordinates(shapely.segmentize(d.exterior, 7))[:-1]) for d in (disk, *disks[max(0, k - 1) : k])]
+        heights = [[round(float(h), 3) for h in relief.sample(*np.array(side).T)] for side in sides]
+        kind = "garden" if surface == "grass" else "platform"
+        levels.append({"id": f"{plaza['id']}-{part}", "kind": kind, "polygon": sides[0], "holes": sides[1:], "height": heights, "surface": surface})
+
 out = ROOT / "config/grounds/zones/samanes.json"
 rows = ",\n".join("    " + json.dumps(level, ensure_ascii=False, separators=(",", ":")) for level in levels)
-out.write_text(f'{{\n  "heading": {look["heading"]},\n  "levels": [\n{rows}\n  ],\n  "bridges": [],\n  "rails": []\n}}\n')
+out.write_text(f'{{\n  "heading": {look["heading"]},\n  "levels": [\n{rows}\n  ],\n  "bridges": [],\n  "rails": [],\n  "clear": {json.dumps(look["clear"] + look["clearHouses"] + look["clearPitches"], separators=(",", ":"))}\n}}\n')
 print(f"{len(levels)} niveles, {out.stat().st_size // 1024} KB")

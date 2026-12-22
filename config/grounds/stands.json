@@ -1,0 +1,15 @@
+{
+  "note": "Lo común de los estadios (src/world/grounds/structures/stands.ts); las medidas de cada uno van en config/grounds/structures/<zona>.json → stands.",
+  "looks": {
+    "tread": "concrete", "riser": "concrete", "wall": "paleConcrete", "back": "darkMetal", "aisle": "whiteStone", "dark": "black", "slat": "paleConcrete",
+    "roof": "whiteMetal", "roofBack": "paleConcrete", "fascia": "whitePaint", "under": "timberBeam", "truss": "timberBeam", "leg": "paleConcrete", "mast": "whitePaint"
+  },
+  "foot": 0.8,
+  "wall": 0.35,
+  "aisle": { "every": 11, "width": 1.3 },
+  "door": [3.6, 2.9, 4],
+  "truss": { "every": 2.6, "size": 0.12, "drop": 1.3, "taper": 6 },
+  "leg": [0.4, 0.9],
+  "mast": [0.4, 0.55, 2.6],
+  "floodlight": { "look": "whitePaint", "lamp": "greyPost", "r": [0.42, 0.2], "grid": [5, 4, 0.85] }
+}

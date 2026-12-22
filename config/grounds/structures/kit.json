@@ -83,7 +83,10 @@
     "clearPane": { "color": "#a9b0ad", "finish": "pane" },
     "whiteCanvas": { "color": "#96948b", "finish": "canvas" },
     "redCanvas": { "color": "#7e1f1c", "finish": "canvas" },
-    "soil": { "color": "#4a3c2e", "finish": "soil" }
+    "soil": { "color": "#4a3c2e", "finish": "soil" },
+    "bluePane": { "color": "#2b567f", "finish": "pane" },
+    "paleStone": { "color": "#cfc5b4", "finish": "stone" },
+    "signWhite": { "color": "#f2f3f1", "finish": "paint" }
   },
   "rails": {
     "steel-lattice-x": {
@@ -225,7 +228,8 @@
     "umbrella": { "shape": "round", "look": "clearPane", "frame": "black", "post": { "r": 0.13, "every": 5, "look": "greenPaint", "inset": 0 }, "thickness": 0.025, "rise": 0.45, "rib": { "every": 1, "width": 0.05, "height": 0.09 } },
     "kiosk": { "shape": "flat", "look": "darkMetal", "frame": "black", "body": { "inset": 1, "look": "creamPaint", "shutter": "greyPaint", "from": 1.02, "to": 2.3 }, "thickness": 0.14, "rise": 0, "rib": { "every": 1.3, "width": 0.05, "height": 0.08 } },
     "redUmbrella": { "shape": "round", "look": "redCanvas", "frame": "whiteMetal", "post": { "r": 0.11, "every": 5, "look": "whiteMetal", "inset": 0 }, "thickness": 0.02, "rise": 1.3, "rib": { "every": 1, "width": 0.04, "height": 0.06 } },
-    "slab": { "shape": "flat", "look": "whiteMetal", "frame": "greyPaint", "post": { "r": 0.1, "every": 6, "look": "greyPaint", "inset": 0.8 }, "thickness": 0.16, "rise": 0, "rib": { "every": 3, "width": 0.1, "height": 0.16 } }
+    "slab": { "shape": "flat", "look": "whiteMetal", "frame": "greyPaint", "post": { "r": 0.1, "every": 6, "look": "greyPaint", "inset": 0.8 }, "thickness": 0.16, "rise": 0, "rib": { "every": 3, "width": 0.1, "height": 0.16 } },
+    "restStation": { "shape": "awning", "look": "bluePane", "frame": "navy", "post": { "r": 0.055, "every": 2.6, "look": "navy", "inset": 0.3 }, "thickness": 0.03, "rise": 0.3, "rib": { "every": 1.3, "width": 0.05, "height": 0.09 } }
   },
   "lamps": {
     "garden": { "light": { "height": 3.75, "power": 0.85, "led": false }, "solid": 0.2 },
