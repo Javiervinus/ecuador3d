@@ -37,7 +37,10 @@ const trimmedMean = (values: number[], trim: number): number => {
  *   no cuentan).
  * - Con el tiempo real de GPU distingue si el cuello es la GPU (bajar resolución sirve) o el
  *   procesador (no sirve: no toca nada), y predice si el escalón de arriba cabe antes de subir.
- * - Sin medidor de GPU (Safari, Firefox) sube "a prueba" tras un rato estable.
+ * - Sin medidor de GPU (Safari, Firefox) se guía por lo que tarda el procesador en armar el cuadro: si él
+ *   solo ya lo llena, bajar no sirve. Y si dos escalones menos no lo aceleran (el teléfono en ahorro de batería
+ *   va a 30 pase lo que pase), devuelve la nitidez y espera `patienceWindows` antes de volver a probar.
+ * - También sin medidor, sube "a prueba" tras un rato estable.
  * - Si al subir tiene que volver a bajar enseguida, se queda en el escalón estable.
  */
 export class AdaptiveQuality {
@@ -47,6 +50,10 @@ export class AdaptiveQuality {
   private best = 0;
   private readonly frames: number[] = [];
   private readonly gpu: number[] = [];
+  private readonly work: number[] = [];
+  /** Sin medidor: desde qué escalón se empezó a bajar y cuánto tardaba un cuadro ahí. */
+  private before: { level: number; frame: number } | null = null;
+  private patience = 0;
   private windowStart = 0;
   private slowWindows = 0;
   private fastWindows = 0;
@@ -64,6 +71,7 @@ export class AdaptiveQuality {
   ) {
     timer?.onSample((ms) => this.gpu.push(ms));
     this.rebuild();
+    this.level = Math.min(cfg.startLevel, this.levels.length - 1);
     this.apply();
   }
 
@@ -108,6 +116,11 @@ export class AdaptiveQuality {
     this.apply();
   }
 
+  /** Lo que tomó el procesador en armar este cuadro (ms). */
+  worked(ms: number): void {
+    this.work.push(ms);
+  }
+
   /** Llamar una vez por frame con el tiempo de ese frame (ms). */
   update(now: number, frameMs: number): void {
     if (!this.cfg.adaptive) return;
@@ -119,6 +132,7 @@ export class AdaptiveQuality {
     this.windowStart = now;
     this.frames.length = 0;
     this.gpu.length = 0;
+    this.work.length = 0;
   }
 
   private evaluate(): void {
@@ -135,14 +149,20 @@ export class AdaptiveQuality {
     const gpu = this.gpu.length ? median(this.gpu) : null;
     const slow = frame > budget * c.declineAbove;
     // Con medidor: solo es culpa de la GPU si ella se come la mayor parte del presupuesto.
-    const gpuBound = gpu === null || gpu > budget * c.gpuBoundShare;
+    const gpuBound = gpu === null ? median(this.work) < frame * c.cpuBoundShare : gpu > budget * c.gpuBoundShare;
+    if (gpu === null && slow && this.isUseless(frame)) return;
 
     if (slow && gpuBound && this.level < this.levels.length - 1) {
       this.fastWindows = 0;
-      if (++this.slowWindows >= c.declineWindows) this.change(this.stepsDown(gpu, budget));
+      if (this.patience > 0) this.patience--;
+      else if (++this.slowWindows >= c.declineWindows) {
+        if (gpu === null) this.before ??= { level: this.level, frame };
+        this.change(this.stepsDown(gpu, budget));
+      }
       return;
     }
     this.slowWindows = 0;
+    if (!slow) this.before = null;
     if (slow || this.level <= this.best) {
       this.fastWindows = 0;
       return;
@@ -159,6 +179,18 @@ export class AdaptiveQuality {
     const needed = gpu !== null ? c.inclineWindows : c.probeWindows;
     this.fastWindows = roomy ? this.fastWindows + 1 : 0;
     if (this.fastWindows >= needed) this.change(-1);
+  }
+
+  /** Dos escalones menos y tarda lo mismo: no era la GPU. Vuelve a donde estaba. */
+  private isUseless(frame: number): boolean {
+    const { before } = this;
+    if (!before || this.level < before.level + 2 || this.windowsSinceChange < 2) return false;
+    this.before = null;
+    if (frame < before.frame * this.cfg.usefulShare) return false;
+    this.patience = this.cfg.patienceWindows;
+    this.change(before.level - this.level);
+    this.lastWasIncline = false;
+    return true;
   }
 
   /** Cuántos escalones bajar de una vez: hasta el primero que cabe (el trabajo por píxel escala con el área). */

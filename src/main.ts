@@ -1061,6 +1061,7 @@ async function main(): Promise<void> {
   if (graphicsLost) return;
   renderer.setAnimationLoop((timestamp) => {
     if (!limiter.accept(timestamp)) return;
+    const began = performance.now();
     uploads.pump();
     timer.update(timestamp);
     const frameSeconds = timer.getDelta();
@@ -1184,6 +1185,7 @@ async function main(): Promise<void> {
     mapLayers.pump(game.minimap.tileBudgetMs);
 
     draw();
+    quality.worked(performance.now() - began);
     uncover();
     controls.input.endFrame();
     for (const hook of frameHooks) hook(frameSeconds * 1000);
