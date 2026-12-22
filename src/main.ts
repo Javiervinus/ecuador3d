@@ -1197,7 +1197,7 @@ async function main(): Promise<void> {
     pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, traffic, blockers);
     pedestrians?.obstacles(blockers);
     traffic?.update(dt, player.position.x, player.position.z, camera, blockers, daytime.hours);
-    parkedCars?.update(camera);
+    parkedCars?.update(camera, driving.car?.shape);
     aerialways?.update(dt, daytime.hours, camera);
     places?.update(dt, player.position, camera);
     if (driving.active && driving.car) clutter.knock(driving.car.shape);

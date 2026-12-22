@@ -705,6 +705,7 @@ export class Car {
         p.x = px;
         p.z = pz;
         this.heading = ph;
+        this.sunk = false;
         this.vx = this.vy = this.r = 0;
         this.updateVelocity();
       } else this.free = free;
@@ -717,6 +718,7 @@ export class Car {
     const p = this.position;
     const y = p.y;
     const { hit, around, box } = this;
+    const deep = this.sunk;
     this.sunk = false;
     for (let pass = this.free ? 0 : C.passes - 1; pass < C.passes; pass++) {
       let clear = true;
@@ -754,8 +756,9 @@ export class Car {
       }
       if (clear) return true;
     }
-    // Contra algo exacto puede faltarle salir un poco (ver `easeOut`): sigue en el paso que viene.
-    return !this.collides(p.x, p.z, this.heading, y);
+    // Contra algo exacto puede faltarle salir un poco (ver `easeOut`): sigue en el paso que viene. Pero
+    // este paso no lo puede haber metido hondo.
+    return (deep || !this.sunk) && !this.collides(p.x, p.z, this.heading, y);
   }
 
   /** Corre al carro por la normal lo menos posible hasta salir del muro (o hasta donde menos lo toca). */

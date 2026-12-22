@@ -5,7 +5,7 @@ import type { Heightmap } from './heightmap';
 import { nudge, type StreetFit } from './streets/fit';
 import { detailAt, Fleet, prepareVehicles } from '../vehicles/fleet';
 import { vehicleType } from '../vehicles/models';
-import type { Solids } from '../vehicles/solids';
+import { newSolid, type Solid, type Solids, touch, type Touch } from '../vehicles/solids';
 import { ZoneMix } from '../vehicles/zones';
 
 type ParkingConfig = GameConfig['parking'];
@@ -35,6 +35,8 @@ interface ParkingChunk {
   first: number;
   count: number;
   ready: ChunkReady | null;
+  /** Su suelo cambió: se vuelve a preparar, y mientras tanto sigue como está. */
+  stale: boolean;
 }
 
 /**
@@ -76,6 +78,8 @@ function hash01(a: number, b: number): number {
 
 /** Cuánto puede torcerse el suelo bajo un carro estacionado (m). */
 const ASTRIDE = 0.3;
+/** Más allá, un auto estacionado no puede tocar el carro del jugador (m). */
+const ROOM = 12;
 
 /**
  * Autos estacionados (pipeline, paso `roads`: parking.bin) junto al bordillo, en los carriles de
@@ -114,6 +118,8 @@ export class ParkedCars {
   private readonly lastCamera = new THREE.Matrix4();
   private readonly lastProjection = new THREE.Matrix4();
   private dirty = true;
+  private readonly box = newSolid();
+  private readonly hit: Touch = { nx: 0, nz: 0, depth: 0, x: 0, z: 0 };
 
   private constructor(
     buffer: ArrayBuffer,
@@ -187,7 +193,7 @@ export class ParkedCars {
         this.sin[c] = Math.sin(heading);
         choose(c, view.getUint8(o + 5));
       }
-      return { i, j, first, count: n, ready: null };
+      return { i, j, first, count: n, ready: null, stale: false };
     });
     // Los puestos de afuera van después de los de parking.bin, agrupados en sus propios chunks.
     const groups = new Map<number, number[]>();
@@ -210,7 +216,7 @@ export class ParkedCars {
         choose(next, extra.seed[k]);
         next++;
       }
-      this.chunks.push({ i: key % grid.nx, j: Math.floor(key / grid.nx), first, count: list.length, ready: null });
+      this.chunks.push({ i: key % grid.nx, j: Math.floor(key / grid.nx), first, count: list.length, ready: null, stale: false });
     }
     this.sizes = names.map((name) => {
       const { length, width, height } = vehicleType(name);
@@ -333,8 +339,11 @@ export class ParkedCars {
     return this.drawn.vehicles;
   }
 
-  /** Prepara los chunks cercanos, suelta los lejanos y, si la cámara se movió, rearma lo que se dibuja. */
-  update(camera: THREE.PerspectiveCamera): void {
+  /**
+   * Prepara los chunks cercanos, suelta los lejanos y, si la cámara se movió, rearma lo que se dibuja.
+   * `mine`: el carro del jugador, para que ninguno aparezca encima de él.
+   */
+  update(camera: THREE.PerspectiveCamera, mine?: Solid): void {
     const cfg = this.cfg;
     const cx = camera.position.x;
     const cz = camera.position.z;
@@ -342,8 +351,10 @@ export class ParkedCars {
     for (const chunk of this.chunks) {
       const d = this.chunkDistance(chunk, cx, cz);
       if (d < cfg.radius) {
-        if (!chunk.ready && !prepared) {
+        if ((!chunk.ready || chunk.stale) && !prepared) {
+          if (!chunk.ready && mine) this.makeRoom(chunk, mine);
           chunk.ready = this.prepare(chunk);
+          chunk.stale = false;
           prepared = true;
           this.dirty = true;
         }
@@ -359,9 +370,19 @@ export class ParkedCars {
     this.draw(camera);
   }
 
+  /** El puesto donde ya está el carro del jugador se queda sin auto. */
+  private makeRoom(chunk: ParkingChunk, mine: Solid): void {
+    for (let car = chunk.first; car < chunk.first + chunk.count; car++) {
+      if (this.gone[car] || Math.hypot(this.x[car] - mine.x, this.z[car] - mine.z) > ROOM) continue;
+      const { halfLength, halfWidth } = this.sizes[this.kind[car]];
+      Object.assign(this.box, { x: this.x[car], z: this.z[car], dirX: this.cos[car], dirZ: this.sin[car], halfLength, halfWidth });
+      if (touch(mine, this.box, 0, this.hit)) this.gone[car] = 1;
+    }
+  }
+
   /** Las veredas de un tramo acaban de llegar (o de irse): sus autos se vuelven a apoyar. */
   settle(i: number, j: number): void {
-    for (const chunk of this.byKey.get(j * this.grid.nx + i) ?? []) chunk.ready = null;
+    for (const chunk of this.byKey.get(j * this.grid.nx + i) ?? []) chunk.stale = true;
     this.dirty = true;
   }
 
