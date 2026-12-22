@@ -155,6 +155,10 @@ export interface StructuresFile {
   rafts?: RaftSite[];
   /** Anillos de color pintados en el piso de un juego infantil. */
   mats?: MatSite[];
+  /** Parqueaderos: filas de puestos pintados, cada una con su línea del lado del carril y hacia qué lado entran (1 = derecha). */
+  bays?: { line: [Point, Point]; every: number; depth: number; side: 1 | -1 }[];
+  /** Autos de esos puestos: x, z, rumbo (grados, 0 = este, 90 = sur) y semilla (tipo y color). */
+  cars?: [number, number, number, number][];
   /** Portales y muros hechos de volúmenes rectos. */
   blocks?: BlockSite[];
 }
@@ -170,6 +174,8 @@ export interface FenceStyle {
   look: LookName;
   /** Alto del pie y de la punta del paño. */
   mesh: [number, number];
+  /** Listones parados delante del paño, de altos que se turnan. */
+  pickets?: { every: number; width: number; depth: number; foot: number; heights: number[]; look: LookName };
 }
 
 export interface BlockSite {

@@ -983,7 +983,7 @@ async function main(): Promise<void> {
     trafficTried = true;
   });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
-  void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots, fit, game.streaming.uploadBudgetMs), async (loaded) => {
+  void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs), async (loaded) => {
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);

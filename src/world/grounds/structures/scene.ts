@@ -7,13 +7,14 @@ import { pixelsPerMeter } from '../../../render/screen';
 import { thinnest } from '../../../render/structureMaterial';
 import type { DeckHit } from '../../bridges';
 import type { Heightmap } from '../../heightmap';
+import type { ExtraSpots } from '../../parkedCars';
 import type { LanternLights } from '../../streetLamps';
 import type { Point } from '../format';
 import type { GroundZone } from '../grounds';
 import { buildBlocks } from './blocks';
 import { Deck, buildTerrace } from './bridges';
 import { buildFence } from './fences';
-import { buildDome, buildFan, buildMat, buildRaft, buildShell, buildTrack } from './shells';
+import { buildBays, buildDome, buildFan, buildMat, buildRaft, buildShell, buildTrack } from './shells';
 import type { Light, RailName, StandsStyle, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
 import { isLamp, placePiece } from './pieces';
@@ -47,6 +48,7 @@ export class Structures {
   private readonly parts: Part[];
   private readonly lights: Light[] = [];
   private readonly shapes = new Shapes();
+  private readonly cars: { x: number; z: number; heading: number; seed: number }[] = [];
 
   constructor(
     private readonly heightmap: Heightmap,
@@ -120,6 +122,8 @@ export class Structures {
     for (const site of file.domes ?? []) buildDome(shapes, walk, site, ground);
     for (const site of file.tracks ?? []) buildTrack(shapes, site, ground);
     (file.mats ?? []).forEach((site, k) => buildMat(shapes, site, k % 5, ground));
+    for (const row of file.bays ?? []) buildBays(shapes, row, ground);
+    for (const [x, z, turn, seed] of file.cars ?? []) this.cars.push({ x, z, heading: rad(turn), seed });
     for (const site of file.rafts ?? []) buildRaft(shapes, site);
     for (const site of file.fans ?? []) buildFan(shapes, walk, site, ground);
     for (const site of file.blocks ?? []) buildBlocks(shapes, walk, site, ground);
@@ -144,6 +148,18 @@ export class Structures {
 
   private highest(zone: GroundZone, x: number, z: number): number {
     return Math.max(...AROUND.map(([dx, dz]) => zone.at(x + dx, z + dz)?.y(x + dx, z + dz) ?? -Infinity));
+  }
+
+  /** Los autos de sus parqueaderos, detrás de los de las calles modeladas (`others`). */
+  parkingSpots(others: ExtraSpots): ExtraSpots {
+    const join = (list: Float32Array, value: (c: { x: number; z: number; heading: number }) => number): Float32Array => Float32Array.from([...list, ...this.cars.map(value)]);
+    return {
+      x: join(others.x, (c) => c.x),
+      z: join(others.z, (c) => c.z),
+      heading: join(others.heading, (c) => c.heading),
+      seed: Uint8Array.from([...others.seed, ...this.cars.map((c) => c.seed)]),
+      lift: join(others.lift, () => 0),
+    };
   }
 
   /** Las luces de sus faroles, detrás de las de los lugares modelados (`others`). */

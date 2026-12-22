@@ -123,6 +123,19 @@ export function buildTrack(shapes: Shapes, site: TrackSite, ground: Ground): voi
   }
 }
 
+/** Rayas de una fila de puestos de parqueo. */
+export function buildBays(shapes: Shapes, row: { line: [Point, Point]; every: number; depth: number; side: 1 | -1 }, ground: (x: number, z: number) => number): void {
+  const [a, b] = row.line;
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [ux, uz] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+  const n = Math.floor(long / row.every);
+  for (let k = 0; k <= n; k++) {
+    const [x, z] = [a[0] + ux * k * row.every, a[1] + uz * k * row.every];
+    const [ex, ez] = [x - uz * row.depth * row.side, z + ux * row.depth * row.side];
+    shapes.bar([x, ground(x, z) + 0.015, z], [ex, ground(ex, ez) + 0.015, ez], 0.1, 0.02, 'bayWhite');
+  }
+}
+
 /** Un anillo de color sobre el suelo, en gajos; `k` lo separa de los que tapa. */
 export function buildMat(shapes: Shapes, site: MatSite, k: number, ground: Ground): void {
   const { at, r, parts, looks } = site;
