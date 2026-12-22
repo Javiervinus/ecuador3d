@@ -3,6 +3,7 @@ import type { GameConfig } from '../core/types';
 import type { GpuTimer } from './gpuTimer';
 import { refreshAll } from './observer';
 import type { Post, PostLevel } from './post';
+import { worldScale } from './screen';
 
 type QualityConfig = GameConfig['quality'];
 interface Level {
@@ -83,7 +84,10 @@ export class AdaptiveQuality {
 
   private apply(): void {
     const l = this.levels[this.level];
-    if (this.renderer.getPixelRatio() !== l.pixelRatio) this.renderer.setPixelRatio(l.pixelRatio);
+    // Con post-proceso la pantalla queda en su resolución y se achica solo la imagen del mundo.
+    const ratio = this.post ? this.cap : l.pixelRatio;
+    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
+    worldScale.value = this.post ? l.pixelRatio / this.cap : 1;
     this.post?.setLevel(l.post);
     const shadow = this.sun.shadow;
     if (shadow.mapSize.x !== l.shadowMapSize) {
@@ -95,6 +99,13 @@ export class AdaptiveQuality {
 
   get current(): Level & { index: number; levels: number } {
     return { ...this.levels[this.level], index: this.level, levels: this.levels.length };
+  }
+
+  /** Va a un escalón y se queda (solo para revisar). */
+  hold(level: number): void {
+    this.cfg.adaptive = false;
+    this.level = Math.min(level, this.levels.length - 1);
+    this.apply();
   }
 
   /** Llamar una vez por frame con el tiempo de ese frame (ms). */
@@ -128,7 +139,7 @@ export class AdaptiveQuality {
 
     if (slow && gpuBound && this.level < this.levels.length - 1) {
       this.fastWindows = 0;
-      if (++this.slowWindows >= c.declineWindows) this.change(+1);
+      if (++this.slowWindows >= c.declineWindows) this.change(this.stepsDown(gpu, budget));
       return;
     }
     this.slowWindows = 0;
@@ -150,9 +161,18 @@ export class AdaptiveQuality {
     if (this.fastWindows >= needed) this.change(-1);
   }
 
-  private change(step: 1 | -1): void {
+  /** Cuántos escalones bajar de una vez: hasta el primero que cabe (el trabajo por píxel escala con el área). */
+  private stepsDown(gpu: number | null, budget: number): number {
+    if (gpu === null) return 1;
+    let to = this.level + 1;
+    const now = this.levels[this.level].pixelRatio;
+    while (to < this.levels.length - 1 && gpu * (this.levels[to].pixelRatio / now) ** 2 > budget) to++;
+    return to - this.level;
+  }
+
+  private change(step: number): void {
     // Bajar justo después de haber subido = el escalón de arriba no se sostiene: ese es el techo.
-    if (step > 0 && this.lastWasIncline && this.windowsSinceChange <= this.cfg.settleWindows) this.best = this.level + 1;
+    if (step > 0 && this.lastWasIncline && this.windowsSinceChange <= this.cfg.settleWindows) this.best = this.level + step;
     this.level += step;
     this.lastWasIncline = step < 0;
     this.slowWindows = 0;
