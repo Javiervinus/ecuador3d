@@ -95,6 +95,8 @@ export class ParkedCars {
   private readonly paint: Uint8Array;
   /** Cuánto queda cada auto sobre el terreno (los de los parqueaderos, sobre su piso). */
   private readonly lift: Float32Array;
+  /** Puestos que se quedan sin auto (ver untangle). */
+  private readonly gone: Uint8Array;
   private readonly chunks: ParkingChunk[];
   private readonly byKey = new Map<number, ParkingChunk[]>();
   private readonly kinds: VehicleKind[];
@@ -131,6 +133,7 @@ export class ParkedCars {
     this.paint = new Uint8Array(all);
     this.lift = new Float32Array(all);
     this.level = new Uint8Array(all);
+    this.gone = new Uint8Array(all);
 
     const weights = cfg.kinds as Record<string, number>;
     this.kinds = Object.keys(weights).map((name) => {
@@ -197,6 +200,12 @@ export class ParkedCars {
       }
       this.chunks.push({ i: key % grid.nx, j: Math.floor(key / grid.nx), first, count: list.length, ready: null });
     }
+    this.sizes = names.map((name) => {
+      const { length, width, height } = vehicleType(name);
+      const [halfLength, halfWidth] = [length / 2, width / 2];
+      return { halfLength, halfWidth, height, radius: Math.hypot(halfLength, halfWidth, height / 2) };
+    });
+    this.untangle(names);
     for (const chunk of this.chunks) {
       const key = chunk.j * grid.nx + chunk.i;
       this.byKey.set(key, [...(this.byKey.get(key) ?? []), chunk]);
@@ -204,11 +213,58 @@ export class ParkedCars {
 
     this.fleet = new Fleet('parked', names, [traffic.detail.nearest, cfg.maxMiddle, cfg.maxVisible]);
     this.group.add(this.fleet.group);
-    this.sizes = names.map((name) => {
-      const { length, width, height } = vehicleType(name);
-      const [halfLength, halfWidth] = [length / 2, width / 2];
-      return { halfLength, halfWidth, height, radius: Math.hypot(halfLength, halfWidth, height / 2) };
-    });
+  }
+
+  /**
+   * Los puestos se reparten sin saber qué auto les toca: si dos quedan a menos de `apart` m, uno pasa a ser
+   * del tipo más corto y, si ni así cabe, no va.
+   */
+  private untangle(names: readonly string[]): void {
+    const { apart } = this.cfg;
+    const cell = 8;
+    const buckets = 1 << 18;
+    const head = new Int32Array(buckets).fill(-1);
+    const next = new Int32Array(this.x.length);
+    const bucket = (i: number, j: number): number => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & (buckets - 1);
+    const sizes = this.sizes;
+    const small = names.indexOf(this.cfg.compact);
+    /** ¿Se tocan? Ejes separadores de dos rectángulos girados. */
+    const touches = (a: number, b: number): boolean => {
+      const [dx, dz] = [this.x[b] - this.x[a], this.z[b] - this.z[a]];
+      const [ha, hb] = [sizes[this.kind[a]], sizes[this.kind[b]]];
+      if (Math.hypot(dx, dz) > ha.radius + hb.radius + apart || Math.abs(this.lift[a] - this.lift[b]) > 2) return false;
+      const [ca, sa, cb, sb] = [this.cos[a], this.sin[a], this.cos[b], this.sin[b]];
+      const c = Math.abs(ca * cb + sa * sb);
+      const s = Math.abs(ca * sb - sa * cb);
+      return (
+        Math.abs(dx * ca + dz * sa) < ha.halfLength + hb.halfLength * c + hb.halfWidth * s + apart &&
+        Math.abs(dz * ca - dx * sa) < ha.halfWidth + hb.halfLength * s + hb.halfWidth * c + apart * 0.5 &&
+        Math.abs(dx * cb + dz * sb) < hb.halfLength + ha.halfLength * c + ha.halfWidth * s + apart &&
+        Math.abs(dz * cb - dx * sb) < hb.halfWidth + ha.halfLength * s + ha.halfWidth * c + apart * 0.5
+      );
+    };
+    for (let a = 0; a < this.x.length; a++) {
+      const [i, j] = [Math.floor(this.x[a] / cell), Math.floor(this.z[a] / cell)];
+      const free = (): boolean => {
+        for (let u = i - 1; u <= i + 1; u++) {
+          for (let w = j - 1; w <= j + 1; w++) for (let b = head[bucket(u, w)]; b >= 0; b = next[b]) if (touches(a, b)) return false;
+        }
+        return true;
+      };
+      if (!free()) {
+        if (small >= 0 && sizes[small].halfLength < sizes[this.kind[a]].halfLength) {
+          this.kind[a] = small;
+          this.paint[a] %= this.palettes[small].length;
+        }
+        if (!free()) {
+          this.gone[a] = 1;
+          continue;
+        }
+      }
+      const at = bucket(i, j);
+      next[a] = head[at];
+      head[at] = a;
+    }
   }
 
   static async load(
@@ -290,6 +346,7 @@ export class ParkedCars {
               for (let k = ready.cellStart[cell]; k < ready.cellStart[cell + 1]; k++) {
                 const local = ready.items[k];
                 const car = chunk.first + local;
+                if (this.gone[car]) continue;
                 const dims = this.sizes[this.kind[car]];
                 const dx = x - ready.centers[local * 3];
                 const dz = z - ready.centers[local * 3 + 2];
@@ -393,8 +450,8 @@ export class ParkedCars {
         const y = ready.centers[local * 3 + 1];
         const z = ready.centers[local * 3 + 2];
         const d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz);
-        if (d2 > radius2) continue;
         const car = chunk.first + local;
+        if (d2 > radius2 || this.gone[car]) continue;
         const kind = this.kind[car];
         _sphere.center.set(x, y, z);
         _sphere.radius = this.sizes[kind].radius;

@@ -37,6 +37,8 @@ interface WheelSet {
 }
 
 interface Shell {
+  /** Misma forma que otra (con su dibujo debajo del propio). */
+  like?: string;
   length: number;
   width: number;
   height: number;
@@ -70,10 +72,17 @@ export interface VehicleType {
 export type VehicleName = keyof typeof config.types;
 
 const types = config.types as unknown as Record<string, VehicleType>;
-const shells = config.shells as unknown as Record<string, Shell>;
+const drawings = config.shells as unknown as Record<string, Shell>;
+const shells: Record<string, Shell> = Object.fromEntries(Object.entries(drawings).map(([name, own]) => [name, own.like ? { ...drawings[own.like], like: own.like, skin: over(drawings[own.like].skin, own.skin) } : own]));
 const shellNames = Object.keys(shells);
 const finishes = config.finishes as Record<string, Finish>;
 const rims = config.rims as Record<string, { spokes: number; share: number; dish: number; metal: string; dark: string; spoke: number }>;
+
+/** Un dibujo encima de otro. */
+function over(base: Skin, extra: Skin): Skin {
+  const join = (view: keyof Skin): Stroke[] => [...(base[view] ?? []), ...(extra[view] ?? [])];
+  return { side: join('side'), front: join('front'), rear: join('rear'), top: join('top') };
+}
 
 export const LEVELS = config.levels.length;
 
@@ -158,8 +167,7 @@ export function vehicleSkins(anisotropy = config.skin.anisotropy): THREE.DataArr
       const shell = shells[name];
       const size = sizeOf(name);
       const auto = derived(shell, size);
-      const join = (view: keyof Skin): Stroke[] => [...(auto[view] ?? []), ...(shell.skin[view] ?? [])];
-      return { size, skin: { side: join('side'), front: join('front'), rear: join('rear'), top: join('top') } };
+      return { size, skin: over(auto, shell.skin) };
     }),
     config.skin.size,
     anisotropy,
@@ -171,8 +179,9 @@ const scans = new Map<string, ShellScan>();
 function addShell(b: MeshBuilder, name: string, level: number): void {
   const shell = shells[name];
   const size = sizeOf(name);
-  let scan = scans.get(name);
-  if (!scan) scans.set(name, (scan = scanShell(shell.body, size)));
+  const form = shell.like ?? name;
+  let scan = scans.get(form);
+  if (!scan) scans.set(form, (scan = scanShell(shell.body, size)));
   // Qué tan acostada tiene que estar una cara para llevar la vista de arriba: el parabrisas, aunque esté
   // inclinado; la trompa y la cola (con sus faros y luneta), solo si es casi plana.
   const { flat, slanted } = config.skin;
@@ -194,6 +203,7 @@ function addShell(b: MeshBuilder, name: string, level: number): void {
       texel: texelOf(size, shellNames.indexOf(name), config.skin.size),
       finish: finishOf('skin'),
       dark: finishOf('under'),
+      liner: finishOf('liner'),
       bed: shell.bed,
     },
     { rings: Math.round(detail.rings * (1 + Math.max(size.length / 5.2 - 1, 0) * 0.2)), points: detail.points, arches: detail.arches },
