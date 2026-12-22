@@ -7,7 +7,7 @@
   "look": {
     "near": 60,
     "anisotropy": 4,
-    "bronze": "#332a20",
+    "bronze": "#4a4238",
     "patina": "#565145",
     "marble": "#ebe4d8",
     "metalness": 0.6,
@@ -19,7 +19,7 @@
     "bounce": 0.5,
     "shade": [0.5, 1.5],
     "veins": { "size": 0.85, "warp": 2.4, "width": 0.02, "strength": 0.45, "tint": "#8d7a60", "cloud": 0.13 },
-    "lamps": { "color": "#fff8ec", "marble": 0.5, "crown": 0.17, "crownFrom": 7.1, "bronze": 0.65, "bronzeFrom": [0.72, -0.42, 0.55], "bronzeSpot": 1.8, "bronzeFill": 0.06, "aim": [0.2, 1, 0.75] }
+    "lamps": { "color": "#fff8ec", "marble": 0.5, "crown": 0.17, "crownFrom": 7.1, "bronze": 0.42, "bronzeFrom": [0.72, -0.42, 0.55], "bronzeSpot": 1.8, "bronzeFill": 0.06, "aim": [0.2, 1, 0.75] }
   },
   "hemicycle": {
     "detail": {
