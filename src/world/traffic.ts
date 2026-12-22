@@ -30,6 +30,9 @@ interface VehicleKind {
 type TrafficInfo = NonNullable<WorldManifest['traffic']>;
 
 const KMH = 1 / 3.6;
+/** Cada cuánto se mira si un tramo pasa por donde no hay calle, y desde cuántos metros se cierra. */
+const CLOSED_STEP = 3;
+const CLOSED_LENGTH = 8;
 
 /** Los tipos que circulan (los de peso 0 solo aparecen estacionados). */
 const running = (cfg: TrafficConfig): VehicleKind[] => cfg.kinds.filter((k) => k.share > 0);
@@ -78,6 +81,8 @@ export class TrafficNetwork extends EdgeGraph {
     buffer: ArrayBuffer,
     readonly info: TrafficInfo,
     cell: number,
+    /** Donde los datos ponen una calle y no la hay (el piso de un suelo propio). */
+    closed: (x: number, z: number) => boolean = () => false,
   ) {
     super(buffer, info, cell);
     this.forward = this.column();
@@ -88,6 +93,15 @@ export class TrafficNetwork extends EdgeGraph {
     this.flowForward = this.column();
     this.flowBackward = this.column();
     this.finish('traffic.bin');
+    for (let e = 0; e < this.edges; e++) {
+      let inside = 0;
+      for (let k = this.start[e] + 1; k < this.start[e + 1]; k++) {
+        const [ax, az, dx, dz] = [this.x[k - 1], this.z[k - 1], this.x[k] - this.x[k - 1], this.z[k] - this.z[k - 1]];
+        const steps = Math.ceil(Math.hypot(dx, dz) / CLOSED_STEP);
+        for (let i = 0; i < steps; i++) if (closed(ax + (dx * (i + 0.5)) / steps, az + (dz * (i + 0.5)) / steps)) inside += Math.hypot(dx, dz) / steps;
+      }
+      if (inside > CLOSED_LENGTH) this.forward[e] = this.backward[e] = 0;
+    }
 
     const E = this.edges;
     const N = this.nodes;
@@ -283,7 +297,11 @@ export class Traffic {
     fog: GameConfig['render']['fog'],
     private readonly fit: StreetFit | null,
   ) {
-    this.net = new TrafficNetwork(buffer, info, cfg.cell);
+    this.net = new TrafficNetwork(buffer, info, cfg.cell, (x, z) => {
+      const { grounds } = ground.heightmap;
+      const floor = grounds?.zones.map((zone) => zone.at(x, z)).find((f) => f);
+      return !!floor && floor.level.kind !== 'road';
+    });
     this.kinds = running(cfg);
     this.group.name = 'traffic';
     const densities = cfg.density as Record<string, number>;
