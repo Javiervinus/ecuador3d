@@ -6,6 +6,7 @@ import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
 import { installOutput } from './output';
+import { installShortcuts } from './shortcuts';
 import { CitySunNode } from './sunLight';
 import { installTextureFlip } from './textureFlip';
 
@@ -39,6 +40,7 @@ export async function createRenderer(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   await renderer.init();
+  installShortcuts(renderer);
   container.append(renderer.domElement);
   return renderer;
 }
