@@ -360,7 +360,7 @@ async function main(): Promise<void> {
           curb: curbSide,
           streets: () => traffic?.net ?? null,
           ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
-          bare: (x, z) => grounds.taken(x, z) || game.overheadWires.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
+          bare: (x, z) => grounds.wireless(x, z) || game.overheadWires.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
         })
       : null;
   if (wires) scene.add(wires.group);
@@ -788,6 +788,8 @@ async function main(): Promise<void> {
   // El del horizonte es otro igual de largo: se escribe mientras llegan las casas, no al aparecer.
   const horizon = oneByOne ? null : buildings.skylineSample();
   if (horizon) void compileUnseen(renderer, horizon, camera, scene);
+  // Los de las casas con volumen también: sus detalles de cerca llegan al final, y la entrada los esperaba.
+  if (!oneByOne && game.buildings.relief.enabled) void compileUnseen(renderer, buildings.reliefSample(), camera, scene);
   await teleport(start.x, start.z);
 
   hud.setLoading(progress, 'Preparando la ciudad…');
@@ -1006,7 +1008,7 @@ async function main(): Promise<void> {
     trafficTried = true;
   });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
-  void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots, fit, game.streaming.uploadBudgetMs), async (loaded) => {
+  void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs), async (loaded) => {
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);

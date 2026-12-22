@@ -7,13 +7,14 @@ import { type Ink, Pen, frame, inkOf } from './pavilionPen';
 import { type Glyph, bar, blades, letters, mass, outline, plate, rail, roof, sail, slab, stairs, trace, turned, wire } from './pavilionShapes';
 import type { PlaceKit, PlaceLight, PlaceSite, PlaceType } from './placeKit';
 
-/** Una figura esculpida: posiciones en 16 bits dentro de su caja, normales en 8 y su índice, en base64. */
+/** Una figura esculpida: posiciones en 16 bits dentro de su caja, normales en 8, su índice y, si tiene, un tono (rgb lineal en 8 bits) por punto, en base64. */
 interface FigureFile {
   min: number[];
   size: number[];
   position: string;
   normal: string;
   index: string;
+  tone?: string;
 }
 
 const FIGURES = import.meta.glob<FigureFile>('../../config/sites/figures/*.json', { eager: true, import: 'default' });
@@ -78,15 +79,23 @@ function copies(r: Repeat | undefined): THREE.Matrix4[] {
 
 const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1);
 
-const bytes = (text: string): ArrayBuffer => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
+function bytes(text: string): ArrayBuffer {
+  const raw = atob(text);
+  const out = new Uint8Array(raw.length);
+  for (let k = 0; k < raw.length; k++) out[k] = raw.charCodeAt(k);
+  return out.buffer;
+}
 
-function figureGeometry(name: string): THREE.BufferGeometry {
+export function figureGeometry(name: string): THREE.BufferGeometry {
   const f = Object.entries(FIGURES).find(([k]) => k.endsWith(`/${name}.json`))![1];
   const raw = new Uint16Array(bytes(f.position));
+  const position = new Float32Array(raw.length);
+  for (let k = 0; k < raw.length; k++) position[k] = f.min[k % 3] + (raw[k] / 65535) * f.size[k % 3];
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from(raw, (v, k) => f.min[k % 3] + (v / 65535) * f.size[k % 3]), 3));
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes(f.normal)), 3, true));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(f.index)), 1));
+  if (f.tone) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(bytes(f.tone)), 3, true));
   return g;
 }
 

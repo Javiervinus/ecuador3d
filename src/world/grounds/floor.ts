@@ -17,6 +17,8 @@ export class Floor {
   /** Altura en cada punto, sin escalones. */
   readonly heights: number[];
   private readonly flat: number | null;
+  /** Por triángulo: lo que hace falta para saber dónde cae un punto (`slope`), que se pide miles de veces. */
+  private readonly spans: Float64Array;
   private readonly low: number;
   private readonly rise: number;
 
@@ -36,10 +38,13 @@ export class Floor {
     this.low = Math.min(...this.heights);
     this.rise = Math.max(...this.heights) - this.low;
     this.flat = this.rise < 1e-3 ? this.low : null;
+    this.spans = this.flat === null ? this.spansOf() : new Float64Array(0);
   }
 
   contains(x: number, z: number): boolean {
-    return inRing(this.rings[0], x, z) && !this.rings.slice(1).some((hole) => inRing(hole, x, z));
+    if (!inRing(this.rings[0], x, z)) return false;
+    for (let k = 1; k < this.rings.length; k++) if (inRing(this.rings[k], x, z)) return false;
+    return true;
   }
 
   /** Altura del piso en un punto de adentro (en una escalera, la de su huella). */
@@ -55,20 +60,34 @@ export class Floor {
     return this.low + (this.rise * (k + 1)) / this.level.steps!;
   }
 
-  private slope(x: number, z: number): number {
-    let [best, out] = [Infinity, this.low];
+  /** Diez números por triángulo: sus lados respecto al vértice c, c, el determinante y las tres alturas. */
+  private spansOf(): Float64Array {
+    const out: number[] = [];
     for (const face of this.faces) {
       const [a, b, c] = face.map((k) => this.points[k]);
       const det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
       if (Math.abs(det) < 1e-9) continue;
-      const wa = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / det;
-      const wb = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / det;
+      out.push(b[1] - c[1], c[0] - b[0], c[1] - a[1], a[0] - c[0], c[0], c[1], det, this.heights[face[0]], this.heights[face[1]], this.heights[face[2]]);
+    }
+    return new Float64Array(out);
+  }
+
+  private slope(x: number, z: number): number {
+    const { spans } = this;
+    let best = Infinity;
+    let out = this.low;
+    for (let k = 0; k < spans.length; k += 10) {
+      const dx = x - spans[k + 4];
+      const dz = z - spans[k + 5];
+      const det = spans[k + 6];
+      const wa = (spans[k] * dx + spans[k + 1] * dz) / det;
+      const wb = (spans[k + 2] * dx + spans[k + 3] * dz) / det;
       const wc = 1 - wa - wb;
       // Justo en un borde puede quedar un pelo afuera de todos: vale el más cercano.
       const miss = Math.max(0, -Math.min(wa, wb, wc));
       if (miss < best) {
         best = miss;
-        out = this.heights[face[0]] * wa + this.heights[face[1]] * wb + this.heights[face[2]] * wc;
+        out = spans[k + 7] * wa + spans[k + 8] * wb + spans[k + 9] * wc;
         if (miss === 0) break;
       }
     }

@@ -21,11 +21,11 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
-ORIGIN = (-1244.75, 2169.4)
+ORIGIN = (-1246.15, 2168.06)
 X = (-0.9752246, -0.2212171)
 Z = (0.2212171, -0.9752246)
 EDGE = [(-14.2, 42.4), (-14.8, 5.1), (-15.3, -33.2), (-57.2, -32.4), (-96.4, -31.6), (-95.8, 7.5), (-95.2, 43.8), (-54.0, 43.2)]
-CENTER = (-53.4, 7.4)
+CENTER = (-53.56, 7.07)
 BAND = (-52.0, 22.6)
 BOARS = (-82.5, -16.8)
 POND = [(-29.2, -11.7), (-30.8, -17.4), (-34.8, -18.8), (-36.6, -14.4), (-36.7, -10.2), (-34.8, -6.2), (-32.0, -6.4)]
@@ -72,7 +72,7 @@ levels = []
 for k, bed in enumerate(beds):
     levels.append({"id": f"jardin-{k + 1}", "kind": "garden", "polygon": ring(bed), "height": height(0.2), "surface": "grass", "rim": RIM, "wall": "curbStone"})
 levels.append({"id": "isla-bolivar", "kind": "garden", "polygon": ring(island), "height": height(0.24), "surface": "grass", "rim": RIM, "wall": "curbStone"})
-levels.append({"id": "pileta", "kind": "water", "polygon": ring(pond), "height": 2.45, "water": 3.02, "surface": "pondBed", "rim": {"width": 0.45, "height": 0.42, "surface": "curbStone"}, "wall": "curbStone"})
+levels.append({"id": "pileta", "kind": "water", "polygon": ring(pond), "height": 2.45, "water": 3.02, "surface": "pondBed", "rim": {"width": 0.4, "height": 0.95, "surface": "curbStone"}, "wall": "curbStone"})
 floor = edge.difference(unary_union([*beds, island, pond]))
 walk = floor.difference(lawn)
 inner = floor.intersection(lawn)

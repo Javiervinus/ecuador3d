@@ -1462,6 +1462,17 @@
         "pitch"
       ]
     },
+    "pitchPhoto": {
+      "zoom": 18,
+      "inside": 0.88,
+      "dark": 62,
+      "pale": 165,
+      "turfShare": 0.4,
+      "greenShare": 0.45,
+      "smallHalf": 25,
+      "smallDark": 85,
+      "paintShare": 0.23
+    },
     "sports": {
       "soccer": [
         "soccer",

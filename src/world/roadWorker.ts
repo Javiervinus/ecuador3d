@@ -4,7 +4,7 @@ import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type Ra
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
 import { lastSide, roadEdge, TILE_ROW, type TileFit, tilePiece, tileSection } from './streets/fit';
-import { GROUND, groundOf, NARROW, pieceValue, TILED } from './streets/pieces';
+import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
 import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
@@ -124,6 +124,8 @@ interface ChunkData {
   /** Parques: anillo exterior y huecos. */
   p?: number[][][];
   f?: RawPitch[];
+  /** Pasto de un parque (`floors.lawn` en pipeline/planting/<parque>.json): anillo exterior y huecos. */
+  g?: number[][][];
 }
 
 interface Grid {
@@ -146,10 +148,12 @@ export interface WorkerSetup extends WearSetup {
 }
 
 const _section = new Float32Array(6);
+/** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
+const PITCH_REACH = 2.5;
 
 let wearSetup: (WorkerSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
 
-function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: ChunkData, req: RoadRequest): { data: Uint16Array[]; floor: FloorField; raise: RaiseField; spots: Float32Array } {
+function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawns = [] }: ChunkData, req: RoadRequest): { data: Uint16Array[]; floor: FloorField; raise: RaiseField; spots: Float32Array } {
   const { texel, influence, period, laneCodeStride, eventFar } = req.raster;
   const cells = Math.round(req.size / texel);
   const g: Grid = { x0: req.x0, z0: req.z0, t: req.size / cells, side: cells + 2 };
@@ -311,6 +315,11 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
   for (const rings of parks) fillArea(rings, 0, ground, influence, g);
   // Un parque llega hasta su vereda: ahí no se pavimenta.
   for (let p = 0; p < count; p++) if (ground[p * 4] < g.t) state[p * 4 + 1] = Math.min(state[p * 4 + 1], WEAR_REACH);
+  for (const rings of lawns) {
+    const d = areaDistance(rings, influence, g);
+    if (!d) continue;
+    for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) if (d.sd[j * d.w + i] < 0) state[((j + d.j0) * g.side + i + d.i0) * 4] = PARK_LAWN;
+  }
   for (const [sport, kind, cx, cz, ax, az, hl, hw, ...rings] of pitches) {
     const d = areaDistance(rings, influence, g);
     if (!d) continue;
@@ -319,10 +328,12 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
       for (let i = 0; i < d.w; i++) {
         const sd = d.sd[j * d.w + i];
         const p = (j + d.j0) * g.side + i + d.i0;
-        if (sd >= ground[p * 4 + 1]) continue;
+        if (sd >= ground[p * 4 + 1] || sd > PITCH_REACH * g.t) continue;
         const rx = g.x0 + (i + d.i0 - 0.5) * g.t - cx;
         ground[p * 4 + 1] = sd;
         ground[p * 4 + 2] = sport * PITCH_CODE_STRIDE + kind;
+        // En el borde sigue el estado del suelo: mezclado con el marco, se leería como otro piso.
+        if (sd > (PITCH_REACH - 1) * g.t) continue;
         frame[p * 4] = rx * ax + rz * az;
         frame[p * 4 + 1] = rz * ax - rx * az;
         frame[p * 4 + 2] = hl;

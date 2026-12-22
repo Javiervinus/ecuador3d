@@ -72,6 +72,28 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
     shapes.tube(put(seat, 1.15, 0, 4.4), put(seat, 1.15, 0, 4.72), 0.03, 'greyPaint');
     up(seat, 3.92, 4.34, ball(0.21), 14, 'globe', false, 1.15);
   },
+  /** Senderos del Parque Samanes: poste recto gris con una luminaria corta hacia el sendero. */
+  parkPole(seat) {
+    const { shapes } = seat;
+    shapes.box(put(seat, 0, 0, -0.1), [0.34, 0.22, 0.34], seat.turn, 'concrete');
+    shapes.tube(put(seat, 0, 0, 0.1), put(seat, 0, 0, 5.6), 0.06, 'greyPaint', 0.045);
+    shapes.box(put(seat, 0.3, 0, 5.55), [0.62, 0.08, 0.2], seat.turn, 'greyPaint', true);
+    shapes.box(put(seat, 0.36, 0, 5.535), [0.42, 0.015, 0.15], seat.turn, 'lampGlass', true);
+  },
+  /** Gran Vía del Parque Samanes: poste alto verde casi negro sobre un dado, con un brazo curvo hacia el paseo. */
+  avenue(seat) {
+    const { shapes } = seat;
+    up(seat, 0, 0.55, [[0.36, 0], [0.36, 0.3], [0.22, 0.55]], 4, 'greenPaint');
+    shapes.tube(put(seat, 0, 0, 0.5), put(seat, 0, 0, 6.1), 0.085, 'greenPaint', 0.075);
+    let last = put(seat, 0, 0, 5.75);
+    for (let k = 1; k <= 6; k++) {
+      const next = put(seat, 1.9 * (k / 6), 0, 5.75 + 0.75 * Math.sin((k / 6) * Math.PI * 0.5));
+      shapes.tube(last, next, 0.045, 'greenPaint');
+      last = next;
+    }
+    shapes.box(put(seat, 2.12, 0, 6.43), [0.5, 0.1, 0.2], seat.turn, 'greyPaint', true);
+    shapes.box(put(seat, 2.12, 0, 6.415), [0.4, 0.015, 0.15], seat.turn, 'lampGlass', true);
+  },
   /** Bolardo negro con un globo grande. */
   bollard(seat) {
     up(seat, 0, 0.82, [[0.17, 0], [0.17, 0.72], [0.19, 0.74], [0.19, 0.8], [0.12, 0.82]], 14, 'black');
@@ -96,6 +118,22 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
   },
 };
 
+/** Arco de cancha: postes blancos, soportes y su red. `width` × `height` por dentro; mira hacia la cancha. */
+function goal(seat: Seat, width: number, height: number, depth: number, r: number): void {
+  const { shapes } = seat;
+  const post = (s: number, t: number, y: number): Vec => put(seat, s, t, y);
+  for (const e of [-1, 1]) {
+    const t = (width / 2 + r) * e;
+    shapes.tube(post(0, t, 0), post(0, t, height + r), r, 'signWhite');
+    shapes.tube(post(0, t, height), post(-depth * 0.45, t, height), r * 0.5, 'signWhite');
+    shapes.tube(post(-depth * 0.45, t, height), post(-depth, t, 0), r * 0.5, 'signWhite');
+    shapes.net(post(0, t, 0), post(-depth * 0.7, t, 0), 0.02, height, 'signWhite');
+  }
+  shapes.tube(post(0, -width / 2 - r, height + r), post(0, width / 2 + r, height + r), r, 'signWhite');
+  shapes.tube(post(-depth, -width / 2, 0.03), post(-depth, width / 2, 0.03), r * 0.5, 'signWhite');
+  shapes.net(post(-depth * 0.7, -width / 2, 0), post(-depth * 0.7, width / 2, 0), 0.02, height, 'signWhite');
+}
+
 /** Banca de listones: `legs` y `slats` dicen de qué es. */
 function bench(seat: Seat, legs: LookName, slats: LookName, length: number): void {
   const { shapes } = seat;
@@ -111,6 +149,34 @@ function bench(seat: Seat, legs: LookName, slats: LookName, length: number): voi
   for (let k = 0; k < 3; k++) shapes.bar(put(seat, -0.24 - k * 0.04, -length / 2, 0.56 + k * 0.13), put(seat, -0.24 - k * 0.04, length / 2, 0.56 + k * 0.13), 0.035, 0.1, slats);
 }
 
+function pole(seat: Seat, height: number, r: number, look: LookName): void {
+  up(seat, 0, 0.3, [[r * 3, 0], [r * 3, 0.3]], 12, 'concrete');
+  seat.shapes.tube(put(seat, 0, 0, 0.25), put(seat, 0, 0, height), r, look, r * 0.55);
+  up(seat, height, height + r * 2.4, ball(r * 1.2), 8, look, false);
+}
+
+/** Bandera al viento: franjas iguales de arriba a abajo; con `stars`, estrellas blancas en la del medio. */
+function flag(seat: Seat, top: number, length: number, height: number, stripes: LookName[], stars = 0): void {
+  const cols = 12;
+  const cloth = (u: number, v: number, off = 0): Vec => put(seat, 0.12 + u * length * 0.96, Math.sin(u * 7 + v * 0.8) * 0.09 * length * Math.sqrt(u) + off, top - 0.25 - v * height - u * u * 0.12 * height);
+  const rows = stripes.length;
+  const grid = Array.from({ length: rows + 1 }, (_, i) => Array.from({ length: cols + 1 }, (_, j) => cloth(j / cols, i / rows)));
+  for (const side of [1, -1] as const) {
+    seat.shapes.surface(grid, side, (i) => stripes[i]);
+    for (let k = 0; k < stars; k++) {
+      const [cu, cv, r] = [0.5 + (k - (stars - 1) / 2) * 0.24, 0.5, 0.4 / rows];
+      const tip = (n: number): Vec => {
+        const a = -Math.PI / 2 + (n * Math.PI) / 5;
+        const l = r * (n % 2 ? 0.4 : 1);
+        return cloth(cu + (Math.cos(a) * l * height) / length, cv + Math.sin(a) * l, side * 0.03);
+      };
+      const out = put(seat, 0, side, 0);
+      const n: Vec = [out[0] - seat.at[0], 0, out[2] - seat.at[2]];
+      for (let m = 0; m < 5; m++) seat.shapes.face([cloth(cu, cv, side * 0.03), tip(m * 2 - 1), tip(m * 2), tip(m * 2 + 1)], n, 'signWhite');
+    }
+  }
+}
+
 interface Piece {
   make(seat: Seat): void;
   /** Lo que estorba: medio largo a lo ancho, radio y alto. */
@@ -119,6 +185,68 @@ interface Piece {
 
 const PIECES: Record<PieceName, Piece> = {
   woodBench: { make: (seat) => bench(seat, 'black', 'benchWood', 1.8), solid: [0.85, 0.28, 0.6] },
+  goal: { make: (seat) => goal(seat, 7.32, 2.44, 2, 0.06), solid: [3.66, 0.1, 2.44] },
+  smallGoal: { make: (seat) => goal(seat, 4, 2, 1.2, 0.045), solid: [2, 0.1, 2] },
+  /** Juego infantil: una torre con techo a cuatro aguas, su tobogán y su escalera. */
+  playTower: {
+    make(seat) {
+      const { shapes } = seat;
+      for (const s of [-0.7, 0.7]) for (const t of [-0.7, 0.7]) shapes.tube(put(seat, s, t, 0), put(seat, s, t, 2.9), 0.055, 'tileBlue');
+      shapes.box(put(seat, 0, 0, 1.4), [1.5, 0.08, 1.5], seat.turn, 'tileYellow', true);
+      for (const t of [-0.7, 0.7]) shapes.box(put(seat, 0, t, 1.5), [1.4, 0.6, 0.05], seat.turn, 'tileRed', true);
+      const [top, ...foot] = [put(seat, 0, 0, 3.7), put(seat, -0.95, -0.95, 2.8), put(seat, 0.95, -0.95, 2.8), put(seat, 0.95, 0.95, 2.8), put(seat, -0.95, 0.95, 2.8)];
+      foot.forEach((p, k) => {
+        const q = foot[(k + 1) % 4];
+        const out: Vec = [(p[0] + q[0]) / 2 - top[0], 0.6, (p[2] + q[2]) / 2 - top[2]];
+        shapes.face([p, q, top], out, 'tileRed');
+        shapes.face([p, q, top], [-out[0], -0.6, -out[2]], 'tileRed');
+      });
+      for (const side of [1, -1]) shapes.face([put(seat, 0.75, -0.3, 1.45), put(seat, 0.75, 0.3, 1.45), put(seat, 3, 0.3, 0.25), put(seat, 3, -0.3, 0.25)], [0, side, 0], 'tileYellow');
+      for (const t of [-0.3, 0.3]) shapes.bar(put(seat, 0.75, t, 1.55), put(seat, 3, t, 0.35), 0.04, 0.2, 'tileYellow');
+      for (let k = 1; k < 5; k++) shapes.tube(put(seat, -1.5 + k * 0.17, -0.3, k * 0.3), put(seat, -1.5 + k * 0.17, 0.3, k * 0.3), 0.025, 'greyPaint');
+      for (const t of [-0.3, 0.3]) shapes.tube(put(seat, -1.5, t, 0), put(seat, -0.72, t, 1.45), 0.03, 'greyPaint');
+    },
+    solid: [0.8, 0.8, 1.4],
+  },
+  /** Columpio de dos asientos. */
+  swing: {
+    make(seat) {
+      const { shapes } = seat;
+      for (const t of [-1.5, 1.5]) for (const s of [-0.9, 0.9]) shapes.tube(put(seat, s, t, 0), put(seat, 0, t, 2.3), 0.045, 'tileRed');
+      shapes.tube(put(seat, 0, -1.5, 2.3), put(seat, 0, 1.5, 2.3), 0.05, 'tileBlue');
+      for (const t of [-0.65, 0.65]) {
+        for (const e of [-0.22, 0.22]) shapes.tube(put(seat, 0, t + e, 2.3), put(seat, 0, t + e, 0.5), 0.012, 'black');
+        shapes.box(put(seat, 0, t, 0.46), [0.2, 0.05, 0.5], seat.turn, 'black', true);
+      }
+    },
+    solid: [0.2, 1.5, 2],
+  },
+  /** Bote a pedal: dos flotadores, un piso, dos asientos y una caña. */
+  pedalBoat: {
+    make(seat) {
+      const { shapes } = seat;
+      for (const e of [-0.55, 0.55]) {
+        shapes.box(put(seat, -0.1, e, -0.14), [2.2, 0.38, 0.42], seat.turn, 'seatYellow', true);
+        shapes.face([put(seat, 1, e - 0.21, 0.24), put(seat, 1, e + 0.21, 0.24), put(seat, 1.4, e, 0.26)], [0, 1, 0], 'seatYellow');
+        shapes.box(put(seat, -0.25, e * 0.6, 0.3), [0.45, 0.1, 0.5], seat.turn, 'signWhite', true);
+        shapes.box(put(seat, -0.5, e * 0.6, 0.35), [0.08, 0.5, 0.5], seat.turn, 'signWhite', true);
+      }
+      shapes.box(put(seat, -0.1, 0, 0.2), [1.7, 0.06, 0.9], seat.turn, 'signWhite', true);
+      shapes.tube(put(seat, 0.25, 0, 0.2), put(seat, 0.12, 0, 0.75), 0.02, 'black');
+    },
+    solid: [0.7, 1.1, 1],
+  },
+  hoop: {
+    make(seat) {
+      const { shapes } = seat;
+      shapes.tube(put(seat, -1.4, 0, 0), put(seat, -1.4, 0, 3), 0.08, 'black');
+      shapes.tube(put(seat, -1.4, 0, 3), put(seat, 0, 0, 3.3), 0.06, 'black');
+      shapes.box(put(seat, 0.02, 0, 2.9), [0.05, 1.05, 1.8], seat.turn, 'signWhite', true);
+      const ring = Array.from({ length: 9 }, (_, k) => put(seat, 0.3 + Math.cos((k / 4) * Math.PI) * 0.23, Math.sin((k / 4) * Math.PI) * 0.23, 3.05));
+      for (let k = 1; k < ring.length; k++) shapes.tube(ring[k - 1], ring[k], 0.012, 'redPaint');
+    },
+    solid: [0, 0.15, 3],
+  },
   ironBench: { make: (seat) => bench(seat, 'black', 'black', 1.6), solid: [0.75, 0.28, 0.6] },
   greenBench: { make: (seat) => bench(seat, 'greenPaint', 'greenPaint', 1.6), solid: [0.75, 0.28, 0.6] },
   bin: {
@@ -138,6 +266,23 @@ const PIECES: Record<PieceName, Piece> = {
       seat.shapes.face(rim, [0, 1, 0], 'soil');
     },
     solid: [0, 0.65, 0.72],
+  },
+  /** Asta verde vacía, y con la bandera del Ecuador. */
+  greenPole: { make: (seat) => pole(seat, 11, 0.07, 'greenPaint'), solid: [0, 0.12, 3] },
+  flagEcuador: {
+    make(seat) {
+      pole(seat, 11, 0.07, 'greenPaint');
+      flag(seat, 11, 2.7, 1.8, ['flagYellow', 'flagYellow', 'flagBlue', 'flagRed']);
+    },
+    solid: [0, 0.12, 3],
+  },
+  /** Asta alta de la plaza, con la bandera de Guayaquil: celeste y blanca, con tres estrellas. */
+  flagGuayaquil: {
+    make(seat) {
+      pole(seat, 20, 0.16, 'whitePaint');
+      flag(seat, 20, 6, 3.75, ['flagSky', 'signWhite', 'flagSky', 'signWhite', 'flagSky'], 3);
+    },
+    solid: [0, 0.3, 3],
   },
   /** Vela azul marino de metal, a media altura, como las que marcan el paseo de la Plaza Cívica. */
   sail: {

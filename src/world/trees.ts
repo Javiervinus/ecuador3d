@@ -10,7 +10,10 @@ import type { Uploads } from '../render/uploads';
 import { nudge, type StreetFit } from './streets/fit';
 import { canopyGeometry, crownGeometry, trunkGeometry } from './treeShape';
 
-/** Lo que trae cada árbol de un chunk (en este orden): x, y, z, alto, radio y r, g, b de la foto (sRGB). */
+/**
+ * Lo que trae cada árbol de un chunk (en este orden): x, y, z, alto, radio y r, g, b de la foto (sRGB).
+ * Con el radio en negativo es una mata: sin tronco y con la copa desde el suelo.
+ */
 export const TREE_FIELDS = 8;
 
 interface TreeChunk {
@@ -141,7 +144,7 @@ export class Trees {
       const away = this.distance(k, at.x, at.z);
       canopy.count = away > farSmall.distance ? far : count;
       canopy.visible = canopy.count > 0;
-      trunks.visible = away < drawDistance;
+      trunks.visible = trunks.count > 0 && away < drawDistance;
       trunks.castShadow = away < shadowDistance;
     }
   }
@@ -380,7 +383,7 @@ export class Trees {
       .filter((t) => {
         if (!occupied) return true;
         const o = t * stride;
-        const [x, y, z, h, r] = [data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4]];
+        const [x, y, z, h, r] = [data[o], data[o + 1], data[o + 2], data[o + 3], Math.abs(data[o + 4])];
         // El tronco y el borde de la copa (hacia los cuatro lados).
         const reach = r * this.cfg.clearanceShare;
         return ![
@@ -391,11 +394,15 @@ export class Trees {
           [0, -reach],
         ].some(([dx, dz]) => occupied(x + dx, z + dz, y + h));
       })
-      .sort((a, b) => data[b * stride + 3] - data[a * stride + 3]);
+      // Las matas, al final: no llevan tronco.
+      .sort((a, b) => Number(data[a * stride + 4] < 0) - Number(data[b * stride + 4] < 0) || data[b * stride + 3] - data[a * stride + 3]);
     const count = order.length;
+    const bushes = order.findIndex((t) => data[t * stride + 4] < 0);
+    const stems = bushes < 0 ? count : bushes;
     // Cada chunk con su copia de la forma (unas decenas de vértices): al alejarse se suelta entera.
     const canopy = new InstancedMesh(this.canopyGeo.clone(), this.canopyMat, count);
-    const trunks = new InstancedMesh(this.trunkGeo.clone(), this.trunkMat, count);
+    const trunks = new InstancedMesh(this.trunkGeo.clone(), this.trunkMat, Math.max(stems, 1));
+    trunks.count = stems;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();
@@ -412,12 +419,13 @@ export class Trees {
       const o = order[t] * stride;
       if (data[o + 3] >= this.cfg.farShadowMinHeight) tall = t + 1;
       if (data[o + 3] >= this.cfg.farSmall.height) far = t + 1;
-      const [x, y, z, h, r] = [data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4]];
+      const [x, y, z, h, r] = [data[o], data[o + 1], data[o + 2], data[o + 3], Math.abs(data[o + 4])];
+      const bush = data[o + 4] < 0;
       // Azar estable del árbol: sale de su posición.
       const seed = Math.floor(Math.abs(x * 127.1 + z * 311.7) * 10) % 4096;
       // La copa toca la altura medida; su alto no pasa de `canopyMaxAspect` veces su radio
       // (copas tropicales anchas, no columnas) y el tronco sube hasta su centro.
-      const half = Math.min(this.cfg.canopyVerticalRatio * h, this.cfg.canopyMaxAspect * r);
+      const half = bush ? h * this.cfg.bush.half : Math.min(this.cfg.canopyVerticalRatio * h, this.cfg.canopyMaxAspect * r);
       const center = h - half;
       q.setFromAxisAngle(up, ((x * 12.9898 + z * 78.233) % 1) * Math.PI * 2);
       traits[t * 2] = center / half;
@@ -425,9 +433,11 @@ export class Trees {
       const wide = 1 + ((seed % 17) / 8 - 1) * uneven;
       m.compose(pos.set(x, y + center, z), q, scl.set(r * wide, half, r / wide));
       canopy.setMatrixAt(t, m);
-      const trunk = this.cfg.trunkRadius * r;
-      m.compose(pos.set(x, y, z), q, scl.set(trunk, center, trunk));
-      trunks.setMatrixAt(t, m);
+      if (!bush) {
+        const trunk = this.cfg.trunkRadius * r;
+        m.compose(pos.set(x, y, z), q, scl.set(trunk, center, trunk));
+        trunks.setMatrixAt(t, m);
+      }
       color.setRGB(data[o + 5], data[o + 6], data[o + 7], THREE.SRGBColorSpace);
       // Un verde de la paleta por árbol (estable: sale de su posición).
       const pick = Math.floor(((x * 0.0917 + z * 0.1531) % 1 + 1) % 1 * greens.length);
@@ -438,7 +448,7 @@ export class Trees {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
-      this.shadow.limitFar(mesh, tall);
+      this.shadow.limitFar(mesh, Math.min(tall, mesh.count));
     }
     return { canopy, trunks, traits, count, far };
   }

@@ -7,8 +7,8 @@
 /** Deporte de la cancha: decide qué líneas se pintan. */
 export const PITCH_SPORT = { other: 0, soccer: 1, basketball: 2, volleyball: 3, tennis: 4 } as const;
 
-/** Superficie de la cancha; `photo` = sin etiqueta, la decide el color de la foto. */
-export const PITCH_SURFACE = { photo: 0, grass: 1, turf: 2, hard: 3, earth: 4, sand: 5 } as const;
+/** Superficie de la cancha; `photo` = sin etiqueta, la decide el color de la foto. `blue` y `teal`: pisos pintados. */
+export const PITCH_SURFACE = { photo: 0, grass: 1, turf: 2, hard: 3, earth: 4, sand: 5, blue: 6, teal: 7 } as const;
 
 /** Código de cancha en la textura: deporte · PITCH_CODE_STRIDE + superficie. */
 export const PITCH_CODE_STRIDE = 8;

@@ -7,17 +7,25 @@ const CELL = 4;
 /** ¿Toca el anillo el rectángulo? (algún lado lo cruza, o uno contiene al otro). */
 function touches(ring: readonly Point[], x0: number, z0: number, x1: number, z1: number): boolean {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    // Recorte del lado contra el rectángulo (Liang-Barsky).
-    const [ax, az] = ring[j];
-    const [dx, dz] = [ring[i][0] - ax, ring[i][1] - az];
-    let [t0, t1] = [0, 1];
-    let hit = true;
-    for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dz, az - z0], [dz, z1 - az]]) {
-      if (p === 0) hit &&= q >= 0;
-      else if (p < 0) t0 = Math.max(t0, q / p);
-      else t1 = Math.min(t1, q / p);
+    const a = ring[j];
+    const b = ring[i];
+    if ((a[0] < x0 && b[0] < x0) || (a[0] > x1 && b[0] > x1) || (a[1] < z0 && b[1] < z0) || (a[1] > z1 && b[1] > z1)) continue;
+    // Recorte del lado contra el rectángulo (Liang-Barsky); lo que es paralelo a un borde ya está del lado bueno.
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    let t0 = 0;
+    let t1 = 1;
+    if (dx !== 0) {
+      const [p, q] = [(x0 - a[0]) / dx, (x1 - a[0]) / dx];
+      t0 = Math.max(t0, Math.min(p, q));
+      t1 = Math.min(t1, Math.max(p, q));
     }
-    if (hit && t0 <= t1) return true;
+    if (dz !== 0) {
+      const [p, q] = [(z0 - a[1]) / dz, (z1 - a[1]) / dz];
+      t0 = Math.max(t0, Math.min(p, q));
+      t1 = Math.min(t1, Math.max(p, q));
+    }
+    if (t0 <= t1) return true;
   }
   return false;
 }
@@ -137,6 +145,11 @@ export class Grounds {
   /** ¿Ahí no va nada de los datos? Es suelo propio o su río. */
   taken(x: number, z: number): boolean {
     return this.covers(x, z) || this.wet(x, z);
+  }
+
+  /** ¿Ahí no cruza ningún cable de la calle? */
+  wireless(x: number, z: number): boolean {
+    return this.taken(x, z) || this.zones.some((zone) => zone.file.wireless?.some((ring) => inRing(ring, x, z)));
   }
 
   /** Hasta dónde llega el agua de un estanque o del río de una zona en un punto, o −Infinity. */

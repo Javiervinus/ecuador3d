@@ -27,8 +27,8 @@ export interface RailStyle {
   lines: RailLine[];
   /** Diagonales en V con un parante al medio, entre dos alturas. */
   lattice?: { from: number; to: number; r: number };
-  /** Barrotes verticales de sección cuadrada. */
-  pickets?: { every: number; size: number; from: number; to: number };
+  /** Barrotes verticales de sección cuadrada; con `short`, uno de cada dos llega solo hasta ahí. */
+  pickets?: { every: number; size: number; from: number; to: number; short?: number };
   /** Paños de barras horizontales con un grupo de verticales al medio (Puerto Santa Ana). */
   panels?: { bar: number; heights: number[]; middle: number; uprights: number };
   /** Un poste ancho de otro color cada tantos. */
@@ -124,6 +124,8 @@ export interface Run {
   side?: number;
   /** Giro sobre la dirección de la línea (grados). */
   turn?: number;
+  /** En una fila apretada de faroles, uno de cada tantos alumbra el suelo; todos se ven encendidos. */
+  lit?: number;
 }
 
 export interface StructuresFile {
@@ -140,12 +142,42 @@ export interface StructuresFile {
   roofs: { id: string; style: RoofName; polygon: Point[]; base: number; height: number; candidate?: boolean }[];
   runs: Run[];
   /** Piezas sueltas: qué, dónde y hacia dónde miran (grados, 0 = este, 90 = sur). */
-  spots: { what: string; at: Point; turn?: number }[];
+  spots: { what: string; at: Point; turn?: number; /** Alto sobre el suelo: lo que flota. */ lift?: number }[];
   /** Tribunas de estadio, con sus medidas, y las torres de luz de las canchas. */
   stands?: StandSite[];
   floodlights?: FloodlightSite[];
+  /** Cercas de malla: su línea, con las aberturas ya quitadas. */
+  fences?: { style: FenceName; line: Point[] }[];
+  /** Conchas acústicas, edificios de techo abovedado y bancas en abanico. */
+  shells?: ShellSite[];
+  domes?: DomeSite[];
+  fans?: FanSite[];
+  /** Pistas pintadas sobre el suelo y plantas flotantes de una laguna. */
+  tracks?: TrackSite[];
+  rafts?: RaftSite[];
+  /** Anillos de color pintados en el piso de un juego infantil. */
+  mats?: MatSite[];
+  /** Parqueaderos: filas de puestos pintados, cada una con su línea del lado del carril y hacia qué lado entran (1 = derecha). */
+  bays?: { line: [Point, Point]; every: number; depth: number; side: 1 | -1 }[];
+  /** Autos de esos puestos: x, z, rumbo (grados, 0 = este, 90 = sur) y semilla (tipo y color). */
+  cars?: [number, number, number, number][];
   /** Portales y muros hechos de volúmenes rectos. */
   blocks?: BlockSite[];
+}
+
+export type FenceName = keyof typeof kit.fences;
+
+/** Una cerca de malla: postes, tubos a lo largo y el paño. */
+export interface FenceStyle {
+  height: number;
+  post: { every: number; r: number };
+  bars: number[];
+  bar: number;
+  look: LookName;
+  /** Alto del pie y de la punta del paño. */
+  mesh: [number, number];
+  /** Listones parados delante del paño, de altos que se turnan. */
+  pickets?: { every: number; width: number; depth: number; foot: number; heights: number[]; look: LookName };
 }
 
 export interface BlockSite {
@@ -154,9 +186,75 @@ export interface BlockSite {
   /** Hacia dónde corre `s` (grados, 0 = este, 90 = sur); `t` queda a 90° más. */
   turn: number;
   /** Cada volumen: s0, s1, y0, y1, t0, t1. */
-  boxes: { box: [number, number, number, number, number, number]; look: LookName }[];
+  boxes: { box: [number, number, number, number, number, number]; look: LookName; /** Enchapado: largo y alto de cada losa, y sus tonos. */ clad?: { size: [number, number]; looks: LookName[] } }[];
+  /** Piezas de color pegadas a la cara de adelante: contorno convexo en (s, y) y cara en t. */
+  tiles?: { ring: Point[]; t: number; look: LookName }[];
   /** Letras de bulto (config/grounds/letters.json): `at` = centro en s, pie en y, cara en t. `mirror`: se lee con `s` hacia la izquierda. */
   signs?: { text: string; at: [number, number, number]; size: number; stroke: number; depth: number; gap: number; look: LookName; mirror?: boolean }[];
+}
+
+/** Una concha acústica (m): centro de la boca, hacia dónde mira (grados), alto de la tarima y cuánto baja el suelo de adelante. */
+export interface ShellSite {
+  id: string;
+  at: Point;
+  turn: number;
+  width: number;
+  length: number;
+  height: number;
+  deck: number;
+  foot: number;
+  /** Grosor del cascarón y hasta qué alto trepa el verde. */
+  lip: number;
+  green: number;
+  /** Puertas del muro de la tarima, a lo ancho. */
+  doors: number[];
+  /** Puntas de los dos muros que abren hacia el público: el de `s` positivo y el otro. */
+  wings: [Point, Point];
+  looks: Record<'outer' | 'inner' | 'leaf' | 'deck' | 'wall' | 'door', LookName>;
+}
+
+export interface DomeSite {
+  id: string;
+  /** Contorno convexo. */
+  ring: Point[];
+  eave: number;
+  rise: number;
+  looks: Record<'wall' | 'band' | 'roof', LookName>;
+}
+
+export interface TrackSite {
+  id: string;
+  line: Point[];
+  width: number;
+  look: LookName;
+}
+
+export interface MatSite {
+  at: Point;
+  /** Radio de adentro (0 = disco) y de afuera. */
+  r: [number, number];
+  /** Los tonos se turnan en `parts` gajos. */
+  parts: number;
+  looks: LookName[];
+}
+
+export interface RaftSite {
+  id: string;
+  /** Alto del agua. */
+  y: number;
+  /** Cada mancha: x, z y radio. */
+  discs: [number, number, number][];
+  looks: LookName[];
+}
+
+export interface FanSite {
+  id: string;
+  /** Centro de las filas y sus dos lados (grados). */
+  at: Point;
+  from: number;
+  to: number;
+  aisle: number;
+  rows: { from: number; to: number; every: number; aisles: number[]; look: LookName }[];
 }
 
 /** Una tribuna. Medidas en m: `s` a lo largo de la primera fila desde `front[0]`, `t` hacia atrás, alturas sobre el suelo. */
@@ -208,6 +306,8 @@ export interface StandsStyle {
   foot: number;
   wall: number;
   aisle: { every: number; width: number };
+  /** Lo más alto que se sube de un paso (m). */
+  step: number;
   /** Boca: ancho, alto y fondo. */
   door: [number, number, number];
   truss: { every: number; size: number; drop: number; taper: number };

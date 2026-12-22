@@ -7,11 +7,14 @@ import { pixelsPerMeter } from '../../../render/screen';
 import { thinnest } from '../../../render/structureMaterial';
 import type { DeckHit } from '../../bridges';
 import type { Heightmap } from '../../heightmap';
+import type { ExtraSpots } from '../../parkedCars';
 import type { LanternLights } from '../../streetLamps';
 import type { Point } from '../format';
 import type { GroundZone } from '../grounds';
 import { buildBlocks } from './blocks';
 import { Deck, buildTerrace } from './bridges';
+import { buildFence } from './fences';
+import { buildBays, buildDome, buildFan, buildMat, buildRaft, buildShell, buildTrack } from './shells';
 import type { Light, RailName, StandsStyle, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
 import { isLamp, placePiece } from './pieces';
@@ -45,6 +48,7 @@ export class Structures {
   private readonly parts: Part[];
   private readonly lights: Light[] = [];
   private readonly shapes = new Shapes();
+  private readonly cars: { x: number; z: number; heading: number; seed: number }[] = [];
 
   constructor(
     private readonly heightmap: Heightmap,
@@ -75,9 +79,9 @@ export class Structures {
     const open = (own: string, kind: string) => (p: Vec): boolean =>
       [...decks].some(([id, deck]) => id !== own && deck.covers(p[0], p[1], p[2], kit.draw.passage)) ||
       file.openings.some((o) => (!o.only || o.only === own || o.only === kind) && Math.hypot(p[0] - o.at[0], p[2] - o.at[1]) < o.width / 2);
-    const lamp = (name: string, at: Vec, turn = 0, floor?: number): void => {
+    const lamp = (name: string, at: Vec, turn = 0, floor?: number, lit = true): void => {
       const light = placePiece(shapes, walk, name, at, turn, floor);
-      if (light) this.lights.push(light);
+      if (light && lit) this.lights.push(light);
     };
     const rail = (id: string, type: RailName, line: readonly Vec[], foot: (p: Vec) => number): void => {
       for (const run of pieces(line, open(id, type))) layRail(shapes, walk, type, run, { foot, lamp: (name, at) => lamp(name, at, 0, foot(at)) });
@@ -113,12 +117,21 @@ export class Structures {
     for (const r of file.rails) rail(r.id, r.type, r.line.map(([x, z]): Vec => [x, this.highest(zone, x, z), z]), rest);
     for (const roof of file.roofs) buildRoof(shapes, walk, roof, ground);
     for (const stand of file.stands ?? []) buildStand(shapes, walk, stand, STANDS, ground);
+    for (const fence of file.fences ?? []) buildFence(shapes, walk, fence.style, fence.line, ground);
+    for (const site of file.shells ?? []) buildShell(shapes, walk, site, ground);
+    for (const site of file.domes ?? []) buildDome(shapes, walk, site, ground);
+    for (const site of file.tracks ?? []) buildTrack(shapes, site, ground);
+    (file.mats ?? []).forEach((site, k) => buildMat(shapes, site, k % 5, ground));
+    for (const row of file.bays ?? []) buildBays(shapes, row, ground);
+    for (const [x, z, turn, seed] of file.cars ?? []) this.cars.push({ x, z, heading: rad(turn), seed });
+    for (const site of file.rafts ?? []) buildRaft(shapes, site);
+    for (const site of file.fans ?? []) buildFan(shapes, walk, site, ground);
     for (const site of file.blocks ?? []) buildBlocks(shapes, walk, site, ground);
     for (const tower of file.floodlights ?? []) buildFloodlight(shapes, walk, tower, STANDS.floodlight, ground);
 
-    const stand = (what: string, x: number, z: number, turn: number): void => {
-      const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach));
-      if (isLamp(what)) lamp(what, [x, y, z], turn);
+    const stand = (what: string, x: number, z: number, turn: number, lift = 0, lit = true): void => {
+      const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach)) + lift;
+      if (isLamp(what)) lamp(what, [x, y, z], turn, undefined, lit);
       else placePiece(shapes, walk, what, [x, y, z], turn);
     };
     for (const run of file.runs) {
@@ -127,14 +140,26 @@ export class Structures {
       for (let k = 0; k < n; k++) {
         const { at, dir } = pointAt(line, (lengthOf(line) * (k + 0.5)) / n);
         const side = run.side ?? 0;
-        stand(run.what, at[0] - dir[1] * side, at[2] + dir[0] * side, Math.atan2(dir[1], dir[0]) + rad(run.turn ?? 0));
+        stand(run.what, at[0] - dir[1] * side, at[2] + dir[0] * side, Math.atan2(dir[1], dir[0]) + rad(run.turn ?? 0), 0, k % (run.lit ?? 1) === 0);
       }
     }
-    for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0));
+    for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0), s.lift);
   }
 
   private highest(zone: GroundZone, x: number, z: number): number {
     return Math.max(...AROUND.map(([dx, dz]) => zone.at(x + dx, z + dz)?.y(x + dx, z + dz) ?? -Infinity));
+  }
+
+  /** Los autos de sus parqueaderos, detrás de los de las calles modeladas (`others`). */
+  parkingSpots(others: ExtraSpots): ExtraSpots {
+    const join = (list: Float32Array, value: (c: { x: number; z: number; heading: number }) => number): Float32Array => Float32Array.from([...list, ...this.cars.map(value)]);
+    return {
+      x: join(others.x, (c) => c.x),
+      z: join(others.z, (c) => c.z),
+      heading: join(others.heading, (c) => c.heading),
+      seed: Uint8Array.from([...others.seed, ...this.cars.map((c) => c.seed)]),
+      lift: join(others.lift, () => 0),
+    };
   }
 
   /** Las luces de sus faroles, detrás de las de los lugares modelados (`others`). */

@@ -9,7 +9,7 @@ export default defineConfig({
   // Los complementos de three.js importan 'three'; una sola copia de sus clases: la del renderer de WebGPU.
   resolve: { alias: [{ find: /^three$/, replacement: 'three/webgpu' }] },
   // .wrangler (lo que deja `npm run deploy`) no es parte del proyecto en desarrollo.
-  server: { watch: { ignored: ['**/.wrangler/**'] } },
+  server: { watch: { ignored: ['**/.wrangler/**', '**/pipeline/.cache/**', '**/.agents/**'] } },
   optimizeDeps: { entries: ['index.html'] },
   // Publicado (hosting estático, sin el proxy de este servidor), el navegador pide los tiles
   // directo a la fuente: la misma plantilla que usan el pipeline y el proxy.
