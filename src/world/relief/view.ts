@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
 import type { ReliefMaterials } from '../../render/materials';
-import { sendOnce } from '../../render/sendOnce';
+import { sendOnce, shortIndex } from '../../render/sendOnce';
 import { reliefView } from '../../render/shading/relief';
 import type { DetailResult, ReliefResult } from '../buildingWorker';
 import type { ReliefGeometry } from './build';
@@ -213,7 +213,9 @@ export class ReliefView {
       if (!r || !current()) return;
       layFloors(r.detail, this.cfg.arcade.floorLift, this.groundAt);
       layFences(r.detail, this.cfg.fences.sink, this.groundAt);
-      const mesh = new THREE.Mesh(geometryOf(r.detail), level === 'near' ? chunk.materials.near : chunk.materials.volume);
+      const geometry = geometryOf(r.detail);
+      shortIndex(geometry);
+      const mesh = new THREE.Mesh(geometry, level === 'near' ? chunk.materials.near : chunk.materials.volume);
       mesh.name = `relief-${level}-${cell}`;
       mesh.receiveShadow = true;
       if (level === 'volume') {

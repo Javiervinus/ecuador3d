@@ -4,6 +4,7 @@ import { instanceOrigin, instanceVector } from '../render/instancing';
 import { nightLight } from '../render/nightLight';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { type Node, shared, tsl } from '../render/tsl';
+import { PAINT_STEPS } from './meshBuilder';
 import { skins, skinTexels } from './skinTexture';
 
 const look = config.look;
@@ -52,10 +53,13 @@ class FleetMaterial extends SurfaceMaterial {
   }
 
   protected surface(builder: Node): Surface {
-    const { attribute, clamp, dFdx, dFdy, float, floor, fract, int, length, max, mix, mx_noise_float, positionGeometry, normalGeometry, smoothstep, step, varying, vec3 } = tsl;
-    const texel = varying(attribute('aTexel', 'vec3')).toVar();
-    const tint = varying(attribute('aTint', 'vec3'));
-    const finish = varying(attribute('aLook', 'vec4')).toVar();
+    const { attribute, clamp, dFdx, dFdy, float, floor, fract, int, length, max, mix, mx_noise_float, positionGeometry, normalGeometry, smoothstep, step, varying, vec3, vec4 } = tsl;
+    // Color y metal; pintura, aspereza, luz propia y capa del dibujo (ver MeshBuilder.build).
+    const coat = attribute('aTint', 'vec4');
+    const packed = attribute('aLook', 'vec4');
+    const texel = varying(vec3(attribute('aTexel', 'vec2'), packed.w.mul(255).sub(1))).toVar();
+    const tint = varying(coat.xyz);
+    const finish = varying(vec4(packed.x.mul(255 / PAINT_STEPS).sub(1), packed.y, coat.w, packed.z.mul(255))).toVar();
     const state = varying(attribute('aState', 'vec4')).toVar();
     const place = varying(positionGeometry).toVar();
     const facing = varying(normalGeometry).toVar();
