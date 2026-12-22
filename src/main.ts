@@ -252,7 +252,6 @@ async function main(): Promise<void> {
   });
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
   for (const monument of monuments.group.children) batchStill(monument);
-  monuments.upload = (root) => uploads.tree(root);
   const nearFirst = new NearFirst([...groundScene.unseen, ...monuments.unseen], game.streaming.uploadBudgetMs);
   dropSpares();
   const buildings = new Buildings(
@@ -1030,6 +1029,8 @@ async function main(): Promise<void> {
   // De estos nada cambia de lugar una vez puesto: lo que se mueve va en los datos de sus piezas repetidas.
   for (const it of [buildings, trees, clutter, wires, character, lamps, palms, terrain]) if (it) restHere(it.group);
 
+  // Desde aquí, un lugar nuevo sube antes de mostrarse; durante la carga, eso solo haría esperar más.
+  monuments.upload = (root) => uploads.tree(root);
   // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
   if (game.streaming.uploadAhead) {
     for (const child of scene.children) void uploads.treeLater(child);
