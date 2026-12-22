@@ -1,68 +1,123 @@
 import * as THREE from 'three/webgpu';
-import game from '../../../config/game.json';
-import file from '../../../config/statues.json';
+import { look } from '../../../config/rotonda.json';
 import { nightLight } from '../nightLight';
 import { type Surface, SurfaceMaterial } from '../surfaceMaterial';
 import { type Node, sharedTexture, tsl } from '../tsl';
 
-const { Fn, abs, attribute, cos, float, floor, int, max, mix, mod, positionGeometry, select, sin, smoothstep, transformNormalToView, uv, varying, vec3, vec4 } = tsl;
+const { Fn, If, abs, attribute, cos, float, floor, fract, fwidth, int, max, min, mix, mod, normalGeometry, positionGeometry, select, sin, smoothstep, transformNormalToView, uv, varying, vec3, vec4 } = tsl;
 
 const TAU = Math.PI * 2;
+/** El valor de la capa que dice «sin dibujo»: lo de color liso. */
+const PLAIN = 3;
 
 /**
- * Lo que trae cada vértice además de su lugar (pipeline/build_statues.ts): capa del dibujo (2 bits), si va
- * espejado (1), si es de mármol (1) y su giro (12).
+ * Qué es cada vértice (pipeline/build_rotonda.ts), en 16 bits: la capa de su dibujo (2 bits), y si es un bronce o un
+ * adorno de mármol, si va espejado (1), si es de mármol (1) y su giro (12); si es de color liso, su color en la
+ * paleta (6) y su tono (6).
  */
-const place = Fn(() => {
-  const code = floor(attribute('aPlace', 'vec4').w.mul(65535).add(0.5)).toVar();
-  const turn = floor(code.div(16)).mul(TAU / 4096).toVar();
-  return vec4(mod(code, 16), cos(turn), sin(turn), 0);
-})();
-const vPlace = varying(place).setInterpolation('flat', 'either');
+const vPiece = varying(
+  Fn(() => {
+    const code = floor(attribute('aPiece', 'vec4').w.mul(65535).add(0.5)).toVar();
+    const turn = floor(code.div(16)).mul(TAU / 4096).toVar();
+    const plain = mod(code, 4).greaterThan(PLAIN - 0.5);
+    return select(plain, vec4(PLAIN, mod(floor(code.div(16)), 64), floor(code.div(1024)).div(63), 0), vec4(mod(code, 16), cos(turn), sin(turn), 0));
+  })(),
+).setInterpolation('flat', 'either');
+
+const hash = Fn(([p]: Node[]) => {
+  const q = fract(p.mul(0.3183099).add(0.1)).mul(17).toVar();
+  return fract(q.x.mul(q.y).mul(q.z).mul(q.x.add(q.y).add(q.z)));
+}, { p: 'vec3', return: 'float' });
+const noise = Fn(([p]: Node[]) => {
+  const i = floor(p).toVar();
+  const f = fract(p).toVar();
+  f.assign(f.mul(f).mul(f.mul(-2).add(3)));
+  const at = (x: number, y: number, z: number): Node => hash(i.add(vec3(x, y, z)));
+  const side = (z: number): Node => mix(mix(at(0, 0, z), at(1, 0, z), f.x), mix(at(0, 1, z), at(1, 1, z), f.x), f.y);
+  return mix(side(0), side(1), f.z);
+}, { p: 'vec3', return: 'float' });
+
+const paint = (hex: string): Node => {
+  const c = new THREE.Color(hex);
+  return vec3(c.r, c.g, c.b);
+};
 
 /**
- * Bronces ya hechos de un monumento, con sus adornos de mármol: la forma fina está en el dibujo (rgb, la normal en
- * el marco de la pieza; alfa, cuánto cielo le llega). `min` y `size`: la caja de la malla (m), que la
- * agranda su matriz.
+ * Un monumento ya hecho: bronces y adornos de mármol, con la forma fina en su dibujo (rgb, la normal en el marco de la
+ * pieza; alfa, cuánto cielo le llega), y piezas de color liso, la primera de la paleta de mármol veteado. `min` y
+ * `size`: la caja de la malla (m), que la agranda su matriz.
  */
 export class BronzeMaterial extends SurfaceMaterial {
   static get type(): string {
     return 'BronzeMaterial';
   }
 
-  constructor(private readonly relief: THREE.Texture, private readonly min: number[], private readonly size: number[]) {
-    super({ roughness: 1, metalness: 1 });
+  constructor(
+    private readonly relief: THREE.Texture,
+    private readonly palette: Node,
+    private readonly box: { min: number[]; size: number[] },
+    thin: boolean,
+  ) {
+    super({ roughness: 1, metalness: 1, side: thin ? THREE.DoubleSide : THREE.FrontSide });
     this.name = 'bronze';
-    this.metalnessNode = select(vPlace.x.greaterThan(7.5), float(0), float(file.look.metalness));
+    const kind = vPiece.x;
+    this.metalnessNode = select(kind.greaterThan(7.5).or(mod(kind, 4).greaterThan(PLAIN - 0.5)), float(0), float(look.metalness));
   }
 
   protected surface(): Surface {
-    const { look } = file;
-    const [bronze, patina, stone] = [look.bronze, look.patina, look.stone].map((c) => new THREE.Color(c)).map((c) => vec3(c.r, c.g, c.b));
-    const vHeight = varying(positionGeometry.y.mul(this.size[1]).add(this.min[1]));
-    const kind = vPlace.x.toVar();
+    const { veins: V, lamps: L } = look;
+    const { min: low, size } = this.box;
+    const kind = vPiece.x.toVar();
+    const plain = mod(kind, 4).greaterThan(PLAIN - 0.5).toVar();
     const marble = kind.greaterThan(7.5).toVar();
-    const texel = sharedTexture(this.relief).sample(uv()).depth(int(mod(kind, 4).add(0.5))).toVar();
+    const at = varying(positionGeometry.mul(vec3(...size)).add(vec3(...low))).toVar();
+    const pair = uv().toVar();
+
+    const texel = sharedTexture(this.relief).sample(pair).depth(int(min(mod(kind, 4), 2).add(0.5))).toVar();
     const n = texel.xyz.mul(2).sub(1).toVar();
     n.z.assign(select(mod(kind, 8).greaterThan(3.5), n.z.negate(), n.z));
-    // En el marco del monumento, que está de pie: su `y` es cuánto mira al cielo.
-    const turned = vec3(n.x.mul(vPlace.y).sub(n.z.mul(vPlace.z)), n.y, n.x.mul(vPlace.z).add(n.z.mul(vPlace.y))).normalize().toVar();
+    // Cuánto mira al cielo y a los lados, en el marco del monumento, que está de pie.
+    const turned = vec3(n.x.mul(vPiece.y).sub(n.z.mul(vPiece.z)), n.y, n.x.mul(vPiece.z).add(n.z.mul(vPiece.y))).normalize().mul(vec3(...size));
+    const normal = select(plain, varying(normalGeometry), turned).toVar();
     // Al mármol le rebota luz también en lo hondo.
-    const open = select(marble, mix(look.stoneOpen, 1, texel.a), texel.a).toVar();
-    // La pátina clara se queda en los huecos y donde da la lluvia; las aristas las pule la gente.
-    const wet = smoothstep(0.2, 0.95, turned.y).mul(look.rain).add(smoothstep(0.75, 0.25, open).mul(look.hollow)).min(1).toVar();
-    const color = select(marble, stone.mul(mix(look.stoneShade, 1, open)), mix(bronze, patina, wet));
-    // De noche los reflectores alumbran la columnata, su remate bastante menos, y las estatuas quedan a contraluz.
-    const { flood } = look;
-    const light = new THREE.Color(flood.color);
-    const [up, side, down] = game.monuments.flood.aim;
-    const aim = max(turned.y, 0).mul(up).add(abs(turned.y).oneMinus().mul(side)).add(max(turned.y.negate(), 0).mul(down));
-    const level = select(marble, select(vHeight.greaterThan(flood.crownFrom), float(flood.crown), float(flood.marble)), float(flood.bronze));
+    const open = select(plain, pair.y, select(marble, mix(look.bounce, 1, texel.a), texel.a)).toVar();
+
+    const color = vec3(0).toVar();
+    const rough = float(look.plainRoughness).toVar();
+    const glow = float(0).toVar();
+    If(plain, () => {
+      color.assign(this.palette.element(int(vPiece.y.add(0.5))));
+      glow.assign(pair.x);
+      If(vPiece.y.lessThan(0.5), () => {
+        // Vetas finas donde un ruido estirado en diagonal pasa por su medio, torcidas por otro más grande que además
+        // apaga tramos enteros, y nubes suaves. El tono corre el dibujo de cada pieza.
+        const q = at.add(vPiece.z.mul(41)).div(V.size).toVar();
+        const bend = noise(q.mul(0.8)).toVar();
+        const fine = noise(vec3(q.x.add(q.y.mul(0.6)), q.y.mul(1.3), q.z.sub(q.y.mul(0.5))).mul(2.3).add(bend.mul(V.warp))).toVar();
+        const soft = fwidth(fine).mul(0.7).toVar();
+        const crack = abs(fine.sub(0.5)).toVar();
+        const line = smoothstep(0, soft.add(V.width), crack).oneMinus().mul(float(V.width).div(soft.add(V.width))).mul(smoothstep(0.42, 0.68, bend));
+        const halo = smoothstep(0, V.width * 5, crack).oneMinus().mul(0.3).mul(bend);
+        color.mulAssign(mix(vec3(1), paint(V.tint), max(line, halo).mul(V.strength)).mul(bend.mul(V.cloud).oneMinus()));
+        rough.assign(look.stoneRoughness);
+      }).Else(() => {
+        color.mulAssign(mix(look.shade[0], look.shade[1], vPiece.z));
+      });
+    }).Else(() => {
+      const up = turned.y.div(size[1]).toVar();
+      // La pátina clara se queda en los huecos y donde da la lluvia; las aristas las pule la gente.
+      const wet = smoothstep(0.2, 0.95, up).mul(look.rain).add(smoothstep(0.75, 0.25, open).mul(look.hollow)).min(1).toVar();
+      color.assign(select(marble, paint(look.marble), mix(paint(look.bronze), paint(look.patina), wet)));
+      rough.assign(select(marble, float(look.stoneRoughness), mix(look.roughness[0], look.roughness[1], wet)));
+      // De noche los reflectores alumbran la columnata, su remate bastante menos, y las estatuas quedan a contraluz.
+      const aim = max(up, 0).mul(L.aim[0]).add(abs(up).oneMinus().mul(L.aim[1])).add(max(up.negate(), 0).mul(L.aim[2]));
+      glow.assign(select(marble, select(at.y.greaterThan(L.crownFrom), float(L.crown), float(L.marble)), float(L.bronze)).mul(aim));
+    });
     return {
       color,
-      roughness: select(marble, float(look.stoneRoughness), mix(look.roughness[0], look.roughness[1], wet)),
-      emissive: color.mul(vec3(light.r, light.g, light.b)).mul(level).mul(aim).mul(open).mul(nightLight.uLightsOn),
-      normal: transformNormalToView(turned.mul(vec3(...this.size))).normalize(),
+      roughness: rough,
+      emissive: color.mul(paint(L.color)).mul(glow).mul(open).mul(nightLight.uLightsOn),
+      normal: transformNormalToView(normal).normalize(),
       ambient: ({ indirectDiffuse, indirectSpecular }: { indirectDiffuse: Node; indirectSpecular: Node }) => {
         indirectDiffuse.mulAssign(open);
         indirectSpecular.mulAssign(open);

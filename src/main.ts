@@ -923,7 +923,7 @@ async function main(): Promise<void> {
       places = loaded;
     })
     .catch((err: unknown) => console.error('[places]', err));
-  // Los bronces del Hemiciclo de La Rotonda.
+  // El Hemiciclo de La Rotonda, ya hecho.
   void later('bronzes', () => loadBronzes(uploads), async (loaded) => {
     await compile(new THREE.Group().add(loaded.near, loaded.far));
     monuments.setBronzes(loaded);

@@ -21,7 +21,6 @@ export function noSigns(): THREE.DataTexture {
  */
 export function patternValues(cfg: PatternsConfig) {
   const s = cfg.stucco;
-  const ma = cfg.marble;
   const f = cfg.scales;
   const sh = cfg.shutter;
   const t = cfg.terrazzo;
@@ -48,9 +47,6 @@ export function patternValues(cfg: PatternsConfig) {
     uStucco: { value: new THREE.Vector4(s.blotch, s.contrast, s.grain, s.grainBump) },
     uStreaks: { value: new THREE.Vector4(s.streaks.width, s.streaks.length, s.streaks.contrast, s.streaks.threshold) },
     uFoot: { value: new THREE.Vector2(s.foot.height, s.foot.shade) },
-    uMarble: { value: new THREE.Vector4(1 / ma.size, ma.warp, ma.width, ma.vein) },
-    uMarbleTint: { value: new THREE.Color(ma.tint) },
-    uMarbleCloud: { value: ma.cloud },
     uScales: { value: new THREE.Vector4(f.size[0], f.size[1], f.rim, f.bump) },
     uShutter: { value: new THREE.Vector4(sh.pitch, sh.contrast, sh.bump, sh.grime) },
     uTerrazzo: { value: new THREE.Vector4(t.diamond, t.band, t.chips, t.chipContrast) },

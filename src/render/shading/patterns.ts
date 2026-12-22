@@ -21,7 +21,7 @@ const thread = (g: Node, width: Node, period: Node, aa: Node): Node => {
  * enciende del color de sus letras).
  */
 export function patternShading(values: PatternValues, uSigns: Node, vGyeFoot: Node, vGyeTone: Node) {
-  const { uBalusters, uBars, uBlocks, uBlocks2, uBlocksWarm, uChainLink, uCorrugated, uCorrugated2, uDiamonds, uDiamondsBump, uFoot, uGlazing, uHoops, uMarble, uMarbleCloud, uMarbleTint, uMosaic, uMosaic2, uMosaicA, uMosaicB, uMosaicC, uPavers, uPaversTone, uRoofTiles, uRoofTiles2, uRubble, uRubble2, uRubbleTint, uScales, uShutter, uSlabs, uSlabsTone, uSoil, uSoil2, uSoilGrass, uStreaks, uStripes, uStucco, uTerrazzo, uTerrazzoA, uTerrazzoB, uTiles, uWires, uPatternBump, uAoSpecular } = bake(values);
+  const { uBalusters, uBars, uBlocks, uBlocks2, uBlocksWarm, uChainLink, uCorrugated, uCorrugated2, uDiamonds, uDiamondsBump, uFoot, uGlazing, uHoops, uMosaic, uMosaic2, uMosaicA, uMosaicB, uMosaicC, uPavers, uPaversTone, uRoofTiles, uRoofTiles2, uRubble, uRubble2, uRubbleTint, uScales, uShutter, uSlabs, uSlabsTone, uSoil, uSoil2, uSoilGrass, uStreaks, uStripes, uStucco, uTerrazzo, uTerrazzoA, uTerrazzoB, uTiles, uWires, uPatternBump, uAoSpecular } = bake(values);
 
   // Color de la luz propia además del de la pieza (un letrero se enciende del color de sus letras).
   const gyeHash3 = Fn(([p_immutable]: Node[]) => {
@@ -298,18 +298,6 @@ export function patternShading(values: PatternValues, uSigns: Node, vGyeFoot: No
       const g = abs(fract(d.y.div(uWires.x).add(0.5)).sub(0.5)).mul(uWires.x).toVar();
       gyeMask.assign(thread(g, uWires.y, uWires.x, fwidth(d.y)).mul(step(uWires.x.mul(0.5), d.y)));
       res.assign(vec4(vec3(1.0), 0.0));
-    }).ElseIf(kind.equal(19), () => {
-      // Mármol: vetas finas donde un ruido estirado en diagonal pasa por su medio, torcidas por otro más
-      // grande que además apaga tramos enteros, y nubes suaves. El tono corre el dibujo de cada pieza.
-      const q = w.add(vGyeTone.mul(41.0)).mul(uMarble.x).toVar();
-      const bend = gyeNoise3(q.mul(0.8)).toVar();
-      const fine = gyeNoise3(vec3(q.x.add(q.y.mul(0.6)), q.y.mul(1.3), q.z.sub(q.y.mul(0.5))).mul(2.3).add(bend.mul(uMarble.y).mul(4.0))).toVar();
-      const soft = fwidth(fine).mul(0.7).toVar();
-      const crack = abs(fine.sub(0.5)).toVar();
-      const line = sub(1.0, smoothstep(0.0, uMarble.z.add(soft), crack)).mul(uMarble.z.div(uMarble.z.add(soft))).mul(smoothstep(0.42, 0.68, bend)).toVar();
-      const halo = sub(1.0, smoothstep(0.0, uMarble.z.mul(5.0), crack)).mul(0.3).toVar();
-      res.assign(vec4(mix(vec3(1.0), uMarbleTint, max(line, halo.mul(bend)).mul(uMarble.w)).mul(sub(1.0, bend.mul(uMarbleCloud))), 0.0));
-      gyeGlowTint.assign(res.rgb);
     });
     return res;
   });

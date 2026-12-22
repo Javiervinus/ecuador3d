@@ -17,7 +17,7 @@ import type { Heightmap } from './heightmap';
 import { medianLights } from './medians';
 import { type Glow, type MonumentBase, NO_GLOW, Parts, colorsOf, glowOf, place, prism, strut } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
-import { type Hemicycle, HemicycleBuilder } from './hemicycle';
+import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { HOUSE } from './house';
 import { MALL } from './mall';
 import { type Palace, PalaceBuilder } from './palace';
@@ -340,7 +340,7 @@ export class Monuments {
   private readonly extents: { root: THREE.Object3D; sphere: THREE.Sphere }[] = [];
   private readonly wheels: Wheel[] = [];
   private readonly clocks: Clock[] = [];
-  private hemicycleSite: { root: THREE.Object3D; lod: LodGroup } | null = null;
+  private rotonda: THREE.Object3D | null = null;
   private readonly beams: { group: THREE.Group; speed: number }[] = [];
   private readonly leds: Halos[] = [];
   private readonly time = shared(0);
@@ -1330,35 +1330,32 @@ export class Monuments {
     });
   }
 
-  /** El Hemiciclo de La Rotonda (world/hemicycle.ts), sobre el suelo de su zona. Sus bronces llegan después (`setBronzes`). */
+  /** El Hemiciclo de La Rotonda (world/hemicycle.ts), sobre el suelo de su zona. Lo que se ve llega después (`setBronzes`). */
   private hemicycle(root: THREE.Group, site: Site, h: Hemicycle): void {
     root.position.y = this.heightmap.sample(root.position.x, root.position.z);
-    const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
-    new HemicycleBuilder(h, {
-      root,
-      materials: { stone: this.material, rails: createMonumentMaterial(this.cfg, { ...h.rails, cutout: true }) },
-      wind: THREE.MathUtils.degToRad(this.cfg.wind.headingDeg) - Math.PI / 2 + root.rotation.y,
+    buildHemicycle(h, {
+      base: root.position.y,
       terrain: this.terrainOf(root),
       box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle),
       circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, top, floor, bottom),
       ring: (inner, outer, angle, halfArc, top, floor, bottom) => this.ring(site, root, inner, outer, angle, halfArc, top, floor, bottom),
       tree: this.cityKit(root).tree,
-      near: (object, distance) => lod.items.push({ object, distance, near: true }),
-      far: (object, distance) => lod.items.push({ object, distance, near: false }),
-    }).build();
-    this.lod.push(lod);
-    this.hemicycleSite = { root, lod };
+    });
+    this.rotonda = root;
   }
 
-  /** Pone los bronces del hemiciclo, ya compilados, en su lugar. */
+  /** Pone el hemiciclo, ya compilado, en su lugar. */
   setBronzes({ near, far, distance }: Bronzes): void {
-    const { root, lod } = this.hemicycleSite!;
-    for (const mesh of [near, far]) {
-      root.add(mesh);
-      markStill(mesh);
-      mesh.updateMatrixWorld(true);
-      lod.items.push({ object: mesh, distance, near: mesh === near });
+    const root = this.rotonda!;
+    const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
+    for (const group of [near, far]) {
+      root.add(group);
+      lod.items.push({ object: group, distance, near: group === near });
     }
+    markStill(root);
+    root.updateMatrixWorld(true);
+    this.lod.push(lod);
+    this.extents.find((e) => e.root === root)!.sphere.copy(new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()));
   }
 
   private lighthouse(root: THREE.Group, site: Site, f: Lighthouse): void {
