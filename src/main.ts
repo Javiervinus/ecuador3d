@@ -561,7 +561,7 @@ async function main(): Promise<void> {
     unseen.push(palms.group);
   }
   if (glints) await renderer.compileAsync(glints.group, camera, scene);
-  warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize, env.envMap);
+  warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   hud.setLoading(1, 'Listo');
 
   // Si ibas manejando, retomas en el carro.
@@ -732,7 +732,7 @@ async function main(): Promise<void> {
       if (!loaded) return;
       // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
       await loaded.warm((group) => renderer.compileAsync(group, camera, scene));
-      loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize, env.envMap));
+      loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
       scene.add(loaded.group);
       pedestrians = loaded;
     })
