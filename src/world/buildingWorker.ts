@@ -15,6 +15,8 @@ import {
 } from './buildingFormat';
 import { type Rgb, type Vec3, edgeDistance, inPolygon, insideRing, lerp, palette, rand, reversedRing, signedArea } from './rings';
 import { type ReliefGeometry, ReliefMesh, buildDetail, buildShell, buildVolume, columns } from './relief/build';
+import { type Fence, type FenceBlock, FenceLines, buildFence, fenceBlocks, layFence } from './relief/fences';
+import { type Bounds, type StreetSources, type Streets, loadStreets } from './relief/streets';
 import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, packPlan, wallsOf } from './relief/compose';
 import { type DistrictSetup, type DistrictStyle, type FindDistrict, districtFinder, weighted } from './relief/districts';
 import { RELIEF_TABLE } from './relief/format';
@@ -104,6 +106,8 @@ export interface BuildRequest {
   url: string;
   /** Archivos de los tramos vecinos: sin ellos, un muro del borde no sabe qué tiene enfrente. */
   beside?: string[];
+  /** Por dónde pasan calles, veredas y puentes: las cercas no los pisan. */
+  streets?: StreetSources;
 }
 
 /** Las piezas de los edificios de una celda ("i,j") de un tramo ya armado por este mismo worker. */
@@ -139,6 +143,8 @@ export interface ReliefResult {
   far: string[];
   near: string[];
   arcades: ArcadeShape[];
+  /** Las cercas, como obstáculos. */
+  blocks: FenceBlock[];
 }
 
 export interface BuildResult {
@@ -850,6 +856,7 @@ function build(
   shops: number[][] = [],
   signs: string[] = [],
   beside: Footprint[] = [],
+  streets: Streets | null = null,
 ): Omit<BuildResult, 'id' | 'ok'> & { memory: Remembered | null } {
   // De lejos (los grupos del horizonte) no hay volumen que se note.
   const relief = chunks === undefined ? style.relief : null;
@@ -895,6 +902,8 @@ function build(
   let texels = 1;
   const around = relief ? new Surroundings([...footprints(raw), ...beside]) : null;
   const arcades: ArcadeShape[] = [];
+  const blocks: FenceBlock[] = [];
+  const laid = new FenceLines();
 
   for (const b of order) {
     const [y0, y1, seed, ...rawRings] = raw[b];
@@ -1008,7 +1017,15 @@ function build(
       const tall = height >= style.farShadowMinHeight;
       shells.push(shell.indices, farCells.get(far)!, tall ? 1 : 0);
       buildShell(shell, plan, relief);
-      subjects.push({ subject, address: texels, far, near, tall });
+      const fence =
+        streets && plan.house
+          ? layFence({
+              seed, y0, ring, own: subject.own, walls: plan.walls, front: district.style.front, blocked: !!plan.arcade || record > 0 || plan.jut > 0,
+              around: around!, streets, cfg: relief.cfg.fences, laid,
+            })
+          : null;
+      if (fence) blocks.push(...fenceBlocks(fence, relief.cfg.fences));
+      subjects.push({ subject, address: texels, far, near, tall, fence });
       texels = address;
       if (plan.arcade) {
         arcades.push({
@@ -1099,6 +1116,7 @@ function build(
           far: [...farCells.keys()],
           near: [...nearCells],
           arcades,
+          blocks,
         }
       : null,
     memory: around && subjects.length ? { subjects, around } : null,
@@ -1108,8 +1126,24 @@ function build(
 /** Lo que el worker recuerda de un tramo para armar sus piezas cuando alguien se acerca. */
 interface Remembered {
   /** Del más alto al más bajo, con su lugar en la tabla, sus celdas y si dan sombra de lejos. */
-  subjects: { subject: Subject; address: number; far: string; near: string; tall: boolean }[];
+  subjects: { subject: Subject; address: number; far: string; near: string; tall: boolean; fence: Fence | null }[];
   around: Surroundings;
+}
+
+/** Hasta dónde (m) más allá de los edificios del tramo se miran las calles: lo que alcanza una cerca. */
+const STREET_MARGIN = 12;
+
+/** El rectángulo que envuelve unas huellas, con un margen. */
+function around(raw: RawBuilding[], margin: number): Bounds {
+  const all = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+  for (const b of raw) {
+    const f = boundsOf(b[3]);
+    all.minX = Math.min(all.minX, f.minX - margin);
+    all.maxX = Math.max(all.maxX, f.maxX + margin);
+    all.minZ = Math.min(all.minZ, f.minZ - margin);
+    all.maxZ = Math.max(all.maxZ, f.maxZ + margin);
+  }
+  return all;
 }
 
 /** Los tramos que armó este worker y siguen cargados. */
@@ -1187,11 +1221,12 @@ function buildCell({ id, url, cell, level }: DetailRequest, relief: ReliefSetup)
   const mesh = new ReliefMesh();
   const known = remembered.get(url);
   let farShadowCount = 0;
-  for (const { subject, address, far, near, tall } of known?.subjects ?? []) {
+  for (const { subject, address, far, near, tall, fence } of known?.subjects ?? []) {
     if ((level === 'near' ? near : far) !== cell) continue;
     const { plan } = compose(subject, wallsOf(subject.ring, subject.own, known!.around, relief), known!.around, relief, address);
     if (level === 'near') buildDetail(mesh, plan, relief.cfg);
     else buildVolume(mesh, plan, relief);
+    if (fence) buildFence(mesh, fence, plan.color, relief.cfg.fences, level === 'near');
     if (tall) farShadowCount = mesh.indices;
   }
   return { id, ok: true, detail: mesh.finish(), farShadowCount };
@@ -1230,7 +1265,8 @@ scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | Detai
     };
     if (message.beside) remember(url, footprints(data.b), grid);
     const beside = message.beside ? await footprintsBeside(data.b, message.beside, grid) : [];
-    const { memory, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside);
+    const streets = message.streets ? await loadStreets(message.streets, around(data.b, STREET_MARGIN)) : null;
+    const { memory, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside, streets);
     if (memory) remembered.set(url, memory);
     const result: BuildResult = { id, ok: true, ...built };
     const transfer: Transferable[] = [

@@ -165,30 +165,17 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       const tone = mix(1, add(0.82, gyeFacHash(id).x.mul(0.36)), fine(size));
       c.assign(c.mul(tone).mul(sub(1, joint.mul(0.25))));
     }).ElseIf(finish.equal(uint(FINISH.block)).or(finish.equal(uint(FINISH.brick))), () => {
-      const brick = finish.equal(uint(FINISH.brick)).toVar();
-      const h = select(brick, 0.13, 0.21).toVar();
-      const w = select(brick, 0.3, 0.41).toVar();
-      const row = floor(y.div(h)).toVar();
-      const x = u.add(row.mod(2).mul(w).mul(0.5)).toVar();
-      const joint = max(gyeStripes(x, w, float(0.016), fw.x), gyeStripes(y, h, float(0.016), fw.y));
-      const raw = select(brick, hex(cfg.party.brick), hex(cfg.party.block));
-      const tone = mix(1, add(0.8, gyeFacHash(vec2(floor(x.div(w)), row)).y.mul(0.4)), fine(0.2));
-      c.assign(mix(raw.mul(tone), raw.mul(0.72), joint));
+      c.assign(select(finish.equal(uint(FINISH.brick)), hex(cfg.party.brick), hex(cfg.party.block)));
       // Vigas y columnas del esqueleto, sin revestir.
       const frame = max(gyeStripes(y, float(3.1), float(0.28), fw.y), gyeStripes(u, float(4.2), float(0.3), fw.x));
       c.assign(mix(c, vec3(0.42, 0.41, 0.38), frame));
     }).ElseIf(finish.equal(uint(FINISH.cement)), () => {
       c.assign(hex(cfg.party.cement).mul(add(0.82, gyeFacNoise(vec2(u.mul(1.3), y.mul(0.9))).mul(0.3))));
     }).ElseIf(finish.equal(uint(FINISH.stone)), () => {
-      const row = floor(y.div(0.24)).toVar();
-      const x = u.add(gyeFacHash(vec2(row, 3)).x).toVar();
-      const joint = max(gyeStripes(x, float(0.46), float(0.02), fw.x), gyeStripes(y, float(0.24), float(0.02), fw.y));
-      const tone = mix(1, add(0.72, gyeFacHash(vec2(floor(x.div(0.46)), row)).y.mul(0.55)), fine(0.24));
       // El enchape de piedra va en la parte baja del muro.
-      c.assign(mix(hex(cfg.party.stone).mul(tone).mul(sub(1, joint.mul(0.45))), base, step(cfg.party.stoneTop, y)));
+      c.assign(mix(hex(cfg.party.stone), base, step(cfg.party.stoneTop, y)));
     }).ElseIf(finish.equal(uint(FINISH.sheet)), () => {
-      const wave = gyeStripes(u, float(cfg.sheet.wave), float(cfg.sheet.wave * 0.45), fw.x);
-      c.assign(hex(cfg.party.sheet).mul(sub(1, wave.mul(0.28))));
+      c.assign(hex(cfg.party.sheet));
     });
     return c;
   });
@@ -250,7 +237,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     const metres = vec2(u, y).toVar();
     const layer = int(LAYERS.plaster).toVar();
     If(wallLike, () => {
-      for (const [id, material] of FINISH_LAYERS) layer.assign(select(finish.equal(uint(id)), material, layer));
+      const clad = select(finish.equal(uint(FINISH.stone)).and(y.greaterThan(cfg.party.stoneTop)), uint(FINISH.plaster), finish).toVar();
+      for (const [id, material] of FINISH_LAYERS) layer.assign(select(clad.equal(uint(id)), material, layer));
       metres.x.addAssign(seed.mul(37));
     }).ElseIf(isPart(part, PART.floor).or(isPart(part, PART.ceiling)), () => {
       layer.assign(select(isPart(part, PART.floor), LAYERS.floorTiles, LAYERS.plaster));

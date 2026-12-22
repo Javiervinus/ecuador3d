@@ -197,6 +197,7 @@ async function main(): Promise<void> {
     game.streaming,
     game.collision.gridCell,
     (x, z) => heightmap.sample(x, z),
+    uploads,
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
       exclude: monuments.exclusions,
@@ -222,10 +223,9 @@ async function main(): Promise<void> {
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
-  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), game.buildings.relief.enabled ? game.buildings.relief.sink : 0, game.buildings.relief.enabled, async (mesh, map) => {
-    await uploads.textures([map]);
-    await compileUnseen(renderer, mesh, camera, scene);
-  });
+  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), uploads, game.buildings.relief.enabled ? game.buildings.relief.sink : 0, game.buildings.relief.enabled, (mesh) =>
+    compileUnseen(renderer, mesh, camera, scene),
+  );
   scene.add(facades.group);
   // Lo que cada tramo pone fuera de la vista sube de a poco, no todo junto al girar.
   for (const group of [buildings.group, buildings.relief.group]) group.addEventListener('childadded', ({ child }) => void uploads.tree(child));
@@ -605,7 +605,7 @@ async function main(): Promise<void> {
   void compile(monuments.group);
   unseen.push(...avatars.filter((a) => a !== avatar).map((a) => a.root));
   if (carModel) unseen.push(carModel);
-  warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
+  await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   hud.setLoading(1, 'Listo');
 
   // Si ibas manejando, retomas en el carro.
@@ -776,7 +776,7 @@ async function main(): Promise<void> {
       if (!loaded) return;
       // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
       await loaded.warm(compile);
-      loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
+      await loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
       scene.add(loaded.group);
       pedestrians = loaded;
     })
