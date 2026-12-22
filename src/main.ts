@@ -766,6 +766,8 @@ async function main(): Promise<void> {
   // El del horizonte es otro igual de largo: se escribe mientras llegan las casas, no al aparecer.
   const horizon = oneByOne ? null : buildings.skylineSample();
   if (horizon) void compileUnseen(renderer, horizon, camera, scene);
+  // Los de las casas con volumen también: sus detalles de cerca llegan al final, y la entrada los esperaba.
+  if (!oneByOne && game.buildings.relief.enabled) void compileUnseen(renderer, buildings.reliefSample(), camera, scene);
   await teleport(start.x, start.z);
 
   hud.setLoading(progress, 'Preparando la ciudad…');
