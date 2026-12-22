@@ -1,0 +1,207 @@
+import * as THREE from 'three/webgpu';
+import { StaticBatch } from './instancing';
+
+type Attribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
+type Values = Float32Array;
+
+/** Una malla que ya no se dibuja sola: su tramo del índice común y quién decide si se ve. */
+interface Piece {
+  /** En índices. */
+  start: number;
+  count: number;
+  /** En el marco del lote. */
+  sphere: THREE.Sphere;
+  /** La malla y los grupos que tenía encima (alguien puede apagarlos: el detalle de cerca). */
+  owners: THREE.Object3D[];
+  depth: number;
+}
+
+/** Lo que usa three.js para dibujar un lote. */
+interface MultiDraw {
+  _multiDrawStarts: Int32Array;
+  _multiDrawCounts: Int32Array;
+  _multiDrawCount: number;
+  _multiDrawBytesPerElement: number;
+}
+
+const _frustum = new THREE.Frustum();
+const _matrix = new THREE.Matrix4();
+const IDENTITY = new THREE.Matrix4();
+const NOTHING = new THREE.BufferGeometry();
+
+/**
+ * Mallas quietas del mismo material en un solo dibujo. Cada una sigue apareciendo, escondiéndose y
+ * descartándose por su cuenta, pero sin su propia vuelta por el renderer (lo que más procesador gasta).
+ */
+class StillBatch extends StaticBatch {
+  constructor(
+    geometry: THREE.BufferGeometry,
+    material: THREE.Material,
+    private readonly pieces: Piece[],
+  ) {
+    super(pieces.length, 0, 0, material);
+    this.geometry.dispose();
+    this.geometry = geometry;
+    this.boundingSphere = geometry.boundingSphere;
+    this.boundingBox = geometry.boundingBox;
+  }
+
+  /** Los tramos que ve esta cámara (la del jugador o la de una cascada de sombras). */
+  onBeforeRender(_renderer: unknown, _scene: unknown, camera: THREE.Camera): void {
+    const draw = this as unknown as MultiDraw;
+    const { _multiDrawStarts: starts, _multiDrawCounts: counts } = draw;
+    const bytes = this.geometry.index!.array.BYTES_PER_ELEMENT;
+    const { pieces } = this;
+    _matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(this.matrixWorld);
+    _frustum.setFromProjectionMatrix(_matrix, camera.coordinateSystem, camera.reversedDepth);
+    // De cerca a lejos, para que lo tapado no se pinte. En el mapa de sombras no hace falta.
+    if (camera instanceof THREE.PerspectiveCamera) this.sort(_matrix.elements);
+    let n = 0;
+    let end = -1;
+    for (const { start, count, sphere, owners } of pieces) {
+      if (!owners.every((o) => o.visible) || !_frustum.intersectsSphere(sphere)) continue;
+      if (start === end) counts[n - 1] += count;
+      else {
+        starts[n] = start * bytes;
+        counts[n++] = count;
+      }
+      end = start + count;
+    }
+    draw._multiDrawCount = n;
+    draw._multiDrawBytesPerElement = bytes;
+  }
+
+  /** three.js llama también a `onBeforeRender` en las sombras, con la cámara de cada cascada. */
+  onBeforeShadow(): void {}
+
+  /** Por inserción: de un cuadro al otro casi no cambia el orden. */
+  private sort(e: ArrayLike<number>): void {
+    const { pieces } = this;
+    for (let i = 0; i < pieces.length; i++) {
+      const piece = pieces[i];
+      const { x, y, z } = piece.sphere.center;
+      piece.depth = e[3] * x + e[7] * y + e[11] * z + e[15] - piece.sphere.radius;
+      let k = i;
+      for (; k > 0 && pieces[k - 1].depth > piece.depth; k--) pieces[k] = pieces[k - 1];
+      pieces[k] = piece;
+    }
+  }
+}
+
+/** Una lista de datos por vértice como sale en el shader: solo se juntan mallas que la tienen igual. */
+function layoutOf(geometry: THREE.BufferGeometry): string {
+  return Object.entries(geometry.attributes)
+    .map(([name, a]) => {
+      const at = a instanceof THREE.InterleavedBufferAttribute ? `${a.offset}/${a.data.stride}` : '';
+      return [name, a.array.constructor.name, a.itemSize, a.normalized, (a as THREE.BufferAttribute).gpuType, at].join();
+    })
+    .sort()
+    .join(';');
+}
+
+function joinArrays(arrays: Values[]): Values {
+  const joined = new (arrays[0].constructor as Float32ArrayConstructor)(arrays.reduce((n, a) => n + a.length, 0));
+  let at = 0;
+  for (const a of arrays) {
+    joined.set(a, at);
+    at += a.length;
+  }
+  return joined;
+}
+
+/** Las geometrías una tras otra, con los atributos intercalados tal como estaban. */
+function join(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const joined = new THREE.BufferGeometry();
+  const buffers = new Map<THREE.InterleavedBuffer, THREE.InterleavedBuffer>();
+  for (const [name, first] of Object.entries(geometries[0].attributes)) {
+    const all = geometries.map((g) => g.getAttribute(name) as Attribute);
+    let attribute: Attribute;
+    if (first instanceof THREE.InterleavedBufferAttribute) {
+      let buffer = buffers.get(first.data);
+      if (!buffer) {
+        buffer = new THREE.InterleavedBuffer(joinArrays(all.map((a) => a.array as Values)), first.data.stride);
+        buffers.set(first.data, buffer);
+      }
+      attribute = new THREE.InterleavedBufferAttribute(buffer, first.itemSize, first.offset, first.normalized);
+    } else {
+      attribute = new THREE.BufferAttribute(joinArrays(all.map((a) => a.array as Values)), first.itemSize, first.normalized);
+      attribute.gpuType = (first as THREE.BufferAttribute).gpuType;
+    }
+    joined.setAttribute(name, attribute);
+  }
+  const vertices = joined.getAttribute('position').count;
+  const indices = geometries.reduce((n, g) => n + g.index!.count, 0);
+  const index = vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  let at = 0;
+  let base = 0;
+  for (const g of geometries) {
+    const source = g.index!.array;
+    for (let k = 0; k < source.length; k++) index[at + k] = source[k] + base;
+    at += source.length;
+    base += g.getAttribute('position').count;
+  }
+  joined.setIndex(new THREE.BufferAttribute(index, 1));
+  joined.computeBoundingBox();
+  joined.computeBoundingSphere();
+  return joined;
+}
+
+const HOOKS = ['onBeforeRender', 'onAfterRender', 'onBeforeShadow', 'onAfterShadow'] as const;
+
+/** ¿Se puede juntar? Quieta, opaca, entera y sin nada propio al dibujarse. */
+function joinable(o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+  if (!(o instanceof THREE.Mesh) || o.constructor !== THREE.Mesh || !o.static || o.children.length) return false;
+  const { geometry, material } = o as THREE.Mesh;
+  if (Array.isArray(material) || material.transparent || !material.visible || !geometry.index) return false;
+  if (geometry.drawRange.start !== 0 || geometry.drawRange.count !== Infinity) return false;
+  if (Object.keys(geometry.morphAttributes).length || o.customDepthMaterial) return false;
+  return o.frustumCulled && !HOOKS.some((hook) => Object.hasOwn(o, hook));
+}
+
+/**
+ * Junta en lotes las mallas quietas (`markStill`) de `root` que comparten material y lugar. Llamar
+ * con la escena ya armada: desde aquí solo cuenta el `visible` de las mallas originales.
+ */
+export function batchStill(root: THREE.Object3D): void {
+  const groups = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]>();
+  root.traverse((o) => {
+    if (o === root || !joinable(o)) return;
+    const { material, castShadow, receiveShadow, renderOrder, layers, geometry, matrixWorld } = o;
+    const key = [material.uuid, castShadow, receiveShadow, renderOrder, layers.mask, layoutOf(geometry), ...matrixWorld.elements].join('|');
+    const group = groups.get(key);
+    if (group) group.push(o);
+    else groups.set(key, [o]);
+  });
+  for (const meshes of groups.values()) {
+    if (meshes.length < 2) continue;
+    const [first] = meshes;
+    const local = new THREE.Matrix4();
+    let start = 0;
+    const pieces = meshes.map((mesh): Piece => {
+      const owners: THREE.Object3D[] = [];
+      for (let o: THREE.Object3D = mesh; o !== root; o = o.parent!) owners.push(o);
+      if (mesh === first) for (const o of owners) if (!o.matrix.equals(IDENTITY)) local.premultiply(o.matrix);
+      const { geometry } = mesh;
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+      const count = geometry.index!.count;
+      const piece = { start, count, sphere: geometry.boundingSphere!.clone(), owners, depth: 0 };
+      start += count;
+      return piece;
+    });
+    const batch = new StillBatch(join(meshes.map((m) => m.geometry)), first.material, pieces);
+    batch.name = `${root.name || 'still'}-batch`;
+    batch.castShadow = first.castShadow;
+    batch.receiveShadow = first.receiveShadow;
+    batch.renderOrder = first.renderOrder;
+    batch.layers.mask = first.layers.mask;
+    batch.matrix.copy(local);
+    batch.matrixAutoUpdate = false;
+    batch.matrixWorld.copy(first.matrixWorld);
+    batch.static = true;
+    for (const mesh of meshes) {
+      mesh.removeFromParent();
+      mesh.geometry = NOTHING;
+    }
+    root.add(batch);
+  }
+}
