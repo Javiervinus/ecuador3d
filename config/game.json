@@ -132,6 +132,7 @@
         "medium": { "slices": 1, "samples": 4, "bloom": true },
         "low": { "slices": 0, "samples": 0, "bloom": false }
       },
+      "fadePerFrame": 0.02,
       "ambientEmissive": { "TerrainMaterial": 0.6 },
       "occlusion": {
         "strength": 1,
