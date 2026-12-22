@@ -4089,6 +4089,36 @@
         "flood": 0.35
       },
       {
+        "id": "maleconMaac",
+        "type": "pavilion",
+        "file": "malecon-maac",
+        "lat": -2.1848727,
+        "lon": -79.8759441,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.5
+      },
+      {
+        "id": "maleconNorte",
+        "type": "pavilion",
+        "file": "malecon-norte",
+        "lat": -2.1861395,
+        "lon": -79.8765277,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.4
+      },
+      {
+        "id": "maleconJunin",
+        "type": "pavilion",
+        "file": "malecon-junin",
+        "lat": -2.1901210,
+        "lon": -79.8786377,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.45
+      },
+      {
         "id": "iglesiaSanFrancisco",
         "type": "church",
         "lat": -2.192075,
