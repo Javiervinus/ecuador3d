@@ -26,6 +26,8 @@ interface MultiDraw {
 
 const _frustum = new THREE.Frustum();
 const _matrix = new THREE.Matrix4();
+/** Desde cuántas veces su radio un lote se dibuja entero. */
+const FAR_SIZES = 6;
 const IDENTITY = new THREE.Matrix4();
 const NOTHING = new THREE.BufferGeometry();
 
@@ -34,6 +36,9 @@ const NOTHING = new THREE.BufferGeometry();
  * descartándose por su cuenta, pero sin su propia vuelta por el renderer (lo que más procesador gasta).
  */
 class StillBatch extends StaticBatch {
+  /** Las mismas piezas en el orden del índice: las vecinas salen en un solo dibujo. */
+  private readonly inOrder: Piece[];
+
   constructor(
     geometry: THREE.BufferGeometry,
     material: THREE.Material,
@@ -44,6 +49,7 @@ class StillBatch extends StaticBatch {
     this.geometry = geometry;
     this.boundingSphere = geometry.boundingSphere;
     this.boundingBox = geometry.boundingBox;
+    this.inOrder = [...pieces];
   }
 
   /** Los tramos que ve esta cámara (la del jugador o la de una cascada de sombras). */
@@ -51,15 +57,17 @@ class StillBatch extends StaticBatch {
     const draw = this as unknown as MultiDraw;
     const { _multiDrawStarts: starts, _multiDrawCounts: counts } = draw;
     const bytes = this.geometry.index!.array.BYTES_PER_ELEMENT;
-    const { pieces } = this;
     _matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(this.matrixWorld);
     _frustum.setFromProjectionMatrix(_matrix, camera.coordinateSystem, camera.reversedDepth);
     // De cerca a lejos, para que lo tapado no se pinte. En el mapa de sombras no hace falta.
-    if (camera instanceof THREE.PerspectiveCamera) this.sort(_matrix.elements);
+    const seen = camera instanceof THREE.PerspectiveCamera;
+    // Desde lejos el lote ocupa poca pantalla: sale entero, con las piezas vecinas en un solo dibujo.
+    const far = seen && this.away(_matrix.elements) > FAR_SIZES;
+    if (seen && !far) this.sort(_matrix.elements);
     let n = 0;
     let end = -1;
-    for (const { start, count, sphere, owners } of pieces) {
-      if (!owners.every((o) => o.visible) || !_frustum.intersectsSphere(sphere)) continue;
+    for (const { start, count, sphere, owners } of seen && !far ? this.pieces : this.inOrder) {
+      if (!owners.every((o) => o.visible) || (!far && !_frustum.intersectsSphere(sphere))) continue;
       if (start === end) counts[n - 1] += count;
       else {
         starts[n] = start * bytes;
@@ -73,6 +81,12 @@ class StillBatch extends StaticBatch {
 
   /** three.js llama también a `onBeforeRender` en las sombras, con la cámara de cada cascada. */
   onBeforeShadow(): void {}
+
+  /** A cuántas veces su propio radio queda la cámara. */
+  private away(e: ArrayLike<number>): number {
+    const { center, radius } = this.boundingSphere!;
+    return (e[3] * center.x + e[7] * center.y + e[11] * center.z + e[15]) / radius;
+  }
 
   /** Por inserción: de un cuadro al otro casi no cambia el orden. */
   private sort(e: ArrayLike<number>): void {

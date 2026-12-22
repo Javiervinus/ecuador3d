@@ -872,6 +872,7 @@
     },
     "farShadowMinHeight": 12,
     "trunkRadius": 0.05,
+    "trunk": { "drawDistance": 350, "shadowDistance": 120 },
     "trunkTaper": 0.7,
     "trunkColor": "#6f665a",
     "roughness": 0.9,
