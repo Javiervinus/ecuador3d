@@ -1,5 +1,5 @@
 {
-  "layerNote": "Cada piso o muro: material de config/materials.json, color, dibujo (tint), relieve (bump), rugosidad y escala; bands: franjas de otro color cada `every` m, de `width` m, a lo largo (along) o a lo ancho del paseo, o en cuadrícula (both); stains: manchas de humedad y musgo de unos `metres` m.",
+  "layerNote": "Cada piso o muro: material de config/materials.json, color, dibujo (tint), relieve (bump), rugosidad y escala; bands: franjas de otro color cada `every` m, de `width` m, a lo largo (along) o a lo ancho del paseo, en cuadrícula (both), o en anillos y rayos (rays) alrededor del `center` del nivel; stains: manchas de humedad y musgo de unos `metres` m.",
   "list": {
     "brickPavers": { "layer": "brick", "color": "#724f44", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7 },
     "brickHerringbone": { "layer": "brick", "color": "#724f44", "tint": 0.5, "bump": 0.5, "roughness": 0.92, "scale": 0.7, "bands": { "every": 7, "width": 0.7, "along": false, "color": "#9a917c" } },
@@ -8,6 +8,8 @@
     "terracottaStripes": { "layer": "pavers", "color": "#7f4d3a", "tint": 0.6, "bump": 0.5, "roughness": 0.9, "scale": 0.6, "bands": { "every": 6, "width": 3, "along": false, "color": "#937450" } },
     "ochreTiles": { "layer": "pavers", "color": "#8c7560", "tint": 0.6, "bump": 0.5, "roughness": 0.88, "scale": 0.6, "bands": { "every": 6, "width": 0.7, "along": false, "both": true, "color": "#716e68" } },
     "greyLined": { "layer": "pavers", "color": "#66635d", "tint": 0.7, "bump": 0.6, "roughness": 0.88, "scale": 0.45, "bands": { "every": 8, "width": 0.3, "along": false, "both": true, "color": "#a5a197" } },
+    "greyRays": { "layer": "brick", "color": "#5b5852", "tint": 0.6, "bump": 0.6, "roughness": 0.92, "scale": 0.8, "bands": { "every": 8, "width": 0.34, "along": false, "rays": 24, "color": "#a5a197" } },
+    "stairStone": { "layer": "pavers", "color": "#66645f", "tint": 0.55, "bump": 0.7, "roughness": 0.85, "scale": 0.7 },
     "basalt": { "layer": "pavers", "color": "#4b4a48", "tint": 0.7, "bump": 0.8, "roughness": 0.8, "scale": 0.7 },
     "sett": { "layer": "cobble", "color": "#66625a", "tint": 0.8, "bump": 1, "roughness": 0.9, "scale": 0.8 },
     "yellowPavers": { "layer": "pavers", "color": "#857250", "tint": 0.6, "bump": 0.6, "roughness": 0.9, "scale": 0.4, "bands": { "every": 3.2, "width": 0.6, "along": false, "both": true, "color": "#74463a" } },
