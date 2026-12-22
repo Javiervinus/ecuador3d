@@ -1,5 +1,3 @@
-import type * as THREE from 'three/webgpu';
-import { compileUnseen } from '../render/warmup';
 import type { CharacterConfig, GameConfig, ModelConfig } from '../core/types';
 import { Avatar } from './avatar';
 
@@ -56,18 +54,6 @@ export class Roster {
     } catch {
       // Sin almacenamiento solo se pierde el recuerdo de la elección.
     }
-  }
-
-  /** Descarga todos los personajes (en paralelo con el resto de la carga): cambiar es instantáneo. */
-  loadAll(): Promise<Avatar[]> {
-    return Promise.all(this.list.map((c) => this.avatar(c)));
-  }
-
-  /** Compila los shaders de todos los personajes sin trabar la imagen (compilación paralela). */
-  async prewarm(renderer: THREE.WebGPURenderer, camera: THREE.Camera, scene: THREE.Scene): Promise<Avatar[]> {
-    const avatars = await this.loadAll();
-    await Promise.all(avatars.map((a) => compileUnseen(renderer, a.root, camera, scene)));
-    return avatars;
   }
 
   avatar(character: Character): Promise<Avatar> {

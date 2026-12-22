@@ -91,6 +91,17 @@
     ],
     "bottoms": ["#3a4d6b", "#2a3650", "#5d7696", "#7b93ad", "#26262a", "#a8956f", "#5b5e63", "#8b8674", "#4a4c3a"]
   },
+  "player": {
+    "textureSize": 1024,
+    "textureQuality": 85,
+    "fps": 30,
+    "own": { "idle": "idle", "walk": "walk" },
+    "borrowed": { "model": "models/human.glb", "clips": ["Jog_Fwd_Loop", "Jump_Loop", "Swim_Fwd_Loop", "Swim_Idle_Loop", "Driving_Loop", "Push_Loop"] },
+    "models": [
+      { "id": "Male_Adult_16", "file": "people/player-man.glb" },
+      { "id": "Female_Adult_17", "file": "people/player-woman.glb" }
+    ]
+  },
   "characters": [
     { "id": "Female_Adult_01", "kind": "female", "share": 1.1, "skin": "#b68b6e", "hair": "#2a1b13", "top": true, "bottom": true },
     { "id": "Female_Adult_02", "kind": "female", "share": 0.6, "skin": "#b28769", "top": true, "bottom": true, "legSkinBelow": 0.55 },

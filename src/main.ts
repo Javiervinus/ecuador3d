@@ -162,8 +162,7 @@ async function main(): Promise<void> {
     step(w.heightmap, heightmapJob),
     step(w.overview, imagery.loadOverview(manifestUrl)),
     step(w.water, Water.load(manifestUrl, manifest, game.water)),
-    // Todos los personajes: cambiar de uno a otro después es instantáneo.
-    step(w.avatar, roster.loadAll()),
+    step(w.avatar, roster.avatar(firstCharacter)),
     step(w.bridges, bridgesJob),
     // Alumbrado público (necesita el relieve para el pie de cada poste, y los de los puentes). Las
     // calles modeladas ponen sus faroles en lugar de los postes de los datos.
@@ -418,6 +417,14 @@ async function main(): Promise<void> {
     const slow = window.setTimeout(() => hud.toast(`Cargando ${next.name}…`), 150);
     try {
       const nextAvatar = await roster.avatar(next);
+      // Con sus shaders listos (también los de sombra) antes de aparecer.
+      gliderOf(nextAvatar);
+      if (nextAvatar !== avatar && !nextAvatar.root.parent) {
+        await uploads.textures(nextAvatar.textures());
+        await uploads.tree(nextAvatar.root);
+        await compileUnseen(renderer, nextAvatar.root, camera, scene);
+        await warmShadowPrograms(renderer, camera, [nextAvatar.root], game.prewarm.shadowMapSize);
+      }
       if (driving.active) return;
       avatar.root.removeFromParent();
       avatar = nextAvatar;
@@ -799,13 +806,11 @@ async function main(): Promise<void> {
   /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
   const prepareRest = async (): Promise<void> => {
     await entered;
-    for (const a of await roster.loadAll()) gliderOf(a);
     const unseen: THREE.Object3D[] = [gliderOf(avatar)];
     for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
     for (const it of [lamps, palms, glints, monuments]) if (it) await compile(it.group);
     const carModel = drives ? await driving.prewarm(renderer, camera) : null;
-    const avatars = await roster.prewarm(renderer, camera, scene);
-    unseen.push(...avatars.filter((a) => a !== avatar).map((a) => a.root));
+    await compile(avatar.root);
     if (carModel && !driving.active) unseen.push(carModel);
     await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   };

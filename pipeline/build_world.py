@@ -6183,7 +6183,7 @@ def step_assets(ctx: Ctx) -> None:
     for name, asset in ctx.assets.items():
         if "build" in asset:
             build_model(ctx, name, asset)
-        else:
+        elif "sourceUrl" in asset:  # los de public/people los arma `npm run people`
             cached_download(ctx, asset["sourceUrl"], ROOT / asset["output"])
         part[name] = {"url": asset["publicUrl"], "credit": asset["credit"]}
         size = (ROOT / asset["output"]).stat().st_size / 1e6

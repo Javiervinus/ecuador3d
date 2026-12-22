@@ -2532,9 +2532,73 @@
     "eyeShare": 0.92
   },
   "characters": {
-    "default": "human",
+    "default": "man",
     "storageKey": "gye3d.character",
     "roster": {
+      "man": {
+        "name": "Vecino",
+        "model": "man",
+        "height": 1.72,
+        "abilities": {
+          "climb": true,
+          "glide": true,
+          "drive": true
+        },
+        "movement": {
+          "walkSpeed": 1.4,
+          "runSpeed": 3.9,
+          "swimSpeed": 0.9,
+          "swimRunSpeed": 1.5,
+          "speedMultipliers": [
+            0.5,
+            1,
+            2,
+            4,
+            8,
+            16
+          ],
+          "defaultSpeedIndex": 1,
+          "acceleration": 8,
+          "airControl": 0.2,
+          "jumpSpeed": 3,
+          "gravity": 9.81,
+          "climbSpeed": 1.5,
+          "stepHeight": 0.45,
+          "turnRate": 10
+        }
+      },
+      "woman": {
+        "name": "Vecina",
+        "model": "woman",
+        "height": 1.6,
+        "abilities": {
+          "climb": true,
+          "glide": true,
+          "drive": true
+        },
+        "movement": {
+          "walkSpeed": 1.4,
+          "runSpeed": 3.9,
+          "swimSpeed": 0.9,
+          "swimRunSpeed": 1.5,
+          "speedMultipliers": [
+            0.5,
+            1,
+            2,
+            4,
+            8,
+            16
+          ],
+          "defaultSpeedIndex": 1,
+          "acceleration": 8,
+          "airControl": 0.2,
+          "jumpSpeed": 3,
+          "gravity": 9.81,
+          "climbSpeed": 1.5,
+          "stepHeight": 0.45,
+          "turnRate": 10
+        }
+      },
       "human": {
         "name": "Humano",
         "model": "human",
@@ -3020,7 +3084,9 @@
       "vehicle": [
         "KeyF"
       ],
-      "character": [],
+      "character": [
+        "KeyX"
+      ],
       "pause": [
         "Escape",
         "KeyP"

@@ -17,7 +17,7 @@
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy",
     "materials": "node pipeline/build_materials.ts",
-    "people": "node pipeline/build_people.ts",
+    "people": "node pipeline/build_people.ts && node pipeline/build_people.ts --player",
     "streets": "node pipeline/fit_streets.ts",
     "check:districts": "node pipeline/check_districts.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json"

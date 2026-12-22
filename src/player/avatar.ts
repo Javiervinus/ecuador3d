@@ -117,6 +117,16 @@ export class Avatar {
     this.current = next;
   }
 
+  /** Las texturas de su piel y su ropa. */
+  textures(): Set<THREE.Texture> {
+    const out = new Set<THREE.Texture>();
+    this.root.traverse((o) => {
+      const { material } = o as Partial<THREE.Mesh>;
+      for (const m of material ? [material].flat() : []) for (const value of Object.values(m)) if (value instanceof THREE.Texture) out.add(value);
+    });
+    return out;
+  }
+
   get state(): AvatarState | null {
     return this.currentState;
   }
