@@ -1,12 +1,11 @@
 import * as THREE from 'three/webgpu';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
 import { InstancedMesh } from '../render/instancing';
-import { CanopyMaterial, TrunkMaterial } from '../render/shading/trees';
+import { leafTexture } from '../render/shading/leafTexture';
+import { CrownMaterial, TrunkMaterial } from '../render/shading/trees';
 import { shared } from '../render/tsl';
-
-type TreesConfig = GameConfig['trees'];
+import { canopyGeometry, crownGeometry, trunkGeometry } from './treeShape';
 
 /** Lo que trae cada árbol de un chunk (en este orden): x, y, z, alto, radio y r, g, b de la foto (sRGB). */
 export const TREE_FIELDS = 8;
@@ -14,97 +13,8 @@ export const TREE_FIELDS = 8;
 interface TreeChunk {
   canopy: InstancedMesh;
   trunks: InstancedMesh;
-  /** Centro de cada copa (x, z), para elegir las que se dibujan con detalle. */
-  xz: Float32Array;
-}
-
-const smoothstep = (a: number, b: number, x: number): number => {
-  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
-  return t * t * (3 - 2 * t);
-};
-
-/**
- * Copa de radio 1: una esfera (icosaedro con `detail` subdivisiones) de perfil más lleno que una
- * elipse (superelipse de exponente `fullness`: la copa aplastada no termina en un borde fino),
- * con bultos, las masas de hojas (`lumps`, repartidos por la esfera, de ancho entre
- * `widthDeg`), y la base más plana (`bottom`). Entre bultos se hunde hasta 1 − `depth`. Normales
- * suaves y, por vértice, aHollow: cuánto queda en un pliegue entre bultos (0 en la cima de uno,
- * 1 en el fondo), para oscurecerlo.
- */
-function canopyGeometry(detail: number, shape: TreesConfig['canopyShape']): THREE.BufferGeometry {
-  const base = new THREE.IcosahedronGeometry(1, detail);
-  base.deleteAttribute('normal');
-  base.deleteAttribute('uv');
-  const geometry = mergeVertices(base);
-  base.dispose();
-  // Bultos: direcciones de una espiral de Fibonacci con un poco de azar (estable por la semilla).
-  let seed = shape.seed;
-  const random = (): number => {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  };
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  const lumps = Array.from({ length: shape.lumps }, (_, k) => {
-    const y = 1 - (2 * (k + 0.5)) / shape.lumps;
-    const ring = Math.sqrt(1 - y * y);
-    const turn = golden * k + (random() - 0.5) * 0.6;
-    const dir = new THREE.Vector3(Math.cos(turn) * ring, y, Math.sin(turn) * ring).normalize();
-    const width = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(shape.widthDeg[0], shape.widthDeg[1], random()));
-    return { dir, cos: Math.cos(width) };
-  });
-  const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
-  const hollow = new Float32Array(pos.count);
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i).normalize();
-    let top = 0;
-    for (const lump of lumps) top = Math.max(top, smoothstep(lump.cos, 1, v.dot(lump.dir)));
-    hollow[i] = 1 - top;
-    const across = Math.hypot(v.x, v.z);
-    const full = Math.pow(Math.pow(across, shape.fullness) + Math.pow(Math.abs(v.y), shape.fullness), -1 / shape.fullness);
-    v.multiplyScalar(full * (1 - shape.depth * (1 - top)));
-    if (v.y < 0) v.y *= shape.bottom;
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  geometry.setAttribute('aHollow', new THREE.BufferAttribute(hollow, 1));
-  geometry.computeVertexNormals();
-  geometry.computeBoundingSphere();
-  return geometry;
-}
-
-/**
- * Tronco en unidades de su radio (a lo ancho) y del alto hasta el centro de la copa (a lo alto),
- * como lo escala cada instancia: un cilindro de radio 1 en la base que se afina a `trunkTaper`.
- * Cerca (`branched`), con más lados y abierto en `branches.count` ramas que salen a `fork` del
- * alto y llegan a `reach` radios del eje a la altura del centro de la copa.
- */
-function trunkGeometry(cfg: TreesConfig, branched: boolean): THREE.BufferGeometry {
-  const bc = cfg.branches;
-  if (!branched) {
-    const plain = new THREE.CylinderGeometry(cfg.trunkTaper, 1, 1, 5, 1, true);
-    plain.translate(0, 0.5, 0);
-    return plain;
-  }
-  const forkRadius = THREE.MathUtils.lerp(1, cfg.trunkTaper, bc.fork);
-  const stem = new THREE.CylinderGeometry(forkRadius, 1, bc.fork, bc.trunkSides, 1, true);
-  stem.translate(0, bc.fork / 2, 0);
-  const parts: THREE.BufferGeometry[] = [stem];
-  const up = new THREE.Vector3(0, 1, 0);
-  for (let k = 0; k < bc.count; k++) {
-    const angle = (k / bc.count) * Math.PI * 2;
-    const from = new THREE.Vector3(0, bc.fork, 0);
-    const dir = new THREE.Vector3(Math.cos(angle) * bc.reach, 1, Math.sin(angle) * bc.reach).sub(from);
-    const length = dir.length();
-    const branch = new THREE.CylinderGeometry(bc.tipRadius, bc.radius, length, bc.sides, 1, true);
-    branch.translate(0, length / 2, 0);
-    branch.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.normalize()));
-    branch.translate(from.x, from.y, from.z);
-    parts.push(branch);
-  }
-  const merged = mergeGeometries(parts);
-  for (const part of parts) part.dispose();
-  if (!merged) throw new Error('No se pudo armar el tronco con ramas (config/game.json → trees.branches)');
-  return merged;
+  /** Por árbol: alto del centro de la copa entre su medio alto, y su semilla (ver CrownMaterial). */
+  traits: Float32Array;
 }
 
 const luminance = (c: THREE.Color): number => Math.max(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, 1e-4);
@@ -133,9 +43,9 @@ const _hue = new THREE.Color();
 /**
  * Árboles instanciados por chunk, cargados solo cerca de la cámara. Posición, alto y radio de
  * copa salen del mapa de altura de copas y el color, de la foto satelital (paso `trees` del
- * pipeline: x, y, z, alto, radio, r, g, b por árbol). La copa es una masa de hojas con bultos
- * (canopyGeometry): lejos, con pocas caras (la de cada chunk); a menos de `near.radius` m de la
- * cámara, con más, en una sola malla que se rearma al moverse (ver draw).
+ * pipeline: x, y, z, alto, radio, r, g, b por árbol). Lejos, la copa son unas pocas tarjetas
+ * grandes de hojas (canopyGeometry, una malla por chunk); a menos de `near.radius` m de la cámara, muchas
+ * más y con sus ramas (crownGeometry), en una sola malla que se rearma al moverse (ver draw).
  */
 export class Trees {
   readonly group = new THREE.Group();
@@ -144,14 +54,12 @@ export class Trees {
   private readonly loading = new Set<number>();
   private readonly canopyGeo: THREE.BufferGeometry;
   private readonly trunkGeo: THREE.BufferGeometry;
-  private readonly canopyMat: CanopyMaterial;
+  private readonly canopyMat: CrownMaterial;
   private readonly trunkMat: TrunkMaterial;
-  /** Copas cercanas (detalladas) y los cortes: las de los chunks, fuera del radio; esta, adentro. */
+  /** Árboles cercanos (detallados), y la cámara con el radio hasta donde llegan. */
   private readonly near: InstancedMesh;
-  private readonly nearTrunks: InstancedMesh;
-  private readonly cutFar = shared(new THREE.Vector4(0, 0, 0, 1));
-  private readonly cutNear = shared(new THREE.Vector4(0, 0, 0, -1));
-  private readonly nearCenter = new THREE.Vector2(Infinity, Infinity);
+  private readonly cut = shared(new THREE.Vector4(0, 0, 0, 1));
+  private readonly nearCenter = new THREE.Vector3(Infinity, Infinity, Infinity);
   private nearRadius = 0;
   private nearDirty = true;
   private nearFound = new Float32Array(0);
@@ -169,44 +77,39 @@ export class Trees {
   ) {
     this.group.name = 'trees';
     for (const [i, j, count] of manifest.trees?.chunks ?? []) this.counts.set(j * manifest.chunks.nx + i, count);
-    // Copa = masa de radio 1 y tronco = cilindro unitario desde el suelo; cada instancia los escala por separado.
-    this.canopyGeo = canopyGeometry(cfg.canopyDetail, cfg.canopyShape);
-    this.trunkGeo = trunkGeometry(cfg, false);
-    this.canopyMat = new CanopyMaterial(cfg, this.cutFar);
-    this.trunkMat = new TrunkMaterial(cfg, this.cutFar);
+    // Copa de radio 1 y tronco = cilindro unitario desde el suelo; cada instancia los escala por separado.
+    this.canopyGeo = canopyGeometry(cfg);
+    this.trunkGeo = trunkGeometry(cfg);
+    const leaves = leafTexture(cfg.leafTexture);
+    this.canopyMat = new CrownMaterial(cfg, this.cut, leaves, true);
+    this.trunkMat = new TrunkMaterial(cfg, this.cut);
 
-    // Los cercanos no dan sombra: la dan los de los chunks (el mismo árbol, con menos caras).
     const capacity = cfg.near.capacity;
-    const nearMesh = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string): InstancedMesh => {
-      const mesh = new InstancedMesh(geometry, material, capacity);
-      mesh.count = 0;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      mesh.name = name;
-      this.group.add(mesh);
-      return mesh;
-    };
-    this.near = nearMesh(canopyGeometry(cfg.near.detail, cfg.canopyShape), new CanopyMaterial(cfg, this.cutNear), 'trees-near');
-    this.near.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-    this.nearTrunks = nearMesh(trunkGeometry(cfg, true), new TrunkMaterial(cfg, this.cutNear), 'trees-near-trunks');
+    const near = new InstancedMesh(crownGeometry(cfg), new CrownMaterial(cfg, this.cut, leaves, false), capacity);
+    near.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+    near.geometry.setAttribute('aTree', new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2));
+    near.count = 0;
+    near.castShadow = true;
+    near.receiveShadow = true;
+    near.frustumCulled = false;
+    near.name = 'trees-near';
+    this.group.add(near);
+    this.near = near;
   }
 
   /**
-   * Cada cuadro: el radio de las copas detalladas sigue a la cámara (las de los chunks se
-   * apagan adentro y la cercana afuera, en el shader); cuáles hay adentro se rearma al moverse
-   * `near.refresh` m o al cargar o soltar un chunk. Si no caben todas (`near.capacity`), el
-   * radio se achica hasta la última que cupo.
+   * Cada cuadro: el radio de los árboles detallados sigue a la cámara, también en altura (los de los
+   * chunks se convierten en ellos en el shader); cuáles hay adentro se rearma al moverse
+   * `near.refresh` m o al cargar o soltar un chunk. Si no caben todos (`near.capacity`), el radio se
+   * achica hasta el último que cupo.
    */
   draw(camera: THREE.Camera): void {
-    const nc = this.cfg.near;
-    const x = camera.position.x;
-    const z = camera.position.z;
-    if (this.nearDirty || Math.hypot(x - this.nearCenter.x, z - this.nearCenter.y) > nc.refresh) this.gatherNear(x, z);
-    this.cutFar.value.set(x, z, this.nearRadius, 1);
-    this.cutNear.value.set(x, z, this.nearRadius, -1);
+    const at = camera.position;
+    if (this.nearDirty || at.distanceTo(this.nearCenter) > this.cfg.near.refresh) this.gatherNear(at);
+    this.cut.value.set(at.x, at.y, at.z, this.nearRadius);
   }
 
-  private gatherNear(x: number, z: number): void {
+  private gatherNear({ x, y, z }: THREE.Vector3): void {
     const nc = this.cfg.near;
     const reach = nc.radius + nc.refresh;
     const reach2 = reach * reach;
@@ -220,11 +123,12 @@ export class Trees {
     for (const chunk of nearby) {
       const c = chunks.length;
       chunks.push(chunk);
-      const xz = chunk.xz;
+      const placed = chunk.canopy.instanceMatrix.array;
       for (let t = 0; t < chunk.canopy.count; t++) {
-        const dx = xz[t * 2] - x;
-        const dz = xz[t * 2 + 1] - z;
-        const d2 = dx * dx + dz * dz;
+        const dx = placed[t * 16 + 12] - x;
+        const dy = placed[t * 16 + 13] - y;
+        const dz = placed[t * 16 + 14] - z;
+        const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > reach2) continue;
         if (this.nearFound.length < (found + 1) * 3) {
           const grown = new Float32Array(Math.max(1024, this.nearFound.length * 2));
@@ -245,29 +149,28 @@ export class Trees {
     }
     const n = Math.min(found, nc.capacity);
     const matrices = this.near.instanceMatrix.array as Float32Array;
-    const trunkMatrices = this.nearTrunks.instanceMatrix.array as Float32Array;
-    const colors = (this.near.instanceColor as THREE.InstancedBufferAttribute).array as Float32Array;
+    const colorAttr = this.near.instanceColor as THREE.InstancedBufferAttribute;
+    const colors = colorAttr.array as Float32Array;
+    const treeAttr = this.near.geometry.getAttribute('aTree') as THREE.InstancedBufferAttribute;
+    const traits = treeAttr.array as Float32Array;
     for (let slot = 0; slot < n; slot++) {
       const f = order ? order[slot] : slot;
       const chunk = chunks[this.nearFound[f * 3 + 1]];
       const t = this.nearFound[f * 3 + 2];
       matrices.set((chunk.canopy.instanceMatrix.array as Float32Array).subarray(t * 16, t * 16 + 16), slot * 16);
-      trunkMatrices.set((chunk.trunks.instanceMatrix.array as Float32Array).subarray(t * 16, t * 16 + 16), slot * 16);
+      traits.set(chunk.traits.subarray(t * 2, t * 2 + 2), slot * 2);
       const from = chunk.canopy.instanceColor?.array as Float32Array | undefined;
       if (from) colors.set(from.subarray(t * 3, t * 3 + 3), slot * 3);
     }
-    for (const mesh of [this.near, this.nearTrunks]) {
-      mesh.count = n;
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(0, n * 16);
-      mesh.instanceMatrix.needsUpdate = true;
+    this.near.count = n;
+    const changed: [THREE.InstancedBufferAttribute, number][] = [[this.near.instanceMatrix, 16], [colorAttr, 3], [treeAttr, 2]];
+    for (const [attribute, size] of changed) {
+      attribute.clearUpdateRanges();
+      attribute.addUpdateRange(0, n * size);
+      attribute.needsUpdate = true;
     }
-    const colorAttr = this.near.instanceColor as THREE.InstancedBufferAttribute;
-    colorAttr.clearUpdateRanges();
-    colorAttr.addUpdateRange(0, n * 3);
-    colorAttr.needsUpdate = true;
     this.nearRadius = Math.max(radius, 0);
-    this.nearCenter.set(x, z);
+    this.nearCenter.set(x, y, z);
     this.nearDirty = false;
   }
 
@@ -379,20 +282,24 @@ export class Trees {
     const color = new THREE.Color();
     const tint = this.cfg.canopyColor;
     const greens = tint.greens.map((hex) => new THREE.Color(hex));
-    const xz = new Float32Array(count * 2);
+    const traits = new Float32Array(count * 2);
+    const uneven = this.cfg.canopyUneven;
     let tall = 0;
     for (let t = 0; t < count; t++) {
       const o = order[t] * stride;
       if (data[o + 3] >= this.cfg.farShadowMinHeight) tall = t + 1;
       const [x, y, z, h, r] = [data[o], data[o + 1], data[o + 2], data[o + 3], data[o + 4]];
-      xz[t * 2] = x;
-      xz[t * 2 + 1] = z;
+      // Azar estable del árbol: sale de su posición.
+      const seed = Math.floor(Math.abs(x * 127.1 + z * 311.7) * 10) % 4096;
       // La copa toca la altura medida; su alto no pasa de `canopyMaxAspect` veces su radio
       // (copas tropicales anchas, no columnas) y el tronco sube hasta su centro.
       const half = Math.min(this.cfg.canopyVerticalRatio * h, this.cfg.canopyMaxAspect * r);
       const center = h - half;
       q.setFromAxisAngle(up, ((x * 12.9898 + z * 78.233) % 1) * Math.PI * 2);
-      m.compose(pos.set(x, y + center, z), q, scl.set(r, half, r));
+      traits[t * 2] = center / half;
+      traits[t * 2 + 1] = seed;
+      const wide = 1 + ((seed % 17) / 8 - 1) * uneven;
+      m.compose(pos.set(x, y + center, z), q, scl.set(r * wide, half, r / wide));
       canopy.setMatrixAt(t, m);
       const trunk = this.cfg.trunkRadius * r;
       m.compose(pos.set(x, y, z), q, scl.set(trunk, center, trunk));
@@ -402,12 +309,13 @@ export class Trees {
       const pick = Math.floor(((x * 0.0917 + z * 0.1531) % 1 + 1) % 1 * greens.length);
       canopy.setColorAt(t, leafColor(color, greens[pick], tint));
     }
+    canopy.geometry.setAttribute('aTree', new THREE.InstancedBufferAttribute(traits, 2));
     for (const mesh of [canopy, trunks]) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       this.shadow.limitFar(mesh, tall);
     }
-    return { canopy, trunks, xz };
+    return { canopy, trunks, traits };
   }
 }

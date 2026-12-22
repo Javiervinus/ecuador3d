@@ -44,7 +44,11 @@
           "treeRadius": 800,
           "roadRadius": 500
         },
-        "trees": { "visibleRadius": 900 },
+        "trees": {
+          "visibleRadius": 900,
+          "near": { "radius": 60, "capacity": 400 },
+          "leafTexture": { "size": 512 }
+        },
         "palms": { "drawDistance": 900 },
         "facades": {
           "atlas": "half",
@@ -772,71 +776,205 @@
   },
   "trees": {
     "visibleRadius": 1400,
-    "canopyDetail": 1,
     "canopyShape": {
-      "lumps": 12,
-      "depth": 0.28,
-      "widthDeg": [
-        30,
-        46
+      "seed": 7,
+      "clusters": 14,
+      "place": [
+        0.56,
+        0.7
+      ],
+      "radius": [
+        0.34,
+        0.46
       ],
       "bottom": 0.75,
       "fullness": 2.6,
-      "seed": 7
+      "density": 2.2,
+      "lightRays": 24,
+      "core": {
+        "height": 0.3,
+        "radius": 0.45
+      }
     },
     "near": {
-      "radius": 110,
+      "radius": 85,
       "refresh": 5,
-      "detail": 2,
-      "capacity": 2500
-    },
-    "leaves": {
-      "cluster": 0.9,
-      "fine": 0.3,
-      "hollowShade": 0.45,
-      "variation": 0.45,
-      "bump": 0.25,
-      "fade": [
-        30,
-        150
-      ],
-      "underShade": 0.55
+      "capacity": 900,
+      "blend": 0.28
     },
     "canopyVerticalRatio": 0.36,
     "canopyMaxAspect": 0.8,
     "canopyColor": {
-      "albedo": 0.11,
+      "albedo": 0.085,
       "reference": 0.029,
       "variation": 0.35,
-      "saturation": 1.15,
-      "greenMix": 0.6,
+      "saturation": 1.0,
+      "greenMix": 0.85,
       "greens": [
-        "#4b7a2d",
-        "#5e8c36",
-        "#3f6d33",
-        "#6d9140",
-        "#557f2a"
+        "#55703a",
+        "#627d42",
+        "#4a6637",
+        "#738a4b",
+        "#587437"
       ]
     },
     "canopyTransmission": {
       "sun": 0.35,
-      "sky": 0.45
+      "sky": 0.45,
+      "direct": {
+        "back": 0.35,
+        "glow": 0.8,
+        "glowPower": 4,
+        "tint": "#fff4a0"
+      }
     },
     "farShadowMinHeight": 12,
-    "trunkRadius": 0.07,
+    "trunkRadius": 0.05,
     "trunkTaper": 0.7,
-    "branches": {
-      "count": 3,
-      "fork": 0.6,
-      "reach": 3.2,
-      "radius": 0.5,
-      "tipRadius": 0.28,
-      "sides": 6,
-      "trunkSides": 7
-    },
-    "trunkColor": "#5b4632",
+    "trunkColor": "#6f665a",
     "roughness": 0.9,
-    "clearanceShare": 0.7
+    "clearanceShare": 0.7,
+    "crown": {
+      "near": {
+        "seed": 11,
+        "cards": 375,
+        "place": [
+          0.5,
+          1.0
+        ],
+        "size": [
+          0.36,
+          0.5
+        ],
+        "outward": 0.5,
+        "tumble": 0.9,
+        "wholeNormal": 0.4
+      },
+      "far": {
+        "seed": 3,
+        "cards": 40,
+        "place": [
+          0.3,
+          0.8
+        ],
+        "size": [
+          0.7,
+          0.95
+        ],
+        "outward": 0.5,
+        "tumble": 0.8,
+        "wholeNormal": 0.75
+      },
+      "clusterShift": 0.09,
+      "sizeVariation": [
+        0.88,
+        1.15
+      ],
+      "fullness": [
+        0.8,
+        1.0
+      ],
+      "edgeOn": [
+        0.1,
+        0.42
+      ],
+      "close": [
+        0.6,
+        1.8
+      ],
+      "innerShade": 0.35,
+      "innerSky": 0.15,
+      "shine": 0.3,
+      "clusterTone": 0.15,
+      "leafTone": 0.5,
+      "leafTilt": 0.6,
+      "youngTint": "#fff2b0",
+      "roughness": 0.8
+    },
+    "leafTexture": {
+      "size": 1024,
+      "cells": 2,
+      "clumps": 2,
+      "seed": 5,
+      "cut": 0.45,
+      "anisotropy": 4,
+      "spray": {
+        "twigs": 7,
+        "twigLength": [
+          0.26,
+          0.38
+        ],
+        "leafStep": 0.029,
+        "curl": 1.4,
+        "forks": 0.35,
+        "forkAngle": [
+          0.5,
+          1.0
+        ],
+        "leafLength": [
+          0.055,
+          0.078
+        ],
+        "leafWidth": [
+          0.2,
+          0.28
+        ],
+        "leafAngle": [
+          0.6,
+          1.1
+        ],
+        "stemWidth": 0.004,
+        "missing": 0.08,
+        "toneSpread": 0.6,
+        "tilt": 0.8,
+        "vein": 0.1
+      },
+      "clump": {
+        "leaves": 600,
+        "reach": 0.31,
+        "spread": 0.55,
+        "lobes": [
+          {
+            "count": 4,
+            "depth": 0.2
+          },
+          {
+            "count": 9,
+            "depth": 0.14
+          }
+        ],
+        "leafLength": [
+          0.045,
+          0.075
+        ],
+        "leafWidth": [
+          0.24,
+          0.32
+        ],
+        "toneSpread": 0.9,
+        "tilt": 0.8
+      }
+    },
+    "wood": {
+      "seed": 9,
+      "typicalRatio": 2.2,
+      "fork": 0.6,
+      "flare": 1.5,
+      "flareHeight": 0.08,
+      "lean": 0.06,
+      "trunkSides": 8,
+      "branches": 6,
+      "branchRadius": 0.5,
+      "branchSides": 5,
+      "twigs": 2,
+      "grain": [
+        9,
+        1.5,
+        9
+      ],
+      "variation": 0.6
+    },
+    "canopyUneven": 0.1
   },
   "palms": {
     "reference": 10,

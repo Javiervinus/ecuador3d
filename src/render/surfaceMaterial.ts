@@ -17,11 +17,19 @@ export interface Surface {
   above?: Node;
   /** Ajustes finales de la luz del cielo y los reflejos (oclusión). */
   ambient?: (light: { indirectDiffuse: Node; indirectSpecular: Node }) => void;
+  /** Lo que suma cada luz directa además de lo que refleja la cara iluminada (`color` ya trae la sombra). */
+  direct?: (light: { direction: Node; color: Node; reflected: Node }) => void;
 }
 
 class SurfaceLighting extends THREE.PhysicalLightingModel {
   constructor(private readonly surface: Surface) {
     super();
+  }
+
+  direct(light: Parameters<THREE.PhysicalLightingModel['direct']>[0], builder: THREE.NodeBuilder): void {
+    super.direct(light, builder);
+    const { lightDirection, lightColor, reflectedLight } = light as Node;
+    this.surface.direct?.({ direction: lightDirection, color: lightColor, reflected: reflectedLight });
   }
 
   indirect(builder: THREE.NodeBuilder): void {
