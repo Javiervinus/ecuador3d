@@ -3,7 +3,8 @@ import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpo
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
-import { TILE_ROW, type TileFit, tileSection } from './streets/fit';
+import { lastSide, roadEdge, TILE_ROW, type TileFit, tilePiece, tileSection } from './streets/fit';
+import { GROUND, groundOf, NARROW, pieceValue, TILED } from './streets/pieces';
 import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
@@ -29,7 +30,7 @@ const scope = self as unknown as WorkerScope;
  *   T3  distancia con signo al borde de parques y de canchas, y código de la cancha
  *       (deporte · PITCH_CODE_STRIDE + superficie, ver groundFormat.ts), y qué tan gastada está la calle (0 a 1)
  *   T4  marco de la cancha: posición a lo largo y a lo ancho desde su centro, medio largo y medio ancho.
- *       Lejos de las canchas (T3 y ≥ `influence`), estado de la calle dueña: acabado de la vereda,
+ *       Lejos de las canchas (T3 y ≥ `influence`), de qué es la pieza de suelo (streets/pieces.ts),
  *       distancia con signo al remiendo más cercano y vector desde la tapa más cercana (ver streetWear.ts)
  *
  * La calle "dueña" de un texel es la de mayor prioridad que lo cubre; fuera de las
@@ -159,7 +160,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
   const curbStrip = new Float32Array(count);
   const curbCrossing = new Float32Array(count).fill(eventFar);
   const state = new Float32Array(count * 4);
-  for (let p = 0; p < count; p++) state.set([-WEAR_REACH, WEAR_REACH, NO_COVER, NO_COVER], p * 4);
+  for (let p = 0; p < count; p++) state.set([pieceValue(0), WEAR_REACH, NO_COVER, NO_COVER], p * 4);
+  /** Código de la pieza de suelo que ve la calle dueña al borde de cada vereda (−1 = nadie lo dice). */
+  const seen = new Int8Array(count).fill(-1);
 
   const raise = wearSetup?.raise;
   // La prioridad pesa más que cualquier profundidad dentro de la calzada.
@@ -217,14 +220,19 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           if (dist > reach) continue;
           const p = j * g.side + i;
           // x = este, z = sur: con la vía hacia el este, la izquierda (norte) da distancia negativa.
-          const side = (ex * rz - ez * rx) / len;
+          let side = (ex * rz - ez * rx) / len;
           const at = s[k] + u * (s[k + 1] - s[k]);
-          let sd = dist - hw - (side < 0 ? parkLeft : parkRight);
-          let own = side < 0 ? swLeft : swRight;
+          let own: number;
+          let sd: number;
           if (fitted) {
             tileSection(fitted, n, at, m);
-            sd = side < 0 ? dist - m[0] - m[2] : dist - m[1] - m[3];
-            own = side < 0 ? m[4] : m[5];
+            sd = roadEdge(ex, ez, rx, rz, u, m[0] + m[2], m[1] + m[3]);
+            own = m[4 + lastSide];
+            // Las líneas van desde el medio de la calzada que quedó.
+            side -= (m[1] - m[0]) / 2;
+          } else {
+            sd = roadEdge(ex, ez, rx, rz, u, hw + parkLeft, hw + parkRight);
+            own = lastSide ? swRight : swLeft;
           }
           if (sd < surface[p * 4 + channel]) surface[p * 4 + channel] = sd;
           const drives = !!raise && prio >= raise.minPriority;
@@ -244,15 +252,14 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           ownKey[p] = key;
           owned[p] = 1;
           sidewalk[p] = own;
-          // El eje de las líneas es el medio de la calzada que quedó.
-          across[p] = fitted ? side - (m[1] - m[0]) / 2 : side;
+          across[p] = side;
           along[p] = at;
           lanes[p] = fitted && code ? Math.sign(code) * (laneCount * laneCodeStride + (m[0] + m[1]) / laneCount) : code;
           tone[p] = look ? roadTone * look.tone : roadTone;
+          if (req.fit && sd > 0.6 && sd < 3.5) seen[p] = tilePiece(req.fit, n, at, lastSide);
           if (look) {
             wear[p] = look.wear;
-            state[p * 4] = look.finishAt(at, side);
-            state[p * 4 + 1] = sd > 1 ? look.behind(side) : look.patchAt(at, side);
+            state[p * 4 + 1] = sd > 1 ? look.behind : look.patchAt(at, side);
             look.coverAt(at, side, state, p * 4 + 2);
           }
           let jd = eventFar;
@@ -270,6 +277,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
     sidewalk[p] = Math.max(sidewalk[p], strip[p]);
     curbWalk[p] = Math.max(curbWalk[p], curbStrip[p]);
   }
+
+  if (req.fit) fillPieces(seen, curb, curbWalk, sidewalk, surface, state, g);
 
   for (const [mat, ...rings] of areas) {
     fillArea(rings, req.channelOf[mat], surface, influence, g);
@@ -333,6 +342,92 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
     }
   }
   return { data: [t0, t1, t2, t3, t4], raise: raiseField(curb, curbWalk, curbCrossing, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
+}
+
+/**
+ * Entre dos calzadas (m, de lado a lado): lo más angosto que `any` se cierra con asfalto (a la resolución de
+ * las texturas saldría festoneado), y una franja sin vereda ni pasto, si no llega a `bare`.
+ */
+const SLIVER = { any: 1.6, bare: 5 };
+
+/**
+ * Cada pieza de suelo entre calzadas, de un solo material: las calles de alrededor traen su código (`seen`)
+ * y aquí se reparte a toda la pieza, también un par de texeles hacia la calzada para que el filtrado del
+ * borde lea lo mismo.
+ */
+function fillPieces(seen: Int8Array, curb: Float32Array, walk: Float32Array, sidewalk: Float32Array, surface: Float32Array, state: Float32Array, g: Grid): void {
+  const { side } = g;
+  const count = seen.length;
+  const code = new Int8Array(count).fill(-1);
+  const done = new Uint8Array(count);
+  const stack = new Int32Array(count);
+  const votes = new Int32Array(32);
+  for (let seed = 0; seed < count; seed++) {
+    if (done[seed] || curb[seed] <= 0) continue;
+    votes.fill(0);
+    let [read, size, wide, walked] = [0, 0, 0, 0];
+    stack[size++] = seed;
+    done[seed] = 1;
+    while (read < size) {
+      const p = stack[read++];
+      if (seen[p] >= 0) votes[seen[p]]++;
+      wide = Math.max(wide, curb[p]);
+      walked = Math.max(walked, walk[p]);
+      const i = p % side;
+      if (i > 0 && !done[p - 1] && curb[p - 1] > 0) done[(stack[size++] = p - 1)] = 1;
+      if (i < side - 1 && !done[p + 1] && curb[p + 1] > 0) done[(stack[size++] = p + 1)] = 1;
+      if (p >= side && !done[p - side] && curb[p - side] > 0) done[(stack[size++] = p - side)] = 1;
+      if (p < count - side && !done[p + side] && curb[p + side] > 0) done[(stack[size++] = p + side)] = 1;
+    }
+    let best = -1;
+    for (let c = 0; c < votes.length; c++) if (votes[c] > (best < 0 ? 0 : votes[best])) best = c;
+    if (wide < SLIVER.any / 2 || (wide < SLIVER.bare / 2 && walked < 0.3 && (best < 0 || groundOf(best) !== GROUND.grass))) {
+      for (let k = 0; k < size; k++) {
+        const p = stack[k];
+        surface[p * 4] = Math.min(surface[p * 4], -0.3);
+        curb[p] = -0.3;
+      }
+      continue;
+    }
+    const known = best < 0 ? (wide < 4 ? NARROW | GROUND.cement : GROUND.photo) : best;
+    const paved = groundOf(known) === GROUND.cement && !(known & NARROW);
+    // En un barrio sin retiros la vereda sigue por toda la pieza, no solo hasta donde llega su calle.
+    let built = 0;
+    for (let k = 0; k < size && !built; k++) if (state[stack[k] * 4 + 1] > WEAR_REACH + 1) built = 1;
+    for (let k = 0; k < size; k++) {
+      const p = stack[k];
+      code[p] = known;
+      if (!built) continue;
+      if (!paved) state[p * 4 + 1] = Math.min(state[p * 4 + 1], WEAR_REACH);
+      else if (curb[p] > 1) {
+        state[p * 4 + 1] = WEAR_REACH + 2;
+        if (known & TILED || sidewalk[p] > 0) sidewalk[p] = Math.max(sidewalk[p], 1);
+      }
+    }
+  }
+  // La punta de un parterre que se va cerrando: se corta donde ya no llega al ancho.
+  const reach = 3;
+  const spread = (from: Float32Array, stride: number): Float32Array => {
+    const to = from.slice();
+    for (let p = reach * stride; p < count - reach * stride; p++) for (let k = 1; k <= reach; k++) to[p] = Math.max(to[p], from[p - k * stride], from[p + k * stride]);
+    return to;
+  };
+  const wide = spread(spread(curb, 1), side);
+  for (let p = 0; p < count; p++) {
+    if (curb[p] <= 0 || wide[p] >= SLIVER.any / 2) continue;
+    surface[p * 4] = Math.min(surface[p * 4], -0.3);
+    curb[p] = -0.3;
+  }
+  for (let ring = 0; ring < 2; ring++) {
+    const from = code.slice();
+    for (let p = 0; p < count; p++) {
+      if (from[p] >= 0) continue;
+      const i = p % side;
+      const near = [i > 0 ? from[p - 1] : -1, i < side - 1 ? from[p + 1] : -1, p >= side ? from[p - side] : -1, p < count - side ? from[p + side] : -1];
+      code[p] = Math.max(...near);
+    }
+  }
+  for (let p = 0; p < count; p++) if (code[p] >= 0) state[p * 4] = pieceValue(code[p]);
 }
 
 /** Lo que va en las veredas de este tramo, fuera de cualquier calzada, parque o cancha. */

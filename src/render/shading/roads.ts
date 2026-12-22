@@ -98,12 +98,17 @@ export const roadShading = once((roads: RoadShading) => {
     return l;
   }, { sport: 'float', p: 'vec2', H: 'vec2', w: 'float', aa: 'float', return: 'float' });
 
-  const groundAreas = Fn(([xz, gyeLocal, gyeAA, gyeDist, gyeGreen, gyeGround]: Node[]) => {
+  /** Lo que las calles saben del suelo en un punto: T3, T4 y la pieza de la que es parte (streets/pieces.ts; −1 = no se sabe). */
+  const groundRead = (xz: Node): { t3: Node; t4: Node; piece: Node } => {
+    const at = xz.sub(uRoadRect.xy).div(uRoadRect.z).mul(uRoadGrid.x).add(1.0).div(uRoadGrid.y).toVar();
+    const t3 = uRoad3.sample(at).level(0).toVar();
+    const t4 = uRoad4.sample(at).level(0).toVar();
+    const known = uRoadOn.greaterThan(0.5).and(t3.y.greaterThan(float(roads.influence - 0.1)));
+    return { t3, t4, piece: select(known, t4.x, float(-1)).toVar() };
+  };
+
+  const groundAreas = Fn(([t3, t4, gyeLocal, gyeAA, gyeDist, gyeGreen, gyeGround]: Node[]) => {
     If(uRoadOn.greaterThan(0.5), () => {
-      const gCell = xz.sub(uRoadRect.xy).div(uRoadRect.z).mul(uRoadGrid.x).toVar();
-      const gUV = gCell.add(1.0).div(uRoadGrid.y).toVar();
-      const t3 = uRoad3.sample(gUV).toVar();
-      const t4 = uRoad4.sample(gUV).toVar();
       const pitch = sub(1.0, smoothstep(gyeAA.negate(), gyeAA, t3.y)).toVar();
       // Las canchas dentro de un parque tapan sus baldosas.
       const park = sub(1.0, smoothstep(gyeAA.negate(), gyeAA, t3.x)).mul(sub(1.0, gyeGreen)).mul(sub(1.0, pitch)).toVar();
@@ -350,8 +355,9 @@ export const roadShading = once((roads: RoadShading) => {
 
         // Humedad que no termina de secarse: junto al bordillo y en lo hundido de las calles gastadas.
         const low = gyeRoadNoise(local.div(W.damp.scale).add(3.7)).add(gutter.mul(0.16)).add(small.sub(0.5).mul(0.07)).add(wear.sub(1.0).mul(0.1)).toVar();
-        const damp = smoothstep(W.damp.from, float(W.damp.from + 0.03), low).mul(hard).mul(sub(1.0, inPatch)).toVar();
-        const moist = smoothstep(float(W.damp.from - 0.07), float(W.damp.from + 0.01), low).mul(hard).toVar();
+        // En seco (`wet` 0) no hay charcos: solo queda la mancha oscura contra el bordillo.
+        const damp = smoothstep(W.damp.from, float(W.damp.from + 0.03), low).mul(hard).mul(sub(1.0, inPatch)).mul(W.damp.wet).toVar();
+        const moist = smoothstep(float(W.damp.from - 0.07), float(W.damp.from + 0.01), low).mul(hard).mul(mix(smoothstep(0.35, 0.8, gutter), 1.0, W.damp.wet)).toVar();
         road.mulAssign(mix(1.0, W.damp.shade, moist));
 
         // Vereda: paños de cemento o baldosa según el lote, y el bordillo.
@@ -360,15 +366,15 @@ export const roadShading = once((roads: RoadShading) => {
         // Paños arreglados: cortes rectos por las juntas, con cemento de otro día.
         const cellId = vec2(floor(along.div(sidewalk.slab)).add(floor(sdMin.sub(curbW).div(sidewalk.slab)).mul(17.0)), floor(local.x.add(local.y).div(period.mul(2.0))));
         const fixed = step(float(1 - sidewalk.repairs), gyeRoadHash(cellId.add(vec2(5.3, 9.1)))).mul(frame).mul(step(1.5, t2.y)).toVar();
-        const tiled = smoothstep(aa.negate(), aa, mix(-3.0, t4.x, known)).mul(sub(1.0, step(0.5, fixed))).toVar();
+        const tiled = smoothstep(aa.negate(), aa, mix(-3.0, t4.x, known)).toVar();
         const slab = max(gyeJoint(along, float(sidewalk.slab), float(sidewalk.joint), aa).mul(frame), gyeJoint(sdMin.sub(curbW), float(sidewalk.slab), float(sidewalk.joint), aa)).mul(gyeFine(float(sidewalk.slab), aa)).toVar();
-        const slabTone = gyeRoadHash(cellId).sub(0.5).mul(sidewalk.tone).mul(frame).add(fixed.mul(0.12)).toVar();
+        const slabTone = gyeRoadHash(cellId).sub(0.5).mul(sidewalk.tone).mul(frame).add(fixed.mul(0.12).mul(sub(1.0, tiled))).toVar();
         const stain = smoothstep(0.5, 0.95, mid.mul(0.6).add(small.mul(0.25)).add(big.mul(0.3))).toVar();
         const cement = linear(sidewalk.cement.color).mul(sub(1.0, slab.mul(sidewalk.jointShade))).mul(add(1.0, slabTone)).toVar();
         const walk = mix(cement, linear(sidewalk.tiles.color), tiled).toVar();
         walk.mulAssign(add(1.0, big.sub(0.5).mul(sidewalk.mottle)).mul(sub(1.0, stain.mul(0.22).mul(add(0.4, wear.mul(0.7))))));
         // Al pie de las casas y en las juntas se junta tierra.
-        const foot = smoothstep(0.7, 0.0, walkW.sub(sdMin)).mul(smoothstep(0.3, 0.75, mid.add(small.sub(0.5).mul(0.4)))).mul(add(0.3, wear.mul(0.6))).mul(sub(1.0, paved)).toVar();
+        const foot = smoothstep(0.7, 0.0, walkW.sub(sdMin)).mul(smoothstep(0.3, 0.75, mid.add(small.sub(0.5).mul(0.4)))).mul(add(0.3, wear.mul(0.6))).mul(sub(1.0, paved)).mul(select(abs(abs(t4.x).sub(2.0)).lessThan(0.5), 0.2, 1.0)).toVar();
         walk.assign(mix(walk, dirtColor, foot.mul(0.6)));
         const sprout = slab.mul(sub(1.0, tiled)).mul(smoothstep(0.66, 0.74, small.mul(0.5).add(mid.mul(0.5)).add(wear.mul(0.08))));
         walk.assign(mix(walk, linear(W.weeds.color).mul(add(0.5, speck)), max(sprout, foot.mul(smoothstep(0.6, 0.75, small))).mul(W.weeds.amount)));
@@ -405,5 +411,5 @@ export const roadShading = once((roads: RoadShading) => {
     });
   };
 
-  return { groundAreas, roadMain };
+  return { groundRead, groundAreas, roadMain };
 });

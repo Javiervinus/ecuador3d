@@ -200,10 +200,11 @@ export class TerrainMaterial extends SurfaceMaterial {
     const image = photo.rgb.toVar();
     const blurred = photoMap.sample(photoUv).level(pavement.ground.photoBlur).rgb.toVar();
     const { groundCover } = groundShading(terrainValues(this.cfg));
-    const ground = groundCover(image, blurred, local, dist, green, near, skin).toVar();
-    const sky = gyeSkyAt(world).x.toVar();
     const roads = this.roads ? roadShading(this.roads) : null;
-    roads?.groundAreas(world, local, aa, dist, green, ground);
+    const known = roads?.groundRead(world);
+    const ground = groundCover(image, blurred, known?.piece ?? float(-1), local, dist, green, near, skin).toVar();
+    const sky = gyeSkyAt(world).x.toVar();
+    if (roads && known) roads.groundAreas(known.t3, known.t4, local, aa, dist, green, ground);
     const roadColor = vec3(0).toVar();
     const roadAlpha = float(0).toVar();
     roads?.roadMain(roadColor, roadAlpha, skin, dist, up.y.lessThan(0.5));
