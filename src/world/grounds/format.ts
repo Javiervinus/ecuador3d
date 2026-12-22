@@ -54,7 +54,7 @@ export interface GroundZoneFile {
   rails: { id: string; type: string; height: number; line: number[][] }[];
   /** Huellas de los datos que se quitan aunque su centro caiga fuera de los niveles (lo que daba al río). */
   clear?: Point[][];
-  /** Casas de los datos que se quedan, apoyadas en este suelo: un punto de adentro y la altura de su base. Las demás salen. */
+  /** Casas de los datos que se quedan, apoyadas en este suelo: un punto de adentro, la altura de su base y, si solo espera al edificio de verdad (sin tiendas), 1. Las demás salen. */
   seats?: number[][];
 }
 

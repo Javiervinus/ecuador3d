@@ -66,7 +66,7 @@ export interface BuildingStyle {
   exclude: { x: number; z: number; radius: number }[];
   /** Lo mismo, en polígonos: una calle modelada con sus edificios (el centro de la huella adentro). */
   excludeAreas: { x: number; z: number }[][];
-  /** Casas que se apoyan en un suelo propio (world/grounds/): un punto de adentro y la altura de ese suelo. */
+  /** Casas que se apoyan en un suelo propio (world/grounds/): un punto de adentro, la altura de ese suelo y, si solo espera al edificio de verdad, 1. */
   seats: number[][];
   /**
    * Portales (galería en la planta baja): los edificios de al menos `minHeight` m y `minArea`
@@ -1026,10 +1026,11 @@ function build(
     // Locales (paso `shops`): los negocios con letrero de la lista "s" en cualquier edificio que no
     // sea galpón ni gradería; los genéricos (todas las crujías locales) solo en edificios bajos o
     // altos de una zona o calle comercial y en los portales, donde el centro siempre tiene tiendas.
-    const entry = shopOf.get(b);
+    const quiet = waiting.has(raw[b]);
+    const entry = quiet ? undefined : shopOf.get(b);
     const named = entry ? (entry.length - SHOP_FIELDS) / SHOP_NAMED_FIELDS : 0;
     const street = !roof && (kind === BUILDING_STYLE.low || kind === BUILDING_STYLE.high);
-    const full = street && (entry ? entry[1] === 1 : portal) && rand(seed, SHOP_SHARE_SALT) < (district?.style.shops ?? 1);
+    const full = street && !quiet && (entry ? entry[1] === 1 : portal) && rand(seed, SHOP_SHARE_SALT) < (district?.style.shops ?? 1);
     const record = kind !== BUILDING_STYLE.industrial && !stand && (full || named > 0) ? table.reserve() : 0;
     m.seed = facadeSeed(record, rand(seed, 7));
     const segments: WallSegment[] = [];
@@ -1299,6 +1300,8 @@ function buildCell({ id, url, cell, level }: DetailRequest, relief: ReliefSetup)
 
 /** Casas de `seats`: se quedan aunque su centro caiga en `excludeAreas`. */
 const seated = new WeakSet<RawBuilding>();
+/** Las que solo guardan el sitio del edificio de verdad, que todavía no está: sin tiendas. */
+const waiting = new WeakSet<RawBuilding>();
 /** Baja o sube cada casa de `seats` hasta su suelo, con el mismo alto. */
 function reseat(raw: RawBuilding[], seats: number[][]): void {
   if (!seats.length) return;
@@ -1310,6 +1313,7 @@ function reseat(raw: RawBuilding[], seats: number[][]): void {
     const seat = here.find(([x, z]) => x > box.minX && x < box.maxX && z > box.minZ && z < box.maxZ && insideRing(b[3], x, z));
     if (!seat) continue;
     seated.add(b);
+    if (seat[3]) waiting.add(b);
     const drop = seat[2] - SEAT_SINK - b[0];
     b[0] += drop;
     b[1] += drop;
