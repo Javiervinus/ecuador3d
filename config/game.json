@@ -1190,7 +1190,7 @@
         "gain": 2.4,
         "street": { "color": "#8f867a", "shop": [0.34, 0.5], "floor": [0.5, 0.25], "ceiling": [0.55, 0.28], "column": 0.4 }
       },
-      "sides": { "party": 0.7, "yard": [2.5, 5.5] },
+      "sides": { "party": 0.7, "yard": [2.5, 5.5], "corner": [0.1, -0.4] },
       "fences": {
         "boost": 2.5,
         "reach": 10,
@@ -1252,7 +1252,7 @@
         "garage": [2.6, 2.7, 2.3],
         "plinth": [0.55, 1.05]
       },
-      "band": 0.24,
+      "band": 0.24, "rowBand": 0.16,
       "fin": 0.3,
       "frame": { "width": 0.14, "depth": 0.1 },
       "sill": { "stain": [0.42, 0.45], "painted": 0.3, "height": 0.09, "depth": 0.1, "overhang": 0.08 },

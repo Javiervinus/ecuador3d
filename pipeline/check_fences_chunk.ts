@@ -67,7 +67,7 @@ function wallsOf(ring: number[], around: Surroundings): Wall[] {
       [0.25, 0.5, 0.75].filter((s) => around.occupied(ax + (bx - ax) * s - tz * d, az + (bz - az) * s + tx * d, ring)).length >= 2;
     const { party, yard } = game.buildings.relief.sides;
     const side = blocked(party) ? 'party' : yard.some(blocked) ? 'yard' : 'street';
-    walls.push({ ax, az, bx, bz, length, tx, tz, nx: -tz, nz: tx, side, photo: false, perimeter: 0, address: 0, margin: 0, bay: length, bays: 0, cells: [], flags: 0 });
+    walls.push({ ax, az, bx, bz, length, tx, tz, nx: -tz, nz: tx, side, photo: false, perimeter: 0, address: 0, margin: 0, bay: length, bays: 0, cells: [], flags: 0, shut: [false, false] });
   }
   return walls;
 }

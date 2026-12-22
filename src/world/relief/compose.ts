@@ -66,6 +66,8 @@ export interface Wall {
   bays: number;
   cells: Cell[];
   flags: number;
+  /** ¿Hay otro edificio pasando la punta a, y la punta b? Ahí termina lo que sale del muro. */
+  shut: [boolean, boolean];
 }
 
 export interface Arcade {
@@ -277,7 +279,7 @@ export function wallsOf(ring: number[], own: number[], around: Surroundings, set
     const tz = (bz - az) / length;
     walls.push({
       ax, az, bx, bz, length, tx, tz, nx: -tz, nz: tx, side: 'street', photo: false, perimeter,
-      address: 0, margin: 0, bay: length, bays: 0, cells: [], flags: 0,
+      address: 0, margin: 0, bay: length, bays: 0, cells: [], flags: 0, shut: [false, false],
     });
     perimeter += length;
   }
@@ -285,6 +287,10 @@ export function wallsOf(ring: number[], own: number[], around: Surroundings, set
     w.side = sideOf(w, own, around, setup.cfg);
     w.photo = hasPhoto(w, setup);
     if (w.photo) w.side = 'street';
+    // Justo pasando la punta, delante y detrás de la línea de la fachada.
+    const beyond = (x: number, z: number, along: number): boolean =>
+      setup.cfg.sides.corner.some((d) => around.occupied(x + w.tx * along + w.nx * d, z + w.tz * along + w.nz * d, own));
+    w.shut = [beyond(w.ax, w.az, -setup.cfg.sides.party), beyond(w.bx, w.bz, setup.cfg.sides.party)];
   }
   return walls;
 }

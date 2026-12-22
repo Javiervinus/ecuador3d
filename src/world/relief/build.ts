@@ -175,6 +175,8 @@ class Bench {
     private readonly prev: Wall,
     private readonly next: Wall,
     private readonly mesh: ReliefMesh,
+    /** Espesor del muro: hasta ahí llega su esquina. */
+    private readonly skin: number,
   ) {
     const miter = (a: Wall, b: Wall): number => {
       if (!detailed(a) || !detailed(b)) return NaN;
@@ -262,17 +264,41 @@ class Bench {
     if (sides & FACES.right) edge(u1, v0, u1, v1, this.along(-1));
   }
 
-  /** Caja que sale del muro, de `d0` a `d1`. En los extremos del muro se junta con la del muro vecino. */
-  box({ u0, u1, v0, v1 }: Rect, d0: number, d1: number, faces: number = ALL, sky = 1): void {
-    const v = (u: number, y: number, d: number, s = sky): Vertex => this.at(u, y, d, s, undefined, this.shift(u, d));
+  /** ¿Sigue otro edificio pasando la punta a (0) o la b (1)? */
+  shut(end: 0 | 1): boolean {
+    return this.wall.shut[end] || (end ? this.next : this.prev).side === 'party';
+  }
+
+  /**
+   * Cómo termina en la punta `u` lo que sale del muro: 0 = sigue en el muro que dobla la esquina; 1 = cortado en
+   * su esquina (`lone`: algo que solo llevan los muros de la calle, y el otro no lo es); 2 = vuelve en diagonal
+   * hacia su muro, para no quedar delante del edificio de al lado.
+   */
+  private ending(u: number, lone: boolean): 0 | 1 | 2 {
+    const end = u <= 1e-3 ? 0 : u >= this.wall.length - 1e-3 ? 1 : null;
+    if (end === null) return 0;
+    if (this.shut(end)) return 2;
+    return lone && (end ? this.next : this.prev).side !== 'street' ? 1 : 0;
+  }
+
+  /** Caja que sale del muro, de `d0` a `d1`. En los extremos del muro se junta con la del muro vecino, o termina en su esquina. */
+  box({ u0, u1, v0, v1 }: Rect, d0: number, d1: number, faces: number = ALL, sky = 1, lone = false): void {
+    const [endA, endB] = [this.ending(u0, lone), this.ending(u1, lone)];
+    const slide = (u: number, d: number): number => {
+      const end = u === u0 ? endA : endB;
+      const past = d - this.skin;
+      if (!end || past <= 0) return this.shift(u, d);
+      return this.shift(u, this.skin) + (end === 2 ? (u === u0 ? past : -past) : 0);
+    };
+    const v = (u: number, y: number, d: number, s = sky): Vertex => this.at(u, y, d, s, undefined, slide(u, d));
     // Una cara que mira hacia abajo ve la mitad del cielo.
     const under = sky * 0.55;
     if (faces & FACES.front) this.quad([v(u0, v0, d1), v(u1, v0, d1), v(u1, v1, d1), v(u0, v1, d1)], this.out);
     if (faces & FACES.top) this.quad([v(u0, v1, d0), v(u1, v1, d0), v(u1, v1, d1), v(u0, v1, d1)], [0, 1, 0]);
     if (faces & FACES.bottom) this.quad([v(u0, v0, d0, under), v(u1, v0, d0, under), v(u1, v0, d1, under), v(u0, v0, d1, under)], [0, -1, 0]);
     const closed = (u: number, shift: number): boolean => (u > 1e-3 && u < this.wall.length - 1e-3) || Number.isNaN(shift);
-    if (faces & FACES.left && closed(u0, this.startShift)) this.quad([v(u0, v0, d0), v(u0, v0, d1), v(u0, v1, d1), v(u0, v1, d0)], this.along(-1));
-    if (faces & FACES.right && closed(u1, this.endShift)) this.quad([v(u1, v0, d0), v(u1, v0, d1), v(u1, v1, d1), v(u1, v1, d0)], this.along(1));
+    if (faces & FACES.left && (endA || closed(u0, this.startShift))) this.quad([v(u0, v0, d0), v(u0, v0, d1), v(u0, v1, d1), v(u0, v1, d0)], this.along(-1));
+    if (faces & FACES.right && (endB || closed(u1, this.endShift))) this.quad([v(u1, v0, d0), v(u1, v0, d1), v(u1, v1, d1), v(u1, v1, d0)], this.along(1));
     if (faces & FACES.back) this.quad([v(u0, v0, d0), v(u1, v0, d0), v(u1, v1, d0), v(u0, v1, d0)], [-this.wall.nx, 0, -this.wall.nz]);
   }
 
@@ -294,9 +320,9 @@ const detailed = (w: Wall): boolean => w.side !== 'party' && !w.photo;
 
 const scale = (c: Rgb, k: number): Rgb => c.map((v) => Math.min(255, Math.round(v * k))) as Rgb;
 
-function benches(plan: Plan, mesh: ReliefMesh): Bench[] {
+function benches(plan: Plan, mesh: ReliefMesh, cfg: ReliefConfig): Bench[] {
   const n = plan.walls.length;
-  return plan.walls.map((w, k) => new Bench(plan, w, plan.walls[(k + n - 1) % n], plan.walls[(k + 1) % n], mesh));
+  return plan.walls.map((w, k) => new Bench(plan, w, plan.walls[(k + n - 1) % n], plan.walls[(k + 1) % n], mesh, cfg.depth));
 }
 
 const DOWN: Vec3 = [0, -1, 0];
@@ -323,7 +349,7 @@ function crown(b: Bench, d: number): void {
 /** De lejos: los muros lisos, con todo pintado, y el techo. */
 export function buildShell(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void {
   const { arcade, height } = plan;
-  for (const b of benches(plan, m)) {
+  for (const b of benches(plan, m, setup.cfg)) {
     const w = b.wall;
     m.address = w.address;
     m.color = plan.color;
@@ -350,7 +376,7 @@ export function buildVolume(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void
   const { arcade, height, trim } = plan;
   const slab = height - plan.parapet;
 
-  benches(plan, m).forEach((b, k) => {
+  benches(plan, m, cfg).forEach((b, k) => {
     const w = b.wall;
     m.address = w.address;
     m.color = plan.color;
@@ -392,7 +418,7 @@ export function buildVolume(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void
     if (!street || w.photo) return;
     m.part = PART.solid;
     m.color = trim;
-    if (plan.cornice) b.box({ u0: 0, u1: w.length, v0: slab - 0.06, v1: slab + 0.16 }, 0, plan.cornice);
+    if (plan.cornice) b.box({ u0: 0, u1: w.length, v0: slab - 0.06, v1: slab + 0.16 }, 0, plan.cornice, ALL, 1, true);
     if (plan.awning) {
       const a = cfg.ground.awning;
       const v = plan.base - a.below;
@@ -830,7 +856,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
   const { trim } = plan;
   const ripple = plan.roof.kind === 'shed' || (plan.roof.kind === 'pitched' && !plan.roof.tiled);
   if (ripple) buildRipple(m, plan, cfg);
-  for (const b of benches(plan, m)) {
+  for (const b of benches(plan, m, cfg)) {
     const w = b.wall;
     if (!detailed(w) || !w.cells.length) continue;
     m.address = w.address;
@@ -902,15 +928,16 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
     m.color = trim;
     if (street && plan.band) {
       const h = cfg.band;
+      const reach = b.shut(0) || b.shut(1) ? Math.min(plan.band, cfg.rowBand) : plan.band;
       for (let s = plan.base > cfg.sink ? 0 : 1; s < plan.storeys; s++) {
         const v = plan.base + s * plan.storey;
-        for (const span of clear(w.length, v, h, openings)) b.box({ ...span, v0: v - h, v1: v }, r, r + plan.band);
+        for (const span of clear(w.length, v, h, openings)) b.box({ ...span, v0: v - h, v1: v }, r, r + reach, ALL, 1, true);
       }
     }
     if (street && plan.fin) {
       for (let i = 0; i <= w.bays; i++) {
         const mid = Math.min(w.length - cfg.fin / 2, Math.max(cfg.fin / 2, w.margin + i * w.bay));
-        b.box({ u0: mid - cfg.fin / 2, u1: mid + cfg.fin / 2, v0: from, v1: plan.height }, r, r + plan.fin, FACES.front | FACES.left | FACES.right | FACES.bottom);
+        b.box({ u0: mid - cfg.fin / 2, u1: mid + cfg.fin / 2, v0: from, v1: plan.height }, r, r + plan.fin, FACES.front | FACES.left | FACES.right | FACES.bottom, 1, true);
       }
     }
     if (plan.parapet && (!plan.cornice || !street)) {
