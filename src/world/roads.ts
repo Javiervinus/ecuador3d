@@ -263,7 +263,7 @@ export class Roads {
       stoneChannel: this.cfg.drawOrder.indexOf('paving'),
       fit,
     };
-    this.workers[this.nextWorker++ % this.workers.length].postMessage(message, fit ? [fit.rows.buffer, fit.bytes.buffer] : []);
+    this.workers[this.nextWorker++ % this.workers.length].postMessage(message, fit ? [fit.rows.buffer, fit.bytes.buffer, fit.pieceStart.buffer, fit.pieceAt.buffer, fit.piece.buffer] : []);
   }
 
   /** Sube a la GPU las texturas que armó el worker y, cuando están todas, las muestra. */
