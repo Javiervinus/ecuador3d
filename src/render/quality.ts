@@ -172,7 +172,7 @@ export class AdaptiveQuality {
 
   private change(step: number): void {
     // Bajar justo después de haber subido = el escalón de arriba no se sostiene: ese es el techo.
-    if (step > 0 && this.lastWasIncline && this.windowsSinceChange <= this.cfg.settleWindows) this.best = this.level + step;
+    if (step > 0 && this.lastWasIncline && this.windowsSinceChange <= this.cfg.settleWindows) this.best = this.level + 1;
     this.level += step;
     this.lastWasIncline = step < 0;
     this.slowWindows = 0;
