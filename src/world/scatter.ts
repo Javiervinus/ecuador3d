@@ -24,6 +24,8 @@ interface Group {
   /** Hasta dónde se ven (m, desde el centro de cada cuadro). */
   near: number;
   shadow?: boolean;
+  /** Altura fija de su suelo (el agua, un murito) en vez del terreno. */
+  level?: number;
   at?: Spot[];
   /** Uno cada `every` m a lo largo de unas líneas del mundo, con el pie a `lift` m del terreno. */
   along?: { every: number; lift: number; color: string; lines: [number, number][][] };
@@ -129,13 +131,14 @@ function* group(f: ScatterFile, g: Group, kit: PlaceKit, colors: Record<string, 
   const solid = g.solid;
   if (isPlanning() && !solid) return;
   const local = (a: Spot): [number, number] => [a[0] - f.origin[0], a[1] - f.origin[1]];
+  const ground = (x: number, z: number): number => g.level ?? kit.terrain(x, z);
   const geometry = 'hoop' in g.shape ? hoop(g.shape.hoop) : figure(g.shape);
   yield;
   for (const list of cells.values()) {
     const at = list.map(local);
     const [cx, cz] = [0, 1].map((k) => at.reduce((sum, p) => sum + p[k], 0) / at.length);
     const site = kit.site(cx, cz);
-    if (solid) for (const [k, [x, z]] of at.entries()) site.circle(x, z, solid[0] * list[k][4], kit.terrain(x, z) + solid[1] * list[k][4], false, -Infinity);
+    if (solid) for (const [k, [x, z]] of at.entries()) site.circle(x, z, solid[0] * list[k][4], ground(x, z) + solid[1] * list[k][4], false, -Infinity);
     if (isPlanning()) continue;
     const mesh = new InstancedMesh(geometry, kit.materials.paint, list.length);
     mesh.name = `${kit.root.name}-${'hoop' in g.shape ? 'hoops' : g.shape.figure}`;
@@ -145,7 +148,7 @@ function* group(f: ScatterFile, g: Group, kit: PlaceKit, colors: Record<string, 
       const [x, z] = at[k];
       m.makeRotationY((-turn * Math.PI) / 180);
       if (pitch) m.multiply(tilt.makeRotationZ((pitch * Math.PI) / 180));
-      mesh.setMatrixAt(k, m.scale(new THREE.Vector3(size, size, size)).setPosition(x, kit.terrain(x, z) + lift, z));
+      mesh.setMatrixAt(k, m.scale(new THREE.Vector3(size, size, size)).setPosition(x, ground(x, z) + lift, z));
       mesh.setColorAt(k, colors[color]);
     }
     mesh.castShadow = g.shadow ?? false;

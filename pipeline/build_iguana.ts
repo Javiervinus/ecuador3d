@@ -1,5 +1,5 @@
 /**
- * La iguana del Parque Seminario: config/sites/figures/iguana.json (la reparte world/animals.ts).
+ * La iguana del Parque Seminario: config/sites/figures/iguana.json (la reparte world/scatter.ts).
  *
  *   node pipeline/build_iguana.ts
  *

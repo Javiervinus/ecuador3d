@@ -72,7 +72,7 @@ levels = []
 for k, bed in enumerate(beds):
     levels.append({"id": f"jardin-{k + 1}", "kind": "garden", "polygon": ring(bed), "height": height(0.2), "surface": "grass", "rim": RIM, "wall": "curbStone"})
 levels.append({"id": "isla-bolivar", "kind": "garden", "polygon": ring(island), "height": height(0.24), "surface": "grass", "rim": RIM, "wall": "curbStone"})
-levels.append({"id": "pileta", "kind": "water", "polygon": ring(pond), "height": 2.45, "water": 3.02, "surface": "pondBed", "rim": {"width": 0.45, "height": 0.42, "surface": "curbStone"}, "wall": "curbStone"})
+levels.append({"id": "pileta", "kind": "water", "polygon": ring(pond), "height": 2.45, "water": 3.02, "surface": "pondBed", "rim": {"width": 0.4, "height": 0.95, "surface": "curbStone"}, "wall": "curbStone"})
 floor = edge.difference(unary_union([*beds, island, pond]))
 walk = floor.difference(lawn)
 inner = floor.intersection(lawn)

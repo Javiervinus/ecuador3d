@@ -449,7 +449,7 @@ edificios ni bajo los puentes, y las ramas quedan altas sobre las pasarelas. Si 
 
 El **Parque Seminario** es otro suelo propio con las mismas piezas y especies. Su plano (jardines, caminos,
 pileta, reja, faroles y bancas) lo dibuja `pipeline/plan_seminario.py` en el marco de las calles.
-Las iguanas, las raíces de los ceibos y los arquitos de los jardines los reparte después `pipeline/place_seminario.py`
+Las iguanas, las tortugas de la pileta, las raíces de los ceibos y los arquitos de los jardines los reparte después `pipeline/place_seminario.py`
 (tipo `scatter`, `world/scatter.ts`: formas repetidas con instancias), con las ramas bajas que encuentra
 `pipeline/build_perches.ts`. Bajo sus copas pasan claros de sol y rebota más luz que en el resto: `config/plants.json` →
 `look.grove`.

@@ -1,12 +1,12 @@
 {
-  "name": "Parque Seminario: iguanas, raíces de los ceibos y arquitos de los jardines",
+  "name": "Parque Seminario: iguanas, tortugas, raíces de los ceibos y arquitos de los jardines",
   "sources": [
-    "Iguanas, raíces y arquitos: fotos de Bärbel Miemietz (Commons, CC BY-SA 4.0, 2022-05-16) y de Arabsalam (Commons, CC BY-SA 4.0, 2015).",
+    "Iguanas, tortugas, raíces y arquitos: fotos de Bärbel Miemietz (Commons, CC BY-SA 4.0, 2022-05-16) y de Arabsalam (Commons, CC BY-SA 4.0, 2015).",
     "Tamaño y cantidad de iguanas: Primicias, 2026-07-25 (más de 200 en el parque; adultas de 1,2 a 2 m). Aquí van unas 60, las que se verían a la vez."
   ],
   "origin": [-1192.35, 2173.01],
   "cell": 26,
-  "colors": {"gris": "#6d6a5c", "cafe": "#6a5238", "ocre": "#9a6a34", "oliva": "#5f6335", "verde": "#5d8a2c", "corteza": "#5f564a", "hierro": "#1d2927"},
+  "colors": {"gris": "#6d6a5c", "cafe": "#635341", "caparazon": "#453d2b", "caparazonVerde": "#3f452b", "ocre": "#7c6549", "oliva": "#5f6335", "verde": "#5d8a2c", "corteza": "#5f564a", "hierro": "#1d2927"},
   "groups": [
     {
       "shape": { "figure": "iguana", "bands": { "from": -0.24, "width": 0.11 } },
@@ -60,11 +60,6 @@
         [-1162.32, 2179.43, 0.16, 198, 0.96, "ocre"],
         [-1197.5, 2206.83, 0.16, 118, 0.87, "ocre"],
         [-1207.65, 2169.35, 0.16, 241, 1.23, "gris"],
-        [-1220.07, 2189.61, 0.42, 87, 0.88, "cafe"],
-        [-1216.55, 2193.98, 0.42, 9, 0.95, "ocre"],
-        [-1213.57, 2189.91, 0.42, 284, 1.06, "ocre"],
-        [-1213.22, 2183.41, 0.42, 257, 1.18, "gris"],
-        [-1218.16, 2183.48, 0.42, 131, 1.09, "ocre"],
         [-1194.11, 2174.46, 0.7, 17, 1.12, "oliva"],
         [-1191.48, 2175.05, 0.7, 5, 0.94, "ocre"],
         [-1189.58, 2173.02, 0.7, 108, 1.19, "ocre"],
@@ -85,6 +80,37 @@
         [-1185.6, 2204.1, 0.12, 151, 0.92, "corteza"],
         [-1179.6, 2188.8, 0.12, 286, 0.92, "corteza"],
         [-1159.2, 2155.5, 0.12, 17, 0.92, "corteza"]
+      ]
+    },
+    {
+      "shape": { "figure": "iguana", "bands": { "from": -0.24, "width": 0.11 } },
+      "near": 45,
+      "shadow": true,
+      "level": 3.4,
+      "at": [
+        [-1219.88, 2189.52, 0, 87, 0.88, "cafe"],
+        [-1216.57, 2193.73, 0, 354, 0.95, "ocre"],
+        [-1213.74, 2189.78, 0, 284, 1.06, "ocre"],
+        [-1213.39, 2183.57, 0, 257, 1.18, "gris"],
+        [-1218.05, 2183.65, 0, 131, 1.09, "ocre"]
+      ]
+    },
+    {
+      "shape": { "figure": "tortuga" },
+      "near": 32,
+      "level": 3.02,
+      "at": [
+        [-1216.63, 2192.68, -0.05, 97, 0.97, "caparazonVerde", 6],
+        [-1216.08, 2182.65, -0.05, 61, 1.03, "caparazon", 4],
+        [-1215.79, 2191.86, -0.05, 322, 0.75, "caparazon", 5],
+        [-1215.0, 2190.04, -0.05, 54, 0.78, "caparazon", 4],
+        [-1219.04, 2191.02, -0.05, 348, 1.13, "caparazonVerde", 8],
+        [-1214.74, 2182.54, -0.05, 161, 0.88, "caparazon", 6],
+        [-1214.33, 2188.69, -0.05, 297, 0.93, "caparazon", 4],
+        [-1213.77, 2186.17, -0.05, 301, 0.99, "caparazonVerde", 8],
+        [-1215.86, 2190.01, -0.05, 298, 1.02, "caparazon", 8],
+        [-1217.37, 2185.84, -0.05, 178, 1.08, "caparazonVerde", 10],
+        [-1214.72, 2183.17, -0.05, 213, 1.06, "caparazonVerde", 10]
       ]
     },
     {

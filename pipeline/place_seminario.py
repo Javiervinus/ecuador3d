@@ -29,7 +29,7 @@ fins = read("pipeline/planting/ceibo.json")["fins"]
 boughs = read("pipeline/planting/seminario-ramas.json")["at"]
 seed = random.Random("iguanas seminario")
 SMALL = {"mani"}
-taken = [(p[0], p[1], 0.95) for name, rows in plants.items() if name not in SMALL for p in rows] + [(*s["at"], 1.2) for s in spots] + [(*b["at"], 5.4) for b in site["buildings"]]
+taken = [(p[0], p[1], 0.95) for name, rows in plants.items() if name not in SMALL for p in rows] + [(*s["at"], 1.2) for s in spots] + [(*b["at"], 5.4) for b in site["buildings"] if b["id"] != "medardo"]
 levels = {level["id"]: level for level in zone["levels"]}
 shape = lambda level: Polygon(level["polygon"], level.get("holes") or [])
 out: list[list] = []
@@ -91,17 +91,30 @@ while sum(1 for o in out if o[2] == 0.16) < 6:
     p = Point(seed.uniform(x0, x1), seed.uniform(z0, z1))
     if path.contains(p):
         put(p.x, p.y, 0.16, seed.uniform(0, 360))
-pond = shape(levels["pileta"]).exterior
+# El murito de la pileta asoma 0,36 m sobre el camino; ahí la altura es fija, porque el relieve baja al fondo.
+WALL = round(levels["pileta"]["height"] + levels["pileta"]["rim"]["height"], 2)
+pond = shape(levels["pileta"]).buffer(-0.2, join_style="mitre").exterior
+dry = len(out)
 for k in range(5):
     d = (k + seed.uniform(0.2, 0.8)) / 5 * pond.length
     a, b = pond.interpolate(d), pond.interpolate((d + 0.3) % pond.length)
-    # El bordillo de la pileta queda a 0,42 m sobre su nivel de agua de proyecto.
-    put(a.x, a.y, 0.42, math.degrees(math.atan2(b.y - a.y, b.x - a.x)), False)
+    put(a.x, a.y, 0, math.degrees(math.atan2(b.y - a.y, b.x - a.x)), False)
+edge = [out.pop(dry) for _ in range(5)]
 # Gradas de Bolívar: [x, z en el marco del pedestal, alto, giro].
 statue = next(b for b in site["buildings"] if b["id"] == "bolivar")
 c, s = math.cos(math.radians(statue["turn"])), math.sin(math.radians(statue["turn"]))
 for x, z, y, turn in ((-1.4, 1.8, 0.55, 4), (1.3, 1.8, 0.55, -8), (2.7, -0.6, 0.55, 95), (-2.2, -2.2, 0.25, 176), (0.6, 2.22, 0.25, 2), (-3.0, 0.7, 0.25, 85), (2.2, -1.82, 0.55, 190)):
     out.append([round(statue["at"][0] + x * c - z * s, 2), round(statue["at"][1] + x * s + z * c, 2), round(y + 0.15, 2), round(turn + statue["turn"]) % 360, round(seed.uniform(0.9, 1.2), 2), seed.choice(["ocre", "oliva", "gris"])])
+
+# Tortugas en la pileta: asoman medio caparazón.
+calm = random.Random("tortugas seminario")
+basin = shape(levels["pileta"]).buffer(-0.75)
+turtles: list[list] = []
+while len(turtles) < 11:
+    x, z = (calm.uniform(a, b) for a, b in ((basin.bounds[0], basin.bounds[2]), (basin.bounds[1], basin.bounds[3])))
+    near_rim = basin.contains(Point(x, z)) and (len(turtles) > 7 or basin.exterior.distance(Point(x, z)) < 0.5)
+    if near_rim and all(math.hypot(x - t[0], z - t[1]) > 0.6 for t in turtles):
+        turtles.append([round(x, 2), round(z, 2), -0.05, calm.randrange(360), round(calm.uniform(0.75, 1.25), 2), calm.choice(["caparazon", "caparazonVerde"]), calm.randrange(4, 12)])
 
 fences = []
 for level in zone["levels"]:
@@ -111,11 +124,11 @@ for level in zone["levels"]:
 long = sum(math.dist(a, b) for line in fences for a, b in zip(line, line[1:]))
 
 rows = lambda items: "[\n" + ",\n".join("        " + json.dumps(i) for i in items) + "\n      ]"
-colors = {"gris": "#6d6a5c", "cafe": "#6a5238", "ocre": "#9a6a34", "oliva": "#5f6335", "verde": "#5d8a2c", "corteza": "#5f564a", "hierro": "#1d2927"}
+colors = {"gris": "#6d6a5c", "cafe": "#635341", "caparazon": "#453d2b", "caparazonVerde": "#3f452b", "ocre": "#7c6549", "oliva": "#5f6335", "verde": "#5d8a2c", "corteza": "#5f564a", "hierro": "#1d2927"}
 (ROOT / "config/sites/parque-seminario-detalle.json").write_text(f"""{{
-  "name": "Parque Seminario: iguanas, raíces de los ceibos y arquitos de los jardines",
+  "name": "Parque Seminario: iguanas, tortugas, raíces de los ceibos y arquitos de los jardines",
   "sources": [
-    "Iguanas, raíces y arquitos: fotos de Bärbel Miemietz (Commons, CC BY-SA 4.0, 2022-05-16) y de Arabsalam (Commons, CC BY-SA 4.0, 2015).",
+    "Iguanas, tortugas, raíces y arquitos: fotos de Bärbel Miemietz (Commons, CC BY-SA 4.0, 2022-05-16) y de Arabsalam (Commons, CC BY-SA 4.0, 2015).",
     "Tamaño y cantidad de iguanas: Primicias, 2026-07-25 (más de 200 en el parque; adultas de 1,2 a 2 m). Aquí van unas 60, las que se verían a la vez."
   ],
   "origin": {json.dumps(site["origin"])},
@@ -136,6 +149,19 @@ colors = {"gris": "#6d6a5c", "cafe": "#6a5238", "ocre": "#9a6a34", "oliva": "#5f
       "at": {rows(roots)}
     }},
     {{
+      "shape": {{ "figure": "iguana", "bands": {{ "from": -0.24, "width": 0.11 }} }},
+      "near": 45,
+      "shadow": true,
+      "level": {WALL},
+      "at": {rows(edge)}
+    }},
+    {{
+      "shape": {{ "figure": "tortuga" }},
+      "near": 32,
+      "level": {levels["pileta"]["water"]},
+      "at": {rows(turtles)}
+    }},
+    {{
       "shape": {{ "hoop": [0.4, 0.42, 0.011] }},
       "near": 42,
       "along": {{ "every": 0.21, "lift": 0.18, "color": "hierro", "lines": {rows(fences)} }}
@@ -143,4 +169,4 @@ colors = {"gris": "#6d6a5c", "cafe": "#6a5238", "ocre": "#9a6a34", "oliva": "#5f
   ]
 }}
 """)
-print(len(out), "iguanas |", len(roots), "ceibos |", round(long), "m de arquitos")
+print(len(out) + len(edge), "iguanas |", len(turtles), "tortugas |", len(roots), "ceibos |", round(long), "m de arquitos")
