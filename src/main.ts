@@ -282,6 +282,9 @@ async function main(): Promise<void> {
   roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
   scene.add(clutter.group);
   if (lamps) scene.add(lamps.group);
+  let traffic: Traffic | null = null;
+  /** La red de calles ya llegó, o no se pudo cargar. */
+  let trafficTried = !manifest.traffic;
   const curbSide = new CurbSide(roads, buildings.index, modeled, game.roads.crosswalk.length / 2 + 0.6);
   const wires =
     lamps && districts
@@ -293,7 +296,8 @@ async function main(): Promise<void> {
           concrete: concretePole(game.render.lighting.streetLights.poles),
           ground: (x, z) => heightmap.ground(x, z),
           curb: curbSide,
-          ready: (x, z) => buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
+          streets: () => traffic?.net ?? null,
+          ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
         })
       : null;
   if (wires) scene.add(wires.group);
@@ -452,6 +456,7 @@ async function main(): Promise<void> {
       const streets = roads.ensure(x, z, game.streaming.prepareRoads);
       await Promise.all([streets, buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
       await uploads.tree(buildings.group);
+      await wires?.arrive(x, z);
     } finally {
       traveling--;
     }
@@ -795,7 +800,6 @@ async function main(): Promise<void> {
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco y ya jugando.
   void buildings.loadSkyline(compile);
   // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo).
-  let traffic: Traffic | null = null;
   const trafficGround = {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
@@ -809,7 +813,10 @@ async function main(): Promise<void> {
       scene.add(loaded.group);
       traffic = loaded;
     })
-    .catch((err: unknown) => console.error('[traffic]', err));
+    .catch((err: unknown) => console.error('[traffic]', err))
+    .finally(() => {
+      trafficTried = true;
+    });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
   ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots)
     .then(async (loaded) => {
