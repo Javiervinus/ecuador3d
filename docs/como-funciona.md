@@ -83,7 +83,9 @@ el río (0) y con puntos `[lat, lon]`:
   `level` único, o `lines` con puntos `[lat, lon, altura]`: entre ellas el suelo pasa suave de una
   altura a otra. `blend` son los metros que tarda en unirse con el relieve de afuera (0 = corte
   seco) y `quays`, la altura de los tableros de los muelles que tocan la zona.
-- `keep`: lo que no se toca (los cerros). Su borde queda como una pared al pie.
+- `keep`: lo que no se toca (los cerros). Con `foot`, el pie sube como una falda: `width` metros
+  desde el borde, y más adentro mientras haga falta para no pasar de `slope` (metros por metro). En
+  `cliffs`, y donde no hay `foot`, el borde queda como una pared.
 - `river`: orillas que sobresalen del río y bajan hasta el lecho.
 
 Al cambiar un nivel no hace falta rehacer el mundo:
