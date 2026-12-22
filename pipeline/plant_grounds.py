@@ -321,6 +321,13 @@ for salt, (name, rule) in enumerate(areas.items()):
             if free(x, z, sizes[species]["room"], False):
                 put(species, x, z, *size(species))
 
+# 6. Las vistas que se conservan (`views`, p. ej. La Rotonda desde la 9 de Octubre): ahí no entra ninguna copa.
+views = unary_union([Polygon(r).buffer(0) for r in rules.get("views", [])] or [Polygon()])
+hidden = {(p[0], p[1]) for s in TREES & plants.keys() for p in plants[s] if views.intersects(Point(p[0], p[1]).buffer(p[3] / 20 * 0.8))}
+for species in list(plants):
+    if species in TREES or species in rules["pits"]:
+        plants[species] = [p for p in plants[species] if (p[0], p[1]) not in hidden]
+
 out = ROOT / f"config/grounds/plants/{zone}.json"
 out.parent.mkdir(exist_ok=True)
 rows = ",\n".join(f"    {json.dumps(s)}: {json.dumps(sorted(list_), separators=(',', ':'))}" for s, list_ in sorted(plants.items()))
