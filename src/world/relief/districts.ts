@@ -51,6 +51,9 @@ export interface DistrictStyle {
   /** Portal con columnas y vuelo sin columnas, para los edificios de al menos `minHeight` m. */
   arcade: { probability: number; minHeight: number; height: Range; bay: Range };
   overhang: number;
+  /** Azoteas: parte con un techo de zinc sobre postes, y parte a medio construir (columnas en espera). */
+  terrace: number;
+  unfinished: number;
   /** Planta baja sin negocios en los datos: parte con garaje. */
   garage: number;
   /** Frente del lote: muro, reja, muro con reja o abierto (jardín o parqueo) si la casa está retirada; el resto, al ras. */

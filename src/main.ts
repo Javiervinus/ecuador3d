@@ -20,6 +20,7 @@ import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
 import { markStill } from './render/observer';
 import { createRenderer } from './render/renderer';
+import { loadMaterials } from './render/materialArray';
 import { AdaptiveQuality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { TimeOfDay } from './render/timeOfDay';
@@ -183,6 +184,7 @@ async function main(): Promise<void> {
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
+  void loadMaterials(renderer, document.baseURI).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   for (const monument of monuments.group.children) batchStill(monument);
   const buildings = new Buildings(

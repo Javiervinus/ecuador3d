@@ -90,6 +90,9 @@ export interface Plan {
   walls: Wall[];
   arcade: Arcade | null;
   roof: RoofPlan;
+  /** Alto libre del techo de zinc sobre la azotea (0 = no hay), y si las columnas siguen hacia arriba. */
+  terrace: number;
+  unfinished: boolean;
   /** Casa de barrio (y no edificio de varios pisos). */
   house: boolean;
   /** Altura del primer piso con ventanas, pisos y alto de cada uno. */
@@ -128,7 +131,7 @@ const SALT = {
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, cells: 1000,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -337,7 +340,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
   const jut = house && !arcade && !shopFront && storeys > 1 && !subject.shopSpans.length ? some(district.overhang, cfg.house.jut, SALT.jut, SALT.jutDepth) : 0;
   const plan: Plan = {
     seed, y0: subject.y0, height, ring, walls, arcade, roof: subject.roof, house, base, storeys, storey, parapet, jut,
-    band: 0, fin: 0, eyebrow: 0, cornice: 0,
+    band: 0, fin: 0, eyebrow: 0, cornice: 0, terrace: 0, unfinished: false,
     color: subject.color,
     trim: r(SALT.trimmed) < district.trimmed ? tint(district.trims, SALT.trim) : lighter(subject.color),
     sill: lighter(subject.color),
@@ -351,6 +354,11 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     awning: shopFront ? some(district.awning * cfg.ground.awning.shops, cfg.ground.awning.depth, SALT.awning, SALT.awningDepth) : 0,
   };
 
+  const top = cfg.terrace;
+  if (parapet && storeys >= top.minStoreys && height <= top.maxHeight && ring.length / 2 <= top.maxSides && Math.abs(signedArea(ring)) <= top.maxArea) {
+    if (r(SALT.terrace) < district.terrace) plan.terrace = range(top.height, SALT.terraceHeight);
+    else plan.unfinished = r(SALT.unfinished) < district.unfinished;
+  }
   if (r(SALT.sill) < cfg.sill.painted) plan.sill = plan.trim;
   const { none, out } = district.balcony;
   const drawn = r(SALT.balcony);

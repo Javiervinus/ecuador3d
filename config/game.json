@@ -1126,6 +1126,7 @@
       "enabled": true,
       "sink": 0.4,
       "depth": 0.16,
+      "materials": { "strength": 0.85, "relief": 0.9, "rust": 0.35, "peeling": 0.45 },
       "near": { "cell": 62.5, "radius": 130, "hysteresis": 25, "morph": [55, 105], "inFlight": 4 },
       "shops": { "day": 0.75 },
       "bounce": {
@@ -1169,6 +1170,12 @@
       "vent": [0.6, 0.55],
       "parapet": [0.45, 1.05],
       "coping": { "height": 0.12, "depth": 0.07, "wall": 0.15 },
+      "terrace": {
+        "minStoreys": 2, "maxHeight": 17, "maxSides": 8, "maxArea": 420,
+        "height": [1.7, 2.4], "slope": 0.05, "overhang": 0.45,
+        "spacing": 3.4, "post": 0.045, "inset": 0.12, "colors": ["#4a4d50", "#e4e2dc", "#5d3a30", "#2c3a52"],
+        "column": 0.13, "stub": [0.5, 1.1], "bars": 0.55
+      },
       "stairHouse": { "probability": 0.6, "minArea": 90, "size": [2.7, 3.8, 2.5], "clearance": 0.8, "tank": 0.7, "house": 0.18 },
       "yard": { "bay": [2.8, 3.8], "share": 0.46, "sill": 1, "height": 1.25, "missing": 0.3, "width": 1.4 },
       "party": { "block": "#a7a39a", "brick": "#93675a", "cement": "#9c978c", "sheet": "#9a9890", "stone": "#8d8474", "stoneTop": 1.6 },

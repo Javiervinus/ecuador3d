@@ -3,15 +3,18 @@ import { SHOP_TABLE } from '../../world/buildingFormat';
 import type { ReliefConfig } from '../../world/relief/compose';
 import { AC_AT, FINISH, FLAG, GUARD_BIT, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE } from '../../world/relief/format';
 import { lighting } from '../lightingUniforms';
+import { bumped, footprint, materialLayer, sampleMaterial } from '../materialArray';
 import type { BuildingValues } from '../materials';
 import { nightLight } from '../nightLight';
 import { type Node, own, ownTexture, shared, tsl } from '../tsl';
 import { facadeShading } from './facades';
 import { gyeSkyAt } from './skyMap';
 
+const FINISH_MATERIAL = { plaster: 'plaster', grooves: 'plaster', tile: 'plaster', block: 'block', brick: 'brick', cement: 'cement', stone: 'cobble', sheet: 'sheet' } as const;
+
 const {
-  Fn, If, Loop, abs, add, attribute, cameraPosition, cameraViewMatrix, clamp, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mul,
-  normalWorld, normalize, positionLocal, positionView, positionWorld, property, select, smoothstep, sqrt, step, sub, uint, uvec4, varying, vec2, vec3, vec4,
+  Fn, If, Loop, abs, add, attribute, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mul,
+  normalWorldGeometry, normalize, positionLocal, positionView, positionWorld, property, select, smoothstep, sqrt, step, sub, uint, uvec4, varying, vec2, vec3, vec4,
 } = tsl;
 
 /** Lo que comparten todas las fachadas con volumen: desde dónde se mira y si las fotos están puestas. */
@@ -23,6 +26,13 @@ export const reliefView = {
   uFarMorph: shared(new THREE.Vector3(1, 2, 0)),
   uPhotos: shared(0),
 };
+
+const LAYERS = {
+  plaster: materialLayer('plaster'), plasterPeeling: materialLayer('plasterPeeling'), floorTiles: materialLayer('floorTiles'), roofTile: materialLayer('roofTile'),
+  sheet: materialLayer('sheet'), sheetRust: materialLayer('sheetRust'), concrete: materialLayer('concrete'),
+};
+/** Material de cada acabado de muro (por su número en FINISH). */
+const FINISH_LAYERS = Object.entries(FINISH).map(([name, id]) => [id, materialLayer(FINISH_MATERIAL[name as keyof typeof FINISH])]);
 
 const aRelief = attribute('aRelief', 'vec4');
 const vFacade = attribute('aFacade', 'vec4');
@@ -89,11 +99,14 @@ export interface ReliefSurface {
   above: Node;
   /** Cielo que ve la pieza. */
   sky: Node;
+  /** Normal en el mundo con el relieve del material, y su rugosidad. */
+  normal: Node;
+  roughness: Node;
   /** Bajo el portal: parte de su vista que da a la calle y a las fachadas de enfrente, al sol. */
   street: Node;
 }
 
-export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () => ReliefSurface {
+export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smooth: number): () => ReliefSurface {
   const { parts } = facadeShading(building);
   const { gyeRect, gyeSpan, gyeStripes, gyeFacHash, gyeFacNoise, gyeWindowLight, gyeRoom, gyeShop, gyeShopTexel, gyeShopBay, gyePortalLamp } = parts;
   const v = building.values;
@@ -109,8 +122,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
   const lod = v.uFacLod.value as THREE.Vector4;
   const detailFade = v.uFacDetail.value as THREE.Vector2;
   const curtain = v.uFacCurtain.value as THREE.Vector4;
-  const curtains = tsl.uniformArray(v.uFacCurtains.value as THREE.Color[], 'color').setGroup(tsl.renderGroup);
-  const frames = tsl.uniformArray(v.uFacFrames.value as THREE.Color[], 'color').setGroup(tsl.renderGroup);
+  // Las dos listas de colores van en un solo búfer.
+  const colors = tsl.uniformArray([...(v.uFacCurtains.value as THREE.Color[]), ...(v.uFacFrames.value as THREE.Color[])], 'color').setGroup(tsl.renderGroup);
   const curtainCount = (v.uFacCurtains.value as THREE.Color[]).length;
   const frameCount = (v.uFacFrames.value as THREE.Color[]).length;
   const guardColor = color(v.uFacBarColor);
@@ -186,7 +199,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
     const y = vFacade.y.toVar();
     const data = vFacade.z.toVar();
     const fw = max(fwidth(vec2(u, y)), vec2(1e-3)).toVar();
-    const normal = normalWorld.toVar();
+    const normal = normalWorldGeometry.toVar();
     const eye = normalize(vec4(positionView, 0).mul(cameraViewMatrix).xyz).toVar();
     // A lo largo del muro, visto desde afuera (ver Wall en world/relief/compose.ts).
     const along = normalize(vec3(normal.z, 0, normal.x.negate()).add(vec3(1e-6, 0, 0))).toVar();
@@ -229,6 +242,38 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
     const sink = float(cfg.sink);
     const facing = cfg.bounce.street;
 
+    // De qué está hecho este punto y dónde cae sobre su textura. Se lee una sola vez, fuera de las ramas.
+    const finish = flags.shiftRight(uint(FLAG.finish)).bitAnd(uint(7)).toVar();
+    const wear = float(flags.shiftRight(uint(FLAG.wear)).bitAnd(uint(31))).div(31).toVar();
+    const wallLike = isPart(part, PART.wall).or(isPart(part, PART.photo)).or(isPart(part, PART.loggia)).toVar();
+    const lying = abs(normal.y).greaterThan(0.7).toVar();
+    const metres = vec2(u, y).toVar();
+    const layer = int(LAYERS.plaster).toVar();
+    If(wallLike, () => {
+      for (const [id, material] of FINISH_LAYERS) layer.assign(select(finish.equal(uint(id)), material, layer));
+      metres.x.addAssign(seed.mul(37));
+    }).ElseIf(isPart(part, PART.floor).or(isPart(part, PART.ceiling)), () => {
+      layer.assign(select(isPart(part, PART.floor), LAYERS.floorTiles, LAYERS.plaster));
+      metres.assign(vec2(u, data));
+    }).ElseIf(isPart(part, PART.tile), () => {
+      layer.assign(LAYERS.roofTile);
+    }).ElseIf(isPart(part, PART.zinc), () => {
+      layer.assign(select(gyeFacHash(vec2(seed.mul(911), 7)).x.lessThan(cfg.materials.rust), LAYERS.sheetRust, LAYERS.sheet));
+    }).ElseIf(isPart(part, PART.roof), () => {
+      layer.assign(LAYERS.concrete);
+      metres.assign(positionWorld.xz);
+    }).Else(() => {
+      metres.assign(select(lying, positionWorld.xz, vec2(positionWorld.x.sub(positionWorld.z), positionWorld.y)));
+    });
+    const at = footprint(metres);
+    const material = sampleMaterial(layer, metres, at);
+    const grain = material.tint.toVar();
+    const slope = material.slope.toVar();
+    const rough = material.roughness.toVar();
+    const crevice = material.occlusion.toVar();
+    /** Cuánto del punto es la superficie misma (no un vidrio, una puerta ni un letrero). */
+    const bare = float(1).toVar();
+
     /** Los locales de este muro en (us, h): `us` sigue el perímetro del edificio. */
     const shopFront = (us: Node, h: Node, top: Node): void => {
       const record = h1.y;
@@ -242,6 +287,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
         bay.assign(uvec4(SHOP_TABLE.bay.none, 0, 0, 0));
       });
       const night = vec3(0).toVar();
+      bare.assign(0);
       gyeShop(us, h, top, width, bay, hdr.w, fw, seed, float(0), dirTS, rooms, farRoom, nightOn, camDist, c, glow, night, glass);
       // De día, desde afuera, un local se ve más oscuro que la calle.
       glow.mulAssign(mix(cfg.shops.day, 1, nightLight.uLightsOn));
@@ -266,7 +312,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
         const pu = p.x.sub(rect.x).toVar();
         const mullion = gyeStripes(pu.add(f / 2), leaf, float(f), fw.x);
         const pane = gyeRect(p, rect.add(vec4(f, f, -f, -f)), fw).mul(sub(1, mullion)).toVar();
-        c.assign(mix(c, frames.element(int(seed.mul(frameCount))), inRect));
+        c.assign(mix(c, colors.element(int(seed.mul(frameCount)).add(curtainCount)), inRect));
+        bare.mulAssign(sub(1, inRect));
         const shutters = pane4.equal(uint(PANE.wood));
         const hitP = property('vec3');
         const face = property('float');
@@ -281,7 +328,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
         const has2 = step(fract(rnd.mul(3.17).add(0.71)), curtain.x).toVar();
         const cloth = has2.mul(max(step(xin, cover.mul(0.5)), step(sub(1, cover.mul(0.5)), xin))).toVar();
         cloth.assign(mix(has2.mul(cover), cloth, detail));
-        const clothColor = curtains.element(int(r3.y.mul(curtainCount))).toVar();
+        const clothColor = colors.element(int(r3.y.mul(curtainCount))).toVar();
         seen.assign(mix(seen, clothColor.mul(0.8), cloth));
         // De cerca la reja es una pieza que sale del muro; de lejos queda pintada.
         const { step: gap, bar, rail } = cfg.guards;
@@ -306,7 +353,6 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       });
     };
 
-    const wallLike = isPart(part, PART.wall).or(isPart(part, PART.photo)).or(isPart(part, PART.loggia)).toVar();
     If(wallLike, () => {
       const top = float(h2.w).mul(0.01).toVar();
       wallHeight.assign(top);
@@ -318,13 +364,18 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       const bay = floor(uu.div(bayW)).toVar();
       const storey = floor(y.sub(base).div(storeyH)).toVar();
       const p = vec2(uu.sub(bay.mul(bayW)), y.sub(base).sub(storey.mul(storeyH))).toVar();
-      c.assign(finishOf(tint, flags.shiftRight(uint(FLAG.finish)).bitAnd(uint(7)), u, y, fw));
+      c.assign(finishOf(tint, finish, u, y, fw));
+      // La pintura vieja se levanta donde el material dice, y deja ver el revoque.
+      If(finish.lessThanEqual(uint(FINISH.grooves)).and(wear.greaterThan(cfg.materials.peeling)), () => {
+        const old = sampleMaterial(LAYERS.plasterPeeling, metres, at);
+        const zone = smoothstep(0.45, 0.75, gyeFacNoise(vec2(u.mul(0.55).add(seed.mul(71)), y.mul(0.7)))).mul(smoothstep(cfg.materials.peeling, 1, wear).mul(0.8).add(0.2)).toVar();
+        const flake = smoothstep(0.08, 0.3, old.tint.g.oneMinus()).mul(zone).toVar();
+        c.assign(mix(c, vec3(0.34, 0.33, 0.3), flake.mul(0.8)));
+        slope.assign(mix(slope, old.slope, zone));
+      });
+      c.mulAssign(mix(vec3(1), grain, cfg.materials.strength));
       const behind = isPart(part, PART.loggia).toVar();
-      const worn = float(flags.shiftRight(uint(FLAG.wear)).bitAnd(uint(31))).div(31).toVar();
-      // Donde la pintura ya no cubre se ve el enlucido.
-      const patch = add(gyeFacNoise(vec2(u.mul(1.7).add(seed.mul(57)), y.mul(1.1))).mul(0.6), gyeFacNoise(vec2(u.mul(5.3), y.mul(4.1).add(seed.mul(13)))).mul(0.4));
-      const bald = smoothstep(sub(1.02, worn.mul(0.32)), sub(1.1, worn.mul(0.32)), patch).mul(detail);
-      c.assign(mix(c, vec3(0.42, 0.4, 0.36), bald.mul(0.45)));
+      const worn = wear;
       sheltered.assign(select(has(flags, FLAG.jut).and(y.lessThan(base.add(storeyH))), 0.72, 1));
       const gridded = bay.greaterThanEqual(0).and(bay.lessThan(bays)).and(storey.lessThan(storeys)).and(y.greaterThan(base)).toVar();
       // Bandas en las losas y pilastras entre crujías, del color de los remates.
@@ -524,6 +575,20 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       c.mulAssign(add(0.9, stain.mul(0.16)));
     });
 
+    If(wallLike.not().and(isPart(part, PART.shop).not()), () => {
+      c.mulAssign(mix(vec3(1), grain, cfg.materials.strength));
+    });
+    // Los ejes de la superficie salen de cómo cambian la posición y los metros de un píxel al otro.
+    const [px, py] = [dFdx(positionWorld).toVar(), dFdy(positionWorld).toVar()];
+    const det = at.dx.x.mul(at.dy.y).sub(at.dx.y.mul(at.dy.x)).toVar();
+    const flip = select(det.lessThan(0), -1, 1);
+    const across = px.mul(at.dy.y).sub(py.mul(at.dx.y)).mul(flip).toVar();
+    const upward = py.mul(at.dx.x).sub(px.mul(at.dy.x)).mul(flip).toVar();
+    const size = max(max(dot(across, across), dot(upward, upward)), 1e-20).inverseSqrt();
+    const lift = bare.mul(cfg.materials.relief);
+    const shaped = bumped(normal, across.mul(size), upward.mul(size), slope, lift).toVar();
+    const roughness = mix(float(smooth), clamp(rough, 0.35, 1), bare);
+
     // Cielo que ve cada muro según lo que tiene enfrente, como en el resto de los edificios.
     const s = gyeSkyAt(positionWorld.xz.add(normal.xz.mul(uSkyFacade.x))).toVar();
     const d = uSkyFacade.x;
@@ -532,6 +597,6 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
     const open = mix(low, 1, smoothstep(0, max(s.y.mul(uSkyFacade.w), 1), y));
     const upright = abs(normal.y).lessThan(0.5);
     const sky = select(upright.or(vSky.lessThan(0.95)), open, 1).mul(vSky).mul(sheltered);
-    return { color: c, glass, lit, inside, glow, alpha, recess, above: max(y.sub(sink), 0), sky, street };
+    return { color: c, glass, lit, inside, glow, alpha, recess, above: max(y.sub(sink), 0), sky: sky.mul(mix(1, crevice, bare)), street, normal: shaped, roughness };
   };
 }

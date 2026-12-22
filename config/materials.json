@@ -1,0 +1,25 @@
+{
+  "size": 1024,
+  "anisotropy": 8,
+  "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/{id}/{id}_{map}_1k.jpg",
+  "files": { "color": "textures/material-color.ktx2", "surface": "textures/material-surface.ktx2" },
+  "layers": [
+    { "name": "asphalt", "id": "asphalt_04", "metres": 4, "plain": true, "mean": [0.2403, 0.2245, 0.2126] },
+    { "name": "asphaltWorn", "id": "road_damaged", "metres": 2.2, "plain": true, "mean": [0.0684, 0.0409, 0.027] },
+    { "name": "concrete", "id": "concrete_floor_worn_001", "metres": 3, "plain": true, "mean": [0.0932, 0.0943, 0.0891] },
+    { "name": "pavers", "id": "concrete_tiles_02", "metres": 1.8, "mean": [0.1382, 0.1255, 0.1094] },
+    { "name": "floorTiles", "id": "terracotta_floor_tiles", "metres": 2.1, "mean": [0.0758, 0.0203, 0.0103] },
+    { "name": "cobble", "id": "square_cobblestone", "metres": 2, "mean": [0.1529, 0.1206, 0.0717] },
+    { "name": "dirt", "id": "dry_ground_01", "metres": 4, "plain": true, "mean": [0.2388, 0.2, 0.1476] },
+    { "name": "grass", "id": "sparse_grass", "metres": 2, "plain": true, "mean": [0.0816, 0.0491, 0.0087] },
+    { "name": "plaster", "id": "painted_plaster_wall", "metres": 2, "plain": true, "mean": [0.4073, 0.3663, 0.3512] },
+    { "name": "plasterPeeling", "id": "worn_plaster_wall", "metres": 1.8, "plain": true, "mean": [0.1838, 0.1564, 0.1124] },
+    { "name": "cement", "id": "plastered_wall_04", "metres": 3.2, "plain": true, "mean": [0.2664, 0.2554, 0.2444] },
+    { "name": "block", "id": "concrete_block_wall_02", "metres": 2, "mean": [0.0473, 0.0382, 0.0303] },
+    { "name": "brick", "id": "clay_block_wall", "metres": 2, "turn": true, "mean": [0.2277, 0.1339, 0.0634] },
+    { "name": "sheet", "id": "corrugated_iron_03", "metres": 2, "mean": [0.1521, 0.1825, 0.1816] },
+    { "name": "sheetRust", "id": "rusty_corrugated_iron", "metres": 2, "mean": [0.1002, 0.0246, 0.0102] },
+    { "name": "roofTile", "id": "clay_roof_tiles_02", "metres": 2.5, "mean": [0.3108, 0.0864, 0.0269] },
+    { "name": "planks", "id": "white_planks_clean", "metres": 1.8, "turn": true, "mean": [0.4605, 0.3849, 0.3405] }
+  ]
+}

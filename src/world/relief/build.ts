@@ -2,7 +2,7 @@ import { ShapeUtils, Vector2 } from 'three/webgpu';
 import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect } from './compose';
 import { AC_AT, FLAG, OPENING, PART, RAIL, RELIEF_REACH } from './format';
-import { type PitchedFrame, frameAt, outset, roofHeight } from './roofs';
+import { type PitchedFrame, type ShedFrame, frameAt, outset, roofHeight } from './roofs';
 
 /** Geometría con volumen lista para la GPU (atributos en relief/format.ts). */
 export interface ReliefGeometry {
@@ -381,6 +381,7 @@ export function buildVolume(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void
   });
 
   buildRoof(m, plan, setup, plan.parapet);
+  roofPosts(m, plan, cfg);
   if (arcade) buildArcade(m, plan, cfg);
 }
 
@@ -408,7 +409,8 @@ function buildRoof(m: ReliefMesh, plan: Plan, setup: ReliefSetup, drop: number):
       m.cover(edge, flat(height, 0.6), false);
     }
     const slab = height - plan.parapet + (edge ? cfg.eave.slab : 0);
-    if (!stairHouse(m, plan, cfg, slab)) waterTank(m, plan, setup, slab);
+    if (plan.terrace) terraceRoof(m, plan, cfg);
+    else if (!stairHouse(m, plan, cfg, slab)) waterTank(m, plan, setup, slab);
     return;
   }
   const tiled = roof.kind === 'pitched' && roof.tiled;
@@ -416,21 +418,79 @@ function buildRoof(m: ReliefMesh, plan: Plan, setup: ReliefSetup, drop: number):
   m.color = roof.color;
   m.part = tiled ? PART.tile : PART.zinc;
   if (roof.kind === 'shed') {
-    const s = roof.frame;
-    const edge = outset(ring, reachOf(plan, s.overhang)) ?? ring;
-    const y = (x: number, z: number): number => roofHeight(roof, x, z);
-    const at = (lift: number, sky: number) => (x: number, z: number): Vertex => ({
-      p: [x, y(x, z) + lift, z], move: NONE, u: -(x - s.x) * s.uz + (z - s.z) * s.ux, v: (x - s.x) * s.ux + (z - s.z) * s.uz, w: 0, sky,
-    });
-    m.cover(edge, at(0, 1), true);
-    m.part = PART.solid;
-    m.color = scale(roof.color, 0.5);
-    m.cover(edge, at(-thick, 0.5), false);
-    m.color = scale(roof.color, 0.85);
-    rim(m, edge, (x, z) => y(x, z) - thick, y);
+    sheetRoof(m, outset(ring, reachOf(plan, roof.frame.overhang)) ?? ring, roof.frame, (x, z) => roofHeight(roof, x, z), thick, roof.color);
     return;
   }
   pitchedRoof(m, roof.frame, thick, roof.color);
+}
+
+/** Un solo plano de zinc sobre `edge`, con su canto y su cara de abajo. */
+function sheetRoof(m: ReliefMesh, edge: number[], f: Pick<ShedFrame, 'x' | 'z' | 'ux' | 'uz'>, y: (x: number, z: number) => number, thick: number, color: Rgb): void {
+  const at = (lift: number, sky: number) => (x: number, z: number): Vertex => ({
+    p: [x, y(x, z) + lift, z], move: NONE, u: -(x - f.x) * f.uz + (z - f.z) * f.ux, v: (x - f.x) * f.ux + (z - f.z) * f.uz, w: 0, sky,
+  });
+  m.part = PART.zinc;
+  m.color = color;
+  m.cover(edge, at(0, 1), true);
+  m.part = PART.solid;
+  m.color = scale(color, 0.5);
+  m.cover(edge, at(-thick, 0.5), false);
+  m.color = scale(color, 0.85);
+  rim(m, edge, (x, z) => y(x, z) - thick, y);
+}
+
+/** El techo de la azotea: cae hacia la calle desde el fondo. */
+function terraceSlope(plan: Plan, cfg: ReliefConfig): { edge: number[]; frame: Pick<ShedFrame, 'x' | 'z' | 'ux' | 'uz'>; y: (x: number, z: number) => number } {
+  const t = cfg.terrace;
+  const { ring } = plan;
+  const front = plan.walls.reduce((a, b) => (b.side === 'street' && (a.side !== 'street' || b.length > a.length) ? b : a));
+  const [ux, uz] = [-front.nx, -front.nz];
+  const low = plan.y0 + plan.height + plan.terrace;
+  const y = (x: number, z: number): number => low + ((x - front.ax) * ux + (z - front.az) * uz) * t.slope;
+  return { edge: outset(ring, reachOf(plan, t.overhang)) ?? ring, frame: { x: front.ax, z: front.az, ux, uz }, y };
+}
+
+function terraceRoof(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void {
+  const colors = palette(cfg.sheet.zincColors);
+  const { edge, frame, y } = terraceSlope(plan, cfg);
+  sheetRoof(m, edge, frame, y, cfg.sheet.zinc, colors[Math.floor(rand(plan.seed, 71) * colors.length)]);
+}
+
+/** Postes del techo de la azotea, o las columnas que esperan otro piso con sus varillas. */
+function roofPosts(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void {
+  if (!plan.terrace && !plan.unfinished) return;
+  const t = cfg.terrace;
+  const slope = plan.terrace ? terraceSlope(plan, cfg) : null;
+  m.address = plan.walls[0].address;
+  m.part = PART.solid;
+  const post = (w: Wall, u: number, half: number, v0: number, top: (x: number, z: number) => number, inset: number): void => {
+    const [x, z] = [w.ax + w.tx * u - w.nx * inset, w.az + w.tz * u - w.nz * inset];
+    const q = (i: number, j: number, high: boolean): Vertex => {
+      const [px, pz] = [x + w.tx * half * i + w.nx * half * j, z + w.tz * half * i + w.nz * half * j];
+      return { p: [px, high ? top(px, pz) : plan.y0 + v0, pz], move: NONE, u: 0, v: high ? 1 : 0, w: 0, sky: 0.9 };
+    };
+    for (const [i, j] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+      const [a, b] = i ? [[i, -1], [i, 1]] : [[-1, j], [1, j]];
+      m.face([q(a[0], a[1], false), q(b[0], b[1], false), q(b[0], b[1], true), q(a[0], a[1], true)], [w.tx * i + w.nx * j, 0, w.tz * i + w.nz * j]);
+    }
+  };
+  for (const w of plan.walls) {
+    if (w.length < 1.5) continue;
+    const steps = Math.max(1, Math.round(w.length / t.spacing));
+    for (let k = 0; k < steps; k++) {
+      const u = Math.max(t.inset, (w.length * k) / steps);
+      if (slope) {
+        m.color = palette(t.colors)[plan.seed % t.colors.length];
+        post(w, u, t.post, plan.height, (x, z) => slope.y(x, z) - cfg.sheet.zinc, t.inset);
+        continue;
+      }
+      const top = plan.height + lerp(t.stub[0], t.stub[1], rand(plan.seed, 72 + k));
+      m.color = [150, 146, 138];
+      post(w, u, t.column, plan.height - plan.parapet, () => plan.y0 + top, t.column);
+      m.color = [70, 44, 32];
+      for (const s of [-1, 1]) post(w, u + s * t.column * 0.6, 0.012, top, () => plan.y0 + top + t.bars, t.column);
+    }
+  }
 }
 
 /** Cuánto sale el techo de cada muro: nada sobre el vecino. */
