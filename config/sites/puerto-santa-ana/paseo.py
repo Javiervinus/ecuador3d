@@ -23,9 +23,9 @@ O = {
     'a-entrada': opening(7.6, 3.3, 0.05, 0.5, 'cerrada', [1, 1], bars={'n': [6, 2], 'w': 0.08, 'out': 0.06, 'color': 'blanco'}),
     'a-reja': opening(3.2, 1.9, 0.1, 0.12, 'metal', [1, 1], bars={'n': [4, 8], 'w': 0.05, 'out': 0.03, 'color': '#2b3230'}),
     # Torreón
-    't-paño': opening(0, 15.0, 0, 0.35, 'oscuro', [5, 12], bars={'n': [5, 16], 'w': 0.075, 'out': 0.06, 'color': 'blanco', 'far': True}),
-    't-arco': opening(0, 14.2, 0, 0.35, 'oscuro', [5, 12], arch=0.9, bars={'n': [5, 16], 'w': 0.075, 'out': 0.06, 'color': 'blanco', 'far': True}),
-    't-tira': opening(0, 18.6, 0, 0.3, 'oscuro', [2, 18], bars={'n': [2, 19], 'w': 0.07, 'out': 0.05, 'color': 'blanco', 'far': True}),
+    't-paño': opening(0, 15.0, 0, 0.35, 'oscuro', [5, 12], lit=[3, 4], bars={'n': [5, 16], 'w': 0.075, 'out': 0.06, 'color': 'blanco', 'far': True}),
+    't-arco': opening(0, 14.2, 0, 0.35, 'oscuro', [5, 12], lit=[3, 4], arch=0.9, bars={'n': [5, 16], 'w': 0.075, 'out': 0.06, 'color': 'blanco', 'far': True}),
+    't-tira': opening(0, 18.6, 0, 0.3, 'oscuro', [2, 18], lit=[1, 6], bars={'n': [2, 19], 'w': 0.07, 'out': 0.05, 'color': 'blanco', 'far': True}),
     't-vitrina': opening(0, 3.3, 0.1, 0.12, 'vitrina', [1, 1], bars={'n': [2, 3], 'w': 0.07, 'out': 0.05, 'color': 'grisclaro'}),
     't-atico': opening(0, 0.9, 0, 0.2, 'oscuro', [3, 1]),
     't-ojo': opening(0.55, 0.4, 0, 0.25, 'hueco', [1, 1]),
@@ -36,7 +36,7 @@ O = {
     's-angosta': opening(0.78, 1.6, 0.8, 0.14, 'oscuro', [2, 2], bars={'n': [2, 2], 'w': 0.045, 'out': 0.05, 'color': 'blanco'}),
     's-puerta': opening(1.9, 2.3, 0.05, 0.16, 'oscuro', [2, 1], bars={'n': [2, 3], 'w': 0.06, 'out': 0.05, 'color': 'blanco'}, hood={'h': 0.14, 'out': 0.12, 'over': 0.17, 'color': 'raya', 'key': True}),
     's-estrella': opening(0.95, 0.95, 1.35, 0.14, 'oscuro', [1, 1], bars={'n': [2, 2], 'w': 0.055, 'out': 0.05, 'color': 'blanco', 'cross': True}),
-    's-tira': opening(1.9, 11.6, 0, 0.25, 'oscuro', [2, 14], frame={'w': 0.22, 'out': 0.1, 'color': 'raya'}, bars={'n': [2, 14], 'w': 0.06, 'out': 0.05, 'color': 'blanco', 'far': True}),
+    's-tira': opening(1.9, 11.6, 0, 0.25, 'oscuro', [2, 14], lit=[1, 4], frame={'w': 0.22, 'out': 0.1, 'color': 'raya'}, bars={'n': [2, 14], 'w': 0.06, 'out': 0.05, 'color': 'blanco', 'far': True}),
     's-rejilla': opening(0.8, 0.4, 2.55, 0.08, 'hueco', [1, 3], bars={'n': [1, 4], 'w': 0.04, 'out': 0.04, 'color': 'azul'}),
     's-vitrina': opening(2.5, 3.0, 0.1, 0.25, 'vitrina', [1, 1], bars={'n': [3, 3], 'w': 0.07, 'out': 0.06, 'color': 'raya'}),
     's-alta': opening(0.75, 0.75, 2.3, 0.14, 'oscuro', [1, 1], frame={'w': 0.09, 'out': 0.05, 'color': 'piedraclara'}, bars={'n': [1, 1], 'w': 0.05, 'out': 0.04, 'color': 'raya'}),
@@ -54,14 +54,15 @@ O = {
     'c-puerta': opening(1.5, 2.6, 0.02, 0.18, 'puerta', [2, 3], frame={'w': 0.2, 'out': 0.08, 'color': 'naranja'}),
     'c-simple': opening(1.0, 1.4, 0.95, 0.16, 'oscuro', [2, 1], frame={'w': 0.1, 'out': 0.05, 'color': 'casablanca'}),
     'c-larga': opening(1.05, 2.35, 0.08, 0.18, 'oscuro', [2, 3], frame={'w': 0.13, 'out': 0.06, 'color': 'casablanca'}),
+    'c-fondo': opening(1.0, 1.4, 0.95, 0.16, 'oscuro', [2, 1]),
     'c-llana': opening(1.0, 2.2, 0.02, 0.14, 'puerta', [1, 2]),
 }
 RAILS = {
-    'aspas': {'kind': 'cross', 'h': 1.0, 'post': 1.15, 'size': 0.055, 'color': 'blanco'},
+    'aspas': {'kind': 'cross', 'h': 1.0, 'post': 1.35, 'size': 0.055, 'color': 'blanco'},
     'tubo': {'kind': 'tubes', 'h': 1.0, 'post': 1.6, 'size': 0.045, 'color': 'gris', 'lines': 4},
     'silos': {'kind': 'tubes', 'h': 0.55, 'post': 1.2, 'size': 0.05, 'color': 'acero', 'lines': 2},
     'balaustres': {'kind': 'balusters', 'h': 0.95, 'post': 1.2, 'size': 0.1, 'color': 'casablanca'},
-    'hierro': {'kind': 'tubes', 'h': 0.95, 'post': 0.16, 'size': 0.028, 'color': 'hierro', 'lines': 1},
+    'hierro': {'kind': 'bars', 'h': 0.95, 'post': 0.2, 'size': 0.03, 'color': 'hierro'},
 }
 F = {}
 
@@ -439,7 +440,7 @@ def casas():
         front = [row(0, H, 1, [[0.6, -0.6, k]], *door), row(H, H, floors - 1, [[0.6, -0.6, k]], 'c-larga' if look % 3 != 2 else 'c-doble')]
         belts = [belt(-0.6, 1.35, 0.05, '#77746c'), belt(H - 0.12, 0.2, 0.1, trim), belt(top + 0.05, 0.2, 0.16, trim), belt(top + 0.25, 0.22, 0.32, trim)]
         ribs = [rib(0.75, top + 0.05, 0.32, 0.07, trim, s=[0.16, -0.16], far=True)]
-        faces = [face([0], rows=front, belts=belts, ribs=ribs), face([2], rows=[row(0.2, H, floors, [[1, -1, k]], 'c-simple')])]
+        faces = [face([0], rows=front, belts=belts, ribs=ribs), face([2], rows=[row(0.2, H, floors, [[1, -1, k]], 'c-fondo')])]
         if side:
             faces.append(face(side, rows=[row(0.1, H, floors, [[1.2, -1.2, max(2, round(depth / 3.2))]], 'c-simple')], belts=belts))
         m = [mass(fr.rect(u0, u1, 0, depth), 0, top + 0.5, color, faces, roof='techo', parapet=[0.55, 0.2])]
@@ -475,7 +476,7 @@ def casas():
     wings = []
     for ring, h, color in (([[-215.0, 806.5], [-233.7, 793.5], [-245.2, 805.3], [-225.5, 823.3]], 6.2, 'casagris'), ([[-229.5, 826.5], [-242.2, 815.7], [-253.1, 824.1], [-244.5, 837.0]], 5.9, 'casaocre')):
         ring = outward(ring)
-        wings.append(mass(ring, 0, h, color, [face([e], rows=[row(0.1, 3.0, 2, [[1, -1, max(1, round((math.dist(ring[e], ring[(e + 1) % 4]) - 2) / 3))]], 'c-simple')], belts=[belt(h - 0.3, 0.2, 0.12, 'casablanca')]) for e in range(4)], roof='techo', parapet=[0.4, 0.2]))
+        wings.append(mass(ring, 0, h, color, [face([e], rows=[row(0.1, 3.0, 2, [[1, -1, max(1, round((math.dist(ring[e], ring[(e + 1) % 4]) - 2) / 3))]], 'c-fondo')], belts=[belt(h - 0.3, 0.2, 0.12, 'casablanca')]) for e in range(4)], roof='techo', parapet=[0.4, 0.2]))
     out.append(house_of('casa-3', 7.45, parts, wings))
     return out
 

@@ -6,7 +6,7 @@ import { type RingPoint, Strip, areaOf, outlineOf, rand, rod, sidePoints } from 
 
 /** Baranda: de aspas, de tubos, de balaustres, de vidrio o llena. */
 export interface Rail {
-  kind: 'cross' | 'tubes' | 'balusters' | 'glass' | 'solid';
+  kind: 'cross' | 'tubes' | 'balusters' | 'bars' | 'glass' | 'solid';
   h: number;
   /** Separación entre postes y grosor. */
   post: number;
@@ -135,12 +135,22 @@ export function sides(ring: readonly RingPoint[], step?: number): Strip[] {
 export function cap(batch: Batch, points: readonly THREE.Vector2[], at: number | ((k: number) => number), up: boolean, color: THREE.Color, surface: Surface = {}): void {
   const y = typeof at === 'number' ? (): number => at : at;
   const v = points.map((p, k) => P(p.x, y(k), p.y));
+  const tris: number[] = [];
   for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(points as THREE.Vector2[], [])) {
     const [a, b, c] = [v[i], v[j], v[k]];
     // Hacia arriba si (b − a) × (c − a) tiene y positiva.
     const rises = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z) > 0;
-    const [p, q] = rises === up ? [b, c] : [c, b];
-    batch.tri(a, p, q, color, surface, [a.x, a.z, p.x, p.z, q.x, q.z]);
+    tris.push(i, ...(rises === up ? [j, k] : [k, j]));
+  }
+  const uv = v.flatMap((p) => [p.x, p.z]);
+  if (typeof at === 'number') {
+    batch.sheet(v, new THREE.Vector3(0, up ? 1 : -1, 0), tris, color, surface, uv);
+    return;
+  }
+  // Con alturas distintas puede haber quiebres: cada triángulo lleva su normal.
+  for (let t = 0; t < tris.length; t += 3) {
+    const [i, j, k] = [tris[t], tris[t + 1], tris[t + 2]];
+    batch.tri(v[i], v[j], v[k], color, surface, [i, j, k].flatMap((q) => [uv[q * 2], uv[q * 2 + 1]]));
   }
 }
 
@@ -181,9 +191,10 @@ export function buildRail(strip: Strip, r: Rail, y: number, inset: number, kit: 
   }
   if (kit.lite) return;
   if (r.kind === 'glass') strip.panel(kit.glass(r.finish!), a, b, y + 0.06, y + r.h - w, o, kit.color(r.pane!), {});
-  if (r.kind === 'balusters') {
-    strip.panel(kit.rails, a, b, y, y + r.h, o, color, { pattern: PATTERN.balusters }, [a, 0, b, r.h]);
-    strip.bar(kit.detail, a, b, y + r.h - 0.09, y + r.h, o - 0.09, o + 0.09, color);
+  if (r.kind === 'balusters' || r.kind === 'bars') {
+    strip.panel(kit.rails, a, b, y, y + r.h, o, color, { pattern: PATTERN[r.kind] }, [a, 0, b, r.h]);
+    const half = r.kind === 'bars' ? w : 0.09;
+    strip.bar(kit.detail, a, b, y + r.h - half, y + r.h, o - half, o + half, color);
     return;
   }
   const cut = strip.breaks(a, b);
@@ -248,7 +259,7 @@ export function buildPost(p: Post, kit: PartsKit): void {
       const w = Math.hypot(v[1].x - v[0].x, v[1].z - v[0].z);
       if (p.round) {
         const nr = (e: number[]): THREE.Vector3 => P(e[0] * c - e[1] * s, 0, e[0] * s + e[1] * c).normalize();
-        kit.stone.smoothQuad(...v, nr(m), nr(q), col, surf, [0, lo, w, hi]);
+        kit.stone.sheet(v, [nr(m), nr(q), nr(q), nr(m)], [0, 1, 2, 0, 2, 3], col, surf, [0, lo, w, lo, w, hi, 0, hi]);
       } else kit.stone.quad(...v, col, surf, [0, lo, w, hi]);
     });
     if (!close) return;
@@ -294,7 +305,7 @@ export function buildFrame(f: Frame, kit: PartsKit): void {
         return;
       }
       const sag = w.sag + w.swing * Math.sin(((k + w.phase) / w.period) * Math.PI * 2);
-      const m = kit.lite ? 5 : 12;
+      const m = kit.lite ? 4 : 9;
       for (let j = 0; j < m; j++) out.push(p.clone().lerp(q, j / m).addScaledVector(inward, sag * Math.sin((j / m) * Math.PI) ** 1.2));
     });
     return out;
@@ -305,10 +316,13 @@ export function buildFrame(f: Frame, kit: PartsKit): void {
     const pts = outline(k);
     cap(kit.stone, pts, y1, true, slabColor, { ao: 0.75 });
     cap(kit.stone, pts, y0, false, soffit, { ao: 0.45 });
-    pts.forEach((a, i) => {
-      const b = pts[(i + 1) % pts.length];
-      const [l, r] = flip ? [b, a] : [a, b];
-      kit.stone.quad(P(l.x, y0, l.y), P(r.x, y0, r.y), P(r.x, y1, r.y), P(l.x, y1, l.y), slabColor, { pattern: PATTERN.stucco });
+    // El canto, un lado a la vez: así los quiebres de la onda comparten puntos.
+    const corner = f.ring.map(([x, z]) => pts.findIndex((p) => Math.hypot(p.x - x, p.y - z) < 1e-4));
+    corner.forEach((from, i) => {
+      const to = i + 1 < n ? corner[i + 1] : pts.length;
+      const run = Array.from({ length: to - from + 1 }, (_, j) => pts[(from + j) % pts.length]);
+      const s = new Strip(flip ? run.reverse() : run);
+      s.panel(kit.stone, 0, s.length, y0, y1, 0, slabColor, { pattern: PATTERN.stucco });
     });
   }
   const [A, B, C, D] = f.ring;

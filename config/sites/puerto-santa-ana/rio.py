@@ -4,6 +4,7 @@ C = {
     'crema': '#b3ab95', 'azul': '#1b3f7a', 'barrote': '#b9b2a0', 'sombra': '#1b1c1d', 'azulborde': '#5d7f95',
     'hormigon': '#868580', 'hormigonclaro': '#95948f', 'hormigonbajo': '#7b7d80', 'bloque': '#8b8478', 'malla': '#a9aca8', 'varilla': '#5a4338', 'grua': '#c3b98f', 'contrapeso': '#6f6e6a',
 }
+GLASSES['lamas'] = glass('#33291f', 0.33, 0, DARK, 'open')
 GLASSES['franja'] = glass('#35504f', 1.3, 0.16)
 O = {
     'r-cinta': opening(0, 2.5, 0.4, 0.28, 'franja', [1, 2]),
@@ -11,7 +12,7 @@ O = {
     'r-vitrina': opening(0, 3.6, 0.1, 0.4, 'vitrina', [1, 2]),
     'r-ventana': opening(3.3, 1.75, 0.95, 0.3, 'franja', [2, 1]),
     'r-tramo': opening(0, 1.75, 0.95, 0.3, 'franja', [2, 1]),
-    'r-lama': opening(2.4, 2.6, 0.3, 0.25, 'hueco', [1, 1], bars={'n': [1, 9], 'w': 0.13, 'out': 0.12, 'color': 'lama', 'far': True}),
+    'r-lama': opening(2.4, 2.6, 0.3, 0.25, 'lamas', [1, 1], bars={'n': [1, 9], 'w': 0.13, 'out': 0.12, 'color': 'lama'}),
     'r-verde': opening(0, 2.9, 0.35, 0.12, 'verde', [1, 2]),
     'w-paño': opening(0, 4.2, 0, 0.12, 'verdemuro', [1, 3]),
     'w-oscuro': opening(0, 4.2, 0, 0.12, 'oscuro', [1, 3]),
@@ -48,7 +49,7 @@ def ribbon(length, floors, G, FL, m0=0.25, m1=0.25, last=True, size=1.6):
     span = [[m0, -m1 if m1 else 0, n]]
     k = floors - 1 if last else floors
     rows = [row(G, FL, k, span, 'r-cinta')] + ([row(G + FL * k, FL + 1.3, 1, span, 'r-ultimo')] if last else [])
-    return dict(rows=rows, belts=[belt(G - 1.0, 1.38, 0.24, 'blanco', every=[FL, floors]), belt(G - 0.05, 0.12, 0.36, 'losa', every=[FL, floors])])
+    return dict(rows=rows, belts=[belt(G - 1.0, 1.38, 0.24, 'blanco', every=[FL, floors], faces='b'), belt(G - 0.05, 0.12, 0.36, 'losa', every=[FL, floors], faces='tb')])
 
 
 def riverfront():
@@ -80,7 +81,7 @@ def riverfront():
 
     street_face = lambda length: dict(
         rows=[row(G, FL, floors, [[0.8, length * 0.36, 4], [length * 0.36 + 3.6, length * 0.68, 4], [length * 0.68 + 3.6, length - 0.8, 3]], 'r-tramo'), row(G, FL, floors, [[length * 0.36, length * 0.36 + 3.6, 1], [length * 0.68, length * 0.68 + 3.6, 1]], 'r-lama')],
-        belts=[belt(G - 0.35, 0.35, 0.18, 'losa', every=[FL, floors + 1])])
+        belts=[belt(G - 0.35, 0.35, 0.18, 'losa', every=[FL, floors + 1], faces='tb')])
     face_of = lambda ring, es, f, smooth=True, low=True: {'edges': es, **({'smooth': True} if smooth and len(es) > 1 else {}), 'add': add(f, lobby(path(ring, es))) if low else f}
     masses = [mass(V, 0, H, 'blancofrio', [
         face_of(V, river, ribbon(path(V, river), floors, G, FL)),
@@ -102,7 +103,7 @@ def riverfront():
     floors = 17
     H = G + FL * (floors - 1) + 5.8
     white1 = lambda s0, s1, n=1: dict(rows=[row(G, FL, floors, [[s0, s1, n]], 'r-ventana')], belts=[belt(H - 0.5, 0.5, 0.2, 'losa')])
-    street1 = lambda length: dict(rows=[row(G, FL, floors, [[0.9, length * 0.42, 3], [length * 0.42 + 3.6, length - 0.9, 4]], 'r-tramo'), row(G, FL, floors, [[length * 0.42, length * 0.42 + 3.6, 1]], 'r-lama')], belts=[belt(G - 0.35, 0.35, 0.18, 'losa', every=[FL, floors + 1])])
+    street1 = lambda length: dict(rows=[row(G, FL, floors, [[0.9, length * 0.42, 3], [length * 0.42 + 3.6, length - 0.9, 4]], 'r-tramo'), row(G, FL, floors, [[length * 0.42, length * 0.42 + 3.6, 1]], 'r-lama')], belts=[belt(G - 0.35, 0.35, 0.18, 'losa', every=[FL, floors + 1], faces='tb')])
     faces = [face_of(U, curve, ribbon(path(U, curve), floors, G, FL))]
     for e in (r((-298.2, 517.9), (-266.5, 532.3)), r((-265.8, 527.7), (-260.3, 522.7))):
         faces.append(face_of(U, e, ribbon(path(U, e), floors, G, FL)))
@@ -142,7 +143,7 @@ def wyndham():
     crown = [belt(top, 3.0, 0.3, 'losa'), belt(top - 0.12, 0.14, 0.5, 'losa')]
     masses = [mass(W, 0, H, 'blanco', [
         face(outer, smooth=True, rows=[row(G, FL, N, [[0, 0, k]], *(['w-paño'] * 5 + ['w-oscuro'] + ['w-paño'] * 7 + ['w-oscuro', 'w-oscuro'] + ['w-paño'] * 8)), row(0, 4.2, 1, [[0.6, -0.6, bays(Lo, 2.8)]], 'w-local')],
-             belts=[belt(G - 0.75, 0.75, 0.3, 'losa'), *crown, belt(G + FL - 0.05, 0.1, 0.05, '#40696a', every=[FL, N - 1])], ribs=[rib(G, top, 0.07, 0.07, '#5a8080', spans=[[0, 0, k // 2]])]),
+             belts=[belt(G - 0.75, 0.75, 0.3, 'losa'), *crown, belt(G + FL - 0.05, 0.1, 0.05, '#40696a', every=[FL, N - 1], faces='')], ribs=[rib(G, top, 0.07, 0.07, '#5a8080', spans=[[0, 0, k // 2]])]),
         face(inner, smooth=True, rows=[row(G, FL, N, [[1.0, -1.0, bays(Li, 2.2)]], 'w-ventana'), row(0, 4, 1, [[2, -2, bays(Li, 3.4)]], 'w-local')], belts=[belt(G - 0.4, 0.4, 0.2, 'losa'), belt(H - 0.4, 0.4, 0.2, 'losa')]),
         *[face([e], rows=[row(G, FL, N, [[path(W, [e]) / 2 - 1.6, path(W, [e]) / 2 + 1.6, 1]], 'w-ventana')], belts=[belt(H - 0.4, 0.4, 0.2, 'losa')]) for e in rest],
     ], roof='techo', parapet=[1.0, 0.3])]
@@ -301,4 +302,6 @@ bell = [
     bellini('spazio', 'Spazio', [-514.8, 313.0], [-488.4, 302.3], [-528.5, 276.0], [-503.3, 265.8], [1, 3], 'left'),
 ]
 clear = [[p for p in m['ring']] for b in bell for m in b['masses'][:1]]
+# Cuatro casetas de los datos (14 m²) entre Bellini I y The Point: el juego les pondría letreros de puesto.
+clear += [[[-420.1, 336.6], [-419.0, 332.8], [-422.7, 331.8], [-423.8, 335.6]], [[-437.3, 335.6], [-436.3, 332.2], [-440.3, 331.1], [-441.2, 334.5]], [[-430.9, 335.5], [-430.5, 332.5], [-434.7, 332.0], [-435.1, 334.9]], [[-429.2, 334.6], [-424.8, 335.8], [-423.8, 332.4], [-428.2, 331.2]]]
 write('psa-bellini', 'Ciudad del Río, norte', {'near': 260, 'far': 700}, C, {k: O[k] for k in O if k[0] in 'eb'}, {}, RAILS, bell, [PLANO, 'Fotos en `source` de cada edificio'], [[q[:2] for q in r] for r in clear])

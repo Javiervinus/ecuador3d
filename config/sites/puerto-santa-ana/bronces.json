@@ -6,7 +6,7 @@
     {
       "id": "jaramillo",
       "body": "Business_Male_03",
-      "triangles": 5200,
+      "triangles": 4200,
       "guitar": { "at": [0.27, 1.13, 0.17], "neck": [0.12, 0.16, -1], "up": [-0.25, 1, 0.1], "triangles": 900 },
       "pose": {
         "hip": [0, -0.02, 0],
@@ -24,7 +24,7 @@
     {
       "id": "ashton",
       "body": "Business_Male_02",
-      "triangles": 5200,
+      "triangles": 4200,
       "ship": { "triangles": 260 },
       "pose": {
         "hip": [0, -0.02, 0],
@@ -42,7 +42,7 @@
     {
       "id": "busto",
       "body": "Business_Male_05",
-      "triangles": 1800,
+      "triangles": 1300,
       "bust": { "center": [0, 1.5, 0], "radius": [0.24, 0.36, 0.25], "scale": 1.25 },
       "pose": {
         "hip": [0, 0, 0],

@@ -448,15 +448,12 @@ export class Batch {
     this.indices += 6;
   }
 
-  /** Como `quad`, con la normal de cada lado (`na` en a y d, `nb` en b y c): un muro curvo en tramos que se ve redondo. */
-  smoothQuad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, na: THREE.Vector3, nb: THREE.Vector3, color: THREE.Color, surface: Surface, uv: readonly number[]): void {
-    this.reserve(4, 6);
-    const i = this.vertex(a, na, color, surface, uv[0], uv[1]);
-    this.vertex(b, nb, color, surface, uv[2], uv[1]);
-    this.vertex(c, nb, color, surface, uv[2], uv[3]);
-    this.vertex(d, na, color, surface, uv[0], uv[3]);
-    this.index.set([i, i + 1, i + 2, i, i + 2, i + 3], this.indices);
-    this.indices += 6;
+  /** Una superficie de puntos compartidos: sus puntos, la normal de cada uno (o una para todos), los triángulos (antihorarios vistos de frente) y las uv de a dos. */
+  sheet(points: readonly THREE.Vector3[], normals: THREE.Vector3 | readonly THREE.Vector3[], tris: readonly number[], color: THREE.Color, surface: Surface, uv: readonly number[]): void {
+    this.reserve(points.length, tris.length);
+    const first = this.count;
+    points.forEach((p, k) => this.vertex(p, normals instanceof THREE.Vector3 ? normals : normals[k], color, surface, uv[k * 2], uv[k * 2 + 1]));
+    for (const t of tris) this.index[this.indices++] = first + t;
   }
 
   /** Triángulo a-b-c (antihorario visto desde el lado que muestra), con uv por esquina (6 números). */

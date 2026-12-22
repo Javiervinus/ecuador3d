@@ -34,6 +34,8 @@ export interface Opening {
   glass: string;
   /** Hojas dibujadas en el vidrio. */
   panes: number[];
+  /** Un paño de varios pisos se prende por partes: cuántas [a lo ancho, a lo alto]. */
+  lit?: number[];
   /** Color de las jambas (si no, el del muro). */
   jamb?: string;
   /** Cuánto sube el arco sobre la línea de `h` (que es su arranque). */
@@ -65,6 +67,8 @@ export interface Belt {
   h: number;
   out: number;
   color: string;
+  /** Qué caras lleva además del frente: arriba (t), abajo (b) y puntas (e). */
+  faces?: string;
   at?: number[];
   pattern?: string;
   scale?: number[];
@@ -141,6 +145,8 @@ export const rand = (k: number, salt: number): number => {
 };
 
 const ARC_STEP = 1.3;
+/** Cuánto por delante del muro va el vidrio de la versión de lejos (m). */
+const FAR_GLASS = 0.1;
 
 /** El tramo de un lado de la huella (recto o arco) en puntos, con los dos extremos. */
 export function sidePoints(a: RingPoint, b: RingPoint, step = ARC_STEP): THREE.Vector2[] {
@@ -267,23 +273,26 @@ export class Strip {
     if (s1 - s0 < 1e-3 || y1 - y0 < 1e-3) return;
     const cut = this.breaks(s0, s1);
     const [u0, v0, u1, v1] = uv ?? [s0, y0, s1, y1];
-    for (let k = 0; k + 1 < cut.length; k++) {
-      const [a, b] = [cut[k], cut[k + 1]];
-      const u = (s: number): number => u0 + ((u1 - u0) * (s - s0)) / (s1 - s0);
-      const q = [this.at(a, y0, o), this.at(b, y0, o), this.at(b, y1, o), this.at(a, y1, o)] as const;
-      if (this.curved) batch.smoothQuad(...q, this.normalAt(a), this.normalAt(b), color, surface, [u(a), v0, u(b), v1]);
-      else batch.quad(...q, color, surface, [u(a), v0, u(b), v1]);
+    if (!this.curved) {
+      batch.quad(this.at(s0, y0, o), this.at(s1, y0, o), this.at(s1, y1, o), this.at(s0, y1, o), color, surface, [u0, v0, u1, v1]);
+      return;
     }
+    const u = (s: number): number => u0 + ((u1 - u0) * (s - s0)) / (s1 - s0);
+    this.ribbon(batch, cut, [y0, o], [y1, o], cut.map((s) => this.normalAt(s)), color, surface, cut.flatMap((s) => [u(s), v0, u(s), v1]));
   }
 
   /** Cara horizontal entre `o0` (adentro) y `o1` (afuera). */
   flat(batch: Batch, s0: number, s1: number, y: number, o0: number, o1: number, up: boolean, color: THREE.Color, surface: Surface = {}): void {
     const cut = this.breaks(s0, s1);
-    for (let k = 0; k + 1 < cut.length; k++) {
-      const [a, b] = [cut[k], cut[k + 1]];
-      const [near, far] = up ? [o1, o0] : [o0, o1];
-      batch.quad(this.at(a, y, near), this.at(b, y, near), this.at(b, y, far), this.at(a, y, far), color, surface, [a, near, b, far]);
-    }
+    const [near, far] = up ? [o1, o0] : [o0, o1];
+    this.ribbon(batch, cut, [y, near], [y, far], cut.map(() => new THREE.Vector3(0, up ? 1 : -1, 0)), color, surface, cut.flatMap((s) => [s, near, s, far]));
+  }
+
+  /** Tira a lo largo de los quiebres `cut` entre dos líneas [altura, vuelo], con los puntos compartidos entre tramos. */
+  ribbon(batch: Batch, cut: readonly number[], low: readonly number[], high: readonly number[], normals: readonly THREE.Vector3[], color: THREE.Color, surface: Surface, uv: readonly number[]): void {
+    const points = cut.flatMap((s) => [this.at(s, low[0], low[1]), this.at(s, high[0], high[1])]);
+    const tris = cut.slice(1).flatMap((_, k) => [2 * k, 2 * k + 2, 2 * k + 3, 2 * k, 2 * k + 3, 2 * k + 1]);
+    batch.sheet(points, normals.flatMap((n) => [n, n]), tris, color, surface, uv);
   }
 
   /** Canto perpendicular a la cara en `s`, que mira hacia el inicio (`-1`) o el final (`1`). */
@@ -292,12 +301,12 @@ export class Strip {
     batch.quad(this.at(s, y0, l), this.at(s, y0, r), this.at(s, y1, r), this.at(s, y1, l), color, surface);
   }
 
-  /** Listón saliente entre `o0` y `o1`: frente, arriba, abajo y puntas. */
-  bar(batch: Batch, s0: number, s1: number, y0: number, y1: number, o0: number, o1: number, color: THREE.Color, surface: Surface = {}, ends = true): void {
+  /** Listón saliente entre `o0` y `o1`: el frente y, según `faces`, la cara de arriba (t), la de abajo (b) y las puntas (e). */
+  bar(batch: Batch, s0: number, s1: number, y0: number, y1: number, o0: number, o1: number, color: THREE.Color, surface: Surface = {}, faces = 'tbe'): void {
     this.panel(batch, s0, s1, y0, y1, o1, color, surface);
-    this.flat(batch, s0, s1, y1, o0, o1, true, color, { ...surface, ao: 0.95 });
-    this.flat(batch, s0, s1, y0, o0, o1, false, color, { ...surface, ao: 0.62 });
-    if (!ends) return;
+    if (faces.includes('t')) this.flat(batch, s0, s1, y1, o0, o1, true, color, { ...surface, ao: 0.95 });
+    if (faces.includes('b')) this.flat(batch, s0, s1, y0, o0, o1, false, color, { ...surface, ao: 0.62 });
+    if (!faces.includes('e')) return;
     this.end(batch, s0, y0, y1, o0, o1, -1, color, surface);
     this.end(batch, s1, y0, y1, o0, o1, 1, color, surface);
   }
@@ -368,17 +377,56 @@ function pierce(strip: Strip, batch: Batch, holes: readonly Hole[], y0: number, 
   flush(y1);
 }
 
-/** Un hueco: jambas, vidrio, marco, alféizar, dintel, junquillos y, si es en arco, sus enjutas. */
-function buildHole(strip: Strip, kit: FaceKit, h: Hole, wall: THREE.Color, surface: Surface, seed: number): void {
+/** Los vidrios de una cara: los vanos pegados e iguales que quedan a oscuras van en un solo paño, con la misma carpintería. */
+function buildPanes(strip: Strip, kit: FaceKit, holes: readonly Hole[], seed: number): void {
+  let run: { from: Hole; to: Hole; count: number } | null = null;
+  const pane = (h: Hole, s0: number, s1: number, y0: number, y1: number, uv: number[], lit: boolean): void => {
+    const g = kit.glasses[h.o.glass];
+    const [foot, head] = g.ao;
+    const ao = (p: THREE.Vector3): number => THREE.MathUtils.clamp(THREE.MathUtils.lerp(foot, head, (p.y - kit.base - h.y0) / (h.y1 - h.y0)), 0, 1);
+    strip.panel(kit.glass(g.finish), s0, s1, kit.base + y0, kit.base + y1, kit.lite ? FAR_GLASS : -h.o.reveal, kit.color(g.color), { pattern: PATTERN.glazing, tone: g.tone, glow: lit ? glowOf(g.glow) : undefined, ao }, uv);
+  };
+  const flush = (): void => {
+    if (run) pane(run.from, run.from.s0, run.to.s1, run.from.y0, run.from.y1, [0, 0, run.from.o.panes[0] * run.count, run.from.o.panes[1]], false);
+    run = null;
+  };
+  holes.forEach((h, k) => {
+    const { o } = h;
+    const { share } = kit.glasses[o.glass];
+    const [cols, rows] = o.lit ?? [1, 1];
+    if (cols * rows > 1) {
+      flush();
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+          const at = (a: number, b: number, t: number, n: number): number => THREE.MathUtils.lerp(a, b, t / n);
+          const uv = [(o.panes[0] * i) / cols, (o.panes[1] * j) / rows, (o.panes[0] * (i + 1)) / cols, (o.panes[1] * (j + 1)) / rows];
+          pane(h, at(h.s0, h.s1, i, cols), at(h.s0, h.s1, i + 1, cols), at(h.y0, h.y1, j, rows), at(h.y0, h.y1, j + 1, rows), uv, rand(seed + k + i * 131 + j * 977, 5) < share);
+        }
+      }
+      return;
+    }
+    if (rand(seed + k, 5) < share) {
+      flush();
+      pane(h, h.s0, h.s1, h.y0, h.y1, [0, 0, ...o.panes], true);
+      return;
+    }
+    if (run && run.to.o === o && run.to.y0 === h.y0 && Math.abs(run.to.s1 - h.s0) < 1e-3) {
+      run.to = h;
+      run.count++;
+      return;
+    }
+    flush();
+    run = { from: h, to: h, count: 1 };
+  });
+  flush();
+}
+
+/** Un hueco (el vidrio va aparte): jambas, marco, alféizar, dintel, junquillos y, si es en arco, sus enjutas. */
+function buildHole(strip: Strip, kit: FaceKit, h: Hole, end: number, wall: THREE.Color, surface: Surface): void {
   const { o } = h;
-  const g = kit.glasses[o.glass];
   const y = (v: number): number => v + kit.base;
-  const deep = kit.lite ? 0 : -o.reveal;
-  const lit = rand(seed, 5) < g.share;
-  const [foot, head] = g.ao;
-  const glow = lit ? glowOf(g.glow) : undefined;
-  const ao = (p: THREE.Vector3): number => THREE.MathUtils.clamp(THREE.MathUtils.lerp(foot, head, (p.y - y(h.y0)) / (h.y1 - h.y0)), 0, 1);
-  strip.panel(kit.glass(g.finish), h.s0, h.s1, y(h.y0), y(h.y1), deep, kit.color(g.color), { pattern: PATTERN.glazing, tone: g.tone, glow, ao }, [0, 0, o.panes[0], o.panes[1]]);
+  const deep = kit.lite ? FAR_GLASS : -o.reveal;
+  const face = kit.lite ? FAR_GLASS + 0.02 : 0;
   const B = o.bars;
   if (B && (B.far || !kit.lite)) {
     const color = kit.color(B.color);
@@ -391,10 +439,11 @@ function buildHole(strip: Strip, kit: FaceKit, h: Hole, wall: THREE.Color, surfa
       strip.end(batch, s + B.w / 2, y(h.y0), y(h.y1), deep, at, 1, color, { ao: 0.8 });
     };
     const [nx, ny] = B.n;
-    for (let i = 0; i <= nx; i++) post(THREE.MathUtils.lerp(h.s0 + B.w / 2, h.s1 - B.w / 2, i / nx));
-    for (let j = 0; j <= ny; j++) {
+    // Entre dos vanos pegados, un solo parante; y los travesaños corren por todos.
+    for (let i = h.left ? 1 : 0; i <= nx; i++) post(THREE.MathUtils.lerp(h.s0 + B.w / 2, h.s1 - B.w / 2, i / nx));
+    for (let j = 0; j <= ny && !h.left; j++) {
       const c = THREE.MathUtils.lerp(h.y0 + B.w / 2, h.y1 - B.w / 2, j / ny);
-      strip.panel(batch, h.s0, h.s1, y(c - B.w / 2), y(c + B.w / 2), at - 0.004, color);
+      strip.panel(batch, h.s0, end, y(c - B.w / 2), y(c + B.w / 2), at - 0.004, color);
     }
     if (B.cross) {
       for (const up of [true, false]) {
@@ -415,7 +464,7 @@ function buildHole(strip: Strip, kit: FaceKit, h: Hole, wall: THREE.Color, surfa
     for (let i = 0; i < n; i++) {
       const [t0, t1] = [-1 + (2 * i) / n, -1 + (2 * (i + 1)) / n];
       const [a, b] = [h.s0 + half * (t0 + 1), h.s0 + half * (t1 + 1)];
-      const v = [strip.at(a, y(rise(t0)), 0), strip.at(b, y(rise(t1)), 0), strip.at(b, y(h.y1), 0), strip.at(a, y(h.y1), 0)] as const;
+      const v = [strip.at(a, y(rise(t0)), face), strip.at(b, y(rise(t1)), face), strip.at(b, y(h.y1), face), strip.at(a, y(h.y1), face)] as const;
       kit.stone.quad(...v, wall, surface, [a, rise(t0), b, rise(t1), b, h.y1, a, h.y1]);
       if (!kit.lite) kit.stone.quad(strip.at(a, y(rise(t0)), deep), strip.at(b, y(rise(t1)), deep), strip.at(b, y(rise(t1)), 0), strip.at(a, y(rise(t0)), 0), wall, { ao: 0.6 });
     }
@@ -423,31 +472,33 @@ function buildHole(strip: Strip, kit: FaceKit, h: Hole, wall: THREE.Color, surfa
   if (kit.lite) return;
   const jamb = o.jamb ? kit.color(o.jamb) : wall;
   const top = o.arch ? h.y1 - o.arch : h.y1;
-  strip.flat(kit.stone, h.s0, h.s1, y(h.y0), deep, 0, true, jamb, { ao: 0.85 });
-  if (!o.arch) strip.flat(kit.stone, h.s0, h.s1, y(h.y1), deep, 0, false, jamb, { ao: 0.55 });
+  // El piso y el dintel de varios vanos pegados son una sola pieza, la del primero.
+  if (!h.left) {
+    strip.flat(kit.stone, h.s0, end, y(h.y0), deep, 0, true, jamb, { ao: 0.85 });
+    if (!o.arch) strip.flat(kit.stone, h.s0, end, y(h.y1), deep, 0, false, jamb, { ao: 0.55 });
+  }
   if (!h.left) strip.end(kit.stone, h.s0, y(h.y0), y(top), deep, 0, 1, jamb, { ao: 0.7 });
   if (!h.right) strip.end(kit.stone, h.s1, y(h.y0), y(top), deep, 0, -1, jamb, { ao: 0.7 });
   if (o.frame) {
     const { w, out } = o.frame;
     const color = kit.color(o.frame.color);
-    strip.bar(kit.detail, h.s0 - w, h.s1 + w, y(h.y1), y(h.y1 + w), 0, out, color);
-    strip.bar(kit.detail, h.s0 - w, h.s1 + w, y(h.y0 - w), y(h.y0), 0, out, color);
-    for (const [a, b] of [[h.s0 - w, h.s0], [h.s1, h.s1 + w]]) {
-      strip.panel(kit.detail, a, b, y(h.y0), y(h.y1), out, color);
-      strip.end(kit.detail, a, y(h.y0), y(h.y1), 0, out, -1, color, { ao: 0.8 });
-      strip.end(kit.detail, b, y(h.y0), y(h.y1), 0, out, 1, color, { ao: 0.8 });
-    }
+    // El frente en cuatro tablas y el canto de afuera; el de adentro solo arriba y abajo.
+    strip.bar(kit.detail, h.s0 - w, h.s1 + w, y(h.y1), y(h.y1 + w), 0, out, color, {}, 'b');
+    strip.bar(kit.detail, h.s0 - w, h.s1 + w, y(h.y0 - w), y(h.y0), 0, out, color, {}, 'tb');
+    for (const [a, b] of [[h.s0 - w, h.s0], [h.s1, h.s1 + w]]) strip.panel(kit.detail, a, b, y(h.y0), y(h.y1), out, color);
+    strip.end(kit.detail, h.s0 - w, y(h.y0 - w), y(h.y1 + w), 0, out, -1, color, { ao: 0.8 });
+    strip.end(kit.detail, h.s1 + w, y(h.y0 - w), y(h.y1 + w), 0, out, 1, color, { ao: 0.8 });
   }
-  if (o.ledge) strip.bar(kit.detail, h.s0 - o.ledge.over, h.s1 + o.ledge.over, y(h.y0 - o.ledge.h), y(h.y0), 0, o.ledge.out, kit.color(o.ledge.color));
+  if (o.ledge) strip.bar(kit.detail, h.s0 - o.ledge.over, h.s1 + o.ledge.over, y(h.y0 - o.ledge.h), y(h.y0), 0, o.ledge.out, kit.color(o.ledge.color), {}, 'be');
   if (o.hood) {
     const H = o.hood;
     const color = kit.color(H.color);
-    strip.bar(kit.detail, h.s0 - H.over, h.s1 + H.over, y(h.y1), y(h.y1 + H.h), 0, H.out, color);
+    strip.bar(kit.detail, h.s0 - H.over, h.s1 + H.over, y(h.y1), y(h.y1 + H.h), 0, H.out, color, {}, 'be');
     if (H.key) {
       // Clave y los dos topes que bajan por los lados.
       const c = (h.s0 + h.s1) / 2;
-      strip.bar(kit.detail, c - H.h * 0.55, c + H.h * 0.55, y(h.y1 - H.h * 0.35), y(h.y1 + H.h * 1.5), 0, H.out * 1.5, color);
-      for (const s of [h.s0 - H.over, h.s1 + H.over - H.h]) strip.bar(kit.detail, s, s + H.h, y(h.y1 - H.h), y(h.y1), 0, H.out, color);
+      strip.bar(kit.detail, c - H.h * 0.55, c + H.h * 0.55, y(h.y1 - H.h * 0.35), y(h.y1 + H.h * 1.5), 0, H.out * 1.5, color, {}, 'be');
+      for (const s of [h.s0 - H.over, h.s1 + H.over - H.h]) strip.bar(kit.detail, s, s + H.h, y(h.y1 - H.h), y(h.y1), 0, H.out, color, {}, 'b');
     }
   }
 }
@@ -458,8 +509,14 @@ export function buildFace(strip: Strip, f: Facade, body: { color: string; patter
   const pattern = f.pattern ?? body.pattern;
   const surface: Surface = pattern ? { pattern: patternOf(pattern), scale: f.pattern ? f.scale : body.scale } : { pattern: PATTERN.stucco };
   const holes = holesOf(strip, f.rows ?? [], kit.openings);
-  pierce(strip, kit.stone, holes, y0, y1, color, surface, kit.base);
-  holes.forEach((h, k) => buildHole(strip, kit, h, color, surface, kit.seed + k));
+  // De lejos el muro va entero y los vidrios, apenas por delante.
+  pierce(strip, kit.stone, kit.lite ? [] : holes, y0, y1, color, surface, kit.base);
+  buildPanes(strip, kit, holes, kit.seed);
+  holes.forEach((h, k) => {
+    let last = k;
+    while (holes[last].right) last++;
+    buildHole(strip, kit, h, holes[last].s1, color, surface);
+  });
   for (const b of f.belts ?? []) {
     const [step, times] = b.every ?? [0, 1];
     const [a, z] = strip.range(b.at);
@@ -467,8 +524,8 @@ export function buildFace(strip: Strip, f: Facade, body: { color: string; patter
     const s: Surface = b.pattern ? { pattern: patternOf(b.pattern), scale: b.scale } : {};
     for (let k = 0; k < times; k++) {
       const y = kit.base + b.y + step * k;
-      if (kit.lite && b.out < 0.2) strip.panel(kit.stone, a, z, y, y + b.h, 0.06, c, s);
-      else strip.bar(kit.stone, a, z, y, y + b.h, 0, b.out, c, s);
+      if (kit.lite && b.out < 0.3) strip.panel(kit.stone, a, z, y, y + b.h, FAR_GLASS + 0.04, c, s);
+      else strip.bar(kit.stone, a, z, y, y + b.h, 0, b.out, c, s, kit.lite ? 'b' : (b.faces ?? (b.out < 0.04 ? '' : 'tbe')));
     }
   }
   for (const r of f.ribs ?? []) {
@@ -483,7 +540,7 @@ export function buildFace(strip: Strip, f: Facade, body: { color: string; patter
     const [step, times] = r.every ?? [0, 1];
     for (let k = 0; k < times; k++) {
       const lift = kit.base + step * k;
-      for (const s of at) strip.bar(batch, Math.max(0, s - r.w / 2), Math.min(strip.length, s + r.w / 2), lift + r.y[0], lift + r.y[1], 0, r.out, c);
+      for (const s of at) strip.bar(batch, Math.max(0, s - r.w / 2), Math.min(strip.length, s + r.w / 2), lift + r.y[0], lift + r.y[1], 0, r.out, c, {}, kit.lite ? (r.out > 0.4 ? 'te' : '') : r.out < 0.2 && r.y[1] - r.y[0] > 1 ? 'e' : 'tbe');
     }
   }
   for (const r of f.racks ?? []) buildRack(strip, r, kit);
@@ -494,9 +551,11 @@ export function buildFace(strip: Strip, f: Facade, body: { color: string; patter
 function slope(strip: Strip, batch: Batch, s0: number, s1: number, inner: number[], outer: number[], up: boolean, color: THREE.Color, surface: Surface): void {
   const cut = strip.breaks(s0, s1);
   const [p, q] = up ? [outer, inner] : [inner, outer];
-  for (let k = 0; k + 1 < cut.length; k++) {
-    batch.quad(strip.at(cut[k], p[0], p[1]), strip.at(cut[k + 1], p[0], p[1]), strip.at(cut[k + 1], q[0], q[1]), strip.at(cut[k], q[0], q[1]), color, surface);
-  }
+  const [rise, run] = [inner[0] - outer[0], outer[1] - inner[1]];
+  const k = (up ? 1 : -1) / Math.hypot(rise, run);
+  const normals = cut.map((s) => strip.normalAt(s).multiplyScalar(rise * k).setY(run * k));
+  const [w, e] = [Math.hypot(rise, run), s0];
+  strip.ribbon(batch, cut, p, q, normals, color, surface, cut.flatMap((s) => [s - e, 0, s - e, w]));
 }
 
 function buildRack(strip: Strip, r: Rack, kit: FaceKit): void {
@@ -554,7 +613,7 @@ const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
 const _z = new THREE.Vector3();
 
-/** Barra de sección cuadrada `w` × `h` entre dos puntos, sin tapas. */
+/** Barra de sección `w` × `h` entre dos puntos (triangular si es muy delgada); `caps` = con tapas. */
 export function rod(batch: Batch, a: THREE.Vector3, b: THREE.Vector3, w: number, color: THREE.Color, h = w, surface: Surface = {}, caps = false): void {
   _x.subVectors(b, a);
   if (_x.lengthSq() < 1e-8) return;
@@ -570,10 +629,10 @@ export function rod(batch: Batch, a: THREE.Vector3, b: THREE.Vector3, w: number,
   const p = (e: THREE.Vector3, u: number, v: number): THREE.Vector3 => e.clone().addScaledVector(_y, (u * h) / 2).addScaledVector(_z, (v * w) / 2);
   // _x × _y = ±_z: se recorre para que cada cara mire hacia afuera.
   const flip = _x.clone().cross(_y).dot(_z) < 0;
-  const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-  for (let k = 0; k < 4; k++) {
+  const ring = Math.max(w, h) < 0.07 && !caps ? [[-0.8, -1], [1, 0], [-0.8, 1]] : [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (let k = 0; k < ring.length; k++) {
     const [u0, v0] = ring[k];
-    const [u1, v1] = ring[(k + 1) % 4];
+    const [u1, v1] = ring[(k + 1) % ring.length];
     const q = [p(a, u0, v0), p(b, u0, v0), p(b, u1, v1), p(a, u1, v1)] as const;
     if (flip) batch.quad(q[0], q[1], q[2], q[3], color, surface);
     else batch.quad(q[3], q[2], q[1], q[0], color, surface);
