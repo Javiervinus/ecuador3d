@@ -3167,7 +3167,7 @@
         "scrape": 0.25,
         "pivot": { "seconds": 0.35, "below": 2.5, "rate": 1.6, "facing": 0.6 },
         "escape": { "seconds": 1, "below": 3, "accel": 3 },
-        "rescue": { "seconds": 2, "meters": 0.6, "moving": 1.5, "reach": 90, "apart": 5 },
+        "rescue": { "seconds": 2, "meters": 0.6, "reach": 90, "apart": 5 },
         "solids": { "reach": 45, "refreshSeconds": 0.5, "refreshMeters": 12 }
       },
       "surfaces": {
@@ -5524,6 +5524,7 @@
       "head": { "size": [0.32, 0.95, 0.2], "lens": 0.105, "color": "#d9a01e", "plate": "#17191a" },
       "lights": ["#ff1e12", "#ffb400", "#1fe07a"], "off": 0.09, "glow": 2.6
     },
+    "crash": { "density": 110, "most": 3, "spin": 1.2, "seconds": 1.4, "reach": 1.1, "maxTurn": 0.35, "friction": 5, "back": 7, "ahead": 0.35 },
     "obstacles": {
       "lookAhead": 40,
       "walk": 0.6,

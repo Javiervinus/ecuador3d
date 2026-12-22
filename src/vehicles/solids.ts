@@ -1,7 +1,7 @@
 /** Lo que recibe el golpe de algo que se puede empujar (un carro del tráfico). */
 export interface Pushable {
-  /** Impulso (kg·m/s) en el punto (x, z) y cuánto se corre para dejar de tocarse (m). */
-  push(ix: number, iz: number, x: number, z: number, moveX: number, moveZ: number): void;
+  /** Impulso (kg·m/s) en el punto (x, z) y cuánto se le pide correrse para dejar de tocarse (m); falso si no puede. */
+  push(ix: number, iz: number, x: number, z: number, moveX: number, moveZ: number): boolean;
 }
 
 /** Un obstáculo de forma exacta: algo redondo (`radius`) o una caja girada. Medidas en metros. */

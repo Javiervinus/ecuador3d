@@ -448,7 +448,7 @@ async function main(): Promise<void> {
     around: new Surroundings(
       game.vehicles.car.crash.solids,
       () => [trees, lamps, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
-      () => [],
+      () => [traffic],
     ),
     street: (x, z, reach) => (traffic ? traffic.lanesNear(x, z, reach).filter((p) => !traffic!.busy(p.x, p.z, game.vehicles.car.crash.rescue.apart)) : []),
     rescued: () => {
@@ -968,6 +968,7 @@ async function main(): Promise<void> {
   const trafficGround = {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
+    walled: (x: number, z: number, y: number) => !!buildings.index.at(x, z, y) || world.wallTop(x, z, y) > y,
   };
   void later('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit), async (loaded) => {
     // Sus calles son las del mapa del HUD.
@@ -1031,6 +1032,7 @@ async function main(): Promise<void> {
     if (car && car.model.group.visible) {
       parked.x = car.position.x;
       parked.z = car.position.z;
+      parked.shape = car.shape;
       obstacles.push(parked);
     }
     if (player.mode === 'ground') {

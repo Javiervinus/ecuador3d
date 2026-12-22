@@ -65,7 +65,7 @@ export class Driving {
     private readonly scene: THREE.Scene,
     private readonly city: DrivingCity,
   ) {
-    // Lugares a probar alrededor (derecha, izquierda, adelante, atrás y diagonales) a 1, 2 y 3 veces la distancia.
+    // Lugares a probar alrededor (derecha, izquierda, adelante, atrás y diagonales) de 1 a 5 veces la distancia.
     const dirs: [number, number][] = [
       [1, 0],
       [-1, 0],
@@ -76,7 +76,7 @@ export class Driving {
       [1, 1],
       [-1, 1],
     ];
-    this.offsets = [1, 2, 3].flatMap((k) =>
+    this.offsets = [1, 2, 3, 4, 5].flatMap((k) =>
       dirs.map(([x, z]) => {
         const len = Math.hypot(x, z);
         return [(x / len) * cfg.summonDistance * k, (z / len) * cfg.summonDistance * k] as [number, number];
@@ -245,15 +245,15 @@ export class Driving {
 
   /** Lleva un rato acelerando sin moverse: vuelve solo a la calle más cercana. */
   private rescue(car: Car, dt: number): void {
-    const { seconds, meters, moving, reach } = this.cfg.crash.rescue;
+    const { seconds, meters, reach } = this.cfg.crash.rescue;
     const { throttle, brake, handbrake } = this.input;
     const { x, y, z } = car.position;
-    if (Math.hypot(x - this.anchor.x, z - this.anchor.y) > meters || car.speed > moving) {
+    if (Math.hypot(x - this.anchor.x, z - this.anchor.y) > meters) {
       this.anchor.set(x, z);
       this.trapped = 0;
       return;
     }
-    if (handbrake || Math.max(throttle, brake) < 0.3) return;
+    if (!car.buried && (handbrake || Math.max(throttle, brake) < 0.3)) return;
     this.trapped += dt;
     if (this.trapped < seconds) return;
     this.trapped = 0;

@@ -203,6 +203,11 @@ export class Car {
     return Math.hypot(this.vx, this.vy);
   }
 
+  /** Quedó metido en algo que apareció encima (un edificio que recién llegó). */
+  get buried(): boolean {
+    return !this.free;
+  }
+
   get wheelbase(): number {
     return this.model.a + this.model.b;
   }
@@ -464,6 +469,9 @@ export class Car {
     const traction = P.tractionControl * Math.sqrt(Math.max(0, capF * capF - this.lastFyF * this.lastFyF));
     const boost = this.boost;
     const top = (P.maxSpeedKmh / 3.6) * boost;
+    // Recién chocado sale con un empujón: arrancar desde cero, y más sobre tierra, tarda demasiado.
+    const E = this.cfg.crash.escape;
+    const escape = this.sinceHit < E.seconds && vxa < E.below ? E.accel * m : 0;
     let drive = 0;
     let thrust = 0;
     let brakeReq = 0;
@@ -478,15 +486,13 @@ export class Car {
           // para que llegue al tope de cada escalón sin volverse un cohete al arrancar.
           const air = 0.5 * P.airDensity * P.dragArea * this.vx * this.vx;
           const extraCap = this.cfg.boost.extraAccelPerStep * (boost - 1) * m + air;
-          thrust = input.throttle * limiter * Math.min(((boost ** 3 - 1) * P.wheelPower) / v, extraCap);
+          thrust = input.throttle * limiter * Math.min(((boost ** 3 - 1) * P.wheelPower) / v, extraCap) + input.throttle * escape;
         }
       }
       if (input.brake > 0) {
         if (this.vx > P.holdSpeed) brakeReq = Math.max(brakeReq, input.brake);
         else if (this.vx > -P.reverseMaxKmh / 3.6) {
-          // Recién chocado sale con un empujón: arrancar en reversa sobre tierra tarda demasiado.
-          const E = this.cfg.crash.escape;
-          if (this.sinceHit < E.seconds && this.vx > -E.below) thrust = -input.brake * E.accel * m;
+          thrust = -input.brake * escape;
           drive -= input.brake * Math.min((P.reversePowerShare * P.wheelPower) / Math.max(-this.vx, P.minPowerSpeed), traction);
         }
       }
@@ -679,7 +685,15 @@ export class Car {
         this.vx = this.vy = 0;
         this.updateVelocity();
       }
-      const free = this.settle(dt);
+      let free = this.settle(dt);
+      if (!free && this.free && this.heading !== ph) {
+        // Girar no cabe, pero avanzar tal vez sí.
+        this.heading = ph;
+        this.r = 0;
+        p.x = px + this.velocity.x * dt;
+        p.z = pz + this.velocity.z * dt;
+        free = this.settle(dt);
+      }
       // No cupo por ningún lado (una rendija): se queda donde estaba. Si ya estaba metido en algo que
       // acaba de aparecer, sigue saliendo de a poco.
       if (!free && this.free) {
@@ -696,7 +710,7 @@ export class Car {
     const p = this.position;
     const y = p.y;
     const { hit, around, box } = this;
-    for (let pass = 0; pass < C.passes; pass++) {
+    for (let pass = this.free ? 0 : C.passes - 1; pass < C.passes; pass++) {
       let clear = true;
       for (let k = 0; k < around.count; k++) {
         const s = around.list[k];
@@ -707,13 +721,13 @@ export class Car {
         // De a poco: resbalar por una esquina no es un salto de costado.
         const out = Math.min(hit.depth, C.easeOut * dt + Math.max(0, -(this.velocity.x * hit.nx + this.velocity.z * hit.nz)) * dt) + 1e-4;
         this.strike(s, dt);
-        const own = s.mass ? s.mass / (s.mass + this.P.mass) : 1;
-        if (s.owner && own < 1) {
-          const give = out * (1 - own);
-          s.owner.push(0, 0, hit.x, hit.z, -hit.nx * give, -hit.nz * give);
+        // Uno que se mueve pone su parte, si tiene a dónde correrse.
+        let own = s.mass ? s.mass / (s.mass + this.P.mass) : 1;
+        const give = out * (1 - own);
+        if (s.owner?.push(0, 0, hit.x, hit.z, -hit.nx * give, -hit.nz * give)) {
           s.x -= hit.nx * give;
           s.z -= hit.nz * give;
-        }
+        } else own = 1;
         p.x += hit.nx * out * own;
         p.z += hit.nz * out * own;
       }
