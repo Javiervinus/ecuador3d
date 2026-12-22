@@ -27,10 +27,11 @@ interface Seen {
 
 /** Los objetos de una pasada (una imagen, una cámara con sus luces). */
 interface Pass {
-  /** Cara de atrás o de adelante: lo transparente de dos caras va en dos vueltas. */
   passId: string | null;
   scope: string;
   seen: WeakMap<THREE.Object3D, Seen>;
+  /** Lo transparente de dos caras se dibuja dos veces: antes que `seen`, su cara de atrás. */
+  back: WeakMap<THREE.Object3D, Seen>;
 }
 
 /** De un material, lo que three.js revisa por cada objeto: aquí una vez por cuadro. */
@@ -137,7 +138,7 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
   };
 
   /** Recuerda lo que three.js acaba de revisar. */
-  const remember = (renderObject: Node, object: Node, material: THREE.Material): void => {
+  const remember = (renderObject: Node, object: Node, material: THREE.Material, into: Pass['seen']): void => {
     const observer = renderObject.getMonitor();
     const special = !(observer instanceof SharedObserver) || (observer as Node).hasAnimation || object.morphTargetInfluences;
     if (special || renderObject.attributes === null) return;
@@ -170,7 +171,7 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
     seen.stamp = observer.stampOf(renderObject.material, nodes.nodeFrame.renderId);
     if (object.static) seen.matrix = null;
     else (seen.matrix ??= new Float64Array(16)).set(object.matrixWorld.elements);
-    current!.seen.set(object, seen);
+    into.set(object, seen);
   };
 
   /** ¿Está todo como la última vez, salvo quizá los datos por vértice o por instancia? */
@@ -187,6 +188,30 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
     const { elements } = object.matrixWorld;
     for (let i = 0; i < 16; i++) if (matrix[i] !== elements[i]) return false;
     return true;
+  };
+
+  const drawSeen = (seen: Seen, object: Node, camera: Node, renderId: number): void => {
+    const { renderObject } = seen;
+    renderObject.camera = camera;
+    renderObject.drawRange = seen.geometry.drawRange;
+    if (seen.matrix !== null) {
+      const versions = versionsOf(object, seen.buffers, seen.index);
+      if (versions !== seen.versions) {
+        geometries.updateForRender(renderObject);
+        seen.versions = versions;
+      }
+    }
+    // El primero de cada shader en la pasada sube lo que es común a todos (y ahí se dibujan las sombras).
+    const observer = seen.observer as Node;
+    const first = observer.renderId !== renderId;
+    if (first) {
+      observer.renderId = renderId;
+      nodes.updateBefore(renderObject);
+      nodes.updateForRender(renderObject);
+      bindings.updateSharedForRender(renderObject);
+    }
+    backend.draw(renderObject, info);
+    if (first) nodes.updateAfter(renderObject);
   };
 
   // Como el de three.js, y al final recuerda el objeto.
@@ -210,13 +235,15 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
       else bindings.updateSharedForRender(renderObject);
     }
     pipelines.updateForRender(renderObject);
+    // La vuelta de la cara de atrás la agrega `renderObject` a la pasada de siempre.
+    const into = passId === current?.passId ? current?.seen : passId === 'backSide' ? current?.back : undefined;
     if (!pipelines.isReady(renderObject)) {
-      current?.seen.delete(object);
+      into?.delete(object);
       return;
     }
     backend.draw(renderObject, info);
     if (refresh !== THREE.RenderObjectRefreshType.NONE) nodes.updateAfter(renderObject);
-    if (current && source && group === null && passId === current.passId && this._currentRenderBundle === null) remember(renderObject, object, source);
+    if (into && source && group === null && this._currentRenderBundle === null) remember(renderObject, object, source, into);
   };
 
   const renderObjects = r._renderObjects;
@@ -240,46 +267,30 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
     if (!byLights) passes.set(lightsNode, (byLights = new Map()));
     const key = `${context.id} ${passId}`;
     let pass = byLights.get(key);
-    if (!pass) byLights.set(key, (pass = { passId, scope: '', seen: new WeakMap() }));
+    if (!pass) byLights.set(key, (pass = { passId, scope: '', seen: new WeakMap(), back: new WeakMap() }));
     const { contextNode } = this;
     const scope = [casting ? 0 : nodes.getCacheKey(scene, lightsNode), contextNode.id, contextNode.version, context.width, context.height, context.clippingContext?.cacheKey, scene.environmentIntensity].join();
-    if (pass.scope !== scope) Object.assign(pass, { scope, seen: new WeakMap() });
+    if (pass.scope !== scope) Object.assign(pass, { scope, seen: new WeakMap(), back: new WeakMap() });
 
     const [outer, outerSource] = [current, source];
     const { renderId, frameId } = nodes.nodeFrame;
     for (let i = 0; i < list.length; i++) {
       const { object, geometry, material, group, clippingContext } = list[i];
       if (casting && !object.castShadow) continue;
+      const side = casting ? (material.shadowSide ?? material.side) : material.side;
+      const twice = material.transparent && side === THREE.DoubleSide && !(casting ? overrideMaterial : material).forceSinglePass;
       const seen = group === null ? pass.seen.get(object) : undefined;
-      if (seen === undefined || !same(seen, object, material, renderId, frameId)) {
+      const back = twice ? pass.back.get(object) : null;
+      if (!seen || back === undefined || !same(seen, object, material, renderId, frameId) || (back && !same(back, object, material, renderId, frameId))) {
         current = pass;
         source = material;
         draw.call(this, object, scene, camera, geometry, material, group, lightsNode, clippingContext, passId);
         continue;
       }
-      const { renderObject } = seen;
       if (casting) object.onBeforeShadow(this, object, camera, camera, geometry, overrideMaterial, group);
       object.onBeforeRender(this, scene, camera, geometry, material, group);
-      renderObject.camera = camera;
-      renderObject.drawRange = geometry.drawRange;
-      if (seen.matrix !== null) {
-        const versions = versionsOf(object, seen.buffers, seen.index);
-        if (versions !== seen.versions) {
-          geometries.updateForRender(renderObject);
-          seen.versions = versions;
-        }
-      }
-      // El primero de cada shader en la pasada sube lo que es común a todos (y ahí se dibujan las sombras).
-      const observer = seen.observer as Node;
-      const first = observer.renderId !== renderId;
-      if (first) {
-        observer.renderId = renderId;
-        nodes.updateBefore(renderObject);
-        nodes.updateForRender(renderObject);
-        bindings.updateSharedForRender(renderObject);
-      }
-      backend.draw(renderObject, info);
-      if (first) nodes.updateAfter(renderObject);
+      if (back) drawSeen(back, object, camera, renderId);
+      drawSeen(seen, object, camera, renderId);
       object.onAfterRender(this, scene, camera, geometry, material, group);
       if (casting) object.onAfterShadow(this, object, camera, camera, geometry, overrideMaterial, group);
     }
