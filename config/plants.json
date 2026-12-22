@@ -409,7 +409,7 @@
       ]
     }
   },
-  "view": {"near": 80, "refresh": 5, "blend": 0.28, "range": 1400, "cell": 160, "detail": 1, "farDetail": 1, "tall": 3.5},
+  "view": {"near": 80, "refresh": 5, "blend": 0.28, "range": 1400, "cell": 160, "ahead": 200, "detail": 1, "farDetail": 1, "tall": 3.5},
   "wind": {"sway": 0.35, "speed": 1.1},
   "tufts": [{"species": "hierba", "surface": ["grass"], "radius": 11, "perMeter": 7, "refresh": 2.5, "scale": [0.6, 1.15]}],
   "look": {"roughness": 0.62, "woodRoughness": 0.95, "innerShade": 0.4, "innerSky": 0.32, "tuftSky": 1.5, "shine": 0.35, "clusterTone": 0.12, "leafTilt": 0.55, "edgeOn": [0.1, 0.42], "close": [0.35, 1.1], "grain": [6, 1.2, 6], "grainDepth": 0.45, "rings": [7, 0.55], "transmission": {"sun": 0.35, "sky": 0.45, "back": 0.35, "glow": 0.8, "glowPower": 4, "tint": "#fff4a0"}},

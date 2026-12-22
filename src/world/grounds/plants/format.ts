@@ -182,6 +182,8 @@ export interface PlantsConfig {
     blend: number;
     range: number;
     cell: number;
+    /** Cuánto antes de verse se arma un cuadro lejano (m); se suelta al doble. */
+    ahead: number;
     /** Tarjetas de hojas respecto a las de fábrica. */
     detail: number;
     farDetail: number;
@@ -260,6 +262,14 @@ export interface PlantCell {
   sphere: [number, number, number, number];
   /** Hasta qué distancia (m) se dibuja cada tramo de los índices, del que se ve de más lejos al de más cerca. */
   steps: [number, number][];
+}
+
+/** Al worker, ya con todo hecho: arma el cuadro `bake` (su lugar en `PlantsMade.cells`). */
+export interface CellRequest {
+  bake: number;
+}
+export interface CellMade {
+  cell: number;
   mesh: PlantArrays;
 }
 

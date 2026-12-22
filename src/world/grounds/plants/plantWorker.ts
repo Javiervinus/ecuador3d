@@ -1,14 +1,32 @@
 import { type Kit, buildSpecies, sizeOf } from './build';
-import { PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantSpeciesMade, type PlantsMade, REACH } from './format';
+import { type CellMade, type CellRequest, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantSpeciesMade, type PlantsMade, REACH } from './format';
 import { hash } from './random';
 import { paintSheet } from './sheet';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
-const scope = self as unknown as { onmessage: ((event: MessageEvent<PlantJob>) => void) | null; postMessage(message: unknown, transfer: Transferable[]): void };
+const scope = self as unknown as { onmessage: ((event: MessageEvent<PlantJob | CellRequest>) => void) | null; postMessage(message: unknown, transfer: Transferable[]): void };
+
+/** La versión de lejos de una especie, y hasta dónde llega a tamaño de fábrica: a lo ancho, arriba y abajo. */
+interface Far extends PlantArrays {
+  count: number;
+  wide: number;
+  top: number;
+  low: number;
+}
+
+function farOf(kit: Kit): Far {
+  let [wide, top, low] = [0, 0, 0];
+  for (let v = 0; v < kit.count; v++) {
+    const at = [0, 1, 2].map((k) => kit.position[v * 3 + k] + (kit.offset[v * 4 + k] / 32767) * REACH);
+    wide = Math.max(wide, Math.hypot(at[0], at[2]));
+    [top, low] = [Math.max(top, at[1]), Math.min(low, at[1])];
+  }
+  return { ...kit.arrays(), count: kit.count, wide, top, low };
+}
 
 /** Mallas de lejos: todas las plantas de un cuadro en una, ya en su sitio. */
 class Cell {
-  readonly parts: { kit: Kit; plant: Float32Array; range: number }[] = [];
+  readonly parts: { kit: Far; plant: Float32Array; range: number }[] = [];
 
   /** Primero lo que se ve de más lejos, y hasta qué índice llega cada distancia: la malla se acorta al alejarse. */
   steps(): PlantCell['steps'] {
@@ -22,6 +40,17 @@ class Cell {
       else out.push([range, index]);
     }
     return out;
+  }
+
+  sphere(): PlantCell['sphere'] {
+    const [lo, hi] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
+    for (const { kit, plant: [x, y, z, , size, extra, , , shift] } of this.parts) {
+      const reach = (kit.wide + shift * 2) * size;
+      const box = [[x - reach, y + (kit.low - shift) * size, z - reach], [x + reach, y + (kit.top + extra + shift) * size, z + reach]];
+      for (let k = 0; k < 3; k++) [lo[k], hi[k]] = [Math.min(lo[k], box[0][k]), Math.max(hi[k], box[1][k])];
+    }
+    const c = lo.map((a, k) => (a + hi[k]) / 2);
+    return [c[0], c[1], c[2], Math.hypot(...lo.map((a, k) => hi[k] - a)) / 2];
   }
 
   /** El corrimiento y el tono de cada masa salen de las mismas cuentas que en el shader de cerca. */
@@ -66,24 +95,26 @@ class Cell {
   }
 }
 
-function sphereOf({ position }: PlantArrays): PlantCell['sphere'] {
-  const [lo, hi] = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
-  for (let k = 0; k < position.length; k++) {
-    lo[k % 3] = Math.min(lo[k % 3], position[k]);
-    hi[k % 3] = Math.max(hi[k % 3], position[k]);
-  }
-  const c = lo.map((a, k) => (a + hi[k]) / 2);
-  return [c[0], c[1], c[2], Math.hypot(...lo.map((a, k) => hi[k] - a)) / 2 + REACH / 2];
-}
+/** Los cuadros, para armar cada uno cuando haga falta. */
+let kept: Cell[] = [];
+let clusterTone = 0;
 
-scope.onmessage = ({ data: { config, plants } }) => {
+const buffersOf = (mesh: PlantArrays): ArrayBuffer[] => [mesh.position, mesh.offset, mesh.bytes, mesh.uv, mesh.index].map((a) => a.buffer);
+
+scope.onmessage = ({ data }) => {
+  if ('bake' in data) {
+    const made: CellMade = { cell: data.bake, mesh: kept[data.bake].bake(clusterTone) };
+    scope.postMessage(made, buffersOf(made.mesh));
+    return;
+  }
+  const { config, plants } = data;
   const { cell, tall } = config.view;
   const cells = new Map<string, Cell>();
   const species: PlantSpeciesMade[] = [];
   for (const [id, kind] of Object.entries(config.species)) {
     const count = Math.max(kind.variants ?? 1, 1);
     const near = Array.from({ length: count }, (_, v) => buildSpecies(config, kind, v, false));
-    const far = Array.from({ length: count }, (_, v) => buildSpecies(config, kind, v, true));
+    const far = Array.from({ length: count }, (_, v) => farOf(buildSpecies(config, kind, v, true)));
     const { radius, top } = sizeOf(kind, near[0]);
     const rows = plants[id] ?? new Float32Array(0);
     const made: number[][] = near.map(() => []);
@@ -105,19 +136,21 @@ scope.onmessage = ({ data: { config, plants } }) => {
     }
     species.push({ id, radius, top, variants: near.map((kit, v) => ({ near: kit.arrays(), plants: new Float32Array(made[v]) })) });
   }
+  const full = [...cells].filter(([, at]) => at.parts.length);
+  kept = full.map(([, at]) => at);
+  clusterTone = config.look.clusterTone;
   const made: PlantsMade = {
     sheet: paintSheet(config.sheet),
     species,
-    cells: [...cells].filter(([, at]) => at.parts.length).map(([key, at]) => {
-      const steps = at.steps();
-      const mesh = at.bake(config.look.clusterTone);
-      return { tall: key.endsWith('1'), sphere: sphereOf(mesh), steps, mesh };
-    }),
+    cells: full.map(([key, at]) => ({ tall: key.endsWith('1'), sphere: at.sphere(), steps: at.steps() })),
   };
   const buffers = new Set<Transferable>();
-  const take = (mesh: PlantArrays): void => Object.values(mesh).forEach((a: { buffer: ArrayBuffer }) => buffers.add(a.buffer));
   for (const level of made.sheet) buffers.add(level.data.buffer);
-  for (const { variants } of species) for (const { near, plants: list } of variants) take(near), buffers.add(list.buffer);
-  for (const { mesh } of made.cells) take(mesh);
+  for (const { variants } of species) {
+    for (const { near, plants: list } of variants) {
+      for (const buffer of buffersOf(near)) buffers.add(buffer);
+      buffers.add(list.buffer);
+    }
+  }
   scope.postMessage(made, [...buffers]);
 };

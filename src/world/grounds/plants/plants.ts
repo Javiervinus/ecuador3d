@@ -9,7 +9,7 @@ import { shared } from '../../../render/tsl';
 import type { Uploads } from '../../../render/uploads';
 import type { Heightmap } from '../../heightmap';
 import { overlay } from './build';
-import { PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from './format';
+import { type CellMade, type CellRequest, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from './format';
 import { hash } from './random';
 
 const base = file as unknown as PlantsConfig;
@@ -25,6 +25,12 @@ interface Near {
   plants: Float32Array;
   traits: THREE.InstancedBufferAttribute;
   reach: number;
+}
+
+/** Un cuadro de lejos: su malla solo existe cuando la cámara anda cerca de donde se empieza a ver. */
+interface Far extends PlantCell {
+  mesh: THREE.Mesh | null;
+  asked: boolean;
 }
 
 /** La hierba de los pies: se calcula por cuadros de suelo a medida que uno camina. */
@@ -57,7 +63,7 @@ function geometryOf(arrays: PlantArrays, sphere?: THREE.Sphere): THREE.BufferGeo
 
 /**
  * Las plantas de las zonas con suelo propio. De cerca, una malla repetida por especie (la lista se rehace al
- * moverse); de lejos, una por cuadro de `view.cell` m con todo lo plantado en él. Lo que pesa (pintar las
+ * moverse); de lejos, una por cuadro de `view.cell` m con todo lo plantado en él, que solo existe cerca de donde se ve. Lo que pesa (pintar las
  * hojas, armar las mallas) lo hace un worker.
  */
 export class Plants {
@@ -66,7 +72,9 @@ export class Plants {
   private readonly cfg = plantsConfig;
   private readonly view: PlantView = { cut: shared(new THREE.Vector4(0, 1e6, 0, 1)), time: shared(0) };
   private readonly near: Near[] = [];
-  private readonly far: { mesh: THREE.Mesh; steps: PlantCell['steps'] }[] = [];
+  private far: Far[] = [];
+  private worker: Worker | null = null;
+  private farMaterial: PlantMaterial | null = null;
   private readonly tufts: Tufts[] = [];
   private readonly center = new THREE.Vector3(Infinity, Infinity, Infinity);
   /** Ya están las detalladas; antes, las lejanas también de cerca. */
@@ -94,7 +102,9 @@ export class Plants {
       worker.onmessage = (event: MessageEvent<PlantsMade>) => resolve(event.data);
       worker.onerror = (event) => reject(new Error(event.message));
       worker.postMessage(job, Object.values(job.plants).map((a) => a.buffer));
-    }).finally(() => worker.terminate());
+    });
+    this.worker = worker;
+    worker.onmessage = (event: MessageEvent<CellMade>) => void this.arrive(event.data);
     await this.show(made);
   }
 
@@ -131,15 +141,8 @@ export class Plants {
       await this.uploads.tree(mesh);
       group.add(mesh);
     };
-    for (const { mesh: arrays, tall, sphere, steps } of made.cells) {
-      const mesh = new THREE.Mesh(geometryOf(arrays, new THREE.Sphere(new THREE.Vector3(sphere[0], sphere[1], sphere[2]), sphere[3])), material('far'));
-      mesh.name = tall ? 'plants-far-tall' : 'plants-far-low';
-      mesh.castShadow = tall;
-      mesh.receiveShadow = true;
-      markStill(mesh);
-      this.far.push({ mesh, steps });
-      await add(mesh);
-    }
+    this.farMaterial = material('far');
+    this.far = made.cells.map((cell) => ({ ...cell, mesh: null, asked: false }));
     for (const { id, variants, radius } of made.species) {
       const { near, solid, shadow = true } = cfg.species[id];
       const ground = cfg.tufts.find((t) => t.species === id);
@@ -165,6 +168,42 @@ export class Plants {
     }
     this.center.setScalar(Infinity);
     this.shown = true;
+  }
+
+  /** Llegó la malla de un cuadro: se sube por partes y se muestra. */
+  private async arrive({ cell, mesh: arrays }: CellMade): Promise<void> {
+    const it = this.far[cell];
+    const [x, y, z, radius] = it.sphere;
+    const mesh = new THREE.Mesh(geometryOf(arrays, new THREE.Sphere(new THREE.Vector3(x, y, z), radius)), this.farMaterial!);
+    mesh.name = it.tall ? 'plants-far-tall' : 'plants-far-low';
+    mesh.castShadow = it.tall;
+    mesh.receiveShadow = true;
+    mesh.visible = false;
+    markStill(mesh);
+    await this.uploads.tree(mesh);
+    it.mesh = mesh;
+    this.group.add(mesh);
+  }
+
+  /** Pide los cuadros que están por verse y suelta los que quedaron lejos. El más cercano de cada clase se queda siempre: con él ya está su shader. */
+  private keep(at: THREE.Vector3): void {
+    const { ahead } = this.cfg.view;
+    for (const tall of [true, false]) {
+      let closest: Far | null = null;
+      let best = Infinity;
+      const list = this.far.filter((it) => it.tall === tall).map((it) => ({ it, past: Math.hypot(at.x - it.sphere[0], at.y - it.sphere[1], at.z - it.sphere[2]) - it.sphere[3] - it.steps[0][0] }));
+      for (const { it, past } of list) if (past < best) [closest, best] = [it, past];
+      for (const { it, past } of list) {
+        if (!it.asked && (past < ahead || it === closest)) {
+          it.asked = true;
+          this.worker!.postMessage({ bake: this.far.indexOf(it) } satisfies CellRequest);
+        } else if (it.mesh && it !== closest && past > ahead * 2) {
+          this.group.remove(it.mesh);
+          it.mesh.geometry.dispose();
+          [it.mesh, it.asked] = [null, false];
+        }
+      }
+    }
   }
 
   private block(x: number, y: number, z: number, radius: number, height: number): void {
@@ -198,6 +237,7 @@ export class Plants {
     this.view.time.value += dt;
     this.view.cut.value.set(at.x, at.y, at.z, this.shown ? view.near : 0);
     for (const { mesh, steps } of this.far) {
+      if (!mesh) continue;
       const { center, radius } = mesh.geometry.boundingSphere!;
       const away = at.distanceTo(center) - radius;
       let count = 0;
@@ -211,6 +251,7 @@ export class Plants {
 
   private gather(at: THREE.Vector3): void {
     this.center.copy(at);
+    this.keep(at);
     for (const { mesh, plants, traits, reach } of this.near) {
       let n = 0;
       for (let o = 0; o < plants.length; o += PLANT) {
