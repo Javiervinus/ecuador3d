@@ -69,8 +69,9 @@ export class Heightmap {
 
   /** Baja al punto más hondo del relieve los vértices que caen dentro de esos anillos. */
   sink(rings: readonly (readonly Point[])[]): void {
+    const { data } = this;
     let deepest = Infinity;
-    for (const v of this.data) if (v < deepest) deepest = v;
+    for (let k = 0; k < data.length; k++) if (data[k] < deepest) deepest = data[k];
     const span = (values: number[], from: number, count: number): [number, number] => [
       Math.max(0, Math.ceil((Math.min(...values) - from) / this.spacing)),
       Math.min(count - 1, Math.floor((Math.max(...values) - from) / this.spacing)),
@@ -121,11 +122,16 @@ export class Heightmap {
    * del río, todo lo que sobra va al fondo (grounds/cut.ts), no como una rampa pegada al muelle.
    */
   shore(x: number, z: number): number {
-    const [fc, fr] = [(x - this.xmin) / this.spacing, (z - this.zmin) / this.spacing];
-    const [c, r] = [Math.floor(fc), Math.floor(fr)];
-    const [x0, z0] = [this.xmin + c * this.spacing, this.zmin + r * this.spacing];
+    const fc = (x - this.xmin) / this.spacing;
+    const fr = (z - this.zmin) / this.spacing;
+    const c = Math.floor(fc);
+    const r = Math.floor(fr);
+    const x0 = this.xmin + c * this.spacing;
+    const z0 = this.zmin + r * this.spacing;
     if (!this.grounds?.touches(x0, z0, x0 + this.spacing, z0 + this.spacing)) return this.relief(x, z);
     const k = fc - c + fr - r <= 1 ? 0 : 1;
+    // Lo que no baja al lecho no es orilla: casi todo.
+    if (Math.min(this.at(c + k, r + k), this.at(c + 1, r), this.at(c, r + 1)) >= RIVER_BED) return this.relief(x, z);
     const nodes: [number, number, number][] = [[c + k, r + k], [c + 1, r], [c, r + 1]].map(([i, j]) => [this.xmin + i * this.spacing, this.at(i, j), this.zmin + j * this.spacing]);
     return this.riverside(nodes) ?? this.relief(x, z);
   }

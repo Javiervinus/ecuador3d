@@ -240,20 +240,21 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v
 type Sample = (k: number, c: number) => number;
 
 /**
- * Luz propia (`aGlow`) y reflectores (`aFlood`) en half float (ver `halfFloats`). Juntos en un
- * búfer: caben ocho por dibujo y las piezas repetidas ya suman el de sus matrices y el de su color.
+ * Luz propia y reflectores en half float (ver `halfFloats`), seis números seguidos: `aGlow` = el color de su
+ * luz y la fuerza de los reflectores; `aFlood` = de qué altura suben y hasta dónde. Juntos en un búfer:
+ * caben ocho por dibujo y las piezas repetidas ya suman el de sus matrices y el de su color.
  */
 function setLightAttributes(g: THREE.BufferGeometry, count: number, glow: Sample, flood: Sample): void {
-  const array = halfFloats(count * 8);
+  const array = halfFloats(count * 6);
   for (let k = 0; k < count; k++) {
     for (let c = 0; c < 3; c++) {
-      array[k * 8 + c] = glow(k, c);
-      array[k * 8 + 4 + c] = flood(k, c);
+      array[k * 6 + c] = glow(k, c);
+      array[k * 6 + 3 + c] = flood(k, c);
     }
   }
-  const buffer = new THREE.InterleavedBuffer(array, 8);
+  const buffer = new THREE.InterleavedBuffer(array, 6);
   g.setAttribute('aGlow', new THREE.InterleavedBufferAttribute(buffer, 4, 0));
-  g.setAttribute('aFlood', new THREE.InterleavedBufferAttribute(buffer, 4, 4));
+  g.setAttribute('aFlood', new THREE.InterleavedBufferAttribute(buffer, 2, 4));
 }
 
 /**
