@@ -120,9 +120,43 @@
     "fov": 58,
     "near": 0.6,
     "far": 14000,
+    "post": {
+      "enabled": true,
+      "samples": 4,
+      "levels": {
+        "high": { "slices": 2, "samples": 4, "bloom": true },
+        "medium": { "slices": 1, "samples": 4, "bloom": true },
+        "low": { "slices": 0, "samples": 0, "bloom": false }
+      },
+      "ambientEmissive": { "TerrainMaterial": 0.6 },
+      "occlusion": {
+        "strength": 1,
+        "radius": 1.6,
+        "maxScreen": 0.25,
+        "firstPixel": 1.5,
+        "bias": 0.0006,
+        "power": 1.5,
+        "bounce": 0.5,
+        "edge": 40,
+        "fade": 90,
+        "far": 160
+      },
+      "contact": {
+        "strength": 0.8,
+        "length": 0.35,
+        "grow": 12,
+        "steps": 8,
+        "bias": 0.0015,
+        "thickness": 0.4,
+        "fade": 18,
+        "far": 35
+      },
+      "bloom": { "levels": 5, "threshold": 1.2, "knee": 2, "spread": 0.8, "day": 0, "night": 0.12 }
+    },
     "grading": {
       "saturate": 1.12,
       "contrast": 1.06,
+      "pivot": 0.5,
       "brightness": 1
     },
     "fog": {

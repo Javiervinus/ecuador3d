@@ -21,6 +21,7 @@ import { GpuTimer } from './render/gpuTimer';
 import { markStill } from './render/observer';
 import { createRenderer } from './render/renderer';
 import { loadMaterials } from './render/materialArray';
+import { Post } from './render/post';
 import { AdaptiveQuality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { TimeOfDay } from './render/timeOfDay';
@@ -124,6 +125,8 @@ async function main(): Promise<void> {
   const cockpit = new Cockpit(game.render.cockpit, scene, env.sun.shadow);
   // El frame puede tener dos pasadas (mundo y cabina): las estadísticas se reinician por frame.
   renderer.info.autoReset = false;
+  // Antes de compilar cualquier material: decide en qué imagen se dibuja el mundo.
+  const post = game.render.post.enabled ? new Post(renderer, game.render.post, game.render.grading, 'high') : null;
   const quality = new AdaptiveQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
   const geo = new GeoFrame(manifest);
   const uploads = new Uploads(renderer, game.streaming.uploadBudgetMs);
@@ -836,8 +839,11 @@ async function main(): Promise<void> {
     monuments.cull(camera, env.cityShadow.far);
     buildings.relief.update(camera.position);
     renderer.info.reset();
-    renderer.render(scene, camera);
-    cockpit.render(renderer, scene, camera);
+    if (post) post.render(scene, camera, cockpit);
+    else {
+      renderer.render(scene, camera);
+      cockpit.render(renderer, scene, camera);
+    }
     gpuTimer?.end();
   };
   /** Luces y cielo de lo que se ve (la hora cambió en pausa): todo quieto, `dt` 0. */
@@ -1036,6 +1042,7 @@ async function main(): Promise<void> {
         driving,
         controls,
         quality,
+        post,
         limiter,
         gpuTimer,
         avatar: () => avatar,

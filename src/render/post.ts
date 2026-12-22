@@ -1,0 +1,405 @@
+import * as THREE from 'three/webgpu';
+import type { GameConfig } from '../core/types';
+import type { Cockpit } from './cockpit';
+import { fogLight } from './fog';
+import { nightLight } from './nightLight';
+import { decodeLight, directShare, encodeLight, luminance, screenColor } from './output';
+import { type Node, shared, sharedTexture, tsl } from './tsl';
+
+const {
+  Fn, If, Loop, abs, acos, clamp, cos, cross, dot, exp2, float, floor, fract, int, ivec2, length, max, min, mix, mrt, normalize,
+  pow, screenCoordinate, screenSize, select, sin, smoothstep, vec2, vec3, vec4,
+} = tsl;
+
+type PostConfig = GameConfig['render']['post'];
+type Level = PostConfig['levels'][keyof PostConfig['levels']];
+
+const HALF_PI = Math.PI / 2;
+const LINEAR = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+const NEAREST = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
+
+/** Una imagen intermedia sin profundidad. */
+function buffer(name: string, options: THREE.RenderTargetOptions): THREE.RenderTarget {
+  const target = new THREE.RenderTarget(1, 1, { depthBuffer: false, generateMipmaps: false, ...options });
+  target.texture.name = name;
+  return target;
+}
+
+/** Un pase de pantalla completa. */
+function pass(name: string, fragment: Node, add = false): THREE.QuadMesh {
+  const material = new THREE.NodeMaterial();
+  material.name = name;
+  material.depthTest = false;
+  material.depthWrite = false;
+  material.fog = false;
+  material.blending = add ? THREE.AdditiveBlending : THREE.NoBlending;
+  material.transparent = add;
+  material.fragmentNode = fragment;
+  const quad = new THREE.QuadMesh(material);
+  quad.name = name;
+  return quad;
+}
+
+/** Orden de un mosaico de 4 × 4 píxeles (0…1): el desenfoque de 4 × 4 lo promedia entero. */
+const tileNoise = (pixel: Node): { turn: Node; step: Node } => {
+  const x = pixel.x.bitAnd(3);
+  const y = pixel.y.bitAnd(3);
+  return {
+    turn: float(x.add(y).bitAnd(3).mul(4).add(x)).div(16),
+    step: float(y.sub(x).bitAnd(3)).div(4),
+  };
+};
+
+/**
+ * El mundo se dibuja en una imagen propia y de ahí a la pantalla, con lo que solo se puede saber
+ * mirando la imagen entera:
+ * - Oclusión de ambiente (GTAO, Jimenez 2016) a media resolución: rincones, bajo los aleros y donde
+ *   algo toca el suelo. Oscurece solo la luz indirecta: cada material deja anotado cuánto de su
+ *   color no lo es (`directShare`), así una pared al sol no se ensucia y no hace falta dibujar la
+ *   ciudad dos veces.
+ * - Sombra de contacto: un rayo corto hacia el sol en la misma pasada, para lo que el mapa de sombras
+ *   no alcanza a separar (llantas, zapatos, macetas).
+ * - Resplandor de lámparas y letreros de noche, exposición, tono y ajuste de color.
+ */
+export class Post {
+  /** La imagen del mundo: color comprimido (ver `encodeLight`) y parte de luz directa. */
+  private readonly world: THREE.RenderTarget;
+  private readonly linear = buffer('post-depth', { ...NEAREST, format: THREE.RedFormat, type: THREE.FloatType });
+  private readonly occlusion = buffer('post-occlusion', { ...NEAREST, type: THREE.HalfFloatType });
+  private readonly softened = buffer('post-softened', { ...NEAREST, type: THREE.HalfFloatType });
+  private readonly glow: THREE.RenderTarget[];
+  private readonly passes: { depth: THREE.QuadMesh; occlusion: Record<string, THREE.QuadMesh>; soften: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[]; final: THREE.QuadMesh };
+  private level: Level;
+  private readonly size = new THREE.Vector2();
+
+  private readonly uClip = shared(new THREE.Vector2(0.1, 1000));
+  /** Tangente de medio ángulo de la vista (ancho, alto) y píxeles por metro a 1 m. */
+  private readonly uView = shared(new THREE.Vector3(1, 1, 1));
+  private readonly uSun = shared(new THREE.Vector3(0, 1, 0));
+  private readonly uAmbient = shared(1);
+  private readonly uContact = shared(0);
+  private readonly uGlow = shared(0);
+  /** Con WebGL2 las imágenes van de abajo hacia arriba: el píxel que se dibuja y hacia dónde crece `y`. */
+  private readonly pixel: Node;
+  private readonly up: number;
+  /** Para revisar (solo en desarrollo): 1 oclusión, 2 parte de luz directa, 3 sombra de contacto. */
+  readonly show = shared(0);
+  /** 1 mientras se dibuja la cabina: ahí no hay oclusión que valga (la de la imagen es la del mundo). */
+  private readonly uCockpit = shared(0);
+
+  constructor(
+    private readonly renderer: THREE.WebGPURenderer,
+    private readonly cfg: PostConfig,
+    grading: GameConfig['render']['grading'],
+    level: keyof PostConfig['levels'],
+  ) {
+    this.level = cfg.levels[level];
+    const { isWebGLBackend } = renderer.backend as { isWebGLBackend?: boolean };
+    this.up = isWebGLBackend ? 1 : -1;
+    this.pixel = isWebGLBackend ? vec2(screenCoordinate.x, screenSize.y.sub(screenCoordinate.y)) : screenCoordinate.xy;
+    this.world = new THREE.RenderTarget(1, 1, { count: 2, samples: cfg.samples, type: THREE.HalfFloatType, generateMipmaps: false, ...NEAREST });
+    const [color, share] = this.world.textures;
+    color.name = 'output';
+    share.name = 'share';
+    share.type = THREE.UnsignedByteType;
+    this.world.depthTexture = new THREE.DepthTexture(1, 1);
+    this.world.depthTexture.name = 'world-depth';
+    this.glow = Array.from({ length: cfg.bloom.levels }, (_, k) => buffer(`post-glow-${k}`, { ...LINEAR, type: THREE.HalfFloatType }));
+
+    const outputs = mrt({
+      output: vec4(encodeLight(tsl.output.rgb), tsl.output.a),
+      share: vec4(max(directShare(cfg.ambientEmissive), this.uCockpit), 0, 0, tsl.output.a),
+    });
+    outputs.setBlendMode('share', new THREE.BlendMode(THREE.MaterialBlending));
+    outputs.setClearColor('share', 0xffffff, 1);
+    // Los materiales se compilan de a poco entre cuadros y preguntan entonces a dónde dibujan: la imagen
+    // del mundo queda puesta siempre, y sus dos salidas valen solo para ella.
+    Object.defineProperty(renderer, '_mrt', { get: () => (renderer.getRenderTarget() === this.world ? outputs : null), set: () => {} });
+    renderer.setRenderTarget(this.world);
+
+    this.passes = {
+      depth: pass('post-depth', this.linearDepth()),
+      occlusion: {},
+      soften: pass('post-soften', this.soften()),
+      down: this.glow.map((_, k) => pass(`post-glow-down-${k}`, this.shrink(k))),
+      up: this.glow.slice(1).map((_, k) => pass(`post-glow-up-${k}`, this.spread(k + 1), true)),
+      final: pass('post-final', this.compose(screenColor(grading))),
+    };
+  }
+
+  /** Pasa a otro nivel de calidad (solo cambia qué pases se dibujan: nada del mundo se recompila). */
+  setLevel(name: keyof PostConfig['levels']): void {
+    this.level = this.cfg.levels[name];
+  }
+
+  /** Dibuja el cuadro: el mundo, la cabina encima y el resultado en la pantalla. */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cockpit: Cockpit): void {
+    const { renderer, cfg, level, passes } = this;
+    this.fit(camera);
+    renderer.setRenderTarget(this.world);
+    renderer.render(scene, camera);
+    const shaded = level.samples > 0;
+    this.uAmbient.value = shaded ? cfg.occlusion.strength : 0;
+    const sunny = nightLight.uLightsOn.value < 1 && fogLight.sunColor.value.g > 0;
+    this.uContact.value = shaded && sunny ? cfg.contact.strength * (1 - nightLight.uLightsOn.value) : 0;
+    if (shaded) {
+      this.uSun.value.copy(fogLight.sunDirection.value).transformDirection(camera.matrixWorldInverse);
+      this.draw(passes.depth, this.linear);
+      const key = `${level.slices}x${level.samples}`;
+      this.draw((passes.occlusion[key] ??= pass(`post-occlusion-${key}`, this.occlude(level.slices, level.samples))), this.occlusion);
+      this.draw(passes.soften, this.softened);
+    }
+    renderer.setRenderTarget(this.world);
+    this.uCockpit.value = 1;
+    cockpit.render(renderer, scene, camera);
+    this.uCockpit.value = 0;
+    const glow = level.bloom ? THREE.MathUtils.lerp(cfg.bloom.day, cfg.bloom.night, nightLight.uLightsOn.value) : 0;
+    this.uGlow.value = glow;
+    if (glow > 0) {
+      passes.down.forEach((quad, k) => this.draw(quad, this.glow[k]));
+      for (let k = passes.up.length - 1; k >= 0; k--) this.draw(passes.up[k], this.glow[k], false);
+    }
+    this.draw(passes.final, null);
+    renderer.setRenderTarget(this.world);
+  }
+
+  private draw(quad: THREE.QuadMesh, target: THREE.RenderTarget | null, clear = true): void {
+    const { renderer } = this;
+    renderer.setRenderTarget(target);
+    renderer.autoClear = clear;
+    quad.render(renderer);
+    renderer.autoClear = true;
+  }
+
+  private fit(camera: THREE.PerspectiveCamera): void {
+    const { width, height } = this.renderer.getDrawingBufferSize(this.size);
+    if (this.world.width !== width || this.world.height !== height) {
+      this.world.setSize(width, height);
+      this.linear.setSize(width, height);
+      const half = (n: number, k: number): number => Math.max(1, Math.ceil(n / 2 ** k));
+      this.occlusion.setSize(half(width, 1), half(height, 1));
+      this.softened.setSize(half(width, 1), half(height, 1));
+      this.glow.forEach((t, k) => t.setSize(half(width, k + 1), half(height, k + 1)));
+    }
+    this.uClip.value.set(camera.near, camera.far);
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / camera.zoom;
+    this.uView.value.set(tan * camera.aspect, tan, height / (2 * tan));
+  }
+
+  /** Distancia a lo largo de la vista (m) de cada píxel. */
+  private linearDepth(): Node {
+    const { x: near, y: far } = this.uClip;
+    return Fn(() => {
+      const d = sharedTexture(this.world.depthTexture!).load(ivec2(this.pixel)).x;
+      return vec4(near.mul(far).div(far.sub(d.mul(far.sub(near)))), 0, 0, 1);
+    })();
+  }
+
+  /** Punto de la vista (x derecha, y arriba, z hacia la cámara) de un píxel a `depth` metros. */
+  private at(pixel: Node, size: Node, depth: Node): Node {
+    const ndc = pixel.div(size).mul(2).sub(1);
+    return vec3(ndc.x.mul(this.uView.x), ndc.y.mul(this.uView.y).mul(this.up), -1).mul(depth);
+  }
+
+  private occlude(slices: number, steps: number): Node {
+    const { occlusion: o, contact: s } = this.cfg;
+    const depths = sharedTexture(this.linear.texture);
+    return Fn(() => {
+      const size = vec2(depths.size(int(0))).toVar();
+      const last = ivec2(size).sub(1).toVar();
+      const read = (p: Node): Node => depths.load(clamp(ivec2(p), ivec2(0), last)).x;
+      const tile = ivec2(this.pixel).toVar();
+      const texel = min(tile.mul(2), last).toVar();
+      const pixel = vec2(texel).add(0.5).toVar();
+      const z = read(texel).toVar();
+      const result = vec4(1, 1, z, 1).toVar();
+      If(z.lessThan(o.far), () => {
+        const p = this.at(pixel, size, z).toVar();
+        // Normal desde la profundidad: de cada lado, el vecino más parecido (los bordes no se redondean).
+        const side = (dx: number, dy: number): Node => {
+          const q = texel.add(ivec2(dx, dy));
+          return this.at(pixel.add(vec2(dx, dy)), size, read(q)).toVar();
+        };
+        const [left, right, up, down] = [side(-1, 0), side(1, 0), side(0, this.up), side(0, -this.up)];
+        const across = select(abs(right.z.sub(p.z)).lessThan(abs(left.z.sub(p.z))), right.sub(p), p.sub(left));
+        const rise = select(abs(up.z.sub(p.z)).lessThan(abs(down.z.sub(p.z))), up.sub(p), p.sub(down));
+        const normal = normalize(cross(across, rise)).toVar();
+        const eye = normalize(p.negate()).toVar();
+        // Fuera de la superficie: si no, la propia pared se tapa a sí misma en ángulo rasante.
+        const origin = p.add(normal.mul(z.mul(o.bias))).toVar();
+        const noise = tileNoise(tile);
+
+        const reach = min(this.uView.z.mul(o.radius).div(z), size.y.mul(o.maxScreen)).toVar();
+        const open = float(0).toVar();
+        Loop({ start: int(0), end: int(slices), type: 'int', condition: '<', name: 'slice' }, ({ slice }: Record<string, Node>) => {
+          const angle = float(slice).add(noise.turn).mul(Math.PI / slices).toVar();
+          const way = vec2(cos(angle), sin(angle)).toVar();
+          const along = vec3(way, 0).toVar();
+          const flat = along.sub(eye.mul(dot(along, eye))).toVar();
+          const axis = normalize(cross(flat, eye)).toVar();
+          const projected = normal.sub(axis.mul(dot(normal, axis))).toVar();
+          const weight = max(length(projected), 1e-4).toVar();
+          const cosine = clamp(dot(projected, eye).div(weight), 0, 1).toVar();
+          const tilt = select(dot(flat, projected).lessThan(0), -1, 1).mul(acos(cosine)).toVar();
+          // Lo más bajo que llega la vista de cada lado, sobre la propia superficie.
+          const lowest = vec2(cos(tilt.add(HALF_PI)), cos(tilt.sub(HALF_PI))).toVar();
+          const horizon = lowest.toVar();
+          Loop({ start: int(0), end: int(steps), type: 'int', condition: '<', name: 'hop' }, ({ hop }: Record<string, Node>) => {
+            const t = float(hop).add(noise.step).add(0.25).div(steps).toVar();
+            const offset = way.mul(t.mul(t).mul(reach).add(o.firstPixel)).mul(vec2(1, this.up)).toVar();
+            const look = (q: Node, floorCos: Node): Node => {
+              const cell = floor(q).add(0.5);
+              const delta = this.at(cell, size, read(cell)).sub(origin).toVar();
+              const far = length(delta).toVar();
+              const fade = clamp(far.div(o.radius), 0, 1);
+              return mix(dot(delta, eye).div(max(far, 1e-4)), floorCos, fade.mul(fade));
+            };
+            horizon.x.assign(max(horizon.x, look(pixel.add(offset), lowest.x)));
+            horizon.y.assign(max(horizon.y, look(pixel.sub(offset), lowest.y)));
+          });
+          const h0 = acos(clamp(horizon.y, -1, 1)).negate().toVar();
+          const h1 = acos(clamp(horizon.x, -1, 1)).toVar();
+          const arc = (h: Node): Node => cosine.add(h.mul(2).mul(sin(tilt))).sub(cos(h.mul(2).sub(tilt))).mul(0.25);
+          open.addAssign(weight.mul(arc(h0).add(arc(h1))));
+        });
+        const fade = smoothstep(o.fade, o.far, z);
+        result.x.assign(mix(pow(clamp(open.div(slices), 0.02, 1), o.power), 1, fade));
+
+        // Sombra de contacto: unos pasos hacia el sol contra lo que se ve.
+        If(z.lessThan(s.far).and(this.uContact.greaterThan(0)).and(dot(normal, this.uSun).greaterThan(0)), () => {
+          const span = float(s.length).mul(z.div(s.grow).add(1)).toVar();
+          const start = p.add(normal.mul(z.mul(s.bias))).toVar();
+          const hidden = float(0).toVar();
+          Loop({ start: int(0), end: int(s.steps), type: 'int', condition: '<', name: 'hop' }, ({ hop }: Record<string, Node>) => {
+            const t = float(hop).add(fract(noise.turn.add(noise.step))).add(0.3).div(s.steps).toVar();
+            const q = start.add(this.uSun.mul(span.mul(t))).toVar();
+            const ndc = q.xy.div(q.z.negate()).div(this.uView.xy).mul(vec2(0.5, 0.5 * this.up)).add(0.5);
+            const gap = q.z.negate().sub(read(ndc.mul(size))).toVar();
+            hidden.assign(max(hidden, select(gap.greaterThan(z.mul(s.bias)).and(gap.lessThan(s.thickness)), t.oneMinus().mul(0.5).add(0.5), 0)));
+          });
+          result.y.assign(hidden.mul(smoothstep(s.fade, s.far, z).oneMinus()).oneMinus());
+        });
+      });
+      return result;
+    })();
+  }
+
+  /** Promedia el mosaico de 4 × 4 sin cruzar de una superficie a otra. */
+  private soften(): Node {
+    const raw = sharedTexture(this.occlusion.texture);
+    const sharp = this.cfg.occlusion.edge;
+    return Fn(() => {
+      const last = ivec2(raw.size(int(0))).sub(1).toVar();
+      const texel = ivec2(this.pixel).toVar();
+      const read = (dx: number, dy: number): Node => raw.load(clamp(texel.add(ivec2(dx, dy)), ivec2(0), last)).toVar();
+      const center = read(0, 0);
+      // Cuánto cambia la profundidad por píxel: un suelo en fuga no es un borde.
+      const near = (a: Node, b: Node): Node => {
+        const [p, q] = [a.z.sub(center.z), center.z.sub(b.z)];
+        return select(abs(p).lessThan(abs(q)), p, q);
+      };
+      const slope = vec2(near(read(1, 0), read(-1, 0)), near(read(0, 1), read(0, -1))).toVar();
+      const sum = vec3(0).toVar();
+      for (let y = -2; y < 2; y++) {
+        for (let x = -2; x < 2; x++) {
+          const s = x || y ? read(x, y) : center;
+          const gap = abs(s.z.sub(center.z).sub(slope.x.mul(x)).sub(slope.y.mul(y)));
+          const w = exp2(gap.div(center.z).mul(-sharp)).toVar();
+          sum.addAssign(vec3(s.xy, 1).mul(w));
+        }
+      }
+      return vec4(sum.xy.div(max(sum.z, 1e-4)), center.z, 1);
+    })();
+  }
+
+  /** La oclusión a resolución completa: de los cuatro vecinos, los que están a la misma distancia. */
+  private occlusionAt(pixel: Node, depth: Node): Node {
+    const map = sharedTexture(this.softened.texture);
+    const last = ivec2(map.size(int(0))).sub(1);
+    const q = pixel.sub(0.5).div(2).toVar();
+    const base = floor(q).toVar();
+    const f = q.sub(base).toVar();
+    const sum = vec3(0).toVar();
+    for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const s = map.load(clamp(ivec2(base).add(ivec2(x, y)), ivec2(0), last)).toVar();
+      const area = mix(f.x.oneMinus(), f.x, x).mul(mix(f.y.oneMinus(), f.y, y)).add(0.02);
+      const w = area.div(abs(s.z.sub(depth)).div(depth).mul(this.cfg.occlusion.edge).add(0.02));
+      sum.addAssign(vec3(s.xy, 1).mul(w));
+    }
+    return sum.xy.div(sum.z);
+  }
+
+  /** Un escalón del resplandor hacia abajo: 13 lecturas (Jimenez 2014); el primero deja solo lo muy claro. */
+  private shrink(k: number): Node {
+    const from = k ? this.glow[k - 1].texture : this.world.texture;
+    const source = sharedTexture(from);
+    const { threshold, knee } = this.cfg.bloom;
+    return Fn(() => {
+      const texel = vec2(1).div(vec2(source.size(int(0)))).toVar();
+      const uv = this.pixel.mul(2).mul(texel).toVar();
+      const read = (x: number, y: number): Node => {
+        const c = source.sample(uv.add(texel.mul(vec2(x, y)))).rgb;
+        if (k) return c;
+        const light = decodeLight(c).toVar();
+        const l = luminance(light).toVar();
+        // Cada muestra pesa menos cuanto más brilla: un punto solo no parpadea.
+        return light.mul(smoothstep(threshold, threshold + knee, l)).div(l.mul(0.25).add(1));
+      };
+      const inner = read(-1, -1).add(read(1, -1)).add(read(-1, 1)).add(read(1, 1)).mul(0.125);
+      const corners = read(-2, -2).add(read(2, -2)).add(read(-2, 2)).add(read(2, 2)).mul(0.03125);
+      const edges = read(0, -2).add(read(-2, 0)).add(read(2, 0)).add(read(0, 2)).mul(0.0625);
+      return vec4(inner.add(corners).add(edges).add(read(0, 0).mul(0.125)), 1);
+    })();
+  }
+
+  /** Un escalón hacia arriba: se suma al de más detalle. */
+  private spread(k: number): Node {
+    const source = sharedTexture(this.glow[k].texture);
+    return Fn(() => {
+      const texel = vec2(1).div(vec2(source.size(int(0)))).toVar();
+      const uv = this.pixel.mul(0.5).mul(texel).toVar();
+      const sum = vec3(0).toVar();
+      for (const [x, y, w] of [[-1, -1, 1], [0, -1, 2], [1, -1, 1], [-1, 0, 2], [0, 0, 4], [1, 0, 2], [-1, 1, 1], [0, 1, 2], [1, 1, 1]]) {
+        sum.addAssign(source.sample(uv.add(texel.mul(vec2(x, y)))).rgb.mul(w / 16));
+      }
+      return vec4(sum.mul(this.cfg.bloom.spread), 1);
+    })();
+  }
+
+  private compose(toScreen: (color: Node) => Node): Node {
+    const [colorTexture, shareTexture] = this.world.textures;
+    const color = sharedTexture(colorTexture);
+    const share = sharedTexture(shareTexture);
+    const depths = sharedTexture(this.linear.texture);
+    const glow = sharedTexture(this.glow[0].texture);
+    const { bounce } = this.cfg.occlusion;
+    return Fn(() => {
+      const texel = ivec2(this.pixel).toVar();
+      const light = decodeLight(color.load(texel).rgb).toVar();
+      If(this.uAmbient.greaterThan(0), () => {
+        const direct = share.load(texel).x.toVar();
+        const depth = depths.load(texel).x.toVar();
+        const o = this.occlusionAt(this.pixel, depth).toVar();
+        const open = mix(1, o.x, this.uAmbient).toVar();
+        // La luz que rebota en el rincón se tiñe de su color y lo aclara (Jimenez 2016): el blanco no se ensucia.
+        const albedo = clamp(light.mul(bounce), 0, 0.9).toVar();
+        const a = albedo.mul(2.0404).sub(0.3324);
+        const b = albedo.mul(-4.7951).add(0.6417);
+        const c = albedo.mul(2.7552).add(0.6903);
+        const lit = max(vec3(open), a.mul(open).add(b).mul(open).add(c).mul(open));
+        const contact = o.y.oneMinus().mul(this.uContact).mul(direct).oneMinus();
+        light.mulAssign(mix(lit, vec3(1), direct).mul(contact));
+      });
+      If(this.uGlow.greaterThan(0), () => {
+        light.addAssign(glow.sample(this.pixel.div(vec2(color.size(int(0))))).rgb.mul(this.uGlow));
+      });
+      // Medio escalón de ruido: un cielo liso no se ve en franjas.
+      const grain = fract(sin(dot(this.pixel, vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5).div(255);
+      const image = vec4(toScreen(light).add(grain), 1);
+      if (!import.meta.env.DEV) return image;
+      const o = this.occlusionAt(this.pixel, depths.load(texel).x);
+      const parts = select(this.show.equal(1), o.x, select(this.show.equal(2), share.load(texel).x, o.y));
+      return select(this.show.greaterThan(0), vec4(vec3(parts), 1), image);
+    })();
+  }
+}

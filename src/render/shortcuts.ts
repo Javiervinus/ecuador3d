@@ -229,7 +229,7 @@ function drawQuickly(backend: Node): void {
   backend.draw = function (renderObject: Node, info: unknown) {
     const { object, material, context, camera } = renderObject;
     const special =
-      !object.isMesh || material.wireframe || context.mrt !== null || camera.isArrayCamera || backend.get(context).lastOcclusionObject !== undefined;
+      !object.isMesh || material.wireframe || camera.isArrayCamera || backend.get(context).lastOcclusionObject !== undefined;
     if (special) return draw.call(this, renderObject, info);
     const params = renderObject.getDrawParameters();
     if (params === null) return;
