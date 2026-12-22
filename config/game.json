@@ -1153,11 +1153,12 @@
     "post": { "reference": 10, "radius": [0.15, 0.09], "max": 900, "color": "#a19d94" }, "graze": 0.9,
     "plant": {
       "classes": ["secondary", "tertiary", "residential", "unclassified", "road", "living_street"],
-      "spacing": 33, "corner": 5, "minLength": 22, "height": 9.5, "apart": 21, "near": 10, "reach": 14, "shifts": [0, 4, -4, 8, -8, 12],
+      "spacing": 33, "corner": 5, "minLength": 22, "height": 9.5, "apart": 21, "near": 6, "reach": 14, "shifts": [0, 4, -4, 8, -8, 12],
       "needs": { "inset": 0.4, "radius": 0.2, "free": 0.6, "slack": 3 }
     },
     "drops": {
-      "reach": 17, "reachAcross": 24, "fan": 1.2, "across": 0.3, "height": [3.3, 6], "sag": 0.03,
+      "reach": 17, "reachAcross": 24, "fan": 1.2, "across": 0.3, "height": [4.2, 4.9], "eaves": 8.5, "minArea": 12, "under": [0.28, 0.48], "sag": 0.03,
+      "arm": 0.24, "box": { "share": 0.5, "size": 0.26, "depth": 0.12, "below": 0.42 },
       "mast": { "below": 4.3, "rise": [0.5, 1.1], "radius": 0.03 }
     },
     "gear": { "crossarm": 1.9, "loops": 6, "colors": ["#8f8d86", "#7f7d77", "#6b5a48"] },
