@@ -29,6 +29,8 @@
     "mobile": {
       "when": "(pointer: coarse)",
       "overrides": {
+        "textures": { "transcoders": 1, "inLine": true },
+        "prewarm": { "inLine": true },
         "render": { "maxPixelRatio": 1.5, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
           "levels": [
@@ -72,7 +74,11 @@
         },
         "map": { "maxPixelRatio": 1.5, "spareTiles": 12 }
       },
-      "files": {}
+      "files": {
+        "materials": { "files": { "color": "textures/material-color-512.ktx2", "surface": "textures/material-surface-512.ktx2" } },
+        "people": { "files": { "color": "people/people-color-256.ktx2" } },
+        "vehicles": { "skin": { "file": "vehicles/skins-512.ktx2" } }
+      }
     },
     "light": {
       "when": "light",
