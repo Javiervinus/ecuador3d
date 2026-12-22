@@ -200,6 +200,7 @@ const DOWN: Vec3 = [0, -1, 0];
 
 /** Salt de rand() para el ancho de las crujías de locales de un edificio. */
 const SHOP_WIDTH_SALT = 12;
+const SHOP_SHARE_SALT = 13;
 /** A qué distancia (m) del primer vértice de su huella puede quedar el punto de un edificio medido. */
 const MEASURED_REACH = 150;
 
@@ -1018,7 +1019,7 @@ function build(
     const entry = shopOf.get(b);
     const named = entry ? (entry.length - SHOP_FIELDS) / SHOP_NAMED_FIELDS : 0;
     const street = !roof && (kind === BUILDING_STYLE.low || kind === BUILDING_STYLE.high);
-    const full = street && (entry ? entry[1] === 1 : portal);
+    const full = street && (entry ? entry[1] === 1 : portal) && rand(seed, SHOP_SHARE_SALT) < (district?.style.shops ?? 1);
     const record = kind !== BUILDING_STYLE.industrial && !stand && (full || named > 0) ? table.reserve() : 0;
     m.seed = facadeSeed(record, rand(seed, 7));
     const segments: WallSegment[] = [];
