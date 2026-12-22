@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
 import type { ReliefMaterials } from '../../render/materials';
+import { sendOnce } from '../../render/sendOnce';
 import { reliefView } from '../../render/shading/relief';
 import type { DetailResult, ReliefResult } from '../buildingWorker';
 import type { ReliefGeometry } from './build';
@@ -57,9 +58,10 @@ class ReliefChunk {
   /** Primeros índices de lo que se dibuja ahora de los lisos que dan sombra de lejos. */
   tall = 0;
   private readonly index: Uint32Array;
+  private readonly data: Pick<ReliefResult, 'shells' | 'far'>;
 
   constructor(
-    private readonly data: Pick<ReliefResult, 'shell' | 'shells' | 'far' | 'near'>,
+    data: Pick<ReliefResult, 'shell' | 'shells' | 'far' | 'near'>,
     readonly materials: ReliefMaterials,
     readonly table: THREE.Texture,
     /** Pide al worker las piezas de una celda. */
@@ -67,8 +69,11 @@ class ReliefChunk {
     cfg: Config,
   ) {
     this.index = data.shell.index;
+    this.data = { shells: data.shells, far: data.far };
     this.shell = new THREE.Mesh(geometryOf({ ...data.shell, index: this.index.slice() }), materials.volume);
     this.shell.name = 'relief-shell';
+    // El índice no: `refresh` lo reescribe.
+    sendOnce(this.shell.geometry, false);
     this.shell.castShadow = true;
     this.shell.receiveShadow = true;
     const cellsOf = (list: string[], size: number): Map<string, Cell> =>

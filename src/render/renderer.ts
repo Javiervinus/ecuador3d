@@ -7,6 +7,7 @@ import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
 import { installOutput } from './output';
 import { keepShaders } from './shaderCache';
+import { installSendOnce } from './sendOnce';
 import { installShortcuts } from './shortcuts';
 import { CitySunNode } from './sunLight';
 import { installTextureFlip } from './textureFlip';
@@ -44,6 +45,7 @@ export async function createRenderer(
   await renderer.init();
   keepShaders(renderer);
   installShortcuts(renderer);
+  installSendOnce(renderer);
   container.append(renderer.domElement);
   return renderer;
 }

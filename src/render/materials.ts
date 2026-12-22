@@ -13,7 +13,7 @@ import { roadShading } from './shading/roads';
 import { tideMark } from './shading/waterLine';
 import { gyeSkyAt, skyAmbient } from './shading/skyMap';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
-import { type Node, once, own, ownTexture, tsl } from './tsl';
+import { type Node, once, own, ownTexture, sharedTexture, tsl } from './tsl';
 
 /** Chunk al que pertenece un material de edificios (origen y lado en metros). */
 export interface ChunkRect {
@@ -267,10 +267,10 @@ class FarTerrainMaterial extends SurfaceMaterial {
   }
 
   protected surface(builder: Node): Surface {
-    const { float, floor, positionWorld, texture, vec2 } = tsl;
+    const { float, floor, positionWorld, vec2 } = tsl;
     const { size, nx, nz, xmin, zmin } = this.chunks;
     const cell = floor(positionWorld.xz.sub(vec2(xmin, zmin)).div(size));
-    texture(this.mask, cell.add(0.5).div(vec2(nx, nz))).r.greaterThan(0.5).discard();
+    sharedTexture(this.mask).sample(cell.add(0.5).div(vec2(nx, nz))).r.greaterThan(0.5).discard();
     const image = photo.rgb.toVar();
     const night = nightIrradiance(builder, float(0));
     return {

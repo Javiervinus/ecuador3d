@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
+import { sendTextureOnce } from '../render/sendOnce';
 import type { Heightmap } from './heightmap';
 
 type WaterConfig = GameConfig['water'];
@@ -29,6 +30,7 @@ function dataTexture(data: Uint8Array, width: number, height: number, format: TH
   texture.generateMipmaps = true;
   if (repeat) texture.anisotropy = ANISOTROPY;
   texture.needsUpdate = true;
+  sendTextureOnce(texture);
   return texture;
 }
 
