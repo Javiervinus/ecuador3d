@@ -223,7 +223,7 @@
           "far": {"sides": 8}
         },
         {
-          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 60, "size": [0.26, 0.38], "center": [0, 0.84, 0], "radius": [0.57, 0.16, 0.57], "box": 2.4, "up": 0.5, "tumble": 0.6, "palette": [["#23391a", "#5c7c34"], ["#2c4520", "#7c9440", 0.5]], "core": [["#1c2812", "#2a3718"]],
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 105, "size": [0.26, 0.38], "center": [0, 0.9, 0], "radius": [0.62, 0.25, 0.62], "box": 2.6, "up": 0.5, "tumble": 0.6, "palette": [["#23391a", "#5c7c34"], ["#2c4520", "#7c9440", 0.5]], "core": [["#243818", "#38502a"]],
           "far": {"cells": ["clump"], "cards": 8, "size": [0.6, 0.8], "core": null}
         },
         {
@@ -412,6 +412,6 @@
   "view": {"near": 80, "refresh": 5, "blend": 0.28, "range": 1400, "cell": 160, "detail": 1, "farDetail": 1, "tall": 3.5},
   "wind": {"sway": 0.35, "speed": 1.1},
   "tufts": [{"species": "hierba", "surface": ["grass"], "radius": 11, "perMeter": 7, "refresh": 2.5, "scale": [0.6, 1.15]}],
-  "look": {"roughness": 0.62, "woodRoughness": 0.95, "innerShade": 0.4, "innerSky": 0.32, "shine": 0.35, "clusterTone": 0.12, "leafTilt": 0.55, "edgeOn": [0.1, 0.42], "close": [0.35, 1.1], "grain": [6, 1.2, 6], "grainDepth": 0.45, "rings": [7, 0.55], "transmission": {"sun": 0.35, "sky": 0.45, "back": 0.35, "glow": 0.8, "glowPower": 4, "tint": "#fff4a0"}},
+  "look": {"roughness": 0.62, "woodRoughness": 0.95, "innerShade": 0.4, "innerSky": 0.32, "tuftSky": 1.5, "shine": 0.35, "clusterTone": 0.12, "leafTilt": 0.55, "edgeOn": [0.1, 0.42], "close": [0.35, 1.1], "grain": [6, 1.2, 6], "grainDepth": 0.45, "rings": [7, 0.55], "transmission": {"sun": 0.35, "sky": 0.45, "back": 0.35, "glow": 0.8, "glowPower": 4, "tint": "#fff4a0"}},
   "profiles": {"mobile": {"sheet": {"size": 1024, "anisotropy": 4}, "view": {"near": 55, "range": 900, "detail": 0.6, "farDetail": 0.65}, "tufts": [{"species": "hierba", "surface": ["grass"], "radius": 8, "perMeter": 5, "refresh": 2.5, "scale": [0.7, 1.25]}]}, "light": {"view": {"near": 35, "range": 600, "detail": 0.45, "farDetail": 0.5}}}
 }

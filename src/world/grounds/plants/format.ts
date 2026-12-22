@@ -195,6 +195,8 @@ export interface PlantsConfig {
     woodRoughness: number;
     innerShade: number;
     innerSky: number;
+    /** Luz del cielo de más en la hierba de los pies, para que a la sombra sea como el césped. */
+    tuftSky: number;
     shine: number;
     clusterTone: number;
     leafTilt: number;

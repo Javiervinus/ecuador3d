@@ -36,7 +36,6 @@
     {"area": "paseo-alto", "rows": [{"species": ["manila_maceta", "fenix_maceta"], "every": 14, "inset": 1.6}]},
     {"area": "paseo-morisca", "rows": [{"species": ["manila_maceta"], "every": 12, "inset": 1.6}]},
     {"area": "paseo-laguna-fc", "rows": [{"species": ["manila_maceta"], "every": 12, "inset": 1.4}]},
-    {"area": "graderio-civica", "trees": {"every": 10, "mix": {"almendro": 1}}},
     {"area": "plaza-norte", "data": true},
     {"area": "paseo-tren", "data": true}
   ],

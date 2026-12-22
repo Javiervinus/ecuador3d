@@ -142,7 +142,7 @@ export class PlantMaterial extends SurfaceMaterial {
         const lit = reflected as Node;
         const diffuse = tsl.BRDF_Lambert({ diffuseColor: tsl.diffuseContribution }).toVar();
         const inside = mix(look.innerSky, 1, open).toVar();
-        lit.indirectDiffuse.mulAssign(inside);
+        lit.indirectDiffuse.mulAssign(this.mode === 'tuft' ? inside.mul(look.tuftSky) : inside);
         lit.indirectSpecular.mulAssign(inside.mul(look.shine));
         lit.directSpecular.mulAssign(smoothstep(0, 0.5, dot(tsl.normalView, positionViewDirection)).mul(look.shine));
         const behind = max(dot(normalWorld, fogLight.sunDirection).negate(), 0);
