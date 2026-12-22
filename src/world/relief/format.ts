@@ -35,7 +35,20 @@ export const PART = {
   bars: 14,
   /** Reja de una ventana. */
   guard: 15,
+  /** Desde aquí, un motivo de reja o de celosía (IRON): u y dato van en casillas del dibujo. */
+  iron: 20,
+  /** Lo mismo, con el pie en el terreno (cercas). */
+  ironGround: 30,
+  /** Mancha de borde irregular sobre el muro (remiendo o chorreado): u y dato van de 0 a 1. */
+  patch: 40,
+  drip: 41,
 } as const;
+
+/** Motivos que se dibujan por casillas. `block`: bloque calado (celosía); lo demás es hierro. */
+export const IRON = { lattice: 0, rings: 1, arches: 2, scrolls: 3, grid: 4, mesh: 5, block: 6 } as const;
+
+/** De qué es el zócalo de un muro (2 bits desde FLAG.skirt). */
+export const SKIRT = { paint: 0, tile: 1, stone: 2, brick: 3 } as const;
 
 /**
  * Tipo de vano de una celda (un piso de una crujía). `parapetDoor`: la puerta de un balcón que sale y
@@ -64,6 +77,8 @@ export const FLAG = {
   jut: 16,
   /** Zócalo pintado. */
   base: 32,
+  /** Bit donde empieza el material del zócalo (SKIRT). */
+  skirt: 6,
   /** Bit donde empieza el acabado. */
   finish: 8,
   /** Bit donde empieza lo gastado de la pintura (0 a 31). */

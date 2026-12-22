@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { SHOP_TABLE } from '../../world/buildingFormat';
 import type { ReliefConfig } from '../../world/relief/compose';
-import { AC_AT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE } from '../../world/relief/format';
+import { AC_AT, CORNER, FINISH, FLAG, GUARD_BIT, IRON, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE, SKIRT } from '../../world/relief/format';
 import { lighting } from '../lightingUniforms';
 import { bumped, footprint, materialLayer, sampleMaterial } from '../materialArray';
 import type { BuildingValues } from '../materials';
@@ -179,12 +179,49 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     return c;
   });
 
+  /**
+   * Cuánto tapa el dibujo de una reja en `q` (casillas del motivo): distancia a sus líneas, con el ancho de un
+   * píxel `aa`. De lejos, cuando la casilla ya no se distingue, queda su promedio.
+   */
+  const ironOf = Fn(([motif, q, aa]: Node[]) => {
+    const { tiles, strokes } = cfg.iron;
+    const p = fract(q).sub(0.5).toVar();
+    const a = abs(p).toVar();
+    const is = (name: keyof typeof IRON): Node => abs(motif.sub(IRON[name])).lessThan(0.5);
+    const turned = min(abs(fract(q.x.add(q.y)).sub(0.5)), abs(fract(q.x.sub(q.y)).sub(0.5))).mul(Math.SQRT1_2).toVar();
+    const bars = sub(0.5, a.x).toVar();
+    const rules = sub(0.5, a.y).toVar();
+    // Línea, su medio ancho y el largo de línea por casilla (para el promedio de lejos).
+    const line = vec3(turned, strokes.lattice / tiles.lattice / 2, 2 * Math.SQRT2).toVar();
+    const use = (name: keyof typeof IRON, d: Node, run: number): void => {
+      line.assign(select(is(name), vec3(d, strokes[name] / tiles[name] / 2, run), line));
+    };
+    use('mesh', turned, 2 * Math.SQRT2);
+    use('grid', min(bars, rules), 2);
+    use('rings', min(abs(length(p).sub(0.4)), rules), 3.5);
+    use('arches', select(p.y.lessThan(0), bars, abs(length(p).sub(0.49))), 2.5);
+    // Una voluta (espiral) a cada lado de un barrote, arriba y abajo.
+    const curl = a.sub(vec2(0.25, 0.26)).toVar();
+    const reach = length(curl).toVar();
+    const pitch = 0.125;
+    const spiral = abs(fract(reach.div(pitch).sub(tsl.atan(curl.y, curl.x).div(2 * Math.PI))).sub(0.5)).mul(pitch);
+    use('scrolls', min(max(spiral, reach.sub(0.215)), min(a.x, bars)), 7);
+    const fine = gyeSpan(line.x, line.y.negate(), line.y, aa);
+    const drawn = mix(fine, min(line.y.mul(2).mul(line.z), 0.9), smoothstep(0.35, 0.9, aa));
+    // El bloque calado: su borde y una flor de cuatro cuartos de círculo.
+    const w = strokes.block / tiles.block / 2;
+    const hollow = min(min(bars, rules), abs(length(a.sub(0.5)).sub(0.42)));
+    return select(is('block'), mix(clamp(sub(w, hollow).div(aa).add(0.5), 0, 1), 0.55, smoothstep(0.35, 0.9, aa)), drawn);
+  });
+
   return () => {
     const part = floor(vTint.w.mul(255).add(0.5)).toVar();
     const u = vFacade.x.toVar();
     const y = vFacade.y.toVar();
     const data = vFacade.z.toVar();
     const fw = max(fwidth(vec2(u, y)), vec2(1e-3)).toVar();
+    /** Lo mismo en las casillas de un motivo o en el cuadro de una mancha. */
+    const cellWidth = fwidth(vec2(u, data)).toVar();
     const normal = normalWorldGeometry.toVar();
     const eye = normalize(vec4(positionView, 0).mul(cameraViewMatrix).xyz).toVar();
     // A lo largo del muro, visto desde afuera (ver Wall en world/relief/compose.ts).
@@ -235,8 +272,13 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     const lying = abs(normal.y).greaterThan(0.7).toVar();
     const metres = vec2(u, y).toVar();
     const layer = int(LAYERS.plaster).toVar();
+    // El zócalo puede ser pintado o ir forrado de cerámica, piedra o ladrillo.
+    const skirtTop = float(h3.w).mul(0.01).add(sink).toVar();
+    const skirted = has(flags, FLAG.base).and(has(flags, FLAG.arcade).not()).and(wallLike).toVar();
+    const skirt = select(skirted.and(y.lessThan(skirtTop)), flags.shiftRight(uint(FLAG.skirt)).bitAnd(uint(3)), uint(SKIRT.paint)).toVar();
     If(wallLike, () => {
       const clad = select(finish.equal(uint(FINISH.stone)).and(y.greaterThan(cfg.party.stoneTop)), uint(FINISH.plaster), finish).toVar();
+      clad.assign(select(skirt.equal(uint(SKIRT.stone)), uint(FINISH.stone), select(skirt.equal(uint(SKIRT.brick)), uint(FINISH.brick), clad)));
       for (const [id, material] of FINISH_LAYERS) layer.assign(select(clad.equal(uint(id)), material, layer));
       metres.x.addAssign(seed.mul(37));
     }).ElseIf(isPart(part, PART.floor).or(isPart(part, PART.ceiling)), () => {
@@ -396,7 +438,19 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       });
       c.assign(mix(c, trim, onTrim));
       const plinthTop = float(h3.w).mul(0.01);
-      c.assign(mix(c, plinth, select(has(flags, FLAG.arcade).not().and(has(flags, FLAG.base)), gyeSpan(y, float(0), plinthTop.add(sink), fw.y), 0)));
+      If(skirted, () => {
+        const [tw, th] = cfg.skirt.tile;
+        const course = vec2(u.div(tw), y.sub(skirtTop).div(th)).toVar();
+        const joint = max(gyeStripes(u, float(tw), float(cfg.skirt.joint), fw.x), gyeStripes(y.sub(skirtTop).add(20 * th), float(th), float(cfg.skirt.joint), fw.y));
+        // Cada baldosa sale un poco distinta, con la hilada de arriba más clara.
+        const tone = add(0.86, gyeFacHash(floor(course).add(seed.mul(53))).x.mul(0.24)).mul(select(course.y.greaterThan(-0.34), 1.35, 1));
+        const lined = mix(mix(plinth, vec3(0.5), 0.35).mul(mix(1, tone, detail)), vec3(0.42, 0.4, 0.37), joint.mul(0.7));
+        const clad = select(
+          skirt.equal(uint(SKIRT.tile)), lined,
+          select(skirt.equal(uint(SKIRT.stone)), hex(cfg.party.stone), select(skirt.equal(uint(SKIRT.brick)), mix(hex(cfg.party.brick), tint, 0.4), plinth)),
+        );
+        c.assign(mix(c, clad.mul(mix(vec3(1), grain, cfg.materials.strength)), gyeSpan(y, float(0), skirtTop, fw.y)));
+      });
 
       // Los locales con letrero ocupan su tramo de la planta baja; el resto sigue siendo casa.
       const shopBay = uvec4(SHOP_TABLE.bay.none, 0, 0, 0).toVar();
@@ -449,6 +503,12 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
             const ring = gyeRect(p, rect.add(vec4(-w, 0, w, w)), fw).sub(gyeRect(p, rect, fw));
             c.assign(mix(c, trim, clamp(ring, 0, 1)));
           });
+          // La lluvia escurre por las dos puntas del antepecho.
+          If(kind.equal(uint(OPENING.window)).and(p.y.lessThan(rect.y)), () => {
+            const side = min(abs(p.x.sub(rect.x)), abs(p.x.sub(rect.z)));
+            const run = exp(p.y.sub(rect.y).div(cfg.sill.stain[1])).mul(sub(1, smoothstep(0.02, 0.16, side.add(gyeFacNoise(vec2(u.mul(9), y.mul(1.5))).mul(0.09)))));
+            c.mulAssign(sub(1, run.mul(cfg.sill.stain[0]).mul(wear.add(0.25))));
+          });
           // El aire se pinta igual de lejos: al acercarse sale del muro en el mismo lugar.
           const ac = cell.w.shiftRight(uint(14)).toVar();
           If(ac.greaterThan(uint(AC_AT.none)), () => {
@@ -465,9 +525,19 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
           c.assign(mix(c, mix(vec3(0.03), vec3(0.34), slats), gyeRect(p, rect, fw)));
         }).ElseIf(kind.equal(uint(OPENING.entrance)), () => {
           sunken(p, rect);
-          const panel = gyeStripes(p.y, float(0.7), float(0.05), fw.y);
-          const bars = gyeStripes(p.x, float(cfg.guards.step), float(0.025), fw.x).mul(select(guard, 0.6, 0));
-          c.assign(mix(c, mix(plinth.mul(0.6).mul(sub(1, panel.mul(0.4))), guardColor, bars), gyeRect(p, rect, fw)));
+          // Hoja de tableros: dos a lo ancho y tres a lo alto, con su bisel, y la chapa de la cerradura.
+          const wide = rect.z.sub(rect.x);
+          const at = p.sub(rect.xy).toVar();
+          const size = vec2(wide.mul(0.5), rect.w.sub(rect.y).div(3)).toVar();
+          const q = fract(at.div(size)).mul(size).toVar();
+          const [m0, m1] = [0.085, 0.115];
+          const outer = gyeRect(q, vec4(m0, m0, size.x.sub(m0), size.y.sub(m0)), fw).toVar();
+          const bevel = outer.sub(gyeRect(q, vec4(m1, m1, size.x.sub(m1), size.y.sub(m1)), fw));
+          const lightSide = select(q.y.div(size.y).add(q.x.div(size.x)).greaterThan(1), 0.55, 1.4);
+          const knob = gyeRect(at, vec4(wide.sub(0.11), 0.95, wide.sub(0.05), 1.12), fw);
+          const leaf = plinth.mul(0.75).mul(mix(1, lightSide, bevel)).mul(mix(1, 0.9, outer));
+          const bars = gyeStripes(p.x, float(cfg.guards.step), float(0.025), fw.x).mul(select(guard, sub(1, vNear).mul(0.6), 0));
+          c.assign(mix(c, mix(mix(leaf, vec3(0.45, 0.4, 0.28), knob), guardColor, bars), gyeRect(p, rect, fw)));
         }).ElseIf(kind.equal(uint(OPENING.garage)), () => {
           sunken(p, rect);
           const slats = gyeStripes(p.y, float(0.13), float(0.03), fw.y);
@@ -546,6 +616,23 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     }).ElseIf(isPart(part, PART.guard), () => {
       const { step: gap, bar, rail } = cfg.guards;
       alpha.assign(max(gyeStripes(u, float(gap), float(bar), fw.x), gyeStripes(data, float(rail), float(bar), fw.y)).mul(vNear));
+    }).ElseIf(part.greaterThan(PART.iron - 0.5).and(part.lessThan(PART.patch - 0.5)), () => {
+      const motif = part.sub(select(part.greaterThan(PART.ironGround - 0.5), PART.ironGround, PART.iron));
+      alpha.assign(ironOf(motif, vec2(u, data), max(max(cellWidth.x, cellWidth.y), 1e-3)).mul(vNear));
+    }).ElseIf(part.greaterThan(PART.patch - 0.5), () => {
+      const q = vec2(u, data).toVar();
+      const shift = vAddress.mul(0.37);
+      If(isPart(part, PART.patch), () => {
+        // Remiendo de revoque: el borde sale con mordiscos.
+        const edge = min(min(q.x, q.x.oneMinus()), min(q.y, q.y.oneMinus()));
+        const bite = gyeFacNoise(q.mul(5).add(shift)).mul(0.6).add(gyeFacNoise(q.mul(16).add(shift)).mul(0.4));
+        alpha.assign(smoothstep(0, max(cellWidth.x, cellWidth.y).mul(2).add(0.03), edge.mul(2.2).sub(bite.mul(0.5))).mul(vNear));
+      }).Else(() => {
+        // Chorreado: nace arriba y se pierde hacia abajo en hilos.
+        const thread = gyeFacNoise(vec2(q.x.mul(7).add(shift), q.y.mul(1.3)));
+        const wide = sub(1, abs(q.x.mul(2).sub(1)).pow(2));
+        alpha.assign(smoothstep(0, 0.9, q.y.sub(thread.mul(0.65))).mul(wide).mul(0.8).mul(vNear));
+      });
     }).ElseIf(isPart(part, PART.bars), () => {
       const top = data.sub(y).toVar();
       const rails = max(gyeSpan(top, float(0.08), float(0.13), fw.y), gyeSpan(top, float(1.05), float(1.1), fw.y));
