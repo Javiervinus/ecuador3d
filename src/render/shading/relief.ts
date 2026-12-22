@@ -510,7 +510,16 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
         lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(u, y, data), vec3(dot(normal, along).mul(0), 0.5, 0.35), spacing, depth, ceiling, seed)));
       });
     }).ElseIf(isPart(part, PART.roof), () => {
-      c.assign(mix(tint.mul(0.72), roofPhoto(), uRoofRect.w).mul(v.uRoofShade.value as number));
+      // De cerca la foto satelital es un borrón: queda su tono, y encima el agua empozada y los parches de la losa.
+      const { slab, photo, stain, patch, reach } = cfg.flatRoof;
+      const close = sub(1, smoothstep(reach[0], reach[1], camDist)).toVar();
+      const seen = roofPhoto().toVar();
+      const tone = new THREE.Color(slab);
+      c.assign(mix(tint.mul(0.72), mix(seen, vec3(tone.r, tone.g, tone.b).mul(add(0.45, dot(seen, vec3(0.3, 0.59, 0.11)).mul(1.1))), close.mul(photo)), uRoofRect.w));
+      const at2 = positionWorld.xz.add(seed.mul(91));
+      const pools = smoothstep(0.48, 0.74, gyeFacNoise(at2.mul(0.31)).mul(0.65).add(gyeFacNoise(at2.mul(1.7)).mul(0.35)));
+      const patches = smoothstep(0.6, 0.62, gyeFacNoise(floor(at2.mul(vec2(0.45, 0.7))).mul(3.7)));
+      c.mulAssign(sub(1, pools.mul(stain).add(patches.mul(patch)).mul(close)).mul(v.uRoofShade.value as number));
     }).ElseIf(isPart(part, PART.zinc).or(isPart(part, PART.tile)), () => {
       // La foto satelital da el color de este techo; de cerca se le ven las ondas o las tejas.
       const { wave, course, pan } = cfg.sheet;
