@@ -106,6 +106,15 @@ export class Grounds {
     return NaN;
   }
 
+  /** Hasta dónde llega el agua de un estanque en un punto, o −Infinity. */
+  waterAt(x: number, z: number): number {
+    for (const zone of this.zones) {
+      const floor = zone.at(x, z);
+      if (floor) return floor.level.water ?? -Infinity;
+    }
+    return -Infinity;
+  }
+
   /** Donde no queda ninguna casa de los datos (salvo las de `seats`). */
   get emptied(): { x: number; z: number }[][] {
     return [...this.areas, ...this.zones.flatMap((zone) => (zone.file.clear ?? []).map((ring) => ring.map(([x, z]) => ({ x, z }))))];

@@ -15,6 +15,10 @@ type WalksInfo = NonNullable<WorldManifest['walks']>;
 const _section = new Float32Array(6);
 /** Vereda mínima (m) para caminar por el lado de una calle que en los datos no la tiene. */
 const WALKABLE = 0.9;
+/** Cada cuánto se prueba un tramo que pasa por una zona con suelo propio (m). */
+const PROBE = 0.5;
+/** A cuánto de un corte se da la vuelta (m). */
+const TURN = 0.8;
 
 /**
  * Red peatonal (pipeline/build_world.py, paso `walks`): tramos entre cruces con su eje, el medio
@@ -230,6 +234,8 @@ export class Pedestrians {
   private readonly center = new THREE.Vector2(Infinity, Infinity);
   private candidates: number[] = [];
   private readonly seen = new Set<number>();
+  /** Por tramo ya mirado: la parte que se puede recorrer (ver stretch). */
+  private readonly stretches = new Map<number, readonly [number, number]>();
   private weights = new Float64Array(0);
   private expected = 0;
   /** Quién ocupa cada sitio fijo, por su posición. */
@@ -541,7 +547,9 @@ export class Pedestrians {
     for (let i = 0; i < this.candidates.length; i++) {
       const e = this.candidates[i];
       let inside = 0;
+      const [lo, hi] = this.stretch(e);
       for (let k = net.start[e] + 1; k < net.start[e + 1]; k++) {
+        if (net.arc[k] <= lo || net.arc[k - 1] >= hi) continue;
         const mx = (net.x[k] + net.x[k - 1]) / 2 - x;
         const mz = (net.z[k] + net.z[k - 1]) / 2 - z;
         if (mx * mx + mz * mz <= r2) inside += net.arc[k] - net.arc[k - 1];
@@ -551,6 +559,52 @@ export class Pedestrians {
       this.weights[i] = total;
     }
     this.expected = total;
+  }
+
+  /**
+   * La parte del tramo que se puede recorrer (m desde el inicio del dibujo). La red viene del mapa, y dentro de una
+   * zona con suelo propio puede atravesar un estanque o un muro: queda el trozo libre más largo. Se mira una sola
+   * vez, cuando hace falta.
+   */
+  private stretch(e: number): readonly [number, number] {
+    let found = this.stretches.get(e);
+    if (!found) this.stretches.set(e, (found = this.longestFree(e)));
+    return found;
+  }
+
+  private longestFree(e: number): readonly [number, number] {
+    const net = this.net;
+    const L = net.length[e];
+    const grounds = this.ground.heightmap.grounds;
+    let own = false;
+    for (let k = net.start[e]; k < net.start[e + 1] && !own; k++) own = !!grounds?.near(net.x[k], net.z[k], net.half[e] + 1);
+    if (!grounds || !own) return [0, L];
+    const { stepHeight } = this.cfg.walking;
+    const n = Math.max(1, Math.ceil(L / PROBE));
+    const sides = net.isPath(e) ? [0] : SIDES.filter((v) => (v < 0 ? net.left[e] : net.right[e]) > 0);
+    const lanes = sides.flatMap((side) => [0, 0.5, 1].map((f) => ({ side, f, y: NaN })));
+    let [best0, best1, from] = [0, 0, 0];
+    for (let i = 0; i <= n; i++) {
+      const s = (i / n) * L;
+      let free = true;
+      for (const lane of lanes) {
+        this.bounds(e, lane.side, s, _span);
+        this.centerAt(e, s, _edge);
+        const across = _span[0] + lane.f * (_span[1] - _span[0]);
+        const [x, z] = [_edge.x + _edge.nx * across, _edge.z + _edge.nz * across];
+        const y = this.surface(x, z, (Number.isNaN(lane.y) ? this.ground.heightmap.ground(x, z) : lane.y) + stepHeight);
+        const wet = y < grounds.waterAt(x, z);
+        if (wet || Math.abs(y - lane.y) > stepHeight) free = false;
+        lane.y = wet ? NaN : y;
+      }
+      if (!free) from = s;
+      else if (s - from > best1 - best0) [best0, best1] = [from, s];
+    }
+    if (best1 - best0 >= L - 1e-6) return [0, L];
+    // Lejos de lo que lo corta: ahí se da la vuelta.
+    if (best0 > 0) best0 += TURN;
+    if (best1 < L - 1e-6) best1 -= TURN;
+    return best1 - best0 > TURN * 4 ? [best0, best1] : [0, 0];
   }
 
   private remove(i: number): void {
@@ -837,9 +891,18 @@ export class Pedestrians {
     const atTo = side < 0 ? t[e * 4 + 2] : side > 0 ? t[e * 4 + 3] : Math.max(t[e * 4 + 2], t[e * 4 + 3]);
     const first = back ? atTo : atFrom;
     const last = back ? atFrom : atTo;
-    if (first + last <= L) return [first, L - last];
+    const [lo, hi] = this.stretch(e);
+    const s0 = Math.max(first, back ? L - hi : lo);
+    const s1 = Math.min(L - last, back ? L - lo : hi);
+    if (s0 <= s1) return [s0, s1];
     const s = (L * first) / Math.max(first + last, 1e-6);
     return [s, s];
+  }
+
+  /** ¿Se llega caminando hasta esa punta del tramo? (`end`: 0 el inicio del dibujo, 1 el final). */
+  private reaches(e: number, end: number): boolean {
+    const [lo, hi] = this.stretch(e);
+    return hi > lo && (end ? hi >= this.net.length[e] : lo <= 0);
   }
 
   /**
@@ -969,7 +1032,9 @@ export class Pedestrians {
     const reverse = p.edge * 2 + (1 - p.back);
     let total = 0;
     let options = 0;
-    for (let k = net.outStart[node]; k < net.outStart[node + 1]; k++) {
+    // Si algo corta el tramo antes de su punta, ahí se da la vuelta.
+    const arrived = this.reaches(p.edge, p.back ? 0 : 1);
+    for (let k = net.outStart[node]; arrived && k < net.outStart[node + 1]; k++) {
       const code = net.outEdge[k];
       if (code === reverse) continue;
       total += this.exitWeight(code, dx, dz);
@@ -1023,6 +1088,7 @@ export class Pedestrians {
   private exitWeight(code: number, dx: number, dz: number): number {
     const net = this.net;
     const e = code >> 1;
+    if (!this.reaches(e, code & 1)) return 0;
     this.centerAt(e, code & 1 ? net.length[e] : 0, _edge2);
     const sign = code & 1 ? -1 : 1;
     const straight = Math.max(0, dx * _edge2.dx * sign + dz * _edge2.dz * sign);
@@ -1319,6 +1385,7 @@ const _edge: EdgePoint = { x: 0, z: 0, dx: 1, dz: 0, nx: 0, nz: 1 };
 const _edge2: EdgePoint = { x: 0, z: 0, dx: 1, dz: 0, nx: 0, nz: 1 };
 /** Los puntos del eje donde se mira si hay paso. */
 const _looks: EdgePoint[] = Array.from({ length: 3 }, () => ({ x: 0, z: 0, dx: 0, dz: 0, nx: 0, nz: 0 }));
+const _span: [number, number] = [0, 0];
 const _point = { x: 0, z: 0, lane: 0, s: 0 };
 const _color = new THREE.Color();
 const _v = new THREE.Vector3();
