@@ -74,10 +74,10 @@ function standInFor(texture: THREE.Texture): THREE.Texture {
   const key = [format, type, minFilter, magFilter, wrapS, wrapT, anisotropy, colorSpace, internalFormat].join();
   let standIn = standIns.get(key);
   if (!standIn) {
-    const image = texture.image as { data?: ArrayLike<number>; width: number; height: number } | undefined;
-    const data = image?.data
-      ? new (image.data.constructor as Uint8ArrayConstructor)(image.data.length / (image.width * image.height))
-      : new Uint8Array(4);
+    // Por su formato, no por sus datos: los de muchas texturas se sueltan al subirlas (sendOnce.ts).
+    const Values = type === THREE.HalfFloatType ? Uint16Array : type === THREE.FloatType ? Float32Array : type === THREE.UnsignedIntType ? Uint32Array : Uint8Array;
+    const bytes = THREE.TextureUtils.getByteLength(1, 1, format as THREE.PixelFormat, type);
+    const data = new Values(bytes / Values.BYTES_PER_ELEMENT);
     standIn = new THREE.DataTexture(data, 1, 1);
     Object.assign(standIn, { format, type, minFilter, magFilter, wrapS, wrapT, anisotropy, colorSpace, internalFormat, needsUpdate: true });
     standIns.set(key, standIn);
