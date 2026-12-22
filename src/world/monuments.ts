@@ -7,6 +7,7 @@ import { beamMaterial } from '../render/beamMaterial';
 import { Halos } from '../render/halos';
 import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../render/monumentMaterial';
 import { nightLight } from '../render/nightLight';
+import { markStill } from '../render/observer';
 import { type SignFace, SignAtlas } from '../render/signAtlas';
 import { shared, tsl } from '../render/tsl';
 import type { DeckHit } from './bridges';
@@ -440,13 +441,23 @@ export class Monuments {
       this.group.add(root);
     }
     this.group.updateMatrixWorld(true);
-    // Solo giran las ruedas y los haces: las demás piezas conservan la posición de aquí.
-    this.group.traverse((o) => (o.matrixAutoUpdate = false));
-    for (const w of this.wheels) w.rotor.matrixAutoUpdate = true;
-    for (const b of this.beams) b.group.matrixAutoUpdate = true;
+    this.settle();
     for (const root of this.group.children) {
       this.extents.push({ root, sphere: new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()) });
     }
+  }
+
+  /** Solo giran las ruedas y los haces: a las demás piezas no hace falta repasarlas en cada cuadro. */
+  private settle(): void {
+    const { group } = this;
+    const turning = [...this.wheels.map((w) => w.rotor), ...this.beams.map((b) => b.group)];
+    markStill(group);
+    for (const part of turning) part.traverse((o) => Object.assign(o, { static: false, matrixAutoUpdate: true }));
+    const updateAll = group.updateMatrixWorld.bind(group);
+    group.updateMatrixWorld = (force) => {
+      if (force) updateAll(force);
+      else for (const part of turning) part.updateMatrixWorld();
+    };
   }
 
   /** Los letreros de los edificios de todas las calles modeladas y de los lugares de config/sites/ (para armar el atlas). */

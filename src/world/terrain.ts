@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createFarTerrainMaterial, createTerrainMaterial, setPhoto, setRoadLayer, setSkyMap } from '../render/materials';
+import { markStill } from '../render/observer';
 import type { Heightmap } from './heightmap';
 import type { ChunkImage, Imagery } from './imagery';
 import type { Roads } from './roads';
@@ -187,6 +188,7 @@ export class Terrain {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = true;
     mesh.name = `terrain-${i}-${j}`;
+    markStill(mesh);
     this.group.add(mesh);
     this.near.set(this.key(i, j), { mesh, material });
   }

@@ -75,6 +75,17 @@ export class SharedObserver extends THREE.NodeMaterialObserver {
   }
 }
 
+/**
+ * Lo que no se mueve ni cambia de forma desde que se arma. Sus texturas y los datos de su material sí
+ * pueden cambiar (los revisa `SharedObserver`); las piezas repetidas (InstancedMesh) quedan fuera.
+ */
+export function markStill(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    o.matrixAutoUpdate = false;
+    o.static = !('isInstancedMesh' in o);
+  });
+}
+
 /** Para un material de nodos sin clase propia, cuyos datos también son los comunes a todos. */
 export function shareObserver(material: THREE.NodeMaterial): void {
   material.setupObserver = (builder) => new SharedObserver(builder);
