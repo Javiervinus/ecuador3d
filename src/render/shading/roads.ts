@@ -6,7 +6,7 @@ import { materialLayer, sampleMaterial } from '../materialArray';
 import { type Finish, finishLayer, finishLook, linear, pick, type Skin } from './pavement';
 import { GYE_ROAD_EPS, roadSurface } from './roadSurface';
 
-const { Fn, If, Loop, PI, abs, add, atan, clamp, dFdx, dFdy, exp, float, floor, fract, fwidth, int, length, max, min, mix, mod, mul, positionWorld, select, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
+const { Fn, If, Loop, PI, abs, add, atan, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, int, length, max, min, mix, mod, mul, positionWorld, select, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
 
 const GYE_PITCH_STRIDE = float(PITCH_CODE_STRIDE);
 const GYE_SPORT_SOCCER = float(PITCH_SPORT.soccer);
@@ -148,6 +148,9 @@ export const roadShading = once((roads: RoadShading) => {
   const channelLayer = byChannel((f) => int(finishLayer(f)));
   const channelLook = byChannel(finishLook);
   const { sidewalk, wear: W } = config;
+  const { plaza } = sidewalk;
+  const plazaTurn = (plaza.angleDeg * Math.PI) / 180;
+  const plazaAxis: [number, number] = [Math.cos(plazaTurn), Math.sin(plazaTurn)];
 
   /** Calzadas, veredas y marcas. Escribe color y cobertura, y en `skin` el material que se ve. */
   const roadMain = (gyeRoadRGB: Node, gyeRoadA: Node, skin: Skin, dist: Node, face: Node): void => {
@@ -383,6 +386,9 @@ export const roadShading = once((roads: RoadShading) => {
         const curb = linear(sidewalk.curb.color).mul(add(0.92, mid.sub(0.5).mul(0.3))).mul(sub(1.0, chip)).mul(sub(1.0, gyeJoint(along, float(1.0), float(0.015), aa).mul(frame).mul(gyeFine(float(1.0), aa)).mul(0.4)));
         walk.assign(mix(walk, curb, edge));
 
+        // Donde cambia el dibujo de la baldosa, una hilera de cemento.
+        walk.assign(mix(walk, cement, tiled.mul(gyeBand(sdMin.sub(plaza.from), float(plaza.border / 2), aa))));
+
         const walkA = select(face, float(1.0), inWalk.mul(sub(1.0, covered))).toVar();
         // Abajo la cara está más sucia.
         walk.mulAssign(select(face, add(0.72, small.mul(0.35)).mul(sub(1.0, grateAt.mul(0.85))), float(1.0)));
@@ -400,6 +406,11 @@ export const roadShading = once((roads: RoadShading) => {
           If(framed.and(face.not()).and(tile.or(onWalk.not().and(channel.greaterThan(1.5)).and(channel.lessThan(2.5)))), () => {
             skin.at.assign(vec2(along, select(tile, sdMin.sub(curbW).mul(select(across.lessThan(0.0), -1.0, 1.0)), across)));
             skin.axis.assign(vec2(normal.y, normal.x.negate()));
+          });
+          // Plazas: lejos del bordillo la baldosa sigue la cuadrícula del centro, sin cambiar de ángulo con la calle más cercana.
+          If(tile.and(face.not()).and(sdMin.greaterThan(plaza.from)), () => {
+            skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
+            skin.axis.assign(vec2(...plazaAxis));
           });
           skin.damp.assign(damp.mul(covered));
           const iron = lid.mul(covered).toVar();

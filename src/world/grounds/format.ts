@@ -21,7 +21,7 @@ export interface Slope {
 
 export interface GroundLevel {
   id: string;
-  kind: 'platform' | 'garden' | 'planter' | 'ramp' | 'steps' | 'bank' | 'slope' | 'pier' | 'water';
+  kind: 'platform' | 'garden' | 'planter' | 'ramp' | 'steps' | 'bank' | 'slope' | 'pier' | 'road' | 'water';
   /** Contorno; los vecinos comparten vértices y no se pisan. */
   polygon: Point[];
   holes?: Point[][];
@@ -29,7 +29,13 @@ export interface GroundLevel {
   height: number | Slope | number[][];
   /** Una escalera: cuántas contrahuellas reparten el desnivel. */
   steps?: number;
+  /** Built without a photo that confirms it. */
+  candidate?: boolean;
   surface: SurfaceName;
+  /** Dirección propia de su dibujo, si no es la de la zona. */
+  heading?: number;
+  /** Ladera quebrada: cuánto sube y baja su cara (m). Sus bordes no se mueven. */
+  rugged?: number;
   /** De qué es el muro que baja desde sus bordes. */
   wall?: SurfaceName;
   /** Bordillo de su contorno: ancho y cuánto sobresale (una jardinera, el brocal de una pileta). */
@@ -46,6 +52,8 @@ export interface GroundZoneFile {
   rails: { id: string; type: string; height: number; line: number[][] }[];
   /** Huellas de los datos que se quitan aunque su centro caiga fuera de los niveles (lo que daba al río). */
   clear?: Point[][];
+  /** Casas de los datos que se quedan, apoyadas en este suelo: un punto de adentro y la altura de su base. Las demás salen. */
+  seats?: number[][];
 }
 
 /** Un puente o pasarela de la zona: su eje (x, y del tablero, z) y su forma. */

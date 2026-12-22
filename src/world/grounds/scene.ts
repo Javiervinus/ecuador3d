@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { markStill } from '../../render/observer';
+import type { GameConfig } from '../../core/types';
 import { pavingMaterial } from '../../render/pavingMaterial';
+import { PondMaterial } from '../../render/pondMaterial';
 import type { Heightmap } from '../heightmap';
 import { buildZone } from './build';
 import type { GroundZoneFile } from './format';
@@ -11,16 +13,16 @@ const FILES = import.meta.glob<GroundZoneFile>('../../../config/grounds/zones/*.
 /** Los suelos propios de config/grounds/zones/. */
 export const loadGrounds = (): Grounds => new Grounds(Object.entries(FILES).map(([path, file]) => new GroundZone(path.replace(/^.*\/|\.json$/g, ''), file)));
 
-/** Agua quieta de una laguna o una pileta. */
-const pondMaterial = (): THREE.Material => new THREE.MeshStandardMaterial({ color: '#2f3f33', roughness: 0.08, metalness: 0, transparent: true, opacity: 0.86 });
-
 /** Lo que se ve de los suelos propios: pisos, muros, bordes y el agua de sus lagunas. */
 export class GroundScene {
   readonly group = new THREE.Group();
 
-  constructor(heightmap: Heightmap) {
+  readonly water: PondMaterial;
+
+  /** `maps`: las ondas del río (world/water.ts), de las que sale el rizo del agua quieta. */
+  constructor(heightmap: Heightmap, cfg: GameConfig['water'], maps: Record<string, unknown>) {
     this.group.name = 'grounds';
-    const water = pondMaterial();
+    const water = (this.water = new PondMaterial(cfg, maps));
     for (const zone of heightmap.grounds?.zones ?? []) {
       for (const tile of buildZone(zone, (x, z) => heightmap.relief(x, z))) {
         const add = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string): void => {
@@ -33,7 +35,7 @@ export class GroundScene {
           this.group.add(mesh);
         };
         add(tile.geometry, pavingMaterial(), 'floor');
-        if (tile.water) add(tile.water, water, 'water');
+        if (tile.water) add(tile.water, water as unknown as THREE.Material, 'water');
       }
     }
   }

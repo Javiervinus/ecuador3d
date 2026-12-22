@@ -106,14 +106,19 @@ export class Grounds {
     return NaN;
   }
 
+  /** Donde no queda ninguna casa de los datos (salvo las de `seats`). */
+  get emptied(): { x: number; z: number }[][] {
+    return [...this.areas, ...this.zones.flatMap((zone) => (zone.file.clear ?? []).map((ring) => ring.map(([x, z]) => ({ x, z }))))];
+  }
+
+  /** Las casas de los datos que se quedan en una zona, y dónde se apoyan. */
+  get seats(): number[][] {
+    return this.zones.flatMap((zone) => zone.file.seats ?? []);
+  }
+
   /** Los contornos de todos los niveles. */
   get areas(): { x: number; z: number }[][] {
     return this.zones.flatMap((zone) => zone.floors.map((floor) => floor.rings[0].map(([x, z]) => ({ x, z }))));
-  }
-
-  /** Las huellas de los datos que estorban fuera de los niveles. */
-  get cleared(): { x: number; z: number }[][] {
-    return this.zones.flatMap((zone) => (zone.file.clear ?? []).map((ring) => ring.map(([x, z]) => ({ x, z }))));
   }
 
   /** ¿Hay suelo propio a menos de `margin` m (hacia los cuatro lados)? */

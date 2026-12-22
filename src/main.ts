@@ -229,7 +229,8 @@ async function main(): Promise<void> {
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
-  scene.add(terrain.group, water.group, new GroundScene(heightmap).group);
+  const groundScene = new GroundScene(heightmap, game.water, water.maps);
+  scene.add(terrain.group, water.group, groundScene.group);
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
@@ -262,7 +263,8 @@ async function main(): Promise<void> {
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
       exclude: monuments.exclusions,
-      excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.areas, ...grounds.cleared],
+      excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
+      seats: grounds.seats,
       portales: {
         polygon: game.buildings.facade.portales.polygon.map(([lat, lon]) => geo.toLocal(lat, lon)),
         minHeight: game.buildings.facade.portales.minHeight,
@@ -345,6 +347,7 @@ async function main(): Promise<void> {
           curb: curbSide,
           streets: () => traffic?.net ?? null,
           ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
+          bare: (x, z) => grounds.covers(x, z),
         })
       : null;
   if (wires) scene.add(wires.group);
@@ -1165,6 +1168,7 @@ async function main(): Promise<void> {
     character?.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     trees.draw(camera);
     water.update(worldTime, camera);
+    groundScene.water.time.value = worldTime;
     marker.update(worldTime);
 
     // Carga por partes alrededor del jugador (a intervalos) y armado de meshes (tope por frame).
