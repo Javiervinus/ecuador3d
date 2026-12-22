@@ -1,11 +1,12 @@
 import { DataUtils } from 'three/webgpu';
+import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
-import { StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
+import { type Arm, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
-  onmessage: ((event: MessageEvent<RoadRequest | WearSetup>) => void) | null;
+  onmessage: ((event: MessageEvent<RoadRequest | WorkerSetup | CurbRequest>) => void) | null;
   postMessage(message: unknown, transfer?: Transferable[]): void;
 }
 const scope = self as unknown as WorkerScope;
@@ -52,6 +53,8 @@ export interface RoadRequest {
   channelOf: number[];
   /** Canal de las calles de piedra (Las Peñas). */
   stoneChannel: number;
+  /** Largo de un paso cebra (m). */
+  crossing: number;
 }
 
 export interface RoadResult {
@@ -60,6 +63,7 @@ export interface RoadResult {
   /** Lado de las texturas en texels (con el borde). */
   side: number;
   data: Uint16Array[];
+  raise: RaiseField;
 }
 
 export interface RoadError {
@@ -114,10 +118,15 @@ function span(lo: number, hi: number, origin: number, g: Grid): [number, number]
   return [Math.max(0, Math.ceil((lo - origin) / g.t + 0.5)), Math.min(g.side - 1, Math.floor((hi - origin) / g.t + 0.5))];
 }
 
-/** Barrios y desgaste: llegan antes que el primer pedido. */
-let wearSetup: (WearSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
+/** Barrios, desgaste y dónde sube la vereda: llegan una vez, antes que el primer pedido. */
+export interface WorkerSetup extends WearSetup {
+  raise: RaiseConfig;
+  flat: FlatAreas;
+}
 
-function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: ChunkData, req: RoadRequest): Uint16Array[] {
+let wearSetup: (WorkerSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
+
+function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: ChunkData, req: RoadRequest): { data: Uint16Array[]; raise: RaiseField } {
   const { texel, influence, period, laneCodeStride, eventFar } = req.raster;
   const cells = Math.round(req.size / texel);
   const g: Grid = { x0: req.x0, z0: req.z0, t: req.size / cells, side: cells + 2 };
@@ -133,17 +142,40 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
   const crossing = new Float32Array(count).fill(eventFar);
   const tone = new Float32Array(count).fill(1);
   const wear = new Float32Array(count);
+  // Lo mismo, solo con las calles de carros: de ahí sale la vereda levantada.
+  const curb = new Float32Array(count).fill(influence);
+  const curbWalk = new Float32Array(count);
+  const curbCrossing = new Float32Array(count).fill(eventFar);
   const state = new Float32Array(count * 4);
   for (let p = 0; p < count; p++) state.set([-WEAR_REACH, WEAR_REACH, 8, 8], p * 4);
 
+  const raise = wearSetup?.raise;
   // La prioridad pesa más que cualquier profundidad dentro de la calzada.
   let deepest = 0;
   for (const road of roads) deepest = Math.max(deepest, road[1] + Math.max(road[12] ?? 0, road[13] ?? 0));
   const priorityWeight = 2 * (deepest + influence);
 
-  for (const road of roads) {
-    const [prio, hw, swLeft, swRight, mat, laneCount, oneway, roadTone, xz, s, boxes, crossings, parkLeft = 0, parkRight = 0] = road;
-    const look = wearSetup && new StreetWear(wearSetup.config, wearSetup.find, road.slice(0, 8) as number[], hw, xz[0], xz[1], s[0], s[s.length - 1]);
+  const looks = roads.map((road) => {
+    const s = road[9];
+    return wearSetup && new StreetWear(wearSetup.config, wearSetup.find, road.slice(0, 8) as number[], road[1], road[8][0], road[8][1], s[0], s[s.length - 1]);
+  });
+  const arms = roads.map(
+    (road, k): Arm => ({
+      priority: road[0],
+      half: road[1] + Math.max(road[12] ?? 0, road[13] ?? 0),
+      xz: road[8],
+      s: road[9],
+      boxes: [...road[10]],
+      crossings: [...road[11]],
+      zebra: looks[k]?.zebra ?? 0,
+    }),
+  );
+  if (wearSetup) paintCorners(arms, wearSetup.config.zebra, req.crossing);
+
+  for (const [n, road] of roads.entries()) {
+    const { boxes, crossings } = arms[n];
+    const look = looks[n];
+    const [prio, hw, swLeft, swRight, mat, laneCount, oneway, roadTone, xz, s, , , parkLeft = 0, parkRight = 0] = road;
     const reach = hw + Math.max(parkLeft, parkRight) + Math.max(swLeft, swRight) + influence;
     const channel = look?.stone && prio > 1 ? req.stoneChannel : req.channelOf[mat];
     // Las líneas van en la calzada de circulación (sin el estacionamiento).
@@ -170,6 +202,14 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           const side = (ex * rz - ez * rx) / len;
           const sd = dist - hw - (side < 0 ? parkLeft : parkRight);
           if (sd < surface[p * 4 + channel]) surface[p * 4 + channel] = sd;
+          if (sd < curb[p] && raise && prio >= raise.minPriority) {
+            curb[p] = sd;
+            curbWalk[p] = side < 0 ? swLeft : swRight;
+            const at = s[k] + u * (s[k + 1] - s[k]);
+            let near = eventFar;
+            for (const c of crossings) near = Math.min(near, Math.abs(at - c));
+            curbCrossing[p] = near;
+          }
           const key = sd < 0 ? sd - prio * priorityWeight : sd;
           if (key >= ownKey[p]) continue;
           ownKey[p] = key;
@@ -197,7 +237,11 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
     }
   }
 
-  for (const [mat, ...rings] of areas) fillArea(rings, req.channelOf[mat], surface, influence, g);
+  for (const [mat, ...rings] of areas) {
+    fillArea(rings, req.channelOf[mat], surface, influence, g);
+    // Un patio de asfalto se maneja: queda al nivel de la calle.
+    if (req.channelOf[mat] === 0) fillArea(rings, 0, curb, influence, g, 1);
+  }
 
   // Parques en el canal 0; canchas en el 1, y cada texel (también el borde de `influence`
   // alrededor) guarda el código y el marco de la cancha más cercana para dibujar sus líneas.
@@ -252,7 +296,53 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
       t4[o + c] = half(frame[o + c]);
     }
   }
-  return [t0, t1, t2, t3, t4];
+  return { data: [t0, t1, t2, t3, t4], raise: raiseField(curb, curbWalk, curbCrossing, influence, g, req) };
+}
+
+const smoothstep = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Cuánto sube el suelo en cada texel: la vereda y la manzana detrás, con rebaje en los cruces peatonales. */
+function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Array, influence: number, g: Grid, req: RoadRequest): RaiseField {
+  const count = curb.length;
+  const edge = new Int16Array(count);
+  const rise = new Uint8Array(count);
+  for (let p = 0; p < count; p++) edge[p] = Math.round(curb[p] * 1000);
+  if (!wearSetup) return { edge, rise };
+  const { raise: cfg, flat } = wearSetup;
+  // Distancia a lo que se queda como está (0 = adentro).
+  const away = new Float32Array(count).fill(influence);
+  const [x1, z1] = [req.x0 + req.size, req.z0 + req.size];
+  for (const ring of flat.polygons) fillArea([ring], 0, away, influence, g, 1);
+  const spans = [...flat.spans, ...flat.circles.map((c) => [c.x, c.z, c.x, c.z, c.radius])];
+  for (const [ax, az, bx, bz, half] of spans) {
+    const reach = half + 2;
+    if (Math.max(ax, bx) + reach < req.x0 || Math.min(ax, bx) - reach > x1 || Math.max(az, bz) + reach < req.z0 || Math.min(az, bz) - reach > z1) continue;
+    const [i0, i1] = span(Math.min(ax, bx) - reach, Math.max(ax, bx) + reach, g.x0, g);
+    const [j0, j1] = span(Math.min(az, bz) - reach, Math.max(az, bz) + reach, g.z0, g);
+    const [ex, ez] = [bx - ax, bz - az];
+    const len2 = Math.max(ex * ex + ez * ez, 1e-6);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const rx = g.x0 + (i - 0.5) * g.t - ax;
+        const rz = g.z0 + (j - 0.5) * g.t - az;
+        const u = Math.min(1, Math.max(0, (rx * ex + rz * ez) / len2));
+        const p = j * g.side + i;
+        away[p] = Math.min(away[p], Math.hypot(rx - u * ex, rz - u * ez) - half);
+      }
+    }
+  }
+  for (let p = 0; p < count; p++) {
+    const d = curb[p];
+    const up = smoothstep(cfg.walk[0], cfg.walk[1], walk[p]) * (1 - smoothstep(influence - cfg.back, influence - 0.05, d)) * smoothstep(0, 1.8, away[p]);
+    if (up <= 0) continue;
+    const { ramp } = cfg;
+    const flush = Math.max(smoothstep(ramp.from, ramp.to, crossing[p]), smoothstep(0.1, ramp.depth, d));
+    rise[p] = Math.round(cfg.height * 1000 * up * (ramp.share + (1 - ramp.share) * flush));
+  }
+  return { edge, rise };
 }
 
 /** Distancia con signo (negativa adentro, regla par-impar) de un polígono en su recuadro de texels. */
@@ -328,19 +418,24 @@ function areaDistance(
 }
 
 /** Polígono relleno como distancia con signo en un canal (se queda el mínimo con lo que ya había). */
-function fillArea(rings: number[][], channel: number, surface: Float32Array, influence: number, g: Grid): void {
+function fillArea(rings: number[][], channel: number, surface: Float32Array, influence: number, g: Grid, stride = 4): void {
   const d = areaDistance(rings, influence, g);
   if (!d) return;
   for (let j = 0; j < d.h; j++) {
     for (let i = 0; i < d.w; i++) {
       const sd = d.sd[j * d.w + i];
-      const o = ((j + d.j0) * g.side + i + d.i0) * 4 + channel;
+      const o = ((j + d.j0) * g.side + i + d.i0) * stride + channel;
       if (sd < surface[o]) surface[o] = sd;
     }
   }
 }
 
-scope.onmessage = async (event: MessageEvent<RoadRequest | WearSetup>) => {
+scope.onmessage = async (event: MessageEvent<RoadRequest | WorkerSetup | CurbRequest>) => {
+  if ('field' in event.data) {
+    const mesh = buildCurbs(event.data);
+    scope.postMessage(mesh, [mesh.positions.buffer, mesh.normals.buffer, mesh.uvs.buffer, mesh.index.buffer]);
+    return;
+  }
   if ('districts' in event.data) {
     wearSetup = { ...event.data, find: districtFinder(event.data.districts) };
     return;
@@ -350,11 +445,11 @@ scope.onmessage = async (event: MessageEvent<RoadRequest | WearSetup>) => {
     const res = await fetch(req.url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as ChunkData;
-    const textures = rasterize(data, req);
-    const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures };
+    const { data: textures, raise } = rasterize(data, req);
+    const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures, raise };
     scope.postMessage(
       result,
-      textures.map((t) => t.buffer),
+      [...textures.map((t) => t.buffer), raise.edge.buffer, raise.rise.buffer],
     );
   } catch (err) {
     const error: RoadError = { id: req.id, ok: false, error: err instanceof Error ? err.message : String(err) };

@@ -1,6 +1,6 @@
 import type { WorldManifest } from '../core/types';
 
-/** Heightmap global (fila = z, columna = x) con muestreo bilineal. */
+/** Heightmap global (fila = z, columna = x). */
 export class Heightmap {
   readonly width: number;
   readonly height: number;
@@ -51,6 +51,15 @@ export class Heightmap {
     return this.data[r * this.width + c];
   }
 
+  /** Cuánto sube la vereda sobre el terreno (lo pone `Roads`, que sabe dónde hay). */
+  rise: (x: number, z: number) => number = () => 0;
+
+  /** Altura del suelo que se pisa: el terreno con las veredas. Es la que deben usar gente, carros y pisos. */
+  ground(x: number, z: number): number {
+    return this.sample(x, z) + this.rise(x, z);
+  }
+
+  /** Altura del terreno sin veredas, sobre los mismos triángulos que dibuja `Terrain`. */
   sample(x: number, z: number): number {
     const fc = (x - this.xmin) / this.spacing;
     const fr = (z - this.zmin) / this.spacing;
@@ -58,11 +67,14 @@ export class Heightmap {
     const r0 = Math.floor(fr);
     const tx = fc - c0;
     const tz = fr - r0;
-    const h00 = this.at(c0, r0);
     const h10 = this.at(c0 + 1, r0);
     const h01 = this.at(c0, r0 + 1);
+    if (tx + tz <= 1) {
+      const h00 = this.at(c0, r0);
+      return h00 + tx * (h10 - h00) + tz * (h01 - h00);
+    }
     const h11 = this.at(c0 + 1, r0 + 1);
-    return (h00 * (1 - tx) + h10 * tx) * (1 - tz) + (h01 * (1 - tx) + h11 * tx) * tz;
+    return h11 + (1 - tx) * (h01 - h11) + (1 - tz) * (h10 - h11);
   }
 
   /** Normal por diferencias centrales en un vértice de la grilla (sin costuras entre chunks). */

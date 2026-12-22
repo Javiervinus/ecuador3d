@@ -188,7 +188,12 @@ async function main(): Promise<void> {
   scene.add(monuments.group);
   void loadMaterials(renderer, document.baseURI).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
-  roads.setDistricts(districts);
+  roads.setDistricts(districts, {
+    circles: monuments.exclusions,
+    polygons: Monuments.clearings(game.monuments, geo).map((ring) => ring.flatMap((p) => [p.x, p.z])),
+    spans: bridges?.footings(2) ?? [],
+  });
+  heightmap.rise = (x, z) => roads.riseAt(x, z);
   for (const monument of monuments.group.children) batchStill(monument);
   const buildings = new Buildings(
     manifestUrl,
@@ -199,7 +204,7 @@ async function main(): Promise<void> {
     game.buildings,
     game.streaming,
     game.collision.gridCell,
-    (x, z) => heightmap.sample(x, z),
+    (x, z) => heightmap.ground(x, z),
     uploads,
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
@@ -222,6 +227,11 @@ async function main(): Promise<void> {
       districts,
     },
   );
+  roads.onChange((i, j) => {
+    const { size, xmin, zmin } = manifest.chunks;
+    buildings.relief.settle(xmin + i * size, zmin + j * size, size);
+    parkedCars?.settle(i, j);
+  });
   scene.add(buildings.group);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
@@ -286,7 +296,8 @@ async function main(): Promise<void> {
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
   const world: WorldQuery = {
-    terrainAt: (x, z) => heightmap.sample(x, z),
+    terrainAt: (x, z) => heightmap.ground(x, z),
+    curbAt: (x, z) => heightmap.rise(x, z),
     buildingAt: (x, z, y) => buildings.index.at(x, z, y),
     ceilingAt: (x, z, y) => buildings.index.ceilingAt(x, z, y),
     surfaceAt: (x, z) => roads.surfaceAt(x, z),
@@ -384,7 +395,7 @@ async function main(): Promise<void> {
   /** Superficie visible en (x, z): techo, terreno o agua, lo que esté más alto. */
   const surfaceAt = (x: number, z: number, y = Infinity): number => {
     const b = buildings.index.at(x, z, y);
-    return Math.max(heightmap.sample(x, z), manifest.waterLevel, b ? roofTop(b, x, z) : -Infinity);
+    return Math.max(heightmap.ground(x, z), manifest.waterLevel, b ? roofTop(b, x, z) : -Infinity);
   };
   const follow = new FollowCamera(camera, game.camera, surfaceAt, (x, z, y) => {
     const b = buildings.index.at(x, z, y);
@@ -971,6 +982,7 @@ async function main(): Promise<void> {
       sky.update(p.x, p.z);
       imagery.update(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     }
+    if (!traveling) terrain.updateCurbs(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     buildings.pump();
 
     lastPlace.tick(dt, here);

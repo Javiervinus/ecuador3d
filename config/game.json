@@ -532,7 +532,7 @@
   "roads": {
     "raster": {
       "texel": 1.25,
-      "influence": 5,
+      "influence": 8,
       "period": 8,
       "laneCodeStride": 8,
       "eventFar": 1000
@@ -556,7 +556,7 @@
       },
       "concrete": {
         "style": "slabs",
-        "color": "#87837b",
+        "color": "#7c7870",
         "marked": true
       },
       "paving": {
@@ -2816,6 +2816,7 @@
         "steerGripShare": 0.95,
         "steerSlipDeg": 3,
         "relaxationLength": 0.6,
+        "curbSeconds": 0.07,
         "esc": {
           "enabled": true,
           "minSpeedKmh": 12,

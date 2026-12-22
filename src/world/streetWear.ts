@@ -3,7 +3,7 @@ import type { DistrictSetup, FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
 
 type Config = (typeof pavement)['streets'];
-type Look = { wear: number; walkTiles: number; stone?: boolean };
+type Look = { wear: number; walkTiles: number; zebra: number; stone?: boolean };
 
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */
 export interface WearSetup {
@@ -30,6 +30,8 @@ export class StreetWear {
   readonly tone: number;
   private readonly seed: number;
   private readonly tiles: number;
+  /** Parte de las esquinas con paso cebra en este barrio. */
+  readonly zebra: number;
   private readonly patches: Patch[] = [];
   private readonly covers: [number, number][] = [];
 
@@ -37,12 +39,13 @@ export class StreetWear {
     const [priority] = header;
     this.seed = Math.round(header.reduce((sum, v, k) => sum + v * (k * 7 + 3), 0) * 100) % 9973;
     const seed = this.seed;
-    const look = (cfg.districts as Record<string, Look>)[find(x, z, seed).id] ?? { wear: 1, walkTiles: 0 };
+    const look = (cfg.districts as Record<string, Look>)[find(x, z, seed).id] ?? { wear: 1, walkTiles: 0, zebra: 0 };
     const byClass = cfg.wearByPriority[Math.min(priority, cfg.wearByPriority.length - 1)];
     this.wear = Math.min(1, Math.max(0, byClass * look.wear + cfg.wearSpread * (rand(seed, 1) - 0.5)));
     this.stone = !!look.stone && priority <= cfg.stone.maxPriority;
     this.tone = this.stone ? cfg.stone.tone : 1;
     this.tiles = look.walkTiles;
+    this.zebra = look.zebra;
 
     const p = cfg.patches;
     for (let c = Math.floor(from / p.every); c <= Math.floor(to / p.every); c++) {
@@ -100,5 +103,76 @@ export class StreetWear {
     if (this.tiled(lot - 1, side) !== tiled) d = Math.min(d, at);
     if (this.tiled(lot + 1, side) !== tiled) d = Math.min(d, this.lot - at);
     return tiled ? d : -d;
+  }
+}
+
+/** Una calle del tramo, como la necesita `paintCorners`. */
+export interface Arm {
+  priority: number;
+  /** Medio ancho con el estacionamiento. */
+  half: number;
+  xz: number[];
+  s: number[];
+  /** Centro y medio largo de cada intersección a lo largo, y pasos cebra: se completan aquí. */
+  boxes: number[];
+  crossings: number[];
+  /** Parte de las esquinas con cebra. */
+  zebra: number;
+}
+
+/**
+ * Pasos cebra que los datos no traen: en las esquinas claras (dos calles de verdad que comparten un punto y
+ * se cruzan casi en escuadra), uno por cada brazo. Una esquina los lleva todos o ninguno.
+ */
+export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number): void {
+  const nodes = new Map<string, { road: Arm; s: number; dx: number; dz: number; arms: number }[]>();
+  for (const road of roads) {
+    if (road.priority < cfg.minPriority || road.priority > cfg.maxPriority || road.half < cfg.minHalf) continue;
+    const { xz, s } = road;
+    for (let k = 0; k < s.length; k++) {
+      const [a, b] = [Math.max(0, k - 1), Math.min(s.length - 1, k + 1)];
+      const [dx, dz] = [xz[b * 2] - xz[a * 2], xz[b * 2 + 1] - xz[a * 2 + 1]];
+      const l = Math.hypot(dx, dz);
+      if (l < 0.1) continue;
+      const key = `${Math.round(xz[k * 2] * 4)},${Math.round(xz[k * 2 + 1] * 4)}`;
+      const list = nodes.get(key) ?? nodes.set(key, []).get(key)!;
+      list.push({ road, s: s[k], dx: dx / l, dz: dz / l, arms: a === k || b === k ? 1 : 2 });
+    }
+  }
+  const added: [Arm, number, number][] = [];
+  for (const [key, meets] of nodes) {
+    if (meets.length < 2 || meets.reduce((sum, m) => sum + m.arms, 0) < 3) continue;
+    const [i, j] = key.split(',').map(Number);
+    const share = Math.min(...meets.map((m) => m.road.zebra));
+    if (rand(i * 3 + j * 7, 13) > share) continue;
+    for (const { road, s, dx, dz } of meets) {
+      let half = 0;
+      for (const other of meets) {
+        const sin = Math.abs(dx * other.dz - dz * other.dx);
+        if (sin > cfg.square) half = Math.max(half, other.road.half / sin);
+      }
+      if (half > 0) added.push([road, s, half]);
+    }
+  }
+  const mids = new Map<Arm, [number, number][]>();
+  for (const [road, s, half] of added) {
+    const list = mids.get(road) ?? mids.set(road, []).get(road)!;
+    if (!list.some(([other]) => Math.abs(other - s) < 1)) list.push([s, half]);
+  }
+  for (const [road, list] of mids) {
+    const { boxes, crossings } = road;
+    const known = [...crossings];
+    const near = (at: number, mid: number): boolean =>
+      boxes.some((_, o) => o % 2 === 0 && Math.abs(boxes[o] - mid) > 2 && Math.abs(boxes[o] - at) < boxes[o + 1] + length / 2) ||
+      list.some(([o, half]) => o !== mid && Math.abs(o - at) < half + length / 2);
+    const fresh: number[] = [];
+    for (const [mid, half] of list) {
+      for (const way of [-1, 1]) {
+        const at = mid + way * (half + cfg.gap + length / 2);
+        if (!known.some((k) => Math.abs(k - at) < cfg.clear) && !near(at, mid)) fresh.push(at);
+      }
+    }
+    crossings.push(...fresh);
+    for (const [mid, half] of list) if (!boxes.some((_, o) => o % 2 === 0 && Math.abs(boxes[o] - mid) < boxes[o + 1])) boxes.push(mid, half);
   }
 }
