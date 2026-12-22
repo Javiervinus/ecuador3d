@@ -298,11 +298,12 @@ export interface Letters extends Placed {
   depth: number;
   at: Vec3;
   turn?: number;
+  /** Pegadas a un muro: sin la cara de atrás. */
+  flush?: boolean;
   /** Separación entre letras (parte del alto). */
   spacing?: number;
   /** Pegadas por fuera a un cilindro [cx, cz, radio]: `at` es el centro del texto. */
   curve?: Vec3;
-  /** Letra por letra, un giro (grados) para que miren todas al frente en una fila sesgada. */
   face: string;
   side: string;
   /** Marco alrededor de la cara: ancho y cuánto se hunde la cara. */

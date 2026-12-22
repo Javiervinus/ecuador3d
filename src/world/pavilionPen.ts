@@ -85,13 +85,13 @@ export class Pen {
   }
 
   /** Triángulo que mira hacia `hint`, con las uv en planta (x, z). */
-  tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, hint: THREE.Vector3, look: string, ao = 1, plane: 'xz' | 'xy' = 'xz'): void {
+  tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, hint: THREE.Vector3, look: string, ao = 1): void {
     const ink = this.ink(look);
     const surface = ao === 1 ? ink.surface : { ...ink.surface, ao: (ink.surface.ao as number) * ao };
     _n.crossVectors(_e1.subVectors(b, a), _e2.subVectors(c, a));
     let [p, q, r] = _n.dot(hint) >= 0 ? [a, b, c] : [a, c, b];
     if (this.flip) [q, r] = [r, q];
-    const uv = [p, q, r].flatMap((v) => (plane === 'xz' ? [v.x, v.z] : [v.x, v.y]));
+    const uv = [p, q, r].flatMap((v) => [v.x, v.z]);
     const m = this.matrix;
     this.batchOf(ink.finish, this.near).tri(_a.copy(p).applyMatrix4(m), _b.copy(q).applyMatrix4(m), _c.copy(r).applyMatrix4(m), ink.color, surface, this.uv(ink, uv)?.slice(0, 6));
   }
@@ -100,6 +100,7 @@ export class Pen {
   geometry(g: THREE.BufferGeometry, look: string, ao = 1): void {
     const ink = this.ink(look);
     const surface = { ...ink.surface, ao: (ink.surface.ao as number) * ao };
+    if (ink.surface.pattern === PATTERN.blocks) (g.getAttribute('uv') as THREE.BufferAttribute | undefined)?.array.fill(1);
     this.batchOf(ink.finish, this.near).geometry(g, this.matrix, ink.color, surface);
     g.dispose();
   }

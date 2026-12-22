@@ -24,7 +24,7 @@ BLOCK = {
 }
 
 
-def flat(font, char, step=5):
+def flat(font, char, step=3):
     glyphs, name = font.getGlyphSet(), font.getBestCmap()[ord(char)]
     pen = DecomposingRecordingPen(glyphs)
     glyphs[name].draw(pen)

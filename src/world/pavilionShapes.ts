@@ -79,8 +79,7 @@ export function inset(points: readonly Point[], d: number): Point[] {
 export function cap(pen: Pen, points: readonly Point[], holes: readonly (readonly Point[])[], y: (x: number, z: number) => number, up: boolean, look: string, ao = 1): void {
   const all = [points, ...holes].flat();
   const loops = [points, ...holes].map((l) => l.map(([x, z]) => new THREE.Vector2(x, z)));
-  const at = (k: number): THREE.Vector3 => P(all[k][0], y(all[k][0], all[k][1]), all[k][1]);
-  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(loops[0], loops.slice(1))) pen.tri(at(a), at(b), at(c), up ? UP : DOWN, look, ao);
+  sheet(pen, all.map(([x, z]) => P(x, y(x, z), z)), all, THREE.ShapeUtils.triangulateShape(loops[0], loops.slice(1)), up ? UP : DOWN, look, ao);
 }
 
 /** Un tramo recto o curvo de muro, medido desde su izquierda (visto de afuera). */
@@ -314,6 +313,8 @@ export function beam(pen: Pen, a: THREE.Vector3, b: THREE.Vector3, w: number, h:
     const [s1, t1] = corners[(k + 1) % 4];
     pen.facing(at(a, s0, t0), at(b, s0, t0), at(b, s1, t1), at(a, s1, t1), dirs[k], look, k === 3 ? 0.7 : 1);
   }
+  // Las puntas de lo muy fino no se ven.
+  if (Math.max(w, h) < 0.06) return;
   for (const [q, d] of [[a, dir.clone().negate()], [b, dir]] as const) pen.facing(at(q, 1, -1), at(q, 1, 1), at(q, -1, 1), at(q, -1, -1), d, look);
 }
 
@@ -377,8 +378,9 @@ export function wire(pen: Pen, p: Wire, motifs: Readonly<Record<string, Curve[]>
     const points = trace(line);
     for (const side of p.mirror ? [1, -1] : [1]) {
       const path = points.map(([u, y]) => P(u * s * side, y * s, 0));
-      if ((p.sides ?? 4) <= 4) for (let k = 1; k < path.length; k++) beam(own, path[k - 1], path[k], p.r * 2, p.r * 2, p.look);
-      else tube(own, path, p.r, p.sides!, p.look);
+      // Lo recto, en barra cuadrada; lo curvo, en un tubo de pocas caras: comparte los vértices de cada quiebre.
+      if (path.length < 6 && (p.sides ?? 4) <= 4) for (let k = 1; k < path.length; k++) beam(own, path[k - 1], path[k], p.r * 2, p.r * 2, p.look);
+      else tube(own, path, p.r * 1.15, p.sides ?? 4, p.look);
     }
   }
 }
@@ -490,12 +492,26 @@ function loop(curve: Curve, back = false): Point[] {
   return THREE.ShapeUtils.area(points.map(([x, y]) => new THREE.Vector2(x, y))) > 0 === back ? points.reverse() : points;
 }
 
+/** Una cara plana de varios triángulos, que comparten sus vértices; mira hacia `hint`. */
+function sheet(pen: Pen, points: readonly THREE.Vector3[], uv: readonly Point[], triangles: readonly (readonly number[])[], hint: THREE.Vector3, look: string, ao: number): void {
+  const [a, b, c] = triangles.find(([p, q, r]) => Math.abs((uv[q][0] - uv[p][0]) * (uv[r][1] - uv[p][1]) - (uv[r][0] - uv[p][0]) * (uv[q][1] - uv[p][1])) > 1e-7) ?? [0, 0, 0];
+  if (a === b) return;
+  const n = new THREE.Vector3().crossVectors(points[b].clone().sub(points[a]), points[c].clone().sub(points[a])).normalize();
+  const back = n.dot(hint) < 0;
+  if (back) n.negate();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap((p) => [p.x, p.y, p.z]), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(points.flatMap(() => [n.x, n.y, n.z]), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv.flat(), 2));
+  g.setIndex(triangles.flatMap(([p, q, r]) => (back ? [p, r, q] : [p, q, r])));
+  pen.geometry(g, look, ao);
+}
+
 /** Silueta con huecos en el plano (u, y): la cara a la profundidad z. */
 function silhouette(pen: Pen, outer: readonly Point[], holes: readonly (readonly Point[])[], z: number, front: boolean, look: string, ao = 1): void {
   const all = [outer, ...holes].flat();
   const loops = [outer, ...holes].map((l) => l.map(([x, y]) => new THREE.Vector2(x, y)));
-  const hint = P(0, 0, front ? 1 : -1);
-  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(loops[0], loops.slice(1))) pen.tri(P(all[a][0], all[a][1], z), P(all[b][0], all[b][1], z), P(all[c][0], all[c][1], z), hint, look, ao, 'xy');
+  sheet(pen, all.map(([x, y]) => P(x, y, z)), all, THREE.ShapeUtils.triangulateShape(loops[0], loops.slice(1)), P(0, 0, front ? 1 : -1), look, ao);
 }
 
 /** El canto de una silueta entre dos profundidades. */
@@ -548,28 +564,29 @@ export function turned(pen: Pen, p: Turned): void {
   const normal: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
+  const wide = Math.max(...profile.map((q) => q[0]));
+  const crease = (j: number): boolean => {
+    if (j <= 0 || j >= profile.length - 1) return true;
+    const [n, o] = [slope(j), slope(j + 1)];
+    return n[0] * o[0] + n[1] * o[1] <= 0.8;
+  };
   let run = 0;
-  for (let j = 1; j < profile.length; j++) {
-    const n = slope(j);
-    const mix = (other: number): Point => {
-      if (other < 1 || other >= profile.length) return n;
-      const o = slope(other);
-      return n[0] * o[0] + n[1] * o[1] > 0.8 ? [(n[0] + o[0]) / 2, (n[1] + o[1]) / 2] : n;
-    };
-    const step = Math.hypot(profile[j][0] - profile[j - 1][0], profile[j][1] - profile[j - 1][1]);
-    const first = position.length / 3;
-    for (const [q, m, s] of [[profile[j - 1], mix(j - 1), run], [profile[j], mix(j + 1), run + step]] as const) {
+  for (let j = 0; j < profile.length; j++) {
+    if (j > 0) run += Math.hypot(profile[j][0] - profile[j - 1][0], profile[j][1] - profile[j - 1][1]);
+    // Donde el perfil quiebra van dos anillos, cada uno con la normal de su lado; si no, uno con la del medio.
+    const sides = crease(j) ? [j > 0 ? slope(j) : null, j < profile.length - 1 ? slope(j + 1) : null] : [slope(j).map((v, c) => (v + slope(j + 1)[c]) / 2) as Point];
+    if (j > 0) {
+      const [low, high] = [position.length / 3 - p.sides - 1, position.length / 3];
+      for (let k = 0; k < p.sides; k++) index.push(low + k, high + k, low + k + 1, low + k + 1, high + k, high + k + 1);
+    }
+    for (const m of sides) {
+      if (!m) continue;
       for (let k = 0; k <= p.sides; k++) {
         const v = ring(1, 0, k);
-        position.push(v.x * q[0], q[1], v.z * q[0]);
+        position.push(v.x * profile[j][0], profile[j][1], v.z * profile[j][0]);
         normal.push(v.x * m[0], m[1], v.z * m[0]);
-        uv.push((k / p.sides) * rad(to - from) * Math.max(profile[j - 1][0], profile[j][0]), s);
+        uv.push((k / p.sides) * rad(to - from) * wide, run);
       }
-    }
-    run += step;
-    for (let k = 0; k < p.sides; k++) {
-      const [a, c] = [first + k, first + k + p.sides + 1];
-      index.push(a, c, a + 1, a + 1, c, c + 1);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -662,9 +679,12 @@ export function letters(pen: Pen, p: Letters, glyphs: Readonly<Record<string, Gl
     for (const s of g.shapes) {
       const outer = size(s.o, false);
       const holes = (s.h ?? []).map((h) => size(h, true));
-      edge(own, outer, 0, p.depth, p.side);
-      for (const h of holes) edge(own, h, 0, p.depth, p.side, 0.75);
-      silhouette(own, outer, holes, 0, false, p.side);
+      // Las pintadas (de un par de centímetros o menos) no muestran su canto.
+      if (p.depth > 0.02) {
+        edge(own, outer, 0, p.depth, p.side);
+        for (const h of holes) edge(own, h, 0, p.depth, p.side, 0.75);
+      }
+      if (!p.flush) silhouette(own, outer, holes, 0, false, p.side);
       if (!p.rim) {
         silhouette(own, outer, holes, p.depth, true, p.face);
         continue;
