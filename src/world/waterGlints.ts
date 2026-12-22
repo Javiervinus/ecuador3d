@@ -1,17 +1,14 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
-import { fogTransmittanceGLSL } from '../render/fog';
 import { nightLight } from '../render/nightLight';
+import { fitScreen, pixelsPerMeter } from '../render/screen';
+import { glintMaterial } from '../render/shading/waterGlints';
 import type { Heightmap } from './heightmap';
 import type { LampData } from './streetLamps';
 
 type GlintConfig = GameConfig['water']['glints'];
 type LightsConfig = GameConfig['render']['lighting']['streetLights'];
 
-/** Media de crest² con crest = (1 + sen)/2: dividir por ella deja igual la luz total de las crestas. */
-const CREST_MEAN = 3 / 8;
-/** Pasos de las bisecciones que buscan los extremos de cada tira (precisión 1/2^pasos del tramo). */
-const BISECTION_STEPS = 10;
 /** Margen (rad) para que la tangente del doble del borde no se dispare en π/2. */
 const EDGE_EPSILON = 1e-3;
 
@@ -22,51 +19,6 @@ interface Cell {
   lamps: Uint32Array;
   top: number;
 }
-
-/** GLSL compartido: el destello a lo largo de la tira (ver WaterGlints). */
-const GLINT_GLSL = /* glsl */ `
-// Inclinación de la ola a lo largo de la tira para que el punto a s del pie de la luminaria
-// (hacia la cámara, cuyo pie está a D) la refleje: la mitad de la diferencia de las elevaciones,
-// atan(a) - atan(b) con a y b sus tangentes. gyeTiltTan da (a - b, 1 + ab): esa diferencia es
-// atan((a - b) / (1 + ab)) (a y b no son negativas), y se puede comparar sin arcotangente.
-vec2 gyeTiltTan(float s, float D, float hl, float hc) {
-  float a = hc / max(D - s, 1e-3);
-  float b = hl / max(s, 1e-3);
-  return vec2(a - b, 1.0 + a * b);
-}
-float gyeTilt(float s, float D, float hl, float hc) {
-  vec2 q = gyeTiltTan(s, D, hl, hc);
-  return 0.5 * atan(q.x, q.y);
-}
-// Lo más cerca del pie de la cámara que llega la tira: más allá del punto de espejo (s0) la
-// elevación de la luminaria vista desde el agua no pasa de atan((hl + hc) / D), así que la de la
-// cámara no pasa de esa más el doble del borde (tangente edgeTan): tan de la suma sin trigonometría.
-float gyeNearest(float hl, float hc, float D, float edgeTan) {
-  float x = (hl + hc) / D;
-  float below = 1.0 - edgeTan * x;
-  return below > 0.0 ? hc * below / (edgeTan + x) : 0.0;
-}
-// Destello en ese punto sin la luz del poste ni la pendiente: x = Fresnel con el ángulo de
-// incidencia sobre la ola (la mitad del que forman las direcciones a la luz y a la cámara);
-// y = la distancia a la luz y la vista (1 / (d² · cos θv)).
-vec2 gyeGlint(float s, float D, float hl, float hc) {
-  float toCam = D - s;
-  float dl2 = s * s + hl * hl;
-  float dc = sqrt(toCam * toCam + hc * hc);
-  float cosI = sqrt(clamp(0.5 + 0.5 * (hl * hc - s * toCam) / (sqrt(dl2) * dc), 0.0, 1.0));
-  float f = 1.0 - cosI;
-  return vec2(0.02 + 0.98 * f * f * f * f * f, dc / (dl2 * hc));
-}
-// Pendiente normal con t2 = suma de los cuadrados de las inclinaciones (en desviaciones),
-// rebajada para que llegue a 0 justo en el borde de la tira (edge = su valor ahí): sin corte.
-float gyeSlope(float t2, float edge) {
-  return max(exp(-0.5 * t2) - edge, 0.0) / (1.0 - edge);
-}
-// Brillo (sin el color): el destello con tope en el del reflejo en un espejo (la luminaria
-// vista en el agua quieta no puede brillar más que ella misma por Fresnel).
-float gyeGlintLight(vec2 glint, float slope, float power, float mirror) {
-  return glint.x * min(power * glint.y * slope, mirror);
-}`;
 
 /**
  * Reflejos de los postes en el agua de noche: la columna de luz que cada luminaria de la orilla
@@ -103,7 +55,6 @@ export class WaterGlints {
   private readonly movingMesh: THREE.Mesh;
   private readonly movingGeometry: THREE.InstancedBufferGeometry;
   readonly movingBuffers: { head: Float32Array; tint: Float32Array; power: Float32Array };
-  private readonly pixels: { value: number };
   private readonly time: { value: number };
   /** Costados de la vista (normal hacia adentro y constante), para descartar tiras enteras. */
   private readonly planes = Array.from({ length: 4 }, () => new THREE.Vector4());
@@ -164,7 +115,7 @@ export class WaterGlints {
     const corners: number[] = [];
     const index: number[] = [];
     for (let s = 0; s <= cfg.segments; s++) {
-      corners.push(s / cfg.segments, -1, s / cfg.segments, 1);
+      corners.push(s / cfg.segments, -1, 0, s / cfg.segments, 1, 0);
       if (s < cfg.segments) {
         const a = s * 2;
         index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
@@ -192,7 +143,7 @@ export class WaterGlints {
     // Cada luminaria dibujada cuesta sus vértices aunque su tira no se vea: la GPU recibe solo las
     // que pueden verse (ver update), en atributos que se reescriben cuando eso cambia.
     const geometry = new THREE.InstancedBufferGeometry();
-    geometry.setAttribute('aCorner', new THREE.Float32BufferAttribute(corners, 2));
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
     geometry.setIndex(index);
     const dynamic = (array: Float32Array, size: number): THREE.InstancedBufferAttribute =>
       new THREE.InstancedBufferAttribute(new Float32Array(array.length), size).setUsage(THREE.DynamicDrawUsage);
@@ -204,7 +155,7 @@ export class WaterGlints {
     // Las que se mueven: la misma tira, sus propios datos.
     this.movingBuffers = { head: new Float32Array(moving * 3), tint: new Float32Array(moving * 3), power: new Float32Array(moving) };
     const movingGeometry = new THREE.InstancedBufferGeometry();
-    movingGeometry.setAttribute('aCorner', geometry.getAttribute('aCorner'));
+    movingGeometry.setAttribute('position', geometry.getAttribute('position'));
     movingGeometry.setIndex(geometry.getIndex());
     movingGeometry.setAttribute('aHead', new THREE.InstancedBufferAttribute(this.movingBuffers.head, 3).setUsage(THREE.DynamicDrawUsage));
     movingGeometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(this.movingBuffers.tint, 3).setUsage(THREE.DynamicDrawUsage));
@@ -212,182 +163,8 @@ export class WaterGlints {
     movingGeometry.instanceCount = 0;
     this.movingGeometry = movingGeometry;
 
-    this.pixels = { value: 1 };
-    this.time = { value: 0 };
-    const w = cfg.waves;
-    const material = new THREE.ShaderMaterial({
-      uniforms: {
-        uLightsOn: nightLight.uLightsOn,
-        uWaterY: { value: waterY },
-        uGlint: { value: new THREE.Vector4(cfg.slope, cfg.sigmas, cfg.minPixels, cfg.maxDistance) },
-        // Escala del brillo (la normalización de p y el 1/4 de la fórmula), brillo mínimo visible,
-        // tope del reflejo en espejo y valor de la pendiente normal en el borde de la tira.
-        uGlintScale: {
-          value: new THREE.Vector4(
-            cfg.gain / (8 * Math.PI * cfg.slope * cfg.slope),
-            cfg.cutoff,
-            cfg.mirror * lights.halo.brightness,
-            Math.exp(-0.5 * cfg.sigmas * cfg.sigmas),
-          ),
-        },
-        // Crestas: número de onda, velocidad, cuánto marcan y cuánto sube la luz en la más alta.
-        uGlintWaves: {
-          value: new THREE.Vector4((2 * Math.PI) / w.length, w.speed, w.amount, 1 + w.amount * (1 / CREST_MEAN - 1)),
-        },
-        // Su vaivén: amplitud (rad de fase), número de onda y velocidad.
-        uGlintWobble: { value: new THREE.Vector3(w.wobble, (2 * Math.PI) / w.wobbleLength, w.wobbleSpeed) },
-        // Tangente del doble de la inclinación del borde (para compararla sin arcotangente).
-        uGlintEdgeTan: { value: this.edgeTan },
-        uGlintPlanes: { value: this.planes },
-        uPixels: this.pixels,
-        uTime: this.time,
-      },
-      vertexShader: /* glsl */ `
-uniform float uLightsOn;
-uniform float uWaterY;
-uniform vec4 uGlint;
-uniform vec4 uGlintScale;
-uniform vec4 uGlintWaves;
-uniform float uGlintEdgeTan;
-uniform vec4 uGlintPlanes[4];
-uniform float uPixels;
-attribute vec2 aCorner;
-attribute vec3 aHead;
-attribute vec3 aTint;
-attribute float aPower;
-// Por tira: color de la luz, cuánto queda de ella (encendido, bruma y lo que se reparte de
-// lejos), su intensidad con la escala del brillo, y alturas de la luminaria y de la cámara
-// sobre el agua y la distancia entre sus pies (m).
-varying vec3 vGlintTint;
-varying float vGlintKeep;
-varying float vGlintPower;
-varying vec3 vGlintGeom;
-// Distancia al pie de la luminaria a lo largo de la tira, y posición a lo ancho en desviaciones.
-varying float vGlintS;
-varying float vGlintAcross;
-${fogTransmittanceGLSL(fog)}
-${GLINT_GLSL}
-void main() {
-  vGlintTint = aTint;
-  vGlintKeep = 0.0;
-  vGlintPower = 0.0;
-  vGlintGeom = vec3(1.0);
-  vGlintS = 0.0;
-  vGlintAcross = 0.0;
-  float hl = aHead.y - uWaterY;
-  float hc = cameraPosition.y - uWaterY;
-  vec2 toCam = cameraPosition.xz - aHead.xz;
-  float D = length(toCam);
-  if (uLightsOn <= 0.0 || hl <= 0.0 || hc <= 0.0 || D < 1.0 || D > uGlint.w) {
-    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    return;
-  }
-  // La tira queda entre el pie de la luminaria y, a lo más, el punto a gyeNearest(...) del pie
-  // de la cámara, sobre el agua: si ese tramo cae entero fuera de un costado de la vista (con
-  // margen para su ancho en cada punta: cambia parejo a lo largo), no hay nada que dibujar.
-  float nearest = gyeNearest(hl, hc, D, uGlintEdgeTan);
-  vec3 pa = vec3(aHead.x, uWaterY, aHead.z);
-  vec3 pb = vec3(cameraPosition.x, uWaterY, cameraPosition.z);
-  pb.xz -= toCam / D * nearest;
-  float halfWidth = uGlint.y * uGlint.x;
-  float minHalf = 0.5 * uGlint.z / uPixels;
-  float toEye = length(vec2(nearest, hc));
-  float toLamp = D - nearest;
-  float marginA = halfWidth * max(hl, hc) + minHalf * D;
-  float marginB = halfWidth * (hl * toEye + hc * toLamp) / max(toEye + toLamp, 1e-3) + minHalf * toEye;
-  for (int i = 0; i < 4; i++) {
-    vec4 plane = uGlintPlanes[i];
-    if (dot(plane.xyz, pa) + plane.w < -marginA && dot(plane.xyz, pb) + plane.w < -marginB) {
-      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-      return;
-    }
-  }
-  vec2 u = toCam / D;
-  float power = aPower * uGlintScale.x;
-  // Extremos. Del lado del poste, donde la inclinación llega a -sigmas desviaciones; del lado de
-  // la cámara, donde llega a +sigmas o antes, donde ni la cresta más alta se ve (de ahí en
-  // adelante el brillo solo baja: más inclinación, más lejos de la luz y la vista más empinada).
-  // ${BISECTION_STEPS} pasos: el extremo queda a 1/${2 ** BISECTION_STEPS} del tramo.
-  float s0 = D * hl / (hl + hc);
-  float a = 0.0;
-  float b = s0;
-  for (int i = 0; i < ${BISECTION_STEPS}; i++) {
-    float m = 0.5 * (a + b);
-    vec2 q = gyeTiltTan(m, D, hl, hc);
-    if (q.x < -uGlintEdgeTan * q.y) a = m; else b = m;
-  }
-  float sFar = a;
-  a = s0;
-  b = D;
-  for (int i = 0; i < ${BISECTION_STEPS}; i++) {
-    float m = 0.5 * (a + b);
-    float t = gyeTilt(m, D, hl, hc) / uGlint.x;
-    float light = gyeGlintLight(gyeGlint(m, D, hl, hc), gyeSlope(t * t, uGlintScale.w), power, uGlintScale.z);
-    if (t < uGlint.y && light * uGlintWaves.w > uGlintScale.y) a = m; else b = m;
-  }
-  float s = mix(sFar, b, aCorner.x);
-  float t = gyeTilt(s, D, hl, hc) / uGlint.x;
-  vec2 glint = gyeGlint(s, D, hl, hc);
-  // Hasta dónde a lo ancho (en desviaciones) la cresta más alta supera el mínimo visible:
-  // exp(-(t² + a²) / 2) > edge + (1 - edge) · mínimo / brillo sin la pendiente.
-  float k = uGlintScale.w + (1.0 - uGlintScale.w) * uGlintScale.y / max(glint.x * power * glint.y * uGlintWaves.w, 1e-12);
-  float reach = k < 1.0 ? clamp(sqrt(max(-2.0 * log(k) - t * t, 0.0)), 0.0, uGlint.y) : 0.0;
-  // Ancho: a y metros del eje, la ola debe inclinarse de costado y·(1/dl + 1/dc) / (suma de los
-  // senos de las dos elevaciones); una desviación de pendiente corresponde a este ancho (m).
-  float dl = sqrt(s * s + hl * hl);
-  float dc = sqrt((D - s) * (D - s) + hc * hc);
-  float sigmaW = uGlint.x * (hl / dl + hc / dc) / (1.0 / dl + 1.0 / dc);
-  vec2 xz = aHead.xz + u * s;
-  vec3 world = vec3(xz.x, uWaterY, xz.y);
-  // De lejos, la tira entera al menos minPixels de ancho, con la misma luz total (repartida en
-  // más ancho).
-  float perMeter = uPixels / max(distance(world, cameraPosition), 1e-3);
-  float drawn = max(sigmaW, 0.5 * uGlint.z / (uGlint.y * perMeter));
-  world.xz += vec2(-u.y, u.x) * (aCorner.y * reach * drawn);
-  vGlintKeep = uLightsOn * sigmaW / drawn * gyeFogTransmittance(world);
-  vGlintPower = power;
-  vGlintGeom = vec3(hl, hc, D);
-  vGlintS = s;
-  vGlintAcross = aCorner.y * reach;
-  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
-}`,
-      fragmentShader: /* glsl */ `
-uniform vec4 uGlint;
-uniform vec4 uGlintScale;
-uniform vec4 uGlintWaves;
-uniform vec3 uGlintWobble;
-uniform float uTime;
-varying vec3 vGlintTint;
-varying float vGlintKeep;
-varying float vGlintPower;
-varying vec3 vGlintGeom;
-varying float vGlintS;
-varying float vGlintAcross;
-${GLINT_GLSL}
-void main() {
-  float s = vGlintS;
-  float t = gyeTilt(s, vGlintGeom.z, vGlintGeom.x, vGlintGeom.y) / uGlint.x;
-  vec2 glint = gyeGlint(s, vGlintGeom.z, vGlintGeom.x, vGlintGeom.y);
-  // Crestas que corren hacia la cámara, con vaivén (la luz total no cambia). Se apagan donde
-  // medio periodo cabe en un píxel (fwidth ≥ π).
-  float phase = s * uGlintWaves.x - uTime * uGlintWaves.y + uGlintWobble.x * sin(s * uGlintWobble.y + uTime * uGlintWobble.z);
-  float crisp = clamp(1.0 - fwidth(phase) / ${Math.PI.toFixed(8)}, 0.0, 1.0);
-  float crest = 0.5 + 0.5 * sin(phase);
-  float waves = mix(1.0, crest * crest / ${CREST_MEAN.toFixed(3)}, uGlintWaves.z * crisp);
-  float slope = gyeSlope(t * t + vGlintAcross * vGlintAcross, uGlintScale.w);
-  float light = gyeGlintLight(glint, slope * waves, vGlintPower, uGlintScale.z) * vGlintKeep;
-  // Sin el mínimo visible: llega a 0 justo en el borde de lo dibujado.
-  gl_FragColor = vec4(vGlintTint * max(light - uGlintScale.y, 0.0), 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -4,
-    });
+    const { material, time } = glintMaterial(cfg, lights.halo, fog, waterY, this.planes, this.edgeTan);
+    this.time = time;
     this.mesh = new THREE.Mesh(geometry, material);
     this.movingMesh = new THREE.Mesh(movingGeometry, material);
     this.mesh.name = 'water-glints';
@@ -436,7 +213,7 @@ void main() {
     this.movingMesh.visible = on && this.movingGeometry.instanceCount > 0;
     if (!on) return;
     this.time.value += dt;
-    this.pixels.value = renderer.getDrawingBufferSize(_size).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    fitScreen(camera, renderer);
     camera.updateMatrixWorld();
     _frustum.setFromProjectionMatrix(_matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     // Los cuatro primeros planos de three.js son los costados (derecha, izquierda, abajo, arriba).
@@ -467,11 +244,12 @@ void main() {
   /**
    * Si alguna tira de la celda puede verse (la misma prueba que hace la GPU con cada una, para
    * toda la celda): van del disco de la celda hacia el pie de la cámara sin acercarse a él más que
-   * gyeNearest con la luminaria más alta y la distancia más corta; esos extremos caen en el
-   * triángulo que envuelve el arco a esa distancia. Fuera de un costado de la vista todo eso, con
-   * margen para el ancho de la tira, la celda no se manda. El ancho cambia parejo a lo largo de
-   * la tira (sigue a la altura de la luminaria cerca de ella y a la de la cámara cerca de esta, y
-   * el mínimo en píxeles crece con la distancia): cada extremo lleva su propio margen.
+   * `nearest` (ver render/shading/waterGlints.ts) con la luminaria más alta y la distancia más
+   * corta; esos extremos caen en el triángulo que envuelve el arco a esa distancia. Fuera de un
+   * costado de la vista todo eso, con margen para el ancho de la tira, la celda no se manda. El
+   * ancho cambia parejo a lo largo de la tira (sigue a la altura de la luminaria cerca de ella y a
+   * la de la cámara cerca de esta, y el mínimo en píxeles crece con la distancia): cada extremo
+   * lleva su propio margen.
    */
   private inView(cell: Cell, eye: THREE.Vector3): boolean {
     const hc = eye.y - this.waterY;
@@ -492,7 +270,7 @@ void main() {
     _points[2].set(eye.x + Math.cos(heading) * tip, this.waterY, eye.z + Math.sin(heading) * tip);
     _center.set(cell.x, this.waterY, cell.z);
     const halfWidth = this.cfg.sigmas * this.cfg.slope;
-    const minHalf = (0.5 * this.cfg.minPixels) / this.pixels.value;
+    const minHalf = (0.5 * this.cfg.minPixels) / pixelsPerMeter.value;
     const far = halfWidth * Math.max(cell.top, hc) + minHalf * (dist + radius);
     // Junto a la cámara: promedio de las alturas pesado por la distancia a la otra punta.
     const toEye = Math.hypot(tip, hc);
@@ -534,7 +312,6 @@ void main() {
   }
 }
 
-const _size = new THREE.Vector2();
 const _frustum = new THREE.Frustum();
 const _matrix = new THREE.Matrix4();
 const _center = new THREE.Vector3();
