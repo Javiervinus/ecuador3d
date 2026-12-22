@@ -3170,7 +3170,7 @@
         "scrape": 0.25,
         "pivot": { "seconds": 0.35, "below": 2.5, "rate": 1.6, "facing": 0.6 },
         "escape": { "seconds": 1, "below": 3, "accel": 3 },
-        "rescue": { "seconds": 2, "meters": 1.2, "reach": 90, "apart": 5 },
+        "rescue": { "seconds": 2, "meters": 0.9, "touched": 1, "still": 0.05, "reach": 90, "apart": 5 },
         "solids": { "reach": 45, "refreshSeconds": 0.5, "refreshMeters": 12 }
       },
       "surfaces": {

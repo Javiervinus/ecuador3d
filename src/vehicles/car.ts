@@ -139,7 +139,7 @@ export class Car {
   /** Qué mitad del contorno toca mirar. */
   private turnOf = 0;
   /** Segundos desde el último toque. */
-  private sinceHit = Infinity;
+  sinceHit = Infinity;
   /** Cuán de frente fue (0 = de lado, 1 = de frente). */
   private facing = 0;
   /** Hacia dónde gira el rumbo para alejarse del muro que roza (+1 = izquierda, 0 = no roza). */
