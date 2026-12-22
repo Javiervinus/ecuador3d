@@ -138,7 +138,7 @@ def write(name, title, detail, colors, openings, facades, rails, buildings, sour
     origin = ORIGINS[name]
     used = {o['glass'] for o in openings.values()}
     data = {
-        'name': title, 'generated': 'config/sites/puerto-santa-ana/build.py', 'sources': sources, 'origin': origin, 'clear': clear, 'detail': detail, 'bury': 0.6,
+        'name': title, 'generated': 'config/sites/puerto-santa-ana/build.py', 'sources': sources, 'origin': origin, 'clear': clear, 'detail': detail, 'bury': 0.6, 'under': 0.5,
         'colors': colors, 'finishes': FINISHES, 'cutout': 'rails', 'glasses': {k: v for k, v in GLASSES.items() if k in used},
         'openings': openings, 'facades': facades, 'rails': rails, 'buildings': buildings,
         **({'bronzes': {'file': 'monuments/puerto-santa-ana.bin', 'finish': 'bronze', 'color': 'bronce', 'near': seen, 'figures': bronzes}} if bronzes else {}),

@@ -41,8 +41,8 @@ export interface LocalRoof {
  * mundo.
  */
 export interface PlaceSite {
-  /** Macizo que se trepa y se camina encima (planta local, del pie `y0` al techo `top`), con su techo inclinado si lo tiene. */
-  block(outline: THREE.Vector3[], y0: number, top: number, roof?: LocalRoof): void;
+  /** Macizo que se trepa y se camina encima (planta local, del pie `y0` al techo `top`), con su techo inclinado si lo tiene; con `open`, está en el aire y hasta esa altura se pasa por debajo. */
+  block(outline: THREE.Vector3[], y0: number, top: number, roof?: LocalRoof, open?: number): void;
   /** Rectángulo de física: largo en el ángulo `angle` (atan2(z, x) local); `floor` = se puede pisar su tope; debajo de `bottom` se pasa. */
   box(x: number, z: number, halfU: number, halfV: number, angle: number, top: number, floor: boolean, bottom: number): void;
   /** Obstáculo o piso redondo de radio `r`. */

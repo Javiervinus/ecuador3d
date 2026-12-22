@@ -17,6 +17,7 @@
   "far": 420
  },
  "bury": 0.6,
+ "under": 0.5,
  "colors": {
   "durazno": "#b8a088",
   "ocre": "#8e6a41",

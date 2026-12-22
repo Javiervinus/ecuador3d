@@ -69,6 +69,8 @@ export interface QuarterFile {
   detail: { near: number; far: number };
   /** Cuánto se entierran los muros bajo el suelo más bajo de la huella. */
   bury: number;
+  /** Cuánto antes del cielo raso (m) deja de pasarse por debajo de un volumen en el aire. */
+  under: number;
   colors: Record<string, string>;
   finishes: Record<string, Finish>;
   /** El acabado (de `finishes`) de lo calado: balaustres y mallas. */
@@ -233,9 +235,9 @@ class QuarterBuilder {
     }
   }
 
-  private block(ring: readonly RingPoint[], y0: number, y1: number): void {
+  private block(ring: readonly RingPoint[], y0: number, y1: number, open?: number): void {
     const [ox, oz] = this.f.origin;
-    this.site.block(outlineOf(ring, 4).points.map((p) => new THREE.Vector3(p.x - ox, 0, p.y - oz)), y0, y1);
+    this.site.block(outlineOf(ring, 4).points.map((p) => new THREE.Vector3(p.x - ox, 0, p.y - oz)), y0, y1, undefined, open);
   }
 
   /** Un macizo: sus caras (con o sin fachada), el techo con su antepecho y, si está en el aire, el cielo raso. */
@@ -285,7 +287,7 @@ class QuarterBuilder {
       for (const i of m.rail.edges) buildRail(all[i], this.f.rails[m.rail.kind], roof, m.rail.inset, parts);
     }
     if (m.pattern) patternOf(m.pattern);
-    if (!m.ghost && !kit.lite) this.block(m.ring, base + sunk, base + y1);
+    if (!m.ghost && !kit.lite) this.block(m.ring, base + sunk, base + y1, y0 > 0 ? base + y0 - this.f.under : undefined);
   }
 }
 

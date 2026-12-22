@@ -12,6 +12,7 @@
   "far": 700
  },
  "bury": 0.6,
+ "under": 0.5,
  "colors": {
   "blanco": "#c2c5c6",
   "blancofrio": "#b9bdc0",

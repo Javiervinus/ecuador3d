@@ -794,7 +794,7 @@ export class Monuments {
   }
 
   /** Macizo de un monumento como edificio (planta local): se trepa y se camina encima (por sus aguas, si trae techo inclinado). */
-  private record(root: THREE.Object3D, outline: THREE.Vector3[], y0: number, y1: number, roof?: LocalRoof): void {
+  private record(root: THREE.Object3D, outline: THREE.Vector3[], y0: number, y1: number, roof?: LocalRoof, open?: number): void {
     const ring = new Float32Array(outline.length * 2);
     let minX = Infinity;
     let maxX = -Infinity;
@@ -809,7 +809,7 @@ export class Monuments {
       minZ = Math.min(minZ, w.z);
       maxZ = Math.max(maxZ, w.z);
     });
-    this.records.push({ y0, y1, rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: roof ? this.roofShape(root, roof) : null });
+    this.records.push({ y0, y1, rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: roof ? this.roofShape(root, roof) : null, open });
   }
 
   /** Un techo inclinado del marco local de un monumento, en el mundo (world/buildings.ts → roofTop). */
@@ -902,8 +902,8 @@ export class Monuments {
       site.r = Math.max(site.r, Math.hypot(x - site.x, z - site.z) + extent);
     };
     return {
-      block: (outline, y0, top, roof) => {
-        this.record(root, outline, y0, top, roof);
+      block: (outline, y0, top, roof, open) => {
+        this.record(root, outline, y0, top, roof, open);
         for (const q of outline) {
           const w = this.world(root, q.x, q.z);
           grow(w.x, w.z, 0);
