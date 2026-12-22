@@ -53,7 +53,7 @@ export interface Figure {
   heading: number;
   scale: number;
   girth: number;
-  /** Colores de la ropa y tono de piel: aTop y aBottom. */
+  /** Colores de la ropa, tono de piel y color de lo que carga: aTop y aBottom. */
   look: Float32Array;
   frame: number;
   other: number;
@@ -64,8 +64,8 @@ export interface Figure {
   shown: number;
 }
 
-/** Lo que alguien puede llevar: un teléfono en la mano (mirándolo o hablando) o su carrito de ventas al lado. */
-export const PROPS = { none: 0, phone_text: 1, phone_talk: 2, cart: 3 } as const;
+/** Lo que alguien puede llevar: un teléfono en la mano (mirándolo o hablando), su carrito de ventas al lado, una mochila o una funda de compras. */
+export const PROPS = { none: 0, phone_text: 1, phone_talk: 2, cart: 3, backpack: 4, bag: 5 } as const;
 
 /** El modelo mira hacia +z; el rumbo cero, hacia +x. */
 const YAW = Math.PI / 2;

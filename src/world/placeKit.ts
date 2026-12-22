@@ -79,6 +79,8 @@ export interface PlaceKit extends PlaceSite {
   site(x: number, z: number): PlaceSite;
   /** Un árbol (pie a la altura `y` del mundo) para los árboles de la ciudad. */
   tree(x: number, z: number, y: number, height: number, radius: number, color: THREE.Color): void;
+  /** Un asiento a `seat` m del piso, mirando hacia `face` (rad, atan2(z, x)). */
+  seat(x: number, z: number, face: number, seat: number): void;
   /** Una palmera (pie a la altura `y` del mundo) para las palmeras de la ciudad. */
   palm(x: number, z: number, y: number, height: number): void;
   /**

@@ -458,17 +458,21 @@ parar para no pisar la calzada de las otras calles del cruce.
   - en las esquinas doblan o cruzan la calle, esperando a que no vengan carros; los carros frenan
     ante quien cruza;
   - algunos se detienen o conversan de a dos;
-  - ante la persona que explora se detienen y, si no se mueve, se dan la vuelta.
+  - ante la persona que explora se detienen y, si no se mueve, se dan la vuelta;
   - otros están parados: esperando, con el teléfono o vendiendo junto a su carrito;
+  - algunos ocupan un lugar fijo: detrás de los puestos de venta, esperando el bus o un cruce, o sentados
+    en las bancas y paraderos;
   - rodean columnas, postes, árboles, basura y carros estacionados, y solo pisan la calzada para cruzar.
 - **Aspecto**: 23 personas de *Microsoft Rocketbox* (MIT) elegidas para Guayaquil, con estatura, contextura,
-  tono y colores de ropa propios de cada una. Dos iguales casi nunca quedan cerca.
+  tono y colores de ropa propios de cada una. Algunas llevan mochila o bolsa. Dos iguales casi nunca quedan
+  cerca.
 - **Cómo se dibujan**: vértices, triángulos y huesos de todas van en texturas, y una sola malla instanciada
   por nivel de detalle (cuatro, de ~8 mil triángulos a ~200) saca de ahí a la persona que le toca. Son los
   mismos dibujos con una persona que con doscientas. Los cambios de nivel se funden con un tramado, y la
   sombra de los cercanos usa el nivel simple. La velocidad de la zancada sale del clip: los pies no patinan.
 - **Datos**: `npm run people` (`pipeline/build_people.ts`, necesita `ktx`) baja el paquete, comprueba su
-  suma y arma `public/people/`: 6,4 MB, que se descargan después de empezar y suben de a poco.
+  suma y arma `public/people/`: 6,7 MB, que se descargan después de empezar y suben de a poco. También
+  arma los personajes Vecino y Vecina (4,8 MB, uno solo al empezar) con dos de esas personas.
 
 Configuración: el comportamiento en `config/game.json` → `pedestrians`; las personas, en `config/people.json`.
 

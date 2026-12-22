@@ -115,24 +115,25 @@ export function mirrorShare(cfg: { materials: string[]; roughness: number[] }): 
 /**
  * Con WebGL2, una segunda imagen de salida obliga a compilar cada programa dos veces (varios segundos al
  * abrir), así que la parte de luz directa viaja en la transparencia de la primera: los opacos la llevan
- * entre `OPAQUE` y 1 (la cobertura de una reja sigue siendo «todo el píxel»), los vidrios la acercan a 1
- * al mezclarse y la cabina se marca con 2. Por debajo de `OPAQUE` hay un borde recortado: cuenta como directa.
+ * entre `SHARE[0]` y `SHARE[1]` (la cobertura de una reja sigue siendo «todo el píxel») y 1 es lo que no se
+ * toca: la cabina y los vidrios enteros. Por debajo hay un borde recortado: cuenta como directa.
  */
-const OPAQUE = 0.94;
+const SHARE = [0.94, 0.99];
 
 export function packShare(share: Node, cockpit: Node): Node {
   return Fn((_: Node, builder: Node) => {
     const alpha = tsl.output.a;
     const { transparent, alphaToCoverage } = builder.material as THREE.Material;
     if (transparent) return alpha;
-    const packed = mix(mix(float(OPAQUE), 1, share), 2, cockpit);
+    const packed = mix(mix(float(SHARE[0]), SHARE[1], share), 1, cockpit);
     return alphaToCoverage ? select(alpha.lessThan(0.99), alpha, packed) : packed;
   })();
 }
 
-export const unpackShare = (alpha: Node): { direct: Node; cockpit: Node } => ({
-  direct: select(alpha.lessThan(OPAQUE - 0.01), 1, clamp(alpha.sub(OPAQUE).div(1 - OPAQUE), 0, 1)),
-  cockpit: alpha.greaterThan(1.9),
+/** Parte de luz directa y si es algo que no se toca (0…1). */
+export const unpackShare = (alpha: Node): { direct: Node; untouched: Node } => ({
+  direct: select(alpha.lessThan(SHARE[0] - 0.01), 1, clamp(alpha.sub(SHARE[0]).div(SHARE[1] - SHARE[0]), 0, 1)),
+  untouched: clamp(alpha.sub(SHARE[1]).div(1 - SHARE[1]), 0, 1),
 });
 
 /**
