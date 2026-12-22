@@ -14,8 +14,11 @@ import {
   packShopMix,
 } from './buildingFormat';
 import { type Rgb, type Vec3, edgeDistance, inPolygon, insideRing, lerp, palette, rand, reversedRing, signedArea } from './rings';
-import { type ReliefGeometry, ReliefMesh, buildDetail, buildVolume, columns } from './relief/build';
-import { type Footprint, type Plan, type ReliefSetup, Surroundings, compose, packPlans } from './relief/compose';
+import { type ReliefGeometry, ReliefMesh, buildDetail, buildShell, buildVolume, columns } from './relief/build';
+import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, packPlan, wallsOf } from './relief/compose';
+import { type DistrictSetup, type DistrictStyle, type FindDistrict, districtFinder, weighted } from './relief/districts';
+import { RELIEF_TABLE } from './relief/format';
+import { type PitchedFrame, type RoofPlan, frameAt, pitchedFrame, pitchedWalls } from './relief/roofs';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
@@ -71,6 +74,8 @@ export interface BuildingStyle {
   measured: { x: number; z: number; height: number; color: string; portal?: number }[];
   /** Edificios con volumen (portal, balcones, ventanas hundidas); null = ninguno. */
   relief: ReliefSetup | null;
+  /** Cómo se construye en cada barrio; null = la paleta de la ciudad en todas partes. */
+  districts: DistrictSetup | null;
   /**
    * Locales comerciales (listas "s" y "sn" del chunk, paso `shops`): ancho mínimo y máximo de una
    * crujía (m), cuántas crujías puede correrse un letrero si la suya ya está ocupada, letras de la
@@ -81,20 +86,32 @@ export interface BuildingStyle {
   shops: { width: number[]; maxShift: number; letters: string[]; kinds: number[]; fallback: number };
 }
 
+/** Lo primero que recibe un worker: el estilo de toda la ciudad (una sola vez, que es grande). */
+export interface SetupRequest {
+  setup: BuildingStyle;
+  /** La grilla de los tramos. */
+  grid: Grid;
+}
+
+export interface Grid {
+  size: number;
+  xmin: number;
+  zmin: number;
+}
+
 export interface BuildRequest {
   id: number;
   url: string;
-  style: BuildingStyle;
-  /** Archivos de los tramos vecinos, si éste tiene edificios con volumen. */
+  /** Archivos de los tramos vecinos: sin ellos, un muro del borde no sabe qué tiene enfrente. */
   beside?: string[];
 }
 
-/** Los detalles de cerca de una celda de un tramo ya armado por este mismo worker. */
+/** Las piezas de los edificios de una celda ("i,j") de un tramo ya armado por este mismo worker. */
 export interface DetailRequest {
   id: number;
   url: string;
   cell: string;
-  style: BuildingStyle;
+  level: 'volume' | 'near';
 }
 
 /** El tramo se fue: el worker olvida cómo eran sus edificios con volumen. */
@@ -113,12 +130,14 @@ export interface ArcadeShape {
 
 /** Lo que un tramo trae de sus edificios con volumen. */
 export interface ReliefResult {
-  volume: ReliefGeometry;
-  /** Primeros índices que proyectan sombra de lejos (ver BuildResult.farShadowCount). */
-  farShadowCount: number;
+  /** Los edificios lisos, del más alto al más bajo. */
+  shell: ReliefGeometry;
+  /** Por edificio de `shell`: primer índice, su celda en `far` y si proyecta sombra de lejos (SHELL_STRIDE valores), con centinela final. */
+  shells: Uint32Array;
   table: Uint16Array;
-  /** Celdas ("i,j" de relief.near.cell metros) que tienen detalle de cerca. */
-  cells: string[];
+  /** Celdas ("i,j") de relief.far.cell y de relief.near.cell metros que tienen edificios. */
+  far: string[];
+  near: string[];
   arcades: ArcadeShape[];
 }
 
@@ -155,7 +174,10 @@ export interface DetailResult {
   id: number;
   ok: true;
   detail: ReliefGeometry;
+  /** Primeros índices que proyectan sombra de lejos (ver BuildResult.farShadowCount). */
+  farShadowCount: number;
 }
+
 
 export interface BuildError {
   id: number;
@@ -339,6 +361,7 @@ class ShopTable {
    * total, u continua); cada negocio de `entry` (lista "s") en la crujía más cercana a su punto
    * sobre `segments` (sus muros exteriores), en ese mismo muro si cabe entera, o hasta `maxShift`
    * crujías más allá si ya está ocupada; el resto, locales genéricos si `full` o sin local.
+   * Devuelve los tramos del perímetro (u0, u1 seguidos) de los que ubicó, si no son todos locales.
    */
   fill(
     record: number,
@@ -348,7 +371,8 @@ class ShopTable {
     mix: number,
     entry: number[] | undefined,
     segments: WallSegment[],
-  ): void {
+  ): number[] {
+    const spans: number[] = [];
     const r = this.records[record - 1];
     r.width = Math.round(width * 100);
     r.full = full;
@@ -357,10 +381,10 @@ class ShopTable {
     const w = r.width / 100;
     const count = Math.max(1, Math.ceil(perimeter / w));
     const named = entry ? (entry.length - SHOP_FIELDS) / SHOP_NAMED_FIELDS : 0;
-    if (named === 0 && full) return;
+    if (named === 0 && full) return spans;
     if (count >= SHOP_TABLE.full) {
       this.dropped++;
-      return;
+      return spans;
     }
     const bays = new Uint16Array(count * 4);
     if (full) for (let b = 0; b < count; b++) bays[b * 4] = SHOP_TABLE.bay.generic;
@@ -402,9 +426,11 @@ class ShopTable {
       if (bay < 0) bay = search(Math.min(count - 1, Math.max(0, at)), 0, count - 1);
       if (bay < 0) continue;
       bays.set([SHOP_TABLE.bay.named + kind, entry[f + 3], 0, signVariant(text)], bay * 4);
+      if (!full) spans.push(bay * w, (bay + 1) * w);
       this.named++;
     }
     r.bays = bays;
+    return spans;
   }
 
   /** Letras de un letrero como índices de la fuente (lo que no está, espacio). */
@@ -490,42 +516,15 @@ interface Collision {
  * aguas (hastiales en los extremos) o a cuatro aguas, con canto y cara inferior.
  * El rectángulo sale de proyectar la huella sobre la dirección de la cumbrera.
  */
-function pitchedHouse(m: MeshBuilder, y0: number, ring: number[], roof: RawRoof, color: Rgb, style: BuildingStyle): Collision | null {
-  const [, kind, angle, slope, ridge] = roof;
-  const ax = Math.cos(angle);
-  const az = Math.sin(angle);
+function pitchedHouse(m: MeshBuilder, y0: number, f: PitchedFrame, color: Rgb, style: BuildingStyle): Collision {
+  const { cx, cz, ax, az, hip, slope, edge, eave, overhang, halfWidth: W, halfLength: L } = f;
+  const pr = style.pitchedRoofs;
   const nx = -az;
   const nz = ax;
-  let umin = Infinity;
-  let umax = -Infinity;
-  let vmin = Infinity;
-  let vmax = -Infinity;
-  for (let k = 0; k < ring.length; k += 2) {
-    const u = ring[k] * nx + ring[k + 1] * nz;
-    const v = ring[k] * ax + ring[k + 1] * az;
-    umin = Math.min(umin, u);
-    umax = Math.max(umax, u);
-    vmin = Math.min(vmin, v);
-    vmax = Math.max(vmax, v);
-  }
-  const W = (umax - umin) / 2;
-  const L = (vmax - vmin) / 2;
-  if (!(W > 0 && L > 0)) return null;
-  const cu = (umin + umax) / 2;
-  const cv = (vmin + vmax) / 2;
-  const cx = cu * nx + cv * ax;
-  const cz = cu * nz + cv * az;
-  const pr = style.pitchedRoofs;
-  const overhang = Math.min(pr.overhang, W * pr.maxOverhangShare);
-  let edge = ridge - slope * W;
-  edge += Math.max(0, y0 + pr.minWall - (edge + slope * overhang));
-  const top = edge + slope * W;
-  const eave = edge + slope * overhang;
-  const hip = kind === ROOF_KIND.hip;
   const halfRidge = hip ? Math.max(0, L - W) : L;
   const roofY = (u: number, v: number): number =>
     edge + slope * (hip ? Math.min(W - Math.abs(u), L - Math.abs(v)) : W - Math.abs(u));
-  const world = (u: number, v: number): [number, number] => [cx + u * nx + v * ax, cz + u * nz + v * az];
+  const world = (u: number, v: number): [number, number] => frameAt(f, u, v);
   const at = (u: number, v: number, y: number): Vec3 => [cx + u * nx + v * ax, y, cz + u * nz + v * az];
   const dir = (u: number, v: number): Vec3 => [u * nx + v * ax, 0, u * nz + v * az];
 
@@ -627,21 +626,15 @@ function pitchedHouse(m: MeshBuilder, y0: number, ring: number[], roof: RawRoof,
     );
   }
 
-  const inset = corners.flatMap(([u, v]) => world(u, v));
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  for (let k = 0; k < inset.length; k += 2) {
-    minX = Math.min(minX, inset[k]);
-    maxX = Math.max(maxX, inset[k]);
-    minZ = Math.min(minZ, inset[k + 1]);
-    maxZ = Math.max(maxZ, inset[k + 1]);
-  }
-  return {
-    rings: [inset],
-    meta: [y0, top, minX, maxX, minZ, maxZ, kind, cx, cz, ax, az, W, L, slope, edge],
-  };
+  return pitchedCollision(y0, f);
+}
+
+/** Un techo inclinado para las colisiones: sus muros, y sus aguas para caminarlo. */
+function pitchedCollision(y0: number, f: PitchedFrame): Collision {
+  const ring = pitchedWalls(f);
+  const { minX, maxX, minZ, maxZ } = boundsOf(ring);
+  const kind = f.hip ? ROOF_KIND.hip : ROOF_KIND.gable;
+  return { rings: [ring], meta: [y0, f.top, minX, maxX, minZ, maxZ, kind, f.cx, f.cz, f.ax, f.az, f.halfWidth, f.halfLength, f.slope, f.edge] };
 }
 
 /** Tanque de agua sobre una losa: cerca de una esquina, donde quepa entero. */
@@ -708,18 +701,38 @@ function boundsOf(ring: number[]): Omit<Footprint, 'ring'> {
 
 const footprints = (raw: RawBuilding[]): Footprint[] => raw.map((b) => ({ ring: b[3], ...boundsOf(b[3]) }));
 
+/** Tramos ya leídos, por archivo: cada uno sirve para sí mismo y para sus ocho vecinos. */
+const seen = new Map<string, Footprint[]>();
+const SEEN_FILES = 64;
+
 /** Cuánto afuera de un tramo se buscan edificios que tapen sus muros (m). */
 const BESIDE_REACH = 10;
 
+/** Recuerda de un tramo solo las huellas del borde: es lo que un vecino puede necesitar. */
+function remember(url: string, own: Footprint[], { size, xmin, zmin }: Grid): Footprint[] {
+  const r = BESIDE_REACH;
+  const edge = own.filter((f) => {
+    const x = xmin + Math.floor(((f.minX + f.maxX) / 2 - xmin) / size) * size;
+    const z = zmin + Math.floor(((f.minZ + f.maxZ) / 2 - zmin) / size) * size;
+    return f.minX < x + r || f.maxX > x + size - r || f.minZ < z + r || f.maxZ > z + size - r;
+  });
+  seen.delete(url);
+  seen.set(url, edge);
+  if (seen.size > SEEN_FILES) seen.delete(seen.keys().next().value!);
+  return edge;
+}
+
 /** Las huellas de los tramos vecinos que están cerca del borde de éste. Un vecino que no se pudo bajar cuenta como vacío. */
-async function footprintsBeside(raw: RawBuilding[], urls: string[]): Promise<Footprint[]> {
+async function footprintsBeside(raw: RawBuilding[], urls: string[], grid: Grid): Promise<Footprint[]> {
   const own = boundsOf(footprints(raw).flatMap((f) => [f.minX, f.minZ, f.maxX, f.maxZ]));
   const files = await Promise.all(
     urls.map(async (url) => {
+      const known = seen.get(url);
+      if (known) return known;
       try {
         const res = await fetch(url);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return ((await res.json()) as { b: RawBuilding[] }).b;
+        return remember(url, footprints(((await res.json()) as { b: RawBuilding[] }).b), grid);
       } catch (err) {
         console.warn('[buildings] tramo vecino', url, err);
         return [];
@@ -727,7 +740,87 @@ async function footprintsBeside(raw: RawBuilding[], urls: string[]): Promise<Foo
     }),
   );
   const r = BESIDE_REACH;
-  return files.flatMap((b) => footprints(b).filter((f) => f.maxX > own.minX - r && f.minX < own.maxX + r && f.maxZ > own.minZ - r && f.minZ < own.maxZ + r));
+  return files.flatMap((list) => list.filter((f) => f.maxX > own.minX - r && f.minX < own.maxX + r && f.maxZ > own.minZ - r && f.minZ < own.maxZ + r));
+}
+
+/** El pedazo de un polígono convexo entre `from` y `to` metros a lo largo de (tx, tz). */
+function slice(ring: number[], tx: number, tz: number, from: number, to: number): number[] {
+  const cut = (input: number[], sign: number, limit: number): number[] => {
+    const out: number[] = [];
+    const n = input.length / 2;
+    const side = (k: number): number => sign * (input[k * 2] * tx + input[k * 2 + 1] * tz - limit);
+    for (let k = 0; k < n; k++) {
+      const j = (k + 1) % n;
+      const [a, b] = [side(k), side(j)];
+      if (a >= 0) out.push(input[k * 2], input[k * 2 + 1]);
+      if (a >= 0 !== b >= 0) {
+        const t = a / (a - b);
+        out.push(lerp(input[k * 2], input[j * 2], t), lerp(input[k * 2 + 1], input[j * 2 + 1], t));
+      }
+    }
+    return out;
+  };
+  return cut(cut(ring, 1, from), -1, to);
+}
+
+const isConvex = (ring: number[]): boolean => {
+  const n = ring.length / 2;
+  const turn = Math.sign(signedArea(ring));
+  for (let k = 0; k < n; k++) {
+    const [i, j] = [((k + 1) % n) * 2, ((k + 2) % n) * 2];
+    const cross = (ring[i] - ring[k * 2]) * (ring[j + 1] - ring[i + 1]) - (ring[i + 1] - ring[k * 2 + 1]) * (ring[j] - ring[i]);
+    if (cross * turn < -0.5) return false;
+  }
+  return true;
+};
+
+const ROW_SALT = { split: 81, lot: 82, step: 83 } as const;
+
+/**
+ * Los datos traen muchas filas de casas pegadas como una sola huella ancha y baja: la parte en lotes, cada uno
+ * con su propio azar (color, techo, ventanas) y un alto apenas distinto. Los lotes nuevos van al final de `raw`:
+ * los índices de las demás listas del tramo siguen valiendo.
+ */
+function splitRows(
+  raw: RawBuilding[],
+  taken: Set<number>,
+  measured: unknown[],
+  cfg: ReliefSetup['cfg']['rows'],
+  find: FindDistrict,
+): void {
+  const count = raw.length;
+  for (let b = 0; b < count; b++) {
+    const [y0, y1, seed, ring, ...holes] = raw[b];
+    if (taken.has(b) || measured[b] || holes.length || y1 - y0 > cfg.maxHeight || ring.length > 16) continue;
+    let [best, tx, tz] = [0, 1, 0];
+    for (let k = 0; k < ring.length; k += 2) {
+      const m = (k + 2) % ring.length;
+      const len = Math.hypot(ring[m] - ring[k], ring[m + 1] - ring[k + 1]);
+      if (len > best) [best, tx, tz] = [len, (ring[m] - ring[k]) / len, (ring[m + 1] - ring[k + 1]) / len];
+    }
+    if (best < cfg.front || Math.abs(signedArea(ring)) > cfg.maxArea || !isConvex(ring)) continue;
+    const { style } = find(ring[0], ring[1], seed);
+    if (rand(seed, ROW_SALT.split) >= style.rows) continue;
+    let [lo, hi, near, far] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let k = 0; k < ring.length; k += 2) {
+      const [u, v] = [ring[k] * tx + ring[k + 1] * tz, ring[k + 1] * tx - ring[k] * tz];
+      [lo, hi, near, far] = [Math.min(lo, u), Math.max(hi, u), Math.min(near, v), Math.max(far, v)];
+    }
+    if (far - near < cfg.depth) continue;
+    const lots = Math.round((hi - lo) / lerp(cfg.lot[0], cfg.lot[1], rand(seed, ROW_SALT.lot)));
+    if (lots < 2) continue;
+    // Los lotes no son todos iguales: cada corte se corre un poco.
+    const cuts = Array.from({ length: lots + 1 }, (_, k) =>
+      lo + ((hi - lo) * (k + (k > 0 && k < lots ? (rand(seed, 200 + k) - 0.5) * 0.3 : 0))) / lots);
+    for (let k = 0; k < lots; k++) {
+      const part = slice(ring, tx, tz, cuts[k], cuts[k + 1]);
+      if (part.length < 6) continue;
+      const own = k ? (seed + k * 7919) % 1000003 : seed;
+      const lot: RawBuilding = [y0, y1 + (rand(own, ROW_SALT.step) - 0.5) * cfg.step, own, part];
+      if (k) raw.push(lot);
+      else raw[b] = lot;
+    }
+  }
 }
 
 /** Datos de colisión de un edificio de losa plana (ver META_STRIDE). */
@@ -757,7 +850,7 @@ function build(
   shops: number[][] = [],
   signs: string[] = [],
   beside: Footprint[] = [],
-): Omit<BuildResult, 'id' | 'ok'> & { plans: Plan[] } {
+): Omit<BuildResult, 'id' | 'ok'> & { memory: Remembered | null } {
   // De lejos (los grupos del horizonte) no hay volumen que se note.
   const relief = chunks === undefined ? style.relief : null;
   const measured = data.map((b) => measuredFor(b[3], style));
@@ -765,6 +858,7 @@ function build(
     const own = measured[k];
     return own ? ([b[0], b[0] + (relief?.cfg.sink ?? 0) + own.height, ...b.slice(2)] as RawBuilding) : b;
   });
+  if (relief && findDistrict) splitRows(raw, new Set([...roofs.map((r) => r[0]), ...shops.map((s) => s[0]), ...stands]), measured, relief.cfg.rows, findDistrict);
   const m = new MeshBuilder(chunks !== undefined);
   const shopOf = new Map(shops.map((s) => [s[0], s]));
   const table = new ShopTable(style.shops, signs);
@@ -792,11 +886,14 @@ function build(
   // de colisión siguen el orden original (los techos inclinados se refieren a ese índice).
   const order = raw.map((_, b) => b).sort((a, b) => raw[b][1] - raw[b][0] - (raw[a][1] - raw[a][0]));
   let farShadowCount = -1;
-  const plans: Plan[] = [];
-  const volume = new ReliefMesh();
-  let volumeFarCount = 0;
+  const subjects: Remembered['subjects'] = [];
+  const shell = new ReliefMesh();
+  const shells: number[] = [];
+  const farCells = new Map<string, number>();
+  const nearCells = new Set<string>();
+  let wallTable = new Uint16Array(RELIEF_TABLE.width * 4 * 16);
   let texels = 1;
-  let around: Surroundings | null = null;
+  const around = relief ? new Surroundings([...footprints(raw), ...beside]) : null;
   const arcades: ArcadeShape[] = [];
 
   for (const b of order) {
@@ -838,12 +935,16 @@ function build(
           : height >= style.highRiseThreshold
             ? BUILDING_STYLE.high
             : BUILDING_STYLE.low;
+    const district = findDistrict?.(cx, cz, seed);
     const pz = style.portales;
     const own = measured[b];
     const portal =
       (kind === BUILDING_STYLE.low || kind === BUILDING_STYLE.high) &&
       (own !== undefined ||
-        (height >= pz.minHeight && area >= pz.minArea && rand(seed, 11) < pz.probability && inPolygon(cx, cz, pz.polygon)));
+        (area >= pz.minArea &&
+          (inPolygon(cx, cz, pz.polygon)
+            ? height >= pz.minHeight && rand(seed, 11) < pz.probability
+            : !!district && !roofOf.has(b) && height >= district.style.arcade.minHeight && rand(seed, 11) < district.style.arcade.probability)));
     const zone = style.zones.findIndex((z) => Math.hypot(cx - z.x, cz - z.z) <= z.radius);
     const colors = stand
       ? concrete
@@ -854,7 +955,8 @@ function build(
           : kind === BUILDING_STYLE.industrial
             ? shed
             : high;
-    const color = own ? palette([own.color])[0] : colors[seed % colors.length];
+    const ordinary = kind === BUILDING_STYLE.low || kind === BUILDING_STYLE.high;
+    const color = own ? palette([own.color])[0] : district && zone < 0 && ordinary ? district.wall : colors[seed % colors.length];
     const roof = rings.length === 1 && !stand && !own ? roofOf.get(b) : undefined;
 
     // Locales (paso `shops`): los negocios con letrero de la lista "s" en cualquier edificio que no
@@ -870,25 +972,44 @@ function build(
     m.segments = record ? segments : null;
     let perimeter = 0;
 
-    const raised =
-      relief && street && !roof && rings.length === 1 && zone < 0 && relief.areas.some((polygon) => inPolygon(cx, cz, polygon));
-    const pitched = roof ? pitchedHouse(m, y0, rings[0], roof, color, style) : null;
+    const frame = roof ? pitchedFrame(rings[0], y0, { hip: roof[1] === ROOF_KIND.hip, angle: roof[2], slope: roof[3], ridge: roof[4] }, style.pitchedRoofs) : null;
     let collision: Collision;
-    if (raised) {
-      around ??= new Surroundings([...footprints(raw), ...beside]);
-      const composed = compose(
-        { seed, y0, height, ring: rings[0], color, portal: portal ? (own?.portal ?? 0) : null, shops: record, fullShops: full },
-        around,
-        relief,
-        texels,
-      );
-      const { plan } = composed;
-      texels = composed.address;
-      const { roof: slab } = buildVolume(volume, plan, relief.cfg);
-      if (height >= style.farShadowMinHeight) volumeFarCount = volume.indices;
-      plans.push(plan);
-      for (const w of plan.walls) segments.push({ ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, u0: w.perimeter, u1: w.perimeter + w.length });
-      perimeter = segments[segments.length - 1].u1;
+    let spans: number[] | null = null;
+    const fill = (): number[] => {
+      const first = entry ? kindOf(entry[2]) : -1;
+      const mix = entry && first >= 0 ? packShopMix(first, Math.max(kindOf(entry[3]), 0), entry[4] / 100) : style.shops.fallback;
+      const width = lerp(style.shops.width[0], style.shops.width[1], rand(seed, SHOP_WIDTH_SALT));
+      return table.fill(record, width, perimeter, full, mix, entry, segments);
+    };
+    if (relief && district && ordinary && rings.length === 1 && (!roof || frame)) {
+      const ring = frame ? pitchedWalls(frame) : rings[0];
+      const walls = wallsOf(ring, raw[b][3], around!, relief);
+      const last = walls[walls.length - 1];
+      perimeter = last.perimeter + last.length;
+      const open = walls.filter((w) => w.side === 'street');
+      for (const w of open.length ? open : walls) segments.push({ ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, u0: w.perimeter, u1: w.perimeter + w.length });
+      spans = record ? fill() : [];
+      const top = roofFor(seed, y0, height, ring, walls, frame, district.style, relief);
+      const subject: Subject = {
+        seed, y0, height: top.height, ring, own: raw[b][3], color, wear: district.wear, roof: top.roof, district: district.style,
+        portal: portal ? (own?.portal ?? 0) : null, shops: record, fullShops: full, shopSpans: spans,
+      };
+      const { plan, address } = compose(subject, walls, around!, relief, texels);
+      if (address * 4 > wallTable.length) {
+        const grown = new Uint16Array(Math.max(wallTable.length * 2, address * 4));
+        grown.set(wallTable);
+        wallTable = grown;
+      }
+      packPlan(wallTable, plan, relief.cfg);
+      const far = cellOf(ring, relief.cfg.far.cell);
+      const near = cellOf(ring, relief.cfg.near.cell);
+      if (!farCells.has(far)) farCells.set(far, farCells.size);
+      nearCells.add(near);
+      const tall = height >= style.farShadowMinHeight;
+      shells.push(shell.indices, farCells.get(far)!, tall ? 1 : 0);
+      buildShell(shell, plan, relief);
+      subjects.push({ subject, address: texels, far, near, tall });
+      texels = address;
       if (plan.arcade) {
         arcades.push({
           building: b,
@@ -897,9 +1018,9 @@ function build(
           columns: columns(plan, relief.cfg).flatMap((c) => [c.x, c.z, c.half]),
         });
       }
-      collision = { rings, meta: flatMeta(rings[0], y0, y0 + slab) };
-    } else if (pitched) {
-      collision = pitched;
+      collision = top.collision ?? { rings, meta: flatMeta(ring, y0, y0 + plan.height - plan.parapet + (top.roof.kind === 'eave' ? relief.cfg.eave.slab : 0)) };
+    } else if (frame) {
+      collision = pitchedHouse(m, y0, frame, color, style);
       perimeter = segments.length ? segments[segments.length - 1].u1 : 0;
     } else {
       m.color = color;
@@ -942,12 +1063,7 @@ function build(
     }
     collisions[b] = collision;
     m.segments = null;
-    if (record) {
-      const first = entry ? kindOf(entry[2]) : -1;
-      const mix = entry && first >= 0 ? packShopMix(first, Math.max(kindOf(entry[3]), 0), entry[4] / 100) : style.shops.fallback;
-      const width = lerp(style.shops.width[0], style.shops.width[1], rand(seed, SHOP_WIDTH_SALT));
-      table.fill(record, width, perimeter, full, mix, entry, segments);
-    }
+    if (record && !spans) fill();
   }
   if (farShadowCount < 0) farShadowCount = m.index.length;
 
@@ -975,47 +1091,130 @@ function build(
     chunk: m.chunks?.trimmed(),
     shops: table.pack(),
     shopStats: { records: table.size, named: table.named, dropped: table.dropped },
-    relief: relief && plans.length
+    relief: relief && subjects.length
       ? {
-          volume: volume.finish(),
-          farShadowCount: volumeFarCount,
-          table: packPlans(plans, texels, relief.cfg),
-          cells: [...new Set(plans.map((p) => cellOf(p, relief.cfg.near.cell)))],
+          shell: shell.finish(),
+          shells: new Uint32Array([...shells, shell.indices, 0, 0]),
+          table: wallTable.slice(0, Math.ceil(texels / RELIEF_TABLE.width) * RELIEF_TABLE.width * 4),
+          far: [...farCells.keys()],
+          near: [...nearCells],
           arcades,
         }
       : null,
-    plans,
+    memory: around && subjects.length ? { subjects, around } : null,
   };
 }
 
-/** Los edificios con volumen de los tramos que armó este worker: de ahí salen sus detalles de cerca. */
-const planned = new Map<string, Plan[]>();
+/** Lo que el worker recuerda de un tramo para armar sus piezas cuando alguien se acerca. */
+interface Remembered {
+  /** Del más alto al más bajo, con su lugar en la tabla, sus celdas y si dan sombra de lejos. */
+  subjects: { subject: Subject; address: number; far: string; near: string; tall: boolean }[];
+  around: Surroundings;
+}
 
-/** Celda de los detalles de cerca donde cae un edificio (por el centro de su huella). */
-function cellOf(plan: Plan, size: number): string {
-  const { minX, maxX, minZ, maxZ } = boundsOf(plan.ring);
+/** Los tramos que armó este worker y siguen cargados. */
+const remembered = new Map<string, Remembered>();
+
+/** Celda donde cae un edificio (por el centro de su huella). */
+function cellOf(ring: number[], size: number): string {
+  const { minX, maxX, minZ, maxZ } = boundsOf(ring);
   return `${Math.floor((minX + maxX) / 2 / size)},${Math.floor((minZ + maxZ) / 2 / size)}`;
+}
+
+const ROOF_SALT = { kind: 71, slope: 72, back: 73, overhang: 74, color: 75, tile: 76 } as const;
+
+/** El remate de un edificio según su barrio, hasta dónde llegan entonces sus muros, y su forma para caminarlo. */
+function roofFor(
+  seed: number,
+  y0: number,
+  height: number,
+  ring: number[],
+  walls: Wall[],
+  frame: PitchedFrame | null,
+  district: DistrictStyle,
+  { cfg }: ReliefSetup,
+): { roof: RoofPlan; height: number; collision?: Collision } {
+  const tone = (list: string[]): Rgb => palette(list)[Math.floor(rand(seed, ROOF_SALT.color) * list.length)];
+  if (frame) {
+    const { tile = 0, zinc = 0 } = district.roof;
+    const tiled = rand(seed, ROOF_SALT.tile) * (tile + zinc) < tile;
+    const roof: RoofPlan = { kind: 'pitched', frame, tiled, color: tone(tiled ? cfg.sheet.tileColors : cfg.sheet.zincColors) };
+    return { roof, height: frame.eave - y0, collision: pitchedCollision(y0, frame) };
+  }
+  const kind = weighted(district.roof, rand(seed, ROOF_SALT.kind));
+  const s = cfg.shed;
+  if (kind === 'zinc' && height <= cfg.house.maxHeight && ring.length / 2 <= s.maxSides && Math.abs(signedArea(ring)) <= s.maxArea) {
+    const longest = (list: Wall[]): Wall | null => list.reduce<Wall | null>((a, w) => (!a || w.length > a.length ? w : a), null);
+    const front = longest(walls.filter((w) => w.side === 'street')) ?? longest(walls)!;
+    // El agua cae a la calle, o hacia el fondo detrás de un frente más alto.
+    const sign = rand(seed, ROOF_SALT.back) < s.back ? 1 : -1;
+    const [ux, uz] = [front.nx * sign, front.nz * sign];
+    let [lo, hi] = [Infinity, -Infinity];
+    let foot = 0;
+    for (let k = 0; k < ring.length; k += 2) {
+      const d = ring[k] * ux + ring[k + 1] * uz;
+      if (d < lo) [lo, foot] = [d, k];
+      hi = Math.max(hi, d);
+    }
+    const depth = hi - lo;
+    const rise = Math.min(depth * lerp(s.slope[0], s.slope[1], rand(seed, ROOF_SALT.slope)), s.maxRise);
+    const low = Math.max(height - rise, Math.min(height, cfg.sink + s.minWall));
+    const slope = rise / depth;
+    const [x, z] = [ring[foot], ring[foot + 1]];
+    const overhang = lerp(s.overhang[0], s.overhang[1], rand(seed, ROOF_SALT.overhang));
+    const roof: RoofPlan = { kind: 'shed', frame: { x, z, ux, uz, low: y0 + low, slope, overhang }, color: tone(cfg.sheet.zincColors) };
+    // Para caminarlo: la mitad baja de un techo a dos aguas con la cumbrera en el borde alto.
+    const { minX, maxX, minZ, maxZ } = boundsOf(ring);
+    const meta = [y0, y0 + low + rise, minX, maxX, minZ, maxZ, ROOF_KIND.gable, x + ux * depth, z + uz * depth, -uz, ux, depth, Math.hypot(maxX - minX, maxZ - minZ), slope, y0 + low];
+    return { roof, height: low, collision: { rings: [ring], meta } };
+  }
+  if (kind === 'eave' || kind === 'tile') {
+    const e = cfg.eave;
+    return { roof: { kind: 'eave', reach: lerp(e.reach[0], e.reach[1], rand(seed, ROOF_SALT.overhang)) }, height: height - e.slab };
+  }
+  return { roof: { kind: 'parapet' }, height };
 }
 
 function buffersOf(g: ReliefGeometry): Transferable[] {
   return [g.positions.buffer, g.facade.buffer, g.tint.buffer, g.relief.buffer, g.index.buffer];
 }
 
-scope.onmessage = async (event: MessageEvent<BuildRequest | DetailRequest | ForgetRequest>) => {
-  if ('forget' in event.data) {
-    planned.delete(event.data.forget);
+let city: { style: BuildingStyle; grid: Grid } | null = null;
+let findDistrict: FindDistrict | null = null;
+
+/** Las piezas de una celda: se componen de nuevo (sale lo mismo) en vez de guardar cada plano. */
+function buildCell({ id, url, cell, level }: DetailRequest, relief: ReliefSetup): DetailResult {
+  const mesh = new ReliefMesh();
+  const known = remembered.get(url);
+  let farShadowCount = 0;
+  for (const { subject, address, far, near, tall } of known?.subjects ?? []) {
+    if ((level === 'near' ? near : far) !== cell) continue;
+    const { plan } = compose(subject, wallsOf(subject.ring, subject.own, known!.around, relief), known!.around, relief, address);
+    if (level === 'near') buildDetail(mesh, plan, relief.cfg);
+    else buildVolume(mesh, plan, relief);
+    if (tall) farShadowCount = mesh.indices;
+  }
+  return { id, ok: true, detail: mesh.finish(), farShadowCount };
+}
+
+scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | DetailRequest | ForgetRequest>) => {
+  const { data: message } = event;
+  if ('setup' in message) {
+    city = { style: message.setup, grid: message.grid };
+    findDistrict = message.setup.districts && districtFinder(message.setup.districts);
     return;
   }
-  const { id, url, style } = event.data;
-  if ('cell' in event.data) {
-    const { cell } = event.data;
-    const mesh = new ReliefMesh();
-    const { cfg } = style.relief!;
-    for (const plan of planned.get(url) ?? []) if (cellOf(plan, cfg.near.cell) === cell) buildDetail(mesh, plan, cfg);
-    const result: DetailResult = { id, ok: true, detail: mesh.finish() };
+  if ('forget' in message) {
+    remembered.delete(message.forget);
+    return;
+  }
+  const { style, grid } = city!;
+  if ('cell' in message) {
+    const result = buildCell(message, style.relief!);
     scope.postMessage(result, buffersOf(result.detail));
     return;
   }
+  const { id, url } = message;
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1029,9 +1228,10 @@ scope.onmessage = async (event: MessageEvent<BuildRequest | DetailRequest | Forg
       s?: number[][];
       sn?: string[];
     };
-    const beside = event.data.beside ? await footprintsBeside(data.b, event.data.beside) : [];
-    const { plans, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside);
-    if (plans.length) planned.set(url, plans);
+    if (message.beside) remember(url, footprints(data.b), grid);
+    const beside = message.beside ? await footprintsBeside(data.b, message.beside, grid) : [];
+    const { memory, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside);
+    if (memory) remembered.set(url, memory);
     const result: BuildResult = { id, ok: true, ...built };
     const transfer: Transferable[] = [
       result.positions.buffer,
@@ -1045,7 +1245,7 @@ scope.onmessage = async (event: MessageEvent<BuildRequest | DetailRequest | Forg
     ];
     if (result.chunk) transfer.push(result.chunk.buffer);
     if (result.shops) transfer.push(result.shops.buffer);
-    if (result.relief) transfer.push(...buffersOf(result.relief.volume), result.relief.table.buffer);
+    if (result.relief) transfer.push(...buffersOf(result.relief.shell), result.relief.shells.buffer, result.relief.table.buffer);
     scope.postMessage(result, transfer);
   } catch (err) {
     const error: BuildError = { id, ok: false, error: err instanceof Error ? err.message : String(err) };

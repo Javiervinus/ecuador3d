@@ -2,6 +2,7 @@
 import './core/profile';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
+import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
 import { Controls } from './core/controls';
 import { currentPosition } from './core/deviceLocation';
@@ -17,11 +18,15 @@ import { createGlider } from './player/glider';
 import { Environment } from './render/environment';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
+import { markStill } from './render/observer';
 import { createRenderer } from './render/renderer';
+import { loadMaterials } from './render/materialArray';
 import { AdaptiveQuality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
+import { Uploads } from './render/uploads';
+import { batchStill } from './render/stillBatch';
 import { compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -39,6 +44,7 @@ import { Driving } from './vehicles/driving';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { Buildings, roofTop } from './world/buildings';
+import { loadDistricts } from './world/relief/districts';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
 import { DestinationMarker } from './world/marker';
@@ -120,7 +126,8 @@ async function main(): Promise<void> {
   renderer.info.autoReset = false;
   const quality = new AdaptiveQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
   const geo = new GeoFrame(manifest);
-  const imagery = new Imagery(manifest, geo, game.imagery, renderer);
+  const uploads = new Uploads(renderer, game.streaming.uploadBudgetMs);
+  const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads);
   const models: Record<string, ModelConfig> = assets.characters;
   const roster = new Roster(game.characters, models, document.baseURI);
   const canSwitch = roster.list.length > 1;
@@ -167,9 +174,9 @@ async function main(): Promise<void> {
   ]);
   const firstAvatar = await roster.avatar(firstCharacter);
 
-  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming);
-  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion);
-  const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming);
+  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads);
+  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
+  const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
@@ -177,6 +184,9 @@ async function main(): Promise<void> {
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
+  void loadMaterials(renderer, document.baseURI).catch((err: unknown) => console.error('Materiales:', err));
+  const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
+  for (const monument of monuments.group.children) batchStill(monument);
   const buildings = new Buildings(
     manifestUrl,
     manifest,
@@ -201,21 +211,24 @@ async function main(): Promise<void> {
       relief: game.buildings.relief.enabled
         ? {
             cfg: game.buildings.relief,
-            areas: game.buildings.relief.areas.map((a) => a.polygon.map(([lat, lon]) => geo.toLocal(lat, lon))),
+            tanks: game.buildings.waterTanks,
             photos: PhotoFacades.walls(game.facades, geo),
           }
         : null,
+      districts,
     },
   );
   scene.add(buildings.group);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
-  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), game.buildings.relief.enabled ? game.buildings.relief.sink : 0, game.buildings.relief.enabled, (mesh, map) => {
-    renderer.initTexture(map);
-    return compileUnseen(renderer, mesh, camera, scene);
+  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), game.buildings.relief.enabled ? game.buildings.relief.sink : 0, game.buildings.relief.enabled, async (mesh, map) => {
+    await uploads.textures([map]);
+    await compileUnseen(renderer, mesh, camera, scene);
   });
   scene.add(facades.group);
+  // Lo que cada tramo pone fuera de la vista sube de a poco, no todo junto al girar.
+  for (const group of [buildings.group, buildings.relief.group]) group.addEventListener('childadded', ({ child }) => void uploads.tree(child));
   buildings.relief.prepare = (mesh) => compileUnseen(renderer, mesh, camera, scene);
   const trees = new Trees(
     manifestUrl,
@@ -223,6 +236,7 @@ async function main(): Promise<void> {
     game.trees,
     game.streaming,
     env.cityShadow,
+    uploads,
     (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z),
   );
   // Los árboles de las veredas de las calles modeladas (siempre cargados).
@@ -232,6 +246,8 @@ async function main(): Promise<void> {
   if (bridges) {
     scene.add(bridges.group);
     if (lamps) bridges.bakeNight(lamps.data, game.render.lighting.streetLights);
+    markStill(bridges.group);
+    batchStill(bridges.group);
   }
   // Palmeras de los malecones (junto a la baranda de los muelles) y de los retiros de las calles modeladas.
   const palmList = [...(bridges?.palms ?? []), ...monuments.streetPalms];
@@ -371,9 +387,17 @@ async function main(): Promise<void> {
   const marker = new DestinationMarker(game.destinationMarker);
   scene.add(marker.group);
 
+  /** Viajes en camino: mientras tanto no se carga ni se suelta nada alrededor del jugador, que borraría lo del destino. */
+  let traveling = 0;
   /** Carga lo de alrededor de un punto antes de llegar (para caer en el techo correcto). */
   const prepare = async (x: number, z: number): Promise<void> => {
-    await buildings.ensure(x, z, game.streaming.prepareRadius);
+    traveling++;
+    try {
+      await Promise.all([buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
+      await uploads.tree(buildings.group);
+    } finally {
+      traveling--;
+    }
     terrain.update(x, z);
     imagery.update(x, z, 0);
     trees.update(x, z);
@@ -777,6 +801,12 @@ async function main(): Promise<void> {
     return obstacles;
   };
 
+  // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
+  if (game.streaming.uploadAhead) {
+    for (const child of scene.children) void uploads.treeLater(child);
+    scene.addEventListener('childadded', ({ child }) => void uploads.treeLater(child));
+  }
+
   const limiter = new FrameLimiter(game.render.frameCap);
   /** Avisos por cada frame dibujado (solo los usa el banco de pruebas en desarrollo). */
   const frameHooks = new Set<(frameMs: number) => void>();
@@ -828,6 +858,7 @@ async function main(): Promise<void> {
   updateClock();
   renderer.setAnimationLoop((timestamp) => {
     if (!limiter.accept(timestamp)) return;
+    uploads.pump();
     timer.update(timestamp);
     const frameSeconds = timer.getDelta();
 
@@ -908,7 +939,7 @@ async function main(): Promise<void> {
 
     // Carga por partes alrededor del jugador (a intervalos) y armado de meshes (tope por frame).
     streamTimer -= dt;
-    if (streamTimer <= 0) {
+    if (streamTimer <= 0 && !traveling) {
       streamTimer = game.streaming.updateIntervalSeconds;
       const p = player.position;
       const altitude = p.y - heightmap.sample(p.x, p.z);
@@ -921,7 +952,6 @@ async function main(): Promise<void> {
       imagery.update(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     }
     buildings.pump();
-    roads.pump();
 
     lastPlace.tick(dt, here);
     hudTimer -= dt;
@@ -978,6 +1008,7 @@ async function main(): Promise<void> {
         player,
         follow,
         imagery,
+        uploads,
         terrain,
         buildings,
         facades,

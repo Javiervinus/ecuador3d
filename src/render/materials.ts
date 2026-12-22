@@ -391,7 +391,7 @@ export function createBuildingMaterial(
 }
 
 /** Dibujo de las fachadas con volumen: uno para todos los tramos. */
-const reliefSurface = once((cfg: GameConfig['buildings']) => reliefShading(buildingValues(cfg), cfg.relief));
+const reliefSurface = once((cfg: GameConfig['buildings']) => reliefShading(buildingValues(cfg), cfg.relief, cfg.roughness));
 
 /**
  * Edificios con volumen: la misma tabla con la que el worker armó sus piezas dice qué se pinta en cada
@@ -411,14 +411,14 @@ class ReliefMaterial extends SurfaceMaterial {
       { roughness: cfg.roughness, metalness: 0, flatShading: true, alphaToCoverage: near, side: near ? THREE.DoubleSide : THREE.FrontSide, shadowSide: THREE.DoubleSide },
       data,
     );
-    this.positionNode = reliefPosition;
+    this.positionNode = near ? reliefPosition.near : reliefPosition.volume;
   }
 
   protected surface(): Surface {
-    const { cameraViewMatrix, float, materialRoughness, max, mix, normalWorld, step, vec2, vec3, vec4 } = tsl;
+    const { cameraViewMatrix, float, max, mix, normalWorldGeometry, normalize, step, vec2, vec3, vec4 } = tsl;
     const values = buildingValues(this.cfg).values;
     const s = reliefSurface(this.cfg)();
-    const normal = normalWorld.toVar();
+    const normal = normalWorldGeometry.toVar();
     const { depth } = this.cfg.relief;
     const { r, g, b } = new THREE.Color(this.cfg.relief.bounce.color).multiplyScalar(this.cfg.relief.bounce.gain);
     const bounce = vec3(r, g, b);
@@ -426,7 +426,8 @@ class ReliefMaterial extends SurfaceMaterial {
     return {
       color: s.color,
       alpha: this.alphaToCoverage ? s.alpha : undefined,
-      roughness: mix(materialRoughness, values.uGlassRough.value as number, s.glass),
+      roughness: mix(s.roughness, values.uGlassRough.value as number, s.glass),
+      normal: normalize(cameraViewMatrix.mul(vec4(s.normal, 0)).xyz),
       emissive: s.lit
         .mul(lighting.uWindowGlow)
         .add(s.inside.mul(lighting.uSelfLight).mul((values.uFacRoom.value as THREE.Vector4).z))
