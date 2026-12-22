@@ -348,7 +348,7 @@ interface ClearSet {
  * - la Torre Morisca (base octogonal, arcos de herradura, cúpula de bulbo y la bandera de
  *   Guayaquil), con un reloj que marca la hora del juego;
  * - el Hemiciclo de la Rotonda: columnata en semicírculo con las banderas, y Bolívar y San
- *   Martín dándose la mano de frente al río;
+ *   Martín dándose la mano de espaldas al río, de frente a la ciudad;
  * - el Faro del cerro Santa Ana, con sus franjas celestes y blancas en espiral y los haces que
  *   giran de noche;
  * - con su propio builder: el Palacio Municipal (world/palace.ts), la avenida 9 de Octubre con sus
@@ -1370,7 +1370,7 @@ export class Monuments {
     const E = h.entablature;
     const top = podium + C.height + E.height + h.flags.pole[1];
     const parts = new Parts(h.flood, base, top);
-    // Semicírculo del lado −x: abre hacia +x (el frente, al río), adonde miran las estatuas.
+    // Semicírculo del lado −x, el del río: abre hacia +x (el frente, a la ciudad), adonde miran las estatuas.
     const arc = THREE.MathUtils.degToRad(h.arcDeg);
     const a0 = Math.PI - arc / 2;
     const a1 = Math.PI + arc / 2;
@@ -1408,7 +1408,7 @@ export class Monuments {
     // Entablamento curvo sobre pilares y columnas.
     parts.add(ringSector(R - E.depth / 2, R + E.depth / 2, a0 - extra, a1 + extra, E.height, segments), col.stone, place(0, podium + C.height + E.height, 0));
 
-    // Pedestal al centro y los dos libertadores dándose la mano, de frente al río.
+    // Pedestal al centro y los dos libertadores dándose la mano, de frente a la ciudad.
     const Pd = h.pedestal;
     const [capW, capH] = Pd.cap;
     parts.add(new THREE.BoxGeometry(Pd.width, Pd.height + sink, Pd.width), col.stone, place(0, (Pd.height - sink) / 2, 0));

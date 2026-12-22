@@ -4514,9 +4514,9 @@
       {
         "id": "rotonda",
         "type": "hemicycle",
-        "lat": -2.192586,
+        "lat": -2.192593,
         "lon": -79.879224,
-        "headingDeg": 96,
+        "headingDeg": 294,
         "exclude": 22,
         "flood": 1,
         "radius": 16,
