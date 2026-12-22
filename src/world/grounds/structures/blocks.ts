@@ -46,11 +46,7 @@ export function buildBlocks(shapes: Shapes, walk: Walkable, site: BlockSite, gro
     });
     walk.deck(ring, ring.map(() => floor + y1), true);
   }
-  for (const tile of site.tiles ?? []) {
-    const [a, r] = [(tile.turn * Math.PI) / 180, tile.size / Math.SQRT2];
-    const corner = (k: number): Vec => at(tile.at[0] + Math.cos(a + (k * Math.PI) / 2) * r, tile.at[2], tile.at[1] + Math.sin(a + (k * Math.PI) / 2) * r);
-    shapes.face([0, 1, 2, 3].map(corner), [s, 0, -c], tile.look);
-  }
+  for (const tile of site.tiles ?? []) shapes.face(tile.ring.map(([u, v]) => at(u, tile.t, v)), [s, 0, -c], tile.look);
   for (const sign of site.signs ?? []) {
     const { size, stroke, depth, gap } = sign;
     const glyphs = [...sign.text].map((k) => STROKES[k] ?? { width: letters.space, lines: [] });
@@ -61,7 +57,19 @@ export function buildBlocks(shapes: Shapes, walk: Walkable, site: BlockSite, gro
     for (const glyph of glyphs) {
       for (const line of glyph.lines) {
         for (let k = 1; k < line.length; k++) {
-          const [a, b] = [line[k - 1], line[k]].map(([u, v]) => at(sign.at[0] + way * (x + u * size), sign.at[2] - depth / 2, sign.at[1] + v * size));
+          // En cada quiebre los dos trazos se alargan hasta juntar sus esquinas de afuera.
+          const miter = (from: Point, corner: Point, to?: Point): Point => {
+            if (!to) return corner;
+            const [p, q] = [[corner[0] - from[0], corner[1] - from[1]], [to[0] - corner[0], to[1] - corner[1]]];
+            const l = Math.hypot(p[0], p[1]) || 1;
+            const bend = Math.abs(Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]));
+            const more = ((stroke / size) * 0.5 * Math.min(1, Math.tan(Math.min(bend, 2.4) / 2))) / l;
+            return [corner[0] + p[0] * more, corner[1] + p[1] * more];
+          };
+          const shut = line.length > 3 && line[0][0] === line[line.length - 1][0] && line[0][1] === line[line.length - 1][1];
+          const [before, after] = [line[k - 2] ?? (shut ? line[line.length - 2] : undefined), line[k + 1] ?? (shut ? line[1] : undefined)];
+          const ends = [miter(line[k], line[k - 1], before), miter(line[k - 1], line[k], after)];
+          const [a, b] = ends.map(([u, v]) => at(sign.at[0] + way * (x + u * size), sign.at[2] - depth / 2, sign.at[1] + v * size));
           shapes.beam(a, b, depth, stroke, sign.look);
         }
       }

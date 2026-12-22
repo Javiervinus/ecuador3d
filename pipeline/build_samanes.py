@@ -80,12 +80,12 @@ for walk in look["bands"]:
 for plaza in look["plazas"]:
     # Anillos alrededor de un jardín, sobre el relieve; se cortan donde empieza el estadio.
     keep = shapely.Polygon(plaza["beside"]).buffer(plaza["gap"])
-    disks = [shapely.Point(plaza["at"]).buffer(r, quad_segs=10).difference(keep) for r, _, _ in plaza["rings"]]
-    for k, (disk, (_, part, surface)) in enumerate(zip(disks, plaza["rings"])):
+    disks = [shapely.Point(plaza["at"]).buffer(r, quad_segs=10).difference(keep) for r, *_ in plaza["rings"]]
+    for k, (disk, (_, part, surface, *rim)) in enumerate(zip(disks, plaza["rings"])):
         sides = [ring(shapely.get_coordinates(shapely.segmentize(d.exterior, 7))[:-1]) for d in (disk, *disks[max(0, k - 1) : k])]
         heights = [[round(float(h), 3) for h in relief.sample(*np.array(side).T)] for side in sides]
         kind = "garden" if surface == look["lawn"] else "platform"
-        levels.append({"id": f"{plaza['id']}-{part}", "kind": kind, "polygon": sides[0], "holes": sides[1:], "height": heights, "surface": surface})
+        levels.append({"id": f"{plaza['id']}-{part}", "kind": kind, "polygon": sides[0], "holes": sides[1:], "height": heights, "surface": surface, **({"rim": rim[0]} if rim else {})})
 
 for track in look["tracks"]:
     # Anillos seguidos, carril y raya, sobre el relieve: comparten los puntos del borde.

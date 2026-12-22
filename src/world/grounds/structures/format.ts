@@ -177,8 +177,8 @@ export interface BlockSite {
   turn: number;
   /** Cada volumen: s0, s1, y0, y1, t0, t1. */
   boxes: { box: [number, number, number, number, number, number]; look: LookName; /** Enchapado: largo y alto de cada losa, y sus tonos. */ clad?: { size: [number, number]; looks: LookName[] } }[];
-  /** Cuadros de color pegados a la cara de adelante: centro (s, y), cara en t, lado y giro (grados). */
-  tiles?: { at: [number, number, number]; size: number; turn: number; look: LookName }[];
+  /** Piezas de color pegadas a la cara de adelante: contorno convexo en (s, y) y cara en t. */
+  tiles?: { ring: Point[]; t: number; look: LookName }[];
   /** Letras de bulto (config/grounds/letters.json): `at` = centro en s, pie en y, cara en t. `mirror`: se lee con `s` hacia la izquierda. */
   signs?: { text: string; at: [number, number, number]; size: number; stroke: number; depth: number; gap: number; look: LookName; mirror?: boolean }[];
 }
