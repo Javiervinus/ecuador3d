@@ -440,8 +440,8 @@ async function main(): Promise<void> {
   };
   const world: WorldQuery = {
     terrainAt: (x, z, y) => {
-      // Bajo un cerro hay dos suelos: el del túnel, para quien va a su altura, y el de arriba.
-      const floor = y === undefined ? NaN : tunnels.floorAt(x, z, y);
+      // Donde hay un túnel hay dos suelos: el de adentro, para quien va a su altura, y el de arriba.
+      const floor = y === undefined ? NaN : tunnels.standAt(x, z, y);
       return Number.isNaN(floor) ? heightmap.ground(x, z) : floor;
     },
     curbAt: (x, z, y) => tunnels.curbAt(x, z, y) ?? heightmap.rise(x, z),
@@ -572,7 +572,7 @@ async function main(): Promise<void> {
   const follow = new FollowCamera(camera, game.camera, surfaceAt, (x, z, y) => {
     const b = tunnels.inside(x, z, y) ? null : buildings.index.at(x, z, y);
     return Math.max(b ? roofTop(b, x, z) : -Infinity, monuments.wallTop(x, z, y), tunnels.wallTop(x, z, y));
-  });
+  }, (at) => tunnels.keepClear(at));
   const marker = new DestinationMarker(game.destinationMarker);
   scene.add(marker.group);
 

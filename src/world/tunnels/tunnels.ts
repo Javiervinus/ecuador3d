@@ -68,6 +68,15 @@ export class Tunnels {
     return NaN;
   }
 
+  /** Lo que se pisa ahí a esa altura, adentro o sobre la losa, o NaN si no es de ningún túnel. */
+  standAt(x: number, z: number, y: number): number {
+    for (const bore of this.bores) {
+      const floor = bore.standAt(x, z, y);
+      if (!Number.isNaN(floor)) return floor;
+    }
+    return NaN;
+  }
+
   /** Piso del túnel que pasa por debajo de (x, z), a cualquier altura (0 si no hay). */
   under(x: number, z: number): number {
     for (const bore of this.bores) {
@@ -106,6 +115,11 @@ export class Tunnels {
     let top = -Infinity;
     for (const bore of this.bores) top = Math.max(top, bore.wallTop(x, z, y));
     return top;
+  }
+
+  /** Aparta de las paredes a la cámara que va adentro. */
+  keepClear(at: THREE.Vector3): void {
+    for (const bore of this.bores) bore.keepClear(at);
   }
 
   /** Metros hasta la boca más cercana para quien va adentro (0 afuera). */

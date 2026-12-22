@@ -1,13 +1,14 @@
 import * as THREE from 'three/webgpu';
 import cfg from '../../config/tunnels.json';
+import { lighting } from './lightingUniforms';
 import { nightLight } from './nightLight';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { type Node, once, tsl } from './tsl';
 
-const { Fn, If, abs, attribute, exp, float, floor, fract, fwidth, max, min, mix, select, smoothstep, sin, vec3, varying } = tsl;
+const { Fn, If, abs, attribute, exp, float, floor, fract, fwidth, max, min, mix, mx_noise_float, select, smoothstep, sin, step, vec3, varying } = tsl;
 
 /** Qué dibujo lleva cada cara. */
-export const LOOK = { plain: 0, road: 1, wall: 2, glow: 3 } as const;
+export const LOOK = { plain: 0, road: 1, wall: 2, glow: 3, slab: 4 } as const;
 
 /** Lugar en el túnel: metros desde la boca de entrada, a la derecha del eje y sobre el piso, y el dibujo. */
 const at = varying(attribute('aTube', 'vec4'));
@@ -71,10 +72,14 @@ class TunnelMaterial extends SurfaceMaterial {
     If(look.equal(LOOK.road), () => {
       const lane = at.y.add((S.lanes * S.lane) / 2).div(S.lane).toVar();
       const inLane = abs(fract(lane).sub(0.5)).toVar();
-      // Huellas de llanta a cada lado del centro del carril, y juntas de las losas.
-      tone.mulAssign(mix(1, 0.72, smoothstep(0.13, 0.02, abs(inLane.sub(0.26)))));
+      // Afuera, el asfalto de la avenida; adentro, losas de hormigón con sus juntas. Las huellas de llanta, apenas.
+      const within = step(0, min(at.x, facing.w.sub(at.x))).toVar();
+      const [marked, worn] = [cfg.road.marks.inside, cfg.road.marks.outside];
+      tone.assign(mix(color(cfg.colors.asphalt), tone, within));
+      tone.mulAssign(mix(1, mix(worn, marked, within), smoothstep(0.17, 0.02, abs(inLane.sub(0.26)))));
       tone.mulAssign(grain(0.31).mul(0.1).add(1));
-      tone.mulAssign(line(fract(at.x.div(4.5)).sub(0.5).mul(4.5), float(0.012), wide.x.mul(0.7).add(0.004)).mul(0.3).oneMinus());
+      tone.mulAssign(mx_noise_float(at.xyz.mul(vec3(9, 9, 0))).mul(within.oneMinus()).mul(0.16).add(1));
+      tone.mulAssign(line(fract(at.x.div(4.5)).sub(0.5).mul(4.5), float(0.012), wide.x.mul(0.7).add(0.004)).mul(0.3).mul(within).oneMinus());
       const edge = float((S.lanes * S.lane) / 2);
       const soft = wide.y.mul(0.7).add(0.004).toVar();
       const between = line(fract(lane.add(0.5)).sub(0.5).mul(S.lane), float(0.06), soft).mul(abs(at.y).lessThan(edge.sub(1)).select(1, 0));
@@ -92,6 +97,16 @@ class TunnelMaterial extends SurfaceMaterial {
       tone.mulAssign(joint.mul(0.55).oneMinus());
       tone.assign(mix(tone, color(cfg.colors.ceiling), top));
     });
+    If(look.equal(LOOK.slab), () => {
+      // Hormigón a la vista: juntas en cuadros, manchas de lluvia y paños algo distintos.
+      const size = cfg.slab.joint;
+      const cell = vec3(floor(at.x.div(size)), floor(at.y.div(size)), 0);
+      tone.mulAssign(fract(sin(cell.x.mul(12.9).add(cell.y.mul(78.2))).mul(43758.5)).mul(0.1).add(0.95));
+      tone.mulAssign(grain(0.37).mul(0.12).add(grain(1.7).mul(0.06)).add(1));
+      const across = line(fract(at.x.div(size).add(0.5)).sub(0.5).mul(size), float(0.015), wide.x.mul(0.7).add(0.004));
+      const along = line(fract(at.y.div(size).add(0.5)).sub(0.5).mul(size), float(0.015), wide.y.mul(0.7).add(0.004));
+      tone.mulAssign(max(across, along).mul(0.45).oneMinus());
+    });
     const glow = look.equal(LOOK.glow);
     const open = daylight().toVar();
     const light = lamps(cfg).mul(color(L.color));
@@ -106,6 +121,10 @@ class TunnelMaterial extends SurfaceMaterial {
       sunlit: () => select(min(at.x, facing.w.sub(at.x)).greaterThan(0).and(facing.w.greaterThan(0)), open.mul(0.25), float(1)),
       ambient: ({ indirectDiffuse, indirectSpecular }: { indirectDiffuse: Node; indirectSpecular: Node }) => {
         indirectDiffuse.mulAssign(open);
+        // Los muros de una rampa honda ven poco cielo: les llega el sol que devuelve la calzada.
+        const sunny = lighting.uSelfLight.div(nightLight.uNightSurface.z).mul(nightLight.uLightsOn.oneMinus());
+        const upright = abs(facing.z).oneMinus().max(0);
+        indirectDiffuse.addAssign(tone.mul(color(cfg.colors.road)).mul(sunny).mul(upright).mul(open.mul(open)).mul(L.street / Math.PI));
         indirectSpecular.mulAssign(open);
       },
     };

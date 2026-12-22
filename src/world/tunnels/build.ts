@@ -177,6 +177,29 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
     prev = row;
   }
 
+  /** Baranda de la losa: murete bajo, parantes y dos barras. */
+  const railing = (a: Spot, b: Spot): void => {
+    const { height } = cfg.parapet;
+    const { curb, post } = cfg.slab;
+    const across = Math.abs(b.side - a.side) > Math.abs(b.s - a.s);
+    const run = across ? Math.abs(b.side - a.side) : Math.abs(b.s - a.s);
+    const at = (t: number, h: number): Spot => ({ s: a.s + (b.s - a.s) * t, side: a.side + (b.side - a.side) * t, h: a.h + (b.h - a.h) * t + h });
+    const bar = (h: number, half2: number, tall: number, color: string): void => {
+      for (const e of [-1, 1]) {
+        const shift = (p: Spot): Spot => (across ? { ...p, s: p.s + e * half2 } : { ...p, side: p.side + e * half2 });
+        const n: Vec = across ? [e, 0, 0] : [0, e, 0];
+        mesh.quad([shift(at(0, h)), shift(at(1, h)), shift(at(1, h + tall)), shift(at(0, h + tall))], n, LOOK.plain, color, true, true);
+      }
+      const edge = (t: number, e: number): Spot => (across ? { ...at(t, h + tall), s: at(t, 0).s + e * half2 } : { ...at(t, h + tall), side: at(t, 0).side + e * half2 });
+      mesh.quad([edge(0, -1), edge(1, -1), edge(1, 1), edge(0, 1)], [0, 0, 1], LOOK.plain, color, true, true);
+    };
+    bar(0, 0.1, curb, colors.concrete);
+    bar(curb + (height - curb) * 0.45, 0.02, 0.04, colors.metal);
+    bar(height - 0.06, 0.03, 0.06, colors.metal);
+    const n = Math.max(1, Math.round(run / post));
+    for (let k = 0; k < n; k++) mesh.box({ ...at((k + 0.5) / n, (curb + height) / 2) }, [0.025, 0.025, (height - curb) / 2], colors.metal, LOOK.plain, true, true);
+  };
+
   // Muros de las rampas y, en el falso túnel, la losa con lo que la une al terreno.
   const world = (s: number, side: number, y: number): Spot => ({ s, side, h: y });
   /** Los muros de la rampa van con su boca: blancos como el collar del arco, celestes los de las flechas. */
@@ -193,7 +216,7 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
         const p = line.point(s, d * (wide + bore.flare(s) + 0.05));
         return bore.heightmap.relief(p.x, p.z);
       };
-      const tops = [a, b].map((s) => (roofed ? bore.roof(s) : bore.side(s, d * half)));
+      const tops = [a, b].map((s) => (roofed ? bore.deck(s, d * wide) : bore.side(s, d * half)));
       const feet = [a, b].map((s) => ground(s) - 0.6);
       const [fa, fb] = roofed ? [0, 0] : [bore.flare(a), bore.flare(b)];
       if (!roofed) {
@@ -212,9 +235,13 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
       // Donde el terreno queda más alto que la losa, un muro lo contiene; donde queda más bajo, un antepecho.
       const banks = [ground(a) + 0.05, ground(b) + 0.05];
       if (banks[0] > tops[0] || banks[1] > tops[1]) mesh.quad([world(a, d * wide, tops[0]), world(b, d * wide, tops[1]), world(b, d * wide, Math.max(banks[1], tops[1])), world(a, d * wide, Math.max(banks[0], tops[0]))], [0, -d, 0], LOOK.plain, colors.concrete, true, true);
-      if (tops[0] - banks[0] > cfg.parapet.from) mesh.box({ s: (a + b) / 2, side: d * (wide - 0.1), h: (tops[0] + tops[1]) / 2 + cfg.parapet.height / 2 }, [(b - a) / 2, 0.1, cfg.parapet.height / 2], colors.white, LOOK.plain, true, true);
+      if (tops[0] - banks[0] > cfg.parapet.from || tops[1] - banks[1] > cfg.parapet.from) railing({ s: a, side: d * (wide - 0.1), h: tops[0] }, { s: b, side: d * (wide - 0.1), h: tops[1] });
     }
-    if (roofed) mesh.quad([world(a, -wide, bore.roof(a)), world(b, -wide, bore.roof(b)), world(b, wide, bore.roof(b)), world(a, wide, bore.roof(a))], [0, 0, 1], LOOK.plain, colors.concrete, true, true);
+    if (!roofed) continue;
+    for (let i = 0; i < 6; i++) {
+      const [l, r] = [wide * (i / 3 - 1), wide * ((i + 1) / 3 - 1)];
+      mesh.quad([world(a, l, bore.deck(a, l)), world(b, l, bore.deck(b, l)), world(b, r, bore.deck(b, r)), world(a, r, bore.deck(a, r))], [0, 0, 1], LOOK.slab, cfg.slab.color, true, true);
+    }
   }
   // Plantas de las jardineras: matas de hojas largas, rojas y verdes.
   const { apron } = cfg;
@@ -256,7 +283,8 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
         const p = line.point(s, side);
         return bore.heightmap.relief(p.x, p.z) + 0.05;
       };
-      mesh.quad([world(s, l, bore.roof(s)), world(s, r, bore.roof(s)), world(s, r, top(r)), world(s, l, top(l))], [n, 0, 0], LOOK.plain, colors.concrete, true, true);
+      if (top(l) - bore.deck(s, l) < 0.1 && top(r) - bore.deck(s, r) < 0.1) continue;
+      mesh.quad([world(s, l, bore.deck(s, l)), world(s, r, bore.deck(s, r)), world(s, r, top(r)), world(s, l, top(l))], [n, 0, 0], LOOK.plain, colors.concrete, true, true);
     }
   }
 
@@ -265,6 +293,7 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
     const s = end ? length : 0;
     const d = end ? 1 : -1;
     const roof = bore.clear(s, 0) + section.roof;
+    if (kind !== 'arrows' && (end ? bore.to < length - 1 : bore.from > 1)) railing({ s: s - d * 0.12, side: -wide + 0.1, h: bore.deck(s, 0) }, { s: s - d * 0.12, side: wide - 0.1, h: bore.deck(s, 0) });
     // Cara del tubo alrededor del hueco.
     const ring = profile(bore, s).slice(1, -1);
     for (let k = 0; k + 1 < ring.length; k++) {
