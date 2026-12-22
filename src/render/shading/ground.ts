@@ -1,11 +1,18 @@
-import { bake, type Node, once, tsl } from '../tsl';
+import config from '../../../config/pavement.json';
+import { type Node, once, tsl } from '../tsl';
 import type { GroundValues } from '../materials';
+import { finishLayer, finishLook, linear, type Skin } from './pavement';
 
-const { Fn, If, add, dot, floor, fract, max, mix, mul, smoothstep, sqrt, sub, vec2, vec3 } = tsl;
+const { Fn, If, abs, add, clamp, dot, floor, fract, int, max, min, mix, mod, mul, smoothstep, sqrt, sub, vec2, vec3 } = tsl;
 
-/** Suelo de cerca según el color de la foto: pasto, tierra con piedritas o grano genérico. */
+/**
+ * Suelo fuera de las calles. De lejos es la foto satelital; de cerca la foto (borrosa, sin los carros ni
+ * las sombras que trae) solo decide si ahí hay pasto, tierra o cemento y le da el tono.
+ */
 export const groundShading = once((values: GroundValues) => {
-  const { uDetail, uDetailFade, uGrassAmount, uGrassDry, uGrassScale, uGroundClass, uGroundFade, uSoil, uSoilMottle } = bake(values);
+  const { uGroundClass } = values;
+  const G = config.ground;
+  const [greenLow, greenHigh, soilLow, soilHigh] = uGroundClass.value.toArray();
 
   const gyeGroundHash = Fn(([p]: Node[]) => {
     const p3 = fract(vec3(p.xyx).mul(0.1031)).toVar();
@@ -20,40 +27,53 @@ export const groundShading = once((values: GroundValues) => {
     return mix(mix(gyeGroundHash(i), gyeGroundHash(i.add(vec2(1.0, 0.0))), f.x), mix(gyeGroundHash(i.add(vec2(0.0, 1.0))), gyeGroundHash(i.add(vec2(1.0, 1.0))), f.x), f.y);
   }, { p: 'vec2', return: 'float' });
 
-  // Un patrón de período p se apaga cuando el píxel cubre más de medio período (evita moiré).
-  const gyeGroundFine = Fn(([p, aa]: Node[]) => {
-    return sub(1.0, smoothstep(0.25, 0.5, aa.div(p)));
-  }, { p: 'float', aa: 'float', return: 'float' });
-
-  // Color del suelo: la foto con grano genérico y, de cerca, pasto (hojitas, matas y manchas secas)
-  // donde la foto es verde o tierra con piedritas donde es cálida.
-  const gyeGroundCover = Fn(([photo, local, aa, dist, green]: Node[]) => {
-    const s = sqrt(max(photo, 0.0)).toVar();
-    const sum = max(s.r.add(s.g).add(s.b), 1e-3).toVar();
-    green.assign(smoothstep(uGroundClass.x, uGroundClass.y, mul(2.0, s.g).sub(s.r).sub(s.b).div(sum)));
-    const soil = smoothstep(uGroundClass.z, uGroundClass.w, s.r.sub(s.b).div(sum)).mul(sub(1.0, green)).toVar();
-    const grain = gyeGroundNoise(local.div(uDetail.y)).mul(0.6).add(gyeGroundNoise(local.div(uDetail.z)).mul(0.4)).toVar();
-    const c = photo.mul(add(1.0, grain.sub(0.5).mul(uDetail.x).mul(sub(1.0, smoothstep(uDetailFade.x, uDetailFade.y, dist))))).toVar();
-    const near = sub(1.0, smoothstep(uGroundFade.x, uGroundFade.y, dist)).toVar();
+  /** Color del suelo; escribe `skin` con su material, `green` y `near` (0 = manda la foto). */
+  const groundCover = (photo: Node, blurred: Node, local: Node, aa: Node, dist: Node, green: Node, near: Node, skin: Skin): Node => {
+    const chroma = (c: Node): { green: Node; soil: Node } => {
+      const s = sqrt(max(c, 0.0)).toVar();
+      const sum = max(s.r.add(s.g).add(s.b), 1e-3).toVar();
+      return { green: mul(2.0, s.g).sub(s.r).sub(s.b).div(sum), soil: s.r.sub(s.b).div(sum) };
+    };
+    const out = photo.toVar();
+    green.assign(smoothstep(greenLow, greenHigh, chroma(photo).green));
+    near.assign(sub(1.0, smoothstep(G.near.start, G.near.end, dist)));
     If(near.greaterThan(0.0), () => {
-      // El ruido de valor se agrupa cerca de 0,5: se estira con smoothstep para que haya hojas claras y huecos oscuros.
-      const blades = smoothstep(0.3, 0.7, mul(0.5, gyeGroundNoise(local.div(uGrassScale.x)).add(gyeGroundNoise(local.yx.div(uGrassScale.x.mul(0.61)).add(17.0))))).toVar();
-      const tufts = smoothstep(0.25, 0.75, gyeGroundNoise(local.div(uGrassScale.y))).toVar();
-      const clumps = smoothstep(0.2, 0.8, gyeGroundNoise(local.div(uGrassScale.z).add(5.0))).toVar();
-      const dry = smoothstep(0.35, 0.8, gyeGroundNoise(local.div(uGrassScale.w))).mul(uGrassAmount.w).toVar();
-      const g = add(1.0, blades.sub(0.5).mul(uGrassAmount.x).mul(gyeGroundFine(uGrassScale.x, aa))).toVar();
-      g.addAssign(tufts.sub(0.5).mul(uGrassAmount.y).mul(gyeGroundFine(uGrassScale.y, aa)));
-      g.addAssign(clumps.sub(0.5).mul(uGrassAmount.z));
-      const grass = c.mul(max(g, 0.0)).mul(mix(vec3(1.0), uGrassDry, dry)).toVar();
-      const edge = aa.div(uSoil.x).toVar();
-      const pebble = smoothstep(sub(1.0, uSoil.y).sub(edge), sub(1.0, uSoil.y).add(edge), gyeGroundNoise(local.div(uSoil.x))).toVar();
-      const mottle = gyeGroundNoise(local.div(uSoil.w)).toVar();
-      const dirt = c.mul(add(1.0, mottle.sub(0.5).mul(uSoilMottle))).mul(sub(1.0, uSoil.z.mul(pebble).mul(gyeGroundFine(uSoil.x, aa)))).toVar();
-      c.assign(mix(c, grass, green.mul(near)));
-      c.assign(mix(c, dirt, soil.mul(near)));
+      const c = chroma(blurred);
+      const big = gyeGroundNoise(local.div(6.0)).toVar();
+      const mid = gyeGroundNoise(local.div(1.7).add(11.0)).toVar();
+      const small = gyeGroundNoise(local.div(0.35).add(5.0)).toVar();
+      const rag = mid.mul(0.6).add(small.mul(0.4)).sub(0.5).mul(G.edge).toVar();
+      // El borde entre dos suelos es una mancha, no un degradado.
+      const grass = smoothstep(0.47, 0.53, smoothstep(tsl.float(greenLow * 0.4), greenHigh * 0.8, c.green).add(rag)).toVar();
+      const dirt = smoothstep(0.45, 0.55, smoothstep(tsl.float(soilLow * 0.7), soilHigh * 0.75, c.soil).add(rag)).mul(sub(1.0, grass)).toVar();
+      const slabs = min(abs(mod(local.x, G.cement.slab).sub(G.cement.slab / 2)), abs(mod(local.y, G.cement.slab).sub(G.cement.slab / 2))).toVar();
+      const joint = sub(1.0, smoothstep(aa.mul(0.5), aa.mul(1.5).add(0.012), slabs)).mul(sub(1.0, smoothstep(0.1, 0.4, aa)));
+      const cement = linear(G.cement.color).mul(sub(1.0, joint.mul(smoothstep(0.45, 0.6, big)).mul(0.22)));
+      const cover = mix(cement, linear(G.dirt.color), dirt).toVar();
+      const blades = mix(vec3(1.0), vec3(1.25, 1.1, 0.75), smoothstep(0.45, 0.8, big));
+      cover.assign(mix(cover, linear(G.grass.color).mul(blades).mul(add(0.75, small.mul(0.5))), grass));
+      cover.mulAssign(add(1.0, big.sub(0.5).mul(0.3)).mul(add(1.0, mid.sub(0.5).mul(0.2))));
+      // La foto da el tono general de la cuadra, dentro de un rango: sus sombras no pasan.
+      const lum = (v: Node): Node => dot(v, vec3(0.2126, 0.7152, 0.0722));
+      const gain = clamp(lum(blurred).div(max(lum(cover), 0.01)), G.photoRange[0], G.photoRange[1]);
+      cover.mulAssign(mix(1.0, gain, G.photoShare));
+      out.assign(mix(photo, cover, near));
+      green.assign(mix(green, grass, near));
+      skin.layer.assign(int(finishLayer(G.cement)));
+      skin.look.assign(finishLook(G.cement));
+      If(dirt.greaterThan(0.5), () => {
+        skin.layer.assign(int(finishLayer(G.dirt)));
+        skin.look.assign(finishLook(G.dirt));
+      });
+      If(grass.greaterThan(0.5), () => {
+        skin.layer.assign(int(finishLayer(G.grass)));
+        skin.look.assign(finishLook(G.grass));
+      });
+      skin.look.x.mulAssign(near);
+      skin.look.y.mulAssign(near);
     });
-    return c;
-  });
+    return out;
+  };
 
-  return { gyeGroundCover };
+  return { groundCover };
 });
