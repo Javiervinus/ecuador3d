@@ -1,4 +1,5 @@
 import type { WorldManifest } from '../core/types';
+import { inRing, type Point } from './grounds/format';
 import type { Grounds } from './grounds/grounds';
 
 /** Dónde caen las alturas de una grilla. */
@@ -64,6 +65,23 @@ export class Heightmap {
     const c = Math.min(Math.max(col, 0), this.width - 1);
     const r = Math.min(Math.max(row, 0), this.height - 1);
     return this.zero + this.data[r * this.width + c] * this.unit;
+  }
+
+  /** Baja al punto más hondo del relieve los vértices que caen dentro de esos anillos. */
+  sink(rings: readonly (readonly Point[])[]): void {
+    let deepest = Infinity;
+    for (const v of this.data) if (v < deepest) deepest = v;
+    const span = (values: number[], from: number, count: number): [number, number] => [
+      Math.max(0, Math.ceil((Math.min(...values) - from) / this.spacing)),
+      Math.min(count - 1, Math.floor((Math.max(...values) - from) / this.spacing)),
+    ];
+    for (const ring of rings) {
+      const [c0, c1] = span(ring.map((p) => p[0]), this.xmin, this.width);
+      const [r0, r1] = span(ring.map((p) => p[1]), this.zmin, this.height);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) if (inRing(ring, this.xmin + c * this.spacing, this.zmin + r * this.spacing)) this.data[r * this.width + c] = deepest;
+      }
+    }
   }
 
   /** Las alturas de un cuadrado de `size` m, con `margin` m más por lado. */

@@ -49,6 +49,8 @@ export interface GroundZoneFile {
   heading: number;
   levels: GroundLevel[];
   bridges: GroundBridge[];
+  /** Río que falta en los datos delante de la zona: ahí el relieve baja al lecho y hay agua. */
+  river?: Point[][];
   rails: { id: string; type: string; height: number; line: number[][] }[];
   /** Huellas de los datos que se quitan aunque su centro caiga fuera de los niveles (lo que daba al río). */
   clear?: Point[][];

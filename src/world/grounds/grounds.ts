@@ -1,5 +1,5 @@
 import { Floor } from './floor';
-import type { GroundZoneFile, Point } from './format';
+import { type GroundZoneFile, inRing, type Point } from './format';
 
 /** Lado de los cuadros en que se reparten los niveles (m). */
 const CELL = 4;
@@ -95,7 +95,14 @@ export class GroundZone {
 
 /** Todos los suelos propios del mundo. */
 export class Grounds {
-  constructor(readonly zones: readonly GroundZone[]) {}
+  private readonly wetAreas: { ring: Point[]; box: [number, number, number, number] }[];
+
+  constructor(readonly zones: readonly GroundZone[]) {
+    this.wetAreas = this.river.map((ring) => {
+      const [xs, zs] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
+      return { ring, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
+    });
+  }
 
   /** Altura del suelo propio en un punto, o NaN donde manda el relieve. */
   heightAt(x: number, z: number): number {
@@ -106,13 +113,28 @@ export class Grounds {
     return NaN;
   }
 
-  /** Hasta dónde llega el agua de un estanque en un punto, o −Infinity. */
+  /** El río que falta en los datos delante de una zona (rellenos y muelles viejos). */
+  get river(): Point[][] {
+    return this.zones.flatMap((zone) => zone.file.river ?? []);
+  }
+
+  /** ¿Es río que falta en los datos? */
+  wet(x: number, z: number): boolean {
+    return this.wetAreas.some(({ box, ring }) => x > box[0] && x < box[1] && z > box[2] && z < box[3] && inRing(ring, x, z));
+  }
+
+  /** ¿Ahí no va nada de los datos? Es suelo propio o su río. */
+  taken(x: number, z: number): boolean {
+    return this.covers(x, z) || this.wet(x, z);
+  }
+
+  /** Hasta dónde llega el agua de un estanque o del río de una zona en un punto, o −Infinity. */
   waterAt(x: number, z: number): number {
     for (const zone of this.zones) {
       const floor = zone.at(x, z);
       if (floor) return floor.level.water ?? -Infinity;
     }
-    return -Infinity;
+    return this.wet(x, z) ? 0 : -Infinity;
   }
 
   /** Donde no queda ninguna casa de los datos (salvo las de `seats`). */
@@ -125,9 +147,9 @@ export class Grounds {
     return this.zones.flatMap((zone) => zone.file.seats ?? []);
   }
 
-  /** Los contornos de todos los niveles. */
+  /** Los contornos de todos los niveles, y el de su río. */
   get areas(): { x: number; z: number }[][] {
-    return this.zones.flatMap((zone) => zone.floors.map((floor) => floor.rings[0].map(([x, z]) => ({ x, z }))));
+    return [...this.zones.flatMap((zone) => zone.floors.map((floor) => floor.rings[0])), ...this.river].map((ring) => ring.map(([x, z]) => ({ x, z })));
   }
 
   /** ¿Hay suelo propio a menos de `margin` m (hacia los cuatro lados)? */

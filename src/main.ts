@@ -183,6 +183,7 @@ async function main(): Promise<void> {
   // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
   const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
   const heightmapJob = Heightmap.load(manifestUrl, manifest.heightmap).then((hm) => {
+    hm.sink(grounds.river);
     hm.grounds = grounds;
     return hm;
   });
@@ -191,7 +192,7 @@ async function main(): Promise<void> {
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
     step(w.overview, imagery.loadOverview(manifestUrl)),
-    step(w.water, Water.load(manifestUrl, manifest, game.water)),
+    step(w.water, Water.load(manifestUrl, manifest, game.water, grounds.river)),
     step(w.avatar, roster.avatar(firstCharacter)),
     step(w.bridges, bridgesJob),
     // Alumbrado público (necesita el relieve para el pie de cada poste, y los de los puentes). Las
@@ -206,7 +207,7 @@ async function main(): Promise<void> {
           game.render.lighting.streetLights,
           game.render.fog,
           deck?.lamps ?? null,
-          { lanterns: Monuments.lanterns(game.monuments, geo, hm), cleared: (x, z) => clearedByPlaces(x, z) || grounds.covers(x, z) },
+          { lanterns: Monuments.lanterns(game.monuments, geo, hm), cleared: (x, z) => clearedByPlaces(x, z) || grounds.taken(x, z) },
           edges,
         ),
       ),
@@ -299,7 +300,7 @@ async function main(): Promise<void> {
     game.streaming,
     env.cityShadow,
     uploads,
-    (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.covers(x, z),
+    (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z),
     fit,
   );
   // Los árboles de las veredas de las calles modeladas (siempre cargados).
@@ -307,7 +308,7 @@ async function main(): Promise<void> {
   scene.add(trees.group);
   // Lo que se ve en cualquier vereda y los datos no traen: arbolitos, basura, tachos y macetas.
   const modeled = (x: number, z: number): boolean =>
-    monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.covers(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false);
+    monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false);
   const clutter = new StreetClutter({
     trees,
     index: buildings.index,
@@ -340,7 +341,7 @@ async function main(): Promise<void> {
           curb: curbSide,
           streets: () => traffic?.net ?? null,
           ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
-          bare: (x, z) => grounds.covers(x, z),
+          bare: (x, z) => grounds.taken(x, z),
         })
       : null;
   if (wires) scene.add(wires.group);

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { type PhotoRect, WaterMaterial } from '../render/waterMaterial';
 import type { BuildingRecord } from './buildings';
+import type { Point } from './grounds/format';
 import type { Heightmap } from './heightmap';
 import { Hyacinths } from './hyacinth';
 import { waterLine } from '../render/shading/waterLine';
@@ -63,10 +64,15 @@ export class Water {
     });
   }
 
-  static async load(baseUrl: string, manifest: WorldManifest, cfg: GameConfig['water']): Promise<Water> {
+  static async load(baseUrl: string, manifest: WorldManifest, cfg: GameConfig['water'], river: readonly (readonly Point[])[]): Promise<Water> {
     const res = await fetch(new URL(manifest.water.url, baseUrl));
     if (!res.ok) throw new Error(`No se pudo cargar el agua (${res.status})`);
     const data = (await res.json()) as { polygons: number[][][]; fresh?: number[] };
+    // El río que falta en los datos delante de las zonas con suelo propio.
+    for (const ring of river) {
+      data.polygons.push([ring.flat()]);
+      (data.fresh ??= [])[data.polygons.length - 1] = 1;
+    }
     const toPoints = (ring: number[]): THREE.Vector2[] => {
       const pts: THREE.Vector2[] = [];
       // Shape vive en XY; al rotar -90° en X, (x, y) pasa a (x, -y) en z, por eso se niega z.
