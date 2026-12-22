@@ -303,6 +303,8 @@ export class Buildings {
         letters: signLetters(shops),
         kinds: (manifest.shops?.kinds ?? []).map((id) => kindIndex.get(id) ?? -1),
         fallback: packShopMix(fallback[0], fallback[1] ?? fallback[0], shops.fallback.share),
+        scarce: Object.fromEntries(Object.entries(shops.scarce.kinds).map(([id, share]) => [kindIndex.get(id) ?? -1, share])),
+        filler: kindIndex.get(shops.scarce.filler) ?? 0,
       },
     };
     this.workers = Array.from({ length: stream.workers }, () => {

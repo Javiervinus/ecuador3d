@@ -459,12 +459,13 @@ function placeGates(input: FenceInput, run: FenceRun, index: number, f: Frame, m
   };
   const width = lerp(g.pedestrian[0], g.pedestrian[1], r(SALT.gateWidth));
   if (run.length < width + 2 * end) return null;
-  const solid = r(SALT.solid) < (kind === 'wall' ? g.solid : g.solid / 3);
+  const sheet = input.front.gate?.solid ?? g.solid;
+  const solid = r(SALT.solid) < (kind === 'wall' || input.front.gate ? sheet : sheet / 3);
   const door = doorOf(main);
   const person: FenceGate = { run: index, at: fit(door === null ? run.length * lerp(0.2, 0.8, r(SALT.gateAt)) : along(door), width), width, car: false, solid };
   const wide = lerp(g.car[0], g.car[1], r(SALT.carWidth));
   const garage = garageOf(main);
-  if (depth < g.carDepth || run.length < wide + width + post + 2 * end || (garage === null && r(SALT.car) >= g.cars)) return [person];
+  if (depth < g.carDepth || run.length < wide + width + post + 2 * end || (garage === null && r(SALT.car) >= (input.front.gate?.cars ?? g.cars))) return [person];
   const car: FenceGate = { run: index, at: 0, width: wide, car: true, solid };
   const apart = (wide + width) / 2 + post;
   const wanted = garage === null ? person.at + (r(SALT.order) < 0.5 ? -1 : 1) * apart : along(garage);
@@ -534,13 +535,23 @@ export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceCo
     const out: Vec3 = [-(bz - az), 0, bx - ax];
     const length = Math.hypot(bx - ax, bz - az);
     m.part = PART.solid;
-    m.color = metal;
     // Las dos caras, apenas separadas: también se ve bien con un material de una sola cara.
-    for (const s of [1, -1]) {
-      const d = (0.02 * s) / length;
-      const q = (end: boolean, v: number): Vertex => vertex((end ? bx : ax) + out[0] * d, (end ? bz : az) + out[2] * d, end ? length : 0, v, ON_GROUND, 1);
-      m.face([q(false, cfg.gate.lift), q(true, cfg.gate.lift), q(true, top), q(false, top)], [out[0] * s, 0, out[2] * s]);
+    const plate = (u0: number, u1: number, v0: number, v1: number, out2: number, color: Rgb): void => {
+      m.color = color;
+      for (const s of [1, -1]) {
+        const d = (out2 * s) / length;
+        const q = (u: number, v: number): Vertex => vertex(lerp(ax, bx, u / length) + out[0] * d, lerp(az, bz, u / length) + out[2] * d, u, v, ON_GROUND, 1);
+        m.face([q(u0, v0), q(u1, v0), q(u1, v1), q(u0, v1)], [out[0] * s, 0, out[2] * s]);
+      }
+    };
+    const { lift, frame, panel } = cfg.gate;
+    plate(0, length, lift, top, 0.02, shade(metal, 0.86));
+    const leaves = Math.max(1, Math.round(length / panel));
+    for (let k = 0; k <= leaves; k++) {
+      const u = lerp(frame / 2, length - frame / 2, k / leaves);
+      plate(u - frame / 2, u + frame / 2, lift, top, 0.045, metal);
     }
+    for (const v of [lift, lerp(lift, top, 0.62), top - frame]) plate(0, length, v, v + frame, 0.045, metal);
   };
 
   fence.runs.forEach((r, index) => {
