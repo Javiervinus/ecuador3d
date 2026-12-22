@@ -52,6 +52,17 @@ export function fitSection(cfg: FitConfig, c: StreetClass, full: Section, front:
     park = option;
     break;
   }
+  if (cfg.keepParked && !park[0] && !park[1] && (full.park[0] || full.park[1])) {
+    // Antes de quitar los dos lados: quedan los carros de uno y se pasa cediéndose el paso.
+    const thin = narrowest(cfg, c, width, true);
+    const side = !full.park[1] || (full.park[0] && room[0] - curb[0] > room[1] - curb[1]) ? 0 : 1;
+    const own = (room[0] + room[1] - thin - full.park[side]) / 2;
+    if (own >= min) {
+      least = thin;
+      walk = Math.min(target, own);
+      park = side ? [0, full.park[1]] : [full.park[0], 0];
+    }
+  }
   if (walk < min) {
     // Un callejón entre casas: dos carros pasan cediéndose el paso.
     least = narrowest(cfg, c, width, true);
