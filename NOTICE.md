@@ -75,3 +75,5 @@ No son parte de esta licencia y conservan la suya; la app los acredita en **Paus
 - Peatones (`public/people/`): [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft (MIT),
   convertidos a glTF por [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) (MIT). La lista exacta está en
   `config/people.json` y la licencia, en `public/people/LICENSE-ROCKETBOX.md`.
+- Estatuas de La Rotonda (`public/monuments/`): esculpidas por `pipeline/build_rotonda.ts` sobre un cuerpo de Microsoft
+  Rocketbox, © 2020 Microsoft (MIT); la licencia, en `public/monuments/LICENSE-ROCKETBOX.md`.

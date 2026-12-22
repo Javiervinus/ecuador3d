@@ -17,11 +17,13 @@ import type { Heightmap } from './heightmap';
 import { medianLights } from './medians';
 import { type Glow, type MonumentBase, NO_GLOW, Parts, colorsOf, glowOf, place, prism, strut } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
+import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { HOUSE } from './house';
 import { MALL } from './mall';
 import { type Palace, PalaceBuilder } from './palace';
 import { type LocalRoof, type Place, type PlaceKit, type PlaceSite, type PlaceType, siteFile } from './placeKit';
 import { type Church, ChurchBuilder } from './church';
+import type { Bronzes } from './bronzes';
 import { ColumnBuilder, type VictoryColumn } from './column';
 import { type Park, ParkBuilder, parkLights } from './park';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
@@ -109,20 +111,6 @@ interface ClockTower extends MonumentBase {
   flag: FlagSize & Flag;
   colors: { wall: string; trim: string; opening: string; clock: string; hands: string; dome: string; finial: string; pole: string };
   clockGlow: Glow;
-}
-
-interface Hemicycle extends MonumentBase {
-  radius: number;
-  arcDeg: number;
-  supports: { count: number; spacing: number };
-  column: { radius: number; taper: number; height: number; base: number[]; capital: number[] };
-  pillar: { width: number };
-  entablature: { height: number; depth: number; overhang: number };
-  platform: { width: number; steps: number; rise: number; run: number };
-  pedestal: { width: number; height: number; cap: number[] };
-  statues: { radius: number; height: number; gap: number; head: number; arm: number; reach: number; shoulder: number; hand: number };
-  flags: FlagSize & { list: Flag[] };
-  colors: { stone: string; column: string; bronze: string; platform: string; pole: string };
 }
 
 interface Lighthouse extends MonumentBase {
@@ -261,19 +249,6 @@ function horseshoe(w: number, h: number, bulge: number, segments: number): THREE
   return new THREE.ShapeGeometry(shape, segments);
 }
 
-/** Sector de anillo (radios r0…r1, ángulos a0…a1 en atan2(z, x)) de alto `depth` hacia abajo desde y = 0. */
-function ringSector(r0: number, r1: number, a0: number, a1: number, depth: number, segments: number): THREE.BufferGeometry {
-  const arc = (r: number, from: number, to: number): THREE.Vector2[] =>
-    Array.from({ length: segments + 1 }, (_, i) => {
-      const a = from + ((to - from) * i) / segments;
-      return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r);
-    });
-  // La forma va en x-y con y = z del mundo: girada, la extrusión (+z) queda hacia abajo.
-  const g = new THREE.ExtrudeGeometry(new THREE.Shape([...arc(r1, a0, a1), ...arc(r0, a1, a0)]), { depth, bevelEnabled: false });
-  g.rotateX(Math.PI / 2);
-  return g;
-}
-
 /**
  * Una de las `count` franjas en espiral (la `k`) sobre un tronco de cono (radio r0 abajo, r1
  * arriba, alto h) que dan `turns` vueltas: cada franja es su propia malla (bordes exactos).
@@ -347,14 +322,12 @@ interface ClearSet {
  *   ~12 min con sus 36 cabinas siempre derechas, y de noche ondas de colores en sus LED;
  * - la Torre Morisca (base octogonal, arcos de herradura, cúpula de bulbo y la bandera de
  *   Guayaquil), con un reloj que marca la hora del juego;
- * - el Hemiciclo de la Rotonda: columnata en semicírculo con las banderas, y Bolívar y San
- *   Martín dándose la mano de frente al río;
  * - el Faro del cerro Santa Ana, con sus franjas celestes y blancas en espiral y los haces que
  *   giran de noche;
  * - con su propio builder: el Palacio Municipal (world/palace.ts), la avenida 9 de Octubre con sus
  *   fachadas y su mobiliario (world/street.ts), la iglesia de San Francisco y su plaza
- *   (world/church.ts), la Columna de los Próceres (world/column.ts) y el Parque Centenario
- *   (world/park.ts).
+ *   (world/church.ts), la Columna de los Próceres (world/column.ts), el Parque Centenario
+ *   (world/park.ts) y el Hemiciclo de La Rotonda (world/hemicycle.ts).
  * Donde un monumento ocupa la huella de un edificio de los datos, ese edificio no se dibuja
  * (`exclusions`, o los polígonos `clear` de las calles y lugares modelados); sus pisos y
  * obstáculos entran en la física (`deckAt`, `wallTop`).
@@ -367,6 +340,7 @@ export class Monuments {
   private readonly extents: { root: THREE.Object3D; sphere: THREE.Sphere }[] = [];
   private readonly wheels: Wheel[] = [];
   private readonly clocks: Clock[] = [];
+  private rotonda: THREE.Object3D | null = null;
   private readonly beams: { group: THREE.Group; speed: number }[] = [];
   private readonly leds: Halos[] = [];
   private readonly time = shared(0);
@@ -1356,75 +1330,32 @@ export class Monuments {
     });
   }
 
+  /** El Hemiciclo de La Rotonda (world/hemicycle.ts), sobre el suelo de su zona. Lo que se ve llega después (`setBronzes`). */
   private hemicycle(root: THREE.Group, site: Site, h: Hemicycle): void {
-    const D = this.cfg.detail;
-    const col = colorsOf(h.colors);
-    const P = h.platform;
-    const R = h.radius;
-    const g = this.ground(root, R + P.width / 2);
-    const base = g.top;
-    root.position.y = base;
-    const sink = base - g.bottom;
-    const podium = P.steps * P.rise;
-    const C = h.column;
-    const E = h.entablature;
-    const top = podium + C.height + E.height + h.flags.pole[1];
-    const parts = new Parts(h.flood, base, top);
-    // Semicírculo del lado −x: abre hacia +x (el frente, al río), adonde miran las estatuas.
-    const arc = THREE.MathUtils.degToRad(h.arcDeg);
-    const a0 = Math.PI - arc / 2;
-    const a1 = Math.PI + arc / 2;
-    const extra = E.overhang / R;
-    const segments = D.sides * 2;
+    root.position.y = this.heightmap.sample(root.position.x, root.position.z);
+    buildHemicycle(h, {
+      base: root.position.y,
+      terrain: this.terrainOf(root),
+      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle),
+      circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, top, floor, bottom),
+      ring: (inner, outer, angle, halfArc, top, floor, bottom) => this.ring(site, root, inner, outer, angle, halfArc, top, floor, bottom),
+      tree: this.cityKit(root).tree,
+    });
+    this.rotonda = root;
+  }
 
-    // Gradas: la más baja es la que más entra hacia el centro; atrás, un muro.
-    const outer = R + P.width / 2;
-    for (let j = 0; j < P.steps; j++) {
-      const from = R - P.width / 2 - (P.steps - 1 - j) * P.run;
-      const to = j === P.steps - 1 ? outer : from + P.run;
-      const rise = (j + 1) * P.rise;
-      parts.add(ringSector(from, to, a0 - extra, a1 + extra, rise + sink, segments), col.platform, place(0, rise, 0));
-      this.ring(site, root, from, to, Math.PI, arc / 2 + extra, base + rise, true);
+  /** Pone el hemiciclo, ya compilado, en su lugar. */
+  setBronzes({ near, far, distance }: Bronzes): void {
+    const root = this.rotonda!;
+    const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
+    for (const group of [near, far]) {
+      root.add(group);
+      lod.items.push({ object: group, distance, near: group === near });
     }
-
-    // Pilares atrás y columnas delante, en pares, con las banderas sobre las columnas.
-    const S = h.supports;
-    const [baseWidth, baseHeight] = C.base;
-    const [capWidth, capHeight] = C.capital;
-    for (let k = 0; k < S.count; k++) {
-      const a = a0 + (arc * k) / (S.count - 1);
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const rp = R + S.spacing / 2;
-      const rc = R - S.spacing / 2;
-      parts.add(new THREE.BoxGeometry(h.pillar.width, C.height, h.pillar.width), col.stone, place(c * rp, podium + C.height / 2, s * rp, 0, -a));
-      this.circle(site, root, c * rp, s * rp, h.pillar.width / 2, base + podium + C.height);
-      parts.add(new THREE.CylinderGeometry(C.radius * C.taper, C.radius, C.height, D.sides), col.column, place(c * rc, podium + C.height / 2, s * rc));
-      parts.add(new THREE.BoxGeometry(C.radius * 2 * baseWidth, baseHeight, C.radius * 2 * baseWidth), col.stone, place(c * rc, podium + baseHeight / 2, s * rc, 0, -a));
-      parts.add(new THREE.BoxGeometry(C.radius * 2 * capWidth, capHeight, C.radius * 2 * capWidth), col.stone, place(c * rc, podium + C.height - capHeight / 2, s * rc, 0, -a));
-      this.circle(site, root, c * rc, s * rc, C.radius, base + podium + C.height);
-      this.flag(parts, root, new THREE.Vector3(c * rc, podium + C.height + E.height, s * rc), h.flags, h.flags.list[k % h.flags.list.length], col.pole);
-    }
-    // Entablamento curvo sobre pilares y columnas.
-    parts.add(ringSector(R - E.depth / 2, R + E.depth / 2, a0 - extra, a1 + extra, E.height, segments), col.stone, place(0, podium + C.height + E.height, 0));
-
-    // Pedestal al centro y los dos libertadores dándose la mano, de frente al río.
-    const Pd = h.pedestal;
-    const [capW, capH] = Pd.cap;
-    parts.add(new THREE.BoxGeometry(Pd.width, Pd.height + sink, Pd.width), col.stone, place(0, (Pd.height - sink) / 2, 0));
-    parts.add(new THREE.BoxGeometry(capW, capH, capW), col.stone, place(0, Pd.height + capH / 2, 0));
-    this.box(site, root, 0, 0, Pd.width / 2, Pd.width / 2, base + Pd.height + capH);
-    const St = h.statues;
-    const foot = Pd.height + capH;
-    const body = St.height - St.head * 2;
-    for (const side of [-1, 1]) {
-      const z = (side * St.gap) / 2;
-      parts.add(new THREE.CapsuleGeometry(St.radius, body - St.radius * 2, D.thin, D.sides), col.bronze, place(0, foot + body / 2, z));
-      parts.add(new THREE.SphereGeometry(St.head, D.sides, D.thin * 2), col.bronze, place(0, foot + St.height - St.head, z));
-      const arm = strut(new THREE.Vector3(0, foot + St.height * St.shoulder, z), new THREE.Vector3(St.reach, foot + St.height * St.hand, 0), St.arm, D.thin);
-      parts.add(arm.geometry, col.bronze, arm.matrix);
-    }
-    this.mesh(parts.merge(), root);
+    markStill(root);
+    root.updateMatrixWorld(true);
+    this.lod.push(lod);
+    this.extents.find((e) => e.root === root)!.sphere.copy(new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()));
   }
 
   private lighthouse(root: THREE.Group, site: Site, f: Lighthouse): void {
