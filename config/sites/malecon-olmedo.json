@@ -16,13 +16,15 @@
     "calado": {"roughness": 0.7, "metalness": 0.1, "cutout": true}
   },
   "looks": {
-    "blanco": {"color": "#c3c2bd", "pattern": "stucco"},
-    "moldura": {"color": "#c9c8c3"},
+    "blanco": {"color": "#dcdbd7", "pattern": "stucco"},
+    "moldura": {"color": "#e3e2de"},
     "vidrio": {"color": "#171c20", "finish": "vidrio", "glow": {"color": "#ffdba6", "intensity": 0.4}},
     "marco": {"color": "#26282a"},
     "cortina": {"color": "#a9a69b", "pattern": "shutter", "scale": [1, 0.6]},
     "zocalo": {"color": "#7d7a74", "pattern": "blocks", "scale": [3, 2], "tone": 0.3},
     "oxido": {"color": "#3c2f25"},
+    "macetero": {"color": "#8d897f", "pattern": "blocks", "scale": [1.6, 1.2], "tone": 0.5},
+    "tierra": {"color": "#3b2f24"},
     "oxidoClaro": {"color": "#57432f"},
     "puerta": {"color": "#3a2319"},
     "vidrioTecho": {"color": "#4b5a5c", "finish": "vidrio"},
@@ -148,9 +150,14 @@
         {"is": "turned", "at": [-3.4, 13.9, 14.5], "profile": [[0.05, 0], [0.03, 0.1], [0.02, 4.2], [0, 4.2]], "sides": 6, "look": "gris"},
         {"is": "turned", "at": [0, 13.9, 14.5], "profile": [[0.05, 0], [0.03, 0.1], [0.02, 3.6], [0, 3.6]], "sides": 6, "look": "gris"},
         {"is": "turned", "at": [3.2, 13.9, 14.5], "profile": [[0.05, 0], [0.03, 0.1], [0.02, 3.4], [0, 3.4]], "sides": 6, "look": "gris"},
-        {"is": "box", "at": [0, 0, 17.2], "size": [15, 0.12, 3.2], "look": "zocalo", "floor": true}
+        {"is": "box", "at": [0, 0, 17.2], "size": [15, 0.12, 3.2], "look": "zocalo", "floor": true},
+        {"is": "wire", "at": [0, 12.72, 18.52], "r": 0.062, "sides": 6, "look": "oro", "lines": [[{"arc": [0, 0, 0.52, 40, 320]}], [[-0.3, 0.72], [-0.3, -0.12], {"arc": [0, -0.12, 0.3, 180, 360]}, [0.3, -0.12], [0.3, 0.72]], [[-0.44, 0.72], [-0.16, 0.72]], [[0.16, 0.72], [0.44, 0.72]]]},
+        {"is": "box", "at": [-6.4, -0.05, 24.1], "size": [7.6, 0.6, 1.7], "look": "macetero"},
+        {"is": "box", "at": [-6.4, 0.5, 24.1], "size": [7.3, 0.08, 1.4], "look": "tierra", "open": true},
+        {"is": "box", "at": [6.4, -0.05, 24.1], "size": [7.6, 0.6, 1.7], "look": "macetero"},
+        {"is": "box", "at": [6.4, 0.5, 24.1], "size": [7.3, 0.08, 1.4], "look": "tierra", "open": true}
       ],
-      "candidate": "lados al río y a la avenida: la foto solo muestra el frente; el emblema y las letras no se pusieron"
+      "candidate": "lados al río y a la avenida: la foto solo muestra el frente; el emblema es el monograma de la foto, sin el año"
     },
     {
       "id": "monumento-olmedo",
