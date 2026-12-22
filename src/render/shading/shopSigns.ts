@@ -112,8 +112,10 @@ export function shopSigns(t: Tools) {
 
     // Franja de abajo con algo escrito que no llega a leerse.
     const tall = box.w.sub(box.y).toVar();
-    const foot = box.y.toVar();
-    const top = select(is(TYPE.awning), frame.y.add(tall.mul(0.74)), box.w).toVar();
+    // En el toldo, entre las ondas y el quiebre de la tela: derecho, aunque el borde ondee.
+    const hem = frame.w.sub(frame.y);
+    const foot = select(is(TYPE.awning), frame.y.add(hem.mul(0.04)), box.y).toVar();
+    const top = select(is(TYPE.awning), frame.y.add(hem.mul(0.74)), box.w).toVar();
     const strip = step(luck.z, t.extras.x).mul(step(kind, 2.5)).toVar();
     If(strip.greaterThan(0), () => {
       const edge = box.y.add(tall.mul(0.24)).toVar();
@@ -128,7 +130,7 @@ export function shopSigns(t: Tools) {
     const painted = fract(luck.y.mul(5.7).add(luck.z.mul(3.1))).lessThan(t.text.x).toVar();
     const units = select(painted, widths.y, widths.x).div(unit).toVar();
     const room = box.z.sub(box.x).mul(t.text.z).toVar();
-    const size = min(top.sub(foot).mul(select(is(TYPE.awning), 0.78, t.text.y)), room.div(units.mul(t.text.w))).toVar();
+    const size = min(top.sub(foot).mul(select(is(TYPE.awning), 0.8, t.text.y)), room.div(units.mul(t.text.w))).toVar();
     const wide = min(units.mul(size), room).toVar();
     const q = vec2(p.x.sub(frame.x.add(frame.z).sub(wide).mul(0.5)).div(wide).mul(units), p.y.sub(foot.add(top).sub(size).mul(0.5)).div(size)).toVar();
     If(is(TYPE.lona), () => {

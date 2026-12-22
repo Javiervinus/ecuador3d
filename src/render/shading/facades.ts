@@ -303,9 +303,10 @@ export const facadeShading = once((building: BuildingValues) => {
       // Lamas curvas con la junta en sombra, guías a los lados y el larguero de abajo con sus candados;
       // lejos queda su tono medio.
       const rib = uFacShop2.y;
-      const close = smoothstep(0.2, 0.6, fw.y.div(rib)).oneMinus().toVar();
+      const close = smoothstep(0.15, 0.5, fw.y.div(rib)).oneMinus().toVar();
       const slat = fract(v.sub(fallen).div(rib)).oneMinus().toVar();
-      const shade = mix(0.96, sub(1.08, slat.mul(slat).mul(slat).mul(uFacShop4.x)), close).toVar();
+      const joint = min(slat.mul(slat).mul(slat), sub(1.0, slat).mul(rib).div(fw.y)).toVar();
+      const shade = mix(0.96, sub(1.08, joint.mul(uFacShop4.x)), close).toVar();
       const x = min(su.sub(pil), shopW.sub(pil).sub(su)).toVar();
       const up = v.sub(fallen).toVar();
       shade.mulAssign(sub(1.0, gyeSpan(x, 0.08, 0.14, fw.x).mul(0.3)));
