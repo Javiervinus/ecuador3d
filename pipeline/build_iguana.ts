@@ -3,8 +3,8 @@
  *
  *   node pipeline/build_iguana.ts
  *
- * Se esculpe acá mirando las fotos de Bärbel Miemietz (Commons, CC BY-SA 4.0, 2022-05-16): echada, con la cabeza
- * en alto y la cola larga en curva. Mide 1,5 m con la cola; mira a +x.
+ * Se esculpe acá mirando las fotos de Bärbel Miemietz (Commons, CC BY-SA 4.0, 2022-05-16) y la 366 de
+ * Arabsalam (Commons, CC BY-SA 4.0, 2015): echada, con la cabeza en alto y la cola larga en curva. Mide 1,5 m con la cola; mira a +x.
  */
 import { writeFileSync } from 'node:fs';
 import { MeshoptSimplifier } from 'meshoptimizer';
@@ -39,12 +39,31 @@ const spikes = blend(0, ...Array.from({ length: 24 }, (_, k): Sdf => {
 const { position: P, normal: N, index: I } = reduce(polygonize(blend(0.006, blend(0.02, body, tail, legs), head, spikes), [-1.12, -0.02, -0.26], [0.47, 0.29, 0.26], 0.005), 1500, 0.2);
 const min = [0, 1, 2].map((c) => P.reduce((m, v, k) => (k % 3 === c ? Math.min(m, v) : m), Infinity));
 const size = [0, 1, 2].map((c) => P.reduce((m, v, k) => (k % 3 === c ? Math.max(m, v) : m), -Infinity) - min[c]);
-const text = (a: Uint16Array | Int8Array): string => Buffer.from(a.buffer).toString('base64');
+// El tono de cada punto (rgb lineal, lo multiplica el color de cada una): lomo y cresta oscuros, vientre y papada ocres, patas
+// café rojizo con las garras negras, la cabeza más clara y gris, y una variación propia.
+const trunkOnly = blend(0.02, body, tail);
+const rust: Vec = [0.86, 0.68, 0.48];
+const tone = new Uint8Array(P.length);
+for (let k = 0; k < P.length; k += 3) {
+  const [x, y, z] = [P[k], P[k + 1], P[k + 2]];
+  const mix = (a: Vec, b: Vec, t: number): Vec => a.map((v, c) => v + (b[c] - v) * Math.min(1, Math.max(0, t))) as Vec;
+  let c = mix([0.66, 0.66, 0.6], [0.34, 0.34, 0.31], (N[k + 1] - 0.35) / 0.5);
+  c = mix(c, [0.86, 0.74, 0.5], (-0.1 - N[k + 1]) / 0.5);
+  if (x > 0.27) c = mix(c, y < 0.16 ? rust : [0.8, 0.8, 0.76], (x - 0.27) / 0.05);
+  if (Math.abs(z) < 0.008 && spikes(x, y, z) < 0.004 && y > 0.1) c = [0.3, 0.29, 0.25];
+  const out = trunkOnly(x, y, z);
+  if (x < 0.27 && Math.abs(z) > 0.07) c = mix(c, rust, (out - 0.004) / 0.03);
+  if (y < 0.012 && Math.abs(z) > 0.17 && out > 0.07) c = mix(c, [0.2, 0.16, 0.12], 0.6);
+  const own = 1 + 0.3 * (Math.abs((Math.sin(x * 917 + y * 1531 + z * 733) * 43758.5) % 1) - 0.5);
+  for (let i = 0; i < 3; i++) tone[k + i] = Math.round(255 * Math.min(1, c[i] * own));
+}
+const text = (a: Uint16Array | Int8Array | Uint8Array): string => Buffer.from(a.buffer).toString('base64');
 const file = process.argv[2] ?? 'config/sites/figures/iguana.json';
 writeFileSync(file, `${JSON.stringify({
   min: min.map((v) => +v.toFixed(5)), size: size.map((v) => +v.toFixed(5)),
   position: text(Uint16Array.from(P, (v, k) => Math.round(((v - min[k % 3]) / size[k % 3]) * 65535))),
   normal: text(Int8Array.from(N, (v) => Math.round(v * 127))),
   index: text(Uint16Array.from(I)),
+  tone: text(tone),
 })}\n`);
 console.log(file, P.length / 3, 'vértices', I.length / 3, 'triángulos');

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
+import tunnels from '../../config/tunnels.json';
 import type { GameConfig } from '../core/types';
 import { type SkyLook, type SkyParams, airLight, horizonRadiance, skyAmbient, sunTransmittance } from './atmosphere';
 import type { Celestial } from './celestial';
@@ -91,6 +92,8 @@ export class Environment {
   private readonly blendQuad: THREE.QuadMesh;
   /** Luz total de referencia de la foto satelital (unidades del juego). */
   private readonly selfLightReference: number;
+  private outdoors = 1;
+  private roofed = 1;
   /** Cuánto es de noche (0…1) en el instante mostrado. */
   private night = 0;
 
@@ -174,6 +177,14 @@ export class Environment {
     this.to = this.pmrem.fromCubemap(this.cube.texture);
     this.envMap = this.shown.texture;
     scene.environment = this.envMap;
+  }
+
+  /** 0 al aire libre y 1 bien adentro de un túnel, donde del cielo no llega casi nada. */
+  set indoors(share: number) {
+    const roofed = 1 - share * (1 - tunnels.light.ambient.inside);
+    if (roofed === this.roofed) return;
+    this.roofed = roofed;
+    this.scene.environmentIntensity = this.outdoors * roofed;
   }
 
   /** Sombras en cascada del sol (o la luna). */
@@ -316,7 +327,8 @@ export class Environment {
       this.sun.color.multiply(_c.set(lc.sun.tint));
       this.sun.intensity *= curve(lc.sun.gain, sunAlt);
     }
-    this.scene.environmentIntensity = curve(lc.ambient, sunAlt);
+    this.outdoors = curve(lc.ambient, sunAlt);
+    this.scene.environmentIntensity = this.outdoors * this.roofed;
     // Sin luz principal (sol puesto y sin luna) no se dibuja el mapa de sombras.
     this.shadow.autoUpdate = strength > lc.minShadowLight;
 

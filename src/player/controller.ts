@@ -10,10 +10,10 @@ export type Mode = 'ground' | 'air' | 'climb' | 'glide' | 'swim' | 'drive';
 
 /** Lo que el jugador (y los vehículos) necesitan saber del mundo. */
 export interface WorldQuery {
-  /** Suelo que se pisa: el terreno con las veredas. */
-  terrainAt(x: number, z: number): number;
+  /** Suelo que se pisa: el terreno con las veredas. Con la altura `y` de quien pasa, el piso del túnel por el que va. */
+  terrainAt(x: number, z: number, y?: number): number;
   /** Cuánto de eso es la vereda levantada: un escalón, no una loma. */
-  curbAt(x: number, z: number): number;
+  curbAt(x: number, z: number, y: number): number;
   /** Tablero de puente más alto bajo (x, z) que no pase de `maxY` (-Infinity si no hay); con `hit`, su material. */
   deckAt(x: number, z: number, maxY: number, hit?: DeckHit): number;
   /** Tope de barandas, pilas o costados de rampas en (x, z) para alguien a la altura y (-Infinity si no hay). */
@@ -23,12 +23,15 @@ export interface WorldQuery {
   /** Cielo raso del portal bajo el que se está (Infinity al aire libre). */
   ceilingAt(x: number, z: number, y: number): number;
   /** Superficie bajo (x, z) según las calles cargadas (material, vereda, parque…) o null si no hay datos. */
-  surfaceAt(x: number, z: number): string | null;
+  surfaceAt(x: number, z: number, y?: number): string | null;
   waterLevel: number;
   clampToWorld(x: number, z: number): { x: number; z: number };
 }
 
 const forwardOf = (yaw: number, out = new THREE.Vector3()): THREE.Vector3 => out.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+
+/** Cuánto puede girar quien camina para seguir a lo largo de un muro (rad). */
+const SLIDES = [0.4, -0.4, 0.8, -0.8, 1.2, -1.2];
 
 interface GlideState {
   heading: number;
@@ -100,7 +103,7 @@ export class PlayerController {
 
   /** Suelo transitable bajo (x, z): terreno, tableros de puentes y techos alcanzables. */
   groundAt(x: number, z: number, maxY: number): number {
-    let ground = Math.max(this.world.terrainAt(x, z), this.world.deckAt(x, z, maxY));
+    let ground = Math.max(this.world.terrainAt(x, z, maxY), this.world.deckAt(x, z, maxY));
     const b = this.world.buildingAt(x, z, maxY);
     const top = b ? roofTop(b, x, z) : -Infinity;
     if (top <= maxY) ground = Math.max(ground, top);
@@ -139,7 +142,7 @@ export class PlayerController {
 
   /** Baja del vehículo de pie en (x, z), mirando hacia `facing`; `y`: altura del carro (sobre un puente). */
   exitVehicle(x: number, z: number, facing: number, y = -Infinity): void {
-    const ground = this.groundAt(x, z, Math.max(this.world.terrainAt(x, z), y) + this.m.stepHeight);
+    const ground = this.groundAt(x, z, Math.max(this.world.terrainAt(x, z, y), y) + this.m.stepHeight);
     this.position.set(x, Math.max(ground, this.world.waterLevel - this.cfg.swimDepth), z);
     this.velocity.set(0, 0, 0);
     this.facing = facing;
@@ -166,8 +169,12 @@ export class PlayerController {
       case 'climb':
         this.updateClimb(dt, controls);
         break;
-      default:
-        this.updateWalk(dt, controls, cameraYaw);
+      default: {
+        // Un cuadro largo se parte: ningún paso es más largo que un muro delgado.
+        const reach = Math.max(this.horizontalSpeed, this.m.runSpeed * this.speedMultiplier) * dt;
+        const parts = Math.max(1, Math.ceil(reach / this.cfg.maxStride));
+        for (let k = 0; k < parts && !this.climbing; k++) this.updateWalk(dt / parts, controls, cameraYaw);
+      }
     }
     const c = this.world.clampToWorld(this.position.x, this.position.z);
     this.position.x = c.x;
@@ -224,7 +231,11 @@ export class PlayerController {
     if (hs > 1e-4) {
       const probe = this.cfg.probeDistance / hs;
       const wall = this.blockingBuilding(nx + v.x * probe, nz + v.z * probe);
-      if (!wall && !this.blocked(nx + v.x * probe, nz + v.z * probe)) {
+      // Libre: ni la mirada adelante ni el cuerpo tocan un muro (al girar en una esquina la mirada pasa y el cuerpo no).
+      // Quien ya está adentro de uno solo mira adelante, para poder salir.
+      const stuck = this.blocked(p.x, p.z);
+      const free = (x: number, z: number, vx: number, vz: number): boolean => !this.blocked(x + vx * probe, z + vz * probe) && (stuck || !this.blocked(x, z));
+      if (!wall && free(nx, nz, v.x, v.z)) {
         p.x = nx;
         p.z = nz;
       } else if (wall && moveF > 0 && !swimming && this.character.abilities.climb) {
@@ -233,13 +244,13 @@ export class PlayerController {
         v.set(0, 0, 0);
         this.mode = 'climb';
         return;
-      } else if (!this.blocked(nx + v.x * probe, p.z)) {
+      } else if (free(nx, p.z, v.x, 0)) {
         p.x = nx;
         v.z = 0;
-      } else if (!this.blocked(p.x, nz + v.z * probe)) {
+      } else if (free(p.x, nz, 0, v.z)) {
         p.z = nz;
         v.x = 0;
-      } else {
+      } else if (!this.slide(dt, hs)) {
         v.x = 0;
         v.z = 0;
       }
@@ -276,6 +287,21 @@ export class PlayerController {
         this.mode = water ? 'swim' : 'ground';
       }
     }
+  }
+
+  /** Contra un muro en diagonal sigue a lo largo de él, con lo que le queda de velocidad; falso si no hay por dónde. */
+  private slide(dt: number, speed: number): boolean {
+    const { position: p, velocity: v } = this;
+    for (const turn of SLIDES) {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const [x, z] = [(v.x * c - v.z * s) * c, (v.x * s + v.z * c) * c];
+      const reach = dt + this.cfg.probeDistance / (speed * c);
+      if (this.blocked(p.x + x * reach, p.z + z * reach)) continue;
+      p.x += x * dt;
+      p.z += z * dt;
+      return true;
+    }
+    return false;
   }
 
   /** Edificio que impide pasar a (x, z) desde la altura actual. */
@@ -375,7 +401,7 @@ export class PlayerController {
       return;
     }
     // Aterrizar en el tablero de un puente (lo que quede al alcance para agarrarse) o en el suelo.
-    const ground = Math.max(this.world.terrainAt(p.x, p.z), this.world.deckAt(p.x, p.z, p.y + c.grabHeight));
+    const ground = Math.max(this.world.terrainAt(p.x, p.z, p.y), this.world.deckAt(p.x, p.z, p.y + c.grabHeight));
     const water = ground < this.world.waterLevel;
     const floor = water ? this.world.waterLevel - this.cfg.swimDepth : ground;
     if (p.y <= floor) {

@@ -14,7 +14,8 @@ import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { Heightmap, HeightPatch } from './heightmap';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
 import type { Imagery } from './imagery';
-import { ReliefView } from './relief/view';
+import { RELIEF_TABLE } from './relief/format';
+import { ReliefView, reliefSample } from './relief/view';
 import type { StreetSources } from './relief/streets';
 import { insideRing } from './rings';
 import type { SkyOcclusion } from './skyOcclusion';
@@ -478,6 +479,13 @@ export class Buildings {
     const mesh = new StaticBatch(1, 3, 3, material);
     mesh.addInstance(mesh.addGeometry(geometry));
     return mesh;
+  }
+
+  /** Una pieza vacía de las casas con volumen y otra de sus detalles de cerca, con los programas de todas las demás. */
+  reliefSample(): THREE.Group {
+    const { size, xmin, zmin } = this.manifest.chunks;
+    const rect = { x0: xmin, z0: zmin, size };
+    return reliefSample(createReliefMaterials(this.cfg, this.imagery.overviewSpan(0, 0, 1), rect, this.sky.open, shopTableTexture(null), reliefTableTexture(new Uint16Array(4 * RELIEF_TABLE.width)), this.riseOf(0, 1)));
   }
 
   async loadSkyline(prepare?: (mesh: THREE.Mesh) => Promise<unknown>): Promise<void> {

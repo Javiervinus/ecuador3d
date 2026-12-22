@@ -7,13 +7,14 @@ import { type Ink, Pen, frame, inkOf } from './pavilionPen';
 import { type Glyph, bar, blades, letters, mass, outline, plate, rail, roof, sail, slab, stairs, trace, turned, wire } from './pavilionShapes';
 import type { PlaceKit, PlaceLight, PlaceSite, PlaceType } from './placeKit';
 
-/** Una figura esculpida: posiciones en 16 bits dentro de su caja, normales en 8 y su índice, en base64. */
+/** Una figura esculpida: posiciones en 16 bits dentro de su caja, normales en 8, su índice y, si tiene, un tono (rgb lineal en 8 bits) por punto, en base64. */
 interface FigureFile {
   min: number[];
   size: number[];
   position: string;
   normal: string;
   index: string;
+  tone?: string;
 }
 
 const FIGURES = import.meta.glob<FigureFile>('../../config/sites/figures/*.json', { eager: true, import: 'default' });
@@ -94,6 +95,7 @@ export function figureGeometry(name: string): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.BufferAttribute(position, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes(f.normal)), 3, true));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(f.index)), 1));
+  if (f.tone) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(bytes(f.tone)), 3, true));
   return g;
 }
 

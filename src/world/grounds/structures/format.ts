@@ -27,8 +27,8 @@ export interface RailStyle {
   lines: RailLine[];
   /** Diagonales en V con un parante al medio, entre dos alturas. */
   lattice?: { from: number; to: number; r: number };
-  /** Barrotes verticales de sección cuadrada. */
-  pickets?: { every: number; size: number; from: number; to: number };
+  /** Barrotes verticales de sección cuadrada; con `short`, uno de cada dos llega solo hasta ahí. */
+  pickets?: { every: number; size: number; from: number; to: number; short?: number };
   /** Paños de barras horizontales con un grupo de verticales al medio (Puerto Santa Ana). */
   panels?: { bar: number; heights: number[]; middle: number; uprights: number };
   /** Un poste ancho de otro color cada tantos. */

@@ -35,7 +35,7 @@ interface Coat {
  * Un solo material para todos los vehículos, circulando o estacionados. Por vértice llega el acabado de cada
  * pieza o dónde leer el dibujo de la carrocería (skin.ts); por vehículo, su color y su estado (`aState`):
  * giro de las ruedas, volante, señales (freno 0..1 + 2 si pone la direccional izquierda, 4 la derecha,
- * 8 si circula) y el polvo que lleva encima (con la semilla en la parte entera).
+ * 8 si circula, 16 si va con las luces encendidas aunque sea de día) y el polvo que lleva encima (con la semilla en la parte entera).
  */
 class FleetMaterial extends SurfaceMaterial {
   static get type(): string {
@@ -119,7 +119,7 @@ class FleetMaterial extends SurfaceMaterial {
     } satisfies Coat;
 
     // Luces: faros y luces de atrás de noche, freno y direccionales siempre.
-    const night = nightLight.uLightsOn.mul(driven);
+    const night = max(nightLight.uLightsOn, bit(3)).mul(driven).toVar();
     const code = finish.w;
     const is = (k: number): Node => step(k - 0.5, code).mul(step(code, k + 0.5)).mul(plain);
     const blink = step(0.5, fract(fleetClock.mul(look.lamps.blinkHz)));

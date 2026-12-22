@@ -35,7 +35,7 @@ export class GroundScene {
   ) {
     this.group.name = 'grounds';
     this.water = new PondMaterial(cfg, maps);
-    this.unseen = (heightmap.grounds?.zones ?? []).flatMap((zone) => tilesOf(zone).map(({ x, z, radius, floors }) => ({ x, z, radius, reach, steps: () => this.show(zone, floors) })));
+    this.unseen = (heightmap.grounds?.zones ?? []).filter((zone) => !zone.drawnApart).flatMap((zone) => tilesOf(zone).map(({ x, z, radius, floors }) => ({ x, z, radius, reach, steps: () => this.show(zone, floors) })));
   }
 
   private *show(zone: GroundZone, floors: readonly Floor[]): Generator<void> {

@@ -49,6 +49,18 @@ function geometryOf(g: ReliefGeometry): THREE.BufferGeometry {
   return geometry;
 }
 
+/** Una pieza vacía de cada material, para pedir sus programas antes de que llegue la primera casa. */
+export function reliefSample(materials: ReliefMaterials): THREE.Group {
+  const geometry = geometryOf({ positions: new Float32Array(9), facade: new Float32Array(12), tint: new Uint8Array(12), relief: new Int16Array(12), index: new Uint32Array(3), sphere: [0, 0, 0, 1] });
+  const group = new THREE.Group();
+  for (const material of [materials.volume, materials.near]) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
 /** Una celda de un tramo: sus piezas se piden al worker al acercarse y se sueltan al alejarse. */
 interface Cell {
   id: string;

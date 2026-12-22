@@ -10,7 +10,8 @@
 Va después de plantar (pipeline/plant_grounds.py seminario). Las iguanas van en el césped lejos de las matas, en
 los bordillos, en los caminos, en la orilla de la pileta, en las raíces y troncos de los ceibos, en las ramas bajas
 (pipeline/planting/seminario-ramas.json) y en las gradas de Bolívar: unas 60 a la vista de las más de 200 que cuenta
-el Municipio (Primicias, 2026-07-25), con una semilla fija. Los arquitos rodean cada jardín por dentro del bordillo.
+el Municipio (Primicias, 2026-07-25), con una semilla fija. Los arquitos rodean cada jardín por dentro del bordillo,
+y el herraje de la reja sigue sus tramos.
 """
 import json
 import math
@@ -129,14 +130,24 @@ for level in zone["levels"]:
     if level["kind"] == "garden":
         ring = shape(level).buffer(-0.34, join_style="mitre").simplify(0.04)
         fences += [[[round(x, 2), round(z, 2)] for x, z in p.exterior.coords] for p in getattr(ring, "geoms", [ring])]
+# El herraje de la reja va sobre su travesaño del medio, en cada barrote corto (config/grounds/structures/kit.json → park-railing).
+railing = read("config/grounds/structures/kit.json")["rails"]["park-railing"]
+MIDDLE = railing["lines"][1]["y"]
+gates = [[[x, z, y] for x, y, z in r["line"]] for r in zone["rails"]]
+SCROLLS = [
+    [[0.012, 0.016], [0.06, 0.026], [0.106, 0.066], [0.116, 0.118], [0.088, 0.152], [0.058, 0.136], [0.074, 0.108]],
+    [[0.008, 0.17], [0.036, 0.168], [0.044, 0.136], [0.02, 0.122]],
+    [[0.008, -0.135], [0.042, -0.136], [0.064, -0.104], [0.046, -0.074], [0.03, -0.094]],
+]
 long = sum(math.dist(a, b) for line in fences for a, b in zip(line, line[1:]))
 
 rows = lambda items: "[\n" + ",\n".join("        " + json.dumps(i) for i in items) + "\n      ]"
-colors = {"gris": "#6d6a5c", "cafe": "#635341", "caparazon": "#453d2b", "caparazonVerde": "#3f452b", "ocre": "#7c6549", "oliva": "#5f6335", "verde": "#5d8a2c", "corteza": "#5f564a", "hierro": "#1d2927"}
+colors = {"gris": "#7f7c6c", "cafe": "#6f6654", "caparazon": "#453d2b", "caparazonVerde": "#3f452b", "ocre": "#857a62", "oliva": "#71763f", "verde": "#68992f", "corteza": "#5f564a", "hierro": "#1d2927", "verdeReja": "#1d2f28"}
 (ROOT / "config/sites/parque-seminario-detalle.json").write_text(f"""{{
   "name": "Parque Seminario: iguanas, tortugas, raíces de los ceibos y arquitos de los jardines",
   "sources": [
     "Iguanas, tortugas, raíces y arquitos: fotos de Bärbel Miemietz (Commons, CC BY-SA 4.0, 2022-05-16) y de Arabsalam (Commons, CC BY-SA 4.0, 2015).",
+    "Herraje de la reja (puntas de lanza y volutas): foto de SantosJD (Commons, CC BY-SA 4.0, 2024-02-25).",
     "Tamaño y cantidad de iguanas: Primicias, 2026-07-25 (más de 200 en el parque; adultas de 1,2 a 2 m). Aquí van unas 60, las que se verían a la vez."
   ],
   "origin": {json.dumps(site["origin"])},
@@ -144,7 +155,7 @@ colors = {"gris": "#6d6a5c", "cafe": "#635341", "caparazon": "#453d2b", "caparaz
   "colors": {json.dumps(colors)},
   "groups": [
     {{
-      "shape": {{ "figure": "iguana", "pattern": "stucco", "bands": {{ "from": -0.24, "width": 0.11 }} }},
+      "shape": {{ "figure": "iguana", "pattern": "skin", "bands": {{ "from": -0.24, "width": 0.11 }} }},
       "near": 45,
       "shadow": true,
       "at": {rows(out)}
@@ -157,7 +168,7 @@ colors = {"gris": "#6d6a5c", "cafe": "#635341", "caparazon": "#453d2b", "caparaz
       "at": {rows(roots)}
     }},
     {{
-      "shape": {{ "figure": "iguana", "pattern": "stucco", "bands": {{ "from": -0.24, "width": 0.11 }} }},
+      "shape": {{ "figure": "iguana", "pattern": "skin", "bands": {{ "from": -0.24, "width": 0.11 }} }},
       "near": 45,
       "shadow": true,
       "level": 0,
@@ -173,6 +184,12 @@ colors = {"gris": "#6d6a5c", "cafe": "#635341", "caparazon": "#453d2b", "caparaz
       "shape": {{ "hoop": [0.4, 0.42, 0.011] }},
       "near": 42,
       "along": {{ "every": 0.21, "lift": 0.18, "color": "hierro", "lines": {rows(fences)} }}
+    }},
+    {{
+      "shape": {{ "iron": {{ "r": 0.0075, "mirror": true, "rods": {rows(SCROLLS)}, "spears": [[0, 0.21, 0.265, 0.45, 0.032]] }} }},
+      "near": 30,
+      "level": 0,
+      "along": {{ "every": {railing["pickets"]["every"] * 2}, "bay": {railing["post"]["every"]}, "lift": {MIDDLE}, "color": "verdeReja", "lines": {rows(gates)} }}
     }}
   ]
 }}
