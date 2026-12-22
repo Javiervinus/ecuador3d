@@ -205,8 +205,16 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
     const sink = float(cfg.sink);
     const facing = cfg.bounce.street;
 
-    /** Los locales de este muro en (us, h): `us` sigue el perímetro del edificio. */
+    /**
+     * Los locales de este muro en (us, h): `us` sigue el perímetro del edificio. Aquí solo queda anotado
+     * dónde; `drawShops` los dibuja una sola vez, que es lo que más pesa al compilar.
+     */
+    const shopAt = vec3(0).toVar();
     const shopFront = (us: Node, h: Node, top: Node): void => {
+      shopAt.assign(vec3(us, h, top));
+    };
+    const drawShops = (): void => {
+      const [us, h, top] = [shopAt.x, shopAt.y, shopAt.z];
       const record = h1.y;
       const hdr = uvec4(0, 0, 0, uint(building.shopFallback)).toVar();
       If(record.greaterThan(uint(0)), () => {
@@ -357,9 +365,6 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
     }).ElseIf(isPart(part, PART.shop), () => {
       shopFront(u, y.sub(sink), ceiling.sub(sink));
       street.assign(mix(facing.shop[0], facing.shop[1], y.div(ceiling)));
-      If(nightOn, () => {
-        lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(data, y, depth), vec3(0, 0, -1), spacing, depth, ceiling, seed)));
-      });
     }).ElseIf(isPart(part, PART.floor), () => {
       const tile = portal2.w;
       const q = vec2(u, data).toVar();
@@ -407,6 +412,13 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig): () =
       // Hormigón pintado: algo de mancha para que una losa larga no se vea de plástico.
       const stain = gyeFacNoise(vec2(positionWorld.x.add(positionWorld.z).mul(0.9), y.mul(0.8)));
       c.mulAssign(add(0.9, stain.mul(0.16)));
+    });
+
+    If(shopAt.z.greaterThan(0), () => {
+      drawShops();
+      If(nightOn.and(isPart(part, PART.shop)), () => {
+        lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(data, y, depth), vec3(0, 0, -1), spacing, depth, ceiling, seed)));
+      });
     });
 
     // Cielo que ve cada muro según lo que tiene enfrente, como en el resto de los edificios.
