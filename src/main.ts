@@ -18,7 +18,7 @@ import { createGlider } from './player/glider';
 import { Environment } from './render/environment';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
-import { markStill } from './render/observer';
+import { markStill, restHere } from './render/observer';
 import { createRenderer } from './render/renderer';
 import { loadMaterials } from './render/materialArray';
 import { Post } from './render/post';
@@ -873,6 +873,7 @@ async function main(): Promise<void> {
       mapLayers.setRoads(loaded.roads);
       await entered;
       await compile(loaded.group);
+      restHere(loaded.group);
       scene.add(loaded.group);
       traffic = loaded;
     })
@@ -886,6 +887,7 @@ async function main(): Promise<void> {
       if (!loaded) return;
       await entered;
       await compile(loaded.group);
+      restHere(loaded.group);
       scene.add(loaded.group);
       parkedCars = loaded;
     })
@@ -923,6 +925,7 @@ async function main(): Promise<void> {
       await entered;
       await loaded.warm(compile);
       await loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
+      restHere(loaded.group);
       scene.add(loaded.group);
       pedestrians = loaded;
     })
@@ -946,6 +949,9 @@ async function main(): Promise<void> {
     }
     return obstacles;
   };
+
+  // De estos nada cambia de lugar una vez puesto: lo que se mueve va en los datos de sus piezas repetidas.
+  for (const it of [buildings, trees, clutter, wires, character, lamps, palms, terrain]) if (it) restHere(it.group);
 
   // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
   if (game.streaming.uploadAhead) {

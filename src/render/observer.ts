@@ -125,6 +125,27 @@ export function markStill(root: THREE.Object3D): void {
   });
 }
 
+/**
+ * Un grupo donde nada cambia de lugar (los tramos, los árboles, los conjuntos de piezas repetidas): cada
+ * cosa calcula su matriz al llegar, y no en cada cuadro.
+ */
+export function restHere(group: THREE.Object3D): void {
+  const settle = (root: THREE.Object3D): void => {
+    root.traverse((o) => {
+      if (o.matrixAutoUpdate) o.updateMatrix();
+      o.matrixAutoUpdate = false;
+      if ('isGroup' in o) o.addEventListener('childadded', arrive);
+    });
+    root.updateMatrixWorld(true);
+  };
+  const arrive = ({ child }: { child: THREE.Object3D }): void => settle(child);
+  settle(group);
+  const updateAll = group.updateMatrixWorld.bind(group);
+  group.updateMatrixWorld = (force) => {
+    if (force) updateAll(force);
+  };
+}
+
 /** Para un material de nodos sin clase propia, cuyos datos también son los comunes a todos. */
 export function shareObserver(material: THREE.NodeMaterial): void {
   material.setupObserver = (builder) => new SharedObserver(builder);

@@ -249,6 +249,18 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer): void {
     if (into && source && group === null && this._currentRenderBundle === null) remember(renderObject, object, source, into);
   };
 
+  // A las pasadas de sombra solo entra lo que da sombra: three.js lo descarta después de medirlo y ordenarlo.
+  const projectObject = r._projectObject;
+  let onlyCasters = false;
+  r._projectObject = function (object: Node, camera: Node, order: number, list: Node, clipping: Node) {
+    if (object.visible === false) return;
+    // Un pase de pantalla completa se dibuja sin escena.
+    if (object.parent === null) onlyCasters = !!object.overrideMaterial?.isShadowPassMaterial && this.shadowMap.type !== THREE.VSMShadowMap;
+    if (!onlyCasters || !object.isMesh || object.castShadow) return projectObject.call(this, object, camera, order, list, clipping);
+    const { children } = object;
+    for (let i = 0; i < children.length; i++) this._projectObject(children[i], camera, order, list, clipping);
+  };
+
   const renderObjects = r._renderObjects;
   r._renderObjects = function (list: Node[], camera: Node, scene: Node, lightsNode: Node, passId: string | null = null) {
     const draw = this._currentRenderObjectFunction;
