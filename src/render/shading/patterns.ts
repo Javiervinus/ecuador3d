@@ -21,7 +21,7 @@ const thread = (g: Node, width: Node, period: Node, aa: Node): Node => {
  * enciende del color de sus letras).
  */
 export function patternShading(values: PatternValues, uSigns: Node, vGyeFoot: Node, vGyeTone: Node) {
-  const { uBalusters, uBars, uBlocks, uBlocks2, uBlocksWarm, uChainLink, uCorrugated, uCorrugated2, uDiamonds, uDiamondsBump, uFoot, uGlazing, uHoops, uMosaic, uMosaic2, uMosaicA, uMosaicB, uMosaicC, uPavers, uPaversTone, uRoofTiles, uRoofTiles2, uRubble, uRubble2, uRubbleTint, uScales, uShutter, uSlabs, uSlabsTone, uSoil, uSoil2, uSoilGrass, uStreaks, uStripes, uStucco, uTerrazzo, uTerrazzoA, uTerrazzoB, uTiles, uWires, uPatternBump, uAoSpecular } = bake(values);
+  const { uBalusters, uBars, uBlocks, uBlocks2, uBlocksWarm, uChainLink, uCorrugated, uCorrugated2, uDiamonds, uDiamondsBump, uFoot, uGlazing, uHoops, uMosaic, uMosaic2, uMosaicA, uMosaicB, uMosaicC, uPavers, uPaversTone, uRoofTiles, uRoofTiles2, uRubble, uRubble2, uRubbleTint, uScales, uShutter, uSkin, uSkinTone, uSlabs, uSlabsTone, uSoil, uSoil2, uSoilGrass, uStreaks, uStripes, uStucco, uTerrazzo, uTerrazzoA, uTerrazzoB, uTiles, uWires, uPatternBump, uAoSpecular } = bake(values);
 
   // Color de la luz propia además del de la pieza (un letrero se enciende del color de sus letras).
   const gyeHash3 = Fn(([p_immutable]: Node[]) => {
@@ -240,6 +240,16 @@ export function patternShading(values: PatternValues, uSigns: Node, vGyeFoot: No
       const band = smoothstep(aa.negate(), aa, edge).toVar();
       band.assign(mix(band, uStripes.y, smoothstep(0.25, 0.5, aa)));
       res.assign(vec4(vec3(mix(1.0, uStripes.z, band)), 0.0));
+    }).ElseIf(kind.equal(19), () => {
+      // Piel de reptil (uv en m, u a lo largo): granos en filas trabadas, cada uno con su tono, y manchas
+      // grandes. De lejos, cuando el grano ya cabe en un píxel, quedan las manchas y el tono promedio.
+      const cell = d.xy.div(uSkin.xy).toVar();
+      const fine = sub(1.0, smoothstep(0.35, 0.9, max(fwidth(d.x).div(uSkin.x), fwidth(d.y).div(uSkin.y)))).toVar();
+      cell.x.addAssign(mul(0.5, mod(floor(cell.y), 2.0)));
+      const r = length(fract(cell).sub(0.5)).mul(2.0).toVar();
+      const bead = add(1.0, gyeHash3(vec3(floor(cell), 23.0)).sub(0.5).mul(uSkin.w)).sub(smoothstep(0.55, 1.15, r).mul(uSkin.z)).toVar();
+      const blot = gyeNoise3(vec3(d.xy.div(uSkinTone.x), 7.0)).sub(0.5).mul(uSkinTone.y).toVar();
+      res.assign(vec4(vec3(mix(sub(1.0, uSkin.z.mul(0.4)), bead, fine).mul(add(1.0, blot))), clamp(sub(1.0, r), 0.0, 1.0).mul(uSkinTone.z).mul(fine)));
     }).ElseIf(kind.equal(20), () => {
       // Plancha ondulada (fibrocemento, zinc): ondas que bajan por la pendiente, medidas de través
       // (la dirección sale de la normal de la cara: sirve igual en una pieza instanciada y
