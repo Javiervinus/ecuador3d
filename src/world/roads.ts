@@ -1,9 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { DataUtils } from 'three/webgpu';
+import pavement from '../../config/pavement.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
 import type { Uploads } from '../render/uploads';
+import type { DistrictSetup } from './relief/districts';
 import type { RoadError, RoadRequest, RoadResult } from './roadWorker';
+import type { WearSetup } from './streetWear';
 
 /** Texturas de calles de un chunk (contenido de cada canal en roadWorker.ts). */
 export interface RoadLayer {
@@ -62,6 +65,12 @@ export class Roads {
       };
       this.workers.push(worker);
     }
+  }
+
+  /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
+  setDistricts(districts: DistrictSetup): void {
+    const setup: WearSetup = { config: pavement.streets, districts };
+    for (const worker of this.workers) worker.postMessage(setup);
   }
 
   /** Hay datos de calles en el manifest (si no, el terreno se dibuja solo con la foto). */
@@ -166,6 +175,7 @@ export class Roads {
       size,
       raster: this.cfg.raster,
       channelOf: this.channelOf,
+      stoneChannel: this.cfg.drawOrder.indexOf('paving'),
     };
     this.workers[this.nextWorker++ % this.workers.length].postMessage(message);
   }

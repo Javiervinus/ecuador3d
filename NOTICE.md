@@ -66,4 +66,6 @@ No son parte de esta licencia y conservan la suya; la app los acredita en **Paus
   con la misma licencia; cada foto y su autor, en el `manifest.json` de su carpeta. El logo de Mapillary
   es una marca de su dueño y solo se usa para dar el crédito.
 - Fotos de las fichas: Wikimedia Commons (cada ficha muestra autor y licencia).
+- Letras de los letreros (`public/signs/letters.png`): Bebas Neue (© Dharma Type) y Lilita One (© Juan
+  Montoreano), bajo la [SIL Open Font License 1.1](https://openfontlicense.org/).
 - Personajes: Quaternius, Universal Base Characters y Universal Animation Library (CC0).
