@@ -764,12 +764,12 @@
     "waterline": {
       "patch": 3.1,
       "grain": 0.42,
-      "ragged": 0.55,
+      "ragged": 0.34,
       "bank": { "top": 1.5, "full": 0.5, "amount": 0.92, "color": "#4f4330" },
-      "wall": { "top": 1.35, "full": 0.55, "amount": 0.72, "color": "#38382a" },
+      "wall": { "top": 1.2, "full": 0.55, "amount": 0.72, "color": "#38382a" },
       "wetTop": 0.5,
       "wetShade": 0.55,
-      "wetRoughness": 0.28
+      "wetRoughness": 0.42
     },
     "reflection": {
       "step": 2,
@@ -779,7 +779,7 @@
       "steps": 12,
       "first": 9,
       "growth": 1.5,
-      "soft": [0.8, 0.02],
+      "soft": [1.4, 0.05],
       "tint": "#a5a89a",
       "night": 0.85
     },
@@ -787,9 +787,9 @@
     "silt": {
       "size": [900, 130],
       "warp": 0.05,
-      "amount": 0.2,
+      "amount": 0.16,
       "clear": "#55553a",
-      "clearMix": 0.28,
+      "clearMix": 0.22,
       "fine": { "size": [210, 24], "amount": 0.14 }
     },
     "foam": {
@@ -798,8 +798,8 @@
       "bend": 0.03,
       "bubbles": 5.5,
       "clumps": 11,
-      "amount": 0.5,
-      "cover": 0.5,
+      "amount": 0.38,
+      "cover": 0.46,
       "patches": 1300,
       "roughness": 0.7
     },
@@ -837,7 +837,7 @@
       "towerRadius": 4,
       "plants": {
         "perSquareMeter": 7,
-        "max": 9000,
+        "max": 13000,
         "distance": 105,
         "fade": 30,
         "recenter": 12,
