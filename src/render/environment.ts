@@ -221,7 +221,6 @@ export class Environment {
     u.uAirRayleigh.value.fromArray(lc.sun.rayleighDepth);
     u.uAirMie.value.set(mieAlbedo * lc.sun.aerosolDepth, mieDirectionalG, mieBackward);
     u.uHaze.value.set(s.haze.amount, s.haze.falloff);
-    (u.uHazeColor.value as THREE.Color).set(s.haze.color);
     u.uSkySaturation.value = s.saturation;
     const m = lc.moon;
     u.uMoonRadius.value = THREE.MathUtils.degToRad(m.radiusDeg);
@@ -276,6 +275,10 @@ export class Environment {
     u.uStarLevel.value = n.stars.brightness * night;
     this.starRotation(instant, u.uStarRotation.value as THREE.Matrix3);
     u.uMoonGlow.value.set(m.glow[0] * c.moon.illumination, m.glow[1], m.glow[2] * c.moon.illumination, m.glow[3]);
+
+    // El aire húmedo se dora cuando el sol baja; la bruma toma el color de este horizonte.
+    this.look.hazeColor.set(lc.sky.haze.color).lerp(_c.set(lc.sky.haze.warmColor), curve(lc.sky.haze.warmth, sunAlt));
+    (u.uHazeColor.value as THREE.Color).copy(this.look.hazeColor);
 
     // Luz del cielo (de día, de noche y el resplandor de la ciudad) y total sobre el suelo.
     this.skyIrradiance(c.sun.direction, sunAlt, _sky);
