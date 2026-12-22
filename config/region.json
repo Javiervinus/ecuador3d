@@ -620,6 +620,17 @@
       "zonesDir": "config/grounds/zones",
       "zoneShare": 0.05,
       "closeWays": [177730448],
+      "thickets": [
+        {
+          "name": "Norte silvestre del Parque Samanes",
+          "ring": [[-2.1017, -79.9102], [-2.0974, -79.8915], [-2.086, -79.8915], [-2.086, -79.9102]],
+          "every": 8,
+          "gap": 0.7,
+          "lightMax": 95,
+          "radius": [2.2, 3.6],
+          "height": [2, 4]
+        }
+      ],
       "zonesFromPhoto": ["samanes"],
       "skip": [
         { "name": "Parque Seminario", "at": [-2.19469, -79.88319] },

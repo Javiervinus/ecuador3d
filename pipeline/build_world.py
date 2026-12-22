@@ -4420,7 +4420,7 @@ def park_tree_chunk(args: tuple) -> tuple[int, int, int, int]:
     El mapa de copas es de 2011-2019 y los parques nuevos o replantados salen casi vacíos. Van al final
     del archivo del chunk, después de los `base` del paso `trees`, que no cambian de lugar ni de orden
     (config/streets los nombra por su número). Devuelve i, j, `base` y cuántos se agregaron."""
-    i, j, base, area_wkb, frame_dict, tc, im, cache, out = args
+    i, j, base, area_wkb, frame_dict, tc, im, cache, out, thickets = args
     fr = Frame(**{k: v for k, v in frame_dict.items() if not k.startswith("_")})
     pc = tc["photo"]
     res = float(pc["resolution"])
@@ -4476,8 +4476,40 @@ def park_tree_chunk(args: tuple) -> tuple[int, int, int, int]:
     rng = np.random.default_rng([tc["seed"], i, j, 18])
     spread = float(pc["heightSpread"])
     height = np.interp(radius, *np.array(pc["heightByCrown"], dtype=float).T) * rng.uniform(1 - spread, 1 + spread, len(radius))
-    ys = state["hm"].sample(xs, zs)
-    new = np.column_stack([xs, ys, zs, height, radius, rgb / 255.0]).astype("<f4")
+    new = np.column_stack([xs, zs, height, radius, rgb / 255.0])
+    for thicket, ring_wkb in zip(pc["thickets"], thickets):
+        here = shapely.intersection(shapely.from_wkb(ring_wkb), area)
+        if here.is_empty:
+            continue
+        # Monte cerrado: entre los árboles, un matorral por celda, en su punto más oscuro (la sombra de la mata).
+        step = max(1, round(float(thicket["every"]) / res))
+        soft = ndimage.gaussian_filter(img.astype(np.float32), (1, 1, 0))
+        light = soft @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+        leafy = (soft[..., 1] - soft[..., 0] > pc["green"]["overRed"]) & (soft[..., 1] - soft[..., 2] > pc["green"]["overBlue"])
+        light = np.where(leafy, light, 255.0)
+        h, w = light.shape[0] // step * step, light.shape[1] // step * step
+        cells = light[:h, :w].reshape(h // step, step, w // step, step).swapaxes(1, 2).reshape(h // step, w // step, -1)
+        darkest = cells.argmin(axis=2)
+        cr, cc = np.nonzero(cells.min(axis=2) < float(thicket["lightMax"]))
+        rows, cols = cr * step + darkest[cr, cc] // step, cc * step + darkest[cr, cc] % step
+        bx, bz = ax + (cols + 0.5) * res, az + (rows + 0.5) * res
+        ok = shapely.contains_xy(here, bx, bz) & ~blocked_at(bx, bz) & (bx >= x0) & (bx < x0 + fr.chunk) & (bz >= z0) & (bz < z0 + fr.chunk)
+        bx, bz, clear = keep_off_roads(out, i, j, bx, bz, pc["roads"], blocked_at)
+        tone = ndimage.uniform_filter(img.astype(np.float32), size=(5, 5, 1))[rows, cols]
+        size = rng.uniform(0, 1, len(bx))
+        r = np.interp(size, [0, 1], thicket["radius"])
+        others = np.vstack([old[:, [0, 2, 4]], new[:, [0, 1, 3]]])
+        ok &= clear
+        if len(others):
+            tree = cKDTree(others[:, :2])
+            for t in np.flatnonzero(ok):
+                ids = tree.query_ball_point([bx[t], bz[t]], float(tc["crown"]["max"]))
+                if ids and (np.hypot(others[ids, 0] - bx[t], others[ids, 1] - bz[t]) < others[ids, 2] * float(thicket["gap"])).any():
+                    ok[t] = False
+        height = np.interp(size, [0, 1], thicket["height"])
+        new = np.vstack([new, np.column_stack([bx, bz, height, r, tone / 255.0])[ok]])
+    ys = state["hm"].sample(new[:, 0], new[:, 1])
+    new = np.column_stack([new[:, 0], ys, new[:, 1:]]).astype("<f4")
     if len(old) or len(new):
         write_file(path, np.vstack([old, new]).tobytes())
     return i, j, len(old), len(new)
@@ -4493,6 +4525,10 @@ def step_park_trees(ctx: Ctx) -> None:
     parks = park_areas(ctx)
     tree = shapely.STRtree(polygon_parts(np.asarray([parks], dtype=object)))
     frame_dict = {**fr.__dict__, "_heightmap": ctx.terrain_part()["heightmap"]}
+    thickets = []
+    for thicket in pc["thickets"]:
+        lat, lon = np.array(thicket["ring"], dtype=float).T
+        thickets.append(shapely.to_wkb(shapely.Polygon(np.column_stack(fr.lonlat_to_local(lon, lat)))))
     jobs, tiles = [], set()
     margin = float(pc["background"]["radius"]) + float(pc["crown"]["max"]) + 1
     for i in range(fr.nx):
@@ -4512,7 +4548,7 @@ def step_park_trees(ctx: Ctx) -> None:
             lon, lat = fr.local_to_lonlat([ax - margin, bx + margin], [bz + margin, az - margin])
             px, py = lonlat_to_px(lon, lat, pc["zoom"], 1)
             tiles |= {(x, y) for x in range(int(px[0]), int(px[1]) + 1) for y in range(int(py[1]), int(py[0]) + 1)}
-            jobs.append((i, j, base.get((i, j), 0), shapely.to_wkb(area), frame_dict, ctx.cfg["trees"], ctx.cfg["imagery"], str(ctx.cache), str(ctx.out)))
+            jobs.append((i, j, base.get((i, j), 0), shapely.to_wkb(area), frame_dict, ctx.cfg["trees"], ctx.cfg["imagery"], str(ctx.cache), str(ctx.out), thickets))
     failed = fetch_tiles(ctx, pc["zoom"], sorted(tiles))
     if failed:
         log(f"  Aviso: {failed} tiles z{pc['zoom']} no se pudieron descargar")
