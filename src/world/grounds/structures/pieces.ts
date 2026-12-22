@@ -1,0 +1,183 @@
+import kit from '../../../../config/grounds/structures/kit.json';
+import type { Point } from '../format';
+import type { LampName, LampStyle, LookName, PieceName, Vec } from './format';
+import type { Shapes } from './shapes';
+import type { Walkable } from './walk';
+
+const LAMPS = kit.lamps as unknown as Record<LampName, LampStyle>;
+
+/** Una luz para el alumbrado: dónde está, el suelo bajo ella y su potencia. */
+export interface Light {
+  x: number;
+  z: number;
+  y: number;
+  h: number;
+  arm: number;
+  power: number;
+  led: boolean;
+}
+
+/** El marco de una pieza: su pie, y hacia dónde mira. */
+interface Seat {
+  shapes: Shapes;
+  at: Vec;
+  turn: number;
+}
+
+/** Punto del marco de la pieza: `s` hacia adelante, `t` a su derecha, `y` sobre el pie. */
+const put = ({ at, turn }: Seat, s: number, t: number, y: number): Vec => [at[0] + Math.cos(turn) * s - Math.sin(turn) * t, at[1] + y, at[2] + Math.sin(turn) * s + Math.cos(turn) * t];
+const up = (seat: Seat, y0: number, y1: number, profile: Point[], sides: number, look: LookName, sharp = true, s = 0, t = 0): void =>
+  seat.shapes.turned(put(seat, s, t, y0), put(seat, s, t, y1), profile, sides, look, sharp);
+
+const ball = (r: number, rows = 6): Point[] => Array.from({ length: rows + 1 }, (_, k): Point => [Math.max(0.004, Math.sin((k / rows) * Math.PI) * r), r - Math.cos((k / rows) * Math.PI) * r]);
+
+const LAMP: Record<LampName, (seat: Seat) => void> = {
+  /** Jardines: poste negro delgado con una linterna de sombrero plano. */
+  garden(seat) {
+    up(seat, 0, 0.35, [[0.11, 0], [0.1, 0.05], [0.075, 0.09], [0.06, 0.35]], 10, 'black');
+    seat.shapes.tube(put(seat, 0, 0, 0.3), put(seat, 0, 0, 3.55), 0.045, 'black', 0.034);
+    up(seat, 3.5, 3.62, [[0.035, 0], [0.09, 0.05], [0.1, 0.12]], 8, 'black');
+    up(seat, 3.62, 3.9, [[0.085, 0], [0.115, 0.28]], 8, 'lampGlass');
+    up(seat, 3.9, 4.02, [[0.2, 0], [0.2, 0.03], [0.05, 0.1], [0.01, 0.12]], 10, 'black');
+    seat.shapes.face([put(seat, 0.18, 0, 3.9), put(seat, 0, 0.18, 3.9), put(seat, -0.18, 0, 3.9), put(seat, 0, -0.18, 3.9)], [0, -1, 0], 'black');
+  },
+  /** Mástil blanco en forma de aleta, con dos paneles azul marino como banderas y un globo en un brazo. */
+  fin(seat) {
+    const cuts: [number, number, number, number][] = [
+      [0, -0.24, 0.24, 0.13],
+      [2.6, -0.22, 0.2, 0.11],
+      [6.6, -0.16, 0.06, 0.07],
+      [7.4, -0.14, -0.1, 0.05],
+    ];
+    const { shapes } = seat;
+    for (let k = 0; k + 1 < cuts.length; k++) {
+      const [[y0, a0, b0, w0], [y1, a1, b1, w1]] = [cuts[k], cuts[k + 1]];
+      const low = [put(seat, a0, -w0, y0), put(seat, b0, -w0 * 0.5, y0), put(seat, b0, w0 * 0.5, y0), put(seat, a0, w0, y0)];
+      const high = [put(seat, a1, -w1, y1), put(seat, b1, -w1 * 0.5, y1), put(seat, b1, w1 * 0.5, y1), put(seat, a1, w1, y1)];
+      const c = put(seat, (a0 + b0) / 2, 0, y0);
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        shapes.face([low[i], low[j], high[j], high[i]], [(low[i][0] + low[j][0]) / 2 - c[0], 0, (low[i][2] + low[j][2]) / 2 - c[2]], 'whitePaint');
+      }
+    }
+    for (const [y, l] of [[3.5, 1.55], [5.25, 1.3]]) {
+      shapes.bar(put(seat, -0.14, 0, y + l), put(seat, -0.78, 0, y + l), 0.035, 0.035, 'whitePaint');
+      shapes.bar(put(seat, -0.14, 0, y), put(seat, -0.78, 0, y), 0.035, 0.035, 'whitePaint');
+      shapes.box(put(seat, -0.49, 0, y + 0.03), [0.5, l - 0.06, 0.03], seat.turn, 'navy', true);
+    }
+    shapes.tube(put(seat, 0.1, 0, 2.75), put(seat, 0.5, 0, 2.85), 0.025, 'whitePaint');
+    up(seat, 2.84, 2.95, [[0.05, 0], [0.1, 0.03], [0.1, 0.11]], 10, 'steel', true, 0.5);
+    up(seat, 2.93, 3.35, ball(0.21), 14, 'globe', false, 0.5);
+  },
+  /** Poste curvo gris del paseo bajo, con su globo en la punta. */
+  curved(seat) {
+    const { shapes } = seat;
+    up(seat, 0, 0.25, [[0.13, 0], [0.13, 0.04], [0.085, 0.07], [0.075, 0.25]], 10, 'greyPaint');
+    const line: Vec[] = [];
+    for (let k = 0; k <= 9; k++) {
+      const a = (k / 9) ** 1.5;
+      line.push(put(seat, 1.15 * a, 0, 0.1 + 4.6 * (1 - (1 - k / 9) ** 1.35)));
+    }
+    line.slice(1).forEach((p, k) => shapes.tube(line[k], p, 0.062 - k * 0.003, 'greyPaint', 0.059 - k * 0.003));
+    up(seat, 4.32, 4.42, [[0.09, 0], [0.1, 0.1]], 10, 'greyPaint', true, 1.15);
+    shapes.tube(put(seat, 1.15, 0, 4.4), put(seat, 1.15, 0, 4.72), 0.03, 'greyPaint');
+    up(seat, 3.92, 4.34, ball(0.21), 14, 'globe', false, 1.15);
+  },
+  /** Bolardo negro con un globo grande. */
+  bollard(seat) {
+    up(seat, 0, 0.82, [[0.17, 0], [0.17, 0.72], [0.19, 0.74], [0.19, 0.8], [0.12, 0.82]], 14, 'black');
+    up(seat, 0.8, 1.22, ball(0.21), 14, 'globe', false);
+  },
+  /** Puerto Santa Ana: fuste verde oscuro con anillos y una copa de vidrio claro. */
+  green(seat) {
+    up(seat, 0, 3.0, [[0.17, 0], [0.17, 0.22], [0.125, 0.26], [0.115, 2.1], [0.14, 2.12], [0.14, 2.2], [0.115, 2.22], [0.11, 2.78], [0.15, 2.82], [0.15, 2.9], [0.08, 3.0]], 12, 'greenPaint');
+    up(seat, 3.0, 3.42, [[0.07, 0], [0.11, 0.06], [0.24, 0.36]], 12, 'lampGlass', false);
+    up(seat, 3.34, 3.46, [[0.27, 0], [0.27, 0.07], [0.05, 0.12]], 12, 'greyPaint');
+  },
+  /** El mismo farol, corto, sobre el pedestal de una baranda. */
+  greenShort(seat) {
+    up(seat, 0, 1.75, [[0.14, 0], [0.14, 0.12], [0.1, 0.16], [0.092, 1.1], [0.115, 1.12], [0.115, 1.2], [0.092, 1.22], [0.09, 1.55], [0.125, 1.58], [0.125, 1.66], [0.07, 1.75]], 12, 'greenPaint');
+    up(seat, 1.75, 2.1, [[0.06, 0], [0.09, 0.05], [0.2, 0.3]], 12, 'lampGlass', false);
+    up(seat, 2.03, 2.14, [[0.225, 0], [0.225, 0.06], [0.04, 0.11]], 12, 'greyPaint');
+  },
+};
+
+/** Banca de listones: `legs` y `slats` dicen de qué es. */
+function bench(seat: Seat, legs: LookName, slats: LookName, length: number): void {
+  const { shapes } = seat;
+  for (const t of [-length / 2 + 0.18, length / 2 - 0.18]) {
+    shapes.bar(put(seat, -0.2, t, 0), put(seat, -0.2, t, 0.4), 0.05, 0.05, legs, seat.turn);
+    shapes.bar(put(seat, 0.2, t, 0), put(seat, 0.2, t, 0.4), 0.05, 0.05, legs, seat.turn);
+    shapes.bar(put(seat, -0.26, t, 0.4), put(seat, 0.26, t, 0.4), 0.05, 0.045, legs);
+    shapes.bar(put(seat, -0.22, t, 0.4), put(seat, -0.36, t, 0.86), 0.05, 0.045, legs);
+    shapes.bar(put(seat, -0.24, t, 0.62), put(seat, 0.2, t, 0.62), 0.05, 0.035, legs);
+    shapes.bar(put(seat, 0.2, t, 0.4), put(seat, 0.2, t, 0.63), 0.05, 0.035, legs, seat.turn);
+  }
+  for (let k = 0; k < 4; k++) shapes.bar(put(seat, -0.18 + k * 0.125, -length / 2, 0.44), put(seat, -0.18 + k * 0.125, length / 2, 0.44), 0.1, 0.035, slats);
+  for (let k = 0; k < 3; k++) shapes.bar(put(seat, -0.24 - k * 0.04, -length / 2, 0.56 + k * 0.13), put(seat, -0.24 - k * 0.04, length / 2, 0.56 + k * 0.13), 0.035, 0.1, slats);
+}
+
+interface Piece {
+  make(seat: Seat): void;
+  /** Lo que estorba: medio largo a lo ancho, radio y alto. */
+  solid: [across: number, radius: number, height: number];
+}
+
+const PIECES: Record<PieceName, Piece> = {
+  woodBench: { make: (seat) => bench(seat, 'black', 'benchWood', 1.8), solid: [0.85, 0.28, 0.6] },
+  ironBench: { make: (seat) => bench(seat, 'black', 'black', 1.6), solid: [0.75, 0.28, 0.6] },
+  bin: {
+    make(seat) {
+      up(seat, 0.06, 0.86, [[0.21, 0], [0.23, 0.02], [0.24, 0.74], [0.25, 0.76], [0.25, 0.8]], 14, 'navy');
+      up(seat, 0, 0.08, [[0.18, 0], [0.18, 0.08]], 12, 'black');
+      up(seat, 0.84, 1.02, [[0.24, 0], [0.24, 0.03], [0.12, 0.17], [0.02, 0.18]], 14, 'navy');
+    },
+    solid: [0, 0.27, 1],
+  },
+  post: { make: (seat) => up(seat, 0, 0.75, [[0.09, 0], [0.09, 0.62], [0.105, 0.64], [0.105, 0.7], [0.04, 0.75]], 12, 'greyPaint'), solid: [0, 0.12, 0.75] },
+  /** Macetero redondo de acero inoxidable, con su tierra; la planta va aparte. */
+  steelPot: {
+    make(seat) {
+      up(seat, 0, 0.72, [[0.56, 0], [0.56, 0.05], [0.6, 0.055], [0.6, 0.68], [0.625, 0.69], [0.625, 0.72], [0.57, 0.72], [0.56, 0.62]], 24, 'steelSheet');
+      const rim = Array.from({ length: 12 }, (_, k) => put(seat, Math.cos((k / 12) * Math.PI * 2) * 0.57, Math.sin((k / 12) * Math.PI * 2) * 0.57, 0.63));
+      seat.shapes.face(rim, [0, 1, 0], 'soil');
+    },
+    solid: [0, 0.65, 0.72],
+  },
+  /** Vela azul marino de metal, a media altura, como las que marcan el paseo de la Plaza Cívica. */
+  sail: {
+    make(seat) {
+      const { shapes } = seat;
+      const [a, b, c] = [put(seat, -0.75, 0, 0.12), put(seat, 0.75, 0, 0.12), put(seat, -0.3, 0, 1.15)];
+      const out = Math.sin(seat.turn);
+      const across = Math.cos(seat.turn);
+      const thick = (p: Vec, s: number): Vec => [p[0] - out * 0.07 * s, p[1], p[2] + across * 0.07 * s];
+      for (const s of [-1, 1]) shapes.face([thick(a, s), thick(b, s), thick(c, s)], [-out * s, 0, across * s], 'navy');
+      for (const [p, q] of [[a, c], [c, b]]) shapes.face([thick(p, -1), thick(q, -1), thick(q, 1), thick(p, 1)], [(p[0] + q[0]) / 2 - put(seat, -0.1, 0, 0)[0], 0.5, (p[2] + q[2]) / 2 - put(seat, -0.1, 0, 0)[2]], 'navy');
+      shapes.box(put(seat, 0, 0, 0), [1.7, 0.12, 0.34], seat.turn, 'whitePaint');
+    },
+    solid: [0, 0.6, 1],
+  },
+};
+
+export const isLamp = (name: string): name is LampName => name in LAMP;
+
+/** Pone un farol o un mueble con el pie en `at`, mirando hacia `turn` (rad). Los faroles devuelven su luz. */
+export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec, turn: number, floor = at[1]): Light | null {
+  const seat = { shapes, at, turn };
+  shapes.floor = floor;
+  if (isLamp(name)) {
+    LAMP[name](seat);
+    const { light, solid } = LAMPS[name];
+    walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height);
+    const [x, , z] = put(seat, light.reach ?? 0, 0, 0);
+    return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led };
+  }
+  const piece = PIECES[name as PieceName];
+  if (!piece) throw new Error(`No hay una pieza "${name}" para config/grounds/structures/`);
+  piece.make(seat);
+  const [across, radius, height] = piece.solid;
+  const [a, b] = [put(seat, 0, -across, 0), put(seat, 0, across, 0)];
+  walk.wall([a[0], a[2]], [b[0], b[2]], [at[1], at[1]], height, radius);
+  return null;
+}

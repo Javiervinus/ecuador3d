@@ -53,6 +53,7 @@ import { Buildings, roofTop } from './world/buildings';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
 import { GroundScene, loadGrounds } from './world/grounds/scene';
+import { Structures } from './world/grounds/structures/scene';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
 import { CurbSide } from './world/curbSide';
@@ -186,6 +187,8 @@ async function main(): Promise<void> {
     hm.grounds = grounds;
     return hm;
   });
+  // Barandas, pasarelas, cubiertas y faroles de esas zonas (config/grounds/structures/).
+  const structuresJob = heightmapJob.then((hm) => new Structures(hm, manifest.waterLevel));
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
   const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
@@ -198,7 +201,7 @@ async function main(): Promise<void> {
     // calles modeladas ponen sus faroles en lugar de los postes de los datos.
     step(
       w.lamps,
-      Promise.all([heightmapJob, bridgesJob, fitJob]).then(([hm, deck, edges]) =>
+      Promise.all([heightmapJob, bridgesJob, fitJob, structuresJob]).then(([hm, deck, edges, built]) =>
         StreetLamps.load(
           manifestUrl,
           manifest,
@@ -206,13 +209,17 @@ async function main(): Promise<void> {
           game.render.lighting.streetLights,
           game.render.fog,
           deck?.lamps ?? null,
-          { lanterns: Monuments.lanterns(game.monuments, geo, hm), cleared: (x, z) => clearedByPlaces(x, z) || grounds.covers(x, z) },
+          { lanterns: built.lanterns(Monuments.lanterns(game.monuments, geo, hm)), cleared: (x, z) => clearedByPlaces(x, z) || grounds.covers(x, z) },
           edges,
         ),
       ),
     ),
     fitJob,
   ]);
+  const structures = await structuresJob;
+  structures.castWith(env.cityShadow);
+  scene.add(structures.group);
+  if (bridges) bridges.others = structures;
   const firstAvatar = await roster.avatar(firstCharacter);
   stage('city');
 
@@ -1140,6 +1147,7 @@ async function main(): Promise<void> {
     wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
     monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
+    structures.update(camera);
     if (glints) {
       const b = glints.movingBuffers;
       glints.commitMoving(monuments.reflectedLights(b.head, b.tint, b.power));
@@ -1253,6 +1261,7 @@ async function main(): Promise<void> {
         wires,
         character,
         bridges,
+        structures,
         monuments,
         palms,
         glints,

@@ -359,6 +359,8 @@ export class Bridges {
    * tablero, distancia al eje y de qué lado cae (+1 derecha, -1 izquierda).
    */
   private readonly probe = { y: 0, lateral: 0, side: 1 };
+  /** Otros pisos y barandas que responden junto con los puentes (world/grounds/structures/). */
+  others: Pick<Bridges, 'deckAt' | 'wallTop'> | null = null;
 
   private constructor(
     data: BridgesFile,
@@ -994,9 +996,9 @@ export class Bridges {
    * Con `hit`, deja también el material de la calzada.
    */
   deckAt(x: number, z: number, maxY: number, hit?: DeckHit): number {
+    let best = this.others?.deckAt(x, z, maxY, hit) ?? -Infinity;
     const list = this.cells.get(this.cellKey(x, z));
-    if (!list) return -Infinity;
-    let best = -Infinity;
+    if (!list) return best;
     let bridge = -1;
     for (const id of list) {
       const s = this.segments[id];
@@ -1020,7 +1022,7 @@ export class Bridges {
    * y las pilas. Es muro si el tope queda más alto que lo que se puede subir de un paso.
    */
   wallTop(x: number, z: number, y: number): number {
-    let top = -Infinity;
+    let top = this.others?.wallTop(x, z, y) ?? -Infinity;
     const cfg = this.cfg;
     const list = this.cells.get(this.cellKey(x, z));
     if (list) {

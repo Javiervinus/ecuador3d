@@ -1,0 +1,242 @@
+{
+  "draw": {
+    "note": "cell: lado de cada lote (m); tubeSides: caras de un tubo; detail: hasta dónde se ve la veta (m); vanish: cuánto del píxel cubre una barra cuando desaparece y cuando ya está entera; reach: desnivel que un poste o una punta de puente puede buscar en el suelo; level: diferencia con que dos pisos cuentan como el mismo; passage: margen de la abertura de una baranda donde llega otro piso",
+    "cell": 160,
+    "tubeSides": 8,
+    "far": 1800,
+    "detail": 45,
+    "vanish": [0.03, 0.12],
+    "tip": 0.7,
+    "row": 1.6,
+    "arc": 0.8,
+    "reach": 0.7,
+    "level": 0.7,
+    "passage": 0.12,
+    "railInset": 0.08,
+    "lip3": 0.03,
+    "plinth": [0.25, 0.75],
+    "plankTone": 0.34,
+    "gapShade": 0.13,
+    "lip": 0.014,
+    "lipTilt": 0.45,
+    "grain": 0.09,
+    "globe": "#fff0d2",
+    "pileSides": 14,
+    "mastSides": 20,
+    "balusterSides": 8,
+    "baluster": [[1, 0], [1, 0.08], [0.55, 0.12], [1, 0.34], [0.8, 0.52], [0.42, 0.82], [0.95, 0.92], [0.95, 1]],
+    "vault": 8,
+    "round": 12,
+    "narrow": 2.6
+  },
+  "walk": { "half": 0.16, "clearance": 1.7, "surface": "concrete" },
+  "finishes": {
+    "paint": { "layer": "plaster", "tint": 0.35, "bump": 0.1, "roughness": 0.55 },
+    "steel": { "roughness": 0.32, "metalness": 0.85 },
+    "sheet": { "layer": "concrete", "tint": 0.12, "bump": 0, "roughness": 0.36, "metalness": 0.8 },
+    "deckBoards": { "layer": "cement", "tint": 0.9, "bump": 0.35, "roughness": 0.72, "scale": 1.3, "planks": [0.14, 0.007, 2.4] },
+    "teakBoards": { "layer": "cement", "tint": 0.8, "bump": 0.3, "roughness": 0.78, "scale": 1.3, "planks": [0.14, 0.008, 3] },
+    "greyBoards": { "layer": "cement", "tint": 0.7, "bump": 0.3, "roughness": 0.75, "scale": 1.3, "planks": [0.19, 0.008, 2.8] },
+    "slab": { "layer": "pavers", "tint": 0.6, "bump": 0.5, "roughness": 0.85, "scale": 0.8 },
+    "concrete": { "layer": "cement", "tint": 0.8, "bump": 0.6, "roughness": 0.92 },
+    "stone": { "layer": "concrete", "tint": 0.6, "bump": 0.5, "roughness": 0.85 },
+    "rope": { "roughness": 0.45, "metalness": 0.6 },
+    "globe": { "roughness": 0.35, "glow": 1.6 },
+    "glass": { "roughness": 0.25, "glow": 1.3 },
+    "pane": { "roughness": 0.3, "through": 0.5 },
+    "canvas": { "layer": "plaster", "tint": 0.3, "bump": 0.1, "roughness": 0.9, "through": 0.3 },
+    "soil": { "layer": "dirt", "tint": 0.8, "bump": 1, "roughness": 1 }
+  },
+  "looks": {
+    "steel": { "color": "#b4b6b6", "finish": "steel" },
+    "steelSheet": { "color": "#a9aaa8", "finish": "sheet" },
+    "cable": { "color": "#a7abad", "finish": "rope" },
+    "greyPaint": { "color": "#7f8486", "finish": "paint" },
+    "greyPost": { "color": "#8d9294", "finish": "paint" },
+    "whitePaint": { "color": "#b9bcbb", "finish": "paint" },
+    "navy": { "color": "#1c2b4d", "finish": "paint" },
+    "black": { "color": "#17181a", "finish": "paint" },
+    "redPaint": { "color": "#7c211c", "finish": "paint" },
+    "greenPaint": { "color": "#1d2f28", "finish": "paint" },
+    "creamTube": { "color": "#a39c82", "finish": "paint" },
+    "greenTube": { "color": "#3d5442", "finish": "paint" },
+    "timberBeam": { "color": "#4a3a2c", "finish": "concrete" },
+    "brownBoards": { "color": "#5f4b3e", "finish": "deckBoards" },
+    "redBoards": { "color": "#6b4a3d", "finish": "deckBoards" },
+    "teakBoards": { "color": "#7d7263", "finish": "teakBoards" },
+    "darkBoards": { "color": "#4c4a4a", "finish": "greyBoards" },
+    "greyBoards": { "color": "#6a6763", "finish": "greyBoards" },
+    "greySlab": { "color": "#75726c", "finish": "slab" },
+    "concrete": { "color": "#8a867c", "finish": "concrete" },
+    "paleConcrete": { "color": "#a19c8b", "finish": "concrete" },
+    "salmon": { "color": "#93705e", "finish": "concrete" },
+    "whiteStone": { "color": "#b3afa4", "finish": "stone" },
+    "curbStone": { "color": "#6d6a64", "finish": "stone" },
+    "benchWood": { "color": "#805230", "finish": "paint" },
+    "globe": { "color": "#cfcdc6", "finish": "globe" },
+    "lampGlass": { "color": "#c9c3ae", "finish": "glass" },
+    "darkMetal": { "color": "#3d4145", "finish": "sheet" },
+    "whiteMetal": { "color": "#aeb1b0", "finish": "paint" },
+    "clearPane": { "color": "#a9b0ad", "finish": "pane" },
+    "whiteCanvas": { "color": "#b8b5aa", "finish": "canvas" },
+    "redCanvas": { "color": "#7e1f1c", "finish": "canvas" },
+    "soil": { "color": "#4a3c2e", "finish": "soil" }
+  },
+  "rails": {
+    "steel-lattice-x": {
+      "look": "steel", "height": 1.06,
+      "post": { "every": 1.2, "r": 0.025 },
+      "lines": [{ "y": 1.05, "r": 0.03 }, { "y": 0.82, "r": 0.02 }, { "y": 0.2, "r": 0.02 }],
+      "lattice": { "from": 0.2, "to": 0.82, "r": 0.014 }
+    },
+    "grey-tube-horizontal": {
+      "look": "greyPost", "height": 1.08,
+      "post": { "every": 2, "r": 0.027 },
+      "lines": [{ "y": 1.06, "r": 0.032 }, { "y": 0.88, "r": 0.022 }, { "y": 0.68, "r": 0.008, "look": "cable" }, { "y": 0.5, "r": 0.008, "look": "cable" }, { "y": 0.32, "r": 0.008, "look": "cable" }, { "y": 0.14, "r": 0.012 }]
+    },
+    "steel-tube-horizontal": {
+      "look": "steel", "height": 1.08,
+      "post": { "every": 1.8, "r": 0.025 },
+      "lines": [{ "y": 1.06, "r": 0.03 }, { "y": 0.82, "r": 0.018 }, { "y": 0.6, "r": 0.018 }, { "y": 0.38, "r": 0.018 }, { "y": 0.16, "r": 0.018 }]
+    },
+    "white-tube-horizontal": {
+      "look": "whitePaint", "height": 1.12,
+      "post": { "every": 2, "w": 0.016, "d": 0.09, "pair": 0.09, "top": 1.0, "look": "greyPost" },
+      "lines": [{ "y": 1.1, "r": 0.03 }, { "y": 0.95, "r": 0.024 }, { "y": 0.76, "r": 0.012 }, { "y": 0.58, "r": 0.012 }, { "y": 0.4, "r": 0.012 }, { "y": 0.22, "r": 0.012 }]
+    },
+    "steel-cable-blue-posts": {
+      "look": "steel", "height": 1.08,
+      "post": { "every": 2, "r": 0.025 },
+      "lines": [{ "y": 1.06, "r": 0.032 }, { "y": 0.86, "r": 0.024 }, { "y": 0.68, "r": 0.006, "look": "cable" }, { "y": 0.52, "r": 0.006, "look": "cable" }, { "y": 0.36, "r": 0.006, "look": "cable" }, { "y": 0.2, "r": 0.006, "look": "cable" }],
+      "plate": { "every": 6, "w": 0.3, "d": 0.1, "height": 1.28, "look": "navy" }
+    },
+    "grey-thin-cable": {
+      "look": "greyPost", "height": 1.08,
+      "post": { "every": 1.6, "r": 0.02 },
+      "lines": [{ "y": 1.06, "r": 0.024 }, { "y": 0.86, "r": 0.006, "look": "cable" }, { "y": 0.68, "r": 0.006, "look": "cable" }, { "y": 0.5, "r": 0.006, "look": "cable" }, { "y": 0.32, "r": 0.006, "look": "cable" }, { "y": 0.14, "r": 0.006, "look": "cable" }]
+    },
+    "steel-tube-double": {
+      "look": "steel", "height": 0.95,
+      "post": { "every": 1.6, "r": 0.021 },
+      "lines": [{ "y": 0.94, "r": 0.024 }, { "y": 0.6, "r": 0.019 }]
+    },
+    "black-fence": {
+      "look": "black", "height": 1.1,
+      "post": { "every": 2, "w": 0.05, "d": 0.05 },
+      "lines": [{ "y": 1.08, "r": 0.018 }, { "y": 0.12, "r": 0.014 }],
+      "pickets": { "every": 0.12, "size": 0.016, "from": 0.12, "to": 1.08 }
+    },
+    "black-vertical-bars-red-bases": {
+      "look": "black", "height": 2.6,
+      "post": { "every": 3, "w": 0.09, "d": 0.09, "top": 2.7, "look": "navy" },
+      "lines": [{ "y": 2.42, "r": 0.02 }, { "y": 2.1, "r": 0.014 }, { "y": 0.22, "r": 0.02 }],
+      "pickets": { "every": 0.125, "size": 0.018, "from": 0.12, "to": 2.52 },
+      "plate": { "every": 3, "w": 0.3, "d": 0.3, "height": 0.62, "look": "redPaint" }
+    },
+    "black-horizontal-bars": {
+      "look": "black", "height": 1.08,
+      "post": { "every": 4.5 },
+      "lines": [],
+      "panels": { "bar": 0.034, "heights": [0.1, 0.27, 0.45, 0.62, 1.06], "middle": 0.62, "uprights": 4 },
+      "curb": { "width": 0.32, "height": 0.16, "look": "curbStone" },
+      "pedestal": { "every": 4.5, "size": 0.36, "height": 1.12, "look": "whiteStone", "cap": 0.09, "lamp": "greenShort", "lampEvery": 2 }
+    },
+    "white-stone-balustrade": {
+      "look": "whiteStone", "height": 1.0,
+      "post": { "every": 2.6 },
+      "lines": [],
+      "pedestal": { "every": 2.6, "size": 0.36, "height": 0.98, "look": "whiteStone", "cap": 0.1 },
+      "balusters": { "every": 0.21, "r": 0.075, "from": 0.17, "to": 0.82, "look": "whiteStone", "rail": 0.12 }
+    }
+  },
+  "bridges": {
+    "gardenTimber": {
+      "deck": "brownBoards", "thickness": 0.05, "overhang": 0.05,
+      "beam": { "width": 0.12, "height": 0.26, "inset": 0.18, "look": "greyPaint" },
+      "joist": { "every": 1.2, "width": 0.07, "height": 0.13, "look": "greyPaint" },
+      "support": { "type": "v", "every": 8, "r": 0.065, "spread": 0.75, "look": "creamTube", "foot": { "size": 0.55, "look": "concrete" } }
+    },
+    "canal": {
+      "deck": "brownBoards", "thickness": 0.05, "overhang": 0.05,
+      "beam": { "width": 0.14, "height": 0.24, "inset": 0.2, "look": "timberBeam" },
+      "joist": { "every": 1, "width": 0.08, "height": 0.1, "look": "timberBeam" },
+      "block": { "size": 0.5, "height": 0.6, "look": "curbStone" }
+    },
+    "terrace": {
+      "deck": "redBoards", "thickness": 0.05, "overhang": 0.05,
+      "beam": { "width": 0.12, "height": 0.26, "inset": 0.18, "look": "greyPaint" },
+      "support": { "type": "v", "every": 8, "r": 0.065, "spread": 0.75, "look": "creamTube", "foot": { "size": 0.55, "look": "concrete" } }
+    },
+    "masts": {
+      "deck": "darkBoards", "thickness": 0.07, "overhang": 0.05,
+      "beam": { "width": 0.3, "height": 0.5, "inset": 0.12, "look": "navy" },
+      "joist": { "every": 1.6, "width": 0.12, "height": 0.24, "look": "navy" },
+      "edge": { "width": 0.16, "height": 0.08, "look": "greyPaint" },
+      "support": { "type": "piles", "every": 13, "r": 0.46, "inset": 0.1, "look": "paleConcrete" },
+      "masts": {
+        "every": 12.5, "height": 8.8, "r0": 0.4, "r1": 0.09, "out": 0.5, "look": "whitePaint",
+        "vane": { "length": 0.95, "height": 0.42, "look": "darkMetal" },
+        "fin": { "height": 3.1, "width": 0.62, "lean": 1, "look": "whitePaint" },
+        "stay": { "r": 0.009, "at": 4.4, "look": "cable" },
+        "lamp": 4.7
+      }
+    },
+    "teak": {
+      "deck": "teakBoards", "thickness": 0.06, "overhang": 0.05,
+      "beam": { "width": 0.2, "height": 0.34, "inset": 0.3, "look": "concrete" },
+      "joist": { "every": 1.4, "width": 0.1, "height": 0.16, "look": "timberBeam" },
+      "support": { "type": "piles", "every": 7.5, "r": 0.22, "inset": 0.5, "look": "paleConcrete", "cap": { "width": 0.42, "height": 0.36, "look": "paleConcrete" } }
+    },
+    "olmedo": {
+      "deck": "greyBoards", "thickness": 0.07, "overhang": 0.05,
+      "beam": { "width": 0.26, "height": 0.42, "inset": 0.12, "look": "greyPaint" },
+      "joist": { "every": 1.6, "width": 0.12, "height": 0.2, "look": "greyPaint" },
+      "edge": { "width": 0.16, "height": 0.08, "look": "greyPaint" },
+      "support": { "type": "piles", "every": 13, "r": 0.4, "inset": 0.1, "look": "paleConcrete" },
+      "masts": {
+        "every": 15, "height": 7.6, "r0": 0.34, "r1": 0.08, "out": 0.45, "look": "whitePaint",
+        "vane": { "length": 0.8, "height": 0.36, "look": "darkMetal" },
+        "fin": { "height": 2.7, "width": 0.5, "lean": 0.8, "look": "whitePaint" },
+        "stay": { "r": 0.009, "at": 3.8, "look": "cable" },
+        "lamp": 4.1
+      }
+    },
+    "claddedRamp": {
+      "deck": "greySlab", "thickness": 0.18, "overhang": 0,
+      "edge": { "width": 0.22, "height": 0.14, "look": "concrete" },
+      "support": { "type": "skirt", "look": "brownBoards" }
+    },
+    "roofLink": {
+      "deck": "greySlab", "thickness": 0.3, "overhang": 0,
+      "beam": { "width": 0.35, "height": 0.45, "inset": 0.3, "look": "concrete" },
+      "support": { "type": "piles", "every": 14, "r": 0.28, "inset": 0.6, "look": "concrete", "cap": { "width": 0.5, "height": 0.4, "look": "concrete" } },
+      "parapet": { "width": 0.18, "height": 0.45, "look": "salmon" }
+    }
+  },
+  "roofs": {
+    "curvedMetal": { "shape": "vault", "look": "darkMetal", "frame": "greyPaint", "post": { "r": 0.09, "every": 5, "look": "greyPaint", "inset": 0.9 }, "thickness": 0.07, "rise": 0.75, "rib": { "every": 2.5, "width": 0.08, "height": 0.16 } },
+    "whiteLight": { "shape": "awning", "look": "whiteCanvas", "frame": "whiteMetal", "post": { "r": 0.07, "every": 4.5, "look": "whiteMetal", "inset": 0.5 }, "thickness": 0.04, "rise": 0.45, "rib": { "every": 2.2, "width": 0.05, "height": 0.1 } },
+    "whitePergola": { "shape": "pergola", "look": "whiteMetal", "frame": "whiteMetal", "post": { "r": 0.07, "every": 4, "look": "whiteMetal", "inset": 0.4 }, "thickness": 0.05, "rise": 0, "rib": { "every": 0.55, "width": 0.05, "height": 0.14 } },
+    "busStop": { "shape": "flat", "look": "darkMetal", "frame": "greyPaint", "post": { "r": 0.06, "every": 4.5, "look": "greyPaint", "inset": 0.5 }, "thickness": 0.06, "rise": 0, "rib": { "every": 2.2, "width": 0.05, "height": 0.1 } },
+    "glass": { "shape": "vault", "look": "clearPane", "frame": "black", "post": { "r": 0.08, "every": 5, "look": "black", "inset": 0.7 }, "thickness": 0.025, "rise": 0.5, "rib": { "every": 1.2, "width": 0.05, "height": 0.09 } },
+    "umbrella": { "shape": "round", "look": "clearPane", "frame": "black", "post": { "r": 0.13, "every": 5, "look": "greenPaint", "inset": 0 }, "thickness": 0.025, "rise": 0.45, "rib": { "every": 1, "width": 0.05, "height": 0.09 } },
+    "redUmbrella": { "shape": "round", "look": "redCanvas", "frame": "whiteMetal", "post": { "r": 0.11, "every": 5, "look": "whiteMetal", "inset": 0 }, "thickness": 0.02, "rise": 1.3, "rib": { "every": 1, "width": 0.04, "height": 0.06 } },
+    "slab": { "shape": "flat", "look": "whiteMetal", "frame": "greyPaint", "post": { "r": 0.1, "every": 6, "look": "greyPaint", "inset": 0.8 }, "thickness": 0.16, "rise": 0, "rib": { "every": 3, "width": 0.1, "height": 0.16 } }
+  },
+  "lamps": {
+    "garden": { "light": { "height": 3.75, "power": 0.45, "led": false }, "solid": 0.2 },
+    "fin": { "light": { "height": 3.15, "power": 0.6, "led": true, "reach": 0.5 }, "solid": 0.5 },
+    "curved": { "light": { "height": 4.1, "power": 0.6, "led": true, "reach": 1.15 }, "solid": 0.25 },
+    "bollard": { "light": { "height": 1, "power": 0.25, "led": true }, "solid": 0.38 },
+    "green": { "light": { "height": 3.25, "power": 0.55, "led": false }, "solid": 0.34 },
+    "greenShort": { "light": { "height": 1.95, "power": 0.35, "led": false }, "solid": 0.3 }
+  },
+  "pieces": {
+    "woodBench": "Banca de listones de madera con patas negras (Jardines)",
+    "ironBench": "Banca de hierro oscuro (Puerto Santa Ana)",
+    "bin": "Tacho azul marino",
+    "post": "Bolardo gris",
+    "steelPot": "Macetero redondo de acero",
+    "sail": "Vela de metal azul marino (Plaza Cívica)"
+  }
+}

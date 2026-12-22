@@ -1,0 +1,130 @@
+import kit from '../../../../config/grounds/structures/kit.json';
+import type { Point } from '../format';
+
+/**
+ * Lo que se levanta sobre los suelos propios (world/grounds/): barandas, puentes, cubiertas, faroles y
+ * mobiliario. Las formas están en config/grounds/structures/kit.json; dónde va cada una, en el archivo de su
+ * zona (las barandas y los ejes de los puentes vienen en config/grounds/zones/).
+ */
+
+/** Un punto del mundo: x este, y arriba, z sur (m). */
+export type Vec = readonly [number, number, number];
+
+export type LookName = keyof typeof kit.looks;
+
+/** Un tubo o cable a una altura fija a lo largo de la baranda. */
+interface RailLine {
+  y: number;
+  r: number;
+  look?: LookName;
+}
+
+export interface RailStyle {
+  look: LookName;
+  height: number;
+  /** Postes: cada cuánto, y redondos (`r`) o de platina (`w` a lo largo × `d`). `pair`: dos platinas con luz entre ellas. */
+  post: { every: number; r?: number; w?: number; d?: number; pair?: number; top?: number; look?: LookName };
+  lines: RailLine[];
+  /** Diagonales en V con un parante al medio, entre dos alturas. */
+  lattice?: { from: number; to: number; r: number };
+  /** Barrotes verticales de sección cuadrada. */
+  pickets?: { every: number; size: number; from: number; to: number };
+  /** Paños de barras horizontales con un grupo de verticales al medio (Puerto Santa Ana). */
+  panels?: { bar: number; heights: number[]; middle: number; uprights: number };
+  /** Un poste ancho de otro color cada tantos. */
+  plate?: { every: number; w: number; d: number; height: number; look: LookName };
+  /** Bordillo corrido debajo. */
+  curb?: { width: number; height: number; look: LookName };
+  /** Pedestales de mampostería; con `lamp`, un farol encima. */
+  pedestal?: { every: number; size: number; height: number; look: LookName; cap: number; lamp?: LampName; lampEvery?: number };
+  /** Balaustres torneados entre los pedestales. */
+  balusters?: { every: number; r: number; from: number; to: number; look: LookName; rail: number };
+}
+
+export type RailName = keyof typeof kit.rails;
+export type LampName = keyof typeof kit.lamps;
+export type BridgeLook = keyof typeof kit.bridges;
+export type RoofName = keyof typeof kit.roofs;
+export type PieceName = keyof typeof kit.pieces;
+
+export interface BridgeStyle {
+  deck: LookName;
+  /** Espesor del piso y cuánto vuela sobre las vigas. */
+  thickness: number;
+  overhang: number;
+  /** Vigas a lo largo, una a cada lado: ancho, alto y cuánto se meten del borde. */
+  beam?: { width: number; height: number; inset: number; look: LookName };
+  /** Viguetas atravesadas. */
+  joist?: { every: number; width: number; height: number; look: LookName };
+  /** Remate a lo largo del borde del piso. */
+  edge?: { width: number; height: number; look: LookName };
+  /** Lo que lo sostiene. */
+  support?:
+    | { type: 'v'; every: number; r: number; spread: number; look: LookName; foot: { size: number; look: LookName } }
+    | { type: 'piles'; every: number; r: number; inset: number; look: LookName; cap?: { width: number; height: number; look: LookName } }
+    | { type: 'skirt'; look: LookName; band?: { every: number; width: number; look: LookName } };
+  /** Mástiles cónicos en los dos bordes, con aletas inclinadas entre ellos y tensores. */
+  masts?: {
+    every: number;
+    height: number;
+    r0: number;
+    r1: number;
+    out: number;
+    look: LookName;
+    vane: { length: number; height: number; look: LookName };
+    fin: { height: number; width: number; lean: number; look: LookName };
+    stay: { r: number; at: number; look: LookName };
+    lamp: number;
+  };
+  /** Dados de piedra en las cuatro puntas. */
+  block?: { size: number; height: number; look: LookName };
+  /** Murete a cada lado, con la baranda encima. */
+  parapet?: { height: number; width: number; look: LookName };
+}
+
+export interface LampStyle {
+  /** Alto de la luz sobre el suelo, y su potencia (1 = un poste de la calle). */
+  light: { height: number; power: number; led: boolean; /** Brazo: cuánto sale del poste. */ reach?: number };
+  /** Diámetro con que estorba el paso. */
+  solid: number;
+}
+
+export interface RoofStyle {
+  /** Forma: losa plana, bóveda (curva a lo ancho), a un agua, abanico o paraguas. */
+  shape: 'flat' | 'vault' | 'awning' | 'pergola' | 'round';
+  look: LookName;
+  frame: LookName;
+  post: { r: number; every: number; look: LookName; inset: number };
+  thickness: number;
+  /** Cuánto sube el centro (bóveda) o un lado (a un agua). */
+  rise: number;
+  rib: { every: number; width: number; height: number };
+}
+
+/** Una fila de faroles o de mobiliario a lo largo de una línea. */
+export interface Run {
+  what: string;
+  line: Point[];
+  every: number;
+  /** Corrido hacia la derecha de la línea (m). */
+  side?: number;
+  /** Giro sobre la dirección de la línea (grados). */
+  turn?: number;
+}
+
+export interface StructuresFile {
+  /** Cada puente de la zona, por su id: con qué forma y qué se le corrige. */
+  bridges: Record<string, { style: BridgeLook; rail: RailName | null; /** Ancho, si la foto dice otro que el plano. */ width?: number; round?: number; sink?: number; flat?: [number, number][] }>;
+  /** Miradores de tablón pegados a un puente, a su altura. */
+  terraces?: { id: string; bridge: string; style: BridgeLook; rail: RailName; polygon: Point[] }[];
+  /** Barandas del plano que van de otro tipo que el que él dice. */
+  retype?: Record<string, RailName>;
+  /** Barandas que el plano no trae: orillas altas y escaleras. */
+  rails: { id: string; type: RailName; line: Point[] }[];
+  /** Aberturas en las barandas: punto y ancho (m). */
+  openings: { at: Point; width: number; only?: string }[];
+  roofs: { id: string; style: RoofName; polygon: Point[]; base: number; height: number; candidate?: boolean }[];
+  runs: Run[];
+  /** Piezas sueltas: qué, dónde y hacia dónde miran (grados, 0 = este, 90 = sur). */
+  spots: { what: string; at: Point; turn?: number }[];
+}
