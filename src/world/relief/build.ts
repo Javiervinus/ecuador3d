@@ -904,6 +904,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
           else b.box({ u0: rect.u0 - f.width, u1: rect.u1 + f.width, v0: rect.v1, v1: rect.v1 + f.width }, r, r + f.depth);
         }
       }
+      if (cell.drop > cfg.footing.step.from) steps(b, rect, cell.drop, r, cfg, m);
       if (cell.guard && cell.kind === OPENING.window) grille(m, b, rect, r, plan, cfg);
       if (cell.guard && cell.kind === OPENING.entrance) doorGate(m, b, rect, r, plan, cfg);
       m.part = PART.solid;
@@ -945,6 +946,20 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
       b.box({ u0: 0, u1: w.length, v0: plan.height - c.height, v1: plan.height + 0.01 }, 0, r + c.depth);
     }
     if (street) fittings(m, b, openings, from, cfg);
+  }
+}
+
+/** Las gradas de una puerta en alto: de su umbral hasta el punto más bajo de la vereda, cada una más salida. */
+function steps(b: Bench, rect: Rect, drop: number, r: number, cfg: ReliefConfig, m: ReliefMesh): void {
+  const s = cfg.footing.step;
+  const n = Math.ceil(drop / s.rise);
+  m.part = PART.solid;
+  m.color = palette([s.color])[0];
+  const foot = rect.v0 - drop;
+  for (let k = 0; k < n; k++) {
+    const side = s.side + (k * s.depth) / 2;
+    const [u0, u1] = [Math.max(0.01, rect.u0 - side), Math.min(b.wall.length - 0.01, rect.u1 + side)];
+    b.box({ u0, u1, v0: foot - s.from, v1: rect.v0 - (k * drop) / n }, r, r + s.depth * (k + 1), ALL & ~FACES.bottom);
   }
 }
 
@@ -1003,6 +1018,9 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
   const SIDES = FACES.front | FACES.left | FACES.right;
   m.part = PART.solid;
 
+  /** El suelo en un tramo del muro: lo que va a la altura de la gente se mide desde ahí. */
+  const level = (u0: number, u1: number): number => Math.max(cfg.sink, plan.foot(w, u0, u1).high);
+
   const streetLevel = (): void => {
     const door = openings.find((o) => (o.cell.kind === OPENING.entrance || o.cell.kind === OPENING.door) && o.v <= plan.base + 0.01);
     /** De qué lado de la puerta va el medidor: la lámpara va del otro. */
@@ -1016,7 +1034,7 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
         const half = (digits * step) / 2 + 0.03;
         const over = rect.v1 + 0.24;
         const beside = rect.u1 + 0.08;
-        for (const [mid, v] of [[(rect.u0 + rect.u1) / 2, over], [beside + half, g.y + cfg.sink], [rect.u0 - 0.08 - half, g.y + cfg.sink]]) {
+        for (const [mid, v] of [[(rect.u0 + rect.u1) / 2, over], [beside + half, g.y + rect.v0], [rect.u0 - 0.08 - half, g.y + rect.v0]]) {
           const plate: Rect = { u0: mid - half, u1: mid + half, v0: v - tall / 2 - 0.03, v1: v + tall / 2 + 0.03 };
           if (!claim(plate)) continue;
           const kind = Math.floor(luck(422) * g.plates.length);
@@ -1038,7 +1056,7 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
       if (luck(430) < has.lamp) {
         // Del lado de la puerta donde no va el medidor.
         const mid = flip ? rect.u1 + 0.2 : rect.u0 - 0.2;
-        const v = f.lamp.y + cfg.sink;
+        const v = f.lamp.y + rect.v0;
         const box: Rect = { u0: mid - 0.06, u1: mid + 0.06, v0: v - 0.12, v1: v + 0.1 };
         if (claim(box)) {
           const metal = tone(f.lamp.colors, 432);
@@ -1059,10 +1077,11 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
       const cols = Math.min(2, n);
       const rows = Math.ceil(n / 2);
       const [wide, high] = [cols * (width + gap) - gap, rows * (height + gap) - gap];
-      const v0 = cfg.sink + f.meter.y - (rows - 1) * height * 0.5;
       // Junto a la puerta, o en una punta del muro.
       const spots = [...(door ? (flip ? [door.rect.u0 - beside - wide, door.rect.u1 + beside] : [door.rect.u1 + beside, door.rect.u0 - beside - wide]) : []), 0.4, w.length - 0.4 - wide];
       for (const u0 of spots) {
+        const foot = level(u0, u0 + wide);
+        const v0 = foot + f.meter.y - (rows - 1) * height * 0.5;
         if (!claim({ u0: u0 - 0.03, u1: u0 + wide + 0.03, v0, v1: v0 + high })) continue;
         const paint = tone(f.meter.colors, 405);
         if (n > 1) {
@@ -1081,9 +1100,9 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
         }
         // El tubo por donde bajan los cables, con su codo mirando a la calle.
         const mid = u0 + wide / 2;
-        const top = Math.min(ceiling - 0.12, cfg.sink + f.meter.tube);
+        const top = Math.min(ceiling - 0.12, foot + f.meter.tube);
         const tube: Rect = { u0: mid - 0.022, u1: mid + 0.022, v0: v0 + high, v1: top };
-        if (!free({ ...tube, v0: tube.v0 + 0.01 })) break;
+        if (top < tube.v0 + 0.1 || !free({ ...tube, v0: tube.v0 + 0.01 })) break;
         taken.push(tube);
         m.color = [138, 139, 136];
         b.box(tube, r, r + 0.045, SIDES);
@@ -1095,9 +1114,10 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
     if (mural && luck(450) < has.celosia) {
       const [cols, rows] = f.celosia.tiles[Math.floor(luck(451) * f.celosia.tiles.length)];
       const t = cfg.iron.tiles.block;
-      const v0 = cfg.sink + f.celosia.y - (rows * t) / 2;
       for (const share of [0.5, 0.2, 0.8, 0.35, 0.65]) {
         const u0 = share * (w.length - cols * t);
+        const v0 = level(u0, u0 + cols * t) + f.celosia.y - (rows * t) / 2;
+        if (v0 + rows * t > ceiling - 0.1) continue;
         const q: Rect = { u0, u1: u0 + cols * t, v0, v1: v0 + rows * t };
         if (!claim(around(q, 0.06))) continue;
         m.color = [20, 18, 16];
@@ -1112,7 +1132,8 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
       const { size, y } = f.vent;
       for (const share of [0.3, 0.7, 0.15, 0.85, 0.5]) {
         const u0 = share * (w.length - size);
-        const q: Rect = { u0, u1: u0 + size, v0: cfg.sink + y, v1: cfg.sink + y + size };
+        const v0 = level(u0, u0 + size) + y;
+        const q: Rect = { u0, u1: u0 + size, v0, v1: v0 + size };
         if (q.v1 > ceiling - 0.1 || !claim(around(q, 0.04))) continue;
         m.color = [16, 15, 14];
         face(PART.solid, q, r + 0.004);
@@ -1128,7 +1149,8 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
         const [wide, high] = [lerp(g.width[0], g.width[1], luck(461 + k)), lerp(g.height[0], g.height[1], luck(464 + k))];
         const u0 = lerp(0.06, Math.max(0.06, w.length - wide - 0.06), luck(467 + k));
         // Uno abajo, por la humedad del piso, y el otro donde caiga.
-        const v0 = k ? lerp(cfg.sink + 0.5, Math.max(cfg.sink + 0.5, ceiling - high - 0.1), luck(470)) : cfg.sink - high * 0.15;
+        const foot = level(u0, u0 + wide);
+        const v0 = k ? lerp(foot + 0.5, Math.max(foot + 0.5, ceiling - high - 0.1), luck(470)) : foot - high * 0.15;
         const q: Rect = { u0, u1: u0 + wide, v0, v1: v0 + high };
         if (!claim(q)) continue;
         m.color = luck(473 + k) < g.bare ? palette([g.cement])[0] : lighter(plan.color, luck(476 + k));
@@ -1148,8 +1170,9 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
       // Abrazaderas, y al pie la boca que tira el agua a la vereda.
       for (let v = foot + 0.7; v < pipe.v1 - 0.3; v += clamp) b.box({ u0: pipe.u0 - 0.02, u1: pipe.u1 + 0.02, v0: v, v1: v + 0.05 }, r, r + width + 0.015);
       if (foot === 0) {
-        b.box({ ...around(pipe, 0.012), v0: cfg.sink + 0.05, v1: cfg.sink + 0.2 }, r, r + width + 0.07);
-        drip(at - 0.28, at + 0.28, cfg.sink, cfg.sink + 0.9);
+        const mouth = level(pipe.u0, pipe.u1);
+        b.box({ ...around(pipe, 0.012), v0: mouth + 0.05, v1: mouth + 0.2 }, r, r + width + 0.07);
+        drip(at - 0.28, at + 0.28, mouth, mouth + 0.9);
       }
     }
   }

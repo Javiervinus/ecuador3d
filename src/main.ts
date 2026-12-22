@@ -221,7 +221,7 @@ async function main(): Promise<void> {
     game.buildings,
     game.streaming,
     game.collision.gridCell,
-    (x, z) => heightmap.ground(x, z),
+    heightmap,
     uploads,
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),

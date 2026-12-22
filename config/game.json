@@ -1321,6 +1321,10 @@
         "column": 0.13, "stub": [0.5, 1.1], "bars": 0.55
       },
       "stairHouse": { "probability": 0.6, "minArea": 90, "size": [2.7, 3.8, 2.5], "clearance": 0.8, "tank": 0.7, "house": 0.18 },
+      "footing": {
+        "reach": 0.5, "window": 0.3, "door": 0.02, "minWindow": 0.8, "minDoor": 1.95, "maxDrop": 0.6, "garage": 0.25,
+        "step": { "from": 0.06, "depth": 0.3, "side": 0.12, "rise": 0.25, "color": "#8f8b82" }
+      },
       "yard": { "bay": [2.8, 3.8], "share": 0.46, "sill": 1, "height": 1.25, "missing": 0.3, "width": 1.4 },
       "party": { "block": "#a7a39a", "brick": "#93675a", "cement": "#9c978c", "sheet": "#9a9890", "stone": "#8d8474", "stoneTop": 1.6 },
       "styles": [

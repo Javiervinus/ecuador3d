@@ -14,6 +14,8 @@ import {
   packShopMix,
 } from './buildingFormat';
 import { type Rgb, type Vec3, edgeDistance, inPolygon, insideRing, lerp, palette, rand, reversedRing, signedArea } from './rings';
+import pavement from '../../config/pavement.json';
+import { Heightmap, type HeightPatch } from './heightmap';
 import { type ReliefGeometry, ReliefMesh, buildDetail, buildShell, buildVolume, columns } from './relief/build';
 import { type Fence, type FenceBlock, FenceLines, buildFence, fenceBlocks, layFence } from './relief/fences';
 import { type Bounds, type StreetSources, type Streets, loadStreets } from './relief/streets';
@@ -109,6 +111,8 @@ export interface BuildRequest {
   beside?: string[];
   /** Por dónde pasan calles, veredas y puentes: las cercas no los pisan. */
   streets?: StreetSources;
+  /** Alturas del terreno del tramo y sus bordes: puertas y ventanas nacen sobre la vereda. */
+  terrain?: HeightPatch;
 }
 
 /** Las piezas de los edificios de una celda ("i,j") de un tramo ya armado por este mismo worker. */
@@ -894,6 +898,7 @@ function build(
   signs: string[] = [],
   beside: Footprint[] = [],
   streets: Streets | null = null,
+  terrain: Heightmap | null = null,
 ): Omit<BuildResult, 'id' | 'ok'> & { memory: Remembered | null } {
   // De lejos (los grupos del horizonte) no hay volumen que se note.
   const relief = chunks === undefined ? style.relief : null;
@@ -1047,6 +1052,7 @@ function build(
       const subject: Subject = {
         seed, y0, height: top.height, ring, own: raw[b][3], color, wear: district.wear, roof: top.roof, district: district.style,
         portal: portal ? (own?.portal ?? 0) : null, shops: record, fullShops: full, shopSpans: spans,
+        terrain, curb: curbOf(walls, streets, relief.cfg),
       };
       const { plan, address } = compose(subject, walls, around!, relief, texels);
       if (address * 4 > wallTable.length) {
@@ -1177,6 +1183,13 @@ interface Remembered {
 
 /** Hasta dónde (m) más allá de los edificios del tramo se miran las calles: lo que alcanza una cerca. */
 const STREET_MARGIN = 12;
+
+/** Cuánto sube la vereda al pie de los muros de un edificio (0 si da a la calzada, a un sendero o a su terreno). */
+function curbOf(walls: Wall[], streets: Streets | null, cfg: ReliefSetup['cfg']): number {
+  const d = cfg.footing.reach;
+  const paved = (w: Wall): boolean => streets!.at((w.ax + w.bx) / 2 + w.nx * d, (w.az + w.bz) / 2 + w.nz * d) === 'sidewalk';
+  return streets && walls.some((w) => w.side === 'street' && paved(w)) ? pavement.raise.height : 0;
+}
 
 /** El rectángulo que envuelve unas huellas, con un margen. */
 function around(raw: RawBuilding[], margin: number): Bounds {
@@ -1311,7 +1324,7 @@ scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | Detai
     if (message.beside) remember(url, footprints(data.b), grid);
     const beside = message.beside ? await footprintsBeside(data.b, message.beside, grid) : [];
     const streets = message.streets ? await loadStreets(message.streets, around(data.b, STREET_MARGIN)) : null;
-    const { memory, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside, streets);
+    const { memory, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside, streets, message.terrain ? new Heightmap(message.terrain.grid, message.terrain.data) : null);
     if (memory) remembered.set(url, memory);
     const result: BuildResult = { id, ok: true, ...built };
     const transfer: Transferable[] = [

@@ -1,5 +1,13 @@
 import type { WorldManifest } from '../core/types';
 
+/** Dónde caen las alturas de una grilla. */
+export type HeightGrid = Pick<WorldManifest['heightmap'], 'width' | 'height' | 'spacing' | 'xmin' | 'zmin'>;
+/** Un recorte del relieve, para mandarlo a un worker. */
+export interface HeightPatch {
+  grid: HeightGrid;
+  data: Float32Array;
+}
+
 /** Heightmap global (fila = z, columna = x). */
 export class Heightmap {
   readonly width: number;
@@ -9,7 +17,7 @@ export class Heightmap {
   readonly zmin: number;
   private readonly data: Float32Array;
 
-  constructor(info: WorldManifest['heightmap'], data: Float32Array) {
+  constructor(info: HeightGrid, data: Float32Array) {
     this.width = info.width;
     this.height = info.height;
     this.spacing = info.spacing;
@@ -49,6 +57,17 @@ export class Heightmap {
     const c = Math.min(Math.max(col, 0), this.width - 1);
     const r = Math.min(Math.max(row, 0), this.height - 1);
     return this.data[r * this.width + c];
+  }
+
+  /** Las alturas de un cuadrado de `size` m, con `margin` m más por lado. */
+  patch(x0: number, z0: number, size: number, margin: number): HeightPatch {
+    const s = this.spacing;
+    const col = Math.floor((x0 - margin - this.xmin) / s);
+    const row = Math.floor((z0 - margin - this.zmin) / s);
+    const side = Math.ceil((size + 2 * margin) / s) + 2;
+    const data = new Float32Array(side * side);
+    for (let r = 0; r < side; r++) for (let c = 0; c < side; c++) data[r * side + c] = this.at(col + c, row + r);
+    return { grid: { width: side, height: side, spacing: s, xmin: this.xmin + col * s, zmin: this.zmin + row * s }, data };
   }
 
   /** Cuánto sube la vereda sobre el terreno (lo pone `Roads`, que sabe dónde hay). */
