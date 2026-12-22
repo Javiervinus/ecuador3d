@@ -86,6 +86,11 @@ export interface DistrictSetup {
   reach: number;
   /** Variación de cada edificio sobre su color y cuánto lo lleva hacia `dust` el desgaste completo. */
   wall: { lightness: number; warmth: number; fade: number; dust: string };
+  /**
+   * Pintura asoleada: parte de la viveza que queda en muros, remates y zócalos, y cuánto se aclaran hacia `veil`.
+   * El color medido en una foto ya trae sombra y contraste; puesto tal cual sale más oscuro y más vivo que en la calle.
+   */
+  paint: { walls: number; trims: number; lift: number; veil: string };
 }
 
 export interface DistrictPick {
@@ -170,11 +175,11 @@ export function districtSetup(config: DistrictsConfig, zones: Zone[]): DistrictS
       (rings): District => ({ name, style, rings, bbox: boxOf(rings), background }),
     ),
   );
-  const { blend, reach, fallback, wall } = config;
+  const { blend, reach, fallback, wall, paint } = config;
   const styles = config.styles as unknown as Record<string, DistrictStyle>;
   const size = new Map(areas.map((a) => [a, area(a.rings)]));
   areas.sort((a, b) => (size.get(a) ?? 0) - (size.get(b) ?? 0));
-  return { styles, areas, fallback, blend, reach, wall };
+  return { styles, areas, fallback, blend, reach, wall, paint };
 }
 
 /** Baja las zonas del mundo (paso `places`) y arma los barrios; sin ellas, toda la ciudad usa `fallback`. */
@@ -263,6 +268,19 @@ function areaFinder(areas: District[], reach: number): (x: number, z: number) =>
   };
 }
 
+const channels = (hex: string): number[] => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+
+/** El mismo color, pintado hace unos años: menos vivo y un poco más claro. */
+function sunned(list: WeightedColor[], keep: number, paint: DistrictSetup['paint']): WeightedColor[] {
+  const veil = channels(paint.veil);
+  return list.map((entry) => {
+    const rgb = channels(entry.color);
+    const grey = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2];
+    const color = rgb.map((v, k) => Math.round(lerp(lerp(grey, v, keep), Math.max(veil[k], v), paint.lift)));
+    return { ...entry, color: `#${color.map((v) => Math.min(255, v).toString(16).padStart(2, '0')).join('')}` };
+  });
+}
+
 /** Colores de un estilo listos para usar: en luz lineal y con sus pesos sumados. */
 const paintOf = (style: DistrictStyle): { style: DistrictStyle; colors: Rgb[]; sums: number[] } => ({
   style,
@@ -276,7 +294,14 @@ const paintOf = (style: DistrictStyle): { style: DistrictStyle; colors: Rgb[]; s
  */
 export function districtFinder(setup: DistrictSetup): FindDistrict {
   const { areas, blend, wall: tint } = setup;
-  const paints = new Map(Object.entries(setup.styles).map(([id, style]) => [id, paintOf(style)]));
+  const { paint } = setup;
+  const aged = (style: DistrictStyle): DistrictStyle => ({
+    ...style,
+    walls: sunned(style.walls, paint.walls, paint),
+    trims: sunned(style.trims, paint.trims, paint),
+    plinths: sunned(style.plinths, paint.trims, paint),
+  });
+  const paints = new Map(Object.entries(setup.styles).map(([id, style]) => [id, paintOf(aged(style))]));
   const areaAt = areaFinder(areas, setup.reach);
   const [dust] = palette([tint.dust]);
 

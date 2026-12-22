@@ -1,3 +1,5 @@
+import pavement from '../../../config/pavement.json';
+import { footprint, materialLayer, sampleMaterial } from '../materialArray';
 import type { RoadShading } from '../materials';
 import { nightLight } from '../nightLight';
 import { type Node, once, tsl } from '../tsl';
@@ -21,7 +23,7 @@ export const deckLampLight: Node = attribute('aLamp', 'vec3')
 /** Color de la calzada de un tablero, con las marcas de carril y las veredas; 1 en lo que es concreto. */
 export const deckSurface = once((values: RoadShading['surface']) => {
   const { k, gyeRoadNoise, gyeBand, gyeJoint, gyeFine, gyeRoadSurface } = roadSurface(values);
-  const { uRoadCurb, uRoadMark, uRoadMarkMisc, uRoadMarkMisc2, uRoadMarkRules, uRoadMarkable, uRoadSidewalk, uRoadWalk, uRoadWalk2, uRoadWhite, uRoadYellow } = k;
+  const { uRoadCurb, uRoadMark, uRoadMarkMisc, uRoadMarkMisc2, uRoadMarkRules, uRoadMarkable, uRoadSidewalk, uRoadWalk, uRoadWhite, uRoadYellow } = k;
 
   return Fn(() => {
     const world = positionWorld.xz.toVar();
@@ -29,13 +31,14 @@ export const deckSurface = once((values: RoadShading['surface']) => {
     const along = aSurfaceUv.y.toVar();
     // Derivadas fuera de cualquier rama no uniforme.
     const fw = fwidth(aSurfaceUv).toVar();
+    const { dx, dy } = footprint(world);
     const surf = vec3(1).toVar();
     If(aDeck.z.greaterThan(-0.5), () => {
       const aa = max(fw.x, fw.y).mul(0.75).add(GYE_ROAD_EPS).toVar();
       const halfC = aDeck.x.toVar();
       const code = aDeck.y.toVar();
       const channel = int(aDeck.z.add(0.5)).toVar();
-      surf.assign(gyeRoadSurface(channel, world, along, across, float(1), float(1), aa));
+      surf.assign(gyeRoadSurface(channel, along, across, float(1), float(1), aa));
       // Marcas: el código trae los carriles (negativo = un solo sentido).
       const lanes = abs(code).toVar();
       const ad = abs(across).toVar();
@@ -73,13 +76,14 @@ export const deckSurface = once((values: RoadShading['surface']) => {
       // Veredas a los lados de la calzada, con baldosas y bordillo.
       const outside = ad.sub(halfC).toVar();
       If(aDeck.w.greaterThan(0.5).and(outside.greaterThan(0)), () => {
-        const grain = mix(0.5, gyeRoadNoise(world.div(uRoadWalk2.y)), gyeFine(uRoadWalk2.y, aa));
-        const walk = uRoadSidewalk.mul(grain.sub(0.5).mul(uRoadWalk2.x).add(1)).toVar();
+        const walk = uRoadSidewalk.toVar();
         const tiles = max(gyeJoint(along, uRoadWalk.y, uRoadWalk.z, aa), gyeJoint(outside.sub(uRoadWalk.x), uRoadWalk.y, uRoadWalk.z, aa));
         walk.mulAssign(sub(1, uRoadWalk.w.mul(tiles).mul(gyeFine(uRoadWalk.y, aa))));
         const curb = sub(1, smoothstep(uRoadWalk.x.sub(aa), uRoadWalk.x.add(aa), outside));
         surf.assign(mix(walk, uRoadCurb, curb));
       });
+      const { asphalt } = pavement.surfaces;
+      surf.mulAssign(mix(vec3(1), sampleMaterial(materialLayer('asphalt'), world, { dx, dy }).tint, asphalt.tint).max(0.05));
     });
     return surf;
   })();

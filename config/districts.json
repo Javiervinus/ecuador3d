@@ -3,6 +3,7 @@
   "reach": 400,
   "fallback": "guasmo",
   "wall": { "lightness": 0.07, "warmth": 0.03, "fade": 0.14, "dust": "#b8b0a2" },
+  "paint": { "walls": 0.64, "trims": 0.6, "lift": 0.24, "veil": "#c4beb2" },
   "styles": {
     "centro": {
       "name": "Centro",

@@ -131,7 +131,7 @@ const SALT = {
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, cells: 1000,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -303,6 +303,8 @@ interface Look {
 /** Los remates sin color propio: el del muro, un poco más claro. */
 const lighter = (c: Rgb): Rgb => c.map((v) => Math.min(255, Math.round(v * 1.12 + 6))) as Rgb;
 
+const darker = (c: Rgb): Rgb => c.map((v) => Math.round(v * 0.62)) as Rgb;
+
 /** Decide todo lo que se ve de un edificio. `address` = primer texel libre de la tabla. */
 export function compose(subject: Subject, walls: Wall[], around: Surroundings, setup: ReliefSetup, address: number): { plan: Plan; address: number } {
   const { cfg } = setup;
@@ -337,14 +339,16 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     let left = r(salt) * list.reduce((sum, c) => sum + c.weight, 0);
     return palette([(list.find((c) => (left -= c.weight) < 0) ?? list[0]).color])[0];
   };
+  const trim = r(SALT.trimmed) < district.trimmed ? tint(district.trims, SALT.trim) : lighter(subject.color);
   const jut = house && !arcade && !shopFront && storeys > 1 && !subject.shopSpans.length ? some(district.overhang, cfg.house.jut, SALT.jut, SALT.jutDepth) : 0;
   const plan: Plan = {
     seed, y0: subject.y0, height, ring, walls, arcade, roof: subject.roof, house, base, storeys, storey, parapet, jut,
     band: 0, fin: 0, eyebrow: 0, cornice: 0, terrace: 0, unfinished: false,
     color: subject.color,
-    trim: r(SALT.trimmed) < district.trimmed ? tint(district.trims, SALT.trim) : lighter(subject.color),
+    trim,
     sill: lighter(subject.color),
-    plinth: tint(district.plinths, SALT.plinth),
+    // El zócalo suele ir del color de los remates, más oscuro.
+    plinth: r(SALT.plinthMatch) < cfg.plinthMatch ? darker(trim) : tint(district.plinths, SALT.plinth),
     pane: PANE[weighted(district.window.kind, r(SALT.pane)) as keyof typeof PANE],
     rail: RAIL[weighted(district.balcony.rail, r(SALT.rail)) as keyof typeof RAIL],
     wear: subject.wear,
