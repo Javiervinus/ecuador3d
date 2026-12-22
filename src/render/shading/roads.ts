@@ -162,14 +162,19 @@ export const roadShading = once((roads: RoadShading) => {
       const fade = sub(1.0, smoothstep(uRoadFade.x, uRoadFade.y, dist)).toVar();
       const walkW = t1.x.toVar();
       const hasWalk = step(uRoadWalk.x, walkW).toVar();
+      const t3 = read(uRoad3).toVar();
+      const t4 = read(uRoad4).toVar();
+      // Lejos de las canchas, T4 trae el estado de la calle (ver world/streetWear.ts).
+      const known = step(float(roads.influence - 0.1), t3.y).toVar();
+      // Barrios sin retiro: de cerca, la vereda sigue hasta las fachadas y tapa el pasto que inventa la foto.
+      const { near } = config.ground;
+      const paved = known.mul(hasWalk).mul(step(4.0, t4.y)).mul(sub(1.0, smoothstep(near.start, near.end, dist))).toVar();
       // El borde de la calzada va corrido hacia la vereda: ahí empieza el bordillo levantado.
       const sdMin = min(min(t0.x, t0.y), min(t0.z, t0.w)).sub(hasWalk.mul(CURB_INSET)).toVar();
       // La cara del bordillo levantado cae justo en el borde: se pinta entera como bordillo.
       sdMin.assign(select(face, float(0.05), sdMin));
-      If(sdMin.lessThan(max(walkW, 0.0).add(aa).add(uRoadFeather)).and(aa.greaterThan(0.0)), () => {
+      If(sdMin.lessThan(max(walkW, 0.0).add(aa).add(uRoadFeather)).or(paved.greaterThan(0.0)).and(aa.greaterThan(0.0)), () => {
         const t2 = read(uRoad2).toVar();
-        const t3 = read(uRoad3).toVar();
-        const t4 = read(uRoad4).toVar();
         // Gradientes en metros de mundo, medidos entre texeles: dentro de una misma calle |∇(distancia al eje)| = 1 y
         // |∇(posición a lo largo)| <= 1. Donde el texel mezcla dos calles distintas no se cumple,
         // y ahí se apagan los patrones que dependen del eje (líneas, cebras, juntas).
@@ -191,8 +196,6 @@ export const roadShading = once((roads: RoadShading) => {
         const along = mod(atan(t1.z, t1.w.add(step(owned, 0.0))).div(mul(2.0, PI)).mul(period), period).toVar();
         const across = t1.y.toVar();
         const wear = t3.w.toVar();
-        // Lejos de las canchas, T4 trae el estado de la calle (ver world/streetWear.ts).
-        const known = step(float(roads.influence - 0.1), t3.y).toVar();
         const patch = mix(3.0, t4.y, known).toVar();
         const coverAt = mix(vec2(8.0), t4.zw, known).toVar();
         const big = gyeRoadNoise(local.div(9.0)).toVar();
@@ -223,7 +226,7 @@ export const roadShading = once((roads: RoadShading) => {
         });
         const road = surf.div(max(covered, GYE_ROAD_EPS)).toVar();
         markable.divAssign(max(covered, GYE_ROAD_EPS));
-        const paved = step(channel, 1.5).toVar();
+        const hard = step(channel, 1.5).toVar();
         road.mulAssign(add(1.0, big.sub(0.5).mul(pick(channel, drawOrder.map((name) => float(surfaces[name].mottle)))).mul(2.0)).mul(add(1.0, mid.sub(0.5).mul(0.16))));
 
         // Huella: las llantas pulen dos franjas y entre ellas gotea el aceite.
@@ -234,20 +237,20 @@ export const roadShading = once((roads: RoadShading) => {
         const laneOff = abs(mod(lanePos, laneW).sub(laneW.mul(0.5))).toVar();
         const oil = exp(laneOff.div(W.oilWidth).pow(2.0).negate()).mul(smoothstep(0.35, 0.75, mid)).mul(add(0.55, small.mul(0.9))).toVar();
         const tyre = exp(laneOff.sub(0.78).div(0.24).pow(2.0).negate()).toVar();
-        road.mulAssign(sub(1.0, oil.mul(W.oil).mul(frame).mul(paved)));
-        road.mulAssign(sub(1.0, tyre.mul(0.09).mul(frame).mul(paved)));
+        road.mulAssign(sub(1.0, oil.mul(W.oil).mul(frame).mul(hard)));
+        road.mulAssign(sub(1.0, tyre.mul(0.09).mul(frame).mul(hard)));
 
         // Remiendos: asfalto más nuevo, con la junta de brea alrededor.
-        const inPatch = sub(1.0, smoothstep(aa.negate(), aa, patch.add(small.sub(0.5).mul(0.08)))).mul(paved).mul(smoothstep(0.0, 0.15, frame)).toVar();
-        const seam = gyeBand(patch, float(W.seam), aa).mul(paved).mul(smoothstep(0.0, 0.15, frame)).mul(add(0.4, small.mul(0.6)));
+        const inPatch = sub(1.0, smoothstep(aa.negate(), aa, patch.add(small.sub(0.5).mul(0.08)))).mul(hard).mul(smoothstep(0.0, 0.15, frame)).toVar();
+        const seam = gyeBand(patch, float(W.seam), aa).mul(hard).mul(smoothstep(0.0, 0.15, frame)).mul(add(0.4, small.mul(0.6)));
         road.assign(mix(road, uRoadColor.element(int(0)).mul(W.patchShade).mul(add(0.9, small.mul(0.2))), inPatch.mul(0.85)));
         road.mulAssign(sub(1.0, seam.mul(W.seamShade)));
 
         // Grietas: una malla fina donde la calle está peor, y alguna larga que la cruza.
-        const tired = smoothstep(W.cracks.from, float(W.cracks.from + 0.14), mix(big, mid, 0.35).add(wear.mul(0.3))).mul(paved).mul(sub(1.0, inPatch)).toVar();
+        const tired = smoothstep(W.cracks.from, float(W.cracks.from + 0.14), mix(big, mid, 0.35).add(wear.mul(0.3))).mul(hard).mul(sub(1.0, inPatch)).toVar();
         const near = sub(1.0, smoothstep(35.0, 70.0, dist)).toVar();
         const crack = float(0.0).toVar();
-        If(near.greaterThan(0.0).and(paved.greaterThan(0.5)).and(covered.greaterThan(0.0)), () => {
+        If(near.greaterThan(0.0).and(hard.greaterThan(0.5)).and(covered.greaterThan(0.0)), () => {
           const scale = float(4.0 / W.cracks.metres);
           const net = sampleMaterial(materialLayer('dirt'), local.mul(scale), { dx: wx.mul(scale), dy: wy.mul(scale) }, false);
           crack.assign(smoothstep(0.62, 0.3, net.tint.g).mul(tired).mul(sub(1.0, step(0.5, channel).mul(0.8))));
@@ -329,30 +332,41 @@ export const roadShading = once((roads: RoadShading) => {
 
         // Tapas de alcantarilla.
         const coverR = length(coverAt).toVar();
-        const lid = sub(1.0, smoothstep(sub(W.cover.radius, aa), add(W.cover.radius, aa), coverR)).mul(paved).mul(framed.select(1.0, 0.0)).toVar();
-        const rim = sub(1.0, smoothstep(sub(W.cover.radius + W.cover.ring, aa), add(W.cover.radius + W.cover.ring, aa), coverR)).mul(paved).mul(framed.select(1.0, 0.0)).toVar();
+        const lid = sub(1.0, smoothstep(sub(W.cover.radius, aa), add(W.cover.radius, aa), coverR)).mul(hard).mul(framed.select(1.0, 0.0)).toVar();
+        const rim = sub(1.0, smoothstep(sub(W.cover.radius + W.cover.ring, aa), add(W.cover.radius + W.cover.ring, aa), coverR)).mul(hard).mul(framed.select(1.0, 0.0)).toVar();
         const studs = smoothstep(0.35, 0.65, abs(fract(coverAt.x.add(coverAt.y).div(0.09)).sub(0.5)).add(abs(fract(coverAt.x.sub(coverAt.y).div(0.09)).sub(0.5)))).mul(gyeFine(float(0.09), aa));
         road.assign(mix(road, linear(sidewalk.curb.color).mul(0.7), rim.mul(0.8)));
         road.assign(mix(road, linear(W.cover.color).mul(add(0.75, studs.mul(0.7))).mul(smoothstep(0.0, 0.035, abs(coverR.sub(W.cover.radius))).mul(0.7).add(0.3)), lid));
 
+        // Sumideros: una rejilla contra el bordillo, a la altura de cada tapa, y su boca en la cara del bordillo.
+        const { drain } = W;
+        const gap = abs(coverAt.x).sub(drain.half).toVar();
+        const grateAt = hasWalk.mul(framed.select(1.0, 0.0)).mul(sub(1.0, smoothstep(aa.negate(), aa, gap))).mul(step(abs(coverAt.y), 25.0)).toVar();
+        const grate = grateAt.mul(smoothstep(aa.negate(), aa, sdMin.add(drain.width + 0.06))).toVar();
+        const slots = smoothstep(0.3, 0.7, abs(fract(coverAt.x.div(drain.bar)).sub(0.5)).mul(2.0)).toVar();
+        road.assign(mix(road, linear(drain.color).mul(mix(0.45, mix(0.16, 1.1, slots), gyeFine(float(drain.bar), aa))), grate));
+
         // Humedad que no termina de secarse: junto al bordillo y en lo hundido de las calles gastadas.
         const low = gyeRoadNoise(local.div(W.damp.scale).add(3.7)).add(gutter.mul(0.16)).add(small.sub(0.5).mul(0.07)).add(wear.sub(1.0).mul(0.1)).toVar();
-        const damp = smoothstep(W.damp.from, float(W.damp.from + 0.03), low).mul(paved).mul(sub(1.0, inPatch)).toVar();
-        const moist = smoothstep(float(W.damp.from - 0.07), float(W.damp.from + 0.01), low).mul(paved).toVar();
+        const damp = smoothstep(W.damp.from, float(W.damp.from + 0.03), low).mul(hard).mul(sub(1.0, inPatch)).toVar();
+        const moist = smoothstep(float(W.damp.from - 0.07), float(W.damp.from + 0.01), low).mul(hard).toVar();
         road.mulAssign(mix(1.0, W.damp.shade, moist));
 
         // Vereda: paños de cemento o baldosa según el lote, y el bordillo.
-        const inWalk = hasWalk.mul(smoothstep(aa.negate(), aa, sdMin)).mul(sub(1.0, smoothstep(walkW.sub(float(0.05)), walkW.add(aa), sdMin.add(small.sub(0.5).mul(0.1))))).toVar();
-        const tiled = smoothstep(aa.negate(), aa, mix(-3.0, t4.x, known)).toVar();
+        const inWalk = hasWalk.mul(smoothstep(aa.negate(), aa, sdMin)).mul(sub(1.0, smoothstep(walkW.sub(float(0.05)), walkW.add(aa), sdMin.add(small.sub(0.5).mul(0.1))).mul(sub(1.0, paved)))).toVar();
         const curbW = float(sidewalk.curb.width);
+        // Paños arreglados: cortes rectos por las juntas, con cemento de otro día.
+        const cellId = vec2(floor(along.div(sidewalk.slab)).add(floor(sdMin.sub(curbW).div(sidewalk.slab)).mul(17.0)), floor(local.x.add(local.y).div(period.mul(2.0))));
+        const fixed = step(float(1 - sidewalk.repairs), gyeRoadHash(cellId.add(vec2(5.3, 9.1)))).mul(frame).mul(step(1.5, t2.y)).toVar();
+        const tiled = smoothstep(aa.negate(), aa, mix(-3.0, t4.x, known)).mul(sub(1.0, step(0.5, fixed))).toVar();
         const slab = max(gyeJoint(along, float(sidewalk.slab), float(sidewalk.joint), aa).mul(frame), gyeJoint(sdMin.sub(curbW), float(sidewalk.slab), float(sidewalk.joint), aa)).mul(gyeFine(float(sidewalk.slab), aa)).toVar();
-        const slabTone = gyeRoadHash(vec2(floor(along.div(sidewalk.slab)), floor(local.x.add(local.y).div(period.mul(2.0))))).sub(0.5).mul(sidewalk.tone).mul(frame).toVar();
+        const slabTone = gyeRoadHash(cellId).sub(0.5).mul(sidewalk.tone).mul(frame).add(fixed.mul(0.12)).toVar();
         const stain = smoothstep(0.5, 0.95, mid.mul(0.6).add(small.mul(0.25)).add(big.mul(0.3))).toVar();
         const cement = linear(sidewalk.cement.color).mul(sub(1.0, slab.mul(sidewalk.jointShade))).mul(add(1.0, slabTone)).toVar();
         const walk = mix(cement, linear(sidewalk.tiles.color), tiled).toVar();
         walk.mulAssign(add(1.0, big.sub(0.5).mul(sidewalk.mottle)).mul(sub(1.0, stain.mul(0.22).mul(add(0.4, wear.mul(0.7))))));
         // Al pie de las casas y en las juntas se junta tierra.
-        const foot = smoothstep(0.7, 0.0, walkW.sub(sdMin)).mul(smoothstep(0.3, 0.75, mid.add(small.sub(0.5).mul(0.4)))).mul(add(0.3, wear.mul(0.6))).toVar();
+        const foot = smoothstep(0.7, 0.0, walkW.sub(sdMin)).mul(smoothstep(0.3, 0.75, mid.add(small.sub(0.5).mul(0.4)))).mul(add(0.3, wear.mul(0.6))).mul(sub(1.0, paved)).toVar();
         walk.assign(mix(walk, dirtColor, foot.mul(0.6)));
         const sprout = slab.mul(sub(1.0, tiled)).mul(smoothstep(0.66, 0.74, small.mul(0.5).add(mid.mul(0.5)).add(wear.mul(0.08))));
         walk.assign(mix(walk, linear(W.weeds.color).mul(add(0.5, speck)), max(sprout, foot.mul(smoothstep(0.6, 0.75, small))).mul(W.weeds.amount)));
@@ -363,7 +377,7 @@ export const roadShading = once((roads: RoadShading) => {
 
         const walkA = select(face, float(1.0), inWalk.mul(sub(1.0, covered))).toVar();
         // Abajo la cara está más sucia.
-        walk.mulAssign(select(face, add(0.72, small.mul(0.35)), float(1.0)));
+        walk.mulAssign(select(face, add(0.72, small.mul(0.35)).mul(sub(1.0, grateAt.mul(0.85))), float(1.0)));
         const alpha = covered.add(walkA).toVar();
         gyeRoadRGB.assign(road.mul(covered).add(walk.mul(walkA)).div(max(alpha, GYE_ROAD_EPS)));
         gyeRoadA.assign(alpha.mul(fade));

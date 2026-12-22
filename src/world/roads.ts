@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { DataUtils } from 'three/webgpu';
+import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
@@ -16,6 +17,8 @@ export interface RoadLayer {
   side: number;
   /** Vereda levantada (ver curb.ts). */
   raise: RaiseField;
+  /** Lo que va en sus veredas (ver clutterSpots.ts). */
+  spots: Float32Array;
 }
 
 /** Superficies que no son un material de calzada (ver `Roads.surfaceAt`). */
@@ -77,7 +80,7 @@ export class Roads {
 
   /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
   setDistricts(districts: DistrictSetup, flat: FlatAreas): void {
-    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat };
+    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter };
     for (const worker of this.workers) worker.postMessage(setup);
   }
 
@@ -242,7 +245,7 @@ export class Roads {
       for (const texture of textures) texture.dispose();
       return;
     }
-    const layer: RoadLayer = { textures, data: r.data, side: r.side, raise: r.raise };
+    const layer: RoadLayer = { textures, data: r.data, side: r.side, raise: r.raise, spots: r.spots };
     this.loaded.set(k, layer);
     this.emit(k, layer);
   }

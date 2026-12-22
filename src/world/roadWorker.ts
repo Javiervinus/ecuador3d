@@ -1,8 +1,9 @@
 import { DataUtils } from 'three/webgpu';
+import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
-import { type Arm, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
+import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
@@ -64,6 +65,8 @@ export interface RoadResult {
   side: number;
   data: Uint16Array[];
   raise: RaiseField;
+  /** Lo que va en las veredas (ver clutterSpots.ts). */
+  spots: Float32Array;
 }
 
 export interface RoadError {
@@ -122,11 +125,12 @@ function span(lo: number, hi: number, origin: number, g: Grid): [number, number]
 export interface WorkerSetup extends WearSetup {
   raise: RaiseConfig;
   flat: FlatAreas;
+  clutter: ClutterConfig;
 }
 
 let wearSetup: (WorkerSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
 
-function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: ChunkData, req: RoadRequest): { data: Uint16Array[]; raise: RaiseField } {
+function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: ChunkData, req: RoadRequest): { data: Uint16Array[]; raise: RaiseField; spots: Float32Array } {
   const { texel, influence, period, laneCodeStride, eventFar } = req.raster;
   const cells = Math.round(req.size / texel);
   const g: Grid = { x0: req.x0, z0: req.z0, t: req.size / cells, side: cells + 2 };
@@ -147,7 +151,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
   const curbWalk = new Float32Array(count);
   const curbCrossing = new Float32Array(count).fill(eventFar);
   const state = new Float32Array(count * 4);
-  for (let p = 0; p < count; p++) state.set([-WEAR_REACH, WEAR_REACH, 8, 8], p * 4);
+  for (let p = 0; p < count; p++) state.set([-WEAR_REACH, WEAR_REACH, NO_COVER, NO_COVER], p * 4);
 
   const raise = wearSetup?.raise;
   // La prioridad pesa más que cualquier profundidad dentro de la calzada.
@@ -223,7 +227,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           if (look) {
             wear[p] = look.wear;
             state[p * 4] = look.finishAt(at, side);
-            state[p * 4 + 1] = look.patchAt(at, side);
+            state[p * 4 + 1] = sd > 1 ? look.behind(side) : look.patchAt(at, side);
             look.coverAt(at, side, state, p * 4 + 2);
           }
           let jd = eventFar;
@@ -253,6 +257,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
     ground[p * 4 + 3] = wear[p];
   }
   for (const rings of parks) fillArea(rings, 0, ground, influence, g);
+  // Un parque llega hasta su vereda: ahí no se pavimenta.
+  for (let p = 0; p < count; p++) if (ground[p * 4] < g.t) state[p * 4 + 1] = Math.min(state[p * 4 + 1], WEAR_REACH);
   for (const [sport, kind, cx, cz, ax, az, hl, hw, ...rings] of pitches) {
     const d = areaDistance(rings, influence, g);
     if (!d) continue;
@@ -296,7 +302,27 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
       t4[o + c] = half(frame[o + c]);
     }
   }
-  return { data: [t0, t1, t2, t3, t4], raise: raiseField(curb, curbWalk, curbCrossing, influence, g, req) };
+  return { data: [t0, t1, t2, t3, t4], raise: raiseField(curb, curbWalk, curbCrossing, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
+}
+
+/** Lo que va en las veredas de este tramo, fuera de cualquier calzada, parque o cancha. */
+function sidewalkSpots(roads: RawRoad[], arms: Arm[], looks: (StreetWear | null)[], surface: Float32Array, ground: Float32Array, g: Grid, req: RoadRequest): Float32Array {
+  const out: number[] = [];
+  if (!wearSetup) return new Float32Array(0);
+  const free = (x: number, z: number): boolean => {
+    if (x < req.x0 || z < req.z0 || x >= req.x0 + req.size || z >= req.z0 + req.size) return false;
+    const o = (Math.round((z - g.z0) / g.t + 0.5) * g.side + Math.round((x - g.x0) / g.t + 0.5)) * 4;
+    return Math.min(surface[o], surface[o + 1], surface[o + 2], surface[o + 3]) > 0.1 && ground[o] > 0 && ground[o + 1] > 1;
+  };
+  for (const [n, road] of roads.entries()) {
+    const [priority, hw, left, right, , , , , xz, s, , , parkLeft = 0, parkRight = 0] = road;
+    const spot: ClutterRoad = {
+      priority, xz, s, curb: [hw + parkLeft, hw + parkRight], walk: [left, right],
+      boxes: arms[n].boxes, crossings: arms[n].crossings, seed: looks[n]?.seed ?? n,
+    };
+    clutterSpots(spot, wearSetup.clutter, wearSetup.find, free, out);
+  }
+  return new Float32Array(out);
 }
 
 const smoothstep = (a: number, b: number, x: number): number => {
@@ -445,11 +471,11 @@ scope.onmessage = async (event: MessageEvent<RoadRequest | WorkerSetup | CurbReq
     const res = await fetch(req.url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as ChunkData;
-    const { data: textures, raise } = rasterize(data, req);
-    const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures, raise };
+    const { data: textures, raise, spots } = rasterize(data, req);
+    const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures, raise, spots };
     scope.postMessage(
       result,
-      [...textures.map((t) => t.buffer), raise.edge.buffer, raise.rise.buffer],
+      [...textures.map((t) => t.buffer), raise.edge.buffer, raise.rise.buffer, spots.buffer],
     );
   } catch (err) {
     const error: RoadError = { id: req.id, ok: false, error: err instanceof Error ? err.message : String(err) };
