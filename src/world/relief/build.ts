@@ -971,7 +971,8 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
   };
   const roof = plan.height - plan.parapet;
   /** Hasta dónde sube lo que se pone a la altura de la calle. */
-  const ceiling = plan.jut ? plan.base + plan.storey : roof;
+  const ledge = plan.band && plan.storeys > 1 ? cfg.band : 0;
+  const ceiling = plan.jut || ledge ? plan.base + plan.storey - ledge : roof;
   const SIDES = FACES.front | FACES.left | FACES.right;
   m.part = PART.solid;
 
@@ -1144,6 +1145,9 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
   if (!first) return;
   // Con portal o con locales de lado a lado no hay muro a la altura de la gente.
   if (from === 0) {
+    // La banda de la losa y los aleritos salen más que lo que se cuelga: lo taparían.
+    if (ledge) taken.push({ u0: 0, u1: w.length, v0: ceiling, v1: ceiling + ledge });
+    if (plan.eyebrow) for (const { cell, rect } of openings) if (cell.kind === OPENING.window) taken.push({ u0: rect.u0 - 0.2, u1: rect.u1 + 0.2, v0: rect.v1, v1: rect.v1 + 0.26 });
     b.back = plan.jut;
     streetLevel();
     b.back = 0;
