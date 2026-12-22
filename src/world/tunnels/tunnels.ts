@@ -117,9 +117,9 @@ export class Tunnels {
     return top;
   }
 
-  /** Aparta de las paredes a la cámara que va adentro. */
-  keepClear(at: THREE.Vector3): void {
-    for (const bore of this.bores) bore.keepClear(at);
+  /** Aparta de las paredes a la cámara de quien va adentro, que mira a `target`. */
+  keepClear(at: THREE.Vector3, target: THREE.Vector3): void {
+    for (const bore of this.bores) bore.keepClear(at, target);
   }
 
   /** Metros hasta la boca más cercana para quien va adentro (0 afuera). */

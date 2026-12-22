@@ -28,6 +28,8 @@ export interface TunnelInfo {
   doors?: number[][];
 }
 
+type Place3 = { x: number; y: number; z: number };
+
 const smooth = (t: number): number => {
   const u = Math.min(1, Math.max(0, t));
   return u * u * (3 - 2 * u);
@@ -228,19 +230,42 @@ export class Bore {
     return this.near(x, z) && this.tube(this.line.at.s) ? this.floor(this.line.at.s, this.line.at.side) : NaN;
   }
 
-  /** Corre `at` hacia el eje si está a menos de `camera.room` de una pared; al entrar, de a poco. */
-  keepClear(at: { x: number; y: number; z: number }): void {
-    const { room, ease } = this.cfg.camera;
-    if (!this.near(at.x, at.z)) return;
+  /**
+   * La cámara `at` de quien va adentro no pasa las paredes: se queda en la que cruza su brazo desde `target` y a
+   * `camera.room` de ella (junto a la boca, de a poco). Si así queda encima de quien sigue, sube.
+   */
+  keepClear(at: Place3, target: Place3): void {
+    if (Number.isNaN(this.floorAt(target.x, target.z, target.y))) return;
+    const { room, ease, over, near } = this.cfg.camera;
+    const from = { ...this.line.at };
+    const [dx, dy, dz] = [at.x - target.x, at.y - target.y, at.z - target.z];
+    const steps = Math.ceil(Math.hypot(dx, dz) / near);
+    const wall = (y: number): number => this.wallAt(this.line.at.s, y - this.middle(this.line.at.s));
+    let k = 1;
+    for (; k <= steps; k++) {
+      const t = k / steps;
+      if (!this.line.project(target.x + dx * t, target.z + dz * t)) break;
+      if (this.tube(this.line.at.s) && Math.abs(this.line.at.side) > wall(target.y + dy * t) + near) break;
+    }
+    const t = k > steps ? 1 : (k - 1) / steps;
+    at.x = target.x + dx * t;
+    at.y = target.y + dy * t;
+    at.z = target.z + dz * t;
+    if (!this.line.project(at.x, at.z)) return;
     const { s, side } = this.line.at;
     const into = smooth((Math.min(s, this.length - s) + ease) / ease);
-    const h = at.y - this.middle(s);
-    if (into <= 0 || h < -UNDER || h > this.clear(s, 0)) return;
-    const over = Math.abs(side) - (this.wallAt(s, h) - room);
-    if (over <= 0) return;
-    const p = this.line.point(s, side - Math.sign(side) * over * into);
-    at.x = p.x;
-    at.z = p.z;
+    const half = wall(at.y);
+    // De espaldas a la pared no hay esos metros: la cámara queda entre la pared y quien sigue.
+    const along = side * from.side > 0 ? smooth(Math.abs(s - from.s) / over) : 1;
+    const limit = half - near - (room - near) * along;
+    const past = Math.abs(side) - limit;
+    if (past > 0) {
+      const p = this.line.point(s, side - Math.sign(side) * past * into);
+      at.x = p.x;
+      at.z = p.z;
+    }
+    const flat = Math.hypot(at.x - target.x, at.z - target.z);
+    if (flat < over) at.y = Math.min(Math.max(at.y, target.y + over - flat), this.middle(s) + this.clear(s, limit) - near);
   }
 
   /** Techo sobre quien va adentro (Infinity afuera). */

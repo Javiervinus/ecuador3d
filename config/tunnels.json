@@ -15,7 +15,7 @@
   "parapet": { "height": 1.05, "ramp": 0.55, "from": 0.35 },
   "apron": { "width": 3.4, "metres": 11, "ease": 14, "height": 0.6, "plants": 1.1, "leaves": ["#651a2c", "#7d2438", "#4d6b2c", "#5f7f35"], "soil": "#4a4a2c" },
   "slab": { "color": "#85837b", "joint": 3, "climb": 12, "curb": 0.25, "post": 1.4 },
-  "camera": { "room": 0.95, "ease": 5 },
+  "camera": { "room": 0.95, "ease": 5, "over": 1.4, "near": 0.3 },
   "traffic": { "speed": 50, "kind": "primary", "flow": 120, "snap": 4, "points": 8 },
   "light": {
     "every": 11, "side": 3.6, "height": 5.2, "power": 46, "focus": 2.5, "glow": 20, "street": 0.7, "night": 0.45, "bounce": 0.12, "color": "#f1f2e6",

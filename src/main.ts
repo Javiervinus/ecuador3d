@@ -572,7 +572,7 @@ async function main(): Promise<void> {
   const follow = new FollowCamera(camera, game.camera, surfaceAt, (x, z, y) => {
     const b = tunnels.inside(x, z, y) ? null : buildings.index.at(x, z, y);
     return Math.max(b ? roofTop(b, x, z) : -Infinity, monuments.wallTop(x, z, y), tunnels.wallTop(x, z, y));
-  }, (at) => tunnels.keepClear(at));
+  }, (at, target) => tunnels.keepClear(at, target));
   const marker = new DestinationMarker(game.destinationMarker);
   scene.add(marker.group);
 
