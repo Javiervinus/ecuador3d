@@ -1,0 +1,19 @@
+{
+  "step": 5,
+  "rays": 2,
+  "minPriority": 3,
+  "maxPriority": 9,
+  "minFootprint": 12,
+  "reach": 6,
+  "sidewalk": { "target": 1.8, "min": 1, "max": 4.5 },
+  "lane": { "3": 2.5, "4": 2.6, "5": 3, "6": 2.8, "7": 2.8, "8": 2.9, "9": 3 },
+  "unmarked": { "two": 5, "one": 3.4, "tight": 4.2 },
+  "shift": 1.5,
+  "verge": 0.7,
+  "slope": 0.1,
+  "quantum": 0.1,
+  "nudge": 0.05,
+  "placement": { "inset": 0.4, "body": 0.15, "slide": 6, "reach": 5, "strip": 0, "crossing": 2.6, "corner": 0.3 },
+  "tree": { "inset": 0.45, "body": 0.2, "slide": 4, "reach": 8 },
+  "parked": 1.9
+}

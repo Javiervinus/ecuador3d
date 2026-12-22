@@ -3,6 +3,7 @@ import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpo
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
+import { TILE_ROW, type TileFit, tileSection } from './streets/fit';
 import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
@@ -56,6 +57,8 @@ export interface RoadRequest {
   stoneChannel: number;
   /** Largo de un paso cebra (m). */
   crossing: number;
+  /** Dónde termina de verdad la calzada de cada fila (ver streets/fit.ts); null: la de los datos. */
+  fit: TileFit | null;
 }
 
 export interface RoadResult {
@@ -128,6 +131,8 @@ export interface WorkerSetup extends WearSetup {
   clutter: ClutterConfig;
 }
 
+const _section = new Float32Array(6);
+
 let wearSetup: (WorkerSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
 
 function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: ChunkData, req: RoadRequest): { data: Uint16Array[]; raise: RaiseField; spots: Float32Array } {
@@ -183,7 +188,13 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
     const { boxes, crossings } = arms[n];
     const look = looks[n];
     const [prio, hw, swLeft, swRight, mat, laneCount, oneway, roadTone, xz, s, , , parkLeft = 0, parkRight = 0] = road;
-    const reach = hw + Math.max(parkLeft, parkRight) + Math.max(swLeft, swRight) + influence;
+    let reach = hw + Math.max(parkLeft, parkRight) + Math.max(swLeft, swRight) + influence;
+    const fitted = req.fit && req.fit.rows[n * TILE_ROW] >= 0 ? req.fit : null;
+    const m = _section;
+    for (let at = s[0]; fitted && at <= s[s.length - 1] + fitted.step; at += fitted.step) {
+      tileSection(fitted, n, at, m);
+      reach = Math.max(reach, m[0] + m[2] + m[4] + influence, m[1] + m[3] + m[5] + influence);
+    }
     const channel = look?.stone && prio > 1 ? req.stoneChannel : req.channelOf[mat];
     // Las líneas van en la calzada de circulación (sin el estacionamiento).
     const code = laneCount > 0 ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
@@ -207,9 +218,15 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           const p = j * g.side + i;
           // x = este, z = sur: con la vía hacia el este, la izquierda (norte) da distancia negativa.
           const side = (ex * rz - ez * rx) / len;
-          const sd = dist - hw - (side < 0 ? parkLeft : parkRight);
+          const at = s[k] + u * (s[k + 1] - s[k]);
+          let sd = dist - hw - (side < 0 ? parkLeft : parkRight);
+          let own = side < 0 ? swLeft : swRight;
+          if (fitted) {
+            tileSection(fitted, n, at, m);
+            sd = side < 0 ? dist - m[0] - m[2] : dist - m[1] - m[3];
+            own = side < 0 ? m[4] : m[5];
+          }
           if (sd < surface[p * 4 + channel]) surface[p * 4 + channel] = sd;
-          const own = side < 0 ? swLeft : swRight;
           const drives = !!raise && prio >= raise.minPriority;
           if (own > 0 && sd > -g.t * 1.5 && sd <= own) {
             strip[p] = Math.max(strip[p], own);
@@ -218,7 +235,6 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           if (sd < curb[p] && drives) {
             curb[p] = sd;
             curbWalk[p] = own;
-            const at = s[k] + u * (s[k + 1] - s[k]);
             let near = eventFar;
             for (const c of crossings) near = Math.min(near, Math.abs(at - c));
             curbCrossing[p] = near;
@@ -228,10 +244,10 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           ownKey[p] = key;
           owned[p] = 1;
           sidewalk[p] = own;
-          across[p] = side;
-          const at = s[k] + u * (s[k + 1] - s[k]);
+          // El eje de las líneas es el medio de la calzada que quedó.
+          across[p] = fitted ? side - (m[1] - m[0]) / 2 : side;
           along[p] = at;
-          lanes[p] = code;
+          lanes[p] = fitted && code ? Math.sign(code) * (laneCount * laneCodeStride + (m[0] + m[1]) / laneCount) : code;
           tone[p] = look ? roadTone * look.tone : roadTone;
           if (look) {
             wear[p] = look.wear;
@@ -331,7 +347,11 @@ function sidewalkSpots(roads: RawRoad[], arms: Arm[], looks: (StreetWear | null)
   for (const [n, road] of roads.entries()) {
     const [priority, hw, left, right, , , , , xz, s, , , parkLeft = 0, parkRight = 0] = road;
     const spot: ClutterRoad = {
-      priority, xz, s, curb: [hw + parkLeft, hw + parkRight], walk: [left, right],
+      priority, xz, s,
+      edge: (at, side) => {
+        if (!req.fit || !tileSection(req.fit, n, at, _section)) return side ? [hw + parkRight, right] : [hw + parkLeft, left];
+        return [_section[side] + _section[2 + side], _section[4 + side]];
+      },
       boxes: arms[n].boxes, crossings: arms[n].crossings, seed: looks[n]?.seed ?? n,
     };
     clutterSpots(spot, wearSetup.clutter, wearSetup.find, free, out);

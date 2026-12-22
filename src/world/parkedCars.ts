@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { Heightmap } from './heightmap';
+import { nudge, type StreetFit } from './streets/fit';
 import { detailAt, Fleet, prepareVehicles } from '../vehicles/fleet';
 import { vehicleType } from '../vehicles/models';
 import { ZoneMix } from '../vehicles/zones';
@@ -117,6 +118,7 @@ export class ParkedCars {
     private readonly grid: ChunkGrid,
     private readonly heightmap: Heightmap,
     extra: ExtraSpots,
+    fit: StreetFit | null,
   ) {
     this.group.name = 'parked-cars';
     const count = info.count;
@@ -154,6 +156,7 @@ export class ParkedCars {
     this.palettes = this.kinds.map((k) => k.paint.map((hex) => new THREE.Color(hex)));
 
     const step = 65535;
+    const spot = { x: 0, z: 0 };
     // Tipo y pintura: de la semilla del puesto y su lugar en la lista (estables).
     const choose = (c: number, seed: number): void => {
       const r = hash01(seed, c);
@@ -168,8 +171,12 @@ export class ParkedCars {
       settle(x0 + grid.size / 2, z0 + grid.size / 2);
       for (let c = first; c < first + n; c++) {
         const o = c * info.stride;
-        this.x[c] = x0 + (view.getUint16(o, true) / step) * grid.size;
-        this.z[c] = z0 + (view.getUint16(o + 2, true) / step) * grid.size;
+        spot.x = x0 + (view.getUint16(o, true) / step) * grid.size;
+        spot.z = z0 + (view.getUint16(o + 2, true) / step) * grid.size;
+        // Donde la calzada se angostó, el auto se corre con ella; si se quedó sin su carril, no va.
+        if (fit && !nudge(fit.columns.parking, c, spot)) this.gone[c] = 1;
+        this.x[c] = spot.x;
+        this.z[c] = spot.z;
         const heading = (view.getUint8(o + 4) / 256) * Math.PI * 2;
         this.cos[c] = Math.cos(heading);
         this.sin[c] = Math.sin(heading);
@@ -251,6 +258,7 @@ export class ParkedCars {
         }
         return true;
       };
+      if (this.gone[a]) continue;
       if (!free()) {
         if (small >= 0 && sizes[small].halfLength < sizes[this.kind[a]].halfLength) {
           this.kind[a] = small;
@@ -274,6 +282,7 @@ export class ParkedCars {
     traffic: TrafficConfig,
     heightmap: Heightmap,
     extra: ExtraSpots,
+    fit: StreetFit | null,
   ): Promise<ParkedCars | null> {
     const info = manifest.parking;
     if (!info) return null;
@@ -281,7 +290,7 @@ export class ParkedCars {
     if (!res.ok) throw new Error(`No se pudieron cargar los autos estacionados (${res.status})`);
     const buffer = await res.arrayBuffer();
     await prepareVehicles(Object.keys(cfg.kinds));
-    return new ParkedCars(buffer, info, cfg, traffic, manifest.chunks, heightmap, extra);
+    return new ParkedCars(buffer, info, cfg, traffic, manifest.chunks, heightmap, extra, fit);
   }
 
   /** Cuánto se dibuja ahora (para depurar). */
