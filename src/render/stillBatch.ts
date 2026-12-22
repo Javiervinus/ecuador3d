@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { StaticBatch } from './instancing';
+import { sendOnce } from './sendOnce';
 
 type Attribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 type Values = Float32Array;
@@ -157,6 +158,7 @@ function join(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
   joined.setIndex(new THREE.BufferAttribute(index, 1));
   joined.computeBoundingBox();
   joined.computeBoundingSphere();
+  sendOnce(joined);
   return joined;
 }
 

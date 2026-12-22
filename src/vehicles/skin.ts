@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { sendTextureOnce } from '../render/sendOnce';
 import type { Vec3 } from './meshBuilder';
 import type { ShellSize } from './shell';
 
@@ -166,5 +167,6 @@ export function paintSkins(skins: { skin: Skin; size: ShellSize }[], px: number,
   texture.generateMipmaps = true;
   texture.anisotropy = anisotropy;
   texture.needsUpdate = true;
+  sendTextureOnce(texture);
   return texture;
 }

@@ -4,6 +4,7 @@ import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from '../render/facade';
 import { StaticBatch } from '../render/instancing';
 import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
+import { sendOnce } from '../render/sendOnce';
 import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
 import type { Uploads } from '../render/uploads';
@@ -466,12 +467,16 @@ export class Buildings {
         geometry.setAttribute('aFacade', new THREE.BufferAttribute(p.facade, 4));
         geometry.setAttribute('aTint', new THREE.BufferAttribute(p.tint, 4, true));
         geometry.setIndex(new THREE.BufferAttribute(p.index, 1));
-        const instance = mesh.addInstance(mesh.addGeometry(geometry));
+        const id = mesh.addGeometry(geometry);
+        // three.js la calcula con los vértices la primera vez que la pide.
+        mesh.getBoundingSphereAt(id, new THREE.Sphere());
+        const instance = mesh.addInstance(id);
         mesh.setVisibleAt(instance, this.skylineShown(chunk, tall));
         const list = this.skylineParts.get(chunk);
         if (list) list.push({ mesh, instance, tall });
         else this.skylineParts.set(chunk, [{ mesh, instance, tall }]);
       }
+      sendOnce(mesh.geometry);
       if (prepare) await prepare(mesh);
       this.skyline.add(mesh);
     }
@@ -644,7 +649,8 @@ export class Buildings {
       const table = reliefTableTexture(r.relief.table);
       const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
       const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table, this.riseOf(ground, grown));
-      this.relief.add(k, r.relief, materials, table, (cell, level) => this.detail(r.url, r.worker, cell, level));
+      const { url, worker } = r;
+      this.relief.add(k, r.relief, materials, table, (cell, level) => this.detail(url, worker, cell, level));
     }
     this.refreshSkyline(k);
   }
