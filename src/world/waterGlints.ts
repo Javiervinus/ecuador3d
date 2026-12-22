@@ -41,14 +41,14 @@ interface Cell {
  * estelas de todos los postes, se afina hasta terminar en punta). Ese mínimo se le resta al
  * brillo, que así llega a 0 justo en el borde de lo dibujado: sin cortes. El ancho sigue la
  * pendiente de costado que hace falta y de lejos no baja de `minPixels` (con la luz repartida en
- * ese ancho, como los halos). Encima corren crestas de olas (se apagan donde serían más finas
- * que un píxel). La tierra y los puentes la tapan por profundidad: va sobre el plano del agua.
+ * ese ancho, como los halos). La luz se rompe en las mismas olas que se ven en el agua. La tierra y los puentes la tapan por profundidad: va sobre el plano del agua.
  *
  * Además de los postes, luces que se mueven (los LED de La Perla, que giran y cambian de color):
  * hasta `moving`, reescritas cada cuadro (ver movingBuffers y commitMoving).
  */
 export class WaterGlints {
   readonly group = new THREE.Group();
+  private readonly cfg: GlintConfig;
   private readonly mesh: THREE.Mesh;
   private readonly geometry: THREE.InstancedBufferGeometry;
   /** Las luces que se mueven: su malla y sus datos (luminaria, color e intensidad). */
@@ -83,11 +83,13 @@ export class WaterGlints {
     lamps: LampData,
     heightmap: Heightmap,
     waterY: number,
-    private readonly cfg: GlintConfig,
+    water: { cfg: GameConfig['water']; maps: Record<string, unknown> },
     lights: LightsConfig,
     fog: GameConfig['render']['fog'],
     moving: number,
   ) {
+    const cfg = water.cfg.glints;
+    this.cfg = cfg;
     // Luminarias encendidas con agua a menos de `shoreDistance` de su pie (el agua está hundida
     // en el relieve: ver el paso `terrain` del pipeline).
     const heads: number[] = [];
@@ -163,8 +165,9 @@ export class WaterGlints {
     movingGeometry.instanceCount = 0;
     this.movingGeometry = movingGeometry;
 
-    const { material, time } = glintMaterial(cfg, lights.halo, fog, waterY, this.planes, this.edgeTan);
+    const { material, time } = glintMaterial(water.cfg, lights.halo, fog, waterY, this.planes, this.edgeTan);
     this.time = time;
+    Object.assign(material.userData, water.maps);
     this.mesh = new THREE.Mesh(geometry, material);
     this.movingMesh = new THREE.Mesh(movingGeometry, material);
     this.mesh.name = 'water-glints';
@@ -207,12 +210,12 @@ export class WaterGlints {
    * de esas, las que caen en la vista (ver inView). El ancho mínimo en pantalla y los costados de
    * la vista dependen de la cámara.
    */
-  update(dt: number, camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer): void {
+  update(time: number, camera: THREE.PerspectiveCamera, renderer: THREE.WebGPURenderer): void {
     const on = nightLight.uLightsOn.value > 0;
     this.mesh.visible = on && this.count > 0;
     this.movingMesh.visible = on && this.movingGeometry.instanceCount > 0;
     if (!on) return;
-    this.time.value += dt;
+    this.time.value = time;
     fitScreen(camera, renderer);
     camera.updateMatrixWorld();
     _frustum.setFromProjectionMatrix(_matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

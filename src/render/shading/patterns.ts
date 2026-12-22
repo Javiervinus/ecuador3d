@@ -1,7 +1,17 @@
 import { bake, type Node, tsl } from '../tsl';
 import type { PatternValues } from '../surfacePatterns';
 
-const { Fn, If, Loop, abs, add, clamp, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, length, max, min, mix, mod, mul, normalize, screenCoordinate, select, sign, sin, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
+const { Fn, If, Loop, abs, add, clamp, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, length, max, min, mix, mod, mul, normalize, select, sign, sin, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
+
+/**
+ * Cuánto llenan de un píxel de lado `aa` (m) unos hilos de ancho `width` cada `period`, a `g` del más
+ * cercano: nítidos de cerca y, cuando ya no se separan, su parte llena.
+ */
+const thread = (g: Node, width: Node, period: Node, aa: Node): Node => {
+  const size = max(aa, 1e-5).toVar();
+  const one = clamp(width.mul(0.5).sub(g).div(size).add(0.5), 0, 1).mul(min(1, width.div(size)));
+  return mix(one, width.div(period), smoothstep(0.4, 1, size.div(period)));
+};
 
 /**
  * Dibujos de los monumentos (ver world/monumentParts.ts → PATTERN): cada uno devuelve cuánto tiñe
@@ -108,13 +118,8 @@ export function patternShading(values: PatternValues, uSigns: Node, vGyeFoot: No
     }).ElseIf(kind.equal(8), () => {
       // Baranda de barrotes (uv en m): un barrote cada tanto y la pletina de abajo; lo demás es
       // hueco (el material con recorte lo descarta, ver GYE_CUTOUT).
-      // De lejos, cuando un barrote ya es más fino que un píxel, un tramado estable con la misma
-      // parte llena (sin el muaré de barrotes que aparecen y desaparecen).
       const g = abs(fract(d.x.div(uBars.x).add(0.5)).sub(0.5)).mul(uBars.x).toVar();
-      const bar = max(step(g, uBars.y.mul(0.5)), step(d.y, uBars.y)).toVar();
-      const fine = smoothstep(0.5, 1.0, fwidth(d.x).div(uBars.y)).toVar();
-      const dither = step(gyeHash3(vec3(floor(screenCoordinate.xy), 8.0)), uBars.y.div(uBars.x)).toVar();
-      gyeMask.assign(mix(bar, dither, step(0.5, fine)));
+      gyeMask.assign(max(thread(g, uBars.y, uBars.x, fwidth(d.x)), thread(d.y.sub(uBars.y.mul(0.5)).abs(), uBars.y, 1, fwidth(d.y))));
       res.assign(vec4(vec3(1.0), 0.0));
     }).ElseIf(kind.equal(9), () => {
       // Balaustrada (uv en m, v desde el pie): zócalo lleno abajo, pasamanos lleno arriba y entre
@@ -282,23 +287,16 @@ export function patternShading(values: PatternValues, uSigns: Node, vGyeFoot: No
       res.assign(vec4(tint.mul(sub(1.0, joint.mul(uBlocks.w))), joint.negate().mul(uBlocks2.y)));
     }).ElseIf(kind.equal(22), () => {
       // Malla de alambre en rombos (uv en m): dos juegos de alambres a 45°, separados spacing; lo
-      // demás es hueco (con GYE_CUTOUT). De lejos, cuando el alambre ya es más fino que un píxel,
-      // un tramado estable con la misma parte llena.
+      // demás es hueco (con GYE_CUTOUT).
       const q = vec2(d.x.add(d.y), d.x.sub(d.y)).mul(0.70710678).div(uChainLink.x).toVar();
       const g = abs(fract(q.add(0.5)).sub(0.5)).mul(uChainLink.x).toVar();
-      const wire = step(min(g.x, g.y), uChainLink.y.mul(0.5)).toVar();
-      const fine = smoothstep(0.5, 1.0, fwidth(d.x).div(uChainLink.y)).toVar();
-      const dither = step(gyeHash3(vec3(floor(screenCoordinate.xy), 22.0)), mul(2.0, uChainLink.y).div(uChainLink.x)).toVar();
-      gyeMask.assign(mix(wire, dither, step(0.5, fine)));
+      gyeMask.assign(thread(min(g.x, g.y), uChainLink.y, uChainLink.x.mul(0.5), fwidth(d.x)));
       res.assign(vec4(vec3(1.0), 0.0));
     }).ElseIf(kind.equal(23), () => {
       // Hilos horizontales (cerco eléctrico, alambre; uv en m, v desde el pie): uno cada spacing,
-      // el primero a spacing del pie; lo demás es hueco (con GYE_CUTOUT) y de lejos, tramado.
+      // el primero a spacing del pie; lo demás es hueco (con GYE_CUTOUT).
       const g = abs(fract(d.y.div(uWires.x).add(0.5)).sub(0.5)).mul(uWires.x).toVar();
-      const wire = step(g, uWires.y.mul(0.5)).mul(step(uWires.x.mul(0.5), d.y)).toVar();
-      const fine = smoothstep(0.5, 1.0, fwidth(d.y).div(uWires.y)).toVar();
-      const dither = step(gyeHash3(vec3(floor(screenCoordinate.xy), 23.0)), uWires.y.div(uWires.x)).toVar();
-      gyeMask.assign(mix(wire, dither, step(0.5, fine)));
+      gyeMask.assign(thread(g, uWires.y, uWires.x, fwidth(d.y)).mul(step(uWires.x.mul(0.5), d.y)));
       res.assign(vec4(vec3(1.0), 0.0));
     });
     return res;
