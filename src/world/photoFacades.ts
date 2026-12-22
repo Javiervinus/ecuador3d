@@ -160,7 +160,14 @@ export class PhotoFacades {
     const file = zone.data.atlas[this.cfg.atlas];
     try {
       if (!file) throw new Error(`config/facades/${zone.data.name}.json no tiene el atlas "${this.cfg.atlas}"`);
-      const map = await new THREE.TextureLoader().loadAsync(new URL(file, document.baseURI).href);
+      // Decodificada fuera del hilo principal: como imagen de la página se decodifica al subirla y traba.
+      const bitmap = await new THREE.ImageBitmapLoader()
+        .setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
+        .loadAsync(new URL(file, document.baseURI).href);
+      const map = new THREE.Texture(bitmap);
+      map.flipY = false;
+      map.needsUpdate = true;
+      map.onUpdate = () => bitmap.close();
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = Math.min(this.cfg.anisotropy, this.maxAnisotropy);
       zone.map = map;

@@ -27,13 +27,19 @@ function stageOf(renderer: THREE.WebGPURenderer): Stage {
   return stage;
 }
 
-const MAPS = ['map', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
+/** Lo que no cuenta para three.js al decidir si dos materiales comparten shader (RenderObject.getMaterialCacheKey). */
+const ASIDE = /^(is[A-Z]|_)|^(visible|version|uuid|name|opacity|userData)$/;
 
-/** Lo que distingue el shader de un material del de otro de su clase. */
+/** Lo que distingue el shader de un material del de otro de su clase, con el criterio de three.js. */
 function programOf(material: THREE.Material): string {
-  const m = material as THREE.MeshStandardMaterial;
-  const maps = MAPS.map((name) => Boolean(m[name as 'map']));
-  return [m.type, m.customProgramCacheKey(), m.side, m.transparent, m.blending, m.depthWrite, m.alphaTest > 0, m.alphaToCoverage, m.vertexColors, ...maps].join();
+  const key: unknown[] = [material.type, material.customProgramCacheKey()];
+  for (const [name, value] of Object.entries(material)) {
+    if (ASIDE.test(name)) continue;
+    // De un número importa si es cero; de una textura, que esté.
+    if (typeof value === 'number') key.push(name === 'side' ? value : value !== 0);
+    else key.push(typeof value === 'object' && value !== null ? '{}' : value);
+  }
+  return key.join();
 }
 
 /**
