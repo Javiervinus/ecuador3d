@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { SHOP_TABLE } from '../../world/buildingFormat';
 import type { ReliefConfig } from '../../world/relief/compose';
-import { AC_AT, FINISH, FLAG, GUARD_BIT, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE } from '../../world/relief/format';
+import { AC_AT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE } from '../../world/relief/format';
 import { lighting } from '../lightingUniforms';
 import { bumped, footprint, materialLayer, sampleMaterial } from '../materialArray';
 import type { BuildingValues } from '../materials';
@@ -223,8 +223,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     const trim = paint(byte(h2.x, false), byte(h2.x, true), byte(h2.y, false)).toVar();
     const plinth = paint(byte(h2.y, true), byte(h2.z, false), byte(h2.z, true)).toVar();
     const ceiling = float(h3.x).mul(0.01).toVar();
-    const depth = float(h3.y).mul(0.01).toVar();
-    const spacing = max(float(h3.z).mul(0.01), 0.5).toVar();
+    const depth = float(h3.y.bitAnd(uint((1 << CORNER.shift) - 1))).mul(0.01).toVar();
+    const spacing = max(float(h3.z.bitAnd(uint((1 << CORNER.shift) - 1))).mul(0.01), 0.5).toVar();
     const sink = float(cfg.sink);
     const facing = cfg.bounce.street;
 
@@ -266,10 +266,13 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
      * dónde; `drawShops` los dibuja una sola vez, que es lo que más pesa al compilar.
      */
     const shopAt = vec3(0).toVar();
+    /** Dónde empieza el muro en esa medida. */
+    const shopStart = float(0).toVar();
     /** Lo que se pinta encima de ellos: color y cuánto tapa. */
     const shopCover = vec4(0).toVar();
-    const shopFront = (us: Node, h: Node, top: Node): void => {
+    const shopFront = (us: Node, h: Node, top: Node, start: Node): void => {
       shopAt.assign(vec3(us, h, top));
+      shopStart.assign(start);
     };
     const drawShops = (): void => {
       const [us, h, top] = [shopAt.x, shopAt.y, shopAt.z];
@@ -283,9 +286,14 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       If(record.equal(uint(0)), () => {
         bay.assign(uvec4(SHOP_TABLE.bay.none, 0, 0, 0));
       });
+      // El muro que de verdad hay para el local: su largo menos lo que se comen las esquinas del portal.
+      const bays = float(h0.y.bitAnd(uint(255))).toVar();
+      const long = select(bays.greaterThan(0), float(h0.x.bitAnd(uint(255))).mul(0.02).add(bays.mul(float(h0.z)).mul(0.01)), 1e4).toVar();
+      const inset = vec2(float(h3.y.shiftRight(uint(CORNER.shift))), float(h3.z.shiftRight(uint(CORNER.shift)))).mul(CORNER.step).toVar();
+      const ends = vec2(shopStart.add(inset.x), shopStart.add(long).sub(inset.y));
       const night = vec3(0).toVar();
       bare.assign(0);
-      gyeShop(us, h, top, width, bay, hdr.w, fw, seed, float(0), dirTS, rooms, farRoom, nightOn, camDist, c, glow, night, glass);
+      gyeShop(us, h, top, ends, width, bay, hdr.w, fw, seed, float(0), dirTS, rooms, farRoom, nightOn, camDist, c, glow, night, glass);
       // De día, desde afuera, un local se ve más oscuro que la calle.
       glow.mulAssign(mix(cfg.shops.day, 1, nightLight.uLightsOn));
       lit.addAssign(night);
@@ -398,10 +406,10 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
         shopBay.assign(gyeShopBay(shopHdr, floor(u.add(data).div(float(shopHdr.z).mul(0.01)))));
       });
       If(shopBay.x.notEqual(uint(SHOP_TABLE.bay.none)), () => {
-        shopFront(u.add(data), y.sub(sink), ceiling.sub(sink));
+        shopFront(u.add(data), y.sub(sink), ceiling.sub(sink), data);
       }).ElseIf(arcaded.and(y.lessThan(ceiling)), () => {
         // De lejos el portal es plano: sus locales en sombra y las columnas delante.
-        shopFront(u.add(data), y.sub(sink), ceiling.sub(sink));
+        shopFront(u.add(data), y.sub(sink), ceiling.sub(sink), data);
         const column = gyeStripes(u.add(0.26), spacing, float(0.52), fw.x).toVar();
         shopCover.assign(vec4(mix(plinth, tint, step(plinthTop.add(sink), y)), column));
         sheltered.assign(mix(mix(0.42, 0.24, y.div(max(ceiling, 1))), 0.6, column));
@@ -467,7 +475,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
         });
       }).ElseIf(y.lessThan(base).and(h1.y.greaterThan(uint(0))).and(arcaded.not()), () => {
         // Sin portal, los locales dan directo a la vereda.
-        shopFront(u.add(data), y.sub(sink), base.sub(sink));
+        shopFront(u.add(data), y.sub(sink), base.sub(sink), data);
       });
       // Suciedad de la lluvia: baja desde el borde del techo y desde cada antepecho.
       const streak = gyeFacNoise(vec2(u.mul(5), y.mul(0.3))).toVar();
@@ -475,7 +483,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       run.addAssign(smoothstep(0.55, 0.95, gyeFacNoise(vec2(u.mul(0.35).add(seed.mul(91)), y.mul(0.22)))).mul(0.12));
       c.mulAssign(sub(1, run.mul(add(0.35, streak.mul(0.65))).mul(mix(0.55, 1.7, worn)).mul(sub(1, glass))));
     }).ElseIf(isPart(part, PART.shop), () => {
-      shopFront(u, y.sub(sink), ceiling.sub(sink));
+      shopFront(u, y.sub(sink), ceiling.sub(sink), u.sub(data));
       street.assign(mix(facing.shop[0], facing.shop[1], y.div(ceiling)));
     }).ElseIf(isPart(part, PART.floor), () => {
       c.assign(color(v.uFacPortalFloor));

@@ -1479,6 +1479,7 @@
         "shutter": "#8f9396",
         "shutterBox": 0.32,
         "vacant": 0.1,
+        "minFront": 1.4,
         "maxShift": 3,
         "signGlow": 1.4,
         "signs": {
@@ -1833,6 +1834,7 @@
         "tubes": { "every": 1.6, "width": 0.13 },
         "shutters": ["#8f9396", "#8f9396", "#a8abab", "#7d8890", "#8c4a42", "#4a6478", "#5f6b5a"],
         "roll": { "probability": 0.35, "drop": [0.15, 1.1] },
+        "interiorFade": [45, 90],
         "lanfor": { "joint": 0.45, "dirt": 0.45 },
         "lettering": {
           "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789Ñ&'-.",
