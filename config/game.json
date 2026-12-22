@@ -4059,6 +4059,36 @@
         "flood": 0.35
       },
       {
+        "id": "palacioCristal",
+        "type": "pavilion",
+        "file": "palacio-cristal",
+        "lat": -2.2019918,
+        "lon": -79.8827470,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.5
+      },
+      {
+        "id": "maleconOlmedo",
+        "type": "pavilion",
+        "file": "malecon-olmedo",
+        "lat": -2.2009329,
+        "lon": -79.8820015,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.6
+      },
+      {
+        "id": "maleconGalerias",
+        "type": "pavilion",
+        "file": "malecon-galerias",
+        "lat": -2.1982635,
+        "lon": -79.8807267,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
         "id": "iglesiaSanFrancisco",
         "type": "church",
         "lat": -2.192075,

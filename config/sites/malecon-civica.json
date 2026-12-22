@@ -185,7 +185,7 @@
         {"is": "plate", "at": [13.09, 0.05, -3.9], "outline": [[-1.55, 0], [1.55, 0], [1.55, 0.832], {"arc": [0, -0.284, 1.91, 35.7, 144.3]}, [-1.55, 0.832]], "thickness": 0.05, "face": "vidrioApagado", "edge": "marcoOscuro", "turn": -90},
         {"is": "plate", "at": [13.06, 0.05, 1.6], "outline": [[-1.75, 0], [1.75, 0], [1.75, 1.57], {"arc": [0, 0.31, 2.156, 35.7, 144.3]}, [-1.75, 1.57]], "thickness": 0.12, "face": "bronce", "edge": "cornisa", "turn": -90, "near": false},
         {"is": "plate", "at": [13.09, 0.05, 1.6], "outline": [[-1.55, 0], [1.55, 0], [1.55, 0.832], {"arc": [0, -0.284, 1.91, 35.7, 144.3]}, [-1.55, 0.832]], "thickness": 0.05, "face": "vidrioApagado", "edge": "marcoOscuro", "turn": -90},
-        {"is": "mass", "ring": [{"rect": [-13.15, -8.25, 13.15, 5.75]}], "y": [5.15, 5.55], "wall": "cornisa", "batter": -0.28},
+        {"is": "mass", "ring": [{"rect": [-13.15, -8.25, 13.15, 5.75]}], "y": [5.15, 5.55], "wall": "cornisa", "batter": -0.28, "bottom": "cornisa"},
         {"is": "mass", "ring": [{"rect": [-13.55, -8.65, 13.55, 6.15]}], "y": [5.55, 5.95], "wall": "cornisa", "batter": -0.1},
         {"is": "mass", "ring": [{"rect": [-13.68, -8.78, 13.68, 6.28]}], "y": [5.95, 6.2], "wall": "cornisa", "top": "metalLiso"},
         {"is": "roof", "rect": [3.3, -8.3, 13.3, 5.9], "y": 6.15, "rise": 1.45, "thickness": 0.12, "along": "z", "kind": "gable", "top": "metal", "side": "cornisa", "bottom": "cornisa", "hip": [4.6, 4.6]},

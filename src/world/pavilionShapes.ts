@@ -39,6 +39,11 @@ export function outline(ring: Ring): Outline {
       id += 2;
     }
   }
+  // Donde un tramo termina en el punto en que arranca el siguiente, sobra su lado de largo cero.
+  for (let k = points.length - 1; k >= 0; k--) {
+    const next = points[(k + 1) % points.length];
+    if (Math.hypot(next[0] - points[k][0], next[1] - points[k][1]) < 1e-4) for (const list of [points, run, on]) list.splice(k, 1);
+  }
   const n = points.length;
   let area = 0;
   for (let k = 0; k < n; k++) area += points[k][0] * points[(k + 1) % n][1] - points[(k + 1) % n][0] * points[k][1];
@@ -248,6 +253,7 @@ export function mass(pen: Pen, p: Mass, openings: Readonly<Record<string, Openin
       run.relief(pen, -out, run.length + out, y0 + b.size[0], y0 + b.size[0] + b.size[1], 0, out, b.look, m === 1);
     }
   }
+  if (p.bottom) cap(pen, points, [], () => y0, false, p.bottom, 0.6);
   const roof = inset(points, batter);
   if (p.parapet) {
     const { drop, thickness } = p.parapet;
@@ -506,6 +512,7 @@ export function plate(pen: Pen, p: Plate): void {
   const outer = loop(p.outline);
   const holes = (p.holes ?? []).map((h) => loop(h, true));
   silhouette(own, outer, holes, 0, true, p.face);
+  if (!p.thickness) return;
   silhouette(own, outer, holes, -p.thickness, false, p.back ?? p.face);
   edge(own, outer, -p.thickness, 0, p.edge);
   for (const h of holes) edge(own, h, -p.thickness, 0, p.edge, 0.75);

@@ -38,7 +38,7 @@ export type Vec3 = [number, number, number];
 export interface Look {
   color: string;
   pattern?: string;
-  /** Metros por unidad de uv (en `blocks`, cuánto mide cada pieza respecto del bloque de la config). */
+  /** Por cuánto se achica el dibujo: 2 = la mitad de grande (en `blocks` al revés: cuánto mide cada pieza respecto de la de la config). */
   scale?: [number, number];
   tone?: number;
   glow?: Glow;
@@ -141,12 +141,12 @@ export interface Mass extends Placed {
   y: [number, number];
   wall: string;
   top?: string;
+  /** Lo que se ve de abajo cuando va en alto. */
+  bottom?: string;
   /** Pretil: la tapa va más abajo que el muro, con su grosor. */
   parapet?: { drop: number; thickness: number };
   /** Cuánto se cierra el muro hacia arriba (m en todo su alto). */
   batter?: number;
-  /** El contorno es una línea abierta: solo la hoja del muro, con este grosor. */
-  sheet?: number;
   facades?: { on?: string; rows: OpeningRow[] }[];
   /** Piezas corridas pegadas al muro: [alto del pie, alto, saliente]. */
   bands?: { on?: string; look: string; size: Vec3 }[];
@@ -248,7 +248,7 @@ export interface Roof extends Placed {
   bottom: string;
 }
 
-/** Chapa vertical con su silueta (u, y) y huecos, de grosor `thickness` hacia adentro. */
+/** Chapa vertical con su silueta (u, y) y huecos, de grosor `thickness` hacia adentro (0: una sola cara, para lo calado). */
 export interface Plate extends Placed {
   is: 'plate';
   at: Vec3;
