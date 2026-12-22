@@ -343,7 +343,7 @@ export const roadShading = once((roads: RoadShading) => {
 
         // Vereda: paños de cemento o baldosa según el lote, y el bordillo.
         const inWalk = hasWalk.mul(smoothstep(aa.negate(), aa, sdMin)).mul(sub(1.0, smoothstep(walkW.sub(float(0.05)), walkW.add(aa), sdMin.add(small.sub(0.5).mul(0.1))))).toVar();
-        const tiled = smoothstep(aa.negate(), aa, mix(-3.0, t4.x, known)).mul(framed.select(1.0, 0.0)).toVar();
+        const tiled = smoothstep(aa.negate(), aa, mix(-3.0, t4.x, known)).toVar();
         const curbW = float(sidewalk.curb.width);
         const slab = max(gyeJoint(along, float(sidewalk.slab), float(sidewalk.joint), aa).mul(frame), gyeJoint(sdMin.sub(curbW), float(sidewalk.slab), float(sidewalk.joint), aa)).mul(gyeFine(float(sidewalk.slab), aa)).toVar();
         const slabTone = gyeRoadHash(vec2(floor(along.div(sidewalk.slab)), floor(local.x.add(local.y).div(period.mul(2.0))))).sub(0.5).mul(sidewalk.tone).mul(frame).toVar();

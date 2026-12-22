@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, RoadNetwork, WorldManifest } from '../core/types';
 import { Halos } from '../render/halos';
+import { type Signal, TrafficSignals } from './trafficSignals';
 import { nightLight } from '../render/nightLight';
 import { type DetailRange, detailAt, Fleet, prepareVehicles, SIGNAL } from '../vehicles/fleet';
 import { fleetClock } from '../vehicles/fleetMaterial';
@@ -192,6 +193,9 @@ interface Lights {
   offset: number;
 }
 
+/** Dos semáforos de la misma calle más cerca que esto (m) son el mismo: calles de dos calzadas partidas en nodos. */
+const SAME_SIGNAL = 9;
+
 /** Punto sobre un tramo: posición, dirección de avance (x, z) y si va sobre un puente. */
 interface LanePoint {
   x: number;
@@ -263,6 +267,9 @@ export class Traffic {
   private readonly halos: Halos;
   private readonly haloLights: THREE.InstancedBufferAttribute[];
   private readonly frustum = new THREE.Frustum();
+  private readonly signals: TrafficSignals;
+  /** Cuándo volver a parar los postes (s del reloj): el suelo de un lugar nuevo tarda en llegar. */
+  private replant: number[] = [];
 
   private constructor(
     buffer: ArrayBuffer,
@@ -305,6 +312,8 @@ export class Traffic {
     this.halos.show(0);
     this.halos.name = 'traffic-lights';
     this.group.add(this.halos);
+    this.signals = new TrafficSignals(cfg.signals);
+    this.group.add(this.signals.group);
   }
 
   static async load(
@@ -389,6 +398,11 @@ export class Traffic {
 
     this.clock += dt;
     fleetClock.value = this.clock % 1000;
+    if (this.replant.length && this.clock >= this.replant[0]) {
+      this.replant.shift();
+      this.plantSignals();
+    }
+    this.signals.update();
     this.sortLanes();
     for (const v of this.vehicles) this.drive(v, dt, obstacles);
     this.draw(dt, camera);
@@ -427,6 +441,45 @@ export class Traffic {
       this.weights[i] = total;
     }
     this.expected = total;
+    this.replant = this.cfg.signals.settle.map((after) => this.clock + after);
+  }
+
+  /** Un poste por cada acceso con semáforo, en la vereda de su derecha y antes de la calle que cruza. */
+  private plantSignals(): void {
+    const net = this.net;
+    const { reach, radius, shortest, stand } = this.cfg.signals;
+    const found: Signal[] = [];
+    for (const e of this.candidates) {
+      for (const back of [0, 1]) {
+        const lanes = net.lanes(e, back);
+        const L = net.length[e];
+        if (!lanes || L < shortest) continue;
+        const node = net.endNode(e, back);
+        const lights = this.lightsAt(node);
+        if (!lights || (net.flags[e] & net.info.flags.bridge) !== 0) continue;
+        this.pointAt(e, back, 0, L - Math.min(this.acrossOf(e * 2 + back, node) + stand, L * 0.45), _p);
+        if (Math.hypot(_p.x - this.center.x, _p.z - this.center.y) > radius) continue;
+        // Desde el carril de la derecha hacia afuera, hasta donde sube la vereda.
+        let out = net.info.laneWidth / 2;
+        while (out < 5 && this.ground.heightmap.rise(_p.x - _p.dz * out, _p.z + _p.dx * out) < 0.08) out += 0.2;
+        if (out >= 5) out = net.info.laneWidth / 2;
+        out += 0.45;
+        const [x, z] = [_p.x - _p.dz * out, _p.z + _p.dx * out];
+        if (found.some((o) => o.dx * _p.dx + o.dz * _p.dz > 0.7 && Math.hypot(o.x - x, o.z - z) < SAME_SIGNAL)) continue;
+        const main = Math.abs(_p.dx * lights.dx + _p.dz * lights.dz) >= 0.7;
+        found.push({ x, y: this.ground.heightmap.ground(x, z), z, dx: _p.dx, dz: _p.dz, reach: Math.min(reach, out + net.info.laneWidth * 0.5), light: () => this.lightOf(lights, main) });
+      }
+    }
+    const { x, y } = this.center;
+    found.sort((a, b) => Math.hypot(a.x - x, a.z - y) - Math.hypot(b.x - x, b.z - y));
+    this.signals.place(found);
+  }
+
+  /** 0 = rojo, 1 = amarillo (los últimos segundos del verde), 2 = verde. */
+  private lightOf(lights: Lights, main: boolean): number {
+    const { green, allRed } = this.cfg.junction.lights;
+    const t = (this.clock + lights.offset + (main ? 0 : green + allRed)) % (2 * (green + allRed));
+    return t >= green ? 0 : t > green - this.cfg.signals.amber ? 1 : 2;
   }
 
   private remove(i: number): void {

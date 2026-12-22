@@ -14,6 +14,10 @@ class Garage {
   readonly contact = createContactMaterial();
   readonly patch = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
+  has(name: string): boolean {
+    return this.geometries.has(name);
+  }
+
   geometry(name: string): THREE.BufferGeometry[] {
     let list = this.geometries.get(name);
     if (!list) {
@@ -26,6 +30,9 @@ class Garage {
 
 let shop: Garage | null = null;
 export const garage = (): Garage => (shop ??= new Garage());
+
+/** ¿Ya está armado este tipo? (Armarlo recién cuando hace falta trabaría la imagen.) */
+export const isPrepared = (name: string): boolean => shop?.has(name) ?? false;
 
 /** Arma los tipos de a uno, dejando pasar cuadros entre uno y otro: cada uno toma decenas de milisegundos. */
 export async function prepareVehicles(names: readonly string[]): Promise<void> {
