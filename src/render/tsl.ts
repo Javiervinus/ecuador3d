@@ -35,6 +35,29 @@ class PlainTextureNode extends THREE.TextureNode {
   }
 }
 
+const standIns = new Map<string, THREE.Texture>();
+
+/**
+ * Un texel del mismo tipo que `texture`, para compilar. three.js guarda la imagen con que compiló y
+ * la vuelve a subir por cada objeto nuevo: si es la de un tramo que ya se fue, sube una imagen
+ * liberada que nadie borra después.
+ */
+function standInFor(texture: THREE.Texture): THREE.Texture {
+  const { format, type, minFilter, magFilter, wrapS, wrapT, anisotropy, colorSpace, internalFormat } = texture;
+  const key = [format, type, minFilter, magFilter, wrapS, wrapT, anisotropy, colorSpace, internalFormat].join();
+  let standIn = standIns.get(key);
+  if (!standIn) {
+    const image = texture.image as { data?: ArrayLike<number>; width: number; height: number } | undefined;
+    const data = image?.data
+      ? new (image.data.constructor as Uint8ArrayConstructor)(image.data.length / (image.width * image.height))
+      : new Uint8Array(4);
+    standIn = new THREE.DataTexture(data, 1, 1);
+    Object.assign(standIn, { format, type, minFilter, magFilter, wrapS, wrapT, anisotropy, colorSpace, internalFormat, needsUpdate: true });
+    standIns.set(key, standIn);
+  }
+  return standIn;
+}
+
 /**
  * Textura propia de cada material. Se identifica por su nombre y no por la imagen que tenga puesta
  * al compilar: dos texturas del dibujo pueden compartir la misma imagen vacía sin confundirse.
@@ -60,7 +83,7 @@ class OwnTextureNode extends PlainTextureNode {
   setup(builder: Node): undefined {
     const base = this.source;
     const texture = builder.material.userData[base.key] as THREE.Texture | null;
-    if (texture) base.value = texture;
+    base.value = standInFor(texture ?? base.value);
     (super.setup as (builder: Node) => void).call(this, builder);
   }
 
