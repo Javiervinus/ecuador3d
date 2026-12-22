@@ -28,6 +28,10 @@ const meanDensity = once((cfg: FogConfig) =>
   }),
 );
 
+/** Bruma hasta un punto (`ray`, desde la cámara). Crece despacio al principio (`curve`): la ciudad del medio queda nítida. */
+const opticalDepth = (cfg: FogConfig, ray: Node): Node =>
+  pow(max(length(ray).sub(cfg.near), 0).div(cfg.far), cfg.curve).mul(3).mul(meanDensity(cfg)(ray));
+
 /**
  * Bruma del trópico húmedo para todos los materiales (reemplaza la niebla lineal de three.js):
  * - Densidad exponencial con la altura: el aire húmedo pesa abajo, así que desde el ala delta
@@ -43,9 +47,7 @@ export function fogNode(cfg: FogConfig): Node {
   return Fn((_: Node, builder: Node) => {
     const color = tsl.output;
     const ray = tsl.positionWorld.sub(cameraPosition).toVar();
-    const dist = length(ray).toVar();
-    const tau = max(dist.sub(cfg.near), 0).mul(3 / cfg.far).mul(meanDensity(cfg)(ray));
-    const factor = exp(tau.negate()).oneMinus();
+    const factor = exp(opticalDepth(cfg, ray).negate()).oneMinus();
     let tint = fogLight.color;
     if (builder.material.lights) {
       const cos = max(dot(normalize(ray), fogLight.sunDirection), 0).toVar();
@@ -64,6 +66,6 @@ export function fogNode(cfg: FogConfig): Node {
 export const fogTransmittance = once((cfg: FogConfig) =>
   Fn(([world]: Node[]) => {
     const ray = world.sub(cameraPosition).toVar();
-    return exp(max(length(ray).sub(cfg.near), 0).mul(-3 / cfg.far).mul(meanDensity(cfg)(ray)));
+    return exp(opticalDepth(cfg, ray).negate());
   }),
 );

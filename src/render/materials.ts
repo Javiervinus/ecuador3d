@@ -472,6 +472,7 @@ export function createReliefMaterials(
   sky: THREE.Texture,
   shops: THREE.Texture,
   table: THREE.Texture,
+  rise: THREE.Vector3,
 ): ReliefMaterials {
   const data = () => ({
     roofMap: roof.texture,
@@ -479,6 +480,7 @@ export function createReliefMaterials(
     roofRect: new THREE.Vector4(rect.x0, rect.z0, rect.size, cfg.roofImageryMix),
     shopTable: shops,
     reliefTable: table,
+    rise,
     skyMap: sky,
     skyRect: skyRect(rect),
   });

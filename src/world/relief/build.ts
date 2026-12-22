@@ -1,7 +1,8 @@
 import { ShapeUtils, Vector2 } from 'three/webgpu';
 import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
-import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect } from './compose';
-import { AC_AT, FLAG, OPENING, PART, RAIL, RELIEF_REACH } from './format';
+import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect, archRise } from './compose';
+import { AC_AT, FLAG, IRON, OPENING, PART, RAIL, RELIEF_REACH } from './format';
+import { type IronStyle, ironFields } from './ironwork';
 import { type PitchedFrame, type ShedFrame, frameAt, outset, roofHeight } from './roofs';
 
 /** Geometría con volumen lista para la GPU (atributos en relief/format.ts). */
@@ -860,7 +861,9 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
       b.back = plan.jut && street && v < plan.base + plan.storey - 0.01 ? plan.jut : 0;
       m.part = PART.solid;
       m.color = scale(plan.color, 0.92);
-      b.reveal(rect, 0, r, 0.55, 0.85, cell.kind === OPENING.loggia && cell.rail ? ALL & ~FACES.bottom : ALL);
+      const rise = archRise(plan, w, cell, cfg);
+      if (rise) vault(m, b, rect, rise, r, plan, cfg);
+      else b.reveal(rect, 0, r, 0.55, 0.85, cell.kind === OPENING.loggia && cell.rail ? ALL & ~FACES.bottom : ALL);
       m.color = plan.sill;
       if (cell.kind === OPENING.window) {
         const s = cfg.sill;
@@ -868,15 +871,18 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
         if (street && w.flags & FLAG.frame) {
           const f = cfg.frame;
           const side = FACES.front | FACES.left | FACES.right;
-          b.box({ u0: rect.u0 - f.width, u1: rect.u0, v0: rect.v0, v1: rect.v1 }, r, r + f.depth, side);
-          b.box({ u0: rect.u1, u1: rect.u1 + f.width, v0: rect.v0, v1: rect.v1 }, r, r + f.depth, side);
-          b.box({ u0: rect.u0 - f.width, u1: rect.u1 + f.width, v0: rect.v1, v1: rect.v1 + f.width }, r, r + f.depth);
+          const top = rect.v1 - rise;
+          b.box({ u0: rect.u0 - f.width, u1: rect.u0, v0: rect.v0, v1: top }, r, r + f.depth, side);
+          b.box({ u0: rect.u1, u1: rect.u1 + f.width, v0: rect.v0, v1: top }, r, r + f.depth, side);
+          if (rise) hood(b, rect, rise, f.width, r, r + f.depth, cfg);
+          else b.box({ u0: rect.u0 - f.width, u1: rect.u1 + f.width, v0: rect.v1, v1: rect.v1 + f.width }, r, r + f.depth);
         }
       }
       if (cell.guard && cell.kind === OPENING.window) grille(m, b, rect, r, plan, cfg);
+      if (cell.guard && cell.kind === OPENING.entrance) doorGate(m, b, rect, r, plan, cfg);
       m.part = PART.solid;
       m.color = trim;
-      if (street && plan.eyebrow && (cell.kind === OPENING.window || cell.kind === OPENING.door)) {
+      if (street && plan.eyebrow && !rise && (cell.kind === OPENING.window || cell.kind === OPENING.door)) {
         const top = Math.min(rect.v1 + 0.16, v + plan.storey - 0.12);
         b.box({ u0: Math.max(0.02, rect.u0 - 0.2), u1: Math.min(w.length - 0.02, rect.u1 + 0.2), v0: top, v1: top + 0.09 }, r, r + plan.eyebrow);
       }
@@ -915,52 +921,238 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
   }
 }
 
+/** Los siete palitos de un número: x, y de cada punta en un cuadro de 1 × 2. */
+const STROKES = [[0, 2, 1, 2], [1, 1, 1, 2], [1, 0, 1, 1], [0, 0, 1, 0], [0, 0, 0, 1], [0, 1, 0, 2], [0, 1, 1, 1]] as const;
+/** Qué palitos lleva cada cifra (un bit por palito, en ese orden). */
+const DIGITS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+
 /**
- * Lo que la gente le va colgando a su casa: bajante de agua, medidor de luz con su tubo, antena de
- * televisión y ropa secándose en el balcón. Las partes son supuestas (config/game.json → fittings).
+ * Lo que la gente le va colgando a su casa: bajante de agua, medidores de luz con su tubo y su cable, desagües,
+ * bloque calado, número, remiendos, antena de televisión y ropa secándose en el balcón. Las partes son
+ * supuestas (config/districts.json → dressing); nada tapa un vano, un local ni otra pieza.
  */
 function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u: number; v: number }[], from: number, cfg: ReliefConfig): void {
   const { plan, wall: w } = b;
   const f = cfg.fittings;
+  const has = plan.dressing;
   const r = cfg.depth;
-  // El lote de azares de este muro: cada casa pone lo suyo en un solo muro de la calle.
   const luck = (salt: number): number => rand(plan.seed, salt);
-  const first = plan.walls.find((q) => q.side === 'street' && q.cells.length && !q.photo) === w;
+  // Cada casa pone lo suyo en un solo muro de la calle: el de la puerta, si tiene.
+  const own = plan.walls.filter((q) => q.side === 'street' && q.cells.length && !q.photo);
+  const first = (own.find((q) => q.cells.some((c) => c.kind === OPENING.entrance)) ?? own[0]) === w;
+  // Un local ocupa toda su crujía, con su letrero, y un aire tapa el muro como una ventana.
+  const taken: Rect[] = openings.map(({ cell, rect, u, v }) =>
+    cell.kind === OPENING.shop ? { u0: u, u1: u + w.bay, v0: 0, v1: Math.max(plan.shopTop, rect.v1) } : cell.kind === OPENING.window && cell.guard ? around(rect, cfg.guards.margin) : { ...rect, v0: v },
+  );
+  for (const { cell, u, v } of openings) {
+    if (cell.ac === AC_AT.none) continue;
+    const at = acRect(cell, cfg);
+    taken.push({ u0: u + at.x, u1: u + at.x + cfg.ac.width, v0: v + at.y, v1: v + at.y + cfg.ac.height });
+  }
+  if (plan.fin) for (let i = 0; i <= w.bays; i++) taken.push({ u0: w.margin + i * w.bay - cfg.fin / 2, u1: w.margin + i * w.bay + cfg.fin / 2, v0: from, v1: plan.height });
   const free = (q: Rect): boolean =>
-    q.u0 > 0.05 && q.u1 < w.length - 0.05 && openings.every(({ rect: o }) => o.u1 < q.u0 - 0.03 || o.u0 > q.u1 + 0.03 || o.v1 < q.v0 || o.v0 > q.v1);
+    q.u0 > 0.04 && q.u1 < w.length - 0.04 && taken.every((o) => o.u1 < q.u0 - 0.03 || o.u0 > q.u1 + 0.03 || o.v1 < q.v0 || o.v0 > q.v1);
+  const claim = (q: Rect): boolean => free(q) && !!taken.push(q);
   const tone = (list: string[], salt: number): Rgb => {
     const colors = palette(list);
     return colors[Math.floor(luck(salt) * colors.length)];
   };
+  const mural = !plan.fin && plan.house;
+  /** Cara plana sobre el muro, con su dibujo: u y dato de 0 a `across` y a `up`. */
+  const face = (part: number, q: Rect, d: number, across = 1, up = 1): void => {
+    m.part = part;
+    const at = (end: boolean, top: boolean): Vertex => ({ ...b.at(end ? q.u1 : q.u0, top ? q.v1 : q.v0, d), u: end ? across : 0, w: top ? up : 0 });
+    b.quad([at(false, false), at(true, false), at(true, true), at(false, true)], b.out);
+    m.part = PART.solid;
+  };
+  const drip = (u0: number, u1: number, v0: number, v1: number): void => {
+    m.color = scale(plan.color, f.drip.shade);
+    face(PART.drip, { u0, u1, v0, v1 }, r + 0.004);
+  };
+  const roof = plan.height - plan.parapet;
+  /** Hasta dónde sube lo que se pone a la altura de la calle. */
+  const ledge = plan.band && plan.storeys > 1 ? cfg.band : 0;
+  const ceiling = plan.jut || ledge ? plan.base + plan.storey - ledge : roof;
+  const SIDES = FACES.front | FACES.left | FACES.right;
   m.part = PART.solid;
-  if (luck(401) < f.pipe.share) {
-    const half = f.pipe.width / 2;
+
+  const streetLevel = (): void => {
+    const door = openings.find((o) => (o.cell.kind === OPENING.entrance || o.cell.kind === OPENING.door) && o.v <= plan.base + 0.01);
+    /** De qué lado de la puerta va el medidor: la lámpara va del otro. */
+    const flip = luck(431) < 0.5;
+    if (plan.house && door) {
+      const { rect } = door;
+      if (luck(420) < has.number) {
+        const g = f.number;
+        const digits = g.digits[0] + Math.floor(luck(421) * (g.digits[1] - g.digits[0] + 1));
+        const [tall, step] = [g.height, g.height * 0.78];
+        const half = (digits * step) / 2 + 0.03;
+        const over = rect.v1 + 0.24;
+        const beside = rect.u1 + 0.08;
+        for (const [mid, v] of [[(rect.u0 + rect.u1) / 2, over], [beside + half, g.y + cfg.sink], [rect.u0 - 0.08 - half, g.y + cfg.sink]]) {
+          const plate: Rect = { u0: mid - half, u1: mid + half, v0: v - tall / 2 - 0.03, v1: v + tall / 2 + 0.03 };
+          if (!claim(plate)) continue;
+          const kind = Math.floor(luck(422) * g.plates.length);
+          m.color = palette(g.plates)[kind];
+          b.box(plate, r, r + 0.012);
+          m.color = palette(g.inks)[kind];
+          for (let k = 0; k < digits; k++) {
+            const mask = DIGITS[Math.floor(rand(plan.seed, 423 + k) * (k ? 10 : 9)) + (k ? 0 : 1)];
+            const [x0, y0, s] = [plate.u0 + 0.03 + step * (k + 0.17), v - tall / 2, tall / 2];
+            STROKES.forEach(([ax, ay, bx, by], i) => {
+              if (!(mask & (1 << i))) return;
+              const t = 0.0065;
+              b.box({ u0: x0 + ax * s - t, u1: x0 + bx * s + t, v0: y0 + ay * s - t, v1: y0 + by * s + t }, r + 0.012, r + 0.015, FACES.front);
+            });
+          }
+          break;
+        }
+      }
+      if (luck(430) < has.lamp) {
+        // Del lado de la puerta donde no va el medidor.
+        const mid = flip ? rect.u1 + 0.2 : rect.u0 - 0.2;
+        const v = f.lamp.y + cfg.sink;
+        const box: Rect = { u0: mid - 0.06, u1: mid + 0.06, v0: v - 0.12, v1: v + 0.1 };
+        if (claim(box)) {
+          const metal = tone(f.lamp.colors, 432);
+          m.color = metal;
+          b.box({ u0: mid - 0.03, u1: mid + 0.03, v0: v + 0.1, v1: v + 0.16 }, r, r + 0.1);
+          b.box({ u0: mid - 0.075, u1: mid + 0.075, v0: v + 0.07, v1: v + 0.1 }, r + 0.02, r + 0.18);
+          m.part = PART.bulb;
+          m.color = [205, 200, 180];
+          b.box({ ...box, v1: v + 0.07 }, r + 0.035, r + 0.165);
+          m.part = PART.solid;
+        }
+      }
+    }
+    if (plan.house && luck(404) < has.meters) {
+      const { width, height, depth, gap, beside, count } = f.meter;
+      let left = luck(440);
+      const n = 1 + Math.max(0, count.findIndex((share) => (left -= share) < 0));
+      const cols = Math.min(2, n);
+      const rows = Math.ceil(n / 2);
+      const [wide, high] = [cols * (width + gap) - gap, rows * (height + gap) - gap];
+      const v0 = cfg.sink + f.meter.y - (rows - 1) * height * 0.5;
+      // Junto a la puerta, o en una punta del muro.
+      const spots = [...(door ? (flip ? [door.rect.u0 - beside - wide, door.rect.u1 + beside] : [door.rect.u1 + beside, door.rect.u0 - beside - wide]) : []), 0.4, w.length - 0.4 - wide];
+      for (const u0 of spots) {
+        if (!claim({ u0: u0 - 0.03, u1: u0 + wide + 0.03, v0, v1: v0 + high })) continue;
+        const paint = tone(f.meter.colors, 405);
+        if (n > 1) {
+          m.color = scale(paint, 0.7);
+          b.box({ u0: u0 - 0.03, u1: u0 + wide + 0.03, v0: v0 - 0.03, v1: v0 + high + 0.03 }, r, r + 0.03);
+        }
+        for (let k = 0; k < n; k++) {
+          const u = u0 + (k % 2) * (width + gap);
+          const v = v0 + Math.floor(k / 2) * (height + gap);
+          m.color = paint;
+          b.box({ u0: u, u1: u + width, v0: v, v1: v + height }, r, r + depth);
+          disc(m, b, u + width / 2, v + height - 0.125, 0.09, r + depth + 0.004, scale(paint, 0.55));
+          disc(m, b, u + width / 2, v + height - 0.125, 0.072, r + depth + 0.03, [44, 52, 56]);
+          m.color = [196, 194, 186];
+          b.box({ u0: u + width / 2 - 0.045, u1: u + width / 2 + 0.045, v0: v + height - 0.13, v1: v + height - 0.095 }, r + depth + 0.03, r + depth + 0.032, FACES.front);
+        }
+        // El tubo por donde bajan los cables, con su codo mirando a la calle.
+        const mid = u0 + wide / 2;
+        const top = Math.min(ceiling - 0.12, cfg.sink + f.meter.tube);
+        const tube: Rect = { u0: mid - 0.022, u1: mid + 0.022, v0: v0 + high, v1: top };
+        if (!free({ ...tube, v0: tube.v0 + 0.01 })) break;
+        taken.push(tube);
+        m.color = [138, 139, 136];
+        b.box(tube, r, r + 0.045, SIDES);
+        b.box({ u0: mid - 0.035, u1: mid + 0.035, v0: top - 0.02, v1: top + 0.06 }, r, r + 0.12);
+        if (luck(441) < has.wire && !plan.shops) wire(m, b, mid, top + 0.02, r, free, cfg);
+        break;
+      }
+    }
+    if (mural && luck(450) < has.celosia) {
+      const [cols, rows] = f.celosia.tiles[Math.floor(luck(451) * f.celosia.tiles.length)];
+      const t = cfg.iron.tiles.block;
+      const v0 = cfg.sink + f.celosia.y - (rows * t) / 2;
+      for (const share of [0.5, 0.2, 0.8, 0.35, 0.65]) {
+        const u0 = share * (w.length - cols * t);
+        const q: Rect = { u0, u1: u0 + cols * t, v0, v1: v0 + rows * t };
+        if (!claim(around(q, 0.06))) continue;
+        m.color = [20, 18, 16];
+        face(PART.solid, q, r + 0.004);
+        m.color = tone(f.celosia.colors, 452);
+        face(PART.iron + IRON.block, q, r + 0.045, cols, rows);
+        frame(b, q, 0.05, r, r + 0.055);
+        break;
+      }
+    }
+    if (plan.house && luck(455) < has.vent) {
+      const { size, y } = f.vent;
+      for (const share of [0.3, 0.7, 0.15, 0.85, 0.5]) {
+        const u0 = share * (w.length - size);
+        const q: Rect = { u0, u1: u0 + size, v0: cfg.sink + y, v1: cfg.sink + y + size };
+        if (q.v1 > ceiling - 0.1 || !claim(around(q, 0.04))) continue;
+        m.color = [16, 15, 14];
+        face(PART.solid, q, r + 0.004);
+        m.color = scale(plan.color, 0.9);
+        face(PART.iron + IRON.block, q, r + 0.02, 2, 2);
+        drip(u0, u0 + size, q.v0 - 0.45, q.v0);
+        break;
+      }
+    }
+    if (mural && luck(460) < has.patch) {
+      const g = f.patch;
+      for (let k = 0; k < g.count; k++) {
+        const [wide, high] = [lerp(g.width[0], g.width[1], luck(461 + k)), lerp(g.height[0], g.height[1], luck(464 + k))];
+        const u0 = lerp(0.06, Math.max(0.06, w.length - wide - 0.06), luck(467 + k));
+        // Uno abajo, por la humedad del piso, y el otro donde caiga.
+        const v0 = k ? lerp(cfg.sink + 0.5, Math.max(cfg.sink + 0.5, ceiling - high - 0.1), luck(470)) : cfg.sink - high * 0.15;
+        const q: Rect = { u0, u1: u0 + wide, v0, v1: v0 + high };
+        if (!claim(q)) continue;
+        m.color = luck(473 + k) < g.bare ? palette([g.cement])[0] : lighter(plan.color, luck(476 + k));
+        face(PART.patch, q, r + 0.003);
+      }
+    }
+  };
+
+  if (luck(401) < has.pipe) {
+    const { width, clamp } = f.pipe;
     const at = luck(402) < 0.5 ? 0.22 : w.length - 0.22;
-    const pipe: Rect = { u0: at - half, u1: at + half, v0: from, v1: plan.height - plan.parapet - 0.05 };
-    m.color = tone(f.pipe.colors, 403);
-    const sides = FACES.front | FACES.left | FACES.right;
-    if (free(pipe)) b.box(pipe, r, r + f.pipe.width, sides);
-  }
-  if (!first) return;
-  const door = openings.find((o) => o.cell.kind === OPENING.door && o.v <= from + 0.01);
-  if (plan.house && door && luck(404) < f.meter.share) {
-    const { width, height, depth, y } = f.meter;
-    for (const u0 of [door.rect.u1 + 0.22, door.rect.u0 - 0.22 - width]) {
-      const box: Rect = { u0, u1: u0 + width, v0: from + y, v1: from + y + height };
-      if (!free(box)) continue;
-      m.color = tone(f.meter.colors, 405);
-      b.box(box, r, r + depth);
-      // La ventanita del contador, y el tubo por donde bajan los cables.
-      m.color = [70, 76, 78];
-      const mid = u0 + width / 2;
-      b.box({ u0: mid - 0.07, u1: mid + 0.07, v0: box.v1 - 0.2, v1: box.v1 - 0.07 }, r + depth, r + depth + 0.012);
-      const tube: Rect = { u0: mid - 0.02, u1: mid + 0.02, v0: box.v1, v1: Math.min(plan.height - 0.1, from + f.meter.tube) };
-      m.color = [150, 150, 146];
-      if (free(tube)) b.box(tube, r, r + 0.04, FACES.front | FACES.left | FACES.right);
-      break;
+    const foot = plan.jut ? plan.base + plan.storey : from;
+    const pipe: Rect = { u0: at - width / 2, u1: at + width / 2, v0: foot, v1: roof - 0.05 };
+    if (claim(pipe)) {
+      m.color = tone(f.pipe.colors, 403);
+      b.box(pipe, r, r + width, SIDES);
+      // Abrazaderas, y al pie la boca que tira el agua a la vereda.
+      for (let v = foot + 0.7; v < pipe.v1 - 0.3; v += clamp) b.box({ u0: pipe.u0 - 0.02, u1: pipe.u1 + 0.02, v0: v, v1: v + 0.05 }, r, r + width + 0.015);
+      if (foot === 0) {
+        b.box({ ...around(pipe, 0.012), v0: cfg.sink + 0.05, v1: cfg.sink + 0.2 }, r, r + width + 0.07);
+        drip(at - 0.28, at + 0.28, cfg.sink, cfg.sink + 0.9);
+      }
     }
   }
-  if (luck(406) < f.dish.share && plan.height < f.dish.below) dish(m, b, r, cfg);
+  if (plan.parapet && plan.house && luck(410) < has.spouts) {
+    const s = f.spout;
+    const n = Math.max(1, Math.round(w.length / s.every));
+    for (let k = 0; k < n; k++) {
+      const mid = ((k + 0.5) / n) * w.length;
+      const long = lerp(s.stain[0], s.stain[1], rand(plan.seed, 411 + k));
+      const top = roof - s.below;
+      const box: Rect = { u0: mid - s.size / 2, u1: mid + s.size / 2, v0: top - s.size, v1: top };
+      if (!claim({ ...around(box, 0.1), v0: top - long })) continue;
+      m.color = palette([s.color])[0];
+      b.box(box, r, r + s.reach);
+      m.color = [16, 15, 14];
+      b.box(around(box, -0.014), r + s.reach, r + s.reach + 0.002, FACES.front);
+      drip(mid - 0.14, mid + 0.14, top - long, top - s.size / 2);
+    }
+  }
+  if (!first) return;
+  // Con portal o con locales de lado a lado no hay muro a la altura de la gente.
+  if (from === 0) {
+    // La banda de la losa y los aleritos salen más que lo que se cuelga: lo taparían.
+    if (ledge) taken.push({ u0: 0, u1: w.length, v0: ceiling, v1: ceiling + ledge });
+    if (plan.eyebrow) for (const { cell, rect } of openings) if (cell.kind === OPENING.window) taken.push({ u0: rect.u0 - 0.2, u1: rect.u1 + 0.2, v0: rect.v1, v1: rect.v1 + 0.26 });
+    b.back = plan.jut;
+    streetLevel();
+    b.back = 0;
+  }
+  if (luck(406) < f.dish.share && plan.height < f.dish.below) dish(m, b, r, claim, cfg);
   for (const { cell, rect } of openings) {
     if (cell.kind !== OPENING.door && cell.kind !== OPENING.window) continue;
     if (cell.balcony <= 0 || !cell.rail || rand(plan.seed, 420 + rect.v0 * 7 + rect.u0) > f.laundry.share) continue;
@@ -981,12 +1173,56 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
   }
 }
 
+const around = ({ u0, u1, v0, v1 }: Rect, by: number): Rect => ({ u0: u0 - by, u1: u1 + by, v0: v0 - by, v1: v1 + by });
+
+/** Un retoque con pintura parecida: algo más claro o más oscuro que el muro. */
+const lighter = (c: Rgb, r: number): Rgb => scale(c, r < 0.5 ? 0.84 : 1.14);
+
+/** Marco de `t` m alrededor de un rectángulo. */
+function frame(b: Bench, q: Rect, t: number, d0: number, d1: number): void {
+  const { u0, u1, v0, v1 } = q;
+  b.box({ u0: u0 - t, u1: u1 + t, v0: v0 - t, v1: v0 }, d0, d1);
+  b.box({ u0: u0 - t, u1: u1 + t, v0: v1, v1: v1 + t }, d0, d1);
+  b.box({ u0: u0 - t, u1: u0, v0, v1 }, d0, d1, FACES.front | FACES.left | FACES.right);
+  b.box({ u0: u1, u1: u1 + t, v0, v1 }, d0, d1, FACES.front | FACES.left | FACES.right);
+}
+
+/** Disco de ocho lados paralelo al muro: la ventanita de un medidor. */
+function disc(m: ReliefMesh, b: Bench, u: number, v: number, radius: number, d: number, color: Rgb): void {
+  m.color = color;
+  b.quad(Array.from({ length: 8 }, (_, k) => b.at(u + Math.cos(((k + 0.5) / 4) * Math.PI) * radius, v + Math.sin(((k + 0.5) / 4) * Math.PI) * radius, d)), b.out);
+}
+
+/** El cable que sigue por la pared desde el tubo del medidor hasta la punta del muro, colgando entre grapas. */
+function wire(m: ReliefMesh, b: Bench, u: number, v: number, r: number, free: (q: Rect) => boolean, cfg: ReliefConfig): void {
+  const { sag, width, span, colors } = cfg.fittings.wire;
+  const to = rand(b.plan.seed, 442) < 0.5 ? 0.06 : b.wall.length - 0.06;
+  const way = Math.sign(to - u);
+  const n = Math.max(1, Math.round(Math.abs(to - u) / span));
+  m.color = palette(colors)[Math.floor(rand(b.plan.seed, 443) * colors.length)];
+  const d = r + 0.02;
+  for (let k = 0; k < n; k++) {
+    const [a, c] = [lerp(u, to, k / n), lerp(u, to, (k + 1) / n)];
+    // Si algo le tapa el paso, ahí se mete a la casa.
+    if (!free({ u0: Math.min(a, c) + 0.05, u1: Math.max(a, c) - 0.05, v0: v - sag, v1: v + 0.02 })) return;
+    const low = sag * (0.5 + rand(b.plan.seed, 444 + k));
+    const points = [a, lerp(a, c, 0.25), lerp(a, c, 0.75), c].map((x, i): Point2 => [x, i % 3 ? v - low * 0.75 : v]);
+    for (let i = 0; i < 3; i++) {
+      const [[x0, y0], [x1, y1]] = [points[i], points[i + 1]];
+      b.quad([b.at(x0, y0 - width / 2, d), b.at(x1, y1 - width / 2, d), b.at(x1, y1 + width / 2, d), b.at(x0, y0 + width / 2, d)], b.out);
+    }
+    b.box({ u0: c - 0.02 - 0.02 * way, u1: c + 0.02 - 0.02 * way, v0: v - 0.025, v1: v + 0.025 }, r, d + 0.012);
+  }
+}
+
 /** Plato de televisión satelital en lo alto del muro, mirando afuera y hacia arriba. */
-function dish(m: ReliefMesh, b: Bench, r: number, cfg: ReliefConfig): void {
+function dish(m: ReliefMesh, b: Bench, r: number, claim: (q: Rect) => boolean, cfg: ReliefConfig): void {
   const { plan, wall: w } = b;
   const { radius, tilt } = cfg.fittings.dish;
   const u = radius + 0.3 + rand(plan.seed, 407) * Math.max(0, w.length - 2 * radius - 0.6);
   const v = plan.height - plan.parapet - radius - 0.35;
+  // En una casa baja puede no quedar muro sobre la puerta: ahí no se pone.
+  if (!claim({ u0: u - radius, u1: u + radius, v0: v - radius, v1: v + radius })) return;
   m.color = [92, 94, 95];
   b.box({ u0: u - 0.02, u1: u + 0.02, v0: v - 0.18, v1: v - 0.14 }, r, r + 0.34, FACES.front | FACES.top | FACES.left | FACES.right);
   const lean = Math.sin(tilt);
@@ -1056,18 +1292,105 @@ function airUnit(b: Bench, rect: Rect, d0: number, d1: number): void {
   b.quad([side(u1, v0, d0, 0.8), side(u1, v0, d1, 0.8), side(u1, v1, d1, 0.8), side(u1, v1, d0, 0.8)], b.along(1));
 }
 
+/** El arco de un vano, de izquierda a derecha, crecido `by` m: puntos y hacia dónde mira cada uno desde su centro. */
+const arcOf = (rect: Rect, rise: number, by: number, steps: number): { u: number; v: number; out: Point2 }[] =>
+  Array.from({ length: steps + 1 }, (_, k) => {
+    const a = Math.PI * (1 - k / steps);
+    const half = (rect.u1 - rect.u0) / 2;
+    return { u: rect.u0 + half + Math.cos(a) * (half + by), v: rect.v1 - rise + Math.sin(a) * (rise + by), out: [Math.cos(a), Math.sin(a)] };
+  });
+
+/** Vano en arco: el muro que cierra las dos esquinas de arriba del hueco, los costados rectos y el intradós. */
+function vault(m: ReliefMesh, b: Bench, rect: Rect, rise: number, r: number, plan: Plan, cfg: ReliefConfig): void {
+  const { steps } = cfg.arch;
+  b.reveal({ ...rect, v1: rect.v1 - rise }, 0, r, 0.55, 0.85, FACES.bottom | FACES.left | FACES.right);
+  const arc = arcOf(rect, rise, 0, steps);
+  for (let k = 0; k < steps; k++) {
+    const [p, q] = [arc[k], arc[k + 1]];
+    const [x, y] = [-(p.out[0] + q.out[0]), -(p.out[1] + q.out[1])];
+    b.quad([b.at(p.u, p.v, r, 0.85), b.at(q.u, q.v, r, 0.85), b.at(q.u, q.v, 0, 0.55), b.at(p.u, p.v, 0, 0.55)], [b.wall.tx * x, y, b.wall.tz * x]);
+  }
+  m.part = PART.wall;
+  m.color = plan.color;
+  for (let k = 0; k < steps; k++) {
+    const [p, q] = [arc[k], arc[k + 1]];
+    b.quad([b.at(k < steps / 2 ? rect.u0 : rect.u1, rect.v1, r), b.at(p.u, p.v, r), b.at(q.u, q.v, r)], b.out);
+  }
+  m.part = PART.solid;
+}
+
+/** El marco de un vano en arco, como una dovela corrida de `width` m. */
+function hood(b: Bench, rect: Rect, rise: number, width: number, d0: number, d1: number, cfg: ReliefConfig): void {
+  const [inner, outer] = [arcOf(rect, rise, 0, cfg.arch.steps), arcOf(rect, rise, width, cfg.arch.steps)];
+  for (let k = 0; k < cfg.arch.steps; k++) {
+    const [p, q, s, t] = [inner[k], inner[k + 1], outer[k + 1], outer[k]];
+    b.quad([p, q, s, t].map((o) => b.at(o.u, o.v, d1)), b.out);
+    const [x, y] = [p.out[0] + q.out[0], p.out[1] + q.out[1]];
+    for (const [[e, f], way] of [[[t, s], 1], [[p, q], -1]] as const) {
+      b.quad([b.at(e.u, e.v, d0), b.at(f.u, f.v, d0), b.at(f.u, f.v, d1), b.at(e.u, e.v, d1)], [b.wall.tx * x * way, y * way, b.wall.tz * x * way]);
+    }
+  }
+}
+
+/** El color de las rejas de un edificio: todas iguales. */
+const metalOf = (plan: Plan, cfg: ReliefConfig): Rgb => {
+  const colors = palette(cfg.guards.colors);
+  return colors[Math.floor(rand(plan.seed, 66) * colors.length)];
+};
+
+/** Un paño de reja plano a `d` del muro: su dibujo por franjas, el marco y un travesaño entre franjas. */
+function ironwork(m: ReliefMesh, b: Bench, { u0, u1, v0, v1 }: Rect, d: number, style: IronStyle, color: Rgb, cfg: ReliefConfig): void {
+  const iron = cfg.iron;
+  const fields = ironFields(style, u1 - u0, v1 - v0, iron);
+  m.color = color;
+  for (const f of fields) {
+    const bars = f.motif === 'bars';
+    m.part = f.motif === 'bars' ? PART.guard : PART.iron + IRON[f.motif];
+    // Los barrotes llevan metros, corridos para que quepan enteros; los motivos, casillas.
+    const [across, up] = bars ? [f.cols * cfg.guards.step, f.v1 - f.v0] : [f.cols, f.rows];
+    const q = (end: boolean, top: boolean): Vertex => ({ ...b.at(end ? u1 : u0, v0 + (top ? f.v1 : f.v0), d), u: end ? across : 0, w: top ? up : 0 });
+    b.quad([q(false, false), q(true, false), q(true, true), q(false, true)], b.out);
+  }
+  m.part = PART.solid;
+  const [t, o] = [iron.frame, d + 0.006];
+  const strip = (r: Rect): void => b.box(r, d, o, FACES.front);
+  strip({ u0, u1: u0 + t, v0, v1 });
+  strip({ u0: u1 - t, u1, v0, v1 });
+  strip({ u0: u0 + t, u1: u1 - t, v0, v1: v0 + t });
+  strip({ u0: u0 + t, u1: u1 - t, v0: v1 - t, v1 });
+  for (const f of fields.slice(1)) strip({ u0: u0 + t, u1: u1 - t, v0: v0 + f.v0 - t / 2, v1: v0 + f.v0 + t / 2 });
+}
+
 /** Reja de una ventana: una jaula que sale un poco del muro. */
 function grille(m: ReliefMesh, b: Bench, rect: Rect, d0: number, plan: Plan, cfg: ReliefConfig): void {
   const g = cfg.guards;
-  const { u0, u1, v0, v1 } = { u0: rect.u0 - g.margin, u1: rect.u1 + g.margin, v0: rect.v0 - g.margin, v1: rect.v1 + g.margin };
+  const box = { u0: rect.u0 - g.margin, u1: rect.u1 + g.margin, v0: rect.v0 - g.margin, v1: rect.v1 + g.margin };
+  const { u0, u1, v0, v1 } = box;
   const d1 = d0 + g.depth;
-  const colors = palette(g.colors);
+  const color = metalOf(plan, cfg);
+  ironwork(m, b, box, d1, plan.iron, color, cfg);
   m.part = PART.guard;
-  m.color = colors[Math.floor(rand(plan.seed, 66) * colors.length)];
+  m.color = color;
   const q = (u: number, v: number, d: number, along: number): Vertex => ({ ...b.at(u, v, d), u: along, w: v - v0 });
-  b.quad([q(u0, v0, d1, 0), q(u1, v0, d1, u1 - u0), q(u1, v1, d1, u1 - u0), q(u0, v1, d1, 0)], b.out);
   b.quad([q(u0, v0, d0, 0), q(u0, v0, d1, g.depth), q(u0, v1, d1, g.depth), q(u0, v1, d0, 0)], b.along(-1));
   b.quad([q(u1, v0, d0, 0), q(u1, v0, d1, g.depth), q(u1, v1, d1, g.depth), q(u1, v1, d0, 0)], b.along(1));
+}
+
+/** La puerta de reja delante de la puerta de calle: plancha abajo y el dibujo de la casa arriba, con su cerradura. */
+function doorGate(m: ReliefMesh, b: Bench, rect: Rect, r: number, plan: Plan, cfg: ReliefConfig): void {
+  const g = cfg.gate;
+  const d = r - g.inset;
+  const color = metalOf(plan, cfg);
+  const split = lerp(rect.v0, rect.v1, lerp(g.sheet[0], g.sheet[1], rand(plan.seed, 78)));
+  m.part = PART.solid;
+  m.color = scale(color, 0.9);
+  b.box({ ...rect, v1: split }, d, d + 0.004, FACES.front);
+  ironwork(m, b, { ...rect, v0: split }, d, plan.iron, color, cfg);
+  m.color = scale(color, 1.06);
+  const [mid, t] = [(rect.u0 + rect.u1) / 2, cfg.iron.frame];
+  // Los largueros y el travesaño de la plancha.
+  for (const u of [rect.u0, mid - t / 2, rect.u1 - t]) b.box({ u0: u, u1: u + t, v0: rect.v0, v1: split }, d + 0.004, d + 0.014);
+  b.box({ u0: rect.u1 - 0.16, u1: rect.u1 - 0.05, v0: split - 0.02, v1: split + 0.14 }, d, d + 0.035);
 }
 
 /** El canto ondulado del zinc a lo largo del alero, apenas delante del canto liso. */

@@ -5,13 +5,14 @@ import type { Node } from './tsl';
 /**
  * Atajos sobre three.js 0.186.1: el mismo trabajo con menos procesador. Reemplazan métodos privados
  * del renderer (no se toca node_modules), así que hay que revisarlos al cambiar de versión:
- * - `NodeManager.updateForRender`, `Backend.updateBinding` y `createRenderPipeline`, con los dos backends;
+ * - `NodeManager.updateForRender` y `_createNodeBuilderState`, `Backend.updateBinding` y `createRenderPipeline`, con los dos backends;
  * - `Renderer._renderObjects`, `_renderObjectDirect` y `_projectObject`, con los dos (render/quickDraw.ts);
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */
 export function installShortcuts(renderer: THREE.WebGPURenderer): void {
   const { _nodes: nodes, backend } = renderer as unknown as Node;
   updateSharedNodesOnce(nodes);
+  forgetBuilders(nodes);
   compileTogether(backend);
   if (backend.isWebGLBackend) {
     sendUniformsAtOnce(backend);
@@ -47,6 +48,19 @@ function updateSharedNodesOnce(nodes: Node): void {
       frame.updateNode(node);
     }
     done.renderId = frame.renderId;
+  };
+}
+
+/**
+ * Los uniformes de las sombras en cascada guardan en su función al que armó el shader, y con él todos
+ * sus nodos (unos 4 MB por programa). Con el programa armado ya no hace falta nada suyo.
+ */
+function forgetBuilders(nodes: Node): void {
+  const { _createNodeBuilderState: create } = nodes;
+  nodes._createNodeBuilderState = function (builder: Node) {
+    const state = create.call(this, builder);
+    for (const name of Object.keys(builder)) builder[name] = null;
+    return state;
   };
 }
 
