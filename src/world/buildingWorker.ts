@@ -965,7 +965,7 @@ function build(
             ? shed
             : high;
     const ordinary = kind === BUILDING_STYLE.low || kind === BUILDING_STYLE.high;
-    const color = own ? palette([own.color])[0] : district && zone < 0 && ordinary ? district.wall : colors[seed % colors.length];
+    const color = own ? palette([own.color])[0] : district && ordinary ? district.wall : colors[seed % colors.length];
     const roof = rings.length === 1 && !stand && !own ? roofOf.get(b) : undefined;
 
     // Locales (paso `shops`): los negocios con letrero de la lista "s" en cualquier edificio que no
