@@ -166,6 +166,10 @@
         "reach": 80,
         "thickness": 0.5
       },
+      "upscale": {
+        "mode": "fsr",
+        "sharpness": 0.4
+      },
       "bloom": { "levels": 5, "threshold": 0.8, "knee": 1.4, "spread": 0.8, "day": 0, "night": 0.08 }
     },
     "grading": {
