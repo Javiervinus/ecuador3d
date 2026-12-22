@@ -103,6 +103,10 @@ suelo sin hundir las orillas de `river`: ahí se apoyan los muelles y las casas 
 agua. El juego solo usa `heightmap.bin`. `ao` no se rehace, porque el suelo y los edificios se mueven
 juntos. `check_ground.py` cuenta lo que flota o quedó enterrado.
 
+La base de un edificio va `baseSink` m bajo lo más bajo del suelo **que se dibuja** (dos triángulos por
+celda). `--steps seat` pasa esa regla por toda la ciudad y corrige los que se apartan más de
+`seatTolerance` m, sin mover los techos.
+
 Los celulares usan la vista general achicada y comprimida (4,6 MB): la arma `npm run overview`
 (`pipeline/build_overview.ts`, necesita `ktx`) después de `npm run data`, y antes de publicar. Sin ese
 archivo se achica al cargar, y ocupa cuatro veces más memoria.
