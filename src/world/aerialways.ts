@@ -1106,6 +1106,8 @@ export class Aerialways {
         wheels.name = 'aerial-bullwheels';
         wheels.renderOrder = BEHIND_MASK;
         wheels.receiveShadow = true;
+        // En su sitio desde ya: el recorte por la vista mide dónde están la primera vez que se compila.
+        for (let k = 0; k < wheels.count; k++) wheels.setMatrixAt(k, _m.makeTranslation(_v.fromArray(turns, k * 3)));
         this.group.add(wheels);
         const loop = this.loops[lines.indexOf(line)];
         this.wheels.push({ mesh: wheels, at: turns, rate: ((cfg.rightHand ? 1 : -1) * loop.kind.speed) / (line.gauge / 2) });
