@@ -326,10 +326,20 @@ function dress(spec: CharacterSpec, body: Float32Array, head: Float32Array, hair
   const cloth = { top: [] as number[], bottom: [] as number[] };
   const smooth = blurred(body, 4, 1);
   const legs = (k: number): boolean => zone[k] === LEG || zone[k] === FOOT || zone[k] === HIP;
-  const seen = Float32Array.from(texels, (k) => {
-    if (!zone[k] || far(smooth, k, skin) > (zone[k] === HAND ? 0.1 : 0.06) || lum(smooth, k) < 0.25 * skinLum || lum(smooth, k) > 2.4 * skinLum) return 0;
-    return !legs(k) || height[k] < (spec.legSkinBelow ?? 0) ? 1 : 0;
-  });
+  const like = (k: number, limit: number): boolean => {
+    if (!zone[k] || far(smooth, k, skin) > limit || lum(smooth, k) < 0.25 * skinLum || lum(smooth, k) > 2.4 * skinLum) return false;
+    return !legs(k) || height[k] < (spec.legSkinBelow ?? 0);
+  };
+  const seen = Float32Array.from(texels, (k) => (like(k, zone[k] === HAND ? 0.1 : 0.06) ? 1 : 0));
+  // Lo enrojecido o en sombra de un brazo o una pierna también es piel si toca la que ya se reconoció.
+  const open = texels.filter((k) => seen[k]);
+  for (let k = open.pop(); k !== undefined; k = open.pop()) {
+    for (const n of [k - 1, k + 1, k - SIZE, k + SIZE]) {
+      if (seen[n] !== 0 || (zone[n] !== ARM && zone[n] !== LEG) || !like(n, 0.115)) continue;
+      seen[n] = 1;
+      open.push(n);
+    }
+  }
   // Sin motas: cada texel es lo que son sus vecinos.
   const bareness = blurred(seen, 1, 3);
   for (const k of texels) {
