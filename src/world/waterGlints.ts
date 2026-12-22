@@ -146,7 +146,7 @@ export class WaterGlints {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
     geometry.setIndex(index);
     const dynamic = (array: Float32Array, size: number): THREE.InstancedBufferAttribute =>
-      new THREE.InstancedBufferAttribute(new Float32Array(array.length), size).setUsage(THREE.DynamicDrawUsage);
+      new THREE.InstancedBufferAttribute(new Float32Array(array.length), size);
     geometry.setAttribute('aHead', dynamic(this.head, 3));
     geometry.setAttribute('aTint', dynamic(this.tint, 3));
     geometry.setAttribute('aPower', dynamic(this.power, 1));
@@ -157,9 +157,9 @@ export class WaterGlints {
     const movingGeometry = new THREE.InstancedBufferGeometry();
     movingGeometry.setAttribute('position', geometry.getAttribute('position'));
     movingGeometry.setIndex(geometry.getIndex());
-    movingGeometry.setAttribute('aHead', new THREE.InstancedBufferAttribute(this.movingBuffers.head, 3).setUsage(THREE.DynamicDrawUsage));
-    movingGeometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(this.movingBuffers.tint, 3).setUsage(THREE.DynamicDrawUsage));
-    movingGeometry.setAttribute('aPower', new THREE.InstancedBufferAttribute(this.movingBuffers.power, 1).setUsage(THREE.DynamicDrawUsage));
+    movingGeometry.setAttribute('aHead', new THREE.InstancedBufferAttribute(this.movingBuffers.head, 3));
+    movingGeometry.setAttribute('aTint', new THREE.InstancedBufferAttribute(this.movingBuffers.tint, 3));
+    movingGeometry.setAttribute('aPower', new THREE.InstancedBufferAttribute(this.movingBuffers.power, 1));
     movingGeometry.instanceCount = 0;
     this.movingGeometry = movingGeometry;
 
