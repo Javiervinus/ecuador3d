@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { SharedObserver } from './observer';
 import { type Node, tsl } from './tsl';
 
 /** Lo que un dibujo propio decide de una superficie; lo que no pone queda como en el material. */
@@ -30,28 +31,6 @@ class SurfaceLighting extends THREE.PhysicalLightingModel {
 }
 
 /**
- * Los nodos propios no cambian solos (lo que cambia por cuadro es común a todos y va aparte): el
- * material se revisa como uno normal, y además cuando alguien toca sus datos (`changed`).
- */
-class SurfaceObserver extends THREE.NodeMaterialObserver {
-  private readonly seen = new WeakMap<object, number>();
-
-  constructor(builder: THREE.NodeBuilder) {
-    super(builder);
-    this.hasNode = false;
-  }
-
-  needsRefresh(renderObject: Node, frame: Node): Node {
-    // @ts-expect-error Falta en @types/three.
-    const type = super.needsRefresh(renderObject, frame) as Node;
-    const revision = (renderObject.material as SurfaceMaterial).userData.revision as number;
-    if (this.seen.get(renderObject) === revision) return type;
-    this.seen.set(renderObject, revision);
-    return THREE.RenderObjectRefreshType.FULL;
-  }
-}
-
-/**
  * Material físico con un dibujo propio en TSL. Todos los materiales de una misma clase comparten el
  * shader; lo de cada uno (la foto de su tramo, su tabla de locales) va en `userData`.
  */
@@ -72,7 +51,7 @@ export abstract class SurfaceMaterial extends THREE.MeshStandardNodeMaterial {
   }
 
   setupObserver(builder: THREE.NodeBuilder): THREE.NodeMaterialObserver {
-    return new SurfaceObserver(builder);
+    return new SharedObserver(builder);
   }
 
   setupDiffuseColor(builder: Node): void {

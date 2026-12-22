@@ -2,7 +2,9 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { type Node, tsl } from './tsl';
 
-const { Fn, clamp, context, mat3, neutralToneMapping, sRGBTransferOETF, toneMappingExposure, vec4 } = tsl;
+const { Fn, clamp, context, mat3, neutralToneMapping, renderGroup, rendererReference, sRGBTransferOETF, vec4 } = tsl;
+
+const exposure = rendererReference('toneMappingExposure', 'float').setGroup(renderGroup);
 
 /**
  * De luz lineal al color de la pantalla (sRGB): tone mapping Neutral y el ajuste de color final
@@ -21,7 +23,7 @@ function screenColor(cfg: GameConfig['render']['grading']): Node {
     ),
   );
   return Fn(([color]: Node[]) => {
-    const c = sRGBTransferOETF(clamp(neutralToneMapping(color.rgb, toneMappingExposure), 0, 1)).toVar();
+    const c = sRGBTransferOETF(clamp(neutralToneMapping(color.rgb, exposure), 0, 1)).toVar();
     c.assign(clamp(saturate.mul(c), 0, 1));
     c.assign(clamp(c.sub(0.5).mul(cfg.contrast).add(0.5), 0, 1));
     return vec4(clamp(c.mul(cfg.brightness), 0, 1), color.a);

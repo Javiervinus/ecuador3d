@@ -1,6 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import type { GpuTimer } from './gpuTimer';
+import { refreshAll } from './observer';
 
 type QualityConfig = GameConfig['quality'];
 interface Level {
@@ -81,9 +82,9 @@ export class AdaptiveQuality {
     if (this.renderer.getPixelRatio() !== l.pixelRatio) this.renderer.setPixelRatio(l.pixelRatio);
     const shadow = this.sun.shadow;
     if (shadow.mapSize.x !== l.shadowMapSize) {
+      // El mapa toma el tamaño nuevo al dibujarse.
       shadow.mapSize.set(l.shadowMapSize, l.shadowMapSize);
-      shadow.map?.dispose();
-      shadow.map = null;
+      refreshAll();
     }
   }
 

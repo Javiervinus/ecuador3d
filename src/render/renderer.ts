@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
-import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import type { GameConfig } from '../core/types';
 import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
+import { installObserver } from './observer';
 import { installOutput } from './output';
+import { CitySunNode } from './sunLight';
 
 type LightNodeClass = Parameters<THREE.WebGPURenderer['library']['addLight']>[0];
 
@@ -28,7 +29,8 @@ export async function createRenderer(
   renderer.setSize(container.clientWidth, container.clientHeight);
   installOutput(renderer, cfg.grading);
   installInstancing();
-  renderer.library.addLight(SunLightNode as unknown as LightNodeClass, SunLight);
+  installObserver();
+  renderer.library.addLight(CitySunNode as unknown as LightNodeClass, SunLight);
   renderer.library.addLight(NightLightNode as unknown as LightNodeClass, NightLight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;

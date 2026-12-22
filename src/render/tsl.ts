@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
+import { SharedObserver } from './observer';
 
 /**
  * TSL (los shaders de three.js escritos en JavaScript, que salen como WGSL o GLSL según el
@@ -32,6 +33,15 @@ class PlainTextureNode extends THREE.TextureNode {
   constructor(value?: THREE.Texture, uvNode?: Node, levelNode?: Node, biasNode?: Node) {
     super(value, uvNode, levelNode, biasNode);
     this.updateMatrix = false;
+  }
+
+  setup(builder: Node): undefined {
+    this.watch(builder);
+    (super.setup as (builder: Node) => void).call(this, builder);
+  }
+
+  protected watch(builder: Node): void {
+    SharedObserver.watch(builder, (this as Node).getBase());
   }
 }
 
@@ -70,8 +80,16 @@ class OwnTextureNode extends PlainTextureNode {
   constructor(...args: ConstructorParameters<typeof PlainTextureNode>) {
     super(...args);
     this.empty = this.value;
-    // La imagen cambia con cada objeto, pero three.js apaga la actualización de las texturas sin matriz.
-    Object.defineProperty(this, 'updateType', { get: () => THREE.NodeUpdateType.OBJECT, set: () => {} });
+    // La imagen cambia con cada objeto, pero three.js apaga la actualización de las texturas sin
+    // matriz. La hace la textura misma; sus lecturas (cientos en una fachada) toman la que ella dejó.
+    Object.defineProperty(this, 'updateType', {
+      get: () => (this.source === this ? THREE.NodeUpdateType.OBJECT : THREE.NodeUpdateType.NONE),
+      set: () => {},
+    });
+  }
+
+  protected watch(builder: Node): void {
+    SharedObserver.watch(builder, this.source.key);
   }
 
   private get source(): OwnTextureNode {
