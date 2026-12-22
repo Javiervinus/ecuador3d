@@ -184,7 +184,7 @@ for name, rule in areas.items():
         ux, uz = (b[0] - a[0]) / math.dist(a, b), (b[1] - a[1]) / math.dist(a, b)
         m = shape.centroid
         reach = math.dist(a, b) / 2
-        open_ground = prep(ground(name, 0.15 if shape.area < 120 else 0.8).difference(roofs) if shape.area > 12 else shape)
+        open_ground = prep((shape.buffer(-0.15) if kind == "planter" else ground(name, 0.8)).difference(bridges))
         count = max(1, round(2 * reach / look["every"]))
         for k in range(count):
             along = -reach + (k + 0.5) * 2 * reach / count
