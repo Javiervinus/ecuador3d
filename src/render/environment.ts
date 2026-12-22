@@ -354,7 +354,9 @@ export class Environment {
    * (una sola vez) el de la hora de destino. Luego `blend` los funde.
    */
   beginTransition(current: Celestial, currentInstant: Date, target: Celestial, targetInstant: Date): void {
-    this.drawBlend(this.shown.texture, this.shown.texture, 0, this.from);
+    // Copia de lo que se ve. Los dos mapas van distintos: con el mismo en ambos, el shader los
+    // dejaría unidos en uno solo para siempre.
+    this.drawBlend(this.shown.texture, this.to.texture, 0, this.from);
     this.light(target, targetInstant);
     this.captureSky();
     this.pmrem.fromCubemap(this.cube.texture, this.to);
