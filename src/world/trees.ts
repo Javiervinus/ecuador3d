@@ -119,6 +119,13 @@ export class Trees {
     const at = camera.position;
     if (this.nearDirty || at.distanceTo(this.nearCenter) > this.cfg.near.refresh) this.gatherNear(at);
     this.cut.value.set(at.x, at.y, at.z, this.nearRadius);
+    // Un tronco lejano mide menos que un píxel: no se dibuja, y su sombra se corta antes.
+    const { drawDistance, shadowDistance } = this.cfg.trunk;
+    for (const [k, { trunks }] of this.loaded) {
+      const away = this.distance(k, at.x, at.z);
+      trunks.visible = away < drawDistance;
+      trunks.castShadow = away < shadowDistance;
+    }
   }
 
   private gatherNear({ x, y, z }: THREE.Vector3): void {
