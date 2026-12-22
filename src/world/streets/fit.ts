@@ -1,5 +1,6 @@
 import cfg from '../../../config/streets-fit.json';
 import type { WorldManifest } from '../../core/types';
+import { edgeDistance, insideRing } from '../rings';
 import { SegmentGrid } from './segments';
 
 /** Medidas de una calle en un punto de su eje, por lado (izquierda y derecha del dibujo): circulación, estacionamiento y vereda. */
@@ -10,7 +11,7 @@ export const GONE = -128;
 
 /**
  * Columnas del archivo (`npm run streets` lo arma; ver pipeline/fit_streets_build.ts). Las vías son las que
- * pisa un carro (también las de servicio, que no se ajustan), enteras; `s` es lo recorrido por su eje. Los tamaños van en `cfg.quantum` m y lo demás en cm.
+ * pisa un carro (también las de servicio, que no se ajustan) y los senderos, enteras; `s` es lo recorrido por su eje. Los tamaños van en `cfg.quantum` m y lo demás en cm.
  */
 export interface FitColumns {
   priority: Uint8Array;
@@ -29,6 +30,14 @@ export interface FitColumns {
   markStart: Int32Array;
   markAt: Int32Array;
   markHalf: Int32Array;
+  /** De qué es la pieza de suelo a cada lado (pieces.ts): por vía, dónde empieza cada una y `código · 2 + lado`. */
+  pieceStart: Int32Array;
+  pieceAt: Int32Array;
+  piece: Uint8Array;
+  /** Calzadas sin eje (plazoletas, patios): dónde empieza cada anillo (anillos + 1), de qué área es, y sus puntos x, z (cm). */
+  ringStart: Int32Array;
+  ringArea: Int32Array;
+  ringXZ: Int32Array;
   /** Vía de cada fila de roads/{i}_{j}.json (−1 = no es de carros), en el orden de los tramos del manifest. */
   rowStart: Int32Array;
   rowWay: Int32Array;
@@ -112,6 +121,10 @@ export interface TileFit {
   step: number;
   rows: Int32Array;
   bytes: Uint8Array;
+  /** De qué es el suelo a cada lado: por fila, dónde empiezan (filas + 1), desde qué `s` (cm) y `código · 2 + lado`. */
+  pieceStart: Int32Array;
+  pieceAt: Int32Array;
+  piece: Uint8Array;
 }
 export const TILE_ROW = 2;
 
@@ -121,6 +134,17 @@ export function tileSection(fit: TileFit, row: number, s: number, out: Float32Ar
   if (first < 0) return false;
   blend(fit.bytes, first, fit.rows[row * TILE_ROW + 1], fit.rows[row * TILE_ROW + 1], s / fit.step, out);
   return true;
+}
+
+/** Código de la pieza de suelo junto a una fila en `s`, de un lado (0 izquierda, 1 derecha); −1 si no se sabe. */
+export function tilePiece(fit: TileFit, row: number, s: number, side: number): number {
+  let found = -1;
+  for (let k = fit.pieceStart[row]; k < fit.pieceStart[row + 1]; k++) {
+    if ((fit.piece[k] & 1) !== side) continue;
+    if (found >= 0 && fit.pieceAt[k] > s * 100) break;
+    found = fit.piece[k] >> 1;
+  }
+  return found;
 }
 
 function blend(bytes: Uint8Array, first: number, plane: number, count: number, at: number, out: Float32Array): void {
@@ -154,6 +178,21 @@ export interface SpotRules {
   strip?: number;
 }
 
+/** De qué lado quedó el último punto de `roadEdge` (0 izquierda, 1 derecha). */
+export let lastSide = 0;
+
+/**
+ * Distancia con signo (negativa adentro) de un punto al borde de una calzada que llega a `left` y `right` m de
+ * su eje. El eje va de 0 a (ex, ez); el punto es (rx, rz) y `u` lo más cercano del eje (0 a 1). Se mide desde
+ * el medio de la calzada: con lados distintos, desde el eje daría un salto.
+ */
+export function roadEdge(ex: number, ez: number, rx: number, rz: number, u: number, left: number, right: number): number {
+  const len = Math.hypot(ex, ez) || 1;
+  const across = (ex * rz - ez * rx) / len - (right - left) / 2;
+  lastSide = across < 0 ? 0 : 1;
+  return Math.hypot(across, (rx * ex + rz * ez) / len - u * len) - (left + right) / 2;
+}
+
 const _section = new Float32Array(PARTS);
 const _other = new Float32Array(PARTS);
 
@@ -164,6 +203,7 @@ const _other = new Float32Array(PARTS);
  */
 export class StreetFit {
   private roads: SegmentGrid | null = null;
+  private yards: { rings: number[][]; x0: number; x1: number; z0: number; z1: number }[] | null = null;
 
   constructor(readonly columns: FitColumns) {}
 
@@ -220,7 +260,17 @@ export class StreetFit {
         at += n;
       }
     }
-    return { step: cfg.step, rows, bytes };
+    const pieceStart = new Int32Array(b - a + 1);
+    for (let k = a; k < b; k++) pieceStart[k - a + 1] = pieceStart[k - a] + (c.rowWay[k] < 0 ? 0 : c.pieceStart[c.rowWay[k] + 1] - c.pieceStart[c.rowWay[k]]);
+    const pieceAt = new Int32Array(pieceStart[b - a]);
+    const piece = new Uint8Array(pieceStart[b - a]);
+    for (let k = a; k < b; k++) {
+      const way = c.rowWay[k];
+      if (way < 0) continue;
+      pieceAt.set(c.pieceAt.subarray(c.pieceStart[way], c.pieceStart[way + 1]), pieceStart[k - a]);
+      piece.set(c.piece.subarray(c.pieceStart[way], c.pieceStart[way + 1]), pieceStart[k - a]);
+    }
+    return { step: cfg.step, rows, bytes, pieceStart, pieceAt, piece };
   }
 
   private grid(): SegmentGrid {
@@ -234,8 +284,32 @@ export class StreetFit {
     return this.roads;
   }
 
+  /** ¿Cae (x, z) en una calzada sin eje? */
+  private inYard(x: number, z: number, pad: number): boolean {
+    if (!this.yards) {
+      const { ringStart, ringArea, ringXZ } = this.columns;
+      this.yards = [];
+      for (let k = 0; k + 1 < ringStart.length; k++) {
+        const ring = Array.from(ringXZ.subarray(ringStart[k] * 2, ringStart[k + 1] * 2), (v) => v / 100);
+        const area = (this.yards[ringArea[k]] ??= { rings: [], x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity });
+        area.rings.push(ring);
+        for (let p = 0; p < ring.length; p += 2) {
+          area.x0 = Math.min(area.x0, ring[p]);
+          area.x1 = Math.max(area.x1, ring[p]);
+          area.z0 = Math.min(area.z0, ring[p + 1]);
+          area.z1 = Math.max(area.z1, ring[p + 1]);
+        }
+      }
+    }
+    return this.yards.some((a) => {
+      if (x < a.x0 - pad || x > a.x1 + pad || z < a.z0 - pad || z > a.z1 + pad) return false;
+      return a.rings.filter((ring) => insideRing(ring, x, z)).length % 2 === 1 || a.rings.some((ring) => edgeDistance(ring, x, z) < pad);
+    });
+  }
+
   /** ¿Cae (x, z), con `pad` m alrededor, en la calzada de alguna calle de carros? */
   roadway(x: number, z: number, pad: number): boolean {
+    if (this.inYard(x, z, pad)) return true;
     const grid = this.grid();
     const g = grid.data;
     let hit = false;
@@ -246,9 +320,8 @@ export class StreetFit {
       const u = Math.min(1, Math.max(0, (rx * ex + rz * ez) / (ex * ex + ez * ez || 1)));
       const d = Math.hypot(rx - u * ex, rz - u * ez);
       if (d > reach) return;
-      const side = ex * rz - ez * rx < 0 ? 0 : 1;
       this.section(g[o + 4], g[o + 5] + u * (g[o + 6] - g[o + 5]), _other);
-      if (d < _other[side] + _other[2 + side] + pad) hit = true;
+      if (roadEdge(ex, ez, rx, rz, u, _other[0] + _other[2], _other[1] + _other[3]) < pad) hit = true;
     });
     return hit;
   }
@@ -265,9 +338,10 @@ export class StreetFit {
       const u = Math.min(1, Math.max(0, (rx * ex + rz * ez) / (ex * ex + ez * ez || 1)));
       const d = Math.hypot(rx - u * ex, rz - u * ez);
       if (d > reach || this.columns.priority[g[o + 4]] < cfg.minPriority) return;
-      const side = ex * rz - ez * rx < 0 ? 0 : 1;
       this.section(g[o + 4], g[o + 5] + u * (g[o + 6] - g[o + 5]), _other);
-      if (_other[4 + side] > 0.3 && d < _other[side] + _other[2 + side] + _other[4 + side] + pad) hit = true;
+      const sd = roadEdge(ex, ez, rx, rz, u, _other[0] + _other[2], _other[1] + _other[3]);
+      const walk = _other[4 + lastSide];
+      if (walk > 0.3 && sd < walk + pad) hit = true;
     });
     return hit;
   }
@@ -291,12 +365,11 @@ export class StreetFit {
       const u = Math.min(1, Math.max(0, (rx * ex + rz * ez) / (ex * ex + ez * ez || 1)));
       const d = Math.hypot(rx - u * ex, rz - u * ez);
       if (d > far || this.columns.priority[g[o + 4]] < cfg.minPriority) return;
-      const right = ex * rz - ez * rx < 0 ? 0 : 1;
       const s = g[o + 5] + u * (g[o + 6] - g[o + 5]);
       this.section(g[o + 4], s, _section);
-      const off = Math.abs(d - _section[right] - _section[2 + right] - inset);
+      const off = Math.abs(roadEdge(ex, ez, rx, rz, u, _section[0] + _section[2], _section[1] + _section[3]) - inset);
       if (off >= best) return;
-      [best, found, at, side] = [off, o, s, right];
+      [best, found, at, side] = [off, o, s, lastSide];
     });
     if (found < 0) return null;
     const way = g[found + 4];

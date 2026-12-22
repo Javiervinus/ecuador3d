@@ -128,7 +128,23 @@ hormigón, piedra en Las Peñas, cemento o baldosa en las veredas) y desgaste (r
 aceite, tapas, tierra contra el bordillo, humedad). Cuánto se gasta cada calle depende del barrio, de
 la jerarquía de la vía y de un azar fijo (`src/world/streetWear.ts`); todo se dibuja en el shader del
 suelo, sin mallas nuevas. Los pasos cebra que OSM no trae se agregan en las esquinas claras, según el
-barrio. A menos de unos 100 m la foto satelital solo decide si hay pasto, tierra o cemento, y su tono.
+barrio. Cerca, la foto satelital solo da el tono.
+
+**Dónde termina cada calzada** (`npm run streets` → `public/streets/fit.bin`; reglas en
+`config/streets-fit.json`). Los anchos por clase a veces llegan hasta la pared: el script mide cada 5 m a
+cuánto están las fachadas y angosta lo dibujado hasta que quepa una vereda (1,8 m; mínimo 1 m), sin bajar del
+ancho mínimo de carril de su clase, corriendo la calzada hacia el lado libre y, si no alcanza, quitando el
+estacionamiento. Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
+el bordillo, las líneas, los carriles del tráfico, los peatones y los autos estacionados. **Hay que correrlo de
+nuevo si cambia `public/world`**; si no coincide, el juego avisa en la consola y usa los anchos de los datos.
+
+- **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
+  los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
+  semáforos, árboles, paradas y vendedores.
+- **Un material por pieza**: la ciudad se separa en manzanas y parterres, y cada uno es entero de baldosa,
+  cemento, tierra o pasto, por lo que más se ve en la foto y por el barrio. Solo en los terrenos muy grandes
+  decide la foto punto por punto.
+- **Charcos**: `wear.damp.wet` en `config/pavement.json` (0 = seco; el juego no tiene lluvia).
 
 **Vereda levantada** (`src/world/curb.ts`): cerca de la cámara la vereda es una malla 14 cm más alta,
 con la cara del bordillo y rebajes en los pasos cebra. Lo que se apoya en el suelo pregunta su altura

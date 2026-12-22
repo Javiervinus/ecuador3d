@@ -9,6 +9,7 @@ import { districtFinder, loadDistricts } from '../src/world/relief/districts';
 import { signedArea } from '../src/world/rings';
 import { encodeFit, type FitColumns, GONE, StreetFit } from '../src/world/streets/fit';
 import { EdgeGraph } from '../src/world/graph';
+import { findPieces } from './fit_streets_pieces';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
 import { fitSection, narrowest, type Section, type StreetClass } from '../src/world/streets/rule';
 
@@ -35,6 +36,8 @@ interface Way extends StreetClass {
   sections: Section[];
   front: [number, number][];
   median: [boolean, boolean][];
+  /** Lo que hay hasta la calzada de al lado (m), si es un parterre. */
+  gap: [number, number][];
   changed: boolean;
 }
 const ways: Way[] = [];
@@ -53,7 +56,7 @@ const rowsOf: number[][] = [];
       for (const key of keys) id = Math.max(id, known.get(key) ?? -1);
       if (id < 0) {
         id = ways.length;
-        ways.push({ priority, lanes, oneway: oneway === 1, full: { travel: [half, half], park: [parkL, parkR], walk: [left, right] }, s: [...s], xz: [...xz], sections: [], front: [], median: [], changed: false });
+        ways.push({ priority, lanes, oneway: oneway === 1, full: { travel: [half, half], park: [parkL, parkR], walk: [left, right] }, s: [...s], xz: [...xz], sections: [], front: [], median: [], gap: [], changed: false });
       } else {
         const way = ways[id];
         s.forEach((at, k) => {
@@ -121,9 +124,11 @@ class Grid {
 }
 
 const walls = new Grid(8, []);
+const footprints: number[][] = [];
 for (const [i, j] of manifest.buildings.chunks) {
   const { b } = JSON.parse(await readFile(new URL(`buildings/${i}_${j}.json`, world), 'utf8')) as { b: [number, number, number, number[]][] };
   for (const [, , , ring] of b) {
+    footprints.push(ring);
     if (Math.abs(signedArea(ring)) < cfg.minFootprint) continue;
     for (let k = 0; k < ring.length; k += 2) {
       const m = (k + 2) % ring.length;
@@ -193,6 +198,7 @@ for (const [id, way] of ways.entries()) {
   for (let n = 0; n < count; n++) {
     const front: [number, number] = [Infinity, Infinity];
     const median: [boolean, boolean] = [false, false];
+    const gap: [number, number] = [Infinity, Infinity];
     if (n * step >= way.s[0] - step && n * step <= way.s[way.s.length - 1] + step) {
       for (const side of [0, 1]) {
         const curb = way.full.travel[side] + way.full.park[side];
@@ -205,12 +211,15 @@ for (const [id, way] of ways.entries()) {
           const d = wallAt(x, z, ox, oz, reach);
           // Otra calzada antes de la pared: es un parterre o una esquina.
           let cut = Infinity;
-          for (let r = curb * 0.6; r < Math.min(d, curb + 5); r += 0.8) {
+          for (let r = curb * 0.6; r < Math.min(d, curb + 5); r += 0.25) {
             if (!onOther(x + ox * r, z + oz * r, id)) continue;
             cut = r;
             break;
           }
-          if (cut < Infinity) median[side] = true;
+          if (cut < Infinity) {
+            median[side] = true;
+            gap[side] = Math.min(gap[side], cut - curb);
+          }
           // El borde de afuera de la vereda no se mueve: ahí empiezan los cerramientos (relief/streets.ts).
           else if (d < Infinity) front[side] = Math.min(front[side], d, curb + (way.full.walk[side] || cfg.verge));
         }
@@ -218,6 +227,7 @@ for (const [id, way] of ways.entries()) {
     }
     way.front.push(front);
     way.median.push(median);
+    way.gap.push(gap);
   }
 }
 say('fachadas medidas');
@@ -231,13 +241,22 @@ for (const way of ways) {
   const near = way.front.map((_, k) =>
     [0, 1].map((side) => Math.min(...[k - 1, k, k + 1].filter((q) => q >= 0 && q < n).map((q) => (way.front[q][side] < SMALL ? Infinity : way.front[q][side])))) as [number, number],
   );
-  way.sections = near.map((front) => copy(fitSection(cfg, way, way.full, front)));
+  const thinnest = narrowest(cfg, way, way.full.travel[0] + way.full.travel[1]);
+  way.sections = near.map((front, k) => {
+    const s = copy(fitSection(cfg, way, way.full, front));
+    // Un parterre que las dos calzadas casi se comen: cada una le cede algo.
+    for (const side of [0, 1]) {
+      const spare = Math.min(cfg.divider.give, (cfg.divider.width - way.gap[k][side]) / 2, s.travel[0] + s.travel[1] - thinnest);
+      if (way.gap[k][side] > cfg.divider.from && spare > 0) s.travel[side] -= spare;
+    }
+    return s;
+  });
   // Sin quiebres: el borde se mete y se sale de a poco.
   for (const side of [0, 1]) {
     for (const key of ['park', 'travel'] as const) {
       const v = way.sections.map((s) => s[key][side]);
-      for (let k = 1; k < n; k++) v[k] = Math.min(v[k], v[k - 1] + cfg.slope * step);
-      for (let k = n - 2; k >= 0; k--) v[k] = Math.min(v[k], v[k + 1] + cfg.slope * step);
+      for (let k = 1; k < n; k++) v[k] = Math.min(v[k], v[k - 1] + cfg.slope[key] * step);
+      for (let k = n - 2; k >= 0; k--) v[k] = Math.min(v[k], v[k + 1] + cfg.slope[key] * step);
       way.sections.forEach((s, k) => (s[key][side] = v[k]));
     }
   }
@@ -285,8 +304,8 @@ for (const way of ways) {
     const n = way.sections.length;
     for (const side of [0, 1]) for (const key of ['park', 'travel'] as const) {
       const v = way.sections.map((s) => s[key][side]);
-      for (let k = 1; k < n; k++) v[k] = Math.min(v[k], v[k - 1] + cfg.slope * step);
-      for (let k = n - 2; k >= 0; k--) v[k] = Math.min(v[k], v[k + 1] + cfg.slope * step);
+      for (let k = 1; k < n; k++) v[k] = Math.min(v[k], v[k - 1] + cfg.slope[key] * step);
+      for (let k = n - 2; k >= 0; k--) v[k] = Math.min(v[k], v[k + 1] + cfg.slope[key] * step);
       way.sections.forEach((s, k) => (s[key][side] = v[k]));
     }
   }
@@ -295,10 +314,14 @@ for (const way of ways) {
   if (!inScope(way)) continue;
   const { target, max } = cfg.sidewalk;
   const least = narrowest(cfg, way, way.full.travel[0] + way.full.travel[1], true);
-  for (const s of way.sections) {
-    const lack = (least - s.travel[0] - s.travel[1]) / 2;
-    if (lack > 0) s.travel = [s.travel[0] + lack, s.travel[1] + lack];
-  }
+  way.sections.forEach((s, k) => {
+    const lack = least - s.travel[0] - s.travel[1];
+    if (lack <= 0) return;
+    // Lo que se comió de más el suavizado se devuelve por el lado que tiene lugar.
+    const spare = [0, 1].map((side) => Math.max(0, Math.min(way.front[k][side], target * 4) - s.travel[side] - s.park[side] - cfg.sidewalk.min));
+    const left = Math.min(lack, Math.max(0, Math.min(spare[0], Math.max(lack / 2, lack - spare[1]))));
+    s.travel = [s.travel[0] + left, s.travel[1] + lack - left];
+  });
   way.sections.forEach((s, k) => {
     for (const side of [0, 1]) {
       const curb = s.travel[side] + s.park[side];
@@ -366,9 +389,9 @@ const cm = (v: number): number => Math.round(v * 100);
 const q = (v: number): number => Math.min(255, Math.max(0, Math.round(v / cfg.quantum)));
 const parts = (s: Section): number[] => [...s.travel, ...s.park, ...s.walk].map(q);
 
-// Las que pisa un carro, enteras (las de servicio no se ajustan); los senderos no van.
+// Todas, enteras; las de servicio y los senderos no se ajustan.
 const slot = new Map<Way, number>();
-for (const way of ways) if (way.priority >= 2 && way.s.length > 1) slot.set(way, slot.size);
+for (const way of ways) if (way.s.length > 1) slot.set(way, slot.size);
 const kept = [...slot.keys()];
 
 /** Pasos cebra e intersecciones de cada vía: los mismos que pinta roadWorker.ts en cada tramo. */
@@ -396,6 +419,25 @@ for (const [c, [i, j]] of roadChunks.entries()) {
 }
 
 const changedCount = kept.reduce((sum, w) => sum + (w.changed ? w.sections.length : 0), 0);
+// Las calzadas sin eje, una vez cada una (se repiten en los tramos que tocan).
+const rings = { starts: [0], areas: [] as number[], xz: [] as number[] };
+{
+  const known = new Set<string>();
+  for (const [i, j] of roadChunks) {
+    const { a = [] } = JSON.parse(await readFile(new URL(`roads/${i}_${j}.json`, world), 'utf8')) as { a?: [number, ...number[][]][] };
+    for (const [, ...own] of a) {
+      const key = own[0].slice(0, 8).join();
+      if (known.has(key)) continue;
+      known.add(key);
+      for (const ring of own) {
+        rings.areas.push(known.size - 1);
+        rings.xz.push(...ring.map(cm));
+        rings.starts.push(rings.xz.length / 2);
+      }
+    }
+  }
+}
+
 const columns: FitColumns = {
   priority: Uint8Array.from(kept, (w) => w.priority),
   start: new Int32Array(kept.length + 1),
@@ -409,6 +451,8 @@ const columns: FitColumns = {
   markStart: new Int32Array(kept.length + 1),
   markAt: Int32Array.from(kept.flatMap((w) => (marks.get(w) ?? []).map(([s]) => cm(s)))),
   markHalf: Int32Array.from(kept.flatMap((w) => (marks.get(w) ?? []).map(([, half]) => cm(half)))),
+  pieceStart: new Int32Array(kept.length + 1), pieceAt: new Int32Array(0), piece: new Uint8Array(0),
+  ringStart: Int32Array.from(rings.starts), ringArea: Int32Array.from(rings.areas), ringXZ: Int32Array.from(rings.xz),
   rowStart: new Int32Array(rowsOf.length + 1),
   rowWay: Int32Array.from(rowsOf.flatMap((rows) => rows.map((id) => slot.get(ways[id]) ?? -1))),
   walkWay: new Int32Array(0), walkFrom: new Int32Array(0), walkTo: new Int32Array(0),
@@ -435,7 +479,7 @@ function wayAt(x: number, z: number, dx: number, dz: number, reach: number): { i
   let found: { id: number; s: number; along: number } | null = null;
   const g = axes.segments;
   axes.each(x - reach, z - reach, x + reach, z + reach, (o) => {
-    if (!slot.has(ways[g[o + 4]])) return;
+    if (ways[g[o + 4]].priority < 2) return;
     const [ex, ez] = [g[o + 2] - g[o], g[o + 3] - g[o + 1]];
     const l = Math.hypot(ex, ez);
     const along = (ex * dx + ez * dz) / (l || 1);
@@ -576,6 +620,39 @@ function nearestLane(x: number, z: number): { way: Way; side: number; s: number;
   }
   say(`árboles: ${moved} se corren, ${gone} no van`);
 }
+// De qué es cada pieza de suelo, mirada desde las calles que la rodean.
+{
+  const roads: number[] = [];
+  const edge = new Float32Array(6);
+  const { start, x, z, s } = columns;
+  for (let w = 0; w < kept.length; w++) for (let k = start[w]; kept[w].priority >= 2 && k + 1 < start[w + 1]; k++) {
+    fit.section(w, (s[k] + s[k + 1]) / 200, edge);
+    roads.push(x[k] / 100, z[k] / 100, x[k + 1] / 100, z[k + 1] / 100, Math.max(edge[0] + edge[2], edge[1] + edge[3]));
+  }
+  const pieces = await findPieces({ x0: xmin, z0: zmin, width: nx * size, depth: nz * size, roads, footprints, overview: new URL('overview.jpg', world).pathname, find });
+  const [ats, codes]: [number[], number[]] = [[], []];
+  kept.forEach((way, w) => {
+    for (const side of [0, 1]) {
+      let last = -1;
+      for (let d = way.s[0]; way.priority >= 2 && d <= way.s[way.s.length - 1]; d += step / 2) {
+        const [px, pz, dx, dz] = at(way, d);
+        const [ox, oz] = outward(side, dx, dz);
+        fit.section(w, d, edge);
+        const off = edge[side] + edge[2 + side] + cfg.pieces.beyond;
+        const code = pieces.at(px + ox * off, pz + oz * off);
+        if (code < 0 || code === last) continue;
+        ats.push(cm(d));
+        codes.push(code * 2 + side);
+        last = code;
+      }
+    }
+    columns.pieceStart[w + 1] = ats.length;
+  });
+  columns.pieceAt = Int32Array.from(ats);
+  columns.piece = Uint8Array.from(codes);
+  say(`${pieces.count} piezas de suelo, ${ats.length} tramos de vereda`);
+}
+
 const out = new URL('../../../public/streets/', import.meta.url);
 await mkdir(out, { recursive: true });
 const raw = encodeFit(columns);
