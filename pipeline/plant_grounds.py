@@ -265,6 +265,13 @@ for name, rule in areas.items():
         if free(x, z, room, True):
             put(species, x, z, *size(species), room=room)
 
+# Los que salen de un piso duro llevan su alcorque, o una mata al pie.
+for species in sorted(TREES & plants.keys()):
+    for x, z, *_ in list(plants[species]):
+        if any(kind in WALK and shape.contains(Point(x, z)) for kind, shape in levels.values() if kind != "ramp") and not any(kind not in WALK and shape.contains(Point(x, z)) for kind, shape in levels.values()):
+            pit = seed.choice(rules["pits"])
+            put(pit, x, z, *size(pit))
+
 # 4. Setos en el borde de los jardines, donde dan a un piso.
 for name, rule in areas.items():
     if not rule.get("hedge") or name not in levels:

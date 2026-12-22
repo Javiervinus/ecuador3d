@@ -1,4 +1,5 @@
 {
+  "pits": ["alcorque"],
   "river": [0.94, 0.34],
   "areas": [
     {"area": "jardin-avenida", "trees": {"every": 8, "mix": {"saman": 3, "ficus": 3, "almendro": 2, "guayacan": 1.2, "flamboyan": 0.8, "palma_real": 2.2, "washingtonia": 0.8, "coco": 0.8}}, "beds": [{"cover": 0.42, "patch": 9, "mix": {"hoja_ancha": 6, "ginger": 3, "heliconia": 2, "cordyline": 1, "hoja_ancha2": 3, "ixora": 1.5, "croto": 1}}, {"cover": 0.25, "patch": 7, "mix": {"mani": 1}}], "hedge": ["seto", "seto_dorado"]},

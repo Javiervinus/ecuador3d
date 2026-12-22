@@ -461,13 +461,16 @@ function mound(kit: Kit, part: MoundPart, rects: Rects, random: Random, detail: 
     const y = part.stand ? 0 : 1 - (1.7 * (k + 0.5)) / count;
     const turn = k * GOLDEN + random();
     const ring = Math.sqrt(Math.max(1 - y * y, 0));
-    // Un seto (`row`) no tiene puntas: solo sus dos caras y la de arriba, parejas a todo su largo.
+    // Un seto (`row`) no tiene puntas: sus dos caras y la de arriba, parejas a todo su largo, y unas pocas
+    // hojas que cierran las puntas.
     const arc = ((k + 0.5) / count) * Math.PI * 1.56 - Math.PI * 0.28;
     const d = part.row ? shell([0, Math.sin(arc), Math.cos(arc)]) : shell([Math.cos(turn) * ring, y, Math.sin(turn) * ring]);
-    if (part.row) d[0] = ((k * 0.618) % 1) * 2 - 1;
+    const end = part.row && k % 8 === 0;
+    if (part.row) d[0] = end ? (k % 16 ? 0.98 : -0.98) : ((k * 0.618) % 1) * 2 - 1;
+    if (end) [d[1], d[2]] = [random() * 1.7 - 0.8, random() * 1.6 - 0.8];
     const away = part.stand ? Math.sqrt(random()) : between([0.78, 1], random);
     const at: V = [c[0] + d[0] * r[0] * away, c[1] + d[1] * r[1] * away, c[2] + d[2] * r[2] * away];
-    const n: V = unit([part.row ? 0 : d[0] / r[0], d[1] / r[1] + 0.25, d[2] / r[2]]);
+    const n: V = unit([part.row && !end ? 0 : d[0] / r[0], d[1] / r[1] + 0.25, d[2] / r[2]]);
     const half = between(part.size, random) / 2;
     const piece: Piece = { paint: pick(random), kind: LEAF, turn: random(), sway: 0.12, cluster: 0, free: 0 };
     const rect = rects[part.cells[Math.floor(random() * part.cells.length)]];

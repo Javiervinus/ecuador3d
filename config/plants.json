@@ -66,10 +66,10 @@
       "name": "Neem (Azadirachta indica)", "near": 1, "range": 1, "variants": 2, "solid": [0.24, 5], "shift": 0.35, "tone": 0.1, "sink": 0.1,
       "parts": [
         {
-          "kind": "tree", "stem": 3.1, "radius": 4.2,
-          "crown": {"jitter": 0.7, "density": 0.45, "layout": "dome", "clusters": 17, "size": [1.0, 1.8], "flat": 0.8, "height": 6.2},
+          "kind": "tree", "stem": 3.8, "radius": 4.2,
+          "crown": {"jitter": 0.7, "density": 0.45, "layout": "dome", "clusters": 17, "size": [1.0, 1.8], "flat": 0.8, "height": 5.8},
           "wood": {"flare": 1.5, "flutes": 0.05, "fork": 0.72, "limbs": 4, "lean": 0.3, "trunks": 1, "sides": 10, "twigs": 2, "palette": [["#544a3e", "#938470"]], "radius": 0.2},
-          "leaves": {"place": [0.3, 1.2], "outward": 0.35, "up": 0.1, "tumble": 1.0, "whole": 0.6, "cells": ["pinnate"], "cards": 430, "size": [1.2, 1.7], "palette": [["#1d3118", "#55752f"], ["#263a1a", "#6f8d38", 0.7], ["#3c4a1e", "#a0a546", 0.25]]},
+          "leaves": {"place": [0.3, 1.2], "outward": 0.35, "up": 0.1, "tumble": 1.0, "whole": 0.6, "cells": ["pinnate"], "cards": 430, "size": [1.2, 1.7], "palette": [["#1d3118", "#55752f"], ["#263a1a", "#6f8d38", 0.7], ["#33451d", "#87953f", 0.2]]},
           "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 60, "size": [1.9, 2.6]}}
         }
       ]
@@ -104,7 +104,7 @@
       "name": "Árbol columna (Monoon longifolium)", "near": 1, "range": 1, "solid": [0.14, 5], "shift": 0.1, "tone": 0.1, "sink": 0.1,
       "parts": [
         {
-          "kind": "tree", "stem": 0.9, "radius": 1.0,
+          "kind": "tree", "stem": 0.9, "radius": 1.45,
           "crown": {"jitter": 0.08, "density": 0.8, "layout": "column", "clusters": 16, "size": [0.75, 0.95], "flat": 1.1, "height": 8},
           "wood": {"flare": 1.3, "flutes": 0, "fork": 0.8, "limbs": 1, "lean": 0, "trunks": 1, "sides": 7, "twigs": 0, "palette": [["#473f35", "#7d705e"]], "radius": 0.13},
           "leaves": {"place": [0.55, 1], "outward": 0.2, "up": -0.7, "tumble": 0.7, "whole": 0.4, "cells": ["pinnate"], "cards": 230, "size": [0.8, 1.15], "palette": [["#182b17", "#4b6b2e"], ["#1c3119", "#587a33", 0.6]]},
@@ -116,7 +116,7 @@
       "name": "Ciprés columnar", "near": 0.7, "range": 0.8, "solid": [0.12, 4], "shift": 0.05, "tone": 0.08, "sink": 0.05,
       "parts": [
         {
-          "kind": "tree", "stem": 0.3, "radius": 0.75,
+          "kind": "tree", "stem": 0.3, "radius": 1.1,
           "crown": {"jitter": 0.03, "density": 1.1, "layout": "column", "clusters": 16, "size": [0.6, 0.74], "flat": 1.0, "height": 5.2},
           "wood": {"flare": 1.2, "flutes": 0, "fork": 0.9, "limbs": 1, "lean": 0, "trunks": 1, "sides": 6, "twigs": 0, "palette": [["#473a2d", "#75634d"]], "radius": 0.09},
           "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.4, "tumble": 0.7, "whole": 0.4, "cells": ["clump", "fineB"], "cards": 210, "size": [0.5, 0.75], "palette": [["#1a2c1a", "#4a6638"], ["#20341d", "#577442", 0.6]]},
@@ -200,11 +200,11 @@
       "name": "Fénix enana en macetero de acero", "near": 0.45, "range": 0.3, "solid": [0.55, 0.8], "tone": 0.06,
       "parts": [
         {
-          "kind": "pot", "profile": [[0.5, 0], [0.52, 0.03], [0.565, 0.7], [0.585, 0.71], [0.585, 0.76], [0.55, 0.76], [0.545, 0.68]], "sides": 22, "soil": "#33281d", "palette": [["#7d7c79", "#8d8c88"]],
+          "kind": "pot", "profile": [[0.66, 0], [0.655, 0.03], [0.565, 0.7], [0.585, 0.71], [0.585, 0.76], [0.55, 0.76], [0.545, 0.68]], "sides": 22, "soil": "#33281d", "palette": [["#7d7c79", "#8d8c88"]],
           "far": {"sides": 8}
         },
         {
-          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 70, "size": [0.28, 0.4], "center": [0, 0.84, 0], "radius": [0.55, 0.19, 0.55], "box": 2.4, "up": 0.5, "tumble": 0.6, "palette": [["#6f7a1c", "#c0c034"], ["#5d6d1c", "#a9b232", 0.6]], "core": [["#2a3512", "#3a4718"]],
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 100, "size": [0.26, 0.38], "center": [0, 0.88, 0], "radius": [0.62, 0.27, 0.62], "box": 2.6, "up": 0.5, "tumble": 0.6, "palette": [["#6f7a1c", "#c0c034"], ["#5d6d1c", "#a9b232", 0.6]], "core": [["#2a3512", "#3a4718"]],
           "far": {"cells": ["clump"], "cards": 9, "size": [0.6, 0.8]}
         },
         {
@@ -245,6 +245,15 @@
         }
       ]
     },
+    "alcorque": {
+      "name": "Alcorque con aro de hierro", "near": 0.3, "range": 0.14, "tone": 0.05,
+      "parts": [
+        {
+          "kind": "pot", "profile": [[0.8, 0], [0.8, 0.022], [0.79, 0.028], [0.5, 0.028], [0.49, 0.012]], "sides": 24, "soil": "#3a2e22", "palette": [["#2b2927", "#383532"]],
+          "far": {"sides": 10}
+        }
+      ]
+    },
     "croto": {
       "name": "Croto (Codiaeum variegatum)", "near": 0.42, "range": 0.3, "variants": 2, "tone": 0.1, "sink": 0.05,
       "parts": [
@@ -271,7 +280,7 @@
       "name": "Cordyline roja (Cordyline fruticosa)", "near": 0.4, "range": 0.28, "variants": 2, "tone": 0.1, "sink": 0.05,
       "parts": [
         {
-          "kind": "blades", "cell": "strap", "stems": 6, "spread": 0.26, "height": [0.45, 1.15], "lean": 0.14, "thick": 0.014, "leaves": 17, "along": [0.55, 1], "length": [0.42, 0.62], "width": [0.075, 0.11], "rise": [12, 92], "droop": [26, 52], "segments": 3, "fold": 0.4, "palette": [["#40101e", "#9c3450"], ["#320e1a", "#74203a", 0.9], ["#4c1424", "#b04c68", 0.4]], "stalk": [["#4a4034", "#80705a"]],
+          "kind": "blades", "cell": "strap", "stems": 6, "spread": 0.26, "height": [0.45, 1.15], "lean": 0.14, "thick": 0.014, "leaves": 17, "along": [0.55, 1], "length": [0.42, 0.62], "width": [0.075, 0.11], "rise": [12, 92], "droop": [26, 52], "segments": 3, "fold": 0.4, "palette": [["#460f20", "#ac3856"], ["#350e1b", "#82243f", 0.8], ["#541426", "#c0506e", 0.5]], "stalk": [["#4a4034", "#80705a"]],
           "far": {"stems": 3, "leaves": 8, "segments": 1, "width": [0.17, 0.22]}
         }
       ]
@@ -324,6 +333,15 @@
         }
       ]
     },
+    "duranta": {
+      "name": "Mata redonda de duranta dorada", "near": 0.4, "range": 0.28, "tone": 0.08, "sink": 0.05,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 95, "size": [0.28, 0.4], "center": [0, 0.34, 0], "radius": [0.55, 0.36, 0.55], "box": 2.6, "up": 0.35, "tumble": 0.7, "palette": [["#59681c", "#b6b833"], ["#4a5c1c", "#9caa30", 0.7]], "core": [["#333f16", "#4c5a1c"]],
+          "far": {"cells": ["clump"], "cards": 9, "size": [0.75, 0.95]}
+        }
+      ]
+    },
     "seto": {
       "name": "Seto recortado", "near": 0.4, "range": 0.3, "tone": 0.05, "sink": 0.05,
       "parts": [
@@ -368,7 +386,7 @@
       "name": "Enredaderas y matorral de la roca", "near": 0.4, "range": 0.6, "variants": 2, "tone": 0.14, "sink": 0.25,
       "parts": [
         {
-          "kind": "mound", "cells": ["smallA", "smallB", "broadB"], "cards": 70, "size": [0.8, 1.2], "center": [0, 0.35, 0], "radius": [1.5, 0.6, 1.5], "box": 2, "up": 0.5, "tumble": 0.7, "palette": [["#1f3217", "#56722e"], ["#293c1a", "#6b8536", 0.7], ["#4a4a22", "#8c8644", 0.25]], "core": [["#18220f", "#253014"]],
+          "kind": "mound", "cells": ["smallA", "smallB"], "cards": 120, "size": [0.7, 1.1], "center": [0, -0.15, 0], "radius": [1.5, 1.05, 1.5], "box": 2, "up": 0.25, "tumble": 0.7, "palette": [["#1f3217", "#56722e"], ["#293c1a", "#6b8536", 0.7], ["#4a4a22", "#8c8644", 0.25]],
           "far": {"cells": ["clump"], "cards": 12, "size": [1.6, 2.1]}
         }
       ]
