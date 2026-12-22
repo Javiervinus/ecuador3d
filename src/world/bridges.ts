@@ -715,6 +715,8 @@ export class Bridges {
       // Sobre el agua la pila baja hasta el fondo (el relieve bajo el río).
       const ground = this.heightmap.sample(r.x, r.zz);
       if (bottom - ground < p.minHeight) continue;
+      // El vano pasa entero sobre la rampa de un túnel: ahí no hay pila.
+      if (this.heightmap.grounds?.sunken(r.x, r.zz)) continue;
       const radius = Math.max(column, (bottom - ground) * p.perMeter) / 2;
       const base = ground - p.buried;
       const capBottom = withCap ? bottom - p.cap.height : bottom;
@@ -1149,18 +1151,32 @@ export class Bridges {
   }
 }
 
+/** Alto libre que tiene que dejar un puente sobre la rampa de un túnel (m). */
+const CLEARANCE = 3;
+
 /** Lo que estorba un suelo propio (world/grounds/) y sus alrededores: muelles, pasarelas, postes y palmeras de los datos. */
 function withoutGrounds(data: BridgesFile, grounds: Grounds | null): BridgesFile {
   if (!grounds?.zones.length) return data;
   const reach = 10;
   /** El paseo da al río por el este: un muelle de los datos que le queda delante, aunque no lo toque, también sobra. */
   const front = 60;
+  const own = (x: number, z: number): boolean => grounds.covers(x, z) && !grounds.sunken(x, z);
   const free = (x: number, z: number): boolean => {
-    if (grounds.near(x, z, reach)) return false;
-    for (let d = reach; d <= front; d += 5) if (grounds.covers(x - d, z)) return false;
+    if ([[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([u, v]) => own(x + u, z + v))) return false;
+    for (let d = reach; d <= front; d += 5) if (own(x - d, z)) return false;
     return true;
   };
+  /** ¿Cruza la rampa de un túnel tan bajo que no deja pasar? En los datos ahí no había nada abajo. */
+  const blocks = ({ pts, part, width, deck }: BridgeRecord): boolean =>
+    part.some((_, k) => {
+      const [x, z, y] = pts.slice(k * 3, k * 3 + 3);
+      return [-1, 0, 1].some((u) => [-1, 0, 1].some((v) => {
+        const [px, pz] = [x + (u * width) / 2, z + (v * width) / 2];
+        return grounds.sunken(px, pz) && y - deck < grounds.heightAt(px, pz) + CLEARANCE;
+      }));
+    });
   const bridges = data.bridges.flatMap((b): BridgeRecord[] => {
+    if (blocks(b)) return [];
     if (b.kind !== 'quay' && b.kind !== 'foot') return [b];
     const { pts, part } = b;
     const open = part.map((_, k) => free(pts[k * 3], pts[k * 3 + 1]));
@@ -1177,5 +1193,5 @@ function withoutGrounds(data: BridgesFile, grounds: Grounds | null): BridgesFile
     }
     return out;
   });
-  return { bridges, lamps: data.lamps.filter(([x, z]) => free(x, z)), palms: data.palms?.filter(([x, z]) => free(x, z)) };
+  return { bridges, lamps: data.lamps.filter(([x, z, y]) => free(x, z) && !(grounds.sunken(x, z) && y < grounds.heightAt(x, z) + CLEARANCE)), palms: data.palms?.filter(([x, z]) => free(x, z)) };
 }

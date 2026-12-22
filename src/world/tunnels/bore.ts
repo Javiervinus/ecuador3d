@@ -28,6 +28,8 @@ export interface TunnelInfo {
   doors?: number[][];
 }
 
+type Place3 = { x: number; y: number; z: number };
+
 const smooth = (t: number): number => {
   const u = Math.min(1, Math.max(0, t));
   return u * u * (3 - 2 * u);
@@ -166,6 +168,20 @@ export class Bore {
     return this.middle(s) + this.clear(s, 0) + this.cfg.section.roof;
   }
 
+  /** La losa: en la punta que toca el cerro sube en rampa hasta él. */
+  deck(s: number, side: number): number {
+    const top = this.roof(s);
+    const climb = (edge: number, open: number, into: number): number => {
+      const run = Math.min(this.cfg.slab.climb, open * 0.7);
+      if (run < 1) return 0;
+      const t = 1 - into / run;
+      if (t <= 0) return 0;
+      const p = this.line.point(edge, side);
+      return Math.max(0, this.heightmap.relief(p.x, p.z) - this.roof(edge)) * Math.min(1, t);
+    };
+    return top + (s <= this.from ? climb(this.from, this.from, this.from - s) : 0) + (s >= this.to ? climb(this.to, this.length - this.to, s - this.to) : 0);
+  }
+
   /** ¿Va techado ahí? */
   private tube(s: number): boolean {
     return s >= 0 && s <= this.length;
@@ -194,6 +210,14 @@ export class Bore {
     return y > floor - UNDER ? floor : NaN;
   }
 
+  /** Lo que pisa quien está en (x, z) a la altura `y`: el piso de adentro o la losa, o NaN si manda el terreno. */
+  standAt(x: number, z: number, y: number): number {
+    const floor = this.floorAt(x, z, y);
+    if (!Number.isNaN(floor) || !this.near(x, z)) return floor;
+    const { s, side } = this.line.at;
+    return this.tube(s) && this.open(s) && y >= this.roof(s) - 0.2 ? this.deck(s, side) : NaN;
+  }
+
   curbAt(x: number, z: number, y: number): number | null {
     if (!this.near(x, z)) return null;
     const { s, side } = this.line.at;
@@ -206,6 +230,44 @@ export class Bore {
     return this.near(x, z) && this.tube(this.line.at.s) ? this.floor(this.line.at.s, this.line.at.side) : NaN;
   }
 
+  /**
+   * La cámara `at` de quien va adentro no pasa las paredes: se queda en la que cruza su brazo desde `target` y a
+   * `camera.room` de ella (junto a la boca, de a poco). Si así queda encima de quien sigue, sube.
+   */
+  keepClear(at: Place3, target: Place3): void {
+    if (Number.isNaN(this.floorAt(target.x, target.z, target.y))) return;
+    const { room, ease, over, near } = this.cfg.camera;
+    const from = { ...this.line.at };
+    const [dx, dy, dz] = [at.x - target.x, at.y - target.y, at.z - target.z];
+    const steps = Math.ceil(Math.hypot(dx, dz) / near);
+    const wall = (y: number): number => this.wallAt(this.line.at.s, y - this.middle(this.line.at.s));
+    let k = 1;
+    for (; k <= steps; k++) {
+      const t = k / steps;
+      if (!this.line.project(target.x + dx * t, target.z + dz * t)) break;
+      if (this.tube(this.line.at.s) && Math.abs(this.line.at.side) > wall(target.y + dy * t) + near) break;
+    }
+    const t = k > steps ? 1 : (k - 1) / steps;
+    at.x = target.x + dx * t;
+    at.y = target.y + dy * t;
+    at.z = target.z + dz * t;
+    if (!this.line.project(at.x, at.z)) return;
+    const { s, side } = this.line.at;
+    const into = smooth((Math.min(s, this.length - s) + ease) / ease);
+    const half = wall(at.y);
+    // De espaldas a la pared no hay esos metros: la cámara queda entre la pared y quien sigue.
+    const along = side * from.side > 0 ? smooth(Math.abs(s - from.s) / over) : 1;
+    const limit = half - near - (room - near) * along;
+    const past = Math.abs(side) - limit;
+    if (past > 0) {
+      const p = this.line.point(s, side - Math.sign(side) * past * into);
+      at.x = p.x;
+      at.z = p.z;
+    }
+    const flat = Math.hypot(at.x - target.x, at.z - target.z);
+    if (flat < over) at.y = Math.min(Math.max(at.y, target.y + over - flat), this.middle(s) + this.clear(s, limit) - near);
+  }
+
   /** Techo sobre quien va adentro (Infinity afuera). */
   ceilingAt(x: number, z: number, y: number): number {
     return Number.isNaN(this.floorAt(x, z, y)) ? Infinity : this.middle(this.line.at.s) + this.clear(this.line.at.s, this.line.at.side);
@@ -214,9 +276,9 @@ export class Bore {
   /** La losa del falso túnel, por la que se camina. */
   deckAt(x: number, z: number, maxY: number): number {
     if (!this.near(x, z)) return -Infinity;
-    const { s } = this.line.at;
+    const { s, side } = this.line.at;
     if (!this.tube(s) || !this.open(s)) return -Infinity;
-    const top = this.roof(s);
+    const top = this.deck(s, side);
     return top <= maxY ? top : -Infinity;
   }
 
@@ -235,8 +297,9 @@ export class Bore {
     const top = this.roof(s);
     if (y < top - 0.2) return off > half || y > this.middle(s) + this.clear(s, side) ? top : -Infinity;
     if (!this.open(s)) return -Infinity;
-    const edge = off > this.wide - EDGE ? this.side(s, side) - this.cfg.parapet.ramp < top - this.cfg.parapet.from : s < EDGE || s > this.length - EDGE;
-    return edge ? top + this.cfg.parapet.height : -Infinity;
+    const deck = this.deck(s, side);
+    const edge = off > this.wide - EDGE ? this.side(s, side) - this.cfg.parapet.ramp < deck - this.cfg.parapet.from : s < EDGE || s > this.length - EDGE;
+    return edge ? deck + this.cfg.parapet.height : -Infinity;
   }
 
   /** Lo que reemplaza al relieve: la rampa y el piso del falso túnel. */
