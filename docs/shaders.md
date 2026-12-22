@@ -1,0 +1,33 @@
+# Shaders y renderer
+
+El juego dibuja con `WebGPURenderer` de three.js (versión fija en `package.json`). Donde el
+navegador no tiene WebGPU, el mismo renderer usa WebGL2. Los shaders están escritos una sola vez, en
+TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo para probarlo.
+
+## Dónde está cada cosa
+
+- `render/tsl.ts`: `shared()` (valor común a todo), `own()` y `ownTexture()` (del material),
+  `sharedTexture()` y `bake()` (valores de la config escritos en el shader).
+- `render/surfaceMaterial.ts`: base de los materiales del mundo. Cada uno devuelve color, rugosidad,
+  luz propia y normal en `surface()`. Los dibujos están en `render/shading/`.
+- `render/observer.ts`: qué se revisa por objeto en cada cuadro.
+- `render/instancing.ts`: `InstancedMesh` con un shader por material, no uno por malla.
+- `render/warmup.ts`: compila antes de mostrar, también lo escondido.
+
+## Reglas que costaron un error
+
+- `onBeforeCompile`, `ShaderMaterial` y `EffectComposer` no funcionan en este renderer.
+- Un `Fn` con tipos declarados se comparte entre todos los shaders: solo para funciones puras.
+- Los nodos que calcula three.js (`normalWorld`, `positionViewDirection`…) se piden antes de un `If`.
+- WebGPU acepta 8 buffers de vértices por dibujo. Con uno más, el cuadro entero sale negro: los
+  atributos se intercalan (`setLightAttributes`).
+- Una luz que está en una pasada y en la otra no rearma los shaders en cada cuadro. Tiene que estar en
+  las dos y cambiar solo su valor (`render/cockpit.ts`).
+- `renderer.compileAsync` no compila lo escondido ni lo que está fuera de la vista: usar `compileUnseen`.
+- Un material que lee una textura o un dato nuevo tiene que avisarlo: textura con `ownTexture` o
+  `sharedTexture`, dato con `setData`. Si no, el cambio no llega a la pantalla.
+- `markStill` es para lo que no se mueve ni cambia de forma. Un atributo que se actualiza lo descarta.
+- El azar por `fract(sin())` se redondea distinto según la tarjeta gráfica: lo que la geometría y el
+  shader deban saber por igual se calcula una vez en la CPU y viaja como atributo.
+
+El límite suele ser el procesador: cada objeto dibujado cuesta. Conviene juntar mallas o usar instancias.

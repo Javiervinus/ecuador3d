@@ -149,7 +149,7 @@ los centros comerciales, la torre y la urbanización:
   cuando ya caben en un píxel: sin muaré.
 - `chainLink` y `wires` van con un acabado calado (`cutout`).
 
-Un material nuevo es un `kind` más: su número en `PATTERN`, la rama `kind == N` del GLSL y sus
+Un material nuevo es un `kind` más: su número en `PATTERN`, su rama en el shader (`render/shading/`) y sus
 parámetros en `monuments.patterns`, los tres con el mismo número. Con varios agentes en paralelo,
 el número se reserva antes (ver `pitfalls.md`).
 

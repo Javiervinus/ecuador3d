@@ -353,7 +353,7 @@ Por eso, antes de dar un lugar por terminado:
 - **Un esqueleto que pasaba por lugar hecho**: el archivo del Paseo Shopping Durán quedó vacío,
   con su entrada y su zona plana, y `check()` lo aceptó.
 - **Dos agentes, el mismo número de dibujo**: los números de `PATTERN` se reservan antes de
-  repartir, y al juntar se revisan `PATTERN`, las ramas `kind == N` del GLSL y
+  repartir, y al juntar se revisan `PATTERN`, las ramas de cada `kind` en el shader y
   `monuments.patterns`.
 - **Una clave obligatoria nueva** en un `check()` (la lista `site.cars` de los malls) rompe los
   archivos de los otros worktrees: al juntar, se agrega en todos.
@@ -361,5 +361,5 @@ Por eso, antes de dar un lugar por terminado:
   agente trabaja en su carpeta.
 - **Sin navegador**: un arnés de node (esbuild, un kit falso y un rasterizador por software) sirve
   para revisar geometría, caras, física y memoria, y para comprobar que lo que ya estaba sale
-  igual (una huella de todas las mallas antes y después). El GLSL solo se parsea: los dibujos se
+  igual (una huella de todas las mallas antes y después). El shader no se prueba ahí: los dibujos se
   prueban en la GPU del juego.

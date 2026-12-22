@@ -381,7 +381,7 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   alterna para promediar 60.
 - **Resolución adaptativa** (`quality`): si la GPU no llega a 60 fps, baja la resolución interna
   por escalones y, al final, el mapa de sombras. Cuando sobra margen, la sube. Usa el tiempo real
-  de GPU (`EXT_disjoint_timer_query_webgl2`) para distinguir si el límite es la GPU o el
+  de GPU (marcas de tiempo de WebGPU o WebGL2) para distinguir si el límite es la GPU o el
   procesador, y predice si el escalón siguiente cabe antes de subir.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
