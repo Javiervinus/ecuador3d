@@ -65,7 +65,10 @@ export const groundShading = once((values: GroundValues) => {
       dirt.assign(select(kind.lessThan(0.5), dirt, step(1.5, kind).mul(step(kind, 2.5))));
       const cover = mix(linear(G.cement.color), linear(G.dirt.color), dirt).toVar();
       const blades = mix(vec3(1.0), vec3(1.25, 1.1, 0.75), smoothstep(0.45, 0.8, big));
-      cover.assign(mix(cover, linear(G.grass.color).mul(blades).mul(add(0.75, small.mul(0.5))), grass));
+      // El pasto de un parque se seca donde la foto trae tierra.
+      const dry = step(3.5, kind).mul(smoothstep(tsl.float(soilLow * 0.7), soilHigh, c.soil.add(mid.sub(0.5).mul(0.1)))).toVar();
+      const blade = mix(linear(G.grass.color).mul(blades), linear(G.dryGrass), dry);
+      cover.assign(mix(cover, blade.mul(add(0.75, small.mul(0.5))), grass));
       cover.mulAssign(add(1.0, big.sub(0.5).mul(0.3)).mul(add(1.0, mid.sub(0.5).mul(0.2))));
       // La foto da el tono general de la cuadra, dentro de un rango: sus sombras no pasan.
       const gain = clamp(lum(blurred).div(max(lum(cover), 0.01)), G.photoRange[0], G.photoRange[1]);

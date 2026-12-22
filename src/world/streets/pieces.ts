@@ -16,3 +16,6 @@ export const groundOf = (code: number): number => code & 3;
  * suelo. Dentro de una pieza es constante, así que el filtrado no inventa nada.
  */
 export const pieceValue = (code: number): number => (code & TILED ? 1 : -1) * (1 + groundOf(code));
+
+/** El valor del pasto de un parque, que va seco donde la foto trae tierra: sigue a los de GROUND. */
+export const PARK_LAWN = -5;

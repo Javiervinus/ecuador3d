@@ -149,6 +149,34 @@ function bench(seat: Seat, legs: LookName, slats: LookName, length: number): voi
   for (let k = 0; k < 3; k++) shapes.bar(put(seat, -0.24 - k * 0.04, -length / 2, 0.56 + k * 0.13), put(seat, -0.24 - k * 0.04, length / 2, 0.56 + k * 0.13), 0.035, 0.1, slats);
 }
 
+function pole(seat: Seat, height: number, r: number, look: LookName): void {
+  up(seat, 0, 0.3, [[r * 3, 0], [r * 3, 0.3]], 12, 'concrete');
+  seat.shapes.tube(put(seat, 0, 0, 0.25), put(seat, 0, 0, height), r, look, r * 0.55);
+  up(seat, height, height + r * 2.4, ball(r * 1.2), 8, look, false);
+}
+
+/** Bandera al viento: franjas iguales de arriba a abajo; con `stars`, estrellas blancas en la del medio. */
+function flag(seat: Seat, top: number, length: number, height: number, stripes: LookName[], stars = 0): void {
+  const cols = 12;
+  const cloth = (u: number, v: number, off = 0): Vec => put(seat, 0.12 + u * length * 0.96, Math.sin(u * 7 + v * 0.8) * 0.09 * length * Math.sqrt(u) + off, top - 0.25 - v * height - u * u * 0.12 * height);
+  const rows = stripes.length;
+  const grid = Array.from({ length: rows + 1 }, (_, i) => Array.from({ length: cols + 1 }, (_, j) => cloth(j / cols, i / rows)));
+  for (const side of [1, -1] as const) {
+    seat.shapes.surface(grid, side, (i) => stripes[i]);
+    for (let k = 0; k < stars; k++) {
+      const [cu, cv, r] = [0.5 + (k - (stars - 1) / 2) * 0.24, 0.5, 0.4 / rows];
+      const tip = (n: number): Vec => {
+        const a = -Math.PI / 2 + (n * Math.PI) / 5;
+        const l = r * (n % 2 ? 0.4 : 1);
+        return cloth(cu + (Math.cos(a) * l * height) / length, cv + Math.sin(a) * l, side * 0.03);
+      };
+      const out = put(seat, 0, side, 0);
+      const n: Vec = [out[0] - seat.at[0], 0, out[2] - seat.at[2]];
+      for (let m = 0; m < 5; m++) seat.shapes.face([cloth(cu, cv, side * 0.03), tip(m * 2 - 1), tip(m * 2), tip(m * 2 + 1)], n, 'signWhite');
+    }
+  }
+}
+
 interface Piece {
   make(seat: Seat): void;
   /** Lo que estorba: medio largo a lo ancho, radio y alto. */
@@ -238,6 +266,23 @@ const PIECES: Record<PieceName, Piece> = {
       seat.shapes.face(rim, [0, 1, 0], 'soil');
     },
     solid: [0, 0.65, 0.72],
+  },
+  /** Asta verde vacía, y con la bandera del Ecuador. */
+  greenPole: { make: (seat) => pole(seat, 11, 0.07, 'greenPaint'), solid: [0, 0.12, 3] },
+  flagEcuador: {
+    make(seat) {
+      pole(seat, 11, 0.07, 'greenPaint');
+      flag(seat, 11, 2.7, 1.8, ['flagYellow', 'flagYellow', 'flagBlue', 'flagRed']);
+    },
+    solid: [0, 0.12, 3],
+  },
+  /** Asta alta de la plaza, con la bandera de Guayaquil: celeste y blanca, con tres estrellas. */
+  flagGuayaquil: {
+    make(seat) {
+      pole(seat, 20, 0.16, 'whitePaint');
+      flag(seat, 20, 6, 3.75, ['flagSky', 'signWhite', 'flagSky', 'signWhite', 'flagSky'], 3);
+    },
+    solid: [0, 0.3, 3],
   },
   /** Vela azul marino de metal, a media altura, como las que marcan el paseo de la Plaza Cívica. */
   sail: {

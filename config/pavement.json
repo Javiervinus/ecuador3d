@@ -73,6 +73,7 @@
     "edge": 0.35,
     "hill": { "color": "#525a35", "flat": [0.965, 0.99], "bright": [0.16, 0.3], "blue": [0.42, 0.6], "red": [0.35, 0.55], "range": [0.7, 1.25], "places": [[-330, 860, 330]] },
     "grass": { "layer": "grass", "color": "#66723a", "tint": 0.75, "bump": 1, "roughness": 1 },
+    "dryGrass": "#7c7148",
     "pitchBlur": 2.5,
     "pitchLawn": { "layer": "grass", "tint": 0.35, "bump": 0.8, "roughness": 1 },
     "pitchCourt": { "layer": "concrete", "tint": 0.35, "bump": 0.35, "roughness": 0.85 },
