@@ -9,7 +9,7 @@
       "broadA": {"at": [0, 2, 2, 2], "look": {"paint": "rosettes", "count": 7, "leaves": 10, "place": 0.3, "length": [0.14, 0.19], "width": [0.21, 0.27], "outline": "spoon", "spread": 0.5, "tilt": 0.7, "vein": 0.22, "ribs": [11, 0.025]}},
       "broadB": {"at": [2, 2, 2, 2], "look": {"paint": "rosettes", "count": 6, "leaves": 11, "place": 0.29, "length": [0.13, 0.2], "width": [0.2, 0.26], "outline": "spoon", "spread": 0.5, "tilt": 0.7, "vein": 0.22, "ribs": [11, 0.025]}},
       "pinnate": {"at": [4, 2, 2, 2], "look": {"paint": "spray", "twigs": 6, "reach": [0.16, 0.26], "step": 0.055, "curl": 1.0, "forks": 0.2, "angle": [0.4, 1.1], "missing": 0.12, "length": [0.07, 0.095], "width": [0.1, 0.14], "outline": "lance", "spread": 0.75, "tilt": 0.7, "vein": 0.1, "bend": 0.25, "compound": {"pairs": 6, "rachis": [0.2, 0.28]}}},
-      "clump": {"at": [6, 2, 2, 2], "look": {"paint": "clump", "leaves": 1350, "reach": 0.41, "lobes": [{"count": 5, "depth": 0.09}, {"count": 9, "depth": 0.07}], "length": [0.035, 0.06], "width": [0.22, 0.32], "outline": "leaf", "spread": 0.95, "tilt": 0.9}},
+      "clump": {"at": [6, 2, 2, 2], "look": {"paint": "clump", "leaves": 980, "reach": 0.345, "lobes": [{"count": 3, "depth": 0.14}, {"count": 5, "depth": 0.13}, {"count": 11, "depth": 0.09}], "length": [0.035, 0.06], "width": [0.22, 0.32], "outline": "leaf", "spread": 0.95, "tilt": 0.9}},
       "frond": {"at": [0, 4, 4, 1], "look": {"paint": "frond", "leaflets": 72, "angle": [1.12, 0.5], "bare": 0.03, "ragged": 0.14, "length": [0.4, 0.5], "width": [0.0125, 0.0165], "outline": "strap", "spread": 0.35, "tilt": 0.3, "vein": 0.12, "bend": 0.16}},
       "plume": {"at": [4, 4, 4, 1], "look": {"paint": "frond", "leaflets": 120, "angle": [1.2, 0.45], "bare": 0.02, "ragged": 0.3, "length": [0.4, 0.5], "width": [0.0075, 0.011], "outline": "strap", "spread": 0.5, "tilt": 0.5, "vein": 0.1, "bend": 0.3}},
       "blade": {"at": [0, 5, 2, 1], "look": {"paint": "blade", "length": [1, 1], "width": [1, 0.92], "outline": "lance", "spread": 0, "tilt": 0, "vein": 0.32, "ribs": [26, 0.07]}},
@@ -34,7 +34,7 @@
           "crown": {"jitter": 0.4, "density": 0.3, "layout": "umbrella", "clusters": 34, "size": [2.3, 3.3], "flat": 0.5, "height": 4.2},
           "wood": {"flare": 1.9, "flutes": 0.08, "fork": 0.42, "limbs": 6, "lean": 0.5, "trunks": 1, "sides": 12, "twigs": 3, "palette": [["#3b342c", "#7d7264"]], "radius": 0.55},
           "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.7, "tumble": 0.7, "whole": 0.4, "cells": ["fineA", "fineB"], "cards": 1000, "size": [1.7, 2.5], "palette": [["#22331a", "#5f7a35"], ["#1f3018", "#557030", 0.7], ["#2a3a1a", "#728a3c", 0.35]]},
-          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 110, "size": [3.4, 4.8]}}
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 253, "size": [1.87, 4.56]}}
         }
       ]
     },
@@ -46,7 +46,7 @@
           "crown": {"jitter": 0.4, "density": 0.45, "layout": "dome", "clusters": 20, "size": [1.9, 2.7], "flat": 0.85, "height": 8.5},
           "wood": {"flare": 2.1, "flutes": 0.2, "fork": 0.5, "limbs": 6, "lean": 0.2, "trunks": 1, "sides": 12, "twigs": 2, "palette": [["#443d34", "#85796a"]], "radius": 0.5, "roots": 9},
           "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.3, "tumble": 0.7, "whole": 0.4, "cells": ["smallA", "smallB"], "cards": 760, "size": [1.3, 1.9], "palette": [["#18291a", "#4a6a30"], ["#1b2f1c", "#557535", 0.8], ["#24361c", "#6c8a3e", 0.3]]},
-          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 80, "size": [2.6, 3.6]}}
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 184, "size": [1.43, 3.42]}}
         }
       ]
     },
@@ -58,7 +58,7 @@
           "crown": {"tiers": [[0, 1, 8], [0, 0.35, 3], [0.3, 0.86, 7], [0.3, 0.25, 2], [0.58, 0.68, 6], [0.82, 0.42, 4], [1, 0, 1]], "jitter": 0.25, "density": 0.5, "layout": "tiers", "size": [1.35, 1.75], "clusters": 0, "flat": 0.34, "height": 6.2},
           "wood": {"flare": 1.5, "flutes": 0.05, "fork": 0.92, "limbs": 7, "lean": 0.15, "trunks": 1, "sides": 10, "twigs": 1, "palette": [["#4b443b", "#8b8071"]], "radius": 0.24},
           "leaves": {"place": [0.4, 1], "outward": 0.35, "up": 1.1, "tumble": 0.5, "whole": 0.4, "cells": ["broadA", "broadB"], "cards": 520, "size": [1.2, 1.6], "palette": [["#24391c", "#6d8c3a"], ["#20341a", "#5f7f34", 0.8], ["#5a2a16", "#a8562a", 0.04]]},
-          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 62, "size": [2.1, 2.8]}}
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 143, "size": [1.16, 2.66]}}
         }
       ]
     },
@@ -70,7 +70,7 @@
           "crown": {"jitter": 0.7, "density": 0.45, "layout": "dome", "clusters": 17, "size": [1.0, 1.8], "flat": 0.8, "height": 5.8},
           "wood": {"flare": 1.5, "flutes": 0.05, "fork": 0.72, "limbs": 4, "lean": 0.3, "trunks": 1, "sides": 10, "twigs": 2, "palette": [["#544a3e", "#938470"]], "radius": 0.2},
           "leaves": {"place": [0.3, 1.2], "outward": 0.35, "up": 0.1, "tumble": 1.0, "whole": 0.6, "cells": ["pinnate"], "cards": 430, "size": [1.2, 1.7], "palette": [["#1d3118", "#55752f"], ["#263a1a", "#6f8d38", 0.7], ["#33451d", "#87953f", 0.2]]},
-          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 60, "size": [1.9, 2.6]}}
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 138, "size": [1.04, 2.47]}}
         }
       ]
     },
@@ -83,7 +83,7 @@
           "wood": {"flare": 1.4, "flutes": 0.06, "fork": 0.8, "limbs": 4, "lean": 0.3, "trunks": 1, "sides": 10, "twigs": 2, "palette": [["#51483d", "#8d7f6b"]], "radius": 0.17},
           "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.3, "tumble": 0.7, "whole": 0.4, "cells": ["smallB"], "cards": 150, "size": [0.9, 1.3], "palette": [["#2b3f1c", "#6c8638"]]},
           "flowers": {"place": [0.85, 1.08], "outward": 0.3, "up": 0.7, "tumble": 0.6, "whole": 0.5, "cells": ["blossom"], "cards": 620, "size": [0.34, 0.56], "palette": [["#a8740c", "#e8bb1c"], ["#b98410", "#f0cd35", 0.6]]},
-          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 24, "size": [1.6, 2.1]}, "flowers": {"cards": 60, "size": [1.0, 1.5]}}
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 55, "size": [0.88, 1.99]}, "flowers": {"cards": 60, "size": [1.0, 1.5]}}
         }
       ]
     },
@@ -96,7 +96,7 @@
           "wood": {"flare": 1.7, "flutes": 0.1, "fork": 0.55, "limbs": 5, "lean": 0.4, "trunks": 1, "sides": 10, "twigs": 2, "palette": [["#5a5247", "#99907f"]], "radius": 0.26},
           "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.7, "tumble": 0.7, "whole": 0.4, "cells": ["fineA", "fineB"], "cards": 300, "size": [1.3, 1.8], "palette": [["#28401d", "#6f8d3b"]]},
           "flowers": {"place": [0.85, 1.08], "outward": 0.3, "up": 0.7, "tumble": 0.6, "whole": 0.5, "cells": ["blossom"], "cards": 300, "size": [0.45, 0.75], "palette": [["#7c1408", "#d23a16"], ["#8c1c08", "#e0561e", 0.6]]},
-          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 40, "size": [2.3, 3.1]}, "flowers": {"cards": 36, "size": [1.2, 1.8]}}
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 92, "size": [1.26, 2.94]}, "flowers": {"cards": 36, "size": [1.2, 1.8]}}
         }
       ]
     },
@@ -108,7 +108,7 @@
           "crown": {"jitter": 0.08, "density": 0.8, "layout": "column", "clusters": 16, "size": [0.75, 0.95], "flat": 1.1, "height": 8},
           "wood": {"flare": 1.3, "flutes": 0, "fork": 0.8, "limbs": 1, "lean": 0, "trunks": 1, "sides": 7, "twigs": 0, "palette": [["#473f35", "#7d705e"]], "radius": 0.13},
           "leaves": {"place": [0.55, 1], "outward": 0.2, "up": -0.7, "tumble": 0.7, "whole": 0.4, "cells": ["pinnate"], "cards": 230, "size": [0.8, 1.15], "palette": [["#182b17", "#4b6b2e"], ["#1c3119", "#587a33", 0.6]]},
-          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 30, "size": [1.4, 1.8]}}
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 69, "size": [0.77, 1.71]}}
         }
       ]
     },
@@ -120,7 +120,7 @@
           "crown": {"jitter": 0.03, "density": 1.1, "layout": "column", "clusters": 16, "size": [0.6, 0.74], "flat": 1.0, "height": 5.2},
           "wood": {"flare": 1.2, "flutes": 0, "fork": 0.9, "limbs": 1, "lean": 0, "trunks": 1, "sides": 6, "twigs": 0, "palette": [["#473a2d", "#75634d"]], "radius": 0.09},
           "leaves": {"place": [0.55, 1], "outward": 0.35, "up": 0.4, "tumble": 0.7, "whole": 0.4, "cells": ["clump", "fineB"], "cards": 210, "size": [0.5, 0.75], "palette": [["#1a2c1a", "#4a6638"], ["#20341d", "#577442", 0.6]]},
-          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 0.9], "cards": 26, "size": [1.0, 1.3]}}
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 60, "size": [0.55, 1.23]}}
         }
       ]
     },
@@ -155,7 +155,7 @@
         {
           "kind": "palm", "stem": 3, "radius": 2.7,
           "trunk": {"profile": [[-0.04, 0.32], [0, 0.3], [0.2, 0.24], [0.6, 0.22], [1, 0.26]], "sides": 10, "bend": 0.1, "ring": 0.6, "palette": [["#4f463c", "#8b7f6e"]]},
-          "fronds": {"cell": "fan", "segments": 3, "width": 1.1, "planes": [12], "curl": 55, "roll": 15, "count": 22, "length": [1.0, 1.5], "rise": [10, 108], "droop": [12, 30], "palette": [["#4c6162", "#93a8a0"], ["#566b69", "#a3b6ab", 0.7]], "fan": {"size": [1.3, 1.65], "cup": 0.5, "droop": 0.16, "tilt": 14}},
+          "fronds": {"cell": "fan", "segments": 3, "width": 1.1, "planes": [12], "curl": 55, "roll": 15, "count": 22, "length": [1.0, 1.5], "rise": [10, 108], "droop": [12, 30], "palette": [["#545f4e", "#98a386"], ["#5f6957", "#a8b195", 0.7]], "fan": {"size": [1.3, 1.65], "cup": 0.5, "droop": 0.16, "tilt": 14}},
           "far": {"fronds": {"count": 14, "segments": 1}}
         }
       ]
@@ -387,7 +387,16 @@
       "parts": [
         {
           "kind": "mound", "cells": ["smallA", "smallB"], "cards": 120, "size": [0.7, 1.1], "center": [0, -0.15, 0], "radius": [1.5, 1.05, 1.5], "box": 2, "up": 0.25, "tumble": 0.7, "palette": [["#1f3217", "#56722e"], ["#293c1a", "#6b8536", 0.7], ["#4a4a22", "#8c8644", 0.25]],
-          "far": {"cells": ["clump"], "cards": 12, "size": [1.6, 2.1]}
+          "far": {"cells": ["clump"], "cards": 34, "size": [0.75, 1.6]}
+        }
+      ]
+    },
+    "matorral": {
+      "name": "Matorral bajo de la ladera", "near": 0.4, "range": 0.6, "shadow": false, "variants": 2, "tone": 0.16, "sink": 0.2,
+      "parts": [
+        {
+          "kind": "mound", "cells": ["fineA", "smallA", "smallB"], "cards": 130, "size": [0.45, 0.85], "center": [0, 0.7, 0], "radius": [1.0, 0.95, 1.0], "box": 1.7, "up": 0.45, "tumble": 0.9, "palette": [["#26391b", "#64803a"], ["#33451d", "#83913f", 0.7], ["#514c26", "#9a9150", 0.3]],
+          "far": {"cells": ["clump"], "cards": 26, "size": [0.6, 1.25]}
         }
       ]
     },
