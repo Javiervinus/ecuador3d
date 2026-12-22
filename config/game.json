@@ -1248,6 +1248,7 @@
         }
       ],
       "far": { "cell": 125, "radius": 345, "hysteresis": 40, "morph": [255, 330], "flat": 0.06 },
+      "rows": { "front": 13, "maxHeight": 8.2, "maxArea": 1600, "lot": [6, 9.5], "depth": 5, "step": 0.7 },
       "house": {
         "maxHeight": 10.5,
         "maxStoreys": 3,

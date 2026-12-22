@@ -18,6 +18,8 @@ export interface WeightedColor {
 export interface DistrictStyle {
   /** Alto de un piso. */
   storey: Range;
+  /** Parte de las huellas anchas y bajas que son varias casas pegadas (los datos las traen como una sola). */
+  rows: number;
   /** Colores de los muros, de los remates (y qué parte los lleva) y del zócalo pintado. */
   walls: WeightedColor[];
   trims: WeightedColor[];

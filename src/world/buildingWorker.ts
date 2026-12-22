@@ -743,6 +743,86 @@ async function footprintsBeside(raw: RawBuilding[], urls: string[], grid: Grid):
   return files.flatMap((list) => list.filter((f) => f.maxX > own.minX - r && f.minX < own.maxX + r && f.maxZ > own.minZ - r && f.minZ < own.maxZ + r));
 }
 
+/** El pedazo de un polígono convexo entre `from` y `to` metros a lo largo de (tx, tz). */
+function slice(ring: number[], tx: number, tz: number, from: number, to: number): number[] {
+  const cut = (input: number[], sign: number, limit: number): number[] => {
+    const out: number[] = [];
+    const n = input.length / 2;
+    const side = (k: number): number => sign * (input[k * 2] * tx + input[k * 2 + 1] * tz - limit);
+    for (let k = 0; k < n; k++) {
+      const j = (k + 1) % n;
+      const [a, b] = [side(k), side(j)];
+      if (a >= 0) out.push(input[k * 2], input[k * 2 + 1]);
+      if (a >= 0 !== b >= 0) {
+        const t = a / (a - b);
+        out.push(lerp(input[k * 2], input[j * 2], t), lerp(input[k * 2 + 1], input[j * 2 + 1], t));
+      }
+    }
+    return out;
+  };
+  return cut(cut(ring, 1, from), -1, to);
+}
+
+const isConvex = (ring: number[]): boolean => {
+  const n = ring.length / 2;
+  const turn = Math.sign(signedArea(ring));
+  for (let k = 0; k < n; k++) {
+    const [i, j] = [((k + 1) % n) * 2, ((k + 2) % n) * 2];
+    const cross = (ring[i] - ring[k * 2]) * (ring[j + 1] - ring[i + 1]) - (ring[i + 1] - ring[k * 2 + 1]) * (ring[j] - ring[i]);
+    if (cross * turn < -0.5) return false;
+  }
+  return true;
+};
+
+const ROW_SALT = { split: 81, lot: 82, step: 83 } as const;
+
+/**
+ * Los datos traen muchas filas de casas pegadas como una sola huella ancha y baja: la parte en lotes, cada uno
+ * con su propio azar (color, techo, ventanas) y un alto apenas distinto. Los lotes nuevos van al final de `raw`:
+ * los índices de las demás listas del tramo siguen valiendo.
+ */
+function splitRows(
+  raw: RawBuilding[],
+  taken: Set<number>,
+  measured: unknown[],
+  cfg: ReliefSetup['cfg']['rows'],
+  find: FindDistrict,
+): void {
+  const count = raw.length;
+  for (let b = 0; b < count; b++) {
+    const [y0, y1, seed, ring, ...holes] = raw[b];
+    if (taken.has(b) || measured[b] || holes.length || y1 - y0 > cfg.maxHeight || ring.length > 16) continue;
+    let [best, tx, tz] = [0, 1, 0];
+    for (let k = 0; k < ring.length; k += 2) {
+      const m = (k + 2) % ring.length;
+      const len = Math.hypot(ring[m] - ring[k], ring[m + 1] - ring[k + 1]);
+      if (len > best) [best, tx, tz] = [len, (ring[m] - ring[k]) / len, (ring[m + 1] - ring[k + 1]) / len];
+    }
+    if (best < cfg.front || Math.abs(signedArea(ring)) > cfg.maxArea || !isConvex(ring)) continue;
+    const { style } = find(ring[0], ring[1], seed);
+    if (rand(seed, ROW_SALT.split) >= style.rows) continue;
+    let [lo, hi, near, far] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let k = 0; k < ring.length; k += 2) {
+      const [u, v] = [ring[k] * tx + ring[k + 1] * tz, ring[k + 1] * tx - ring[k] * tz];
+      [lo, hi, near, far] = [Math.min(lo, u), Math.max(hi, u), Math.min(near, v), Math.max(far, v)];
+    }
+    if (far - near < cfg.depth) continue;
+    const lots = Math.round((hi - lo) / lerp(cfg.lot[0], cfg.lot[1], rand(seed, ROW_SALT.lot)));
+    if (lots < 2) continue;
+    // Los lotes no son todos iguales: cada corte se corre un poco.
+    const cuts = Array.from({ length: lots + 1 }, (_, k) =>
+      lo + ((hi - lo) * (k + (k > 0 && k < lots ? (rand(seed, 200 + k) - 0.5) * 0.3 : 0))) / lots);
+    for (let k = 0; k < lots; k++) {
+      const part = slice(ring, tx, tz, cuts[k], cuts[k + 1]);
+      if (part.length < 6) continue;
+      const own = k ? (seed + k * 7919) % 1000003 : seed;
+      const lot: RawBuilding = [y0, y1 + (rand(own, ROW_SALT.step) - 0.5) * cfg.step, own, part];
+      if (k) raw.push(lot);
+      else raw[b] = lot;
+    }
+  }
+}
+
 /** Datos de colisión de un edificio de losa plana (ver META_STRIDE). */
 function flatMeta(ring: number[], y0: number, y1: number): number[] {
   const { minX, maxX, minZ, maxZ } = boundsOf(ring);
@@ -778,6 +858,7 @@ function build(
     const own = measured[k];
     return own ? ([b[0], b[0] + (relief?.cfg.sink ?? 0) + own.height, ...b.slice(2)] as RawBuilding) : b;
   });
+  if (relief && findDistrict) splitRows(raw, new Set([...roofs.map((r) => r[0]), ...shops.map((s) => s[0]), ...stands]), measured, relief.cfg.rows, findDistrict);
   const m = new MeshBuilder(chunks !== undefined);
   const shopOf = new Map(shops.map((s) => [s[0], s]));
   const table = new ShopTable(style.shops, signs);

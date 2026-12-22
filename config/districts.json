@@ -6,7 +6,7 @@
   "styles": {
     "centro": {
       "name": "Centro",
-      "storey": [3, 3.8],
+      "rows": 0.55, "storey": [3, 3.8],
       "walls": [
         { "color": "#e6e6e2", "weight": 0.118, "family": "blanco" },
         { "color": "#dadbdd", "weight": 0.059, "family": "blanco" },
@@ -105,7 +105,7 @@
     },
     "urdesa": {
       "name": "Urdesa",
-      "storey": [2.9, 3.2],
+      "rows": 0.3, "storey": [2.9, 3.2],
       "walls": [
         { "color": "#ededea", "weight": 0.208, "family": "blanco" },
         { "color": "#d8d8d6", "weight": 0.104, "family": "blanco" },
@@ -197,7 +197,7 @@
     },
     "alborada": {
       "name": "Alborada",
-      "storey": [2.8, 3.2],
+      "rows": 0.7, "storey": [2.8, 3.2],
       "walls": [
         { "color": "#ddd2b4", "weight": 0.177, "family": "crema o beige" },
         { "color": "#c9b8a0", "weight": 0.088, "family": "crema o beige" },
@@ -297,7 +297,7 @@
     },
     "suburbio": {
       "name": "Suburbio",
-      "storey": [2.75, 3.35],
+      "rows": 0.9, "storey": [2.75, 3.35],
       "walls": [
         { "color": "#dccfb8", "weight": 0.162, "family": "crema o beige" },
         { "color": "#b9af9c", "weight": 0.081, "family": "crema o beige" },
@@ -408,7 +408,7 @@
     },
     "guasmo": {
       "name": "Guasmo",
-      "storey": [2.7, 2.93],
+      "rows": 0.85, "storey": [2.7, 2.93],
       "walls": [
         { "color": "#b0a79c", "weight": 0.141, "family": "gris" },
         { "color": "#6e6a66", "weight": 0.071, "family": "gris" },
@@ -504,7 +504,7 @@
     },
     "penas": {
       "name": "Las Peñas",
-      "storey": [2.8, 4.2],
+      "rows": 0.85, "storey": [2.8, 4.2],
       "walls": [
         { "color": "#e3be45", "weight": 1 },
         { "color": "#3f79b8", "weight": 1 },
@@ -595,7 +595,7 @@
     },
     "sauces": {
       "name": "Sauces",
-      "storey": [2.8, 3],
+      "rows": 0.8, "storey": [2.8, 3],
       "walls": [
         { "color": "#e3ce90", "weight": 0.164, "family": "amarillo u ocre" },
         { "color": "#b8a078", "weight": 0.082, "family": "amarillo u ocre" },
@@ -687,7 +687,7 @@
     },
     "gated": {
       "name": "Urbanización",
-      "storey": [2.8, 3.2],
+      "rows": 0, "storey": [2.8, 3.2],
       "walls": [
         { "color": "#edeae2", "weight": 0.22 },
         { "color": "#e6e2d8", "weight": 0.16 },
