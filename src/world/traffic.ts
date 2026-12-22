@@ -470,7 +470,7 @@ export class Traffic {
     // Aparecer a los que faltan (todos de una vez al llegar a un lugar nuevo).
     const target = Math.min(cfg.maxVehicles, Math.round(this.expected * hourlyShare(cfg.hourly, hours)));
     const tries = this.filled ? cfg.spawnPerFrame : target;
-    for (let t = 0; t < tries && this.vehicles.length < target; t++) this.spawn(camera, !this.filled);
+    for (let t = 0; t < tries && this.vehicles.length < target; t++) this.spawn(camera, !this.filled, obstacles);
     this.filled = true;
 
     this.clock += dt;
@@ -576,7 +576,7 @@ export class Traffic {
   }
 
   /** Un vehículo nuevo en una calle cercana al azar (fuera de la vista si está cerca). */
-  private spawn(camera: THREE.Camera, anywhere: boolean): void {
+  private spawn(camera: THREE.Camera, anywhere: boolean, obstacles: readonly TrafficObstacle[]): void {
     const n = this.candidates.length;
     if (!n) return;
     const net = this.net;
@@ -614,6 +614,8 @@ export class Traffic {
     this.pointAt(e, back, lane, s, _p);
     // Solo la parte del tramo dentro del radio (la que contó gather).
     if (Math.hypot(_p.x - this.center.x, _p.z - this.center.y) > cfg.radius) return;
+    // Nunca encima del jugador ni de su carro.
+    if (obstacles.some((o) => Math.hypot(_p.x - o.x, _p.z - o.z) < length / 2 + o.radius + cfg.minSpacing)) return;
     if (!anywhere) {
       _v.set(_p.x, this.ground.heightmap.sample(_p.x, _p.z), _p.z);
       if (_v.distanceTo(camera.position) < cfg.popDistance && this.frustum.containsPoint(_v)) return;
