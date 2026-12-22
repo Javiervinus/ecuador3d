@@ -55,13 +55,16 @@ const isPart = (part: Node, code: number): Node => abs(part.sub(code)).lessThan(
 const nearness = sub(1, smoothstep(reliefView.uMorph.x, reliefView.uMorph.y, length(positionLocal.sub(reliefView.uEye))));
 const vNear = varying(nearness);
 
+/** Una pieza que solo nace pegada al muro y crece al acercarse. */
+export const reliefGrowth = positionLocal.add(aRelief.xyz.mul(RELIEF_REACH).mul(nearness));
+
 /**
  * Dónde va cada vértice: el relieve crece al acercarse. Un muro con foto se recoge en un punto cuando la
  * foto está puesta. La misma cuenta sirve para el mapa de sombras (el ojo es el del jugador, no el del sol).
  */
 export const reliefPosition = Fn(() => {
   const part = floor(vTint.w.mul(255).add(0.5));
-  const moved = positionLocal.add(aRelief.xyz.mul(RELIEF_REACH).mul(nearness)).toVar();
+  const moved = reliefGrowth.toVar();
   return moved.mul(select(isPart(part, PART.photo).and(reliefView.uPhotos.greaterThan(0.5)), 0, 1));
 })();
 

@@ -85,6 +85,8 @@ export interface BuildRequest {
   id: number;
   url: string;
   style: BuildingStyle;
+  /** Archivos de los tramos vecinos, si éste tiene edificios con volumen. */
+  beside?: string[];
 }
 
 /** Los detalles de cerca de una celda de un tramo ya armado por este mismo worker. */
@@ -706,6 +708,28 @@ function boundsOf(ring: number[]): Omit<Footprint, 'ring'> {
 
 const footprints = (raw: RawBuilding[]): Footprint[] => raw.map((b) => ({ ring: b[3], ...boundsOf(b[3]) }));
 
+/** Cuánto afuera de un tramo se buscan edificios que tapen sus muros (m). */
+const BESIDE_REACH = 10;
+
+/** Las huellas de los tramos vecinos que están cerca del borde de éste. Un vecino que no se pudo bajar cuenta como vacío. */
+async function footprintsBeside(raw: RawBuilding[], urls: string[]): Promise<Footprint[]> {
+  const own = boundsOf(footprints(raw).flatMap((f) => [f.minX, f.minZ, f.maxX, f.maxZ]));
+  const files = await Promise.all(
+    urls.map(async (url) => {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return ((await res.json()) as { b: RawBuilding[] }).b;
+      } catch (err) {
+        console.warn('[buildings] tramo vecino', url, err);
+        return [];
+      }
+    }),
+  );
+  const r = BESIDE_REACH;
+  return files.flatMap((b) => footprints(b).filter((f) => f.maxX > own.minX - r && f.minX < own.maxX + r && f.maxZ > own.minZ - r && f.minZ < own.maxZ + r));
+}
+
 /** Datos de colisión de un edificio de losa plana (ver META_STRIDE). */
 function flatMeta(ring: number[], y0: number, y1: number): number[] {
   const { minX, maxX, minZ, maxZ } = boundsOf(ring);
@@ -732,6 +756,7 @@ function build(
   stands: number[] = [],
   shops: number[][] = [],
   signs: string[] = [],
+  beside: Footprint[] = [],
 ): Omit<BuildResult, 'id' | 'ok'> & { plans: Plan[] } {
   // De lejos (los grupos del horizonte) no hay volumen que se note.
   const relief = chunks === undefined ? style.relief : null;
@@ -850,7 +875,7 @@ function build(
     const pitched = roof ? pitchedHouse(m, y0, rings[0], roof, color, style) : null;
     let collision: Collision;
     if (raised) {
-      around ??= new Surroundings(footprints(raw));
+      around ??= new Surroundings([...footprints(raw), ...beside]);
       const composed = compose(
         { seed, y0, height, ring: rings[0], color, portal: portal ? (own?.portal ?? 0) : null, shops: record, fullShops: full },
         around,
@@ -1004,7 +1029,8 @@ scope.onmessage = async (event: MessageEvent<BuildRequest | DetailRequest | Forg
       s?: number[][];
       sn?: string[];
     };
-    const { plans, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn);
+    const beside = event.data.beside ? await footprintsBeside(data.b, event.data.beside) : [];
+    const { plans, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside);
     if (plans.length) planned.set(url, plans);
     const result: BuildResult = { id, ok: true, ...built };
     const transfer: Transferable[] = [

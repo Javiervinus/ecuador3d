@@ -211,7 +211,7 @@ async function main(): Promise<void> {
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
-  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), game.buildings.relief.enabled ? game.buildings.relief.sink : 0, (mesh, map) => {
+  const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), game.buildings.relief.enabled ? game.buildings.relief.sink : 0, game.buildings.relief.enabled, (mesh, map) => {
     renderer.initTexture(map);
     return compileUnseen(renderer, mesh, camera, scene);
   });

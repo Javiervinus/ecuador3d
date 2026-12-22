@@ -3,6 +3,7 @@ import type { GeoFrame } from '../core/geo';
 import type { GameConfig } from '../core/types';
 import { createPhotoFacadeMaterial } from '../render/photoFacade';
 import { reliefView } from '../render/shading/relief';
+import { type PhotoPiece, buildPhotoWalls } from './relief/photo';
 import type { BuildingIndex } from './buildings';
 import type { BuildingStyle } from './buildingWorker';
 
@@ -12,6 +13,8 @@ interface MeasuredBuilding {
   at: number[];
   height: number;
   color: string;
+  /** Alto del portal (m sobre la vereda), si se ve en la foto. */
+  portal?: number;
 }
 
 /** Una fachada: sus extremos (lat/lon, de izquierda a derecha vista desde la calle), alturas sobre la vereda y su sitio en el atlas. */
@@ -24,6 +27,7 @@ interface PhotoFacade {
   top: number;
   /** u0, v0 (abajo a la izquierda), u1, v1 (arriba a la derecha). */
   uv: number[];
+  relief?: PhotoPiece[];
 }
 
 /** Crédito de las fotos de una zona, para la pausa → CRÉDITOS. */
@@ -107,6 +111,8 @@ export class PhotoFacades {
     private readonly maxAnisotropy: number,
     /** De cuánto más abajo que la vereda arranca el pie de un edificio (m). */
     private readonly sink: number,
+    /** Con volumen, o la foto plana sobre el muro. */
+    private readonly relief: boolean,
     /** Compila el material y sube la textura antes de mostrarla (sin tirones). */
     private readonly prepare: (mesh: THREE.Mesh, map: THREE.Texture) => Promise<unknown>,
   ) {
@@ -118,7 +124,7 @@ export class PhotoFacades {
   static measured(cfg: Config, geo: GeoFrame): BuildingStyle['measured'] {
     if (!cfg.enabled) return [];
     return Object.values(FILES).flatMap((zone) =>
-      zone.buildings.map((b) => ({ ...geo.toLocal(b.at[0], b.at[1]), height: b.height, color: b.color })),
+      zone.buildings.map((b) => ({ ...geo.toLocal(b.at[0], b.at[1]), height: b.height, color: b.color, portal: b.portal })),
     );
   }
 
@@ -195,37 +201,10 @@ export class PhotoFacades {
     const key = shown.map(({ f, y }) => `${f.id}:${y}`).join();
     if (key === zone.key && zone.mesh) return;
     zone.key = key;
-    const position = new Float32Array(shown.length * 12);
-    const normal = new Float32Array(shown.length * 12);
-    const uv = new Float32Array(shown.length * 8);
-    const index: number[] = [];
-    shown.forEach(({ f, y }, k) => {
-      const length = Math.hypot(f.b.x - f.a.x, f.b.z - f.a.z);
-      // Hacia la calle: a la derecha de quien mira la fachada está `to`.
-      const nx = -(f.b.z - f.a.z) / length;
-      const nz = (f.b.x - f.a.x) / length;
-      const out = this.cfg.offset;
-      const [u0, v0, u1, v1] = f.uv;
-      const corners = [
-        [f.a, -out, y + f.bottom, u0, v0],
-        [f.b, out, y + f.bottom, u1, v0],
-        [f.b, out, y + f.top, u1, v1],
-        [f.a, -out, y + f.top, u0, v1],
-      ] as const;
-      // Tan salida del muro como larga hacia los lados: en la esquina dos fachadas se tocan y no asoma el muro.
-      corners.forEach(([p, along, py, u, v], c) => {
-        position.set([p.x + nx * out + nz * along, py, p.z + nz * out - nx * along], (k * 4 + c) * 3);
-        normal.set([nx, 0, nz], (k * 4 + c) * 3);
-        uv.set([u, v], (k * 4 + c) * 2);
-      });
-      index.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4, k * 4 + 2, k * 4 + 3);
-    });
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
-    geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geometry.setIndex(index);
-    geometry.computeBoundingSphere();
+    const geometry = buildPhotoWalls(
+      shown.map(({ f, y }, k) => ({ ...f, relief: this.relief ? (f.relief ?? []) : [], ground: y, seed: k + 1 })),
+      this.cfg.offset,
+    );
     mesh.geometry.dispose();
     mesh.geometry = geometry;
   }
@@ -233,10 +212,11 @@ export class PhotoFacades {
   /** Para el banco de pruebas: fachadas a la vista y memoria de la textura (bytes, con mipmaps). */
   get stats(): { facades: number; draws: number; textureBytes: number } {
     const out = { facades: 0, draws: 0, textureBytes: 0 };
-    for (const { mesh, map } of this.zones) {
+    for (const zone of this.zones) {
+      const { mesh, map } = zone;
       if (!mesh) continue;
       const image = map!.image as { width: number; height: number };
-      out.facades += (mesh.geometry.index?.count ?? 0) / 6;
+      out.facades += zone.key.split(',').length;
       out.draws++;
       out.textureBytes += Math.round((image.width * image.height * 4 * 4) / 3);
     }

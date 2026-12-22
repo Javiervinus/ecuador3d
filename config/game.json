@@ -894,7 +894,7 @@
       "depth": 0.16,
       "near": { "cell": 60, "radius": 130, "hysteresis": 25, "morph": [55, 105], "perFrame": 1 },
       "shops": { "goods": [0.38, 0.13, 0.82], "run": 3, "muted": 0.62, "day": 0.42 },
-      "bounce": { "color": "#ffe3bf", "gain": 1.9 },
+      "bounce": { "color": "#fff0dc", "gain": 1.9 },
       "sides": { "party": 0.7, "yard": [2.5, 5.5] },
       "arcade": {
         "height": [4.5, 5.4],
@@ -2078,7 +2078,9 @@
     "envMapIntensity": 1,
     "alphaTest": 0.5,
     "nightColor": "#ffc27a",
-    "nightGlow": 0.05
+    "nightGlow": 0.02,
+    "glassRoughness": 0.3,
+    "night": { "base": 0.35, "detail": 0.9 }
   },
   "player": {
     "probeDistance": 0.45,

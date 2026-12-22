@@ -324,7 +324,14 @@ export function compose(subject: Subject, around: Surroundings, setup: ReliefSet
       if (street && plan.fin) w.flags |= FLAG.fin;
       if (street && style.frame) w.flags |= FLAG.frame;
       if (guards) w.flags |= FLAG.guards;
-      for (let s = 0; s < storeys; s++) for (let b = 0; b < w.bays; b++) w.cells.push(cellOf(plan, w, k, b, s, rhythm, cfg, r));
+      // Una crujía tapada por el edificio de al lado no lleva vano, aunque el resto del muro dé a la calle.
+      const hidden = Array.from({ length: w.bays }, (_, b) =>
+        [0.1, 0.5, 0.9].some((f) => {
+          const u = w.margin + (b + f) * w.bay;
+          return around.occupied(w.ax + w.tx * u + w.nx * cfg.sides.party, w.az + w.tz * u + w.nz * cfg.sides.party, ring);
+        }),
+      );
+      for (let s = 0; s < storeys; s++) for (let b = 0; b < w.bays; b++) w.cells.push(cellOf(plan, w, k, b, s, rhythm, cfg, r, hidden[b]));
     }
     if (arcade && street) w.flags |= FLAG.arcade;
     address += RELIEF_TABLE.header + w.cells.length;
@@ -332,12 +339,13 @@ export function compose(subject: Subject, around: Surroundings, setup: ReliefSet
   return { plan, address };
 }
 
-function cellOf(plan: Plan, w: Wall, wall: number, bay: number, storey: number, rhythm: string, cfg: ReliefConfig, r: (salt: number) => number): Cell {
+function cellOf(plan: Plan, w: Wall, wall: number, bay: number, storey: number, rhythm: string, cfg: ReliefConfig, r: (salt: number) => number, hidden: boolean): Cell {
   const { style } = plan;
   const own = (k: number): number => rand(plan.seed, SALT.cells + k + 8 * (bay + 64 * (storey + 32 * wall)));
   const street = w.side === 'street';
   const ground = storey === 0 && plan.base <= cfg.sink;
   const cell: Cell = { kind: OPENING.none, x: 0, w: 0, y: 0, h: 0, ac: AC_AT.none, random: Math.floor(own(0) * 0x4000), balcony: 0, rail: false };
+  if (hidden) return cell;
   const place = (kind: number, width: number, y: number, height: number): void => {
     cell.kind = kind;
     cell.w = snap(clamp(width, 0.4, w.bay - 0.3));
@@ -406,7 +414,7 @@ export function packPlans(plans: Plan[], texels: number, cfg: ReliefConfig): Uin
       data.set(
         [
           cm(w.margin), w.bays | (p.storeys << 8), cm(w.bay), cm(p.storey),
-          cm(p.base), p.shops, Math.floor(rand(p.seed, 90 + (w.address % 7)) * 0xffff), w.flags,
+          cm(p.base), w.side === 'street' ? p.shops : 0, Math.floor(rand(p.seed, 90 + (w.address % 7)) * 0xffff), w.flags,
           trim[0] | (trim[1] << 8), trim[2] | (plinth[0] << 8), plinth[1] | (plinth[2] << 8), cm(p.height),
           a ? cm(a.height) : 0, a ? cm(a.depth) : 0, a ? cm(w.length / Math.max(1, Math.round(w.length / a.bay))) : 0, cm(plinthTop),
         ],

@@ -176,17 +176,23 @@ export const facadeShading = once((building: BuildingValues) => {
         res.assign(mix(mix(c, band.mul(add(0.85, mul(0.3, rnd.z))), low), band.mul(1.25), edge));
       }).Else(() => {
         const along = select(face.equal(GYE_FACE_BACK), hit.x, hit.z).toVar();
-        const shelf = gyeStripes(hit.y, uFacShopGoods.x, uFacShopGoods.x.mul(0.1), aa).toVar();
+        // Con volumen, cada local vende lo suyo: cajas grandes o chicas, repisas más altas y un color que manda.
+        const own = fract(rnd.mul(vec3(5.3, 9.1, 13.7)).add(0.19)).toVar();
+        const wide = uFacShopGoods.y.mul(mix(1.0, add(1.0, floor(own.x.mul(3.0)).mul(1.1)), uFacGoodsShape)).toVar();
+        const tall = uFacShopGoods.x.mul(mix(1.0, add(0.85, own.y.mul(0.9)), uFacGoodsShape)).toVar();
+        const upTo = mix(top, min(top, add(1.5, own.z.mul(1.3))), uFacGoodsShape).toVar();
+        const shelf = gyeStripes(hit.y, tall, tall.mul(0.1), aa).mul(mix(1.0, step(hit.y, upTo.add(tall.mul(0.1))), uFacGoodsShape)).toVar();
         // El mismo producto en tandas de varios; cada unidad con su brillo.
-        const shelfRow = floor(hit.y.div(uFacShopGoods.x)).add(face.mul(13.0)).toVar();
-        const g = gyeFacHash(vec2(floor(along.div(uFacShopGoods.y)).add(rnd.y.mul(71.0)), shelfRow)).toVar();
-        const kind = gyeFacHash(vec2(floor(along.div(uFacShopGoods.y.mul(uFacGoodsRun))).add(rnd.z.mul(53.0)), shelfRow)).toVar();
+        const shelfRow = floor(hit.y.div(tall)).add(face.mul(13.0)).toVar();
+        const g = gyeFacHash(vec2(floor(along.div(wide)).add(rnd.y.mul(71.0)), shelfRow)).toVar();
+        const kind = gyeFacHash(vec2(floor(along.div(wide.mul(uFacGoodsRun))).add(rnd.z.mul(53.0)), shelfRow)).toVar();
         const goods = uFacGoods.element(int(kind.x.mul(float(GYE_FAC_GOODS)))).mul(add(0.8, mul(0.35, g.y))).toVar();
-        const blur = smoothstep(0.35, 0.8, alongAA.div(uFacShopGoods.y)).toVar();
+        goods.assign(mix(goods, uFacGoods.element(int(own.z.mul(float(GYE_FAC_GOODS)))).mul(add(0.7, mul(0.5, g.x))), uFacGoodsShape.mul(0.5)));
+        const blur = smoothstep(0.35, 0.8, alongAA.div(wide)).toVar();
         goods.assign(mix(goods, uFacGoodsMean, blur));
-        const stocked = mix(step(g.z, uFacShopGoods.z), uFacShopGoods.z, blur).mul(step(hit.y, top)).toVar();
+        const stocked = mix(step(g.z, uFacShopGoods.z), uFacShopGoods.z, blur).mul(step(hit.y, upTo)).toVar();
         // Cada unidad con su alto, un filo entre una y otra y la sombra de la repisa de arriba (fachadas con volumen).
-        const cell = fract(vec2(along.div(uFacShopGoods.y), hit.y.div(uFacShopGoods.x))).toVar();
+        const cell = fract(vec2(along.div(wide), hit.y.div(tall))).toVar();
         const solid = step(cell.y, add(0.55, mul(0.35, kind.y))).mul(step(0.07, cell.x)).toVar();
         solid.assign(mix(1.0, mix(solid, 0.72, blur), uFacGoodsShape));
         const under = mix(1.0, sub(1.0, mul(0.5, smoothstep(0.35, 1.0, cell.y))), uFacGoodsShape);

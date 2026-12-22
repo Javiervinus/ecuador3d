@@ -325,11 +325,33 @@ export class Buildings {
     );
   }
 
+  private fileOf(template: string, i: number, j: number): string {
+    return new URL(template.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href;
+  }
+
+  /** Los tramos vecinos de uno con volumen: sin ellos, un muro del borde no sabe que tiene un edificio pegado. */
+  private beside(i: number, j: number): string[] | undefined {
+    const { size, xmin, zmin } = this.manifest.chunks;
+    const [x, z] = [xmin + i * size, zmin + j * size];
+    const touched = this.style.relief?.areas.some((area) => {
+      const box = new THREE.Box2().setFromPoints(area.map((p) => new THREE.Vector2(p.x, p.z)));
+      return box.intersectsBox(new THREE.Box2(new THREE.Vector2(x, z), new THREE.Vector2(x + size, z + size)));
+    });
+    if (!touched) return undefined;
+    const urls: string[] = [];
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        if ((di || dj) && this.counts.has(this.key(i + di, j + dj))) urls.push(this.fileOf(this.manifest.buildings.url, i + di, j + dj));
+      }
+    }
+    return urls;
+  }
+
   /** Arma en un worker el archivo de edificios `template` ({i}, {j} → i, j). */
-  private work(template: string, i: number, j: number): Promise<Built | null> {
-    const url = new URL(template.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href;
+  private work(template: string, i: number, j: number, beside?: string[]): Promise<Built | null> {
+    const url = this.fileOf(template, i, j);
     const worker = this.workers[this.nextWorker++ % this.workers.length];
-    return this.ask({ id: this.nextId++, url, style: this.style }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
+    return this.ask({ id: this.nextId++, url, style: this.style, beside }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
   }
 
   /** Manda un pedido a un worker y espera su respuesta (null si falló). */
@@ -352,7 +374,8 @@ export class Buildings {
     const existing = this.requests.get(k);
     if (existing) return existing;
     const { nx } = this.manifest.chunks;
-    const job = this.work(this.manifest.buildings.url, k % nx, Math.floor(k / nx)).finally(() => this.requests.delete(k));
+    const [i, j] = [k % nx, Math.floor(k / nx)];
+    const job = this.work(this.manifest.buildings.url, i, j, this.beside(i, j)).finally(() => this.requests.delete(k));
     this.requests.set(k, job);
     return job;
   }
