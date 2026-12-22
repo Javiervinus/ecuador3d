@@ -13,6 +13,9 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
 - `render/observer.ts`: qué se revisa por objeto en cada cuadro.
 - `render/instancing.ts`: `InstancedMesh` con un shader por material, no uno por malla.
 - `render/warmup.ts`: compila antes de mostrar, también lo escondido.
+- `render/shaderCache.ts`: conserva los shaders ya compilados. three.js los borra con el último objeto que
+  los usa, y al llegar lejos se sueltan todos los tramos a la vez.
+- `render/uploads.ts`: sube texturas y geometría de a poco, unos milisegundos por cuadro.
 
 ## Reglas que costaron un error
 
@@ -26,6 +29,8 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
 - `renderer.compileAsync` no compila lo escondido ni lo que está fuera de la vista: usar `compileUnseen`.
 - Un material que lee una textura o un dato nuevo tiene que avisarlo: textura con `ownTexture` o
   `sharedTexture`, dato con `setData`. Si no, el cambio no llega a la pantalla.
+- Lo que aparece jugando pasa por `uploads` antes de entrar en la escena: subirlo al dibujarlo traba la
+  imagen. Las imágenes se decodifican como `ImageBitmap`, no como imagen de la página.
 - `markStill` es para lo que no se mueve ni cambia de forma. Un atributo que se actualiza lo descarta.
 - El azar por `fract(sin())` se redondea distinto según la tarjeta gráfica: lo que la geometría y el
   shader deban saber por igual se calcula una vez en la CPU y viaja como atributo o en una tabla

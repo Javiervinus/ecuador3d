@@ -399,6 +399,11 @@ general, el agua y el personaje; lo demás se pide según la posición:
 - **Horizonte lejano y tráfico**: se cargan después, con sus shaders compilados antes de
   mostrarse.
 
+Lo que llega sube a la GPU de a poco, con un tope de tiempo por cuadro (`streaming.uploadBudgetMs`), y
+se muestra cuando está completo; mientras tanto se ve la capa lejana. Al viajar lejos, el suelo y los
+edificios del destino se preparan antes de mover al jugador. Los lugares modelados suben en los ratos
+libres (`streaming.uploadAhead`, apagado en celulares para no gastar memoria).
+
 Radios, topes y niveles de zoom en `config/game.json` → `streaming` e `imagery`.
 
 ## Rendimiento
