@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import type { SignFace } from '../render/signAtlas';
 import { inward } from './classical';
 import { seedOf } from './downtown';
@@ -2461,7 +2462,7 @@ export function buildEquipment(eq: MallEquipment, area: V2[], y0: number, root: 
   }
   const seed = seedOf(name);
   const picked = spots.map((p, k) => ({ p, r: rand(seed + k, 61) })).sort((x, y) => x.r - y.r).slice(0, eq.count);
-  const mesh = new THREE.InstancedMesh(geometry, ctx.kit.materials.stone, picked.length);
+  const mesh = new InstancedMesh(geometry, ctx.kit.materials.stone, picked.length);
   const q = new THREE.Quaternion().setFromAxisAngle(UP, -ang);
   const m = new THREE.Matrix4();
   const [lo, hi] = eq.size;

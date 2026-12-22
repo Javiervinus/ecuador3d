@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import { deepMerge } from './downtown';
 import { Batch, type Surface } from './monumentParts';
 import { type Ctx, type Outline, type Piece, boxAt, cut, hquad, insidePoly, polyBoxes, rand, seedOf, surf, tri, vquad } from './mallParts';
@@ -373,7 +374,7 @@ export function buildDeck(id: string, d: MallDeck, o: Outline, ground: number, p
     }
   }
   if (upper.length) {
-    const mesh = new THREE.InstancedMesh(carModel(d.cars, ctx.detail.small), ctx.kit.materials.paint, upper.length);
+    const mesh = new InstancedMesh(carModel(d.cars, ctx.detail.small), ctx.kit.materials.paint, upper.length);
     const colors = d.cars.colors.map((c) => new THREE.Color(c));
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();

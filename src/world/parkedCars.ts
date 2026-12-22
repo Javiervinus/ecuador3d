@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { Heightmap } from './heightmap';
 import { createVehicleMaterial, type VehicleKind, vehicleGeometry } from './vehicleModels';
@@ -204,11 +205,8 @@ export class ParkedCars {
       const pair = [near, far].map((geometry, lod) => {
         // Sin luz de freno (el material la espera por vértice).
         geometry.setAttribute('aBrake', new THREE.BufferAttribute(new Float32Array(geometry.getAttribute('position').count), 1));
-        const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-        mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(
-          THREE.DynamicDrawUsage,
-        );
+        const mesh = new InstancedMesh(geometry, material, capacity);
+        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
         mesh.count = 0;
         mesh.castShadow = lod === 0;
         mesh.receiveShadow = true;

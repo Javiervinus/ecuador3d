@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { GeoFrame } from '../core/geo';
 import type { GameConfig } from '../core/types';
@@ -1053,7 +1054,7 @@ export class Monuments {
     );
     const hanger = strut(new THREE.Vector3(0, ch / 2, 0), new THREE.Vector3(0, ch / 2 + hangerLength, 0), hangerRadius, D.thin);
     cabin.add(hanger.geometry, col.structure, hanger.matrix);
-    const cabins = new THREE.InstancedMesh(cabin.merge(), this.material, w.cabins.count);
+    const cabins = new InstancedMesh(cabin.merge(), this.material, w.cabins.count);
     cabins.castShadow = true;
     cabins.receiveShadow = true;
     root.add(cabins);
@@ -1260,7 +1261,7 @@ export class Monuments {
     // Agujas: dos por esfera, en instancias (se mueven con la hora del juego).
     const hand = new Parts(t.flood, base, top);
     hand.add(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0.5), col.hands, new THREE.Matrix4());
-    const hands = new THREE.InstancedMesh(hand.merge(), this.material, faces.length * 2);
+    const hands = new InstancedMesh(hand.merge(), this.material, faces.length * 2);
     // Giran dentro de las esferas: sin recorte por la esfera de la primera posición.
     hands.frustumCulled = false;
     root.add(hands);
