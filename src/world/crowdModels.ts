@@ -2,8 +2,8 @@ import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { interleaveAttributes, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
+import { InstancedMesh } from '../render/instancing';
 import { CrowdMaterial, PART_BODY, PART_EYES, PART_HAIR, ROWS_PER_JOINT } from '../render/shading/crowd';
-import { InstancedModel } from '../render/shading/instancedModel';
 
 type PedestriansConfig = GameConfig['pedestrians'];
 export type CrowdBodyConfig = PedestriansConfig['bodies'][number];
@@ -36,7 +36,7 @@ export interface BakedClip {
 export interface CrowdBody {
   cfg: CrowdBodyConfig;
   /** meshes[peinado][nivel de detalle], con sus atributos por persona en attributes[peinado][nivel]. */
-  meshes: InstancedModel[][];
+  meshes: InstancedMesh[][];
   attributes: Record<CrowdAttribute, THREE.InstancedBufferAttribute>[][];
   clips: Map<string, BakedClip>;
   /** Estatura del modelo (m, de los pies a la coronilla, sin peinado). */
@@ -230,10 +230,10 @@ export async function loadCrowdBody(
   });
 
   const levels = cfg.lod.distances.length + 1;
-  const meshes: InstancedModel[][] = [];
+  const meshes: InstancedMesh[][] = [];
   const attributes: Record<CrowdAttribute, THREE.InstancedBufferAttribute>[][] = [];
   for (const hair of bodyCfg.hair) {
-    const row: InstancedModel[] = [];
+    const row: InstancedMesh[] = [];
     const rowAttributes: Record<CrowdAttribute, THREE.InstancedBufferAttribute>[] = [];
     for (let lod = 0; lod < levels; lod++) {
       // De lejos sobran los ojos; más lejos, también las cejas.
@@ -247,10 +247,11 @@ export async function loadCrowdBody(
       const attrs = {} as Record<CrowdAttribute, THREE.InstancedBufferAttribute>;
       for (const name of CROWD_ATTRIBUTES) {
         const attr = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
+        geometry.setAttribute(name, attr);
         attrs[name] = attr;
       }
-      const mesh = new InstancedModel(geometry, material, capacity, attrs);
-      mesh.shown = 0;
+      const mesh = new InstancedMesh(geometry, material, capacity);
+      mesh.count = 0;
       mesh.visible = false;
       mesh.frustumCulled = false;
       mesh.castShadow = lod <= cfg.lod.shadows;

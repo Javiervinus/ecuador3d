@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
+import { instanceOrigin, instanceVector } from '../instancing';
 import { type Surface, SurfaceMaterial } from '../surfaceMaterial';
 import { type Node, sharedTexture, tsl } from '../tsl';
 import { type ClothPiece, clothShade, wear } from './cloth';
-import { instanceNormal, instancePoint } from './instancedModel';
 
 const { Fn, If, attribute, bool, dFdx, dFdy, dot, float, int, ivec2, normalGeometry, normalLocal, positionGeometry, textureLoad, uv, vec3, vec4 } = tsl;
 
@@ -52,10 +52,13 @@ function skinRows(bones: THREE.DataTexture): Node[] {
   return rows;
 }
 
+/** Punto del cuerpo → marco de la malla. */
+const place = (p: Node): Node => instanceVector(p).add(instanceOrigin);
+
 const skinned = (rows: Node[], v: Node): Node => vec3(...rows.map((row) => dot(row, v)));
 
 /**
- * Peatones (InstancedModel con los atributos de world/crowdModels.ts → CROWD_ATTRIBUTES): esqueleto
+ * Peatones (instanciados, con los atributos de world/crowdModels.ts → CROWD_ATTRIBUTES): esqueleto
  * en el shader, ropa pintada sobre la pose de reposo, pelo teñido y la piel de cada uno. Uno por
  * tipo de cuerpo: cada uno tiene su textura de huesos y sus cortes.
  */
@@ -89,10 +92,11 @@ export class CrowdMaterial extends SurfaceMaterial {
         wear(p, this.pieces, () => slack.assign(look.inflate));
         p.addAssign(normalGeometry.mul(slack));
       });
-      normalLocal.assign(instanceNormal(skinned(rows, vec4(normalGeometry, 0))));
-      return instancePoint(skinned(rows, vec4(p, 1)));
+      // Cada persona lleva la misma escala en los tres ejes: la normal gira como un vector.
+      normalLocal.assign(instanceVector(skinned(rows, vec4(normalGeometry, 0))));
+      return place(skinned(rows, vec4(p, 1)));
     })();
-    this.castShadowPositionNode = Fn(() => instancePoint(skinned(skinRows(textures.bones), vec4(positionGeometry, 1))))();
+    this.castShadowPositionNode = Fn(() => place(skinned(skinRows(textures.bones), vec4(positionGeometry, 1))))();
   }
 
   protected surface(): Surface {

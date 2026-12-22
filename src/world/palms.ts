@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
-import { InstancedModel } from '../render/shading/instancedModel';
+import { InstancedMesh } from '../render/instancing';
 import { PalmMaterial } from '../render/shading/palms';
 import { shared } from '../render/tsl';
 
@@ -127,12 +127,12 @@ function palmGeometry(cfg: PalmsConfig): THREE.BufferGeometry {
 /**
  * Palmeras de los malecones (el pipeline las pone en hilera junto a la baranda de los muelles):
  * mallas instanciadas por celda (se descartan fuera de cámara y más allá de `drawDistance`),
- * cada palmera con su alto, giro e inclinación; las hojas se mecen con la brisa del río (en el
- * shader, ver render/shading/palms.ts) y de noche las alumbran los postes.
+ * cada palmera con su alto, giro e inclinación; las hojas se mecen con la brisa del río (ver
+ * render/shading/palms.ts) y de noche las alumbran los postes.
  */
 export class Palms {
   readonly group = new THREE.Group();
-  private readonly cells: { mesh: InstancedModel; x: number; z: number }[] = [];
+  private readonly cells: { mesh: InstancedMesh; x: number; z: number }[] = [];
   private readonly time = shared(0);
 
   /** `list`: x, z, y (pie), alto y semilla de cada palmera. */
@@ -157,7 +157,7 @@ export class Palms {
     const s = new THREE.Vector3();
     const lean = THREE.MathUtils.degToRad(cfg.trunk.leanDeg);
     for (const palms of byCell.values()) {
-      const mesh = new InstancedModel(geometry, material, palms.length);
+      const mesh = new InstancedMesh(geometry, material, palms.length);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       let cx = 0;
@@ -170,7 +170,8 @@ export class Palms {
         cx += x / palms.length;
         cz += z / palms.length;
       });
-      mesh.fitSphere();
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
       this.group.add(mesh);
       this.cells.push({ mesh, x: cx, z: cz });
     }

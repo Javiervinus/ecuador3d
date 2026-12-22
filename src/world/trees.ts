@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
-import { InstancedModel } from '../render/shading/instancedModel';
+import { InstancedMesh } from '../render/instancing';
 import { CanopyMaterial, TrunkMaterial } from '../render/shading/trees';
 import { shared } from '../render/tsl';
 
@@ -12,10 +12,8 @@ type TreesConfig = GameConfig['trees'];
 export const TREE_FIELDS = 8;
 
 interface TreeChunk {
-  canopy: InstancedModel;
-  trunks: InstancedModel;
-  /** Color de cada copa. */
-  colors: Float32Array;
+  canopy: InstancedMesh;
+  trunks: InstancedMesh;
   /** Centro de cada copa (x, z), para elegir las que se dibujan con detalle. */
   xz: Float32Array;
 }
@@ -149,9 +147,8 @@ export class Trees {
   private readonly canopyMat: CanopyMaterial;
   private readonly trunkMat: TrunkMaterial;
   /** Copas cercanas (detalladas) y los cortes: las de los chunks, fuera del radio; esta, adentro. */
-  private readonly near: InstancedModel;
-  private readonly nearColors: THREE.InstancedBufferAttribute;
-  private readonly nearTrunks: InstancedModel;
+  private readonly near: InstancedMesh;
+  private readonly nearTrunks: InstancedMesh;
   private readonly cutFar = shared(new THREE.Vector4(0, 0, 0, 1));
   private readonly cutNear = shared(new THREE.Vector4(0, 0, 0, -1));
   private readonly nearCenter = new THREE.Vector2(Infinity, Infinity);
@@ -180,19 +177,17 @@ export class Trees {
 
     // Los cercanos no dan sombra: la dan los de los chunks (el mismo árbol, con menos caras).
     const capacity = cfg.near.capacity;
-    this.nearColors = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-    const nearMesh = (model: THREE.BufferGeometry, material: THREE.Material, name: string, data = {}): InstancedModel => {
-      const mesh = new InstancedModel(model, material, capacity, data);
-      mesh.shown = 0;
+    const nearMesh = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string): InstancedMesh => {
+      const mesh = new InstancedMesh(geometry, material, capacity);
+      mesh.count = 0;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.name = name;
       this.group.add(mesh);
       return mesh;
     };
-    this.near = nearMesh(canopyGeometry(cfg.near.detail, cfg.canopyShape), new CanopyMaterial(cfg, this.cutNear), 'trees-near', {
-      aColor: this.nearColors,
-    });
+    this.near = nearMesh(canopyGeometry(cfg.near.detail, cfg.canopyShape), new CanopyMaterial(cfg, this.cutNear), 'trees-near');
+    this.near.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
     this.nearTrunks = nearMesh(trunkGeometry(cfg, true), new TrunkMaterial(cfg, this.cutNear), 'trees-near-trunks');
   }
 
@@ -226,7 +221,7 @@ export class Trees {
       const c = chunks.length;
       chunks.push(chunk);
       const xz = chunk.xz;
-      for (let t = 0; t < chunk.canopy.shown; t++) {
+      for (let t = 0; t < chunk.canopy.count; t++) {
         const dx = xz[t * 2] - x;
         const dz = xz[t * 2 + 1] - z;
         const d2 = dx * dx + dz * dz;
@@ -249,21 +244,28 @@ export class Trees {
       radius = Math.min(radius, this.nearFound[order[nc.capacity - 1] * 3] - nc.refresh);
     }
     const n = Math.min(found, nc.capacity);
-    const matrices = this.near.matrixArray;
-    const trunkMatrices = this.nearTrunks.matrixArray;
-    const colors = this.nearColors.array as Float32Array;
+    const matrices = this.near.instanceMatrix.array as Float32Array;
+    const trunkMatrices = this.nearTrunks.instanceMatrix.array as Float32Array;
+    const colors = (this.near.instanceColor as THREE.InstancedBufferAttribute).array as Float32Array;
     for (let slot = 0; slot < n; slot++) {
       const f = order ? order[slot] : slot;
       const chunk = chunks[this.nearFound[f * 3 + 1]];
       const t = this.nearFound[f * 3 + 2];
-      matrices.set(chunk.canopy.matrixArray.subarray(t * 16, t * 16 + 16), slot * 16);
-      trunkMatrices.set(chunk.trunks.matrixArray.subarray(t * 16, t * 16 + 16), slot * 16);
-      colors.set(chunk.colors.subarray(t * 3, t * 3 + 3), slot * 3);
+      matrices.set((chunk.canopy.instanceMatrix.array as Float32Array).subarray(t * 16, t * 16 + 16), slot * 16);
+      trunkMatrices.set((chunk.trunks.instanceMatrix.array as Float32Array).subarray(t * 16, t * 16 + 16), slot * 16);
+      const from = chunk.canopy.instanceColor?.array as Float32Array | undefined;
+      if (from) colors.set(from.subarray(t * 3, t * 3 + 3), slot * 3);
     }
     for (const mesh of [this.near, this.nearTrunks]) {
-      mesh.shown = n;
-      mesh.upload();
+      mesh.count = n;
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, n * 16);
+      mesh.instanceMatrix.needsUpdate = true;
     }
+    const colorAttr = this.near.instanceColor as THREE.InstancedBufferAttribute;
+    colorAttr.clearUpdateRanges();
+    colorAttr.addUpdateRange(0, n * 3);
+    colorAttr.needsUpdate = true;
     this.nearRadius = Math.max(radius, 0);
     this.nearCenter.set(x, z);
     this.nearDirty = false;
@@ -286,8 +288,10 @@ export class Trees {
     for (const [k, chunk] of this.loaded) {
       if (this.distance(k, focusX, focusZ) > r + this.stream.treeHysteresis) {
         this.group.remove(chunk.canopy, chunk.trunks);
-        chunk.canopy.dispose();
-        chunk.trunks.dispose();
+        for (const mesh of [chunk.canopy, chunk.trunks]) {
+          mesh.geometry.dispose();
+          mesh.dispose();
+        }
         this.loaded.delete(k);
         this.nearDirty = true;
       }
@@ -364,12 +368,9 @@ export class Trees {
       })
       .sort((a, b) => data[b * stride + 3] - data[a * stride + 3]);
     const count = order.length;
-    const colors = new Float32Array(Math.max(count, 1) * 3);
-    // Cada chunk con su copia de la forma (unas decenas de vértices): se suelta entero al alejarse.
-    const canopy = new InstancedModel(this.canopyGeo.clone(), this.canopyMat, count, {
-      aColor: new THREE.InstancedBufferAttribute(colors, 3),
-    });
-    const trunks = new InstancedModel(this.trunkGeo.clone(), this.trunkMat, count);
+    // Cada chunk con su copia de la forma (unas decenas de vértices): al alejarse se suelta entera.
+    const canopy = new InstancedMesh(this.canopyGeo.clone(), this.canopyMat, count);
+    const trunks = new InstancedMesh(this.trunkGeo.clone(), this.trunkMat, count);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();
@@ -399,21 +400,14 @@ export class Trees {
       color.setRGB(data[o + 5], data[o + 6], data[o + 7], THREE.SRGBColorSpace);
       // Un verde de la paleta por árbol (estable: sale de su posición).
       const pick = Math.floor(((x * 0.0917 + z * 0.1531) % 1 + 1) % 1 * greens.length);
-      leafColor(color, greens[pick], tint).toArray(colors, t * 3);
+      canopy.setColorAt(t, leafColor(color, greens[pick], tint));
     }
-    const nearCascade = this.shadow.getCamera(0);
     for (const mesh of [canopy, trunks]) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      mesh.fitSphere();
-      // En la cascada lejana, solo los altos (ver CityShadow.limitFar).
-      mesh.onBeforeShadow = (_renderer, _object, cascade) => {
-        if (cascade !== nearCascade) mesh.shown = tall;
-      };
-      mesh.onAfterShadow = () => {
-        mesh.shown = count;
-      };
+      mesh.computeBoundingSphere();
+      this.shadow.limitFar(mesh, tall);
     }
-    return { canopy, trunks, colors, xz };
+    return { canopy, trunks, xz };
   }
 }

@@ -1,29 +1,26 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
 import { fogLight } from '../fog';
+import { instanceOrigin } from '../instancing';
 import { type Surface, SurfaceMaterial } from '../surfaceMaterial';
 import { type Node, once, tsl } from '../tsl';
-import { instanceNormal, instanceOrigin, instancePoint } from './instancedModel';
 
-const { Fn, If, attribute, cross, dFdx, dFdy, distance, dot, float, floor, fract, length, max, mix, modelWorldMatrix, normalGeometry, normalLocal, normalViewGeometry, normalWorld, normalize, positionGeometry, positionView, positionWorld, select, sign, smoothstep, sub, vec2, vec4 } = tsl;
+const { Fn, If, attribute, cross, dFdx, dFdy, diffuseColor, distance, dot, float, floor, fract, length, max, mix, modelWorldMatrix, normalViewGeometry, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionWorld, select, sign, smoothstep, sub, vec2, vec4 } = tsl;
 
 type TreesConfig = GameConfig['trees'];
-
-/** Árbol entero, sin el corte: su sombra la dan siempre los de los chunks. */
-const whole = instancePoint(positionGeometry);
 
 /**
  * Árbol con el corte cerca/lejos: con `cut` = (x, z de la cámara, radio, lado), lado 1 dibuja solo
  * los árboles fuera del radio y −1 los de adentro; los demás se reducen a un punto (no se dibujan).
+ * La sombra va sin el corte: la dan siempre los árboles de los chunks.
  */
 const cutTree = (cut: Node): Node =>
   Fn(() => {
-    normalLocal.assign(instanceNormal(normalGeometry));
     const away = distance(modelWorldMatrix.mul(vec4(instanceOrigin, 1)).xz, cut.xy).sub(cut.z);
-    return select(away.mul(cut.w).lessThan(0), instanceOrigin, whole);
+    return select(away.mul(cut.w).lessThan(0), instanceOrigin, positionLocal);
   })();
 
-/** Troncos (InstancedModel), con el corte cerca/lejos. */
+/** Troncos (instanciados), con el corte cerca/lejos. */
 export class TrunkMaterial extends SurfaceMaterial {
   static get type(): string {
     return 'TrunkMaterial';
@@ -32,7 +29,7 @@ export class TrunkMaterial extends SurfaceMaterial {
   constructor(cfg: TreesConfig, cut: Node) {
     super({ color: cfg.trunkColor, roughness: 1 });
     this.positionNode = cutTree(cut);
-    this.castShadowPositionNode = whole;
+    this.castShadowPositionNode = positionLocal;
   }
 
   protected surface(): Surface {
@@ -117,7 +114,7 @@ const leaves = once((cfg: TreesConfig) => {
 });
 
 /**
- * Copas (InstancedModel con aColor por árbol y aHollow, ver world/trees.ts → canopyGeometry), con
+ * Copas (instanciadas, con su color y aHollow, ver world/trees.ts → canopyGeometry), con
  * el corte cerca/lejos:
  *
  * - Luz que atraviesa las hojas: la cara de la copa que no mira al sol (o al cielo) recibe parte de
@@ -136,7 +133,7 @@ export class CanopyMaterial extends SurfaceMaterial {
   ) {
     super({ roughness: cfg.roughness });
     this.positionNode = cutTree(cut);
-    this.castShadowPositionNode = whole;
+    this.castShadowPositionNode = positionLocal;
   }
 
   protected surface(builder: Node): Surface {
@@ -145,7 +142,7 @@ export class CanopyMaterial extends SurfaceMaterial {
     const h = height().toVar();
     const sky = builder.environmentNode?.value as THREE.Texture | undefined;
     return {
-      color: attribute('aColor', 'vec3').mul(tint(h)),
+      color: diffuseColor.rgb.mul(tint(h)),
       normal: relief(h),
       ambient: (reflected) => {
         const light = reflected as Node;
