@@ -3,6 +3,8 @@ dist/
 # Datos generados por `npm run data` (se regeneran desde config/region.json)
 public/world/
 public/models/
+# La foto satelital de public/world achicada (`npm run overview`)
+public/textures/overview.ktx2
 pipeline/.cache/
 .DS_Store
 pipeline/.last-run.log

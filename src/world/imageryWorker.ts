@@ -1,3 +1,5 @@
+import { type BlockFormat, compress, type PhotoLevel } from './photoBlocks';
+
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
   onmessage: ((event: MessageEvent<ImageryRequest>) => void) | null;
@@ -8,8 +10,8 @@ const scope = self as unknown as WorkerScope;
 /**
  * Worker: arma la imagen satelital de un chunk. Pide los tiles Web Mercator (al proxy o a la
  * fuente, según `template`), los decodifica y los pega en un OffscreenCanvas recortado al
- * rectángulo que cubre el chunk (más un margen para el filtrado), y devuelve un ImageBitmap
- * listo para subir a la GPU.
+ * rectángulo que cubre el chunk (más un margen para el filtrado), y lo devuelve comprimido para
+ * la GPU (o como ImageBitmap, si la tarjeta no lee ningún formato de bloques).
  * Así la descarga, la decodificación y el pegado no tocan el hilo principal, y la textura
  * no carga con los pedazos de tiles que caen fuera del chunk (cerca de la mitad del área).
  * Guarda los tiles decodificados (LRU): los chunks vecinos comparten tiles del borde.
@@ -28,12 +30,14 @@ export interface ImageryRequest {
   height: number;
   /** Tiles decodificados que se conservan para reusar. */
   cacheSize: number;
+  /** Formato que lee la tarjeta (null: ninguno). */
+  format: BlockFormat | null;
 }
 
 export interface ImageryResult {
   id: number;
   ok: true;
-  bitmap: ImageBitmap;
+  photo: ImageBitmap | PhotoLevel[];
 }
 
 export interface ImageryError {
@@ -42,9 +46,15 @@ export interface ImageryError {
   error: string;
 }
 
-const tiles = new Map<string, Promise<ImageBitmap | null>>();
+const tiles = new Map<string, Promise<ImageBitmap>>();
 
-function tile(req: ImageryRequest, x: number, y: number): Promise<ImageBitmap | null> {
+async function download(url: string): Promise<ImageBitmap> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return createImageBitmap(await res.blob());
+}
+
+function tile(req: ImageryRequest, x: number, y: number): Promise<ImageBitmap> {
   const k = `${req.zoom}/${x}/${y}`;
   const hit = tiles.get(k);
   if (hit) {
@@ -54,14 +64,13 @@ function tile(req: ImageryRequest, x: number, y: number): Promise<ImageBitmap | 
     return hit;
   }
   const url = req.template.replace('{z}', String(req.zoom)).replace('{x}', String(x)).replace('{y}', String(y));
-  const job = fetch(url)
-    .then((res) => (res.ok ? res.blob() : null))
-    .then((blob) => (blob ? createImageBitmap(blob) : null))
-    .catch(() => null);
+  const job = download(url);
   tiles.set(k, job);
+  // El que falla no se guarda: la próxima vez se vuelve a pedir.
+  job.catch(() => tiles.get(k) === job && tiles.delete(k));
   while (tiles.size > req.cacheSize) {
     const oldest = tiles.keys().next().value as string;
-    void tiles.get(oldest)?.then((bmp) => bmp?.close());
+    tiles.get(oldest)?.then((bmp) => bmp.close(), () => {});
     tiles.delete(oldest);
   }
   return job;
@@ -69,10 +78,11 @@ function tile(req: ImageryRequest, x: number, y: number): Promise<ImageBitmap | 
 
 scope.onmessage = async (event: MessageEvent<ImageryRequest>) => {
   const req = event.data;
+  const canvas = new OffscreenCanvas(req.width, req.height);
   try {
     const ts = req.tileSize;
-    const canvas = new OffscreenCanvas(req.width, req.height);
-    const ctx = canvas.getContext('2d');
+    // Comprimida se vuelve a leer desde el procesador: el lienzo se queda en su memoria.
+    const ctx = canvas.getContext('2d', { willReadFrequently: req.format !== null });
     if (!ctx) throw new Error('OffscreenCanvas 2D no disponible');
     const tx0 = Math.floor(req.x / ts);
     const ty0 = Math.floor(req.y / ts);
@@ -81,19 +91,24 @@ scope.onmessage = async (event: MessageEvent<ImageryRequest>) => {
     const jobs: Promise<void>[] = [];
     for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
-        jobs.push(
-          tile(req, tx, ty).then((bmp) => {
-            if (bmp) ctx.drawImage(bmp, tx * ts - req.x, ty * ts - req.y);
-          }),
-        );
+        jobs.push(tile(req, tx, ty).then((bmp) => ctx.drawImage(bmp, tx * ts - req.x, ty * ts - req.y)));
       }
     }
     await Promise.all(jobs);
-    const bitmap = canvas.transferToImageBitmap();
-    const result: ImageryResult = { id: req.id, ok: true, bitmap };
-    scope.postMessage(result, [bitmap]);
+    if (req.format) {
+      const levels = compress(ctx.getImageData(0, 0, req.width, req.height).data, req.width, req.height, req.format);
+      const result: ImageryResult = { id: req.id, ok: true, photo: levels };
+      scope.postMessage(result, [levels[0].data.buffer]);
+    } else {
+      const bitmap = canvas.transferToImageBitmap();
+      const result: ImageryResult = { id: req.id, ok: true, photo: bitmap };
+      scope.postMessage(result, [bitmap]);
+    }
   } catch (err) {
     const error: ImageryError = { id: req.id, ok: false, error: err instanceof Error ? err.message : String(err) };
     scope.postMessage(error);
+  } finally {
+    // Sin esperar al recolector: Safari cuenta la memoria de cada lienzo mientras exista.
+    canvas.width = canvas.height = 0;
   }
 };

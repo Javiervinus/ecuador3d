@@ -94,14 +94,11 @@
           "radius": 300
         },
         "imagery": {
-          "levels": [
-            { "zoom": 18, "radius": 400 },
-            { "zoom": 17, "radius": 1100 }
-          ],
-          "altitudeRadiusFactor": 1.2,
-          "maxTextures": 32,
-          "tileCacheSize": 150,
-          "overviewMaxSize": 2048
+          "reach": 1700,
+          "blur": 1.5,
+          "maxMegabytes": 64,
+          "tileCacheSize": 48,
+          "overview": { "file": "textures/overview.ktx2", "size": 2048 }
         },
         "map": { "maxPixelRatio": 1.5, "spareTiles": 12 }
       },
@@ -3563,22 +3560,15 @@
   "imagery": {
     "proxyPath": "api/tiles",
     "tileSize": 256,
-    "levels": [
-      {
-        "zoom": 18,
-        "radius": 650
-      },
-      {
-        "zoom": 17,
-        "radius": 1700
-      }
-    ],
-    "altitudeRadiusFactor": 2.5,
-    "hysteresis": 200,
-    "maxTextures": 70,
-    "overviewMaxSize": 4096,
+    "zooms": [16, 17, 18],
+    "reach": 2700,
+    "blur": 1,
+    "hysteresis": 0.12,
+    "maxMegabytes": 192,
+    "overview": { "file": null, "size": 4096 },
     "concurrency": 4,
-    "tileCacheSize": 500,
+    "retrySeconds": 5,
+    "tileCacheSize": 150,
     "cropMarginPx": 16
   },
   "bridges": {

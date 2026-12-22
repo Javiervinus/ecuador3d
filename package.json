@@ -20,6 +20,7 @@
     "people": "node pipeline/build_people.ts && node pipeline/build_people.ts --player",
     "vehicles": "node pipeline/build_vehicle_skins.ts",
     "textures:phone": "node pipeline/build_phone_textures.ts",
+    "overview": "node pipeline/build_overview.ts",
     "streets": "node pipeline/fit_streets.ts",
     "check:districts": "node pipeline/check_districts.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json"

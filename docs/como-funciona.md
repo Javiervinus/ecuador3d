@@ -73,6 +73,10 @@ Límites de las fuentes:
 Los pasos corren en ese orden. Al rehacer uno, conviene rehacer también los que dependen de él:
 `roofs`, `shops` y `skyline` después de `buildings`, y `skyline` después de `shops`.
 
+Los celulares usan la vista general achicada y comprimida (4,6 MB): la arma `npm run overview`
+(`pipeline/build_overview.ts`, necesita `ktx`) después de `npm run data`, y antes de publicar. Sin ese
+archivo se achica al cargar, y ocupa cuatro veces más memoria.
+
 En desarrollo, el servidor de Vite (`npm run dev` o `npm run preview`) además expande los links
 cortos de Google Maps y hace de proxy con caché de la imagen satelital. En producción esas
 funciones las cubre el Worker ([publicar.md](publicar.md)).
@@ -510,7 +514,10 @@ general, el agua y el personaje; lo demás se pide según la posición:
 - **Imagen satelital**: solo se descargan los tiles de lo que se visita, dentro de la zona. En
   desarrollo pasan por el proxy del servidor (`server/tileProxy.ts`), que los guarda en la caché
   del pipeline; en producción se piden directo a la fuente (`imagery.urlTemplate`). Un worker
-  (`src/world/imageryWorker.ts`) los decodifica y los recorta a cada parte.
+  (`src/world/imageryWorker.ts`) los decodifica, los recorta a cada parte y los comprime en bloques que
+  la tarjeta lee tal cual (ASTC o BC7, `photoBlocks.ts`): la cuarta parte de memoria. El zoom de cada
+  parte sale de lo que mide en pantalla un píxel de su foto a esa distancia, también desde lo alto, y
+  todas juntas no pasan de `imagery.maxMegabytes`: si no entran, todas bajan un poco su resolución.
 - **Árboles**: por parte, solo cerca de la cámara. El corte entre cerca y lejos se hace en el
   shader.
 - **Calles**: por parte, hasta ~700 m; se rasterizan en workers (20-70 ms por parte).

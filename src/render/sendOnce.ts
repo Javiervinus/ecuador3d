@@ -15,7 +15,7 @@ export function sendOnce(geometry: THREE.BufferGeometry, index = true): void {
 }
 
 /** Lo mismo con una textura de datos. */
-export function sendTextureOnce(texture: THREE.DataTexture | THREE.DataArrayTexture | THREE.CompressedArrayTexture): void {
+export function sendTextureOnce(texture: THREE.DataTexture | THREE.DataArrayTexture | THREE.CompressedTexture): void {
   once.add(texture);
 }
 

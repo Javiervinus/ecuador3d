@@ -556,7 +556,9 @@ export class Buildings {
       if (this.loaded.has(k) || this.requests.has(k)) continue;
       if (this.requests.size >= s.workers * 2) break;
       void this.request(k).then((result) => {
-        if (result && this.wanted.has(k) && !this.loaded.has(k)) this.ready.push({ key: k, result });
+        if (!result) return;
+        if (this.wanted.has(k) && !this.loaded.has(k)) this.ready.push({ key: k, result });
+        else this.discard(k, result);
       });
     }
   }
@@ -567,7 +569,16 @@ export class Buildings {
     for (let n = 0; n < this.stream.maxMeshesPerFrame && this.ready.length; n++) {
       const { key, result } = this.ready.shift()!;
       if (this.wanted.has(key) && !this.loaded.has(key)) this.install(key, result, this.isFar(key) ? 0 : 1);
+      else this.discard(key, result);
     }
+  }
+
+  /** Un tramo que llegó cuando ya no hacía falta: el worker que lo armó también lo olvida. */
+  private discard(k: number, { url, worker }: Built): void {
+    // Si ya está puesto, es este mismo pedido, y sus detalles salen de esa memoria.
+    if (this.loaded.has(k) || this.requests.has(k)) return;
+    const forget: ForgetRequest = { forget: url };
+    worker.postMessage(forget);
   }
 
   private isFar(k: number): boolean {
