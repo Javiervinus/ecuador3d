@@ -63,9 +63,8 @@ const trace = ({ stage, seconds, settled, renderer, profiles, reason }: Trace): 
  * sola: sin esto, el juego se cae en bucle y no queda rastro.
  *
  * Mientras la página se ve, deja en localStorage una anotación con su etapa y una señal de vida. Al salir
- * (recargar, cerrar, seguir un link) o al dejar de verse, la borra. Si al abrir hay una anotación de esta
- * pestaña, o de otra que ya no da señales, esa página murió a la vista: el sistema no avisa cuando mata una
- * pestaña. Una página escondida no tiene anotación, así que cerrarla en segundo plano no cuenta.
+ * (recargar, cerrar, seguir un link) o al dejar de verse, la borra. Si al abrir todavía hay una, esa página
+ * murió a la vista: el sistema no avisa cuando mata una pestaña. Una página escondida no tiene anotación, así que cerrarla en segundo plano no cuenta.
  *
  * Con una muerte al entrar se abre en modo liviano; con otra seguida no se carga el juego (ui/bootNotice.ts).
  * Nada de esto sale del dispositivo. `?guard=off` lo apaga, para medir. Sin almacenamiento no vigila nada.
@@ -96,14 +95,17 @@ class BootGuard {
   constructor() {
     let previous: Trace | null = null;
     let memory = blank();
-    // En un celular se ve una sola página a la vez: lo que quedó anotado ya murió, aunque sea de hace un instante.
+    // En un celular se ve una sola página a la vez: lo que quedó anotado murió, sea de la pestaña que sea.
     const single = matchMedia('(pointer: coarse)').matches;
     const works = this.update((m) => {
       for (const [tab, attempt] of Object.entries(m.open)) {
-        // En una computadora, otra pestaña que sigue dando señales está viva en otra ventana.
-        const beat = attempt.settled ? cfg.calmBeatSeconds : cfg.beatSeconds;
-        const fresh = Math.abs(Date.now() - attempt.at) < beat * cfg.missedBeats * 1000;
-        if (fresh && !single && tab !== this.tab) continue;
+        // En una computadora, la de otra pestaña puede estar viva en otra ventana, o cerrada a mano mientras cargaba
+        // (el navegador no espera a una página ocupada). La caída se ve al recargar la misma pestaña.
+        if (!single && tab !== this.tab) {
+          const beat = attempt.settled ? cfg.calmBeatSeconds : cfg.beatSeconds;
+          if (Math.abs(Date.now() - attempt.at) > beat * cfg.missedBeats * 1000) delete m.open[tab];
+          continue;
+        }
         delete m.open[tab];
         previous = m.last = trace(attempt);
         if (!attempt.settled) this.countDeath(m);

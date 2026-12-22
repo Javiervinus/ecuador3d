@@ -34,6 +34,7 @@
     "calmBeatSeconds": 10,
     "missedBeats": 3,
     "traceSeconds": 25,
+    "errorDelayMs": 700,
     "stages": {
       "start": "inicio",
       "renderer": "gráficos",

@@ -1,6 +1,6 @@
 // Primero: con qué se avisa si algo de lo que sigue falla, y la config ajustada al dispositivo (perfiles) antes
 // de que otro módulo la lea.
-import { showBlocked, showGraphicsLost, showPrevious, showStartError, startCovered } from './ui/bootNotice';
+import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered } from './ui/bootNotice';
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
 import * as THREE from 'three/webgpu';
@@ -1253,6 +1253,6 @@ if (bootGuard.blocked) showBlocked();
 else {
   main().catch((err: unknown) => {
     console.error(err);
-    showStartError(err);
+    startFailed(err);
   });
 }

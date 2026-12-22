@@ -86,8 +86,13 @@ export function showGraphicsLost(reason: string): void {
   );
 }
 
-/** El arranque falló. No es una caída, así que no cuenta: se ofrece repetir igual. */
-export function showStartError(err: unknown): void {
+/** El arranque falló. Al recargar o salir también se cortan las descargas: se espera a ver si la página sigue ahí. */
+export function startFailed(err: unknown): void {
+  window.setTimeout(() => showStartError(err), cfg.errorDelayMs);
+}
+
+/** No es una caída, así que no cuenta: se ofrece repetir igual. */
+function showStartError(err: unknown): void {
   const end = bootGuard.stop(err instanceof Error ? err.message : String(err), false);
   const retry: Action = { label: 'Probar otra vez', run: () => location.reload() };
   const graphics = end.stage === 'renderer';
@@ -123,6 +128,6 @@ export function showPrevious(): void {
 }
 
 // Lo que falla antes de que main() empiece (config, módulos) no pasa por su catch.
-const early = (e: ErrorEvent): void => showStartError(e.error ?? e.message);
+const early = (e: ErrorEvent): void => startFailed(e.error ?? e.message);
 window.addEventListener('error', early);
 export const startCovered = (): void => window.removeEventListener('error', early);
