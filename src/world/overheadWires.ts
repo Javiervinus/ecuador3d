@@ -408,7 +408,7 @@ export class OverheadWires {
       const lift = 0.24;
       for (const w of phases(cfg)) m.cable(from(0, a.h * cfg.top + lift, w), to(0, b.h * cfg.top + lift, w), length * cfg.sag.power, cfg.width.power, this.color(cfg.colors.power, 0));
       // Red de baja tensión: cables juntos, un poco más abajo.
-      for (let c = 0; c < cfg.secondary; c++) {
+      for (let c = 0; c < (about.secondary ?? cfg.secondary); c++) {
         m.cable(from(0, a.h * cfg.middle - c * 0.16, 0.14), to(0, b.h * cfg.middle - c * 0.16, 0.14), length * cfg.sag.power * (1.1 + c * 0.12), cfg.width.secondary, this.color(cfg.colors.cable, r(SALT.cable + c)));
       }
     }

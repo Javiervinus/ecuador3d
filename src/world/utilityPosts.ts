@@ -7,7 +7,8 @@ import type { LampData } from './streetLamps';
 import type { TrafficNetwork } from './traffic';
 
 type WiresConfig = GameConfig['overheadWires'];
-export type WireDistrict = WiresConfig['districts']['default'];
+/** `secondary`: cables de baja tensión, si no son los de siempre. */
+export type WireDistrict = WiresConfig['districts']['default'] & { secondary?: number };
 
 /** Un punto a `s` m del comienzo de un tramo, y hacia dónde va ahí. */
 export function pointOn(net: EdgeGraph, e: number, s: number): { x: number; z: number; dx: number; dz: number } {
