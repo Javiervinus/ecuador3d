@@ -158,8 +158,7 @@ async function main(): Promise<void> {
     step(w.heightmap, heightmapJob),
     step(w.overview, imagery.loadOverview(manifestUrl)),
     step(w.water, Water.load(manifestUrl, manifest, game.water)),
-    // Todos los personajes: cambiar de uno a otro después es instantáneo.
-    step(w.avatar, roster.loadAll()),
+    step(w.avatar, roster.avatar(firstCharacter)),
     step(w.bridges, bridgesJob),
     // Alumbrado público (necesita el relieve para el pie de cada poste, y los de los puentes). Las
     // calles modeladas ponen sus faroles en lugar de los postes de los datos.
@@ -397,6 +396,14 @@ async function main(): Promise<void> {
     const slow = window.setTimeout(() => hud.toast(`Cargando ${next.name}…`), 150);
     try {
       const nextAvatar = await roster.avatar(next);
+      // Con sus shaders listos (también los de sombra) antes de aparecer.
+      gliderOf(nextAvatar);
+      if (nextAvatar !== avatar && !nextAvatar.root.parent) {
+        await uploads.textures(nextAvatar.textures());
+        await uploads.tree(nextAvatar.root);
+        await compileUnseen(renderer, nextAvatar.root, camera, scene);
+        await warmShadowPrograms(renderer, camera, [nextAvatar.root], game.prewarm.shadowMapSize);
+      }
       if (driving.active) return;
       avatar.root.removeFromParent();
       avatar = nextAvatar;
@@ -622,10 +629,9 @@ async function main(): Promise<void> {
   await teleport(start.x, start.z);
 
   // Detrás de la pantalla de carga: compilar los shaders de lo que aún no salió en pantalla
-  // (carro, otros personajes y sus variantes de sombra) para que usarlos no dé tirones.
+  // (carro, personaje y sus variantes de sombra) para que usarlos no dé tirones.
   hud.setLoading(progress, 'Preparando personajes y carro…');
   const drives = roster.list.some((c) => c.abilities.drive);
-  for (const a of await roster.loadAll()) gliderOf(a);
   const unseen: THREE.Object3D[] = [gliderOf(avatar)];
   if (lamps) {
     // Postes alrededor del punto de partida y los halos (ocultos de día) ya compilados.
@@ -638,14 +644,13 @@ async function main(): Promise<void> {
   if (palms) unseen.push(palms.group);
   // Todo a la vez: mientras la tarjeta gráfica compila uno, se arman los demás.
   const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
-  const [carModel, avatars] = await Promise.all([
+  const [carModel] = await Promise.all([
     drives ? driving.prewarm(renderer, camera) : null,
-    roster.prewarm(renderer, camera, scene),
+    compile(avatar.root),
     ...[lamps, palms, glints].map((it) => it && compile(it.group)),
   ]);
   // Los monumentos son lo más largo y casi todos quedan lejos: terminan de compilarse ya jugando.
   void compile(monuments.group);
-  unseen.push(...avatars.filter((a) => a !== avatar).map((a) => a.root));
   if (carModel) unseen.push(carModel);
   await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   hud.setLoading(1, 'Listo');

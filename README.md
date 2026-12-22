@@ -174,7 +174,7 @@ Creado por Javier Vinueza.
 - Relieve: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH
   2014-2018, provisto bajo COPERNICUS por la Unión Europea y la ESA.
 - Imagen satelital: Esri, Maxar, Earthstar Geographics.
-- Personaje principal: Universal Base Characters y Universal Animation Library de Quaternius (CC0).
+- Personaje Humano y clips de correr, saltar, nadar y manejar: Universal Base Characters y Universal Animation Library de Quaternius (CC0).
 - Peatones: Microsoft Rocketbox (© 2020 Microsoft, MIT), convertidos por rocketbox-threejs (MIT).
 - Fotos de las fichas: autores de Wikimedia Commons, con licencias libres (CC BY-SA o CC BY); cada
   ficha muestra el autor y la licencia.
