@@ -1,9 +1,11 @@
 import { DataUtils } from 'three/webgpu';
 import { PITCH_CODE_STRIDE } from './groundFormat';
+import { districtFinder } from './relief/districts';
+import { StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
-  onmessage: ((event: MessageEvent<RoadRequest>) => void) | null;
+  onmessage: ((event: MessageEvent<RoadRequest | WearSetup>) => void) | null;
   postMessage(message: unknown, transfer?: Transferable[]): void;
 }
 const scope = self as unknown as WorkerScope;
@@ -22,8 +24,10 @@ const scope = self as unknown as WorkerScope;
  *       distancia a lo largo del eje a la caja de intersección más cercana (negativa
  *       adentro), distancia a lo largo del eje al cruce peatonal más cercano, y tono
  *   T3  distancia con signo al borde de parques y de canchas, y código de la cancha
- *       (deporte · PITCH_CODE_STRIDE + superficie, ver groundFormat.ts)
- *   T4  marco de la cancha: posición a lo largo y a lo ancho desde su centro, medio largo y medio ancho
+ *       (deporte · PITCH_CODE_STRIDE + superficie, ver groundFormat.ts), y qué tan gastada está la calle (0 a 1)
+ *   T4  marco de la cancha: posición a lo largo y a lo ancho desde su centro, medio largo y medio ancho.
+ *       Lejos de las canchas (T3 y ≥ `influence`), estado de la calle dueña: acabado de la vereda,
+ *       distancia con signo al remiendo más cercano y vector desde la tapa más cercana (ver streetWear.ts)
  *
  * La calle "dueña" de un texel es la de mayor prioridad que lo cubre; fuera de las
  * calzadas, la más cercana. Así las marcas y patrones siguen a la vía principal en los cruces.
@@ -46,6 +50,8 @@ export interface RoadRequest {
   raster: RoadRaster;
   /** Canal de T0 de cada material del pipeline (índice = material del manifest). */
   channelOf: number[];
+  /** Canal de las calles de piedra (Las Peñas). */
+  stoneChannel: number;
 }
 
 export interface RoadResult {
@@ -108,6 +114,9 @@ function span(lo: number, hi: number, origin: number, g: Grid): [number, number]
   return [Math.max(0, Math.ceil((lo - origin) / g.t + 0.5)), Math.min(g.side - 1, Math.floor((hi - origin) / g.t + 0.5))];
 }
 
+/** Barrios y desgaste: llegan antes que el primer pedido. */
+let wearSetup: (WearSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
+
 function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: ChunkData, req: RoadRequest): Uint16Array[] {
   const { texel, influence, period, laneCodeStride, eventFar } = req.raster;
   const cells = Math.round(req.size / texel);
@@ -123,15 +132,20 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
   const junction = new Float32Array(count).fill(eventFar);
   const crossing = new Float32Array(count).fill(eventFar);
   const tone = new Float32Array(count).fill(1);
+  const wear = new Float32Array(count);
+  const state = new Float32Array(count * 4);
+  for (let p = 0; p < count; p++) state.set([-WEAR_REACH, WEAR_REACH, 8, 8], p * 4);
 
   // La prioridad pesa más que cualquier profundidad dentro de la calzada.
   let deepest = 0;
   for (const road of roads) deepest = Math.max(deepest, road[1] + Math.max(road[12] ?? 0, road[13] ?? 0));
   const priorityWeight = 2 * (deepest + influence);
 
-  for (const [prio, hw, swLeft, swRight, mat, laneCount, oneway, roadTone, xz, s, boxes, crossings, parkLeft = 0, parkRight = 0] of roads) {
+  for (const road of roads) {
+    const [prio, hw, swLeft, swRight, mat, laneCount, oneway, roadTone, xz, s, boxes, crossings, parkLeft = 0, parkRight = 0] = road;
+    const look = wearSetup && new StreetWear(wearSetup.config, wearSetup.find, road.slice(0, 8) as number[], hw, xz[0], xz[1], s[0], s[s.length - 1]);
     const reach = hw + Math.max(parkLeft, parkRight) + Math.max(swLeft, swRight) + influence;
-    const channel = req.channelOf[mat];
+    const channel = look?.stone && prio > 1 ? req.stoneChannel : req.channelOf[mat];
     // Las líneas van en la calzada de circulación (sin el estacionamiento).
     const code = laneCount > 0 ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
     for (let k = 0; k + 1 < s.length; k++) {
@@ -165,7 +179,13 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
           const at = s[k] + u * (s[k + 1] - s[k]);
           along[p] = at;
           lanes[p] = code;
-          tone[p] = roadTone;
+          tone[p] = look ? roadTone * look.tone : roadTone;
+          if (look) {
+            wear[p] = look.wear;
+            state[p * 4] = look.finishAt(at, side);
+            state[p * 4 + 1] = look.patchAt(at, side);
+            look.coverAt(at, side, state, p * 4 + 2);
+          }
           let jd = eventFar;
           for (let b = 0; b < boxes.length; b += 2) jd = Math.min(jd, Math.abs(at - boxes[b]) - boxes[b + 1]);
           junction[p] = jd;
@@ -182,10 +202,11 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
   // Parques en el canal 0; canchas en el 1, y cada texel (también el borde de `influence`
   // alrededor) guarda el código y el marco de la cancha más cercana para dibujar sus líneas.
   const ground = new Float32Array(count * 4);
-  const frame = new Float32Array(count * 4);
+  const frame = state;
   for (let p = 0; p < count; p++) {
     ground[p * 4] = influence;
     ground[p * 4 + 1] = influence;
+    ground[p * 4 + 3] = wear[p];
   }
   for (const rings of parks) fillArea(rings, 0, ground, influence, g);
   for (const [sport, kind, cx, cz, ax, az, hl, hw, ...rings] of pitches) {
@@ -319,7 +340,11 @@ function fillArea(rings: number[][], channel: number, surface: Float32Array, inf
   }
 }
 
-scope.onmessage = async (event: MessageEvent<RoadRequest>) => {
+scope.onmessage = async (event: MessageEvent<RoadRequest | WearSetup>) => {
+  if ('districts' in event.data) {
+    wearSetup = { ...event.data, find: districtFinder(event.data.districts) };
+    return;
+  }
   const req = event.data;
   try {
     const res = await fetch(req.url);

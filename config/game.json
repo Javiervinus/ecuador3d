@@ -543,46 +543,26 @@
       "start": 380,
       "end": 620
     },
-    "light": {
-      "lit": 0.62,
-      "self": 0.4
-    },
     "feather": 0.45,
     "materials": {
       "asphalt": {
         "style": "asphalt",
-        "color": "#76736e",
-        "grain": 0.2,
-        "grainScale": 0.3,
-        "patches": 0.16,
-        "patchScale": 7,
+        "color": "#6b6964",
         "marked": true
       },
       "concrete": {
         "style": "slabs",
-        "color": "#aaa79f",
-        "grain": 0.12,
-        "grainScale": 0.4,
-        "patches": 0.12,
-        "patchScale": 5,
+        "color": "#87837b",
         "marked": true
       },
       "paving": {
         "style": "pavers",
-        "color": "#8e877d",
-        "grain": 0.1,
-        "grainScale": 0.25,
-        "patches": 0.1,
-        "patchScale": 6,
+        "color": "#827b70",
         "marked": false
       },
       "unpaved": {
         "style": "dirt",
-        "color": "#9b8b75",
-        "grain": 0.3,
-        "grainScale": 0.35,
-        "patches": 0.26,
-        "patchScale": 4,
+        "color": "#94846c",
         "marked": false
       }
     },
@@ -591,32 +571,18 @@
       "joint": 0.04,
       "jointShade": 0.35
     },
-    "pavers": {
-      "length": 0.2,
-      "width": 0.1,
-      "joint": 0.012,
-      "jointShade": 0.3,
-      "variation": 0.14
-    },
     "dirt": {
       "rutOffset": 0.85,
       "rutWidth": 0.35,
-      "rutShade": 0.14,
-      "pebbleSize": 0.09,
-      "pebbleAmount": 0.16,
-      "pebbleShade": 0.22
+      "rutShade": 0.14
     },
     "sidewalk": {
-      "color": "#b9b4a9",
-      "curbColor": "#d9d5cc",
+      "color": "#8d887d",
+      "curbColor": "#8f8a80",
       "curbWidth": 0.2,
       "tile": 0.5,
       "joint": 0.015,
-      "jointShade": 0.18,
-      "grain": 0.1,
-      "grainScale": 0.3,
-      "gutterWidth": 0.35,
-      "gutterShade": 0.28
+      "jointShade": 0.18
     },
     "markings": {
       "white": "#ecebe4",
@@ -677,20 +643,9 @@
       "size": 60000,
       "depthBelowWater": 6
     },
-    "detail": {
-      "strength": 0.22,
-      "scaleFine": 0.45,
-      "scaleCoarse": 2.2,
-      "fadeStart": 12,
-      "fadeEnd": 160
-    },
     "farStep": 8,
     "farOffset": -2.5,
     "ground": {
-      "fade": {
-        "start": 25,
-        "end": 140
-      },
       "green": [
         0.05,
         0.14
@@ -698,29 +653,7 @@
       "soil": [
         0.09,
         0.2
-      ],
-      "grass": {
-        "blade": 0.07,
-        "tuft": 0.3,
-        "clump": 1.2,
-        "patch": 3.5,
-        "bladeAmount": 0.55,
-        "tuftAmount": 0.4,
-        "clumpAmount": 0.25,
-        "dryAmount": 0.35,
-        "dryTint": [
-          1.12,
-          1.06,
-          0.8
-        ]
-      },
-      "soilDetail": {
-        "pebbleSize": 0.06,
-        "pebbleAmount": 0.16,
-        "pebbleShade": 0.22,
-        "mottleScale": 1.4,
-        "mottleAmount": 0.16
-      }
+      ]
     }
   },
   "loading": {
