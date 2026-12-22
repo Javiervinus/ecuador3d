@@ -1,3 +1,4 @@
+import type { PhotoCredit } from '../world/photoFacades';
 import type { ControlSection } from './legend';
 import { type DirectoryEntry, formatDistance, type PlaceCategory } from './places';
 
@@ -48,6 +49,29 @@ function pinIcon(): SVGSVGElement {
   use.setAttribute('href', '#i-pin');
   svg.append(use);
   return svg;
+}
+
+/** Las fotos de fachadas: logo y link de la fuente, licencia y la lista de fotos con sus autores. */
+function photoCredit(credit: PhotoCredit): HTMLElement {
+  const link = (href: string, text: string): HTMLAnchorElement => {
+    const a = node('a', '', text);
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  };
+  const source = link(credit.source.url, '');
+  source.className = 'pm-logo';
+  const logo = node('img', '');
+  logo.loading = 'lazy';
+  logo.src = new URL(credit.source.logo, document.baseURI).href;
+  logo.alt = credit.source.name;
+  source.append(logo);
+  const text = node('p', '', `${credit.text} `);
+  text.append(link(credit.license.url, credit.license.name), ' · ', link(new URL(credit.manifest, document.baseURI).href, 'fotos y autores'));
+  const box = node('div', 'pm-photos');
+  box.append(source, text);
+  return box;
 }
 
 /** Teclas como en la leyenda. */
@@ -200,9 +224,15 @@ export class PauseMenu {
 
   /**
    * Créditos: primero la app (quién la hizo, su licencia y el link al código, que la licencia pide
-   * mantener visibles en cualquier versión) y después las fuentes de datos.
+   * mantener visibles en cualquier versión), después las fotos de fachadas y las fuentes de datos.
    */
-  setCredits(appName: string, about: string[], source: { label: string; url: string }, attributions: string[]): void {
+  setCredits(
+    appName: string,
+    about: string[],
+    source: { label: string; url: string },
+    attributions: string[],
+    photos: PhotoCredit[] = [],
+  ): void {
     const app = node('div', 'pm-about');
     app.append(node('strong', '', appName), ...about.map((line) => node('p', '', line)));
     const link = node('a', '', source.label);
@@ -212,7 +242,7 @@ export class PauseMenu {
     const buttons = node('div', 'pm-buttons');
     buttons.append(link);
     app.append(buttons);
-    this.panels.get('credits')?.replaceChildren(app, ...attributions.map((line) => node('p', '', line)));
+    this.panels.get('credits')?.replaceChildren(app, ...photos.map(photoCredit), ...attributions.map((line) => node('p', '', line)));
   }
 
   private select(id: string): void {

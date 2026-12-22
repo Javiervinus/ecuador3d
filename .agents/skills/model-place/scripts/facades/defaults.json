@@ -1,0 +1,370 @@
+{
+  "fetch": {
+    "fields": [
+      "id",
+      "captured_at",
+      "geometry",
+      "computed_geometry",
+      "computed_rotation",
+      "computed_altitude",
+      "camera_type",
+      "creator",
+      "sequence",
+      "width",
+      "height"
+    ],
+    "thumb": "thumb_original_url",
+    "step": 60,
+    "passes": 6,
+    "spacing": 3,
+    "maxTotal": 200,
+    "workers": 5,
+    "retries": 3,
+    "pause": 1.5
+  },
+  "sfm": {
+    "useGpu": true,
+    "seed": 7,
+    "yaws": 4,
+    "pitches": [
+      -35,
+      0,
+      35
+    ],
+    "fov": 90,
+    "features": 6000,
+    "pairDistance": 24,
+    "align": {
+      "rounds": 30,
+      "scale": 1.0
+    },
+    "ground": {
+      "step": [
+        2,
+        18
+      ],
+      "side": [
+        1,
+        3
+      ],
+      "height": [
+        1.2,
+        3
+      ],
+      "bin": 0.05,
+      "window": 0.25
+    },
+    "points": {
+      "minTrack": 3,
+      "maxError": 2
+    },
+    "footprints": {
+      "wall": [
+        2,
+        22
+      ],
+      "cell": 0.4,
+      "minPoints": 3,
+      "minRise": 1.5,
+      "margin": 15,
+      "minEdge": 4,
+      "sample": 0.2,
+      "scaleSigma": 0.02,
+      "scales": [
+        0.98,
+        1,
+        1.02
+      ],
+      "angles": [
+        -1.5,
+        -0.75,
+        0,
+        0.75,
+        1.5
+      ],
+      "reach": 6,
+      "grid": 1,
+      "coarse": 1,
+      "tolerance": 0.7,
+      "simplex": [
+        0.5,
+        0.5,
+        0.005,
+        0.01
+      ]
+    }
+  },
+  "buildingMargin": [
+    900,
+    900
+  ],
+  "photosInMemory": 16,
+  "find": {
+    "minWidth": 4,
+    "minDistance": 3,
+    "maxDistance": 18,
+    "reach": 0.8,
+    "minCameras": 2,
+    "probe": 0.3,
+    "clear": 6,
+    "margin": 8,
+    "top": 30,
+    "ppm": 20,
+    "plane": {
+      "along": 4,
+      "depth": 5.5,
+      "height": [
+        4.5,
+        24
+      ],
+      "turn": 5,
+      "turnStep": 0.5,
+      "turnCost": 1.0,
+      "bin": 0.1,
+      "minPoints": 15
+    },
+    "refine": {
+      "ppm": 16,
+      "height": [
+        5,
+        14
+      ],
+      "views": 5,
+      "reach": 1.0,
+      "minOverlap": 0.1,
+      "sigma": 0.6,
+      "offsets": [
+        0.1,
+        0.04,
+        0.02
+      ],
+      "turns": [
+        1.2,
+        0.4,
+        0.15
+      ],
+      "tries": 3,
+      "maxOffset": 0.25,
+      "maxTurn": 4,
+      "level": 1.0
+    },
+    "roof": {
+      "blur": 0.05,
+      "step": 0.15,
+      "value": 120,
+      "gray": 45,
+      "blue": [
+        90,
+        130
+      ],
+      "texture": 0.06,
+      "cap": 60,
+      "minSky": 0.7,
+      "jump": 120,
+      "median": 1.0,
+      "percentile": 30
+    },
+    "cuts": {
+      "step": 0.15,
+      "side": 1.0,
+      "from": 5,
+      "minRows": 1.5,
+      "rise": 1.5,
+      "line": 14,
+      "color": 14,
+      "roofShare": 0.4,
+      "lineShare": 0.3,
+      "sideShare": 0.3,
+      "smooth": 0.08,
+      "minScore": 0.15,
+      "ratio": [
+        0.7,
+        1.45
+      ],
+      "ratioCost": 0.8,
+      "keep": 40
+    },
+    "runs": {
+      "parallel": 0.97,
+      "gap": [
+        1.5,
+        8
+      ],
+      "across": 4,
+      "overlap": 0.6,
+      "shared": 0.15,
+      "shiftCost": 0.02,
+      "shiftChange": 0.08,
+      "conflict": 1.5
+    }
+  },
+  "photoStep": 480,
+  "photoDetail": 2.5,
+  "texture": {
+    "ppm": 50,
+    "oversample": 2,
+    "above": 3,
+    "views": 7,
+    "minViews": 2,
+    "distance": [
+      3,
+      22
+    ],
+    "reach": 1.2,
+    "blend": 4,
+    "exposure": {
+      "gamma": 2.2,
+      "burnt": 245,
+      "minPixels": 200,
+      "prior": 0.15,
+      "max": 2.5,
+      "tonePrior": 1.0
+    },
+    "depth": {
+      "ppm": 16,
+      "window": 0.45,
+      "sigma": 0.5,
+      "texture": 0.05,
+      "others": 4,
+      "depths": [
+        -1.6,
+        -1.2,
+        -0.8,
+        -0.4,
+        0,
+        0.4,
+        0.8,
+        1.4,
+        2,
+        2.7,
+        3.5,
+        4.4,
+        5.4,
+        6.6
+      ],
+      "share": 0.85,
+      "near": 0.8,
+      "ahead": 1.4,
+      "margin": 0.15,
+      "minScore": 0.6,
+      "open": 2,
+      "grow": 5,
+      "edge": 0.3
+    },
+    "vote": {
+      "minViews": 3,
+      "shift": 2,
+      "color": 26
+    },
+    "cost": {
+      "side": 3,
+      "up": 0.25,
+      "far": 0.03,
+      "front": 6,
+      "odd": 4,
+      "unseen": 1000
+    },
+    "labels": {
+      "step": 1.0,
+      "seam": 0.03,
+      "rounds": 4,
+      "soften": 0.04
+    },
+    "base": {
+      "range": [
+        4.4,
+        7.5
+      ],
+      "band": 0.4,
+      "below": 1.5,
+      "minStep": 15,
+      "minShare": 0.6
+    },
+    "metrics": {
+      "tile": 2,
+      "search": 0.4,
+      "minValid": 0.9,
+      "texture": 0.05,
+      "minScore": 0.5,
+      "green": [
+        32,
+        85,
+        60,
+        150
+      ],
+      "leaf": 0.3,
+      "leafTexture": 0.12
+    },
+    "trim": 0.2,
+    "spike": 2.0,
+    "coverBand": 0.8
+  },
+  "quality": {
+    "support": 15,
+    "stretch": [
+      0.83,
+      1.2
+    ],
+    "cut": 0.2,
+    "minTop": 7.5,
+    "drift": 0.3,
+    "match": 0.45,
+    "visible": 0.85,
+    "seam": 25,
+    "pixels": 17,
+    "green": 0.06,
+    "roofSpread": 2.5,
+    "step": 3.2,
+    "covered": 0.05
+  },
+  "pack": {
+    "ppm": 40,
+    "detail": 1.4,
+    "width": 2048,
+    "heightStep": 128,
+    "gap": 8,
+    "quality": 88,
+    "sizes": {
+      "full": 1,
+      "half": 0.5
+    },
+    "maxCornerGap": 1.0,
+    "beam": {
+      "skip": 0.15,
+      "band": 0.25,
+      "smooth": 0.6,
+      "ignore": 3.0
+    },
+    "light": {
+      "percentile": 75,
+      "target": 85,
+      "gain": [
+        0.8,
+        2.2
+      ],
+      "share": 0.85,
+      "saturation": 0.85
+    },
+    "wallPercentile": 60,
+    "source": {
+      "name": "Mapillary",
+      "url": "https://www.mapillary.com/",
+      "logo": "facades/mapillary.png"
+    },
+    "authorUrl": "https://www.mapillary.com/app/user/{name}",
+    "license": {
+      "id": "CC-BY-SA-4.0",
+      "name": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0/deed.es"
+    },
+    "credit": "Fachadas con foto ({title}): panorámicas de Mapillary de {authors} ({years}), enderezadas, recortadas y unidas.",
+    "changes": "Cada fachada se proyectó de frente desde varias panorámicas; se recortó (sin planta baja ni cielo), se unieron vistas, se igualó la exposición y se prolongó el color del muro en los bordes sin foto. No se quitó ningún difuminado de Mapillary.",
+    "licenseText": "# Fachadas con foto: {title}\n\nLas texturas de esta carpeta (`atlas-*.webp`) son obras derivadas de panorámicas de\n[Mapillary](https://www.mapillary.com/) de {authors}, y se publican con la misma licencia,\n[{name}]({url}): se pueden usar y cambiar dando el crédito y compartiéndolas igual. No están bajo la\nlicencia AGPL del código.\n\nCada foto, con su autor, su fecha, su enlace y las fachadas en que se usó, está en `manifest.json`.\n\nCambios: {changes}\n"
+  },
+  "review": {
+    "above": 2,
+    "margin": 1.05,
+    "height": 700,
+    "maxWidth": 1400
+  }
+}

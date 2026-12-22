@@ -34,10 +34,12 @@ Ante la duda, mirar cómo se resolvió ahí.
 | Archivo | Cuándo |
 |---|---|
 | `references/street-pipeline.md` | Una calle o un tramo: el flujo con los scripts, los archivos fuente y el inventario |
+| `references/facades.md` | Las fachadas corrientes de unas cuadras con su foto real, automáticas desde Mapillary |
 | `references/kit.md` | Al modelar: los tipos que ya existen y las piezas del kit |
 | `references/browser.md` | En el juego: capturas, física, caminar, transectos, costo de GPU y memoria |
 | `references/pitfalls.md` | Antes de cerrar (la lista de revisión), o cuando algo se ve raro |
 | `scripts/street/*.py` | OSM, satélite enderezado, planos, fotos (Mapillary y propias) y armar la calle (`uv run …`, desde la raíz del repo) |
+| `scripts/facades/*.py` | Fachadas con foto: bajar panorámicas, ubicarlas, medir planos y altos, armar las texturas, revisarlas y llevarlas al juego |
 | `scripts/urbanization/*.py` | Una urbanización: armar sus casas (`config/houses/<conjunto>.json`) desde sus fuentes y revisar el estado de los lotes en el satélite, con `--check` |
 | `scripts/browser/helpers.js` | Los ayudantes de consola (`window.__mp`); sus valores, en `settings.json` |
 | `assets/compare.html` | La plantilla de la página foto real \| juego |

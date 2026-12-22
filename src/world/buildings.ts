@@ -213,12 +213,13 @@ export class Buildings {
     private readonly cfg: GameConfig['buildings'],
     private readonly stream: GameConfig['streaming'],
     collisionCell: number,
-    /** Zonas de paleta, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
-    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'portales'> = {
+    /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
+    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'portales' | 'measured'> = {
       zones: [],
       exclude: [],
       excludeAreas: [],
       portales: { polygon: [], minHeight: Infinity, minArea: Infinity, probability: 0 },
+      measured: [],
     },
   ) {
     this.group.name = 'buildings';
@@ -248,6 +249,7 @@ export class Buildings {
       exclude: placement.exclude,
       excludeAreas: placement.excludeAreas,
       portales: placement.portales,
+      measured: placement.measured,
       shops: {
         width: shops.width,
         maxShift: shops.maxShift,

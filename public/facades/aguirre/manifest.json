@@ -1,0 +1,656 @@
+{
+ "title": "Calle Aguirre y Av. Quito",
+ "license": "CC-BY-SA-4.0",
+ "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/deed.es",
+ "source": "https://www.mapillary.com/",
+ "changes": "Cada fachada se proyectó de frente desde varias panorámicas; se recortó (sin planta baja ni cielo), se unieron vistas, se igualó la exposición y se prolongó el color del muro en los bordes sin foto. No se quitó ningún difuminado de Mapillary.",
+ "photos": [
+  {
+   "id": "1035939724049037",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1035939724049037&focus=photo",
+   "facades": [
+    "3659-0"
+   ]
+  },
+  {
+   "id": "124898687242480",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=124898687242480&focus=photo",
+   "facades": [
+    "3905-4",
+    "3906-3"
+   ]
+  },
+  {
+   "id": "1272895523353136",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1272895523353136&focus=photo",
+   "facades": [
+    "3873-1"
+   ]
+  },
+  {
+   "id": "1277866726460488",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1277866726460488&focus=photo",
+   "facades": [
+    "3873-1"
+   ]
+  },
+  {
+   "id": "1287403705507628",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1287403705507628&focus=photo",
+   "facades": [
+    "3899-1",
+    "3903-1",
+    "3907-1"
+   ]
+  },
+  {
+   "id": "1291909805068562",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1291909805068562&focus=photo",
+   "facades": [
+    "3903-1",
+    "3907-1"
+   ]
+  },
+  {
+   "id": "1356792695177092",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1356792695177092&focus=photo",
+   "facades": [
+    "3897-0"
+   ]
+  },
+  {
+   "id": "1381941665927700",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1381941665927700&focus=photo",
+   "facades": [
+    "3913-1",
+    "3916-2"
+   ]
+  },
+  {
+   "id": "1384529862336042",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1384529862336042&focus=photo",
+   "facades": [
+    "3676-3"
+   ]
+  },
+  {
+   "id": "1385814378863736",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1385814378863736&focus=photo",
+   "facades": [
+    "6765-2"
+   ]
+  },
+  {
+   "id": "1408318829926646",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1408318829926646&focus=photo",
+   "facades": [
+    "3676-3"
+   ]
+  },
+  {
+   "id": "1417060195730035",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1417060195730035&focus=photo",
+   "facades": [
+    "3873-1"
+   ]
+  },
+  {
+   "id": "1478728469199841",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1478728469199841&focus=photo",
+   "facades": [
+    "3657-1",
+    "3659-0"
+   ]
+  },
+  {
+   "id": "148522777980012",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=148522777980012&focus=photo",
+   "facades": [
+    "3668-1",
+    "6765-2"
+   ]
+  },
+  {
+   "id": "1576059129570188",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1576059129570188&focus=photo",
+   "facades": [
+    "3897-0"
+   ]
+  },
+  {
+   "id": "1638377169920698",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1638377169920698&focus=photo",
+   "facades": [
+    "3913-1",
+    "3916-2"
+   ]
+  },
+  {
+   "id": "1649372762201245",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1649372762201245&focus=photo",
+   "facades": [
+    "3905-4",
+    "3906-3"
+   ]
+  },
+  {
+   "id": "1654641598308761",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=1654641598308761&focus=photo",
+   "facades": [
+    "3899-1",
+    "3903-1"
+   ]
+  },
+  {
+   "id": "181847431422880",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=181847431422880&focus=photo",
+   "facades": [
+    "3897-1",
+    "3899-1"
+   ]
+  },
+  {
+   "id": "186798057506995",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=186798057506995&focus=photo",
+   "facades": [
+    "3873-1"
+   ]
+  },
+  {
+   "id": "196939753117210",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=196939753117210&focus=photo",
+   "facades": [
+    "3900-0"
+   ]
+  },
+  {
+   "id": "197960123035554",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=197960123035554&focus=photo",
+   "facades": [
+    "3675-3",
+    "3676-3"
+   ]
+  },
+  {
+   "id": "201407556008981",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=201407556008981&focus=photo",
+   "facades": [
+    "3659-0"
+   ]
+  },
+  {
+   "id": "207676758645921",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=207676758645921&focus=photo",
+   "facades": [
+    "3668-1",
+    "6764-3",
+    "6765-2"
+   ]
+  },
+  {
+   "id": "2079313412274053",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=2079313412274053&focus=photo",
+   "facades": [
+    "3668-1",
+    "6764-3",
+    "6765-2"
+   ]
+  },
+  {
+   "id": "2388194608013896",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=2388194608013896&focus=photo",
+   "facades": [
+    "3905-4",
+    "3906-3"
+   ]
+  },
+  {
+   "id": "242788854972004",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=242788854972004&focus=photo",
+   "facades": [
+    "3897-1",
+    "3899-1",
+    "3900-3"
+   ]
+  },
+  {
+   "id": "251607204097360",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=251607204097360&focus=photo",
+   "facades": [
+    "3897-1",
+    "3900-0"
+   ]
+  },
+  {
+   "id": "264453239266612",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=264453239266612&focus=photo",
+   "facades": [
+    "3675-3",
+    "3676-3"
+   ]
+  },
+  {
+   "id": "272353605171032",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=272353605171032&focus=photo",
+   "facades": [
+    "3675-3"
+   ]
+  },
+  {
+   "id": "3018765141751674",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=3018765141751674&focus=photo",
+   "facades": [
+    "3657-1",
+    "3659-0"
+   ]
+  },
+  {
+   "id": "3375246249394039",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=3375246249394039&focus=photo",
+   "facades": [
+    "3903-1",
+    "3907-1"
+   ]
+  },
+  {
+   "id": "3459060201039079",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=3459060201039079&focus=photo",
+   "facades": [
+    "3899-1",
+    "3900-3"
+   ]
+  },
+  {
+   "id": "3489468771326584",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=3489468771326584&focus=photo",
+   "facades": [
+    "6764-3",
+    "6765-2"
+   ]
+  },
+  {
+   "id": "3533880146877830",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=3533880146877830&focus=photo",
+   "facades": [
+    "3897-0"
+   ]
+  },
+  {
+   "id": "587533819992015",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=587533819992015&focus=photo",
+   "facades": [
+    "3657-1",
+    "3659-0"
+   ]
+  },
+  {
+   "id": "596767869082662",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=596767869082662&focus=photo",
+   "facades": [
+    "3900-0"
+   ]
+  },
+  {
+   "id": "603571508460985",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=603571508460985&focus=photo",
+   "facades": [
+    "3897-1",
+    "3900-3"
+   ]
+  },
+  {
+   "id": "612314660952854",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=612314660952854&focus=photo",
+   "facades": [
+    "3897-0"
+   ]
+  },
+  {
+   "id": "6124409554313507",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=6124409554313507&focus=photo",
+   "facades": [
+    "3903-1",
+    "3907-1"
+   ]
+  },
+  {
+   "id": "616152423438723",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=616152423438723&focus=photo",
+   "facades": [
+    "3900-0"
+   ]
+  },
+  {
+   "id": "620669516271264",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=620669516271264&focus=photo",
+   "facades": [
+    "3905-4",
+    "3906-3"
+   ]
+  },
+  {
+   "id": "6428324763884991",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=6428324763884991&focus=photo",
+   "facades": [
+    "3900-3"
+   ]
+  },
+  {
+   "id": "643714637584302",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=643714637584302&focus=photo",
+   "facades": [
+    "3907-1"
+   ]
+  },
+  {
+   "id": "740940014484472",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=740940014484472&focus=photo",
+   "facades": [
+    "3897-0"
+   ]
+  },
+  {
+   "id": "749194846743981",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=749194846743981&focus=photo",
+   "facades": [
+    "3903-1",
+    "3907-1"
+   ]
+  },
+  {
+   "id": "750687956724377",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=750687956724377&focus=photo",
+   "facades": [
+    "3897-1",
+    "3900-3"
+   ]
+  },
+  {
+   "id": "754519299664645",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=754519299664645&focus=photo",
+   "facades": [
+    "3897-0"
+   ]
+  },
+  {
+   "id": "762662562030562",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=762662562030562&focus=photo",
+   "facades": [
+    "3873-1"
+   ]
+  },
+  {
+   "id": "763703532145304",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=763703532145304&focus=photo",
+   "facades": [
+    "3897-1"
+   ]
+  },
+  {
+   "id": "773830607390511",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=773830607390511&focus=photo",
+   "facades": [
+    "3668-1",
+    "6765-2"
+   ]
+  },
+  {
+   "id": "782338903115982",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=782338903115982&focus=photo",
+   "facades": [
+    "3897-0"
+   ]
+  },
+  {
+   "id": "782737256563477",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=782737256563477&focus=photo",
+   "facades": [
+    "3668-1",
+    "6765-2"
+   ]
+  },
+  {
+   "id": "802847167924214",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=802847167924214&focus=photo",
+   "facades": [
+    "3675-3",
+    "3913-1",
+    "3916-2"
+   ]
+  },
+  {
+   "id": "804117847893330",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=804117847893330&focus=photo",
+   "facades": [
+    "3657-1"
+   ]
+  },
+  {
+   "id": "888438368907066",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=888438368907066&focus=photo",
+   "facades": [
+    "3675-3",
+    "3913-1",
+    "3916-2"
+   ]
+  },
+  {
+   "id": "918218339460733",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=918218339460733&focus=photo",
+   "facades": [
+    "3900-0"
+   ]
+  },
+  {
+   "id": "937790880693552",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=937790880693552&focus=photo",
+   "facades": [
+    "3659-0"
+   ]
+  },
+  {
+   "id": "962173818263164",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=962173818263164&focus=photo",
+   "facades": [
+    "3676-3"
+   ]
+  },
+  {
+   "id": "965436744888477",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=965436744888477&focus=photo",
+   "facades": [
+    "3906-3"
+   ]
+  },
+  {
+   "id": "978650673165261",
+   "author": "kaart_2",
+   "authorUrl": "https://www.mapillary.com/app/user/kaart_2",
+   "date": "2023-04-12",
+   "url": "https://www.mapillary.com/app/?pKey=978650673165261&focus=photo",
+   "facades": [
+    "3900-3"
+   ]
+  }
+ ]
+}
