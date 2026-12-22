@@ -123,6 +123,18 @@ cebras se configuran en `config/game.json` → `roads`.
 Límites: la geometría de OSM puede estar corrida 1-3 m respecto de la foto, y los anchos son
 estimados. Los puentes no se pintan en el suelo; se construyen en 3D.
 
+Lo que se ve de cerca sale de `config/pavement.json`: materiales con relieve (asfalto, losas de
+hormigón, piedra en Las Peñas, cemento o baldosa en las veredas) y desgaste (remiendos, grietas,
+aceite, tapas, tierra contra el bordillo, humedad). Cuánto se gasta cada calle depende del barrio, de
+la jerarquía de la vía y de un azar fijo (`src/world/streetWear.ts`); todo se dibuja en el shader del
+suelo, sin mallas nuevas. Los pasos cebra que OSM no trae se agregan en las esquinas claras, según el
+barrio. A menos de unos 100 m la foto satelital solo decide si hay pasto, tierra o cemento, y su tono.
+
+**Vereda levantada** (`src/world/curb.ts`): cerca de la cámara la vereda es una malla 14 cm más alta,
+con la cara del bordillo y rebajes en los pasos cebra. Lo que se apoya en el suelo pregunta su altura
+con `heightmap.ground(x, z)`; `heightmap.sample` es el terreno sin veredas. No sube en los lugares
+modelados (tienen su propia vereda) ni al pie de los puentes.
+
 ## Parques y canchas
 
 El paso `roads` descarga también ~1.800 parques y áreas verdes y ~1.270 canchas
@@ -206,14 +218,20 @@ semilla propia.
     el muro que da a la calle.
   - El letrero lleva su nombre real, de hasta 20 letras. Se prefiere la marca y se quitan la
     sucursal y el centro comercial: "Pizza Hut Vergeles" → PIZZA HUT.
-  - Cada tipo tiene su aspecto: la farmacia verde con luz fría, la comida con luz cálida, la
-    ferretería abierta con su cortina enrollada, el banco con escritorio.
+  - Por dentro, cada tipo tiene lo suyo: mostrador y cruz verde en la farmacia, mesas y menú en la
+    comida, maniquíes y percheros en la ropa, llantas y un carro en el taller. Es un cuarto con hasta
+    cuatro planos de siluetas adelante, que se corren al caminar, sin dibujos adicionales. Cada local
+    cambia colores, orden y profundidad; alguno tiene la cortina abajo o a medio subir. Se arma en
+    `buildings.facade.shops.interiors`: siluetas, paletas y la distribución de cada tipo.
+  - El letrero puede ser un tablero, una caja de luz, una lona, estar pintado en la pared o ir en la
+    cenefa de un toldo (`shops.signs`, con el peso de cada uno). Las letras salen de dos tipografías
+    libres guardadas como distancias al borde: `uv run pipeline/build_letters.py` las vuelve a armar.
   - Una cadena lleva el mismo color en todas sus sucursales.
 - **Calles comerciales**: donde hay muchos negocios juntos (≥ 5 edificios con negocios y ≥ 15 %
   de los edificios en 110 m, o ≥ 3 en 90 m de la misma calle), toda la planta baja son locales.
   Los que Overture no tiene llevan una palabra genérica de los tipos más comunes alrededor
   (FARMACIA, CEVICHERIA, BAZAR, VIVERES…). Fuera de esas zonas, el local ocupa solo su tramo de
-  muro. Las letras usan una fuente de 5 × 5 y de lejos se funden en su tono promedio.
+  muro. De lejos, las letras se funden en su tono promedio.
 - **Horarios**: de noche, cada local abre o cierra según el horario típico de su tipo (bancos
   hasta las 17 h, tiendas hasta las 20 h, bares hasta la madrugada, algunas farmacias 24 h).
 - **Datos por parte**: cada parte del mundo trae en su JSON las listas `s` (edificios y negocios)
@@ -257,6 +275,9 @@ aires, rejas, pretil, casa de la escalera y tanque.
   se arma por celdas de 60 m a menos de 130 m, nace pegado al muro y crece entre 105 y 55 m: no
   aparece de golpe.
 - **Colisiones.** El portal está abierto hasta su cielo raso; atajan las columnas y el muro del fondo.
+- **Luz bajo el portal.** De día le llega poco cielo, pero mucha calle: lo que devuelven el suelo y las
+  fachadas de enfrente al sol se suma aparte, según cuánto de ellos ve cada parte (`relief.bounce.street`).
+  De noche no cambia nada.
 
 **Estilos por barrio.** `config/districts.json` dice cómo se construye en cada barrio: alto de piso,
 colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lote. Lo usa
@@ -355,7 +376,7 @@ detalle.
 
 ## Tráfico
 
-Carros, taxis amarillos, SUVs, camionetas y buses circulan por la derecha, en su carril, por las
+Carros, taxis amarillos, SUVs, camionetas, furgonetas, camiones, buses, motos y tricimotos circulan por la derecha, en su carril, por las
 calles reales alrededor de la cámara: ~400 m, más en las avenidas y menos en los barrios.
 
 El paso `traffic` arma la red desde OSM: ~78 mil tramos entre cruces, con su sentido, sus
@@ -376,9 +397,18 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
 - **Hora del día**: una curva horaria con picos de mañana (7-8 h) y de tarde (17-19 h), y muy poco
   tráfico de madrugada (`traffic.hourly`).
 - **Rutas**: en cada cruce eligen salida al azar, con preferencia por seguir derecho y por las
-  calles más transitadas; los buses solo van por avenidas.
+  calles más transitadas; los buses solo van por avenidas y paran cada tanto a la derecha
+  (`traffic.busStops`). Al doblar siguen un arco entre los dos carriles, con direccional.
+- **Qué circula en cada barrio**: más tricimotos y camionetas en el sur, más taxis y buses en el
+  centro (`config/vehicles.json` → `zones`). Es un supuesto, no una medida.
 - **Luces**: luz de freno siempre; de noche, faros y luces traseras con halos direccionales.
-- **Modelos**: vehículos procedurales de ~250 triángulos, un solo dibujo por tipo.
+- **Modelos** (`src/vehicles/`, `config/vehicles.json`): sin marcas y hechos por la app al cargar.
+  - La carrocería es un volumen descrito por sus perfiles (trompa, capó, costado, cabina); de ahí
+    salen la malla y sus reflejos (`shell.ts`). Ventanas, faros, parrilla y juntas se dibujan una vez
+    sobre sus cuatro vistas (`skin.ts`), y las tres distancias usan el mismo dibujo.
+  - Tres niveles: ~12 mil triángulos a menos de 34 m, ~2.600 hasta 115 m y ~300 más lejos
+    (`traffic.detail`). Un dibujo por tipo y nivel; el tráfico y los estacionados comparten mallas y
+    material (`fleet.ts`). Las ruedas giran y doblan en el shader.
 
 Configuración en `config/game.json` → `traffic`.
 

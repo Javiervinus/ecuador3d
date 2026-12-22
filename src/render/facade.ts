@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
+import letterMetrics from '../../config/letters.json';
 import { SHOP_TABLE, packShopMix } from '../world/buildingFormat';
-import { shopKit } from './shopKit';
+import { type ShopKit, shopKit } from './shopKit';
 
 type FacadeConfig = GameConfig['buildings']['facade'];
 type ShopConfig = FacadeConfig['shops'];
@@ -10,71 +11,52 @@ const palette = (list: string[]): THREE.Color[] => list.map((hex) => new THREE.C
 const mean = (list: THREE.Color[]): THREE.Color =>
   list.reduce((sum, c) => sum.add(c), new THREE.Color(0, 0, 0)).multiplyScalar(1 / Math.max(list.length, 1));
 
-/** Filas y columnas de cada letra de la fuente de los letreros (config → shops.font). */
-const GLYPH_ROWS = 5;
-const GLYPH_COLUMNS = 5;
-/** Columnas de cada letra en el letrero: las de la letra y una de espacio. */
-const GLYPH_CELL = GLYPH_COLUMNS + 1;
+/** Los anchos de las letras se guardan en centésimas de su alto (caben en un byte). */
+const LETTER_UNIT = 100;
 
 /**
- * Letras de la fuente de los letreros, en el orden de sus índices (el de config → shops.font): los
- * letreros con nombre de cada chunk los guardan así (ver buildingWorker.ts).
+ * Letras de los letreros, en el orden de sus índices (el de config → shops.lettering): los letreros con
+ * nombre de cada chunk los guardan así (ver buildingWorker.ts).
  */
 export function signLetters(shops: ShopConfig): string[] {
-  return Object.keys(shops.font);
+  return [...shops.lettering.letters];
 }
 
+/** Ancho de cada letra en las dos tipografías (ver pipeline/build_letters.py). */
+const advances = letterMetrics.advances.map((face) => face.map((w) => Math.round(w * LETTER_UNIT)));
+const widthOf = (glyphs: number[], face: number): number => glyphs.reduce((sum, g) => sum + (advances[face][g] ?? 0), 0);
+
 /** Letras de los letreros ya armadas (una sola textura para todos los materiales de edificios). */
-const signTexts = new WeakMap<object, { texture: THREE.DataTexture; mean: number; rows: number[][] }>();
+const signTexts = new WeakMap<object, { texture: THREE.DataTexture; rows: number[][] }>();
 
 /**
- * Fuente y palabras genéricas de los letreros (config → shops.font y shops.kinds[*].words) en una
- * textura de enteros: en la fila 0, cada letra de la fuente como máscara de 5×5 bits (bit fila·5 +
- * columna, fila 0 arriba); en la fila 1 + k, la palabra k: su largo y el índice de cada letra (las
- * de cada tipo de local, seguidas). Además, cuánto del letrero cubren las letras en promedio (lo que
- * se ve de lejos) y, por tipo, su primera fila y cuántas palabras tiene.
+ * Letras y palabras genéricas de los letreros (config → shops.kinds[*].words) en una textura de enteros:
+ * en la fila 0, el ancho de cada letra (un byte por tipografía); en la fila 1 + k, la palabra k: su largo
+ * con su ancho en cada tipografía (12 bits cada uno desde el bit 8) y el índice de cada letra. Además,
+ * por tipo de local, su primera fila y cuántas palabras tiene.
  */
-function signText(shops: ShopConfig): { texture: THREE.DataTexture; mean: number; rows: number[][] } {
+function signText(shops: ShopConfig): { texture: THREE.DataTexture; rows: number[][] } {
   const cached = signTexts.get(shops);
   if (cached) return cached;
-  const font = shops.font as Record<string, string[]>;
   const letters = signLetters(shops);
+  if (advances.some((face) => face.length !== letters.length)) {
+    throw new Error('config/letters.json no corresponde a shops.lettering.letters: correr pipeline/build_letters.py');
+  }
   const words = shops.kinds.flatMap((kind) => kind.words);
   const empty = shops.kinds.find((kind) => kind.words.length === 0);
   if (empty) throw new Error(`shops.kinds["${empty.id}"].words en config/game.json no tiene palabras`);
   const width = Math.max(letters.length, 1 + Math.max(...words.map((w) => [...w].length)));
   const data = new Uint32Array(width * (1 + words.length));
-  const bits = letters.map((ch, i) => {
-    const rows = font[ch];
-    if (rows.length !== GLYPH_ROWS || rows.some((r) => r.length !== GLYPH_COLUMNS)) {
-      throw new Error(`Letra "${ch}" de shops.font en config/game.json: debe ser de ${GLYPH_COLUMNS}×${GLYPH_ROWS}`);
-    }
-    let mask = 0;
-    let on = 0;
-    rows.forEach((row, r) => {
-      for (let c = 0; c < GLYPH_COLUMNS; c++) {
-        if (row[c] !== '.') {
-          mask |= 1 << (r * GLYPH_COLUMNS + c);
-          on++;
-        }
-      }
-    });
-    data[i] = mask >>> 0;
-    return on;
-  });
-  let covered = 0;
-  let cells = 0;
+  letters.forEach((_, i) => (data[i] = advances[0][i] | (advances[1][i] << 8)));
   words.forEach((word, k) => {
     const row = (1 + k) * width;
-    const chars = [...word];
-    data[row] = chars.length;
-    chars.forEach((ch, j) => {
+    const glyphs = [...word].map((ch) => {
       const index = letters.indexOf(ch);
-      if (index < 0) throw new Error(`La palabra "${word}" de shops.kinds usa "${ch}", que no está en shops.font`);
-      data[row + 1 + j] = index;
-      covered += bits[index];
-      cells += GLYPH_CELL * GLYPH_ROWS;
+      if (index < 0) throw new Error(`La palabra "${word}" de shops.kinds usa "${ch}", que no está en shops.lettering`);
+      return index;
     });
+    data[row] = (glyphs.length | (widthOf(glyphs, 0) << 8) | (widthOf(glyphs, 1) << 20)) >>> 0;
+    data.set(glyphs, row + 1);
   });
   let first = 1;
   const rows = shops.kinds.map((kind) => {
@@ -87,9 +69,43 @@ function signText(shops: ShopConfig): { texture: THREE.DataTexture; mean: number
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
-  const result = { texture, mean: covered / Math.max(cells, 1), rows };
+  const result = { texture, rows };
   signTexts.set(shops, result);
   return result;
+}
+
+/** El atlas de letras: distancias al borde, no colores. */
+function letterAtlas(shops: ShopConfig): THREE.Texture {
+  const texture = new THREE.TextureLoader().load(new URL(shops.lettering.atlas, document.baseURI).href);
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.flipY = false;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  return texture;
+}
+
+/**
+ * Anota en cada crujía con nombre cuánto mide su letrero en cada tipografía: en la textura cada valor
+ * tiene 32 bits y la tabla usa 16 (ver SHOP_TABLE), así que va en la mitad libre de `z` y `w`.
+ */
+function measureSigns(table: Uint32Array): void {
+  const { full, bay, glyphs: perTexel } = SHOP_TABLE;
+  // Las cabeceras van seguidas desde el texel 1; después, las crujías de la primera que tiene.
+  let end = table.length / 4;
+  for (let r = 1; r < end; r++) {
+    const first = table[r * 4];
+    if (!first) continue;
+    end = Math.min(end, first);
+    const count = table[r * 4 + 1] & (full - 1);
+    for (let b = first; b < first + count; b++) {
+      if (table[b * 4] < bay.named) continue;
+      const glyphs = Array.from({ length: table[b * 4 + 2] }, (_, i) => {
+        const pair = table[(table[b * 4 + 1] + Math.floor(i / perTexel)) * 4 + ((i % perTexel) >> 1)];
+        return i & 1 ? pair >> 8 : pair & 255;
+      });
+      table[b * 4 + 2] |= widthOf(glyphs, 0) << 16;
+      table[b * 4 + 3] |= widthOf(glyphs, 1) << 16;
+    }
+  }
 }
 
 /** Tabla de locales vacía (1 texel en cero): la de los chunks sin locales. */
@@ -106,7 +122,9 @@ export function shopTableTexture(data: Uint16Array | null | undefined): THREE.Da
   }
   const rows = data.length / (4 * SHOP_TABLE.width);
   // En 32 bits: los shaders de three.js solo leen como enteros las texturas de ese tamaño.
-  const texture = new THREE.DataTexture(Uint32Array.from(data), SHOP_TABLE.width, rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
+  const table = Uint32Array.from(data);
+  measureSigns(table);
+  const texture = new THREE.DataTexture(table, SHOP_TABLE.width, rows, THREE.RGBAIntegerFormat, THREE.UnsignedIntType);
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
@@ -135,9 +153,13 @@ export interface FacadeCounts {
   floors: number;
   curtains: number;
   shutters: number;
-  glyphRows: number;
-  glyphColumns: number;
-  glyphCell: number;
+  /** Dónde empieza cada lista de colores en la textura de los locales. */
+  colorsAt: ShopKit;
+  /** Colores de letra sobre un letrero oscuro y sobre uno claro. */
+  inkDark: number;
+  inkLight: number;
+  /** Medidas del atlas de letras (px). */
+  letters: { cell: number[]; pad: number; base: number; rows: number; columns: number; cap: number; spread: number; unit: number };
 }
 
 /** Valores del kit de fachadas (config/game.json → buildings.facade); el dibujo está en shading/facades.ts. */
@@ -152,6 +174,11 @@ export function facadeValues(cfg: FacadeConfig) {
   const cw = cfg.curtainWall;
   const pt = cfg.portales;
   const text = signText(s);
+  const kit = shopKit(s);
+  // Peso de cada tipo de letrero, sumado a los anteriores.
+  const { board, box, lona, wall, awning } = s.signs.types;
+  const weights = [board, box, lona, wall, awning];
+  const signShares = weights.map((_, i) => weights.slice(0, i + 1).reduce((a, w) => a + w, 0) / weights.reduce((a, w) => a + w, 0));
   // Letreros: la paleta de cada tipo, seguidas; por tipo, dónde empieza la suya y sus palabras.
   const signs = s.kinds.flatMap((kind) => palette(kind.signs));
   let firstSign = 0;
@@ -175,9 +202,10 @@ export function facadeValues(cfg: FacadeConfig) {
     floors: r.floors.length,
     curtains: c.colors.length,
     shutters: s.shutters.length,
-    glyphRows: GLYPH_ROWS,
-    glyphColumns: GLYPH_COLUMNS,
-    glyphCell: GLYPH_CELL,
+    inkDark: s.signs.onDark.length,
+    inkLight: s.signs.onLight.length,
+    colorsAt: kit,
+    letters: { ...letterMetrics, columns: s.lettering.columns, cap: s.lettering.capPixels, spread: s.lettering.spread, unit: LETTER_UNIT },
   };
   /** Tipos de los locales genéricos de un edificio sin tabla (empacados como en la cabecera). */
   const shopFallback = packShopMix(fallback[0], fallback[1] ?? fallback[0], s.fallback.share);
@@ -194,17 +222,21 @@ export function facadeValues(cfg: FacadeConfig) {
     uFacCurtain: { value: new THREE.Vector4(c.probability, c.cover[0], c.cover[1], c.glow) },
     uFacCurtains: { value: palette(c.colors) },
     uFacShop: { value: new THREE.Vector4(s.height, s.signHeight, s.shutterBox, s.vacant) },
-    uFacShop2: { value: new THREE.Vector4(s.pillar, s.rib, s.textShare, s.textHeight) },
-    uFacShop3: { value: new THREE.Vector3(s.letter, s.signGlow, s.glow) },
+    uFacShop2: { value: new THREE.Vector3(s.pillar, s.rib, s.minFront) },
+    uFacShop3: { value: new THREE.Vector2(s.signGlow, s.glow) },
     uFacShopWidth: { value: new THREE.Vector2(s.width[0], s.width[1]) },
     uFacText: { value: text.texture },
-    uFacTextLook: { value: new THREE.Vector2(text.mean, s.letterStretch) },
+    uSignAtlas: { value: letterAtlas(s) },
+    uSignInk: { value: new THREE.Vector2(letterMetrics.ink[0], letterMetrics.ink[1]) },
+    uSignTypes: { value: new THREE.Vector4(...signShares.slice(0, 4)) },
+    uSignGlow: { value: new THREE.Vector2(s.signs.glow.board, s.signs.glow.box) },
+    uSignText: { value: new THREE.Vector4(s.signs.painted, s.signs.height, s.signs.fit, s.signs.squeeze) },
+    uSignExtras: { value: new THREE.Vector2(s.signs.strip, s.signs.outline) },
     uFacShutter: { value: new THREE.Color(s.shutter) },
-    uFacShutters: { value: palette(s.shutters) },
     uFacRoll: { value: new THREE.Vector3(s.roll.probability, s.roll.drop[0], s.roll.drop[1]) },
-    uShopKit: { value: shopKit(s) },
+    uFacShop4: { value: new THREE.Vector4(s.lanfor.joint, s.lanfor.dirt, s.interiorFade[0], s.interiorFade[1]) },
+    uShopKit: { value: kit.texture },
     uShopTubes: { value: new THREE.Vector2(s.tubes.every, s.tubes.width) },
-    uShopSigns: { value: signs },
     uShopSignsMean: { value: mean(signs) },
     uShopKind: { value: kindSigns },
     uShopHours: { value: s.kinds.map((kind) => new THREE.Vector4(kind.open[0], kind.open[1], kind.close[0], kind.close[1])) },

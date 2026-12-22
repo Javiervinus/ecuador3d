@@ -1,7 +1,7 @@
 import { SHOP_KIND_TEXELS, SHOP_KIT } from '../shopKit';
 import { type Node, tsl } from '../tsl';
 
-const { Fn, If, Loop, abs, clamp, float, floor, fract, int, ivec2, length, max, min, mix, property, select, smoothstep, step, sub, uint, uvec2, vec2, vec3, vec4 } = tsl;
+const { Break, Fn, If, Loop, abs, clamp, float, floor, fract, int, ivec2, length, max, min, mix, property, select, smoothstep, step, sub, uint, uvec2, vec2, vec3, vec4 } = tsl;
 
 /** Texels de una franja (ver `band` en render/shopKit.ts). */
 const BAND = { size: 0, item: 1, shape: 2, paint: 3, accent: 4, back: 5, edge: 6, place: 7, mean: 8, run: 9 } as const;
@@ -71,6 +71,9 @@ export function shopInterior({ kit, tubes, sideFace, floorFace, ceilingFace, gye
     const left = float(1).toVar();
     const planes = int(wallB.w).toVar();
     Loop({ start: int(0), end: planes.add(1), type: 'int', condition: '<', name: 'layer' }, ({ layer }: Node) => {
+      If(left.lessThan(0.01), () => {
+        Break();
+      });
       const at = head.add(SHOP_KIT.head).toVar();
       const q = vec2(0).toVar();
       const t = reach.toVar();
@@ -119,51 +122,57 @@ export function shopInterior({ kit, tubes, sideFace, floorFace, ceilingFace, gye
       const area = texel(at).toVar();
       const x = q.x.sub(span.x).toVar();
       const cover = gyeSpan(x, float(0), span.y, px).mul(gyeSpan(q.y, area.x, area.y, px)).mul(shown).toVar();
-      If(cover.greaterThan(0).and(left.greaterThan(0.01)), () => {
-        const item = texel(at.add(BAND.item)).toVar();
-        const shape = texel(at.add(BAND.shape)).toVar();
-        const paint = texel(at.add(BAND.paint)).toVar();
-        const accent = texel(at.add(BAND.accent)).toVar();
-        const back = texel(at.add(BAND.back)).toVar();
-        const edge = texel(at.add(BAND.edge)).toVar();
-        const mean = texel(at.add(BAND.mean)).toVar();
-        const run = texel(at.add(BAND.run)).toVar();
+      If(cover.greaterThan(0), () => {
         // Celdas enteras a lo ancho: ninguna queda cortada.
         const cw = span.y.div(max(floor(span.y.div(area.z).add(0.5)), 1)).toVar();
-        const grid = vec2(x.div(cw), q.y.sub(area.x).div(area.w)).toVar();
-        const cell = floor(grid).toVar();
-        const f = grid.sub(cell).toVar();
-        const salt = vec2(rnd.y.mul(71).add(face.mul(29).mul(layer.equal(planes).toFloat())), rnd.z.mul(53).add(float(at).mul(1.7))).toVar();
-        const h = gyeFacHash(cell.add(salt)).toVar();
-        const lot = gyeFacHash(vec2(floor(cell.x.div(run.x)), cell.y).add(salt.yx)).toVar();
-        const iw = cw.mul(0.5).mul(item.x.sub(item.y.mul(h.x))).toVar();
-        const ih = area.w.mul(item.z.sub(item.w.mul(h.y))).toVar();
-        const cx = abs(f.x.sub(0.5)).mul(cw).toVar();
-        const cy = f.y.mul(area.w).toVar();
-        const hang = shape.w.greaterThan(0.5).toVar();
-        const foot = select(hang, area.w.sub(ih).sub(accent.w), accent.w).toVar();
-        // Medio ancho de la silueta a esta altura: cuerpo, hueco, y lo de otro color con el suyo.
-        const row = clamp(cy.sub(foot).div(max(ih, 1e-3)), 0, 1).mul(SHOP_KIT.rows - 1).toVar();
-        const first = int(shape.x).add(int(min(lot.y.mul(shape.y), shape.y.sub(1))).mul(SHOP_KIT.rows)).add(int(min(row, SHOP_KIT.rows - 2))).toVar();
-        const sides = mix(texel(first), texel(first.add(1)), min(row.sub(floor(min(row, SHOP_KIT.rows - 2))), 1)).mul(iw).toVar();
-        const inked = clamp(vec2(sides.x, sides.z).sub(cx).div(px).add(0.5), 0, 1).mul(clamp(cx.sub(vec2(sides.y, sides.w)).div(px).add(0.5), 0, 1)).toVar();
-        inked.mulAssign(gyeSpan(cy, foot, foot.add(ih), px).mul(step(fract(h.x.mul(7.31).add(h.z)), shape.z)));
-        const color = int(min(select(lot.z.lessThan(paint.w), own.y, lot.x).mul(paint.y), paint.y.sub(1))).toVar();
-        const tone = texel(int(paint.x).add(color)).rgb.mul(h.z.mul(0.34).add(0.83)).mul(paint.z).toVar();
-        const rgb = back.rgb.toVar();
-        const alpha = back.w.toVar();
-        rgb.assign(mix(rgb, tone, inked.x.div(max(inked.x.add(alpha.mul(sub(1, inked.x))), 1e-3))));
-        alpha.assign(max(alpha, inked.x));
-        rgb.assign(mix(rgb, accent.rgb, inked.y));
-        alpha.assign(max(alpha, inked.y));
-        rgb.mulAssign(sub(1, smoothstep(0.4, 1, f.y).mul(run.z)));
-        const rail = select(hang, gyeSpan(cy, area.w.sub(accent.w), area.w, px), gyeSpan(cy, float(0), accent.w, px)).toVar();
-        rail.assign(max(rail, gyeStripes(x, cw.mul(run.y), float(0.05), px).mul(step(run.y, 999))));
-        rgb.assign(mix(rgb, edge.rgb, max(rail, onTop)));
-        alpha.assign(max(alpha, rail));
         const blur = smoothstep(0.35, 0.85, px.div(min(cw, area.w))).toVar();
-        rgb.assign(mix(rgb, mean.rgb, blur));
-        alpha.assign(mix(alpha, mean.w, blur).mul(cover));
+        const mean = texel(at.add(BAND.mean)).toVar();
+        const rgb = mean.rgb.toVar();
+        const alpha = mean.w.toVar();
+        // Las siluetas, solo si se distinguen.
+        If(blur.lessThan(1), () => {
+          const item = texel(at.add(BAND.item)).toVar();
+          const shape = texel(at.add(BAND.shape)).toVar();
+          const paint = texel(at.add(BAND.paint)).toVar();
+          const accent = texel(at.add(BAND.accent)).toVar();
+          const back = texel(at.add(BAND.back)).toVar();
+          const edge = texel(at.add(BAND.edge)).toVar();
+          const run = texel(at.add(BAND.run)).toVar();
+          const grid = vec2(x.div(cw), q.y.sub(area.x).div(area.w)).toVar();
+          const cell = floor(grid).toVar();
+          const f = grid.sub(cell).toVar();
+          const salt = vec2(rnd.y.mul(71).add(face.mul(29).mul(layer.equal(planes).toFloat())), rnd.z.mul(53).add(float(at).mul(1.7))).toVar();
+          const h = gyeFacHash(cell.add(salt)).toVar();
+          const lot = gyeFacHash(vec2(floor(cell.x.div(run.x)), cell.y).add(salt.yx)).toVar();
+          const iw = cw.mul(0.5).mul(item.x.sub(item.y.mul(h.x))).toVar();
+          const ih = area.w.mul(item.z.sub(item.w.mul(h.y))).toVar();
+          const cx = abs(f.x.sub(0.5)).mul(cw).toVar();
+          const cy = f.y.mul(area.w).toVar();
+          const hang = shape.w.greaterThan(0.5).toVar();
+          const foot = select(hang, area.w.sub(ih).sub(accent.w), accent.w).toVar();
+          // Medio ancho de la silueta a esta altura: cuerpo, hueco, y lo de otro color con el suyo.
+          const row = clamp(cy.sub(foot).div(max(ih, 1e-3)), 0, 1).mul(SHOP_KIT.rows - 1).toVar();
+          const first = int(shape.x).add(int(min(lot.y.mul(shape.y), shape.y.sub(1))).mul(SHOP_KIT.rows)).add(int(min(row, SHOP_KIT.rows - 2))).toVar();
+          const sides = mix(texel(first), texel(first.add(1)), min(row.sub(floor(min(row, SHOP_KIT.rows - 2))), 1)).mul(iw).toVar();
+          const inked = clamp(vec2(sides.x, sides.z).sub(cx).div(px).add(0.5), 0, 1).mul(clamp(cx.sub(vec2(sides.y, sides.w)).div(px).add(0.5), 0, 1)).toVar();
+          inked.mulAssign(gyeSpan(cy, foot, foot.add(ih), px).mul(step(fract(h.x.mul(7.31).add(h.z)), shape.z)));
+          const color = int(min(select(lot.z.lessThan(paint.w), own.y, lot.x).mul(paint.y), paint.y.sub(1))).toVar();
+          const tone = texel(int(paint.x).add(color)).rgb.mul(h.z.mul(0.34).add(0.83)).mul(paint.z).toVar();
+          rgb.assign(back.rgb);
+          alpha.assign(back.w);
+          rgb.assign(mix(rgb, tone, inked.x.div(max(inked.x.add(alpha.mul(sub(1, inked.x))), 1e-3))));
+          alpha.assign(max(alpha, inked.x));
+          rgb.assign(mix(rgb, accent.rgb, inked.y));
+          alpha.assign(max(alpha, inked.y));
+          rgb.mulAssign(sub(1, smoothstep(0.4, 1, f.y).mul(run.z)));
+          const rail = select(hang, gyeSpan(cy, area.w.sub(accent.w), area.w, px), gyeSpan(cy, float(0), accent.w, px)).toVar();
+          rail.assign(max(rail, gyeStripes(x, cw.mul(run.y), float(0.05), px).mul(step(run.y, 999))));
+          rgb.assign(mix(rgb, edge.rgb, max(rail, onTop)));
+          alpha.assign(max(alpha, rail));
+          rgb.assign(mix(rgb, mean.rgb, blur));
+          alpha.assign(mix(alpha, mean.w, blur));
+        });
+        alpha.mulAssign(cover);
         res.addAssign(rgb.mul(alpha).mul(left).mul(sub(1, t.mul(d.z).div(room.z).mul(0.3))));
         left.mulAssign(sub(1, alpha));
       });
@@ -172,5 +181,8 @@ export function shopInterior({ kit, tubes, sideFace, floorFace, ceilingFace, gye
     return res.mul(ground.w);
   });
 
-  return { gyeShopInside, shopHead };
+  /** Color `n` de una lista que empieza en el texel `first`. */
+  const kitColor = (first: number, n: Node): Node => texel(int(n).add(first)).rgb;
+
+  return { gyeShopInside, shopHead, kitColor };
 }

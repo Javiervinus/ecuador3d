@@ -11,6 +11,8 @@ export interface ReliefGeometry {
   tint: Uint8Array;
   relief: Int16Array;
   index: Uint32Array;
+  /** Centro y radio de la esfera que lo envuelve. */
+  sphere: [number, number, number, number];
 }
 
 type Point2 = [number, number];
@@ -120,7 +122,27 @@ export class ReliefMesh {
       tint: this.tints.slice(0, this.count * 4),
       relief: this.reliefs.slice(0, this.count * 4),
       index: this.index.slice(0, this.used),
+      sphere: this.sphere(),
     };
+  }
+
+  /** Con el relieve puesto y sin él; el margen es para lo que después se apoya en el terreno. */
+  private sphere(): [number, number, number, number] {
+    const lo = [Infinity, Infinity, Infinity];
+    const hi = [-Infinity, -Infinity, -Infinity];
+    const reach = RELIEF_REACH / 0x7fff;
+    for (let k = 0; k < this.count; k++) {
+      for (let a = 0; a < 3; a++) {
+        const p = this.positions[k * 3 + a];
+        const q = p + this.reliefs[k * 4 + a] * reach;
+        if (p < lo[a]) lo[a] = p;
+        if (q < lo[a]) lo[a] = q;
+        if (p > hi[a]) hi[a] = p;
+        if (q > hi[a]) hi[a] = q;
+      }
+    }
+    if (!this.count) return [0, 0, 0, 0];
+    return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 + 3];
   }
 }
 

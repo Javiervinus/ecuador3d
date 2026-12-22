@@ -66,4 +66,9 @@ No son parte de esta licencia y conservan la suya; la app los acredita en **Paus
   con la misma licencia; cada foto y su autor, en el `manifest.json` de su carpeta. El logo de Mapillary
   es una marca de su dueño y solo se usa para dar el crédito.
 - Fotos de las fichas: Wikimedia Commons (cada ficha muestra autor y licencia).
+- Letras de los letreros (`public/signs/letters.png`): Bebas Neue (© Dharma Type) y Lilita One (© Juan
+  Montoreano), bajo la [SIL Open Font License 1.1](https://openfontlicense.org/).
+- Materiales con relieve (`public/textures/material-*.ktx2`: asfalto, veredas, enlucidos, bloque, ladrillo, zinc, teja,
+  césped y tierra): [Poly Haven](https://polyhaven.com/textures) (CC0). La lista exacta está en `config/materials.json`.
+- Lector de texturas comprimidas (`public/basis/`): Basis Universal, © Binomial LLC (Apache 2.0).
 - Personajes: Quaternius, Universal Base Characters y Universal Animation Library (CC0).

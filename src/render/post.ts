@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
-import type { Cockpit } from './cockpit';
 import { fogLight } from './fog';
 import { nightLight } from './nightLight';
 import { decodeLight, directShare, encodeLight, luminance, screenColor } from './output';
+import { drawInBackground } from './shortcuts';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
 
 const {
@@ -15,6 +15,7 @@ type PostConfig = GameConfig['render']['post'];
 export type PostLevel = keyof PostConfig['levels'];
 type Level = PostConfig['levels'][PostLevel];
 
+const passOf = (level: Level): string => `${level.slices}x${level.samples}`;
 const HALF_PI = Math.PI / 2;
 const LINEAR = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
 const NEAREST = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
@@ -71,6 +72,8 @@ export class Post {
   private readonly glow: THREE.RenderTarget[];
   private readonly passes: { depth: THREE.QuadMesh; occlusion: Record<string, THREE.QuadMesh>; soften: THREE.QuadMesh; down: THREE.QuadMesh[]; up: THREE.QuadMesh[]; final: THREE.QuadMesh };
   private level: Level;
+  /** Los pases de todos los niveles ya se compilaron: cambiar de nivel no traba la imagen. */
+  private warm = false;
   private readonly size = new THREE.Vector2();
 
   private readonly uClip = shared(new THREE.Vector2(0.1, 1000));
@@ -119,7 +122,11 @@ export class Post {
 
     this.passes = {
       depth: pass('post-depth', this.linearDepth()),
-      occlusion: {},
+      occlusion: Object.fromEntries(
+        Object.values(cfg.levels)
+          .filter((l) => l.samples > 0)
+          .map((l) => [passOf(l), pass(`post-occlusion-${passOf(l)}`, this.occlude(l.slices, l.samples))]),
+      ),
       soften: pass('post-soften', this.soften()),
       down: this.glow.map((_, k) => pass(`post-glow-down-${k}`, this.shrink(k))),
       up: this.glow.slice(1).map((_, k) => pass(`post-glow-up-${k}`, this.spread(k + 1), true)),
@@ -132,12 +139,15 @@ export class Post {
     this.level = this.cfg.levels[name];
   }
 
-  /** Dibuja el cuadro: el mundo, la cabina encima y el resultado en la pantalla. */
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, cockpit: Cockpit): void {
+  /**
+   * Dibuja el cuadro: el mundo, la cabina encima y el resultado en la pantalla. Lo del mundo que todavía
+   * se compila aparece después; los pases de aquí se esperan (son chicos): sin ellos no hay imagen.
+   */
+  render(camera: THREE.PerspectiveCamera, drawWorld: () => void, drawCockpit: () => void): void {
     const { renderer, cfg, level, passes } = this;
     this.fit(camera);
     renderer.setRenderTarget(this.world);
-    renderer.render(scene, camera);
+    drawInBackground(drawWorld);
     const shaded = level.samples > 0;
     this.uAmbient.value = shaded ? cfg.occlusion.strength : 0;
     const sunny = nightLight.uLightsOn.value < 1 && fogLight.sunColor.value.g > 0;
@@ -145,13 +155,14 @@ export class Post {
     if (shaded) {
       this.uSun.value.copy(fogLight.sunDirection.value).transformDirection(camera.matrixWorldInverse);
       this.draw(passes.depth, this.linear);
-      const key = `${level.slices}x${level.samples}`;
-      this.draw((passes.occlusion[key] ??= pass(`post-occlusion-${key}`, this.occlude(level.slices, level.samples))), this.occlusion);
+      if (!this.warm) for (const other of Object.values(passes.occlusion)) this.draw(other, this.occlusion);
+      this.warm = true;
+      this.draw(passes.occlusion[passOf(level)], this.occlusion);
       this.draw(passes.soften, this.softened);
     }
     renderer.setRenderTarget(this.world);
     this.uCockpit.value = 1;
-    cockpit.render(renderer, scene, camera);
+    drawInBackground(drawCockpit);
     this.uCockpit.value = 0;
     const glow = level.bloom ? THREE.MathUtils.lerp(cfg.bloom.day, cfg.bloom.night, nightLight.uLightsOn.value) : 0;
     this.uGlow.value = glow;

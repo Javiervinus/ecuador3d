@@ -1,12 +1,14 @@
 import * as THREE from 'three/webgpu';
-import { InstancedMesh } from '../render/instancing';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { Heightmap } from './heightmap';
-import { createVehicleMaterial, type VehicleKind, vehicleGeometry } from './vehicleModels';
+import { detailAt, Fleet, prepareVehicles } from '../vehicles/fleet';
+import { vehicleType } from '../vehicles/models';
+import { ZoneMix } from '../vehicles/zones';
 
 type ParkingConfig = GameConfig['parking'];
 type ParkingInfo = NonNullable<WorldManifest['parking']>;
 type TrafficConfig = GameConfig['traffic'];
+type VehicleKind = TrafficConfig['kinds'][number];
 type ChunkGrid = WorldManifest['chunks'];
 
 /** Lo calculado de un chunk cercano: cómo se dibuja cada auto y dónde está, para chocar. */
@@ -56,7 +58,6 @@ interface KindSize {
 const _frustum = new THREE.Frustum();
 const _matrix = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
-const _color = new THREE.Color();
 const _f = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _u = new THREE.Vector3();
@@ -74,15 +75,14 @@ function hash01(a: number, b: number): number {
  * Autos estacionados (pipeline, paso `roads`: parking.bin) junto al bordillo, en los carriles de
  * estacionamiento de las calles, más los de los parqueaderos y carriles de las calles modeladas
  * (`ExtraSpots`, cada uno sobre su piso). Tipo y color salen de la semilla de cada puesto (tipos y
- * pesos en `parking.kinds`, con los modelos y pinturas del tráfico); de noche no llevan luces:
- * los alumbran los postes.
+ * pesos en `parking.kinds`, y cuáles abundan según el barrio, con los modelos y pinturas del tráfico);
+ * de noche no llevan luces: los alumbran los postes. Van con más polvo que los que circulan.
  *
  * - Cada chunk a menos de `radius` m de la cámara se prepara una vez (a lo sumo uno por
  *   cuadro): cada auto asentado en la pendiente (cuatro muestras del relieve) y una grilla de
  *   `cell` m para chocar. Los chunks que quedan lejos se sueltan.
- * - Se dibujan con una malla instanciada por tipo y detalle: cerca (a menos de `near` m, con
- *   sombra) el modelo completo; lejos, el de ruedas con menos lados y sin faros. Solo los
- *   que entran en la vista, y se rearma solo cuando la cámara se mueve.
+ * - Se dibujan como el tráfico (vehicles/fleet.ts: una malla por tipo y nivel de detalle). Solo los que
+ *   entran en la vista, y se rearma solo cuando la cámara se mueve.
  * - Son obstáculos: `topAt` da el techo del auto en (x, z) para el jugador y su carro.
  */
 export class ParkedCars {
@@ -95,13 +95,16 @@ export class ParkedCars {
   private readonly paint: Uint8Array;
   /** Cuánto queda cada auto sobre el terreno (los de los parqueaderos, sobre su piso). */
   private readonly lift: Float32Array;
+  /** Puestos que se quedan sin auto (ver untangle). */
+  private readonly gone: Uint8Array;
   private readonly chunks: ParkingChunk[];
   private readonly byKey = new Map<number, ParkingChunk[]>();
   private readonly kinds: VehicleKind[];
   private readonly sizes: KindSize[];
   private readonly palettes: THREE.Color[][];
-  /** Mallas por tipo: [cerca, lejos]. */
-  private readonly meshes: THREE.InstancedMesh[][] = [];
+  private readonly fleet: Fleet;
+  /** Nivel de detalle con que se dibujó cada uno, más 1 (0 = todavía ninguno). */
+  private readonly level: Uint8Array;
   private readonly lastCamera = new THREE.Matrix4();
   private readonly lastProjection = new THREE.Matrix4();
   private dirty = true;
@@ -110,7 +113,7 @@ export class ParkedCars {
     buffer: ArrayBuffer,
     info: ParkingInfo,
     private readonly cfg: ParkingConfig,
-    traffic: TrafficConfig,
+    private readonly traffic: TrafficConfig,
     private readonly grid: ChunkGrid,
     private readonly heightmap: Heightmap,
     extra: ExtraSpots,
@@ -129,6 +132,8 @@ export class ParkedCars {
     this.kind = new Uint8Array(all);
     this.paint = new Uint8Array(all);
     this.lift = new Float32Array(all);
+    this.level = new Uint8Array(all);
+    this.gone = new Uint8Array(all);
 
     const weights = cfg.kinds as Record<string, number>;
     this.kinds = Object.keys(weights).map((name) => {
@@ -136,13 +141,16 @@ export class ParkedCars {
       if (!k) throw new Error(`parking.kinds en config/game.json: "${name}" no es un tipo de traffic.kinds`);
       return k;
     });
-    const total = Object.values(weights).reduce((a, b) => a + b, 0);
-    const cumulative: number[] = [];
-    let acc = 0;
-    for (const name of Object.keys(weights)) {
-      acc += weights[name] / total;
-      cumulative.push(acc);
-    }
+    const names = Object.keys(weights);
+    const zones = new ZoneMix(names);
+    const cumulative = new Float32Array(names.length);
+    /** Reparto de tipos en el barrio de (x, z). */
+    const settle = (x: number, z: number): void => {
+      const mix = zones.at(x, z);
+      let acc = 0;
+      names.forEach((name, k) => (cumulative[k] = acc += weights[name] * mix[k]));
+      for (let k = 0; k < cumulative.length; k++) cumulative[k] /= acc;
+    };
     this.palettes = this.kinds.map((k) => k.paint.map((hex) => new THREE.Color(hex)));
 
     const step = 65535;
@@ -157,6 +165,7 @@ export class ParkedCars {
     this.chunks = info.chunks.map(([i, j, first, n]) => {
       const x0 = grid.xmin + i * grid.size;
       const z0 = grid.zmin + j * grid.size;
+      settle(x0 + grid.size / 2, z0 + grid.size / 2);
       for (let c = first; c < first + n; c++) {
         const o = c * info.stride;
         this.x[c] = x0 + (view.getUint16(o, true) / step) * grid.size;
@@ -179,6 +188,7 @@ export class ParkedCars {
     let next = count;
     for (const [key, list] of groups) {
       const first = next;
+      settle(extra.x[list[0]], extra.z[list[0]]);
       for (const k of list) {
         this.x[next] = extra.x[k];
         this.z[next] = extra.z[k];
@@ -190,34 +200,71 @@ export class ParkedCars {
       }
       this.chunks.push({ i: key % grid.nx, j: Math.floor(key / grid.nx), first, count: list.length, ready: null });
     }
+    this.sizes = names.map((name) => {
+      const { length, width, height } = vehicleType(name);
+      const [halfLength, halfWidth] = [length / 2, width / 2];
+      return { halfLength, halfWidth, height, radius: Math.hypot(halfLength, halfWidth, height / 2) };
+    });
+    this.untangle(names);
     for (const chunk of this.chunks) {
       const key = chunk.j * grid.nx + chunk.i;
       this.byKey.set(key, [...(this.byKey.get(key) ?? []), chunk]);
     }
 
-    const material = createVehicleMaterial(traffic, false);
-    const capacity = cfg.maxVisible;
-    this.sizes = this.kinds.map((kind) => {
-      const near = vehicleGeometry(kind, traffic.lights);
-      const far = vehicleGeometry(kind, traffic.lights, { wheelSegments: cfg.wheelSegments });
-      near.computeBoundingBox();
-      const box = near.boundingBox ?? new THREE.Box3();
-      const pair = [near, far].map((geometry, lod) => {
-        const mesh = new InstancedMesh(geometry, material, capacity);
-        mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
-        mesh.count = 0;
-        mesh.castShadow = lod === 0;
-        mesh.receiveShadow = true;
-        mesh.frustumCulled = false;
-        mesh.name = `parked-${kind.name}-${lod === 0 ? 'near' : 'far'}`;
-        this.group.add(mesh);
-        return mesh;
-      });
-      this.meshes.push(pair);
-      const halfLength = Math.max(-box.min.x, box.max.x);
-      const halfWidth = Math.max(-box.min.z, box.max.z);
-      return { halfLength, halfWidth, height: box.max.y, radius: Math.hypot(halfLength, halfWidth, box.max.y / 2) };
-    });
+    this.fleet = new Fleet('parked', names, [traffic.detail.nearest, cfg.maxMiddle, cfg.maxVisible]);
+    this.group.add(this.fleet.group);
+  }
+
+  /**
+   * Los puestos se reparten sin saber qué auto les toca: si dos quedan a menos de `apart` m, uno pasa a ser
+   * del tipo más corto y, si ni así cabe, no va.
+   */
+  private untangle(names: readonly string[]): void {
+    const { apart } = this.cfg;
+    const cell = 8;
+    const buckets = 1 << 18;
+    const head = new Int32Array(buckets).fill(-1);
+    const next = new Int32Array(this.x.length);
+    const bucket = (i: number, j: number): number => (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) & (buckets - 1);
+    const sizes = this.sizes;
+    const small = names.indexOf(this.cfg.compact);
+    /** ¿Se tocan? Ejes separadores de dos rectángulos girados. */
+    const touches = (a: number, b: number): boolean => {
+      const [dx, dz] = [this.x[b] - this.x[a], this.z[b] - this.z[a]];
+      const [ha, hb] = [sizes[this.kind[a]], sizes[this.kind[b]]];
+      if (Math.hypot(dx, dz) > ha.radius + hb.radius + apart || Math.abs(this.lift[a] - this.lift[b]) > 2) return false;
+      const [ca, sa, cb, sb] = [this.cos[a], this.sin[a], this.cos[b], this.sin[b]];
+      const c = Math.abs(ca * cb + sa * sb);
+      const s = Math.abs(ca * sb - sa * cb);
+      return (
+        Math.abs(dx * ca + dz * sa) < ha.halfLength + hb.halfLength * c + hb.halfWidth * s + apart &&
+        Math.abs(dz * ca - dx * sa) < ha.halfWidth + hb.halfLength * s + hb.halfWidth * c + apart * 0.5 &&
+        Math.abs(dx * cb + dz * sb) < hb.halfLength + ha.halfLength * c + ha.halfWidth * s + apart &&
+        Math.abs(dz * cb - dx * sb) < hb.halfWidth + ha.halfLength * s + ha.halfWidth * c + apart * 0.5
+      );
+    };
+    for (let a = 0; a < this.x.length; a++) {
+      const [i, j] = [Math.floor(this.x[a] / cell), Math.floor(this.z[a] / cell)];
+      const free = (): boolean => {
+        for (let u = i - 1; u <= i + 1; u++) {
+          for (let w = j - 1; w <= j + 1; w++) for (let b = head[bucket(u, w)]; b >= 0; b = next[b]) if (touches(a, b)) return false;
+        }
+        return true;
+      };
+      if (!free()) {
+        if (small >= 0 && sizes[small].halfLength < sizes[this.kind[a]].halfLength) {
+          this.kind[a] = small;
+          this.paint[a] %= this.palettes[small].length;
+        }
+        if (!free()) {
+          this.gone[a] = 1;
+          continue;
+        }
+      }
+      const at = bucket(i, j);
+      next[a] = head[at];
+      head[at] = a;
+    }
   }
 
   static async load(
@@ -232,14 +279,18 @@ export class ParkedCars {
     if (!info) return null;
     const res = await fetch(new URL(info.url, baseUrl));
     if (!res.ok) throw new Error(`No se pudieron cargar los autos estacionados (${res.status})`);
-    return new ParkedCars(await res.arrayBuffer(), info, cfg, traffic, manifest.chunks, heightmap, extra);
+    const buffer = await res.arrayBuffer();
+    await prepareVehicles(Object.keys(cfg.kinds));
+    return new ParkedCars(buffer, info, cfg, traffic, manifest.chunks, heightmap, extra);
   }
 
-  /** Autos dibujados ahora (para depurar). */
+  /** Cuánto se dibuja ahora (para depurar). */
+  get drawn(): Fleet['drawn'] {
+    return this.fleet.drawn;
+  }
+
   get visible(): number {
-    let n = 0;
-    for (const pair of this.meshes) for (const mesh of pair) n += mesh.count;
-    return n;
+    return this.drawn.vehicles;
   }
 
   /** Prepara los chunks cercanos, suelta los lejanos y, si la cámara se movió, rearma lo que se dibuja. */
@@ -266,6 +317,12 @@ export class ParkedCars {
     this.lastProjection.copy(camera.projectionMatrix);
     this.dirty = false;
     this.draw(camera);
+  }
+
+  /** Las veredas de un tramo acaban de llegar (o de irse): sus autos se vuelven a apoyar. */
+  settle(i: number, j: number): void {
+    for (const chunk of this.byKey.get(j * this.grid.nx + i) ?? []) chunk.ready = null;
+    this.dirty = true;
   }
 
   /**
@@ -295,6 +352,7 @@ export class ParkedCars {
               for (let k = ready.cellStart[cell]; k < ready.cellStart[cell + 1]; k++) {
                 const local = ready.items[k];
                 const car = chunk.first + local;
+                if (this.gone[car]) continue;
                 const dims = this.sizes[this.kind[car]];
                 const dx = x - ready.centers[local * 3];
                 const dz = z - ready.centers[local * 3 + 2];
@@ -341,10 +399,10 @@ export class ParkedCars {
       // Al costado (+z del vehículo): (−dz, dx).
       const hl = size.halfLength;
       const hw = size.halfWidth;
-      const front = hm.sample(x + dx * hl, z + dz * hl);
-      const back = hm.sample(x - dx * hl, z - dz * hl);
-      const side = hm.sample(x - dz * hw, z + dx * hw);
-      const other = hm.sample(x + dz * hw, z - dx * hw);
+      const front = hm.ground(x + dx * hl, z + dz * hl);
+      const back = hm.ground(x - dx * hl, z - dz * hl);
+      const side = hm.ground(x - dz * hw, z + dx * hw);
+      const other = hm.ground(x + dz * hw, z - dx * hw);
       _f.set(2 * hl * dx, front - back, 2 * hl * dz).normalize();
       _s.set(-2 * hw * dz, side - other, 2 * hw * dx).normalize();
       _u.crossVectors(_s, _f).normalize();
@@ -378,12 +436,13 @@ export class ParkedCars {
   private draw(camera: THREE.PerspectiveCamera): void {
     const cfg = this.cfg;
     _frustum.setFromProjectionMatrix(_matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const pair of this.meshes) for (const mesh of pair) mesh.count = 0;
+    this.fleet.begin();
+    const { detail } = this.traffic;
+    const zoom = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((detail.fov * Math.PI) / 360);
     const cx = camera.position.x;
     const cy = camera.position.y;
     const cz = camera.position.z;
     const radius2 = cfg.radius * cfg.radius;
-    const near2 = cfg.near * cfg.near;
     const half = this.grid.size / 2;
     for (const chunk of this.chunks) {
       const ready = chunk.ready;
@@ -397,32 +456,23 @@ export class ParkedCars {
         const y = ready.centers[local * 3 + 1];
         const z = ready.centers[local * 3 + 2];
         const d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz);
-        if (d2 > radius2) continue;
         const car = chunk.first + local;
+        if (d2 > radius2 || this.gone[car]) continue;
         const kind = this.kind[car];
         _sphere.center.set(x, y, z);
         _sphere.radius = this.sizes[kind].radius;
-        if (!_frustum.intersectsSphere(_sphere)) continue;
-        const mesh = this.meshes[kind][d2 < near2 ? 0 : 1];
-        if (mesh.count >= cfg.maxVisible) continue;
-        const slot = mesh.count++;
-        (mesh.instanceMatrix.array as Float32Array).set(ready.matrices.subarray(local * 16, local * 16 + 16), slot * 16);
-        mesh.setColorAt(slot, _color.copy(this.palettes[kind][this.paint[car]]));
+        const distance = Math.sqrt(d2);
+        // Los de al lado, aunque no se vean: su sombra sí puede verse.
+        if (distance > detail.shadows && !_frustum.intersectsSphere(_sphere)) continue;
+        const level = detailAt(distance * zoom, this.level[car] - 1, detail);
+        this.level[car] = level + 1;
+        // Cada uno con sus ruedas como quedaron, y su polvo.
+        const chance = hash01(car, 7);
+        const steer = chance < cfg.turned ? (hash01(car, 11) * 2 - 1) * this.traffic.driving.maxSteer : 0;
+        const wear = Math.floor(chance * 60) + cfg.dust[0] + (cfg.dust[1] - cfg.dust[0]) * hash01(car, 13) ** 2;
+        this.fleet.add(kind, level, ready.matrices, local * 16, this.palettes[kind][this.paint[car]], chance * 6.28, steer, 0, wear);
       }
     }
-    for (const pair of this.meshes) {
-      for (const mesh of pair) {
-        if (mesh.count === 0) continue;
-        mesh.instanceMatrix.clearUpdateRanges();
-        mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
-        mesh.instanceMatrix.needsUpdate = true;
-        const colors = mesh.instanceColor;
-        if (colors) {
-          colors.clearUpdateRanges();
-          colors.addUpdateRange(0, mesh.count * 3);
-          colors.needsUpdate = true;
-        }
-      }
-    }
+    this.fleet.end();
   }
 }

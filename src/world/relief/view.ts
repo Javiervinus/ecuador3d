@@ -5,19 +5,25 @@ import type { ReliefMaterials } from '../../render/materials';
 import { reliefView } from '../../render/shading/relief';
 import type { DetailResult, ReliefResult } from '../buildingWorker';
 import type { ReliefGeometry } from './build';
+import { layFences } from './fences';
 import { PART, RELIEF_REACH, SHELL_STRIDE } from './format';
 
 type Config = GameConfig['buildings']['relief'];
 type Level = 'volume' | 'near';
 
-/** Lo que pisa el suelo sigue al terreno, que el worker no conoce. */
-function layFloors(g: ReliefGeometry, lift: number, groundAt: (x: number, z: number) => number): void {
+/** Lo que pisa el suelo sigue al terreno y a la vereda, que el worker no conoce. Devuelve si algo cambió. */
+function layFloors(g: Pick<ReliefGeometry, 'positions' | 'relief' | 'tint'>, lift: number, groundAt: (x: number, z: number) => number): boolean {
   const reach = RELIEF_REACH / 0x7fff;
+  let changed = false;
   for (let k = 0; k < g.tint.length / 4; k++) {
     if (g.tint[k * 4 + 3] !== PART.floor) continue;
     const [x, z] = [g.positions[k * 3] + g.relief[k * 4] * reach, g.positions[k * 3 + 2] + g.relief[k * 4 + 2] * reach];
-    g.positions[k * 3 + 1] = groundAt(x, z) + lift;
+    const y = Math.fround(groundAt(x, z) + lift);
+    if (g.positions[k * 3 + 1] === y) continue;
+    g.positions[k * 3 + 1] = y;
+    changed = true;
   }
+  return changed;
 }
 
 function geometryOf(g: ReliefGeometry): THREE.BufferGeometry {
@@ -27,9 +33,8 @@ function geometryOf(g: ReliefGeometry): THREE.BufferGeometry {
   geometry.setAttribute('aTint', new THREE.BufferAttribute(g.tint, 4, true));
   geometry.setAttribute('aRelief', new THREE.BufferAttribute(g.relief, 4, true));
   geometry.setIndex(new THREE.BufferAttribute(g.index, 1));
-  geometry.computeBoundingSphere();
-  // El relieve puede salir del pie de sus vértices.
-  geometry.boundingSphere!.radius += 1.5;
+  const [x, y, z, radius] = g.sphere;
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
   return geometry;
 }
 
@@ -186,6 +191,7 @@ export class ReliefView {
       const r = await chunk.detail(cell, level);
       if (!r || !current()) return;
       layFloors(r.detail, this.cfg.arcade.floorLift, this.groundAt);
+      layFences(r.detail, this.cfg.fences.sink, this.groundAt);
       const mesh = new THREE.Mesh(geometryOf(r.detail), level === 'near' ? chunk.materials.near : chunk.materials.volume);
       mesh.name = `relief-${level}-${cell}`;
       mesh.receiveShadow = true;
@@ -198,11 +204,27 @@ export class ReliefView {
         mesh.geometry.dispose();
         return;
       }
+      // Mientras se compilaba pudo llegar la vereda.
+      if (layFloors(r.detail, this.cfg.arcade.floorLift, this.groundAt)) mesh.geometry.attributes.position.needsUpdate = true;
       state.mesh = mesh;
       this.group.add(mesh);
       if (level === 'volume') chunk.refresh();
     } finally {
       this.busy--;
+    }
+  }
+
+  /** Las calles de un cuadrado acaban de llegar (o de irse): sus pisos suben (o bajan) con la vereda. */
+  settle(x0: number, z0: number, size: number): void {
+    for (const { cells } of this.chunks.values()) {
+      for (const level of ['volume', 'near'] as const) {
+        for (const { x, z, half, mesh } of cells[level].values()) {
+          if (!mesh || x + half < x0 || x - half > x0 + size || z + half < z0 || z - half > z0 + size) continue;
+          const { position, aRelief, aTint } = mesh.geometry.attributes;
+          const g = { positions: position.array as Float32Array, relief: aRelief.array as Int16Array, tint: aTint.array as Uint8Array };
+          if (layFloors(g, this.cfg.arcade.floorLift, this.groundAt)) position.needsUpdate = true;
+        }
+      }
     }
   }
 

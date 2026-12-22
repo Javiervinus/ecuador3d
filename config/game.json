@@ -7,6 +7,10 @@
       "Creado por Javier Vinueza (© 2026).",
       "Es software libre: puedes usarlo, estudiarlo, cambiarlo y compartirlo bajo la licencia AGPL-3.0, que pide mantener este crédito y marcar como distinta cualquier versión modificada. Se ofrece sin ninguna garantía."
     ],
+    "attributions": [
+      "Materiales de calles, paredes y techos: Poly Haven (CC0)",
+      "Letras de los letreros: Bebas Neue © Dharma Type y Lilita One © Juan Montoreano (SIL OFL 1.1)"
+    ],
     "source": { "label": "CÓDIGO Y LICENCIA", "url": "https://github.com/Javiervinus/ecuador3d" },
     "share": {
       "url": "https://ecuador3d.javiervinueza.workers.dev/",
@@ -551,7 +555,7 @@
   "roads": {
     "raster": {
       "texel": 1.25,
-      "influence": 5,
+      "influence": 8,
       "period": 8,
       "laneCodeStride": 8,
       "eventFar": 1000
@@ -566,46 +570,26 @@
       "start": 380,
       "end": 620
     },
-    "light": {
-      "lit": 0.62,
-      "self": 0.4
-    },
     "feather": 0.45,
     "materials": {
       "asphalt": {
         "style": "asphalt",
-        "color": "#76736e",
-        "grain": 0.2,
-        "grainScale": 0.3,
-        "patches": 0.16,
-        "patchScale": 7,
+        "color": "#6b6964",
         "marked": true
       },
       "concrete": {
         "style": "slabs",
-        "color": "#aaa79f",
-        "grain": 0.12,
-        "grainScale": 0.4,
-        "patches": 0.12,
-        "patchScale": 5,
+        "color": "#7c7870",
         "marked": true
       },
       "paving": {
         "style": "pavers",
-        "color": "#8e877d",
-        "grain": 0.1,
-        "grainScale": 0.25,
-        "patches": 0.1,
-        "patchScale": 6,
+        "color": "#827b70",
         "marked": false
       },
       "unpaved": {
         "style": "dirt",
-        "color": "#9b8b75",
-        "grain": 0.3,
-        "grainScale": 0.35,
-        "patches": 0.26,
-        "patchScale": 4,
+        "color": "#94846c",
         "marked": false
       }
     },
@@ -614,32 +598,18 @@
       "joint": 0.04,
       "jointShade": 0.35
     },
-    "pavers": {
-      "length": 0.2,
-      "width": 0.1,
-      "joint": 0.012,
-      "jointShade": 0.3,
-      "variation": 0.14
-    },
     "dirt": {
       "rutOffset": 0.85,
       "rutWidth": 0.35,
-      "rutShade": 0.14,
-      "pebbleSize": 0.09,
-      "pebbleAmount": 0.16,
-      "pebbleShade": 0.22
+      "rutShade": 0.14
     },
     "sidewalk": {
-      "color": "#b9b4a9",
-      "curbColor": "#d9d5cc",
+      "color": "#8d887d",
+      "curbColor": "#8f8a80",
       "curbWidth": 0.2,
       "tile": 0.5,
       "joint": 0.015,
-      "jointShade": 0.18,
-      "grain": 0.1,
-      "grainScale": 0.3,
-      "gutterWidth": 0.35,
-      "gutterShade": 0.28
+      "jointShade": 0.18
     },
     "markings": {
       "white": "#ecebe4",
@@ -700,20 +670,9 @@
       "size": 60000,
       "depthBelowWater": 6
     },
-    "detail": {
-      "strength": 0.22,
-      "scaleFine": 0.45,
-      "scaleCoarse": 2.2,
-      "fadeStart": 12,
-      "fadeEnd": 160
-    },
     "farStep": 8,
     "farOffset": -2.5,
     "ground": {
-      "fade": {
-        "start": 25,
-        "end": 140
-      },
       "green": [
         0.05,
         0.14
@@ -721,29 +680,7 @@
       "soil": [
         0.09,
         0.2
-      ],
-      "grass": {
-        "blade": 0.07,
-        "tuft": 0.3,
-        "clump": 1.2,
-        "patch": 3.5,
-        "bladeAmount": 0.55,
-        "tuftAmount": 0.4,
-        "clumpAmount": 0.25,
-        "dryAmount": 0.35,
-        "dryTint": [
-          1.12,
-          1.06,
-          0.8
-        ]
-      },
-      "soilDetail": {
-        "pebbleSize": 0.06,
-        "pebbleAmount": 0.16,
-        "pebbleShade": 0.22,
-        "mottleScale": 1.4,
-        "mottleAmount": 0.16
-      }
+      ]
     }
   },
   "loading": {
@@ -764,7 +701,9 @@
   },
   "hudRefreshSeconds": 0.12,
   "prewarm": {
-    "shadowMapSize": 16
+    "shadowMapSize": 16,
+    "quietFrames": 3,
+    "maxWaitMs": 15000
   },
   "quality": {
     "adaptive": true,
@@ -1121,10 +1060,31 @@
       "speed": 0.9
     }
   },
+  "overheadWires": {
+    "cell": 125, "radius": 260, "segment": 4.5, "maxSpan": 62, "maxTurn": 0.3,
+    "top": 0.93, "middle": 0.74, "low": 0.6, "secondary": 3, "spread": 0.55,
+    "sag": { "power": 0.012, "loose": [0.012, 0.042], "drop": 0.03 },
+    "width": { "power": 0.014, "secondary": 0.022, "loose": [0.011, 0.034] },
+    "colors": { "power": ["#5c5f61"], "cable": ["#0d0d0f", "#111214", "#17181a", "#2a2b2d"] },
+    "drops": { "reach": 16, "fan": 1.05, "across": 0.3, "height": [3.2, 5.6] },
+    "gear": { "crossarm": 1.9, "colors": ["#8f8d86", "#7f7d77", "#6b5a48"] },
+    "districts": {
+      "centro": { "share": 0.25, "bundle": [2, 6], "drops": [0, 2], "drum": 0.06, "coil": 0.1, "box": 0.15 },
+      "urdesa": { "share": 1, "bundle": [8, 15], "drops": [2, 5], "drum": 0.16, "coil": 0.3, "box": 0.25 },
+      "alborada": { "share": 1, "bundle": [6, 12], "drops": [2, 5], "drum": 0.16, "coil": 0.3, "box": 0.25 },
+      "suburbio": { "share": 1, "bundle": [8, 15], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
+      "guasmo": { "share": 1, "bundle": [5, 12], "drops": [3, 8], "drum": 0.14, "coil": 0.35, "box": 0.2 },
+      "sauces": { "share": 1, "bundle": [3, 7], "drops": [2, 5], "drum": 0.14, "coil": 0.2, "box": 0.2 },
+      "penas": { "share": 0.1, "bundle": [1, 2], "drops": [0, 1], "drum": 0, "coil": 0, "box": 0 },
+      "gated": { "share": 0.85, "bundle": [3, 6], "drops": [0, 1], "drum": 0.08, "coil": 0.1, "box": 0.1 },
+      "default": { "share": 1, "bundle": [4, 9], "drops": [2, 5], "drum": 0.12, "coil": 0.25, "box": 0.2 }
+    }
+  },
   "buildings": {
     "relief": {
       "enabled": true,
       "sink": 0.4,
+      "plinthMatch": 0.85,
       "depth": 0.16,
       "materials": { "strength": 0.85, "relief": 0.9, "rust": 0.35, "peeling": 0.45 },
       "near": { "cell": 62.5, "radius": 130, "hysteresis": 25, "morph": [55, 105], "inFlight": 4 },
@@ -1319,7 +1279,7 @@
         "slope": [0.1, 0.18],
         "maxRise": 1.3,
         "minWall": 2.4,
-        "overhang": [0.35, 0.7],
+        "overhang": [0.45, 1.05],
         "maxArea": 420,
         "maxSides": 10,
         "back": 0.35
@@ -1521,12 +1481,21 @@
         "shutter": "#8f9396",
         "shutterBox": 0.32,
         "vacant": 0.1,
+        "minFront": 1.4,
         "maxShift": 3,
         "signGlow": 1.4,
-        "letter": 0.26,
-        "textShare": 0.85,
-        "textHeight": 0.5,
-        "letterStretch": 1.9,
+        "signs": {
+          "types": { "board": 3, "box": 3, "lona": 2, "wall": 1.4, "awning": 1.6 },
+          "glow": { "board": 1, "box": 1.35 },
+          "painted": 0.42,
+          "height": 0.62,
+          "fit": 0.86,
+          "squeeze": 0.74,
+          "strip": 0.38,
+          "outline": 0.25,
+          "onDark": ["#f7f5ee", "#f2c81e", "#f7f5ee", "#f7f5ee"],
+          "onLight": ["#b8221c", "#1f4f9a", "#17181b", "#1b6b3e", "#b8221c"]
+        },
         "glow": 0.55,
         "interiors": {
           "shapes": {
@@ -1594,7 +1563,7 @@
               "tubes": 0.95,
               "light": 1.05,
               "depth": 4.2,
-              "shut": 0.04,
+              "shut": 0.03,
               "mullion": 1.1,
               "frame": "#e8ecec",
               "wall": [
@@ -1614,7 +1583,7 @@
               "tubes": 1,
               "light": 1.05,
               "depth": 8,
-              "shut": 0.04,
+              "shut": 0.03,
               "mullion": 1.4,
               "frame": "#c9cdd0",
               "wall": [
@@ -1653,7 +1622,7 @@
               "tubes": 0.45,
               "light": 0.95,
               "depth": 6.5,
-              "shut": 0.05,
+              "shut": 0.12,
               "mullion": 1.2,
               "frame": "#5a4634",
               "wall": [
@@ -1673,7 +1642,7 @@
               "tubes": 0.3,
               "light": 1,
               "depth": 5,
-              "shut": 0.05,
+              "shut": 0.1,
               "mullion": 1.2,
               "frame": "#4a3222",
               "wall": [
@@ -1693,7 +1662,7 @@
               "tubes": 0.35,
               "light": 0.95,
               "depth": 4,
-              "shut": 0.06,
+              "shut": 0.1,
               "mullion": 1.2,
               "frame": "#8f9396",
               "wall": [
@@ -1712,7 +1681,7 @@
               "tubes": 0.4,
               "light": 0.9,
               "depth": 4,
-              "shut": 0.05,
+              "shut": 0.12,
               "mullion": 1.2,
               "frame": "#8f9396",
               "wall": [
@@ -1731,7 +1700,7 @@
               "tubes": 0.05,
               "light": 0.75,
               "depth": 5.5,
-              "shut": 0.05,
+              "shut": 0.1,
               "mullion": 1.4,
               "frame": "#1b1d21",
               "wall": [
@@ -1751,7 +1720,7 @@
               "tubes": 0.6,
               "light": 1.05,
               "depth": 5,
-              "shut": 0.05,
+              "shut": 0.14,
               "mullion": 1.6,
               "frame": "#24262b",
               "wall": [
@@ -1771,7 +1740,7 @@
               "tubes": 0.95,
               "light": 1.05,
               "depth": 4.5,
-              "shut": 0.05,
+              "shut": 0.12,
               "mullion": 1.3,
               "frame": "#3a4048",
               "wall": [
@@ -1790,7 +1759,7 @@
               "tubes": 0.7,
               "light": 1.05,
               "depth": 4.2,
-              "shut": 0.05,
+              "shut": 0.14,
               "mullion": 1.4,
               "frame": "#e6d3bd",
               "wall": [
@@ -1809,7 +1778,7 @@
               "tubes": 0.18,
               "light": 0.85,
               "depth": 8.5,
-              "shut": 0.04,
+              "shut": 0.14,
               "mullion": 1.2,
               "frame": "#55585c",
               "wall": [
@@ -1829,7 +1798,7 @@
               "tubes": 0.95,
               "light": 1.05,
               "depth": 4.5,
-              "shut": 0.04,
+              "shut": 0.08,
               "mullion": 1.3,
               "frame": "#dfe5e6",
               "wall": [
@@ -1849,7 +1818,7 @@
               "tubes": 0.6,
               "light": 1,
               "depth": 5,
-              "shut": 0.06,
+              "shut": 0.14,
               "mullion": 1.3,
               "frame": "#8f9396",
               "wall": [
@@ -1867,300 +1836,18 @@
         "tubes": { "every": 1.6, "width": 0.13 },
         "shutters": ["#8f9396", "#8f9396", "#a8abab", "#7d8890", "#8c4a42", "#4a6478", "#5f6b5a"],
         "roll": { "probability": 0.35, "drop": [0.15, 1.1] },
-        "font": {
-          "A": [
-            ".###.",
-            "#...#",
-            "#####",
-            "#...#",
-            "#...#"
-          ],
-          "B": [
-            "####.",
-            "#...#",
-            "####.",
-            "#...#",
-            "####."
-          ],
-          "C": [
-            ".####",
-            "#....",
-            "#....",
-            "#....",
-            ".####"
-          ],
-          "D": [
-            "####.",
-            "#...#",
-            "#...#",
-            "#...#",
-            "####."
-          ],
-          "E": [
-            "#####",
-            "#....",
-            "####.",
-            "#....",
-            "#####"
-          ],
-          "F": [
-            "#####",
-            "#....",
-            "####.",
-            "#....",
-            "#...."
-          ],
-          "G": [
-            ".####",
-            "#....",
-            "#..##",
-            "#...#",
-            ".####"
-          ],
-          "H": [
-            "#...#",
-            "#...#",
-            "#####",
-            "#...#",
-            "#...#"
-          ],
-          "I": [
-            "#####",
-            "..#..",
-            "..#..",
-            "..#..",
-            "#####"
-          ],
-          "J": [
-            "..###",
-            "...#.",
-            "...#.",
-            "#..#.",
-            ".##.."
-          ],
-          "K": [
-            "#...#",
-            "#..#.",
-            "###..",
-            "#..#.",
-            "#...#"
-          ],
-          "L": [
-            "#....",
-            "#....",
-            "#....",
-            "#....",
-            "#####"
-          ],
-          "M": [
-            "#...#",
-            "##.##",
-            "#.#.#",
-            "#...#",
-            "#...#"
-          ],
-          "N": [
-            "#...#",
-            "##..#",
-            "#.#.#",
-            "#..##",
-            "#...#"
-          ],
-          "O": [
-            ".###.",
-            "#...#",
-            "#...#",
-            "#...#",
-            ".###."
-          ],
-          "P": [
-            "####.",
-            "#...#",
-            "####.",
-            "#....",
-            "#...."
-          ],
-          "Q": [
-            ".###.",
-            "#...#",
-            "#.#.#",
-            "#..#.",
-            ".##.#"
-          ],
-          "R": [
-            "####.",
-            "#...#",
-            "####.",
-            "#..#.",
-            "#...#"
-          ],
-          "S": [
-            ".####",
-            "#....",
-            ".###.",
-            "....#",
-            "####."
-          ],
-          "T": [
-            "#####",
-            "..#..",
-            "..#..",
-            "..#..",
-            "..#.."
-          ],
-          "U": [
-            "#...#",
-            "#...#",
-            "#...#",
-            "#...#",
-            ".###."
-          ],
-          "V": [
-            "#...#",
-            "#...#",
-            "#...#",
-            ".#.#.",
-            "..#.."
-          ],
-          "W": [
-            "#...#",
-            "#...#",
-            "#.#.#",
-            "##.##",
-            "#...#"
-          ],
-          "X": [
-            "#...#",
-            ".#.#.",
-            "..#..",
-            ".#.#.",
-            "#...#"
-          ],
-          "Y": [
-            "#...#",
-            ".#.#.",
-            "..#..",
-            "..#..",
-            "..#.."
-          ],
-          "Z": [
-            "#####",
-            "...#.",
-            "..#..",
-            ".#...",
-            "#####"
-          ],
-          " ": [
-            ".....",
-            ".....",
-            ".....",
-            ".....",
-            "....."
-          ],
-          "0": [
-            ".###.",
-            "#..##",
-            "#.#.#",
-            "##..#",
-            ".###."
-          ],
-          "1": [
-            "..#..",
-            ".##..",
-            "..#..",
-            "..#..",
-            ".###."
-          ],
-          "2": [
-            ".###.",
-            "#...#",
-            "..##.",
-            ".#...",
-            "#####"
-          ],
-          "3": [
-            "####.",
-            "....#",
-            ".###.",
-            "....#",
-            "####."
-          ],
-          "4": [
-            "#..#.",
-            "#..#.",
-            "#####",
-            "...#.",
-            "...#."
-          ],
-          "5": [
-            "#####",
-            "#....",
-            "####.",
-            "....#",
-            "####."
-          ],
-          "6": [
-            ".###.",
-            "#....",
-            "####.",
-            "#...#",
-            ".###."
-          ],
-          "7": [
-            "#####",
-            "...#.",
-            "..#..",
-            ".#...",
-            ".#..."
-          ],
-          "8": [
-            ".###.",
-            "#...#",
-            ".###.",
-            "#...#",
-            ".###."
-          ],
-          "9": [
-            ".###.",
-            "#...#",
-            ".####",
-            "....#",
-            ".###."
-          ],
-          "Ñ": [
-            ".###.",
-            "#...#",
-            "##..#",
-            "#.#.#",
-            "#..##"
-          ],
-          "&": [
-            ".##..",
-            "#..#.",
-            ".##.#",
-            "#..#.",
-            ".##.#"
-          ],
-          "'": [
-            "..#..",
-            "..#..",
-            ".....",
-            ".....",
-            "....."
-          ],
-          "-": [
-            ".....",
-            ".....",
-            ".###.",
-            ".....",
-            "....."
-          ],
-          ".": [
-            ".....",
-            ".....",
-            ".....",
-            ".....",
-            "..#.."
+        "interiorFade": [45, 90],
+        "lanfor": { "joint": 0.45, "dirt": 0.45 },
+        "lettering": {
+          "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789Ñ&'-.",
+          "atlas": "signs/letters.png",
+          "capPixels": 64,
+          "spread": 9,
+          "columns": 8,
+          "tracking": 0.05,
+          "faces": [
+            { "name": "Bebas Neue", "license": "OFL 1.1, © 2010 Dharma Type", "url": "https://cdn.jsdelivr.net/npm/@fontsource/bebas-neue@5.3.1/files/bebas-neue-latin-400-normal.woff" },
+            { "name": "Lilita One", "license": "OFL 1.1, © 2011 Juan Montoreano", "url": "https://cdn.jsdelivr.net/npm/@fontsource/lilita-one@5.3.1/files/lilita-one-latin-400-normal.woff" }
           ]
         },
         "kinds": [
@@ -3129,6 +2816,7 @@
         "steerGripShare": 0.95,
         "steerSlipDeg": 3,
         "relaxationLength": 0.6,
+        "curbSeconds": 0.07,
         "esc": {
           "enabled": true,
           "minSpeedKmh": 12,
@@ -5519,8 +5207,6 @@
     "popDistance": 160,
     "minSpacing": 6,
     "climb": 1.5,
-    "roughness": 0.4,
-    "metalness": 0.3,
     "flow": {
       "min": 0.3,
       "max": 2.2,
@@ -5550,6 +5236,8 @@
       "comfort": 2.5,
       "minGap": 2.0,
       "headway": 1.2,
+      "care": [0.75, 1.6],
+      "jerk": 5,
       "exponent": 4,
       "pace": [
         0.85,
@@ -5561,16 +5249,24 @@
       "straightBias": 2,
       "stopped": 0.5,
       "brakeLights": 1.0,
-      "brakeFade": 6
+      "brakeFade": 6,
+      "signalTurn": 0.26,
+      "signalDistance": 35,
+      "steerRate": 7,
+      "maxSteer": 0.55,
+      "maxLean": 0.6,
+      "smooth": { "turn": 0.1, "move": 0.06, "seconds": 0.45 },
+      "drift": { "margin": 0.25, "side": 0.6, "sway": 0.3, "length": 28 }
     },
     "junction": {
       "minDegree": 3,
       "approach": 30,
-      "stopGap": 2,
+      "stopGap": 2.6,
       "clearance": 4,
       "patience": 25,
       "green": 12,
-      "memory": 1
+      "memory": 1,
+      "lights": { "classes": ["trunk", "primary", "secondary", "tertiary"], "green": 16, "allRed": 2.5, "notice": 60, "block": 90 }
     },
     "obstacles": {
       "lookAhead": 40,
@@ -5607,605 +5303,21 @@
         "maxDistance": 3000
       }
     },
+    "detail": { "near": 34, "middle": 115, "hysteresis": 0.1, "fov": 65, "nearest": 48, "shadows": 22 },
+    "wear": 0.12,
+    "busStops": { "every": [180, 420], "seconds": [5, 11], "clear": 18, "notice": 45 },
     "kinds": [
-      {
-        "name": "car",
-        "share": 0.4,
-        "classes": [],
-        "length": 4.48,
-        "wheelbase": 2.68,
-        "speedFactor": 1,
-        "paint": [
-          "#f1f1ee",
-          "#f1f1ee",
-          "#c7cacd",
-          "#c7cacd",
-          "#9ba0a6",
-          "#5c6167",
-          "#1d1e21",
-          "#1d1e21",
-          "#8b1d20",
-          "#1f3e70",
-          "#d8d2c2",
-          "#3b4a3a"
-        ],
-        "parts": [
-          {
-            "shape": [
-              [
-                -2.22,
-                0.3
-              ],
-              [
-                2.22,
-                0.3
-              ],
-              [
-                2.24,
-                0.62
-              ],
-              [
-                1.9,
-                0.8
-              ],
-              [
-                -1.95,
-                0.86
-              ],
-              [
-                -2.24,
-                0.74
-              ]
-            ],
-            "width": 1.76
-          },
-          {
-            "shape": [
-              [
-                -1.62,
-                0.86
-              ],
-              [
-                0.98,
-                0.8
-              ],
-              [
-                0.3,
-                1.38
-              ],
-              [
-                -1.2,
-                1.4
-              ]
-            ],
-            "width": 1.62,
-            "color": "#1a2329"
-          },
-          {
-            "box": [
-              1.5,
-              0.05,
-              1.5
-            ],
-            "at": [
-              -0.45,
-              1.415,
-              0
-            ]
-          }
-        ],
-        "wheels": {
-          "radius": 0.31,
-          "width": 0.21,
-          "track": 1.5,
-          "axles": [
-            1.35,
-            -1.33
-          ],
-          "segments": 10,
-          "color": "#151515"
-        },
-        "lights": {
-          "size": [
-            0.04,
-            0.11,
-            0.3
-          ],
-          "head": [
-            2.24,
-            0.57,
-            0.58
-          ],
-          "tail": [
-            -2.24,
-            0.66,
-            0.6
-          ]
-        }
-      },
-      {
-        "name": "taxi",
-        "share": 0.28,
-        "classes": [],
-        "length": 4.48,
-        "wheelbase": 2.68,
-        "speedFactor": 1.05,
-        "paint": [
-          "#f5c400",
-          "#f2bd00",
-          "#f7cc1a"
-        ],
-        "parts": [
-          {
-            "shape": [
-              [
-                -2.22,
-                0.3
-              ],
-              [
-                2.22,
-                0.3
-              ],
-              [
-                2.24,
-                0.62
-              ],
-              [
-                1.9,
-                0.8
-              ],
-              [
-                -1.95,
-                0.86
-              ],
-              [
-                -2.24,
-                0.74
-              ]
-            ],
-            "width": 1.76
-          },
-          {
-            "shape": [
-              [
-                -1.62,
-                0.86
-              ],
-              [
-                0.98,
-                0.8
-              ],
-              [
-                0.3,
-                1.38
-              ],
-              [
-                -1.2,
-                1.4
-              ]
-            ],
-            "width": 1.62,
-            "color": "#1a2329"
-          },
-          {
-            "box": [
-              1.5,
-              0.05,
-              1.5
-            ],
-            "at": [
-              -0.45,
-              1.415,
-              0
-            ]
-          },
-          {
-            "box": [
-              0.24,
-              0.15,
-              0.52
-            ],
-            "at": [
-              -0.35,
-              1.515,
-              0
-            ],
-            "color": "#f6f1e2",
-            "glow": "#ffd98a",
-            "glowIntensity": 1.5
-          }
-        ],
-        "wheels": {
-          "radius": 0.31,
-          "width": 0.21,
-          "track": 1.5,
-          "axles": [
-            1.35,
-            -1.33
-          ],
-          "segments": 10,
-          "color": "#151515"
-        },
-        "lights": {
-          "size": [
-            0.04,
-            0.11,
-            0.3
-          ],
-          "head": [
-            2.24,
-            0.57,
-            0.58
-          ],
-          "tail": [
-            -2.24,
-            0.66,
-            0.6
-          ]
-        }
-      },
-      {
-        "name": "suv",
-        "share": 0.14,
-        "classes": [],
-        "length": 4.68,
-        "wheelbase": 2.84,
-        "speedFactor": 1,
-        "paint": [
-          "#f1f1ee",
-          "#f1f1ee",
-          "#c7cacd",
-          "#c7cacd",
-          "#9ba0a6",
-          "#5c6167",
-          "#1d1e21",
-          "#1d1e21",
-          "#8b1d20",
-          "#1f3e70",
-          "#d8d2c2",
-          "#3b4a3a"
-        ],
-        "parts": [
-          {
-            "shape": [
-              [
-                -2.32,
-                0.4
-              ],
-              [
-                2.32,
-                0.4
-              ],
-              [
-                2.34,
-                0.78
-              ],
-              [
-                2.0,
-                0.98
-              ],
-              [
-                -2.3,
-                1.0
-              ],
-              [
-                -2.34,
-                0.9
-              ]
-            ],
-            "width": 1.86
-          },
-          {
-            "shape": [
-              [
-                -2.22,
-                1.0
-              ],
-              [
-                1.15,
-                0.98
-              ],
-              [
-                0.55,
-                1.66
-              ],
-              [
-                -2.12,
-                1.7
-              ]
-            ],
-            "width": 1.72,
-            "color": "#1a2329"
-          },
-          {
-            "box": [
-              2.6,
-              0.06,
-              1.66
-            ],
-            "at": [
-              -0.8,
-              1.71,
-              0
-            ]
-          }
-        ],
-        "wheels": {
-          "radius": 0.36,
-          "width": 0.24,
-          "track": 1.6,
-          "axles": [
-            1.42,
-            -1.42
-          ],
-          "segments": 10,
-          "color": "#151515"
-        },
-        "lights": {
-          "size": [
-            0.04,
-            0.12,
-            0.3
-          ],
-          "head": [
-            2.34,
-            0.76,
-            0.62
-          ],
-          "tail": [
-            -2.34,
-            0.92,
-            0.66
-          ]
-        }
-      },
-      {
-        "name": "pickup",
-        "share": 0.1,
-        "classes": [],
-        "length": 5.26,
-        "wheelbase": 3.05,
-        "speedFactor": 0.97,
-        "paint": [
-          "#f1f1ee",
-          "#c7cacd",
-          "#9ba0a6",
-          "#1d1e21",
-          "#8b1d20",
-          "#23466f",
-          "#6d6a5c"
-        ],
-        "parts": [
-          {
-            "shape": [
-              [
-                -2.62,
-                0.45
-              ],
-              [
-                2.62,
-                0.45
-              ],
-              [
-                2.64,
-                0.82
-              ],
-              [
-                2.25,
-                1.0
-              ],
-              [
-                -2.62,
-                1.0
-              ]
-            ],
-            "width": 1.86
-          },
-          {
-            "shape": [
-              [
-                -0.55,
-                1.0
-              ],
-              [
-                1.3,
-                1.0
-              ],
-              [
-                0.72,
-                1.7
-              ],
-              [
-                -0.5,
-                1.72
-              ]
-            ],
-            "width": 1.72,
-            "color": "#1a2329"
-          },
-          {
-            "box": [
-              1.25,
-              0.06,
-              1.66
-            ],
-            "at": [
-              0.08,
-              1.73,
-              0
-            ]
-          },
-          {
-            "box": [
-              2.0,
-              0.38,
-              0.07
-            ],
-            "at": [
-              -1.6,
-              1.19,
-              0.895
-            ]
-          },
-          {
-            "box": [
-              2.0,
-              0.38,
-              0.07
-            ],
-            "at": [
-              -1.6,
-              1.19,
-              -0.895
-            ]
-          },
-          {
-            "box": [
-              0.07,
-              0.38,
-              1.86
-            ],
-            "at": [
-              -2.585,
-              1.19,
-              0
-            ]
-          }
-        ],
-        "wheels": {
-          "radius": 0.37,
-          "width": 0.25,
-          "track": 1.6,
-          "axles": [
-            1.55,
-            -1.5
-          ],
-          "segments": 10,
-          "color": "#151515"
-        },
-        "lights": {
-          "size": [
-            0.04,
-            0.12,
-            0.3
-          ],
-          "head": [
-            2.64,
-            0.8,
-            0.64
-          ],
-          "tail": [
-            -2.64,
-            0.95,
-            0.72
-          ]
-        }
-      },
-      {
-        "name": "bus",
-        "share": 0.08,
-        "classes": [
-          "trunk",
-          "primary",
-          "secondary",
-          "tertiary",
-          "trunk_link",
-          "primary_link"
-        ],
-        "length": 11.6,
-        "wheelbase": 6.3,
-        "speedFactor": 0.8,
-        "paint": [
-          "#ecece6",
-          "#2f6db5",
-          "#c9342a",
-          "#1f8a4c",
-          "#f0a51f",
-          "#6f3a9c"
-        ],
-        "parts": [
-          {
-            "box": [
-              11.6,
-              1.0,
-              2.5
-            ],
-            "at": [
-              0,
-              0.9,
-              0
-            ]
-          },
-          {
-            "box": [
-              11.5,
-              1.15,
-              2.44
-            ],
-            "at": [
-              0,
-              1.975,
-              0
-            ],
-            "color": "#1a2329"
-          },
-          {
-            "box": [
-              11.6,
-              0.5,
-              2.5
-            ],
-            "at": [
-              0,
-              2.8,
-              0
-            ]
-          },
-          {
-            "box": [
-              0.06,
-              0.22,
-              1.7
-            ],
-            "at": [
-              5.8,
-              2.72,
-              0
-            ],
-            "color": "#2a2a2a",
-            "glow": "#ffb640",
-            "glowIntensity": 2
-          }
-        ],
-        "wheels": {
-          "radius": 0.52,
-          "width": 0.32,
-          "track": 2.1,
-          "axles": [
-            3.4,
-            -2.9
-          ],
-          "segments": 10,
-          "color": "#151515"
-        },
-        "lights": {
-          "size": [
-            0.05,
-            0.16,
-            0.3
-          ],
-          "head": [
-            5.8,
-            0.75,
-            0.95
-          ],
-          "tail": [
-            -5.8,
-            0.95,
-            1.0
-          ]
-        }
-      }
+      { "name": "car", "share": 0.3, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57"] },
+      { "name": "taxi", "share": 0.2, "classes": [], "speedFactor": 1.05, "accel": 1.1, "paint": ["#f2bd00", "#eeb400", "#f5c718"] },
+      { "name": "hatch", "share": 0.17, "classes": [], "speedFactor": 0.98, "accel": 0.95, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#a3231b", "#2f6fa3"] },
+      { "name": "suv", "share": 0.17, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57"] },
+      { "name": "pickup", "share": 0.13, "classes": [], "speedFactor": 0.97, "accel": 0.95, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#5d5a4d"] },
+      { "name": "van", "share": 0.05, "classes": [], "speedFactor": 0.95, "accel": 0.85, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#8f949a", "#17181a"] },
+      { "name": "bus", "share": 0.06, "classes": ["trunk", "primary", "secondary", "tertiary", "trunk_link", "primary_link"], "speedFactor": 0.8, "accel": 0.6, "stops": true, "paint": ["#2d5fa8", "#2d5fa8", "#1f7a4d", "#b3261e", "#d9711c", "#e0b21b", "#6a2f7d", "#1f8f94"] },
+      { "name": "truck", "share": 0.04, "classes": ["motorway", "trunk", "primary", "secondary", "tertiary", "trunk_link", "primary_link"], "speedFactor": 0.85, "accel": 0.6, "paint": ["#f1f1ee", "#f1f1ee", "#c7cacd", "#1b2f57", "#7c1618"] },
+      { "name": "moto", "share": 0.14, "classes": [], "speedFactor": 1.1, "accel": 1.9, "leans": true, "paint": ["#8c1a1a", "#8c1a1a", "#17181a", "#17181a", "#1b3f86", "#c7cacd", "#c4571a"] },
+      { "name": "tricimoto", "share": 0.02, "classes": ["tertiary", "residential", "unclassified", "living_street", "road", "secondary"], "speedFactor": 0.65, "accel": 0.8, "paint": ["#1c3f8c", "#a81d1d", "#1d7a42", "#d99a16"] },
+      { "name": "motoParked", "share": 0, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#8c1a1a", "#17181a", "#17181a", "#1b3f86", "#c7cacd"] }
     ]
   },
   "places": {
@@ -6243,15 +5355,13 @@
   "parking": {
     "radius": 320,
     "maxVisible": 2400,
-    "near": 90,
-    "wheelSegments": 5,
+    "maxMiddle": 420,
+    "turned": 0.3,
+    "apart": 0.45,
+    "compact": "hatch",
+    "dust": [0.04, 0.42],
     "cell": 10,
-    "kinds": {
-      "car": 0.5,
-      "suv": 0.2,
-      "pickup": 0.17,
-      "taxi": 0.13
-    }
+    "kinds": { "car": 0.31, "hatch": 0.19, "suv": 0.21, "pickup": 0.2, "taxi": 0.07, "van": 0.05, "motoParked": 0.06, "tricimoto": 0.002 }
   },
   "pedestrians": {
     "radius": 170,

@@ -1,9 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { DataUtils } from 'three/webgpu';
+import pavement from '../../config/pavement.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
 import type { Uploads } from '../render/uploads';
-import type { RoadError, RoadRequest, RoadResult } from './roadWorker';
+import { type CurbRequest, type CurbResult, type FlatAreas, type RaiseField, riseIn } from './curb';
+import type { DistrictSetup } from './relief/districts';
+import type { RoadError, RoadRequest, RoadResult, WorkerSetup } from './roadWorker';
 
 /** Texturas de calles de un chunk (contenido de cada canal en roadWorker.ts). */
 export interface RoadLayer {
@@ -11,6 +14,8 @@ export interface RoadLayer {
   /** Los mismos datos en la CPU (medio float), para preguntar qué superficie hay en un punto. */
   data: Uint16Array[];
   side: number;
+  /** Vereda levantada (ver curb.ts). */
+  raise: RaiseField;
 }
 
 /** Superficies que no son un material de calzada (ver `Roads.surfaceAt`). */
@@ -32,6 +37,7 @@ export class Roads {
   private readonly wanted = new Set<number>();
   private readonly listeners = new Set<Listener>();
   private readonly pending = new Map<number, (r: RoadResult | RoadError) => void>();
+  private readonly curbs = new Map<number, (r: CurbResult) => void>();
   private readonly workers: Worker[] = [];
   private readonly channelOf: number[];
   private nextId = 0;
@@ -56,12 +62,23 @@ export class Roads {
     if (!info) return;
     for (let w = 0; w < stream.roadWorkers; w++) {
       const worker = new Worker(new URL('./roadWorker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = (e: MessageEvent<RoadResult | RoadError>) => {
+      worker.onmessage = (e: MessageEvent<RoadResult | RoadError | CurbResult>) => {
+        if ('positions' in e.data) {
+          this.curbs.get(e.data.id)?.(e.data);
+          this.curbs.delete(e.data.id);
+          return;
+        }
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
       this.workers.push(worker);
     }
+  }
+
+  /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
+  setDistricts(districts: DistrictSetup, flat: FlatAreas): void {
+    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat };
+    for (const worker of this.workers) worker.postMessage(setup);
   }
 
   /** Hay datos de calles en el manifest (si no, el terreno se dibuja solo con la foto). */
@@ -106,6 +123,43 @@ export class Roads {
     if (half(t3[o + 1]) < 0) return SURFACE.pitch;
     if (half(t3[o]) < 0) return SURFACE.park;
     return SURFACE.offroad;
+  }
+
+  /** Cuánto sube la vereda en (x, z) sobre el terreno (m): lo mismo que dibuja su malla de cerca. */
+  riseAt(x: number, z: number): number {
+    const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
+    const i = Math.floor((x - xmin) / size);
+    const j = Math.floor((z - zmin) / size);
+    if (i < 0 || j < 0 || i >= nx || j >= nz) return 0;
+    const layer = this.loaded.get(j * nx + i);
+    if (!layer) return 0;
+    const t = size / (layer.side - 2);
+    const u = (x - (xmin + i * size)) / t + 0.5;
+    const v = (z - (zmin + j * size)) / t + 0.5;
+    const col = Math.min(layer.side - 2, Math.floor(u));
+    const row = Math.min(layer.side - 2, Math.floor(v));
+    return riseIn(layer.raise, layer.side, col, row, u - col, v - row);
+  }
+
+  /** Pide a un worker la malla de la vereda en una parte del tramo; null si ahí no sube nada. */
+  curbMesh(req: Omit<CurbRequest, 'id' | 'field'>, layer: RoadLayer, col: number, row: number): Promise<CurbResult> | null {
+    const side = req.cells + 1;
+    const field = { edge: new Int16Array(side * side), rise: new Uint8Array(side * side) };
+    let any = 0;
+    for (let r = 0; r < side; r++) {
+      const from = (row + r) * layer.side + col;
+      const cut = layer.raise.rise.subarray(from, from + side);
+      field.edge.set(layer.raise.edge.subarray(from, from + side), r * side);
+      field.rise.set(cut, r * side);
+      for (let c = 0; c < side; c++) any |= cut[c];
+    }
+    if (!any) return null;
+    const id = this.nextId++;
+    const message: CurbRequest = { ...req, id, field };
+    return new Promise((resolve) => {
+      this.curbs.set(id, resolve);
+      this.workers[this.nextWorker++ % this.workers.length].postMessage(message, [field.edge.buffer, field.rise.buffer, message.ground.buffer]);
+    });
   }
 
   private key(i: number, j: number): number {
@@ -166,6 +220,8 @@ export class Roads {
       size,
       raster: this.cfg.raster,
       channelOf: this.channelOf,
+      crossing: this.cfg.crosswalk.length,
+      stoneChannel: this.cfg.drawOrder.indexOf('paving'),
     };
     this.workers[this.nextWorker++ % this.workers.length].postMessage(message);
   }
@@ -186,7 +242,7 @@ export class Roads {
       for (const texture of textures) texture.dispose();
       return;
     }
-    const layer: RoadLayer = { textures, data: r.data, side: r.side };
+    const layer: RoadLayer = { textures, data: r.data, side: r.side, raise: r.raise };
     this.loaded.set(k, layer);
     this.emit(k, layer);
   }

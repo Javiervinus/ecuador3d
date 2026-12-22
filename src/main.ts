@@ -28,6 +28,7 @@ import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { batchStill } from './render/stillBatch';
+import { drawInBackground, stillCompiling } from './render/shortcuts';
 import { compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -45,7 +46,8 @@ import { Driving } from './vehicles/driving';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { Buildings, roofTop } from './world/buildings';
-import { loadDistricts } from './world/relief/districts';
+import { OverheadWires } from './world/overheadWires';
+import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
 import { DestinationMarker } from './world/marker';
@@ -189,6 +191,12 @@ async function main(): Promise<void> {
   scene.add(monuments.group);
   void loadMaterials(renderer, document.baseURI).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
+  roads.setDistricts(districts, {
+    circles: monuments.exclusions,
+    polygons: Monuments.clearings(game.monuments, geo).map((ring) => ring.flatMap((p) => [p.x, p.z])),
+    spans: bridges?.footings(2) ?? [],
+  });
+  heightmap.rise = (x, z) => roads.riseAt(x, z);
   for (const monument of monuments.group.children) batchStill(monument);
   const buildings = new Buildings(
     manifestUrl,
@@ -199,7 +207,8 @@ async function main(): Promise<void> {
     game.buildings,
     game.streaming,
     game.collision.gridCell,
-    (x, z) => heightmap.sample(x, z),
+    (x, z) => heightmap.ground(x, z),
+    uploads,
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
       exclude: monuments.exclusions,
@@ -221,6 +230,11 @@ async function main(): Promise<void> {
       districts,
     },
   );
+  roads.onChange((i, j) => {
+    const { size, xmin, zmin } = manifest.chunks;
+    buildings.relief.settle(xmin + i * size, zmin + j * size, size);
+    parkedCars?.settle(i, j);
+  });
   scene.add(buildings.group);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
@@ -245,6 +259,9 @@ async function main(): Promise<void> {
   trees.addFixed(monuments.streetTrees);
   scene.add(trees.group);
   if (lamps) scene.add(lamps.group);
+  const wires =
+    lamps && districts ? new OverheadWires(lamps.data, game.overheadWires, districtFinder(districts), buildings.index, uploads, (x, z) => buildings.settled(x, z)) : null;
+  if (wires) scene.add(wires.group);
   if (bridges) {
     scene.add(bridges.group);
     if (lamps) bridges.bakeNight(lamps.data, game.render.lighting.streetLights);
@@ -282,7 +299,8 @@ async function main(): Promise<void> {
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
   const world: WorldQuery = {
-    terrainAt: (x, z) => heightmap.sample(x, z),
+    terrainAt: (x, z) => heightmap.ground(x, z),
+    curbAt: (x, z) => heightmap.rise(x, z),
     buildingAt: (x, z, y) => buildings.index.at(x, z, y),
     ceilingAt: (x, z, y) => buildings.index.ceilingAt(x, z, y),
     surfaceAt: (x, z) => roads.surfaceAt(x, z),
@@ -380,7 +398,7 @@ async function main(): Promise<void> {
   /** Superficie visible en (x, z): techo, terreno o agua, lo que esté más alto. */
   const surfaceAt = (x: number, z: number, y = Infinity): number => {
     const b = buildings.index.at(x, z, y);
-    return Math.max(heightmap.sample(x, z), manifest.waterLevel, b ? roofTop(b, x, z) : -Infinity);
+    return Math.max(heightmap.ground(x, z), manifest.waterLevel, b ? roofTop(b, x, z) : -Infinity);
   };
   const follow = new FollowCamera(camera, game.camera, surfaceAt, (x, z, y) => {
     const b = buildings.index.at(x, z, y);
@@ -524,7 +542,7 @@ async function main(): Promise<void> {
     daytime.current.id,
   );
   pauseMenu.setControls(controlSections(controls, player.character, canSwitch));
-  pauseMenu.setCredits(app.name, app.about, app.source, manifest.attributions, PhotoFacades.credits(game.facades));
+  pauseMenu.setCredits(app.name, app.about, app.source, [...manifest.attributions, ...app.attributions], PhotoFacades.credits(game.facades));
   bigMap.setPlaces(directory.categories, directory.entries);
   // Las teclas que se ven en el minimapa, el reloj, la pausa y el mapa salen de la config.
   for (const [id, action] of [
@@ -712,7 +730,16 @@ async function main(): Promise<void> {
   let hudTimer = 0;
   let streamTimer = 0;
   container.focus();
-  hud.hideLoading();
+  // La pantalla de carga se va cuando lo que se ve ya tiene sus programas (o si tardan demasiado).
+  let covered = 0;
+  const uncover = (): void => {
+    if (covered < 0) return;
+    covered = stillCompiling() ? 0 : covered + 1;
+    if (covered < game.prewarm.quietFrames && performance.now() - loopStart < game.prewarm.maxWaitMs) return;
+    covered = -1;
+    hud.hideLoading();
+  };
+  const loopStart = performance.now();
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   let places: PlaceGuide | null = null;
   PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void goTo(x, z, label))
@@ -839,10 +866,13 @@ async function main(): Promise<void> {
     monuments.cull(camera, env.cityShadow.far);
     buildings.relief.update(camera.position);
     renderer.info.reset();
-    if (post) post.render(scene, camera, cockpit);
+    // Un programa que falta no detiene la imagen: lo suyo aparece unos cuadros después.
+    const drawWorld = (): void => renderer.render(scene, camera);
+    const drawCockpit = (): void => cockpit.render(renderer, scene, camera);
+    if (post) post.render(camera, drawWorld, drawCockpit);
     else {
-      renderer.render(scene, camera);
-      cockpit.render(renderer, scene, camera);
+      drawInBackground(drawWorld);
+      drawInBackground(drawCockpit);
     }
     gpuTimer?.end();
   };
@@ -851,6 +881,7 @@ async function main(): Promise<void> {
     const cam = camera.position;
     env.update(0, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
+    wires?.update(player.position.x, player.position.z);
     monuments.update(0, daytime.hours, camera);
     if (glints) {
       const b = glints.movingBuffers;
@@ -923,6 +954,7 @@ async function main(): Promise<void> {
     const cam = camera.position;
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
+    wires?.update(player.position.x, player.position.z);
     monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
     if (glints) {
@@ -956,6 +988,7 @@ async function main(): Promise<void> {
       sky.update(p.x, p.z);
       imagery.update(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     }
+    if (!traveling) terrain.updateCurbs(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     buildings.pump();
 
     lastPlace.tick(dt, here);
@@ -982,6 +1015,7 @@ async function main(): Promise<void> {
     mapLayers.pump(game.minimap.tileBudgetMs);
 
     draw();
+    uncover();
     controls.input.endFrame();
     for (const hook of frameHooks) hook(frameSeconds * 1000);
   });

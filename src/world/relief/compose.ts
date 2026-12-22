@@ -1,7 +1,7 @@
 import type { GameConfig } from '../../core/types';
 import { type Rgb, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { type DistrictStyle, type WeightedColor, weighted } from './districts';
-import { AC_AT, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE } from './format';
+import { AC_AT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE } from './format';
 import type { RoofPlan } from './roofs';
 
 export type ReliefConfig = GameConfig['buildings']['relief'];
@@ -131,7 +131,7 @@ const SALT = {
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, cells: 1000,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -303,6 +303,8 @@ interface Look {
 /** Los remates sin color propio: el del muro, un poco más claro. */
 const lighter = (c: Rgb): Rgb => c.map((v) => Math.min(255, Math.round(v * 1.12 + 6))) as Rgb;
 
+const darker = (c: Rgb): Rgb => c.map((v) => Math.round(v * 0.62)) as Rgb;
+
 /** Decide todo lo que se ve de un edificio. `address` = primer texel libre de la tabla. */
 export function compose(subject: Subject, walls: Wall[], around: Surroundings, setup: ReliefSetup, address: number): { plan: Plan; address: number } {
   const { cfg } = setup;
@@ -337,14 +339,16 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     let left = r(salt) * list.reduce((sum, c) => sum + c.weight, 0);
     return palette([(list.find((c) => (left -= c.weight) < 0) ?? list[0]).color])[0];
   };
+  const trim = r(SALT.trimmed) < district.trimmed ? tint(district.trims, SALT.trim) : lighter(subject.color);
   const jut = house && !arcade && !shopFront && storeys > 1 && !subject.shopSpans.length ? some(district.overhang, cfg.house.jut, SALT.jut, SALT.jutDepth) : 0;
   const plan: Plan = {
     seed, y0: subject.y0, height, ring, walls, arcade, roof: subject.roof, house, base, storeys, storey, parapet, jut,
     band: 0, fin: 0, eyebrow: 0, cornice: 0, terrace: 0, unfinished: false,
     color: subject.color,
-    trim: r(SALT.trimmed) < district.trimmed ? tint(district.trims, SALT.trim) : lighter(subject.color),
+    trim,
     sill: lighter(subject.color),
-    plinth: tint(district.plinths, SALT.plinth),
+    // El zócalo suele ir del color de los remates, más oscuro.
+    plinth: r(SALT.plinthMatch) < cfg.plinthMatch ? darker(trim) : tint(district.plinths, SALT.plinth),
     pane: PANE[weighted(district.window.kind, r(SALT.pane)) as keyof typeof PANE],
     rail: RAIL[weighted(district.balcony.rail, r(SALT.rail)) as keyof typeof RAIL],
     wear: subject.wear,
@@ -541,6 +545,9 @@ const srgb = (v: number): number => {
 };
 const cm = (m: number): number => clamp(Math.round(m * 100), 0, 0xffff);
 
+/** Una medida (cm) y, en los bits de arriba, lo que se come la esquina (ver CORNER). */
+const withCorner = (size: number, inset: number): number => Math.min(size, (1 << CORNER.shift) - 1) | (clamp(Math.ceil(inset / CORNER.step - 0.01), 0, 63) << CORNER.shift);
+
 /** Escribe un edificio en la tabla del tramo (ver RELIEF_TABLE). */
 export function packPlan(data: Uint16Array, p: Plan, cfg: ReliefConfig): void {
   const trim = p.trim.map(srgb);
@@ -548,13 +555,16 @@ export function packPlan(data: Uint16Array, p: Plan, cfg: ReliefConfig): void {
   p.walls.forEach((w, index) => {
     const a = p.arcade;
     const street = w.side === 'street';
+    const s = a?.inner[index];
+    const from = s ? (s.ax - w.ax) * w.tx + (s.az - w.az) * w.tz : 0;
+    const to = s ? w.length - (s.bx - w.ax) * w.tx - (s.bz - w.az) * w.tz : 0;
     const plinthTop = a && street ? cfg.arcade.plinth : p.base > cfg.sink ? 0 : cfg.ground.plinth;
     data.set(
       [
         cm(w.margin) | (p.pane << 8) | (p.rail << 10), w.bays | (p.storeys << 8), cm(w.bay), cm(p.storey),
         cm(p.base), street ? p.shops : 0, Math.floor(rand(p.seed, 90 + index) * 0xffff), w.flags,
         trim[0] | (trim[1] << 8), trim[2] | (plinth[0] << 8), plinth[1] | (plinth[2] << 8), cm(p.height),
-        a ? cm(a.height) : street ? cm(p.shopTop) : 0, a ? cm(a.depth) : 0, a ? cm(w.length / Math.max(1, Math.round(w.length / a.bay))) : 0, cm(plinthTop),
+        a ? cm(a.height) : street ? cm(p.shopTop) : 0, a ? withCorner(cm(a.depth), from) : 0, a ? withCorner(cm(w.length / Math.max(1, Math.round(w.length / a.bay))), to) : 0, cm(plinthTop),
       ],
       w.address * 4,
     );

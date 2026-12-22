@@ -10,7 +10,10 @@ export type Mode = 'ground' | 'air' | 'climb' | 'glide' | 'swim' | 'drive';
 
 /** Lo que el jugador (y los vehículos) necesitan saber del mundo. */
 export interface WorldQuery {
+  /** Suelo que se pisa: el terreno con las veredas. */
   terrainAt(x: number, z: number): number;
+  /** Cuánto de eso es la vereda levantada: un escalón, no una loma. */
+  curbAt(x: number, z: number): number;
   /** Tablero de puente más alto bajo (x, z) que no pase de `maxY` (-Infinity si no hay); con `hit`, su material. */
   deckAt(x: number, z: number, maxY: number, hit?: DeckHit): number;
   /** Tope de barandas, pilas o costados de rampas en (x, z) para alguien a la altura y (-Infinity si no hay). */

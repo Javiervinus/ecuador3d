@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
+import pavement from '../../config/pavement.json';
 import { PITCH_SPORT } from '../world/groundFormat';
 import { facadeValues } from './facade';
 import { lighting } from './lightingUniforms';
 import { nightIrradiance, nightLight } from './nightLight';
 import { facadeShading } from './shading/facades';
+import { createSkin, readSkin } from './shading/pavement';
 import { groundShading } from './shading/ground';
 import { reliefPosition, reliefShading } from './shading/relief';
 import { roadShading } from './shading/roads';
@@ -35,6 +37,10 @@ export interface RoadShading {
   /** Aspecto de la calzada (lo comparten los puentes) y de lo que solo hay en el suelo. */
   surface: ReturnType<typeof roadSurfaceUniforms>;
   layout: ReturnType<typeof roadLayoutValues>;
+  /** Hasta dónde llegan las distancias de las texturas (m). */
+  influence: number;
+  /** Material de cada canal de T0. */
+  drawOrder: string[];
   /** Textura vacía para los chunks sin calles cargadas. */
   empty: THREE.Texture;
 }
@@ -56,23 +62,16 @@ export function roadSurfaceUniforms(cfg: GameConfig['roads']) {
     if (!mat || style === undefined) throw new Error(`Material de calle mal configurado en config/game.json: ${name}`);
     return { mat, style };
   });
-  const { slabs, pavers, dirt, sidewalk: walk, markings: mk } = cfg;
+  const { slabs, dirt, sidewalk: walk, markings: mk } = cfg;
   return {
     uRoadColor: { value: perChannel.map(({ mat }) => color(mat.color)) },
-    uRoadGrain: {
-      value: perChannel.map(({ mat }) => new THREE.Vector4(mat.grain, mat.grainScale, mat.patches, mat.patchScale)),
-    },
     uRoadStyle: { value: perChannel.map(({ style }) => style) },
     uRoadMarkable: { value: perChannel.map(({ mat }) => (mat.marked ? 1 : 0)) },
     uRoadSlabs: { value: new THREE.Vector3(slabs.length, slabs.joint, slabs.jointShade) },
-    uRoadPavers: { value: new THREE.Vector4(pavers.length, pavers.width, pavers.joint, pavers.jointShade) },
-    uRoadPaverVariation: { value: pavers.variation },
-    uRoadDirt: { value: new THREE.Vector4(dirt.rutOffset, dirt.rutWidth, dirt.rutShade, dirt.pebbleSize) },
-    uRoadPebbles: { value: new THREE.Vector2(dirt.pebbleAmount, dirt.pebbleShade) },
+    uRoadDirt: { value: new THREE.Vector3(dirt.rutOffset, dirt.rutWidth, dirt.rutShade) },
     uRoadSidewalk: { value: color(walk.color) },
     uRoadCurb: { value: color(walk.curbColor) },
     uRoadWalk: { value: new THREE.Vector4(walk.curbWidth, walk.tile, walk.joint, walk.jointShade) },
-    uRoadWalk2: { value: new THREE.Vector4(walk.grain, walk.grainScale, walk.gutterWidth, walk.gutterShade) },
     uRoadWhite: { value: color(mk.white) },
     uRoadYellow: { value: color(mk.yellow) },
     uRoadMark: { value: new THREE.Vector4(mk.lineWidth, mk.doubleGap, mk.dash, mk.edgeInset) },
@@ -99,7 +98,6 @@ function roadLayoutValues(cfg: GameConfig['roads'], cells: number, side: number)
   return {
     uRoadGrid: { value: new THREE.Vector2(cells, side) },
     uRoadFade: { value: new THREE.Vector2(cfg.fade.start, cfg.fade.end) },
-    uRoadLight: { value: new THREE.Vector2(cfg.light.lit, cfg.light.self) },
     uRoadFeather: { value: cfg.feather },
     uRoadCross: { value: new THREE.Vector3(cw.length, cw.stripePeriod, cw.stripeDuty) },
     uParkTile: { value: new THREE.Vector4(parks.tile, parks.joint, parks.jointShade, parks.variation) },
@@ -121,7 +119,7 @@ export function createRoadShading(cfg: GameConfig['roads'], cells: number, side:
   empty.magFilter = THREE.LinearFilter;
   empty.minFilter = THREE.LinearFilter;
   empty.needsUpdate = true;
-  return { empty, surface: roadSurfaceUniforms(cfg), layout: roadLayoutValues(cfg, cells, side) };
+  return { empty, drawOrder: cfg.drawOrder, influence: cfg.raster.influence, surface: roadSurfaceUniforms(cfg), layout: roadLayoutValues(cfg, cells, side) };
 }
 
 /** Texturas por chunk que arma src/world/roadWorker.ts (T0…T4). */
@@ -136,30 +134,10 @@ export function setRoadLayer(material: THREE.Material, layer: RoadLayerTextures 
 
 const skyRect = (rect: ChunkRect): THREE.Vector3 => new THREE.Vector3(rect.x0, rect.z0, rect.size);
 
-/** Valores del detalle del suelo de cerca (config/game.json → terrain.detail y terrain.ground). */
+/** Desde qué color de la foto un suelo es pasto o tierra (config/game.json → terrain.ground). */
 function groundValues(cfg: GameConfig['terrain']) {
-  const d = cfg.detail;
-  const gr = cfg.ground;
-  return {
-    uDetail: { value: new THREE.Vector4(d.strength, d.scaleFine, d.scaleCoarse, 0) },
-    uDetailFade: { value: new THREE.Vector2(d.fadeStart, d.fadeEnd) },
-    uGroundClass: { value: new THREE.Vector4(gr.green[0], gr.green[1], gr.soil[0], gr.soil[1]) },
-    uGroundFade: { value: new THREE.Vector2(gr.fade.start, gr.fade.end) },
-    uGrassScale: { value: new THREE.Vector4(gr.grass.blade, gr.grass.tuft, gr.grass.clump, gr.grass.patch) },
-    uGrassAmount: {
-      value: new THREE.Vector4(gr.grass.bladeAmount, gr.grass.tuftAmount, gr.grass.clumpAmount, gr.grass.dryAmount),
-    },
-    uGrassDry: { value: new THREE.Vector3(...gr.grass.dryTint) },
-    uSoil: {
-      value: new THREE.Vector4(
-        gr.soilDetail.pebbleSize,
-        gr.soilDetail.pebbleAmount,
-        gr.soilDetail.pebbleShade,
-        gr.soilDetail.mottleScale,
-      ),
-    },
-    uSoilMottle: { value: gr.soilDetail.mottleAmount },
-  };
+  const { green, soil } = cfg.ground;
+  return { uGroundClass: { value: new THREE.Vector4(green[0], green[1], soil[0], soil[1]) } };
 }
 
 export type GroundValues = ReturnType<typeof groundValues>;
@@ -167,13 +145,14 @@ export type GroundValues = ReturnType<typeof groundValues>;
 const terrainValues = once(groundValues);
 
 /** La foto satelital del suelo, con la parte de la imagen que le toca al tramo. */
-const photo = ownTexture('photo').sample(own('photoMatrix', 'mat3').mul(tsl.vec3(tsl.uv(), 1)).xy);
+const photoMap = ownTexture('photo');
+const photo = photoMap.sample(own('photoMatrix', 'mat3').mul(tsl.vec3(tsl.uv(), 1)).xy);
 
 /**
  * Terreno: la foto satelital ya trae luz y sombras reales, así que se muestra
  * casi sin iluminar (autoiluminación) y solo una parte recibe la luz del sol,
- * que es la que aporta las sombras de nuestros edificios. De cerca, el color de la
- * foto decide el detalle del suelo (pasto, tierra o grano genérico); donde hay datos de
+ * que es la que aporta las sombras de nuestros edificios. De cerca manda un material con relieve
+ * según el color de la foto (pasto, tierra o cemento), iluminado como todo lo demás; donde hay datos de
  * calles (texturas de src/world/roadWorker.ts) se dibujan encima parques, canchas y calles.
  */
 export class TerrainMaterial extends SurfaceMaterial {
@@ -207,28 +186,47 @@ export class TerrainMaterial extends SurfaceMaterial {
   }
 
   protected surface(builder: Node): Surface {
-    const { float, fwidth, length, mix, positionView, positionWorld, vec3 } = tsl;
+    const { If, float, fwidth, length, mix, normalWorldGeometry, positionView, positionWorld, vec2, vec3 } = tsl;
     const world = positionWorld.xz;
     const local = world.sub(tsl.materialReference('userData.groundOrigin', 'vec2')).toVar();
     const aa = length(fwidth(world)).toVar();
     const dist = length(positionView).toVar();
+    const up = normalWorldGeometry.toVar();
     const green = float(0).toVar();
-    const { gyeGroundCover } = groundShading(terrainValues(this.cfg));
-    const ground = gyeGroundCover(photo.rgb, local, aa, dist, green).toVar();
+    const near = float(0).toVar();
+    const skin = createSkin(local);
+    const photoUv = own('photoMatrix', 'mat3').mul(vec3(tsl.uv(), 1)).xy;
+    const image = photo.rgb.toVar();
+    const blurred = photoMap.sample(photoUv).level(pavement.ground.photoBlur).rgb.toVar();
+    const { groundCover } = groundShading(terrainValues(this.cfg));
+    const ground = groundCover(image, blurred, local, dist, green, near, skin).toVar();
     const sky = gyeSkyAt(world).x.toVar();
     const roads = this.roads ? roadShading(this.roads) : null;
     roads?.groundAreas(world, local, aa, dist, green, ground);
-    const base = tsl.materialReference('color', 'color').mul(ground).toVar();
     const roadColor = vec3(0).toVar();
     const roadAlpha = float(0).toVar();
-    roads?.roadMain(base, roadColor, roadAlpha);
+    roads?.roadMain(roadColor, roadAlpha, skin, dist, up.y.lessThan(0.5));
+
+    // En la cara del bordillo el dibujo va a lo largo y hacia arriba.
+    const face = up.y.lessThan(0.5).toVar();
+    const metres = tsl.select(face, vec2(local.x.add(local.y), positionWorld.y), local).toVar();
+    If(face, () => skin.at.assign(metres));
+    const read = readSkin(skin, metres, up, dist);
+    // Cuánto recibe de la luz del cuadro y cuánto trae puesto (la foto ya viene iluminada).
+    const share = mix(vec2(this.cfg.litShare, this.cfg.selfLight), vec2(pavement.ground.light.lit, pavement.ground.light.self), near).toVar();
+    share.assign(mix(share, vec2(pavement.light.lit, pavement.light.self), roadAlpha));
+    const albedo = mix(ground, roadColor, roadAlpha).mul(read.tint).toVar();
 
     // La luz propia de la foto sube también con la luz de los postes (en la misma escala que la del cielo).
     const night = nightIrradiance(builder, float(0));
     const self = lighting.uSelfLight.mul(mix(1, sky, lighting.uSkyLook.z)).add(night.mul(nightLight.uNightSurface.z)).toVar();
-    let emissive = ground.mul(self).mul(this.cfg.selfLight);
-    if (roads) emissive = mix(emissive, roadColor.mul(roads.uRoadLight.y).mul(self), roadAlpha);
-    return { color: base, emissive, ambient: skyAmbient(sky) };
+    return {
+      color: albedo.mul(share.x),
+      emissive: albedo.mul(share.y).mul(self),
+      roughness: read.roughness,
+      normal: tsl.transformNormalToView(read.normal).normalize(),
+      ambient: skyAmbient(sky.mul(read.occlusion)),
+    };
   }
 }
 

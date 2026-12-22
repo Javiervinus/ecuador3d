@@ -1,16 +1,35 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, RoadNetwork, WorldManifest } from '../core/types';
 import { Halos } from '../render/halos';
-import { InstancedMesh } from '../render/instancing';
 import { nightLight } from '../render/nightLight';
+import { type DetailRange, detailAt, Fleet, prepareVehicles, SIGNAL } from '../vehicles/fleet';
+import { fleetClock } from '../vehicles/fleetMaterial';
+import { type VehicleType, vehicleType } from '../vehicles/models';
+import { ZoneMix } from '../vehicles/zones';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
-import { createVehicleMaterial, type VehicleKind, type VehicleLights, vehicleGeometry, vehicleLights } from './vehicleModels';
 
 type TrafficConfig = GameConfig['traffic'];
+/** Un tipo del tráfico (config/game.json → traffic.kinds); su forma está en config/vehicles.json. */
+interface VehicleKind {
+  name: string;
+  share: number;
+  /** Clases de calle por las que va (vacío = todas). */
+  classes: string[];
+  speedFactor: number;
+  accel: number;
+  paint: string[];
+  /** Para cada tanto a recoger gente. */
+  stops?: boolean;
+  /** Se inclina en las curvas. */
+  leans?: boolean;
+}
 type TrafficInfo = NonNullable<WorldManifest['traffic']>;
 
 const KMH = 1 / 3.6;
+
+/** Los tipos que circulan (los de peso 0 solo aparecen estacionados). */
+const running = (cfg: TrafficConfig): VehicleKind[] => cfg.kinds.filter((k) => k.share > 0);
 
 /** Parte del tráfico que circula a la hora `hours` (0-24), interpolando la tabla por hora. */
 function hourlyShare(table: readonly number[], hours: number): number {
@@ -108,14 +127,43 @@ interface Vehicle {
   v: number;
   /** Cuánto más o menos rápido que el límite le gusta ir. */
   pace: number;
+  /** Cuánta distancia deja (1 = la de `driving`), aceleración que lleva (m/s²) y lado del carril que prefiere (−1..1). */
+  care: number;
+  push: number;
+  side: number;
   /** Tramo siguiente (tramo·2 + sentido) y el anterior (para el eje trasero). */
   next: number;
   prev: number;
+  /** Carril que traía en el tramo anterior (de ahí sale la curva al doblar). */
+  prevLane: number;
   /** Nodo que está cruzando (-1 = ninguno) y cuánto lleva esperando turno en uno. */
   holds: number;
   waited: number;
   /** Frenando (0..1, suavizado: las luces de freno). */
   brake: number;
+  /** Direccional (-1 izquierda, 1 derecha, 0 apagada). */
+  signal: number;
+  /** Metros rodados (giro de las ruedas), volante (rad) e inclinación en la curva (rad, motos). */
+  rolled: number;
+  steer: number;
+  lean: number;
+  /** Dónde estaba en la calle el cuadro anterior y con qué rumbo (NaN = recién aparece). */
+  pathX: number;
+  pathZ: number;
+  heading: number;
+  /**
+   * Lo que le falta para llegar a su lugar tras un quiebre brusco del recorrido (esquinas muy cerradas o de
+   * tramos muy cortos): se reparte en unos cuadros en vez de saltar.
+   */
+  slipX: number;
+  slipZ: number;
+  slipTurn: number;
+  /** Metros hasta su próxima parada (buses; Infinity los demás) y segundos que le faltan en ella. */
+  stopIn: number;
+  dwell: number;
+  /** Semilla de lo que varía de uno a otro (ropa, polvo) y nivel de detalle con que se dibujó. */
+  wear: number;
+  level: number;
   y: number;
   /** Dónde se dibujó por última vez y hacia dónde mira (para quien quiere cruzar la calle). */
   x: number;
@@ -135,6 +183,13 @@ interface Turn {
   crossing: number;
   since: number;
   waitingAt: number;
+}
+
+/** Un cruce con semáforo: hacia dónde va la calle principal (va en verde primero) y su desfase (s). */
+interface Lights {
+  dx: number;
+  dz: number;
+  offset: number;
 }
 
 /** Punto sobre un tramo: posición, dirección de avance (x, z) y si va sobre un puente. */
@@ -159,21 +214,29 @@ interface LanePoint {
  *   (la velocidad de curva sale de la aceleración lateral cómoda) y se detienen ante el jugador.
  * - En los cruces (nodos con tres o más tramos) pasan por turnos de acceso, como un semáforo
  *   que se adapta (ver enter).
+ *   Donde se cruzan dos calles principales hay además semáforo: las dos direcciones se turnan, y los
+ *   que van en rojo esperan en fila antes de la calle que cruzan (es un supuesto: OSM no trae sus tiempos).
  * - Al llegar a un cruce eligen salida al azar, pesada por lo transitada que es cada calle y
  *   por seguir derecho; en un callejón sin salida dan la vuelta, o se retiran si no pueden.
- * - Se dibujan con una malla instanciada por tipo (color por vehículo), con luz de freno, y de
- *   noche con faros y luces de atrás (y halos que se ven de lejos, solo del lado al que apuntan).
+ * - Al doblar siguen un arco entre los dos carriles, con el volante y la direccional puestos; los buses
+ *   paran cada tanto en el carril de la derecha.
+ * - Qué tipos hay depende del barrio (`zones`). Se dibujan con las mallas de vehicles/fleet.ts, y de
+ *   noche con halos que se ven de lejos, solo del lado al que apuntan.
  */
 export class Traffic {
   readonly group = new THREE.Group();
   private readonly net: TrafficNetwork;
   private readonly kinds: VehicleKind[];
-  private readonly meshes: THREE.InstancedMesh[] = [];
-  private readonly brakeAttr: THREE.InstancedBufferAttribute[] = [];
-  private readonly lightSpots: VehicleLights[] = [];
+  private readonly types: VehicleType[];
+  private readonly fleet: Fleet;
+  private readonly zones: ZoneMix;
+  private readonly detail: DetailRange;
   private readonly vehicles: Vehicle[] = [];
   /** Cruce (nodo) → a qué acceso le toca pasar. */
   private readonly turns = new Map<number, Turn>();
+  /** Semáforo de cada cruce visto (null = no tiene) y, por acceso, media calzada de la calle que cruza (m). */
+  private readonly lights = new Map<number, Lights | null>();
+  private readonly widths = new Map<number, number>();
   /** Reloj de la simulación (s), para la duración de los turnos. */
   private clock = 0;
   /** Vehículos por tramo y sentido (tramo·2 + sentido), ordenados por avance en cada cuadro. */
@@ -209,7 +272,7 @@ export class Traffic {
     fog: GameConfig['render']['fog'],
   ) {
     this.net = new TrafficNetwork(buffer, info, cfg.cell);
-    this.kinds = cfg.kinds;
+    this.kinds = running(cfg);
     this.group.name = 'traffic';
     const densities = cfg.density as Record<string, number>;
     this.density = Float32Array.from(info.classes, (name) => densities[name] ?? 0);
@@ -217,30 +280,18 @@ export class Traffic {
     this.flowFactor = Float32Array.from({ length: 256 }, (_, k) => fl.min + (fl.max - fl.min) * Math.pow(k / 255, fl.gamma));
     // Qué tipos pueden circular por cada clase de calle (los buses, solo por las avenidas).
     this.allowed = this.kinds.map((k) => {
-      const only = k.classes as readonly string[];
+      const only = k.classes;
       return info.classes.map((name) => only.length === 0 || only.includes(name));
     });
 
-    const material = createVehicleMaterial(cfg, true);
-
     const max = cfg.maxVehicles;
-    for (const kind of this.kinds) {
-      const geometry = vehicleGeometry(kind, cfg.lights);
-      const brake = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
-      geometry.setAttribute('aBrake', brake);
-      const mesh = new InstancedMesh(geometry, material, max);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
-      mesh.count = 0;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      mesh.name = `traffic-${kind.name}`;
-      this.meshes.push(mesh);
-      this.brakeAttr.push(brake);
-      this.lightSpots.push(vehicleLights(kind));
-      this.pool.push([]);
-      this.group.add(mesh);
-    }
+    const names = this.kinds.map((k) => k.name);
+    this.types = names.map(vehicleType);
+    this.zones = new ZoneMix(names);
+    this.detail = cfg.detail;
+    this.fleet = new Fleet('traffic', names, [cfg.detail.nearest, max, max]);
+    this.group.add(this.fleet.group);
+    for (let k = 0; k < names.length; k++) this.pool.push([]);
 
     // Halos de faros y luces de atrás: cuatro por vehículo.
     const lights = max * 4;
@@ -267,7 +318,9 @@ export class Traffic {
     if (!info) return null;
     const res = await fetch(new URL(info.url, baseUrl));
     if (!res.ok) throw new Error(`No se pudo cargar el tráfico (${res.status})`);
-    return new Traffic(await res.arrayBuffer(), info, cfg, ground, fog);
+    const buffer = await res.arrayBuffer();
+    await prepareVehicles(running(cfg).map((k) => k.name));
+    return new Traffic(buffer, info, cfg, ground, fog);
   }
 
   /** Las calles por las que circula (las dibuja el mapa del HUD). */
@@ -335,9 +388,10 @@ export class Traffic {
     this.filled = true;
 
     this.clock += dt;
+    fleetClock.value = this.clock % 1000;
     this.sortLanes();
     for (const v of this.vehicles) this.drive(v, dt, obstacles);
-    this.draw();
+    this.draw(dt, camera);
   }
 
   /** Saca a todos (al saltar a otro lugar). */
@@ -409,14 +463,15 @@ export class Traffic {
     if (!lanes) return;
     const kind = this.pickKind(net.kind[e]);
     if (kind < 0) return;
-    const length = this.kinds[kind].length;
+    const length = this.types[kind].length;
     const L = net.length[e];
     if (L < length + cfg.minSpacing) return;
-    const lane = Math.floor(Math.random() * lanes);
+    const own = this.kinds[kind];
+    const lane = own.stops ? 0 : Math.floor(Math.random() * lanes);
     const s = length / 2 + Math.random() * (L - length);
     // Lejos de los demás de ese carril.
     for (const other of this.vehicles) {
-      if (other.edge === e && other.back === back && other.lane === lane && Math.abs(other.s - s) < (length + this.kinds[other.kind].length) / 2 + cfg.minSpacing) return;
+      if (other.edge === e && other.back === back && other.lane === lane && Math.abs(other.s - s) < (length + this.types[other.kind].length) / 2 + cfg.minSpacing) return;
     }
     this.pointAt(e, back, lane, s, _p);
     // Solo la parte del tramo dentro del radio (la que contó gather).
@@ -434,11 +489,25 @@ export class Traffic {
     v.lane = lane;
     v.s = s;
     v.pace = cfg.driving.pace[0] + Math.random() * (cfg.driving.pace[1] - cfg.driving.pace[0]);
+    v.care = between(cfg.driving.care);
+    v.push = 0;
+    v.side = Math.random() * 2 - 1;
     v.v = this.cruise(v) * cfg.driving.startShare;
     v.prev = -1;
+    v.prevLane = lane;
     v.holds = -1;
     v.waited = 0;
     v.brake = 0;
+    v.signal = 0;
+    v.rolled = Math.random() * 10;
+    v.steer = 0;
+    v.lean = 0;
+    v.pathX = NaN;
+    v.slipX = v.slipZ = v.slipTurn = 0;
+    v.heading = Math.atan2(-_p.dz, _p.dx);
+    this.nextStop(v);
+    v.wear = Math.floor(Math.random() * 60) + Math.random() * cfg.wear;
+    v.level = -1;
     v.done = false;
     // Sobre un puente, el tablero más alto; si no, el suelo (aunque pase un puente por encima).
     const bridge = (net.flags[e] & net.info.flags.bridge) !== 0;
@@ -454,11 +523,12 @@ export class Traffic {
   /** Tipo de vehículo al azar según `share`, entre los que pueden ir por esa clase de calle. */
   private pickKind(cls: number): number {
     let total = 0;
-    for (let k = 0; k < this.kinds.length; k++) if (this.allowed[k][cls]) total += this.kinds[k].share;
+    const weights = this.zones.at(this.center.x, this.center.y);
+    for (let k = 0; k < this.kinds.length; k++) if (this.allowed[k][cls]) total += this.kinds[k].share * weights[k];
     let r = Math.random() * total;
     for (let k = 0; k < this.kinds.length; k++) {
       if (!this.allowed[k][cls]) continue;
-      r -= this.kinds[k].share;
+      r -= this.kinds[k].share * weights[k];
       if (r <= 0) return k;
     }
     return -1;
@@ -544,6 +614,7 @@ export class Traffic {
     const d = cfg.driving;
     const j = cfg.junction;
     const kind = this.kinds[v.kind];
+    const { length } = this.types[v.kind];
     const L = net.length[v.edge];
     const toEnd = L - v.s;
     let v0 = this.cruise(v);
@@ -562,7 +633,7 @@ export class Traffic {
         }
       }
     }
-    if (ahead) this.consider(ahead.s - v.s - (kind.length + this.kinds[ahead.kind].length) / 2, ahead.v);
+    if (ahead) this.consider(ahead.s - v.s - (length + this.types[ahead.kind].length) / 2, ahead.v);
     else if (v.next >= 0) {
       const there = this.lanesOf.get(v.next);
       const lanes = net.lanes(v.next >> 1, v.next & 1);
@@ -570,7 +641,7 @@ export class Traffic {
       if (there) {
         for (const o of there) {
           if (o.lane === lane) {
-            this.consider(toEnd + o.s - (kind.length + this.kinds[o.kind].length) / 2, o.v);
+            this.consider(toEnd + o.s - (length + this.types[o.kind].length) / 2, o.v);
             break;
           }
         }
@@ -580,13 +651,23 @@ export class Traffic {
     // Cruce: al acercarse pide paso (ver enter); sin él, se detiene antes. (Sin salida: sigue
     // hasta el final y se retira.)
     const node = net.endNode(v.edge, v.back);
-    if (v.next >= 0 && net.degree[node] >= j.minDegree && v.holds !== node && toEnd < j.approach) {
-      if (this.enter(v, node)) v.waited = 0;
-      else {
-        this.consider(toEnd - kind.length / 2 - j.stopGap, 0);
-        if (v.v < d.stopped) v.waited += dt;
+    if (v.next >= 0 && net.degree[node] >= j.minDegree && v.holds !== node && toEnd < j.lights.notice) {
+      // Se detiene antes de la calle que cruza (si en el tramo no cabe, lo más atrás que pueda).
+      const line = Math.min(this.acrossOf(v.edge * 2 + v.back, node), Math.max(L - length - j.stopGap, 0));
+      const rest = toEnd - length / 2 - line - j.stopGap;
+      // En rojo para, salvo que ya esté encima o tenga que frenar muy fuerte.
+      const red = rest > -1 && L > length + line && this.isRed(v, node) && v.v * v.v < 2 * d.decel * Math.max(rest, 0.5);
+      if (red) this.consider(rest, 0);
+      else if (toEnd < j.approach + line) {
+        if (this.enter(v, node)) v.waited = 0;
+        else {
+          this.consider(rest, 0);
+          if (v.v < d.stopped) v.waited += dt;
+        }
       }
     }
+
+    if (v.stopIn < Infinity) this.serve(v, toEnd, dt);
 
     // Curva al doblar: la velocidad a la que la aceleración lateral es cómoda.
     if (v.next >= 0) {
@@ -594,10 +675,12 @@ export class Traffic {
       this.pointAt(v.next >> 1, v.next & 1, 0, 0, _q);
       const cos = THREE.MathUtils.clamp(_p.dx * _q.dx + _p.dz * _q.dz, -1, 1);
       const half = Math.acos(cos) / 2;
+      if (half > d.signalTurn && toEnd < d.signalDistance) v.signal = _q.dz * _p.dx - _q.dx * _p.dz > 0 ? 1 : -1;
+      else if (v.s > length && !v.dwell) v.signal = 0;
       if (half > 1e-3) {
         // Radio del arco que empieza a `cornerLength` m de la esquina: esa distancia / tan(ángulo / 2).
         const turn = Math.sqrt((d.lateralAccel * d.cornerLength) / Math.tan(half));
-        v0 = Math.min(v0, Math.sqrt(turn * turn + 2 * d.comfort * Math.max(toEnd - kind.length / 2, 0)));
+        v0 = Math.min(v0, Math.sqrt(turn * turn + 2 * d.comfort * Math.max(toEnd - length / 2, 0)));
       }
     }
 
@@ -609,22 +692,27 @@ export class Traffic {
       const along = rx * _p.dx + rz * _p.dz;
       const side = Math.abs(rx * _p.dz - rz * _p.dx);
       if (along > 0 && along < cfg.obstacles.lookAhead && side < this.net.info.laneWidth / 2 + o.radius) {
-        this.consider(along - kind.length / 2 - o.radius, 0);
+        this.consider(along - length / 2 - o.radius, 0);
       }
     }
 
     // IDM.
     const speedTerm = Math.pow(v.v / Math.max(v0, 0.1), d.exponent);
-    let accel = d.accel * (1 - speedTerm);
+    const push = d.accel * kind.accel;
+    let accel = push * (1 - speedTerm);
     if (this.gap < Infinity) {
-      const desired = d.minGap + Math.max(0, v.v * d.headway + (v.v * (v.v - this.lead)) / (2 * Math.sqrt(d.accel * d.decel)));
-      accel -= d.accel * (desired / Math.max(this.gap, 0.1)) ** 2;
+      const desired = d.minGap * v.care + Math.max(0, v.v * d.headway * v.care + (v.v * (v.v - this.lead)) / (2 * Math.sqrt(push * d.decel)));
+      accel -= push * (desired / Math.max(this.gap, 0.1)) ** 2;
     }
     accel = Math.max(accel, -d.maxDecel);
-    v.v = Math.max(0, v.v + accel * dt);
-    const braking = accel < -d.brakeLights || v.v < d.stopped ? 1 : 0;
+    // Pisa los pedales de a poco, salvo en una emergencia.
+    v.push = accel < -d.decel ? accel : v.push + THREE.MathUtils.clamp(accel - v.push, -d.jerk * dt, d.jerk * dt);
+    v.v = Math.max(0, v.v + v.push * dt);
+    if (v.v === 0) v.push = Math.max(v.push, 0);
+    const braking = v.push < -d.brakeLights || v.v < d.stopped ? 1 : 0;
     v.brake += (braking - v.brake) * Math.min(1, dt * d.brakeFade);
     v.s += v.v * dt;
+    v.rolled += v.v * dt;
 
     // Cambio de tramo (varios si son cortos).
     while (v.s > net.length[v.edge] && !v.done) {
@@ -634,13 +722,39 @@ export class Traffic {
       }
       v.s -= net.length[v.edge];
       v.prev = v.edge * 2 + v.back;
+      v.prevLane = v.lane;
       v.edge = v.next >> 1;
       v.back = v.next & 1;
       v.lane = Math.min(v.lane, net.lanes(v.edge, v.back) - 1);
       v.next = this.choose(v);
     }
     // Suelta el cruce cuando ya lo pasó entero.
-    if (v.holds >= 0 && v.holds !== net.endNode(v.edge, v.back) && v.s > kind.length + j.clearance) this.release(v);
+    if (v.holds >= 0 && v.holds !== net.endNode(v.edge, v.back) && v.s > length + j.clearance) this.release(v);
+  }
+
+  /** Sortea a cuántos metros para de nuevo, y por cuánto tiempo. */
+  private nextStop(v: Vehicle): void {
+    const { every } = this.cfg.busStops;
+    v.dwell = 0;
+    v.stopIn = this.kinds[v.kind].stops ? between(every) : Infinity;
+  }
+
+  /** Parada de un bus: frena junto a la vereda, espera y sigue. No para encima de un cruce. */
+  private serve(v: Vehicle, toEnd: number, dt: number): void {
+    const { seconds, clear, notice } = this.cfg.busStops;
+    v.stopIn -= v.v * dt;
+    if (v.stopIn > notice) return;
+    if (v.lane !== 0 || toEnd - v.stopIn < clear || v.s + v.stopIn < clear) {
+      if (!v.dwell) v.stopIn += clear;
+      return;
+    }
+    if (!v.dwell) v.dwell = between(seconds);
+    v.signal = 1;
+    this.consider(Math.max(v.stopIn, 0) + this.cfg.driving.minGap * 0.5, 0);
+    if (v.v < this.cfg.driving.stopped && (v.dwell -= dt) <= 0) {
+      this.nextStop(v);
+      v.signal = -1;
+    }
   }
 
   /**
@@ -674,6 +788,72 @@ export class Traffic {
     turn.crossing++;
     v.holds = node;
     return true;
+  }
+
+  /** Media calzada (m) de la calle más ancha que corta al acceso `code` al llegar a `node`. */
+  private acrossOf(code: number, node: number): number {
+    let half = this.widths.get(code);
+    if (half !== undefined) return half;
+    half = 0;
+    const net = this.net;
+    this.pointAt(code >> 1, code & 1, 0, net.length[code >> 1], _a);
+    for (let k = net.outStart[node]; k < net.outStart[node + 1]; k++) {
+      const e = net.outEdge[k] >> 1;
+      this.pointAt(e, net.outEdge[k] & 1, 0, 0, _b);
+      if (e !== code >> 1 && Math.abs(_a.dx * _b.dx + _a.dz * _b.dz) < 0.8) half = Math.max(half, ((net.forward[e] + net.backward[e]) * net.info.laneWidth) / 2);
+    }
+    this.widths.set(code, half);
+    return half;
+  }
+
+  /** El semáforo de un cruce, si ahí se cortan dos calles principales. */
+  private lightsAt(node: number): Lights | null {
+    const known = this.lights.get(node);
+    if (known !== undefined) return known;
+    const net = this.net;
+    const { classes, block } = this.cfg.junction.lights;
+    let main = -1;
+    let found: Lights | null = null;
+    const major = (e: number): boolean => classes.includes(net.info.classes[net.kind[e]]) && !(net.flags[e] & net.info.flags.roundabout);
+    for (let k = net.outStart[node]; k < net.outStart[node + 1]; k++) {
+      const code = net.outEdge[k];
+      // Las clases van de la más a la menos importante.
+      if (major(code >> 1) && (main < 0 || net.kind[code >> 1] < net.kind[main >> 1])) main = code;
+    }
+    if (main >= 0) {
+      this.pointAt(main >> 1, main & 1, 0, 0, _a);
+      for (let k = net.outStart[node]; k < net.outStart[node + 1]; k++) {
+        const code = net.outEdge[k];
+        if (!major(code >> 1)) continue;
+        this.pointAt(code >> 1, code & 1, 0, 0, _b);
+        // Los nodos de una misma esquina (calles de dos calzadas) van a la par.
+        const phase = Math.abs(Math.sin(Math.round(_a.x / block) * 12.9 + Math.round(_a.z / block) * 78.2)) * 100;
+        if (Math.abs(_a.dx * _b.dx + _a.dz * _b.dz) < 0.7) found = { dx: _a.dx, dz: _a.dz, offset: phase };
+      }
+    }
+    this.lights.set(node, found);
+    return found;
+  }
+
+  /** ¿Tiene en rojo el cruce al que llega? */
+  private isRed(v: Vehicle, node: number): boolean {
+    const lights = this.lightsAt(node);
+    if (!lights) return false;
+    const { green, allRed } = this.cfg.junction.lights;
+    this.pointAt(v.edge, v.back, 0, this.net.length[v.edge], _a);
+    const main = Math.abs(_a.dx * lights.dx + _a.dz * lights.dz) >= 0.7;
+    const t = (this.clock + lights.offset) % (2 * (green + allRed));
+    return main ? t >= green : t < green + allRed || t >= 2 * green + allRed;
+  }
+
+  /** Corre el punto hacia el lado del carril por el que va, con un vaivén suave a medida que avanza. */
+  private drift(v: Vehicle, offset: number, p: LanePoint): LanePoint {
+    const { margin, side, sway, length } = this.cfg.driving.drift;
+    const room = Math.max((this.net.info.laneWidth - this.types[v.kind].width) / 2 - margin, 0);
+    const shift = room * (v.side * side + Math.sin((v.rolled + offset) / (length / (2 * Math.PI) / (1 + v.side * 0.3)) + v.wear) * sway);
+    p.x -= p.dz * shift;
+    p.z += p.dx * shift;
+    return p;
   }
 
   /** Deja el cruce que estaba pasando. */
@@ -728,21 +908,52 @@ export class Traffic {
     return out;
   }
 
-  /** Punto del recorrido del vehículo a `offset` m de su centro (adelante > 0), pasando al tramo vecino si hace falta. */
+  /**
+   * Punto del recorrido del vehículo a `offset` m de su centro (adelante > 0). Alrededor de cada nodo va por
+   * una curva que une los dos carriles: por el eje de cada calle, la esquina sería un salto.
+   */
   private poseOf(v: Vehicle, offset: number, out: LanePoint): LanePoint {
     const net = this.net;
     const s = v.s + offset;
-    if (s > net.length[v.edge] && v.next >= 0) {
-      const e = v.next >> 1;
-      const back = v.next & 1;
-      return this.pointAt(e, back, Math.min(v.lane, net.lanes(e, back) - 1), s - net.length[v.edge], out);
+    const L = net.length[v.edge];
+    if (v.next >= 0) {
+      const lane = Math.min(v.lane, net.lanes(v.next >> 1, v.next & 1) - 1);
+      const r = this.bend(v.edge, v.next >> 1);
+      if (s > L + r) return this.pointAt(v.next >> 1, v.next & 1, lane, s - L, out);
+      if (s > L - r) return this.corner(v.edge * 2 + v.back, v.lane, v.next, lane, r, (s - L + r) / (2 * r), out);
     }
-    if (s < 0 && v.prev >= 0) {
-      const e = v.prev >> 1;
-      const back = v.prev & 1;
-      return this.pointAt(e, back, Math.min(v.lane, net.lanes(e, back) - 1), net.length[e] + s, out);
+    if (v.prev >= 0) {
+      const r = this.bend(v.prev >> 1, v.edge);
+      if (s < -r) return this.pointAt(v.prev >> 1, v.prev & 1, v.prevLane, net.length[v.prev >> 1] + s, out);
+      if (s < r) return this.corner(v.prev, v.prevLane, v.edge * 2 + v.back, v.lane, r, (s + r) / (2 * r), out);
     }
     return this.pointAt(v.edge, v.back, v.lane, s, out);
+  }
+
+  /** A cuántos metros del nodo empieza la curva entre dos tramos (menos si alguno es corto). */
+  private bend(a: number, b: number): number {
+    return Math.min(this.cfg.driving.cornerLength, this.net.length[a] * 0.45, this.net.length[b] * 0.45);
+  }
+
+  /** Curva (Bézier) del final de un carril al comienzo del siguiente, en `t` (0 a 1). */
+  private corner(from: number, laneA: number, to: number, laneB: number, r: number, t: number, out: LanePoint): LanePoint {
+    this.pointAt(from >> 1, from & 1, laneA, this.net.length[from >> 1] - r, _a);
+    this.pointAt(to >> 1, to & 1, laneB, r, _b);
+    const cross = _a.dx * _b.dz - _a.dz * _b.dx;
+    const [gx, gz] = [_b.x - _a.x, _b.z - _a.z];
+    // Donde se cortan los dos carriles; si van casi en línea (o es una vuelta en U), un punto adelante.
+    let along = Math.abs(cross) > 0.2 ? (gx * _b.dz - gz * _b.dx) / cross : Math.hypot(gx, gz) / 2;
+    along = THREE.MathUtils.clamp(along, 0, r * 2);
+    const [cx, cz] = [_a.x + _a.dx * along, _a.z + _a.dz * along];
+    const u = 1 - t;
+    out.x = u * u * _a.x + 2 * u * t * cx + t * t * _b.x;
+    out.z = u * u * _a.z + 2 * u * t * cz + t * t * _b.z;
+    const [tx, tz] = [u * (cx - _a.x) + t * (_b.x - cx), u * (cz - _a.z) + t * (_b.z - cz)];
+    const l = Math.hypot(tx, tz) || 1;
+    out.dx = tx / l;
+    out.dz = tz / l;
+    out.bridge = _a.bridge || _b.bridge;
+    return out;
   }
 
   /** Alto de la calzada: el tablero de un puente (hasta `maxY`) o el suelo. */
@@ -750,66 +961,73 @@ export class Traffic {
     return Math.max(this.ground.heightmap.sample(x, z), this.ground.deckAt(x, z, maxY));
   }
 
-  /** Matrices, colores, luces de freno y halos. */
-  private draw(): void {
+  /** Dónde queda cada vehículo, con qué detalle se dibuja, y sus halos. */
+  private draw(dt: number, camera: THREE.PerspectiveCamera): void {
     const cfg = this.cfg;
-    for (const mesh of this.meshes) mesh.count = 0;
+    const d = cfg.driving;
+    this.fleet.begin();
     const night = nightLight.uLightsOn.value;
     const lights = night > 0;
     const head = _c1.set(cfg.lights.head.color).multiplyScalar(cfg.lights.head.halo);
     const tail = _c2.set(cfg.lights.tail.color);
+    // Con zoom, lo lejano se ve como si estuviera más cerca.
+    const zoom = Math.tan((camera.fov * Math.PI) / 360) / Math.tan((cfg.detail.fov * Math.PI) / 360);
     let h = 0;
     for (const v of this.vehicles) {
-      const kind = this.kinds[v.kind];
-      const half = kind.wheelbase / 2;
-      const front = this.poseOf(v, half, _p);
-      const rear = this.poseOf(v, -half, _q);
+      const type = this.types[v.kind];
+      const axles = type.wheels;
+      const [frontAxle, rearAxle] = [axles[0].x, axles[axles.length - 1].x];
+      const front = this.drift(v, frontAxle, this.poseOf(v, frontAxle, _p));
+      const rear = this.drift(v, rearAxle, this.poseOf(v, rearAxle, _q));
       // Sube o baja a lo más `climb` por cuadro (rampas de los puentes).
       const maxY = v.y + cfg.climb;
       const yf = this.surface(front.x, front.z, maxY);
       const yr = this.surface(rear.x, rear.z, maxY);
-      v.y = (yf + yr) / 2;
+      const share = -rearAxle / (frontAxle - rearAxle);
+      v.y = yr + (yf - yr) * share;
       const dx = front.x - rear.x;
       const dz = front.z - rear.z;
       const flat = Math.max(Math.hypot(dx, dz), 1e-3);
-      const heading = Math.atan2(-dz, dx);
+      let heading = Math.atan2(-dz, dx);
       const pitch = Math.atan2(yf - yr, flat);
-      _e.set(0, heading, pitch, 'YZX');
+      const [px, pz] = [rear.x + dx * share, rear.z + dz * share];
+      const turned = this.settle(v, px, pz, heading, dt);
+      heading += v.slipTurn;
+      const ease = Math.min(1, dt * d.steerRate);
+      // Las ruedas de adelante miran por donde va la calle.
+      const aim = Math.atan2(-front.dz, front.dx) - v.heading;
+      v.steer += (THREE.MathUtils.clamp(Math.atan2(Math.sin(aim), Math.cos(aim)), -d.maxSteer, d.maxSteer) - v.steer) * ease;
+      if (this.kinds[v.kind].leans && dt > 0) {
+        const lean = THREE.MathUtils.clamp(Math.atan((v.v * turned) / dt / 9.8), -d.maxLean, d.maxLean);
+        v.lean += (lean - v.lean) * ease * 0.5;
+      }
+      _e.set(-v.lean, heading, pitch, 'YZX');
       _quat.setFromEuler(_e);
-      _pos.set((front.x + rear.x) / 2, v.y, (front.z + rear.z) / 2);
+      _pos.set(px + v.slipX, v.y, pz + v.slipZ);
       _m.compose(_pos, _quat, _one);
       v.x = _pos.x;
       v.z = _pos.z;
       v.dirX = dx / flat;
       v.dirZ = dz / flat;
-      const mesh = this.meshes[v.kind];
-      const slot = mesh.count++;
-      mesh.setMatrixAt(slot, _m);
-      mesh.setColorAt(slot, v.color);
-      this.brakeAttr[v.kind].array[slot] = v.brake;
+      const distance = _pos.distanceTo(camera.position);
+      _sphere.center.copy(_pos);
+      _sphere.radius = type.length / 2 + type.height;
+      // Los de al lado se dibujan aunque no se vean: su sombra sí puede verse.
+      if (distance < cfg.detail.shadows || this.frustum.intersectsSphere(_sphere)) {
+        v.level = detailAt(distance * zoom, v.level, this.detail);
+        const spin = (v.rolled / axles[0].radius) % (Math.PI * 2);
+        const signals = Math.min(v.brake, 0.99) + SIGNAL.driven + (v.signal < 0 ? SIGNAL.left : v.signal > 0 ? SIGNAL.right : 0);
+        this.fleet.add(v.kind, v.level, _m.elements, 0, v.color, spin, v.steer, signals, v.wear);
+      }
       if (!lights) continue;
-      // Halos: dos faros adelante y dos luces atrás.
-      const spots = this.lightSpots[v.kind];
+      // Halos: los faros adelante y las luces atrás.
+      _c3.copy(tail).multiplyScalar(cfg.lights.tail.halo * (1 + v.brake * cfg.lights.brake));
       for (const side of SIDES) {
-        this.halo(h++, spots.head, side, head, 1);
-        _c3.copy(tail).multiplyScalar(cfg.lights.tail.halo * (1 + v.brake * cfg.lights.brake));
-        this.halo(h++, spots.tail, side, _c3, -1);
+        if (type.head[2] || side > 0) this.halo(h++, type.head, side, head, 1);
+        if (type.tail[2] || side > 0) this.halo(h++, type.tail, side, _c3, -1);
       }
     }
-    this.meshes.forEach((mesh, k) => {
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) {
-        mesh.instanceColor.clearUpdateRanges();
-        mesh.instanceColor.addUpdateRange(0, mesh.count * 3);
-        mesh.instanceColor.needsUpdate = true;
-      }
-      const brake = this.brakeAttr[k];
-      brake.clearUpdateRanges();
-      brake.addUpdateRange(0, mesh.count);
-      brake.needsUpdate = true;
-    });
+    this.fleet.end();
     this.halos.visible = lights && h > 0;
     if (this.halos.visible) {
       this.halos.show(h);
@@ -821,10 +1039,40 @@ export class Traffic {
     }
   }
 
+  /** Suaviza los quiebres del recorrido y devuelve cuánto dobló en este cuadro (rad). */
+  private settle(v: Vehicle, x: number, z: number, heading: number, dt: number): number {
+    const { turn, move, seconds } = this.cfg.driving.smooth;
+    const turned = Math.atan2(Math.sin(heading - v.heading), Math.cos(heading - v.heading));
+    const fade = Math.exp(-dt / seconds);
+    v.slipX *= fade;
+    v.slipZ *= fade;
+    v.slipTurn *= fade;
+    const fresh = Number.isNaN(v.pathX);
+    if (!fresh) {
+      const [mx, mz] = [x - v.pathX, z - v.pathZ];
+      const far = Math.hypot(mx, mz);
+      const due = v.v * dt;
+      if (far > due * 1.4 + move) {
+        v.slipX -= mx * (1 - due / far);
+        v.slipZ -= mz * (1 - due / far);
+      }
+      if (Math.abs(turned) > turn) v.slipTurn -= turned;
+    }
+    v.pathX = x;
+    v.pathZ = z;
+    v.heading = heading;
+    return fresh ? 0 : turned;
+  }
+
+  /** Cuánto se dibuja ahora (para depurar). */
+  get drawn(): Fleet['drawn'] {
+    return this.fleet.drawn;
+  }
+
   /** Un halo en la luz `spot` (del lado `side`) del vehículo recién puesto en _m, apuntando a `facing` (1 adelante, -1 atrás). */
-  private halo(i: number, spot: THREE.Vector3, side: number, tint: THREE.Color, facing: number): void {
+  private halo(i: number, spot: readonly number[], side: number, tint: THREE.Color, facing: number): void {
     const o = i * 3;
-    _v.set(spot.x, spot.y, spot.z * side).applyMatrix4(_m);
+    _v.set(spot[0], spot[1], spot[2] * side).applyMatrix4(_m);
     this.haloPositions[o] = _v.x;
     this.haloPositions[o + 1] = _v.y;
     this.haloPositions[o + 2] = _v.z;
@@ -842,6 +1090,10 @@ const SIDES = [-1, 1] as const;
 const byProgress = (a: Vehicle, b: Vehicle): number => a.s - b.s;
 const _p: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, bridge: false };
 const _q: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, bridge: false };
+const _a: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, bridge: false };
+const _b: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, bridge: false };
+const between = ([a, b]: readonly number[]): number => a + Math.random() * (b - a);
+const _sphere = new THREE.Sphere();
 const _v = new THREE.Vector3();
 const _pos = new THREE.Vector3();
 const _one = new THREE.Vector3(1, 1, 1);

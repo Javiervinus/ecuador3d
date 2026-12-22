@@ -13,6 +13,9 @@ type ShopConfig = GameConfig['buildings']['facade']['shops'];
 export const SHOP_KIT = { width: 64, head: 5, band: 10, walls: 3, layers: 4, rows: 32 } as const;
 const KIND_TEXELS = SHOP_KIT.head + SHOP_KIT.band * (SHOP_KIT.walls + SHOP_KIT.layers);
 
+/** Texels que caben: hasta aquí un float de 16 bits guarda exacta una dirección par. */
+const ADDRESSES = 4096;
+
 /** Medida que no llega nunca: una franja de pared que el tipo no usa. */
 const NEVER = 99;
 
@@ -44,6 +47,8 @@ class KitWriter {
   block(key: string, texels: () => number[][]): number {
     let at = this.blocks.get(key);
     if (at === undefined) {
+      // Direcciones pares: un float de 16 bits las guarda exactas hasta ADDRESSES.
+      if (this.next % 2) this.data.push(0, 0, 0, 0);
       at = this.next;
       this.blocks.set(key, at);
       for (const texel of texels()) this.data.push(...texel);
@@ -58,7 +63,16 @@ function lookup<T>(list: Record<string, T>, name: string, what: string): T {
   return found;
 }
 
-export function shopKit(shops: ShopConfig): THREE.DataTexture {
+/** La textura y dónde empiezan en ella las listas de colores que no son de un tipo de local. */
+export interface ShopKit {
+  texture: THREE.DataTexture;
+  shutters: number;
+  signs: number;
+  inkDark: number;
+  inkLight: number;
+}
+
+export function shopKit(shops: ShopConfig): ShopKit {
   const { shapes, palettes, layouts } = shops.interiors as unknown as {
     shapes: Record<string, ShopShape>;
     palettes: Record<string, string[]>;
@@ -137,15 +151,26 @@ export function shopKit(shops: ShopConfig): THREE.DataTexture {
     [...layers].sort((p, q) => (p.z ?? 0) - (q.z ?? 0)).forEach((l, i) => put(SHOP_KIT.head + (SHOP_KIT.walls + i) * SHOP_KIT.band, band(l)));
   });
 
+  // Un shader admite pocas listas de uniformes (12 en WebGPU): estas van aquí.
+  const list = (key: string, colors: string[]): number => kit.block(key, () => colors.map(rgb).map((c) => [c.r, c.g, c.b, 0]));
+  const lists = {
+    shutters: list('shutters', shops.shutters),
+    signs: list('signs', shops.kinds.flatMap((kind) => kind.signs)),
+    inkDark: list('ink dark', shops.signs.onDark),
+    inkLight: list('ink light', shops.signs.onLight),
+  };
+
   const height = Math.ceil(kit.next / SHOP_KIT.width);
-  const data = new Float32Array(height * SHOP_KIT.width * 4);
-  data.set(kit.data);
-  const texture = new THREE.DataTexture(data, SHOP_KIT.width, height, THREE.RGBAFormat, THREE.FloatType);
+  if (kit.next > ADDRESSES) throw new Error(`config/game.json → shops.interiors: ocupa ${kit.next} texels y caben ${ADDRESSES}`);
+  const data = new Uint16Array(height * SHOP_KIT.width * 4);
+  kit.data.forEach((value, i) => (data[i] = THREE.DataUtils.toHalfFloat(value)));
+  // 16 bits por canal: se lee en la mitad de tiempo que con 32.
+  const texture = new THREE.DataTexture(data, SHOP_KIT.width, height, THREE.RGBAFormat, THREE.HalfFloatType);
   texture.magFilter = THREE.NearestFilter;
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
-  return texture;
+  return { texture, ...lists };
 }
 
 export const SHOP_KIND_TEXELS = KIND_TEXELS;
