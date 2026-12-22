@@ -25,6 +25,17 @@ export interface Surface {
   direct?: (light: { direction: Node; color: Node; reflected: Node }) => void;
 }
 
+/**
+ * Cobertura para `alphaToCoverage`: con 4 muestras por píxel la tarjeta la redondea a cuartos, y un barrote
+ * que llena un octavo del píxel desaparecía. Un tramado fijo de 4 × 4 reparte lo que el redondeo se come.
+ */
+export const covered = (alpha: Node): Node => {
+  const p = tsl.ivec2(tsl.screenCoordinate).bitAnd(3).toVar();
+  const two = (x: Node, y: Node): Node => x.bitXor(y).mul(2).add(y);
+  const turn = two(p.x.bitAnd(1), p.y.bitAnd(1)).mul(4).add(two(p.x.shiftRight(1), p.y.shiftRight(1)));
+  return alpha.mul(4).add(tsl.float(turn).add(0.5).div(16)).floor().div(4);
+};
+
 class SurfaceLighting extends THREE.PhysicalLightingModel {
   constructor(private readonly surface: Surface) {
     super();
@@ -72,7 +83,10 @@ export abstract class SurfaceMaterial extends THREE.MeshStandardNodeMaterial {
     const surface = this.surface(builder);
     builder.context.surface = surface;
     if (surface.color) tsl.diffuseColor.rgb.assign(surface.color);
-    if (surface.alpha) tsl.diffuseColor.a.assign(surface.alpha);
+    if (surface.alpha) {
+      tsl.diffuseColor.a.assign(this.alphaToCoverage ? covered(surface.alpha) : surface.alpha);
+      if (this.alphaToCoverage) tsl.diffuseColor.a.lessThanEqual(0).discard();
+    }
   }
 
   // @ts-expect-error En los tipos no recibe el builder; three.js sí se lo pasa.

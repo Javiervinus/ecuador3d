@@ -188,12 +188,14 @@ function placeVertex(): Node {
 
 export const createFleetMaterial = (skins: THREE.DataArrayTexture): THREE.MeshStandardMaterial => new FleetMaterial(skins) as unknown as THREE.MeshStandardMaterial;
 
-/** Mancha oscura bajo cada vehículo: el sol en sombras gruesas no llega a apoyarlo en el suelo. */
-export function createContactMaterial(): THREE.MeshBasicNodeMaterial {
+/** Mancha oscura bajo cada vehículo (o persona): el sol en sombras gruesas no llega a apoyarlo en el suelo. */
+export function createContactMaterial(
+  c: { opacity: number; soft: number[]; far: number } = look.contact,
+  name = 'vehicle-contact',
+): THREE.MeshBasicNodeMaterial {
   const { abs, cameraPosition, clamp, length, max, positionGeometry, positionWorld, smoothstep, varying, vec2 } = tsl;
-  const c = look.contact;
   const material = new THREE.MeshBasicNodeMaterial();
-  material.name = 'vehicle-contact';
+  material.name = name;
   material.transparent = true;
   material.depthWrite = false;
   material.polygonOffset = true;

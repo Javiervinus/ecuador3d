@@ -106,7 +106,8 @@ export function mirrorShare(cfg: { materials: string[]; roughness: number[] }): 
     const flat = tsl.normalWorldGeometry.y.smoothstep(0.9, 0.98);
     return vec2(
       tsl.roughness.smoothstep(smooth, rough).oneMinus().mul(flat),
-      clamp(reflectedSky.div(max(luminance(tsl.output.rgb), 1e-5)), 0, 1),
+      // Cerca de 1 marca la cabina (render/post.ts).
+      clamp(reflectedSky.div(max(luminance(tsl.output.rgb), 1e-5)), 0, 0.85),
     );
   })();
 }
