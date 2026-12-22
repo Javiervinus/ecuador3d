@@ -361,11 +361,14 @@ export class Environment {
 
   /** Cubo del cielo actual (sin el disco del sol: su luz ya es la luz principal). */
   private captureSky(): void {
-    const u = this.sky.uniforms;
-    const disc = u.showSunDisc.value;
-    u.showSunDisc.value = 0;
+    const { showSunDisc, uStarLevel } = this.sky.uniforms;
+    const [disc, stars] = [showSunDisc.value, uStarLevel.value];
+    showSunDisc.value = 0;
+    // Una estrella mide lo que un píxel: en un cubo chico serían manchas en los techos y vidrios de los carros.
+    uStarLevel.value = 0;
     this.cubeCamera.update(this.renderer, this.captureScene);
-    u.showSunDisc.value = disc;
+    showSunDisc.value = disc;
+    uStarLevel.value = stars;
   }
 
   /**
