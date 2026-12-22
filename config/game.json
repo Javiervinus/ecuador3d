@@ -1300,7 +1300,7 @@
         "celosia": { "tiles": [[3, 3], [4, 3], [3, 5], [6, 2]], "y": 1.5, "colors": ["#d9d3c6", "#b9b2a4", "#efece4"] },
         "vent": { "size": 0.24, "y": 2.45 },
         "number": { "digits": [2, 4], "height": 0.085, "y": 1.75, "plates": ["#24407a", "#e9e6dc", "#2a2a2c", "#e9e6dc"], "inks": ["#f1efe8", "#1d1f22", "#e8d9a0", "#8a2f28"] },
-        "patch": { "count": 2, "width": [0.5, 1.5], "height": [0.35, 1], "cement": "#8f8b82", "bare": 0.5 },
+        "patch": { "count": 2, "width": [0.5, 1.5], "height": [0.35, 1], "cement": "#b4b0a7", "bare": 0.5 },
         "lamp": { "y": 2.32, "colors": ["#22262a", "#e8e5da"] },
         "drip": { "shade": 0.62 },
         "dish": { "share": 0.22, "below": 13, "radius": 0.36, "tilt": 0.75, "colors": ["#c9cbcb", "#8f3a36", "#b9bcbd"] },

@@ -972,7 +972,7 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
   m.part = PART.solid;
 
   const streetLevel = (): void => {
-    const door = openings.find((o) => (o.cell.kind === OPENING.entrance || o.cell.kind === OPENING.door) && o.v <= from + 0.01);
+    const door = openings.find((o) => (o.cell.kind === OPENING.entrance || o.cell.kind === OPENING.door) && o.v <= plan.base + 0.01);
     if (plan.house && door) {
       const { rect } = door;
       if (luck(420) < has.number) {
@@ -1139,7 +1139,7 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
     streetLevel();
     b.back = 0;
   }
-  if (luck(406) < f.dish.share && plan.height < f.dish.below) dish(m, b, r, cfg);
+  if (luck(406) < f.dish.share && plan.height < f.dish.below) dish(m, b, r, claim, cfg);
   for (const { cell, rect } of openings) {
     if (cell.kind !== OPENING.door && cell.kind !== OPENING.window) continue;
     if (cell.balcony <= 0 || !cell.rail || rand(plan.seed, 420 + rect.v0 * 7 + rect.u0) > f.laundry.share) continue;
@@ -1203,11 +1203,13 @@ function wire(m: ReliefMesh, b: Bench, u: number, v: number, r: number, free: (q
 }
 
 /** Plato de televisión satelital en lo alto del muro, mirando afuera y hacia arriba. */
-function dish(m: ReliefMesh, b: Bench, r: number, cfg: ReliefConfig): void {
+function dish(m: ReliefMesh, b: Bench, r: number, claim: (q: Rect) => boolean, cfg: ReliefConfig): void {
   const { plan, wall: w } = b;
   const { radius, tilt } = cfg.fittings.dish;
   const u = radius + 0.3 + rand(plan.seed, 407) * Math.max(0, w.length - 2 * radius - 0.6);
   const v = plan.height - plan.parapet - radius - 0.35;
+  // En una casa baja puede no quedar muro sobre la puerta: ahí no se pone.
+  if (!claim({ u0: u - radius, u1: u + radius, v0: v - radius, v1: v + radius })) return;
   m.color = [92, 94, 95];
   b.box({ u0: u - 0.02, u1: u + 0.02, v0: v - 0.18, v1: v - 0.14 }, r, r + 0.34, FACES.front | FACES.top | FACES.left | FACES.right);
   const lean = Math.sin(tilt);
