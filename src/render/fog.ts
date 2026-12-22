@@ -67,7 +67,3 @@ export const fogTransmittance = once((cfg: FogConfig) =>
     return exp(max(length(ray).sub(cfg.near), 0).mul(-3 / cfg.far).mul(meanDensity(cfg)(ray)));
   }),
 );
-
-
-/** TEMPORAL (A1): los materiales que siguen en GLSL no se dibujan hasta portarlos. */
-export const fogTransmittanceGLSL = (_cfg: FogConfig): string => '';
