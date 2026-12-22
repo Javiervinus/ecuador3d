@@ -108,7 +108,7 @@ class CellBuilder {
       g.setIndex(gear.index);
       g.computeBoundingSphere();
       const mesh = add(g, metal, 'pole-gear');
-      mesh.castShadow = true;
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
     }
     return out;

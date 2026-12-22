@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { footprint, materialLayer, sampleMaterial } from '../render/materialArray';
 import { InstancedMesh } from '../render/instancing';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
@@ -147,6 +148,22 @@ function decode(
   return data;
 }
 
+/** Concreto a la vista en el fuste, sucio y rozado al pie; el brazo y la luminaria quedan lisos. */
+function concretePole(p: LightsConfig['poles']): THREE.MeshStandardNodeMaterial {
+  const { positionGeometry: at, attribute, atan, float, mix, smoothstep, vec2, vec3, length } = tsl;
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: p.roughness });
+  const around = atan(at.z, at.x).mul(p.shaft.baseRadius);
+  const metres = vec2(around, at.y).toVar();
+  // La costura del ángulo da un salto: el cambio por pixel se toma de la altura y de la planta.
+  const smooth = vec2(at.x.add(at.z), at.y);
+  const rough = sampleMaterial(materialLayer('concrete'), metres, footprint(smooth), false);
+  const shaft = float(1).sub(smoothstep(0.2, 0.3, length(at.xz)));
+  const foot = float(1).sub(smoothstep(0, p.stain.height, at.y.add(rough.height.mul(0.5))));
+  const worn = rough.tint.mul(mix(vec3(1), vec3(p.stain.shade), foot));
+  material.colorNode = attribute('color', 'vec3').mul(mix(vec3(1), worn, shaft));
+  return material;
+}
+
 /** Poste de alumbrado de concreto con brazo y luminaria, a la altura de referencia (brazo hacia +x). */
 function poleGeometry(cfg: LightsConfig): { body: THREE.BufferGeometry; lens: THREE.BufferGeometry } {
   const p = cfg.poles;
@@ -278,7 +295,7 @@ export class StreetLamps {
 
     const p = cfg.poles;
     const geometry = poleGeometry(cfg);
-    const bodyMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: p.roughness });
+    const bodyMaterial = concretePole(p);
     this.poles = new InstancedMesh(geometry.body, bodyMaterial, p.maxInstances);
     this.poles.count = 0;
     this.poles.castShadow = true;

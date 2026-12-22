@@ -471,10 +471,11 @@
           "recenter": 40,
           "maxInstances": 3000,
           "referenceHeight": 10,
+          "stain": { "height": 1.1, "shade": 0.62 },
           "shaft": {
             "baseRadius": 0.14,
             "topRadius": 0.08,
-            "segments": 8,
+            "segments": 12,
             "color": "#8d8c86"
           },
           "arm": {
@@ -1061,7 +1062,7 @@
     }
   },
   "overheadWires": {
-    "cell": 125, "radius": 260, "segment": 4.5, "maxSpan": 62, "maxTurn": 0.3,
+    "cell": 200, "radius": 260, "segment": 4.5, "maxSpan": 62, "maxTurn": 0.3,
     "top": 0.93, "middle": 0.74, "low": 0.6, "secondary": 3, "spread": 0.55,
     "sag": { "power": 0.012, "loose": [0.012, 0.042], "drop": 0.03 },
     "width": { "power": 0.014, "secondary": 0.022, "loose": [0.011, 0.034] },
