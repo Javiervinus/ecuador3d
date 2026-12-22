@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { roadSurfaceUniforms } from '../render/materials';
 import { deckLampLight, deckSurface, railCover } from '../render/shading/deck';
+import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { tsl } from '../render/tsl';
 import type { Heightmap } from './heightmap';
@@ -243,6 +244,7 @@ function createRailMaterial(cfg: BridgeConfig): THREE.MeshStandardNodeMaterial {
   material.name = 'bridge-rail';
   material.opacityNode = railCover(r);
   material.emissiveNode = deckLampLight;
+  shareObserver(material);
   return material;
 }
 

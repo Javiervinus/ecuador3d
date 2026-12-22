@@ -40,6 +40,11 @@ class PlainTextureNode extends THREE.TextureNode {
     (super.setup as (builder: Node) => void).call(this, builder);
   }
 
+  /** Son imágenes o datos: con WebGL2 no hay nada que voltear (ver render/textureFlip.ts). */
+  setupUV(_builder: Node, uv: Node): Node {
+    return uv;
+  }
+
   protected watch(builder: Node): void {
     SharedObserver.watch(builder, (this as Node).getBase());
   }

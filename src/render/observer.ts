@@ -75,6 +75,11 @@ export class SharedObserver extends THREE.NodeMaterialObserver {
   }
 }
 
+/** Para un material de nodos sin clase propia, cuyos datos también son los comunes a todos. */
+export function shareObserver(material: THREE.NodeMaterial): void {
+  material.setupObserver = (builder) => new SharedObserver(builder);
+}
+
 /** El material con que three.js dibuja el mapa de sombras es uno para todos los objetos: también se comparte. */
 export function installObserver(): void {
   const prototype = THREE.NodeMaterial.prototype;

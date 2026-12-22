@@ -6,6 +6,7 @@ import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
 import { installOutput } from './output';
 import { CitySunNode } from './sunLight';
+import { installTextureFlip } from './textureFlip';
 
 type LightNodeClass = Parameters<THREE.WebGPURenderer['library']['addLight']>[0];
 
@@ -30,6 +31,7 @@ export async function createRenderer(
   installOutput(renderer, cfg.grading);
   installInstancing();
   installObserver();
+  installTextureFlip();
   renderer.library.addLight(CitySunNode as unknown as LightNodeClass, SunLight);
   renderer.library.addLight(NightLightNode as unknown as LightNodeClass, NightLight);
   renderer.shadowMap.enabled = true;

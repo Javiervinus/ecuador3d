@@ -784,6 +784,7 @@ async function main(): Promise<void> {
   const draw = (): void => {
     fitScreen(camera, renderer);
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
+    monuments.cull(camera, env.cityShadow.far);
     renderer.info.reset();
     renderer.render(scene, camera);
     cockpit.render(renderer, scene, camera);

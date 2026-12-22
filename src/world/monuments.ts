@@ -227,6 +227,7 @@ const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
+const _frustum = new THREE.Frustum();
 const _v = new THREE.Vector3();
 const _c = new THREE.Color();
 
@@ -349,6 +350,8 @@ interface ClearSet {
 export class Monuments {
   readonly group = new THREE.Group();
   private readonly sites: Site[] = [];
+  /** La esfera que envuelve a cada monumento entero (ver `cull`). */
+  private readonly extents: { root: THREE.Object3D; sphere: THREE.Sphere }[] = [];
   private readonly wheels: Wheel[] = [];
   private readonly clocks: Clock[] = [];
   private readonly beams: { group: THREE.Group; speed: number }[] = [];
@@ -437,6 +440,13 @@ export class Monuments {
       this.group.add(root);
     }
     this.group.updateMatrixWorld(true);
+    // Solo giran las ruedas y los haces: las demás piezas conservan la posición de aquí.
+    this.group.traverse((o) => (o.matrixAutoUpdate = false));
+    for (const w of this.wheels) w.rotor.matrixAutoUpdate = true;
+    for (const b of this.beams) b.group.matrixAutoUpdate = true;
+    for (const root of this.group.children) {
+      this.extents.push({ root, sphere: new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()) });
+    }
   }
 
   /** Los letreros de los edificios de todas las calles modeladas y de los lugares de config/sites/ (para armar el atlas). */
@@ -1476,6 +1486,21 @@ export class Monuments {
       if (!l.items.length) continue;
       const d = Math.hypot(camera.position.x - l.x, camera.position.z - l.z);
       for (const it of l.items) it.object.visible = d < it.distance === it.near;
+    }
+  }
+
+  /**
+   * Antes de dibujar: un monumento fuera de la vista, y tan lejos que tampoco proyecta sombra en
+   * ella, se descarta entero en vez de revisar sus piezas una por una en cada pasada.
+   */
+  cull(camera: THREE.PerspectiveCamera, shadowFar: number): void {
+    camera.updateMatrixWorld();
+    _m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    _frustum.setFromProjectionMatrix(_m, camera.coordinateSystem);
+    // Las sombras llegan hasta `shadowFar`, y quien las proyecta está hasta otro tanto más allá (render/cityShadow.ts).
+    const reach = shadowFar * 2;
+    for (const { root, sphere } of this.extents) {
+      root.visible = sphere.distanceToPoint(camera.position) < reach || _frustum.intersectsSphere(sphere);
     }
   }
 
