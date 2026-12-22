@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { halfFloats } from '../render/halfFloats';
 
 /** Luz propia de noche: color (sRGB) e intensidad. */
 export interface Glow {
@@ -218,19 +219,14 @@ export class Parts {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);
 
-/** `Float16Array` todavía no está en todos los navegadores ni en los tipos de esta versión de TypeScript. */
-const HalfArray = (globalThis as { Float16Array?: Float32ArrayConstructor }).Float16Array;
-
 type Sample = (k: number, c: number) => number;
 
 /**
- * Luz propia (`aGlow`) y reflectores (`aFlood`) en half float. Van en un `Float16Array`: el
- * `Float16BufferAttribute` de three.js (enteros de 16 bits) llega mal a WebGPU, que los convierte a
- * 32. Donde no existe, en float32. De a cuatro porque WebGPU no los lee de a tres, y juntos en un
+ * Luz propia (`aGlow`) y reflectores (`aFlood`) en half float (ver `halfFloats`). Juntos en un
  * búfer: caben ocho por dibujo y las piezas repetidas ya suman el de sus matrices y el de su color.
  */
 function setLightAttributes(g: THREE.BufferGeometry, count: number, glow: Sample, flood: Sample): void {
-  const array = new (HalfArray ?? Float32Array)(count * 8);
+  const array = halfFloats(count * 8);
   for (let k = 0; k < count; k++) {
     for (let c = 0; c < 3; c++) {
       array[k * 8 + c] = glow(k, c);

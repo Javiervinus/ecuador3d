@@ -16,7 +16,7 @@ const aDeck = attribute('aDeck', 'vec4');
  * Luz de los postes del tablero (irradiancia precalculada por vértice), solo de noche. Es luz
  * difusa ya reflejada por la superficie: se suma como luz propia del material.
  */
-export const deckLampLight: Node = attribute('aLamp', 'vec3')
+export const deckLampLight: Node = attribute('aLamp', 'vec4').xyz
   .mul(nightLight.uLightsOn)
   .mul(BRDF_Lambert({ diffuseColor: diffuseContribution }));
 

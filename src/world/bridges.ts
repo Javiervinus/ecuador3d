@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
+import { halfFloats } from '../render/halfFloats';
 import { roadSurfaceUniforms } from '../render/materials';
 import { deckLampLight, deckSurface, railCover } from '../render/shading/deck';
 import { tideMark } from '../render/shading/waterLine';
@@ -121,6 +122,10 @@ class Column<T extends Float32Array | Uint32Array> {
 }
 const floats = (): Column<Float32Array> => new Column(new Float32Array(256));
 
+/** De -1 a 1 en 8 bits, y de 0 a 1 en 8 bits: los puentes están siempre en la memoria de la tarjeta. */
+const signedBytes = (from: Float32Array): Int8Array => Int8Array.from(from, (v) => Math.round(v * 127));
+const bytes = (from: Float32Array): Uint8Array => Uint8Array.from(from, (v) => Math.round(v * 255));
+
 /** Vértices e índices de una malla en construcción (normales y color por vértice). */
 class MeshData {
   readonly pos = floats();
@@ -183,14 +188,14 @@ class MeshData {
   geometry(kind: 'solid' | 'rail'): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.done(), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(this.nor.done(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(signedBytes(this.nor.done()), 3, true));
     g.setAttribute('aSurfaceUv', new THREE.BufferAttribute(this.uv.done(), 2));
     if (kind === 'solid') {
-      g.setAttribute('color', new THREE.BufferAttribute(this.col.done(), 3));
-      g.setAttribute('aDeck', new THREE.BufferAttribute(this.deck.done(), 4));
+      g.setAttribute('color', new THREE.BufferAttribute(bytes(this.col.done()), 3, true));
+      g.setAttribute('aDeck', new THREE.BufferAttribute(halfFloats(this.deck.done()), 4));
     }
     // Luz de los postes sobre el tablero (ver `bakeNight`); en cero hasta que cargan los postes.
-    g.setAttribute('aLamp', new THREE.BufferAttribute(new Float32Array(this.count * 3), 3));
+    g.setAttribute('aLamp', new THREE.BufferAttribute(halfFloats(this.count * 4), 4));
     const index = this.idx.done();
     g.setIndex(new THREE.BufferAttribute(this.count > 65535 ? index : Uint16Array.from(index), 1));
     g.computeBoundingSphere();
@@ -1135,9 +1140,9 @@ export class Bridges {
           bl += lamps.tint[k * 3 + 2] * e;
         }
         if (r + gr + bl > 0) any = true;
-        arr[v * 3] = r;
-        arr[v * 3 + 1] = gr;
-        arr[v * 3 + 2] = bl;
+        arr[v * 4] = r;
+        arr[v * 4 + 1] = gr;
+        arr[v * 4 + 2] = bl;
       }
       if (any) out.needsUpdate = true;
     }
