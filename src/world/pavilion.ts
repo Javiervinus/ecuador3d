@@ -80,7 +80,7 @@ const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1);
 
 const bytes = (text: string): ArrayBuffer => Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer;
 
-function figureGeometry(name: string): THREE.BufferGeometry {
+export function figureGeometry(name: string): THREE.BufferGeometry {
   const f = Object.entries(FIGURES).find(([k]) => k.endsWith(`/${name}.json`))![1];
   const raw = new Uint16Array(bytes(f.position));
   const g = new THREE.BufferGeometry();

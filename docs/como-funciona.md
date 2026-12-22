@@ -449,6 +449,10 @@ edificios ni bajo los puentes, y las ramas quedan altas sobre las pasarelas. Si 
 
 El **Parque Seminario** es otro suelo propio con las mismas piezas y especies. Su plano (jardines, caminos,
 pileta, reja, faroles y bancas) lo dibuja `pipeline/plan_seminario.py` en el marco de las calles.
+Las iguanas, las tortugas de la pileta, las raíces de los ceibos y los arquitos de los jardines los reparte después `pipeline/place_seminario.py`
+(tipo `scatter`, `world/scatter.ts`: formas repetidas con instancias), con las ramas bajas que encuentra
+`pipeline/build_perches.ts`. Bajo sus copas pasan claros de sol y rebota más luz que en el resto: `config/plants.json` →
+`look.grove`.
 
 ## Puentes y malecones
 
@@ -493,6 +497,9 @@ La **Catedral Metropolitana** es del tipo `cathedral` (`world/cathedral.ts`): p�
 cimborrio con sus medidas y colores en `config/sites/catedral-metropolitana.json`, armados con las piezas góticas de
 `world/gothic.ts`. Frente a sus puertas no se estaciona (`config/game.json` → `parking.none`) ni cruzan cables
 (`overheadWires.bare`).
+
+La **Plaza Rocafuerte** (piso, bolardos y taza de la pileta) es de la iglesia de San Francisco, en `config/game.json`; sus
+maceteros, bancas, faroles y el monumento los dibuja `pipeline/plan_rocafuerte.py` en `config/sites/plaza-rocafuerte.json`.
 
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`

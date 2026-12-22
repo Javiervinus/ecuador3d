@@ -99,7 +99,7 @@ function check(f: CathedralFile, where: string): void {
 }
 
 /** Vértices de un lote desde los que se pasa a malla. */
-const PIECE = 12_000;
+const PIECE = 8_000;
 
 class CathedralBuilder {
   private readonly col: ReturnType<typeof colorsOf<keyof CathedralFile['colors']>>;
@@ -129,6 +129,7 @@ class CathedralBuilder {
     this.solids();
     // Al planear solo cuenta la física.
     if (isPlanning()) return;
+    yield;
     this.flood(1, this.f.tower.lantern[0]);
     for (const part of [this.porch(), this.rose(), this.gallery(), this.tower(-1), this.tower(1), this.nave(), this.wings(), this.crossing(), this.fence()]) {
       for (const _ of part) {
@@ -261,7 +262,10 @@ class CathedralBuilder {
     shape.lineTo(P.half * 2, -f.ground.bury);
     for (const [z, y, r] of P.oculi) shape.holes.push(roundHole(c + z, y, r));
     const first = P.lip;
-    this.put(new THREE.ExtrudeGeometry(shape, { depth: first, bevelEnabled: false, curveSegments: curve }).translate(0, 0, -first), face.m(0, 0, 0), col.wall, this.stucco);
+    const front = new THREE.ExtrudeGeometry(shape, { depth: first, bevelEnabled: false, curveSegments: curve }).translate(0, 0, -first);
+    yield;
+    this.put(front, face.m(0, 0, 0), col.wall, this.stucco);
+    yield;
     // Los costados y la terraza.
     for (const z of [-P.half, P.half]) this.box(first, P.depth + 0.2, -f.ground.bury, P.height, Math.min(z, z - Math.sign(z) * 0.4), Math.max(z, z - Math.sign(z) * 0.4), col.wall);
     this.deck(0, P.depth + 0.2, P.height, -P.half, P.half);
@@ -290,15 +294,17 @@ class CathedralBuilder {
     const half = f.piers.size[0] / 2;
     for (let k = 0; k + 1 < edges.length; k++) {
       this.lace(face, edges[k] + half, edges[k + 1] - half, P.height - lh - 0.25, P.lace, 0.02);
+      yield;
       this.balustrade(face, edges[k] + half, edges[k + 1] - half, P.height, P.rail[0], P.rail[1], -0.15);
     }
     for (const side of facesOf(0, P.depth, -P.half, P.half, this.base).filter((_, k) => k % 2)) {
+      yield;
       this.lace(side, 0, P.depth, P.height - lh - 0.25, P.lace, 0.02);
       this.balustrade(side, 0, P.depth, P.height, P.rail[0], P.rail[1], -0.15);
     }
     for (const z of f.piers.at) {
       yield;
-      this.pier(z);
+      yield* this.pier(z);
     }
     yield;
   }
@@ -313,6 +319,7 @@ class CathedralBuilder {
     const portal = glowOf(f.glow.portal);
     let w = span;
     this.hood(face, u, impost, span + 0.1, impost, sharp);
+    yield;
     for (let k = 0; k < steps; k++) {
       const o = -first - k * depth;
       const next = w - narrow * 2;
@@ -321,6 +328,7 @@ class CathedralBuilder {
       this.put(archivolt(w + 0.02, next, impost, sharp, depth + (k === steps - 1 ? 0.05 : 0), curve), face.m(u, 0, o), col.gold, deep);
       this.put(sweep(archPath(0, impost, next, impost, sharp, curve), new THREE.Vector3(0, 0, 1), [[0, 0], [0.12, 0], [0.12, 0.1], [0, 0.1]]), face.m(u, 0, o), col.relief, deep, this.detail);
       this.foliage(face, u, o, impost, w, next, sharp, k % 2 ? col.relief : col.gold, deep);
+      yield;
       const shaft = k < steps / 3 ? col.red : col.gold;
       for (const s of [-1, 1]) {
         const x = u + (s * (w + next)) / 4;
@@ -341,9 +349,14 @@ class CathedralBuilder {
     const lintel = impost + 0.15;
     const inside: Surface = { ao: 0.72, glow: portal };
     this.put(pointedPanel(w + 0.1, lintel, Math.max(impost, lintel), sharp, curve), face.m(u, 0, o + 0.04), col.relief, inside);
-    this.tympanum(face, u, o + 0.05, lintel, w, pointedRise(w, sharp), inside);
+    yield;
+    for (const _ of this.tympanum(face, u, o + 0.05, lintel, w, pointedRise(w, sharp), inside)) yield;
     this.stone.box(face.m(u, lintel - 0.18, o + 0.1), w, 0.4, 0.24, col.trim, { glow: portal });
-    if (doors > 1) for (const [half, line] of f.porch.lintel.entries()) this.lettering(line, half ? 1 : -1, face.m(u, lintel - 0.18 - line.height / 2, o + 0.225));
+    if (doors > 1) for (const [half, line] of f.porch.lintel.entries()) {
+      yield;
+      this.lettering(line, half ? 1 : -1, face.m(u, lintel - 0.18 - line.height / 2, o + 0.225));
+    }
+    yield;
     const post = 0.34;
     const dw = (w - post * (doors + 1)) / doors;
     for (let k = 0; k <= doors; k++) this.stone.box(face.m(u - w / 2 + post / 2 + k * (dw + post), (lintel - 0.38) / 2, o + 0.12), post, lintel - 0.38, 0.28, col.trim, { glow: portal });
@@ -379,7 +392,7 @@ class CathedralBuilder {
   }
 
   /** Tímpano: un medallón arriba con su figura y dos arcos abajo, cada uno con el suyo. */
-  private tympanum(face: Face, u: number, o: number, y: number, w: number, rise: number, surface: Surface): void {
+  private *tympanum(face: Face, u: number, o: number, y: number, w: number, rise: number, surface: Surface): Generator<void> {
     const { relief, gold, trim } = this.col;
     const ring = (du: number, dy: number, r: number): void => {
       this.put(new THREE.TorusGeometry(r, r * 0.13, 5, 18), face.m(u + du, y + dy, o), trim, surface, this.detail);
@@ -387,11 +400,13 @@ class CathedralBuilder {
       for (const [x, h, s] of [[0, 0.42, 0.24], [0, -0.12, 0.42], [-0.32, -0.3, 0.26], [0.32, -0.3, 0.26]]) this.put(new THREE.SphereGeometry(r * s, 7, 5).scale(0.8, 1.15, 0.4), face.m(u + du + x * r, y + dy + h * r, o + 0.02), relief, surface, this.detail);
     };
     ring(0, rise * 0.68, w * 0.125);
+    yield;
     for (const s of [-1, 1]) {
       const du = s * w * 0.215;
       this.put(sweep(archPath(du, y + 0.24, w * 0.4, y + 0.3, 0.8, 6), new THREE.Vector3(0, 0, 1), [[0, 0], [0.09, 0], [0.09, 0.08], [0, 0.08]]), face.m(u, 0, o - 0.02), trim, surface, this.detail);
       ring(du, rise * 0.36, w * 0.085);
       for (const t of [-1, 1]) ring(du + t * w * 0.095, rise * 0.15, w * 0.045);
+      yield;
     }
   }
 
@@ -414,7 +429,7 @@ class CathedralBuilder {
   }
 
   /** Contrafuerte del pórtico: pilar, pináculo y, a su pie, el tabernáculo rojo con un evangelista. */
-  private pier(z: number): void {
+  private *pier(z: number): Generator<void> {
     const { f, col } = this;
     const [w, out] = f.piers.size;
     const [pw, shaft, spire] = f.piers.pinnacle;
@@ -426,6 +441,7 @@ class CathedralBuilder {
     for (const u of [0.09, w / 2, w - 0.09]) this.stone.box(face.m(u, (nh + top) / 2, 0.05), 0.14, top - nh, 0.12, col.trim);
     for (const y of [top * 0.62, top]) for (const fc of facesOf(-out, 0.4, z - w / 2, z + w / 2, this.base)) this.put(gablet(fc.length * 1.06, 1.35, 0.16, 0.14), fc.m(fc.length / 2, y - 0.6, 0.02), col.trim);
     this.put(pinnacle(pw, shaft, spire, 6), at(-out + pw * 0.7, this.base + top, z), col.trim);
+    yield;
     // Tabernáculo.
     const n0 = -out - no;
     const golden: Surface = { glow: glowOf(f.glow.portal).multiplyScalar(0.5) };
@@ -454,6 +470,7 @@ class CathedralBuilder {
     // El lienzo, abierto en un gran arco ciego.
     const y0 = f.porch.height;
     this.put(wall(0, half * 2, y0, R.height, nd, [], [archHole(half, y0 + 0.3, nr * 2, ny)], curve * 2), face.m(0, 0, 0), col.wall, this.stucco);
+    yield;
     this.put(sweep(archPath(half, y0 + 0.3, nr * 2, ny, 0.5, curve * 2), new THREE.Vector3(0, 0, 1), f.profiles.hood), face.m(0, 0, 0), col.trim);
     const back = new THREE.Shape(archPath(0, y0, nr * 2 + 0.2, ny, 0.5, curve * 2).map((p) => new THREE.Vector2(p.x, p.y)));
     back.holes.push(roundHole(0, ny, r));
@@ -461,7 +478,9 @@ class CathedralBuilder {
     yield;
     // Vitral oscuro de día, encendido de noche, y su tracería.
     this.put(new THREE.CircleGeometry(r, 40), face.m(half, ny, -nd - 0.25), col.stained, { glow: glowOf(f.glow.stained), pattern: PATTERN.glazing, scale: [18, 18] }, this.glass);
-    this.put(roseTracery(r, petals, thick, curve), face.m(half, ny, -nd - 0.2), col.relief);
+    const tracery = yield* roseTracery(r, petals, thick, curve);
+    yield;
+    this.put(tracery, face.m(half, ny, -nd - 0.2), col.relief);
     yield;
     this.put(new THREE.TorusGeometry(r + 0.12, 0.2, 6, 40), face.m(half, ny, -nd + 0.05), col.trim);
     this.box(R.x + nd + 0.3, tx + side, y0, R.height, -half, half, col.wall);
@@ -478,6 +497,7 @@ class CathedralBuilder {
     const light: Surface = { glow: glowOf(f.glow.gallery) };
     const length = half * 2;
     this.arcade(face, 0, length, G.arcade, col.trim);
+    yield;
     this.box(f.rose.x + depth, tx + side, floor, top, -half, half, col.wall, { ...this.stucco, ...light, ao: 0.7 });
     this.deck(f.rose.x, tx + side, top, -half, half);
     this.deck(f.rose.x, f.rose.x + depth, floor + 0.01, -half, half, col.wall);
@@ -486,6 +506,7 @@ class CathedralBuilder {
     this.stone.box(face.m(half, floor + (impost - floor) / 2, -depth + 0.03), length / bays / 1.6, impost - floor, 0.06, col.void);
     this.molding([[f.rose.x, half], [f.rose.x, -half]], top - 0.35, f.profiles.band);
     this.balustrade(face, 0, length, top + 0.4, G.rail[0], G.rail[1], 0);
+    yield;
     const [pw, ph] = G.pinnacles;
     const n = Math.round(length / 1.1);
     const small = share(pinnacle(pw, G.rail[0] + 0.4, ph, 0), false);
@@ -532,6 +553,7 @@ class CathedralBuilder {
       const open = !inner && i !== 2;
       this.put(wall(0, side, -f.ground.bury, height, 0.5, [], open ? [pointedHole(mid, sill, ww, impost, sharp)] : [], curve), face.m(0, 0, 0), col.wall, this.stucco);
       if (open) {
+        yield;
         const apex = impost + pointedRise(ww, sharp);
         this.put(pointedPanel(ww, sill, impost, sharp, curve), face.m(mid, 0, -0.42), col.stained, { glow: glowOf(f.glow.glass), pattern: PATTERN.glazing, scale: [3, 3] }, this.glass);
         this.put(lancetTracery(ww, sill, impost, sharp, 0.13, 0.18, 5), face.m(mid, 0, -0.35), col.trim);
@@ -549,9 +571,11 @@ class CathedralBuilder {
       yield;
       if (open) this.clock(face, mid, clockY, clockR);
       this.lace(face, cw, side - cw, T.lace[2], T.lace);
+      yield;
       // Campanario abierto, baranda y contrafuertes de las esquinas.
       this.arcade(face, cw * 0.8, side - cw * 0.8, T.belfry, col.trim);
       this.balustrade(face, cw, side - cw, btop + 0.35, T.rail[0], T.rail[1], -0.1);
+      yield;
       for (const u of [cw / 2, side - cw / 2]) {
         this.stone.box(face.m(u, (btop - f.ground.bury) / 2, cd / 2), cw, btop + f.ground.bury, cd, col.wall, this.stucco);
         for (const du of [-cw / 2 + 0.07, cw / 2 - 0.07]) this.stone.box(face.m(u + du, (btop + f.porch.height) / 2, cd + 0.04), 0.13, btop - f.porch.height, 0.1, col.trim);
@@ -597,7 +621,7 @@ class CathedralBuilder {
     const T = f.tower;
     const [y0, r, h, span, impost] = T.lantern;
     const turn = Math.PI / 8;
-    this.octagon(cx, cz, y0, r, h, span, impost, turn);
+    yield* this.octagon(cx, cz, y0, r, h, span, impost, turn);
     yield;
     const foot = y0 + h;
     const lit = glowOf(f.glow.belfry).multiplyScalar(0.35);
@@ -607,7 +631,10 @@ class CathedralBuilder {
     small.dispose();
     const [r0, r1, sh, rows, thick, rib, leaves] = T.spire;
     const spin = new THREE.Matrix4().makeRotationY(-turn);
-    this.put(openSpire(8, r0, r1, sh, rows, thick, rib, leaves, 2), at(cx, this.base + foot, cz).multiply(spin), col.trim, { glow: lit });
+    yield;
+    const cage = yield* openSpire(8, r0, r1, sh, rows, thick, rib, leaves, 2);
+    yield;
+    this.put(cage, at(cx, this.base + foot, cz).multiply(spin), col.trim, { glow: lit });
     yield;
     const [cr, ch, tip] = T.cap;
     const top = foot + sh;
@@ -622,7 +649,7 @@ class CathedralBuilder {
   }
 
   /** Tambor de ocho lados con un vano apuntado por cara y su gablete: pie, radio, alto, luz y arranque (desde el pie). */
-  private octagon(cx: number, cz: number, y0: number, r: number, h: number, span: number, impost: number, turn: number, glass = false): void {
+  private *octagon(cx: number, cz: number, y0: number, r: number, h: number, span: number, impost: number, turn: number, glass = false): Generator<void> {
     const { f, col } = this;
     const width = 2 * r * Math.sin(Math.PI / 8);
     const apothem = r * Math.cos(Math.PI / 8);
@@ -638,6 +665,7 @@ class CathedralBuilder {
         this.put(pointedPanel(span, 0.5, impost, 0.8, 5), face.m(width / 2, 0, -0.3), col.stained, { glow: glowOf(f.glow.glass) }, this.glass);
         this.put(lancetTracery(span, 0.5, impost, 0.8, 0.1, 0.12, 3), face.m(width / 2, 0, -0.26), col.trim, {}, this.detail);
       }
+      if (k % 2) yield;
     }
     this.put(new THREE.CylinderGeometry(apothem * 0.55, apothem * 0.55, h, 8), at(cx, this.base + y0 + h / 2, cz), col.wall, { ao: 0.5, glow: glowOf(f.glow.belfry) });
     this.put(new THREE.CylinderGeometry(r + 0.18, r + 0.05, 0.3, 8).rotateY(turn), at(cx, this.base + y0 + h, cz), col.trim);
@@ -670,11 +698,13 @@ class CathedralBuilder {
       const centers = Array.from({ length: n }, (_, k) => (k + 0.5) * step);
       this.put(wall(0, face.length, y0, y1, 0.5, [], centers.map((u) => pointedHole(u, sill, span, impost, 0.9)), 5), face.m(0, 0, 0), col.wall, this.stucco);
       for (const u of centers) {
+        yield;
         this.put(pointedPanel(span, sill, impost, 0.9, 5), face.m(u, 0, -0.4), col.stained, { glow: glowOf(f.glow.glass), pattern: PATTERN.glazing, scale: [3, 3] }, this.glass);
         this.put(lancetTracery(span, sill, impost, 0.9, 0.12, 0.12, 3), face.m(u, 0, -0.36), col.trim, {}, this.detail);
         this.hood(face, u, sill, span + 0.05, impost, 0.9, 0, this.detail);
       }
       if (buttress) {
+        yield;
         const [w, d, rise, tip] = buttress;
         for (let k = 0; k < Math.max(1, n); k++) {
           this.stone.box(face.m(k * step, (y0 + y1) / 2, d / 2 - 0.2), w, y1 - y0, d + 0.4, col.wall, this.stucco);
@@ -736,7 +766,7 @@ class CathedralBuilder {
     const turn = Math.PI / 8;
     this.flood(f.floodTop, h * 3, y0);
     this.box(cx - r * 1.05, cx + r * 1.05, f.nave.highHeight, y0 + 0.1, cz - r * 1.05, cz + r * 1.05, col.wall);
-    this.octagon(cx, cz, y0, r, h, span, impost, turn, true);
+    yield* this.octagon(cx, cz, y0, r, h, span, impost, turn, true);
     yield;
     const [pw, shaft, spire] = X.pinnacle;
     const big = share(pinnacle(pw, shaft, spire, 4), false);
@@ -747,14 +777,16 @@ class CathedralBuilder {
     const y1 = y0 + h;
     this.put(new THREE.CylinderGeometry(ur * 1.1, r * 0.96, 1.6, 8).rotateY(turn), at(cx, this.base + y1 + 0.9, cz), col.wall, this.stucco);
     yield;
-    this.octagon(cx, cz, y1 + 1.6, ur, uh, ur * 0.42, uh * 0.6, turn);
+    yield* this.octagon(cx, cz, y1 + 1.6, ur, uh, ur * 0.42, uh * 0.6, turn);
     const small = share(pinnacle(0.34, 0.6, 1.6, 0), false);
     for (const [x, z] of polygon(cx, cz, ur + 0.1, 8, turn)) this.stone.geometry(small, at(x, this.base + y1 + 1.6 + uh - 0.5, z), col.trim);
     small.dispose();
     yield;
     const [sr, sh] = X.spire;
     const y2 = y1 + 1.6 + uh;
-    this.put(openSpire(8, sr, 0.3, sh, 4, 0.12, 0.1, 5, 2), at(cx, this.base + y2, cz).multiply(new THREE.Matrix4().makeRotationY(-turn)), col.trim);
+    const cage = yield* openSpire(8, sr, 0.3, sh, 4, 0.12, 0.1, 5, 2);
+    yield;
+    this.put(cage, at(cx, this.base + y2, cz).multiply(new THREE.Matrix4().makeRotationY(-turn)), col.trim);
     this.put(new THREE.CylinderGeometry(0.45, 0.35, 0.3, 8), at(cx, this.base + y2 + sh, cz), col.trim);
     this.figure(cx, y2 + sh + 0.15, cz, X.statue, col.trim);
     this.flood(1, f.nave.highHeight);
@@ -790,8 +822,10 @@ class CathedralBuilder {
             for (const y of [sill + 0.1, sill + h * 0.55, sill + h + 0.05]) this.detail.box(face.m(u, y, 0.14), w * 2, 0.05, 0.05, col.iron);
           }
         }
+        yield;
         this.put(wall(0, face.length, -f.ground.bury, W.height, 0.3, [], holes, 1), face.m(0, 0, 0), col.wall, this.stucco);
         if (blind) continue;
+        yield;
         this.balustrade(face, 0, face.length, W.height + 0.1, W.parapet, 1.2, -0.12);
         // Balcón corrido del primer piso, en la cara de la plaza.
         if (i === 0 && W.balcony.length) {

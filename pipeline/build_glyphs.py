@@ -5,7 +5,7 @@
 
     uv run pipeline/build_glyphs.py
 
-`block` son las letras GUAYAQUIL del Malecón, dibujadas acá; `bold` y `sans` salen de Liberation Sans (OFL)
+`block` son las letras GUAYAQUIL del Malecón, dibujadas acá; `bold`, `sans` y `serif` salen de Liberation Sans y Serif (OFL)
 y solo traen las letras que usa config/sites. El alto de la mayúscula es 1.
 """
 import glob, json, re
@@ -66,7 +66,7 @@ def used(font):
 
 
 out = {"block": {c: {"w": w, "shapes": [{"o": l[0], **({"h": l[1:]} if l[1:] else {})}]} for c, (w, l) in BLOCK.items()}}
-for name, file in {"bold": "LiberationSans-Bold", "sans": "LiberationSans-Regular"}.items():
+for name, file in {"bold": "LiberationSans-Bold", "sans": "LiberationSans-Regular", "serif": "LiberationSerif-Bold"}.items():
     font = TTFont(f"/usr/share/fonts/truetype/liberation/{file}.ttf")
     out[name] = {c: flat(font, c) for c in used(name)}
 with open("config/glyphs.json", "w") as f:
