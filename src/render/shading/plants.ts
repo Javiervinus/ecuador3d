@@ -75,7 +75,7 @@ export class PlantMaterial extends SurfaceMaterial {
         const last = aHigh.w.mul(view.range).toVar();
         grown.mulAssign(smoothstep(last, last.mul(0.88), away));
       }
-      const size = select(leaf, grown, select(grown.greaterThan(0), 1, 0));
+      const size = select(leaf.or(turn.greaterThan(0.99)), grown, select(grown.greaterThan(0), 1, 0));
       const at = center.add(reach.mul(size)).toVar();
       if (!far) {
         const phase = dot(center.xz, vec2(0.61, 0.43));

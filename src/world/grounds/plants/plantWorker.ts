@@ -8,7 +8,21 @@ const scope = self as unknown as { onmessage: ((event: MessageEvent<PlantJob>) =
 
 /** Mallas de lejos: todas las plantas de un cuadro en una, ya en su sitio. */
 class Cell {
-  readonly parts: { kit: Kit; plant: Float32Array }[] = [];
+  readonly parts: { kit: Kit; plant: Float32Array; range: number }[] = [];
+
+  /** Primero lo que se ve de más lejos, y hasta qué índice llega cada distancia: la malla se acorta al alejarse. */
+  steps(): PlantCell['steps'] {
+    this.parts.sort((a, b) => b.range - a.range);
+    const out: PlantCell['steps'] = [];
+    let index = 0;
+    for (const { kit, range } of this.parts) {
+      index += kit.index.length;
+      const last = out[out.length - 1];
+      if (last?.[0] === range) last[1] = index;
+      else out.push([range, index]);
+    }
+    return out;
+  }
 
   /** El corrimiento y el tono de cada masa salen de las mismas cuentas que en el shader de cerca. */
   bake(clusterTone: number): PlantArrays {
@@ -87,7 +101,7 @@ scope.onmessage = ({ data: { config, plants } }) => {
       const key = `${Math.floor(x / cell)},${Math.floor(z / cell)},${high ? 1 : 0}`;
       let at = cells.get(key);
       if (!at) cells.set(key, (at = new Cell()));
-      if (far[variant].count) at.parts.push({ kit: far[variant], plant: new Float32Array(plant) });
+      if (far[variant].count) at.parts.push({ kit: far[variant], plant: new Float32Array(plant), range: kind.range * config.view.range });
     }
     species.push({ id, radius, top, variants: near.map((kit, v) => ({ near: kit.arrays(), plants: new Float32Array(made[v]) })) });
   }
@@ -95,8 +109,9 @@ scope.onmessage = ({ data: { config, plants } }) => {
     sheet: paintSheet(config.sheet),
     species,
     cells: [...cells].filter(([, at]) => at.parts.length).map(([key, at]) => {
+      const steps = at.steps();
       const mesh = at.bake(config.look.clusterTone);
-      return { tall: key.endsWith('1'), sphere: sphereOf(mesh), mesh };
+      return { tall: key.endsWith('1'), sphere: sphereOf(mesh), steps, mesh };
     }),
   };
   const buffers = new Set<Transferable>();

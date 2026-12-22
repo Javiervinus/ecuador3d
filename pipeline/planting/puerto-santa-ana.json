@@ -6,7 +6,7 @@
     {"area": "jardinera-norte-barlovento", "trees": {"every": 4.5, "mix": {"neem": 2, "almendro": 1, "ficus": 1}}, "beds": [{"cover": 0.8, "patch": 4, "mix": {"hoja_ancha": 3, "ginger": 2, "heliconia": 1}}]},
     {"area": "jardinera-quiosco-torre", "beds": [{"cover": 0.95, "patch": 4, "mix": {"mani": 3, "hoja_ancha": 1}}]},
     {"area": "jardinera-hilera-torreon", "beds": [{"cover": 0.9, "patch": 4, "mix": {"seto_dorado": 1}}], "line": {"species": "neem", "every": 5, "width": [2.6, 3], "height": [3.4, 3.9]}},
-    {"area": "jardinera-triangular", "beds": [{"cover": 0.85, "patch": 3, "mix": {"cordyline": 1}}], "hedge": ["seto", "seto_dorado"]},
+    {"area": "jardinera-triangular", "beds": [{"cover": 1, "patch": 3, "mix": {"cordyline": 1}}], "hedge": ["seto", "seto_dorado"]},
     {"area": "jardinera-sotavento-sur", "beds": [{"cover": 0.8, "patch": 3, "mix": {"cordyline": 2, "ixora": 1}}], "hedge": ["seto"]},
     {"area": "jardinera-sotavento-oeste", "beds": [{"cover": 0.6, "patch": 3, "mix": {"cordyline": 2, "ixora": 1, "croto": 1}}], "hedge": ["seto"], "line": {"species": "bismarckia", "every": 5, "width": [4, 4.8], "height": [3.8, 5]}},
     {"area": "jardin-callejon-cascada", "beds": [{"cover": 0.5, "patch": 3, "mix": {"mani": 2, "hoja_ancha": 1}}], "points": [["fenix", null, null, 2.2, 0], ["fenix", null, null, 2.4, 0]]},

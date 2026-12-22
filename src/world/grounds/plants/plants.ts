@@ -9,7 +9,7 @@ import { shared } from '../../../render/tsl';
 import type { Uploads } from '../../../render/uploads';
 import type { Heightmap } from '../../heightmap';
 import { overlay } from './build';
-import { PLANT, type PlantArrays, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from './format';
+import { PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from './format';
 import { hash } from './random';
 
 const base = file as unknown as PlantsConfig;
@@ -64,7 +64,7 @@ export class Plants {
   private readonly cfg = plantsConfig;
   private readonly view: PlantView = { cut: shared(new THREE.Vector4(0, 1e6, 0, 1)), time: shared(0) };
   private readonly near: Near[] = [];
-  private readonly far: { mesh: THREE.Mesh; tall: boolean }[] = [];
+  private readonly far: { mesh: THREE.Mesh; steps: PlantCell['steps'] }[] = [];
   private readonly tufts: Tufts[] = [];
   private readonly center = new THREE.Vector3(Infinity, Infinity, Infinity);
   /** Ya están las detalladas; antes, las lejanas también de cerca. */
@@ -129,17 +129,17 @@ export class Plants {
       await this.uploads.tree(mesh);
       group.add(mesh);
     };
-    for (const { mesh: arrays, tall, sphere } of made.cells) {
+    for (const { mesh: arrays, tall, sphere, steps } of made.cells) {
       const mesh = new THREE.Mesh(geometryOf(arrays, new THREE.Sphere(new THREE.Vector3(sphere[0], sphere[1], sphere[2]), sphere[3])), material('far'));
       mesh.name = tall ? 'plants-far-tall' : 'plants-far-low';
       mesh.castShadow = tall;
       mesh.receiveShadow = true;
       markStill(mesh);
-      this.far.push({ mesh, tall });
+      this.far.push({ mesh, steps });
       await add(mesh);
     }
     for (const { id, variants, radius } of made.species) {
-      const { near, solid } = cfg.species[id];
+      const { near, solid, shadow = true } = cfg.species[id];
       const ground = cfg.tufts.find((t) => t.species === id);
       for (const { near: arrays, plants } of variants) {
         if (ground) {
@@ -151,7 +151,7 @@ export class Plants {
         const count = plants.length / PLANT;
         if (!count) continue;
         const { mesh, traits } = repeated(arrays, count, 'near', `plants-${id}`);
-        mesh.castShadow = true;
+        mesh.castShadow = shadow;
         let widest = 0;
         for (let o = 0; o < plants.length; o += PLANT) {
           widest = Math.max(widest, plants[o + 4]);
@@ -195,9 +195,13 @@ export class Plants {
     const { view } = this.cfg;
     this.view.time.value += dt;
     this.view.cut.value.set(at.x, at.y, at.z, this.shown ? view.near : 0);
-    for (const { mesh } of this.far) {
+    for (const { mesh, steps } of this.far) {
       const { center, radius } = mesh.geometry.boundingSphere!;
-      mesh.visible = at.distanceTo(center) - radius < view.range;
+      const away = at.distanceTo(center) - radius;
+      let count = 0;
+      for (const [range, index] of steps) if (away < range) count = index;
+      mesh.visible = count > 0;
+      mesh.geometry.setDrawRange(0, count);
     }
     if (at.distanceTo(this.center) > view.refresh) this.gather(at);
     for (const tufts of this.tufts) if (Math.hypot(at.x - tufts.at.x, at.z - tufts.at.y) > tufts.cfg.refresh) this.sow(tufts, at);

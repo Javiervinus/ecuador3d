@@ -268,7 +268,7 @@ function wood(kit: Kit, part: TreePart, clusters: Cluster[], open: (p: V) => num
       return [foot[0] + Math.cos(out) * lean * t * t + Math.sin(t * 5 + way) * lean * 0.12 * t, forkY * t, foot[2] + Math.sin(out) * lean * t * t + Math.cos(t * 4 + way) * lean * 0.12 * t];
     };
     // El último aro queda dentro de las ramas y las cierra.
-    const steps = far ? [-0.1, 0.12, 1] : [-0.12, 0, 0.05, 0.14, 0.35, 0.65, 1, 1.12, 1.24, 1.35];
+    const steps = far ? [-0.1, 0.12, 1, 1.35] : [-0.12, 0, 0.05, 0.14, 0.35, 0.65, 1, 1.12, 1.24, 1.35];
     tube(
       kit,
       steps.map((t) => {
@@ -471,7 +471,8 @@ function mound(kit: Kit, part: MoundPart, rects: Rects, random: Random, detail: 
     const away = part.stand ? Math.sqrt(random()) : between([0.78, 1], random);
     const at: V = [c[0] + d[0] * r[0] * away, c[1] + d[1] * r[1] * away, c[2] + d[2] * r[2] * away];
     const n: V = unit([part.row && !end ? 0 : d[0] / r[0], d[1] / r[1] + 0.25, d[2] / r[2]]);
-    const half = between(part.size, random) / 2;
+    // Con menos hojas, más grandes: tapan lo mismo.
+    const half = between(part.size, random) / 2 / Math.sqrt(detail);
     const piece: Piece = { paint: pick(random), kind: LEAF, turn: random(), sway: 0.12, cluster: 0, free: 0 };
     const rect = rects[part.cells[Math.floor(random() * part.cells.length)]];
     if (part.stand) {
@@ -490,7 +491,8 @@ function mound(kit: Kit, part: MoundPart, rects: Rects, random: Random, detail: 
     card(kit, at, face, half, rect, random, (p) => add(n, unit([part.row ? 0 : p[0] - c[0], p[1] - c[1] + r[1] * 0.3, p[2] - c[2]]), 0.8), (p) => lerp(0.3, 1, clamp((p[1] - floor) / (2 * r[1])) * 0.75 + 0.25 * clamp(n[1])), piece);
   }
   if (!part.core) return;
-  const inside: Piece = { paint: paints(part.core)(random), kind: SMOOTH, turn: 0, sway: 0, cluster: 0, free: 0 };
+  // `turn` 1: al alejarse se encoge antes que sus hojas, que si no lo destapan.
+  const inside: Piece = { paint: paints(part.core)(random), kind: SMOOTH, turn: 1, sway: 0, cluster: 0, free: 0 };
   const rows = box > 3 ? [[-1, 1], [0.86, 1], [0.87, 0.02]] : [[-1, 0.75], [-0.2, 1], [0.5, 0.8], [0.9, 0.1]];
   const sides = box > 3 ? 4 : 7;
   const first = kit.count;
@@ -542,14 +544,16 @@ function blades(kit: Kit, part: BladesPart, rects: Rects, random: Random, detail
       const width = between(part.width, random);
       const line = arch(from, turn, lerp(part.rise[0], part.rise[1], age) + (random() - 0.5) * 12, between(part.droop, random), length, part.segments, (random() - 0.5) * 50);
       const piece: Piece = { paint: pick(random), kind: LEAF, turn: random(), sway: 0, cluster: 0, free: 0 };
+      // De lejos, planas.
+      const across = part.segments > 1 ? [-1, 0, 1] : [-1, 1];
       const rows = line.map(({ at, t, side, up }) =>
-        [-1, 0, 1].map((s) => {
+        across.map((s) => {
           const p = add(add(at, side, (s * width) / 2), up, Math.abs(s) * width * 0.5 * part.fold);
           const light = lerp(0.35, 1, clamp(at[1] / top)) * lerp(0.75, 1, t);
           return kit.vertex(at, p, add(add(up, side, -s * part.fold), [0, 0.4, 0]), light, lerp(rect[0], rect[2], t), lerp(rect[1], rect[3], 0.5 + s * 0.5), { ...piece, sway: t * 0.3 });
         }),
       );
-      for (let q = 1; q < rows.length; q++) for (let s = 0; s < 2; s++) kit.quad(rows[q - 1][s], rows[q - 1][s + 1], rows[q][s + 1], rows[q][s]);
+      for (let q = 1; q < rows.length; q++) for (let s = 0; s < across.length - 1; s++) kit.quad(rows[q - 1][s], rows[q - 1][s + 1], rows[q][s + 1], rows[q][s]);
     }
   }
 }

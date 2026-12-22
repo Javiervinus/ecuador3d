@@ -102,7 +102,7 @@ export interface MoundPart extends Part<'mound'> {
   up: number;
   tumble: number;
   palette: Palette;
-  core?: Palette;
+  core?: Palette | null;
   /** Solo la mitad de arriba y con el dibujo parado (hierba) o acostado. */
   stand?: boolean;
   /** Tramo de seto: parejo a lo largo de x, sin puntas. */
@@ -165,6 +165,8 @@ export interface Species {
   /** Cuánto se corren sus masas de hojas y cuánto cambian de tono entre plantas. */
   shift?: number;
   tone?: number;
+  /** `false`: de cerca no hace sombra (lo pegado al suelo). */
+  shadow?: boolean;
   /** Cuánto se hunde el pie en la tierra (m). */
   sink?: number;
   parts: PlantPart[];
@@ -254,6 +256,8 @@ export interface PlantCell {
   tall: boolean;
   /** Centro y radio de lo que ocupa. */
   sphere: [number, number, number, number];
+  /** Hasta qué distancia (m) se dibuja cada tramo de los índices, del que se ve de más lejos al de más cerca. */
+  steps: [number, number][];
   mesh: PlantArrays;
 }
 
