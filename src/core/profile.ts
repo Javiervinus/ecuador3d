@@ -5,6 +5,7 @@ import materials from '../../config/materials.json';
 import pavement from '../../config/pavement.json';
 import people from '../../config/people.json';
 import vehicles from '../../config/vehicles.json';
+import { bootGuard } from './bootGuard';
 
 type Json = Record<string, unknown>;
 
@@ -42,7 +43,8 @@ interface Profile {
  * `files` sobre los demás archivos de config/) si su media query (`when`) coincide. El de celular baja lo
  * que más memoria usa (resolución, sombras, radios de carga, imagen satelital, gente, carros): Safari en
  * iPhone cierra la pestaña si pasa su límite, que es mucho más bajo que en una computadora. `?profile=mobile`
- * lo fuerza para probarlo.
+ * lo fuerza para probarlo. El liviano (`when: "light"`) va después, encima del de celular, cuando la página se
+ * cerró sola al entrar (core/bootGuard.ts).
  *
  * Este módulo se importa primero en main.ts, así el resto del juego ya lee la config ajustada. Los workers
  * tienen su propia copia de la config: lo que cambia para ellos se les manda.
@@ -50,7 +52,7 @@ interface Profile {
 export const activeProfiles: string[] = [];
 const forced = new URLSearchParams(location.search).get('profile')?.split(',') ?? [];
 for (const [name, profile] of Object.entries(game.profiles as unknown as Record<string, Profile>)) {
-  if (!forced.includes(name) && (profile.when === 'light' || !matchMedia(profile.when).matches)) continue;
+  if (!forced.includes(name) && !(profile.when === 'light' ? bootGuard.light : matchMedia(profile.when).matches)) continue;
   merge(game as unknown as Json, profile.overrides, 'game');
   for (const [file, overrides] of Object.entries(profile.files ?? {})) {
     if (!(file in FILES)) throw new Error(`config/game.json → profiles: no hay config/${file}.json para ajustar`);

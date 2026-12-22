@@ -10,6 +10,8 @@ export interface PauseHandlers {
   goTo(entry: DirectoryEntry): void;
   selectTime(id: string): void;
   toast(message: string): void;
+  /** Salir del modo liviano; `null` si no está puesto. */
+  leaveLight: (() => void) | null;
 }
 
 /** Una hora del día en su tarjeta: el cielo (degradado de arriba a abajo) y el sol o la luna. */
@@ -104,6 +106,12 @@ export class PauseMenu {
     for (const tab of this.tabs) tab.addEventListener('click', () => this.select(tab.dataset.tab ?? ''));
     overlay.querySelector('[data-action="resume"]')?.addEventListener('click', () => handlers.resume());
     menu.querySelector('[data-action="map"]')?.addEventListener('click', () => handlers.openMap());
+    const { leaveLight } = handlers;
+    const normal = menu.querySelector<HTMLElement>('[data-action="normal"]');
+    if (normal && leaveLight) {
+      normal.hidden = false;
+      normal.addEventListener('click', () => leaveLight());
+    }
     menu.querySelector('[data-action="copy"]')?.addEventListener('click', () => this.copyLink());
     // Que los clics en el menú no lleguen al mundo (un clic en la ciudad es "seguir").
     for (const root of [overlay, menu]) root.addEventListener('mousedown', (e) => e.stopPropagation());

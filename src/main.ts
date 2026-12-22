@@ -1,5 +1,8 @@
-// Primero: ajusta la config al dispositivo (perfil de celular) antes de que otro módulo la lea.
-import './core/profile';
+// Primero: con qué se avisa si algo de lo que sigue falla, y la config ajustada al dispositivo (perfiles) antes
+// de que otro módulo la lea.
+import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered } from './ui/bootNotice';
+import { activeProfiles } from './core/profile';
+import { bootGuard, stage } from './core/bootGuard';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
 import districtsConfig from '../config/districts.json';
@@ -116,7 +119,22 @@ async function main(): Promise<void> {
   hud.setWorldName(manifest.name, app.name, app.titleFormat.replace('{world}', manifest.name).replace('{name}', app.name));
   hud.setCredits(game.hud.shortCredits);
 
+  stage('renderer');
   const renderer = await createRenderer(container, game.render, game.quality.gpuTimer);
+  const oneByOne = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
+  bootGuard.renderer = oneByOne ? 'WebGL2' : 'WebGPU';
+  // three.js solo avisa de una pérdida que nadie pidió (no al soltar el renderer).
+  let graphicsLost = false;
+  const markLost = renderer.onDeviceLost;
+  renderer.onDeviceLost = (info) => {
+    markLost.call(renderer, info);
+    if (graphicsLost) return;
+    graphicsLost = true;
+    void renderer.setAnimationLoop(null);
+    showGraphicsLost([info.reason, info.message].filter(Boolean).join(': '));
+  };
+  showPrevious();
+  stage('world');
   const scene = new THREE.Scene();
   // Con ella encendida, three.js recalcula en cada cuadro el lugar de todo lo que hay adentro, aunque nada se mueva.
   scene.matrixAutoUpdate = false;
@@ -187,6 +205,7 @@ async function main(): Promise<void> {
     fitJob,
   ]);
   const firstAvatar = await roster.avatar(firstCharacter);
+  stage('city');
 
   const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, fit);
   const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
@@ -561,6 +580,7 @@ async function main(): Promise<void> {
     goTo: (entry) => travel(entry.ax, entry.az, entry.name),
     selectTime: (id) => daytime.select(id),
     toast: (message) => hud.toast(message),
+    leaveLight: activeProfiles.includes('light') ? () => bootGuard.reopen('normal') : null,
   });
   const bigMap = new BigMap(element('bigmap'), mapLayers, game.map, game.minimap, {
     goTo: (entry) => travel(entry.ax, entry.az, entry.name),
@@ -681,7 +701,7 @@ async function main(): Promise<void> {
     player.facing = resume.yaw;
   }
   hud.setLoading(progress, 'Cargando los alrededores…');
-  const oneByOne = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
+  stage('around');
   buildings.relief.details = !oneByOne;
   // Los programas de la ciudad son los más largos: se piden con la primera pieza de cada clase, mientras llega el resto.
   const asked = new Set<unknown>();
@@ -698,6 +718,7 @@ async function main(): Promise<void> {
   await teleport(start.x, start.z);
 
   hud.setLoading(progress, 'Preparando la ciudad…');
+  stage('programs');
   const drives = roster.list.some((c) => c.abilities.drive);
   if (resume?.driving && drives) await driving.prewarm(renderer, camera);
   lamps?.update(player.position.x, player.position.z);
@@ -814,6 +835,7 @@ async function main(): Promise<void> {
     if (covered < game.prewarm.quietFrames && performance.now() - loopStart < game.prewarm.maxWaitMs) return;
     covered = -1;
     hud.hideLoading();
+    stage('play');
     doneEntering();
     enter();
   };
@@ -1018,6 +1040,7 @@ async function main(): Promise<void> {
     draw();
   };
   updateClock();
+  if (graphicsLost) return;
   renderer.setAnimationLoop((timestamp) => {
     if (!limiter.accept(timestamp)) return;
     uploads.pump();
@@ -1222,7 +1245,11 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err: unknown) => {
-  console.error(err);
-  hud.failLoading(err instanceof Error ? err.message : String(err));
-});
+startCovered();
+if (bootGuard.blocked) showBlocked();
+else {
+  main().catch((err: unknown) => {
+    console.error(err);
+    startFailed(err);
+  });
+}

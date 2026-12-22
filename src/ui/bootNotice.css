@@ -1,0 +1,119 @@
+/* Avisos del arranque (ui/bootNotice.ts): encima de todo, con el fondo de la pantalla de carga. */
+.boot-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  overflow: auto;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  background:
+    radial-gradient(circle at 50% 40%, rgba(88, 183, 232, 0.25), transparent 60%),
+    linear-gradient(160deg, #0c1f2a, #07131a);
+  outline: none;
+}
+.bn-card {
+  width: 100%;
+  max-width: 420px;
+  margin: auto;
+}
+.bn-message h1 {
+  margin: 0 0 12px;
+  font: 800 26px/1.15 var(--sans);
+  text-wrap: balance;
+}
+.bn-message p {
+  margin: 0;
+  font: 500 16px/1.5 var(--sans);
+  color: rgba(244, 248, 251, 0.86);
+}
+.bn-buttons {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 20px;
+}
+.bn-buttons button {
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 10px;
+  background: transparent;
+  font: 700 15px/1.25 var(--sans);
+}
+.bn-buttons .bn-main {
+  border-color: var(--celeste);
+  background: var(--celeste);
+  color: var(--ink);
+}
+.bn-buttons button:hover {
+  filter: brightness(1.12);
+}
+.bn-buttons button:focus-visible,
+.boot-trace button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.bn-trace {
+  margin: 0 0 6px;
+  font: 500 12px/1.45 var(--mono);
+  color: rgba(244, 248, 251, 0.72);
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Cómo terminó el intento anterior: una línea que no tapa los controles ni recibe los toques, salvo su X. */
+.boot-trace {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: min(460px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--glass-strong);
+  pointer-events: none;
+}
+.boot-trace div {
+  padding: 8px 0 8px 12px;
+}
+.boot-trace p {
+  margin: 0;
+  font: 600 12px/1.35 var(--sans);
+}
+.boot-trace small {
+  display: block;
+  margin-top: 3px;
+  font: 500 9px/1.35 var(--mono);
+  color: rgba(244, 248, 251, 0.72);
+  overflow-wrap: anywhere;
+}
+.boot-trace button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  font: 500 20px/1 var(--sans);
+  pointer-events: auto;
+}
+body.paused .boot-trace {
+  visibility: hidden;
+}
+/* Entre el joystick y los botones; en vertical no cabe ahí y va más arriba. */
+body.touch .boot-trace {
+  max-width: min(360px, calc(100vw - 24px));
+}
+@media (orientation: portrait) {
+  body.touch .boot-trace {
+    bottom: 236px;
+  }
+}
+@media (orientation: landscape) and (max-width: 800px) {
+  body.touch .boot-trace {
+    bottom: 104px;
+  }
+}
