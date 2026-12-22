@@ -40,8 +40,9 @@ const lamps = once((_: object) =>
         const to = vec3(along, float(side).sub(at.y), float(L.height).sub(at.z)).toVar();
         const d2 = max(to.dot(to), 0.3).toVar();
         const d = d2.sqrt();
-        // Alumbran hacia abajo: el techo queda casi negro.
-        sum.addAssign(max(n.dot(to), 0).mul(smoothstep(-0.2, 1.2, to.z).mul(max(to.z, 0).add(0.4))).div(d2.mul(d2)).mul(d).mul(L.power / 10));
+        // Alumbran hacia abajo y concentrado: manchas en la calzada y las paredes, y el techo casi negro.
+        const beam = max(to.z, 0).div(d).pow(L.focus);
+        sum.addAssign(max(n.dot(to), 0).div(d).mul(beam).div(d2).mul(L.power));
       }
     }
     sum.mulAssign(mix(1, 1 + L.entrance.gain, smoothstep(L.entrance.metres + 8, L.entrance.metres - 8, inside)));
@@ -98,7 +99,7 @@ class TunnelMaterial extends SurfaceMaterial {
     return {
       color: select(glow, vec3(0), tone),
       roughness: rough,
-      emissive: select(glow, paint.mul(L.power), lit),
+      emissive: select(glow, paint.mul(L.glow), lit),
       above: max(at.z, 0),
       sunlit: () => select(min(at.x, facing.w.sub(at.x)).greaterThan(0).and(facing.w.greaterThan(0)), open.mul(0.25), float(1)),
       ambient: ({ indirectDiffuse, indirectSpecular }: { indirectDiffuse: Node; indirectSpecular: Node }) => {

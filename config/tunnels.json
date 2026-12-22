@@ -16,14 +16,14 @@
   "parapet": { "height": 0.9, "from": 0.35 },
   "traffic": { "speed": 50, "kind": "primary", "flow": 120, "snap": 4, "points": 8 },
   "light": {
-    "every": 11, "side": 3.6, "height": 5.2, "power": 9, "bounce": 0.05, "color": "#e8f2e6",
+    "every": 11, "side": 3.6, "height": 5.2, "power": 46, "focus": 2.5, "glow": 20, "bounce": 0.12, "color": "#f1f2e6",
     "entrance": { "metres": 55, "gain": 1.6 }, "day": 9,
-    "ambient": { "inside": 0.1, "metres": 30 }
+    "ambient": { "inside": 0.16, "metres": 30 }
   },
   "colors": {
-    "road": "#8a877e", "walk": "#7d7a72", "wall": "#666c60", "dirt": "#34352f", "ceiling": "#1a1b19",
-    "concrete": "#a39e92", "cream": "#c9b999", "white": "#cfcdc4", "blue": "#3f8fc4",
-    "pipe": "#8c1d14", "metal": "#1c1d1c", "green": "#17e06a", "paint": "#5c6157"
+    "road": "#8a877e", "walk": "#7d7a72", "wall": "#7f8177", "dirt": "#403f38", "ceiling": "#1a1b19",
+    "concrete": "#a39e92", "cream": "#c9b999", "white": "#cfcdc4", "blue": "#6fa3c0",
+    "pipe": "#5e1a14", "metal": "#1c1d1c", "green": "#17e06a", "paint": "#5c6157"
   },
   "wall": { "painted": 5, "joint": 8.2 },
   "list": [
@@ -37,7 +37,14 @@
       "floor": [[0, 1.1], [541, 6]],
       "profile": [[0, "box"], [249, "vault"]],
       "portals": ["south", "arch"],
-      "fans": [309, 391]
+      "fans": [309, 391],
+      "mural": {
+        "width": 3.4,
+        "sides": [
+          [[0, 0, 1, 1, "#c9703a"], [0, 0, 1, 0.2, "#8f3f58"], [0.36, 0.62, 0.3, 0, "#e3d9c2"], [0.36, 0.62, 0.22, 0, "#3a6f96"], [0.36, 0.62, 0.08, 0, "#d9a53a"], [0.7, 0.1, 0.2, 0.6, "#c98a94"], [0.73, 0.7, 0.14, 0.14, "#c98a94"], [0.78, 0.45, 0.05, 0.12, "#5b2f45"], [0, 0.2, 0.62, 0.06, "#d9a53a"]],
+          [[0, 0, 1, 1, "#3a6f96"], [0, 0, 1, 0.24, "#c9703a"], [0.12, 0.3, 0.26, 0.6, "#5b4a78"], [0.48, 0.2, 0.4, 0.3, "#8aa04a"], [0.66, 0.7, 0.18, 0, "#d9a53a"], [0, 0.24, 1, 0.05, "#e3d9c2"]]
+        ]
+      }
     }
   ]
 }

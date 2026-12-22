@@ -473,6 +473,7 @@ async function main(): Promise<void> {
       follow.snap();
       hud.toast('De vuelta a la calle');
     },
+    dark: (x, z, y) => tunnels.shade(x, z, y),
   });
 
   // Personaje visible: cada modelo lleva su propia ala delta (el trapecio depende de su altura).

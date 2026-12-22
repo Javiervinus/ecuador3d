@@ -178,6 +178,11 @@ export class Grounds {
     return this.zones.some((zone) => zone.at(x, z) !== null);
   }
 
+  /** ¿Es suelo de un túnel? Está muy por debajo del terreno de al lado: lo que se apoya en el borde mide el relieve. */
+  sunken(x: number, z: number): boolean {
+    return this.zones.some((zone) => zone.drawnApart && zone.at(x, z) !== null);
+  }
+
   touches(x0: number, z0: number, x1: number, z1: number): boolean {
     return this.zones.some((zone) => zone.touches(x0, z0, x1, z1));
   }

@@ -68,6 +68,18 @@ class Mesh {
     face([0, 0, -1], [c(-1, -1, -1), c(1, -1, -1), c(1, 1, -1), c(-1, 1, -1)]);
   }
 
+  /** Disco plano que mira hacia `d` a lo largo del túnel. */
+  disc(at: Spot, radius: number, d: number, color: string, out = false): void {
+    const n: Vec = [d, 0, 0];
+    const spot = (k: number): Spot => ({ s: at.s, side: at.side + Math.cos((k * Math.PI) / 12) * radius, h: at.h + Math.sin((k * Math.PI) / 12) * radius });
+    for (let k = 0; k < 24; k += 2) this.quad([at, spot(k), spot(k + 1), spot(k + 2)], n, LOOK.plain, color, false, out);
+  }
+
+  /** Lámina de `w` × `h` m con su esquina de abajo en `at`, que mira hacia `d`. */
+  plate(at: Spot, w: number, h: number, d: number, color: string, out = false): void {
+    this.quad([at, { ...at, side: at.side + w }, { s: at.s, side: at.side + w, h: at.h + h }, { ...at, h: at.h + h }], [d, 0, 0], LOOK.plain, color, false, out);
+  }
+
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     const f32 = (data: number[], size: number): THREE.BufferAttribute => new THREE.BufferAttribute(new Float32Array(data), size);
@@ -100,6 +112,29 @@ function profile(bore: Bore, s: number): { side: number; h: number; n: Vec }[] {
   }
   out.push({ side: half, h: shoulder, n: [0, -1, 0] }, { side: half, h: 0, n: [0, -1, 0] });
   return out;
+}
+
+/** Trazos de cada cifra en una caja de 1 × 2: x, y, ancho y alto. */
+const DIGITS: Record<string, readonly (readonly [number, number, number, number])[]> = {
+  5: [[0, 1.75, 1, 0.25], [0, 1, 0.28, 0.8], [0, 0.9, 1, 0.25], [0.72, 0.2, 0.28, 0.75], [0, 0, 1, 0.25]],
+  0: [[0, 0, 0.28, 2], [0.72, 0, 0.28, 2], [0.2, 1.75, 0.6, 0.25], [0.2, 0, 0.6, 0.25]],
+};
+
+/** Señal de velocidad máxima que mira hacia `d`. */
+function limitSign(mesh: Mesh, at: Spot, d: number, value: string, colors: { white: string; metal: string }): void {
+  const front = (k: number): Spot => ({ ...at, s: at.s + d * 0.01 * k });
+  mesh.box({ ...at, s: at.s - d * 0.03 }, [0.02, 0.4, 0.45], '#b9b8b2');
+  mesh.disc(front(1), 0.36, d, '#a81612');
+  mesh.disc(front(2), 0.28, d, colors.white);
+  // Visto de frente, la derecha de quien lee es el lado contrario del que mira la señal.
+  const [w, gap] = [0.15, 0.05];
+  [...value].forEach((digit, k) => {
+    const left = (k - value.length / 2) * (w + gap) + gap / 2;
+    for (const [x, y, dx, dy] of DIGITS[digit] ?? []) {
+      const side = d < 0 ? at.side + left + x * w : at.side - left - (x + dx) * w;
+      mesh.plate({ s: front(3).s, side, h: at.h - 0.15 + y * 0.15 }, dx * w, dy * 0.15, d, colors.metal);
+    }
+  });
 }
 
 export function buildTunnel(bore: Bore): THREE.BufferGeometry {
@@ -137,6 +172,8 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
 
   // Muros de las rampas y, en el falso túnel, la losa con lo que la une al terreno.
   const world = (s: number, side: number, y: number): Spot => ({ s, side, h: y });
+  /** Los muros de la rampa de una boca de arco van blancos, como su collar. */
+  const wing = (s: number): string => (info.portals[s > length / 2 ? 1 : 0] === 'arch' ? colors.white : colors.concrete);
   for (let k = 0; k + 1 < rows.length; k++) {
     const [a, b] = [rows[k], rows[k + 1]];
     if (a >= bore.from - 0.01 && b <= bore.to + 0.01) continue;
@@ -150,7 +187,7 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
       const feet = [a, b].map((s) => ground(s) - 0.6);
       if (!roofed) {
         if (tops.every((t, i) => t - bore.floor([a, b][i], d * half) < 0.02)) continue;
-        mesh.quad([world(a, d * half, bore.middle(a)), world(b, d * half, bore.middle(b)), world(b, d * half, tops[1]), world(a, d * half, tops[0])], [0, -d, 0], LOOK.plain, colors.concrete, true, true);
+        mesh.quad([world(a, d * half, bore.middle(a)), world(b, d * half, bore.middle(b)), world(b, d * half, tops[1]), world(a, d * half, tops[0])], [0, -d, 0], LOOK.plain, wing(a), true, true);
         mesh.quad([world(a, d * half, tops[0]), world(b, d * half, tops[1]), world(b, d * wide, tops[1]), world(a, d * wide, tops[0])], [0, 0, 1], LOOK.plain, colors.cream, true, true);
       }
       mesh.quad([world(a, d * wide, Math.min(feet[0], tops[0])), world(b, d * wide, Math.min(feet[1], tops[1])), world(b, d * wide, tops[1]), world(a, d * wide, tops[0])], [0, d, 0], LOOK.plain, colors.concrete, true, true);
@@ -187,7 +224,22 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
       mesh.quad([{ s, side: p.side, h: p.h }, { s, side: q.side, h: q.h }, { s, side: q.side, h: roof }, { s, side: p.side, h: roof }], [d, 0, 0], LOOK.plain, colors.cream, false, true);
     }
     for (const e of [-1, 1]) mesh.quad([{ s, side: e * half, h: 0 }, { s, side: e * wide, h: 0 }, { s, side: e * wide, h: roof }, { s, side: e * half, h: roof }], [d, 0, 0], LOOK.plain, colors.cream, false, true);
+    if (!end) for (const e of [-1, 1]) limitSign(mesh, { s: s + 1.6, side: e * (half - 0.45), h: 3.1 }, -1, String(cfg.traffic.speed), colors);
     if (kind === 'south') {
+      // Murales a los lados del hueco: composición propia, con los colores de los que hay.
+      const { width, sides } = info.mural;
+      sides.forEach((shapes, i) => {
+        const from = i ? wide : -wide - width;
+        const at = line.point(s, i ? wide + width / 2 : -wide - width / 2);
+        const foot = Math.max(0, bore.heightmap.relief(at.x, at.z) - bore.middle(s) - 0.3);
+        const tall = roof - 0.4 - foot;
+        mesh.box({ s: s + d * 0.1, side: from + width / 2, h: foot + tall / 2 }, [0.15, width / 2, tall / 2], colors.cream, LOOK.plain, false, true);
+        shapes.forEach(([x, y, w, h, color], k) => {
+          const spot = { s: s + d * (0.26 + 0.004 * k), side: from + (x as number) * width, h: foot + (y as number) * tall };
+          if (h === 0) mesh.disc(spot, (w as number) * width, d, color as string, true);
+          else mesh.plate(spot, (w as number) * width, (h as number) * tall, d, color as string, true);
+        });
+      });
       // Dintel crema con su faja azul, y las tres flechas verdes.
       mesh.box({ s: s + d * 0.35, side: 0, h: roof - 0.15 }, [0.35, wide + 0.4, 0.4], colors.cream, LOOK.plain, false, true);
       mesh.box({ s: s + d * 0.12, side: 0, h: roof + 0.95 }, [0.12, wide + 0.4, 0.7], colors.blue, LOOK.plain, false, true);

@@ -32,6 +32,8 @@ export interface DrivingCity {
   street(x: number, z: number, reach: number): Iterable<{ x: number; z: number; heading: number }>;
   /** El carro trabado acaba de volver a la calle. */
   rescued(): void;
+  /** 0 al aire libre y 1 bien adentro de un túnel: ahí van los faros encendidos también de día. */
+  dark(x: number, z: number, y: number): number;
 }
 
 /**
@@ -273,7 +275,7 @@ export class Driving {
    */
   updateHeadlights(): void {
     const car = this.car;
-    const on = car && this.active ? nightLight.uLightsOn.value : 0;
+    const on = car && this.active ? Math.max(nightLight.uLightsOn.value, this.city.dark(car.position.x, car.position.z, car.position.y + 1)) : 0;
     car?.model.setHeadlights(on);
     const u = nightLight;
     u.uHeadPos.value.w = on;
