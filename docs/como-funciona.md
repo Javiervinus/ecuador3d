@@ -64,6 +64,7 @@ Límites de las fuentes:
 | `shops` | Negocios de Overture Places + calles → locales con su nombre en las plantas bajas y calles comerciales |
 | `skyline` | Los edificios altos de toda la ciudad, en grupos → el horizonte lejano |
 | `trees` | Meta/WRI → árboles con su altura real |
+| `park_trees` | Foto satelital → los árboles de parques y plazas que faltan en ese mapa (lo corre `trees`) |
 | `ao` | Edificios + copas + relieve → cielo visible desde el suelo (oclusión ambiental) |
 | `landmarks` | Nominatim → lugares emblemáticos (la lista de LUGARES y el mapa) |
 | `places` | `config/places.json` + límites de OSM → ubicación de cada ficha, fotos de Wikimedia Commons y barrios |
@@ -385,6 +386,19 @@ agua, en un edificio o sobre una superficie que hoy la foto muestra despejada. L
 la calzada se corren al borde de la calle. Resultan ~600 mil árboles con alturas reales (mediana
 ~11 m, máximo 35 m).
 
+**Parques y plazas.** Ese mapa es viejo y los parques nuevos o replantados salían casi vacíos. El paso
+`park_trees` (corre al final de `trees`, o solo) los completa en todos los parques, plazas y jardines
+de OSM con los que se ven en la foto satelital de hoy: manchas verdes más oscuras que lo claro de su
+alrededor. La mancha da el lugar y la copa; el alto sale de la copa, con la relación que tienen los
+árboles medidos de la ciudad. No toca las zonas que se plantan aparte ni los de `photo.skip`. Van al
+final del archivo de cada chunk, después de los del mapa de copas, porque `config/streets-fit.json`
+nombra a esos por su número. Son ~58 mil más; ajustes en `config/region.json` → `trees.photo`. A más de
+`farSmall.distance` m no se dibujan los de menos de `farSmall.height` m.
+
+```bash
+uv run pipeline/build_world.py --steps park_trees
+```
+
 Cada copa es una masa de hojas con bultos: perfil más lleno que una elipse, base más plana y
 pliegues oscuros. Las hojas salen de un ruido 3D en metros del mundo (una textura de 32³) que
 varía el color y la luz. La base es más oscura, y la luz del sol atraviesa las hojas. De lejos,
@@ -413,7 +427,12 @@ Dónde va cada planta está en `config/grounds/plants/<zona>.json`, que se gener
 ```bash
 uv run pipeline/plant_grounds.py malecon
 uv run pipeline/plant_grounds.py puerto-santa-ana
+uv run pipeline/plant_grounds.py samanes
 ```
+
+En el Parque Samanes el suelo propio son las tres lagunas y los paseos de la entrada sur; lo arma
+`pipeline/build_samanes.py` con el agua de OSM y las medidas de `pipeline/planting/samanes.json`.
+Ahí las plantas son solo las que se ven en la foto (`data`), con su copa y su alto.
 
 El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su

@@ -90,6 +90,7 @@
         },
         "trees": {
           "visibleRadius": 900,
+          "farSmall": { "distance": 300 },
           "near": { "radius": 60, "capacity": 400 },
           "leafTexture": { "size": 512 }
         },
@@ -994,6 +995,7 @@
   },
   "trees": {
     "visibleRadius": 1400,
+    "farSmall": { "height": 4.2, "distance": 500 },
     "canopyShape": {
       "seed": 7,
       "clusters": 14,

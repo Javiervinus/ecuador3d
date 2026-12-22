@@ -240,7 +240,8 @@ export interface WorldManifest {
   /** Foto satelital de todo el mundo en el marco local (terreno lejano y minimapa). */
   overview: { url: string; width: number; height: number };
   /** Árboles por chunk: `stride` floats por árbol (x, y, z, alto, radio, r, g, b). */
-  trees?: { url: string; stride: number; count: number; chunks: [number, number, number][] };
+  /** `chunks`: columna, fila, árboles del mapa de copas (los de `count`) y, en los parques, los que solo vio la foto, al final del archivo. */
+  trees?: { url: string; stride: number; count: number; chunks: [i: number, j: number, count: number, photo?: number][] };
   /**
    * Calles por chunk (ejes con ancho, material, carriles y cruces), más parques y canchas
    * (listas "p" y "f", ver src/world/groundFormat.ts); `materials` = nombre de cada índice.

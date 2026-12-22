@@ -1,0 +1,83 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11,<3.14"
+# dependencies = ["numpy>=2", "scipy>=1.13", "rasterio>=1.4", "pyproj>=3.6", "shapely>=2.0", "pillow>=10", "pyarrow>=16", "overturemaps>=0.14"]
+# ///
+"""Suelo propio del Parque Samanes: config/grounds/zones/samanes.json.
+
+    uv run pipeline/build_samanes.py osm.json
+
+Los datos hunden cada laguna hasta el lecho del río (el relieve tiene un punto cada 10 m). Aquí cada una lleva
+su agua, su bordillo y un césped que baja a la orilla, sobre el suelo del parque. También los pisos de los paseos de la entrada. `osm.json` es la respuesta de
+Overpass (`out geom`) con el agua y los senderos del parque; las medidas están en pipeline/planting/samanes.json.
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import shapely
+from scipy.interpolate import RBFInterpolator
+
+import build_world as world
+
+ROOT = Path(__file__).resolve().parent.parent
+cfg = json.loads((ROOT / "config/region.json").read_text())
+look = json.loads((ROOT / "pipeline/planting/samanes.json").read_text())["ground"]
+ctx = world.Ctx(cfg=cfg, assets={}, frame=world.build_frame(cfg), out=ROOT / cfg["outputDir"], cache=ROOT / cfg["cacheDir"])
+relief = world.load_heightmap(ctx, "solid")
+osm = {e["id"]: e for e in json.loads(Path(sys.argv[1]).read_text())["elements"] if e["type"] == "way"}
+
+
+def line(way: int) -> np.ndarray:
+    geometry = osm[way]["geometry"]
+    return np.column_stack(ctx.frame.lonlat_to_local([p["lon"] for p in geometry], [p["lat"] for p in geometry]))
+
+
+def ring(points) -> list[list[float]]:
+    return [[round(float(x), 2), round(float(z), 2)] for x, z in points]
+
+
+levels = []
+for pond in look["ponds"]:
+    # Redondeada: OSM la dibuja con pocos puntos.
+    water = shapely.Polygon(line(pond["way"])).buffer(-2, quad_segs=5).buffer(4, quad_segs=5).buffer(-2, quad_segs=5).simplify(0.12)
+    curb = water.buffer(look["curb"], quad_segs=3).simplify(0.05)
+    lawn = curb.buffer(look["bank"], quad_segs=5).simplify(0.2)
+    outside = shapely.segmentize(lawn.buffer(look["around"] - look["bank"], quad_segs=5).simplify(0.3), 6)
+    # El suelo sin el hoyo: el del relieve de afuera, seguido hacia adentro.
+    far = np.concatenate([shapely.get_coordinates(shapely.segmentize(outside.buffer(d).exterior, 9)) for d in (0, 6, 12)])
+    far = np.unique(far, axis=0)
+    ground = RBFInterpolator(far, relief.sample(far[:, 0], far[:, 1]), kernel="linear", smoothing=1)
+    rim = shapely.get_coordinates(curb.exterior)
+    level = round(float(ground(rim).min()) - pond["below"], 2)
+    top = round(level + look["lip"], 2)
+    edge = lambda shape: shapely.get_coordinates(shape.exterior)[:-1]
+    own = lambda points: [round(float(h), 3) for h in ground(points)]
+    outer = edge(outside)
+    # Justo en el borde vale el relieve, para que no quede escalón.
+    meet = [round(float(h), 3) for h in relief.sample(outer[:, 0], outer[:, 1])]
+    name = pond["id"]
+    levels += [
+        {"id": name, "kind": "water", "polygon": ring(edge(water)), "height": round(level - pond["depth"], 2), "water": level, "surface": "pondBed", "wall": look["curbSurface"]},
+        {"id": f"{name}-bordillo", "kind": "platform", "polygon": ring(edge(curb)), "holes": [ring(edge(water))], "height": top, "surface": look["curbSurface"], "wall": look["curbSurface"]},
+        {"id": f"{name}-orilla", "kind": "bank", "polygon": ring(edge(lawn)), "holes": [ring(edge(curb))], "height": [own(edge(lawn)), [top - 0.02] * len(edge(curb))], "surface": "grass"},
+        {"id": f"{name}-cesped", "kind": "garden", "polygon": ring(outer), "holes": [ring(edge(lawn))], "height": [meet, own(edge(lawn))], "surface": "grass"},
+    ]
+    print(f"{name}: agua a {level} m, suelo de {min(meet)} a {max(meet)} m, {round(water.area)} m2")
+
+for walk in look["bands"]:
+    rows = [np.array(row, dtype=float) for row in walk["rows"]]
+    for k, (a, b) in enumerate(zip(rows, rows[1:])):
+        for m, (part, surface) in enumerate(walk["floors"]):
+            # Los lados que comparte con el de al lado llevan los mismos puntos, y todo va sobre el relieve.
+            sides = [np.linspace(a[m], a[m + 1], 4), np.linspace(a[m + 1], b[m + 1], 5), np.linspace(b[m + 1], b[m], 4), np.linspace(b[m], a[m], 5)]
+            points = np.concatenate([side[:-1] for side in sides]).round(2)
+            kind = "garden" if surface == "grass" else "platform"
+            heights = [round(float(h), 3) for h in relief.sample(points[:, 0], points[:, 1])]
+            levels.append({"id": f"{walk['id']}-{part}-{k}", "kind": kind, "polygon": ring(points), "height": [heights], "surface": surface})
+
+out = ROOT / "config/grounds/zones/samanes.json"
+rows = ",\n".join("    " + json.dumps(level, ensure_ascii=False, separators=(",", ":")) for level in levels)
+out.write_text(f'{{\n  "heading": {look["heading"]},\n  "levels": [\n{rows}\n  ],\n  "bridges": [],\n  "rails": []\n}}\n')
+print(f"{len(levels)} niveles, {out.stat().st_size // 1024} KB")
