@@ -2480,6 +2480,7 @@
   "vehicles": {
     "car": {
       "name": "Carro",
+      "exterior": { "type": "car", "sway": 0.3, "dust": 0.05 },
       "paint": "#8e1c1f",
       "paintMetalness": 0.25,
       "paintRoughness": 0.42,
