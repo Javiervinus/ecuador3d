@@ -945,8 +945,40 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
       const c = cfg.coping;
       b.box({ u0: 0, u1: w.length, v0: plan.height - c.height, v1: plan.height + 0.01 }, 0, r + c.depth);
     }
+    if (plan.lantern?.wall === w) lantern(m, b, plan.lantern, cfg);
     if (street) fittings(m, b, openings, from, cfg);
   }
+}
+
+/** Farol de hierro colgado de un brazo: placa, brazo, sombrerete y el vidrio, más angosto abajo. */
+function lantern(m: ReliefMesh, b: Bench, { u, v, d }: NonNullable<Plan['lantern']>, cfg: ReliefConfig): void {
+  const f = cfg.fittings.lantern;
+  const r = cfg.depth;
+  b.back = b.plan.jut;
+  m.part = PART.solid;
+  m.color = palette([f.color])[0];
+  const bar = (half: number, v0: number, v1: number, d0: number, d1: number): void => b.box({ u0: u - half, u1: u + half, v0: v + v0, v1: v + v1 }, d0, d1);
+  const mid = r + f.reach;
+  bar(0.05, 0.06, 0.36, r, r + d + 0.03);
+  bar(0.014, 0.26, 0.29, r + d, mid + 0.02);
+  bar(0.01, 0.2, 0.26, mid - 0.01, mid + 0.01);
+  bar(0.06, 0.17, 0.2, mid - 0.06, mid + 0.06);
+  bar(0.125, 0.13, 0.17, mid - 0.125, mid + 0.125);
+  bar(0.065, -0.17, -0.14, mid - 0.065, mid + 0.065);
+  // El vidrio lleva el dato en negativo: el shader lo enciende siempre.
+  m.part = PART.bulb;
+  m.color = [214, 206, 180];
+  const [top, low] = [0.1, 0.06];
+  const glass = (i: number, j: number, high: boolean): Vertex => {
+    const half = high ? top : low;
+    return b.at(u + i * half, v + (high ? 0.13 : -0.14), mid + j * half, 1, -1);
+  };
+  const { nx, nz } = b.wall;
+  for (const [p, q, out] of [[[-1, 1], [1, 1], b.out], [[1, -1], [-1, -1], [-nx, 0, -nz]], [[-1, -1], [-1, 1], b.along(-1)], [[1, 1], [1, -1], b.along(1)]] as [Point2, Point2, Vec3][]) {
+    b.quad([glass(p[0], p[1], false), glass(q[0], q[1], false), glass(q[0], q[1], true), glass(p[0], p[1], true)], out);
+  }
+  m.part = PART.solid;
+  b.back = 0;
 }
 
 /** Las gradas de una puerta en alto: de su umbral hasta el punto más bajo de la vereda, cada una más salida. */
@@ -992,6 +1024,8 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
     taken.push({ u0: u + at.x, u1: u + at.x + cfg.ac.width, v0: v + at.y, v1: v + at.y + cfg.ac.height });
   }
   if (plan.fin) for (let i = 0; i <= w.bays; i++) taken.push({ u0: w.margin + i * w.bay - cfg.fin / 2, u1: w.margin + i * w.bay + cfg.fin / 2, v0: from, v1: plan.height });
+  const hung = plan.lantern;
+  if (hung?.wall === w) taken.push({ u0: hung.u - 0.15, u1: hung.u + 0.15, v0: hung.v - 0.25, v1: hung.v + 0.4 });
   const free = (q: Rect): boolean =>
     q.u0 > 0.04 && q.u1 < w.length - 0.04 && taken.every((o) => o.u1 < q.u0 - 0.03 || o.u0 > q.u1 + 0.03 || o.v1 < q.v0 || o.v0 > q.v1);
   const claim = (q: Rect): boolean => free(q) && !!taken.push(q);

@@ -56,6 +56,9 @@ export const SKIRT = { paint: 0, tile: 1, stone: 2, brick: 3 } as const;
  * Tipo de vano de una celda (un piso de una crujía). `parapetDoor`: la puerta de un balcón que sale y
  * tiene pretil macizo; `shop`: ahí hay un local, que se pinta por su cuenta.
  */
+/** Valores por farol de fachada (relief/compose.ts → lanternLight). */
+export const LANTERN_STRIDE = 9;
+
 export const OPENING = { none: 0, window: 1, door: 2, loggia: 3, vent: 4, entrance: 5, parapetDoor: 6, garage: 7, shop: 8 } as const;
 
 /** Dónde va el aire acondicionado de una celda. */

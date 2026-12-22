@@ -289,7 +289,10 @@ async function main(): Promise<void> {
   });
   roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
   scene.add(clutter.group);
-  if (lamps) scene.add(lamps.group);
+  if (lamps) {
+    scene.add(lamps.group);
+    buildings.onLanterns = (chunk, list) => lamps.setLanterns(chunk, list);
+  }
   let traffic: Traffic | null = null;
   /** La red de calles ya llegó, o no se pudo cargar. */
   let trafficTried = !manifest.traffic;

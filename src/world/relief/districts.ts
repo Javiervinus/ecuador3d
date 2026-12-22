@@ -82,6 +82,8 @@ export interface DistrictStyle {
     patch: number;
     wire: number;
     lamp: number;
+    /** Farol de hierro colgado del muro, que alumbra la calle. */
+    lantern?: number;
   };
   /** Peso de cada estilo de edificio de varios pisos (config/game.json → buildings.relief.styles). */
   blocks: Weighted;

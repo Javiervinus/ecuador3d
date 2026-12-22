@@ -19,7 +19,7 @@ import { Heightmap, type HeightPatch } from './heightmap';
 import { type ReliefGeometry, ReliefMesh, buildDetail, buildShell, buildVolume, columns } from './relief/build';
 import { type Fence, type FenceBlock, FenceLines, buildFence, fenceBlocks, layFence } from './relief/fences';
 import { type Bounds, type StreetSources, type Streets, loadStreets } from './relief/streets';
-import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, packPlan, wallsOf } from './relief/compose';
+import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, lanternLight, packPlan, wallsOf } from './relief/compose';
 import { type DistrictSetup, type DistrictStyle, type FindDistrict, districtFinder, weighted } from './relief/districts';
 import { RELIEF_TABLE } from './relief/format';
 import { type PitchedFrame, type RoofPlan, frameAt, pitchedFrame, pitchedWalls } from './relief/roofs';
@@ -150,6 +150,8 @@ export interface ReliefResult {
   arcades: ArcadeShape[];
   /** Las cercas, como obstáculos. */
   blocks: FenceBlock[];
+  /** Faroles de las fachadas, LANTERN_STRIDE valores cada uno. */
+  lanterns: number[];
 }
 
 export interface BuildResult {
@@ -954,6 +956,7 @@ function build(
   const arcades: ArcadeShape[] = [];
   const blocks: FenceBlock[] = [];
   const laid = new FenceLines();
+  const lanterns: number[] = [];
 
   for (const b of order) {
     const [y0, y1, seed, ...rawRings] = raw[b];
@@ -1061,6 +1064,7 @@ function build(
         wallTable = grown;
       }
       packPlan(wallTable, plan, relief.cfg);
+      lanterns.push(...lanternLight(plan, relief.cfg));
       const far = cellOf(ring, relief.cfg.far.cell);
       const near = cellOf(ring, relief.cfg.near.cell);
       if (!farCells.has(far)) farCells.set(far, farCells.size);
@@ -1168,6 +1172,7 @@ function build(
           near: [...nearCells],
           arcades,
           blocks,
+          lanterns,
         }
       : null,
     memory: around && subjects.length ? { subjects, around } : null,

@@ -137,6 +137,8 @@ export interface Plan {
   dressing: DistrictStyle['dressing'];
   /** Dónde pasa el suelo al pie de un muro entre u0 y u1, desde el pie del edificio: lo más bajo y lo más alto. */
   foot: (w: Wall, u0: number, u1: number) => { low: number; high: number };
+  /** El farol de la fachada: en qué muro, dónde va su luz y cuánto sale el muro ahí (una pilastra). */
+  lantern: { wall: Wall; u: number; v: number; d: number } | null;
 }
 
 /** Azar de cada decisión de un edificio: un número distinto por decisión. */
@@ -145,7 +147,7 @@ const SALT = {
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, cells: 1000,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, lantern: 79, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -428,6 +430,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     skirt: snap(range(cfg.ground.plinth, SALT.skirtHeight)),
     dressing: district.dressing,
     foot: footing(subject, cfg),
+    lantern: null,
   };
 
   const top = cfg.terrace;
@@ -552,7 +555,44 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     }
     address += RELIEF_TABLE.header + w.cells.length;
   });
+  if (front && r(SALT.lantern) < (district.dressing.lantern ?? 0)) plan.lantern = lanternOn(plan, front, cfg);
   return { plan, address };
+}
+
+/** Dónde cabe un farol en la planta baja: junto a la puerta o entre dos vanos, sobre la cabeza de la gente. */
+function lanternOn(plan: Plan, w: Wall, cfg: ReliefConfig): Plan['lantern'] {
+  const f = cfg.fittings.lantern;
+  // Con portal o locales de lado a lado no hay muro a esa altura.
+  if (plan.base > cfg.sink || !w.bays || w.photo) return null;
+  const ground = w.cells.slice(0, w.bays).flatMap((c, b) => {
+    const u = w.margin + b * w.bay;
+    if (c.kind === OPENING.none) return [];
+    return c.kind === OPENING.shop ? [{ u0: u, u1: u + w.bay, top: plan.shopTop, door: false }] : [{ u0: u + c.x, u1: u + c.x + c.w, top: c.y + c.h + plan.base + (plan.eyebrow ? 0.3 : 0), door: c.kind === OPENING.entrance }];
+  });
+  const door = ground.find((o) => o.door);
+  const mid = door ? (door.u0 + door.u1) / 2 : w.length / 2;
+  const posts = Array.from({ length: w.bays + 1 }, (_, i) => w.margin + i * w.bay);
+  const spots = [...posts, ...ground.flatMap((o) => [o.u0 - f.side, o.u1 + f.side])].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+  const ceiling = plan.storeys > 1 ? plan.base + plan.storey - (plan.band ? cfg.band : 0) : plan.height - plan.parapet;
+  for (const u of spots) {
+    if (u < f.side || u > w.length - f.side) continue;
+    const post = plan.fin ? Math.min(...posts.map((p) => Math.abs(p - u))) : Infinity;
+    if (post > 0.05 && post < cfg.fin / 2 + f.clear / 2) continue;
+    const v = Math.min(plan.foot(w, u, u).high + f.y, ceiling - f.over);
+    if (v < plan.foot(w, u, u).high + f.y * 0.75) continue;
+    if (ground.some((o) => u > o.u0 - f.clear && u < o.u1 + f.clear && o.top > v - f.under)) continue;
+    return { wall: w, u, v, d: post <= 0.05 ? plan.fin : 0 };
+  }
+  return null;
+}
+
+/** La luz de un farol en el mundo: posición, hacia dónde mira el muro, alto sobre la vereda, cuánto muro tiene a cada lado y cuánto sale de él (LANTERN_STRIDE valores). */
+export function lanternLight(plan: Plan, cfg: ReliefConfig): number[] {
+  const l = plan.lantern;
+  if (!l) return [];
+  const { wall: w, u, v } = l;
+  const d = cfg.depth + cfg.fittings.lantern.reach - plan.jut;
+  return [w.ax + w.tx * u + w.nx * d, plan.y0 + v, w.az + w.tz * u + w.nz * d, w.nx, w.nz, v - plan.foot(w, u, u).high, u, w.length - u, cfg.fittings.lantern.reach];
 }
 
 /** Lo que lleva una crujía en un piso. `door` = la crujía de la puerta de calle (-1 si este muro no la tiene). */

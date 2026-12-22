@@ -251,6 +251,8 @@ export class Buildings {
   private readonly pending = new Map<number, (r: BuildResult | BuildError | DetailResult) => void>();
   /** Edificios con volumen. */
   readonly relief: ReliefView;
+  /** Llegaron (o se fueron, con una lista vacía) los faroles de las fachadas de un tramo. */
+  onLanterns: (chunk: number, lanterns: readonly number[]) => void = () => {};
   private readonly style: BuildingStyle;
   private nextId = 0;
   private nextWorker = 0;
@@ -651,6 +653,7 @@ export class Buildings {
     const ground = feet[Math.floor(feet.length / 10)] ?? 0;
     this.loaded.set(k, { mesh, material, shops, count, shopStats: r.shopStats, url: r.url, worker: r.worker, ground, grown, goal: 1 });
     if (r.relief) {
+      if (r.relief.lanterns.length) this.onLanterns(k, r.relief.lanterns);
       const table = reliefTableTexture(r.relief.table);
       const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
       const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table, this.riseOf(ground, grown));
@@ -668,6 +671,7 @@ export class Buildings {
     chunk.material.dispose();
     if (!isSharedShopTable(chunk.shops)) chunk.shops.dispose();
     this.relief.remove(k);
+    this.onLanterns(k, []);
     const forget: ForgetRequest = { forget: chunk.url };
     chunk.worker.postMessage(forget);
     this.index.removeChunk(k);

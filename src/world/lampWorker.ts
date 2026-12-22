@@ -20,8 +20,8 @@ const scope = self as unknown as WorkerScope;
  *   celda y las vecinas (la misma luz total que el mapa fino); es la ciudad vista desde lejos.
  */
 
-export interface LampSetup {
-  type: 'setup';
+/** Lo que se sabe de cada luz. */
+export interface LampPoints {
   /** Por poste: x, z, suelo al pie, altura de la luz sobre el suelo y dirección del brazo (rad). */
   x: Float32Array;
   z: Float32Array;
@@ -30,6 +30,10 @@ export interface LampSetup {
   arm: Float32Array;
   /** Por poste: r, g, b de la luz (ya con su intensidad); 0 = apagado. */
   color: Float32Array;
+}
+
+export interface LampSetup extends LampPoints {
+  type: 'setup';
   /** Largo del brazo en alturas de poste: el foco queda sobre la calzada. */
   armShare: number;
   /** Cuánto se estira el charco a lo largo de la calle (1 = redondo). */
@@ -77,7 +81,12 @@ export interface LampRegionRequest {
   ground: Float32Array;
 }
 
-export type LampMessage = LampSetup | LampNearRequest | LampRegionRequest;
+/** Faroles de fachada de los tramos cargados: reemplazan a los anteriores. */
+export interface LanternSetup extends LampPoints {
+  type: 'lanterns';
+}
+
+export type LampMessage = LampSetup | LanternSetup | LampNearRequest | LampRegionRequest;
 
 export interface LampResult {
   id: number;
@@ -88,6 +97,7 @@ export interface LampResult {
 }
 
 let lamps: LampSetup | null = null;
+let lanterns: LampPoints | null = null;
 
 /** Suelo interpolado en (x, z) (bilineal, con los bordes extendidos). */
 function groundAt(g: GroundGrid, x: number, z: number): number {
@@ -129,8 +139,17 @@ function near(req: LampNearRequest, l: LampSetup): LampResult {
     for (let i = 0; i < n; i++) ground[j * n + i] = groundAt(req.ground, req.x0 + (i + 0.5) * t, z);
   }
   const rgb = new Float32Array(n * n * 3);
-  const inv = 1 / (l.stretch * l.stretch);
-  const power = l.falloff + 1;
+  pools(req, l, l, ground, rgb);
+  if (lanterns) pools(req, l, lanterns, ground, rgb);
+  return encode(rgb, ground, l.maxIrradiance);
+}
+
+/** Suma a `rgb` el charco de cada luz de `l`, con la forma de los postes (`shape`). */
+function pools(req: LampNearRequest, shape: LampSetup, l: LampPoints, ground: Float32Array, rgb: Float32Array): void {
+  const n = req.texels;
+  const t = req.size / n;
+  const inv = 1 / (shape.stretch * shape.stretch);
+  const power = shape.falloff + 1;
   const count = l.x.length;
   for (let k = 0; k < count; k++) {
     const r = l.color[k * 3];
@@ -138,13 +157,13 @@ function near(req: LampNearRequest, l: LampSetup): LampResult {
     const b = l.color[k * 3 + 2];
     if (r + g + b <= 0) continue;
     const h = l.h[k];
-    const extent = h * l.reach * l.stretch;
+    const extent = h * shape.reach * shape.stretch;
     // Ejes del charco: el brazo apunta a la calle; la calle va perpendicular al brazo.
     const ax = Math.cos(l.arm[k]);
     const az = Math.sin(l.arm[k]);
     // El foco queda sobre la calzada, al final del brazo.
-    const cx = l.x[k] + ax * h * l.armShare;
-    const cz = l.z[k] + az * h * l.armShare;
+    const cx = l.x[k] + ax * h * shape.armShare;
+    const cz = l.z[k] + az * h * shape.armShare;
     if (cx < req.x0 - extent || cx > req.x0 + req.size + extent || cz < req.z0 - extent || cz > req.z0 + req.size + extent) {
       continue;
     }
@@ -153,7 +172,7 @@ function near(req: LampNearRequest, l: LampSetup): LampResult {
     const i1 = Math.min(n - 1, Math.ceil((cx + extent - req.x0) / t));
     const j0 = Math.max(0, Math.floor((cz - extent - req.z0) / t));
     const j1 = Math.min(n - 1, Math.ceil((cz + extent - req.z0) / t));
-    const limit = h * l.reach * h * l.reach;
+    const limit = h * shape.reach * h * shape.reach;
     for (let j = j0; j <= j1; j++) {
       const dz = req.z0 + (j + 0.5) * t - cz;
       for (let i = i0; i <= i1; i++) {
@@ -164,7 +183,7 @@ function near(req: LampNearRequest, l: LampSetup): LampResult {
         if (d2 > limit) continue;
         const p = j * n + i;
         const above = top - ground[p];
-        if (above < l.minHeight) continue;
+        if (above < shape.minHeight) continue;
         const q = d2 + above * above;
         // cos(θ)^(k+1) / r²: con la luz justo debajo, E = I / h².
         const e = Math.pow(above / Math.sqrt(q), power) / q;
@@ -174,7 +193,6 @@ function near(req: LampNearRequest, l: LampSetup): LampResult {
       }
     }
   }
-  return encode(rgb, ground, l.maxIrradiance);
 }
 
 function region(req: LampRegionRequest, l: LampSetup): LampResult {
@@ -220,6 +238,10 @@ scope.onmessage = (event) => {
   const msg = event.data;
   if (msg.type === 'setup') {
     lamps = msg;
+    return;
+  }
+  if (msg.type === 'lanterns') {
+    lanterns = msg;
     return;
   }
   if (!lamps) return;
