@@ -12,6 +12,8 @@ import type { Trees } from './trees';
 
 /** Lo que se dibuja: el alcorque de cada árbol, fundas, tacho y dos macetas. */
 const MODELS = ['pit', 'bags', 'bin', 'pot', 'shrub'] as const;
+/** Radio (m) que ocupa cada uno para quien camina. */
+const REACH = MODELS.map((name) => config.walk[name === 'pit' ? 'tree' : name]);
 /** Números por pieza puesta: modelo, x, y, z, giro y escala. */
 const STRIDE = 6;
 
@@ -212,6 +214,23 @@ export class StreetClutter {
     if (this.chunks.delete(key)) this.dirty = true;
     this.world.trees.setStreet(i, j, null);
     if (spots?.length) this.chunks.set(key, { i, j, spots, next: 0, trees: [], items: [] });
+  }
+
+  /** ¿Hay en el punto un poste, un árbol o algo que quien camina debe rodear? */
+  blocks(x: number, z: number): boolean {
+    const { chunks: grid, trees } = this.world;
+    if (this.byLamp(x, z, config.walk.lamp)) return true;
+    const i = Math.floor((x - grid.xmin) / grid.size);
+    const j = Math.floor((z - grid.zmin) / grid.size);
+    if (trees.hasNear(i, j, x, z, config.walk.tree)) return true;
+    const items = this.chunks.get(`${i},${j}`)?.items;
+    for (let o = 0; items && o < items.length; o += STRIDE) {
+      const dx = items[o + 1] - x;
+      const dz = items[o + 3] - z;
+      const reach = REACH[items[o]];
+      if (dx * dx + dz * dz < reach * reach) return true;
+    }
+    return false;
   }
 
   update(camera: THREE.Camera, altitude: number): void {

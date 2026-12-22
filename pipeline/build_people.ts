@@ -25,7 +25,7 @@ interface ClipSpec { name: string; fps: number; from?: number; seconds?: number;
 interface CharacterSpec { id: string; skin: string; hair?: string; top: boolean; bottom: boolean; legSkinBelow?: number }
 type Part = 'body' | 'head' | 'hair';
 /** Caja de color de lo que llevan: centro, tamaño y giro sobre z (m y grados, en el marco de lo que la lleva). */
-interface Box { at: number[]; size: number[]; color: string; turn?: number }
+interface Box { at: number[]; size: number[]; color: string; round?: boolean }
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const CACHE = `${ROOT}pipeline/.cache/people/`;
@@ -504,6 +504,21 @@ function box(prop: Prop, size: number[], frame: THREE.Matrix4, color: string, jo
   quad(prop, [at(-1, -1, -1), at(1, -1, -1), at(1, -1, 1), at(-1, -1, 1)], color, joint, id);
 }
 
+/** Un disco grueso acostado sobre z (las ruedas). */
+function disc(prop: Prop, [width, height, depth]: number[], [x, y, z]: number[], color: string, joint: number, id: number): void {
+  const SIDES = 14;
+  const at = (k: number, side: number): THREE.Vector3 => {
+    const a = (k / SIDES) * Math.PI * 2;
+    return new THREE.Vector3(x + (Math.cos(a) * width) / 2, y + (Math.sin(a) * height) / 2, z + (side * depth) / 2);
+  };
+  const face = Math.sign(z) || 1;
+  const middle = new THREE.Vector3(x, y, z + (face * depth) / 2);
+  for (let k = 0; k < SIDES; k++) {
+    quad(prop, [at(k, -1), at(k + 1, -1), at(k + 1, 1), at(k, 1)], color, joint, id);
+    quad(prop, face > 0 ? [at(k, 1), at(k + 1, 1), middle] : [at(k + 1, -1), at(k, -1), middle], color, joint, id);
+  }
+}
+
 const props = new Map<Skeleton, Prop>();
 /** El teléfono en la mano de cada clip y el carrito del vendedor, en la pose de reposo de ese esqueleto. */
 function propsOf(skeleton: Skeleton): Prop {
@@ -541,8 +556,9 @@ function propsOf(skeleton: Skeleton): Prop {
     console.log('  teléfono', name, side, at.toArray().map((v) => v.toFixed(2)).join(' '));
   });
   const still = skeleton.joints.length;
-  for (const { at, size, color, turn } of cart.boxes) {
-    box(prop, size, new THREE.Matrix4().makeRotationZ(((turn ?? 0) * Math.PI) / 180).setPosition(new THREE.Vector3(...at)), color, still, 3);
+  for (const { at, size, color, round } of cart.boxes) {
+    if (round) disc(prop, size, at, color, still, 3);
+    else box(prop, size, new THREE.Matrix4().setPosition(new THREE.Vector3(...at)), color, still, 3);
   }
   const { at, radius, height, colors } = cart.umbrella;
   const rib = (k: number, r: number, y: number): THREE.Vector3 => new THREE.Vector3(at[0] + Math.sin((k * Math.PI) / 4) * r, at[1] + y, at[2] + Math.cos((k * Math.PI) / 4) * r);

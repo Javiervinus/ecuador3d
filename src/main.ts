@@ -815,7 +815,7 @@ async function main(): Promise<void> {
   const walkable: PedestrianGround = {
     ...trafficGround,
     floorAt: (x, z, y) => buildings.index.arcadeBase(x, z, y) + portalFloor,
-    solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y,
+    solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
   };
   Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads)
