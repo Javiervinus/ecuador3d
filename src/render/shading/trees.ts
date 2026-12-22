@@ -1,26 +1,25 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
 import { fogLight } from '../fog';
-import { instanceOrigin } from '../instancing';
+import { instanceOrigin, instanceVector } from '../instancing';
 import { type Surface, SurfaceMaterial } from '../surfaceMaterial';
-import { type Node, once, tsl } from '../tsl';
+import { type Node, sharedTexture, tsl } from '../tsl';
 
-const { Fn, If, attribute, cross, dFdx, dFdy, diffuseColor, distance, dot, float, floor, fract, length, max, mix, modelWorldMatrix, normalViewGeometry, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionWorld, select, sign, smoothstep, sub, vec2, vec4 } = tsl;
+const { Fn, If, abs, attribute, clamp, cross, dFdx, dFdy, diffuseColor, distance, dot, float, fwidth, hash, length, max, mix, modelWorldMatrix, normalViewGeometry, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, select, smoothstep, uv, varying, vec3, vec4 } =
+  tsl;
 
 type TreesConfig = GameConfig['trees'];
 
-/**
- * Árbol con el corte cerca/lejos: con `cut` = (x, z de la cámara, radio, lado), lado 1 dibuja solo
- * los árboles fuera del radio y −1 los de adentro; los demás se reducen a un punto (no se dibujan).
- * La sombra va sin el corte: la dan siempre los árboles de los chunks.
- */
-const cutTree = (cut: Node): Node =>
-  Fn(() => {
-    const away = distance(modelWorldMatrix.mul(vec4(instanceOrigin, 1)).xz, cut.xy).sub(cut.z);
-    return select(away.mul(cut.w).lessThan(0), instanceOrigin, positionLocal);
-  })();
+/** Distancia (m) de la cámara a cada árbol: `cut` = cámara (x, y, z) y radio de los cercanos. */
+const treeDistance = (cut: Node): Node => distance(modelWorldMatrix.mul(vec4(instanceOrigin, 1)).xyz, cut.xyz);
 
-/** Troncos (instanciados), con el corte cerca/lejos. */
+/** 0…1: cuánto hay ya de árbol lejano; a 0 solo está el cercano y a 1 solo el lejano. */
+const farShare = (cfg: TreesConfig, cut: Node): Node => {
+  const start = cut.w.mul(1 - cfg.near.blend);
+  return clamp(treeDistance(cut).sub(start).div(max(cut.w.sub(start), 0.01)), 0, 1);
+};
+
+/** Troncos lejanos (instanciados): los cercanos traen el suyo. */
 export class TrunkMaterial extends SurfaceMaterial {
   static get type(): string {
     return 'TrunkMaterial';
@@ -28,8 +27,8 @@ export class TrunkMaterial extends SurfaceMaterial {
 
   constructor(cfg: TreesConfig, cut: Node) {
     super({ color: cfg.trunkColor, roughness: 1 });
-    this.positionNode = cutTree(cut);
-    this.castShadowPositionNode = positionLocal;
+    // El tronco cercano sale entero al final del cambio: hasta ahí este no se dibuja.
+    this.positionNode = select(treeDistance(cut).lessThan(cut.w), instanceOrigin, positionLocal);
   }
 
   protected surface(): Surface {
@@ -37,121 +36,138 @@ export class TrunkMaterial extends SurfaceMaterial {
   }
 }
 
-/** Lado de la textura de ruido de las hojas (valores al azar que se repiten cada tantas celdas). */
-const LEAF_NOISE_SIZE = 32;
-
-/** Textura 3D de ruido de valor para las hojas (una para todas las copas), filtrada y repetida. */
-function leafNoise(): THREE.Data3DTexture {
-  const n = LEAF_NOISE_SIZE;
-  const data = new Uint8Array(n * n * n);
-  let seed = 1;
-  for (let i = 0; i < data.length; i++) {
-    seed = (seed * 16807) % 2147483647;
-    data[i] = Math.floor((seed / 2147483647) * 256);
-  }
-  const texture = new THREE.Data3DTexture(data, n, n, n);
-  texture.format = THREE.RedFormat;
-  texture.type = THREE.UnsignedByteType;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.wrapR = THREE.RepeatWrapping;
-  texture.generateMipmaps = false;
-  texture.unpackAlignment = 1;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-/** Las hojas de una config: su altura (0…1), cómo tiñen la copa y cómo inclinan la normal. */
-const leaves = once((cfg: TreesConfig) => {
-  const lc = cfg.leaves;
-  const noiseMap = leafNoise();
-
-  // Ruido de valor 3D: una textura de valores al azar que se repite; el filtrado del hardware
-  // interpola entre ellos (una lectura por octava en vez de ocho hashes). La posición dentro de la
-  // celda pasa por smoothstep: con la interpolación lineal sola, el relieve de las hojas (que usa
-  // la pendiente del ruido) marca la grilla. Se lee en su único nivel: va dentro de una rama.
-  const gyeLeafNoise = Fn(([p]: Node[]) => {
-    const i = floor(p);
-    const f = fract(p).toVar();
-    f.assign(f.mul(f).mul(sub(3, f.mul(2))));
-    return tsl.texture3D(noiseMap, i.add(f).add(0.5).div(LEAF_NOISE_SIZE), 0).r;
-  });
-
-  /** Racimos y grano fino, en metros del mundo; de lejos se funden (sin centelleo) y ni se leen. */
-  const height = Fn(() => {
-    const world = positionWorld.toVar();
-    const near = smoothstep(lc.fade[0], lc.fade[1], length(positionView)).oneMinus().toVar();
-    const h = float(0.5).toVar();
-    If(near.greaterThan(0), () => {
-      const clusters = gyeLeafNoise(world.div(lc.cluster));
-      const grain = gyeLeafNoise(world.div(lc.fine).add(17));
-      h.assign(mix(0.5, clusters.mul(0.65).add(grain.mul(0.35)), near));
-    });
-    return h;
-  });
-
-  /** Más oscuros los pliegues entre bultos y la base de la copa (la tapan sus propias hojas). */
-  const tint = (h: Node): Node =>
-    attribute('aHollow', 'float').mul(-lc.hollowShade).add(1)
-      .mul(h.sub(0.5).mul(2 * lc.variation).add(1))
-      .mul(mix(lc.underShade, 1, smoothstep(-0.6, 0.55, positionGeometry.y)));
-
-  /** Relieve de las hojas: la normal se inclina según cambia su altura en pantalla. */
-  const relief = (h: Node): Node => {
-    const sx = dFdx(positionView).toVar();
-    const sy = dFdy(positionView).toVar();
-    const normal = normalViewGeometry;
-    const r1 = cross(sy, normal).toVar();
-    const r2 = cross(normal, sx).toVar();
-    const det = dot(sx, r1).toVar();
-    const dh = vec2(dFdx(h), dFdy(h)).mul(lc.bump).toVar();
-    return normalize(normal.mul(det.abs()).sub(r1.mul(dh.x).add(r2.mul(dh.y)).mul(sign(det))));
+/**
+ * Luz del sol y del cielo que atraviesa las hojas: la cara de la copa que no mira a la luz recibe
+ * parte de ella desde el otro lado, teñida por el color de la hoja. Sin esto, vista desde la calle
+ * (desde abajo) la copa es una sombra negra.
+ */
+const throughLeaves = (cfg: TreesConfig, builder: Node, open: Node): Surface['ambient'] => {
+  const { sun, sky } = cfg.canopyTransmission;
+  const map = builder.environmentNode?.value as THREE.Texture | undefined;
+  return (reflected) => {
+    const light = reflected as Node;
+    const leaf = tsl.BRDF_Lambert({ diffuseColor: tsl.diffuseContribution }).toVar();
+    light.indirectDiffuse.mulAssign(open);
+    light.indirectSpecular.mulAssign(open.mul(cfg.crown.shine));
+    // La normal es la de la masa: en las hojas que se ven por detrás daría un brillo de canto.
+    light.directSpecular.mulAssign(smoothstep(0, 0.5, dot(tsl.normalView, positionViewDirection)).mul(cfg.crown.shine));
+    const behind = max(dot(normalWorld, fogLight.sunDirection).negate(), 0);
+    light.directDiffuse.addAssign(fogLight.sunColor.mul(behind.mul(sun)).mul(leaf).mul(open));
+    if (!map) return;
+    const irradiance = tsl.pmremTexture(map, normalWorld.negate(), float(1)).mul(tsl.materialEnvIntensity).mul(Math.PI);
+    light.indirectDiffuse.addAssign(irradiance.mul(sky).mul(leaf).mul(open));
   };
+};
 
-  return { height, tint, relief };
-});
+const aCenter = attribute('aCenter', 'vec4');
+const aLeaf = attribute('aLeaf', 'vec4');
+const aTree = attribute('aTree', 'vec2');
+
+/** Azar 0…1 por árbol y por masa de hojas (`salt` da valores distintos del mismo par). */
+const clusterRandom = (salt: number): Node => hash(aTree.y.mul(64).add(aCenter.w).add(salt * 7919));
 
 /**
- * Copas (instanciadas, con su color y aHollow, ver world/trees.ts → canopyGeometry), con
- * el corte cerca/lejos:
- *
- * - Luz que atraviesa las hojas: la cara de la copa que no mira al sol (o al cielo) recibe parte de
- *   esa luz desde el otro lado, teñida por el color de la hoja. Sin esto, vista desde la calle
- *   (desde abajo) la copa es una sombra negra.
- * - Hojas: racimos y grano fino que varían el color y, con su relieve, la normal (ver `leaves`).
+ * Un árbol en su sitio: su tronco del alto que le toca y sus masas de hojas, algo distintas en cada
+ * uno. Al cambiar la distancia, las tarjetas del cercano se encogen por turnos mientras crecen las del
+ * lejano (`far`); la madera del cercano espera al final.
  */
-export class CanopyMaterial extends SurfaceMaterial {
+const crownPosition = (cfg: TreesConfig, cut: Node, far: boolean): Node =>
+  Fn(() => {
+    const cc = cfg.crown;
+    const share = farShare(cfg, cut).toVar();
+    const present = far ? share : share.oneMinus().toVar();
+    const turn = aLeaf.y;
+    // Unos árboles más ralos que otros (de lejos, con tan pocas tarjetas, se verían rotos).
+    const kept = far ? true : turn.lessThan(mix(cc.fullness[0], cc.fullness[1], hash(aTree.y)));
+    const grown = smoothstep(turn.mul(0.6), turn.mul(0.6).add(0.4), present);
+    const size = select(tsl.bool(kept), grown.mul(mix(cc.sizeVariation[0], cc.sizeVariation[1], clusterRandom(4))), 0);
+    const shift = vec3(clusterRandom(1), clusterRandom(2), clusterRandom(3)).sub(0.5).mul(2 * cc.clusterShift);
+    const p = mix(aCenter.xyz, positionGeometry, size).toVar();
+    if (!far) {
+      // Las ramas adelgazan hasta perderse, y el tronco no.
+      const tube = mix(aCenter.xyz, positionGeometry, mix(1, present, aLeaf.w));
+      const stem = vec3(tube.x, mix(aLeaf.z.sub(1).mul(aTree.x), tube.y, aLeaf.w), tube.z);
+      p.assign(select(turn.lessThan(0), stem, p));
+    }
+    return select(present.greaterThan(0), instanceOrigin.add(instanceVector(p.add(shift.mul(aLeaf.w)))), instanceOrigin);
+  })();
+
+/**
+ * Copas (instanciadas, ver world/treeShape.ts): tarjetas con ramas de hojas pintadas (`map`), y el
+ * tronco con sus ramas en las cercanas. Cada tarjeta se ilumina con la normal de su masa y con la luz
+ * que le llega entre las demás; las hojas dejan pasar el sol. Su sombra también es calada.
+ */
+export class CrownMaterial extends SurfaceMaterial {
   static get type(): string {
-    return 'CanopyMaterial';
+    return 'CrownMaterial';
   }
+
+  private readonly sample: Node;
+  private readonly wood: Node;
 
   constructor(
     private readonly cfg: TreesConfig,
     cut: Node,
+    map: THREE.Texture,
+    private readonly far: boolean,
   ) {
-    super({ roughness: cfg.roughness });
-    this.positionNode = cutTree(cut);
-    this.castShadowPositionNode = positionLocal;
+    super({ roughness: cfg.crown.roughness, side: THREE.DoubleSide, alphaToCoverage: true });
+    this.sample = sharedTexture(map).sample(uv());
+    this.positionNode = crownPosition(cfg, cut, far);
+    this.wood = varying(select(aLeaf.y.lessThan(0), 1, 0)).greaterThan(0.5);
+    this.maskShadowNode = this.sample.a.greaterThan(cfg.leafTexture.cut).or(this.wood);
+  }
+
+  customProgramCacheKey(): string {
+    return `${super.customProgramCacheKey()}${this.far}`;
   }
 
   protected surface(builder: Node): Surface {
-    const { canopyTransmission } = this.cfg;
-    const { height, tint, relief } = leaves(this.cfg);
-    const h = height().toVar();
-    const sky = builder.environmentNode?.value as THREE.Texture | undefined;
+    const cc = this.cfg.crown;
+    const wc = this.cfg.wood;
+    const wood = this.wood.toVar();
+    const texel = this.sample.toVar();
+    const view = positionViewDirection.toVar();
+    // Las tarjetas de canto se ven como rayas y las pegadas a la cámara tapan todo: pierden sus hojas
+    // una por una (el tono de cada hoja da el turno).
+    const plane = normalize(cross(dFdx(positionView), dFdy(positionView)));
+    const facing = smoothstep(cc.edgeOn[0], cc.edgeOn[1], abs(dot(plane, view)));
+    const away = smoothstep(cc.close[0], cc.close[1], length(positionView));
+    const kept = clamp(facing.mul(away).mul(1.2).sub(texel.b).mul(8), 0, 1);
+    const soft = texel.a.sub(this.cfg.leafTexture.cut).div(max(fwidth(texel.a), 1e-3)).add(0.5);
+    const a = select(wood, 1, clamp(soft, 0, 1).mul(kept)).toVar();
+    a.lessThanEqual(0.02).discard();
+    diffuseColor.a.assign(a);
+
+    const open = varying(aLeaf.x).toVar();
+    const shade = mix(cc.innerShade, 1, open).toVar();
+    // Cada masa con su tono: hojas nuevas, más claras y amarillas, y viejas.
+    const age = varying(clusterRandom(5).sub(0.5).mul(2 * cc.clusterTone)).toVar();
+    const tone = texel.b.sub(0.5).mul(2 * cc.leafTone).add(age).toVar();
+    const young = new THREE.Color(cc.youngTint);
+    const green = diffuseColor.rgb.mul(max(tone.add(1), 0.1)).mul(mix(vec3(1), vec3(young.r, young.g, young.b), clamp(tone, 0, 1))).mul(shade);
+    const bark = new THREE.Color(this.cfg.trunkColor);
+    const grain = float(1).toVar();
+    If(wood, () => {
+      grain.addAssign(tsl.mx_noise_float(positionWorld.mul(vec3(...wc.grain))).mul(wc.variation));
+    });
+    const smooth = normalize(normalViewGeometry);
+    const tilted = normalize(smooth.add(vec3(texel.rg.mul(2).sub(1).mul(cc.leafTilt), 0)));
+    const { direct } = this.cfg.canopyTransmission;
+    const leaf = select(wood, 0, 1).toVar();
     return {
-      color: diffuseColor.rgb.mul(tint(h)),
-      normal: relief(h),
-      ambient: (reflected) => {
-        const light = reflected as Node;
-        const leaf = tsl.BRDF_Lambert({ diffuseColor: tsl.diffuseContribution }).toVar();
-        const behind = max(dot(normalWorld, fogLight.sunDirection).negate(), 0);
-        light.directDiffuse.addAssign(fogLight.sunColor.mul(behind.mul(canopyTransmission.sun)).mul(leaf));
-        if (!sky) return;
-        const irradiance = tsl.pmremTexture(sky, normalWorld.negate(), float(1)).mul(tsl.materialEnvIntensity).mul(Math.PI);
-        light.indirectDiffuse.addAssign(irradiance.mul(canopyTransmission.sky).mul(leaf));
+      color: select(wood, vec3(bark.r, bark.g, bark.b).mul(grain).mul(shade), green),
+      normal: select(wood, smooth, tilted),
+      roughness: select(wood, 1, this.cfg.crown.roughness),
+      ambient: throughLeaves(this.cfg, builder, mix(cc.innerSky, 1, open)),
+      direct: ({ direction, color, reflected }) => {
+        // Contra el sol las hojas se encienden, sobre todo mirando hacia él.
+        const through = max(dot(tsl.normalView, direction).negate(), 0).mul(direct.back);
+        const glow = pow(max(dot(view, direction).negate(), 0), direct.glowPower).mul(direct.glow);
+        const tint = new THREE.Color(direct.tint);
+        reflected.directDiffuse.addAssign(
+          color.mul(through.add(glow)).mul(leaf).mul(tsl.BRDF_Lambert({ diffuseColor: tsl.diffuseContribution })).mul(vec3(tint.r, tint.g, tint.b)),
+        );
       },
     };
   }

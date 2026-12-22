@@ -21,6 +21,8 @@ export interface Surface {
   alpha?: Node;
   /** Parte del sol que llega a este punto, según de dónde viene (dirección en la vista). */
   sunlit?: (direction: Node) => Node;
+  /** Lo que suma cada luz directa además de lo que refleja la cara iluminada (`color` ya trae la sombra). */
+  direct?: (light: { direction: Node; color: Node; reflected: Node }) => void;
 }
 
 class SurfaceLighting extends THREE.PhysicalLightingModel {
@@ -29,9 +31,10 @@ class SurfaceLighting extends THREE.PhysicalLightingModel {
   }
 
   direct(input: Parameters<THREE.PhysicalLightingModel['direct']>[0], builder: THREE.NodeBuilder): void {
-    const { sunlit } = this.surface;
-    const light = input as Node;
-    super.direct(sunlit ? { ...light, lightColor: light.lightColor.mul(sunlit(light.lightDirection)) } : input, builder);
+    const { sunlit, direct } = this.surface;
+    const { lightDirection, lightColor, reflectedLight } = input as Node;
+    super.direct(sunlit ? { ...(input as Node), lightColor: lightColor.mul(sunlit(lightDirection)) } : input, builder);
+    direct?.({ direction: lightDirection, color: lightColor, reflected: reflectedLight });
   }
 
   indirect(builder: THREE.NodeBuilder): void {
