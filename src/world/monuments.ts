@@ -58,7 +58,8 @@ interface FerrisWheel extends MonumentBase {
   spokes: { count: number; radius: number; twistDeg: number; hubOffset: number };
   crossbar: number;
   legs: { spread: number; depth: number; radius: number; brace: { at: number; radius: number } };
-  deck: { length: number; width: number; thickness: number; freeboard: number };
+  /** `step`: cuánto sobresale del muelle que la sostiene. */
+  deck: { length: number; width: number; thickness: number; step: number; freeboard: number };
   rpm: number;
   cabins: { count: number; size: number[]; corner: number; glass: number[]; lip: number; hanger: number[] };
   colors: { structure: string; cabin: string; glass: string; deck: string; hub: string };
@@ -927,9 +928,9 @@ export class Monuments {
     const col = colorsOf(w.colors);
     const half = w.width / 2;
     const R = w.radius;
-    // La plataforma de 1200 m² sobre el río: a la altura del malecón y nunca bajo el agua.
+    // La plataforma, sobre el muelle: apenas más alta que su piso y nunca bajo el agua.
     const g = this.ground(root, Math.hypot(w.deck.length, w.deck.width) / 2);
-    const base = Math.max(g.top, this.waterLevel + w.deck.freeboard);
+    const base = Math.max(g.top + w.deck.step, this.waterLevel + w.deck.freeboard);
     root.position.y = base;
     const parts = new Parts(w.flood, base, w.hub + R);
     const depth = Math.max(base - g.bottom, w.deck.thickness);
