@@ -1,7 +1,7 @@
 import type { GameConfig } from '../../core/types';
 import { type Rgb, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { type DistrictStyle, type WeightedColor, weighted } from './districts';
-import { AC_AT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE, SKIRT } from './format';
+import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE, SKIRT } from './format';
 import type { IronStyle } from './ironwork';
 import type { RoofPlan } from './roofs';
 
@@ -126,6 +126,8 @@ export interface Plan {
   awning: number;
   /** Dibujo de las rejas, alto del zócalo pintado y lo que cuelga de los muros según el barrio. */
   iron: IronStyle;
+  /** Ventanas y puerta de calle terminadas en arco. */
+  arch: boolean;
   skirt: number;
   dressing: DistrictStyle['dressing'];
 }
@@ -136,7 +138,7 @@ const SALT = {
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, cells: 1000,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -361,6 +363,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     fullShops: subject.fullShops,
     shopTop: arcade || shopFront || !subject.shopSpans.length ? 0 : cfg.sink + Math.min(cfg.ground.shop, storeys ? storey - 0.1 : height * 0.7),
     awning: shopFront ? some(district.awning * cfg.ground.awning.shops, cfg.ground.awning.depth, SALT.awning, SALT.awningDepth) : 0,
+    arch: house && r(SALT.arch) < district.dressing.arch,
     iron: weighted(district.dressing.iron, r(SALT.iron)),
     skirt: snap(range(cfg.ground.plinth, SALT.skirtHeight)),
     dressing: district.dressing,
@@ -548,6 +551,12 @@ export function acRect(cell: Cell, cfg: ReliefConfig): { x: number; y: number } 
   return { x, y };
 }
 
+/** Cuánto sube el arco de un vano de `w` × `h` m sobre su arranque (0 = es recto). El shader usa la misma cuenta. */
+export function archRise(plan: Plan, wall: Wall, cell: Cell, cfg: ReliefConfig): number {
+  if (!plan.arch || wall.side !== 'street' || (cell.kind !== OPENING.window && cell.kind !== OPENING.entrance)) return 0;
+  return Math.min(cell.w / 2, cfg.arch.rise, cell.h * cfg.arch.share);
+}
+
 /** Un canal de luz lineal (byte) en sRGB (byte). */
 const srgb = (v: number): number => {
   const l = v / 255;
@@ -571,7 +580,7 @@ export function packPlan(data: Uint16Array, p: Plan, cfg: ReliefConfig): void {
     const plinthTop = a && street ? cfg.arcade.plinth : p.base > cfg.sink ? 0 : p.skirt;
     data.set(
       [
-        cm(w.margin) | (p.pane << 8) | (p.rail << 10), w.bays | (p.storeys << 8), cm(w.bay), cm(p.storey),
+        cm(w.margin) | (p.pane << 8) | (p.rail << 10) | (p.arch && street ? 1 << ARCH_BIT : 0), w.bays | (p.storeys << 8), cm(w.bay), cm(p.storey),
         cm(p.base), street ? p.shops : 0, Math.floor(rand(p.seed, 90 + index) * 0xffff), w.flags,
         trim[0] | (trim[1] << 8), trim[2] | (plinth[0] << 8), plinth[1] | (plinth[2] << 8), cm(p.height),
         a ? cm(a.height) : street ? cm(p.shopTop) : 0, a ? withCorner(cm(a.depth), from) : 0, a ? withCorner(cm(w.length / Math.max(1, Math.round(w.length / a.bay))), to) : 0, cm(plinthTop),

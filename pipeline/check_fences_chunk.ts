@@ -305,12 +305,12 @@ export async function checkChunk(i: number, j: number, real: boolean): Promise<u
     const near = centres.reduce((a, c) => (Math.hypot(ring[0] - c.x, ring[1] - c.z) < Math.hypot(ring[0] - a.x, ring[1] - a.z) ? c : a));
     // En la prueba dura todas quieren cerca, con las medidas de su barrio.
     const front = real ? near.front : { ...near.front, wall: 1 };
-    const fence = layFence({ seed, y0, ring, own: ring, walls: walls[b], front, blocked: withShops.has(b), around: space, streets, cfg, laid }, (reason) => {
+    const fence = layFence({ seed, y0, ring, own: ring, walls: walls[b], front, iron: { bars: 1 }, blocked: withShops.has(b), around: space, streets, cfg, laid }, (reason) => {
       counts[`no:${reason}`] = (counts[`no:${reason}`] ?? 0) + 1;
       if (tally) tally[`no:${reason}`] = (tally[`no:${reason}`] ?? 0) + 1;
     });
     if (!fence) continue;
-    for (const barred of [false, true]) buildFence(mesh, fence, [200, 200, 200], cfg, barred);
+    for (const barred of [false, true]) buildFence(mesh, fence, [200, 200, 200], cfg, game.buildings.relief.iron, barred);
     fences.push({ b, fence, blocks: fenceBlocks(fence, cfg) });
     counts.fences++;
     if (tally) {

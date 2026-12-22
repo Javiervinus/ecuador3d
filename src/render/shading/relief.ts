@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { SHOP_TABLE } from '../../world/buildingFormat';
 import type { ReliefConfig } from '../../world/relief/compose';
-import { AC_AT, CORNER, FINISH, FLAG, GUARD_BIT, IRON, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE, SKIRT } from '../../world/relief/format';
+import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, IRON, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE, SKIRT } from '../../world/relief/format';
 import { lighting } from '../lightingUniforms';
 import { bumped, footprint, materialLayer, sampleMaterial } from '../materialArray';
 import type { BuildingValues } from '../materials';
@@ -342,9 +342,20 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       lit.addAssign(night);
     };
 
+    /** El vano termina en arco (ver archRise en world/relief/compose.ts). */
+    const arched = tsl.bool(false).toVar();
+    /** Lo que queda de un vano bajo su arco, crecido `by` m. */
+    const underArch = (p: Node, rect: Node, by = 0): Node => {
+      const half = rect.z.sub(rect.x).mul(0.5).toVar();
+      const rise = min(min(half, cfg.arch.rise), rect.w.sub(rect.y).mul(cfg.arch.share)).toVar();
+      const q = vec2(p.x.sub(rect.x).sub(half).div(half.add(by)), p.y.sub(rect.w).add(rise).div(rise.add(by))).toVar();
+      const inside = clamp(sub(1, length(q)).mul(rise.add(by)).div(max(fw.x, fw.y)).add(0.5), 0, 1);
+      return select(arched.and(q.y.greaterThan(0)), inside, 1);
+    };
+
     /** La sombra del espesor del muro cae solo dentro del vano. */
     const sunken = (p: Node, rect: Node): void => {
-      If(gyeRect(p, rect, fw).greaterThan(0.5), () => {
+      If(gyeRect(p, rect, fw).mul(underArch(p, rect)).greaterThan(0.5), () => {
         recess.assign(vec4(rect.xy.sub(p), rect.zw.sub(p)));
       });
     };
@@ -353,13 +364,13 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     const opening = (p: Node, rect: Node, size: Node, rnd: Node, guard: Node, seedId: Node): void => {
       const f = 0.055;
       const pane4 = h0.x.shiftRight(uint(8)).bitAnd(uint(3)).toVar();
-      const inRect = gyeRect(p, rect, fw).toVar();
+      const inRect = gyeRect(p, rect, fw).mul(underArch(p, rect)).toVar();
       If(inRect.greaterThan(0), () => {
         const w = rect.z.sub(rect.x).toVar();
         const leaf = w.div(max(floor(w.div(select(pane4.equal(uint(PANE.fixed)), 1.9, 0.95)).add(0.5)), 1)).toVar();
         const pu = p.x.sub(rect.x).toVar();
         const mullion = gyeStripes(pu.add(f / 2), leaf, float(f), fw.x);
-        const pane = gyeRect(p, rect.add(vec4(f, f, -f, -f)), fw).mul(sub(1, mullion)).toVar();
+        const pane = gyeRect(p, rect.add(vec4(f, f, -f, -f)), fw).mul(sub(1, mullion)).mul(underArch(p, rect, -f)).toVar();
         c.assign(mix(c, colors.element(int(seed.mul(frameCount)).add(curtainCount)), inRect));
         bare.mulAssign(sub(1, inRect));
         const shutters = pane4.equal(uint(PANE.wood));
@@ -479,6 +490,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
         const size = vec2(bayW, storeyH);
         const id = vec2(bay.add(seed.mul(311)), storey.add(rnd.mul(17)));
         const isLoggia = kind.equal(uint(OPENING.loggia)).toVar();
+        arched.assign(h0.x.shiftRight(uint(ARCH_BIT)).bitAnd(uint(1)).equal(uint(1)).and(kind.equal(uint(OPENING.window)).or(kind.equal(uint(OPENING.entrance)))));
         // De lejos el balcón hundido es plano: su fondo se pinta en el hueco, a la sombra.
         const flat = isLoggia.and(behind.not()).and(gyeRect(p, rect, fw).greaterThan(0.5)).toVar();
         If(flat, () => {
@@ -500,7 +512,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
           opening(p, rect, size, rnd, guard, id);
           If(has(flags, FLAG.frame).and(behind.not()).and(kind.equal(uint(OPENING.window))), () => {
             const w = cfg.frame.width;
-            const ring = gyeRect(p, rect.add(vec4(-w, 0, w, w)), fw).sub(gyeRect(p, rect, fw));
+            const ring = gyeRect(p, rect.add(vec4(-w, 0, w, w)), fw).mul(underArch(p, rect, w)).sub(gyeRect(p, rect, fw).mul(underArch(p, rect)));
             c.assign(mix(c, trim, clamp(ring, 0, 1)));
           });
           // La lluvia escurre por las dos puntas del antepecho.
@@ -537,7 +549,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
           const knob = gyeRect(at, vec4(wide.sub(0.11), 0.95, wide.sub(0.05), 1.12), fw);
           const leaf = plinth.mul(0.75).mul(mix(1, lightSide, bevel)).mul(mix(1, 0.9, outer));
           const bars = gyeStripes(p.x, float(cfg.guards.step), float(0.025), fw.x).mul(select(guard, sub(1, vNear).mul(0.6), 0));
-          c.assign(mix(c, mix(mix(leaf, vec3(0.45, 0.4, 0.28), knob), guardColor, bars), gyeRect(p, rect, fw)));
+          c.assign(mix(c, mix(mix(leaf, vec3(0.45, 0.4, 0.28), knob), guardColor, bars), gyeRect(p, rect, fw).mul(underArch(p, rect))));
         }).ElseIf(kind.equal(uint(OPENING.garage)), () => {
           sunken(p, rect);
           const slats = gyeStripes(p.y, float(0.13), float(0.03), fw.y);
@@ -610,6 +622,10 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     }).ElseIf(part.greaterThan(PART.iron - 0.5).and(part.lessThan(PART.patch - 0.5)), () => {
       const motif = part.sub(select(part.greaterThan(PART.ironGround - 0.5), PART.ironGround, PART.iron));
       alpha.assign(ironOf(motif, vec2(u, data), max(max(cellWidth.x, cellWidth.y), 1e-3)).mul(vNear));
+    }).ElseIf(isPart(part, PART.bulb), () => {
+      If(nightOn, () => {
+        lit.addAssign(lampColor.mul(portal3.y).mul(step(gyeFacHash(vec2(vAddress, 3)).x, cfg.fittings.lamp.lit)));
+      });
     }).ElseIf(part.greaterThan(PART.patch - 0.5), () => {
       const q = vec2(u, data).toVar();
       const shift = vAddress.mul(0.37);

@@ -1,6 +1,6 @@
 import { ShapeUtils, Vector2 } from 'three/webgpu';
 import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
-import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect } from './compose';
+import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect, archRise } from './compose';
 import { AC_AT, FLAG, IRON, OPENING, PART, RAIL, RELIEF_REACH } from './format';
 import { type IronStyle, ironFields } from './ironwork';
 import { type PitchedFrame, type ShedFrame, frameAt, outset, roofHeight } from './roofs';
@@ -861,7 +861,9 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
       b.back = plan.jut && street && v < plan.base + plan.storey - 0.01 ? plan.jut : 0;
       m.part = PART.solid;
       m.color = scale(plan.color, 0.92);
-      b.reveal(rect, 0, r, 0.55, 0.85, cell.kind === OPENING.loggia && cell.rail ? ALL & ~FACES.bottom : ALL);
+      const rise = archRise(plan, w, cell, cfg);
+      if (rise) vault(m, b, rect, rise, r, plan, cfg);
+      else b.reveal(rect, 0, r, 0.55, 0.85, cell.kind === OPENING.loggia && cell.rail ? ALL & ~FACES.bottom : ALL);
       m.color = plan.sill;
       if (cell.kind === OPENING.window) {
         const s = cfg.sill;
@@ -869,16 +871,18 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
         if (street && w.flags & FLAG.frame) {
           const f = cfg.frame;
           const side = FACES.front | FACES.left | FACES.right;
-          b.box({ u0: rect.u0 - f.width, u1: rect.u0, v0: rect.v0, v1: rect.v1 }, r, r + f.depth, side);
-          b.box({ u0: rect.u1, u1: rect.u1 + f.width, v0: rect.v0, v1: rect.v1 }, r, r + f.depth, side);
-          b.box({ u0: rect.u0 - f.width, u1: rect.u1 + f.width, v0: rect.v1, v1: rect.v1 + f.width }, r, r + f.depth);
+          const top = rect.v1 - rise;
+          b.box({ u0: rect.u0 - f.width, u1: rect.u0, v0: rect.v0, v1: top }, r, r + f.depth, side);
+          b.box({ u0: rect.u1, u1: rect.u1 + f.width, v0: rect.v0, v1: top }, r, r + f.depth, side);
+          if (rise) hood(b, rect, rise, f.width, r, r + f.depth, cfg);
+          else b.box({ u0: rect.u0 - f.width, u1: rect.u1 + f.width, v0: rect.v1, v1: rect.v1 + f.width }, r, r + f.depth);
         }
       }
       if (cell.guard && cell.kind === OPENING.window) grille(m, b, rect, r, plan, cfg);
       if (cell.guard && cell.kind === OPENING.entrance) doorGate(m, b, rect, r, plan, cfg);
       m.part = PART.solid;
       m.color = trim;
-      if (street && plan.eyebrow && (cell.kind === OPENING.window || cell.kind === OPENING.door)) {
+      if (street && plan.eyebrow && !rise && (cell.kind === OPENING.window || cell.kind === OPENING.door)) {
         const top = Math.min(rect.v1 + 0.16, v + plan.storey - 0.12);
         b.box({ u0: Math.max(0.02, rect.u0 - 0.2), u1: Math.min(w.length - 0.02, rect.u1 + 0.2), v0: top, v1: top + 0.09 }, r, r + plan.eyebrow);
       }
@@ -973,6 +977,8 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
 
   const streetLevel = (): void => {
     const door = openings.find((o) => (o.cell.kind === OPENING.entrance || o.cell.kind === OPENING.door) && o.v <= plan.base + 0.01);
+    /** De qué lado de la puerta va el medidor: la lámpara va del otro. */
+    const flip = luck(431) < 0.5;
     if (plan.house && door) {
       const { rect } = door;
       if (luck(420) < has.number) {
@@ -1002,7 +1008,8 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
         }
       }
       if (luck(430) < has.lamp) {
-        const mid = luck(431) < 0.5 ? rect.u0 - 0.2 : rect.u1 + 0.2;
+        // Del lado de la puerta donde no va el medidor.
+        const mid = flip ? rect.u1 + 0.2 : rect.u0 - 0.2;
         const v = f.lamp.y + cfg.sink;
         const box: Rect = { u0: mid - 0.06, u1: mid + 0.06, v0: v - 0.12, v1: v + 0.1 };
         if (claim(box)) {
@@ -1010,8 +1017,10 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
           m.color = metal;
           b.box({ u0: mid - 0.03, u1: mid + 0.03, v0: v + 0.1, v1: v + 0.16 }, r, r + 0.1);
           b.box({ u0: mid - 0.075, u1: mid + 0.075, v0: v + 0.07, v1: v + 0.1 }, r + 0.02, r + 0.18);
+          m.part = PART.bulb;
           m.color = [205, 200, 180];
           b.box({ ...box, v1: v + 0.07 }, r + 0.035, r + 0.165);
+          m.part = PART.solid;
         }
       }
     }
@@ -1024,7 +1033,7 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
       const [wide, high] = [cols * (width + gap) - gap, rows * (height + gap) - gap];
       const v0 = cfg.sink + f.meter.y - (rows - 1) * height * 0.5;
       // Junto a la puerta, o en una punta del muro.
-      const spots = [...(door ? [door.rect.u1 + beside, door.rect.u0 - beside - wide] : []), 0.4, w.length - 0.4 - wide];
+      const spots = [...(door ? (flip ? [door.rect.u0 - beside - wide, door.rect.u1 + beside] : [door.rect.u1 + beside, door.rect.u0 - beside - wide]) : []), 0.4, w.length - 0.4 - wide];
       for (const u0 of spots) {
         if (!claim({ u0: u0 - 0.03, u1: u0 + wide + 0.03, v0, v1: v0 + high })) continue;
         const paint = tone(f.meter.colors, 405);
@@ -1277,6 +1286,46 @@ function airUnit(b: Bench, rect: Rect, d0: number, d1: number): void {
   b.quad([side(u0, v0, d0, 0.5), side(u1, v0, d0, 0.5), side(u1, v0, d1, 0.5), side(u0, v0, d1, 0.5)], [0, -1, 0]);
   b.quad([side(u0, v0, d0, 0.8), side(u0, v0, d1, 0.8), side(u0, v1, d1, 0.8), side(u0, v1, d0, 0.8)], b.along(-1));
   b.quad([side(u1, v0, d0, 0.8), side(u1, v0, d1, 0.8), side(u1, v1, d1, 0.8), side(u1, v1, d0, 0.8)], b.along(1));
+}
+
+/** El arco de un vano, de izquierda a derecha, crecido `by` m: puntos y hacia dónde mira cada uno desde su centro. */
+const arcOf = (rect: Rect, rise: number, by: number, steps: number): { u: number; v: number; out: Point2 }[] =>
+  Array.from({ length: steps + 1 }, (_, k) => {
+    const a = Math.PI * (1 - k / steps);
+    const half = (rect.u1 - rect.u0) / 2;
+    return { u: rect.u0 + half + Math.cos(a) * (half + by), v: rect.v1 - rise + Math.sin(a) * (rise + by), out: [Math.cos(a), Math.sin(a)] };
+  });
+
+/** Vano en arco: el muro que cierra las dos esquinas de arriba del hueco, los costados rectos y el intradós. */
+function vault(m: ReliefMesh, b: Bench, rect: Rect, rise: number, r: number, plan: Plan, cfg: ReliefConfig): void {
+  const { steps } = cfg.arch;
+  b.reveal({ ...rect, v1: rect.v1 - rise }, 0, r, 0.55, 0.85, FACES.bottom | FACES.left | FACES.right);
+  const arc = arcOf(rect, rise, 0, steps);
+  for (let k = 0; k < steps; k++) {
+    const [p, q] = [arc[k], arc[k + 1]];
+    const [x, y] = [-(p.out[0] + q.out[0]), -(p.out[1] + q.out[1])];
+    b.quad([b.at(p.u, p.v, r, 0.85), b.at(q.u, q.v, r, 0.85), b.at(q.u, q.v, 0, 0.55), b.at(p.u, p.v, 0, 0.55)], [b.wall.tx * x, y, b.wall.tz * x]);
+  }
+  m.part = PART.wall;
+  m.color = plan.color;
+  for (let k = 0; k < steps; k++) {
+    const [p, q] = [arc[k], arc[k + 1]];
+    b.quad([b.at(k < steps / 2 ? rect.u0 : rect.u1, rect.v1, r), b.at(p.u, p.v, r), b.at(q.u, q.v, r)], b.out);
+  }
+  m.part = PART.solid;
+}
+
+/** El marco de un vano en arco, como una dovela corrida de `width` m. */
+function hood(b: Bench, rect: Rect, rise: number, width: number, d0: number, d1: number, cfg: ReliefConfig): void {
+  const [inner, outer] = [arcOf(rect, rise, 0, cfg.arch.steps), arcOf(rect, rise, width, cfg.arch.steps)];
+  for (let k = 0; k < cfg.arch.steps; k++) {
+    const [p, q, s, t] = [inner[k], inner[k + 1], outer[k + 1], outer[k]];
+    b.quad([p, q, s, t].map((o) => b.at(o.u, o.v, d1)), b.out);
+    const [x, y] = [p.out[0] + q.out[0], p.out[1] + q.out[1]];
+    for (const [[e, f], way] of [[[t, s], 1], [[p, q], -1]] as const) {
+      b.quad([b.at(e.u, e.v, d0), b.at(f.u, f.v, d0), b.at(f.u, f.v, d1), b.at(e.u, e.v, d1)], [b.wall.tx * x * way, y * way, b.wall.tz * x * way]);
+    }
+  }
 }
 
 /** El color de las rejas de un edificio: todas iguales. */
