@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
+import { instanceOrigin } from './instancing';
 import { nightLight } from './nightLight';
 import { patternShading } from './shading/patterns';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
@@ -60,13 +61,6 @@ const values = once(patternValues);
 const plain = once((cfg: MonumentsConfig['patterns']) =>
   patternShading(values(cfg), uSigns, varying(positionWorld.y.sub(aFlood.y)), aSurface.w),
 );
-
-/** Origen de cada instancia (en el marco de la malla): lo que se arma instanciado no se muda. */
-const origins = once((matrices: THREE.InstancedBufferAttribute) => {
-  const out = new Float32Array(matrices.count * 3);
-  for (let k = 0; k < matrices.count; k++) for (let c = 0; c < 3; c++) out[k * 3 + c] = matrices.array[k * 16 + 12 + c];
-  return new THREE.InstancedBufferAttribute(out, 3);
-});
 
 /** Luz de los reflectores (0…1): desde abajo alumbran los muros y lo que mira hacia abajo, casi nada lo de arriba. */
 const floodLevel = once((flood: MonumentsConfig['flood']) =>
@@ -132,7 +126,7 @@ class MonumentMaterial extends SurfaceMaterial {
     let shading: ReturnType<typeof patternShading>;
     if (instances) {
       // El pie, desde la base de la instancia (el modelo va con su base en y = 0).
-      const origin = modelWorldMatrix.mul(vec4(tsl.instancedBufferAttribute(origins(instances.instanceMatrix), 'vec3'), 1));
+      const origin = modelWorldMatrix.mul(vec4(instanceOrigin, 1));
       shading = patternShading(values(cfg.patterns), uSigns, varying(positionWorld.y.sub(origin.y).sub(aFlood.y)), aSurface.w);
     } else shading = plain(cfg.patterns);
 

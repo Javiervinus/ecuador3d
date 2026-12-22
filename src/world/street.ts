@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import type { SignFace, SignRect } from '../render/signAtlas';
 import { type DowntownBuilding, DowntownBuilder, type DowntownKit, type DowntownLights, type DowntownStyle, deepMerge } from './downtown';
 import { type Median, type MedianStyle, buildMedian, medianLampModel, medianLamps, medianTrees } from './medians';
@@ -292,7 +293,7 @@ export class StreetBuilder {
     const lamps = medianLamps(style, [m]);
     if (lamps.length) {
       const geometry = this.medianModel ?? (this.medianModel = medianLampModel(style));
-      const mesh = new THREE.InstancedMesh(geometry, this.kit.materials.stone, lamps.length);
+      const mesh = new InstancedMesh(geometry, this.kit.materials.stone, lamps.length);
       const mat = new THREE.Matrix4();
       lamps.forEach((l, k) => mesh.setMatrixAt(k, mat.makeTranslation(l.x, this.kit.terrain(l.x, l.z) + style.height, l.z)));
       mesh.computeBoundingSphere();
@@ -422,7 +423,7 @@ export class StreetBuilder {
     // +x del modelo hacia los edificios: girar −angle alrededor de y lo lleva a (cos, sin).
     const instanced = (geometry: THREE.BufferGeometry, items: readonly FurnitureItem[], name: string, shadow: boolean): void => {
       if (!items.length) return;
-      const mesh = new THREE.InstancedMesh(geometry, this.kit.materials.stone, items.length);
+      const mesh = new InstancedMesh(geometry, this.kit.materials.stone, items.length);
       items.forEach((it, k) => mesh.setMatrixAt(k, m.compose(p.set(it.x, top(it.x, it.z), it.z), q.setFromAxisAngle(up, -it.angle), one)));
       mesh.computeBoundingSphere();
       mesh.name = `${group.name}-${name}`;

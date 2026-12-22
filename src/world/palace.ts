@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import {
   type Arch,
   type ColumnShape,
@@ -1450,7 +1451,7 @@ export class PalaceBuilder {
       return parts.merge();
     };
     const instanced = (geometry: THREE.BufferGeometry, repeats: Repeats, name: string, shadow: boolean): THREE.InstancedMesh => {
-      const mesh = new THREE.InstancedMesh(geometry, k.materials.stone, repeats.list.length);
+      const mesh = new InstancedMesh(geometry, k.materials.stone, repeats.list.length);
       repeats.list.forEach((m, i) => mesh.setMatrixAt(i, m));
       mesh.name = name;
       mesh.castShadow = shadow;

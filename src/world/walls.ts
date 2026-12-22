@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import { Batch, type Surface, patternOf } from './monumentParts';
 import type { PlaceSite } from './placeKit';
 
@@ -536,7 +537,7 @@ export class WallBuilder {
 
   private instances(geometry: THREE.BufferGeometry, matrices: readonly THREE.Matrix4[], name: string, shadow: boolean): THREE.InstancedMesh | null {
     if (!matrices.length) return null;
-    const mesh = new THREE.InstancedMesh(geometry, this.kit.materials.posts, matrices.length);
+    const mesh = new InstancedMesh(geometry, this.kit.materials.posts, matrices.length);
     matrices.forEach((m, k) => mesh.setMatrixAt(k, m));
     mesh.computeBoundingSphere();
     mesh.name = name;

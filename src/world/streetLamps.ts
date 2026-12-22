@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/instancing';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Halos } from '../render/halos';
@@ -278,7 +279,7 @@ export class StreetLamps {
     const p = cfg.poles;
     const geometry = poleGeometry(cfg);
     const bodyMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: p.roughness });
-    this.poles = new THREE.InstancedMesh(geometry.body, bodyMaterial, p.maxInstances);
+    this.poles = new InstancedMesh(geometry.body, bodyMaterial, p.maxInstances);
     this.poles.count = 0;
     this.poles.castShadow = true;
     this.poles.receiveShadow = true;
@@ -288,7 +289,7 @@ export class StreetLamps {
     geometry.lens.setAttribute('aLampTint', this.lensTint);
     const lensMaterial = new THREE.MeshStandardNodeMaterial({ color: p.lens.color, roughness: p.roughness });
     lensMaterial.emissiveNode = tsl.attribute('aLampTint', 'vec3').mul(nightLight.uLightsOn).mul(p.lens.glow);
-    this.lenses = new THREE.InstancedMesh(geometry.lens, lensMaterial, p.maxInstances);
+    this.lenses = new InstancedMesh(geometry.lens, lensMaterial, p.maxInstances);
     this.lenses.instanceMatrix = this.poles.instanceMatrix;
     this.lenses.count = 0;
     this.lenses.frustumCulled = false;
