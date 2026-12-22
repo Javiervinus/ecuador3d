@@ -6,7 +6,7 @@ import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
 import { installOutput } from './output';
-import { keepShaders } from './shaderCache';
+import { keepShaders, releaseWithGeometry } from './shaderCache';
 import { installSendOnce } from './sendOnce';
 import { setTextureRenderer } from './textureFiles';
 import { installShortcuts } from './shortcuts';
@@ -45,6 +45,7 @@ export async function createRenderer(
   renderer.shadowMap.type = THREE.PCFShadowMap;
   await renderer.init();
   keepShaders(renderer);
+  releaseWithGeometry(renderer);
   installShortcuts(renderer, cfg);
   installSendOnce(renderer);
   setTextureRenderer(renderer);
