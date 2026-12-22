@@ -60,6 +60,8 @@ export interface FenceInput {
   seed: number;
   y0: number;
   ring: number[];
+  /** La huella en los datos del tramo (la que conoce `around`). */
+  own: number[];
   walls: Wall[];
   front: DistrictStyle['front'];
   /** Con portal o locales: nunca lleva cerca. */
@@ -185,7 +187,7 @@ export function layFence(input: FenceInput, why: (reason: FenceReason) => void =
 
   const thickness = cfg.thickness;
   const margin = cfg.clearance + thickness / 2;
-  const occupied = (x: number, z: number): boolean => around.occupied(x, z, ring);
+  const occupied = (x: number, z: number): boolean => around.occupied(x, z, input.own);
 
   /** Mira hacia afuera desde la casa en cada `p`. */
   const look = (f: Frame, ps: number[]): Sample[] =>
@@ -487,9 +489,10 @@ const ON_GROUND = -1;
 
 /**
  * Arma la cerca. Todo nace aplastado bajo el suelo y sube al acercarse: cada vértice está en el pie y su
- * altura entera va en `move`. `house` es el color de los muros de la casa.
+ * altura entera va en `move`. `house` es el color de los muros de la casa. `barred`: solo las rejas (van con
+ * los detalles de cerca, que tienen recorte) o solo lo macizo.
  */
-export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceConfig): void {
+export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceConfig, barred: boolean): void {
   const choose = (list: string[], v: number): Rgb => palette(list)[Math.min(list.length - 1, Math.floor(v * list.length))];
   const wall = fence.own ? house : choose(cfg.colors.walls, fence.paint);
   const metal = choose(cfg.colors.metal, fence.metal);
@@ -501,6 +504,7 @@ export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceCo
 
   /** Caja a lo largo de un lado, de u0 a u1 y del suelo a `top`, con las puntas que se vean. */
   const box = (r: FenceRun, u0: number, u1: number, top: number, reach: number, color: Rgb, ends: boolean): void => {
+    if (barred) return;
     const [dx, dz] = [(r.bx - r.ax) / r.length, (r.bz - r.az) / r.length];
     const at = (u: number, d: number, v: number): Vertex => vertex(r.ax + dx * u - dz * d, r.az + dz * u + dx * d, u, v, ON_GROUND, v < 0 ? 0.6 : 1);
     m.part = PART.solid;
@@ -515,6 +519,7 @@ export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceCo
 
   /** Reja entre dos puntos, de `v0` a `v1` sobre el suelo. */
   const bars = (ax: number, az: number, bx: number, bz: number, u0: number, v0: number, v1: number): void => {
+    if (!barred) return;
     const run = Math.hypot(bx - ax, bz - az);
     m.part = PART.bars;
     m.color = metal;
@@ -525,6 +530,7 @@ export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceCo
   /** Hoja de una puerta, de barrotes o de plancha. */
   const leaf = (ax: number, az: number, bx: number, bz: number, solid: boolean, top: number): void => {
     if (!solid) return bars(ax, az, bx, bz, 0, cfg.gate.lift, top);
+    if (barred) return;
     const out: Vec3 = [-(bz - az), 0, bx - ax];
     const length = Math.hypot(bx - ax, bz - az);
     m.part = PART.solid;
