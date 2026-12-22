@@ -171,11 +171,11 @@ class PavilionBuilder {
     this.inks = new Map(Object.entries(f.looks).map(([name, l]) => [name, inkOf(l)]));
   }
 
-  build(): void {
+  *build(): Generator<void> {
     const { f, kit } = this;
     // Lo de cada edificio cae donde dice el plano, aunque el lat/lon redondee unos centímetros.
     const [ox, oz] = [kit.root.position.x, kit.root.position.z];
-    for (const b of f.buildings) this.building(b, b.at[0] - ox, b.at[1] - oz);
+    for (const b of f.buildings) yield* this.building(b, b.at[0] - ox, b.at[1] - oz);
     const [cx, cz] = [0, 1].map((k) => f.buildings.reduce((s, b) => s + b.at[k], 0) / f.buildings.length);
     const site = kit.site(cx - ox, cz - oz);
     for (const [key, batch] of this.batches) {
@@ -187,11 +187,12 @@ class PavilionBuilder {
       mesh.receiveShadow = true;
       kit.root.add(mesh);
       if (near) site.near(mesh, f.near);
+      yield;
     }
     if (this.hands) kit.clock(this.faces, this.hands);
   }
 
-  private building(b: Building, x: number, z: number): void {
+  private *building(b: Building, x: number, z: number): Generator<void> {
     const { f, kit } = this;
     const base = b.base === 'ground' ? kit.terrain(x, z) : b.base;
     const site = kit.site(x, z);
@@ -209,7 +210,7 @@ class PavilionBuilder {
     const m = frame([x, base, z], b.turn);
     if (b.mirror) m.multiply(MIRROR);
     const pen = new Pen(this.inks, batchOf, m, false, b.swap);
-    this.parts(b.parts, pen, body);
+    yield* this.parts(b.parts, pen, body);
     for (const s of b.solids ?? []) this.solid(s, m, body);
   }
 
@@ -218,8 +219,18 @@ class PavilionBuilder {
     if (s.circle) body.circle(m, s.circle[0], s.circle[1], s.circle[2], s.y[0], s.y[1], !!s.floor);
   }
 
-  private parts(parts: readonly Part[], pen: Pen, body: Body): void {
-    for (const p of parts) for (const m of copies(p.repeat)) this.part(p, pen.at(m, p.near), body);
+  private *parts(parts: readonly Part[], pen: Pen, body: Body): Generator<void> {
+    for (const p of parts) {
+      for (const m of copies(p.repeat)) {
+        const at = pen.at(m, p.near);
+        if (p.is === 'use') yield* this.parts(this.f.modules![p.module], this.nested(p, at).at(new THREE.Matrix4(), false, p.swap), body);
+        else if (p.is === 'group') yield* this.parts(p.parts, this.nested(p, at), body);
+        else {
+          this.part(p, at, body);
+          yield;
+        }
+      }
+    }
   }
 
   private part(p: Part, pen: Pen, body: Body): void {
@@ -293,12 +304,6 @@ class PavilionBuilder {
       case 'clock':
         this.faces.push(pen.at(frame(p.at, p.turn ?? 0)).matrix);
         this.hands = p;
-        break;
-      case 'use':
-        this.parts(f.modules![p.module], this.nested(p, pen).at(new THREE.Matrix4(), false, p.swap), body);
-        break;
-      case 'group':
-        this.parts(p.parts, this.nested(p, pen), body);
         break;
     }
   }

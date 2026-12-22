@@ -189,7 +189,10 @@ export function batchStill(root: THREE.Object3D): void {
     else groups.set(key, [o]);
   });
   for (const meshes of groups.values()) {
-    if (meshes.length < 2) continue;
+    if (meshes.length < 2) {
+      sendOnce(meshes[0].geometry);
+      continue;
+    }
     const [first] = meshes;
     const local = new THREE.Matrix4();
     let start = 0;

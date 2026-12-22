@@ -393,10 +393,15 @@ class UrbanizationBuilder {
     };
   }
 
-  build(): void {
+  *build(): Generator<void> {
     this.perimeter();
+    yield;
     this.streets();
-    for (const z of this.f.zones) this.zone(z);
+    yield;
+    for (const z of this.f.zones) {
+      this.zone(z);
+      yield;
+    }
   }
 
   /** El muro perimetral, tramo por tramo, en celdas. */
@@ -595,8 +600,8 @@ export const URBANIZATION: PlaceType<UrbanizationFile> = {
   signs,
   lights,
   clear: (f) => f.clear,
-  build: (f, kit) => {
-    new UrbanizationBuilder(f, kit).build();
+  *build(f, kit) {
+    yield* new UrbanizationBuilder(f, kit).build();
     if (f.houses) buildHouses(houseSet(f.houses), kit);
   },
 };

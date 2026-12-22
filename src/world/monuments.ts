@@ -3,6 +3,7 @@ import type { StandingPlace } from './pedestrians';
 import { InstancedMesh } from '../render/instancing';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { GeoFrame } from '../core/geo';
+import type { Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
 import { beamMaterial } from '../render/beamMaterial';
 import { Halos } from '../render/halos';
@@ -10,12 +11,13 @@ import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../ren
 import { nightLight } from '../render/nightLight';
 import { markStill } from '../render/observer';
 import { type SignFace, SignAtlas } from '../render/signAtlas';
+import { batchStill } from '../render/stillBatch';
 import { shared, tsl } from '../render/tsl';
 import type { DeckHit } from './bridges';
 import type { BuildingRecord, RoofShape } from './buildings';
 import type { Heightmap } from './heightmap';
 import { medianLights } from './medians';
-import { type Glow, type MonumentBase, NO_GLOW, Parts, colorsOf, glowOf, place, strut } from './monumentParts';
+import { type Glow, type MonumentBase, NO_GLOW, Parts, colorsOf, dropSpares, glowOf, place, plan, strut } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { HOUSE } from './house';
@@ -38,6 +40,8 @@ type MonumentsConfig = GameConfig['monuments'];
 type FogConfig = GameConfig['render']['fog'];
 
 const TAU = Math.PI * 2;
+const nothing = (): void => {};
+const sphereOf = (o: THREE.Object3D): THREE.Sphere => new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());
 
 /**
  * Clave de los macizos de los monumentos en el índice de edificios (world/buildings.ts →
@@ -313,6 +317,8 @@ export class Monuments {
   private readonly list: readonly MonumentConfig[];
   /** Macizos de los monumentos que entran como edificios (se trepan y se caminan encima). */
   readonly records: BuildingRecord[] = [];
+  /** Lo que se ve de las calles y los lugares que se arman al acercarse: hasta entonces solo está su física. */
+  readonly unseen: Task[] = [];
   /** Piezas que solo se ven de cerca o solo de lejos, por monumento (distancia a su centro). */
   private readonly lod: LodGroup[] = [];
   /** Despejes de las calles y lugares modelados, con su caja (ver `cleared`). */
@@ -392,7 +398,9 @@ export class Monuments {
     this.group.updateMatrixWorld(true);
     this.settle();
     for (const root of this.group.children) {
-      this.extents.push({ root, sphere: new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()) });
+      // Vacío hasta que se arme: que no se dibuje a medias.
+      root.visible = root.children.length > 0;
+      if (root.visible) this.extents.push({ root, sphere: sphereOf(root) });
     }
   }
 
@@ -792,9 +800,11 @@ export class Monuments {
 
   /**
    * Lo que una calle o un lugar le pasa a la ciudad desde su marco local: sus árboles, palmeras y
-   * autos estacionados van a los de la ciudad, y sus letreros salen del atlas compartido.
+   * autos estacionados van a los de la ciudad (si esta vez cuentan), y sus letreros salen del atlas compartido.
    */
-  private cityKit(root: THREE.Object3D): Pick<PlaceKit, 'tree' | 'seat' | 'palm' | 'car' | 'signRect' | 'signOffset'> {
+  private cityKit(root: THREE.Object3D, solid = true): Pick<PlaceKit, 'tree' | 'seat' | 'palm' | 'car' | 'signRect' | 'signOffset'> {
+    const signs: Pick<PlaceKit, 'signRect' | 'signOffset'> = { signRect: (sign) => this.signAtlas.rect(sign), signOffset: this.cfg.signs.offset };
+    if (!solid) return { tree: nothing, seat: nothing, palm: nothing, car: nothing, ...signs };
     return {
       tree: (lx, lz, y, height, radius, color) => {
         const w = this.world(root, lx, lz);
@@ -816,8 +826,7 @@ export class Monuments {
         const w = this.world(root, lx, lz);
         this.spots.push({ x: w.x, z: w.z, heading: angle - root.rotation.y, seed: this.spots.length % 256, lift });
       },
-      signRect: (sign) => this.signAtlas.rect(sign),
-      signOffset: this.cfg.signs.offset,
+      ...signs,
     };
   }
 
@@ -827,38 +836,79 @@ export class Monuments {
    * `site`; sus árboles, palmeras y autos van a los de la ciudad, como los de las calles.
    */
   private place(root: THREE.Group, site: Site, p: Place, type: PlaceType<unknown>): void {
-    const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
-    this.lod.push(lod);
-    const kit: PlaceKit = {
-      ...this.placeSite(root, site, lod),
-      ...this.cityKit(root),
-      root,
-      materials: { stone: this.material, paint: this.finish({ paint: true }) },
-      finish: (f) => this.finish(f),
-      flood: p.flood,
-      terrain: this.terrainOf(root),
-      site: (lx, lz) => this.subSite(root, lx, lz),
-      clock: (faces, h) => this.clock(root, faces, h.hour, h.minute, h.thickness, new THREE.Color(h.color), p.flood),
-      lotKit: (ps, batches, ground) => lotKit(kit, batches, ps, ground, `config/sites/${p.file}.json (${p.id})`),
-    };
-    type.build(placeFile(p, type), kit);
+    const file = placeFile(p, type);
+    this.onArrival(root, (solid) => {
+      const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
+      this.lod.push(lod);
+      const kit: PlaceKit = {
+        ...this.placeSite(root, solid ? site : null, lod),
+        ...this.cityKit(root, solid),
+        root,
+        materials: { stone: this.material, paint: this.finish({ paint: true }) },
+        finish: (f) => this.finish(f),
+        flood: p.flood,
+        terrain: this.terrainOf(root),
+        site: (lx, lz) => this.subSite(root, lx, lz, solid),
+        clock: (faces, h) => this.clock(root, faces, h.hour, h.minute, h.thickness, new THREE.Color(h.color), p.flood),
+        lotKit: (ps, batches, ground) => lotKit(kit, batches, ps, ground, `config/sites/${p.file}.json (${p.id})`),
+      };
+      return type.build(file, kit);
+    });
+  }
+
+  /**
+   * Un lugar que se arma dos veces: ahora por su física y lo que le pasa a la ciudad, sin dibujar nada, y al
+   * acercarse por lo que se ve (core/nearFirst.ts). `solid`: esta vez cuenta la física.
+   */
+  private onArrival(root: THREE.Group, build: (solid: boolean) => Generator<void>): void {
+    const [sites, records, lods, clocks] = [this.sites.length, this.records.length, this.lod.length, this.clocks.length];
+    plan(build(true));
+    root.clear();
+    this.lod.length = lods;
+    this.clocks.length = clocks;
+    const { x, z } = root.position;
+    const radius = Math.max(0, ...this.sites.slice(sites).map((s) => Math.hypot(s.x - x, s.z - z) + s.r));
+    const height = Math.max(0, ...this.records.slice(records).map((r) => r.y1 - r.y0));
+    const { base, perMeter } = this.cfg.reach;
+    this.unseen.push({ x, z, radius, reach: base + height * perMeter, steps: () => this.reveal(root, build(false)) });
+  }
+
+  private *reveal(root: THREE.Group, steps: Generator<void>): Generator<void> {
+    yield* steps;
+    this.arrive(root);
+    batchStill(root);
+    dropSpares();
+  }
+
+  /** Lo nuevo de un monumento queda quieto en su lugar, y su círculo de la vista lo incluye. */
+  private arrive(root: THREE.Object3D): void {
+    root.updateMatrixWorld(true);
+    markStill(root);
+    const known = this.extents.find((e) => e.root === root);
+    if (known) known.sphere.copy(sphereOf(root));
+    else this.extents.push({ root, sphere: sphereOf(root) });
   }
 
   /**
    * Un pedazo nuevo de la física y del LOD con centro (lx, lz) del marco local: una cuadra de una
    * calle, una celda de casas, un volumen de un mall.
    */
-  private subSite(root: THREE.Object3D, lx: number, lz: number): PlaceSite {
+  private subSite(root: THREE.Object3D, lx: number, lz: number, solid: boolean): PlaceSite {
     const c = this.world(root, lx, lz);
     const site: Site = { x: c.x, z: c.z, r: 0, shapes: [] };
-    this.sites.push(site);
+    if (solid) this.sites.push(site);
     const lod: LodGroup = { x: c.x, z: c.z, items: [] };
     this.lod.push(lod);
-    return this.placeSite(root, site, lod);
+    return this.placeSite(root, solid ? site : null, lod);
   }
 
-  /** Un pedazo de una calle o un lugar para la física y el LOD: sus piezas van a `site` y su círculo crece con ellas. */
-  private placeSite(root: THREE.Object3D, site: Site, lod: LodGroup): PlaceSite {
+  /** Un pedazo de una calle o un lugar para la física y el LOD: sus piezas van a `site` (si esta vez cuentan) y su círculo crece con ellas. */
+  private placeSite(root: THREE.Object3D, site: Site | null, lod: LodGroup): PlaceSite {
+    const seen: Pick<PlaceSite, 'near' | 'far'> = {
+      near: (object, distance) => lod.items.push({ object, distance, near: true }),
+      far: (object, distance) => lod.items.push({ object, distance, near: false }),
+    };
+    if (!site) return { block: nothing, box: nothing, circle: nothing, ground: nothing, ...seen };
     const grow = (x: number, z: number, extent: number): void => {
       site.r = Math.max(site.r, Math.hypot(x - site.x, z - site.z) + extent);
     };
@@ -885,8 +935,7 @@ export class Monuments {
         const s = site.shapes[site.shapes.length - 1];
         grow(s.x, s.z, s.a);
       },
-      near: (object, distance) => lod.items.push({ object, distance, near: true }),
-      far: (object, distance) => lod.items.push({ object, distance, near: false }),
+      ...seen,
     };
   }
 
@@ -909,18 +958,17 @@ export class Monuments {
   private street(root: THREE.Group, st: Street): void {
     const file = streetFile(st.file);
     const finish = (f: Finish): THREE.MeshStandardMaterial => createMonumentMaterial(this.cfg, f);
-    const glassFinish = this.cfg.street;
-    new StreetBuilder(file, {
-      ...this.cityKit(root),
-      root,
-      materials: {
-        stone: this.material,
-        glass: finish(glassFinish.glass),
-        rails: finish({ ...glassFinish.rails, cutout: true }),
-      },
-      terrain: this.terrainOf(root),
-      site: (lx, lz) => this.subSite(root, lx, lz),
-    }).build();
+    const look = this.cfg.street;
+    const materials = { stone: this.material, glass: finish(look.glass), rails: finish({ ...look.rails, cutout: true }) };
+    this.onArrival(root, (solid) =>
+      new StreetBuilder(file, {
+        ...this.cityKit(root, solid),
+        root,
+        materials,
+        terrain: this.terrainOf(root),
+        site: (lx, lz) => this.subSite(root, lx, lz, solid),
+      }).build(),
+    );
   }
 
   private ferrisWheel(root: THREE.Group, site: Site, w: FerrisWheel): void {
@@ -1201,10 +1249,8 @@ export class Monuments {
       root.add(group);
       lod.items.push({ object: group, distance, near: group === near });
     }
-    markStill(root);
-    root.updateMatrixWorld(true);
     this.lod.push(lod);
-    this.extents.find((e) => e.root === root)!.sphere.copy(new THREE.Box3().setFromObject(root).getBoundingSphere(new THREE.Sphere()));
+    this.arrive(root);
   }
 
   private lighthouse(root: THREE.Group, site: Site, f: Lighthouse): void {

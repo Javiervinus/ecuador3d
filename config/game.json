@@ -3707,6 +3707,7 @@
     "roughness": 0.8,
     "surface": "concrete",
     "clearance": 1.9,
+    "reach": { "base": 1500, "perMeter": 30 },
     "patterns": {
       "bump": 1,
       "aoSpecular": 0.7,

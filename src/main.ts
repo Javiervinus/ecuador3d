@@ -10,6 +10,7 @@ import game from '../config/game.json';
 import { Controls } from './core/controls';
 import { currentPosition } from './core/deviceLocation';
 import { GeoFrame } from './core/geo';
+import { NearFirst } from './core/nearFirst';
 import { calm, nextFrame } from './core/pace';
 import { Input } from './core/input';
 import type { ModelConfig, WorldManifest } from './core/types';
@@ -232,7 +233,7 @@ async function main(): Promise<void> {
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
-  const groundScene = new GroundScene(heightmap, game.water, water.maps);
+  const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
   scene.add(terrain.group, water.group, groundScene.group);
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
@@ -251,6 +252,7 @@ async function main(): Promise<void> {
   });
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
   for (const monument of monuments.group.children) batchStill(monument);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...monuments.unseen], game.streaming.uploadBudgetMs);
   dropSpares();
   const buildings = new Buildings(
     manifestUrl,
@@ -544,7 +546,8 @@ async function main(): Promise<void> {
     try {
       // Primero las calles de donde se llega: sin ellas el suelo se ve liso y sin bordillos.
       const streets = roads.ensure(x, z, game.streaming.prepareRoads);
-      await Promise.all([streets, buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
+      const { prepareRadius } = game.streaming;
+      await Promise.all([streets, buildings.ensure(x, z, prepareRadius), terrain.ensure(x, z, prepareRadius), nearFirst.around(x, z, prepareRadius)]);
       await uploads.tree(buildings.group);
       await wires?.arrive(x, z);
     } finally {
@@ -1162,6 +1165,7 @@ async function main(): Promise<void> {
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
     wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
+    if (!traveling) nearFirst.pump(cam.x, cam.z);
     monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
     structures.update(camera);
@@ -1282,6 +1286,7 @@ async function main(): Promise<void> {
         bridges,
         structures,
         monuments,
+        nearFirst,
         palms,
         plants,
         glints,

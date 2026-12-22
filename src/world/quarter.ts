@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { Finish } from '../render/monumentMaterial';
 import type { SignFace } from '../render/signAtlas';
 import { seedOf } from './downtown';
-import { Batch, PATTERN, patternOf } from './monumentParts';
+import { Batch, PATTERN, isPlanning, patternOf } from './monumentParts';
 import type { PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import { type Facade, type FaceKit, type Glass, type Opening, type RingPoint, Strip, areaOf, buildFace, outlineOf } from './quarterFace';
 import { type BronzeSet, bronzeMesh } from './quarterBronzes';
@@ -156,11 +156,11 @@ class QuarterBuilder {
     return this.kit.terrain(x - this.f.origin[0], z - this.f.origin[1]);
   }
 
-  build(): void {
+  *build(): Generator<void> {
     const { f } = this;
     for (const lite of [false, true]) {
       const layer: Layer = { stone: new Batch(), detail: new Batch(), rails: new Batch(), glass: new Map() };
-      for (const b of f.buildings) this.building(b, layer, lite);
+      for (const b of f.buildings) yield* this.building(b, layer, lite);
       const near = lite ? 'lejos' : 'cerca';
       const add = (batch: Batch, material: THREE.Material, name: string, shadow: boolean): THREE.Mesh | null => {
         if (batch.empty) return null;
@@ -174,9 +174,12 @@ class QuarterBuilder {
         return mesh;
       };
       add(layer.stone, this.kit.materials.stone, 'muros', true);
+      yield;
       for (const [finish, batch] of layer.glass) add(batch, this.kit.finish(f.finishes[finish]), `vidrio-${finish}`, f.finishes[finish].opacity === undefined);
+      yield;
       add(layer.detail, this.kit.materials.stone, 'chico', false);
       add(layer.rails, this.kit.finish(f.finishes[f.cutout]), f.buildings.some((b) => b.frame) ? 'calado' : 'chico-calado', false);
+      yield;
     }
     if (f.bronzes) this.bronzes(f.bronzes);
   }
@@ -188,6 +191,7 @@ class QuarterBuilder {
     this.root.add(group);
     this.site.near(group, set.near);
     for (const b of set.figures) this.site.circle(b.at[0] - this.f.origin[0], b.at[1] - this.f.origin[1], b.solid, b.y + 1.9, false, b.y);
+    if (isPlanning()) return;
     bronzeMesh(set, this.kit.finish(this.f.finishes[set.finish]), this.color(set.color))
       .then((mesh) => {
         mesh.name = group.name;
@@ -198,7 +202,7 @@ class QuarterBuilder {
       .catch((err: unknown) => console.error(this.f.name, err));
   }
 
-  private building(b: QuarterBuilding, layer: Layer, lite: boolean): void {
+  private *building(b: QuarterBuilding, layer: Layer, lite: boolean): Generator<void> {
     const { f } = this;
     const top = Math.max(1, ...(b.masses ?? []).map((m) => m.y[1]), b.frame?.height ?? 0);
     const flood = (batch: Batch): Batch => {
@@ -213,7 +217,10 @@ class QuarterBuilder {
     const common = { stone: flood(layer.stone), detail: flood(layer.detail), glass, color: (n: string) => this.color(n), lite, base: b.base };
     const face: FaceKit = { ...common, glasses: f.glasses, openings: f.openings, seed: seedOf(b.id) };
     const parts: PartsKit = { ...common, rails: flood(layer.rails), rail: (n) => f.rails[n] };
-    (b.masses ?? []).forEach((m, k) => this.mass(m, { ...face, seed: face.seed + k * 1000 }, parts));
+    for (const [k, m] of (b.masses ?? []).entries()) {
+      this.mass(m, { ...face, seed: face.seed + k * 1000 }, parts);
+      yield;
+    }
     for (const p of b.plates ?? []) buildPlate(p, parts);
     for (const c of b.balconies ?? []) buildBalcony(c, parts);
     for (const p of b.posts ?? []) {

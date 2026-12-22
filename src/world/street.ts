@@ -247,9 +247,15 @@ export class StreetBuilder {
     this.models = furnitureModels(f.furniture);
   }
 
-  build(): void {
-    for (const block of this.f.blocks) this.block(block);
-    for (const m of this.f.medians ?? []) this.median(m);
+  *build(): Generator<void> {
+    for (const block of this.f.blocks) {
+      this.block(block);
+      yield;
+    }
+    for (const m of this.f.medians ?? []) {
+      this.median(m);
+      yield;
+    }
   }
 
   /** De qué archivo es la calle (para los errores). */

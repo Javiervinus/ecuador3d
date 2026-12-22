@@ -7,6 +7,7 @@ import { Halos } from '../render/halos';
 import { InstancedMesh } from '../render/instancing';
 import { nightLight } from '../render/nightLight';
 import { pixelsPerMeter } from '../render/screen';
+import { sendOnce } from '../render/sendOnce';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { type Node, own, shared, tsl } from '../render/tsl';
 
@@ -1109,6 +1110,7 @@ export class Aerialways {
       }
     }
     const structure = new THREE.Mesh(parts.merge(), this.structureMaterial);
+    sendOnce(structure.geometry);
     structure.name = 'aerial-structures';
     structure.castShadow = true;
     structure.receiveShadow = true;

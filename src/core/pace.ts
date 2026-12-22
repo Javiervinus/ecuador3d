@@ -1,6 +1,17 @@
 /** El comienzo del próximo cuadro. */
 export const nextFrame = (): Promise<number> => new Promise((resolve) => requestAnimationFrame(resolve));
 
+/** Deja pasar lo que espera turno (los avisos de los workers, un cuadro) y sigue enseguida, sin esperar al próximo cuadro. */
+export const giveWay = (): Promise<void> =>
+  new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(null);
+  });
+
 /** Cuándo se da por fluida la imagen: `frames` cuadros seguidos de menos de `underMs`, o `maxWaitMs` esperando. */
 export interface Calm {
   frames: number;

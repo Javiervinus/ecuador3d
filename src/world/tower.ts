@@ -257,10 +257,15 @@ class TowerBuilder {
     return b;
   }
 
-  build(): void {
+  *build(): Generator<void> {
     this.shaft();
+    yield;
     this.street();
-    for (const b of this.f.bodies.list) this.body(b);
+    yield;
+    for (const b of this.f.bodies.list) {
+      this.body(b);
+      yield;
+    }
   }
 
   /** Una malla con lo que juntó un `Batch` (nada si quedó vacío). */

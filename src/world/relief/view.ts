@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
 import type { ReliefMaterials } from '../../render/materials';
-import { sendOnce, shortIndex } from '../../render/sendOnce';
+import { sendOnce } from '../../render/sendOnce';
 import { reliefView } from '../../render/shading/relief';
 import type { DetailResult, ReliefResult } from '../buildingWorker';
 import type { ReliefGeometry } from './build';
@@ -28,6 +28,15 @@ function layFloors(g: Pick<ReliefGeometry, 'positions' | 'relief' | 'tint'>, lif
   return changed;
 }
 
+/** Lo que hace falta para volver a poner los pisos a su altura. */
+const FLOOR_DATA = ['position', 'aRelief', 'aTint'];
+
+/** ¿Hay pisos que suben y bajan con la vereda? */
+function hasFloors({ tint }: Pick<ReliefGeometry, 'tint'>): boolean {
+  for (let k = 3; k < tint.length; k += 4) if (tint[k] === PART.floor) return true;
+  return false;
+}
+
 function geometryOf(g: ReliefGeometry): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
@@ -48,6 +57,8 @@ interface Cell {
   half: number;
   mesh: THREE.Mesh | null;
   asked: boolean;
+  /** ¿Tiene pisos que siguen a la vereda? */
+  floors: boolean;
 }
 
 /**
@@ -84,7 +95,7 @@ class ReliefChunk {
       new Map(
         list.map((cell) => {
           const [i, j] = cell.split(',').map(Number);
-          return [cell, { id: cell, x: (i + 0.5) * size, z: (j + 0.5) * size, half: size / 2, mesh: null, asked: false }];
+          return [cell, { id: cell, x: (i + 0.5) * size, z: (j + 0.5) * size, half: size / 2, mesh: null, asked: false, floors: false }];
         }),
       );
     this.cells = { volume: cellsOf(data.far, cfg.far.cell), near: cellsOf(data.near, cfg.near.cell) };
@@ -214,7 +225,8 @@ export class ReliefView {
       layFloors(r.detail, this.cfg.arcade.floorLift, this.groundAt);
       layFences(r.detail, this.cfg.fences.sink, this.groundAt);
       const geometry = geometryOf(r.detail);
-      shortIndex(geometry);
+      state.floors = hasFloors(r.detail);
+      sendOnce(geometry, true, state.floors ? FLOOR_DATA : []);
       const mesh = new THREE.Mesh(geometry, level === 'near' ? chunk.materials.near : chunk.materials.volume);
       mesh.name = `relief-${level}-${cell}`;
       mesh.receiveShadow = true;
@@ -241,8 +253,8 @@ export class ReliefView {
   settle(x0: number, z0: number, size: number): void {
     for (const { cells } of this.chunks.values()) {
       for (const level of ['volume', 'near'] as const) {
-        for (const { x, z, half, mesh } of cells[level].values()) {
-          if (!mesh || x + half < x0 || x - half > x0 + size || z + half < z0 || z - half > z0 + size) continue;
+        for (const { x, z, half, mesh, floors } of cells[level].values()) {
+          if (!mesh || !floors || x + half < x0 || x - half > x0 + size || z + half < z0 || z - half > z0 + size) continue;
           const { position, aRelief, aTint } = mesh.geometry.attributes;
           const g = { positions: position.array as Float32Array, relief: aRelief.array as Int16Array, tint: aTint.array as Uint8Array };
           if (layFloors(g, this.cfg.arcade.floorLift, this.groundAt)) position.needsUpdate = true;

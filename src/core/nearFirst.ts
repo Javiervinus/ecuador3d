@@ -1,0 +1,82 @@
+import { giveWay } from './pace';
+
+/** Cuánto sigue `around` sin dejar pasar a los demás (ms). */
+const SLICE = 12;
+
+/** Una parte del mundo que se arma de a pasos: lo que se ve de un lugar, un cuadro del suelo de una zona. */
+export interface Task {
+  /** Centro y hasta dónde llega (m). */
+  x: number;
+  z: number;
+  radius: number;
+  /** A cuántos metros de su borde empieza a hacer falta. */
+  reach: number;
+  /** El trabajo: entre un `yield` y el siguiente hay unos pocos milisegundos. */
+  steps(): Generator<void>;
+}
+
+/**
+ * Lo que no se arma al abrir el juego sino cuando hace falta, lo más cercano primero: al llegar a un sitio, lo
+ * de alrededor de una vez (`around`), y el resto un poco por cuadro (`pump`). Así ni la entrada espera a lo
+ * lejano ni la memoria carga con lo que nadie ve.
+ */
+export class NearFirst {
+  private readonly waiting: Set<Task>;
+  private current: { task: Task; steps: Generator<void> } | null = null;
+
+  constructor(
+    tasks: Iterable<Task>,
+    private readonly budgetMs: number,
+  ) {
+    this.waiting = new Set(tasks);
+  }
+
+  /** Metros del punto al borde de esa parte. */
+  private static away({ x, z, radius }: Task, px: number, pz: number): number {
+    return Math.max(0, Math.hypot(px - x, pz - z) - radius);
+  }
+
+  /** Arma todo lo que queda a menos de `within` m, dejando pasar a los demás cada tanto. */
+  async around(x: number, z: number, within: number): Promise<void> {
+    const near = [...this.waiting].filter((task) => NearFirst.away(task, x, z) < within);
+    for (const task of near) this.waiting.delete(task);
+    const all = near.map((task) => task.steps());
+    if (this.current && NearFirst.away(this.current.task, x, z) < within) {
+      all.unshift(this.current.steps);
+      this.current = null;
+    }
+    let until = performance.now() + SLICE;
+    for (const steps of all) {
+      while (!steps.next().done) {
+        if (performance.now() < until) continue;
+        await giveWay();
+        until = performance.now() + SLICE;
+      }
+    }
+  }
+
+  /** Sigue con lo más cercano que haga falta desde (x, z), sin pasarse del tiempo de un cuadro. */
+  pump(x: number, z: number): void {
+    if (!this.current) {
+      const next = this.nearest(x, z);
+      if (!next) return;
+      this.waiting.delete(next);
+      this.current = { task: next, steps: next.steps() };
+    }
+    const until = performance.now() + this.budgetMs;
+    while (this.current) {
+      if (this.current.steps.next().done) this.current = null;
+      if (performance.now() >= until) return;
+    }
+  }
+
+  private nearest(x: number, z: number): Task | null {
+    let best: Task | null = null;
+    let least = Infinity;
+    for (const task of this.waiting) {
+      const d = NearFirst.away(task, x, z);
+      if (d < task.reach && d < least) [best, least] = [task, d];
+    }
+    return best;
+  }
+}

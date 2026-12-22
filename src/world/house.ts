@@ -2115,7 +2115,9 @@ export const HOUSE: PlaceType<HouseFile> = {
   signs: () => [],
   lights: () => [],
   clear: (f) => f.clear,
-  build: (f, kit) => buildOne(f, kit),
+  *build(f, kit) {
+    buildOne(f, kit);
+  },
 };
 
 /** Arma una casa sola en el marco del lugar (la casa en su propio marco, espejada si toca). */

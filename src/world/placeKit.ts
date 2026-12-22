@@ -133,7 +133,12 @@ export interface PlaceType<F> {
   lights(f: F): PlaceLight[];
   /** Polígonos (marco local) donde no quedan edificios, árboles ni postes de los datos. */
   clear(f: F): number[][][];
-  build(f: F, kit: PlaceKit): void;
+  /**
+   * Arma el lugar de a pasos de pocos milisegundos. Se llama dos veces con el mismo resultado: al abrir el
+   * juego, sin dibujar nada (`plan`, monumentParts.ts), de donde sale su física; y al acercarse, de donde sale
+   * lo que se ve.
+   */
+  build(f: F, kit: PlaceKit): Generator<void>;
 }
 
 const FILES = import.meta.glob('../../config/sites/*.json', { eager: true, import: 'default' });

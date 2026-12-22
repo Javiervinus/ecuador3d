@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { sendTextureOnce } from './sendOnce';
 
 /**
  * Un letrero de config/streets (world/downtown.ts → DowntownSign): texto con su letra y sus
@@ -162,6 +163,7 @@ export class SignAtlas {
     t.magFilter = THREE.LinearFilter;
     t.anisotropy = cfg.anisotropy;
     t.needsUpdate = true;
+    sendTextureOnce(t);
     this.texture = t;
   }
 

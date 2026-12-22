@@ -14,11 +14,11 @@ export function shortIndex(geometry: THREE.BufferGeometry): void {
   if (index?.array instanceof Uint32Array && geometry.attributes.position.count < 0xffff) geometry.setIndex(new THREE.BufferAttribute(Uint16Array.from(index.array), 1));
 }
 
-/** Los datos por vértice de esta malla se sueltan al subirlos; con `index`, también su índice. */
-export function sendOnce(geometry: THREE.BufferGeometry, index = true): void {
+/** Los datos por vértice de esta malla se sueltan al subirlos, menos los de `keep`; con `index`, también su índice. */
+export function sendOnce(geometry: THREE.BufferGeometry, index = true, keep: readonly string[] = []): void {
   if (!geometry.boundingSphere) measure(geometry);
   if (index) shortIndex(geometry);
-  for (const attribute of Object.values(geometry.attributes)) once.add(ownerOf(attribute as THREE.BufferAttribute));
+  for (const [name, attribute] of Object.entries(geometry.attributes)) if (!keep.includes(name)) once.add(ownerOf(attribute as THREE.BufferAttribute));
   if (index && geometry.index) once.add(geometry.index);
 }
 

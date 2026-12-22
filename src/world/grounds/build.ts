@@ -44,13 +44,31 @@ class Mesh {
 export interface GroundTile {
   x: number;
   z: number;
-  geometry: THREE.BufferGeometry;
-  water: THREE.BufferGeometry | null;
+  radius: number;
+  floors: Floor[];
 }
 
-/** Arma los pisos, muros y bordes de una zona; `relief` = la malla del mundo, para los bordes de afuera. */
-export function buildZone(zone: GroundZone, relief: (x: number, z: number) => number): GroundTile[] {
-  const tiles = new Map<string, { mesh: Mesh; water: Mesh; at: Point }>();
+/** Los pisos de una zona repartidos en cuadros, cada uno con el centro y el radio de lo suyo. */
+export function tilesOf(zone: GroundZone): GroundTile[] {
+  const tiles = new Map<string, Floor[]>();
+  for (const f of zone.floors) {
+    const { polygon } = f.level;
+    const key = [0, 1].map((k) => Math.floor(polygon.reduce((sum, p) => sum + p[k] / polygon.length, 0) / TILE)).join();
+    const tile = tiles.get(key);
+    if (tile) tile.push(f);
+    else tiles.set(key, [f]);
+  }
+  return [...tiles.values()].map((floors) => {
+    const points = floors.flatMap((f) => f.level.polygon);
+    const [x, z] = [0, 1].map((k) => points.reduce((sum, p) => sum + p[k] / points.length, 0));
+    return { floors, x, z, radius: Math.max(...points.map((p) => Math.hypot(p[0] - x, p[1] - z))) };
+  });
+}
+
+/** Arma los pisos, muros y bordes de un cuadro, de a un piso por paso; `relief` = la malla del mundo, para los bordes de afuera. */
+export function* buildTile(zone: GroundZone, floors: readonly Floor[], relief: (x: number, z: number) => number): Generator<void, { floor: THREE.BufferGeometry; water: THREE.BufferGeometry | null }> {
+  const mesh = new Mesh();
+  const water = new Mesh();
   const turned = (heading: number) => {
     const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
     return (x: number, z: number): Point => [x * cos + z * sin, z * cos - x * sin];
@@ -62,14 +80,8 @@ export function buildZone(zone: GroundZone, relief: (x: number, z: number) => nu
     return floor ? [floor.y(x, z), false] : [relief(x, z), true];
   };
 
-  for (const f of zone.floors) {
+  for (const f of floors) {
     const { level } = f;
-    const [cx, cz] = level.polygon.reduce(([a, b], p) => [a + p[0] / level.polygon.length, b + p[1] / level.polygon.length], [0, 0]);
-    const at: Point = [Math.floor(cx / TILE), Math.floor(cz / TILE)];
-    const key = at.join();
-    let tile = tiles.get(key);
-    if (!tile) tiles.set(key, (tile = { mesh: new Mesh(), water: new Mesh(), at }));
-    const { mesh } = tile;
     const along = level.heading === undefined ? usual : turned(level.heading);
     const floor = pavingIndex(level.surface);
     const wall = pavingIndex(level.wall ?? 'concreteWall');
@@ -79,14 +91,10 @@ export function buildZone(zone: GroundZone, relief: (x: number, z: number) => nu
       for (const [k, ring] of piece.rings.entries()) edges(mesh, ring, k > 0, piece, wall, beyond);
     }
     if (level.rim) rim(mesh, f, along);
-    if (level.water !== undefined) cover(tile.water, f.rings, () => level.water!, along, level.surface === 'poolTiles' ? 1 : 0);
+    if (level.water !== undefined) cover(water, f.rings, () => level.water!, along, level.surface === 'poolTiles' ? 1 : 0);
+    yield;
   }
-  return [...tiles.values()].map(({ mesh, water, at }) => ({
-    x: (at[0] + 0.5) * TILE,
-    z: (at[1] + 0.5) * TILE,
-    geometry: mesh.geometry(),
-    water: water.index.length ? water.geometry() : null,
-  }));
+  return { floor: mesh.geometry(), water: water.index.length ? water.geometry() : null };
 }
 
 /** Cara de arriba de un piso, con su normal de la pendiente. */

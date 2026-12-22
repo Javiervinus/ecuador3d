@@ -161,6 +161,7 @@ export class Parts {
 
   /** Como `add`, con oclusión ambiental y dibujo procedural. */
   put(geometry: THREE.BufferGeometry, color: THREE.Color, matrix: THREE.Matrix4, surface: Surface = {}): void {
+    if (planning) return;
     const glow = surface.glow ?? NO_GLOW;
     const led = surface.led ?? surface.paint ?? 0;
     const pattern = surface.pattern ?? PATTERN.none;
@@ -207,6 +208,7 @@ export class Parts {
   }
 
   merge(): THREE.BufferGeometry {
+    if (planning) return new Batch().build();
     const merged = mergeGeometries(this.list);
     if (!merged) throw new Error('No se pudo armar la geometría de un monumento');
     for (const g of this.list) g.dispose();
@@ -214,6 +216,22 @@ export class Parts {
     compact(merged);
     merged.computeBoundingSphere();
     return merged;
+  }
+}
+
+/** Durante un `plan`, las piezas no se guardan: `Parts` y `Batch` quedan vacíos. */
+let planning = false;
+
+/** ¿Se está planeando? Lo que baja un archivo aparte solo hace falta al dibujar. */
+export const isPlanning = (): boolean => planning;
+
+/** Corre el armado de un lugar por lo que dice de su física, sin gastar en lo que se ve. */
+export function plan(steps: Generator<void>): void {
+  planning = true;
+  try {
+    for (const _ of steps);
+  } finally {
+    planning = false;
   }
 }
 
@@ -428,6 +446,7 @@ export class Batch {
    * largo de a→b y a→d.
    */
   quad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, color: THREE.Color, surface: Surface = {}, uv?: readonly number[]): void {
+    if (planning) return;
     _bp.subVectors(b, a);
     _bq.subVectors(d, a);
     _bn.crossVectors(_bp, _bq);
@@ -446,6 +465,7 @@ export class Batch {
 
   /** Una superficie de puntos compartidos: sus puntos, la normal de cada uno (o una para todos), los triángulos (antihorarios vistos de frente) y las uv de a dos. */
   sheet(points: readonly THREE.Vector3[], normals: THREE.Vector3 | readonly THREE.Vector3[], tris: readonly number[], color: THREE.Color, surface: Surface, uv: readonly number[]): void {
+    if (planning) return;
     this.reserve(points.length, tris.length);
     const first = this.count;
     points.forEach((p, k) => this.vertex(p, normals instanceof THREE.Vector3 ? normals : normals[k], color, surface, uv[k * 2], uv[k * 2 + 1]));
@@ -454,6 +474,7 @@ export class Batch {
 
   /** Triángulo a-b-c (antihorario visto desde el lado que muestra), con uv por esquina (6 números). */
   tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: THREE.Color, surface: Surface = {}, uv: readonly number[] = [0, 0, 0, 0, 0, 0]): void {
+    if (planning) return;
     _bp.subVectors(b, a);
     _bq.subVectors(c, a);
     _bn.crossVectors(_bp, _bq);
@@ -469,6 +490,7 @@ export class Batch {
 
   /** Caja de w × h × d centrada en el origen del marco m (uv de cada cara en metros). */
   box(m: THREE.Matrix4, w: number, h: number, d: number, color: THREE.Color, surface: Surface = {}): void {
+    if (planning) return;
     const half = [w / 2, h / 2, d / 2];
     const size = [w, h, d];
     const corner = (f: readonly number[], su: number, sv: number): THREE.Vector3 => {
@@ -488,6 +510,7 @@ export class Batch {
 
   /** Una pieza cualquiera (con o sin índice) ubicada con la matriz m; usa sus uv si tiene. */
   geometry(g: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.Color, surface: Surface = {}): void {
+    if (planning) return;
     if (!g.getAttribute('normal')) g.computeVertexNormals();
     const pos = g.getAttribute('position');
     const nor = g.getAttribute('normal');

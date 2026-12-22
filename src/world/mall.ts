@@ -484,7 +484,7 @@ function clearOf(f: MallFile): number[][][] {
  * letreros y lo de su techo, y su parqueo si lo tiene); los puentes y los parqueaderos, los suyos;
  * lo de alrededor va al pedazo más cercano.
  */
-function build(f: MallFile, kit: PlaceKit): void {
+function* build(f: MallFile, kit: PlaceKit): Generator<void> {
   const ctx: Ctx = { kit, skins: new Skins(f.skins, f.lights, f.finishes), detail: f.detail, ground: f.ground };
   const pieces: Piece[] = [];
   const volumes = new Map<string, { v: MallVolume; o: Outline; ground: number; piece: Piece }>();
@@ -523,6 +523,7 @@ function build(f: MallFile, kit: PlaceKit): void {
     else if (v.physics === 'block') p.site.block(o.pts.map((q) => new THREE.Vector3(q.x, 0, q.y)), ground - sink, ridge, roof);
     else if (v.physics === 'raised') for (const b of polyBoxes(o.pts, f.ground.step)) p.site.box(b.x, b.z, b.halfU, b.halfV, b.angle, ground + v.height, true, ground + v.base);
     volumes.set(v.id, { v, o, ground, piece: p });
+    yield;
   }
   const on = (id: string): { v: MallVolume; o: Outline; ground: number; piece: Piece } => volumes.get(id) as { v: MallVolume; o: Outline; ground: number; piece: Piece };
 
