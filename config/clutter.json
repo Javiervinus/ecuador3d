@@ -1,0 +1,41 @@
+{
+  "districts": {
+    "centro": { "tree": 0.42, "bags": 0.3, "bin": 0.5, "pot": 0 },
+    "penas": { "tree": 0, "bags": 0.1, "bin": 0.25, "pot": 0.5 },
+    "urdesa": { "tree": 0.5, "bags": 0.22, "bin": 0.2, "pot": 0.3 },
+    "alborada": { "tree": 0.12, "bags": 0.25, "bin": 0.15, "pot": 0.28 },
+    "sauces": { "tree": 0.12, "bags": 0.25, "bin": 0.12, "pot": 0.28 },
+    "suburbio": { "tree": 0.06, "bags": 0.38, "bin": 0.1, "pot": 0.25 },
+    "guasmo": { "tree": 0.06, "bags": 0.38, "bin": 0.05, "pot": 0.2 }
+  },
+  "spots": {
+    "tree": { "every": 11, "inset": 0.85, "minWalk": 1.5, "corner": 7, "crossing": 4 },
+    "bags": { "every": 31, "inset": 0.55, "minWalk": 0.9, "corner": 3, "crossing": 3 },
+    "bin": { "every": 47, "inset": 0.5, "minWalk": 1.2, "corner": 2, "crossing": 2.5 },
+    "pot": { "every": 9, "inset": 0, "minWalk": 0.6, "corner": 3, "crossing": 0 }
+  },
+  "minPriority": 2,
+  "maxPriority": 8,
+  "wall": { "reach": 7, "step": 0.15, "gap": 0.5, "pair": 0.45 },
+  "trees": {
+    "height": [4.2, 6.4],
+    "radius": [1.3, 2],
+    "clear": 1.2,
+    "apart": 6,
+    "lampApart": 2.2,
+    "photo": [0.23, 0.3, 0.15],
+    "pit": { "half": 0.5, "rim": 0.09, "up": 0.03 }
+  },
+  "draw": { "radius": 95, "refresh": 12, "capacity": 220, "perFrame": 40, "maxAltitude": 60 },
+  "colors": {
+    "bags": ["#17181a", "#1b1d22", "#23262b", "#2c3f5a"],
+    "carton": "#85694a",
+    "bin": "#3a5a42",
+    "lid": "#24462f",
+    "clay": "#86563f",
+    "cement": "#a39d92",
+    "leaves": ["#4c6a2a", "#5d7d33", "#3d5826"],
+    "soil": "#4a3b2c",
+    "rim": "#8d887e"
+  }
+}

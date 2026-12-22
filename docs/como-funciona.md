@@ -135,6 +135,11 @@ con la cara del bordillo y rebajes en los pasos cebra. Lo que se apoya en el sue
 con `heightmap.ground(x, z)`; `heightmap.sample` es el terreno sin veredas. No sube en los lugares
 modelados (tienen su propia vereda) ni al pie de los puentes.
 
+- **Lo que hay en la vereda.** Los datos no traen basura, tachos, macetas ni arbolitos: el worker de calles
+  propone los sitios según el barrio (`config/clutter.json`) y `world/streetClutter.ts` descarta lo que cae en
+  un edificio, un poste, un lugar modelado o al lado de un árbol real. Son cinco mallas instanciadas alrededor
+  de la cámara; los árboles se dibujan con los demás. Los sumideros los pinta el shader, junto a las tapas.
+
 ## Parques y canchas
 
 El paso `roads` descarga también ~1.800 parques y áreas verdes y ~1.270 canchas
