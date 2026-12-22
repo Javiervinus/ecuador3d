@@ -66,6 +66,7 @@
     "smoothTo": 24,
     "appearSeconds": 0.8,
     "anisotropy": 4,
+    "layersPerUpload": 6,
     "contact": { "size": [0.62, 0.5], "opacity": 0.62, "soft": [0.95, 0.95], "lift": 0.015, "far": 90 }
   },
   "stature": { "male": [1.6, 1.77], "female": [1.5, 1.66], "child": [1.18, 1.38] },

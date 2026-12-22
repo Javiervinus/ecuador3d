@@ -819,10 +819,9 @@ async function main(): Promise<void> {
   const roadway = new Set<string>(game.roads.drawOrder);
   const portalFloor = game.buildings.relief.sink + game.buildings.relief.arcade.floorLift;
   const walkable: PedestrianGround = {
-    heightmap,
-    // También las veredas y plazas de los lugares modelados.
-    deckAt: (x, z, maxY) => monuments.deckAt(x, z, maxY, trafficGround.deckAt(x, z, maxY)),
-    floorAt: (x, z, y) => buildings.index.arcadeBase(x, z, y) + portalFloor,
+    ...trafficGround,
+    // El de los portales y el de las veredas y plazas de los lugares modelados.
+    floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
     solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
   };
