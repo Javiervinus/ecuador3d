@@ -50,6 +50,11 @@ export class GroundZone {
   ) {
     this.floors = file.levels.map((level) => new Floor(level));
     this.heading = file.heading;
+    if (!this.floors.length) {
+      // Solo dice qué se quita o se empareja: no tiene suelo propio.
+      [this.x0, this.x1, this.z0, this.z1, this.cols, this.cells] = [0, -1, 0, -1, 0, []];
+      return;
+    }
     const all = file.levels.flatMap((l) => l.polygon);
     [this.x0, this.x1] = [Math.min(...all.map((p) => p[0])), Math.max(...all.map((p) => p[0]))];
     [this.z0, this.z1] = [Math.min(...all.map((p) => p[1])), Math.max(...all.map((p) => p[1]))];

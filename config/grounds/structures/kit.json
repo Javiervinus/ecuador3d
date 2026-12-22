@@ -48,7 +48,9 @@
     "glass": { "roughness": 0.25, "glow": 1.3 },
     "pane": { "roughness": 0.3, "through": 0.5 },
     "canvas": { "layer": "plaster", "tint": 0.3, "bump": 0.1, "roughness": 0.9, "through": 0.3 },
-    "soil": { "layer": "dirt", "tint": 0.8, "bump": 1, "roughness": 1 }
+    "soil": { "layer": "dirt", "tint": 0.8, "bump": 1, "roughness": 1 },
+    "suite": { "roughness": 0.22, "glow": 0.02 },
+    "flood": { "roughness": 0.3, "glow": 4 }
   },
   "looks": {
     "steel": { "color": "#b4b6b6", "finish": "steel" },
@@ -126,7 +128,35 @@
     "jogBlue": { "color": "#6a747c", "finish": "concrete" },
     "raftLeaf": { "color": "#4c6030", "finish": "soil" },
     "raftDark": { "color": "#3c5029", "finish": "soil" },
-    "seatYellow": { "color": "#aca27c", "finish": "paint" }
+    "seatYellow": { "color": "#aca27c", "finish": "paint" },
+    "benchYellow": { "color": "#b8943a", "finish": "paint" },
+    "stairRed": { "color": "#7c3029", "finish": "paint" },
+    "maroon": { "color": "#421b19", "finish": "paint" },
+    "columnOrange": { "color": "#a45a2a", "finish": "paint" },
+    "bandYellow": { "color": "#c0a037", "finish": "paint" },
+    "bandRed": { "color": "#8f332c", "finish": "paint" },
+    "roofGrey": { "color": "#737475", "finish": "concrete" },
+    "wornConcrete": { "color": "#7c756b", "finish": "concrete" },
+    "creamConcrete": { "color": "#aaa08f", "finish": "concrete" },
+    "padBlack": { "color": "#1c1d1f", "finish": "paint" },
+    "suiteGlass": { "color": "#22282d", "finish": "suite" },
+    "floodLamp": { "color": "#e8ebea", "finish": "flood" },
+    "benchBlue": { "color": "#3d5486", "finish": "paint" },
+    "benchSky": { "color": "#8ba3c6", "finish": "paint" },
+    "benchWhite": { "color": "#b9bfc4", "finish": "paint" },
+    "roofBlue": { "color": "#33456c", "finish": "paint" },
+    "edgeBlue": { "color": "#3a6485", "finish": "paint" },
+    "letterBlack": { "color": "#1e1d1b", "finish": "paint" },
+    "towerWhite": { "color": "#b4b8ba", "finish": "stone" },
+    "roofBrick": { "color": "#5f443c", "finish": "paint" },
+    "aisleYellow": { "color": "#ab8f45", "finish": "paint" },
+    "trackBlue": { "color": "#4b5674", "finish": "concrete" },
+    "trackWhite": { "color": "#b4b6b8", "finish": "paint" },
+    "chalkConcrete": { "color": "#c9c6bd", "finish": "concrete" },
+    "benchSea": { "color": "#4f74ad", "finish": "paint" },
+    "benchGrey": { "color": "#8a8e91", "finish": "paint" },
+    "letterWhite": { "color": "#d3d7da", "finish": "paint" },
+    "boxDark": { "color": "#23272b", "finish": "paint" }
   },
   "rails": {
     "steel-lattice-x": {

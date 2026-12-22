@@ -85,6 +85,30 @@ export class Heightmap {
     }
   }
 
+  /** Empareja el relieve dentro de un contorno convexo, y en `margin` m alrededor lo une con el suyo. */
+  even(ring: readonly Point[], height: number, margin: number): void {
+    const { data, spacing } = this;
+    const [xs, zs] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
+    // Un vértice más por lado: así también queda plano lo que está junto al borde.
+    const reach = margin + spacing;
+    for (let r = Math.ceil((Math.min(...zs) - reach - this.zmin) / spacing); this.zmin + r * spacing <= Math.max(...zs) + reach; r++) {
+      for (let c = Math.ceil((Math.min(...xs) - reach - this.xmin) / spacing); this.xmin + c * spacing <= Math.max(...xs) + reach; c++) {
+        const [x, z] = [this.xmin + c * spacing, this.zmin + r * spacing];
+        let away = Infinity;
+        ring.forEach((a, k) => {
+          const b = ring[(k + 1) % ring.length];
+          const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+          const e = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+          away = Math.min(away, Math.hypot(x - a[0] - dx * e, z - a[1] - dz * e));
+        });
+        const e = inRing(ring, x, z) ? 0 : Math.min(1, Math.max(0, away - spacing) / margin);
+        const k = r * this.width + c;
+        const own = e * e * (3 - 2 * e);
+        data[k] = ((height - this.zero) / this.unit) * (1 - own) + data[k] * own;
+      }
+    }
+  }
+
   /** Las alturas de un cuadrado de `size` m, con `margin` m más por lado. */
   patch(x0: number, z0: number, size: number, margin: number): HeightPatch {
     const s = this.spacing;
