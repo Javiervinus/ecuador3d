@@ -21,6 +21,7 @@ import { GpuTimer } from './render/gpuTimer';
 import { markStill } from './render/observer';
 import { createRenderer } from './render/renderer';
 import { loadMaterials } from './render/materialArray';
+import { Post } from './render/post';
 import { AdaptiveQuality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { TimeOfDay } from './render/timeOfDay';
@@ -55,6 +56,7 @@ import { Palms } from './world/palms';
 import { PhotoFacades } from './world/photoFacades';
 import { Roads } from './world/roads';
 import { SkyOcclusion } from './world/skyOcclusion';
+import { StreetClutter } from './world/streetClutter';
 import { StreetLamps } from './world/streetLamps';
 import { ParkedCars } from './world/parkedCars';
 import { type PedestrianGround, Pedestrians } from './world/pedestrians';
@@ -126,7 +128,9 @@ async function main(): Promise<void> {
   const cockpit = new Cockpit(game.render.cockpit, scene, env.sun.shadow);
   // El frame puede tener dos pasadas (mundo y cabina): las estadísticas se reinician por frame.
   renderer.info.autoReset = false;
-  const quality = new AdaptiveQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
+  // Antes de compilar cualquier material: decide en qué imagen se dibuja el mundo.
+  const post = game.render.post.enabled ? new Post(renderer, game.render.post, game.render.grading) : null;
+  const quality = new AdaptiveQuality(renderer, post, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
   const geo = new GeoFrame(manifest);
   const uploads = new Uploads(renderer, game.streaming.uploadBudgetMs);
   const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads);
@@ -255,6 +259,19 @@ async function main(): Promise<void> {
   // Los árboles de las veredas de las calles modeladas (siempre cargados).
   trees.addFixed(monuments.streetTrees);
   scene.add(trees.group);
+  // Lo que se ve en cualquier vereda y los datos no traen: arbolitos, basura, tachos y macetas.
+  const clutter = new StreetClutter({
+    trees,
+    index: buildings.index,
+    chunks: manifest.chunks,
+    shadow: env.cityShadow,
+    lamps: lamps?.data ?? null,
+    ground: (x, z) => heightmap.ground(x, z),
+    built: (x, z) => buildings.settled(x, z),
+    taken: (x, z) => monuments.occupied(x, z) || monuments.cleared(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false),
+  });
+  roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
+  scene.add(clutter.group);
   if (lamps) scene.add(lamps.group);
   const wires =
     lamps && districts ? new OverheadWires(lamps.data, game.overheadWires, districtFinder(districts), buildings.index, uploads, (x, z) => buildings.settled(x, z)) : null;
@@ -410,7 +427,9 @@ async function main(): Promise<void> {
   const prepare = async (x: number, z: number): Promise<void> => {
     traveling++;
     try {
-      await Promise.all([buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
+      // Primero las calles de donde se llega: sin ellas el suelo se ve liso y sin bordillos.
+      const streets = roads.ensure(x, z, game.streaming.prepareRoads);
+      await Promise.all([streets, buildings.ensure(x, z, game.streaming.prepareRadius), terrain.ensure(x, z, game.streaming.prepareRadius)]);
       await uploads.tree(buildings.group);
     } finally {
       traveling--;
@@ -866,10 +885,13 @@ async function main(): Promise<void> {
     buildings.relief.update(camera.position);
     renderer.info.reset();
     // Un programa que falta no detiene la imagen: lo suyo aparece unos cuadros después.
-    drawInBackground(() => {
-      renderer.render(scene, camera);
-      cockpit.render(renderer, scene, camera);
-    });
+    const drawWorld = (): void => renderer.render(scene, camera);
+    const drawCockpit = (): void => cockpit.render(renderer, scene, camera);
+    if (post) post.render(camera, drawWorld, drawCockpit);
+    else {
+      drawInBackground(drawWorld);
+      drawInBackground(drawCockpit);
+    }
     gpuTimer?.end();
   };
   /** Luces y cielo de lo que se ve (la hora cambió en pausa): todo quieto, `dt` 0. */
@@ -966,6 +988,7 @@ async function main(): Promise<void> {
     parkedCars?.update(camera);
     aerialways?.update(dt, daytime.hours, camera);
     places?.update(dt, player.position, camera);
+    clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     trees.draw(camera);
     water.update(worldTime);
     marker.update(worldTime);
@@ -1048,6 +1071,7 @@ async function main(): Promise<void> {
         buildings,
         facades,
         trees,
+        clutter,
         roads,
         heightmap,
         teleport,
@@ -1072,6 +1096,7 @@ async function main(): Promise<void> {
         driving,
         controls,
         quality,
+        post,
         limiter,
         gpuTimer,
         avatar: () => avatar,

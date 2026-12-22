@@ -95,7 +95,7 @@ export class Environment {
   private night = 0;
 
   constructor(
-    scene: THREE.Scene,
+    private readonly scene: THREE.Scene,
     private readonly renderer: THREE.WebGPURenderer,
     private readonly cfg: RenderConfig,
     private readonly origin: { lat: number; lon: number },
@@ -137,7 +137,7 @@ export class Environment {
     const sh = cfg.shadow;
     this.sun.castShadow = true;
     this.shadow.mapSize.set(sh.mapSize, sh.mapSize);
-    this.shadow.bias = sh.bias;
+    this.shadow.biasTexels = sh.biasTexels;
     this.shadow.normalBias = sh.normalBias;
     this.shadow.radius = sh.radius;
     this.shadow.fade = sh.fade;
@@ -174,7 +174,6 @@ export class Environment {
     this.to = this.pmrem.fromCubemap(this.cube.texture);
     this.envMap = this.shown.texture;
     scene.environment = this.envMap;
-    scene.environmentIntensity = lc.ambient;
   }
 
   /** Sombras en cascada del sol (o la luna). */
@@ -310,6 +309,11 @@ export class Environment {
     this.sun.position.copy(useSun ? c.sun.direction : c.moon.direction);
     if (strength > 0) this.sun.color.setRGB(key.r / strength, key.g / strength, key.b / strength);
     this.sun.intensity = strength;
+    if (useSun) {
+      this.sun.color.multiply(_c.set(lc.sun.tint));
+      this.sun.intensity *= curve(lc.sun.gain, sunAlt);
+    }
+    this.scene.environmentIntensity = curve(lc.ambient, sunAlt);
     // Sin luz principal (sol puesto y sin luna) no se dibuja el mapa de sombras.
     this.shadow.autoUpdate = strength > lc.minShadowLight;
 
@@ -331,7 +335,7 @@ export class Environment {
 
     // Exposición y luz propia de la foto satelital (relativa a la luz de referencia).
     this.renderer.toneMappingExposure = curve(lc.exposure, sunAlt);
-    lighting.uSelfLight.value.copy(_total).multiplyScalar(1 / this.selfLightReference);
+    lighting.uSelfLight.value.copy(_total).multiplyScalar(curve(lc.selfLight, sunAlt) / this.selfLightReference);
 
     // Ventanas encendidas y locales abiertos (por la hora de sus relojes).
     const w = lc.windows;

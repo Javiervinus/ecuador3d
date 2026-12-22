@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { DataUtils } from 'three/webgpu';
+import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
@@ -16,6 +17,8 @@ export interface RoadLayer {
   side: number;
   /** Vereda levantada (ver curb.ts). */
   raise: RaiseField;
+  /** Lo que va en sus veredas (ver clutterSpots.ts). */
+  spots: Float32Array;
 }
 
 /** Superficies que no son un material de calzada (ver `Roads.surfaceAt`). */
@@ -35,6 +38,8 @@ export class Roads {
   private readonly requested = new Set<number>();
   private readonly failed = new Set<number>();
   private readonly wanted = new Set<number>();
+  /** Quién espera las calles de cada tramo (ver `ensure`). */
+  private readonly waiting = new Map<number, (() => void)[]>();
   private readonly listeners = new Set<Listener>();
   private readonly pending = new Map<number, (r: RoadResult | RoadError) => void>();
   private readonly curbs = new Map<number, (r: CurbResult) => void>();
@@ -77,7 +82,7 @@ export class Roads {
 
   /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
   setDistricts(districts: DistrictSetup, flat: FlatAreas): void {
-    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat };
+    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter };
     for (const worker of this.workers) worker.postMessage(setup);
   }
 
@@ -196,6 +201,35 @@ export class Roads {
     }
   }
 
+  /**
+   * Para teletransportes: pide ya las calles a menos de `radius` m de un punto (las más cercanas primero), sin
+   * soltar las demás, y espera a que estén.
+   */
+  async ensure(x: number, z: number, radius: number): Promise<void> {
+    if (!this.enabled) return;
+    const near = [...this.available]
+      .filter((k) => !this.loaded.has(k) && !this.failed.has(k) && this.distance(k, x, z) <= radius)
+      .sort((a, b) => this.distance(a, x, z) - this.distance(b, x, z));
+    await Promise.all(
+      near.map((k) => {
+        this.wanted.add(k);
+        if (!this.requested.has(k)) this.request(k);
+        return new Promise<void>((resolve) => {
+          const list = this.waiting.get(k);
+          if (list) list.push(resolve);
+          else this.waiting.set(k, [resolve]);
+        });
+      }),
+    );
+  }
+
+  /** Terminó un pedido (o falló): sigue quien lo esperaba. */
+  private settle(k: number): void {
+    this.requested.delete(k);
+    for (const resolve of this.waiting.get(k) ?? []) resolve();
+    this.waiting.delete(k);
+  }
+
   private request(k: number): void {
     const info = this.manifest.roads!;
     const { size, nx, xmin, zmin } = this.manifest.chunks;
@@ -205,10 +239,10 @@ export class Roads {
     this.requested.add(k);
     this.pending.set(id, (r) => {
       if (r.ok) {
-        void this.install(k, r).finally(() => this.requested.delete(k));
+        void this.install(k, r).finally(() => this.settle(k));
         return;
       }
-      this.requested.delete(k);
+      this.settle(k);
       this.failed.add(k);
       console.warn('[roads] chunk', i, j, r.error);
     });
@@ -242,7 +276,7 @@ export class Roads {
       for (const texture of textures) texture.dispose();
       return;
     }
-    const layer: RoadLayer = { textures, data: r.data, side: r.side, raise: r.raise };
+    const layer: RoadLayer = { textures, data: r.data, side: r.side, raise: r.raise, spots: r.spots };
     this.loaded.set(k, layer);
     this.emit(k, layer);
   }

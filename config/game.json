@@ -29,14 +29,14 @@
     "mobile": {
       "when": "(pointer: coarse)",
       "overrides": {
-        "render": { "maxPixelRatio": 1.5, "shadow": { "mapSize": 1024, "farMax": 1500 } },
+        "render": { "maxPixelRatio": 1.5, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
           "levels": [
-            { "pixelRatio": 1.5, "shadowMapSize": 1024 },
-            { "pixelRatio": 1.25, "shadowMapSize": 1024 },
-            { "pixelRatio": 1, "shadowMapSize": 1024 },
-            { "pixelRatio": 0.85, "shadowMapSize": 1024 },
-            { "pixelRatio": 0.75, "shadowMapSize": 1024 }
+            { "pixelRatio": 1.5, "shadowMapSize": 1024, "post": "low" },
+            { "pixelRatio": 1.25, "shadowMapSize": 1024, "post": "low" },
+            { "pixelRatio": 1, "shadowMapSize": 1024, "post": "low" },
+            { "pixelRatio": 0.85, "shadowMapSize": 1024, "post": "low" },
+            { "pixelRatio": 0.75, "shadowMapSize": 1024, "post": "low" }
           ]
         },
         "streaming": {
@@ -125,9 +125,53 @@
     "fov": 58,
     "near": 0.6,
     "far": 14000,
+    "post": {
+      "enabled": true,
+      "samples": 4,
+      "levels": {
+        "high": { "slices": 2, "samples": 4, "bloom": true },
+        "medium": { "slices": 1, "samples": 4, "bloom": true },
+        "low": { "slices": 0, "samples": 0, "bloom": false }
+      },
+      "ambientEmissive": { "TerrainMaterial": 0.6 },
+      "occlusion": {
+        "strength": 1,
+        "radius": 1.6,
+        "maxScreen": 0.25,
+        "firstPixel": 1.5,
+        "bias": 0.0006,
+        "power": 1.9,
+        "night": 0.5,
+        "bounce": 1.4,
+        "edge": 40,
+        "fade": 90,
+        "far": 160
+      },
+      "contact": {
+        "strength": 0.8,
+        "length": 0.35,
+        "grow": 12,
+        "steps": 8,
+        "bias": 0.0015,
+        "thickness": 0.4,
+        "fade": 18,
+        "far": 35
+      },
+      "puddles": {
+        "materials": ["TerrainMaterial"],
+        "roughness": [0.15, 0.4],
+        "steps": 32,
+        "first": 0.25,
+        "reach": 80,
+        "thickness": 0.5
+      },
+      "bloom": { "levels": 5, "threshold": 0.8, "knee": 1.4, "spread": 0.8, "day": 0, "night": 0.08 }
+    },
     "grading": {
-      "saturate": 1.12,
-      "contrast": 1.06,
+      "saturate": 1.2,
+      "contrast": 1.12,
+      "pivot": 0.5,
+      "toe": 0.4,
       "brightness": 1
     },
     "fog": {
@@ -142,7 +186,7 @@
       "sunHaloPower": 2
     },
     "shadow": {
-      "mapSize": 2048,
+      "mapSize": 4096,
       "split": 70,
       "far": 900,
       "splitPerHeight": 1.2,
@@ -153,9 +197,9 @@
         "far": 300
       },
       "fade": 0.12,
-      "bias": -0.0003,
-      "normalBias": 0.15,
-      "radius": 1,
+      "biasTexels": 1.5,
+      "normalBias": 0.06,
+      "radius": 1.5,
       "shadowNear": 1
     },
     "lighting": {
@@ -270,6 +314,11 @@
       },
       "sun": {
         "irradiance": 3,
+        "tint": "#f5f8ff",
+        "gain": [
+          [0, 1],
+          [25, 1.15]
+        ],
         "rayleighDepth": [
           0.0464,
           0.108,
@@ -306,12 +355,12 @@
         "zenith": "#060b16",
         "horizon": "#0d121c",
         "cityGlow": {
-          "color": "#c27a3a",
+          "color": "#7c8199",
           "intensity": 0.011,
           "falloff": 9,
           "clouds": 1.4
         },
-        "groundBounce": "#3a2a1a",
+        "groundBounce": "#2b2827",
         "twilight": {
           "color": "#ff8243",
           "intensity": 0.06,
@@ -321,53 +370,37 @@
           "to": 3
         },
         "stars": {
-          "brightness": 0.6,
+          "brightness": 0.3,
           "grid": 160,
-          "density": 0.2,
-          "size": 1,
+          "density": 0.12,
+          "size": 0.6,
           "exponent": 7
         }
       },
       "groundAlbedo": "#7b715e",
-      "ambient": 1,
+      "ambient": [
+        [-6, 1],
+        [8, 0.95],
+        [25, 0.88],
+        [50, 0.72]
+      ],
+      "selfLight": [
+        [-6, 1],
+        [8, 0.85],
+        [25, 0.72],
+        [50, 0.5]
+      ],
       "selfLightReferenceAltitude": 50,
       "exposure": [
-        [
-          -18,
-          2.4
-        ],
-        [
-          -8,
-          2
-        ],
-        [
-          -4,
-          2.8
-        ],
-        [
-          0,
-          4
-        ],
-        [
-          5,
-          3.3
-        ],
-        [
-          12,
-          2.3
-        ],
-        [
-          25,
-          1.55
-        ],
-        [
-          45,
-          1.25
-        ],
-        [
-          65,
-          1.1
-        ]
+        [-18, 2.4],
+        [-8, 2],
+        [-4, 2.8],
+        [0, 4],
+        [5, 3.4],
+        [12, 2.45],
+        [25, 1.72],
+        [45, 1.42],
+        [65, 1.32]
       ],
       "environment": {
         "size": 128
@@ -427,7 +460,7 @@
         }
       },
       "streetLights": {
-        "sodium": "#ffb468",
+        "sodium": "#ffc083",
         "led": "#ffe9d6",
         "underLamp": 0.6,
         "armShare": 0.15,
@@ -524,6 +557,7 @@
     "workers": 2,
     "maxMeshesPerFrame": 1,
     "prepareRadius": 450,
+    "prepareRoads": 160,
     "terrainMeshesPerUpdate": 8,
     "roadRadius": 700,
     "roadHysteresis": 200,
@@ -701,38 +735,15 @@
     "probeWindows": 8,
     "settleWindows": 3,
     "levels": [
-      {
-        "pixelRatio": 2,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1.75,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1.5,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1.25,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1,
-        "shadowMapSize": 1536
-      },
-      {
-        "pixelRatio": 0.85,
-        "shadowMapSize": 1024
-      },
-      {
-        "pixelRatio": 0.75,
-        "shadowMapSize": 1024
-      }
+      { "pixelRatio": 2, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1.75, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1.5, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1.25, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1, "shadowMapSize": 2048, "post": "medium" },
+      { "pixelRatio": 1, "shadowMapSize": 1536, "post": "medium" },
+      { "pixelRatio": 0.85, "shadowMapSize": 1024, "post": "low" },
+      { "pixelRatio": 0.75, "shadowMapSize": 1024, "post": "low" }
     ]
   },
   "water": {
@@ -873,6 +884,7 @@
     },
     "farShadowMinHeight": 12,
     "trunkRadius": 0.05,
+    "trunk": { "drawDistance": 350, "shadowDistance": 120 },
     "trunkTaper": 0.7,
     "trunkColor": "#6f665a",
     "roughness": 0.9,
@@ -4978,7 +4990,7 @@
           "rise": 6.4,
           "bulge": 0.07,
           "top": 0.75,
-          "steps": 24,
+          "steps": 32,
           "ribs": 8,
           "rib": [
             0.24,

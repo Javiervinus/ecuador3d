@@ -24,7 +24,8 @@ export async function createRenderer(
 ): Promise<THREE.WebGPURenderer> {
   const forceWebGL = new URLSearchParams(location.search).get('renderer') === 'webgl2';
   const renderer = new THREE.WebGPURenderer({
-    antialias: true,
+    // Con post-proceso el suavizado va en la imagen del mundo (render/post.ts).
+    antialias: !cfg.post.enabled,
     powerPreference: 'high-performance',
     trackTimestamp: timestamps,
     forceWebGL,

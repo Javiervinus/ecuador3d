@@ -3,12 +3,12 @@
     "wearByPriority": [0.5, 0.6, 0.7, 0.8, 0.85, 0.6, 0.5, 0.35, 0.25, 0.2],
     "wearSpread": 0.25,
     "districts": {
-      "centro": { "wear": 0.7, "walkTiles": 0.85, "zebra": 0.95 },
+      "centro": { "wear": 0.7, "walkTiles": 0.85, "zebra": 0.95, "paved": true },
       "penas": { "wear": 0.6, "walkTiles": 0.75, "zebra": 0, "stone": true },
       "urdesa": { "wear": 0.9, "walkTiles": 0.12, "zebra": 0.35 },
       "alborada": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.35 },
       "sauces": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.25 },
-      "suburbio": { "wear": 1.1, "walkTiles": 0.25, "zebra": 0.45 },
+      "suburbio": { "wear": 1.1, "walkTiles": 0.25, "zebra": 0.45, "paved": true },
       "guasmo": { "wear": 1.2, "walkTiles": 0.05, "zebra": 0.05 },
       "gated": { "wear": 0.5, "walkTiles": 0.1, "zebra": 0.4 }
     },
@@ -23,6 +23,7 @@
     "height": 0.14,
     "minPriority": 2,
     "walk": [0.35, 0.9],
+    "wide": [0.8, 1.4],
     "back": 1.2,
     "ramp": { "share": 0.12, "from": 0.8, "to": 2.3, "depth": 1.5 },
     "tile": 100,
@@ -45,6 +46,7 @@
     "jointShade": 0.45,
     "mottle": 0.24,
     "tone": 0.14,
+    "repairs": 0.07,
     "curb": { "color": "#8f8a80", "width": 0.17, "chips": 0.35 }
   },
   "wear": {
@@ -54,10 +56,11 @@
     "oil": 0.34,
     "oilWidth": 0.45,
     "cracks": { "shade": 0.42, "metres": 5.5, "from": 0.72, "line": 0.011, "lineScale": 3.7 },
+    "drain": { "half": 0.5, "width": 0.4, "bar": 0.07, "color": "#4a4843" },
     "cover": { "radius": 0.33, "ring": 0.09, "color": "#3b3a38", "roughness": 0.62 },
     "dirt": { "color": "#6d614f", "width": 0.55, "amount": 0.75 },
     "weeds": { "color": "#5a6a35", "amount": 0.5 },
-    "damp": { "from": 0.84, "scale": 5.3, "shade": 0.55, "roughness": 0.12 },
+    "damp": { "from": 0.87, "scale": 5.3, "shade": 0.55, "roughness": 0.3 },
     "paint": 0.85
   },
   "ground": {
