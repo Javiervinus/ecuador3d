@@ -1,3 +1,5 @@
+import { Pace } from '../core/pace';
+
 /** Encabezado de una red del pipeline (en el manifest): tramos, nodos, puntos y metros por unidad. */
 export interface GraphInfo {
   edges: number;
@@ -6,13 +8,23 @@ export interface GraphInfo {
   unit: number;
 }
 
+/** Cada cuántos tramos o puntos se mira si toca soltar el cuadro. */
+export const STEP = 512;
+
+/** La red ya armada, sin pasarse de `budgetMs` por cuadro. */
+export async function indexed<T extends EdgeGraph>(net: T, budgetMs: number): Promise<T> {
+  const pace = new Pace(budgetMs);
+  for (const _ of net.index()) if (pace.spent) await pace.rest();
+  return net;
+}
+
 /**
  * Red de tramos entre nodos del pipeline (traffic.bin, walks.bin), little endian: from y to
  * (uint32 por tramo), inicio de los puntos de cada tramo (uint32, tramos + 1) y puntos (int16
  * x, z en `unit` m); después, las columnas propias de cada red, de un byte por tramo, que cada
- * subclase lee en orden con `column()` y cierra con `finish()`. Arma el largo recorrido hasta
- * cada punto, cuántos tramos tocan cada nodo y una grilla de tramos por celda para encontrar
- * los cercanos.
+ * subclase lee en orden con `column()` y cierra con `finish()`. `index()` arma el largo recorrido
+ * hasta cada punto, cuántos tramos tocan cada nodo y una grilla de tramos por celda para encontrar
+ * los cercanos: son decenas de miles de tramos, y hacerlo de una vez congelaba la imagen al entrar.
  */
 export class EdgeGraph {
   readonly edges: number;
@@ -28,37 +40,47 @@ export class EdgeGraph {
   /** Tramos que tocan cada nodo (hasta 255). */
   readonly degree: Uint8Array;
   private readonly cells = new Map<number, number[]>();
+  private readonly points: Int16Array;
   private offset = 0;
 
   constructor(
     private readonly buffer: ArrayBuffer,
-    info: GraphInfo,
+    private readonly graph: GraphInfo,
     private readonly cell: number,
   ) {
-    const E = info.edges;
-    const P = info.points;
+    const { edges: E, points: P, nodes } = graph;
     const u32 = (n: number): Uint32Array => {
       const a = new Uint32Array(buffer, this.offset, n);
       this.offset += n * 4;
       return a;
     };
     this.edges = E;
-    this.nodes = info.nodes;
+    this.nodes = nodes;
     this.from = u32(E);
     this.to = u32(E);
     this.start = u32(E + 1);
-    const pts = new Int16Array(buffer, this.offset, P * 2);
+    this.points = new Int16Array(buffer, this.offset, P * 2);
     this.offset += P * 4;
 
     this.x = new Float32Array(P);
     this.z = new Float32Array(P);
     this.arc = new Float32Array(P);
     this.length = new Float32Array(E);
+    this.degree = new Uint8Array(nodes);
+  }
+
+  /** Lo que se calcula de los datos, en pasos cortos (ver `indexed`). */
+  *index(): Generator<void> {
+    const { points, cell } = this;
+    const { unit, points: P } = this.graph;
+    const E = this.edges;
     for (let k = 0; k < P; k++) {
-      this.x[k] = pts[k * 2] * info.unit;
-      this.z[k] = pts[k * 2 + 1] * info.unit;
+      this.x[k] = points[k * 2] * unit;
+      this.z[k] = points[k * 2 + 1] * unit;
+      if (k % STEP === STEP - 1) yield;
     }
     for (let e = 0; e < E; e++) {
+      if (e % STEP === STEP - 1) yield;
       let s = 0;
       for (let k = this.start[e] + 1; k < this.start[e + 1]; k++) {
         s += Math.hypot(this.x[k] - this.x[k - 1], this.z[k] - this.z[k - 1]);
@@ -67,7 +89,6 @@ export class EdgeGraph {
       this.length[e] = s;
     }
 
-    this.degree = new Uint8Array(info.nodes);
     for (let e = 0; e < E; e++) {
       this.degree[this.from[e]] = Math.min(this.degree[this.from[e]] + 1, 255);
       this.degree[this.to[e]] = Math.min(this.degree[this.to[e]] + 1, 255);
@@ -75,6 +96,7 @@ export class EdgeGraph {
 
     // Grilla: cada tramo en las celdas que toca su caja.
     for (let e = 0; e < E; e++) {
+      if (e % STEP === STEP - 1) yield;
       let x0 = Infinity;
       let z0 = Infinity;
       let x1 = -Infinity;

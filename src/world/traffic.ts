@@ -9,7 +9,7 @@ import { fleetClock } from '../vehicles/fleetMaterial';
 import { type VehicleType, vehicleType } from '../vehicles/models';
 import { newSolid, type Pushable, type Solid, type Solids, type SolidSource, touch, type Touch } from '../vehicles/solids';
 import { ZoneMix } from '../vehicles/zones';
-import { EdgeGraph } from './graph';
+import { EdgeGraph, indexed, STEP } from './graph';
 import type { Heightmap } from './heightmap';
 import type { StreetFit } from './streets/fit';
 import { TUNNEL_FLAG } from './tunnels/roads';
@@ -85,15 +85,15 @@ export class TrafficNetwork extends EdgeGraph {
   readonly flowForward: Uint8Array;
   readonly flowBackward: Uint8Array;
   /** Salidas de cada nodo (CSR): outStart[n]..outStart[n + 1] en outEdge. */
-  readonly outStart: Uint32Array;
-  readonly outEdge: Uint32Array;
+  outStart = new Uint32Array(0);
+  outEdge = new Uint32Array(0);
 
   constructor(
     buffer: ArrayBuffer,
     readonly info: TrafficInfo,
     cell: number,
     /** Donde los datos ponen una calle y no la hay (el piso de un suelo propio). */
-    closed: (x: number, z: number) => boolean = () => false,
+    private readonly closed: (x: number, z: number) => boolean = () => false,
   ) {
     super(buffer, info, cell);
     this.forward = this.column();
@@ -104,7 +104,13 @@ export class TrafficNetwork extends EdgeGraph {
     this.flowForward = this.column();
     this.flowBackward = this.column();
     this.finish('traffic.bin');
+  }
+
+  override *index(): Generator<void> {
+    yield* super.index();
+    const { closed } = this;
     for (let e = 0; e < this.edges; e++) {
+      if (e % STEP === STEP - 1) yield;
       let inside = 0;
       for (let k = this.start[e] + 1; k < this.start[e + 1]; k++) {
         const [ax, az, dx, dz] = [this.x[k - 1], this.z[k - 1], this.x[k] - this.x[k - 1], this.z[k] - this.z[k - 1]];
@@ -113,6 +119,7 @@ export class TrafficNetwork extends EdgeGraph {
       }
       if (inside > CLOSED_LENGTH) this.forward[e] = this.backward[e] = 0;
     }
+    yield;
 
     const E = this.edges;
     const N = this.nodes;
@@ -273,7 +280,6 @@ interface LanePoint {
  */
 export class Traffic {
   readonly group = new THREE.Group();
-  readonly net: TrafficNetwork;
   private readonly kinds: VehicleKind[];
   private readonly types: VehicleType[];
   private readonly fleet: Fleet;
@@ -316,18 +322,13 @@ export class Traffic {
   private replant: number[] = [];
 
   private constructor(
-    buffer: ArrayBuffer,
-    info: TrafficInfo,
+    readonly net: TrafficNetwork,
     private readonly cfg: TrafficConfig,
     private readonly ground: TrafficGround,
     fog: GameConfig['render']['fog'],
     private readonly fit: StreetFit | null,
   ) {
-    this.net = new TrafficNetwork(buffer, info, cfg.cell, (x, z) => {
-      const { grounds } = ground.heightmap;
-      const floor = grounds?.zones.map((zone) => zone.at(x, z)).find((f) => f);
-      return !!floor && floor.level.kind !== 'road';
-    });
+    const { info } = net;
     this.kinds = running(cfg);
     this.group.name = 'traffic';
     const densities = cfg.density as Record<string, number>;
@@ -372,6 +373,7 @@ export class Traffic {
     ground: TrafficGround,
     fog: GameConfig['render']['fog'],
     fit: StreetFit | null,
+    budgetMs: number,
   ): Promise<Traffic | null> {
     const info = manifest.traffic;
     if (!info) return null;
@@ -379,9 +381,17 @@ export class Traffic {
     if (!res.ok) throw new Error(`No se pudo cargar el tráfico (${res.status})`);
     const net = { buffer: await res.arrayBuffer(), info };
     const { buffer, info: all } = ground.tunnels?.roads(net.buffer, info) ?? net;
-    await prepareVehicles(running(cfg).map((k) => k.name));
+    const zones = ground.heightmap.grounds?.zones ?? [];
+    const closed = (x: number, z: number): boolean => {
+      for (const zone of zones) {
+        const floor = zone.at(x, z);
+        if (floor) return floor.level.kind !== 'road';
+      }
+      return false;
+    };
+    const [streets] = await Promise.all([indexed(new TrafficNetwork(buffer, all, cfg.cell, closed), budgetMs), prepareVehicles(running(cfg).map((k) => k.name))]);
     await nextFrame();
-    return new Traffic(buffer, all, cfg, ground, fog, fit);
+    return new Traffic(streets, cfg, ground, fog, fit);
   }
 
   /** Las calles por las que circula (las dibuja el mapa del HUD). */
