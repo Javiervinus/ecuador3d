@@ -158,7 +158,7 @@ export function buildFloodlight(shapes: Shapes, walk: Walkable, site: Floodlight
     shapes.bar(spot(-0.4, j, 0.3), spot(columns - 0.6, j, 0.3), 0.1, 0.1, style.look);
     for (let i = 0; i < columns; i++) {
       const [p, q] = [spot(i, j, 0.35), spot(i, j, 0.75)];
-      shapes.tube(p, [q[0], q[1] - 0.18, q[2]], 0.12, style.lamp, 0.26);
+      shapes.tube(p, [q[0], q[1] - 0.18, q[2]], 0.12, site.light ? style.lit : style.lamp, 0.26);
     }
   }
 }

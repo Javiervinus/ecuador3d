@@ -58,6 +58,8 @@ export interface GroundZoneFile {
   rails: { id: string; type: string; height: number; line: number[][] }[];
   /** Huellas de los datos que se quitan aunque su centro caiga fuera de los niveles (lo que daba al río). */
   clear?: Point[][];
+  /** Donde el relieve de los datos se empareja: a qué alto (m), y en cuántos metros alrededor vuelve al suyo (la cancha de un estadio). */
+  even?: { ring: Point[]; height: number; margin: number }[];
   /** Donde no cruzan los cables de la calle, aunque el suelo sea el de los datos. */
   wireless?: Point[][];
   /** Casas de los datos que se quedan, apoyadas en este suelo: un punto de adentro, la altura de su base y, si solo espera al edificio de verdad (sin tiendas), 1. Las demás salen. */

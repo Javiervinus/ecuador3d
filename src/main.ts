@@ -191,6 +191,7 @@ async function main(): Promise<void> {
   let tunnels!: Tunnels;
   const heightmapJob = Heightmap.load(manifestUrl, manifest.heightmap).then((hm) => {
     hm.sink(grounds.river);
+    for (const { file } of grounds.zones) for (const { ring, height, margin } of file.even ?? []) hm.even(ring, height, margin);
     // Los túneles quitan el relieve en sus rampas y bocas: sus zonas van antes de armar nada.
     tunnels = new Tunnels(hm);
     grounds.add(tunnels.zones());
@@ -259,7 +260,7 @@ async function main(): Promise<void> {
   });
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
   for (const monument of monuments.group.children) batchStill(monument);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...monuments.unseen], game.streaming.uploadBudgetMs);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen], game.streaming.uploadBudgetMs);
   dropSpares();
   const buildings = new Buildings(
     manifestUrl,
