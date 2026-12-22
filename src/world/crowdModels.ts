@@ -1,15 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { interleaveAttributes, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
+import { InstancedMesh } from '../render/instancing';
+import { CrowdMaterial, PART_BODY, PART_EYES, PART_HAIR, ROWS_PER_JOINT } from '../render/shading/crowd';
 
 type PedestriansConfig = GameConfig['pedestrians'];
 export type CrowdBodyConfig = PedestriansConfig['bodies'][number];
-
-/** Qué es cada vértice (atributo aPart): el cuerpo lleva la ropa, el pelo su color, los ojos su textura. */
-const PART_BODY = 0;
-const PART_HAIR = 1;
-const PART_EYES = 2;
 
 /** Atributos por persona que lee el shader (los escribe Pedestrians en cada cuadro): */
 export const CROWD_ATTRIBUTES = [
@@ -39,7 +36,7 @@ export interface BakedClip {
 export interface CrowdBody {
   cfg: CrowdBodyConfig;
   /** meshes[peinado][nivel de detalle], con sus atributos por persona en attributes[peinado][nivel]. */
-  meshes: THREE.InstancedMesh[][];
+  meshes: InstancedMesh[][];
   attributes: Record<CrowdAttribute, THREE.InstancedBufferAttribute>[][];
   clips: Map<string, BakedClip>;
   /** Estatura del modelo (m, de los pies a la coronilla, sin peinado). */
@@ -47,84 +44,6 @@ export interface CrowdBody {
   /** Giro (rad, alrededor de y) que deja al modelo mirando hacia +x. */
   yaw: number;
 }
-
-/** Filas de la textura por hueso: la matriz afín de 3×4, una fila por texel. */
-const ROWS_PER_JOINT = 3;
-
-/**
- * Esqueleto animado en el shader: la matriz de cada hueso sale de la textura de huesos (una
- * fila por cuadro de animación, tres texels por hueso) y se mezclan hasta dos cuadros (el clip
- * que empieza y el que termina, mientras dura la transición).
- */
-const SKIN_PARS = /* glsl */ `
-uniform highp sampler2D uCrowdBones;
-attribute vec4 skinIndex;
-attribute vec4 skinWeight;
-attribute vec4 aAnim;
-mat4 gyeCrowdJoint(float joint, float row) {
-  int x = int(joint + 0.5) * ${ROWS_PER_JOINT};
-  int y = int(row + 0.5);
-  vec4 a = texelFetch(uCrowdBones, ivec2(x, y), 0);
-  vec4 b = texelFetch(uCrowdBones, ivec2(x + 1, y), 0);
-  vec4 c = texelFetch(uCrowdBones, ivec2(x + 2, y), 0);
-  return mat4(a.x, b.x, c.x, 0.0, a.y, b.y, c.y, 0.0, a.z, b.z, c.z, 0.0, a.w, b.w, c.w, 1.0);
-}
-mat4 gyeCrowdPose(float row) {
-  return skinWeight.x * gyeCrowdJoint(skinIndex.x, row) + skinWeight.y * gyeCrowdJoint(skinIndex.y, row)
-    + skinWeight.z * gyeCrowdJoint(skinIndex.z, row) + skinWeight.w * gyeCrowdJoint(skinIndex.w, row);
-}
-mat4 gyeCrowdSkin() {
-  mat4 skin = gyeCrowdPose(aAnim.x);
-  if (aAnim.z > 0.0) skin = skin * (1.0 - aAnim.z) + gyeCrowdPose(aAnim.y) * aAnim.z;
-  return skin;
-}`;
-
-/**
- * Ropa sobre la pose de reposo (T): parte de arriba (hasta las mangas, con cuello redondo),
- * pantalón (largo o corto), zapatos (zapatillas o sandalias) y su suela. Devuelve la prenda
- * (0 arriba, 1 pantalón, 2 zapatos, 3 suela; -1 piel) y la distancia a su borde (dobladillo).
- * Los cortes fijos del cuerpo vienen en uCrowdCut (suela, cintura del pantalón, abajo y arriba
- * de la camiseta) y uCrowdCollar; los de cada persona, como argumentos.
- */
-const CLOTH_GLSL = /* glsl */ `
-uniform vec4 uCrowdCut;
-uniform vec2 uCrowdCollar;
-int gyeCrowdPiece(vec3 r, float sleeves, float legs, float shoes, out float edge) {
-  float ax = abs(r.x);
-  float collar = sqrt(max(0.0, 1.0 - (ax * ax) / (uCrowdCollar.x * uCrowdCollar.x)));
-  float neck = uCrowdCut.w - uCrowdCollar.y * collar;
-  if (r.y >= uCrowdCut.z && r.y <= neck && ax <= sleeves) {
-    edge = min(min(r.y - uCrowdCut.z, neck - r.y), sleeves - ax);
-    return 0;
-  }
-  if (r.y >= legs && r.y <= uCrowdCut.y) {
-    edge = min(r.y - legs, uCrowdCut.y - r.y);
-    return 1;
-  }
-  if (r.y < uCrowdCut.x) {
-    edge = 1.0;
-    return 3;
-  }
-  if (r.y <= shoes) {
-    edge = shoes - r.y;
-    return 2;
-  }
-  edge = 0.0;
-  return -1;
-}`;
-
-const NOISE_GLSL = /* glsl */ `
-float gyeCrowdNoise(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  vec2 k = vec2(0.0, 1.0);
-  #define GYE_H(o) fract(sin(dot(i + o, vec3(127.1, 311.7, 74.7))) * 43758.5453)
-  float a = mix(mix(GYE_H(k.xxx), GYE_H(k.yxx), f.x), mix(GYE_H(k.xyx), GYE_H(k.yyx), f.x), f.y);
-  float b = mix(mix(GYE_H(k.xxy), GYE_H(k.yxy), f.x), mix(GYE_H(k.xyy), GYE_H(k.yyy), f.x), f.y);
-  #undef GYE_H
-  return mix(a, b, f.z);
-}`;
 
 /** Copia de un atributo en floats sin normalizar (así se pueden unir piezas de tipos distintos). */
 function floatAttribute(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): THREE.BufferAttribute {
@@ -150,6 +69,16 @@ function piece(mesh: THREE.SkinnedMesh, part: number): THREE.BufferGeometry {
   g.applyMatrix4(mesh.bindMatrix);
   g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(part), 1));
   return g;
+}
+
+/** Junta los atributos de los vértices en un búfer: WebGPU admite 8 por malla y cada persona ya usa 6. */
+function packVertices(geometry: THREE.BufferGeometry): void {
+  const names = Object.keys(geometry.attributes);
+  const packed = interleaveAttributes(names.map((name) => geometry.attributes[name] as THREE.BufferAttribute)) as unknown as
+    | THREE.InterleavedBufferAttribute[]
+    | null;
+  if (!packed) throw new Error('No se pudieron juntar los atributos de los peatones');
+  names.forEach((name, k) => geometry.setAttribute(name, packed[k]));
 }
 
 /**
@@ -250,131 +179,11 @@ function bake(
   return { texture, clips, forward };
 }
 
-/** Uniformes que comparten el material y su versión para sombras. */
-interface CrowdUniforms {
-  uCrowdBones: { value: THREE.DataTexture };
-  uCrowdCut: { value: THREE.Vector4 };
-  uCrowdCollar: { value: THREE.Vector2 };
-  uCrowdInflate: { value: number };
-  uCrowdCloth: { value: THREE.Vector4 };
-  uCrowdRough: { value: THREE.Vector4 };
-  uCrowdSole: { value: THREE.Color };
-  uCrowdHair: { value: THREE.Texture | null };
-  uCrowdEyes: { value: THREE.Texture | null };
-}
-
-/** Material de los peatones: esqueleto en el shader, ropa pintada, pelo teñido, piel de cada uno y luz de noche. */
-function crowdMaterial(uniforms: CrowdUniforms, map: THREE.Texture | null): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 });
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        /* glsl */ `#include <common>
-${SKIN_PARS}
-${CLOTH_GLSL}
-uniform float uCrowdInflate;
-attribute float aPart;
-attribute vec4 aTop;
-attribute vec4 aBottom;
-attribute vec4 aFeet;
-attribute vec4 aHead;
-varying vec3 vCrowdRest;
-varying float vCrowdPart;
-varying vec4 vCrowdTop;
-varying vec4 vCrowdBottom;
-varying vec4 vCrowdFeet;
-varying vec4 vCrowdHead;`,
-      )
-      .replace(
-        '#include <beginnormal_vertex>',
-        /* glsl */ `mat4 gyeSkin = gyeCrowdSkin();
-vec3 objectNormal = mat3(gyeSkin) * normal;
-vCrowdRest = position;
-vCrowdPart = aPart;
-vCrowdTop = aTop;
-vCrowdBottom = aBottom;
-vCrowdFeet = aFeet;
-vCrowdHead = aHead;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        /* glsl */ `vec3 transformed = position;
-// La tela se separa un poco del cuerpo (holgura): no parece pintada y los bordes son dobladillos.
-if (aPart < 0.5) {
-  float edge;
-  if (gyeCrowdPiece(position, aTop.w, aBottom.w, aFeet.w, edge) >= 0) transformed += normal * uCrowdInflate;
-}
-transformed = (gyeSkin * vec4(transformed, 1.0)).xyz;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        /* glsl */ `#include <common>
-${CLOTH_GLSL}
-${NOISE_GLSL}
-uniform vec4 uCrowdCloth;
-uniform vec4 uCrowdRough;
-uniform vec3 uCrowdSole;
-uniform sampler2D uCrowdHair;
-uniform sampler2D uCrowdEyes;
-varying vec3 vCrowdRest;
-varying float vCrowdPart;
-varying vec4 vCrowdTop;
-varying vec4 vCrowdBottom;
-varying vec4 vCrowdFeet;
-varying vec4 vCrowdHead;
-float gyeCrowdRoughness = 1.0;`,
-      )
-      .replace(
-        '#include <map_fragment>',
-        /* glsl */ `#include <map_fragment>
-if (vCrowdPart < ${PART_BODY}.5) {
-  float edge;
-  int cloth = gyeCrowdPiece(vCrowdRest, vCrowdTop.w, vCrowdBottom.w, vCrowdFeet.w, edge);
-  if (cloth < 0) {
-    diffuseColor.rgb *= vCrowdHead.w;
-    gyeCrowdRoughness = uCrowdRough.x;
-  } else {
-    vec3 fabric = cloth == 0 ? vCrowdTop.rgb : cloth == 1 ? vCrowdBottom.rgb : cloth == 2 ? vCrowdFeet.rgb : uCrowdSole;
-    float hem = mix(uCrowdCloth.y, 1.0, smoothstep(0.0, uCrowdCloth.x, edge));
-    float grain = 1.0 + uCrowdCloth.z * (gyeCrowdNoise(vCrowdRest * uCrowdCloth.w) - 0.5);
-    diffuseColor.rgb = fabric * hem * grain;
-    gyeCrowdRoughness = uCrowdRough.y;
-  }
-} else if (vCrowdPart < ${PART_HAIR}.5) {
-  // El pelo viene en gris: toma el color de cada persona.
-  diffuseColor.rgb = vCrowdHead.rgb * texture2D(uCrowdHair, vMapUv).rgb;
-  gyeCrowdRoughness = uCrowdRough.z;
-} else {
-  diffuseColor.rgb = texture2D(uCrowdEyes, vMapUv).rgb;
-  gyeCrowdRoughness = uCrowdRough.w;
-}`,
-      )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = gyeCrowdRoughness;');
-  };
-  material.customProgramCacheKey = () => 'gye-crowd-v1';
-  return material;
-}
-
-/** Versión para el mapa de sombras: el mismo esqueleto animado. */
-function crowdDepthMaterial(uniforms: CrowdUniforms): THREE.MeshDepthMaterial {
-  const material = new THREE.MeshDepthMaterial();
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uCrowdBones = uniforms.uCrowdBones;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${SKIN_PARS}`)
-      .replace('#include <begin_vertex>', 'vec3 transformed = (gyeCrowdSkin() * vec4(position, 1.0)).xyz;');
-  };
-  material.customProgramCacheKey = () => 'gye-crowd-depth-v1';
-  return material;
-}
-
 /** Textura de la primera malla del modelo con ese nombre (la de su material). */
-function textureOf(mesh: THREE.SkinnedMesh): THREE.Texture | null {
+function textureOf(mesh: THREE.SkinnedMesh): THREE.Texture {
   const material = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
-  return material.map ?? null;
+  if (!material.map) throw new Error(`La malla ${mesh.name} de los peatones no tiene textura`);
+  return material.map;
 }
 
 /**
@@ -413,29 +222,18 @@ export async function loadCrowdBody(
   const box = body.geometry.boundingBox!.clone().applyMatrix4(body.bindMatrix);
   const height = box.max.y - box.min.y;
 
-  const o = bodyCfg.outfit;
-  const look = cfg.look;
-  const uniforms: CrowdUniforms = {
-    uCrowdBones: { value: baked.texture },
-    uCrowdCut: { value: new THREE.Vector4(o.sole, o.pants.top, o.top.bottom, o.top.top) },
-    uCrowdCollar: { value: new THREE.Vector2(o.top.collarRadius, o.top.collarDrop) },
-    uCrowdInflate: { value: look.inflate },
-    uCrowdCloth: { value: new THREE.Vector4(look.hem, look.hemShade, look.grain, look.grainScale) },
-    uCrowdRough: {
-      value: new THREE.Vector4(look.roughness.skin, look.roughness.cloth, look.roughness.hair, look.roughness.eyes),
-    },
-    uCrowdSole: { value: new THREE.Color(look.sole) },
-    uCrowdHair: { value: textureOf(find(bodyCfg.hair[0].node, 0)) },
-    uCrowdEyes: { value: textureOf(find(bodyCfg.eyes, 0)) },
-  };
-  const material = crowdMaterial(uniforms, textureOf(body));
-  const depth = crowdDepthMaterial(uniforms);
+  const material = new CrowdMaterial(bodyCfg.outfit, cfg.look, {
+    bones: baked.texture,
+    skin: textureOf(body),
+    hair: textureOf(find(bodyCfg.hair[0].node, 0)),
+    eyes: textureOf(find(bodyCfg.eyes, 0)),
+  });
 
   const levels = cfg.lod.distances.length + 1;
-  const meshes: THREE.InstancedMesh[][] = [];
+  const meshes: InstancedMesh[][] = [];
   const attributes: Record<CrowdAttribute, THREE.InstancedBufferAttribute>[][] = [];
   for (const hair of bodyCfg.hair) {
-    const row: THREE.InstancedMesh[] = [];
+    const row: InstancedMesh[] = [];
     const rowAttributes: Record<CrowdAttribute, THREE.InstancedBufferAttribute>[] = [];
     for (let lod = 0; lod < levels; lod++) {
       // De lejos sobran los ojos; más lejos, también las cejas.
@@ -445,20 +243,19 @@ export async function loadCrowdBody(
       const geometry = mergeGeometries(parts);
       if (!geometry) throw new Error(`No se pudo armar el peatón ${bodyCfg.model} con ${hair.node}`);
       for (const p of parts) p.dispose();
+      packVertices(geometry);
       const attrs = {} as Record<CrowdAttribute, THREE.InstancedBufferAttribute>;
       for (const name of CROWD_ATTRIBUTES) {
-        const attr = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage);
+        const attr = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
         geometry.setAttribute(name, attr);
         attrs[name] = attr;
       }
-      const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const mesh = new InstancedMesh(geometry, material, capacity);
       mesh.count = 0;
       mesh.visible = false;
       mesh.frustumCulled = false;
       mesh.castShadow = lod <= cfg.lod.shadows;
       mesh.receiveShadow = true;
-      mesh.customDepthMaterial = depth;
       mesh.name = `pedestrians-${bodyCfg.model}-${hair.node}-${lod}`;
       row.push(mesh);
       rowAttributes.push(attrs);

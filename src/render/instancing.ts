@@ -11,6 +11,9 @@ const instanceMatrix: Node = mat4(...COLUMNS.map((name) => attribute(name, 'vec4
 /** Dónde está cada instancia de un `InstancedMesh`, en el marco de la malla. */
 export const instanceOrigin: Node = attribute(COLUMNS[3], 'vec4').xyz;
 
+/** Vector del modelo → marco de la malla (giro y escala de la instancia, sin su lugar). */
+export const instanceVector = (v: Node): Node => mat3(instanceMatrix).mul(v);
+
 /** Una sola copia de las cuatro columnas por matriz: los postes y sus lámparas usan la misma. */
 const columns = new WeakMap<THREE.InstancedBufferAttribute, THREE.InterleavedBufferAttribute[]>();
 

@@ -2,6 +2,9 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
+import { InstancedMesh } from '../render/instancing';
+import { CanopyMaterial, TrunkMaterial } from '../render/shading/trees';
+import { shared } from '../render/tsl';
 
 type TreesConfig = GameConfig['trees'];
 
@@ -9,8 +12,8 @@ type TreesConfig = GameConfig['trees'];
 export const TREE_FIELDS = 8;
 
 interface TreeChunk {
-  canopy: THREE.InstancedMesh;
-  trunks: THREE.InstancedMesh;
+  canopy: InstancedMesh;
+  trunks: InstancedMesh;
   /** Centro de cada copa (x, z), para elegir las que se dibujan con detalle. */
   xz: Float32Array;
 }
@@ -70,16 +73,6 @@ function canopyGeometry(detail: number, shape: TreesConfig['canopyShape']): THRE
 }
 
 /**
- * Corte cerca/lejos de una malla de árboles (en el vértice, después de `begin_vertex`): con
- * uTreeCut = (x, z de la cámara, radio, lado), lado 1 dibuja solo los árboles fuera del radio y
- * −1 los de adentro; los demás se reducen a un punto (no se dibujan).
- */
-const TREE_CUT = /* glsl */ `
-if ( ( distance( ( modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xz, uTreeCut.xy ) - uTreeCut.z ) * uTreeCut.w < 0.0 ) {
-  transformed = vec3( 0.0 );
-}`;
-
-/**
  * Tronco en unidades de su radio (a lo ancho) y del alto hasta el centro de la copa (a lo alto),
  * como lo escala cada instancia: un cilindro de radio 1 en la base que se afina a `trunkTaper`.
  * Cerca (`branched`), con más lados y abierto en `branches.count` ramas que salen a `fork` del
@@ -114,20 +107,6 @@ function trunkGeometry(cfg: TreesConfig, branched: boolean): THREE.BufferGeometr
   return merged;
 }
 
-/** Material de los troncos, con el corte cerca/lejos (ver TREE_CUT). */
-function trunkMaterial(cfg: TreesConfig, cut: THREE.Vector4): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ color: cfg.trunkColor, roughness: 1 });
-  const uniforms = { uTreeCut: { value: cut } };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec4 uTreeCut;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>${TREE_CUT}`);
-  };
-  material.customProgramCacheKey = () => 'gye-trunk-v1';
-  return material;
-}
-
 const luminance = (c: THREE.Color): number => Math.max(0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, 1e-4);
 
 /**
@@ -151,154 +130,6 @@ function leafColor(photo: THREE.Color, green: THREE.Color, cfg: GameConfig['tree
 }
 const _hue = new THREE.Color();
 
-/** Lado de la textura de ruido de las hojas (valores al azar que se repiten cada tantas celdas). */
-const LEAF_NOISE_SIZE = 32;
-let leafNoiseTexture: THREE.Data3DTexture | null = null;
-
-/** Textura 3D de ruido de valor para las hojas (una para todas las copas), filtrada y repetida. */
-function leafNoise(): THREE.Data3DTexture {
-  if (leafNoiseTexture) return leafNoiseTexture;
-  const n = LEAF_NOISE_SIZE;
-  const data = new Uint8Array(n * n * n);
-  let seed = 1;
-  for (let i = 0; i < data.length; i++) {
-    seed = (seed * 16807) % 2147483647;
-    data[i] = Math.floor((seed / 2147483647) * 256);
-  }
-  const texture = new THREE.Data3DTexture(data, n, n, n);
-  texture.format = THREE.RedFormat;
-  texture.type = THREE.UnsignedByteType;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.LinearFilter;
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.wrapR = THREE.RepeatWrapping;
-  texture.generateMipmaps = false;
-  texture.unpackAlignment = 1;
-  texture.needsUpdate = true;
-  leafNoiseTexture = texture;
-  return texture;
-}
-
-/**
- * Material de las copas (una malla instanciada con aHollow, ver canopyGeometry):
- *
- * - Luz que atraviesa las hojas: la cara de la copa que no mira al sol (o al cielo) recibe
- *   parte de esa luz desde el otro lado, teñida por el color de la hoja. Sin esto, vista desde
- *   la calle (desde abajo) la copa es una sombra negra.
- * - Hojas: racimos y grano fino (ruido 3D en metros del mundo) que varían el color y, con su
- *   relieve, la normal; los pliegues entre bultos y la base de la copa, más oscuros. De lejos se
- *   funden (sin centelleo).
- * - Corte cerca/lejos: `cut` = (x, z de la cámara, radio, lado). Con lado 1 la malla solo dibuja
- *   los árboles fuera del radio; con −1, los de adentro (así cada árbol sale una sola vez: con
- *   la copa detallada cerca y la simple lejos, ver Trees.draw).
- */
-function canopyMaterial(cfg: TreesConfig, cut: THREE.Vector4): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ roughness: cfg.roughness });
-  const lc = cfg.leaves;
-  const uniforms = {
-    uLeafTransmission: { value: new THREE.Vector2(cfg.canopyTransmission.sun, cfg.canopyTransmission.sky) },
-    uLeaves: { value: new THREE.Vector4(lc.cluster, lc.fine, lc.hollowShade, lc.variation) },
-    uLeaves2: { value: new THREE.Vector3(lc.bump, lc.fade[0], lc.fade[1]) },
-    uLeafUnder: { value: lc.underShade },
-    uLeafNoise: { value: leafNoise() },
-    uTreeCut: { value: cut },
-  };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-attribute float aHollow;
-uniform vec4 uTreeCut;
-varying float vHollow;
-varying float vCanopyY;
-varying vec3 vLeafWorld;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-vHollow = aHollow;
-vCanopyY = position.y;${TREE_CUT}
-vLeafWorld = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz;`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-uniform vec2 uLeafTransmission;
-// Racimo y grano fino (m), sombra de los pliegues, variación del color; relieve (m) y
-// distancias entre las que las hojas se funden.
-uniform vec4 uLeaves;
-uniform vec3 uLeaves2;
-// Cuánta luz le queda a la base de la copa (la tapan sus propias hojas).
-uniform float uLeafUnder;
-varying float vHollow;
-varying float vCanopyY;
-varying vec3 vLeafWorld;
-float gyeLeafHeight = 0.5;
-// Ruido de valor 3D: una textura de ${LEAF_NOISE_SIZE}³ valores al azar que se repite; el filtrado
-// del hardware interpola entre ellos (una lectura por octava en vez de ocho hashes). La posición
-// dentro de la celda pasa por smoothstep: con la interpolación lineal sola, el relieve de las
-// hojas (que usa la pendiente del ruido) marca la grilla.
-uniform highp sampler3D uLeafNoise;
-float gyeLeafNoise( vec3 p ) {
-  vec3 i = floor( p );
-  vec3 f = fract( p );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return texture( uLeafNoise, ( i + f + 0.5 ) / ${LEAF_NOISE_SIZE}.0 ).r;
-}`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-{
-  float leafNear = 1.0 - smoothstep( uLeaves2.y, uLeaves2.z, length( vViewPosition ) );
-  // De lejos, las hojas ya se fundieron: ni se leen.
-  if ( leafNear > 0.0 ) {
-    float clusters = gyeLeafNoise( vLeafWorld / uLeaves.x );
-    float grain = gyeLeafNoise( vLeafWorld / uLeaves.y + 17.0 );
-    gyeLeafHeight = mix( 0.5, 0.65 * clusters + 0.35 * grain, leafNear );
-  }
-  diffuseColor.rgb *= ( 1.0 - uLeaves.z * vHollow ) * ( 1.0 + ( gyeLeafHeight - 0.5 ) * 2.0 * uLeaves.w );
-  diffuseColor.rgb *= mix( uLeafUnder, 1.0, smoothstep( -0.6, 0.55, vCanopyY ) );
-}`,
-      )
-      .replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-{
-  // Relieve de las hojas: la normal se inclina según cambia su altura en pantalla.
-  vec3 sx = dFdx( -vViewPosition );
-  vec3 sy = dFdy( -vViewPosition );
-  vec3 r1 = cross( sy, normal );
-  vec3 r2 = cross( normal, sx );
-  float det = dot( sx, r1 );
-  vec2 dh = vec2( dFdx( gyeLeafHeight ), dFdy( gyeLeafHeight ) ) * uLeaves2.x;
-  vec3 grad = sign( det ) * ( dh.x * r1 + dh.y * r2 );
-  normal = normalize( abs( det ) * normal - grad );
-}`,
-      )
-      .replace(
-        '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>
-{
-  vec3 leaf = BRDF_Lambert( material.diffuseContribution );
-  #if NUM_SUN_LIGHTS > 0
-    float through = max( -dot( geometryNormal, sunLights[ 0 ].direction ), 0.0 );
-    reflectedLight.directDiffuse += sunLights[ 0 ].color * ( through * uLeafTransmission.x ) * leaf;
-  #endif
-  #ifdef USE_ENVMAP
-    reflectedLight.indirectDiffuse += getIBLIrradiance( -geometryNormal ) * uLeafTransmission.y * leaf;
-  #endif
-}`,
-      );
-  };
-  material.customProgramCacheKey = () => 'gye-leaf-v3';
-  return material;
-}
-
 /**
  * Árboles instanciados por chunk, cargados solo cerca de la cámara. Posición, alto y radio de
  * copa salen del mapa de altura de copas y el color, de la foto satelital (paso `trees` del
@@ -313,13 +144,13 @@ export class Trees {
   private readonly loading = new Set<number>();
   private readonly canopyGeo: THREE.BufferGeometry;
   private readonly trunkGeo: THREE.BufferGeometry;
-  private readonly canopyMat: THREE.MeshStandardMaterial;
-  private readonly trunkMat: THREE.MeshStandardMaterial;
+  private readonly canopyMat: CanopyMaterial;
+  private readonly trunkMat: TrunkMaterial;
   /** Copas cercanas (detalladas) y los cortes: las de los chunks, fuera del radio; esta, adentro. */
-  private readonly near: THREE.InstancedMesh;
-  private readonly nearTrunks: THREE.InstancedMesh;
-  private readonly cutFar = new THREE.Vector4(0, 0, 0, 1);
-  private readonly cutNear = new THREE.Vector4(0, 0, 0, -1);
+  private readonly near: InstancedMesh;
+  private readonly nearTrunks: InstancedMesh;
+  private readonly cutFar = shared(new THREE.Vector4(0, 0, 0, 1));
+  private readonly cutNear = shared(new THREE.Vector4(0, 0, 0, -1));
   private readonly nearCenter = new THREE.Vector2(Infinity, Infinity);
   private nearRadius = 0;
   private nearDirty = true;
@@ -341,14 +172,13 @@ export class Trees {
     // Copa = masa de radio 1 y tronco = cilindro unitario desde el suelo; cada instancia los escala por separado.
     this.canopyGeo = canopyGeometry(cfg.canopyDetail, cfg.canopyShape);
     this.trunkGeo = trunkGeometry(cfg, false);
-    this.canopyMat = canopyMaterial(cfg, this.cutFar);
-    this.trunkMat = trunkMaterial(cfg, this.cutFar);
+    this.canopyMat = new CanopyMaterial(cfg, this.cutFar);
+    this.trunkMat = new TrunkMaterial(cfg, this.cutFar);
 
     // Los cercanos no dan sombra: la dan los de los chunks (el mismo árbol, con menos caras).
     const capacity = cfg.near.capacity;
-    const nearMesh = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string): THREE.InstancedMesh => {
-      const mesh = new THREE.InstancedMesh(geometry, material, capacity);
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const nearMesh = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string): InstancedMesh => {
+      const mesh = new InstancedMesh(geometry, material, capacity);
       mesh.count = 0;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
@@ -356,11 +186,9 @@ export class Trees {
       this.group.add(mesh);
       return mesh;
     };
-    this.near = nearMesh(canopyGeometry(cfg.near.detail, cfg.canopyShape), canopyMaterial(cfg, this.cutNear), 'trees-near');
-    this.near.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(
-      THREE.DynamicDrawUsage,
-    );
-    this.nearTrunks = nearMesh(trunkGeometry(cfg, true), trunkMaterial(cfg, this.cutNear), 'trees-near-trunks');
+    this.near = nearMesh(canopyGeometry(cfg.near.detail, cfg.canopyShape), new CanopyMaterial(cfg, this.cutNear), 'trees-near');
+    this.near.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+    this.nearTrunks = nearMesh(trunkGeometry(cfg, true), new TrunkMaterial(cfg, this.cutNear), 'trees-near-trunks');
   }
 
   /**
@@ -374,8 +202,8 @@ export class Trees {
     const x = camera.position.x;
     const z = camera.position.z;
     if (this.nearDirty || Math.hypot(x - this.nearCenter.x, z - this.nearCenter.y) > nc.refresh) this.gatherNear(x, z);
-    this.cutFar.set(x, z, this.nearRadius, 1);
-    this.cutNear.set(x, z, this.nearRadius, -1);
+    this.cutFar.value.set(x, z, this.nearRadius, 1);
+    this.cutNear.value.set(x, z, this.nearRadius, -1);
   }
 
   private gatherNear(x: number, z: number): void {
@@ -460,8 +288,10 @@ export class Trees {
     for (const [k, chunk] of this.loaded) {
       if (this.distance(k, focusX, focusZ) > r + this.stream.treeHysteresis) {
         this.group.remove(chunk.canopy, chunk.trunks);
-        chunk.canopy.dispose();
-        chunk.trunks.dispose();
+        for (const mesh of [chunk.canopy, chunk.trunks]) {
+          mesh.geometry.dispose();
+          mesh.dispose();
+        }
         this.loaded.delete(k);
         this.nearDirty = true;
       }
@@ -538,8 +368,9 @@ export class Trees {
       })
       .sort((a, b) => data[b * stride + 3] - data[a * stride + 3]);
     const count = order.length;
-    const canopy = new THREE.InstancedMesh(this.canopyGeo, this.canopyMat, count);
-    const trunks = new THREE.InstancedMesh(this.trunkGeo, this.trunkMat, count);
+    // Cada chunk con su copia de la forma (unas decenas de vértices): al alejarse se suelta entera.
+    const canopy = new InstancedMesh(this.canopyGeo.clone(), this.canopyMat, count);
+    const trunks = new InstancedMesh(this.trunkGeo.clone(), this.trunkMat, count);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();
