@@ -59,6 +59,7 @@ import { Roads } from './world/roads';
 import { SkyOcclusion } from './world/skyOcclusion';
 import { StreetClutter } from './world/streetClutter';
 import { StreetLamps, concretePole } from './world/streetLamps';
+import { StreetFit } from './world/streets/fit';
 import { ParkedCars } from './world/parkedCars';
 import { type PedestrianGround, Pedestrians } from './world/pedestrians';
 import { Traffic, type TrafficObstacle } from './world/traffic';
@@ -152,10 +153,12 @@ async function main(): Promise<void> {
     });
   hud.setLoading(0, loadingLabel);
   const firstCharacter = roster.initial();
+  // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
+  const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
   const heightmapJob = Heightmap.load(manifestUrl, manifest.heightmap);
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
   const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm));
-  const [heightmap, overview, water, , bridges, lamps] = await Promise.all([
+  const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
     step(w.overview, imagery.loadOverview(manifestUrl)),
     step(w.water, Water.load(manifestUrl, manifest, game.water)),
@@ -166,7 +169,7 @@ async function main(): Promise<void> {
     // calles modeladas ponen sus faroles en lugar de los postes de los datos.
     step(
       w.lamps,
-      Promise.all([heightmapJob, bridgesJob]).then(([hm, deck]) =>
+      Promise.all([heightmapJob, bridgesJob, fitJob]).then(([hm, deck, edges]) =>
         StreetLamps.load(
           manifestUrl,
           manifest,
@@ -175,13 +178,15 @@ async function main(): Promise<void> {
           game.render.fog,
           deck?.lamps ?? null,
           { lanterns: Monuments.lanterns(game.monuments, geo, hm), cleared: Monuments.clearedTest(game.monuments, geo) },
+          edges,
         ),
       ),
     ),
+    fitJob,
   ]);
   const firstAvatar = await roster.avatar(firstCharacter);
 
-  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads);
+  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, fit);
   const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
   const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
   terrain.buildFar(overview);
@@ -262,6 +267,7 @@ async function main(): Promise<void> {
     env.cityShadow,
     uploads,
     (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z),
+    fit,
   );
   // Los árboles de las veredas de las calles modeladas (siempre cargados).
   trees.addFixed(monuments.streetTrees);
@@ -827,7 +833,7 @@ async function main(): Promise<void> {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
   };
-  Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog)
+  Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit)
     .then(async (loaded) => {
       if (!loaded) return;
       // Sus calles son las del mapa del HUD.
@@ -839,7 +845,7 @@ async function main(): Promise<void> {
     })
     .catch((err: unknown) => console.error('[traffic]', err));
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
-  ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots)
+  ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots, fit)
     .then(async (loaded) => {
       if (!loaded) return;
       await entered;
@@ -870,7 +876,7 @@ async function main(): Promise<void> {
     solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
   };
-  Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads)
+  Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit)
     .then(async (loaded) => {
       if (!loaded) return;
       // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
