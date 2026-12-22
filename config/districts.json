@@ -102,8 +102,22 @@
       "terrace": 0.12, "unfinished": 0.03,
       "garage": 0.235,
       "front": { "wall": 0, "fence": 0.056, "both": 0, "open": 0.014, "height": [2.06, 2.77], "setback": [1.67, 3.87] },
+      "dressing": {
+        "iron": { "bars": 0.35, "lattice": 0.2, "rings": 0.12, "girdle": 0.08, "arches": 0.08, "scrolls": 0.12, "medallion": 0.1, "grid": 0.1 },
+        "fence": { "bars": 0.7, "rings": 0.15, "arches": 0.15 },
+        "skirt": { "paint": 0.5, "tile": 0.3, "stone": 0.2 },
+        "meters": 0.35,
+        "pipe": 0.5,
+        "spouts": 0.15,
+        "celosia": 0.05,
+        "vent": 0.35,
+        "number": 0.6,
+        "patch": 0.35,
+        "wire": 0.4,
+        "lamp": 0.15
+      },
       "blocks": { "balcones": 0.18, "cintas": 0.24, "marcos": 0.24, "reticula": 0.12, "sencilla": 0.22 },
-      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Suburbio: garaje (7); de Alborada: alto de cerca (4), retiro (5)."
+      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Suburbio: garaje (7); de Alborada: alto de cerca (4), retiro (5). Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     },
     "urdesa": {
       "name": "Urdesa",
@@ -195,8 +209,22 @@
       "terrace": 0.04, "unfinished": 0,
       "garage": 0.076,
       "front": { "wall": 0.416, "fence": 0.195, "both": 0.065, "open": 0.221, "height": [2, 2.9], "setback": [2, 6], "gate": { "cars": 0.8, "solid": 0.92 } },
+      "dressing": {
+        "iron": { "bars": 0.35, "lattice": 0.08, "rings": 0.12, "girdle": 0.08, "arches": 0.15, "scrolls": 0.16, "medallion": 0.14, "grid": 0.05 },
+        "fence": { "bars": 0.5, "rings": 0.15, "arches": 0.2, "medallion": 0.15 },
+        "skirt": { "paint": 0.35, "tile": 0.2, "stone": 0.45 },
+        "meters": 0.6,
+        "pipe": 0.45,
+        "spouts": 0.25,
+        "celosia": 0.15,
+        "vent": 0.25,
+        "number": 0.75,
+        "patch": 0.25,
+        "wire": 0.25,
+        "lamp": 0.5
+      },
       "blocks": { "balcones": 0.2, "cintas": 0.2, "marcos": 0.3, "reticula": 0.12, "sencilla": 0.18 },
-      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Suburbio: alto del portal (3), columnas del portal (3)."
+      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Suburbio: alto del portal (3), columnas del portal (3). Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     },
     "alborada": {
       "name": "Alborada",
@@ -296,8 +324,22 @@
       "terrace": 0.12, "unfinished": 0.05,
       "garage": 0.071,
       "front": { "wall": 0.162, "fence": 0.074, "both": 0.088, "open": 0.015, "height": [1.9, 2.8], "setback": [2, 4], "gate": { "cars": 0.65, "solid": 0.75 } },
+      "dressing": {
+        "iron": { "bars": 0.38, "lattice": 0.12, "rings": 0.14, "girdle": 0.1, "arches": 0.12, "scrolls": 0.08, "medallion": 0.08, "grid": 0.08 },
+        "fence": { "bars": 0.5, "rings": 0.15, "arches": 0.15, "girdle": 0.1, "mesh": 0.1 },
+        "skirt": { "paint": 0.45, "tile": 0.25, "stone": 0.15, "brick": 0.15 },
+        "meters": 0.85,
+        "pipe": 0.4,
+        "spouts": 0.35,
+        "celosia": 0.18,
+        "vent": 0.35,
+        "number": 0.7,
+        "patch": 0.4,
+        "wire": 0.5,
+        "lamp": 0.35
+      },
       "blocks": { "balcones": 0.14, "cintas": 0.14, "marcos": 0.34, "reticula": 0.05, "sencilla": 0.33 },
-      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Urdesa: barandas (10), ancho del balcón (10); de Suburbio: alto del portal (2), columnas del portal (2)."
+      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Urdesa: barandas (10), ancho del balcón (10); de Suburbio: alto del portal (2), columnas del portal (2). Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     },
     "suburbio": {
       "name": "Suburbio",
@@ -408,8 +450,22 @@
       "terrace": 0.3, "unfinished": 0.12,
       "garage": 0.19,
       "front": { "wall": 0.031, "fence": 0, "both": 0.021, "open": 0, "height": [1.83, 2.83], "setback": [1.67, 3.73] },
+      "dressing": {
+        "iron": { "bars": 0.42, "lattice": 0.14, "rings": 0.1, "girdle": 0.08, "arches": 0.06, "scrolls": 0.04, "medallion": 0.06, "grid": 0.16 },
+        "fence": { "bars": 0.55, "mesh": 0.25, "grid": 0.1, "rings": 0.1 },
+        "skirt": { "paint": 0.65, "tile": 0.25, "stone": 0.05, "brick": 0.05 },
+        "meters": 0.85,
+        "pipe": 0.35,
+        "spouts": 0.35,
+        "celosia": 0.22,
+        "vent": 0.4,
+        "number": 0.55,
+        "patch": 0.65,
+        "wire": 0.7,
+        "lamp": 0.2
+      },
       "blocks": { "balcones": 0.27, "cintas": 0.05, "marcos": 0.2, "reticula": 0.03, "sencilla": 0.45 },
-      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Alborada: alto de cerca (5), retiro (5)."
+      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Alborada: alto de cerca (5), retiro (5). Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     },
     "guasmo": {
       "name": "Guasmo",
@@ -505,8 +561,22 @@
       "terrace": 0.12, "unfinished": 0.2,
       "garage": 0.068,
       "front": { "wall": 0.012, "fence": 0.071, "both": 0.035, "open": 0.024, "height": [1.5, 2.67], "setback": [1.27, 3.27] },
+      "dressing": {
+        "iron": { "bars": 0.45, "lattice": 0.12, "rings": 0.08, "girdle": 0.05, "arches": 0.05, "medallion": 0.05, "grid": 0.2 },
+        "fence": { "bars": 0.35, "mesh": 0.5, "grid": 0.15 },
+        "skirt": { "paint": 0.85, "tile": 0.12, "brick": 0.03 },
+        "meters": 0.85,
+        "pipe": 0.2,
+        "spouts": 0.3,
+        "celosia": 0.25,
+        "vent": 0.35,
+        "number": 0.45,
+        "patch": 0.8,
+        "wire": 0.75,
+        "lamp": 0.15
+      },
       "blocks": { "balcones": 0.18, "cintas": 0.02, "marcos": 0.12, "reticula": 0.01, "sencilla": 0.67 },
-      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Suburbio: aires (7), alto del portal (1), columnas del portal (1); de Alborada: alto de cerca (10), retiro (11)."
+      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Suburbio: aires (7), alto del portal (1), columnas del portal (1); de Alborada: alto de cerca (10), retiro (11). Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     },
     "penas": {
       "name": "Las Peñas",
@@ -565,8 +635,22 @@
       "shops": 0.2,
       "garage": 0,
       "front": { "wall": 0.05, "fence": 0.1, "both": 0, "open": 0, "height": [1.8, 2.78], "setback": [1.8, 3.88] },
+      "dressing": {
+        "iron": { "bars": 0.35, "lattice": 0.15, "rings": 0.1, "scrolls": 0.25, "medallion": 0.15 },
+        "fence": { "bars": 0.4, "scrolls": 0.3, "rings": 0.3 },
+        "skirt": { "paint": 0.6, "stone": 0.4 },
+        "meters": 0.3,
+        "pipe": 0.45,
+        "spouts": 0.1,
+        "celosia": 0.03,
+        "vent": 0.2,
+        "number": 0.7,
+        "patch": 0.3,
+        "wire": 0.15,
+        "lamp": 0.65
+      },
       "blocks": { "balcones": 0.5, "cintas": 0.02, "marcos": 0.1, "reticula": 0.03, "sencilla": 0.35 },
-      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Centro: colores de los remates (13), costados (12), barandas (12), ancho del balcón (12), pisos con rejas (8), ventanas con reja (8), aires (7), alto del portal (2), columnas del portal (2); de Alborada: alto de cerca (3), retiro (3). Los colores de los muros son los que el juego ya tenía (config/game.json → buildings.zones), llevados a pastel. Los marcos, bandas y pilastras blancas salen de mirar las fotos de Numa Pompilio Llona, no de una cuenta."
+      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Centro: colores de los remates (13), costados (12), barandas (12), ancho del balcón (12), pisos con rejas (8), ventanas con reja (8), aires (7), alto del portal (2), columnas del portal (2); de Alborada: alto de cerca (3), retiro (3). Los colores de los muros son los que el juego ya tenía (config/game.json → buildings.zones), llevados a pastel. Los marcos, bandas y pilastras blancas salen de mirar las fotos de Numa Pompilio Llona, no de una cuenta. Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     },
     "sauces": {
       "name": "Sauces",
@@ -658,8 +742,22 @@
       "terrace": 0.16, "unfinished": 0.12,
       "garage": 0.172,
       "front": { "wall": 0.016, "fence": 0.063, "both": 0.048, "open": 0.048, "height": [2.11, 2.75], "setback": [1.27, 9.87], "gate": { "cars": 0.6, "solid": 0.7 } },
+      "dressing": {
+        "iron": { "bars": 0.32, "lattice": 0.12, "rings": 0.16, "girdle": 0.1, "arches": 0.12, "scrolls": 0.08, "medallion": 0.05, "grid": 0.05 },
+        "fence": { "bars": 0.4, "rings": 0.2, "arches": 0.2, "scrolls": 0.1, "mesh": 0.1 },
+        "skirt": { "paint": 0.35, "tile": 0.25, "stone": 0.1, "brick": 0.3 },
+        "meters": 0.85,
+        "pipe": 0.35,
+        "spouts": 0.45,
+        "celosia": 0.2,
+        "vent": 0.35,
+        "number": 0.7,
+        "patch": 0.4,
+        "wire": 0.5,
+        "lamp": 0.3
+      },
       "blocks": { "balcones": 0.06, "cintas": 0.1, "marcos": 0.3, "reticula": 0.04, "sencilla": 0.5 },
-      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Suburbio: alto del portal (0), columnas del portal (0); de Alborada: alto de cerca (8), retiro (11)."
+      "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Suburbio: alto del portal (0), columnas del portal (0); de Alborada: alto de cerca (8), retiro (11). Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     },
     "gated": {
       "name": "Urbanización",
@@ -706,8 +804,22 @@
       "terrace": 0, "unfinished": 0,
       "garage": 0.6,
       "front": { "wall": 0.08, "fence": 0.02, "both": 0, "open": 0.88, "height": [2.4, 2.7], "setback": [3, 5] },
+      "dressing": {
+        "iron": { "bars": 0.6, "arches": 0.2, "medallion": 0.2 },
+        "fence": { "bars": 0.7, "arches": 0.3 },
+        "skirt": { "paint": 0.4, "stone": 0.6 },
+        "meters": 0.3,
+        "pipe": 0.3,
+        "spouts": 0,
+        "celosia": 0.03,
+        "vent": 0.1,
+        "number": 0.9,
+        "patch": 0,
+        "wire": 0,
+        "lamp": 0.7
+      },
       "blocks": { "balcones": 0.2, "cintas": 0.25, "marcos": 0.3, "reticula": 0.15, "sencilla": 0.1 },
-      "notes": "Supuesto: no hay viviendas medidas en Samborondón, solo comercios de avenida, que no se usaron. Del borde de la avenida salen el alto del muro (2,7 m, 3 medidas) y su crema; la casa suele quedar abierta a la calle interna."
+      "notes": "Supuesto: no hay viviendas medidas en Samborondón, solo comercios de avenida, que no se usaron. Del borde de la avenida salen el alto del muro (2,7 m, 3 medidas) y su crema; la casa suele quedar abierta a la calle interna. Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     }
   },
   "areas": [

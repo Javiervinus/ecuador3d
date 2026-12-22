@@ -1,4 +1,6 @@
 import type { DistrictsConfig, WorldManifest } from '../../core/types';
+import type { SKIRT } from './format';
+import type { IronStyle } from './ironwork';
 import { type Rgb, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
 
 /**
@@ -65,6 +67,21 @@ export interface DistrictStyle {
   garage: number;
   /** Frente del lote: muro, reja, muro con reja o abierto (jardín o parqueo) si la casa está retirada; el resto, al ras. */
   front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range; /** Portones: parte con entrada de carro y parte de plancha maciza, si no son los generales. */ gate?: { cars: number; solid: number } };
+  /** Lo que viste los muros de una casa: dibujo de sus rejas y cercas, material del zócalo, y parte de las casas que lleva cada cosa. */
+  dressing: {
+    iron: Weighted<IronStyle>;
+    fence: Weighted<IronStyle>;
+    skirt: Weighted<keyof typeof SKIRT>;
+    meters: number;
+    pipe: number;
+    spouts: number;
+    celosia: number;
+    vent: number;
+    number: number;
+    patch: number;
+    wire: number;
+    lamp: number;
+  };
   /** Peso de cada estilo de edificio de varios pisos (config/game.json → buildings.relief.styles). */
   blocks: Weighted;
 }
