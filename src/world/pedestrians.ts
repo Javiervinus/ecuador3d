@@ -597,7 +597,8 @@ export class Pedestrians {
         const across = _span[0] + lane.f * (_span[1] - _span[0]);
         const [x, z] = [_edge.x + _edge.nx * across, _edge.z + _edge.nz * across];
         const y = this.surface(x, z, (Number.isNaN(lane.y) ? this.ground.heightmap.ground(x, z) : lane.y) + stepHeight);
-        const wet = y < grounds.waterAt(x, z);
+        // Tampoco va nadie por la rampa de un túnel ni por su ladera.
+        const wet = y < grounds.waterAt(x, z) || grounds.sunken(x, z);
         if (wet || Math.abs(y - lane.y) > stepHeight) free = false;
         lane.y = wet ? NaN : y;
       }

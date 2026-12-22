@@ -8,7 +8,7 @@ import { type Node, once, tsl } from './tsl';
 const { Fn, If, abs, attribute, exp, float, floor, fract, fwidth, max, min, mix, mx_noise_float, select, smoothstep, sin, step, vec3, varying } = tsl;
 
 /** Qué dibujo lleva cada cara. */
-export const LOOK = { plain: 0, road: 1, wall: 2, glow: 3, slab: 4 } as const;
+export const LOOK = { plain: 0, road: 1, wall: 2, glow: 3, slab: 4, grass: 5 } as const;
 
 /** Lugar en el túnel: metros desde la boca de entrada, a la derecha del eje y sobre el piso, y el dibujo. */
 const at = varying(attribute('aTube', 'vec4'));
@@ -106,6 +106,13 @@ class TunnelMaterial extends SurfaceMaterial {
       const across = line(fract(at.x.div(size).add(0.5)).sub(0.5).mul(size), float(0.015), wide.x.mul(0.7).add(0.004));
       const along = line(fract(at.y.div(size).add(0.5)).sub(0.5).mul(size), float(0.015), wide.y.mul(0.7).add(0.004));
       tone.mulAssign(max(across, along).mul(0.45).oneMinus());
+    });
+    If(look.equal(LOOK.grass), () => {
+      // Ladera: monte bajo en manchas, con tierra asomando.
+      const patch = mx_noise_float(at.xyz.mul(0.55)).toVar();
+      const fine = mx_noise_float(at.xyz.mul(5)).toVar();
+      tone.mulAssign(patch.mul(0.45).add(fine.mul(0.4)).add(1));
+      tone.assign(mix(tone, color(cfg.colors.dirt), smoothstep(0.25, 0.6, patch.sub(fine.mul(0.3))).mul(0.5)));
     });
     const glow = look.equal(LOOK.glow);
     const open = daylight().toVar();
