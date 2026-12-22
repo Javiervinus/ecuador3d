@@ -471,10 +471,11 @@
           "recenter": 40,
           "maxInstances": 3000,
           "referenceHeight": 10,
+          "stain": { "height": 1.1, "shade": 0.62 },
           "shaft": {
             "baseRadius": 0.14,
             "topRadius": 0.08,
-            "segments": 8,
+            "segments": 12,
             "color": "#8d8c86"
           },
           "arm": {
@@ -1061,7 +1062,7 @@
     }
   },
   "overheadWires": {
-    "cell": 125, "radius": 260, "segment": 4.5, "maxSpan": 62, "maxTurn": 0.3,
+    "cell": 200, "radius": 260, "segment": 4.5, "maxSpan": 62, "maxTurn": 0.3,
     "top": 0.93, "middle": 0.74, "low": 0.6, "secondary": 3, "spread": 0.55,
     "sag": { "power": 0.012, "loose": [0.012, 0.042], "drop": 0.03 },
     "width": { "power": 0.014, "secondary": 0.022, "loose": [0.011, 0.034] },
@@ -1167,6 +1168,12 @@
         "colors": ["#e8e6df", "#1d1f22", "#1d1f22", "#4a3a30", "#d9d5c8"]
       },
       "ac": { "width": 0.82, "height": 0.56, "depth": 0.34 },
+      "fittings": {
+        "pipe": { "share": 0.4, "width": 0.09, "colors": ["#c9c7bf", "#e4e2da", "#8f8d86", "#b9b08c"] },
+        "meter": { "share": 0.75, "width": 0.3, "height": 0.42, "depth": 0.17, "y": 1.35, "tube": 3.6, "colors": ["#a9aba8", "#8c9092", "#c4c2ba"] },
+        "dish": { "share": 0.22, "below": 13, "radius": 0.36, "tilt": 0.75, "colors": ["#c9cbcb", "#8f3a36", "#b9bcbd"] },
+        "laundry": { "share": 0.22, "colors": ["#e9e7e2", "#3f6ea6", "#b8443f", "#d9a441", "#4f8a62", "#2f3642", "#c98aa0", "#8fb4cc"] }
+      },
       "vent": [0.6, 0.55],
       "parapet": [0.45, 1.05],
       "coping": { "height": 0.12, "depth": 0.07, "wall": 0.15 },
@@ -2474,6 +2481,7 @@
   "vehicles": {
     "car": {
       "name": "Carro",
+      "exterior": { "type": "car", "sway": 0.3, "dust": 0.05 },
       "paint": "#8e1c1f",
       "paintMetalness": 0.25,
       "paintRoughness": 0.42,
