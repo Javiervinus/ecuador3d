@@ -15,12 +15,13 @@ import type { DeckHit } from './bridges';
 import type { BuildingRecord, RoofShape } from './buildings';
 import type { Heightmap } from './heightmap';
 import { medianLights } from './medians';
-import { type Glow, type MonumentBase, NO_GLOW, Parts, colorsOf, glowOf, place, prism, strut } from './monumentParts';
+import { type Glow, type MonumentBase, NO_GLOW, Parts, colorsOf, glowOf, place, strut } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { HOUSE } from './house';
 import { MALL } from './mall';
 import { type Palace, PalaceBuilder } from './palace';
+import { PAVILION } from './pavilion';
 import { type LocalRoof, type Place, type PlaceKit, type PlaceSite, type PlaceType, siteFile } from './placeKit';
 import { type Church, ChurchBuilder } from './church';
 import type { Bronzes } from './bronzes';
@@ -42,18 +43,6 @@ const TAU = Math.PI * 2;
  * BuildingIndex): los chunks de datos van de 0 en adelante, así nunca se descargan con ellos.
  */
 export const MONUMENT_CHUNK = -1;
-
-interface Flag {
-  stripes: string[];
-  vertical?: boolean;
-}
-
-/** Asta y paño: radio y alto del asta, ancho y alto del paño, grosor. */
-interface FlagSize {
-  pole: number[];
-  size: number[];
-  thickness: number;
-}
 
 interface FerrisWheel extends MonumentBase {
   /** Altura del eje y radio de los aros sobre la plataforma (m). */
@@ -98,21 +87,6 @@ interface FerrisWheel extends MonumentBase {
   };
 }
 
-interface ClockTower extends MonumentBase {
-  base: { width: number; height: number };
-  arches: { door: number[]; window: number[]; bulge: number; inset: number };
-  shaft: { width: number; height: number; pilaster: number; windows: number };
-  cornice: { overhang: number; height: number };
-  clock: { width: number; height: number; radius: number; ring: number; lift: number; thickness: number; hour: number[]; minute: number[] };
-  gallery: { width: number; height: number; rail: number[] };
-  lantern: { width: number; height: number; opening: number[] };
-  dome: { radius: number; rise: number; bulge: number };
-  finial: { radius: number; taper: number; height: number; ball: number };
-  flag: FlagSize & Flag;
-  colors: { wall: string; trim: string; opening: string; clock: string; hands: string; dome: string; finial: string; pole: string };
-  clockGlow: Glow;
-}
-
 interface Lighthouse extends MonumentBase {
   height: number;
   radius: number[];
@@ -126,10 +100,10 @@ interface Lighthouse extends MonumentBase {
   lanternGlow: Glow;
 }
 
-type MonumentConfig = FerrisWheel | ClockTower | Hemicycle | Lighthouse | Palace | Street | Church | VictoryColumn | Park | Place;
+type MonumentConfig = FerrisWheel | Hemicycle | Lighthouse | Palace | Street | Church | VictoryColumn | Park | Place;
 
 /** Los tipos de lugar con su archivo en config/sites/ (world/placeKit.ts). */
-const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE };
+const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION };
 
 /** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
 function placeType(m: MonumentConfig): PlaceType<unknown> | undefined {
@@ -214,7 +188,7 @@ interface Wheel {
 
 interface Clock {
   hands: THREE.InstancedMesh;
-  faces: THREE.Matrix4[];
+  faces: readonly THREE.Matrix4[];
   /** Ancho y largo (m) de cada aguja. */
   hour: number[];
   minute: number[];
@@ -287,16 +261,6 @@ function helixStripe(r0: number, r1: number, h: number, count: number, turns: nu
   return g;
 }
 
-/** Cúpula de bulbo (árabe-bizantina): perfil de radio R y alto rise·R, un poco panzón. */
-function onionDome(R: number, rise: number, bulge: number, segments: number, sides: number): THREE.LatheGeometry {
-  const points = Array.from({ length: segments + 1 }, (_, i) => {
-    const t = i / segments;
-    const r = R * Math.sqrt(Math.max(0, 1 - t * t)) * (1 + bulge * Math.sin(Math.PI * t));
-    return new THREE.Vector2(r, t * R * rise);
-  });
-  return new THREE.LatheGeometry(points, sides);
-}
-
 /** Un despeje de una calle o un lugar modelado (contorno x, z intercalado) con su caja. */
 interface ClearArea {
   ring: Float32Array;
@@ -320,8 +284,6 @@ interface ClearSet {
  * reales:
  * - La Perla, la noria de 57 m del Malecón 2000 sobre su plataforma en el río: una vuelta cada
  *   ~12 min con sus 36 cabinas siempre derechas, y de noche ondas de colores en sus LED;
- * - la Torre Morisca (base octogonal, arcos de herradura, cúpula de bulbo y la bandera de
- *   Guayaquil), con un reloj que marca la hora del juego;
  * - el Faro del cerro Santa Ana, con sus franjas celestes y blancas en espiral y los haces que
  *   giran de noche;
  * - con su propio builder: el Palacio Municipal (world/palace.ts), la avenida 9 de Octubre con sus
@@ -390,9 +352,6 @@ export class Monuments {
       switch (m.type) {
         case 'ferrisWheel':
           this.ferrisWheel(root, site, m as FerrisWheel);
-          break;
-        case 'clockTower':
-          this.clockTower(root, site, m as ClockTower);
           break;
         case 'hemicycle':
           this.hemicycle(root, site, m as Hemicycle);
@@ -877,6 +836,7 @@ export class Monuments {
       flood: p.flood,
       terrain: this.terrainOf(root),
       site: (lx, lz) => this.subSite(root, lx, lz),
+      clock: (faces, h) => this.clock(root, faces, h.hour, h.minute, h.thickness, new THREE.Color(h.color), p.flood),
       lotKit: (ps, batches, ground) => lotKit(kit, batches, ps, ground, `config/sites/${p.file}.json (${p.id})`),
     };
     type.build(placeFile(p, type), kit);
@@ -1186,108 +1146,15 @@ export class Monuments {
     return n;
   }
 
-  private clockTower(root: THREE.Group, site: Site, t: ClockTower): void {
-    const D = this.cfg.detail;
-    const col = colorsOf(t.colors);
-    const A = t.arches;
-    const g = this.ground(root, t.base.width / 2);
-    const base = g.top;
-    root.position.y = base;
-    const sink = base - g.bottom;
-    const top =
-      t.base.height + t.shaft.height + t.cornice.height + t.clock.height + t.gallery.height + t.lantern.height + t.dome.radius * t.dome.rise + t.finial.height;
-    const parts = new Parts(t.flood, base, top);
-    /** Arco (puerta, ventana) en la cara de apotema `apothem` que mira hacia `a`, con su base en y. */
-    const arch = (size: number[], apothem: number, a: number, y: number): void => {
-      const d = apothem + A.inset;
-      parts.add(horseshoe(size[0], size[1], A.bulge, D.arch), col.opening, place(Math.cos(a) * d, y, Math.sin(a) * d, 0, Math.PI / 2 - a));
-    };
-
-    // Base octogonal: puertas en herradura en las cuatro caras principales, ventanas en las otras.
-    const apothem = t.base.width / 2;
-    parts.add(prism(apothem, t.base.height + sink, 8), col.wall, place(0, (t.base.height - sink) / 2, 0));
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4;
-      if (k % 2 === 0) arch(A.door, apothem, a, 0);
-      else arch(A.window, apothem, a, (t.base.height - A.window[1]) / 2);
-    }
-    let y = t.base.height;
-
-    // Fuste con pilastras en las esquinas y ventanas en herradura en cada cara.
-    const sw = t.shaft.width;
-    const P = t.shaft.pilaster;
-    parts.add(new THREE.BoxGeometry(sw, t.shaft.height, sw), col.wall, place(0, y + t.shaft.height / 2, 0));
-    for (const [sx, sz] of [
-      [1, 1],
-      [1, -1],
-      [-1, 1],
-      [-1, -1],
-    ]) {
-      parts.add(new THREE.BoxGeometry(P, t.shaft.height, P), col.trim, place((sx * sw) / 2, y + t.shaft.height / 2, (sz * sw) / 2));
-    }
-    const slot = t.shaft.height / t.shaft.windows;
-    for (let k = 0; k < 4; k++) {
-      for (let j = 0; j < t.shaft.windows; j++) arch(A.window, sw / 2, (k * Math.PI) / 2, y + slot * j + (slot - A.window[1]) / 2);
-    }
-    y += t.shaft.height;
-
-    // Cornisa y el cuerpo del reloj (más ancho): cuatro esferas que de noche se iluminan.
-    const cornice = sw + t.cornice.overhang * 2;
-    parts.add(new THREE.BoxGeometry(cornice, t.cornice.height, cornice), col.trim, place(0, y + t.cornice.height / 2, 0));
-    y += t.cornice.height;
-    const C = t.clock;
-    parts.add(new THREE.BoxGeometry(C.width, C.height, C.width), col.wall, place(0, y + C.height / 2, 0));
-    const faces: THREE.Matrix4[] = [];
-    for (let k = 0; k < 4; k++) {
-      const a = (k * Math.PI) / 2;
-      const d = C.width / 2 + C.lift;
-      const face = place(Math.cos(a) * d, y + C.height / 2, Math.sin(a) * d, 0, Math.PI / 2 - a);
-      parts.add(new THREE.CircleGeometry(C.radius, D.sides * 2), col.clock, face, glowOf(t.clockGlow));
-      parts.add(new THREE.TorusGeometry(C.radius, C.ring, D.thin, D.sides * 2), col.trim, face);
-      faces.push(face.clone().multiply(place(0, 0, C.lift)));
-    }
-    y += C.height;
-
-    // Galería con antepecho, linterna octogonal con arcos, cúpula de bulbo, remate y bandera.
-    const G = t.gallery;
-    const [railHeight, railWidth] = G.rail;
-    parts.add(new THREE.BoxGeometry(G.width, G.height, G.width), col.trim, place(0, y + G.height / 2, 0));
-    for (let k = 0; k < 4; k++) {
-      const a = (k * Math.PI) / 2;
-      const d = G.width / 2 - railWidth / 2;
-      parts.add(new THREE.BoxGeometry(railWidth, railHeight, G.width), col.wall, place(Math.cos(a) * d, y + G.height + railHeight / 2, Math.sin(a) * d, 0, -a));
-    }
-    y += G.height;
-    const lanternApothem = t.lantern.width / 2;
-    parts.add(prism(lanternApothem, t.lantern.height, 8), col.wall, place(0, y + t.lantern.height / 2, 0));
-    for (let k = 0; k < 8; k++) arch(t.lantern.opening, lanternApothem, (k * Math.PI) / 4, y + (t.lantern.height - t.lantern.opening[1]) / 2);
-    y += t.lantern.height;
-    const dome = t.dome;
-    parts.add(onionDome(dome.radius, dome.rise, dome.bulge, D.lathe, D.sides), col.dome, place(0, y, 0));
-    y += dome.radius * dome.rise;
-    const F = t.finial;
-    parts.add(new THREE.CylinderGeometry(F.radius * F.taper, F.radius, F.height, D.thin), col.finial, place(0, y + F.height / 2, 0));
-    parts.add(new THREE.SphereGeometry(F.ball, D.thin * 2, D.thin), col.finial, place(0, y + F.height, 0));
-    y += F.height;
-    this.flag(parts, root, new THREE.Vector3(0, y, 0), t.flag, t.flag, col.pole);
-    this.mesh(parts.merge(), root);
-    this.circle(site, root, 0, 0, apothem, base + top);
-
-    // Agujas: dos por esfera, en instancias (se mueven con la hora del juego).
-    const hand = new Parts(t.flood, base, top);
-    hand.add(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0.5), col.hands, new THREE.Matrix4());
+  /** Agujas en instancias (dos por esfera) sobre las esferas de un lugar: marcan la hora del juego. */
+  private clock(root: THREE.Object3D, faces: readonly THREE.Matrix4[], hour: number[], minute: number[], thickness: number, color: THREE.Color, flood: number): void {
+    const hand = new Parts(flood, faces[0].elements[13], 1);
+    hand.add(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0.5), color, new THREE.Matrix4());
     const hands = new InstancedMesh(hand.merge(), this.material, faces.length * 2);
     // Giran dentro de las esferas: sin recorte por la esfera de la primera posición.
     hands.frustumCulled = false;
     root.add(hands);
-    const clock: Clock = {
-      hands,
-      faces,
-      hour: [C.hour[0], C.hour[1] * C.radius],
-      minute: [C.minute[0], C.minute[1] * C.radius],
-      thickness: C.thickness,
-      shown: NaN,
-    };
+    const clock: Clock = { hands, faces, hour, minute, thickness, shown: NaN };
     this.setClock(clock, 0);
     this.clocks.push(clock);
   }
@@ -1308,26 +1175,6 @@ export class Monuments {
     });
     c.hands.instanceMatrix.needsUpdate = true;
     c.shown = hours;
-  }
-
-  /**
-   * Asta con bandera en `at` (marco local): franjas horizontales (o verticales), flameando
-   * hacia donde sopla el viento de la config.
-   */
-  private flag(parts: Parts, root: THREE.Object3D, at: THREE.Vector3, size: FlagSize, flag: Flag, poleColor: THREE.Color): void {
-    const [radius, height] = size.pole;
-    const [fw, fh] = size.size;
-    parts.add(new THREE.CylinderGeometry(radius, radius, height, this.cfg.detail.thin), poleColor, place(at.x, at.y + height / 2, at.z));
-    // Rumbo del viento en el marco local del monumento (el giro del monumento se aplica afuera).
-    const yaw = Math.PI / 2 - THREE.MathUtils.degToRad(this.cfg.wind.headingDeg) - root.rotation.y;
-    const frame = place(at.x, at.y + height, at.z, 0, yaw);
-    const n = flag.stripes.length;
-    flag.stripes.forEach((hex, k) => {
-      const stripe = flag.vertical
-        ? new THREE.BoxGeometry(fw / n, fh, size.thickness).translate(radius + (fw / n) * (k + 0.5), -fh / 2, 0)
-        : new THREE.BoxGeometry(fw, fh / n, size.thickness).translate(radius + fw / 2, -(fh / n) * (k + 0.5), 0);
-      parts.add(stripe, new THREE.Color(hex), frame);
-    });
   }
 
   /** El Hemiciclo de La Rotonda (world/hemicycle.ts), sobre el suelo de su zona. Lo que se ve llega después (`setBronzes`). */
