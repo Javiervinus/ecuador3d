@@ -5,10 +5,12 @@ import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from 
 import { StaticBatch } from '../render/instancing';
 import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
 import { reliefTableTexture } from '../render/shading/relief';
+import type { Uploads } from '../render/uploads';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
 import type { Imagery } from './imagery';
 import { ReliefView } from './relief/view';
+import type { StreetSources } from './relief/streets';
 import { insideRing } from './rings';
 import type { SkyOcclusion } from './skyOcclusion';
 
@@ -240,7 +242,8 @@ export class Buildings {
     private readonly cfg: GameConfig['buildings'],
     private readonly stream: GameConfig['streaming'],
     collisionCell: number,
-    groundAt: (x: number, z: number) => number,
+    private readonly groundAt: (x: number, z: number) => number,
+    private readonly uploads: Uploads,
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
     placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'portales' | 'measured' | 'relief' | 'districts'> = {
       zones: [],
@@ -344,11 +347,35 @@ export class Buildings {
     return urls;
   }
 
+  /** ¿Ya están puestos los edificios de este punto (o no hay)? */
+  settled(x: number, z: number): boolean {
+    const { size, xmin, zmin } = this.manifest.chunks;
+    const k = this.key(Math.floor((x - xmin) / size), Math.floor((z - zmin) / size));
+    return !this.counts.has(k) || this.loaded.has(k);
+  }
+
+  /** Las calles del tramo y de sus vecinos, para que ninguna cerca las pise. */
+  private streets(i: number, j: number): StreetSources | undefined {
+    const { roads, walks, bridges, lamps } = this.manifest;
+    if (!this.style.relief || !roads) return undefined;
+    const has = new Set(roads.chunks.map(([a, b]) => this.key(a, b)));
+    const near = [-1, 0, 1].flatMap((dj) => [-1, 0, 1].map((di) => [i + di, j + dj])).filter(([a, b]) => has.has(this.key(a, b)));
+    const urlOf = (url: string): string => new URL(url, this.baseUrl).href;
+    return {
+      roads: near.map(([a, b]) => this.fileOf(roads.url, a, b)),
+      walks: walks ? { url: urlOf(walks.url), info: walks } : null,
+      bridges: bridges ? urlOf(bridges.url) : null,
+      lamps: lamps ? { url: urlOf(lamps.url), info: lamps } : null,
+      areas: this.style.excludeAreas,
+      circles: this.style.exclude,
+    };
+  }
+
   /** Arma en un worker el archivo de edificios `template` ({i}, {j} → i, j). */
-  private work(template: string, i: number, j: number, beside?: string[]): Promise<Built | null> {
+  private work(template: string, i: number, j: number, beside?: string[], streets?: StreetSources): Promise<Built | null> {
     const url = this.fileOf(template, i, j);
     const worker = this.workers[this.nextWorker++ % this.workers.length];
-    return this.ask({ id: this.nextId++, url, beside }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
+    return this.ask({ id: this.nextId++, url, beside, streets }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
   }
 
   /** Manda un pedido a un worker y espera su respuesta (null si falló). */
@@ -372,7 +399,7 @@ export class Buildings {
     if (existing) return existing;
     const { nx } = this.manifest.chunks;
     const [i, j] = [k % nx, Math.floor(k / nx)];
-    const job = this.work(this.manifest.buildings.url, i, j, this.beside(i, j)).finally(() => this.requests.delete(k));
+    const job = this.work(this.manifest.buildings.url, i, j, this.beside(i, j), this.streets(i, j)).finally(() => this.requests.delete(k));
     this.requests.set(k, job);
     return job;
   }
@@ -494,7 +521,10 @@ export class Buildings {
         this.wanted.add(k);
         if (this.loaded.has(k)) return;
         const result = await this.request(k);
-        if (result && !this.loaded.has(k)) this.install(k, result);
+        // De a uno por turno: cinco tramos juntos traban la imagen.
+        if (result) await this.uploads.run(() => {
+          if (!this.loaded.has(k)) this.install(k, result);
+        });
       }),
     );
   }
@@ -558,6 +588,12 @@ export class Buildings {
       };
     }
     for (const arcade of r.relief?.arcades ?? []) records[arcade.building].arcade = arcade;
+    for (const { ring, top } of r.relief?.blocks ?? []) {
+      const [xs, zs] = [0, 1].map((o) => ring.filter((_, q) => q % 2 === o));
+      const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      const ground = this.groundAt((minX + maxX) / 2, (minZ + maxZ) / 2);
+      records.push({ y0: ground - 1, y1: ground + top, minX, maxX, minZ, maxZ, rings: [Float32Array.from(ring)], chunk: k, roof: null });
+    }
     this.index.addChunk(k, records);
     this.loaded.set(k, { mesh, material, shops, count, shopStats: r.shopStats, url: r.url, worker: r.worker });
     if (r.relief) {

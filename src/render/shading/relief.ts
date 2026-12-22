@@ -115,7 +115,6 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     return vec3(r, g, b);
   };
   const { uSkyFacade, uWindowGlow, uWindowLit } = lighting;
-  const portal2 = v.uFacPortal2.value as THREE.Vector4;
   const portal3 = v.uFacPortal3.value as THREE.Vector4;
   const portalLight = v.uFacPortalLight.value as THREE.Vector3;
   const room = v.uFacRoom.value as THREE.Vector4;
@@ -262,8 +261,18 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     /** Cuánto del punto es la superficie misma (no un vidrio, una puerta ni un letrero). */
     const bare = float(1).toVar();
 
-    /** Los locales de este muro en (us, h): `us` sigue el perímetro del edificio. */
+    /**
+     * Los locales de este muro en (us, h): `us` sigue el perímetro del edificio. Aquí solo queda anotado
+     * dónde; `drawShops` los dibuja una sola vez, que es lo que más pesa al compilar.
+     */
+    const shopAt = vec3(0).toVar();
+    /** Lo que se pinta encima de ellos: color y cuánto tapa. */
+    const shopCover = vec4(0).toVar();
     const shopFront = (us: Node, h: Node, top: Node): void => {
+      shopAt.assign(vec3(us, h, top));
+    };
+    const drawShops = (): void => {
+      const [us, h, top] = [shopAt.x, shopAt.y, shopAt.z];
       const record = h1.y;
       const hdr = uvec4(0, 0, 0, uint(building.shopFallback)).toVar();
       If(record.greaterThan(uint(0)), () => {
@@ -394,10 +403,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
         // De lejos el portal es plano: sus locales en sombra y las columnas delante.
         shopFront(u.add(data), y.sub(sink), ceiling.sub(sink));
         const column = gyeStripes(u.add(0.26), spacing, float(0.52), fw.x).toVar();
-        c.assign(mix(c, mix(plinth, tint, step(plinthTop.add(sink), y)), column));
-        glass.mulAssign(sub(1, column));
-        glow.mulAssign(sub(1, column));
-        lit.mulAssign(sub(1, column));
+        shopCover.assign(vec4(mix(plinth, tint, step(plinthTop.add(sink), y)), column));
         sheltered.assign(mix(mix(0.42, 0.24, y.div(max(ceiling, 1))), 0.6, column));
       }).ElseIf(gridded, () => {
         const cell = texel(address.add(uint(RELIEF_TABLE.header)).add(uint(storey.mul(bays).add(bay)))).toVar();
@@ -471,15 +477,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     }).ElseIf(isPart(part, PART.shop), () => {
       shopFront(u, y.sub(sink), ceiling.sub(sink));
       street.assign(mix(facing.shop[0], facing.shop[1], y.div(ceiling)));
-      If(nightOn, () => {
-        lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(data, y, depth), vec3(0, 0, -1), spacing, depth, ceiling, seed)));
-      });
     }).ElseIf(isPart(part, PART.floor), () => {
-      const tile = portal2.w;
-      const q = vec2(u, data).toVar();
-      const joints = max(gyeStripes(q.x, float(tile), float(tile * 0.05), fw.x), gyeStripes(q.y, float(tile), float(tile * 0.05), fw.x));
-      const tone = mix(1, add(0.88, gyeFacHash(floor(q.div(tile))).x.mul(0.2)), detail);
-      c.assign(color(v.uFacPortalFloor).mul(tone).mul(sub(1, joints.mul(0.2))));
+      c.assign(color(v.uFacPortalFloor));
       street.assign(mix(facing.floor[0], facing.floor[1], data.div(depth)));
       If(nightOn, () => {
         lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(u, y, data), vec3(0, 1, 0), spacing, depth, ceiling, seed)));
@@ -563,6 +562,17 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       c.mulAssign(add(0.9, stain.mul(0.16)));
     });
 
+    If(shopAt.z.greaterThan(0), () => {
+      drawShops();
+      const seen = sub(1, shopCover.w).toVar();
+      c.assign(mix(shopCover.rgb, c, seen));
+      glass.mulAssign(seen);
+      glow.mulAssign(seen);
+      lit.mulAssign(seen);
+      If(nightOn.and(isPart(part, PART.shop)), () => {
+        lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(data, y, depth), vec3(0, 0, -1), spacing, depth, ceiling, seed)));
+      });
+    });
     If(wallLike.not().and(isPart(part, PART.shop).not()), () => {
       c.mulAssign(mix(vec3(1), grain, cfg.materials.strength));
     });

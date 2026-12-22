@@ -44,7 +44,8 @@ import { Driving } from './vehicles/driving';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { Buildings, roofTop } from './world/buildings';
-import { loadDistricts } from './world/relief/districts';
+import { OverheadWires } from './world/overheadWires';
+import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
 import { DestinationMarker } from './world/marker';
@@ -203,6 +204,7 @@ async function main(): Promise<void> {
     game.streaming,
     game.collision.gridCell,
     (x, z) => heightmap.ground(x, z),
+    uploads,
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
       exclude: monuments.exclusions,
@@ -253,6 +255,9 @@ async function main(): Promise<void> {
   trees.addFixed(monuments.streetTrees);
   scene.add(trees.group);
   if (lamps) scene.add(lamps.group);
+  const wires =
+    lamps && districts ? new OverheadWires(lamps.data, game.overheadWires, districtFinder(districts), buildings.index, uploads, (x, z) => buildings.settled(x, z)) : null;
+  if (wires) scene.add(wires.group);
   if (bridges) {
     scene.add(bridges.group);
     if (lamps) bridges.bakeNight(lamps.data, game.render.lighting.streetLights);
@@ -856,6 +861,7 @@ async function main(): Promise<void> {
     const cam = camera.position;
     env.update(0, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
+    wires?.update(player.position.x, player.position.z);
     monuments.update(0, daytime.hours, camera);
     if (glints) {
       const b = glints.movingBuffers;
@@ -928,6 +934,7 @@ async function main(): Promise<void> {
     const cam = camera.position;
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
+    wires?.update(player.position.x, player.position.z);
     monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
     if (glints) {

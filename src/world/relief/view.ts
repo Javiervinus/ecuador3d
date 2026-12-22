@@ -5,6 +5,7 @@ import type { ReliefMaterials } from '../../render/materials';
 import { reliefView } from '../../render/shading/relief';
 import type { DetailResult, ReliefResult } from '../buildingWorker';
 import type { ReliefGeometry } from './build';
+import { layFences } from './fences';
 import { PART, RELIEF_REACH, SHELL_STRIDE } from './format';
 
 type Config = GameConfig['buildings']['relief'];
@@ -32,9 +33,8 @@ function geometryOf(g: ReliefGeometry): THREE.BufferGeometry {
   geometry.setAttribute('aTint', new THREE.BufferAttribute(g.tint, 4, true));
   geometry.setAttribute('aRelief', new THREE.BufferAttribute(g.relief, 4, true));
   geometry.setIndex(new THREE.BufferAttribute(g.index, 1));
-  geometry.computeBoundingSphere();
-  // El relieve puede salir del pie de sus vértices.
-  geometry.boundingSphere!.radius += 1.5;
+  const [x, y, z, radius] = g.sphere;
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, y, z), radius);
   return geometry;
 }
 
@@ -191,6 +191,7 @@ export class ReliefView {
       const r = await chunk.detail(cell, level);
       if (!r || !current()) return;
       layFloors(r.detail, this.cfg.arcade.floorLift, this.groundAt);
+      layFences(r.detail, this.cfg.fences.sink, this.groundAt);
       const mesh = new THREE.Mesh(geometryOf(r.detail), level === 'near' ? chunk.materials.near : chunk.materials.volume);
       mesh.name = `relief-${level}-${cell}`;
       mesh.receiveShadow = true;

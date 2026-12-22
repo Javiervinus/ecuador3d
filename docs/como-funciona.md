@@ -206,14 +206,20 @@ semilla propia.
     el muro que da a la calle.
   - El letrero lleva su nombre real, de hasta 20 letras. Se prefiere la marca y se quitan la
     sucursal y el centro comercial: "Pizza Hut Vergeles" → PIZZA HUT.
-  - Cada tipo tiene su aspecto: la farmacia verde con luz fría, la comida con luz cálida, la
-    ferretería abierta con su cortina enrollada, el banco con escritorio.
+  - Por dentro, cada tipo tiene lo suyo: mostrador y cruz verde en la farmacia, mesas y menú en la
+    comida, maniquíes y percheros en la ropa, llantas y un carro en el taller. Es un cuarto con hasta
+    cuatro planos de siluetas adelante, que se corren al caminar, sin dibujos adicionales. Cada local
+    cambia colores, orden y profundidad; alguno tiene la cortina abajo o a medio subir. Se arma en
+    `buildings.facade.shops.interiors`: siluetas, paletas y la distribución de cada tipo.
+  - El letrero puede ser un tablero, una caja de luz, una lona, estar pintado en la pared o ir en la
+    cenefa de un toldo (`shops.signs`, con el peso de cada uno). Las letras salen de dos tipografías
+    libres guardadas como distancias al borde: `uv run pipeline/build_letters.py` las vuelve a armar.
   - Una cadena lleva el mismo color en todas sus sucursales.
 - **Calles comerciales**: donde hay muchos negocios juntos (≥ 5 edificios con negocios y ≥ 15 %
   de los edificios en 110 m, o ≥ 3 en 90 m de la misma calle), toda la planta baja son locales.
   Los que Overture no tiene llevan una palabra genérica de los tipos más comunes alrededor
   (FARMACIA, CEVICHERIA, BAZAR, VIVERES…). Fuera de esas zonas, el local ocupa solo su tramo de
-  muro. Las letras usan una fuente de 5 × 5 y de lejos se funden en su tono promedio.
+  muro. De lejos, las letras se funden en su tono promedio.
 - **Horarios**: de noche, cada local abre o cierra según el horario típico de su tipo (bancos
   hasta las 17 h, tiendas hasta las 20 h, bares hasta la madrugada, algunas farmacias 24 h).
 - **Datos por parte**: cada parte del mundo trae en su JSON las listas `s` (edificios y negocios)
@@ -257,6 +263,9 @@ aires, rejas, pretil, casa de la escalera y tanque.
   se arma por celdas de 60 m a menos de 130 m, nace pegado al muro y crece entre 105 y 55 m: no
   aparece de golpe.
 - **Colisiones.** El portal está abierto hasta su cielo raso; atajan las columnas y el muro del fondo.
+- **Luz bajo el portal.** De día le llega poco cielo, pero mucha calle: lo que devuelven el suelo y las
+  fachadas de enfrente al sol se suma aparte, según cuánto de ellos ve cada parte (`relief.bounce.street`).
+  De noche no cambia nada.
 
 **Estilos por barrio.** `config/districts.json` dice cómo se construye en cada barrio: alto de piso,
 colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lote. Lo usa
