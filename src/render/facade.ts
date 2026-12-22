@@ -233,7 +233,7 @@ export function facadeValues(cfg: FacadeConfig) {
     uSignText: { value: new THREE.Vector4(s.signs.painted, s.signs.height, s.signs.fit, s.signs.squeeze) },
     uSignExtras: { value: new THREE.Vector2(s.signs.strip, s.signs.outline) },
     uFacShutter: { value: new THREE.Color(s.shutter) },
-    uFacRoll: { value: new THREE.Vector3(s.roll.probability, s.roll.drop[0], s.roll.drop[1]) },
+    uFacRoll: { value: new THREE.Vector4(s.roll.probability, s.roll.drop[0], s.roll.drop[1], s.roll.open) },
     uFacShop4: { value: new THREE.Vector4(s.lanfor.joint, s.lanfor.dirt, s.interiorFade[0], s.interiorFade[1]) },
     uShopKit: { value: kit.texture },
     uShopTubes: { value: new THREE.Vector2(s.tubes.every, s.tubes.width) },

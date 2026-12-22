@@ -1,4 +1,5 @@
 import type { GameConfig } from '../../core/types';
+import type { Heightmap } from '../heightmap';
 import { type Rgb, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { type DistrictStyle, type WeightedColor, weighted } from './districts';
 import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE, SKIRT } from './format';
@@ -39,6 +40,8 @@ export interface Cell {
   balcony: number;
   span: number;
   rail: boolean;
+  /** Cuánto baja la vereda desde el umbral de una puerta que quedó en alto: lo que cubren sus gradas. */
+  drop: number;
 }
 
 /** `street`: da a la calle; `yard`: a un patio o pasaje; `party`: pegado al vecino. */
@@ -66,6 +69,8 @@ export interface Wall {
   bays: number;
   cells: Cell[];
   flags: number;
+  /** ¿Hay otro edificio pasando la punta a, y la punta b? Ahí termina lo que sale del muro. */
+  shut: [boolean, boolean];
 }
 
 export interface Arcade {
@@ -130,6 +135,10 @@ export interface Plan {
   arch: boolean;
   skirt: number;
   dressing: DistrictStyle['dressing'];
+  /** Dónde pasa el suelo al pie de un muro entre u0 y u1, desde el pie del edificio: lo más bajo y lo más alto. */
+  foot: (w: Wall, u0: number, u1: number) => { low: number; high: number };
+  /** El farol de la fachada: en qué muro, dónde va su luz y cuánto sale el muro ahí (una pilastra). */
+  lantern: { wall: Wall; u: number; v: number; d: number } | null;
 }
 
 /** Azar de cada decisión de un edificio: un número distinto por decisión. */
@@ -138,7 +147,7 @@ const SALT = {
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, cells: 1000,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, lantern: 79, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -261,6 +270,9 @@ export interface Subject {
   fullShops: boolean;
   /** Tramos del perímetro con un local de los datos (de u0 a u1, seguidos), si no son todos. */
   shopSpans: number[];
+  /** El terreno del tramo (sin veredas) y cuánto sube la vereda frente a este edificio. */
+  terrain: Heightmap | null;
+  curb: number;
 }
 
 /** Los muros de una huella y qué tiene cada uno delante (`own`: la huella del propio edificio en los datos, que no cuenta). */
@@ -277,7 +289,7 @@ export function wallsOf(ring: number[], own: number[], around: Surroundings, set
     const tz = (bz - az) / length;
     walls.push({
       ax, az, bx, bz, length, tx, tz, nx: -tz, nz: tx, side: 'street', photo: false, perimeter,
-      address: 0, margin: 0, bay: length, bays: 0, cells: [], flags: 0,
+      address: 0, margin: 0, bay: length, bays: 0, cells: [], flags: 0, shut: [false, false],
     });
     perimeter += length;
   }
@@ -285,6 +297,10 @@ export function wallsOf(ring: number[], own: number[], around: Surroundings, set
     w.side = sideOf(w, own, around, setup.cfg);
     w.photo = hasPhoto(w, setup);
     if (w.photo) w.side = 'street';
+    // Justo pasando la punta, delante y detrás de la línea de la fachada.
+    const beyond = (x: number, z: number, along: number): boolean =>
+      setup.cfg.sides.corner.some((d) => around.occupied(x + w.tx * along + w.nx * d, z + w.tz * along + w.nz * d, own));
+    w.shut = [beyond(w.ax, w.az, -setup.cfg.sides.party), beyond(w.bx, w.bz, setup.cfg.sides.party)];
   }
   return walls;
 }
@@ -305,6 +321,52 @@ interface Look {
   ac: number;
   /** Alto de la puerta de calle, y si hay un garaje. */
   garage: boolean;
+}
+
+/** El suelo al pie de un muro, justo delante y a medio paso. Sin terreno conocido, el del pie del edificio. */
+function footing({ terrain, y0, curb }: Subject, cfg: ReliefConfig): Plan['foot'] {
+  return (w, u0, u1) => {
+    if (!terrain) return { low: cfg.sink, high: cfg.sink };
+    let [low, high] = [Infinity, -Infinity];
+    for (const u of [u0, (u0 + u1) / 2, u1]) {
+      for (const d of [cfg.depth, cfg.footing.reach]) {
+        const y = terrain.sample(w.ax + w.tx * u + w.nx * d, w.az + w.tz * u + w.nz * d) + curb - y0;
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+      }
+    }
+    return { low, high };
+  };
+}
+
+/**
+ * Un vano empieza sobre el punto más alto de la vereda en todo su ancho. Una ventana sube su antepecho; una
+ * puerta sube entera, con gradas hasta el punto más bajo. Falso si así no cabe en su piso: ahí no hay vano.
+ */
+function clearGround(plan: Plan, w: Wall, u: number, v: number, cell: Cell, cfg: ReliefConfig): boolean {
+  const f = cfg.footing;
+  const { low, high } = plan.foot(w, u + cell.x, u + cell.x + cell.w);
+  const up = (y: number): number => Math.ceil(y * 50 - 1e-6) / 50;
+  if (cell.balcony || cell.kind === OPENING.vent) return high <= v + (cell.balcony ? 0 : cell.y);
+  const top = cell.y + cell.h;
+  if (cell.kind === OPENING.window) {
+    const from = high - v + f.window;
+    if (cell.y < from) {
+      cell.y = up(from);
+      cell.h = snap(top - cell.y, 50);
+    }
+    // El aire que cuelga debajo tampoco se entierra.
+    if (cell.ac !== AC_AT.none && acRect(cell, cfg).y < high - v) cell.ac = AC_AT.none;
+    return cell.h >= f.minWindow;
+  }
+  const from = high - v + f.door;
+  if (cell.y < from) {
+    cell.y = up(from);
+    cell.h = snap(Math.min(cell.h, plan.storey - cell.y - 0.3), 50);
+    if (cell.h < f.minDoor) return false;
+  }
+  cell.drop = v + cell.y - low;
+  return cell.drop <= (cell.kind === OPENING.garage ? f.garage : f.maxDrop);
 }
 
 /** Los remates sin color propio: el del muro, un poco más claro. */
@@ -367,6 +429,8 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     iron: weighted(district.dressing.iron, r(SALT.iron)),
     skirt: snap(range(cfg.ground.plinth, SALT.skirtHeight)),
     dressing: district.dressing,
+    foot: footing(subject, cfg),
+    lantern: null,
   };
 
   const top = cfg.terrace;
@@ -442,6 +506,13 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
   const bare = finish === FINISH.block || finish === FINISH.brick || finish === FINISH.cement;
   const side = bare ? finish : FINISH[weighted(district.side, r(SALT.side)) as keyof typeof FINISH];
   const plinth = r(SALT.plinthed) < district.plinth ? FLAG.base | (SKIRT[weighted(district.dressing.skirt, r(SALT.skirt))] << FLAG.skirt) : 0;
+  const entrance = (w: Wall, hidden: boolean[]): number => {
+    // En una calle empinada la puerta va en la crujía más cercana a la suya donde quepa sobre la vereda.
+    const own = Math.floor(r(SALT.door) * w.bays);
+    if (hidden[own]) return own;
+    const near = hidden.map((_, b) => b).filter((b) => !hidden[b]).sort((a, b) => Math.abs(a - own) - Math.abs(b - own));
+    return near.find((b) => cellOf(plan, look, w, 0, b, 0, cfg, false, b).kind === OPENING.entrance) ?? -1;
+  };
   const front = walls.reduce<Wall | null>((best, w) => (w.side === 'street' && (!best || w.length > best.length) ? w : best), null);
   walls.forEach((w, k) => {
     w.address = address;
@@ -467,7 +538,9 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
           return around.occupied(w.ax + w.tx * u + w.nx * cfg.sides.party, w.az + w.tz * u + w.nz * cfg.sides.party, subject.own);
         }),
       );
-      for (let s = 0; s < storeys; s++) for (let b = 0; b < w.bays; b++) w.cells.push(cellOf(plan, look, w, k, b, s, cfg, r, hidden[b], w === front));
+      // Planta baja sin portal ni locales: una puerta (y a veces un garaje) y las demás crujías con ventana.
+      const door = w === front && w.bays && plan.base <= cfg.sink && !w.photo ? entrance(w, hidden) : -1;
+      for (let s = 0; s < storeys; s++) for (let b = 0; b < w.bays; b++) w.cells.push(cellOf(plan, look, w, k, b, s, cfg, hidden[b], door));
     }
     if (arcade && street) w.flags |= FLAG.arcade;
     // Los locales de los datos ocupan su tramo de la planta baja.
@@ -476,21 +549,65 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
         const [u0, u1] = [subject.shopSpans[q] - w.perimeter, subject.shopSpans[q + 1] - w.perimeter];
         for (let b = 0; b < w.bays; b++) {
           const at = w.margin + b * w.bay;
-          if (at < u1 - 0.05 && at + w.bay > u0 + 0.05) Object.assign(w.cells[b], { kind: OPENING.shop, ac: AC_AT.none, balcony: 0, guard: false });
+          if (at < u1 - 0.05 && at + w.bay > u0 + 0.05) Object.assign(w.cells[b], { kind: OPENING.shop, ac: AC_AT.none, balcony: 0, guard: false, drop: 0 });
         }
       }
     }
     address += RELIEF_TABLE.header + w.cells.length;
   });
+  if (front && r(SALT.lantern) < (district.dressing.lantern ?? 0)) plan.lantern = lanternOn(plan, front, cfg);
   return { plan, address };
 }
 
-function cellOf(plan: Plan, look: Look, w: Wall, wall: number, bay: number, storey: number, cfg: ReliefConfig, r: (salt: number) => number, hidden: boolean, front: boolean): Cell {
+/** Dónde cabe un farol en la planta baja: junto a la puerta o entre dos vanos, sobre la cabeza de la gente. */
+function lanternOn(plan: Plan, w: Wall, cfg: ReliefConfig): Plan['lantern'] {
+  const f = cfg.fittings.lantern;
+  // Con portal o locales de lado a lado no hay muro a esa altura.
+  if (plan.base > cfg.sink || !w.bays || w.photo) return null;
+  const ground = w.cells.slice(0, w.bays).flatMap((c, b) => {
+    const u = w.margin + b * w.bay;
+    if (c.kind === OPENING.none) return [];
+    return c.kind === OPENING.shop ? [{ u0: u, u1: u + w.bay, top: plan.shopTop, door: false }] : [{ u0: u + c.x, u1: u + c.x + c.w, top: c.y + c.h + plan.base + (plan.eyebrow ? 0.3 : 0), door: c.kind === OPENING.entrance }];
+  });
+  const door = ground.find((o) => o.door);
+  const mid = door ? (door.u0 + door.u1) / 2 : w.length / 2;
+  const posts = Array.from({ length: w.bays + 1 }, (_, i) => w.margin + i * w.bay);
+  const spots = [...posts, ...ground.flatMap((o) => [o.u0 - f.side, o.u1 + f.side])].sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+  const ceiling = plan.storeys > 1 ? plan.base + plan.storey - (plan.band ? cfg.band : 0) : plan.height - plan.parapet;
+  for (const u of spots) {
+    if (u < f.side || u > w.length - f.side) continue;
+    const post = plan.fin ? Math.min(...posts.map((p) => Math.abs(p - u))) : Infinity;
+    if (post > 0.05 && post < cfg.fin / 2 + f.clear / 2) continue;
+    const v = Math.min(plan.foot(w, u, u).high + f.y, ceiling - f.over);
+    if (v < plan.foot(w, u, u).high + f.y * 0.75) continue;
+    if (ground.some((o) => u > o.u0 - f.clear && u < o.u1 + f.clear && o.top > v - f.under)) continue;
+    return { wall: w, u, v, d: post <= 0.05 ? plan.fin : 0 };
+  }
+  return null;
+}
+
+/** La luz de un farol en el mundo: posición, hacia dónde mira el muro, alto sobre la vereda, cuánto muro tiene a cada lado y cuánto sale de él (LANTERN_STRIDE valores). */
+export function lanternLight(plan: Plan, cfg: ReliefConfig): number[] {
+  const l = plan.lantern;
+  if (!l) return [];
+  const { wall: w, u, v } = l;
+  const d = cfg.depth + cfg.fittings.lantern.reach - plan.jut;
+  return [w.ax + w.tx * u + w.nx * d, plan.y0 + v, w.az + w.tz * u + w.nz * d, w.nx, w.nz, v - plan.foot(w, u, u).high, u, w.length - u, cfg.fittings.lantern.reach];
+}
+
+/** Lo que lleva una crujía en un piso. `door` = la crujía de la puerta de calle (-1 si este muro no la tiene). */
+function cellOf(plan: Plan, look: Look, w: Wall, wall: number, bay: number, storey: number, cfg: ReliefConfig, hidden: boolean, door: number): Cell {
+  const cell = drawCell(plan, look, w, wall, bay, storey, cfg, hidden, door);
+  if (cell.kind === OPENING.none || clearGround(plan, w, w.margin + bay * w.bay, plan.base + storey * plan.storey, cell, cfg)) return cell;
+  return { ...cell, kind: OPENING.none, w: 0, h: 0, ac: AC_AT.none, guard: false, balcony: 0, rail: false, drop: 0 };
+}
+
+function drawCell(plan: Plan, look: Look, w: Wall, wall: number, bay: number, storey: number, cfg: ReliefConfig, hidden: boolean, front: number): Cell {
   const own = (k: number): number => rand(plan.seed, SALT.cells + k + 8 * (bay + 64 * (storey + 32 * wall)));
   const street = w.side === 'street';
   const ground = storey === 0 && plan.base <= cfg.sink;
   const cell: Cell = {
-    kind: OPENING.none, x: 0, w: 0, y: 0, h: 0, ac: AC_AT.none, random: Math.floor(own(0) * (1 << GUARD_BIT)), guard: false, balcony: 0, span: 0, rail: false,
+    kind: OPENING.none, x: 0, w: 0, y: 0, h: 0, ac: AC_AT.none, random: Math.floor(own(0) * (1 << GUARD_BIT)), guard: false, balcony: 0, span: 0, rail: false, drop: 0,
   };
   if (hidden) return cell;
   const place = (kind: number, width: number, y: number, height: number): void => {
@@ -504,8 +621,7 @@ function cellOf(plan: Plan, look: Look, w: Wall, wall: number, bay: number, stor
     if (own(1) < cfg.yard.missing) return cell;
     place(OPENING.window, Math.min(w.bay * cfg.yard.share, cfg.yard.width), cfg.yard.sill, cfg.yard.height);
   } else {
-    // Planta baja sin portal ni locales: una puerta (y a veces un garaje) y las demás crujías con ventana.
-    const door = ground && front && !w.photo ? Math.floor(r(SALT.door) * w.bays) : -1;
+    const door = ground ? front : -1;
     if (bay === door) {
       place(OPENING.entrance, cfg.ground.door[0], 0.02, cfg.ground.door[1]);
       cell.guard = look.guards(0);

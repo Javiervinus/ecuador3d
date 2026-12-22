@@ -653,7 +653,7 @@
         "number": 0.7,
         "patch": 0.3,
         "wire": 0.15,
-        "lamp": 0.65
+        "lamp": 0.65, "lantern": 0.45
       },
       "blocks": { "balcones": 0.5, "cintas": 0.02, "marcos": 0.1, "reticula": 0.03, "sencilla": 0.35 },
       "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Centro: colores de los remates (13), costados (12), barandas (12), ancho del balcón (12), pisos con rejas (8), ventanas con reja (8), aires (7), alto del portal (2), columnas del portal (2); de Alborada: alto de cerca (3), retiro (3). Los colores de los muros son los que el juego ya tenía (config/game.json → buildings.zones), llevados a pastel. Los marcos, bandas y pilastras blancas salen de mirar las fotos de Numa Pompilio Llona, no de una cuenta. Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."

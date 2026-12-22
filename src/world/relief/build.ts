@@ -175,6 +175,8 @@ class Bench {
     private readonly prev: Wall,
     private readonly next: Wall,
     private readonly mesh: ReliefMesh,
+    /** Espesor del muro: hasta ahí llega su esquina. */
+    private readonly skin: number,
   ) {
     const miter = (a: Wall, b: Wall): number => {
       if (!detailed(a) || !detailed(b)) return NaN;
@@ -262,17 +264,41 @@ class Bench {
     if (sides & FACES.right) edge(u1, v0, u1, v1, this.along(-1));
   }
 
-  /** Caja que sale del muro, de `d0` a `d1`. En los extremos del muro se junta con la del muro vecino. */
-  box({ u0, u1, v0, v1 }: Rect, d0: number, d1: number, faces: number = ALL, sky = 1): void {
-    const v = (u: number, y: number, d: number, s = sky): Vertex => this.at(u, y, d, s, undefined, this.shift(u, d));
+  /** ¿Sigue otro edificio pasando la punta a (0) o la b (1)? */
+  shut(end: 0 | 1): boolean {
+    return this.wall.shut[end] || (end ? this.next : this.prev).side === 'party';
+  }
+
+  /**
+   * Cómo termina en la punta `u` lo que sale del muro: 0 = sigue en el muro que dobla la esquina; 1 = cortado en
+   * su esquina (`lone`: algo que solo llevan los muros de la calle, y el otro no lo es); 2 = vuelve en diagonal
+   * hacia su muro, para no quedar delante del edificio de al lado.
+   */
+  private ending(u: number, lone: boolean): 0 | 1 | 2 {
+    const end = u <= 1e-3 ? 0 : u >= this.wall.length - 1e-3 ? 1 : null;
+    if (end === null) return 0;
+    if (this.shut(end)) return 2;
+    return lone && (end ? this.next : this.prev).side !== 'street' ? 1 : 0;
+  }
+
+  /** Caja que sale del muro, de `d0` a `d1`. En los extremos del muro se junta con la del muro vecino, o termina en su esquina. */
+  box({ u0, u1, v0, v1 }: Rect, d0: number, d1: number, faces: number = ALL, sky = 1, lone = false): void {
+    const [endA, endB] = [this.ending(u0, lone), this.ending(u1, lone)];
+    const slide = (u: number, d: number): number => {
+      const end = u === u0 ? endA : endB;
+      const past = d - this.skin;
+      if (!end || past <= 0) return this.shift(u, d);
+      return this.shift(u, this.skin) + (end === 2 ? (u === u0 ? past : -past) : 0);
+    };
+    const v = (u: number, y: number, d: number, s = sky): Vertex => this.at(u, y, d, s, undefined, slide(u, d));
     // Una cara que mira hacia abajo ve la mitad del cielo.
     const under = sky * 0.55;
     if (faces & FACES.front) this.quad([v(u0, v0, d1), v(u1, v0, d1), v(u1, v1, d1), v(u0, v1, d1)], this.out);
     if (faces & FACES.top) this.quad([v(u0, v1, d0), v(u1, v1, d0), v(u1, v1, d1), v(u0, v1, d1)], [0, 1, 0]);
     if (faces & FACES.bottom) this.quad([v(u0, v0, d0, under), v(u1, v0, d0, under), v(u1, v0, d1, under), v(u0, v0, d1, under)], [0, -1, 0]);
     const closed = (u: number, shift: number): boolean => (u > 1e-3 && u < this.wall.length - 1e-3) || Number.isNaN(shift);
-    if (faces & FACES.left && closed(u0, this.startShift)) this.quad([v(u0, v0, d0), v(u0, v0, d1), v(u0, v1, d1), v(u0, v1, d0)], this.along(-1));
-    if (faces & FACES.right && closed(u1, this.endShift)) this.quad([v(u1, v0, d0), v(u1, v0, d1), v(u1, v1, d1), v(u1, v1, d0)], this.along(1));
+    if (faces & FACES.left && (endA || closed(u0, this.startShift))) this.quad([v(u0, v0, d0), v(u0, v0, d1), v(u0, v1, d1), v(u0, v1, d0)], this.along(-1));
+    if (faces & FACES.right && (endB || closed(u1, this.endShift))) this.quad([v(u1, v0, d0), v(u1, v0, d1), v(u1, v1, d1), v(u1, v1, d0)], this.along(1));
     if (faces & FACES.back) this.quad([v(u0, v0, d0), v(u1, v0, d0), v(u1, v1, d0), v(u0, v1, d0)], [-this.wall.nx, 0, -this.wall.nz]);
   }
 
@@ -294,9 +320,9 @@ const detailed = (w: Wall): boolean => w.side !== 'party' && !w.photo;
 
 const scale = (c: Rgb, k: number): Rgb => c.map((v) => Math.min(255, Math.round(v * k))) as Rgb;
 
-function benches(plan: Plan, mesh: ReliefMesh): Bench[] {
+function benches(plan: Plan, mesh: ReliefMesh, cfg: ReliefConfig): Bench[] {
   const n = plan.walls.length;
-  return plan.walls.map((w, k) => new Bench(plan, w, plan.walls[(k + n - 1) % n], plan.walls[(k + 1) % n], mesh));
+  return plan.walls.map((w, k) => new Bench(plan, w, plan.walls[(k + n - 1) % n], plan.walls[(k + 1) % n], mesh, cfg.depth));
 }
 
 const DOWN: Vec3 = [0, -1, 0];
@@ -323,7 +349,7 @@ function crown(b: Bench, d: number): void {
 /** De lejos: los muros lisos, con todo pintado, y el techo. */
 export function buildShell(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void {
   const { arcade, height } = plan;
-  for (const b of benches(plan, m)) {
+  for (const b of benches(plan, m, setup.cfg)) {
     const w = b.wall;
     m.address = w.address;
     m.color = plan.color;
@@ -350,7 +376,7 @@ export function buildVolume(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void
   const { arcade, height, trim } = plan;
   const slab = height - plan.parapet;
 
-  benches(plan, m).forEach((b, k) => {
+  benches(plan, m, cfg).forEach((b, k) => {
     const w = b.wall;
     m.address = w.address;
     m.color = plan.color;
@@ -392,7 +418,7 @@ export function buildVolume(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void
     if (!street || w.photo) return;
     m.part = PART.solid;
     m.color = trim;
-    if (plan.cornice) b.box({ u0: 0, u1: w.length, v0: slab - 0.06, v1: slab + 0.16 }, 0, plan.cornice);
+    if (plan.cornice) b.box({ u0: 0, u1: w.length, v0: slab - 0.06, v1: slab + 0.16 }, 0, plan.cornice, ALL, 1, true);
     if (plan.awning) {
       const a = cfg.ground.awning;
       const v = plan.base - a.below;
@@ -830,7 +856,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
   const { trim } = plan;
   const ripple = plan.roof.kind === 'shed' || (plan.roof.kind === 'pitched' && !plan.roof.tiled);
   if (ripple) buildRipple(m, plan, cfg);
-  for (const b of benches(plan, m)) {
+  for (const b of benches(plan, m, cfg)) {
     const w = b.wall;
     if (!detailed(w) || !w.cells.length) continue;
     m.address = w.address;
@@ -878,6 +904,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
           else b.box({ u0: rect.u0 - f.width, u1: rect.u1 + f.width, v0: rect.v1, v1: rect.v1 + f.width }, r, r + f.depth);
         }
       }
+      if (cell.drop > cfg.footing.step.from) steps(b, rect, cell.drop, r, cfg, m);
       if (cell.guard && cell.kind === OPENING.window) grille(m, b, rect, r, plan, cfg);
       if (cell.guard && cell.kind === OPENING.entrance) doorGate(m, b, rect, r, plan, cfg);
       m.part = PART.solid;
@@ -902,22 +929,69 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
     m.color = trim;
     if (street && plan.band) {
       const h = cfg.band;
+      const reach = b.shut(0) || b.shut(1) ? Math.min(plan.band, cfg.rowBand) : plan.band;
       for (let s = plan.base > cfg.sink ? 0 : 1; s < plan.storeys; s++) {
         const v = plan.base + s * plan.storey;
-        for (const span of clear(w.length, v, h, openings)) b.box({ ...span, v0: v - h, v1: v }, r, r + plan.band);
+        for (const span of clear(w.length, v, h, openings)) b.box({ ...span, v0: v - h, v1: v }, r, r + reach, ALL, 1, true);
       }
     }
     if (street && plan.fin) {
       for (let i = 0; i <= w.bays; i++) {
         const mid = Math.min(w.length - cfg.fin / 2, Math.max(cfg.fin / 2, w.margin + i * w.bay));
-        b.box({ u0: mid - cfg.fin / 2, u1: mid + cfg.fin / 2, v0: from, v1: plan.height }, r, r + plan.fin, FACES.front | FACES.left | FACES.right | FACES.bottom);
+        b.box({ u0: mid - cfg.fin / 2, u1: mid + cfg.fin / 2, v0: from, v1: plan.height }, r, r + plan.fin, FACES.front | FACES.left | FACES.right | FACES.bottom, 1, true);
       }
     }
     if (plan.parapet && (!plan.cornice || !street)) {
       const c = cfg.coping;
       b.box({ u0: 0, u1: w.length, v0: plan.height - c.height, v1: plan.height + 0.01 }, 0, r + c.depth);
     }
+    if (plan.lantern?.wall === w) lantern(m, b, plan.lantern, cfg);
     if (street) fittings(m, b, openings, from, cfg);
+  }
+}
+
+/** Farol de hierro colgado de un brazo: placa, brazo, sombrerete y el vidrio, más angosto abajo. */
+function lantern(m: ReliefMesh, b: Bench, { u, v, d }: NonNullable<Plan['lantern']>, cfg: ReliefConfig): void {
+  const f = cfg.fittings.lantern;
+  const r = cfg.depth;
+  b.back = b.plan.jut;
+  m.part = PART.solid;
+  m.color = palette([f.color])[0];
+  const bar = (half: number, v0: number, v1: number, d0: number, d1: number): void => b.box({ u0: u - half, u1: u + half, v0: v + v0, v1: v + v1 }, d0, d1);
+  const mid = r + f.reach;
+  bar(0.05, 0.06, 0.36, r, r + d + 0.03);
+  bar(0.014, 0.26, 0.29, r + d, mid + 0.02);
+  bar(0.01, 0.2, 0.26, mid - 0.01, mid + 0.01);
+  bar(0.06, 0.17, 0.2, mid - 0.06, mid + 0.06);
+  bar(0.125, 0.13, 0.17, mid - 0.125, mid + 0.125);
+  bar(0.065, -0.17, -0.14, mid - 0.065, mid + 0.065);
+  // El vidrio lleva el dato en negativo: el shader lo enciende siempre.
+  m.part = PART.bulb;
+  m.color = [214, 206, 180];
+  const [top, low] = [0.1, 0.06];
+  const glass = (i: number, j: number, high: boolean): Vertex => {
+    const half = high ? top : low;
+    return b.at(u + i * half, v + (high ? 0.13 : -0.14), mid + j * half, 1, -1);
+  };
+  const { nx, nz } = b.wall;
+  for (const [p, q, out] of [[[-1, 1], [1, 1], b.out], [[1, -1], [-1, -1], [-nx, 0, -nz]], [[-1, -1], [-1, 1], b.along(-1)], [[1, 1], [1, -1], b.along(1)]] as [Point2, Point2, Vec3][]) {
+    b.quad([glass(p[0], p[1], false), glass(q[0], q[1], false), glass(q[0], q[1], true), glass(p[0], p[1], true)], out);
+  }
+  m.part = PART.solid;
+  b.back = 0;
+}
+
+/** Las gradas de una puerta en alto: de su umbral hasta el punto más bajo de la vereda, cada una más salida. */
+function steps(b: Bench, rect: Rect, drop: number, r: number, cfg: ReliefConfig, m: ReliefMesh): void {
+  const s = cfg.footing.step;
+  const n = Math.ceil(drop / s.rise);
+  m.part = PART.solid;
+  m.color = palette([s.color])[0];
+  const foot = rect.v0 - drop;
+  for (let k = 0; k < n; k++) {
+    const side = s.side + (k * s.depth) / 2;
+    const [u0, u1] = [Math.max(0.01, rect.u0 - side), Math.min(b.wall.length - 0.01, rect.u1 + side)];
+    b.box({ u0, u1, v0: foot - s.from, v1: rect.v0 - (k * drop) / n }, r, r + s.depth * (k + 1), ALL & ~FACES.bottom);
   }
 }
 
@@ -950,6 +1024,8 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
     taken.push({ u0: u + at.x, u1: u + at.x + cfg.ac.width, v0: v + at.y, v1: v + at.y + cfg.ac.height });
   }
   if (plan.fin) for (let i = 0; i <= w.bays; i++) taken.push({ u0: w.margin + i * w.bay - cfg.fin / 2, u1: w.margin + i * w.bay + cfg.fin / 2, v0: from, v1: plan.height });
+  const hung = plan.lantern;
+  if (hung?.wall === w) taken.push({ u0: hung.u - 0.15, u1: hung.u + 0.15, v0: hung.v - 0.25, v1: hung.v + 0.4 });
   const free = (q: Rect): boolean =>
     q.u0 > 0.04 && q.u1 < w.length - 0.04 && taken.every((o) => o.u1 < q.u0 - 0.03 || o.u0 > q.u1 + 0.03 || o.v1 < q.v0 || o.v0 > q.v1);
   const claim = (q: Rect): boolean => free(q) && !!taken.push(q);
@@ -976,6 +1052,9 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
   const SIDES = FACES.front | FACES.left | FACES.right;
   m.part = PART.solid;
 
+  /** El suelo en un tramo del muro: lo que va a la altura de la gente se mide desde ahí. */
+  const level = (u0: number, u1: number): number => Math.max(cfg.sink, plan.foot(w, u0, u1).high);
+
   const streetLevel = (): void => {
     const door = openings.find((o) => (o.cell.kind === OPENING.entrance || o.cell.kind === OPENING.door) && o.v <= plan.base + 0.01);
     /** De qué lado de la puerta va el medidor: la lámpara va del otro. */
@@ -989,7 +1068,7 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
         const half = (digits * step) / 2 + 0.03;
         const over = rect.v1 + 0.24;
         const beside = rect.u1 + 0.08;
-        for (const [mid, v] of [[(rect.u0 + rect.u1) / 2, over], [beside + half, g.y + cfg.sink], [rect.u0 - 0.08 - half, g.y + cfg.sink]]) {
+        for (const [mid, v] of [[(rect.u0 + rect.u1) / 2, over], [beside + half, g.y + rect.v0], [rect.u0 - 0.08 - half, g.y + rect.v0]]) {
           const plate: Rect = { u0: mid - half, u1: mid + half, v0: v - tall / 2 - 0.03, v1: v + tall / 2 + 0.03 };
           if (!claim(plate)) continue;
           const kind = Math.floor(luck(422) * g.plates.length);
@@ -1011,7 +1090,7 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
       if (luck(430) < has.lamp) {
         // Del lado de la puerta donde no va el medidor.
         const mid = flip ? rect.u1 + 0.2 : rect.u0 - 0.2;
-        const v = f.lamp.y + cfg.sink;
+        const v = f.lamp.y + rect.v0;
         const box: Rect = { u0: mid - 0.06, u1: mid + 0.06, v0: v - 0.12, v1: v + 0.1 };
         if (claim(box)) {
           const metal = tone(f.lamp.colors, 432);
@@ -1032,10 +1111,11 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
       const cols = Math.min(2, n);
       const rows = Math.ceil(n / 2);
       const [wide, high] = [cols * (width + gap) - gap, rows * (height + gap) - gap];
-      const v0 = cfg.sink + f.meter.y - (rows - 1) * height * 0.5;
       // Junto a la puerta, o en una punta del muro.
       const spots = [...(door ? (flip ? [door.rect.u0 - beside - wide, door.rect.u1 + beside] : [door.rect.u1 + beside, door.rect.u0 - beside - wide]) : []), 0.4, w.length - 0.4 - wide];
       for (const u0 of spots) {
+        const foot = level(u0, u0 + wide);
+        const v0 = foot + f.meter.y - (rows - 1) * height * 0.5;
         if (!claim({ u0: u0 - 0.03, u1: u0 + wide + 0.03, v0, v1: v0 + high })) continue;
         const paint = tone(f.meter.colors, 405);
         if (n > 1) {
@@ -1054,9 +1134,9 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
         }
         // El tubo por donde bajan los cables, con su codo mirando a la calle.
         const mid = u0 + wide / 2;
-        const top = Math.min(ceiling - 0.12, cfg.sink + f.meter.tube);
+        const top = Math.min(ceiling - 0.12, foot + f.meter.tube);
         const tube: Rect = { u0: mid - 0.022, u1: mid + 0.022, v0: v0 + high, v1: top };
-        if (!free({ ...tube, v0: tube.v0 + 0.01 })) break;
+        if (top < tube.v0 + 0.1 || !free({ ...tube, v0: tube.v0 + 0.01 })) break;
         taken.push(tube);
         m.color = [138, 139, 136];
         b.box(tube, r, r + 0.045, SIDES);
@@ -1068,9 +1148,10 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
     if (mural && luck(450) < has.celosia) {
       const [cols, rows] = f.celosia.tiles[Math.floor(luck(451) * f.celosia.tiles.length)];
       const t = cfg.iron.tiles.block;
-      const v0 = cfg.sink + f.celosia.y - (rows * t) / 2;
       for (const share of [0.5, 0.2, 0.8, 0.35, 0.65]) {
         const u0 = share * (w.length - cols * t);
+        const v0 = level(u0, u0 + cols * t) + f.celosia.y - (rows * t) / 2;
+        if (v0 + rows * t > ceiling - 0.1) continue;
         const q: Rect = { u0, u1: u0 + cols * t, v0, v1: v0 + rows * t };
         if (!claim(around(q, 0.06))) continue;
         m.color = [20, 18, 16];
@@ -1085,7 +1166,8 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
       const { size, y } = f.vent;
       for (const share of [0.3, 0.7, 0.15, 0.85, 0.5]) {
         const u0 = share * (w.length - size);
-        const q: Rect = { u0, u1: u0 + size, v0: cfg.sink + y, v1: cfg.sink + y + size };
+        const v0 = level(u0, u0 + size) + y;
+        const q: Rect = { u0, u1: u0 + size, v0, v1: v0 + size };
         if (q.v1 > ceiling - 0.1 || !claim(around(q, 0.04))) continue;
         m.color = [16, 15, 14];
         face(PART.solid, q, r + 0.004);
@@ -1101,7 +1183,8 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
         const [wide, high] = [lerp(g.width[0], g.width[1], luck(461 + k)), lerp(g.height[0], g.height[1], luck(464 + k))];
         const u0 = lerp(0.06, Math.max(0.06, w.length - wide - 0.06), luck(467 + k));
         // Uno abajo, por la humedad del piso, y el otro donde caiga.
-        const v0 = k ? lerp(cfg.sink + 0.5, Math.max(cfg.sink + 0.5, ceiling - high - 0.1), luck(470)) : cfg.sink - high * 0.15;
+        const foot = level(u0, u0 + wide);
+        const v0 = k ? lerp(foot + 0.5, Math.max(foot + 0.5, ceiling - high - 0.1), luck(470)) : foot - high * 0.15;
         const q: Rect = { u0, u1: u0 + wide, v0, v1: v0 + high };
         if (!claim(q)) continue;
         m.color = luck(473 + k) < g.bare ? palette([g.cement])[0] : lighter(plan.color, luck(476 + k));
@@ -1121,8 +1204,9 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
       // Abrazaderas, y al pie la boca que tira el agua a la vereda.
       for (let v = foot + 0.7; v < pipe.v1 - 0.3; v += clamp) b.box({ u0: pipe.u0 - 0.02, u1: pipe.u1 + 0.02, v0: v, v1: v + 0.05 }, r, r + width + 0.015);
       if (foot === 0) {
-        b.box({ ...around(pipe, 0.012), v0: cfg.sink + 0.05, v1: cfg.sink + 0.2 }, r, r + width + 0.07);
-        drip(at - 0.28, at + 0.28, cfg.sink, cfg.sink + 0.9);
+        const mouth = level(pipe.u0, pipe.u1);
+        b.box({ ...around(pipe, 0.012), v0: mouth + 0.05, v1: mouth + 0.2 }, r, r + width + 0.07);
+        drip(at - 0.28, at + 0.28, mouth, mouth + 0.9);
       }
     }
   }

@@ -9,6 +9,7 @@ import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
 import type { Uploads } from '../render/uploads';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
+import type { Heightmap, HeightPatch } from './heightmap';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
 import type { Imagery } from './imagery';
 import { ReliefView } from './relief/view';
@@ -223,6 +224,9 @@ function splitByChunk(r: BuildResult, chunkOf: Uint16Array): Map<number, Skyline
   return parts;
 }
 
+/** Terreno (m) que se le manda al worker más allá del tramo: hasta ahí se asoma una huella que cruza su borde. */
+const TERRAIN_MARGIN = 120;
+
 /**
  * Edificios por chunk alrededor del jugador. La geometría se arma en workers y
  * aquí solo se crean los meshes (con un tope por frame para no trabar).
@@ -247,6 +251,8 @@ export class Buildings {
   private readonly pending = new Map<number, (r: BuildResult | BuildError | DetailResult) => void>();
   /** Edificios con volumen. */
   readonly relief: ReliefView;
+  /** Llegaron (o se fueron, con una lista vacía) los faroles de las fachadas de un tramo. */
+  onLanterns: (chunk: number, lanterns: readonly number[]) => void = () => {};
   private readonly style: BuildingStyle;
   private nextId = 0;
   private nextWorker = 0;
@@ -260,7 +266,7 @@ export class Buildings {
     private readonly cfg: GameConfig['buildings'],
     private readonly stream: GameConfig['streaming'],
     collisionCell: number,
-    private readonly groundAt: (x: number, z: number) => number,
+    private readonly heightmap: Heightmap,
     private readonly uploads: Uploads,
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
     placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'portales' | 'measured' | 'relief' | 'districts'> = {
@@ -274,7 +280,7 @@ export class Buildings {
     },
   ) {
     this.group.name = 'buildings';
-    this.relief = new ReliefView(cfg.relief, shadow, groundAt);
+    this.relief = new ReliefView(cfg.relief, shadow, (x, z) => heightmap.ground(x, z));
     this.group.add(this.relief.group);
     const { size, nx, xmin, zmin } = manifest.chunks;
     this.index = new BuildingIndex(xmin, zmin, nx * size, collisionCell);
@@ -392,10 +398,10 @@ export class Buildings {
   }
 
   /** Arma en un worker el archivo de edificios `template` ({i}, {j} → i, j). */
-  private work(template: string, i: number, j: number, beside?: string[], streets?: StreetSources): Promise<Built | null> {
+  private work(template: string, i: number, j: number, beside?: string[], streets?: StreetSources, terrain?: HeightPatch): Promise<Built | null> {
     const url = this.fileOf(template, i, j);
     const worker = this.workers[this.nextWorker++ % this.workers.length];
-    return this.ask({ id: this.nextId++, url, beside, streets }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
+    return this.ask({ id: this.nextId++, url, beside, streets, terrain }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
   }
 
   /** Manda un pedido a un worker y espera su respuesta (null si falló). */
@@ -417,9 +423,10 @@ export class Buildings {
   private request(k: number): Promise<Built | null> {
     const existing = this.requests.get(k);
     if (existing) return existing;
-    const { nx } = this.manifest.chunks;
+    const { nx, size, xmin, zmin } = this.manifest.chunks;
     const [i, j] = [k % nx, Math.floor(k / nx)];
-    const job = this.work(this.manifest.buildings.url, i, j, this.beside(i, j), this.streets(i, j)).finally(() => this.requests.delete(k));
+    const terrain = this.style.relief ? this.heightmap.patch(xmin + i * size, zmin + j * size, size, TERRAIN_MARGIN) : undefined;
+    const job = this.work(this.manifest.buildings.url, i, j, this.beside(i, j), this.streets(i, j), terrain).finally(() => this.requests.delete(k));
     this.requests.set(k, job);
     return job;
   }
@@ -637,7 +644,7 @@ export class Buildings {
     for (const { ring, top } of r.relief?.blocks ?? []) {
       const [xs, zs] = [0, 1].map((o) => ring.filter((_, q) => q % 2 === o));
       const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-      const ground = this.groundAt((minX + maxX) / 2, (minZ + maxZ) / 2);
+      const ground = this.heightmap.ground((minX + maxX) / 2, (minZ + maxZ) / 2);
       records.push({ y0: ground - 1, y1: ground + top, minX, maxX, minZ, maxZ, rings: [Float32Array.from(ring)], chunk: k, roof: null });
     }
     this.index.addChunk(k, records);
@@ -646,6 +653,7 @@ export class Buildings {
     const ground = feet[Math.floor(feet.length / 10)] ?? 0;
     this.loaded.set(k, { mesh, material, shops, count, shopStats: r.shopStats, url: r.url, worker: r.worker, ground, grown, goal: 1 });
     if (r.relief) {
+      if (r.relief.lanterns.length) this.onLanterns(k, r.relief.lanterns);
       const table = reliefTableTexture(r.relief.table);
       const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
       const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table, this.riseOf(ground, grown));
@@ -663,6 +671,7 @@ export class Buildings {
     chunk.material.dispose();
     if (!isSharedShopTable(chunk.shops)) chunk.shops.dispose();
     this.relief.remove(k);
+    this.onLanterns(k, []);
     const forget: ForgetRequest = { forget: chunk.url };
     chunk.worker.postMessage(forget);
     this.index.removeChunk(k);

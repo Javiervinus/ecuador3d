@@ -9,6 +9,7 @@ import { tsl } from '../render/tsl';
 import type { DeckLamps } from './bridges';
 import type { Heightmap } from './heightmap';
 import { nudge, type StreetFit } from './streets/fit';
+import { WallLanterns } from './wallLanterns';
 import type { GroundGrid, LampMessage, LampResult } from './lampWorker';
 
 type LightsConfig = GameConfig['render']['lighting']['streetLights'];
@@ -235,6 +236,7 @@ export class StreetLamps {
   private readonly lenses: THREE.InstancedMesh;
   private readonly lensTint: THREE.InstancedBufferAttribute;
   private readonly halos: Halos;
+  private readonly lanterns: WallLanterns;
 
   private constructor(
     private readonly lamps: LampData,
@@ -332,7 +334,8 @@ export class StreetLamps {
     this.halos.visible = false;
     this.halos.name = 'lamp-halos';
 
-    this.group.add(this.poles, this.lenses, this.halos);
+    this.lanterns = new WallLanterns(cfg, fog);
+    this.group.add(this.poles, this.lenses, this.halos, this.lanterns.group);
   }
 
   /** Los postes (posición, altura, brazo y color). */
@@ -475,6 +478,15 @@ export class StreetLamps {
     this.poleCenter.set(x, z);
   }
 
+  /** Los faroles de las fachadas de un tramo (vacío: el tramo se fue): su luz entra al mapa fino. */
+  setLanterns(chunk: number, list: readonly number[]): void {
+    if (!this.lanterns.set(chunk, list)) return;
+    const points = this.lanterns.points();
+    this.worker.postMessage({ type: 'lanterns', ...points } satisfies LampMessage);
+    // El mapa se vuelve a pintar en el próximo cuadro de noche.
+    this.nearAsked.set(Infinity, Infinity);
+  }
+
   /** Cada frame: mapa fino y postes alrededor del foco, halos según la hora. */
   update(focusX: number, focusZ: number): void {
     const on = nightLight.uLightsOn.value > 0;
@@ -486,6 +498,7 @@ export class StreetLamps {
       this.placePoles(focusX, focusZ);
     }
     this.halos.visible = on;
+    this.lanterns.show(on);
   }
 
   dispose(): void {
@@ -498,5 +511,6 @@ export class StreetLamps {
     (this.poles.material as THREE.Material).dispose();
     (this.lenses.material as THREE.Material).dispose();
     this.halos.material.dispose();
+    this.lanterns.dispose();
   }
 }

@@ -510,6 +510,10 @@
           "depthPull": 0.02,
           "maxDistance": 15000
         },
+        "lantern": {
+          "power": 1.8, "halo": { "size": 0.7, "maxPixels": 60, "brightness": 0.06, "maxDistance": 700 },
+          "glow": { "radius": 2.6, "spread": 0.9, "strength": 0.035, "lift": 0.12 }
+        },
         "poles": {
           "radius": 400,
           "recenter": 40,
@@ -1191,7 +1195,7 @@
         "gain": 2.4,
         "street": { "color": "#8f867a", "shop": [0.34, 0.5], "floor": [0.5, 0.25], "ceiling": [0.55, 0.28], "column": 0.4 }
       },
-      "sides": { "party": 0.7, "yard": [2.5, 5.5] },
+      "sides": { "party": 0.7, "yard": [2.5, 5.5], "corner": [0.1, -0.4] },
       "fences": {
         "boost": 2.5,
         "reach": 10,
@@ -1253,7 +1257,7 @@
         "garage": [2.6, 2.7, 2.3],
         "plinth": [0.55, 1.05]
       },
-      "band": 0.24,
+      "band": 0.24, "rowBand": 0.16,
       "fin": 0.3,
       "frame": { "width": 0.14, "depth": 0.1 },
       "sill": { "stain": [0.42, 0.45], "painted": 0.3, "height": 0.09, "depth": 0.1, "overhang": 0.08 },
@@ -1307,6 +1311,7 @@
         "vent": { "size": 0.24, "y": 2.45 },
         "number": { "digits": [2, 4], "height": 0.085, "y": 1.75, "plates": ["#24407a", "#e9e6dc", "#2a2a2c", "#e9e6dc"], "inks": ["#f1efe8", "#1d1f22", "#e8d9a0", "#8a2f28"] },
         "patch": { "count": 2, "width": [0.5, 1.5], "height": [0.35, 1], "cement": "#b4b0a7", "bare": 0.5 },
+        "lantern": { "y": 2.9, "reach": 0.36, "side": 0.4, "clear": 0.24, "over": 0.4, "under": 0.3, "color": "#1d2022" },
         "lamp": { "y": 2.32, "lit": 0.6, "colors": ["#22262a", "#e8e5da"] },
         "drip": { "shade": 0.62 },
         "dish": { "share": 0.22, "below": 13, "radius": 0.36, "tilt": 0.75, "colors": ["#c9cbcb", "#8f3a36", "#b9bcbd"] },
@@ -1322,6 +1327,10 @@
         "column": 0.13, "stub": [0.5, 1.1], "bars": 0.55
       },
       "stairHouse": { "probability": 0.6, "minArea": 90, "size": [2.7, 3.8, 2.5], "clearance": 0.8, "tank": 0.7, "house": 0.18 },
+      "footing": {
+        "reach": 0.5, "window": 0.3, "door": 0.02, "minWindow": 0.8, "minDoor": 1.95, "maxDrop": 0.6, "garage": 0.25,
+        "step": { "from": 0.06, "depth": 0.3, "side": 0.12, "rise": 0.25, "color": "#8f8b82" }
+      },
       "yard": { "bay": [2.8, 3.8], "share": 0.46, "sill": 1, "height": 1.25, "missing": 0.3, "width": 1.4 },
       "party": { "block": "#a7a39a", "brick": "#93675a", "cement": "#9c978c", "sheet": "#9a9890", "stone": "#8d8474", "stoneTop": 1.6 },
       "styles": [
@@ -1982,7 +1991,7 @@
         },
         "tubes": { "every": 1.6, "width": 0.13 },
         "shutters": ["#8f9396", "#8f9396", "#a8abab", "#7d8890", "#8c4a42", "#4a6478", "#5f6b5a"],
-        "roll": { "probability": 0.35, "drop": [0.15, 1.1] },
+        "roll": { "probability": 0.35, "drop": [0.15, 1.1], "open": 0.5 },
         "interiorFade": [45, 90],
         "lanfor": { "joint": 0.45, "dirt": 0.45 },
         "lettering": {

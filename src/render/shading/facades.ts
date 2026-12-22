@@ -273,7 +273,8 @@ export const facadeShading = once((building: BuildingValues) => {
     If(open.and(airy), () => {
       const half = fract(sq.y.mul(8.37).add(sr.y)).toVar();
       const drop = select(half.lessThan(uFacRoll.x), mix(uFacRoll.y, uFacRoll.z, half.div(uFacRoll.x)), 0.0).toVar();
-      fallen.assign(lintel.sub(uFacShop.z).sub(drop));
+      // Bajo un portal de poco alto no llega casi al piso: o está cerrada, o se ve claro que está a medias.
+      fallen.assign(max(lintel.sub(uFacShop.z).sub(drop), lintel.mul(uFacRoll.w)));
     });
     // Lo que tapa la cortina no se dibuja.
     If(open.and(front.greaterThan(0.0)).and(v.lessThan(fallen.add(fw.y))), () => {

@@ -644,7 +644,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       alpha.assign(ironOf(motif, vec2(u, data), max(max(cellWidth.x, cellWidth.y), 1e-3)).mul(vNear));
     }).ElseIf(isPart(part, PART.bulb), () => {
       If(nightOn, () => {
-        lit.addAssign(lampColor.mul(portal3.y).mul(step(gyeFacHash(vec2(vAddress, 3)).x, cfg.fittings.lamp.lit)));
+        // Un farol (dato negativo) enciende siempre; la lámpara de una puerta, según la casa.
+        lit.addAssign(lampColor.mul(portal3.y).mul(max(step(data, -0.5), step(gyeFacHash(vec2(vAddress, 3)).x, cfg.fittings.lamp.lit))));
       });
     }).ElseIf(part.greaterThan(PART.patch - 0.5), () => {
       const q = vec2(u, data).toVar();
