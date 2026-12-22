@@ -2080,7 +2080,7 @@
     "nightColor": "#ffc27a",
     "nightGlow": 0.02,
     "glassRoughness": 0.3,
-    "night": { "base": 0.35, "detail": 0.9 }
+    "night": { "base": 0.16, "detail": 1.1 }
   },
   "player": {
     "probeDistance": 0.45,

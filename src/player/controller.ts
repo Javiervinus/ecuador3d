@@ -310,6 +310,8 @@ export class PlayerController {
     const climbing = controls.isDown('forward');
     this.velocity.set(0, climbing ? this.m.climbSpeed * this.speedMultiplier : 0, 0);
     p.y += this.velocity.y * dt;
+    // Trepando adentro de un portal, el cielo raso es el tope.
+    p.y = Math.min(p.y, this.world.ceilingAt(p.x, p.z, p.y) - this.height);
     // Tope del muro justo adentro del borde: la losa, o el alero/hastial en techos de teja.
     const top = roofTop(b, p.x + fwd.x * this.cfg.roofLedge, p.z + fwd.z * this.cfg.roofLedge);
     if (p.y >= top) {
