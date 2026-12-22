@@ -79,7 +79,7 @@ export function buildZone(zone: GroundZone, relief: (x: number, z: number) => nu
       for (const [k, ring] of piece.rings.entries()) edges(mesh, ring, k > 0, piece, wall, beyond);
     }
     if (level.rim) rim(mesh, f, along);
-    if (level.water !== undefined) cover(tile.water, f.rings, () => level.water!, along, 0);
+    if (level.water !== undefined) cover(tile.water, f.rings, () => level.water!, along, level.surface === 'poolTiles' ? 1 : 0);
   }
   return [...tiles.values()].map(({ mesh, water, at }) => ({
     x: (at[0] + 0.5) * TILE,

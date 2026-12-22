@@ -222,7 +222,8 @@ async function main(): Promise<void> {
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
-  scene.add(terrain.group, water.group, new GroundScene(heightmap).group);
+  const groundScene = new GroundScene(heightmap, game.water, water.maps);
+  scene.add(terrain.group, water.group, groundScene.group);
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
   const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
@@ -1158,6 +1159,7 @@ async function main(): Promise<void> {
     character?.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     trees.draw(camera);
     water.update(worldTime, camera);
+    groundScene.water.time.value = worldTime;
     marker.update(worldTime);
 
     // Carga por partes alrededor del jugador (a intervalos) y armado de meshes (tope por frame).
