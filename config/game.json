@@ -419,15 +419,15 @@
         "lit": [
           [
             -14,
-            0.26
+            0.42
           ],
           [
             -4,
-            0.34
+            0.46
           ],
           [
             0,
-            0.18
+            0.22
           ],
           [
             3,
@@ -2054,11 +2054,11 @@
               11.5
             ],
             "close": [
-              16,
-              23
+              18.5,
+              23.5
             ],
             "allDay": 0.02,
-            "signLit": 0.65,
+            "signLit": 0.8,
             "signLate": 0.15,
             "words": [
               "COMEDOR",
@@ -2094,7 +2094,7 @@
               22
             ],
             "allDay": 0,
-            "signLit": 0.65,
+            "signLit": 0.8,
             "signLate": 0.1,
             "words": [
               "CAFETERIA",
@@ -2125,7 +2125,7 @@
               23
             ],
             "allDay": 0.03,
-            "signLit": 0.35,
+            "signLit": 0.55,
             "signLate": 0.05,
             "words": [
               "TIENDA",
@@ -2342,7 +2342,7 @@
               20
             ],
             "allDay": 0.04,
-            "signLit": 0.6,
+            "signLit": 0.75,
             "signLate": 0.3,
             "words": [
               "CONSULTORIO",
@@ -2375,7 +2375,7 @@
               20.5
             ],
             "allDay": 0,
-            "signLit": 0.4,
+            "signLit": 0.55,
             "signLate": 0.1,
             "words": [
               "BAZAR",
