@@ -746,10 +746,10 @@
     ]
   },
   "water": {
-    "riverColor": "#6b5c3f",
-    "seaColor": "#4c5140",
+    "riverColor": "#5d5037",
+    "seaColor": "#444937",
     "photoMix": 0.45,
-    "photoGain": 0.95,
+    "photoGain": 0.74,
     "roughness": 0.15,
     "offset": 0.08,
     "flow": [0.04, 0.3],
@@ -800,12 +800,12 @@
       "size": [900, 130],
       "warp": 0.05,
       "amount": 0.16,
-      "clear": "#55553a",
+      "clear": "#474932",
       "clearMix": 0.22,
       "fine": { "size": [210, 24], "amount": 0.14 }
     },
     "foam": {
-      "color": "#b3aa90",
+      "color": "#a39b84",
       "size": [1900, 105],
       "bend": 0.03,
       "bubbles": 5.5,
@@ -817,7 +817,7 @@
     },
     "shore": {
       "mud": "#4d4129",
-      "shallow": "#7d6b46",
+      "shallow": "#675940",
       "shallowDepth": 2.6,
       "shallowMix": 0.5,
       "edgeDepth": 0.3,
