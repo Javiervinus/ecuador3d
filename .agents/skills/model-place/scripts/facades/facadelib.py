@@ -5,6 +5,7 @@ Una zona vive en config/facades/<zona>/:
   spec.json     lo que escribe la persona: el marco (una calle de config/streets/), los corredores
                 donde se buscan panorámicas y, en "settings", lo que cambie de defaults.json
   review.json   lo que decidió quien miró cada fachada (review.py)
+  relief.json   qué partes de cada fachada salen o se hunden (relief.py)
 Lo bajado y lo intermedio van al caché (pipeline/.cache/facades/<zona>/, fuera de git) y lo que lee
 el juego, a public/facades/<zona>/ (pack.py), con su propia licencia.
 """
@@ -60,6 +61,18 @@ class Zone:
         p.write_text(json.dumps(data, ensure_ascii=False, indent=1))
         return p
 
+    def own(self, name: str) -> dict:
+        """Un archivo escrito a mano de la zona (config/facades/<zona>/<name>.json), o vacío."""
+        p = self.folder / f'{name}.json'
+        return json.loads(p.read_text()) if p.exists() else {}
+
+    def approved(self) -> list:
+        """Las fachadas que van al juego: [(fachada, sus medidas)]. La losa del inventario manda."""
+        review, inventory = self.own('review'), self.own('inventory')
+        textures = {t['id']: t for t in self.read('textures.json')}
+        return [(f, {**t, 'base': inventory.get(f['id'], {}).get('base', t.get('base'))}) for f in self.read('facades.json')
+                if review.get(f['id'], {}).get('ok') and not (t := textures[f['id']])['fail']]
+
     def in_corridor(self, x: float, z: float) -> str | None:
         """El corredor del spec que contiene el punto (marco de la calle), o None."""
         for c in self.spec['corridors']:
@@ -72,6 +85,42 @@ class Zone:
         c, s = self.frame._c, self.frame._s
         # Mundo: x al este, z al sur; el giro es el de Frame.from_street.
         return np.array([[c, s, 0.0], [s, -c, 0.0], [0.0, 0.0, 1.0]])
+
+
+@dataclass
+class Fit:
+    """De las alturas de la foto a las del juego: la foto se usa desde `photo` (m sobre la vereda),
+    que va a la altura `bottom`, y se estira `scale` para que el techo dé el alto del edificio."""
+
+    photo: float
+    bottom: float
+    scale: float
+
+    def game(self, y: float) -> float:
+        return self.bottom + (y - self.photo) * self.scale
+
+
+def fits(zone: Zone, relief: dict) -> tuple:
+    """({edificio: alto}, {edificio: losa del portal}, {fachada: Fit}). Un edificio con dos fachadas
+    tiene un solo alto (el promedio) y una sola losa: así los pisos coinciden en la esquina."""
+    chosen = zone.approved()
+    default = json.loads((REPO / 'config' / 'game.json').read_text())['buildings']['facade']['portales']['height']
+    tops, portals, out = {}, {}, {}
+    for f, _ in chosen:
+        tops.setdefault(f['building'], []).append(f['top'])
+        if 'portal' in relief.get(f['id'], {}):
+            portals.setdefault(f['building'], set()).add(relief[f['id']]['portal'])
+    for b, own in portals.items():
+        if len(own) > 1:
+            raise SystemExit(f'El edificio {b} tiene dos losas distintas en relief.json: {sorted(own)}')
+    portals = {b: own.pop() for b, own in portals.items()}
+    heights = {b: float(np.mean(v)) for b, v in tops.items()}
+    for f, t in chosen:
+        portal = portals.get(f['building'])
+        photo = default if portal is None else portal if t['base'] is None else t['base']
+        bottom = default if portal is None else portal
+        out[f['id']] = Fit(photo, bottom, (heights[f['building']] - bottom) / (f['top'] - photo))
+    return heights, portals, out
 
 
 def pano_uv(rays: np.ndarray, width: int, height: int) -> tuple:

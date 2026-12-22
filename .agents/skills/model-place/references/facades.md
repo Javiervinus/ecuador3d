@@ -1,7 +1,7 @@
 # Fachadas con foto: una zona entera desde Mapillary
 
 Los edificios corrientes de una cuadra (no los íconos, que se modelan a mano) pueden llevar en los
-pisos altos la **foto real** de su fachada, y tomar de ella el alto y el color. Lo arman seis
+pisos altos la **foto real** de su fachada, y tomar de ella el alto, el color y el relieve. Lo arman siete
 scripts a partir de panorámicas de Mapillary (CC BY-SA 4.0) y el resultado se mira fachada por
 fachada antes de aprobarlo. El ejemplo es la calle Aguirre con la Av. Quito
 (`config/facades/aguirre/`).
@@ -17,18 +17,20 @@ vale más que una cuadra entera dudosa.
 4. Cómo se consigue que las fotos calcen
 5. Las medidas de calidad
 6. Mirar y aprobar
-7. En el juego
-8. Licencia y crédito
-9. Límites conocidos
+7. El relieve
+8. En el juego
+9. Licencia y crédito
+10. Límites conocidos
 
 ## 1. Qué es una zona de fachadas
 
 | Archivo | Qué trae | Quién lo escribe |
 |---|---|---|
 | `config/facades/<zona>/spec.json` | El marco (una calle de `config/streets/`), los corredores donde se buscan panorámicas y, en `settings`, lo que cambie de `scripts/facades/defaults.json` | A mano |
-| `config/facades/<zona>/inventory.json` | Correcciones a lo medido, por fachada: `span` (límites reales sobre la huella, m), `top` (alto), `base` (dónde empiezan los pisos altos; null = la foto vale desde el portal) y `cover` (rectángulos tapados por un estorbo, como un camión, que se rellenan con el color liso del muro de al lado) | A mano |
+| `config/facades/<zona>/inventory.json` | Correcciones a lo medido, por fachada: `span` (límites reales sobre la huella, m), `top` (alto), `base` (borde de abajo de la losa del portal en la foto; null = no se ve), `bottom` (desde qué altura armar la textura, si la losa real está más abajo que el portal del juego) y `cover` (rectángulos tapados por un estorbo, como un camión, que se rellenan con el color liso del muro de al lado) | A mano |
 | `config/facades/<zona>/review.json` | El veredicto de quien la miró: `{"ok": true, "note": "…"}` | A mano |
-| `config/facades/<zona>.json` | Lo que lee el juego: alto y color de cada edificio, y dónde va cada fachada | `pack.py` |
+| `config/facades/<zona>/relief.json` | La altura real de la losa del portal y qué rectángulos salen o se hunden (sección 7) | A mano |
+| `config/facades/<zona>.json` | Lo que lee el juego: alto, color y losa (`portal`) de cada edificio, y dónde va cada fachada con su `relief` | `pack.py` |
 | `public/facades/<zona>/` | El atlas (`atlas-full.webp`, y `atlas-half.webp` para celulares), `manifest.json` con cada foto y su autor, y `LICENSE.md` | `pack.py` |
 | `pipeline/.cache/facades/<zona>/` | Panorámicas, reconstrucción y hojas para mirar (fuera de git) | Los scripts |
 
@@ -48,6 +50,7 @@ Todos en `scripts/facades/`, con `uv run`, desde la raíz del repo:
 | `find_facades.py <zona>` | Mide el plano, los límites y el alto de cada fachada | 2 min |
 | `build_textures.py <zona> [<id> …]` | Arma la foto de frente de cada una y sus medidas de calidad | 2 min |
 | `review.py <zona> [--list archivo.md]` | La hoja para mirarlas y la lista de veredictos | 1 min |
+| `relief.py <zona> [<id> …]` | Dibuja las piezas de `relief.json` sobre cada foto, con cuadrícula en metros, y las valida | segundos |
 | `pack.py <zona>` | Lleva al juego las aprobadas | segundos |
 
 `--dry-run` dice cuántas bajaría. El tope es del total en el caché, no de cada corrida.
@@ -62,7 +65,8 @@ Todos en `scripts/facades/`, con `uv run`, desde la raíz del repo:
 4. `find_facades.py` y mirar `sheets/`: en rojo la huella, en magenta el alto del juego y en verde lo
    medido. Corregir en `inventory.json` lo que esté mal y volver a correrlo.
 5. `build_textures.py`, `review.py`, mirar **todas**, anotar `review.json`.
-6. `pack.py`, y comparar en el juego con `__mp.shotPhoto` desde la cámara de una panorámica.
+6. `relief.py`, marcar `relief.json` y revisarlo (sección 7).
+7. `pack.py`, y comparar en el juego con `__mp.shotPhoto` desde la cámara de una panorámica.
 
 ## 4. Cómo se consigue que las fotos calcen
 
@@ -111,7 +115,39 @@ planos. El motivo va en `note`: es lo que lee quien venga después.
 Mirar también los dos bordes de cerca: unos centímetros del vecino o del cielo se notan mucho en una
 esquina. Se recortan con `span` en el inventario. Si se rehace la textura, se vuelve a mirar.
 
-## 7. En el juego
+## 7. El relieve
+
+`relief.json` dice, por fachada, qué sale y qué se hunde respecto del muro liso:
+
+```
+"3657-1": {"portal": 5.82, "pieces": [{"kind": "window", "rect": [0.13, 7.17, 3.2, 8.85], "depth": -0.2}]}
+```
+
+- `rect` = x0, y0, x1, y1 en metros **del juego**: `x` desde el extremo `from` sobre el largo final de la
+  fachada, `y` sobre la vereda ya ajustado al alto del edificio. Son los que marca la cuadrícula de `relief.py`.
+- `portal` = borde de abajo de los pisos altos: la foto empieza ahí y no queda franja de relleno. Es uno por
+  edificio. Cada fachada lleva su `base` medida a ese valor, así los pisos coinciden en la esquina. Si la losa
+  está por debajo del portal del juego, la textura tiene que llegar hasta ella (`bottom` en el inventario).
+- `depth` en metros: positivo sale, negativo se hunde. Clases y rangos (`defaults.json` → `relief.depth`):
+  `window` y `loggia` se hunden; `balcony`, `ledge`, `fin` y `ac` salen. Lo hundido no se encima con lo hundido,
+  ni lo que sale con lo que sale (salvo un `ac`). `pack.py` se detiene si algo no cumple.
+
+Cómo marcarlo:
+
+1. `relief.py <zona> <id> --bare --ppm 150 --grid 0.5 --crop x0 y0 x1 y1` da un pedazo con la cuadrícula, para leer
+   las medidas a unos 3 cm. Después, sin `--bare`, sale lo marcado encima: mirarlo fachada por fachada.
+2. El rectángulo sigue lo que **se ve** en la foto: de lo que sale, su cara del frente (lo oscuro de abajo es su
+   parte inferior y queda en el muro); de lo hundido, el hueco entero. Una baranda queda en el plano del muro y
+   el hueco empieza sobre ella. Un arco son dos rectángulos, el de arriba más angosto.
+3. La profundidad sale de la misma foto, que mira desde abajo. Con la cámara a `D` m del muro (`h` = alto
+   sobre la cámara, 2,1 m): si el techo del hueco se ve bajar `s`, está hundido `s·D / (h − s)`; si se ve la
+   cara de abajo de algo que sale, entre `h1` (el muro) y `h2` (su borde), sale `D·(1 − h1/h2)`. Confirmarlo en
+   una vista de costado. Buscar profundidad solo con el parecido entre vistas engaña en los vidrios y en los
+   bordes horizontales.
+4. Si no se distingue si algo tiene fondo, no se marca: queda liso. Un letrero o panel que parece volado de
+   frente puede estar a ras: por eso la vista de costado.
+
+## 8. En el juego
 
 - `src/world/photoFacades.ts` dibuja todas las fachadas de una zona en **una malla y una textura**,
   5 cm delante del muro, del portal hacia arriba; el portal sigue siendo el 3D del juego. Se baja al
@@ -120,11 +156,11 @@ esquina. Se recortan con `span` en el inventario. Si se rehace la textura, se vu
   de lejos y por los otros lados se ve el edificio del juego, coherente con la foto.
 - El material es un `MeshStandardMaterial` común con `map`, sin `onBeforeCompile`. Por eso de noche no
   recibe la luz de los postes: la suple un brillo mínimo (`nightGlow`).
-- El portal real suele ser más alto (5–6 m) que el del juego (4,4 m): la franja que falta lleva el color
-  del borde de la losa, sin detalle inventado.
+- La foto empieza en la losa real (`portal`, entre 3,9 y 6,6 m en Aguirre). Una fachada sin `relief.json` empieza en el
+  portal del juego (4,4 m) y la franja que falta lleva el color del borde de la losa, sin detalle inventado.
 - WebP y no KTX2: es una sola textura por zona y el juego no carga hoy ningún transcodificador.
 
-## 8. Licencia y crédito
+## 9. Licencia y crédito
 
 Las texturas son obras derivadas de fotos CC BY-SA 4.0: llevan **esa** licencia, no la AGPL, y viven
 aparte en `public/facades/`. El crédito, con el logo de Mapillary y un enlace, sale en Pausa →
@@ -132,10 +168,11 @@ CRÉDITOS (los términos de Mapillary lo piden) y lleva a la lista de fotos con 
 tal cual (`public/facades/mapillary.png`, de su kit de prensa). Los rostros y placas difuminados se
 quedan así. Nada de Google ni como textura ni como medida.
 
-## 9. Límites conocidos
+## 10. Límites conocidos
 
 - El alto tiene un error de unos ±0,5 m: escala (±2 %) y antepechos vistos desde abajo.
 - Las huellas del centro están corridas y a veces parten o juntan edificios: esos no pasan.
-- Los balcones hondos salen planos: es una foto sobre una pared.
+- El relieve son cajas rectas: las curvas y chaflanes se aproximan. En la foto queda pintada la cara de abajo de lo
+  que sale, y lo que está dentro de un balcón hondo va pegado a su fondo.
 - La luz de la foto es la del día en que se tomó; los reflejos en los vidrios no se mueven.
 - Árboles grandes delante: no hay foto que valga.

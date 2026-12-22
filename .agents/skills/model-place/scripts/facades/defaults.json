@@ -361,6 +361,34 @@
     "changes": "Cada fachada se proyectó de frente desde varias panorámicas; se recortó (sin planta baja ni cielo), se unieron vistas, se igualó la exposición y se prolongó el color del muro en los bordes sin foto. No se quitó ningún difuminado de Mapillary.",
     "licenseText": "# Fachadas con foto: {title}\n\nLas texturas de esta carpeta (`atlas-*.webp`) son obras derivadas de panorámicas de\n[Mapillary](https://www.mapillary.com/) de {authors}, y se publican con la misma licencia,\n[{name}]({url}): se pueden usar y cambiar dando el crédito y compartiéndolas igual. No están bajo la\nlicencia AGPL del código.\n\nCada foto, con su autor, su fecha, su enlace y las fachadas en que se usó, está en `manifest.json`.\n\nCambios: {changes}\n"
   },
+  "relief": {
+    "portal": [3, 7.5],
+    "maxPortalGap": 0.4,
+    "minSize": 0.05,
+    "slack": 0.005,
+    "depth": {
+      "window": [-0.25, -0.1],
+      "loggia": [-1.5, -0.8],
+      "balcony": [0.4, 1.2],
+      "ledge": [0.05, 0.8],
+      "fin": [0.05, 0.3],
+      "ac": [0.3, 0.5]
+    },
+    "sheet": {
+      "ppm": 60,
+      "grid": 1,
+      "columns": 4,
+      "height": 620,
+      "color": {
+        "window": "#0078ff",
+        "loggia": "#c800c8",
+        "balcony": "#ff0000",
+        "ledge": "#00c800",
+        "fin": "#ff8c00",
+        "ac": "#00e6ff"
+      }
+    }
+  },
   "review": {
     "above": 2,
     "margin": 1.05,

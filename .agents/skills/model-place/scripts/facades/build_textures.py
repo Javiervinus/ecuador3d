@@ -234,7 +234,7 @@ def build(zone: Zone, cams: Cameras, f: dict, own: dict, portal: float) -> dict:
     T = zone.cfg['texture']
     wall = Wall(np.array(f['a']), np.array(f['u']), np.array(f['n']), f['length'], f['ground'], f['offset'], f['slope'])
     (s0, s1), top = f['span'], f['top']
-    y0, y1 = portal, top + T['above']
+    y0, y1 = own.get('bottom', portal), top + T['above']
     center = wall.local(cams.center)
     away = np.maximum(0, np.maximum(s0 - center[:, 0], center[:, 0] - s1))
     good = (center[:, 2] > T['distance'][0]) & (center[:, 2] < T['distance'][1]) & (away < T['reach'] * center[:, 2])
