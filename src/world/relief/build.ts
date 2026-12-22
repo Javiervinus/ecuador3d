@@ -911,7 +911,97 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
       const c = cfg.coping;
       b.box({ u0: 0, u1: w.length, v0: plan.height - c.height, v1: plan.height + 0.01 }, 0, r + c.depth);
     }
+    if (street) fittings(m, b, openings, from, cfg);
   }
+}
+
+/**
+ * Lo que la gente le va colgando a su casa: bajante de agua, medidor de luz con su tubo, antena de
+ * televisión y ropa secándose en el balcón. Las partes son supuestas (config/game.json → fittings).
+ */
+function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u: number; v: number }[], from: number, cfg: ReliefConfig): void {
+  const { plan, wall: w } = b;
+  const f = cfg.fittings;
+  const r = cfg.depth;
+  // El lote de azares de este muro: cada casa pone lo suyo en un solo muro de la calle.
+  const luck = (salt: number): number => rand(plan.seed, salt);
+  const first = plan.walls.find((q) => q.side === 'street' && q.cells.length && !q.photo) === w;
+  const free = (q: Rect): boolean =>
+    q.u0 > 0.05 && q.u1 < w.length - 0.05 && openings.every(({ rect: o }) => o.u1 < q.u0 - 0.03 || o.u0 > q.u1 + 0.03 || o.v1 < q.v0 || o.v0 > q.v1);
+  const tone = (list: string[], salt: number): Rgb => {
+    const colors = palette(list);
+    return colors[Math.floor(luck(salt) * colors.length)];
+  };
+  m.part = PART.solid;
+  if (luck(401) < f.pipe.share) {
+    const half = f.pipe.width / 2;
+    const at = luck(402) < 0.5 ? 0.22 : w.length - 0.22;
+    const pipe: Rect = { u0: at - half, u1: at + half, v0: from, v1: plan.height - plan.parapet - 0.05 };
+    m.color = tone(f.pipe.colors, 403);
+    const sides = FACES.front | FACES.left | FACES.right;
+    if (free(pipe)) b.box(pipe, r, r + f.pipe.width, sides);
+  }
+  if (!first) return;
+  const door = openings.find((o) => o.cell.kind === OPENING.door && o.v <= from + 0.01);
+  if (plan.house && door && luck(404) < f.meter.share) {
+    const { width, height, depth, y } = f.meter;
+    for (const u0 of [door.rect.u1 + 0.22, door.rect.u0 - 0.22 - width]) {
+      const box: Rect = { u0, u1: u0 + width, v0: from + y, v1: from + y + height };
+      if (!free(box)) continue;
+      m.color = tone(f.meter.colors, 405);
+      b.box(box, r, r + depth);
+      // La ventanita del contador, y el tubo por donde bajan los cables.
+      m.color = [70, 76, 78];
+      const mid = u0 + width / 2;
+      b.box({ u0: mid - 0.07, u1: mid + 0.07, v0: box.v1 - 0.2, v1: box.v1 - 0.07 }, r + depth, r + depth + 0.012);
+      const tube: Rect = { u0: mid - 0.02, u1: mid + 0.02, v0: box.v1, v1: Math.min(plan.height - 0.1, from + f.meter.tube) };
+      m.color = [150, 150, 146];
+      if (free(tube)) b.box(tube, r, r + 0.04, FACES.front | FACES.left | FACES.right);
+      break;
+    }
+  }
+  if (luck(406) < f.dish.share && plan.height < f.dish.below) dish(m, b, r, cfg);
+  for (const { cell, rect } of openings) {
+    if (cell.kind !== OPENING.door && cell.kind !== OPENING.window) continue;
+    if (cell.balcony <= 0 || !cell.rail || rand(plan.seed, 420 + rect.v0 * 7 + rect.u0) > f.laundry.share) continue;
+    // La ropa cuelga por fuera de la baranda.
+    const reach = cell.balcony + 0.03;
+    const span = Math.min(cell.span - 0.3, 2.6);
+    const mid = (rect.u0 + rect.u1) / 2;
+    const top = plan.base + Math.floor((rect.v0 - plan.base) / plan.storey + 1e-6) * plan.storey + cfg.balcony.parapet;
+    let u = mid - span / 2;
+    for (let k = 0; u < mid + span / 2 - 0.3; k++) {
+      const wide = 0.32 + 0.4 * rand(plan.seed, 430 + k);
+      const long = 0.4 + 0.45 * rand(plan.seed, 450 + k);
+      m.color = palette(f.laundry.colors)[Math.floor(rand(plan.seed, 470 + k + rect.v0) * f.laundry.colors.length)];
+      const cloth: Rect = { u0: u, u1: Math.min(u + wide, mid + span / 2), v0: top - long, v1: top + 0.02 };
+      b.sheet(cloth, reach);
+      u += wide + 0.06 + 0.3 * rand(plan.seed, 490 + k);
+    }
+  }
+}
+
+/** Plato de televisión satelital en lo alto del muro, mirando afuera y hacia arriba. */
+function dish(m: ReliefMesh, b: Bench, r: number, cfg: ReliefConfig): void {
+  const { plan, wall: w } = b;
+  const { radius, tilt } = cfg.fittings.dish;
+  const u = radius + 0.3 + rand(plan.seed, 407) * Math.max(0, w.length - 2 * radius - 0.6);
+  const v = plan.height - plan.parapet - radius - 0.35;
+  m.color = [92, 94, 95];
+  b.box({ u0: u - 0.02, u1: u + 0.02, v0: v - 0.18, v1: v - 0.14 }, r, r + 0.34, FACES.front | FACES.top | FACES.left | FACES.right);
+  const lean = Math.sin(tilt);
+  const stand = Math.cos(tilt);
+  const rim = (k: number, deep: number): Vertex => {
+    const a = (k / 10) * Math.PI * 2;
+    const h = Math.sin(a) * radius;
+    return b.at(u + Math.cos(a) * radius, v + h * stand, r + 0.38 - h * lean + deep);
+  };
+  const ring = Array.from({ length: 10 }, (_, k) => k);
+  const out: Vec3 = [w.nx * stand, lean, w.nz * stand];
+  m.color = palette(cfg.fittings.dish.colors)[Math.floor(rand(plan.seed, 408) * cfg.fittings.dish.colors.length)];
+  m.face(ring.map((k) => rim(k, 0)), out);
+  m.color = scale(m.color, 0.6);
+  m.face(ring.map((k) => rim(k, -0.02)), [-out[0], -out[1], -out[2]]);
 }
 
 /** Los tramos de una banda que no tapa un balcón que sale a esa altura. */

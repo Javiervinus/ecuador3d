@@ -30,6 +30,7 @@ export class StreetWear {
   readonly tone: number;
   private readonly seed: number;
   private readonly tiles: number;
+  private readonly oneway: boolean;
   /** Parte de las esquinas con paso cebra en este barrio. */
   readonly zebra: number;
   private readonly patches: Patch[] = [];
@@ -45,6 +46,7 @@ export class StreetWear {
     this.stone = !!look.stone && priority <= cfg.stone.maxPriority;
     this.tone = this.stone ? cfg.stone.tone : 1;
     this.tiles = look.walkTiles;
+    this.oneway = header[6] === 1;
     this.zebra = look.zebra;
 
     const p = cfg.patches;
@@ -69,6 +71,8 @@ export class StreetWear {
   private readonly lot: number;
 
   private tiled(lot: number, side: number): boolean {
+    // A la izquierda de una vía de un solo sentido suele ir el parterre: sin baldosas, salvo en el centro.
+    if (this.oneway && side < 0 && this.tiles < 0.5) return false;
     return rand(this.seed + lot, side < 0 ? 11 : 12) < this.tiles;
   }
 
