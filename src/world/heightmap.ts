@@ -15,48 +15,48 @@ export class Heightmap {
   readonly spacing: number;
   readonly xmin: number;
   readonly zmin: number;
-  private readonly data: Float32Array;
+  private readonly data: Float32Array | Uint16Array;
+  private readonly unit: number;
+  private readonly zero: number;
 
-  constructor(info: HeightGrid, data: Float32Array) {
+  /** Altura = zero + dato · unit. */
+  constructor(info: HeightGrid, data: Float32Array | Uint16Array, unit = 1, zero = 0) {
     this.width = info.width;
     this.height = info.height;
     this.spacing = info.spacing;
     this.xmin = info.xmin;
     this.zmin = info.zmin;
     this.data = data;
+    this.unit = unit;
+    this.zero = zero;
   }
 
   /**
    * Baja y arma el relieve: viene en 16 bits, como diferencias a lo largo de cada fila y con gzip
-   * (~5 MB en vez de 29 MB; ver el paso `terrain` del pipeline). Se descomprime con el
-   * DecompressionStream del navegador y se suma fila por fila.
+   * (~5 MB; ver el paso `terrain` del pipeline). Se descomprime con el DecompressionStream del
+   * navegador y se suma fila por fila ahí mismo: queda en 16 bits, la mitad que en floats.
    */
   static async load(baseUrl: string, info: WorldManifest['heightmap']): Promise<Heightmap> {
     const res = await fetch(new URL(info.url, baseUrl));
     if (!res.ok || !res.body) throw new Error(`No se pudo cargar el heightmap (${res.status})`);
     const raw = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    const delta = new Uint16Array(raw);
+    const data = new Uint16Array(raw);
     const expected = info.width * info.height;
-    if (delta.length !== expected) {
-      throw new Error(`heightmap inválido: ${delta.length} muestras, se esperaban ${expected}`);
+    if (data.length !== expected) {
+      throw new Error(`heightmap inválido: ${data.length} muestras, se esperaban ${expected}`);
     }
-    const data = new Float32Array(expected);
     for (let r = 0; r < info.height; r++) {
       const row = r * info.width;
-      let q = 0;
-      for (let c = 0; c < info.width; c++) {
-        q = (q + delta[row + c]) & 0xffff;
-        data[row + c] = info.offset + q * info.scale;
-      }
+      for (let c = 1; c < info.width; c++) data[row + c] += data[row + c - 1];
     }
-    return new Heightmap(info, data);
+    return new Heightmap(info, data, info.scale, info.offset);
   }
 
   /** Altura en un vértice de la grilla (con clamp a los bordes). */
   at(col: number, row: number): number {
     const c = Math.min(Math.max(col, 0), this.width - 1);
     const r = Math.min(Math.max(row, 0), this.height - 1);
-    return this.data[r * this.width + c];
+    return this.zero + this.data[r * this.width + c] * this.unit;
   }
 
   /** Las alturas de un cuadrado de `size` m, con `margin` m más por lado. */

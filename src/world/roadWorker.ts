@@ -62,12 +62,24 @@ export interface RoadRequest {
   fit: TileFit | null;
 }
 
+/** Lo que se pregunta del suelo ya dibujado, por texel (distancias en medio float): las texturas no se guardan. */
+export interface FloorField {
+  /** Qué se pisa: el lugar en `drawOrder` o, después, vereda, cancha, parque y fuera de calle. */
+  kind: Uint8Array;
+  /** Al borde de la calzada (negativa adentro), ancho de la vereda, y al centro del paso cebra y a la esquina. */
+  edge: Uint16Array;
+  walk: Uint16Array;
+  crossing: Uint16Array;
+  junction: Uint16Array;
+}
+
 export interface RoadResult {
   id: number;
   ok: true;
   /** Lado de las texturas en texels (con el borde). */
   side: number;
   data: Uint16Array[];
+  floor: FloorField;
   raise: RaiseField;
   /** Lo que va en las veredas (ver clutterSpots.ts). */
   spots: Float32Array;
@@ -136,7 +148,7 @@ const _section = new Float32Array(6);
 
 let wearSetup: (WorkerSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
 
-function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: ChunkData, req: RoadRequest): { data: Uint16Array[]; raise: RaiseField; spots: Float32Array } {
+function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: ChunkData, req: RoadRequest): { data: Uint16Array[]; floor: FloorField; raise: RaiseField; spots: Float32Array } {
   const { texel, influence, period, laneCodeStride, eventFar } = req.raster;
   const cells = Math.round(req.size / texel);
   const g: Grid = { x0: req.x0, z0: req.z0, t: req.size / cells, side: cells + 2 };
@@ -323,6 +335,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
   const t2 = new Uint16Array(count * 4);
   const t3 = new Uint16Array(count * 4);
   const t4 = new Uint16Array(count * 4);
+  const floor: FloorField = { kind: new Uint8Array(count), edge: new Uint16Array(count), walk: new Uint16Array(count), crossing: new Uint16Array(count), junction: new Uint16Array(count) };
   const half = DataUtils.toHalfFloat;
   const turn = (2 * Math.PI) / period;
   for (let p = 0; p < count; p++) {
@@ -340,8 +353,15 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [] }: Chunk
       t3[o + c] = half(ground[o + c]);
       t4[o + c] = half(frame[o + c]);
     }
+    const inside = [0, 1, 2, 3].findIndex((c) => surface[o + c] < 0);
+    const nearest = Math.min(surface[o], surface[o + 1], surface[o + 2], surface[o + 3]);
+    floor.kind[p] = inside >= 0 ? inside : nearest <= sidewalk[p] ? 4 : ground[o + 1] < 0 ? 5 : ground[o] < 0 ? 6 : 7;
+    floor.edge[p] = half(nearest);
+    floor.walk[p] = t1[o];
+    floor.crossing[p] = t2[o + 2];
+    floor.junction[p] = t2[o + 1];
   }
-  return { data: [t0, t1, t2, t3, t4], raise: raiseField(curb, curbWalk, curbCrossing, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
+  return { data: [t0, t1, t2, t3, t4], floor, raise: raiseField(curb, curbWalk, curbCrossing, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
 }
 
 /**
@@ -609,11 +629,11 @@ scope.onmessage = async (event: MessageEvent<RoadRequest | WorkerSetup | CurbReq
     const res = await fetch(req.url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = (await res.json()) as ChunkData;
-    const { data: textures, raise, spots } = rasterize(data, req);
-    const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures, raise, spots };
+    const { data: textures, floor, raise, spots } = rasterize(data, req);
+    const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures, floor, raise, spots };
     scope.postMessage(
       result,
-      [...textures.map((t) => t.buffer), raise.edge.buffer, raise.rise.buffer, spots.buffer],
+      [...textures.map((t) => t.buffer), ...Object.values(floor).map((f) => f.buffer), raise.edge.buffer, raise.rise.buffer, spots.buffer],
     );
   } catch (err) {
     const error: RoadError = { id: req.id, ok: false, error: err instanceof Error ? err.message : String(err) };

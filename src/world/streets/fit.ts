@@ -97,7 +97,8 @@ export function decodeFit(buffer: ArrayBuffer): FitColumns {
   let at = 4 + length;
   for (const [name, type, n] of head) {
     if (type !== 'Int32Array') {
-      out[name] = new TYPES[type](buffer, at, n);
+      // Copiada: el archivo entero se suelta.
+      out[name] = new TYPES[type](buffer, at, n).slice();
       at += n;
       continue;
     }
@@ -276,11 +277,18 @@ export class StreetFit {
   private grid(): SegmentGrid {
     if (this.roads) return this.roads;
     const { start, x, z, s } = this.columns;
-    const data: number[] = [];
+    const STRIDE = 7;
+    let segments = 0;
+    for (let way = 0; way + 1 < start.length; way++) segments += Math.max(0, start[way + 1] - start[way] - 1);
+    const data = new Float32Array(segments * STRIDE);
+    let at = 0;
     for (let way = 0; way + 1 < start.length; way++) {
-      for (let k = start[way]; k + 1 < start[way + 1]; k++) data.push(x[k] / 100, z[k] / 100, x[k + 1] / 100, z[k + 1] / 100, way, s[k] / 100, s[k + 1] / 100);
+      for (let k = start[way]; k + 1 < start[way + 1]; k++) {
+        data.set([x[k] / 100, z[k] / 100, x[k + 1] / 100, z[k + 1] / 100, way, s[k] / 100, s[k + 1] / 100], at);
+        at += STRIDE;
+      }
     }
-    this.roads = new SegmentGrid(new Float64Array(data), 7, 24);
+    this.roads = new SegmentGrid(data, STRIDE, 24);
     return this.roads;
   }
 

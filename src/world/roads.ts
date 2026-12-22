@@ -4,17 +4,18 @@ import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
+import { sendTextureOnce } from '../render/sendOnce';
 import type { Uploads } from '../render/uploads';
 import { type CurbRequest, type CurbResult, type FlatAreas, type RaiseField, riseIn } from './curb';
 import type { StreetFit } from './streets/fit';
 import type { DistrictSetup } from './relief/districts';
-import type { RoadError, RoadRequest, RoadResult, WorkerSetup } from './roadWorker';
+import type { FloorField, RoadError, RoadRequest, RoadResult, WorkerSetup } from './roadWorker';
 
 /** Texturas de calles de un chunk (contenido de cada canal en roadWorker.ts). */
 export interface RoadLayer {
   textures: THREE.DataTexture[];
-  /** Los mismos datos en la CPU (medio float), para preguntar qué superficie hay en un punto. */
-  data: Uint16Array[];
+  /** Para preguntar qué superficie hay en un punto. */
+  floor: FloorField;
   side: number;
   /** Vereda levantada (ver curb.ts). */
   raise: RaiseField;
@@ -24,6 +25,9 @@ export interface RoadLayer {
 
 /** Superficies que no son un material de calzada (ver `Roads.surfaceAt`). */
 export const SURFACE = { sidewalk: 'sidewalk', park: 'park', pitch: 'pitch', offroad: 'offroad' } as const;
+
+/** En el orden de `FloorField.kind`, después de las calzadas. */
+const BESIDE = [SURFACE.sidewalk, SURFACE.pitch, SURFACE.park, SURFACE.offroad];
 
 type Listener = (i: number, j: number, layer: RoadLayer | null) => void;
 
@@ -106,7 +110,7 @@ export class Roads {
   /**
    * Qué hay en el suelo en (x, z): el material de la calzada (nombre de `drawOrder`), vereda,
    * parque, cancha o fuera de calle; null si ese chunk no tiene las calles cargadas. Lee el
-   * texel más cercano de las mismas texturas que dibuja el terreno: lo que se ve es lo que se pisa.
+   * texel más cercano de lo mismo que dibuja el terreno: lo que se ve es lo que se pisa.
    */
   surfaceAt(x: number, z: number): string | null {
     const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
@@ -119,19 +123,8 @@ export class Roads {
     // Centro del texel k = origen + (k − ½)·t (hay un texel de borde por lado).
     const col = Math.min(layer.side - 1, Math.max(0, Math.round((x - (xmin + i * size)) / t + 0.5)));
     const row = Math.min(layer.side - 1, Math.max(0, Math.round((z - (zmin + j * size)) / t + 0.5)));
-    const o = (row * layer.side + col) * 4;
-    const [t0, t1, , t3] = layer.data;
-    const half = DataUtils.fromHalfFloat;
-    let nearest = Infinity;
-    for (let c = 0; c < this.cfg.drawOrder.length; c++) {
-      const sd = half(t0[o + c]);
-      if (sd < 0) return this.cfg.drawOrder[c];
-      nearest = Math.min(nearest, sd);
-    }
-    if (nearest <= half(t1[o])) return SURFACE.sidewalk;
-    if (half(t3[o + 1]) < 0) return SURFACE.pitch;
-    if (half(t3[o]) < 0) return SURFACE.park;
-    return SURFACE.offroad;
+    const kind = layer.floor.kind[row * layer.side + col];
+    return this.cfg.drawOrder[kind] ?? BESIDE[kind - this.cfg.drawOrder.length];
   }
 
   /**
@@ -153,14 +146,13 @@ export class Roads {
     const row = Math.min(layer.side - 2, Math.floor(v));
     const [fx, fz] = [u - col, v - row];
     const half = DataUtils.fromHalfFloat;
-    const [t0, t1, t2] = layer.data;
+    const { floor } = layer;
     let edge = 0;
     for (const [c, r, w] of [[0, 0, (1 - fx) * (1 - fz)], [1, 0, fx * (1 - fz)], [0, 1, (1 - fx) * fz], [1, 1, fx * fz]]) {
-      const o = ((row + r) * layer.side + col + c) * 4;
-      edge += w * Math.min(half(t0[o]), half(t0[o + 1]), half(t0[o + 2]), half(t0[o + 3]));
+      edge += w * half(floor.edge[(row + r) * layer.side + col + c]);
     }
-    const o = ((row + Math.round(fz)) * layer.side + col + Math.round(fx)) * 4;
-    return { edge, walk: half(t1[o]), crossing: half(t2[o + 2]), junction: half(t2[o + 1]) };
+    const o = (row + Math.round(fz)) * layer.side + col + Math.round(fx);
+    return { edge, walk: half(floor.walk[o]), crossing: half(floor.crossing[o]), junction: half(floor.junction[o]) };
   }
 
   /** Cuánto sube la vereda en (x, z) sobre el terreno (m): lo mismo que dibuja su malla de cerca. */
@@ -304,6 +296,7 @@ export class Roads {
       texture.minFilter = THREE.LinearFilter;
       texture.generateMipmaps = false;
       texture.needsUpdate = true;
+      sendTextureOnce(texture);
       return texture;
     });
     await this.uploads.textures(textures);
@@ -311,7 +304,7 @@ export class Roads {
       for (const texture of textures) texture.dispose();
       return;
     }
-    const layer: RoadLayer = { textures, data: r.data, side: r.side, raise: r.raise, spots: r.spots };
+    const layer: RoadLayer = { textures, floor: r.floor, side: r.side, raise: r.raise, spots: r.spots };
     this.loaded.set(k, layer);
     this.emit(k, layer);
   }
