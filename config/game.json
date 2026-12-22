@@ -181,10 +181,10 @@
     },
     "fog": {
       "color": "#c8d2d6",
-      "near": 150,
-      "far": 9000,
+      "near": 120,
+      "far": 4600,
       "baseHeight": 0,
-      "scaleHeight": 900,
+      "scaleHeight": 600,
       "sunGlow": 0.1,
       "sunGlowPower": 10,
       "sunHalo": 0.03,
@@ -231,7 +231,9 @@
         "haze": {
           "amount": 0.7,
           "falloff": 5,
-          "color": "#eef1f2"
+          "color": "#eef1f2",
+          "warmColor": "#ffe4b4",
+          "warmth": [[-6, 0], [2, 0.8], [14, 0.7], [26, 0.45], [50, 0]]
         },
         "saturation": 1.2,
         "clouds": {
@@ -499,7 +501,8 @@
           "maxPixels": 40,
           "farFalloff": 1,
           "core": 12,
-          "glow": 0.25,
+          "glow": 0.32,
+          "mist": 3,
           "brightness": 1.5,
           "drop": 0.25,
           "depthPull": 0.02,

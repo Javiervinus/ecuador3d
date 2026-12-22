@@ -11,7 +11,10 @@ const { Discard, Fn, If, attribute, cameraPosition, cameraProjectionMatrix, came
 export type HaloConfig = Pick<
   GameConfig['render']['lighting']['streetLights']['halo'],
   'size' | 'minPixels' | 'maxPixels' | 'farFalloff' | 'core' | 'glow' | 'brightness' | 'depthPull' | 'maxDistance'
->;
+> & {
+  /** Aire húmedo alrededor de la luz: cuántas veces más ancho es el resplandor de cerca (1 = nada). */
+  mist?: number;
+};
 
 /** Halos direccionales: la luz se ve de frente y se apaga hacia atrás (faros de un carro). */
 export interface HaloFacing {
@@ -46,6 +49,7 @@ export class Halos extends THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeM
     const tint = lights.tint instanceof THREE.InstancedBufferAttribute ? attribute('aTint', 'vec3') : lights.tint(geometry);
     const light = varyingProperty('vec3', 'vHalo');
     const corner = varyingProperty('vec2', 'vHaloCorner');
+    const wide = varyingProperty('float', 'vHaloWide');
 
     const material = new THREE.NodeMaterial();
     material.name = 'halo';
@@ -67,7 +71,10 @@ export class Halos extends THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeM
       corner.assign(positionGeometry.xy);
       // Un poco hacia la cámara: la profundidad no alcanza a separar la lámpara del suelo lejano.
       const clip = cameraProjectionMatrix.mul(vec4(view.mul(1 - h.depthPull), 1)).toVar();
-      const spread = positionGeometry.xy.mul(clamp(px, h.minPixels, h.maxPixels)).div(screenSize).mul(clip.w);
+      const lamp = clamp(px, h.minPixels, h.maxPixels).toVar();
+      // De lejos es solo un punto; el resplandor del aire se abre al acercarse.
+      wide.assign(smoothstep(h.minPixels, h.maxPixels / 2, lamp).mul((h.mist ?? 1) - 1).add(1));
+      const spread = positionGeometry.xy.mul(lamp).mul(wide).div(screenSize).mul(clip.w);
       // Apagadas o demasiado lejos: fuera de la pantalla.
       let hidden = dot(glow, glow).lessThanEqual(0);
       if (Number.isFinite(h.maxDistance)) hidden = hidden.or(dist.greaterThan(h.maxDistance));
@@ -79,7 +86,7 @@ export class Halos extends THREE.Mesh<THREE.InstancedBufferGeometry, THREE.NodeM
         Discard();
       });
       const edge = r2.oneMinus();
-      return vec4(light.mul(exp(r2.mul(-h.core)).add(edge.mul(edge).mul(h.glow))), 1);
+      return vec4(light.mul(exp(r2.mul(wide).mul(wide).mul(-h.core)).add(pow(edge, wide.mul(wide).add(1)).mul(h.glow).div(wide))), 1);
     })();
     super(geometry, material);
     this.frustumCulled = false;
