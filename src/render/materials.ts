@@ -7,7 +7,7 @@ import { lighting } from './lightingUniforms';
 import { nightIrradiance, nightLight } from './nightLight';
 import { facadeShading } from './shading/facades';
 import { createSkin, readSkin } from './shading/pavement';
-import { groundShading } from './shading/ground';
+import { fieldGreen, groundShading } from './shading/ground';
 import { reliefPosition, reliefShading } from './shading/relief';
 import { roadShading } from './shading/roads';
 import { tideMark } from './shading/waterLine';
@@ -271,7 +271,7 @@ class FarTerrainMaterial extends SurfaceMaterial {
     const { size, nx, nz, xmin, zmin } = this.chunks;
     const cell = floor(positionWorld.xz.sub(vec2(xmin, zmin)).div(size));
     sharedTexture(this.mask).sample(cell.add(0.5).div(vec2(nx, nz))).r.greaterThan(0.5).discard();
-    const image = photo.rgb.toVar();
+    const image = fieldGreen(photo.rgb, ...(this.cfg.ground.green as [number, number])).toVar();
     const night = nightIrradiance(builder, float(0));
     return {
       color: tsl.materialReference('color', 'color').mul(image),
