@@ -1,0 +1,112 @@
+{
+  "source": {
+    "name": "Microsoft Rocketbox",
+    "copyright": "Copyright (c) 2020 Microsoft",
+    "license": "MIT",
+    "converter": "rocketbox-threejs 0.2.1 (MIT)",
+    "archives": {
+      "mid": {
+        "url": "https://github.com/ch-bas/rocketbox-threejs/releases/download/v0.2.1/rocketbox-threejs-mid.zip",
+        "sha256": "b951f9980101b4fa121e8b7307f8ce8986cd78957bb40d0b54f36f6652a73f87"
+      },
+      "animations": {
+        "url": "https://github.com/ch-bas/rocketbox-threejs/releases/download/v0.2.1/rocketbox-threejs-animations.zip",
+        "sha256": "7a7393b4a99b693ed82b77b6f24e0bed4c73ed591253f4b87b5b5aaf144e1d63"
+      }
+    }
+  },
+  "files": { "manifest": "people/people.json", "mesh": "people/people-mesh.bin", "bones": "people/people-bones.bin", "color": "people/people-color.ktx2" },
+  "textureSize": 512,
+  "levels": [
+    { "name": "near", "triangles": { "body": 3900, "head": 2900, "hair": 1400 }, "error": 0.004 },
+    { "name": "mid", "triangles": { "body": 1500, "head": 900, "hair": 500 }, "error": 0.02 },
+    { "name": "low", "triangles": { "body": 480, "head": 220, "hair": 160 }, "error": 0.08 },
+    { "name": "far", "triangles": { "body": 130, "head": 60, "hair": 0 }, "error": 0.4 }
+  ],
+  "clips": [
+    { "name": "walk", "fps": 30, "kids": true },
+    { "name": "stroll", "fps": 30, "kids": true },
+    { "name": "idle", "fps": 12, "kids": true },
+    { "name": "idle_look_around", "fps": 12, "kids": true },
+    { "name": "talk", "fps": 15, "from": 1, "seconds": 12, "blend": 0.8 },
+    { "name": "listen", "fps": 12, "from": 1, "seconds": 12, "blend": 0.8 },
+    { "name": "phone_talk", "fps": 12, "from": 4, "seconds": 10, "blend": 0.8 },
+    { "name": "phone_text", "fps": 12, "from": 4, "seconds": 10, "blend": 0.8 }
+  ],
+  "props": {
+    "phone": { "size": [0.074, 0.15, 0.009], "color": "#17181b", "screen": "#4d6a80" },
+    "cart": {
+      "boxes": [
+        { "at": [1.05, 0.62, 0], "size": [0.95, 0.5, 0.55], "color": "#d8a21c" },
+        { "at": [1.05, 0.9, 0], "size": [1.05, 0.05, 0.65], "color": "#d9dcdc" },
+        { "at": [1.05, 0.5, 0], "size": [0.97, 0.1, 0.57], "color": "#b3322c" },
+        { "at": [0.86, 1.03, 0.02], "size": [0.4, 0.22, 0.36], "color": "#2f7fb5" },
+        { "at": [0.86, 1.16, 0.02], "size": [0.42, 0.04, 0.38], "color": "#e8e8e4" },
+        { "at": [1.32, 0.98, 0.1], "size": [0.28, 0.12, 0.3], "color": "#cf6d2a" },
+        { "at": [0.72, 0.2, 0.26], "size": [0.38, 0.38, 0.05], "color": "#1f1f21" },
+        { "at": [0.72, 0.2, 0.262], "size": [0.38, 0.38, 0.05], "color": "#1f1f21", "turn": 45 },
+        { "at": [0.72, 0.2, -0.26], "size": [0.38, 0.38, 0.05], "color": "#1f1f21" },
+        { "at": [0.72, 0.2, -0.262], "size": [0.38, 0.38, 0.05], "color": "#1f1f21", "turn": 45 },
+        { "at": [1.46, 0.19, 0.22], "size": [0.05, 0.38, 0.05], "color": "#77797c" },
+        { "at": [1.46, 0.19, -0.22], "size": [0.05, 0.38, 0.05], "color": "#77797c" },
+        { "at": [1.12, 1.5, -0.2], "size": [0.03, 1.2, 0.03], "color": "#b9bcbf" }
+      ],
+      "umbrella": { "at": [1.12, 2.02, -0.2], "radius": 0.88, "height": 0.28, "colors": ["#c4342d", "#ece9e1"] }
+    }
+  },
+  "draw": {
+    "distances": [8, 24, 62],
+    "band": 1.6,
+    "smoothTo": 24,
+    "appearSeconds": 0.8,
+    "anisotropy": 4,
+    "contact": { "size": [0.62, 0.5], "opacity": 0.62, "soft": [0.95, 0.95], "lift": 0.015, "far": 90 }
+  },
+  "stature": { "male": [1.6, 1.77], "female": [1.5, 1.66], "child": [1.18, 1.38] },
+  "girth": [0.95, 1.1],
+  "walk": [
+    { "clip": "walk", "share": 0.72 },
+    { "clip": "stroll", "share": 0.28 }
+  ],
+  "pace": [0.92, 1.16],
+  "idle": [
+    { "clip": "idle", "share": 0.65 },
+    { "clip": "idle_look_around", "share": 0.35 }
+  ],
+  "look": {
+    "roughness": { "skin": 0.55, "cloth": 0.88, "hair": 0.6 },
+    "skin": [0.78, 1.1],
+    "own": 0.22,
+    "lighten": 5,
+    "tops": [
+      "#e9e7e0", "#dcd9cf", "#b9cfe0", "#6f9fc9", "#2c4a7c", "#26304a", "#2b2b2e", "#74777c", "#a83a34", "#d9b84a",
+      "#e3d08a", "#cf8a9c", "#3f7352", "#c9743a", "#3a8280", "#bfae90", "#6a5080", "#7a2f38", "#8fb39a", "#d8a0a8"
+    ],
+    "bottoms": ["#3a4d6b", "#2a3650", "#5d7696", "#7b93ad", "#26262a", "#a8956f", "#5b5e63", "#8b8674", "#4a4c3a"]
+  },
+  "characters": [
+    { "id": "Female_Adult_01", "kind": "female", "share": 1.1, "skin": "#b68b6e", "hair": "#2a1b13", "top": true, "bottom": true },
+    { "id": "Female_Adult_02", "kind": "female", "share": 0.6, "skin": "#b28769", "top": true, "bottom": true, "legSkinBelow": 0.55 },
+    { "id": "Female_Adult_03", "kind": "female", "share": 1.2, "skin": "#b68c6d", "top": true, "bottom": false },
+    { "id": "Female_Adult_08", "kind": "female", "share": 1.3, "skin": "#bc9378", "top": true, "bottom": true },
+    { "id": "Female_Adult_13", "kind": "female", "share": 0.7, "skin": "#a97d60", "hair": "#20150f", "top": false, "bottom": true },
+    { "id": "Female_Adult_17", "kind": "female", "share": 1.3, "skin": "#b18667", "hair": "#2c1a12", "top": true, "bottom": true },
+    { "id": "Female_Party_02", "kind": "female", "share": 0.7, "skin": "#8f6446", "top": false, "bottom": false, "legSkinBelow": 0.8 },
+    { "id": "Medical_Female_01", "kind": "female", "share": 0.45, "skin": "#a17554", "top": false, "bottom": false },
+    { "id": "Sports_Female_02", "kind": "female", "share": 1.3, "skin": "#b4896b", "top": true, "bottom": true },
+    { "id": "Female_Child_01", "kind": "child", "share": 0.4, "hours": [6, 20], "skin": "#ad8263", "hair": "#2b1c14", "top": true, "bottom": true },
+    { "id": "Male_Adult_01", "kind": "male", "share": 1.2, "skin": "#aa7d61", "top": true, "bottom": true, "legSkinBelow": 0.52 },
+    { "id": "Male_Adult_06", "kind": "male", "share": 0.9, "skin": "#a77b5e", "top": true, "bottom": true },
+    { "id": "Male_Adult_08", "kind": "male", "share": 1.1, "skin": "#a17558", "top": true, "bottom": true },
+    { "id": "Male_Adult_09", "kind": "male", "share": 1.0, "skin": "#aa7e60", "top": false, "bottom": true },
+    { "id": "Male_Adult_11", "kind": "male", "share": 1.1, "skin": "#a6795c", "top": true, "bottom": true },
+    { "id": "Male_Adult_14", "kind": "male", "share": 0.9, "slow": true, "skin": "#a97b5f", "top": true, "bottom": true },
+    { "id": "Male_Adult_16", "kind": "male", "share": 1.2, "skin": "#a07556", "hair": "#22160f", "top": true, "bottom": true },
+    { "id": "Business_Male_06", "kind": "male", "share": 0.8, "skin": "#9a6e51", "top": true, "bottom": true },
+    { "id": "Business_Male_07", "kind": "male", "share": 0.5, "slow": true, "skin": "#ab7e62", "top": false, "bottom": true },
+    { "id": "Construction_Male_08", "kind": "male", "share": 0.4, "skin": "#906646", "top": false, "bottom": false },
+    { "id": "Wood_Male_01", "kind": "male", "share": 1.1, "skin": "#8d6445", "top": true, "bottom": true },
+    { "id": "Sports_Male_04", "kind": "male", "share": 0.7, "skin": "#9b6e51", "top": false, "bottom": true, "legSkinBelow": 0.62 },
+    { "id": "Male_Child_02", "kind": "child", "share": 0.4, "hours": [6, 20], "skin": "#664734", "top": true, "bottom": true, "legSkinBelow": 0.4 }
+  ]
+}

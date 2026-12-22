@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu';
+import people from '../../config/people.json';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { type BakedClip, type CrowdBody, loadCrowdBody } from './crowdModels';
+import type { Uploads } from '../render/uploads';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
+import { type Character, type Figure, People, type PeopleClip, PROPS } from './people';
 import type { TrafficObstacle } from './traffic';
 
 type PedestriansConfig = GameConfig['pedestrians'];
@@ -86,16 +88,12 @@ const WAIT = 2;
 const PAUSE = 3;
 /** Conversando con otra persona. */
 const CHAT = 4;
+/** Parada junto a la pared o en la esquina: espera, habla por teléfono o mira la pantalla. */
+const STAND = 5;
 
-interface Person {
-  body: number;
-  hair: number;
-  /** Escala del modelo (su estatura / la del modelo). */
-  scale: number;
-  /** Ropa, pelo y piel: los cuatro vec4 por persona del shader (aTop, aBottom, aFeet, aHead). */
-  look: Float32Array;
-  walk: BakedClip;
-  idle: BakedClip;
+interface Person extends Figure {
+  walk: PeopleClip;
+  idle: PeopleClip;
   /** Tramo, sentido (0 = el del dibujo) y lado: -1 vereda izquierda, 1 derecha, 0 sendero. */
   edge: number;
   back: number;
@@ -108,6 +106,13 @@ interface Person {
    */
   offset: number;
   lateral: number;
+  /** Por dónde hay paso libre a lo ancho (m; ver `steer`), y hasta dónde del tramo está mirado. */
+  lane: number;
+  looked: number;
+  /** Piso del portal en que está, y dónde se miró. */
+  floor: number;
+  floorX: number;
+  floorZ: number;
   s: number;
   /** Velocidad a la que le gusta caminar y la de ahora (m/s). */
   speed: number;
@@ -124,13 +129,11 @@ interface Person {
   /** Cuánto lleva detenida frente a algo (el jugador): al rato se da la vuelta. */
   blocked: number;
   partner: Person | null;
-  x: number;
-  z: number;
-  y: number;
-  heading: number;
-  clip: BakedClip;
+  /** Hacia dónde mira mientras está parada. */
+  face: number;
+  clip: PeopleClip;
   phase: number;
-  prev: BakedClip | null;
+  prev: PeopleClip | null;
   prevPhase: number;
   fade: number;
 }
@@ -149,6 +152,12 @@ interface EdgePoint {
 export interface PedestrianGround {
   heightmap: Heightmap;
   deckAt: (x: number, z: number, maxY: number) => number;
+  /** Piso del portal en ese punto, o −Infinity. */
+  floorAt: (x: number, z: number, y: number) => number;
+  /** ¿Hay una pared, una columna o un carro estacionado en ese punto, a esa altura? */
+  solid: (x: number, z: number, y: number) => boolean;
+  /** ¿Es la calzada de los carros? */
+  roadway: (x: number, z: number) => boolean;
 }
 
 /** Lo que necesitan del tráfico: saber si pueden cruzar. */
@@ -160,15 +169,16 @@ export interface PedestrianTraffic {
  * Peatones por las veredas y senderos reales alrededor del jugador (red del paso `walks`):
  * caminan a su ritmo (cada uno con su estatura, ropa, pelo y piel), doblan en las esquinas o
  * cruzan la calle esperando que no vengan carros (y los carros frenan ante quien cruza), se
- * detienen a ratos y algunos conversan de a dos. Cuántos hay depende de la calle y de la hora.
- * Se dibujan con mallas instanciadas por cuerpo, peinado y nivel de detalle (ver crowdModels).
+ * detienen a ratos, algunos conversan de a dos y otros esperan junto a la pared o en la esquina.
+ * Cuántos hay depende de la calle y de la hora. Los dibuja People (world/people.ts).
  */
 export class Pedestrians {
-  readonly group = new THREE.Group();
+  readonly group: THREE.Group;
   private readonly people: Person[] = [];
   private readonly pool: Person[] = [];
   private readonly density: Float32Array;
-  private readonly bodyShares: number[];
+  private readonly shares: number[];
+  private hours = 12;
   private readonly frustum = new THREE.Frustum();
   private readonly center = new THREE.Vector2(Infinity, Infinity);
   private candidates: number[] = [];
@@ -187,35 +197,35 @@ export class Pedestrians {
   private constructor(
     private readonly net: WalkNetwork,
     private readonly cfg: PedestriansConfig,
-    private readonly bodies: CrowdBody[],
+    private readonly crowd: People,
     private readonly ground: PedestrianGround,
   ) {
     const classes = net.info.classes;
     const density: Record<string, number> = cfg.density;
     this.density = Float32Array.from(classes, (name) => density[name] ?? 0);
-    this.bodyShares = bodies.map((b) => b.cfg.share);
-    for (const body of bodies) for (const row of body.meshes) for (const mesh of row) this.group.add(mesh);
-    this.group.name = 'pedestrians';
+    this.shares = new Array<number>(crowd.characters.length).fill(0);
+    this.group = crowd.group;
   }
 
-  /** Descarga la red y los modelos (cada tipo de cuerpo en `modelUrl(model)`). */
+  /** Descarga la red y a las personas. */
   static async load(
     baseUrl: string,
     manifest: WorldManifest,
     cfg: PedestriansConfig,
-    modelUrl: (model: string) => string,
     ground: PedestrianGround,
+    renderer: THREE.WebGPURenderer,
+    uploads: Uploads,
   ): Promise<Pedestrians | null> {
     const info = manifest.walks;
     if (!info) return null;
-    const [buffer, bodies] = await Promise.all([
+    const [buffer, crowd] = await Promise.all([
       fetch(new URL(info.url, baseUrl)).then((res) => {
         if (!res.ok) throw new Error(`No se pudo cargar la red peatonal (${res.status})`);
         return res.arrayBuffer();
       }),
-      Promise.all(cfg.bodies.map((b) => loadCrowdBody(modelUrl(b.model), b, cfg, cfg.maxPeople))),
+      People.load(renderer, uploads, document.baseURI, cfg.maxPeople),
     ]);
-    return new Pedestrians(new WalkNetwork(buffer, info, cfg.cell), cfg, bodies, ground);
+    return new Pedestrians(new WalkNetwork(buffer, info, cfg.cell), cfg, crowd, ground);
   }
 
   /** Personas en la calle ahora. */
@@ -223,20 +233,9 @@ export class Pedestrians {
     return this.people.length;
   }
 
-  /**
-   * Corre `compile` (compilar sus shaders) con todas las mallas a la vista: sin gente todavía
-   * están ocultas y no se compilarían hasta que aparezca alguien.
-   */
+  /** Corre `compile` (compilar sus shaders) con todas las mallas a la vista. */
   warm<T>(compile: (group: THREE.Group) => T): T {
-    const meshes = this.bodies.flatMap((b) => b.meshes.flat());
-    for (const mesh of meshes) mesh.visible = true;
-    const result = compile(this.group);
-    const hide = (): void => {
-      for (const mesh of meshes) mesh.visible = mesh.count > 0;
-    };
-    if (result instanceof Promise) void result.then(hide, hide);
-    else hide();
-    return result;
+    return this.crowd.warm(compile);
   }
 
   /**
@@ -255,6 +254,7 @@ export class Pedestrians {
   ): void {
     const cfg = this.cfg;
     const jumped = Math.hypot(focusX - this.center.x, focusZ - this.center.y) > cfg.radius;
+    this.hours = ((hours % 24) + 24) % 24;
     if (jumped) this.clear();
     const factor = this.hoursFactor(hours);
     if (jumped || factor !== this.hourFactor || Math.hypot(focusX - this.center.x, focusZ - this.center.y) > cfg.recenter) {
@@ -340,9 +340,10 @@ export class Pedestrians {
     const a = this.cfg.avoid;
     const L = this.net.length[p.edge];
     const [lo, hi] = this.bounds(p.edge, p.side, _bounds);
-    let lane = this.offsetFor(p.edge, p.back, p.side, p.u);
     let speed = target;
-    let blocked = false;
+    let blocked = !this.steer(p);
+    if (blocked) speed = 0;
+    let lane = p.lane;
     for (const q of this.byEdge.get(p.edge) ?? NOBODY) {
       if (q === p || q.side !== p.side) continue;
       const ahead = (q.back === p.back ? q.s : L - q.s) - p.s;
@@ -377,6 +378,45 @@ export class Pedestrians {
       if (p.blocked > this.cfg.player.patience) this.turnAround(p);
     } else p.blocked = 0;
     return speed;
+  }
+
+  /**
+   * A lo ancho, por dónde hay paso a `s` m del comienzo del tramo: su lugar de siempre o, si ahí hay una
+   * columna, una pared o la calzada (la calle dibujada puede ser más ancha que en la red), lo libre más
+   * cercano. NaN si no hay por dónde.
+   */
+  private freeLane(e: number, back: number, side: number, s: number, lane: number, y: number): number {
+    const { ground } = this;
+    const c = this.cfg.clearance;
+    this.centerAt(e, back ? this.net.length[e] - s : s, _edge2);
+    const { x, z, nx, nz } = _edge2;
+    const wall = (at: number): boolean => {
+      for (const d of [-c.side, c.side]) if (ground.solid(x + nx * (at + d), z + nz * (at + d), y + c.height)) return true;
+      return false;
+    };
+    const road = (at: number): boolean => side !== 0 && ground.roadway(x + nx * at, z + nz * at);
+    let best = NaN;
+    for (let k = 0; k <= c.steps * 2; k++) {
+      // 0, 1, −1, 2, −2… pasos: el más cercano primero, y antes hacia la pared.
+      const at = lane + ((k & 1 ? 1 : -1) * Math.ceil(k / 2) * c.step * (side || 1));
+      if (side && at * side < 0) continue;
+      if (wall(at)) continue;
+      if (!road(at)) return at;
+      if (Number.isNaN(best)) best = at;
+    }
+    return best;
+  }
+
+  /** Mira un poco más adelante de vez en cuando y corrige por dónde va; falso si no hay paso. */
+  private steer(p: Person): boolean {
+    const c = this.cfg.clearance;
+    if (p.s < p.looked) return true;
+    const [, s1] = this.range(p.edge, p.back, p.side);
+    const lane = this.freeLane(p.edge, p.back, p.side, Math.min(p.s + c.ahead, Math.max(s1, p.s)), this.offsetFor(p.edge, p.back, p.side, p.u), p.y);
+    if (Number.isNaN(lane)) return false;
+    p.lane = lane;
+    p.looked = p.s + c.every;
+    return true;
   }
 
   /** Quienes están cruzando la calle ahora (los carros frenan ante ellos). */
@@ -469,13 +509,30 @@ export class Pedestrians {
     const [s0, s1] = this.range(e, back, side);
     const s = s0 + Math.random() * (s1 - s0);
     const chat = Math.random() < cfg.chat.chance && s1 - s0 > cfg.chat.distance * 2;
-    const p = this.create(e, back, side, s);
+    const stand = !chat && Math.random() < cfg.standing.chance;
+    const p = this.create(e, back, side, s, chat || stand);
+    if (stand && !this.stand(p)) {
+      this.pool.push(p);
+      return;
+    }
+    if (p.mode === WALK) {
+      const y = this.surface(p.x, p.z, p.y + cfg.walking.stepHeight);
+      const lane = this.freeLane(e, back, side, s, p.offset, y);
+      // En medio de la calzada o de una pared no aparece nadie.
+      if (Number.isNaN(lane) || (side && this.onRoad(e, back, s, lane))) {
+        this.pool.push(p);
+        return;
+      }
+      p.lane = p.offset = p.lateral = lane;
+      this.place(p);
+    }
     // Solo la parte del tramo dentro del radio (la que contó gather), y sin aparecer a la vista.
     if (Math.hypot(p.x - this.center.x, p.z - this.center.y) > cfg.radius || (!anywhere && this.visible(p, camera))) {
       this.pool.push(p);
       return;
     }
     this.people.push(p);
+    if (stand) return;
     if (!chat) {
       p.mode = WALK;
       p.v = p.speed;
@@ -483,11 +540,14 @@ export class Pedestrians {
       return;
     }
     // Conversando: la otra persona enfrente, un poco más allá en la misma vereda.
-    const q = this.create(e, back, side, Math.min(s + cfg.chat.distance, s1));
+    const q = this.create(e, back, side, Math.min(s + cfg.chat.distance, s1), true);
     q.u = p.u;
-    q.offset = p.offset;
-    q.lateral = p.lateral;
+    q.lane = q.offset = q.lateral = p.lateral;
     this.place(q);
+    if (this.ground.solid(q.x, q.z, q.y + cfg.clearance.height)) {
+      this.pool.push(q);
+      return;
+    }
     this.people.push(q);
     const seconds = THREE.MathUtils.randFloat(cfg.chat.seconds[0], cfg.chat.seconds[1]);
     for (const [a, b] of [
@@ -498,9 +558,51 @@ export class Pedestrians {
       a.timer = seconds;
       a.partner = b;
       a.v = 0;
-      this.setClip(a, this.bodyClip(a, this.cfg.animation.talk), true);
+      this.setClip(a, this.crowd.clip(a.character, a === p ? 'talk' : 'listen'), true);
       a.heading = Math.atan2(-(b.z - a.z), b.x - a.x);
     }
+  }
+
+  /** La deja parada junto a la pared mirando a la calle, o en la esquina; falso si ahí no cabe. */
+  private stand(p: Person): boolean {
+    const { standing } = this.cfg;
+    const net = this.net;
+    const vendor = Math.random() < standing.vendor;
+    const corner = vendor || Math.random() < standing.corner;
+    const [s0, s1] = this.range(p.edge, p.back, p.side);
+    if (corner) p.s = Math.max(s0, s1 - Math.random() * (vendor ? standing.vendorReach : standing.cornerReach));
+    const [lo, hi] = vendor ? standing.vendorLane : corner ? standing.curbLane : standing.wallLane;
+    const lane = THREE.MathUtils.randFloat(lo, hi);
+    const sidewalk = p.side < 0 ? net.left[p.edge] : net.right[p.edge];
+    p.lateral = p.side ? p.side * (net.curb(p.edge, p.side) + lane * sidewalk) : (p.back ? -1 : 1) * net.half[p.edge] * lane;
+    p.offset = p.lateral;
+    this.place(p);
+    const room = vendor ? standing.vendorRoom : standing.room;
+    for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (this.ground.solid(p.x + dx * room, p.z + dz * room, p.y + this.cfg.clearance.height)) return false;
+    }
+    if (p.side && this.ground.roadway(p.x, p.z)) return false;
+    p.lane = p.lateral;
+    for (const q of this.people) if (Math.hypot(q.x - p.x, q.z - p.z) < (vendor || q.prop === PROPS.cart ? standing.vendorApart : standing.apart)) return false;
+    // De espaldas a la pared (o hacia el centro del sendero), más o menos.
+    // Quien vende, al revés: de espaldas a la calle, con el carrito al lado.
+    const out = (-Math.sign(p.lateral) || 1) * (vendor && p.side ? -1 : 1);
+    p.face = Math.atan2(-_edge.nz * out, _edge.nx * out) + THREE.MathUtils.randFloatSpread(vendor ? 0 : standing.spread);
+    p.heading = p.face;
+    p.mode = STAND;
+    p.timer = THREE.MathUtils.randFloat(standing.seconds[0], standing.seconds[1]);
+    const clip = this.pickClip(p, vendor ? people.idle : standing.clips);
+    this.setClip(p, clip, true);
+    if (vendor) {
+      p.prop = PROPS.cart;
+      p.timer = Infinity;
+    } else p.prop = PROPS[clip.name as keyof typeof PROPS] ?? PROPS.none;
+    return true;
+  }
+
+  private onRoad(e: number, back: number, s: number, lane: number): boolean {
+    this.centerAt(e, back ? this.net.length[e] - s : s, _edge2);
+    return this.ground.roadway(_edge2.x + _edge2.nx * lane, _edge2.z + _edge2.nz * lane);
   }
 
   /** Lado al azar de un tramo (entre los que tienen vereda), o 0 si es un sendero. */
@@ -511,47 +613,79 @@ export class Pedestrians {
     return net.left[e] > 0 ? -1 : 1;
   }
 
-  /** Arma una persona al azar (cuerpo, estatura, ropa…) parada en ese punto. */
-  private create(e: number, back: number, side: number, s: number): Person {
+  /** Alguien al azar que no esté ya cerca (dos iguales no van juntos) y que salga a esta hora. */
+  private cast(x: number, z: number, adult: boolean): number {
+    const { characters } = this.crowd;
+    const { apart } = this.cfg.cast;
+    characters.forEach(({ cfg }, k) => {
+      const out = (adult && cfg.kind === 'child') || (cfg.hours && (this.hours < cfg.hours[0] || this.hours > cfg.hours[1]));
+      this.shares[k] = out ? 0 : cfg.share;
+    });
+    // Cuanto más cerca está su doble, menos sale.
+    for (const p of this.people) {
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < apart) this.shares[p.character] *= (d / apart) ** 4 * 0.2;
+    }
+    return this.pick(this.shares);
+  }
+
+  /** La ropa: casi siempre de otro color que la del modelo, con la misma tela. */
+  private dress(p: Person, { data }: Character): void {
+    const { look } = people;
+    const color = (list: readonly string[], mean: number, at: number): void => {
+      if (!mean || Math.random() < look.own) {
+        p.look[at] = -1;
+        return;
+      }
+      // Una tela muy oscura no guarda pliegues para aclararla: se queda en tonos oscuros.
+      let tries = list.length;
+      do _color.set(list[Math.floor(Math.random() * list.length)]);
+      while (--tries && 0.2126 * _color.r + 0.7152 * _color.g + 0.0722 * _color.b > mean * look.lighten);
+      if (!tries) {
+        p.look[at] = -1;
+        return;
+      }
+      _color.multiplyScalar(1 / mean);
+      _color.toArray(p.look, at);
+    };
+    color(look.tops, data.means.top, 0);
+    color(look.bottoms, data.means.bottom, 4);
+    p.look[3] = THREE.MathUtils.randFloat(look.skin[0], look.skin[1]);
+  }
+
+  /** Arma una persona al azar (quién es, estatura, ropa…) parada en ese punto. */
+  private create(e: number, back: number, side: number, s: number, adult = false): Person {
     const cfg = this.cfg;
-    const b = this.pick(this.bodyShares);
-    const body = this.bodies[b];
-    const bc = body.cfg;
     const p =
       this.pool.pop() ??
       ({
-        look: new Float32Array(16),
+        look: new Float32Array(8),
         hop: { x0: 0, z0: 0, x1: 0, z1: 0, length: 0, s: 0 },
       } as Person);
-    p.body = b;
-    p.hair = this.pick(bc.hair.map((h) => h.share));
-    p.scale = THREE.MathUtils.randFloat(bc.height[0], bc.height[1]) / body.height;
-    const look = cfg.look;
-    const o = bc.outfit;
-    const color = (list: readonly string[], at: number): void => {
-      _color.set(list[Math.floor(Math.random() * list.length)]);
-      p.look[at] = _color.r;
-      p.look[at + 1] = _color.g;
-      p.look[at + 2] = _color.b;
-    };
-    color(look.tops, 0);
-    p.look[3] = o.top.sleeves[this.pick(o.top.sleeves.map((v) => v.share))].reach;
-    color(look.bottoms, 4);
-    p.look[7] = o.pants.bottoms[this.pick(o.pants.bottoms.map((v) => v.share))].bottom;
-    color(look.shoes, 8);
-    p.look[11] = o.shoes[this.pick(o.shoes.map((v) => v.share))].top;
-    color(look.hair, 12);
-    p.look[15] = look.skin[Math.floor(Math.random() * look.skin.length)];
-    p.walk = this.bodyClip(p, cfg.animation.walk);
-    p.idle = this.bodyClip(p, cfg.animation.idle);
+    this.centerAt(e, back ? this.net.length[e] - s : s, _edge);
+    p.character = this.cast(_edge.x, _edge.z, adult);
+    const character = this.crowd.characters[p.character];
+    const [low, high] = people.stature[character.cfg.kind as keyof typeof people.stature];
+    p.scale = THREE.MathUtils.randFloat(low, high) / character.data.height;
+    p.girth = THREE.MathUtils.randFloat(people.girth[0], people.girth[1]);
+    p.shown = 0;
+    p.prop = PROPS.none;
+    this.dress(p, character);
+    p.walk = character.cfg.slow ? this.crowd.clip(p.character, 'stroll') : this.pickClip(p, people.walk);
+    p.idle = this.pickClip(p, people.idle);
     p.edge = e;
     p.back = back;
     p.side = side;
     p.u = Math.random();
     p.offset = this.offsetFor(e, back, side, p.u);
     p.lateral = p.offset;
+    p.lane = p.offset;
+    p.looked = -1;
+    p.floorX = p.floorZ = Infinity;
+    p.floor = -Infinity;
     p.s = s;
-    p.speed = THREE.MathUtils.randFloat(cfg.walking.speed[0], cfg.walking.speed[1]);
+    // A su paso: el del clip, un poco más o menos apurado.
+    p.speed = p.walk.stride * p.scale * THREE.MathUtils.randFloat(people.pace[0], people.pace[1]);
     p.v = 0;
     p.mode = WALK;
     p.timer = 0;
@@ -572,24 +706,21 @@ export class Pedestrians {
     return p;
   }
 
-  /** Clip de una lista de la config (según `share`) en el cuerpo de esa persona. */
-  private bodyClip(p: Person, list: readonly { clip: string; share: number }[]): BakedClip {
-    const name = list[this.pick(list.map((c) => c.share))].clip;
-    const clip = this.bodies[p.body].clips.get(name);
-    if (!clip) throw new Error(`Clip de peatones sin hornear: ${name}`);
-    return clip;
+  /** Animación de una lista de la config (según `share`). */
+  private pickClip(p: Person, list: readonly { clip: string; share: number }[]): PeopleClip {
+    return this.crowd.clip(p.character, list[this.pick(list.map((c) => c.share))].clip);
   }
 
   /** Cambia de animación mezclando con la anterior (o de golpe con `now`). */
-  private setClip(p: Person, clip: BakedClip, now = false): void {
-    if (p.clip === clip) return;
+  private setClip(p: Person, clip: PeopleClip, now = false): void {
+    if (p.clip === clip && !now) return;
     if (now) {
       p.prev = null;
       p.fade = 0;
     } else {
       p.prev = p.clip;
       p.prevPhase = p.phase;
-      p.fade = this.cfg.animation.blend;
+      p.fade = this.cfg.blend;
     }
     p.clip = clip;
     p.phase = now ? Math.random() : 0;
@@ -689,14 +820,16 @@ export class Pedestrians {
     p.z = _edge.z + _edge.nz * p.lateral;
   }
 
-  /** Punto de partida en un tramo (su comienzo en ese lado y sentido) para alguien con ese desplazamiento. */
-  private entry(e: number, back: number, side: number, u: number, out: { x: number; z: number }): void {
+  /** Punto de partida en un tramo (su comienzo en ese lado y sentido) para alguien con ese desplazamiento; con `y`, donde haya paso. */
+  private entry(e: number, back: number, side: number, u: number, out: { x: number; z: number; lane: number }, y?: number): void {
     const [s0] = this.range(e, back, side);
     const L = this.net.length[e];
     this.centerAt(e, back ? L - s0 : s0, _edge);
     const offset = this.offsetFor(e, back, side, u);
-    out.x = _edge.x + _edge.nx * offset;
-    out.z = _edge.z + _edge.nz * offset;
+    const lane = y === undefined ? offset : this.freeLane(e, back, side, s0, offset, y);
+    out.lane = Number.isNaN(lane) ? offset : lane;
+    out.x = _edge.x + _edge.nx * out.lane;
+    out.z = _edge.z + _edge.nz * out.lane;
   }
 
   /** Suelo o tablero más alto por debajo de maxY. */
@@ -765,7 +898,8 @@ export class Pedestrians {
     p.nextEdge = e;
     p.nextBack = back;
     p.nextSide = side;
-    this.entry(e, back, side, p.u, _point);
+    this.entry(e, back, side, p.u, _point, p.y);
+    p.lane = _point.lane;
     const h = p.hop;
     h.x0 = p.x;
     h.z0 = p.z;
@@ -797,7 +931,21 @@ export class Pedestrians {
       p.timer -= dt;
       if (p.partner) face = Math.atan2(-(p.partner.z - p.z), p.partner.x - p.x);
       if (p.timer <= 0) this.leaveChat(p);
+      else if (p.partner && p.clip.name === 'talk' && Math.random() < dt / this.cfg.chat.turn) {
+        // Ahora habla la otra persona.
+        this.setClip(p.partner, this.crowd.clip(p.partner.character, 'talk'));
+        this.setClip(p, this.crowd.clip(p.character, 'listen'));
+      }
       target = 0;
+    } else if (p.mode === STAND) {
+      p.timer -= dt;
+      target = 0;
+      face = p.face;
+      if (p.timer <= 0) {
+        p.mode = WALK;
+        p.prop = PROPS.none;
+        this.setClip(p, p.walk);
+      }
     } else if (p.mode === PAUSE) {
       p.timer -= dt;
       target = 0;
@@ -859,8 +1007,9 @@ export class Pedestrians {
         p.edge = p.nextEdge;
         p.back = p.nextBack;
         p.side = p.nextSide;
-        p.offset = this.offsetFor(p.edge, p.back, p.side, p.u);
+        p.offset = p.lane;
         p.lateral = p.offset;
+        p.looked = -1;
         p.s = this.range(p.edge, p.back, p.side)[0];
         p.mode = WALK;
         p.crossing = false;
@@ -883,7 +1032,14 @@ export class Pedestrians {
     let turn = face - p.heading;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     p.heading += THREE.MathUtils.clamp(turn, -w.turnRate * dt, w.turnRate * dt);
-    p.y = this.surface(p.x, p.z, p.y + w.stepHeight);
+    if (Math.abs(p.x - p.floorX) + Math.abs(p.z - p.floorZ) > cfg.clearance.every) {
+      p.floorX = p.x;
+      p.floorZ = p.z;
+      p.floor = this.ground.floorAt(p.x, p.z, p.y + 1);
+    }
+    p.y = Math.max(this.surface(p.x, p.z, p.y + w.stepHeight), p.floor);
+
+    p.shown = Math.min(1, p.shown + dt / people.draw.appearSeconds);
 
     // Animación: la de caminar al ritmo de sus pasos (sin patinar), las demás a ritmo normal.
     const c = p.clip;
@@ -908,7 +1064,8 @@ export class Pedestrians {
     const L = this.net.length[p.edge];
     p.back = 1 - p.back;
     p.s = L - p.s;
-    p.offset = this.offsetFor(p.edge, p.back, p.side, p.u);
+    p.offset = p.lane;
+    p.looked = -1;
     p.blocked = 0;
   }
 
@@ -930,57 +1087,29 @@ export class Pedestrians {
     q.timer = 0;
   }
 
-  /** Arma las instancias de cada malla con quienes se ven (nivel de detalle según la distancia). */
+  /** Entrega a quienes se ven a People, cada uno en su cuadro de animación. */
   private draw(camera: THREE.PerspectiveCamera): void {
-    for (const body of this.bodies) for (const row of body.meshes) for (const mesh of row) mesh.count = 0;
-    const distances = this.cfg.lod.distances;
-    const cam = camera.position;
+    const { crowd } = this;
+    crowd.begin();
     for (const p of this.people) {
-      const body = this.bodies[p.body];
-      const tall = body.height * p.scale;
+      const tall = crowd.characters[p.character].data.height * p.scale;
       _sphere.center.set(p.x, p.y + tall / 2, p.z);
       _sphere.radius = tall / 2 + SPHERE_MARGIN;
       if (!this.frustum.intersectsSphere(_sphere)) continue;
-      const d = _sphere.center.distanceTo(cam);
-      let lod = 0;
-      while (lod < distances.length && d > distances[lod]) lod++;
-      const mesh = body.meshes[p.hair][lod];
-      const attrs = body.attributes[p.hair][lod];
-      const slot = mesh.count++;
-      _quat.setFromAxisAngle(_up, body.yaw + p.heading);
-      _pos.set(p.x, p.y, p.z);
-      _scale.setScalar(p.scale);
-      mesh.setMatrixAt(slot, _m.compose(_pos, _quat, _scale));
-      const anim = attrs.aAnim.array as Float32Array;
-      anim[slot * 4] = p.clip.start + Math.min(Math.floor(p.phase * p.clip.frames), p.clip.frames - 1);
+      const distance = _sphere.center.distanceTo(camera.position);
+      const at = p.phase * p.clip.frames;
+      const frame = Math.min(Math.floor(at), p.clip.frames - 1);
+      p.frame = p.clip.start + frame;
       if (p.prev) {
-        anim[slot * 4 + 1] = p.prev.start + Math.min(Math.floor(p.prevPhase * p.prev.frames), p.prev.frames - 1);
-        anim[slot * 4 + 2] = Math.max(p.fade, 0) / this.cfg.animation.blend;
-      } else {
-        anim[slot * 4 + 1] = anim[slot * 4];
-        anim[slot * 4 + 2] = 0;
-      }
-      copy4(p.look, 0, attrs.aTop.array as Float32Array, slot * 4);
-      copy4(p.look, 4, attrs.aBottom.array as Float32Array, slot * 4);
-      copy4(p.look, 8, attrs.aFeet.array as Float32Array, slot * 4);
-      copy4(p.look, 12, attrs.aHead.array as Float32Array, slot * 4);
+        p.other = p.prev.start + Math.min(Math.floor(p.prevPhase * p.prev.frames), p.prev.frames - 1);
+        p.blend = Math.max(p.fade, 0) / this.cfg.blend;
+      } else if (distance < people.draw.smoothTo) {
+        p.other = p.clip.start + ((frame + 1) % p.clip.frames);
+        p.blend = at - frame;
+      } else p.blend = 0;
+      crowd.add(p, distance);
     }
-    for (const body of this.bodies) {
-      body.meshes.forEach((row, h) =>
-        row.forEach((mesh, lod) => {
-          mesh.visible = mesh.count > 0;
-          if (!mesh.visible) return;
-          mesh.instanceMatrix.clearUpdateRanges();
-          mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16);
-          mesh.instanceMatrix.needsUpdate = true;
-          for (const attr of Object.values(body.attributes[h][lod])) {
-            attr.clearUpdateRanges();
-            attr.addUpdateRange(0, mesh.count * 4);
-            attr.needsUpdate = true;
-          }
-        }),
-      );
-    }
+    crowd.commit();
   }
 }
 
@@ -990,24 +1119,12 @@ const MAX_EDGE_LISTS = 4096;
 const NOBODY: readonly Person[] = [];
 const _bounds: [number, number] = [0, 0];
 
-/** Copia cuatro floats (un vec4 por persona) sin crear vistas nuevas. */
-function copy4(from: Float32Array, at: number, to: Float32Array, into: number): void {
-  to[into] = from[at];
-  to[into + 1] = from[at + 1];
-  to[into + 2] = from[at + 2];
-  to[into + 3] = from[at + 3];
-}
 /** Margen (m) de la esfera con que se descarta a quien no se ve (brazos, pelo). */
 const SPHERE_MARGIN = 0.5;
 const _edge: EdgePoint = { x: 0, z: 0, dx: 1, dz: 0, nx: 0, nz: 1 };
 const _edge2: EdgePoint = { x: 0, z: 0, dx: 1, dz: 0, nx: 0, nz: 1 };
-const _point = { x: 0, z: 0 };
+const _point = { x: 0, z: 0, lane: 0 };
 const _color = new THREE.Color();
 const _v = new THREE.Vector3();
-const _pos = new THREE.Vector3();
-const _scale = new THREE.Vector3();
-const _up = new THREE.Vector3(0, 1, 0);
-const _quat = new THREE.Quaternion();
-const _m = new THREE.Matrix4();
 const _matrix = new THREE.Matrix4();
 const _sphere = new THREE.Sphere();
