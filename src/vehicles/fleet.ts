@@ -12,6 +12,7 @@ export const SIGNAL = { left: 2, right: 4, driven: 8, lit: 16 } as const;
 /** Mallas y material de todos los tipos: se arman una vez y los comparten el tráfico y los estacionados. */
 class Garage {
   private readonly geometries = new Map<string, THREE.BufferGeometry[]>();
+  private readonly making = new Map<string, Promise<void>>();
   readonly material = createFleetMaterial();
   readonly contact = createContactMaterial();
   readonly patch = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -20,8 +21,15 @@ class Garage {
     return this.geometries.has(name);
   }
 
-  async prepare(name: string): Promise<void> {
-    if (this.has(name)) return;
+  /** Los estacionados y el tráfico piden los mismos tipos a la vez: cada uno se arma una sola vez. */
+  prepare(name: string): Promise<void> {
+    if (this.has(name)) return Promise.resolve();
+    let made = this.making.get(name);
+    if (!made) this.making.set(name, (made = this.make(name).finally(() => this.making.delete(name))));
+    return made;
+  }
+
+  private async make(name: string): Promise<void> {
     const list: THREE.BufferGeometry[] = [];
     for (let level = 0; level < LEVELS; level++) {
       await nextFrame();
