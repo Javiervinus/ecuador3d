@@ -6,7 +6,7 @@ import { depthOf, foamLines, leafColor, raftPresence, raftRoom, SHORE_MAPS, shor
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { bake, type Node, own, ownTexture, shared, tsl } from './tsl';
 
-const { attribute, cameraPosition, cameraViewMatrix, clamp, distance, dot, materialRoughness, max, mix, normalView, normalViewGeometry, normalize, positionViewDirection, positionWorld, pow, smoothstep, sqrt, vec2, vec3, vec4 } = tsl;
+const { attribute, cameraPosition, cameraViewMatrix, clamp, distance, dot, luminance, materialRoughness, max, mix, normalView, normalViewGeometry, normalize, positionViewDirection, positionWorld, pow, smoothstep, sqrt, vec2, vec3, vec4 } = tsl;
 
 type WaterConfig = GameConfig['water'];
 
@@ -75,8 +75,11 @@ export class WaterMaterial extends SurfaceMaterial {
 
     // Color de cuerpo: el de la foto satelital (sedimento, canales) mezclado con el configurado.
     const uv = world.xz.sub(photoRect.xy).div(photoRect.zw).toVar();
-    const seen = photo.sample(vec2(uv.x, uv.y.oneMinus())).rgb.mul(cfg.photoGain);
-    const { color: silty, vein } = siltColor(cfg, mix(mix(sea, river, fresh), seen, photoMix), drift);
+    const plain = mix(sea, river, fresh).toVar();
+    const seen = photo.sample(vec2(uv.x, uv.y.oneMinus())).rgb.mul(cfg.photoGain).toVar();
+    // Con un tope de brillo: donde la foto tenía un techo o un barco y aquí hay río, no queda una mancha clara.
+    seen.divAssign(max(luminance(seen).div(luminance(plain).mul(cfg.photoBright)), 1));
+    const { color: silty, vein } = siltColor(cfg, mix(plain, seen, photoMix), drift);
     const color = silty.toVar();
     color.assign(mix(color, shallow, smoothstep(shore.shallowDepth, 0, depth).mul(shore.shallowMix)));
 

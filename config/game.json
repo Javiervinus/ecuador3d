@@ -854,6 +854,7 @@
     "bedEvery": 1,
     "photoMix": 0.45,
     "photoGain": 0.74,
+    "photoBright": 1.5,
     "roughness": 0.15,
     "offset": 0.08,
     "flow": [0.04, 0.3],
