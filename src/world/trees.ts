@@ -5,6 +5,7 @@ import { InstancedMesh } from '../render/instancing';
 import { leafTexture } from '../render/shading/leafTexture';
 import { CrownMaterial, TrunkMaterial } from '../render/shading/trees';
 import { shared } from '../render/tsl';
+import type { Solids } from '../vehicles/solids';
 import type { Uploads } from '../render/uploads';
 import { nudge, type StreetFit } from './streets/fit';
 import { canopyGeometry, crownGeometry, trunkGeometry } from './treeShape';
@@ -330,6 +331,28 @@ export class Trees {
       if (dx * dx + dz * dz < reach * reach) return true;
     }
     return false;
+  }
+
+  /**
+   * Los troncos cercanos, para chocar con ellos (ver vehicles/solids.ts). Una mata (`trunk.solidFrom`: hasta
+   * dónde sube su tronco) no frena a nadie.
+   */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    for (const [k, chunk] of this.loaded) if (this.distance(k, x, z) <= reach) this.trunksNear(chunk, x, z, reach, out);
+    for (const [k, chunk] of this.street) if (this.distance(k, x, z) <= reach) this.trunksNear(chunk, x, z, reach, out);
+    for (const f of this.fixed) {
+      if (x + reach > f.minX && x - reach < f.maxX && z + reach > f.minZ && z - reach < f.maxZ) this.trunksNear(f.chunk, x, z, reach, out);
+    }
+  }
+
+  private trunksNear({ trunks }: TreeChunk, x: number, z: number, reach: number, out: Solids): void {
+    const { solidFrom } = this.cfg.trunk;
+    const m = trunks.instanceMatrix.array;
+    for (let o = 0; o < trunks.count * 16; o += 16) {
+      const [tx, tz] = [m[o + 12], m[o + 14]];
+      if (Math.abs(tx - x) > reach || Math.abs(tz - z) > reach || m[o + 5] < solidFrom) continue;
+      out.round(tx, tz, Math.hypot(m[o], m[o + 2]), m[o + 13], m[o + 13] + m[o + 5]);
+    }
   }
 
   /** Pone los árboles de las veredas de un tramo (en el formato de TREE_FIELDS), o los quita si no viene ninguno. */
