@@ -231,7 +231,7 @@ function weigh(points: Vec3[], bend: number, out: Float32Array, scale: number): 
 /** Cómo se pinta la carrocería: dónde se lee su dibujo según el punto y hacia dónde mira. */
 export interface ShellSkin {
   /** Vista del dibujo que le toca a una cara. */
-  chart(n: Vec3, x: number): number;
+  chart(n: Vec3, corners: readonly Vec3[]): number;
   texel(chart: number, p: Vec3): readonly [number, number, number];
   finish: Finish;
   dark: Finish;
@@ -314,7 +314,7 @@ export function buildShell(b: MeshBuilder, scan: ShellScan, skin: ShellSkin, det
       if (list.length < 3) return;
       const n: Vec3 = [0, 1, 2].map((k) => list.reduce((sum, c) => sum + c.n[k], 0) / list.length) as unknown as Vec3;
       const below = n[1] < -0.75;
-      const chart = below ? 7 : skin.chart(n, list[0].p[0]);
+      const chart = below ? 7 : skin.chart(n, list.map((c) => c.p));
       const ids = list.map((c) => {
         const key = c.id * 8 + chart;
         const known = c.id >= 0 ? shared.get(key) : undefined;

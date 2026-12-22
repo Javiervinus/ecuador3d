@@ -1135,6 +1135,8 @@ export class Pedestrians {
       }
     }
 
+    if (p.mode !== HOP && p.mode !== WAIT) this.giveWay(p, obstacles);
+
     // Gira de a poco hacia donde va; sube o baja de a un escalón (rampas, puentes).
     let turn = face - p.heading;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -1203,6 +1205,35 @@ export class Pedestrians {
     }
     for (const [key, p] of this.posted) {
       if (!taken.has(key) && !this.visible(p, camera)) this.remove(this.people.indexOf(p));
+    }
+  }
+
+  /** Con el jugador encima (llegó de un salto o le camina contra), se hace a un lado: nadie atraviesa a nadie. */
+  private giveWay(p: Person, obstacles: readonly TrafficObstacle[]): void {
+    const { personal } = this.cfg.avoid;
+    if (p.lift) return;
+    for (const o of obstacles) {
+      // Con un carro no: ya se detienen ante él.
+      if (o.radius > personal) continue;
+      const [rx, rz] = [p.x - o.x, p.z - o.z];
+      const d = Math.hypot(rx, rz);
+      if (d >= personal) continue;
+      const angle = d > 0.02 ? Math.atan2(rz, rx) : p.phase * Math.PI * 2;
+      for (const turn of [0, 1, -1, 2, -2, 3]) {
+        const [x, z] = [o.x + Math.cos(angle + turn) * personal, o.z + Math.sin(angle + turn) * personal];
+        if (this.ground.solid(x, z, p.y + this.cfg.clearance.height) || (p.side && this.ground.roadway(x, z))) continue;
+        if (p.edge >= 0) {
+          const L = this.net.length[p.edge];
+          this.centerAt(p.edge, p.back ? L - p.s : p.s, _edge);
+          const along = (x - _edge.x) * _edge.dx + (z - _edge.z) * _edge.dz;
+          p.s = THREE.MathUtils.clamp(p.s + (p.back ? -along : along), 0, L);
+          p.lateral = (x - _edge.x) * _edge.nx + (z - _edge.z) * _edge.nz;
+          if (p.mode !== WALK) p.offset = p.lane = p.lateral;
+        }
+        p.x = x;
+        p.z = z;
+        return;
+      }
     }
   }
 

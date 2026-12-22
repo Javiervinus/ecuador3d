@@ -5770,6 +5770,7 @@
       "leaveTogether": 0.5
     },
     "avoid": {
+      "personal": 0.7,
       "lookAhead": 3.5,
       "space": 0.55,
       "pass": 0.7,

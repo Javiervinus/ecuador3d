@@ -193,13 +193,28 @@ function addShell(b: MeshBuilder, name: string, level: number): void {
     if (x > (screen[1][0] + back[1][0]) / 2) return leans(screen, shell.above) ? slanted : flat;
     return leans(back, shell.above) && x > back[0][0] ? slanted : flat;
   };
+  // La parrilla y los faros se dibujan de frente: la cara que los toca usa esa vista aunque ya se acueste
+  // hacia el capó; si no, el borde del dibujo sale cortado cara por cara.
+  const marks = (over({}, shell.skin).front ?? []).flatMap(({ poly, line, width = 0 }) => {
+    const points = poly ?? line;
+    return points ? [[0, 1].flatMap((k) => [Math.min(...points.map((q) => q[k])) - width, Math.max(...points.map((q) => q[k])) + width])] : [];
+  });
+  const facing = (corners: readonly (readonly number[])[]): boolean => {
+    const [y0, y1] = [Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[1]))];
+    const [z0, z1] = [Math.min(...corners.map((c) => Math.abs(c[2]))), Math.max(...corners.map((c) => Math.abs(c[2])))];
+    return marks.some(([a, b, low, high]) => z1 > (a < 0 ? 0 : a) && z0 < b && y1 > low && y0 < high);
+  };
   b.shift = shell.offset ?? 0;
   const detail = config.levels[level];
   buildShell(
     b,
     scan,
     {
-      chart: (n, x) => (n[1] > lying(x) && n[1] > Math.abs(n[2]) * 1.25 ? 3 : Math.abs(n[2]) > Math.abs(n[0]) * 1.05 ? 0 : n[0] > 0 ? 1 : 2),
+      chart: (n, corners) => {
+        const x = corners[0][0];
+        if (n[1] > lying(x) && n[1] > Math.abs(n[2]) * 1.25) return cabin && x > cabin.screen[0][0] && n[0] > config.skin.nose && facing(corners) ? 1 : 3;
+        return Math.abs(n[2]) > Math.abs(n[0]) * 1.05 ? 0 : n[0] > 0 ? 1 : 2;
+      },
       texel: texelOf(size, shellNames.indexOf(name), config.skin.size),
       finish: finishOf('skin'),
       dark: finishOf('under'),
