@@ -2,6 +2,7 @@ import { SEED_SPAN, SHOP_RECORDS, SHOP_TABLE, BUILDING_STYLE, PORTAL_FLAG, SURFA
 import { shopTableTexture } from '../facade';
 import type { BuildingValues } from '../materials';
 import { lighting } from '../lightingUniforms';
+import { shopInterior } from './shops';
 import { gyeSkyAt } from './skyMap';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 
@@ -63,8 +64,6 @@ const gyeToWorld = (v: Node): Node => vec4(v, 0).mul(cameraViewMatrix).xyz;
 export const facadeShading = once((building: BuildingValues) => {
   const { counts } = building;
   const GYE_SHOP_KINDS = int(counts.kinds);
-  const GYE_INTERIOR_COUNTER = float(counts.interiorCounter);
-  const GYE_INTERIOR_DESK = float(counts.interiorDesk);
   const GYE_FAC_FRAMES = int(counts.frames);
   const GYE_FAC_WALLS = int(counts.walls);
   const GYE_FAC_FLOORS = int(counts.floors);
@@ -72,10 +71,10 @@ export const facadeShading = once((building: BuildingValues) => {
   const GYE_FAC_GLYPH_ROWS = int(counts.glyphRows);
   const GYE_FAC_GLYPH_COLUMNS = int(counts.glyphColumns);
   const GYE_FAC_GLYPH_CELL = int(counts.glyphCell);
-  const GYE_FAC_GOODS = int(counts.goods);
+  const GYE_FAC_SHUTTERS = float(counts.shutters);
   const uShopFallback = uint(building.shopFallback);
   const { uShopHour, uSkyFacade, uWindowCool, uWindowCoolShare, uWindowGlow, uWindowLit, uWindowWarm } = lighting;
-  const { uAO, uFacAC, uFacACColor, uFacACFan, uFacBarColor, uFacBars, uFacCounter, uFacCounterColor, uFacCurtain, uFacCurtains, uFacDeskColor, uFacDetail, uFacDoor, uFacFrames, uFacGlass, uFacGlassFrame, uFacGlassRoom, uFacGoods, uFacGoodsMean, uFacGoodsRun, uFacGoodsShape, uFacGrime, uFacGrimeScale, uFacLod, uFacPortal, uFacPortal2, uFacPortal3, uFacPortalCeiling, uFacPortalFloor, uFacPortalLamp, uFacPortalLight, uFacRoom, uGlassRough, uFacRoomCeiling, uFacRoomFloors, uFacRoomWalls, uFacShop, uFacShop2, uFacShop3, uFacShopGoods, uFacShopWidth, uFacShutter, uFacSpandrel, uFacText, uFacTextLook, uFacWin, uFacWin2, uFacWin3, uFloorH, uGlassColor, uRoofShade, uRoofTrim, uShedA, uShedB, uShedC, uShedSlat, uShopHours, uShopKind, uShopLight, uShopLook, uShopSigns, uShopSignsMean, uStand, uStandSeat, uWinW, uWindowColor } = bake(building.values);
+  const { uAO, uFacAC, uFacACColor, uFacACFan, uFacBarColor, uFacBars, uFacCurtain, uFacCurtains, uFacDetail, uFacDoor, uFacFrames, uFacGlass, uFacGlassFrame, uFacGlassRoom, uFacGrime, uFacGrimeScale, uFacLod, uFacPortal, uFacPortal2, uFacPortal3, uFacPortalCeiling, uFacPortalFloor, uFacPortalLamp, uFacPortalLight, uFacRoom, uGlassRough, uFacRoomCeiling, uFacRoomFloors, uFacRoomWalls, uFacShop, uFacShop2, uFacShop3, uFacShopWidth, uFacRoll, uFacShutter, uFacShutters, uFacSpandrel, uFacText, uFacTextLook, uFacWin, uFacWin2, uFacWin3, uFloorH, uGlassColor, uRoofShade, uRoofTrim, uShedA, uShedB, uShedC, uShedSlat, uShopHours, uShopKind, uShopKit, uShopLight, uShopLook, uShopSigns, uShopSignsMean, uShopTubes, uStand, uStandSeat, uWinW, uWindowColor } = bake(building.values);
 
   const gyeHash = Fn(([p]: Node[]) => {
     return fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
@@ -155,51 +154,9 @@ export const facadeShading = once((building: BuildingValues) => {
     return vec4(c, clamp(hit.z.div(room.z), 0.0, 1.0));
   });
 
-  // Un local por dentro: tubos de luz en el techo y, en las paredes, estantes con mercadería
-  // (tiendas), un mostrador (comida, café, bar) o escritorios (bancos, salud, belleza). 'aa' es el
-  // ancho del píxel ya estirado a la profundidad del punto visto: lo que no alcanza a verse se
-  // promedia (sin centelleo).
-  const gyeShopInside = Fn(([c, hit, face, rnd, aa, top, d, interior]: Node[]) => {
-    // Vista de refilón: las paredes de los costados se comprimen a lo largo (más por píxel).
-    const alongAA = select(face.equal(GYE_FACE_SIDE), aa.mul(abs(d.z)).div(max(abs(d.x), 0.05)), aa).toVar();
-    const res = c.toVar();
-    If(face.equal(GYE_FACE_CEILING), () => {
-      res.assign(mix(c, vec3(1.0), gyeStripes(hit.x.add(rnd.x), uFacShopGoods.w, uFacShopGoods.w.mul(0.08), aa).mul(0.9)));
-    }).ElseIf(face.notEqual(GYE_FACE_FLOOR), () => {
-      If(interior.greaterThan(GYE_INTERIOR_COUNTER.sub(0.5)), () => {
-        // Mostrador o escritorios: franja baja de otro color, con su canto claro.
-        const counter = interior.lessThan(GYE_INTERIOR_DESK.sub(0.5)).toVar();
-        const h = select(counter, uFacCounter.x, uFacCounter.y).toVar();
-        const band = select(counter, uFacCounterColor, uFacDeskColor).toVar();
-        const low = gyeSpan(hit.y, 0.0, h, aa).toVar();
-        const edge = gyeSpan(hit.y, h.sub(0.05), h, aa).toVar();
-        res.assign(mix(mix(c, band.mul(add(0.85, mul(0.3, rnd.z))), low), band.mul(1.25), edge));
-      }).Else(() => {
-        const along = select(face.equal(GYE_FACE_BACK), hit.x, hit.z).toVar();
-        // Con volumen, cada local vende lo suyo: cajas grandes o chicas, repisas más altas y un color que manda.
-        const own = fract(rnd.mul(vec3(5.3, 9.1, 13.7)).add(0.19)).toVar();
-        const wide = uFacShopGoods.y.mul(mix(1.0, add(1.0, floor(own.x.mul(3.0)).mul(0.5)), uFacGoodsShape)).toVar();
-        const tall = uFacShopGoods.x.mul(mix(1.0, add(0.85, own.y.mul(0.9)), uFacGoodsShape)).toVar();
-        const upTo = mix(top, min(top, add(1.5, own.z.mul(1.3))), uFacGoodsShape).toVar();
-        const shelf = gyeStripes(hit.y, tall, tall.mul(0.1), aa).mul(mix(1.0, step(hit.y, upTo.add(tall.mul(0.1))), uFacGoodsShape)).toVar();
-        // El mismo producto en tandas de varios; cada unidad con su brillo.
-        const shelfRow = floor(hit.y.div(tall)).add(face.mul(13.0)).toVar();
-        const g = gyeFacHash(vec2(floor(along.div(wide)).add(rnd.y.mul(71.0)), shelfRow)).toVar();
-        const kind = gyeFacHash(vec2(floor(along.div(wide.mul(uFacGoodsRun))).add(rnd.z.mul(53.0)), shelfRow)).toVar();
-        const goods = uFacGoods.element(int(kind.x.mul(float(GYE_FAC_GOODS)))).mul(add(0.8, mul(0.35, g.y))).toVar();
-        goods.assign(mix(goods, uFacGoods.element(int(own.z.mul(float(GYE_FAC_GOODS)))).mul(add(0.7, mul(0.5, g.x))), uFacGoodsShape.mul(0.5)));
-        const blur = smoothstep(0.35, 0.8, alongAA.div(wide)).toVar();
-        goods.assign(mix(goods, uFacGoodsMean, blur));
-        const stocked = mix(step(g.z, uFacShopGoods.z), uFacShopGoods.z, blur).mul(step(hit.y, upTo)).toVar();
-        // Cada unidad con su alto, un filo entre una y otra y la sombra de la repisa de arriba (fachadas con volumen).
-        const cell = fract(vec2(along.div(wide), hit.y.div(tall))).toVar();
-        const solid = step(cell.y, add(0.55, mul(0.35, kind.y))).mul(step(0.07, cell.x)).toVar();
-        solid.assign(mix(1.0, mix(solid, 0.72, blur), uFacGoodsShape));
-        const under = mix(1.0, sub(1.0, mul(0.5, smoothstep(0.35, 1.0, cell.y))), uFacGoodsShape);
-        res.assign(mix(mix(c, mix(c.mul(0.3), goods, solid).mul(under), stocked), c.mul(0.55), shelf));
-      });
-    });
-    return res;
+  const { gyeShopInside, shopHead } = shopInterior({
+    kit: uShopKit, tubes: uShopTubes, sideFace: GYE_FACE_SIDE, floorFace: GYE_FACE_FLOOR, ceilingFace: GYE_FACE_CEILING,
+    gyeFacHash, gyeSpan, gyeStripes, gyeRoom,
   });
 
   // Texel i de la tabla de locales del chunk.
@@ -269,6 +226,11 @@ export const facadeShading = once((building: BuildingValues) => {
     If(named.not().and(bay.x.equal(GYE_BAY_NONE).or(fract(sr.x.mul(5.37)).lessThan(uFacShop.w))), () => {
       open.assign(false);
     });
+    // Alguno no abrió hoy.
+    If(fract(sq.x.mul(9.17).add(sr.y)).lessThan(look.y), () => {
+      open.assign(false);
+    });
+    const metal = uFacShutters.element(int(fract(sq.z.mul(6.91).add(sr.x)).mul(GYE_FAC_SHUTTERS))).mul(add(0.85, mul(0.3, sr.z))).toVar();
     // Letrero: los de un mismo negocio (cadena) comparten color; los genéricos, al azar.
     const kr = uShopKind.element(kind).toVar();
     const variant = select(named, fract(float(bay.w).mul(0.6180339)), sr.y).toVar();
@@ -308,33 +270,35 @@ export const facadeShading = once((building: BuildingValues) => {
     signC.assign(mix(signC, textC, glyph));
     If(open.not(), () => {
       const rib = gyeStripes(v, uFacShop2.y, uFacShop2.y.mul(0.35), fw.y).toVar();
-      c.assign(mix(c, uFacShutter.mul(add(0.85, mul(0.3, sr.z))).mul(sub(1.0, mul(0.12, rib))), front));
+      c.assign(mix(c, metal.mul(sub(1.0, mul(0.12, rib))), front));
     }).ElseIf(front.greaterThan(0.0), () => {
-      const room = vec3(shopW.sub(mul(2.0, pil)), signBot, uFacShop3.w.mul(add(0.7, mul(0.6, sr.y)))).toVar();
-      const hitP = property('vec3');
-      const face = property('float');
-      const hit = vec4(farRoom, 0.5).toVar();
-      hitP.assign(vec3(0.0));
-      face.assign(0.0);
       const inside = farRoom.toVar();
       If(rooms.greaterThan(0.0), () => {
-        hit.assign(gyeRoom(vec2(su.sub(pil), v), dirTS, room, sr, hitP, face));
-        // El píxel visto adentro es más grande: crece con lo que el rayo recorre en el local.
-        const aaIn = max(fw.x, fw.y).mul(add(1.0, length(hitP.sub(vec3(su.sub(pil), v, 0.0))).div(max(camDist, 1.0)))).toVar();
-        inside.assign(gyeShopInside(hit.rgb, hitP, face, sr, aaIn, room.y.sub(uFacShopGoods.x), dirTS, look.y));
+        inside.assign(gyeShopInside(kind, vec2(su.sub(pil), v), dirTS, vec2(shopW.sub(mul(2.0, pil)), signBot), sr, max(fw.x, fw.y), camDist));
       });
-      const roomC = mix(farRoom, inside.mul(sub(1.0, mul(0.3, hit.a))), rooms).toVar();
+      const roomC = mix(farRoom, inside, rooms).toVar();
       glow.assign(roomC.mul(uShopLight.element(kind).rgb).mul(uFacShop3.z).mul(front));
       c.assign(mix(c, uWindowColor, front));
       If(fract(variant.mul(7.13).add(sr.z)).lessThan(look.x), () => {
         // Frente abierto (ferretería, taller, tienda de barrio): sin vidrio, con la cortina
-        // metálica enrollada arriba.
-        const box = gyeRect(vec2(su, v), vec4(pil.add(0.08), signBot.sub(0.12).sub(uFacShop.z), shopW.sub(pil).sub(0.08), signBot.sub(0.12)), fw).toVar();
+        // metálica enrollada arriba; en algunos, a medio subir.
+        const half = fract(sq.y.mul(8.37).add(sr.y)).toVar();
+        const drop = select(half.lessThan(uFacRoll.x), mix(uFacRoll.y, uFacRoll.z, half.div(uFacRoll.x)), 0.0).toVar();
+        const box = gyeRect(vec2(su, v), vec4(pil.add(0.08), signBot.sub(0.12).sub(uFacShop.z).sub(drop), shopW.sub(pil).sub(0.08), signBot.sub(0.12)), fw).toVar();
         const rib = gyeStripes(v, uFacShop2.y, uFacShop2.y.mul(0.35), fw.y).toVar();
-        c.assign(mix(c, uFacShutter.mul(sub(1.0, mul(0.12, rib))), box));
+        c.assign(mix(c, metal.mul(sub(1.0, mul(0.12, rib))), box));
         glow.mulAssign(sub(1.0, box));
       }).Else(() => {
-        glassM.assign(front.mul(0.8));
+        // Vitrina: montantes, zócalo y travesaño sobre la puerta.
+        const metalwork = shopHead(kind, 4).toVar();
+        const w = shopW.sub(mul(2.0, pil)).sub(0.16).toVar();
+        const leaf = w.div(max(floor(w.div(metalwork.w).add(0.5)), 1.0)).toVar();
+        const bars = gyeStripes(su.sub(pil).sub(0.08).add(0.025), leaf, float(0.05), fw.x).toVar();
+        bars.assign(max(bars, max(gyeSpan(v, 0.0, 0.14, fw.y), gyeSpan(v, 2.2, 2.26, fw.y))));
+        bars.mulAssign(front);
+        c.assign(mix(c, metalwork.rgb, bars));
+        glow.mulAssign(sub(1.0, bars));
+        glassM.assign(front.sub(bars).mul(0.8));
       });
     });
     c.assign(mix(c, mix(uFacShutter, uWindowColor, 0.5), many.mul(front)));

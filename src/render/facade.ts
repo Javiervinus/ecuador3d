@@ -1,13 +1,12 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { SHOP_TABLE, packShopMix } from '../world/buildingFormat';
+import { shopKit } from './shopKit';
 
 type FacadeConfig = GameConfig['buildings']['facade'];
 type ShopConfig = FacadeConfig['shops'];
 
 const palette = (list: string[]): THREE.Color[] => list.map((hex) => new THREE.Color(hex));
-const GRAY = new THREE.Color(1, 1, 1);
-const luma = (c: THREE.Color): number => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const mean = (list: THREE.Color[]): THREE.Color =>
   list.reduce((sum, c) => sum.add(c), new THREE.Color(0, 0, 0)).multiplyScalar(1 / Math.max(list.length, 1));
 
@@ -16,9 +15,6 @@ const GLYPH_ROWS = 5;
 const GLYPH_COLUMNS = 5;
 /** Columnas de cada letra en el letrero: las de la letra y una de espacio. */
 const GLYPH_CELL = GLYPH_COLUMNS + 1;
-
-/** Cómo es el frente de un local abierto y qué se ve adentro (config → shops.kinds[*].interior). */
-const SHOP_INTERIOR: Record<string, number> = { shelves: 0, counter: 1, desk: 2 };
 
 /**
  * Letras de la fuente de los letreros, en el orden de sus índices (el de config → shops.font): los
@@ -134,13 +130,11 @@ export function shopKindIndex(shops: ShopConfig): Map<string, number> {
 /** Tamaños de las listas del kit de fachadas (el dibujo elige en ellas por índice). */
 export interface FacadeCounts {
   kinds: number;
-  interiorCounter: number;
-  interiorDesk: number;
   frames: number;
   walls: number;
   floors: number;
   curtains: number;
-  goods: number;
+  shutters: number;
   glyphRows: number;
   glyphColumns: number;
   glyphCell: number;
@@ -167,27 +161,20 @@ export function facadeValues(cfg: FacadeConfig) {
     firstSign += kind.signs.length;
     return v;
   });
-  const interior = (kind: ShopConfig['kinds'][number]): number => {
-    const code = SHOP_INTERIOR[kind.interior];
-    if (code === undefined) throw new Error(`shops.kinds["${kind.id}"].interior en config/game.json: "${kind.interior}"`);
-    return code;
-  };
   const kinds = shopKindIndex(s);
+  const shut = (id: string): number => (s.interiors.layouts as Record<string, { shut: number }>)[id]?.shut ?? 0;
   const fallback = s.fallback.kinds.map((id) => {
     const k = kinds.get(id);
     if (k === undefined) throw new Error(`config/game.json → shops.fallback.kinds: no hay un tipo "${id}"`);
     return k;
   });
-  const goods = palette(s.goods.colors).map((col) => col.lerp(GRAY.clone().multiplyScalar(luma(col)), s.goods.muted));
   const counts: FacadeCounts = {
     kinds: s.kinds.length,
-    interiorCounter: SHOP_INTERIOR.counter,
-    interiorDesk: SHOP_INTERIOR.desk,
     frames: w.frameColors.length,
     walls: r.walls.length,
     floors: r.floors.length,
     curtains: c.colors.length,
-    goods: s.goods.colors.length,
+    shutters: s.shutters.length,
     glyphRows: GLYPH_ROWS,
     glyphColumns: GLYPH_COLUMNS,
     glyphCell: GLYPH_CELL,
@@ -208,30 +195,26 @@ export function facadeValues(cfg: FacadeConfig) {
     uFacCurtains: { value: palette(c.colors) },
     uFacShop: { value: new THREE.Vector4(s.height, s.signHeight, s.shutterBox, s.vacant) },
     uFacShop2: { value: new THREE.Vector4(s.pillar, s.rib, s.textShare, s.textHeight) },
-    uFacShop3: { value: new THREE.Vector4(s.letter, s.signGlow, s.glow, s.depth) },
+    uFacShop3: { value: new THREE.Vector3(s.letter, s.signGlow, s.glow) },
     uFacShopWidth: { value: new THREE.Vector2(s.width[0], s.width[1]) },
     uFacText: { value: text.texture },
     uFacTextLook: { value: new THREE.Vector2(text.mean, s.letterStretch) },
     uFacShutter: { value: new THREE.Color(s.shutter) },
-    uFacCounter: { value: new THREE.Vector2(s.interiors.counter.height, s.interiors.desk.height) },
-    uFacCounterColor: { value: new THREE.Color(s.interiors.counter.color) },
-    uFacDeskColor: { value: new THREE.Color(s.interiors.desk.color) },
+    uFacShutters: { value: palette(s.shutters) },
+    uFacRoll: { value: new THREE.Vector3(s.roll.probability, s.roll.drop[0], s.roll.drop[1]) },
+    uShopKit: { value: shopKit(s) },
+    uShopTubes: { value: new THREE.Vector2(s.tubes.every, s.tubes.width) },
     uShopSigns: { value: signs },
     uShopSignsMean: { value: mean(signs) },
     uShopKind: { value: kindSigns },
     uShopHours: { value: s.kinds.map((kind) => new THREE.Vector4(kind.open[0], kind.open[1], kind.close[0], kind.close[1])) },
-    uShopLook: { value: s.kinds.map((kind) => new THREE.Vector4(kind.openFront, interior(kind), kind.allDay, kind.signLit)) },
+    uShopLook: { value: s.kinds.map((kind) => new THREE.Vector4(kind.openFront, shut(kind.id), kind.allDay, kind.signLit)) },
     uShopLight: {
       value: s.kinds.map((kind) => {
         const light = new THREE.Color(kind.light);
         return new THREE.Vector4(light.r, light.g, light.b, kind.signLate);
       }),
     },
-    uFacShopGoods: { value: new THREE.Vector4(s.goods.shelf, s.goods.width, s.goods.fill, s.goods.tubes) },
-    uFacGoodsRun: { value: s.goods.run },
-    uFacGoodsShape: { value: s.goods.shape },
-    uFacGoods: { value: goods },
-    uFacGoodsMean: { value: mean(goods) },
     uFacAC: { value: new THREE.Vector4(a.probability, a.width, a.height, a.shadow) },
     uFacACFan: { value: a.fan },
     uFacACColor: { value: new THREE.Color(a.color) },

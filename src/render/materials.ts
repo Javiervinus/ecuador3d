@@ -391,13 +391,7 @@ export function createBuildingMaterial(
 }
 
 /** Dibujo de las fachadas con volumen: uno para todos los tramos. */
-const reliefSurface = once((cfg: GameConfig['buildings']) => {
-  const shared = buildingValues(cfg);
-  const { goods, ...look } = cfg.relief.shops;
-  const shops = cfg.facade.shops;
-  const values = facadeValues({ ...cfg.facade, shops: { ...shops, goods: { ...shops.goods, shelf: goods[0], width: goods[1], fill: goods[2], run: look.run, muted: look.muted, shape: 1 } } }).values;
-  return reliefShading({ ...shared, values: { ...shared.values, ...values } }, cfg.relief);
-});
+const reliefSurface = once((cfg: GameConfig['buildings']) => reliefShading(buildingValues(cfg), cfg.relief));
 
 /**
  * Edificios con volumen: la misma tabla con la que el worker armó sus piezas dice qué se pinta en cada

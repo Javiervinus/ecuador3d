@@ -2,6 +2,79 @@ import type gameConfig from '../../config/game.json';
 
 export type GameConfig = typeof gameConfig;
 
+/**
+ * Silueta de algo que hay en un local (config/game.json → shops.interiors.shapes): medio ancho de abajo
+ * hacia arriba (1 = todo el ancho). `accent` es lo que va de otro color (la etiqueta, la pantalla, la
+ * cara); los `hole`, el hueco del medio. `sharp` = sin suavizar entre una fila y otra.
+ */
+export interface ShopShape {
+  body: number[];
+  hole?: number[];
+  accent?: number[];
+  accentHole?: number[];
+  sharp?: boolean;
+}
+
+/** Franja de una pared de un local, o un plano adentro (mueble, colgantes): una cuadrícula de cosas. */
+export interface ShopBand {
+  /** Desde y hasta qué altura (m). */
+  y: number[];
+  /** Ancho y alto de una celda (m); ancho 0 = una sola a todo lo ancho. */
+  cell: number[];
+  /** Parte de la celda que ocupa cada cosa: lo más, y cuánto menos puede ser. */
+  width: number[];
+  height: number[];
+  shapes: string[];
+  palette: string;
+  /** Parte de las celdas con algo. */
+  fill?: number;
+  /** 1 = cuelga de arriba. */
+  hang?: number;
+  /** Brillo respecto de lo que alumbra el local (más de 1 = tiene luz propia). */
+  glow?: number;
+  accent?: string;
+  accentGlow?: number;
+  /** Cuántas celdas seguidas llevan el mismo color, y en qué parte manda el color propio del local. */
+  run?: number;
+  own?: number;
+  /** Fondo (sin él se ve lo que hay detrás). */
+  back?: string;
+  backAlpha?: number;
+  /** Repisa o barra de cada fila (m), su color, y un montante cada tantas celdas. */
+  shelf?: number;
+  edge?: string;
+  frame?: number;
+  /** Sombra de la repisa de arriba. */
+  shade?: number;
+  /** Pared: 1 = también en las de los costados. */
+  sides?: number;
+  /** Plano: distancia al frente (m), parte del ancho que ocupa (o dónde empieza algo de `size` m). */
+  z?: number;
+  across?: number[];
+  size?: number;
+  /** Fondo de su cara de arriba (m) y en qué parte de los locales está. */
+  top?: number;
+  chance?: number;
+}
+
+/** Un tipo de local por dentro (config/game.json → shops.interiors.layouts). */
+export interface ShopLayout {
+  /** Dos colores de pared: cada local, algo entre los dos. */
+  walls: string[];
+  floor: string;
+  /** Brillo de los tubos del techo y luz general. */
+  tubes: number;
+  light: number;
+  depth: number;
+  /** Parte de los locales con la cortina abajo aunque sea su hora. */
+  shut: number;
+  /** Vitrina: cada cuántos metros va un montante, y su color. */
+  mullion: number;
+  frame: string;
+  wall: ShopBand[];
+  layers: ShopBand[];
+}
+
 /** Personaje jugable (config/game.json → characters.roster). */
 export type CharacterConfig = GameConfig['characters']['roster']['human'];
 export type Abilities = CharacterConfig['abilities'];
