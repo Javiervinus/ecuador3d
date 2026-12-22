@@ -59,6 +59,8 @@ export interface DistrictStyle {
   /** Azoteas: parte con un techo de zinc sobre postes, y parte a medio construir (columnas en espera). */
   terrace: number;
   unfinished: number;
+  /** Parte de las calles comerciales con locales sin nombre en toda la planta baja (los negocios con nombre siempre están). */
+  shops?: number;
   /** Planta baja sin negocios en los datos: parte con garaje. */
   garage: number;
   /** Frente del lote: muro, reja, muro con reja o abierto (jardín o parqueo) si la casa está retirada; el resto, al ras. */

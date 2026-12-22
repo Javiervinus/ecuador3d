@@ -6,6 +6,7 @@ import { leafTexture } from '../render/shading/leafTexture';
 import { CrownMaterial, TrunkMaterial } from '../render/shading/trees';
 import { shared } from '../render/tsl';
 import type { Uploads } from '../render/uploads';
+import { nudge, type StreetFit } from './streets/fit';
 import { canopyGeometry, crownGeometry, trunkGeometry } from './treeShape';
 
 /** Lo que trae cada árbol de un chunk (en este orden): x, y, z, alto, radio y r, g, b de la foto (sRGB). */
@@ -56,6 +57,8 @@ function copy(from: ArrayLike<number>, i: number, to: Float32Array, slot: number
 export class Trees {
   readonly group = new THREE.Group();
   private readonly counts = new Map<number, number>();
+  /** Lugar del primer árbol de cada tramo entre todos los del manifest. */
+  private readonly firsts = new Map<number, number>();
   private readonly loaded = new Map<number, TreeChunk>();
   private readonly loading = new Set<number>();
   /** Último foco de la carga. */
@@ -86,9 +89,16 @@ export class Trees {
     private readonly uploads: Uploads,
     /** ¿Hay algo construido (un tablero de puente, una rampa) entre el suelo y `top` en (x, z)? */
     private readonly occupied: ((x: number, z: number, top: number) => boolean) | null = null,
+    /** Los que la foto vio sobre la calzada van a la vereda (streets/fit.ts). */
+    private readonly fit: StreetFit | null = null,
   ) {
     this.group.name = 'trees';
-    for (const [i, j, count] of manifest.trees?.chunks ?? []) this.counts.set(j * manifest.chunks.nx + i, count);
+    let first = 0;
+    for (const [i, j, count] of manifest.trees?.chunks ?? []) {
+      this.counts.set(j * manifest.chunks.nx + i, count);
+      this.firsts.set(j * manifest.chunks.nx + i, first);
+      first += count;
+    }
     // Copa de radio 1 y tronco = cilindro unitario desde el suelo; cada instancia los escala por separado.
     this.canopyGeo = canopyGeometry(cfg);
     this.trunkGeo = trunkGeometry(cfg);
@@ -233,6 +243,22 @@ export class Trees {
     }
   }
 
+  /** Corre los árboles que caían en la calzada a su vereda, y quita los que no caben. */
+  private settle(data: Float32Array<ArrayBuffer>, stride: number, first: number): Float32Array<ArrayBuffer> {
+    if (!this.fit) return data;
+    const at = { x: 0, z: 0 };
+    let kept = 0;
+    for (let o = 0, t = first; o < data.length; o += stride, t++) {
+      [at.x, at.z] = [data[o], data[o + 2]];
+      if (!nudge(this.fit.columns.trees, t, at)) continue;
+      data.copyWithin(kept, o, o + stride);
+      data[kept] = at.x;
+      data[kept + 2] = at.z;
+      kept += stride;
+    }
+    return data.subarray(0, kept);
+  }
+
   private async load(k: number): Promise<void> {
     const info = this.manifest.trees;
     if (!info) return;
@@ -242,7 +268,7 @@ export class Trees {
       const url = new URL(info.url.replace('{i}', String(k % nx)).replace('{j}', String(Math.floor(k / nx))), this.baseUrl);
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = new Float32Array(await res.arrayBuffer());
+      const data = this.settle(new Float32Array(await res.arrayBuffer()), info.stride, this.firsts.get(k) ?? 0);
       const far = (): boolean => this.distance(k, this.focus.x, this.focus.z) > this.stream.treeRadius + this.stream.treeHysteresis;
       if (far()) return;
       const chunk = await this.uploads.run(() => this.chunk(data, info.stride, this.occupied));

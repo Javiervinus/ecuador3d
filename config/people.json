@@ -66,6 +66,7 @@
     "smoothTo": 24,
     "appearSeconds": 0.8,
     "anisotropy": 4,
+    "layersPerUpload": 6,
     "contact": { "size": [0.62, 0.5], "opacity": 0.62, "soft": [0.95, 0.95], "lift": 0.015, "far": 90 }
   },
   "stature": { "male": [1.6, 1.77], "female": [1.5, 1.66], "child": [1.18, 1.38] },
@@ -89,6 +90,17 @@
       "#e3d08a", "#cf8a9c", "#3f7352", "#c9743a", "#3a8280", "#bfae90", "#6a5080", "#7a2f38", "#8fb39a", "#d8a0a8"
     ],
     "bottoms": ["#3a4d6b", "#2a3650", "#5d7696", "#7b93ad", "#26262a", "#a8956f", "#5b5e63", "#8b8674", "#4a4c3a"]
+  },
+  "player": {
+    "textureSize": 1024,
+    "textureQuality": 85,
+    "fps": 30,
+    "own": { "idle": "idle", "walk": "walk" },
+    "borrowed": { "model": "models/human.glb", "clips": ["Jog_Fwd_Loop", "Jump_Loop", "Swim_Fwd_Loop", "Swim_Idle_Loop", "Driving_Loop", "Push_Loop"] },
+    "models": [
+      { "id": "Male_Adult_16", "file": "people/player-man.glb" },
+      { "id": "Female_Adult_17", "file": "people/player-woman.glb" }
+    ]
   },
   "characters": [
     { "id": "Female_Adult_01", "kind": "female", "share": 1.1, "skin": "#b68b6e", "hair": "#2a1b13", "top": true, "bottom": true },

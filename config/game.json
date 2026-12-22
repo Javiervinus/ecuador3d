@@ -181,10 +181,10 @@
     },
     "fog": {
       "color": "#c8d2d6",
-      "near": 150,
-      "far": 9000,
+      "near": 120,
+      "far": 4600,
       "baseHeight": 0,
-      "scaleHeight": 900,
+      "scaleHeight": 600,
       "sunGlow": 0.1,
       "sunGlowPower": 10,
       "sunHalo": 0.03,
@@ -231,7 +231,9 @@
         "haze": {
           "amount": 0.7,
           "falloff": 5,
-          "color": "#eef1f2"
+          "color": "#eef1f2",
+          "warmColor": "#ffe4b4",
+          "warmth": [[-6, 0], [2, 0.8], [14, 0.7], [26, 0.45], [50, 0]]
         },
         "saturation": 1.2,
         "clouds": {
@@ -499,7 +501,8 @@
           "maxPixels": 40,
           "farFalloff": 1,
           "core": 12,
-          "glow": 0.25,
+          "glow": 0.32,
+          "mist": 3,
           "brightness": 1.5,
           "drop": 0.25,
           "depthPull": 0.02,
@@ -721,7 +724,8 @@
   "prewarm": {
     "shadowMapSize": 16,
     "quietFrames": 3,
-    "maxWaitMs": 15000
+    "maxWaitMs": 15000,
+    "later": ["BuildingMaterial", "MonumentMaterial", "AerialMaterial", "halo", "light-beam", "aerial-cable", "lamp-poles", "PalmMaterial", "fleet"]
   },
   "quality": {
     "adaptive": true,
@@ -2532,9 +2536,73 @@
     "eyeShare": 0.92
   },
   "characters": {
-    "default": "human",
+    "default": "man",
     "storageKey": "gye3d.character",
     "roster": {
+      "man": {
+        "name": "Vecino",
+        "model": "man",
+        "height": 1.72,
+        "abilities": {
+          "climb": true,
+          "glide": true,
+          "drive": true
+        },
+        "movement": {
+          "walkSpeed": 1.4,
+          "runSpeed": 3.9,
+          "swimSpeed": 0.9,
+          "swimRunSpeed": 1.5,
+          "speedMultipliers": [
+            0.5,
+            1,
+            2,
+            4,
+            8,
+            16
+          ],
+          "defaultSpeedIndex": 1,
+          "acceleration": 8,
+          "airControl": 0.2,
+          "jumpSpeed": 3,
+          "gravity": 9.81,
+          "climbSpeed": 1.5,
+          "stepHeight": 0.45,
+          "turnRate": 10
+        }
+      },
+      "woman": {
+        "name": "Vecina",
+        "model": "woman",
+        "height": 1.6,
+        "abilities": {
+          "climb": true,
+          "glide": true,
+          "drive": true
+        },
+        "movement": {
+          "walkSpeed": 1.4,
+          "runSpeed": 3.9,
+          "swimSpeed": 0.9,
+          "swimRunSpeed": 1.5,
+          "speedMultipliers": [
+            0.5,
+            1,
+            2,
+            4,
+            8,
+            16
+          ],
+          "defaultSpeedIndex": 1,
+          "acceleration": 8,
+          "airControl": 0.2,
+          "jumpSpeed": 3,
+          "gravity": 9.81,
+          "climbSpeed": 1.5,
+          "stepHeight": 0.45,
+          "turnRate": 10
+        }
+      },
       "human": {
         "name": "Humano",
         "model": "human",
@@ -3020,7 +3088,9 @@
       "vehicle": [
         "KeyF"
       ],
-      "character": [],
+      "character": [
+        "KeyX"
+      ],
       "pause": [
         "Escape",
         "KeyP"
@@ -5368,7 +5438,7 @@
       "lights": { "classes": ["trunk", "primary", "secondary", "tertiary"], "green": 16, "allRed": 2.5, "notice": 60, "block": 90 }
     },
     "signals": {
-      "max": 60, "radius": 230, "shortest": 14, "stand": 3.2, "reach": 4.6, "amber": 3, "settle": [0.1, 2.5, 7],
+      "max": 60, "radius": 230, "shortest": 14, "stand": 3.2, "reach": 4.6, "place": { "inset": 0.45, "body": 0.2, "slide": 9, "reach": 6, "strip": 2.5 }, "amber": 3, "settle": [0.1, 2.5, 7],
       "post": { "height": 5.3, "radius": 0.075, "eye": 2.9, "rise": 0.07, "color": "#6d7470" },
       "head": { "size": [0.32, 0.95, 0.2], "lens": 0.105, "color": "#d9a01e", "plate": "#17191a" },
       "lights": ["#ff1e12", "#ffb400", "#1fe07a"], "off": 0.09, "glow": 2.6
@@ -5475,6 +5545,7 @@
     "cell": 150,
     "maxPeople": 240,
     "spawnPerFrame": 4,
+    "fillMs": 1.5,
     "popDistance": 90,
     "density": {
       "pedestrian": 90,
@@ -5570,6 +5641,8 @@
       "height": 0.7,
       "ahead": 1.3,
       "every": 0.45,
+      "near": 60,
+      "sparse": 2.5,
       "step": 0.4,
       "steps": 8,
       "corner": 5,

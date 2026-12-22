@@ -5,10 +5,15 @@ import type { Uploads } from '../render/uploads';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
 import { type Character, type Figure, People, type PeopleClip, PROPS } from './people';
+import type { StreetFit } from './streets/fit';
 import type { TrafficObstacle } from './traffic';
 
 type PedestriansConfig = GameConfig['pedestrians'];
 type WalksInfo = NonNullable<WorldManifest['walks']>;
+
+const _section = new Float32Array(6);
+/** Vereda mínima (m) para caminar por el lado de una calle que en los datos no la tiene. */
+const WALKABLE = 0.9;
 
 /**
  * Red peatonal (pipeline/build_world.py, paso `walks`): tramos entre cruces con su eje, el medio
@@ -35,6 +40,7 @@ class WalkNetwork extends EdgeGraph {
     buffer: ArrayBuffer,
     readonly info: WalksInfo,
     cell: number,
+    private readonly fit: StreetFit | null,
   ) {
     super(buffer, info, cell);
     const E = this.edges;
@@ -50,6 +56,18 @@ class WalkNetwork extends EdgeGraph {
     this.kind = this.column();
     this.flags = this.column();
     this.finish('walks.bin');
+
+    // La vereda que la calle ganó al angostarse también se camina, si está en todo el tramo.
+    for (let e = 0; fit && e < E; e++) {
+      if (this.left[e] > 0 && this.right[e] > 0) continue;
+      let [left, right] = [Infinity, Infinity];
+      for (let f = 0.1; f < 1 && Math.max(left, right) > WALKABLE; f += 0.2) {
+        if (!fit.edge('walk', e, f, _section)) left = right = 0;
+        else [left, right] = [Math.min(left, _section[4]), Math.min(right, _section[5])];
+      }
+      if (!this.left[e] && left >= WALKABLE) this.left[e] = left;
+      if (!this.right[e] && right >= WALKABLE) this.right[e] = right;
+    }
 
     const N = this.nodes;
     const counts = new Uint32Array(N + 1);
@@ -72,9 +90,14 @@ class WalkNetwork extends EdgeGraph {
     return this.left[e] === 0 && this.right[e] === 0;
   }
 
-  /** Del eje al bordillo del lado `side` (−1 izquierda, 1 derecha): la calzada más su estacionamiento. */
-  curb(e: number, side: number): number {
-    return this.half[e] + (side < 0 ? this.parkLeft[e] : this.parkRight[e]);
+  /**
+   * Del eje al bordillo del lado `side` (−1 izquierda, 1 derecha: la calzada más su estacionamiento) y ancho de
+   * esa vereda, a `s` m del inicio del dibujo.
+   */
+  sidewalk(e: number, side: number, s: number): [curb: number, walk: number] {
+    const k = side < 0 ? 0 : 1;
+    if (this.fit?.edge('walk', e, s / (this.length[e] || 1), _section)) return [_section[k] + _section[2 + k], _section[4 + k]];
+    return [this.half[e] + (k ? this.parkRight[e] : this.parkLeft[e]), k ? this.right[e] : this.left[e]];
   }
 }
 
@@ -189,7 +212,7 @@ export class Pedestrians {
   private readonly seen = new Set<number>();
   private weights = new Float64Array(0);
   private expected = 0;
-  private filled = false;
+  private filling: number;
   private hourFactor = 1;
   private readonly crossers: TrafficObstacle[] = [];
   private crossing = 0;
@@ -209,6 +232,7 @@ export class Pedestrians {
     this.density = Float32Array.from(classes, (name) => density[name] ?? 0);
     this.shares = new Array<number>(crowd.characters.length).fill(0);
     this.group = crowd.group;
+    this.filling = cfg.maxPeople;
   }
 
   /** Descarga la red y a las personas. */
@@ -219,6 +243,7 @@ export class Pedestrians {
     ground: PedestrianGround,
     renderer: THREE.WebGPURenderer,
     uploads: Uploads,
+    fit: StreetFit | null,
   ): Promise<Pedestrians | null> {
     const info = manifest.walks;
     if (!info) return null;
@@ -229,7 +254,7 @@ export class Pedestrians {
       }),
       People.load(renderer, uploads, document.baseURI, cfg.maxPeople),
     ]);
-    return new Pedestrians(new WalkNetwork(buffer, info, cfg.cell), cfg, crowd, ground);
+    return new Pedestrians(new WalkNetwork(buffer, info, cfg.cell, fit), cfg, crowd, ground);
   }
 
   /** Personas en la calle ahora. */
@@ -275,9 +300,13 @@ export class Pedestrians {
       if (Math.hypot(p.x - focusX, p.z - focusZ) > far) this.remove(i);
     }
     const target = Math.min(cfg.maxPeople, Math.round(this.expected));
-    const tries = this.filled ? cfg.spawnPerFrame : target;
-    for (let t = 0; t < tries && this.people.length < target; t++) this.spawn(camera, !this.filled);
-    this.filled = true;
+    // Recién llegado aparecen todos, repartidos en unos pocos cuadros; después, de a poco y sin que se note.
+    const start = performance.now();
+    if (this.people.length >= target) this.filling = 0;
+    for (let t = 0; this.people.length < target && (this.filling > 0 ? performance.now() - start < cfg.fillMs : t < cfg.spawnPerFrame); t++) {
+      this.spawn(camera, this.filling > 0);
+      this.filling--;
+    }
     // Si sobra gente (se hizo tarde), se van de a poco quienes no están a la vista ni conversando.
     let extra = Math.min(this.people.length - target, cfg.spawnPerFrame);
     for (let i = this.people.length - 1; i >= 0 && extra > 0; i--) {
@@ -306,7 +335,7 @@ export class Pedestrians {
   }
 
   /** Por dónde se puede ir a lo ancho (m desde el eje, positivo a la derecha del dibujo): la vereda o el sendero. */
-  private bounds(e: number, side: number, out: [number, number]): [number, number] {
+  private bounds(e: number, side: number, s: number, out: [number, number]): [number, number] {
     const net = this.net;
     const margin = this.cfg.avoid.edgeMargin;
     if (side === 0) {
@@ -315,9 +344,9 @@ export class Pedestrians {
       out[1] = w;
       return out;
     }
-    const sidewalk = side < 0 ? net.left[e] : net.right[e];
-    const a = side * (net.curb(e, side) + margin * sidewalk);
-    const b = side * (net.curb(e, side) + (1 - margin) * sidewalk);
+    const [curb, sidewalk] = net.sidewalk(e, side, s);
+    const a = side * (curb + margin * sidewalk);
+    const b = side * (curb + (1 - margin) * sidewalk);
     out[0] = Math.min(a, b);
     out[1] = Math.max(a, b);
     return out;
@@ -343,7 +372,7 @@ export class Pedestrians {
   private avoid(p: Person, target: number, obstacles: readonly TrafficObstacle[]): number {
     const a = this.cfg.avoid;
     const L = this.net.length[p.edge];
-    const [lo, hi] = this.bounds(p.edge, p.side, _bounds);
+    const [lo, hi] = this.bounds(p.edge, p.side, p.back ? L - p.s : p.s, _bounds);
     let speed = target;
     let blocked = !this.steer(p);
     if (blocked) speed = 0;
@@ -431,14 +460,16 @@ export class Pedestrians {
     const c = this.cfg.clearance;
     if (p.s < p.looked) return true;
     const [, s1] = this.range(p.edge, p.back, p.side);
-    const lane = this.freeLane(p.edge, p.back, p.side, Math.min(p.s + c.ahead, Math.max(s1, p.s)), this.offsetFor(p.edge, p.back, p.side, p.u), p.y, p.s);
+    const s = Math.min(p.s + c.ahead, Math.max(s1, p.s));
+    const lane = this.freeLane(p.edge, p.back, p.side, s, this.offsetFor(p.edge, p.back, p.side, p.u, s), p.y, p.s);
     if (Number.isNaN(lane)) {
       // Cerca de la punta (la esquina redondeada, un poste): ahí termina su vereda y sigue por otra.
       p.ended = s1 - p.s < c.corner;
       return p.ended;
     }
     p.lane = lane;
-    p.looked = p.s + c.every;
+    // De lejos no se nota si roza algo: mira más espaciado.
+    p.looked = p.s + c.every * (Math.hypot(p.x - this.center.x, p.z - this.center.y) > c.near ? c.sparse : 1);
     return true;
   }
 
@@ -464,7 +495,7 @@ export class Pedestrians {
 
   private clear(): void {
     for (let i = this.people.length - 1; i >= 0; i--) this.remove(i);
-    this.filled = false;
+    this.filling = this.cfg.maxPeople;
   }
 
   /** Personas que le tocan a cada tramo cercano: largo dentro del radio × veredas × densidad de su clase × hora. */
@@ -596,8 +627,8 @@ export class Pedestrians {
     if (corner) p.s = Math.max(s0, s1 - Math.random() * (vendor ? standing.vendorReach : standing.cornerReach));
     const [lo, hi] = vendor ? standing.vendorLane : corner ? standing.curbLane : standing.wallLane;
     const lane = THREE.MathUtils.randFloat(lo, hi);
-    const sidewalk = p.side < 0 ? net.left[p.edge] : net.right[p.edge];
-    p.lateral = p.side ? p.side * (net.curb(p.edge, p.side) + lane * sidewalk) : (p.back ? -1 : 1) * net.half[p.edge] * lane;
+    const [curb, sidewalk] = net.sidewalk(p.edge, p.side, p.back ? net.length[p.edge] - p.s : p.s);
+    p.lateral = p.side ? p.side * (curb + lane * sidewalk) : (p.back ? -1 : 1) * net.half[p.edge] * lane;
     p.offset = p.lateral;
     this.place(p);
     const room = vendor ? standing.vendorRoom : standing.room;
@@ -695,7 +726,7 @@ export class Pedestrians {
     p.back = back;
     p.side = side;
     p.u = Math.random();
-    p.offset = this.offsetFor(e, back, side, p.u);
+    p.offset = this.offsetFor(e, back, side, p.u, p.s);
     p.lateral = p.offset;
     p.lane = p.offset;
     p.looked = -1;
@@ -767,7 +798,7 @@ export class Pedestrians {
    * bordillo y la pared según `walking.lane`, cada uno por la mitad que le queda a su derecha
    * (así los que van y los que vienen no se chocan); en un sendero, por su derecha.
    */
-  private offsetFor(e: number, back: number, side: number, u: number): number {
+  private offsetFor(e: number, back: number, side: number, u: number, s: number): number {
     const net = this.net;
     const w = this.cfg.walking;
     if (side === 0) return (back ? -1 : 1) * (0.1 + 0.9 * u) * net.half[e] * w.pathLane;
@@ -776,8 +807,8 @@ export class Pedestrians {
     // Su derecha da hacia la pared si va en el sentido del dibujo por la vereda derecha (o al revés por la izquierda).
     const outer = side > 0 === (back === 0);
     const lane = outer ? mid + u * (hi - mid) : lo + u * (mid - lo);
-    const sidewalk = side < 0 ? net.left[e] : net.right[e];
-    return side * (net.curb(e, side) + lane * sidewalk);
+    const [curb, sidewalk] = net.sidewalk(e, side, back ? net.length[e] - s : s);
+    return side * (curb + lane * sidewalk);
   }
 
   /** Punto del eje de un tramo a `a` m de su inicio (en el sentido del dibujo). */
@@ -847,14 +878,13 @@ export class Pedestrians {
     const c = this.cfg.clearance;
     const [s0, s1] = this.range(e, back, side);
     const L = this.net.length[e];
-    const offset = this.offsetFor(e, back, side, u);
     let s = s0;
+    const offset = this.offsetFor(e, back, side, u, s);
     let lane = y === undefined ? offset : NaN;
-    for (let at = s0; Number.isNaN(lane) && at <= Math.min(s0 + c.corner, s1); at += c.ahead) lane = this.freeLane(e, back, side, (s = at), offset, y!);
-    if (Number.isNaN(lane)) {
-      s = s0;
-      lane = offset;
+    for (let at = s0; Number.isNaN(lane) && at <= Math.min(s0 + c.corner, s1); at += c.ahead) {
+      lane = this.freeLane(e, back, side, (s = at), this.offsetFor(e, back, side, u, at), y!);
     }
+    if (Number.isNaN(lane)) lane = this.offsetFor(e, back, side, u, (s = s0));
     this.centerAt(e, back ? L - s : s, _edge);
     out.s = s;
     out.lane = lane;
@@ -1067,7 +1097,7 @@ export class Pedestrians {
     if (Math.abs(p.x - p.floorX) + Math.abs(p.z - p.floorZ) > cfg.clearance.every) {
       p.floorX = p.x;
       p.floorZ = p.z;
-      p.floor = this.ground.floorAt(p.x, p.z, p.y + 1);
+      p.floor = this.ground.floorAt(p.x, p.z, p.y + w.stepHeight);
     }
     p.y = Math.max(this.surface(p.x, p.z, p.y + w.stepHeight), p.floor);
 

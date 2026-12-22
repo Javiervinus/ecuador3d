@@ -1,0 +1,346 @@
+import cfg from '../../../config/streets-fit.json';
+import type { WorldManifest } from '../../core/types';
+import { SegmentGrid } from './segments';
+
+/** Medidas de una calle en un punto de su eje, por lado (izquierda y derecha del dibujo): circulación, estacionamiento y vereda. */
+export const SECTION = { travel: 0, park: 2, walk: 4 } as const;
+const PARTS = 6;
+/** Un corrimiento que significa "esto no va". */
+export const GONE = -128;
+
+/**
+ * Columnas del archivo (`npm run streets` lo arma; ver pipeline/fit_streets_build.ts). Las vías son las que
+ * pisa un carro (también las de servicio, que no se ajustan), enteras; `s` es lo recorrido por su eje. Los tamaños van en `cfg.quantum` m y lo demás en cm.
+ */
+export interface FitColumns {
+  priority: Uint8Array;
+  /** Puntos del eje de cada vía (vías + 1) y x, z, s de cada uno. */
+  start: Int32Array;
+  x: Int32Array;
+  z: Int32Array;
+  s: Int32Array;
+  /** Medidas de cada vía si no cambia (PARTS por vía), y dónde empiezan sus muestras (−1 = no cambia; vías + 1 en `count`). */
+  full: Uint8Array;
+  first: Int32Array;
+  count: Int32Array;
+  /** Una muestra cada `cfg.step` m desde s = 0, PARTS planos seguidos. */
+  samples: Uint8Array;
+  /** Pasos cebra (medio largo 0) e intersecciones de cada vía: centro y medio largo. */
+  markStart: Int32Array;
+  markAt: Int32Array;
+  markHalf: Int32Array;
+  /** Vía de cada fila de roads/{i}_{j}.json (−1 = no es de carros), en el orden de los tramos del manifest. */
+  rowStart: Int32Array;
+  rowWay: Int32Array;
+  /** Vía de cada tramo de walks.bin y traffic.bin, y `s` en sus dos puntas (al revés del dibujo si baja). */
+  walkWay: Int32Array;
+  walkFrom: Int32Array;
+  walkTo: Int32Array;
+  driveWay: Int32Array;
+  driveFrom: Int32Array;
+  driveTo: Int32Array;
+  /** Cuánto se corre cada auto estacionado, poste y árbol de los datos: x, z en `cfg.nudge` m (GONE = no va). */
+  parking: Int8Array;
+  lamps: Int8Array;
+  trees: Int8Array;
+}
+
+const TYPES = { Uint8Array, Int8Array, Int32Array } as const;
+type Column = Uint8Array | Int8Array | Int32Array;
+
+/** Los enteros van como diferencias, byte por byte: así gzip los deja en la cuarta parte. */
+export function encodeFit(columns: FitColumns): Uint8Array<ArrayBuffer> {
+  const head: [string, keyof typeof TYPES, number][] = [];
+  const parts: Uint8Array[] = [];
+  for (const [name, data] of Object.entries(columns) as [string, Column][]) {
+    const type = data.constructor.name as keyof typeof TYPES;
+    head.push([name, type, data.length]);
+    if (!(data instanceof Int32Array)) {
+      parts.push(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+      continue;
+    }
+    const out = new Uint8Array(data.length * 4);
+    let last = 0;
+    data.forEach((v, k) => {
+      const d = v - last;
+      last = v;
+      const zig = ((d << 1) ^ (d >> 31)) >>> 0;
+      for (let b = 0; b < 4; b++) out[k + b * data.length] = (zig >>> (b * 8)) & 255;
+    });
+    parts.push(out);
+  }
+  const text = new TextEncoder().encode(JSON.stringify(head));
+  const all = new Uint8Array(4 + text.length + parts.reduce((sum, p) => sum + p.length, 0));
+  new DataView(all.buffer).setUint32(0, text.length, true);
+  all.set(text, 4);
+  let at = 4 + text.length;
+  for (const p of parts) {
+    all.set(p, at);
+    at += p.length;
+  }
+  return all;
+}
+
+export function decodeFit(buffer: ArrayBuffer): FitColumns {
+  const length = new DataView(buffer).getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length))) as [string, keyof typeof TYPES, number][];
+  const out: Record<string, Column> = {};
+  let at = 4 + length;
+  for (const [name, type, n] of head) {
+    if (type !== 'Int32Array') {
+      out[name] = new TYPES[type](buffer, at, n);
+      at += n;
+      continue;
+    }
+    const bytes = new Uint8Array(buffer, at, n * 4);
+    const data = new Int32Array(n);
+    let last = 0;
+    for (let k = 0; k < n; k++) {
+      const zig = bytes[k] | (bytes[k + n] << 8) | (bytes[k + 2 * n] << 16) | (bytes[k + 3 * n] << 24);
+      last += (zig >>> 1) ^ -(zig & 1);
+      data[k] = last;
+    }
+    out[name] = data;
+    at += n * 4;
+  }
+  return out as unknown as FitColumns;
+}
+
+/** Lo que necesita el worker de calles de un tramo: por fila, dónde empiezan sus muestras en `bytes` (−1 = no cambia), cuántas y desde qué `s`. */
+export interface TileFit {
+  /** Metros entre muestras. */
+  step: number;
+  rows: Int32Array;
+  bytes: Uint8Array;
+}
+export const TILE_ROW = 2;
+
+/** Medidas en `s` de una fila de un tramo (ver `StreetFit.tile`); falso si esa calle no cambia. */
+export function tileSection(fit: TileFit, row: number, s: number, out: Float32Array): boolean {
+  const first = fit.rows[row * TILE_ROW];
+  if (first < 0) return false;
+  blend(fit.bytes, first, fit.rows[row * TILE_ROW + 1], fit.rows[row * TILE_ROW + 1], s / fit.step, out);
+  return true;
+}
+
+function blend(bytes: Uint8Array, first: number, plane: number, count: number, at: number, out: Float32Array): void {
+  const t = Math.min(count - 1, Math.max(0, at));
+  const k = Math.min(Math.floor(t), count - 1);
+  const f = t - k;
+  const m = Math.min(k + 1, count - 1);
+  for (let p = 0; p < PARTS; p++) {
+    const o = first + p * plane;
+    out[p] = (bytes[o + k] * (1 - f) + bytes[o + m] * f) * cfg.quantum;
+  }
+}
+
+/** Un lugar en una vereda: el punto y hacia dónde queda la calle (rad, atan2(z, x)). */
+export interface SidewalkSpot {
+  x: number;
+  z: number;
+  toStreet: number;
+}
+
+export interface SpotRules {
+  /** Del bordillo al centro (m). */
+  inset?: number;
+  /** Radio de lo que se planta (m). */
+  body?: number;
+  /** Hasta dónde se puede buscar lugar a lo largo de la vereda (m). */
+  slide?: number;
+  /** Hasta qué distancia del punto se busca la calle (m, desde su bordillo). */
+  reach?: number;
+  /** Otra calzada a menos de esto detrás (m) lo descarta: es un parterre angosto, no una vereda. */
+  strip?: number;
+}
+
+const _section = new Float32Array(PARTS);
+const _other = new Float32Array(PARTS);
+
+/**
+ * El borde de cada calle de carros de la ciudad: la única fuente de dónde terminan la calzada y la vereda.
+ * Lo leen el dibujo del suelo (cada tramo, con `tile`), el tráfico, la gente y todo lo que se planta en la
+ * vereda, con una sola regla (`spot`).
+ */
+export class StreetFit {
+  private roads: SegmentGrid | null = null;
+
+  constructor(readonly columns: FitColumns) {}
+
+  static async load(baseUrl: string, manifest: WorldManifest): Promise<StreetFit> {
+    const res = await fetch(new URL('../streets/fit.bin', baseUrl));
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} streets/fit.bin`);
+    const c = decodeFit(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    // Si public/world se rehízo, las columnas ya no van con sus datos.
+    const { roads, walks, traffic, parking, lamps, trees } = manifest;
+    const pairs = [[c.rowStart.length - 1, roads?.chunks.length], [c.walkWay.length, walks?.edges], [c.driveWay.length, traffic?.edges], [c.parking.length / 2, parking?.count], [c.lamps.length / 2, lamps?.count], [c.trees.length / 2, trees?.count]];
+    if (pairs.some(([own, data]) => own !== (data ?? 0))) throw new Error('streets/fit.bin es de otros datos');
+    return new StreetFit(c);
+  }
+
+  /** Medidas de una vía en `s` (ver SECTION). */
+  section(way: number, s: number, out: Float32Array): void {
+    const c = this.columns;
+    const first = c.first[way];
+    if (first < 0) for (let p = 0; p < PARTS; p++) out[p] = c.full[way * PARTS + p] * cfg.quantum;
+    else blend(c.samples, first, c.samples.length / PARTS, c.count[way], s / cfg.step, out);
+  }
+
+  /**
+   * Medidas de un tramo de walks.bin o traffic.bin a `f` (0 a 1) de su largo, con la izquierda y la derecha
+   * de su propio dibujo; falso si no es de una calle de carros.
+   */
+  edge(net: 'walk' | 'drive', e: number, f: number, out: Float32Array): boolean {
+    const c = this.columns;
+    const way = (net === 'walk' ? c.walkWay : c.driveWay)[e];
+    if (way < 0) return false;
+    const [from, to] = net === 'walk' ? [c.walkFrom[e], c.walkTo[e]] : [c.driveFrom[e], c.driveTo[e]];
+    this.section(way, (from + (to - from) * f) / 100, out);
+    if (to < from) for (let p = 0; p < PARTS; p += 2) [out[p], out[p + 1]] = [out[p + 1], out[p]];
+    return true;
+  }
+
+  /** Las muestras de las calles de un tramo (su lugar en la lista del manifest), para mandarlas al worker. */
+  tile(index: number): TileFit {
+    const c = this.columns;
+    const [a, b] = [c.rowStart[index], c.rowStart[index + 1]];
+    const rows = new Int32Array((b - a) * TILE_ROW).fill(-1);
+    let total = 0;
+    for (let k = a; k < b; k++) if (c.rowWay[k] >= 0 && c.first[c.rowWay[k]] >= 0) total += c.count[c.rowWay[k]] * PARTS;
+    const bytes = new Uint8Array(total);
+    const plane = c.samples.length / PARTS;
+    let at = 0;
+    for (let k = a; k < b; k++) {
+      const way = c.rowWay[k];
+      if (way < 0 || c.first[way] < 0) continue;
+      const n = c.count[way];
+      rows.set([at, n], (k - a) * TILE_ROW);
+      for (let p = 0; p < PARTS; p++) {
+        bytes.set(c.samples.subarray(c.first[way] + p * plane, c.first[way] + p * plane + n), at);
+        at += n;
+      }
+    }
+    return { step: cfg.step, rows, bytes };
+  }
+
+  private grid(): SegmentGrid {
+    if (this.roads) return this.roads;
+    const { start, x, z, s } = this.columns;
+    const data: number[] = [];
+    for (let way = 0; way + 1 < start.length; way++) {
+      for (let k = start[way]; k + 1 < start[way + 1]; k++) data.push(x[k] / 100, z[k] / 100, x[k + 1] / 100, z[k + 1] / 100, way, s[k] / 100, s[k + 1] / 100);
+    }
+    this.roads = new SegmentGrid(new Float64Array(data), 7, 24);
+    return this.roads;
+  }
+
+  /** ¿Cae (x, z), con `pad` m alrededor, en la calzada de alguna calle de carros? */
+  roadway(x: number, z: number, pad: number): boolean {
+    const grid = this.grid();
+    const g = grid.data;
+    let hit = false;
+    const reach = 14;
+    grid.each(x - reach, z - reach, x + reach, z + reach, (o) => {
+      if (hit) return;
+      const [ex, ez, rx, rz] = [g[o + 2] - g[o], g[o + 3] - g[o + 1], x - g[o], z - g[o + 1]];
+      const u = Math.min(1, Math.max(0, (rx * ex + rz * ez) / (ex * ex + ez * ez || 1)));
+      const d = Math.hypot(rx - u * ex, rz - u * ez);
+      if (d > reach) return;
+      const side = ex * rz - ez * rx < 0 ? 0 : 1;
+      this.section(g[o + 4], g[o + 5] + u * (g[o + 6] - g[o + 5]), _other);
+      if (d < _other[side] + _other[2 + side] + pad) hit = true;
+    });
+    return hit;
+  }
+
+  /** ¿Hay una vereda (de calle de carros) a menos de `pad` m de (x, z)? */
+  sidewalkNear(x: number, z: number, pad = 1.5): boolean {
+    const grid = this.grid();
+    const g = grid.data;
+    const reach = 18;
+    let hit = false;
+    grid.each(x - reach, z - reach, x + reach, z + reach, (o) => {
+      if (hit) return;
+      const [ex, ez, rx, rz] = [g[o + 2] - g[o], g[o + 3] - g[o + 1], x - g[o], z - g[o + 1]];
+      const u = Math.min(1, Math.max(0, (rx * ex + rz * ez) / (ex * ex + ez * ez || 1)));
+      const d = Math.hypot(rx - u * ex, rz - u * ez);
+      if (d > reach || this.columns.priority[g[o + 4]] < cfg.minPriority) return;
+      const side = ex * rz - ez * rx < 0 ? 0 : 1;
+      this.section(g[o + 4], g[o + 5] + u * (g[o + 6] - g[o + 5]), _other);
+      if (_other[4 + side] > 0.3 && d < _other[side] + _other[2 + side] + _other[4 + side] + pad) hit = true;
+    });
+    return hit;
+  }
+
+  /**
+   * LA regla para plantar algo en la calle (postes, semáforos, árboles, paradas, vendedores): dentro de la
+   * vereda más cercana a (x, z), a `inset` m del bordillo, fuera de los pasos cebra y de las esquinas y sin
+   * pisar ninguna calzada. Si justo ahí no cabe busca a lo largo de la vereda; si no hay lugar, null: no va.
+   */
+  spot(x: number, z: number, rules: SpotRules = {}): SidewalkSpot | null {
+    const { inset, body, slide, reach, strip } = { ...cfg.placement, ...rules };
+    const grid = this.grid();
+    const g = grid.data;
+    let best = reach;
+    let found = -1;
+    let at = 0;
+    let side = 0;
+    const far = 16;
+    grid.each(x - far, z - far, x + far, z + far, (o) => {
+      const [ex, ez, rx, rz] = [g[o + 2] - g[o], g[o + 3] - g[o + 1], x - g[o], z - g[o + 1]];
+      const u = Math.min(1, Math.max(0, (rx * ex + rz * ez) / (ex * ex + ez * ez || 1)));
+      const d = Math.hypot(rx - u * ex, rz - u * ez);
+      if (d > far || this.columns.priority[g[o + 4]] < cfg.minPriority) return;
+      const right = ex * rz - ez * rx < 0 ? 0 : 1;
+      const s = g[o + 5] + u * (g[o + 6] - g[o + 5]);
+      this.section(g[o + 4], s, _section);
+      const off = Math.abs(d - _section[right] - _section[2 + right] - inset);
+      if (off >= best) return;
+      [best, found, at, side] = [off, o, s, right];
+    });
+    if (found < 0) return null;
+    const way = g[found + 4];
+    for (let k = 0; k * 0.8 <= slide; k++) {
+      for (const sign of k ? [1, -1] : [1]) {
+        const spot = this.on(way, at + sign * k * 0.8, side, inset, body, strip);
+        if (spot) return spot;
+      }
+    }
+    return null;
+  }
+
+  /** El punto de la vereda de una vía en `s`, si ahí se puede plantar algo. */
+  private on(way: number, at: number, side: number, inset: number, body: number, strip: number): SidewalkSpot | null {
+    const c = this.columns;
+    const [a, b] = [c.start[way], c.start[way + 1]];
+    const cm = at * 100;
+    if (cm < c.s[a] || cm > c.s[b - 1]) return null;
+    this.section(way, at, _section);
+    if (_section[4 + side] < inset + body) return null;
+    const { crossing, corner } = cfg.placement;
+    for (let m = c.markStart[way]; m < c.markStart[way + 1]; m++) {
+      const half = c.markHalf[m];
+      if (Math.abs(c.markAt[m] - cm) < (half ? half + corner * 100 : crossing * 100) + body * 100) return null;
+    }
+    let k = a;
+    while (k + 2 < b && c.s[k + 1] < cm) k++;
+    const [dx, dz] = [c.x[k + 1] - c.x[k], c.z[k + 1] - c.z[k]];
+    const l = Math.hypot(dx, dz) || 1;
+    const t = (cm - c.s[k]) / (c.s[k + 1] - c.s[k] || 1);
+    // x = este, z = sur: a la derecha del dibujo queda (−dz, dx).
+    const way1 = side ? 1 : -1;
+    const [nx, nz] = [(-dz / l) * way1, (dx / l) * way1];
+    const off = _section[side] + _section[2 + side] + inset;
+    const [x, z] = [(c.x[k] + dx * t) / 100 + nx * off, (c.z[k] + dz * t) / 100 + nz * off];
+    if (strip && this.roadway(x + nx * strip, z + nz * strip, 0)) return null;
+    return this.roadway(x, z, body) ? null : { x, z, toStreet: Math.atan2(-nz, -nx) };
+  }
+}
+
+/** Corre un punto de los datos (autos, postes, árboles) lo que diga su columna; falso si no va. */
+export function nudge(column: Int8Array, k: number, out: { x: number; z: number }): boolean {
+  if (column[k * 2] === GONE) return false;
+  out.x += column[k * 2] * cfg.nudge;
+  out.z += column[k * 2 + 1] * cfg.nudge;
+  return true;
+}

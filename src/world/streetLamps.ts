@@ -8,6 +8,7 @@ import { nightLight } from '../render/nightLight';
 import { tsl } from '../render/tsl';
 import type { DeckLamps } from './bridges';
 import type { Heightmap } from './heightmap';
+import { nudge, type StreetFit } from './streets/fit';
 import type { GroundGrid, LampMessage, LampResult } from './lampWorker';
 
 type LightsConfig = GameConfig['render']['lighting']['streetLights'];
@@ -74,16 +75,22 @@ function decode(
   cfg: LightsConfig,
   deck: DeckLamps | null,
   modeled: ModeledLamps | null,
+  fit: StreetFit | null,
 ): LampData {
   if (buffer.byteLength !== info.count * info.stride) {
     throw new Error(`lamps.bin inválido: ${buffer.byteLength} bytes, se esperaban ${info.count * info.stride}`);
   }
   const view = new DataView(buffer);
-  const xOf = (k: number): number => view.getInt16(k * info.stride + FIELD.x, true) * info.unit;
-  const zOf = (k: number): number => view.getInt16(k * info.stride + FIELD.z, true) * info.unit;
+  const foot = { x: 0, z: 0 };
+  /** El pie de un poste, ya en su vereda (streets/fit.ts → `spot`); falso si ahí no cabe. */
+  const place = (k: number): boolean => {
+    foot.x = view.getInt16(k * info.stride + FIELD.x, true) * info.unit;
+    foot.z = view.getInt16(k * info.stride + FIELD.z, true) * info.unit;
+    return !fit || nudge(fit.columns.lamps, k, foot);
+  };
   // Los postes de los datos, menos los que caen donde una calle modelada pone sus faroles.
   const kept: number[] = [];
-  for (let k = 0; k < info.count; k++) if (!modeled?.cleared(xOf(k), zOf(k))) kept.push(k);
+  for (let k = 0; k < info.count; k++) if (place(k) && !modeled?.cleared(foot.x, foot.z)) kept.push(k);
   const street = kept.length;
   const decks = deck?.count ?? 0;
   const lanterns = modeled?.lanterns;
@@ -112,8 +119,8 @@ function decode(
   };
   for (let k = 0; k < street; k++) {
     const o = kept[k] * info.stride;
-    const x = xOf(kept[k]);
-    const z = zOf(kept[k]);
+    place(kept[k]);
+    const { x, z } = foot;
     data.x[k] = x;
     data.z[k] = z;
     data.y[k] = heightmap.sample(x, z);
@@ -341,12 +348,13 @@ export class StreetLamps {
     fog: GameConfig['render']['fog'],
     deck: DeckLamps | null,
     modeled: ModeledLamps | null,
+    fit: StreetFit | null,
   ): Promise<StreetLamps | null> {
     const info = manifest.lamps;
     if (!info) return null;
     const res = await fetch(new URL(info.url, baseUrl));
     if (!res.ok) throw new Error(`No se pudieron cargar los postes (${res.status})`);
-    const lamps = decode(await res.arrayBuffer(), info, heightmap, cfg, deck, modeled);
+    const lamps = decode(await res.arrayBuffer(), info, heightmap, cfg, deck, modeled, fit);
     return new StreetLamps(lamps, heightmap, manifest.chunks, cfg, fog);
   }
 

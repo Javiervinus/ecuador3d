@@ -71,7 +71,7 @@ No son parte de esta licencia y conservan la suya; la app los acredita en **Paus
 - Materiales con relieve (`public/textures/material-*.ktx2`: asfalto, veredas, enlucidos, bloque, ladrillo, zinc, teja,
   césped y tierra): [Poly Haven](https://polyhaven.com/textures) (CC0). La lista exacta está en `config/materials.json`.
 - Lector de texturas comprimidas (`public/basis/`): Basis Universal, © Binomial LLC (Apache 2.0).
-- Personaje principal: Quaternius, Universal Base Characters y Universal Animation Library (CC0).
+- Personaje Humano y clips de correr, saltar, nadar y manejar: Quaternius, Universal Base Characters y Universal Animation Library (CC0).
 - Peatones (`public/people/`): [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft (MIT),
   convertidos a glTF por [rocketbox-threejs](https://github.com/ch-bas/rocketbox-threejs) (MIT). La lista exacta está en
   `config/people.json` y la licencia, en `public/people/LICENSE-ROCKETBOX.md`.

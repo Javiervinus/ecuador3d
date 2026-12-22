@@ -14,9 +14,8 @@ export interface ClutterRoad {
   priority: number;
   xz: number[];
   s: number[];
-  /** De su eje al bordillo y ancho de la vereda, por lado (izquierda, derecha). */
-  curb: [number, number];
-  walk: [number, number];
+  /** De su eje al bordillo y ancho de la vereda en `s`, de un lado (0 izquierda, 1 derecha). */
+  edge(s: number, side: number): [curb: number, walk: number];
   /** Centro y medio largo de cada intersección, y pasos cebra. */
   boxes: number[];
   crossings: number[];
@@ -37,13 +36,15 @@ export function clutterSpots(road: ClutterRoad, cfg: ClutterConfig, find: FindDi
     const rule = cfg.spots[name];
     const share = shares[name];
     for (let side = 0; side < 2; side++) {
-      if (!share || road.walk[side] < rule.minWalk) continue;
+      if (!share) continue;
       let k = 0;
       for (let c = Math.ceil(s[0] / rule.every); c * rule.every <= s[s.length - 1]; c++) {
         const r = (salt: number): number => rand(seed + c, 31 + kind * 8 + side * 4 + salt);
         if (r(0) >= share) continue;
         const at = Math.min(s[s.length - 1], (c + (r(1) - 0.5) * 0.5) * rule.every);
         if (at < s[0]) continue;
+        const [curb, walk] = road.edge(at, side);
+        if (walk < rule.minWalk) continue;
         let clear = true;
         for (let b = 0; b < road.boxes.length; b += 2) if (Math.abs(at - road.boxes[b]) < road.boxes[b + 1] + rule.corner) clear = false;
         for (const p of road.crossings) if (Math.abs(at - p) < rule.crossing) clear = false;
@@ -58,7 +59,7 @@ export function clutterSpots(road: ClutterRoad, cfg: ClutterConfig, find: FindDi
         const [nx, nz] = [-dz * way, dx * way];
         const along = Math.max(0, at - s[k]);
         // Las macetas arrancan al fondo de la vereda: buscan su pared en el hilo principal.
-        const off = road.curb[side] + (name === 'pot' ? road.walk[side] - 0.3 : rule.inset);
+        const off = curb + (name === 'pot' ? walk - 0.3 : rule.inset);
         const x = ax + dx * along + nx * off;
         const z = az + dz * along + nz * off;
         if (free(x, z)) out.push(kind, x, z, Math.atan2(nz, nx), r(2));

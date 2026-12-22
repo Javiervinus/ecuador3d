@@ -68,7 +68,7 @@ Límites de las fuentes:
 | `landmarks` | Nominatim → lugares emblemáticos (la lista de LUGARES y el mapa) |
 | `places` | `config/places.json` + límites de OSM → ubicación de cada ficha, fotos de Wikimedia Commons y barrios |
 | `search` | Calles, esquinas y barrios de OSM + negocios de Overture Places validados con OSM → índice del buscador (`search.json`) |
-| `assets` | El personaje y los peatones, con sus peinados y niveles de detalle |
+| `assets` | El personaje Humano, con su peinado (los demás y los peatones los arma `npm run people`) |
 
 Los pasos corren en ese orden. Al rehacer uno, conviene rehacer también los que dependen de él:
 `roofs`, `shops` y `skyline` después de `buildings`, y `skyline` después de `shops`.
@@ -459,14 +459,18 @@ parar para no pisar la calzada de las otras calles del cruce.
     ante quien cruza;
   - algunos se detienen o conversan de a dos;
   - ante la persona que explora se detienen y, si no se mueve, se dan la vuelta.
-- **Aspecto**: hombres y mujeres (*Universal Base Characters*, CC0) con estaturas de Ecuador,
-  varios peinados, y tono de piel, pelo y ropa propios de cada uno.
-- **Animación**: va en la GPU. Los huesos de cada cuadro están horneados en una textura, y la
-  velocidad de la zancada se mide en el clip para que los pies no patinen. Tienen tres niveles de
-  detalle, de 15-18 mil triángulos a ~1 200. Solo los cercanos proyectan sombra.
-- **Costo**: ~0,15 ms de GPU con unas 30 personas a la vista, y ~0,2 ms de CPU con cien.
+  - otros están parados: esperando, con el teléfono o vendiendo junto a su carrito;
+  - rodean columnas, postes, árboles, basura y carros estacionados, y solo pisan la calzada para cruzar.
+- **Aspecto**: 23 personas de *Microsoft Rocketbox* (MIT) elegidas para Guayaquil, con estatura, contextura,
+  tono y colores de ropa propios de cada una. Dos iguales casi nunca quedan cerca.
+- **Cómo se dibujan**: vértices, triángulos y huesos de todas van en texturas, y una sola malla instanciada
+  por nivel de detalle (cuatro, de ~8 mil triángulos a ~200) saca de ahí a la persona que le toca. Son los
+  mismos dibujos con una persona que con doscientas. Los cambios de nivel se funden con un tramado, y la
+  sombra de los cercanos usa el nivel simple. La velocidad de la zancada sale del clip: los pies no patinan.
+- **Datos**: `npm run people` (`pipeline/build_people.ts`, necesita `ktx`) baja el paquete, comprueba su
+  suma y arma `public/people/`: 6,4 MB, que se descargan después de empezar y suben de a poco.
 
-Configuración en `config/game.json` → `pedestrians`.
+Configuración: el comportamiento en `config/game.json` → `pedestrians`; las personas, en `config/people.json`.
 
 ## Carga por partes
 

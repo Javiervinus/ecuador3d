@@ -9,6 +9,7 @@ import { type VehicleType, vehicleType } from '../vehicles/models';
 import { ZoneMix } from '../vehicles/zones';
 import { EdgeGraph } from './graph';
 import type { Heightmap } from './heightmap';
+import type { StreetFit } from './streets/fit';
 
 type TrafficConfig = GameConfig['traffic'];
 /** Un tipo del tráfico (config/game.json → traffic.kinds); su forma está en config/vehicles.json. */
@@ -202,6 +203,8 @@ interface LanePoint {
   z: number;
   dx: number;
   dz: number;
+  /** Ancho del carril ahí (m). */
+  lane: number;
   bridge: boolean;
 }
 
@@ -277,6 +280,7 @@ export class Traffic {
     private readonly cfg: TrafficConfig,
     private readonly ground: TrafficGround,
     fog: GameConfig['render']['fog'],
+    private readonly fit: StreetFit | null,
   ) {
     this.net = new TrafficNetwork(buffer, info, cfg.cell);
     this.kinds = running(cfg);
@@ -322,6 +326,7 @@ export class Traffic {
     cfg: TrafficConfig,
     ground: TrafficGround,
     fog: GameConfig['render']['fog'],
+    fit: StreetFit | null,
   ): Promise<Traffic | null> {
     const info = manifest.traffic;
     if (!info) return null;
@@ -329,7 +334,7 @@ export class Traffic {
     if (!res.ok) throw new Error(`No se pudo cargar el tráfico (${res.status})`);
     const buffer = await res.arrayBuffer();
     await prepareVehicles(running(cfg).map((k) => k.name));
-    return new Traffic(buffer, info, cfg, ground, fog);
+    return new Traffic(buffer, info, cfg, ground, fog, fit);
   }
 
   /** Las calles por las que circula (las dibuja el mapa del HUD). */
@@ -447,7 +452,7 @@ export class Traffic {
   /** Un poste por cada acceso con semáforo, en la vereda de su derecha y antes de la calle que cruza. */
   private plantSignals(): void {
     const net = this.net;
-    const { reach, radius, shortest, stand } = this.cfg.signals;
+    const { reach, radius, shortest, stand, place } = this.cfg.signals;
     const found: Signal[] = [];
     for (const e of this.candidates) {
       for (const back of [0, 1]) {
@@ -460,14 +465,22 @@ export class Traffic {
         this.pointAt(e, back, 0, L - Math.min(this.acrossOf(e * 2 + back, node) + stand, L * 0.45), _p);
         if (Math.hypot(_p.x - this.center.x, _p.z - this.center.y) > radius) continue;
         // Desde el carril de la derecha hacia afuera, hasta donde sube la vereda.
-        let out = net.info.laneWidth / 2;
+        let out = _p.lane / 2;
         while (out < 5 && this.ground.heightmap.rise(_p.x - _p.dz * out, _p.z + _p.dx * out) < 0.08) out += 0.2;
-        if (out >= 5) out = net.info.laneWidth / 2;
-        out += 0.45;
-        const [x, z] = [_p.x - _p.dz * out, _p.z + _p.dx * out];
+        if (out >= 5) out = _p.lane / 2;
+        out += place.inset;
+        let [x, z] = [_p.x - _p.dz * out, _p.z + _p.dx * out];
+        if (this.fit) {
+          // La regla de todo lo que va en la vereda; si a su derecha no hay dónde, no se pone.
+          const spot = this.fit.spot(x, z, place);
+          if (!spot) continue;
+          out = (_p.z - spot.z) * -_p.dx - (spot.x - _p.x) * _p.dz;
+          if (out < _p.lane / 2 || out > reach + _p.lane) continue;
+          ({ x, z } = spot);
+        }
         if (found.some((o) => o.dx * _p.dx + o.dz * _p.dz > 0.7 && Math.hypot(o.x - x, o.z - z) < SAME_SIGNAL)) continue;
         const main = Math.abs(_p.dx * lights.dx + _p.dz * lights.dz) >= 0.7;
-        found.push({ x, y: this.ground.heightmap.ground(x, z), z, dx: _p.dx, dz: _p.dz, reach: Math.min(reach, out + net.info.laneWidth * 0.5), light: () => this.lightOf(lights, main) });
+        found.push({ x, y: this.ground.heightmap.ground(x, z), z, dx: _p.dx, dz: _p.dz, reach: Math.min(reach, out + _p.lane * 0.5), light: () => this.lightOf(lights, main) });
       }
     }
     const { x, y } = this.center;
@@ -902,7 +915,7 @@ export class Traffic {
   /** Corre el punto hacia el lado del carril por el que va, con un vaivén suave a medida que avanza. */
   private drift(v: Vehicle, offset: number, p: LanePoint): LanePoint {
     const { margin, side, sway, length } = this.cfg.driving.drift;
-    const room = Math.max((this.net.info.laneWidth - this.types[v.kind].width) / 2 - margin, 0);
+    const room = Math.max((p.lane - this.types[v.kind].width) / 2 - margin, 0);
     const shift = room * (v.side * side + Math.sin((v.rolled + offset) / (length / (2 * Math.PI) / (1 + v.side * 0.3)) + v.wear) * sway);
     p.x -= p.dz * shift;
     p.z += p.dx * shift;
@@ -952,7 +965,15 @@ export class Traffic {
     const lanesHere = net.lanes(e, back);
     const lanesThere = net.lanes(e, 1 - back);
     // A la derecha del avance (x, z) → (-dz, dx), con x al este y z al sur.
-    const offset = ((lanesHere + lanesThere) / 2 - (lane + 0.5)) * net.info.laneWidth;
+    out.lane = net.info.laneWidth;
+    let middle = 0;
+    // Donde la calzada se angostó o se corrió, los carriles van con ella.
+    if (this.fit?.edge('drive', e, along / (L || 1), _section)) {
+      const [left, right] = _section;
+      out.lane = Math.min(out.lane, (left + right) / (lanesHere + lanesThere || 1));
+      middle = ((right - left) / 2) * (back ? -1 : 1);
+    }
+    const offset = ((lanesHere + lanesThere) / 2 - (lane + 0.5)) * out.lane + middle;
     out.x = net.x[lo] + (net.x[hi] - net.x[lo]) * t - dz * offset;
     out.z = net.z[lo] + (net.z[hi] - net.z[lo]) * t + dx * offset;
     out.dx = dx;
@@ -1005,6 +1026,7 @@ export class Traffic {
     const l = Math.hypot(tx, tz) || 1;
     out.dx = tx / l;
     out.dz = tz / l;
+    out.lane = Math.min(_a.lane, _b.lane);
     out.bridge = _a.bridge || _b.bridge;
     return out;
   }
@@ -1141,10 +1163,11 @@ export class Traffic {
 
 const SIDES = [-1, 1] as const;
 const byProgress = (a: Vehicle, b: Vehicle): number => a.s - b.s;
-const _p: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, bridge: false };
-const _q: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, bridge: false };
-const _a: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, bridge: false };
-const _b: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, bridge: false };
+const _section = new Float32Array(6);
+const _p: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, lane: 3, bridge: false };
+const _q: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, lane: 3, bridge: false };
+const _a: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, lane: 3, bridge: false };
+const _b: LanePoint = { x: 0, z: 0, dx: 1, dz: 0, lane: 3, bridge: false };
 const between = ([a, b]: readonly number[]): number => a + Math.random() * (b - a);
 const _sphere = new THREE.Sphere();
 const _v = new THREE.Vector3();

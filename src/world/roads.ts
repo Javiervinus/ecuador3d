@@ -6,6 +6,7 @@ import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
 import type { Uploads } from '../render/uploads';
 import { type CurbRequest, type CurbResult, type FlatAreas, type RaiseField, riseIn } from './curb';
+import type { StreetFit } from './streets/fit';
 import type { DistrictSetup } from './relief/districts';
 import type { RoadError, RoadRequest, RoadResult, WorkerSetup } from './roadWorker';
 
@@ -33,7 +34,8 @@ type Listener = (i: number, j: number, layer: RoadLayer | null) => void;
  */
 export class Roads {
   readonly shading: RoadShading;
-  private readonly available = new Set<number>();
+  /** Tramos con calles, y su lugar en la lista del manifest. */
+  private readonly available = new Map<number, number>();
   private readonly loaded = new Map<number, RoadLayer>();
   private readonly requested = new Set<number>();
   private readonly failed = new Set<number>();
@@ -54,9 +56,11 @@ export class Roads {
     private readonly cfg: GameConfig['roads'],
     private readonly stream: GameConfig['streaming'],
     private readonly uploads: Uploads,
+    /** Dónde termina cada calzada (null: lo que digan los datos). */
+    private readonly fit: StreetFit | null = null,
   ) {
     const info = manifest.roads;
-    for (const [i, j] of info?.chunks ?? []) this.available.add(this.key(i, j));
+    info?.chunks.forEach(([i, j], at) => this.available.set(this.key(i, j), at));
     this.channelOf = (info?.materials ?? []).map((name) => {
       const channel = cfg.drawOrder.indexOf(name);
       if (channel < 0) throw new Error(`Material de calle sin orden de dibujo en config/game.json: ${name}`);
@@ -215,7 +219,7 @@ export class Roads {
     if (!this.enabled) return;
     const s = this.stream;
     this.wanted.clear();
-    for (const k of this.available) {
+    for (const k of this.available.keys()) {
       const d = this.distance(k, focusX, focusZ);
       const keep = this.loaded.has(k) || this.requested.has(k);
       if (d <= s.roadRadius || (keep && d <= s.roadRadius + s.roadHysteresis)) this.wanted.add(k);
@@ -236,7 +240,7 @@ export class Roads {
    */
   async ensure(x: number, z: number, radius: number): Promise<void> {
     if (!this.enabled) return;
-    const near = [...this.available]
+    const near = [...this.available.keys()]
       .filter((k) => !this.loaded.has(k) && !this.failed.has(k) && this.distance(k, x, z) <= radius)
       .sort((a, b) => this.distance(a, x, z) - this.distance(b, x, z));
     await Promise.all(
@@ -275,6 +279,7 @@ export class Roads {
       this.failed.add(k);
       console.warn('[roads] chunk', i, j, r.error);
     });
+    const fit = this.fit?.tile(this.available.get(k)!) ?? null;
     const message: RoadRequest = {
       id,
       url: new URL(info.url.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href,
@@ -285,8 +290,9 @@ export class Roads {
       channelOf: this.channelOf,
       crossing: this.cfg.crosswalk.length,
       stoneChannel: this.cfg.drawOrder.indexOf('paving'),
+      fit,
     };
-    this.workers[this.nextWorker++ % this.workers.length].postMessage(message);
+    this.workers[this.nextWorker++ % this.workers.length].postMessage(message, fit ? [fit.rows.buffer, fit.bytes.buffer] : []);
   }
 
   /** Sube a la GPU las texturas que armó el worker y, cuando están todas, las muestra. */

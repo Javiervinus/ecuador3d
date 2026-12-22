@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { fogLight } from './fog';
 import { nightLight } from './nightLight';
-import { decodeLight, directShare, encodeLight, luminance, mirrorShare, screenColor } from './output';
+import { decodeLight, directShare, encodeLight, luminance, mirrorShare, packShare, screenColor, unpackShare } from './output';
 import { worldScale } from './screen';
 import { drawInBackground } from './shortcuts';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
@@ -101,6 +101,8 @@ export class Post {
   /** Con WebGL2 las imágenes van de abajo hacia arriba: el píxel que se dibuja y hacia dónde crece `y`. */
   private readonly pixel: Node;
   private readonly up: number;
+  /** Una sola imagen del mundo, con la parte de luz directa en la transparencia (WebGL2); sin reflejos en los charcos. */
+  private readonly packed: boolean;
   /** Para revisar (solo en desarrollo): 1 oclusión, 2 parte de luz directa, 3 sombra de contacto. */
   readonly show = shared(0);
   /** 1 mientras se dibuja la cabina: ahí no hay oclusión que valga (la de la imagen es la del mundo). */
@@ -116,23 +118,32 @@ export class Post {
     const { isWebGLBackend } = renderer.backend as { isWebGLBackend?: boolean };
     this.up = isWebGLBackend ? 1 : -1;
     this.pixel = isWebGLBackend ? vec2(screenCoordinate.x, screenSize.y.sub(screenCoordinate.y)) : screenCoordinate.xy;
-    this.world = new THREE.RenderTarget(1, 1, { count: 2, samples: cfg.samples, type: THREE.HalfFloatType, generateMipmaps: false, ...NEAREST });
+    this.packed = !!isWebGLBackend;
+    this.world = new THREE.RenderTarget(1, 1, { count: this.packed ? 1 : 2, samples: cfg.samples, type: THREE.HalfFloatType, generateMipmaps: false, ...NEAREST });
     const [color, share] = this.world.textures;
     color.name = 'output';
-    share.name = 'share';
-    share.type = THREE.UnsignedByteType;
+    if (share) {
+      share.name = 'share';
+      share.type = THREE.UnsignedByteType;
+    }
     this.world.depthTexture = new THREE.DepthTexture(1, 1);
     this.world.depthTexture.name = 'world-depth';
     this.glow = Array.from({ length: cfg.bloom.levels }, (_, k) => buffer(`post-glow-${k}`, { ...LINEAR, type: THREE.HalfFloatType }));
 
-    const outputs = mrt({
-      output: vec4(encodeLight(tsl.output.rgb), tsl.output.a),
-      share: vec4(mix(vec3(directShare(cfg.ambientEmissive), mirrorShare(cfg.puddles)), vec3(1, 0, 1), this.uCockpit), tsl.output.a),
-    });
-    outputs.setBlendMode('share', new THREE.BlendMode(THREE.MaterialBlending));
-    outputs.setClearColor('share', 0xffffff, 1);
+    const light = encodeLight(tsl.output.rgb);
+    const direct = directShare(cfg.ambientEmissive);
+    const outputs = this.packed
+      ? mrt({ output: vec4(light, packShare(direct, this.uCockpit)) })
+      : mrt({
+          output: vec4(light, tsl.output.a),
+          share: vec4(mix(vec3(direct, mirrorShare(cfg.puddles)), vec3(1, 0, 1), this.uCockpit), tsl.output.a),
+        });
+    if (share) {
+      outputs.setBlendMode('share', new THREE.BlendMode(THREE.MaterialBlending));
+      outputs.setClearColor('share', 0xffffff, 1);
+    }
     // Los materiales se compilan de a poco entre cuadros y preguntan entonces a dónde dibujan: la imagen
-    // del mundo queda puesta siempre, y sus dos salidas valen solo para ella.
+    // del mundo queda puesta siempre, y sus salidas valen solo para ella.
     Object.defineProperty(renderer, '_mrt', { get: () => (renderer.getRenderTarget() === this.world ? outputs : null), set: () => {} });
     renderer.setRenderTarget(this.world);
 
@@ -467,9 +478,14 @@ export class Post {
   }
 
   private compose(toScreen: (color: Node) => Node): Node {
-    const [colorTexture, shareTexture] = this.world.textures;
-    const color = sharedTexture(colorTexture);
-    const share = sharedTexture(shareTexture);
+    const color = sharedTexture(this.world.textures[0]);
+    const share = this.packed ? null : sharedTexture(this.world.textures[1]);
+    /** Parte de luz directa, espejo, reflejo del cielo (1 = cabina). */
+    const partsAt = (texel: Node): Node => {
+      if (share) return share.load(texel).xyz;
+      const { direct, cockpit } = unpackShare(color.load(texel).a.toVar());
+      return vec3(direct, 0, select(cockpit, 1, 0));
+    };
     const depths = sharedTexture(this.linear.texture);
     const glow = sharedTexture(this.glow[0].texture);
     const { bounce } = this.cfg.occlusion;
@@ -477,7 +493,7 @@ export class Post {
       const texel = ivec2(this.pixel).toVar();
       const light = decodeLight(color.load(texel).rgb).toVar();
       If(this.uAmbient.greaterThan(0), () => {
-        const parts = share.load(texel).xyz.toVar();
+        const parts = partsAt(texel).toVar();
         const direct = parts.x;
         // La cabina se dibuja encima: la oclusión de ese píxel es la de la calle que tapa.
         const street = parts.z.smoothstep(0.9, 1).oneMinus().toVar();
@@ -495,7 +511,7 @@ export class Post {
         const kept = mix(1, direct.mul(this.uNight.oneMinus()), street);
         light.mulAssign(mix(lit, vec3(1), kept).mul(contact));
         const wet = parts.yz.toVar();
-        If(wet.x.greaterThan(0.02), () => this.mirror(texel, color, depths, light, wet));
+        if (share) If(wet.x.greaterThan(0.02), () => this.mirror(texel, color, depths, light, wet));
       });
       If(this.uGlow.greaterThan(0), () => {
         light.addAssign(glow.sample(this.pixel.div(vec2(color.size(int(0))))).rgb.mul(this.uGlow));
@@ -505,7 +521,7 @@ export class Post {
       const image = vec4(toScreen(light).add(grain), 1);
       if (!import.meta.env.DEV) return image;
       const o = this.occlusionAt(this.pixel, depths.load(texel).x);
-      const parts = select(this.show.equal(1), o.x, select(this.show.equal(2), share.load(texel).x, o.y));
+      const parts = select(this.show.equal(1), o.x, select(this.show.equal(2), partsAt(texel).x, o.y));
       return select(this.show.greaterThan(0), vec4(vec3(parts), 1), image);
     })();
   }

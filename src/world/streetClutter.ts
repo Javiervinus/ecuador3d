@@ -241,7 +241,7 @@ export class StreetClutter {
   }
 
   update(camera: THREE.Camera, altitude: number): void {
-    this.resolve();
+    this.resolve(camera.position);
     this.group.visible = altitude < config.draw.maxAltitude;
     if (!this.group.visible) return;
     const { x, z } = camera.position;
@@ -251,22 +251,25 @@ export class StreetClutter {
     this.gather(x, z);
   }
 
-  /** Revisa unos cuantos sitios por cuadro, cuando ya llegaron los edificios y los árboles de su tramo. */
-  private resolve(): void {
+  /** Revisa unos cuantos sitios por cuadro, del tramo más cercano primero, cuando ya llegaron los edificios y los árboles de su tramo. */
+  private resolve({ x: cx, z: cz }: THREE.Vector3): void {
     const { chunks: grid, trees, built } = this.world;
-    for (const chunk of this.chunks.values()) {
-      const total = chunk.spots.length / SPOT_STRIDE;
-      if (chunk.next >= total) continue;
-      const x = grid.xmin + (chunk.i + 0.5) * grid.size;
-      const z = grid.zmin + (chunk.j + 0.5) * grid.size;
-      if (!built(x, z) || !trees.settled(chunk.i, chunk.j)) continue;
-      const last = Math.min(total, chunk.next + config.draw.perFrame);
-      for (; chunk.next < last; chunk.next++) this.settle(chunk, chunk.next * SPOT_STRIDE);
-      if (chunk.next < total) return;
-      if (chunk.trees.length) trees.setStreet(chunk.i, chunk.j, new Float32Array(chunk.trees));
-      this.dirty = true;
-      return;
+    let chunk: ClutterChunk | null = null;
+    let nearest = Infinity;
+    for (const c of this.chunks.values()) {
+      if (c.next >= c.spots.length / SPOT_STRIDE) continue;
+      const x = grid.xmin + (c.i + 0.5) * grid.size;
+      const z = grid.zmin + (c.j + 0.5) * grid.size;
+      const d = Math.hypot(x - cx, z - cz);
+      if (d < nearest && built(x, z) && trees.settled(c.i, c.j)) [chunk, nearest] = [c, d];
     }
+    if (!chunk) return;
+    const total = chunk.spots.length / SPOT_STRIDE;
+    const last = Math.min(total, chunk.next + config.draw.perFrame);
+    for (; chunk.next < last; chunk.next++) this.settle(chunk, chunk.next * SPOT_STRIDE);
+    if (chunk.next < total) return;
+    if (chunk.trees.length) trees.setStreet(chunk.i, chunk.j, new Float32Array(chunk.trees));
+    this.dirty = true;
   }
 
   /** ¿Hay un edificio en el punto o a `reach` m alrededor? */

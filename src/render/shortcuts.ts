@@ -49,6 +49,9 @@ function updateSharedNodesOnce(nodes: Node): void {
 
 /** Programas que la tarjeta gráfica todavía compila. */
 const compiling = new Set<Promise<unknown>>();
+/** De esos, los que hacen falta para entrar: lo que se pidió antes de la primera imagen. */
+const missing = new Set<Promise<unknown>>();
+let entering = true;
 let inBackground = false;
 
 /**
@@ -64,7 +67,11 @@ function compileTogether(backend: Node): void {
     createRenderPipeline.call(this, renderObject, own);
     for (const job of own) {
       compiling.add(job);
-      void job.finally(() => compiling.delete(job));
+      if (entering) missing.add(job);
+      void job.finally(() => {
+        compiling.delete(job);
+        missing.delete(job);
+      });
     }
   };
 }
@@ -74,8 +81,13 @@ export async function allCompiled(): Promise<void> {
   await Promise.all(compiling);
 }
 
-/** Si queda algún programa por terminar: lo que lo usa todavía no se ve. */
-export const stillCompiling = (): boolean => compiling.size > 0;
+/** Si algo que hace falta para entrar todavía espera su programa. */
+export const stillCompiling = (): boolean => missing.size > 0;
+
+/** Ya se entró: lo que se pida desde aquí aparece cuando esté listo. */
+export function entered(): void {
+  entering = false;
+}
 
 /** Lo que `draw` necesite compilar se pide sin esperarlo (y no sale en ese dibujo). */
 export function drawInBackground(draw: () => void): void {

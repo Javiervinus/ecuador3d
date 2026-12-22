@@ -10,6 +10,8 @@
  * - people-color.ktx2: tres capas por persona (cuerpo, cabeza y pelo suelto). En el alfa del cuerpo: 0 piel,
  *   0,5 lo que no se toca y 1 la tela que se puede teñir.
  * - people.json: dónde está cada cosa, de quién es y su licencia.
+ *
+ * Con `--player` arma, en cambio, a quienes se pueden elegir para jugar (`player` en la config): un .glb cada uno.
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,6 +22,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
 import * as THREE from 'three';
+import { animate, borrow } from './people_player.ts';
 
 interface ClipSpec { name: string; fps: number; from?: number; seconds?: number; blend?: number; kids?: boolean }
 interface CharacterSpec { id: string; skin: string; hair?: string; top: boolean; bottom: boolean; legSkinBelow?: number }
@@ -37,9 +40,11 @@ const config = JSON.parse(await readFile(`${ROOT}config/people.json`, 'utf8')) a
   levels: { name: string; triangles: Record<Part, number>; error: number }[];
   clips: ClipSpec[];
   characters: CharacterSpec[];
+  player: { textureSize: number; textureQuality: number; fps: number; own: Record<string, string>; borrowed: { model: string; clips: string[] }; models: { id: string; file: string; top?: string; bottom?: string }[] };
   props: { phone: { size: number[]; color: string; screen: string }; cart: { boxes: Box[]; umbrella: { at: number[]; radius: number; height: number; colors: string[] } } };
 };
-const SIZE = config.textureSize;
+const PLAYER = process.argv.includes('--player');
+const SIZE = PLAYER ? config.player.textureSize : config.textureSize;
 const PARTS: Part[] = ['body', 'head', 'hair'];
 /** Caja en la que se cuantizan las posiciones (m). */
 const BOX = { min: [-1.1, -0.1, -1.6], size: 3.2 };
@@ -484,6 +489,74 @@ type Pose = Map<string, { q?: THREE.Quaternion; p?: THREE.Vector3 }>;
 const sexOf = (skeleton: Skeleton): string => (/Female/.test(skeleton.name) ? 'female' : 'male');
 const isKid = (skeleton: Skeleton): boolean => /Child/.test(skeleton.name);
 
+/** Un clip sobre un esqueleto, sin lo que avanza: lo pone quien camina, a la misma velocidad (los pies no patinan). */
+function clipOf(skeleton: Skeleton, name: string, whole = true): { duration: number; stride: number; poseAt: (t: number) => Pose } {
+  const clip = animations.get(sexOf(skeleton))!.get(name);
+  if (!clip) throw new Error(`No existe el clip ${name}`);
+  const scale = skeleton.hip / clip.pelvis;
+  const track = clip.tracks.get('Bip01 Pelvis')!.translation!;
+  const [p0, p1] = [sample(track, 0), sample(track, clip.duration)];
+  const parent = skeleton.nodes.find((n) => n.listChildren().some((c) => c.getName() === 'Bip01 Pelvis'));
+  const up = parent ? skeleton.rest.get(parent.getName())! : new THREE.Matrix4();
+  const travel = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
+  const walked = travel.clone().transformDirection(up).multiplyScalar(travel.length()).length();
+  const moves = whole && walked > 0.2;
+  return {
+    duration: clip.duration,
+    stride: moves ? Number(((walked * scale) / clip.duration).toFixed(4)) : 0,
+    poseAt: (t) => {
+      const pose: Pose = new Map();
+      for (const [bone, { rotation, translation }] of clip.tracks) {
+        const at: { q?: THREE.Quaternion; p?: THREE.Vector3 } = {};
+        if (rotation) at.q = new THREE.Quaternion(...(sample(rotation, t) as [number, number, number, number]));
+        if (translation && bone === 'Bip01 Pelvis') {
+          at.p = new THREE.Vector3(...(sample(translation, t) as [number, number, number]));
+          if (moves) at.p.addScaledVector(travel, -t / clip.duration);
+          at.p.multiplyScalar(scale);
+        }
+        pose.set(bone, at);
+      }
+      return pose;
+    },
+  };
+}
+
+/** Uno de los personajes jugables: el modelo con sus colores y todos sus clips, en public/. */
+async function savePlayer(player: (typeof config)['player']['models'][number], doc: Document, skeleton: Skeleton, maps: Dressed, garment: Uint8Array, sources: Partial<Record<Part, Primitive>>): Promise<void> {
+  const { own, borrowed, fps, textureQuality } = config.player;
+  // Su ropa, del color de la ficha: se guarda la luz de cada pliegue y se cambia el tinte.
+  for (const [which, id] of [['top', 1], ['bottom', 2]] as const) {
+    const color = player[which] && hex(player[which]);
+    if (!color || !maps.means[which]) continue;
+    for (let k = 0; k < SIZE * SIZE; k++) {
+      if (garment[k] !== id || maps.body[k * 4 + 3] < 0.99) continue;
+      const light = luminance(maps.body[k * 4], maps.body[k * 4 + 1], maps.body[k * 4 + 2]) / maps.means[which];
+      for (let c = 0; c < 3; c++) maps.body[k * 4 + c] = Math.min(1, color[c] * light);
+    }
+  }
+  for (const part of PARTS) {
+    const texture = sources[part]?.getMaterial()?.getBaseColorTexture();
+    const map = maps[part];
+    if (!texture || !map) continue;
+    const file = `${CACHE}player-${part}.png`;
+    await savePng(map, file);
+    const picture = part === 'hair' ? sharp(file) : sharp(file).removeAlpha();
+    texture.setImage(new Uint8Array(await picture.webp({ quality: textureQuality }).toBuffer())).setMimeType('image/webp');
+    await rm(file);
+  }
+  const clips = Object.entries(own).map(([name, clip]) => {
+    const { duration, stride, poseAt } = clipOf(skeleton, clip);
+    if (stride) console.log('  ', name, stride, 'm/s');
+    return { name, duration, pose: poseAt };
+  });
+  const other = await io.read(`${ROOT}public/${borrowed.model}`);
+  await animate(doc, [...clips, ...borrow(doc, other, borrowed.clips)], fps);
+  // Sin compresión propia: el cargador del personaje no trae ese decodificador.
+  for (const extension of doc.getRoot().listExtensionsUsed()) if (extension.extensionName === 'EXT_meshopt_compression') extension.dispose();
+  await io.write(`${ROOT}public/${player.file}`, doc);
+  console.log(player.file, ((await stat(`${ROOT}public/${player.file}`)).size / 1e6).toFixed(2), 'MB');
+}
+
 // ---- Lo que llevan en la mano o al lado ----
 interface Prop { position: number[]; normal: number[]; color: number[]; joint: number[]; id: number[]; index: number[] }
 
@@ -587,6 +660,8 @@ const pngs: string[] = [];
 const people: object[] = [];
 
 for (const spec of config.characters) {
+  const player = config.player.models.find((m) => m.id === spec.id);
+  if (PLAYER && !player) continue;
   const doc = await io.read(`${CACHE}mid/${spec.id}.mid.glb`);
   const id = skeletonOf(doc, spec.id);
   const skeleton = skeletons[id];
@@ -598,10 +673,14 @@ for (const spec of config.characters) {
   const [body] = pieces;
   markGarments(body, skeleton);
 
-  const { zone } = paintZones(body, skeleton);
+  const { zone, garment } = paintZones(body, skeleton);
   const maps = dress(spec, await image(sources.body, false), await image(sources.head, false), sources.hair ? await image(sources.hair, true) : null, body, skeleton);
   bleed(maps.body, (k) => zone[k] !== 0);
   if (maps.hair) bleed(maps.hair, (k) => maps.hair![k * 4 + 3] > 0.5);
+  if (PLAYER) {
+    await savePlayer(player!, doc, skeleton, maps, garment, sources);
+    continue;
+  }
   const layer = pngs.length;
   for (const part of PARTS) {
     const map = maps[part];
@@ -658,41 +737,18 @@ for (const spec of config.characters) {
   console.log(spec.id, 'esqueleto', id, 'vértices', vertexCount - base, 'triángulos', levels.map((l) => l.count / 3).join(' '), 'tela', maps.means.top.toFixed(3), maps.means.bottom.toFixed(3), 'alto', top.toFixed(2));
 }
 
+if (PLAYER) process.exit(0);
+
 const frames: { skeleton: number; matrices: THREE.Matrix4[] }[] = [];
 const joints = Math.max(...skeletons.map((s) => s.joints.length));
 const rigs = skeletons.map((skeleton, s) => {
   const kid = isKid(skeleton);
-  const set = animations.get(sexOf(skeleton))!;
   const roots = skeleton.nodes.filter((n) => !skeleton.nodes.some((o) => o.listChildren().includes(n)));
   const inverse = skeleton.joints.map((name) => skeleton.rest.get(name)!.clone().invert());
   const clips = config.clips.filter((c) => !kid || c.kids).map((spec) => {
-    const clip = set.get(spec.name);
-    if (!clip) throw new Error(`No existe el clip ${spec.name}`);
-    const scale = skeleton.hip / clip.pelvis;
+    const { duration: whole, stride, poseAt } = clipOf(skeleton, spec.name, spec.seconds === undefined);
     const from = spec.from ?? 0;
-    const duration = spec.seconds ?? clip.duration;
-    const track = clip.tracks.get('Bip01 Pelvis')!.translation!;
-    // Lo que avanza el clip se quita: lo pone quien camina, a la misma velocidad (los pies no patinan).
-    const [p0, p1] = [sample(track, 0), sample(track, clip.duration)];
-    const parent = skeleton.nodes.find((n) => n.listChildren().some((c) => c.getName() === 'Bip01 Pelvis'));
-    const up = parent ? skeleton.rest.get(parent.getName())! : new THREE.Matrix4();
-    const travel = new THREE.Vector3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]);
-    const walked = travel.clone().transformDirection(up).multiplyScalar(travel.length());
-    const moves = spec.seconds === undefined && walked.length() > 0.2;
-    const poseAt = (t: number): Pose => {
-      const pose: Pose = new Map();
-      for (const [name, { rotation, translation }] of clip.tracks) {
-        const at: { q?: THREE.Quaternion; p?: THREE.Vector3 } = {};
-        if (rotation) at.q = new THREE.Quaternion(...(sample(rotation, t) as [number, number, number, number]));
-        if (translation && name === 'Bip01 Pelvis') {
-          at.p = new THREE.Vector3(...(sample(translation, t) as [number, number, number]));
-          if (moves) at.p.addScaledVector(travel, -t / clip.duration);
-          at.p.multiplyScalar(scale);
-        }
-        pose.set(name, at);
-      }
-      return pose;
-    };
+    const duration = spec.seconds ?? whole;
     const count = Math.round(duration * spec.fps);
     const start = frames.length;
     for (let f = 0; f < count; f++) {
@@ -711,7 +767,7 @@ const rigs = skeletons.map((skeleton, s) => {
       const world = worlds(roots, pose);
       frames.push({ skeleton: s, matrices: skeleton.joints.map((name, j) => world.get(name)!.clone().multiply(inverse[j])) });
     }
-    return { name: spec.name, start, frames: count, duration, stride: moves ? Number(((walked.length() * scale) / clip.duration).toFixed(4)) : 0 };
+    return { name: spec.name, start, frames: count, duration, stride };
   });
   console.log('esqueleto', s, skeleton.name, skeleton.joints.length, 'huesos', clips.map((c) => `${c.name} ${c.frames}${c.stride ? ` ${c.stride} m/s` : ''}`).join(', '));
   return { name: skeleton.name, clips };
