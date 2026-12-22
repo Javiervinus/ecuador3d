@@ -235,6 +235,8 @@ export interface ShellSkin {
   texel(chart: number, p: Vec3): readonly [number, number, number];
   finish: Finish;
   dark: Finish;
+  /** Forro del balde. */
+  liner: Finish;
   /** Balde abierto: [atrás, adelante, medio ancho, piso]. */
   bed?: readonly number[];
 }
@@ -356,7 +358,7 @@ export function buildShell(b: MeshBuilder, scan: ShellScan, skin: ShellSkin, det
         if (!flat(d, e)) clip([a, d, e]);
       }
     }
-    if (bed && side > 0) addBed(b, bed, rail, skin.dark);
+    if (bed && side > 0) addBed(b, bed, rail, field, skin.liner, detail.arches);
     // El hueco de cada rueda: media caña y fondo.
     for (const axle of detail.arches ? size.axles : []) {
       const [cy, r] = [size.wheelRadius, size.archRadius];
@@ -390,12 +392,36 @@ export function buildShell(b: MeshBuilder, scan: ShellScan, skin: ShellSkin, det
   }
 }
 
-/** Paredes por dentro y piso del balde. */
-function addBed(b: MeshBuilder, [back, front, half, floor]: readonly number[], rail: number, finish: Finish): void {
-  const y = rail - 0.014;
+/** Forro del balde: paredes y piso acanalados, y un reborde que monta sobre el filo de la carrocería. */
+function addBed(b: MeshBuilder, [back, front, half, floor]: readonly number[], rail: number, field: Field, finish: Finish, detail: number): void {
+  // Alto de la carrocería en (x, z): lo más arriba que sigue adentro.
+  const topAt = (x: number, z: number): number => {
+    let [lo, hi] = [floor, rail + 0.1];
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      if (field(x, mid, z) < 0) lo = mid;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const y = topAt((back + front) / 2, half) + 0.004;
   b.face([back, floor, half], [front, floor, half], [front, floor, -half], [back, floor, -half], finish);
   b.face([back, floor, -half], [front, floor, -half], [front, y, -half], [back, y, -half], finish);
   b.face([front, floor, half], [back, floor, half], [back, y, half], [front, y, half], finish);
   b.face([back, floor, half], [back, floor, -half], [back, y, -half], [back, y, half], finish);
   b.face([front, floor, -half], [front, floor, half], [front, y, half], [front, y, -half], finish);
+  // De lejos, solo el hueco.
+  if (!detail) return;
+  const [cx, length] = [(back + front) / 2, front - back];
+  const lip = BED.lip;
+  for (const side of [1, -1]) b.box([cx, y, side * (half + lip * 0.2)], [length + lip, BED.rise, lip], finish);
+  for (const [x, sign] of [[back, -1], [front, 1]] as const) b.box([x + sign * lip * 0.2, topAt(x + sign * lip * 0.4, half * 0.6) + 0.004, 0], [lip, BED.rise, half * 2], finish);
+  if (detail < 10) return;
+  const ribs = Math.round((half * 2) / BED.pitch);
+  for (let k = 0; k < ribs; k++) b.box([cx, floor + 0.006, -half + ((k + 0.5) * half * 2) / ribs], [length - 0.06, 0.012, BED.pitch * 0.45], finish);
+  const posts = Math.round(length / BED.posts);
+  for (let k = 0; k < posts; k++) for (const side of [1, -1]) b.box([back + ((k + 0.5) * length) / posts, (floor + y) / 2, side * (half - 0.006)], [BED.posts * 0.4, y - floor - 0.08, 0.012], finish);
 }
+
+/** Medidas del forro (m): ancho y alto del reborde, y paso de las canales del piso y de las paredes. */
+const BED = { lip: 0.07, rise: 0.022, pitch: 0.17, posts: 0.24 };

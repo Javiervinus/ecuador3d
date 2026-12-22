@@ -88,10 +88,13 @@ export class Fleet {
     });
     const { grow, lift } = config.look.contact;
     this.spans = names.map((name) => {
-      const { length, width } = vehicleType(name);
+      const type = vehicleType(name);
+      // La de una moto, solo bajo las ruedas.
+      const width = type.width * (type.wheels.every((w) => w.single) ? 0.55 : 1);
+      const { length } = type;
       return new THREE.Matrix4().makeScale(length * (1 + grow[0]), 1, width * (1 + grow[1])).setPosition(0, lift, 0);
     });
-    this.patches = new InstancedMesh(patch, contact, names.length * capacity[1]);
+    this.patches = new InstancedMesh(patch, contact, Math.min(names.length * capacity[1], capacity[2]));
     this.patches.count = 0;
     this.patches.frustumCulled = false;
     this.patches.renderOrder = -1;
@@ -119,7 +122,7 @@ export class Fleet {
     state[slot * 4 + 1] = steer;
     state[slot * 4 + 2] = signals;
     state[slot * 4 + 3] = wear;
-    if (level < 2 && this.patches.count < this.patches.instanceMatrix.count) {
+    if (this.patches.count < this.patches.instanceMatrix.count) {
       _patch.fromArray(matrix as number[], offset).multiply(this.spans[kind]);
       this.patches.setMatrixAt(this.patches.count++, _patch);
     }

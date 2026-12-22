@@ -127,6 +127,10 @@ interface Vehicle {
   v: number;
   /** Cuánto más o menos rápido que el límite le gusta ir. */
   pace: number;
+  /** Cuánta distancia deja (1 = la de `driving`), aceleración que lleva (m/s²) y lado del carril que prefiere (−1..1). */
+  care: number;
+  push: number;
+  side: number;
   /** Tramo siguiente (tramo·2 + sentido) y el anterior (para el eje trasero). */
   next: number;
   prev: number;
@@ -143,8 +147,17 @@ interface Vehicle {
   rolled: number;
   steer: number;
   lean: number;
-  /** Rumbo del cuadro anterior, para saber cuánto dobla. */
+  /** Dónde estaba en la calle el cuadro anterior y con qué rumbo (NaN = recién aparece). */
+  pathX: number;
+  pathZ: number;
   heading: number;
+  /**
+   * Lo que le falta para llegar a su lugar tras un quiebre brusco del recorrido (esquinas muy cerradas o de
+   * tramos muy cortos): se reparte en unos cuadros en vez de saltar.
+   */
+  slipX: number;
+  slipZ: number;
+  slipTurn: number;
   /** Metros hasta su próxima parada (buses; Infinity los demás) y segundos que le faltan en ella. */
   stopIn: number;
   dwell: number;
@@ -172,6 +185,13 @@ interface Turn {
   waitingAt: number;
 }
 
+/** Un cruce con semáforo: hacia dónde va la calle principal (va en verde primero) y su desfase (s). */
+interface Lights {
+  dx: number;
+  dz: number;
+  offset: number;
+}
+
 /** Punto sobre un tramo: posición, dirección de avance (x, z) y si va sobre un puente. */
 interface LanePoint {
   x: number;
@@ -194,6 +214,8 @@ interface LanePoint {
  *   (la velocidad de curva sale de la aceleración lateral cómoda) y se detienen ante el jugador.
  * - En los cruces (nodos con tres o más tramos) pasan por turnos de acceso, como un semáforo
  *   que se adapta (ver enter).
+ *   Donde se cruzan dos calles principales hay además semáforo: las dos direcciones se turnan, y los
+ *   que van en rojo esperan en fila antes de la calle que cruzan (es un supuesto: OSM no trae sus tiempos).
  * - Al llegar a un cruce eligen salida al azar, pesada por lo transitada que es cada calle y
  *   por seguir derecho; en un callejón sin salida dan la vuelta, o se retiran si no pueden.
  * - Al doblar siguen un arco entre los dos carriles, con el volante y la direccional puestos; los buses
@@ -212,6 +234,9 @@ export class Traffic {
   private readonly vehicles: Vehicle[] = [];
   /** Cruce (nodo) → a qué acceso le toca pasar. */
   private readonly turns = new Map<number, Turn>();
+  /** Semáforo de cada cruce visto (null = no tiene) y, por acceso, media calzada de la calle que cruza (m). */
+  private readonly lights = new Map<number, Lights | null>();
+  private readonly widths = new Map<number, number>();
   /** Reloj de la simulación (s), para la duración de los turnos. */
   private clock = 0;
   /** Vehículos por tramo y sentido (tramo·2 + sentido), ordenados por avance en cada cuadro. */
@@ -464,6 +489,9 @@ export class Traffic {
     v.lane = lane;
     v.s = s;
     v.pace = cfg.driving.pace[0] + Math.random() * (cfg.driving.pace[1] - cfg.driving.pace[0]);
+    v.care = between(cfg.driving.care);
+    v.push = 0;
+    v.side = Math.random() * 2 - 1;
     v.v = this.cruise(v) * cfg.driving.startShare;
     v.prev = -1;
     v.prevLane = lane;
@@ -474,6 +502,8 @@ export class Traffic {
     v.rolled = Math.random() * 10;
     v.steer = 0;
     v.lean = 0;
+    v.pathX = NaN;
+    v.slipX = v.slipZ = v.slipTurn = 0;
     v.heading = Math.atan2(-_p.dz, _p.dx);
     this.nextStop(v);
     v.wear = Math.floor(Math.random() * 60) + Math.random() * cfg.wear;
@@ -621,11 +651,19 @@ export class Traffic {
     // Cruce: al acercarse pide paso (ver enter); sin él, se detiene antes. (Sin salida: sigue
     // hasta el final y se retira.)
     const node = net.endNode(v.edge, v.back);
-    if (v.next >= 0 && net.degree[node] >= j.minDegree && v.holds !== node && toEnd < j.approach) {
-      if (this.enter(v, node)) v.waited = 0;
-      else {
-        this.consider(toEnd - length / 2 - j.stopGap, 0);
-        if (v.v < d.stopped) v.waited += dt;
+    if (v.next >= 0 && net.degree[node] >= j.minDegree && v.holds !== node && toEnd < j.lights.notice) {
+      // Se detiene antes de la calle que cruza (si en el tramo no cabe, lo más atrás que pueda).
+      const line = Math.min(this.acrossOf(v.edge * 2 + v.back, node), Math.max(L - length - j.stopGap, 0));
+      const rest = toEnd - length / 2 - line - j.stopGap;
+      // En rojo para, salvo que ya esté encima o tenga que frenar muy fuerte.
+      const red = rest > -1 && L > length + line && this.isRed(v, node) && v.v * v.v < 2 * d.decel * Math.max(rest, 0.5);
+      if (red) this.consider(rest, 0);
+      else if (toEnd < j.approach + line) {
+        if (this.enter(v, node)) v.waited = 0;
+        else {
+          this.consider(rest, 0);
+          if (v.v < d.stopped) v.waited += dt;
+        }
       }
     }
 
@@ -663,12 +701,15 @@ export class Traffic {
     const push = d.accel * kind.accel;
     let accel = push * (1 - speedTerm);
     if (this.gap < Infinity) {
-      const desired = d.minGap + Math.max(0, v.v * d.headway + (v.v * (v.v - this.lead)) / (2 * Math.sqrt(push * d.decel)));
+      const desired = d.minGap * v.care + Math.max(0, v.v * d.headway * v.care + (v.v * (v.v - this.lead)) / (2 * Math.sqrt(push * d.decel)));
       accel -= push * (desired / Math.max(this.gap, 0.1)) ** 2;
     }
     accel = Math.max(accel, -d.maxDecel);
-    v.v = Math.max(0, v.v + accel * dt);
-    const braking = accel < -d.brakeLights || v.v < d.stopped ? 1 : 0;
+    // Pisa los pedales de a poco, salvo en una emergencia.
+    v.push = accel < -d.decel ? accel : v.push + THREE.MathUtils.clamp(accel - v.push, -d.jerk * dt, d.jerk * dt);
+    v.v = Math.max(0, v.v + v.push * dt);
+    if (v.v === 0) v.push = Math.max(v.push, 0);
+    const braking = v.push < -d.brakeLights || v.v < d.stopped ? 1 : 0;
     v.brake += (braking - v.brake) * Math.min(1, dt * d.brakeFade);
     v.s += v.v * dt;
     v.rolled += v.v * dt;
@@ -747,6 +788,72 @@ export class Traffic {
     turn.crossing++;
     v.holds = node;
     return true;
+  }
+
+  /** Media calzada (m) de la calle más ancha que corta al acceso `code` al llegar a `node`. */
+  private acrossOf(code: number, node: number): number {
+    let half = this.widths.get(code);
+    if (half !== undefined) return half;
+    half = 0;
+    const net = this.net;
+    this.pointAt(code >> 1, code & 1, 0, net.length[code >> 1], _a);
+    for (let k = net.outStart[node]; k < net.outStart[node + 1]; k++) {
+      const e = net.outEdge[k] >> 1;
+      this.pointAt(e, net.outEdge[k] & 1, 0, 0, _b);
+      if (e !== code >> 1 && Math.abs(_a.dx * _b.dx + _a.dz * _b.dz) < 0.8) half = Math.max(half, ((net.forward[e] + net.backward[e]) * net.info.laneWidth) / 2);
+    }
+    this.widths.set(code, half);
+    return half;
+  }
+
+  /** El semáforo de un cruce, si ahí se cortan dos calles principales. */
+  private lightsAt(node: number): Lights | null {
+    const known = this.lights.get(node);
+    if (known !== undefined) return known;
+    const net = this.net;
+    const { classes, block } = this.cfg.junction.lights;
+    let main = -1;
+    let found: Lights | null = null;
+    const major = (e: number): boolean => classes.includes(net.info.classes[net.kind[e]]) && !(net.flags[e] & net.info.flags.roundabout);
+    for (let k = net.outStart[node]; k < net.outStart[node + 1]; k++) {
+      const code = net.outEdge[k];
+      // Las clases van de la más a la menos importante.
+      if (major(code >> 1) && (main < 0 || net.kind[code >> 1] < net.kind[main >> 1])) main = code;
+    }
+    if (main >= 0) {
+      this.pointAt(main >> 1, main & 1, 0, 0, _a);
+      for (let k = net.outStart[node]; k < net.outStart[node + 1]; k++) {
+        const code = net.outEdge[k];
+        if (!major(code >> 1)) continue;
+        this.pointAt(code >> 1, code & 1, 0, 0, _b);
+        // Los nodos de una misma esquina (calles de dos calzadas) van a la par.
+        const phase = Math.abs(Math.sin(Math.round(_a.x / block) * 12.9 + Math.round(_a.z / block) * 78.2)) * 100;
+        if (Math.abs(_a.dx * _b.dx + _a.dz * _b.dz) < 0.7) found = { dx: _a.dx, dz: _a.dz, offset: phase };
+      }
+    }
+    this.lights.set(node, found);
+    return found;
+  }
+
+  /** ¿Tiene en rojo el cruce al que llega? */
+  private isRed(v: Vehicle, node: number): boolean {
+    const lights = this.lightsAt(node);
+    if (!lights) return false;
+    const { green, allRed } = this.cfg.junction.lights;
+    this.pointAt(v.edge, v.back, 0, this.net.length[v.edge], _a);
+    const main = Math.abs(_a.dx * lights.dx + _a.dz * lights.dz) >= 0.7;
+    const t = (this.clock + lights.offset) % (2 * (green + allRed));
+    return main ? t >= green : t < green + allRed || t >= 2 * green + allRed;
+  }
+
+  /** Corre el punto hacia el lado del carril por el que va, con un vaivén suave a medida que avanza. */
+  private drift(v: Vehicle, offset: number, p: LanePoint): LanePoint {
+    const { margin, side, sway, length } = this.cfg.driving.drift;
+    const room = Math.max((this.net.info.laneWidth - this.types[v.kind].width) / 2 - margin, 0);
+    const shift = room * (v.side * side + Math.sin((v.rolled + offset) / (length / (2 * Math.PI) / (1 + v.side * 0.3)) + v.wear) * sway);
+    p.x -= p.dz * shift;
+    p.z += p.dx * shift;
+    return p;
   }
 
   /** Deja el cruce que estaba pasando. */
@@ -870,8 +977,8 @@ export class Traffic {
       const type = this.types[v.kind];
       const axles = type.wheels;
       const [frontAxle, rearAxle] = [axles[0].x, axles[axles.length - 1].x];
-      const front = this.poseOf(v, frontAxle, _p);
-      const rear = this.poseOf(v, rearAxle, _q);
+      const front = this.drift(v, frontAxle, this.poseOf(v, frontAxle, _p));
+      const rear = this.drift(v, rearAxle, this.poseOf(v, rearAxle, _q));
       // Sube o baja a lo más `climb` por cuadro (rampas de los puentes).
       const maxY = v.y + cfg.climb;
       const yf = this.surface(front.x, front.z, maxY);
@@ -881,13 +988,14 @@ export class Traffic {
       const dx = front.x - rear.x;
       const dz = front.z - rear.z;
       const flat = Math.max(Math.hypot(dx, dz), 1e-3);
-      const heading = Math.atan2(-dz, dx);
+      let heading = Math.atan2(-dz, dx);
       const pitch = Math.atan2(yf - yr, flat);
-      const turned = Math.atan2(Math.sin(heading - v.heading), Math.cos(heading - v.heading));
-      v.heading = heading;
+      const [px, pz] = [rear.x + dx * share, rear.z + dz * share];
+      const turned = this.settle(v, px, pz, heading, dt);
+      heading += v.slipTurn;
       const ease = Math.min(1, dt * d.steerRate);
       // Las ruedas de adelante miran por donde va la calle.
-      const aim = Math.atan2(-front.dz, front.dx) - heading;
+      const aim = Math.atan2(-front.dz, front.dx) - v.heading;
       v.steer += (THREE.MathUtils.clamp(Math.atan2(Math.sin(aim), Math.cos(aim)), -d.maxSteer, d.maxSteer) - v.steer) * ease;
       if (this.kinds[v.kind].leans && dt > 0) {
         const lean = THREE.MathUtils.clamp(Math.atan((v.v * turned) / dt / 9.8), -d.maxLean, d.maxLean);
@@ -895,7 +1003,7 @@ export class Traffic {
       }
       _e.set(-v.lean, heading, pitch, 'YZX');
       _quat.setFromEuler(_e);
-      _pos.set(rear.x + dx * share, v.y, rear.z + dz * share);
+      _pos.set(px + v.slipX, v.y, pz + v.slipZ);
       _m.compose(_pos, _quat, _one);
       v.x = _pos.x;
       v.z = _pos.z;
@@ -929,6 +1037,31 @@ export class Traffic {
         attribute.needsUpdate = true;
       }
     }
+  }
+
+  /** Suaviza los quiebres del recorrido y devuelve cuánto dobló en este cuadro (rad). */
+  private settle(v: Vehicle, x: number, z: number, heading: number, dt: number): number {
+    const { turn, move, seconds } = this.cfg.driving.smooth;
+    const turned = Math.atan2(Math.sin(heading - v.heading), Math.cos(heading - v.heading));
+    const fade = Math.exp(-dt / seconds);
+    v.slipX *= fade;
+    v.slipZ *= fade;
+    v.slipTurn *= fade;
+    const fresh = Number.isNaN(v.pathX);
+    if (!fresh) {
+      const [mx, mz] = [x - v.pathX, z - v.pathZ];
+      const far = Math.hypot(mx, mz);
+      const due = v.v * dt;
+      if (far > due * 1.4 + move) {
+        v.slipX -= mx * (1 - due / far);
+        v.slipZ -= mz * (1 - due / far);
+      }
+      if (Math.abs(turned) > turn) v.slipTurn -= turned;
+    }
+    v.pathX = x;
+    v.pathZ = z;
+    v.heading = heading;
+    return fresh ? 0 : turned;
   }
 
   /** Cuánto se dibuja ahora (para depurar). */

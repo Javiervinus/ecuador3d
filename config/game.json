@@ -5236,6 +5236,8 @@
       "comfort": 2.5,
       "minGap": 2.0,
       "headway": 1.2,
+      "care": [0.75, 1.6],
+      "jerk": 5,
       "exponent": 4,
       "pace": [
         0.85,
@@ -5252,16 +5254,19 @@
       "signalDistance": 35,
       "steerRate": 7,
       "maxSteer": 0.55,
-      "maxLean": 0.6
+      "maxLean": 0.6,
+      "smooth": { "turn": 0.1, "move": 0.06, "seconds": 0.45 },
+      "drift": { "margin": 0.25, "side": 0.6, "sway": 0.3, "length": 28 }
     },
     "junction": {
       "minDegree": 3,
       "approach": 30,
-      "stopGap": 2,
+      "stopGap": 2.6,
       "clearance": 4,
       "patience": 25,
       "green": 12,
-      "memory": 1
+      "memory": 1,
+      "lights": { "classes": ["trunk", "primary", "secondary", "tertiary"], "green": 16, "allRed": 2.5, "notice": 60, "block": 90 }
     },
     "obstacles": {
       "lookAhead": 40,
@@ -5308,7 +5313,7 @@
       { "name": "suv", "share": 0.17, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57"] },
       { "name": "pickup", "share": 0.13, "classes": [], "speedFactor": 0.97, "accel": 0.95, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#5d5a4d"] },
       { "name": "van", "share": 0.05, "classes": [], "speedFactor": 0.95, "accel": 0.85, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#8f949a", "#17181a"] },
-      { "name": "bus", "share": 0.06, "classes": ["trunk", "primary", "secondary", "tertiary", "trunk_link", "primary_link"], "speedFactor": 0.8, "accel": 0.6, "stops": true, "paint": ["#2d5fa8", "#2d5fa8", "#24508f", "#3a72b8"] },
+      { "name": "bus", "share": 0.06, "classes": ["trunk", "primary", "secondary", "tertiary", "trunk_link", "primary_link"], "speedFactor": 0.8, "accel": 0.6, "stops": true, "paint": ["#2d5fa8", "#2d5fa8", "#1f7a4d", "#b3261e", "#d9711c", "#e0b21b", "#6a2f7d", "#1f8f94"] },
       { "name": "truck", "share": 0.04, "classes": ["motorway", "trunk", "primary", "secondary", "tertiary", "trunk_link", "primary_link"], "speedFactor": 0.85, "accel": 0.6, "paint": ["#f1f1ee", "#f1f1ee", "#c7cacd", "#1b2f57", "#7c1618"] },
       { "name": "moto", "share": 0.14, "classes": [], "speedFactor": 1.1, "accel": 1.9, "leans": true, "paint": ["#8c1a1a", "#8c1a1a", "#17181a", "#17181a", "#1b3f86", "#c7cacd", "#c4571a"] },
       { "name": "tricimoto", "share": 0.02, "classes": ["tertiary", "residential", "unclassified", "living_street", "road", "secondary"], "speedFactor": 0.65, "accel": 0.8, "paint": ["#1c3f8c", "#a81d1d", "#1d7a42", "#d99a16"] },
@@ -5352,6 +5357,8 @@
     "maxVisible": 2400,
     "maxMiddle": 420,
     "turned": 0.3,
+    "apart": 0.45,
+    "compact": "hatch",
     "dust": [0.04, 0.42],
     "cell": 10,
     "kinds": { "car": 0.31, "hatch": 0.19, "suv": 0.21, "pickup": 0.2, "taxi": 0.07, "van": 0.05, "motoParked": 0.06, "tricimoto": 0.002 }
