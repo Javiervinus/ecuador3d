@@ -1959,14 +1959,12 @@ PARKING_DTYPE = np.dtype([("x", "<u2"), ("z", "<u2"), ("heading", "u1"), ("seed"
 
 def parked_footprint() -> tuple[float, float]:
     """Largo y ancho (m) del más grande de los tipos que se estacionan: config/game.json →
-    parking.kinds, con las medidas de su modelo en traffic.kinds (el tipo de cada puesto se elige
+    parking.kinds, con las medidas de su modelo en config/vehicles.json (el tipo de cada puesto se elige
     en el juego, así que se prueba con el que más ocupa)."""
     game = json.loads((ROOT / "config" / "game.json").read_text())
-    kinds = {k["name"]: k for k in game["traffic"]["kinds"]}
-    parked = [kinds[name] for name in game["parking"]["kinds"]]
-    length = max(float(k["length"]) for k in parked)
-    width = max(float(part["width"]) for k in parked for part in k["parts"] if "width" in part)
-    return length, width
+    types = json.loads((ROOT / "config" / "vehicles.json").read_text())["types"]
+    parked = [types[name] for name in game["parking"]["kinds"]]
+    return max(float(k["length"]) for k in parked), max(float(k["width"]) for k in parked)
 
 
 def off_carriageways(

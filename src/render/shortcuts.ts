@@ -74,6 +74,9 @@ export async function allCompiled(): Promise<void> {
   await Promise.all(compiling);
 }
 
+/** Si queda algún programa por terminar: lo que lo usa todavía no se ve. */
+export const stillCompiling = (): boolean => compiling.size > 0;
+
 /** Lo que `draw` necesite compilar se pide sin esperarlo (y no sale en ese dibujo). */
 export function drawInBackground(draw: () => void): void {
   inBackground = true;

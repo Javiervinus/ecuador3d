@@ -80,11 +80,13 @@ export const GUARD_BIT = 13;
  * 1: altura del primer piso (cm sobre el pie del edificio), registro de locales, azar, FLAG
  * 2: color de los remates (sRGB, dos bytes por canal: rg, b + r del zócalo, gb del zócalo), alto del muro (cm)
  * 3: portal: altura del cielo raso (cm; sin portal, la de los locales con letrero), fondo (cm), entre columnas (cm);
- *    y alto del zócalo (cm)
+ *    y alto del zócalo (cm). El fondo y las columnas usan CORNER.shift bits; encima, cuánto empieza y termina antes el
+ *    muro de los locales en las esquinas (CORNER.step m)
  * Celda: x del vano en la crujía (cm), ancho (cm) | OPENING << 12, piso→antepecho (2 cm) | alto (2 cm) << 8,
  * azar (GUARD_BIT bits) | reja << GUARD_BIT | AC_AT << 14.
  */
 export const RELIEF_TABLE = { width: 256, header: 4 } as const;
+export const CORNER = { shift: 10, step: 0.1 } as const;
 
 /**
  * aFacade = (u a lo largo del muro, v sobre el pie del edificio, dato de la pieza, dirección del muro en
