@@ -238,6 +238,26 @@ quedan con la fachada generada. Cómo se hacen: `references/facades.md` de la sk
 Las texturas y sus fuentes están en `public/facades/` (CC BY-SA 4.0); configuración en
 `config/game.json` → `facades`.
 
+**Edificios con volumen.** En la misma zona de prueba (`buildings.relief.areas`) los edificios dejan
+de ser cajas pintadas: el portal es un corredor por el que se camina, con sus columnas; hay balcones
+que salen y balcones hundidos, ventanas metidas en el muro con alféizar y marco, bandas, aleros,
+aires, rejas, pretil, casa de la escalera y tanque.
+
+- **Con reglas.** Un edificio sin foto elige un estilo de `styles` (balcones, cintas, marcos,
+  retícula, sencilla) y de ahí sus medidas, siempre con su semilla. Cada muro se clasifica según lo
+  que tiene delante: a la calle, a un patio (pocas ventanas) o pegado al vecino (sin ventanas, con
+  bloque o ladrillo a la vista). Para saberlo, el tramo también lee las huellas de sus vecinos.
+- **Con foto.** Lo que sale o se hunde se marcó sobre la foto (`facades[].relief` en
+  `config/facades/<zona>.json`), y la foto se reparte sobre esas piezas. Las profundidades son
+  estimadas; lo dudoso queda plano.
+- **Una sola fuente.** `world/relief/compose.ts` decide cada vano una vez y lo deja escrito en una
+  tabla por tramo. La geometría sale de esa decisión y el shader lee la tabla: una ventana está en el
+  mismo lugar para los dos.
+- **De cerca y de lejos.** Lo que da silueta está siempre, en una malla por tramo. El detalle fino
+  se arma por celdas de 60 m a menos de 130 m, nace pegado al muro y crece entre 105 y 55 m: no
+  aparece de golpe.
+- **Colisiones.** El portal está abierto hasta su cielo raso; atajan las columnas y el muro del fondo.
+
 ## Estadios
 
 Las huellas de un estadio son sus tribunas. El paso `buildings` toma cada `leisure=stadium` de

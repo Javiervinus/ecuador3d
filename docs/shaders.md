@@ -28,6 +28,11 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
   `sharedTexture`, dato con `setData`. Si no, el cambio no llega a la pantalla.
 - `markStill` es para lo que no se mueve ni cambia de forma. Un atributo que se actualiza lo descarta.
 - El azar por `fract(sin())` se redondea distinto según la tarjeta gráfica: lo que la geometría y el
-  shader deban saber por igual se calcula una vez en la CPU y viaja como atributo.
+  shader deban saber por igual se calcula una vez en la CPU y viaja como atributo o en una tabla
+  (`world/relief/format.ts` describe la de las fachadas con volumen).
+- El pase de sombras usa otro material: un `positionNode` no puede leer valores de `own()`, solo de
+  `shared()`. Además, la cámara es la del sol: lo que depende de la distancia usa `reliefView.uEye`.
+- Las texturas de enteros van en 32 bits (`RGBAIntegerFormat` + `UnsignedIntType`): con 16 bits el
+  shader de WebGPU las lee mal.
 
 El límite suele ser el procesador: cada objeto dibujado cuesta. Conviene juntar mallas o usar instancias.
