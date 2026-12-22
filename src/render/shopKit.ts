@@ -58,7 +58,16 @@ function lookup<T>(list: Record<string, T>, name: string, what: string): T {
   return found;
 }
 
-export function shopKit(shops: ShopConfig): THREE.DataTexture {
+/** La textura y dónde empiezan en ella las listas de colores que no son de un tipo de local. */
+export interface ShopKit {
+  texture: THREE.DataTexture;
+  shutters: number;
+  signs: number;
+  inkDark: number;
+  inkLight: number;
+}
+
+export function shopKit(shops: ShopConfig): ShopKit {
   const { shapes, palettes, layouts } = shops.interiors as unknown as {
     shapes: Record<string, ShopShape>;
     palettes: Record<string, string[]>;
@@ -137,6 +146,15 @@ export function shopKit(shops: ShopConfig): THREE.DataTexture {
     [...layers].sort((p, q) => (p.z ?? 0) - (q.z ?? 0)).forEach((l, i) => put(SHOP_KIT.head + (SHOP_KIT.walls + i) * SHOP_KIT.band, band(l)));
   });
 
+  // Un shader admite pocas listas de uniformes (12 en WebGPU): estas van aquí.
+  const list = (key: string, colors: string[]): number => kit.block(key, () => colors.map(rgb).map((c) => [c.r, c.g, c.b, 0]));
+  const lists = {
+    shutters: list('shutters', shops.shutters),
+    signs: list('signs', shops.kinds.flatMap((kind) => kind.signs)),
+    inkDark: list('ink dark', shops.signs.onDark),
+    inkLight: list('ink light', shops.signs.onLight),
+  };
+
   const height = Math.ceil(kit.next / SHOP_KIT.width);
   const data = new Float32Array(height * SHOP_KIT.width * 4);
   data.set(kit.data);
@@ -145,7 +163,7 @@ export function shopKit(shops: ShopConfig): THREE.DataTexture {
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
-  return texture;
+  return { texture, ...lists };
 }
 
 export const SHOP_KIND_TEXELS = KIND_TEXELS;
