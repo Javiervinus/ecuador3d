@@ -1200,7 +1200,8 @@ async function main(): Promise<void> {
     parkedCars?.update(camera);
     aerialways?.update(dt, daytime.hours, camera);
     places?.update(dt, player.position, camera);
-    clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
+    if (driving.active && driving.car) clutter.knock(driving.car.shape);
+    clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z), dt);
     character?.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
     trees.draw(camera);
     water.update(worldTime, camera);

@@ -248,7 +248,7 @@ export class Driving {
     const { seconds, meters, reach } = this.cfg.crash.rescue;
     const { throttle, brake, handbrake } = this.input;
     const { x, y, z } = car.position;
-    if (Math.hypot(x - this.anchor.x, z - this.anchor.y) > meters) {
+    if (!car.buried && Math.hypot(x - this.anchor.x, z - this.anchor.y) > meters) {
       this.anchor.set(x, z);
       this.trapped = 0;
       return;

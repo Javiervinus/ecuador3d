@@ -134,6 +134,10 @@ export class Car {
   private readonly hit: Touch = { x: 0, z: 0, nx: 0, nz: 0, depth: 0 };
   /** La pose de ahora no está metida en ningún muro. */
   private free = true;
+  /** Metido en un poste o un estacionado que acaba de aparecer. */
+  private sunk = false;
+  /** Qué mitad del contorno toca mirar. */
+  private turnOf = 0;
   /** Segundos desde el último toque. */
   private sinceHit = Infinity;
   /** Cuán de frente fue (0 = de lado, 1 = de frente). */
@@ -205,7 +209,7 @@ export class Car {
 
   /** Quedó metido en algo que apareció encima (un edificio que recién llegó). */
   get buried(): boolean {
-    return !this.free;
+    return !this.free || this.sunk;
   }
 
   get wheelbase(): number {
@@ -233,13 +237,14 @@ export class Car {
     out.z = z - lx * s + lz * c;
   }
 
-  /** ¿Hay un muro más alto que un bordillo en algún punto del contorno con esta pose? Deja el centroide en `contact`. */
-  private collides(x: number, z: number, heading: number, y: number): boolean {
+  /** ¿Hay un muro más alto que un bordillo en algún punto del contorno con esta pose? Deja el centroide en `contact`. Mira uno de cada `every` puntos. */
+  private collides(x: number, z: number, heading: number, y: number, first = 0, every = 1): boolean {
     const p = this.scratch;
     let sx = 0;
     let sz = 0;
     let n = 0;
-    for (const [lx, lz] of this.contacts) {
+    for (let k = first; k < this.contacts.length; k += every) {
+      const [lx, lz] = this.contacts[k];
       this.toWorld(lx, lz, x, z, heading, p);
       if (this.wallAt(p.x, p.z, y)) {
         sx += p.x;
@@ -700,6 +705,8 @@ export class Car {
         p.x = px;
         p.z = pz;
         this.heading = ph;
+        this.vx = this.vy = this.r = 0;
+        this.updateVelocity();
       } else this.free = free;
     }
   }
@@ -710,6 +717,7 @@ export class Car {
     const p = this.position;
     const y = p.y;
     const { hit, around, box } = this;
+    this.sunk = false;
     for (let pass = this.free ? 0 : C.passes - 1; pass < C.passes; pass++) {
       let clear = true;
       for (let k = 0; k < around.count; k++) {
@@ -718,6 +726,7 @@ export class Car {
         this.setBox(p.x, p.z, this.heading, y);
         if (!touch(box, s, C.slip, hit)) continue;
         if (!s.mass) clear = false;
+        if (!s.mass && hit.depth > C.slip) this.sunk = true;
         // De a poco: resbalar por una esquina no es un salto de costado.
         const out = Math.min(hit.depth, C.easeOut * dt + Math.max(0, -(this.velocity.x * hit.nx + this.velocity.z * hit.nz)) * dt) + 1e-4;
         this.strike(s, dt);
@@ -731,7 +740,10 @@ export class Car {
         p.x += hit.nx * out * own;
         p.z += hit.nz * out * own;
       }
-      if (this.collides(p.x, p.z, this.heading, y)) {
+      // Sin nada cerca hace rato, cada paso mira la mitad del contorno; al primer toque, todo.
+      const half = this.free && this.sinceHit > C.restSeconds && this.speed < C.restBelow;
+      this.turnOf = 1 - this.turnOf;
+      if ((!half || this.collides(p.x, p.z, this.heading, y, this.turnOf, 2)) && this.collides(p.x, p.z, this.heading, y)) {
         const n = this.wallNormal(this.contact.x, this.contact.z, y, p.x, p.z);
         hit.x = this.contact.x;
         hit.z = this.contact.z;

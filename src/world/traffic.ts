@@ -194,6 +194,8 @@ interface Vehicle {
   kickTurn: number;
   stun: number;
   room: number;
+  /** El carro del jugador le cierra el paso. */
+  held: boolean;
   body: Pushable;
   /** Metros hasta su próxima parada (buses; Infinity los demás) y segundos que le faltan en ella. */
   stopIn: number;
@@ -642,6 +644,7 @@ export class Traffic {
     v.slipX = v.slipZ = v.slipTurn = 0;
     v.shoveX = v.shoveZ = v.shoveTurn = v.kickX = v.kickZ = v.kickTurn = v.stun = 0;
     v.room = Infinity;
+    v.held = false;
     v.heading = Math.atan2(-_p.dz, _p.dx);
     this.nextStop(v);
     v.wear = Math.floor(Math.random() * 60) + Math.random() * cfg.wear;
@@ -733,9 +736,16 @@ export class Traffic {
     return true;
   }
 
+  /** Corrido como está, ¿su frente va a dar contra una pared? */
+  private pinched(v: Vehicle): boolean {
+    const { length, width } = this.types[v.kind];
+    const at = length / 2 + 1.5;
+    return SIDES.some((w) => this.ground.walled?.(v.x + v.dirX * at - v.dirZ * w * width * 0.6, v.z + v.dirZ * at + v.dirX * w * width * 0.6, v.y + 0.5) ?? false);
+  }
+
   /** Cada cuadro de uno chocado: se sigue corriendo hasta frenar y, ya andando, vuelve a su carril. */
   private recover(v: Vehicle, dt: number): void {
-    const { friction, back } = this.cfg.crash;
+    const { friction, back, hurry } = this.cfg.crash;
     if (v.kickX || v.kickZ || v.kickTurn) {
       const speed = Math.max(Math.hypot(v.kickX, v.kickZ), Math.abs(v.kickTurn));
       const keep = speed > 0.05 && this.shove(v, v.kickX * dt, v.kickZ * dt, v.kickTurn * dt) ? Math.max(0, 1 - (friction * dt) / speed) : 0;
@@ -744,8 +754,9 @@ export class Traffic {
       v.kickTurn *= keep;
     }
     if (v.stun > 0) v.stun -= dt;
-    else if (v.shoveX || v.shoveZ || v.shoveTurn) {
-      const keep = Math.exp((-dt * v.v) / back);
+    else if (!v.held && (v.shoveX || v.shoveZ || v.shoveTurn)) {
+      // Si por su costado viene una pared, vuelve al carril enseguida.
+      const keep = Math.exp(-dt * (v.v / back + (v.v > 0 && this.pinched(v) ? hurry : 0)));
       v.shoveX *= keep;
       v.shoveZ *= keep;
       v.shoveTurn *= keep;
@@ -962,6 +973,7 @@ export class Traffic {
     // Pisa los pedales de a poco, salvo en una emergencia.
     v.push = accel < -d.decel ? accel : v.push + THREE.MathUtils.clamp(accel - v.push, -d.jerk * dt, d.jerk * dt);
     v.v = Math.max(0, v.v + v.push * dt);
+    v.held = held;
     if (held) v.v = 0;
     if (v.v === 0) v.push = Math.max(v.push, 0);
     const braking = v.push < -d.brakeLights || v.v < d.stopped ? 1 : 0;
