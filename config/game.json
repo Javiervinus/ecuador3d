@@ -85,6 +85,7 @@
           "maxResidentBuildings": 70000,
           "uploadAhead": false,
           "skylineMidRadius": 3000,
+          "skylineAhead": 700,
           "treeRadius": 800,
           "roadRadius": 500
         },
@@ -640,6 +641,8 @@
     "buildingRadiusMax": 2600,
     "buildingHysteresis": 300,
     "skylineMidRadius": 4000,
+    "skylineAhead": 0,
+    "skylineCell": 4,
     "maxResidentBuildings": 160000,
     "treeRadius": 1300,
     "treeHysteresis": 250,

@@ -314,8 +314,11 @@ function farShadow(layer: FarLayer, name: string): THREE.InstancedMesh {
   return mesh;
 }
 
-/** Arma las casas de un conjunto en el lugar del kit (marco local del lugar). */
-export function buildHouses(set: HouseSet, kit: PlaceKit): void {
+/** Cuántos lotes se asientan en cada paso. */
+const LOTS_PER_STEP = 64;
+
+/** Arma las casas de un conjunto en el lugar del kit (marco local del lugar), de a pasos. */
+export function* buildHouses(set: HouseSet, kit: PlaceKit): Generator<void> {
   const where = `config/houses (${set.name})`;
   checkSet(set, where);
   const id = kit.root.name;
@@ -327,6 +330,7 @@ export function buildHouses(set: HouseSet, kit: PlaceKit): void {
   const shapes = new Map<string, HouseShape>();
   for (const name of new Set(standing.map((l) => l.model))) {
     shapes.set(name, buildHouse(set.models[name], P, false, { intensity: kit.flood, base: 0 }, `${where} → models.${name}`));
+    yield;
   }
   const mirrors = new Map<string, THREE.BufferAttribute>();
   const variants = new Map<string, THREE.BufferGeometry[]>();
@@ -404,6 +408,7 @@ export function buildHouses(set: HouseSet, kit: PlaceKit): void {
       cellKeys.push(key);
     }
     placed.push({ lot: l, shape, m, at, cell });
+    if (placed.length % LOTS_PER_STEP === 0) yield;
   }
   placed.sort((a, b) => a.cell - b.cell);
 
@@ -433,7 +438,10 @@ export function buildHouses(set: HouseSet, kit: PlaceKit): void {
   };
   const faldon = new THREE.Matrix4();
   const corner = new THREE.Vector3();
-  byCell.forEach((list, cell) => {
+  const groups: THREE.Group[] = [];
+  // Mientras se arma, el LOD ya mira las celdas: las de lejos se enteran al llegar.
+  let layers: FarLayer[] = [];
+  for (const [cell, list] of byCell.entries()) {
     farLists.forEach((f, k) => (ranges[k][cell][0] = f.matrices.length));
     const cx = list.reduce((s, h) => s + h.lot.x, 0) / list.length;
     const cz = list.reduce((s, h) => s + h.lot.z, 0) / list.length;
@@ -492,6 +500,7 @@ export function buildHouses(set: HouseSet, kit: PlaceKit): void {
         placeBoxes(physicsOf(l), S.obraWalls, h.m);
       }
     }
+    yield;
     for (const [geometry, houses] of bodies) {
       const l = houses[0].lot;
       const mesh = new InstancedMesh(geometry, kit.materials.paint, houses.length);
@@ -534,11 +543,21 @@ export function buildHouses(set: HouseSet, kit: PlaceKit): void {
     });
     site.near(group, set.detail.near);
     kit.root.add(group);
-  });
+    groups.push(group);
+    yield;
+  }
 
   const pieces = [far.walls, far.bare, far.gables, far.roof];
   const names = ['muros', 'obra', 'hastiales', 'techos'];
-  const layers = farLists.map((f, k) => new FarLayer(pieces[k], kit.materials.paint, f.matrices, f.colors, ranges[k], `${id}-casas-lejos-${names[k]}`));
+  const made: FarLayer[] = [];
+  for (const [k, f] of farLists.entries()) {
+    made.push(new FarLayer(pieces[k], kit.materials.paint, f.matrices, f.colors, ranges[k], `${id}-casas-lejos-${names[k]}`));
+    yield;
+  }
+  layers = made;
+  groups.forEach((group, cell) => {
+    if (group.visible) for (const layer of layers) layer.show(cell, false);
+  });
   for (const [k, layer] of layers.entries()) {
     if (!layer.mesh.count) continue;
     kit.root.add(layer.mesh);
