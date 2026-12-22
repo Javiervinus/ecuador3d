@@ -3,6 +3,7 @@ import type { GeoFrame } from '../core/geo';
 import type { GameConfig } from '../core/types';
 import { createPhotoFacadeMaterial } from '../render/photoFacade';
 import { reliefView } from '../render/shading/relief';
+import type { Uploads } from '../render/uploads';
 import { type PhotoPiece, buildPhotoWalls } from './relief/photo';
 import type { BuildingIndex } from './buildings';
 import type { BuildingStyle } from './buildingWorker';
@@ -69,6 +70,7 @@ class Zone {
   readonly radius: number;
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material> | null = null;
   map: THREE.Texture | null = null;
+  textureBytes = 0;
   loading: Promise<void> | null = null;
   /** La textura no se pudo bajar: se reintenta la próxima vez que el jugador vuelva. */
   failed = false;
@@ -109,12 +111,13 @@ export class PhotoFacades {
     private readonly index: BuildingIndex,
     private readonly cfg: Config,
     private readonly maxAnisotropy: number,
+    private readonly uploads: Uploads,
     /** De cuánto más abajo que la vereda arranca el pie de un edificio (m). */
     private readonly sink: number,
     /** Con volumen, o la foto plana sobre el muro. */
     private readonly relief: boolean,
-    /** Compila el material y sube la textura antes de mostrarla (sin tirones). */
-    private readonly prepare: (mesh: THREE.Mesh, map: THREE.Texture) => Promise<unknown>,
+    /** Compila el material antes de mostrarla (sin tirones). */
+    private readonly prepare: (mesh: THREE.Mesh) => Promise<unknown>,
   ) {
     this.group.name = 'photo-facades';
     this.zones = cfg.enabled ? Object.values(FILES).map((data) => new Zone(data, geo)) : [];
@@ -151,7 +154,7 @@ export class PhotoFacades {
       if (d > this.cfg.radius + this.cfg.hysteresis) {
         this.unload(zone);
         zone.failed = false;
-      } else if (zone.mesh) this.refresh(zone, zone.mesh);
+      } else if (zone.mesh) void this.refresh(zone, zone.mesh);
       else if (d <= this.cfg.radius && !zone.failed) zone.loading ??= this.load(zone).finally(() => (zone.loading = null));
     }
   }
@@ -165,6 +168,8 @@ export class PhotoFacades {
         .setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
         .loadAsync(new URL(file, document.baseURI).href);
       const map = new THREE.Texture(bitmap);
+      // Con mipmaps; el tamaño se pierde al soltar la copia en RAM.
+      zone.textureBytes = Math.round((bitmap.width * bitmap.height * 4 * 4) / 3);
       map.flipY = false;
       map.needsUpdate = true;
       map.onUpdate = () => bitmap.close();
@@ -176,8 +181,8 @@ export class PhotoFacades {
       mesh.name = `photo-facades-${zone.data.name}`;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      this.refresh(zone, mesh);
-      await this.prepare(mesh, map);
+      await Promise.all([this.refresh(zone, mesh), this.uploads.textures([map])]);
+      await this.prepare(mesh);
       zone.mesh = mesh;
       this.group.add(mesh);
       reliefView.uPhotos.value = 1;
@@ -200,7 +205,7 @@ export class PhotoFacades {
   }
 
   /** La malla con las fachadas cuyo edificio está cargado, apoyadas en su pie. */
-  private refresh(zone: Zone, mesh: THREE.Mesh): void {
+  private async refresh(zone: Zone, mesh: THREE.Mesh): Promise<void> {
     const shown = zone.facades.flatMap((f) => {
       const record = this.index.at(f.inside.x, f.inside.z);
       return record ? [{ f, y: record.y0 + this.sink }] : [];
@@ -208,10 +213,17 @@ export class PhotoFacades {
     const key = shown.map(({ f, y }) => `${f.id}:${y}`).join();
     if (key === zone.key && zone.mesh) return;
     zone.key = key;
-    const geometry = buildPhotoWalls(
-      shown.map(({ f, y }, k) => ({ ...f, relief: this.relief ? (f.relief ?? []) : [], ground: y, seed: k + 1 })),
-      this.cfg.offset,
+    const geometry = await this.uploads.run(() =>
+      buildPhotoWalls(
+        shown.map(({ f, y }, k) => ({ ...f, relief: this.relief ? (f.relief ?? []) : [], ground: y, seed: k + 1 })),
+        this.cfg.offset,
+      ),
     );
+    // Mientras esperaba su turno pudo cambiar otra vez.
+    if (zone.key !== key) {
+      geometry.dispose();
+      return;
+    }
     mesh.geometry.dispose();
     mesh.geometry = geometry;
   }
@@ -220,12 +232,10 @@ export class PhotoFacades {
   get stats(): { facades: number; draws: number; textureBytes: number } {
     const out = { facades: 0, draws: 0, textureBytes: 0 };
     for (const zone of this.zones) {
-      const { mesh, map } = zone;
-      if (!mesh) continue;
-      const image = map!.image as { width: number; height: number };
+      if (!zone.mesh) continue;
       out.facades += zone.key.split(',').length;
       out.draws++;
-      out.textureBytes += Math.round((image.width * image.height * 4 * 4) / 3);
+      out.textureBytes += zone.textureBytes;
     }
     return out;
   }
