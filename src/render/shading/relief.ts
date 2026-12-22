@@ -475,11 +475,7 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
         lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(data, y, depth), vec3(0, 0, -1), spacing, depth, ceiling, seed)));
       });
     }).ElseIf(isPart(part, PART.floor), () => {
-      const tile = portal2.w;
-      const q = vec2(u, data).toVar();
-      const joints = max(gyeStripes(q.x, float(tile), float(tile * 0.05), fw.x), gyeStripes(q.y, float(tile), float(tile * 0.05), fw.x));
-      const tone = mix(1, add(0.88, gyeFacHash(floor(q.div(tile))).x.mul(0.2)), detail);
-      c.assign(color(v.uFacPortalFloor).mul(tone).mul(sub(1, joints.mul(0.2))));
+      c.assign(color(v.uFacPortalFloor));
       street.assign(mix(facing.floor[0], facing.floor[1], data.div(depth)));
       If(nightOn, () => {
         lit.addAssign(c.mul(lampColor).mul(lampLight(vec3(u, y, data), vec3(0, 1, 0), spacing, depth, ceiling, seed)));

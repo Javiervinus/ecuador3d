@@ -347,6 +347,13 @@ export class Buildings {
     return urls;
   }
 
+  /** ¿Ya están puestos los edificios de este punto (o no hay)? */
+  settled(x: number, z: number): boolean {
+    const { size, xmin, zmin } = this.manifest.chunks;
+    const k = this.key(Math.floor((x - xmin) / size), Math.floor((z - zmin) / size));
+    return !this.counts.has(k) || this.loaded.has(k);
+  }
+
   /** Las calles del tramo y de sus vecinos, para que ninguna cerca las pise. */
   private streets(i: number, j: number): StreetSources | undefined {
     const { roads, walks, bridges, lamps } = this.manifest;
