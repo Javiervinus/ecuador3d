@@ -29,6 +29,7 @@ import { type Park, ParkBuilder, parkLights } from './park';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
 import { lampLights, layoutFurniture } from './streetFurniture';
 import type { LanternLights } from './streetLamps';
+import { QUARTER } from './quarter';
 import { TOWER } from './tower';
 import { URBANIZATION } from './urbanization';
 
@@ -129,7 +130,7 @@ interface Lighthouse extends MonumentBase {
 type MonumentConfig = FerrisWheel | ClockTower | Hemicycle | Lighthouse | Palace | Street | Church | VictoryColumn | Park | Place;
 
 /** Los tipos de lugar con su archivo en config/sites/ (world/placeKit.ts). */
-const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE };
+const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, quarter: QUARTER };
 
 /** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
 function placeType(m: MonumentConfig): PlaceType<unknown> | undefined {

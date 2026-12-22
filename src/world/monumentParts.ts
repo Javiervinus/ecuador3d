@@ -448,6 +448,17 @@ export class Batch {
     this.indices += 6;
   }
 
+  /** Como `quad`, con la normal de cada lado (`na` en a y d, `nb` en b y c): un muro curvo en tramos que se ve redondo. */
+  smoothQuad(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, na: THREE.Vector3, nb: THREE.Vector3, color: THREE.Color, surface: Surface, uv: readonly number[]): void {
+    this.reserve(4, 6);
+    const i = this.vertex(a, na, color, surface, uv[0], uv[1]);
+    this.vertex(b, nb, color, surface, uv[2], uv[1]);
+    this.vertex(c, nb, color, surface, uv[2], uv[3]);
+    this.vertex(d, na, color, surface, uv[0], uv[3]);
+    this.index.set([i, i + 1, i + 2, i, i + 2, i + 3], this.indices);
+    this.indices += 6;
+  }
+
   /** Triángulo a-b-c (antihorario visto desde el lado que muestra), con uv por esquina (6 números). */
   tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: THREE.Color, surface: Surface = {}, uv: readonly number[] = [0, 0, 0, 0, 0, 0]): void {
     _bp.subVectors(b, a);
