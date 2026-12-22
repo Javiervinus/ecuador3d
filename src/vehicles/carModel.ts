@@ -3,12 +3,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { VehicleConfig } from '../core/types';
 import type { CockpitPass } from '../render/cockpit';
 import { InstancedMesh } from '../render/instancing';
+import { Fleet, isPrepared, SIGNAL } from './fleet';
 
 /**
  * Sedán procedural a partir de las medidas de config/game.json → vehicles.car. La carrocería
  * es hueca como un carro de verdad (guardafangos, puertas, piso, vidrios y techo por separado)
  * para que se vea el interior y al conductor; todas las piezas se fusionan por material, así
  * el carro completo son ~8 draw calls y las 4 ruedas van instanciadas.
+ *
+ * Desde afuera se ve con la carrocería del tráfico (`exterior`, vehicles/fleet.ts); esta, con su
+ * interior, es la de la primera persona, y la de los primeros segundos, hasta que aquella está armada.
  *
  * Marco del cuerpo al construir: origen en el suelo bajo el eje delantero, z hacia atrás,
  * x a la derecha. Al final todo se corre para que el origen quede en el centro de gravedad.
@@ -561,6 +565,32 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
   shadowMesh.userData.cockpitPass = 'world' satisfies CockpitPass;
   group.add(shadowMesh);
 
+  // --- Por fuera: la misma carrocería, pintura y luces que los carros del tráfico.
+  const ext = cfg.exterior;
+  let outside: Fleet | null = null;
+  const inside = [body, tires, rims, shadowMesh];
+  const stand = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 0, (zF + zR) / 2 - aDist);
+  const outsideColor = new THREE.Color(cfg.paint);
+  const rolling = { steer: 0, spin: 0, brake: 0 };
+  const dress = (): void => {
+    if (!outside) {
+      if (!isPrepared(ext.type)) return;
+      outside = new Fleet('player-car', [ext.type], [1, 1, 1]);
+      group.add(outside.group);
+    }
+    // En primera persona, la pasada de la cabina le pone su capa a las piezas (render/cockpit.ts).
+    const seated = meshes[0].layers.mask !== 1;
+    outside.group.visible = !seated;
+    for (const o of inside) o.visible = seated;
+    // El conductor va adentro: se sigue moviendo aunque su carrocería no se dibuje.
+    if (seated) return;
+    outside.group.rotation.set(body.rotation.x * ext.sway, 0, body.rotation.z * ext.sway);
+    const signals = rolling.brake * 0.99 + (seatNode.children.length ? SIGNAL.driven : 0);
+    outside.begin();
+    outside.add(0, 0, stand.elements, 0, outsideColor, rolling.spin, rolling.steer, signals, ext.dust);
+    outside.end();
+  };
+
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -578,6 +608,8 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
     rear: b.length - b.frontOverhang - aDist,
     headlight,
     setWheels(steer, spinFront, spinRear, lift) {
+      rolling.steer = steer;
+      rolling.spin = -spinFront;
       for (let k = 0; k < 4; k++) {
         const front = k < 2;
         const left = k % 2 === 0;
@@ -595,10 +627,12 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
       rims.instanceMatrix.needsUpdate = true;
     },
     setLights(brake, rev) {
+      rolling.brake = brake ? 1 : 0;
       tailMat.emissiveIntensity = brake ? cfg.brakeGlow : cfg.taillightGlow;
       reverseMat.emissiveIntensity = rev ? cfg.reverseGlow : 0;
     },
     setHeadlights(level) {
+      dress();
       headMat.emissiveIntensity = THREE.MathUtils.lerp(cfg.headlightGlow, cfg.headlights.lensGlow, level);
     },
     dispose() {
