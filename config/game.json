@@ -1130,7 +1130,7 @@
       "sink": 0.4,
       "depth": 0.16,
       "near": { "cell": 60, "radius": 130, "hysteresis": 25, "morph": [55, 105], "perFrame": 1 },
-      "shops": { "day": 0.6 },
+      "shops": { "day": 0.75 },
       "bounce": {
         "color": "#f8f3ef",
         "gain": 2.4,
@@ -1587,7 +1587,7 @@
               ]
             },
             "ferreteria": {
-              "walls": ["#c9a878", "#b8b4aa"],
+              "walls": ["#c4b496", "#b8b4aa"],
               "floor": "#77736a",
               "tubes": 0.4,
               "light": 0.9,
@@ -1597,7 +1597,7 @@
               "frame": "#8f9396",
               "wall": [
                 { "y": [0, 0.8], "cell": [0.22, 0.2], "width": [0.92, 0], "height": [0.86, 0], "shapes": ["liso"], "palette": "color", "own": 0.6, "back": "#3a3a3a", "sides": 1 },
-                { "y": [0.8, 3.05], "cell": [0.34, 0.56], "width": [0.85, 0.25], "height": [0.88, 0.3], "shapes": ["martillo", "serrucho", "llave", "pala", "rollo"], "fill": 0.94, "hang": 1, "palette": "herramientas", "accent": "#c4c8ca", "back": "#b98a52", "sides": 1 }
+                { "y": [0.8, 3.05], "cell": [0.34, 0.56], "width": [0.85, 0.25], "height": [0.88, 0.3], "shapes": ["martillo", "serrucho", "llave", "pala", "martillo", "llave", "rollo"], "fill": 0.94, "hang": 1, "palette": "herramientas", "accent": "#c4c8ca", "back": "#a8916f", "sides": 1 }
               ],
               "layers": [
                 { "z": 0.4, "y": [1.9, 2.95], "across": [0.02, 0.98], "cell": [0.42, 1.05], "width": [0.8, 0.35], "height": [0.55, 0.25], "shapes": ["rollo", "pala", "rollo"], "fill": 0.6, "hang": 1, "palette": "herramientas", "accent": "#b4b8ba", "shelf": 0.03, "edge": "#55585c" },
