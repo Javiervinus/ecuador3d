@@ -1,24 +1,21 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { type PhotoRect, createWaterMaterial, setWaterPhoto, tickWater } from '../render/waterMaterial';
+import { type PhotoRect, WaterMaterial } from '../render/waterMaterial';
 
 /**
  * Río Guayas, Daule, Babahoyo y esteros a partir de los polígonos de Overture (paso `water`).
  * Cada polígono dice si es río de agua dulce (`fresh`): ahí flotan los lechuguines.
  */
 export class Water {
-  readonly mesh: THREE.Mesh;
-  private readonly material: THREE.MeshStandardMaterial;
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, WaterMaterial>;
 
   private constructor(
     geometry: THREE.BufferGeometry,
-    material: THREE.MeshStandardMaterial,
-    private readonly cfg: GameConfig['water'],
+    material: WaterMaterial,
     /** Polígonos del agua (anillos [x, z, …] en el marco local): también los dibuja el mapa del HUD. */
     readonly polygons: number[][][],
   ) {
-    this.material = material;
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.name = 'water';
     this.mesh.receiveShadow = true;
@@ -56,15 +53,15 @@ export class Water {
     geometry.rotateX(-Math.PI / 2);
     geometry.translate(0, manifest.waterLevel + cfg.offset, 0);
     geometry.computeBoundingSphere();
-    return new Water(geometry, createWaterMaterial(cfg), cfg, data.polygons);
+    return new Water(geometry, new WaterMaterial(cfg), data.polygons);
   }
 
   /** Color del agua desde la foto satelital general (sedimento y canales reales). */
   setPhoto(texture: THREE.Texture, rect: PhotoRect): void {
-    setWaterPhoto(this.material, texture, rect, this.cfg.photoMix);
+    this.mesh.material.setPhoto(texture, rect);
   }
 
   update(time: number): void {
-    tickWater(this.material, time);
+    this.mesh.material.time.value = time;
   }
 }

@@ -221,22 +221,31 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v
 /** `Float16Array` todavía no está en todos los navegadores ni en los tipos de esta versión de TypeScript. */
 const HalfArray = (globalThis as { Float16Array?: Float32ArrayConstructor }).Float16Array;
 
+type Sample = (k: number, c: number) => number;
+
 /**
- * Atributo de tres valores en half float. Va de a cuatro porque WebGPU no los lee de a tres, y en un
- * `Float16Array`: el `Float16BufferAttribute` de three.js (enteros de 16 bits) llega mal a WebGPU, que
- * los convierte a 32. Donde no existe, en float32.
+ * Luz propia (`aGlow`) y reflectores (`aFlood`) en half float. Van en un `Float16Array`: el
+ * `Float16BufferAttribute` de three.js (enteros de 16 bits) llega mal a WebGPU, que los convierte a
+ * 32. Donde no existe, en float32. De a cuatro porque WebGPU no los lee de a tres, y juntos en un
+ * búfer: caben ocho por dibujo y las piezas repetidas ya suman el de sus matrices y el de su color.
  */
-function halfAttribute(count: number, value: (k: number, c: number) => number): THREE.BufferAttribute {
-  const size = HalfArray ? 4 : 3;
-  const out = new (HalfArray ?? Float32Array)(count * size);
-  for (let k = 0; k < count; k++) for (let c = 0; c < 3; c++) out[k * size + c] = value(k, c);
-  return new THREE.BufferAttribute(out, size);
+function setLightAttributes(g: THREE.BufferGeometry, count: number, glow: Sample, flood: Sample): void {
+  const array = new (HalfArray ?? Float32Array)(count * 8);
+  for (let k = 0; k < count; k++) {
+    for (let c = 0; c < 3; c++) {
+      array[k * 8 + c] = glow(k, c);
+      array[k * 8 + 4 + c] = flood(k, c);
+    }
+  }
+  const buffer = new THREE.InterleavedBuffer(array, 8);
+  g.setAttribute('aGlow', new THREE.InterleavedBufferAttribute(buffer, 4, 0));
+  g.setAttribute('aFlood', new THREE.InterleavedBufferAttribute(buffer, 4, 4));
 }
 
 /**
  * Atributos compactos para la GPU (la mitad de memoria que en float32): normales en 8 bits, color
- * en bytes, luz propia y reflectores en half float (ver `halfAttribute`), y oclusión, LED, tipo de dibujo y su tono en un
- * solo vec4 de bytes (`aSurface`); las uv del dibujo quedan en float32 (las juntas de 8 mm lo piden).
+ * en bytes, luz propia y reflectores en half float (ver `setLightAttributes`), y oclusión, LED, tipo de dibujo y su tono en un solo
+ * vec4 de bytes (`aSurface`); las uv del dibujo quedan en float32 (las juntas de 8 mm lo piden).
  */
 function compact(g: THREE.BufferGeometry): void {
   const n = g.getAttribute('position').count;
@@ -248,10 +257,9 @@ function compact(g: THREE.BufferGeometry): void {
   const colors = new Uint8Array(n * 3);
   for (let i = 0; i < n * 3; i++) colors[i] = Math.round(clamp(color[i], 0, 1) * 255);
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
-  for (const name of ['aGlow', 'aFlood']) {
-    const src = g.getAttribute(name).array;
-    g.setAttribute(name, halfAttribute(n, (k, c) => src[k * 3 + c]));
-  }
+  const glow = g.getAttribute('aGlow').array;
+  const flood = g.getAttribute('aFlood').array;
+  setLightAttributes(g, n, (k, c) => glow[k * 3 + c], (k, c) => flood[k * 3 + c]);
   const ao = g.getAttribute('aAo').array;
   const led = g.getAttribute('aLed').array;
   const tone = g.getAttribute('aTone').array;
@@ -505,8 +513,7 @@ export class Batch {
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
     g.setAttribute('color', new THREE.BufferAttribute(color, 3, true));
-    g.setAttribute('aGlow', halfAttribute(n, (k, c) => v[k * STRIDE + 9 + c]));
-    g.setAttribute('aFlood', halfAttribute(n, (k, c) => v[k * STRIDE + 18 + c]));
+    setLightAttributes(g, n, (k, c) => v[k * STRIDE + 9 + c], (k, c) => v[k * STRIDE + 18 + c]);
     g.setAttribute('aSurface', new THREE.BufferAttribute(surface, 4, true));
     g.setAttribute('aDetail', new THREE.BufferAttribute(detail, 2));
     const index = this.index.subarray(0, this.indices);
