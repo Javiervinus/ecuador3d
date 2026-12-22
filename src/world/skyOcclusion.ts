@@ -29,6 +29,9 @@ export class SkyOcclusion {
     private readonly uploads: Uploads,
   ) {
     this.open = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
+    // Con el mismo filtro que las de los chunks: el shader depende de él y se compila con cualquiera de las dos.
+    this.open.minFilter = THREE.LinearFilter;
+    this.open.magFilter = THREE.LinearFilter;
     this.open.needsUpdate = true;
     for (const [i, j] of manifest.ao?.chunks ?? []) this.available.add(this.key(i, j));
     // Son datos, no color: sin conversiones al decodificar.

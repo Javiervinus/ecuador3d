@@ -12,7 +12,8 @@ const {
 } = tsl;
 
 type PostConfig = GameConfig['render']['post'];
-type Level = PostConfig['levels'][keyof PostConfig['levels']];
+export type PostLevel = keyof PostConfig['levels'];
+type Level = PostConfig['levels'][PostLevel];
 
 const HALF_PI = Math.PI / 2;
 const LINEAR = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
@@ -91,9 +92,8 @@ export class Post {
     private readonly renderer: THREE.WebGPURenderer,
     private readonly cfg: PostConfig,
     grading: GameConfig['render']['grading'],
-    level: keyof PostConfig['levels'],
   ) {
-    this.level = cfg.levels[level];
+    this.level = cfg.levels.high;
     const { isWebGLBackend } = renderer.backend as { isWebGLBackend?: boolean };
     this.up = isWebGLBackend ? 1 : -1;
     this.pixel = isWebGLBackend ? vec2(screenCoordinate.x, screenSize.y.sub(screenCoordinate.y)) : screenCoordinate.xy;
@@ -128,7 +128,7 @@ export class Post {
   }
 
   /** Pasa a otro nivel de calidad (solo cambia qué pases se dibujan: nada del mundo se recompila). */
-  setLevel(name: keyof PostConfig['levels']): void {
+  setLevel(name: PostLevel): void {
     this.level = this.cfg.levels[name];
   }
 

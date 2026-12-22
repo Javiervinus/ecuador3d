@@ -28,6 +28,11 @@ export class CityShadow extends SunLightShadow {
   far = 700;
   /** Parte de cada cascada que se funde con la siguiente. */
   fade = 0.1;
+  /**
+   * Cuánto se separa la sombra de lo que la proyecta, en texeles de cada cascada: la cercana la deja
+   * pegada a los pies y a las llantas; la lejana, con texeles de medio metro, necesita más.
+   */
+  biasTexels = 1.5;
 
   /**
    * En la cascada lejana, `mesh` proyecta sombra solo con sus primeros `count` elementos
@@ -149,6 +154,7 @@ export class CityShadow extends SunLightShadow {
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();
       self._updateMatrix(cam, self._matrices[i], self._frustums[i], self._viewports[i]);
+      self._matrices[i].elements[14] -= (this.biasTexels * 2 * radius) / resolution / (cam.far - cam.near);
     }
   }
 }

@@ -126,8 +126,8 @@ async function main(): Promise<void> {
   // El frame puede tener dos pasadas (mundo y cabina): las estadísticas se reinician por frame.
   renderer.info.autoReset = false;
   // Antes de compilar cualquier material: decide en qué imagen se dibuja el mundo.
-  const post = game.render.post.enabled ? new Post(renderer, game.render.post, game.render.grading, 'high') : null;
-  const quality = new AdaptiveQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
+  const post = game.render.post.enabled ? new Post(renderer, game.render.post, game.render.grading) : null;
+  const quality = new AdaptiveQuality(renderer, post, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
   const geo = new GeoFrame(manifest);
   const uploads = new Uploads(renderer, game.streaming.uploadBudgetMs);
   const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads);

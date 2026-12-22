@@ -24,14 +24,14 @@
     "mobile": {
       "when": "(pointer: coarse)",
       "overrides": {
-        "render": { "maxPixelRatio": 1.5, "shadow": { "mapSize": 1024, "farMax": 1500 } },
+        "render": { "maxPixelRatio": 1.5, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
           "levels": [
-            { "pixelRatio": 1.5, "shadowMapSize": 1024 },
-            { "pixelRatio": 1.25, "shadowMapSize": 1024 },
-            { "pixelRatio": 1, "shadowMapSize": 1024 },
-            { "pixelRatio": 0.85, "shadowMapSize": 1024 },
-            { "pixelRatio": 0.75, "shadowMapSize": 1024 }
+            { "pixelRatio": 1.5, "shadowMapSize": 1024, "post": "low" },
+            { "pixelRatio": 1.25, "shadowMapSize": 1024, "post": "low" },
+            { "pixelRatio": 1, "shadowMapSize": 1024, "post": "low" },
+            { "pixelRatio": 0.85, "shadowMapSize": 1024, "post": "low" },
+            { "pixelRatio": 0.75, "shadowMapSize": 1024, "post": "low" }
           ]
         },
         "streaming": {
@@ -171,7 +171,7 @@
       "sunHaloPower": 2
     },
     "shadow": {
-      "mapSize": 2048,
+      "mapSize": 4096,
       "split": 70,
       "far": 900,
       "splitPerHeight": 1.2,
@@ -182,9 +182,9 @@
         "far": 300
       },
       "fade": 0.12,
-      "bias": -0.0003,
-      "normalBias": 0.15,
-      "radius": 1,
+      "biasTexels": 1.5,
+      "normalBias": 0.06,
+      "radius": 1.5,
       "shadowNear": 1
     },
     "lighting": {
@@ -299,6 +299,11 @@
       },
       "sun": {
         "irradiance": 3,
+        "tint": "#f5f8ff",
+        "gain": [
+          [0, 1],
+          [25, 1.15]
+        ],
         "rayleighDepth": [
           0.0464,
           0.108,
@@ -358,45 +363,29 @@
         }
       },
       "groundAlbedo": "#7b715e",
-      "ambient": 1,
+      "ambient": [
+        [-6, 1],
+        [8, 0.8],
+        [25, 0.72],
+        [50, 0.6]
+      ],
+      "selfLight": [
+        [-6, 1],
+        [8, 0.7],
+        [25, 0.58],
+        [50, 0.45]
+      ],
       "selfLightReferenceAltitude": 50,
       "exposure": [
-        [
-          -18,
-          2.4
-        ],
-        [
-          -8,
-          2
-        ],
-        [
-          -4,
-          2.8
-        ],
-        [
-          0,
-          4
-        ],
-        [
-          5,
-          3.3
-        ],
-        [
-          12,
-          2.3
-        ],
-        [
-          25,
-          1.55
-        ],
-        [
-          45,
-          1.25
-        ],
-        [
-          65,
-          1.1
-        ]
+        [-18, 2.4],
+        [-8, 2],
+        [-4, 2.8],
+        [0, 4],
+        [5, 3.4],
+        [12, 2.45],
+        [25, 1.65],
+        [45, 1.32],
+        [65, 1.16]
       ],
       "environment": {
         "size": 128
@@ -794,38 +783,15 @@
     "probeWindows": 8,
     "settleWindows": 3,
     "levels": [
-      {
-        "pixelRatio": 2,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1.75,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1.5,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1.25,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1,
-        "shadowMapSize": 2048
-      },
-      {
-        "pixelRatio": 1,
-        "shadowMapSize": 1536
-      },
-      {
-        "pixelRatio": 0.85,
-        "shadowMapSize": 1024
-      },
-      {
-        "pixelRatio": 0.75,
-        "shadowMapSize": 1024
-      }
+      { "pixelRatio": 2, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1.75, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1.5, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1.25, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1, "shadowMapSize": 4096, "post": "high" },
+      { "pixelRatio": 1, "shadowMapSize": 2048, "post": "medium" },
+      { "pixelRatio": 1, "shadowMapSize": 1536, "post": "medium" },
+      { "pixelRatio": 0.85, "shadowMapSize": 1024, "post": "low" },
+      { "pixelRatio": 0.75, "shadowMapSize": 1024, "post": "low" }
     ]
   },
   "water": {
