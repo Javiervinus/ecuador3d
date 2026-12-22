@@ -527,7 +527,7 @@ async function main(): Promise<void> {
     daytime.current.id,
   );
   pauseMenu.setControls(controlSections(controls, player.character, canSwitch));
-  pauseMenu.setCredits(app.name, app.about, app.source, manifest.attributions, PhotoFacades.credits(game.facades));
+  pauseMenu.setCredits(app.name, app.about, app.source, [...manifest.attributions, ...app.attributions], PhotoFacades.credits(game.facades));
   bigMap.setPlaces(directory.categories, directory.entries);
   // Las teclas que se ven en el minimapa, el reloj, la pausa y el mapa salen de la config.
   for (const [id, action] of [

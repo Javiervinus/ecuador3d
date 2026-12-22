@@ -7,6 +7,10 @@
       "Creado por Javier Vinueza (© 2026).",
       "Es software libre: puedes usarlo, estudiarlo, cambiarlo y compartirlo bajo la licencia AGPL-3.0, que pide mantener este crédito y marcar como distinta cualquier versión modificada. Se ofrece sin ninguna garantía."
     ],
+    "attributions": [
+      "Materiales de calles, paredes y techos: Poly Haven (CC0)",
+      "Letras de los letreros: Bebas Neue © Dharma Type y Lilita One © Juan Montoreano (SIL OFL 1.1)"
+    ],
     "source": { "label": "CÓDIGO Y LICENCIA", "url": "https://github.com/Javiervinus/ecuador3d" },
     "share": {
       "url": "https://ecuador3d.javiervinueza.workers.dev/",
