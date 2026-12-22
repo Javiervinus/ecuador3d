@@ -234,7 +234,8 @@ export class StreetFit {
   edge(net: 'walk' | 'drive', e: number, f: number, out: Float32Array): boolean {
     const c = this.columns;
     const way = (net === 'walk' ? c.walkWay : c.driveWay)[e];
-    if (way < 0) return false;
+    // Los tramos que se sumaron al cargar (los túneles) no están en el archivo.
+    if (!(way >= 0)) return false;
     const from = (net === 'walk' ? c.walkFrom : c.driveFrom)[e];
     const to = (net === 'walk' ? c.walkTo : c.driveTo)[e];
     this.section(way, (from + (to - from) * f) / 100, out);

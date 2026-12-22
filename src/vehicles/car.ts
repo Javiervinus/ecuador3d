@@ -271,7 +271,7 @@ export class Car {
    * `maxY` (deja en `onDeck` si es un tablero y su material en `deckHit`).
    */
   private groundUnder(x: number, z: number, maxY: number): number {
-    const terrain = this.world.terrainAt(x, z);
+    const terrain = this.world.terrainAt(x, z, maxY);
     const deck = this.world.deckAt(x, z, maxY, this.deckHit);
     this.onDeck = deck > terrain;
     return this.onDeck ? deck : terrain;
@@ -282,7 +282,7 @@ export class Car {
    * de referencia para elegir el tablero de un puente (por defecto, el suelo).
    */
   fits(x: number, z: number, heading: number, y = -Infinity): boolean {
-    const reach = Math.max(this.world.terrainAt(x, z), y) + this.P.stepHeight;
+    const reach = Math.max(this.world.terrainAt(x, z, y), y) + this.P.stepHeight;
     const ground = this.groundUnder(x, z, reach);
     if (this.world.waterLevel - ground > this.P.wadeDepth) return false;
     const p = this.scratch;
@@ -330,7 +330,7 @@ export class Car {
 
   /** Coloca el carro detenido en (x, z) mirando a `heading` (motor en marcha); `y` como en `fits`. */
   place(x: number, z: number, heading: number, y = -Infinity): void {
-    this.position.set(x, this.groundUnder(x, z, Math.max(this.world.terrainAt(x, z), y) + this.P.stepHeight), z);
+    this.position.set(x, this.groundUnder(x, z, Math.max(this.world.terrainAt(x, z, y), y) + this.P.stepHeight), z);
     this.heading = heading;
     this.vx = this.vy = this.r = this.steer = 0;
     this.velocity.set(0, 0, 0);
@@ -407,12 +407,12 @@ export class Car {
       this.toWorld(lx, lz, this.position.x, this.position.z, this.heading, p);
       // Sobre un puente, el tablero (hasta un escalón por encima del carro) y su calzada.
       this.wheelGround[k] = Math.max(this.groundUnder(p.x, p.z, this.position.y + this.P.stepHeight), floatLevel);
-      const curb = this.onDeck ? 0 : this.world.curbAt(p.x, p.z);
+      const curb = this.onDeck ? 0 : this.world.curbAt(p.x, p.z, this.position.y);
       const change = (curb - this.wheelCurb[k]) * climb;
       this.wheelCurb[k] += change;
       this.curbStep += change / 4;
       this.wheelGround[k] += this.wheelCurb[k] - curb;
-      const name = this.onDeck ? this.deckHit.surface : (this.world.surfaceAt(p.x, p.z) ?? this.cfg.unknownSurface);
+      const name = this.onDeck ? this.deckHit.surface : (this.world.surfaceAt(p.x, p.z, this.position.y) ?? this.cfg.unknownSurface);
       if (k === 0) this.surface = name;
       const s = this.surfaces.get(name) ?? this.fallbackSurface;
       this.wheelGrip[k] += (s.grip - this.wheelGrip[k]) * blend;

@@ -7,7 +7,7 @@ import { LEVELS, vehicleGeometry, vehicleType } from './models';
 import { loadSkins } from './skinTexture';
 
 /** Señales de un vehículo (se suman al freno, 0..1, en `aState.z`). */
-export const SIGNAL = { left: 2, right: 4, driven: 8 } as const;
+export const SIGNAL = { left: 2, right: 4, driven: 8, lit: 16 } as const;
 
 /** Mallas y material de todos los tipos: se arman una vez y los comparten el tráfico y los estacionados. */
 class Garage {

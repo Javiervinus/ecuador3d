@@ -247,6 +247,7 @@ export class ParkedCars {
       [at(-1, -1), at(-1, 1)],
       [at(0, -1), at(0, 1)],
     ];
+    if ([-1, 0, 1].some((u) => [-1, 1].some((v) => grounds.sunken(this.x[a] + ux * u + vx * v * 1.3, this.z[a] + uz * u + vz * v * 1.3)))) return true;
     const uneven = Math.abs(front[0] + back[1] - front[1] - back[0]);
     const bent = Math.max(...[0, 1].map((k) => Math.abs(front[k] + back[k] - 2 * middle[k])));
     return Math.max(uneven, bent) > ASTRIDE || Math.abs(front[0] - back[0]) > halfLength || Math.abs(front[0] - front[1]) > halfWidth;
