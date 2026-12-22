@@ -11,7 +11,7 @@
   "chunkSize": 500,
   "outputDir": "public/world",
   "cacheDir": "pipeline/.cache",
-  "userAgent": "ecuador3d/0.1 (javiervin@hotmail.com)",
+  "userAgent": "ecuador3d/0.1 (+https://github.com/Javiervinus/ecuador3d)",
   "terrain": {
     "demUrlTemplate": "https://copernicus-dem-30m.s3.amazonaws.com/{name}/{name}.tif",
     "demNameTemplate": "Copernicus_DSM_COG_10_{lat}_00_{lon}_00_DEM",
