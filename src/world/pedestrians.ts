@@ -189,7 +189,7 @@ export class Pedestrians {
   private readonly seen = new Set<number>();
   private weights = new Float64Array(0);
   private expected = 0;
-  private filled = false;
+  private filling: number;
   private hourFactor = 1;
   private readonly crossers: TrafficObstacle[] = [];
   private crossing = 0;
@@ -209,6 +209,7 @@ export class Pedestrians {
     this.density = Float32Array.from(classes, (name) => density[name] ?? 0);
     this.shares = new Array<number>(crowd.characters.length).fill(0);
     this.group = crowd.group;
+    this.filling = cfg.maxPeople;
   }
 
   /** Descarga la red y a las personas. */
@@ -275,9 +276,13 @@ export class Pedestrians {
       if (Math.hypot(p.x - focusX, p.z - focusZ) > far) this.remove(i);
     }
     const target = Math.min(cfg.maxPeople, Math.round(this.expected));
-    const tries = this.filled ? cfg.spawnPerFrame : target;
-    for (let t = 0; t < tries && this.people.length < target; t++) this.spawn(camera, !this.filled);
-    this.filled = true;
+    // Recién llegado aparecen todos, repartidos en unos pocos cuadros; después, de a poco y sin que se note.
+    const start = performance.now();
+    if (this.people.length >= target) this.filling = 0;
+    for (let t = 0; this.people.length < target && (this.filling > 0 ? performance.now() - start < cfg.fillMs : t < cfg.spawnPerFrame); t++) {
+      this.spawn(camera, this.filling > 0);
+      this.filling--;
+    }
     // Si sobra gente (se hizo tarde), se van de a poco quienes no están a la vista ni conversando.
     let extra = Math.min(this.people.length - target, cfg.spawnPerFrame);
     for (let i = this.people.length - 1; i >= 0 && extra > 0; i--) {
@@ -438,7 +443,8 @@ export class Pedestrians {
       return p.ended;
     }
     p.lane = lane;
-    p.looked = p.s + c.every;
+    // De lejos no se nota si roza algo: mira más espaciado.
+    p.looked = p.s + c.every * (Math.hypot(p.x - this.center.x, p.z - this.center.y) > c.near ? c.sparse : 1);
     return true;
   }
 
@@ -464,7 +470,7 @@ export class Pedestrians {
 
   private clear(): void {
     for (let i = this.people.length - 1; i >= 0; i--) this.remove(i);
-    this.filled = false;
+    this.filling = this.cfg.maxPeople;
   }
 
   /** Personas que le tocan a cada tramo cercano: largo dentro del radio × veredas × densidad de su clase × hora. */
@@ -1067,7 +1073,7 @@ export class Pedestrians {
     if (Math.abs(p.x - p.floorX) + Math.abs(p.z - p.floorZ) > cfg.clearance.every) {
       p.floorX = p.x;
       p.floorZ = p.z;
-      p.floor = this.ground.floorAt(p.x, p.z, p.y + 1);
+      p.floor = this.ground.floorAt(p.x, p.z, p.y + w.stepHeight);
     }
     p.y = Math.max(this.surface(p.x, p.z, p.y + w.stepHeight), p.floor);
 
