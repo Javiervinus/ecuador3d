@@ -1753,7 +1753,7 @@ def step_park_floors(ctx: Ctx) -> None:
             i, j = map(int, path.stem.split("_"))
             x0, z0 = fr.xmin + i * fr.chunk, fr.zmin + j * fr.chunk
             box = shapely.box(x0 - margin, z0 - margin, x0 + fr.chunk + margin, z0 + fr.chunk + margin)
-            if not zone.intersects(box):
+            if not zone.union(shapely.Polygon(look.get("lawn", look["zone"]))).intersects(box):
                 continue
             content = json.loads(path.read_text())
             polygon = lambda ring: shapely.make_valid(shapely.Polygon(np.reshape(ring, (-1, 2))))
@@ -1782,6 +1782,11 @@ def step_park_floors(ctx: Ctx) -> None:
                 rings = [[kind, *polygon_rings(p, 2)] for p in polygon_parts(np.asarray([floor], dtype=object)) if p.area > 1]
                 content["a"] += [ring for ring in rings if ring not in content["a"]]
                 parts += len(rings)
+            # Lo demás del parque es pasto, menos junto a las calles de carros.
+            if "lawn" in look:
+                cars = [shapely.LineString(np.reshape(r[8], (-1, 2))).buffer(r[1] + max(r[2], r[3]) + look["lawnGap"]) for r in content["r"] if r[0] >= look["lawnCars"]]
+                lawn = shapely.Polygon(look["lawn"]).buffer(0).intersection(box).difference(shapely.union_all(cars)).simplify(0.5)
+                content["g"] = [polygon_rings(p, 1) for p in polygon_parts(np.asarray([lawn], dtype=object)) if p.area > 20]
             write_file(path, json.dumps(content, separators=(",", ":")))
             log(f"  {path.name}: {parts} pisos")
 

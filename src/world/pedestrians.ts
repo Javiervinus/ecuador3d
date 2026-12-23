@@ -3,7 +3,7 @@ import people from '../../config/people.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { nextFrame } from '../core/pace';
 import type { Uploads } from '../render/uploads';
-import { EdgeGraph } from './graph';
+import { EdgeGraph, indexed, STEP } from './graph';
 import type { Heightmap } from './heightmap';
 import { type Character, type Figure, People, type PeopleClip, PROPS } from './people';
 import type { StreetFit } from './streets/fit';
@@ -38,8 +38,8 @@ class WalkNetwork extends EdgeGraph {
   readonly trim: Float32Array;
   readonly kind: Uint8Array;
   readonly flags: Uint8Array;
-  readonly outStart: Uint32Array;
-  readonly outEdge: Uint32Array;
+  outStart = new Uint32Array(0);
+  outEdge = new Uint32Array(0);
 
   constructor(
     buffer: ArrayBuffer,
@@ -61,9 +61,14 @@ class WalkNetwork extends EdgeGraph {
     this.kind = this.column();
     this.flags = this.column();
     this.finish('walks.bin');
+  }
 
+  override *index(): Generator<void> {
+    yield* super.index();
+    const { fit, edges: E } = this;
     // La vereda que la calle ganó al angostarse también se camina, si está en todo el tramo.
     for (let e = 0; fit && e < E; e++) {
+      if (e % STEP === STEP - 1) yield;
       if (this.left[e] > 0 && this.right[e] > 0) continue;
       let [left, right] = [Infinity, Infinity];
       for (let f = 0.1; f < 1 && Math.max(left, right) > WALKABLE; f += 0.2) {
@@ -74,6 +79,7 @@ class WalkNetwork extends EdgeGraph {
       if (!this.right[e] && right >= WALKABLE) this.right[e] = right;
     }
 
+    yield;
     const N = this.nodes;
     const counts = new Uint32Array(N + 1);
     for (let e = 0; e < E; e++) {
@@ -279,18 +285,17 @@ export class Pedestrians {
     renderer: THREE.WebGPURenderer,
     uploads: Uploads,
     fit: StreetFit | null,
+    budgetMs: number,
   ): Promise<Pedestrians | null> {
     const info = manifest.walks;
     if (!info) return null;
-    const [buffer, crowd] = await Promise.all([
-      fetch(new URL(info.url, baseUrl)).then((res) => {
+    const [network, crowd] = await Promise.all([
+      fetch(new URL(info.url, baseUrl)).then(async (res) => {
         if (!res.ok) throw new Error(`No se pudo cargar la red peatonal (${res.status})`);
-        return res.arrayBuffer();
+        return indexed(new WalkNetwork(await res.arrayBuffer(), info, cfg.cell, fit), budgetMs);
       }),
       People.load(renderer, uploads, document.baseURI, cfg.maxPeople),
     ]);
-    await nextFrame();
-    const network = new WalkNetwork(buffer, info, cfg.cell, fit);
     await nextFrame();
     return new Pedestrians(network, cfg, crowd, ground);
   }
@@ -597,7 +602,8 @@ export class Pedestrians {
         const across = _span[0] + lane.f * (_span[1] - _span[0]);
         const [x, z] = [_edge.x + _edge.nx * across, _edge.z + _edge.nz * across];
         const y = this.surface(x, z, (Number.isNaN(lane.y) ? this.ground.heightmap.ground(x, z) : lane.y) + stepHeight);
-        const wet = y < grounds.waterAt(x, z);
+        // Tampoco va nadie por la rampa de un túnel ni por su ladera.
+        const wet = y < grounds.waterAt(x, z) || grounds.sunken(x, z);
         if (wet || Math.abs(y - lane.y) > stepHeight) free = false;
         lane.y = wet ? NaN : y;
       }

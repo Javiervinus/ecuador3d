@@ -152,8 +152,11 @@ export class Shapes {
   /** Suelo bajo la pieza que se arma: de ahí sale a qué alto queda para la luz de los postes. */
   floor = 0;
 
+  /** `side`: lado de cada celda (m). */
+  constructor(private readonly side: number = kit.draw.cell) {}
+
   private cell(x: number, z: number): Cell {
-    const { cell } = kit.draw;
+    const cell = this.side;
     const key = `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
     let c = this.cells.get(key);
     if (!c) this.cells.set(key, (c = { solid: new Solid(), nets: new Solid(), tubes: new Thin(), bars: new Thin() }));

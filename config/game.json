@@ -857,10 +857,10 @@
     ]
   },
   "water": {
-    "riverColor": "#5d5037",
+    "riverColor": "#574c3b",
     "seaColor": "#444937",
     "bedEvery": 1,
-    "photoMix": 0.45,
+    "photoMix": 0.3,
     "photoGain": 0.74,
     "photoBright": 1.5,
     "roughness": 0.15,
@@ -876,15 +876,15 @@
       "range": 3.4,
       "windDeg": -52,
       "layers": [
-        { "size": 53, "strength": 0.022, "speed": 2.6, "turnDeg": -14 },
-        { "size": 19.7, "strength": 0.042, "speed": 1.6, "turnDeg": 23 },
-        { "size": 7.3, "strength": 0.05, "speed": 0.95, "turnDeg": -31 },
-        { "size": 2.3, "strength": 0.06, "speed": 0.5, "turnDeg": 9 }
+        { "size": 53, "strength": 0.032, "speed": 2.6, "turnDeg": -14 },
+        { "size": 19.7, "strength": 0.058, "speed": 1.6, "turnDeg": 23 },
+        { "size": 7.3, "strength": 0.075, "speed": 0.95, "turnDeg": -31 },
+        { "size": 2.3, "strength": 0.07, "speed": 0.5, "turnDeg": 9 }
       ],
       "lostGain": 1,
       "bend": { "size": 340, "amount": 9 },
-      "patches": { "size": [1100, 420], "low": 0.5, "high": 1.25, "edge": [0.36, 0.62] },
-      "graze": { "from": 0.03, "to": 0.3, "keep": 0.45, "minReflection": 0.02 }
+      "patches": { "size": [1100, 420], "low": 0.85, "high": 1.1, "edge": [0.15, 0.85] },
+      "graze": { "from": 0.03, "to": 0.3, "keep": 0.7, "minReflection": 0.02, "lean": 1, "body": 1 }
     },
     "waterline": {
       "patch": 3.1,
@@ -897,6 +897,7 @@
       "wetRoughness": 0.42
     },
     "reflection": {
+      "sky": 1.3,
       "step": 2,
       "range": 120,
       "clutter": 4,

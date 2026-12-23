@@ -177,6 +177,29 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
     prev = row;
   }
 
+  /** Baranda de la losa: murete bajo, parantes y dos barras. */
+  const railing = (a: Spot, b: Spot): void => {
+    const { height } = cfg.parapet;
+    const { curb, post } = cfg.slab;
+    const across = Math.abs(b.side - a.side) > Math.abs(b.s - a.s);
+    const run = across ? Math.abs(b.side - a.side) : Math.abs(b.s - a.s);
+    const at = (t: number, h: number): Spot => ({ s: a.s + (b.s - a.s) * t, side: a.side + (b.side - a.side) * t, h: a.h + (b.h - a.h) * t + h });
+    const bar = (h: number, half2: number, tall: number, color: string): void => {
+      for (const e of [-1, 1]) {
+        const shift = (p: Spot): Spot => (across ? { ...p, s: p.s + e * half2 } : { ...p, side: p.side + e * half2 });
+        const n: Vec = across ? [e, 0, 0] : [0, e, 0];
+        mesh.quad([shift(at(0, h)), shift(at(1, h)), shift(at(1, h + tall)), shift(at(0, h + tall))], n, LOOK.plain, color, true, true);
+      }
+      const edge = (t: number, e: number): Spot => (across ? { ...at(t, h + tall), s: at(t, 0).s + e * half2 } : { ...at(t, h + tall), side: at(t, 0).side + e * half2 });
+      mesh.quad([edge(0, -1), edge(1, -1), edge(1, 1), edge(0, 1)], [0, 0, 1], LOOK.plain, color, true, true);
+    };
+    bar(0, 0.1, curb, colors.concrete);
+    bar(curb + (height - curb) * 0.45, 0.02, 0.04, colors.metal);
+    bar(height - 0.06, 0.03, 0.06, colors.metal);
+    const n = Math.max(1, Math.round(run / post));
+    for (let k = 0; k < n; k++) mesh.box({ ...at((k + 0.5) / n, (curb + height) / 2) }, [0.025, 0.025, (height - curb) / 2], colors.metal, LOOK.plain, true, true);
+  };
+
   // Muros de las rampas y, en el falso túnel, la losa con lo que la une al terreno.
   const world = (s: number, side: number, y: number): Spot => ({ s, side, h: y });
   /** Los muros de la rampa van con su boca: blancos como el collar del arco, celestes los de las flechas. */
@@ -184,6 +207,8 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
     const portal = info.portals[s > length / 2 ? 1 : 0];
     return portal === 'arch' ? colors.white : portal === 'arrows' ? colors.sky : colors.concrete;
   };
+  /** Sobre un arco crece el césped de la ladera; la losa a la vista es la de las bocas rectas. */
+  const lawn = (s: number): boolean => info.portals[s > length / 2 ? 1 : 0] === 'arch' && !info.banks;
   for (let k = 0; k + 1 < rows.length; k++) {
     const [a, b] = [rows[k], rows[k + 1]];
     if (a >= bore.from - 0.01 && b <= bore.to + 0.01) continue;
@@ -193,7 +218,10 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
         const p = line.point(s, d * (wide + bore.flare(s) + 0.05));
         return bore.heightmap.relief(p.x, p.z);
       };
-      const tops = [a, b].map((s) => (roofed ? bore.roof(s) : bore.side(s, d * half)));
+      // Un pelo antes de la boca: en ella ya manda el tubo.
+      const ends = [a + 0.001, b - 0.001];
+      const tops = ends.map((s) => (roofed ? bore.deck(s, d * wide) : bore.side(s, d * half)));
+      const slopes = ends.map((s) => bore.bank(s, d));
       const feet = [a, b].map((s) => ground(s) - 0.6);
       const [fa, fb] = roofed ? [0, 0] : [bore.flare(a), bore.flare(b)];
       if (!roofed) {
@@ -203,24 +231,54 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
           mesh.quad([world(a, d * half, bore.middle(a)), world(b, d * half, bore.middle(b)), world(b, d * half, at(b)), world(a, d * half, at(a))], [0, -d, 0], LOOK.plain, wing(a), true, true);
           mesh.quad([world(a, d * half, at(a)), world(b, d * half, at(b)), world(b, d * (half + fb), at(b)), world(a, d * (half + fa), at(a))], [0, 0, 1], LOOK.plain, cfg.apron.soil, true, true);
         }
-        if (tops.every((t, i) => t - bore.floor([a, b][i], d * half) < 0.02)) continue;
         mesh.quad([world(a, d * (half + fa), bore.middle(a)), world(b, d * (half + fb), bore.middle(b)), world(b, d * (half + fb), tops[1]), world(a, d * (half + fa), tops[0])], [0, -d, 0], LOOK.plain, wing(a), true, true);
         mesh.quad([world(a, d * (half + fa), tops[0]), world(b, d * (half + fb), tops[1]), world(b, d * (wide + fb), tops[1]), world(a, d * (wide + fa), tops[0])], [0, 0, 1], LOOK.plain, wing(a), true, true);
       }
-      mesh.quad([world(a, d * (wide + fa), Math.min(feet[0], tops[0])), world(b, d * (wide + fb), Math.min(feet[1], tops[1])), world(b, d * (wide + fb), tops[1]), world(a, d * (wide + fa), tops[0])], [0, d, 0], LOOK.plain, colors.concrete, true, true);
+      if (slopes[0] + slopes[1] > 0.02) {
+        // Ladera hasta el terreno; si no lo alcanza, su canto baja.
+        const spot = (i: number, t: number): Spot => world([a, b][i], d * (wide + slopes[i] * t), bore.bankTop(ends[i], d, slopes[i] * t));
+        for (let c = 0; c < 4; c++) mesh.quad([spot(0, c / 4), spot(1, c / 4), spot(1, (c + 1) / 4), spot(0, (c + 1) / 4)], [0, -d * 0.6, 0.8], LOOK.grass, cfg.bank.color, true, true);
+        const [p, q] = [spot(0, 1), spot(1, 1)];
+        mesh.quad([p, q, { ...q, h: q.h - 3 }, { ...p, h: p.h - 3 }], [0, d, 0], LOOK.grass, cfg.bank.color, true, true);
+        continue;
+      }
+      mesh.quad([world(a, d * (wide + fa), Math.min(feet[0], tops[0])), world(b, d * (wide + fb), Math.min(feet[1], tops[1])), world(b, d * (wide + fb), tops[1]), world(a, d * (wide + fa), tops[0])], [0, d, 0], roofed && lawn(a) ? LOOK.grass : LOOK.plain, roofed && lawn(a) ? cfg.slab.grass : colors.concrete, true, true);
       if (!roofed) continue;
       // Donde el terreno queda más alto que la losa, un muro lo contiene; donde queda más bajo, un antepecho.
       const banks = [ground(a) + 0.05, ground(b) + 0.05];
       if (banks[0] > tops[0] || banks[1] > tops[1]) mesh.quad([world(a, d * wide, tops[0]), world(b, d * wide, tops[1]), world(b, d * wide, Math.max(banks[1], tops[1])), world(a, d * wide, Math.max(banks[0], tops[0]))], [0, -d, 0], LOOK.plain, colors.concrete, true, true);
-      if (tops[0] - banks[0] > cfg.parapet.from) mesh.box({ s: (a + b) / 2, side: d * (wide - 0.1), h: (tops[0] + tops[1]) / 2 + cfg.parapet.height / 2 }, [(b - a) / 2, 0.1, cfg.parapet.height / 2], colors.white, LOOK.plain, true, true);
+      if (tops[0] - banks[0] > cfg.parapet.from || tops[1] - banks[1] > cfg.parapet.from) railing({ s: a, side: d * (wide - 0.1), h: tops[0] }, { s: b, side: d * (wide - 0.1), h: tops[1] });
     }
-    if (roofed) mesh.quad([world(a, -wide, bore.roof(a)), world(b, -wide, bore.roof(b)), world(b, wide, bore.roof(b)), world(a, wide, bore.roof(a))], [0, 0, 1], LOOK.plain, colors.concrete, true, true);
+    if (!roofed) continue;
+    for (let i = 0; i < 6; i++) {
+      const [l, r] = [wide * (i / 3 - 1), wide * ((i + 1) / 3 - 1)];
+      mesh.quad([world(a, l, bore.deck(a, l)), world(b, l, bore.deck(b, l)), world(b, r, bore.deck(b, r)), world(a, r, bore.deck(a, r))], [0, 0, 1], lawn(a) ? LOOK.grass : LOOK.slab, lawn(a) ? cfg.slab.grass : cfg.slab.color, true, true);
+    }
   }
   // Plantas de las jardineras: matas de hojas largas, rojas y verdes.
   const { apron } = cfg;
   const noise = (k: number): number => {
     const v = Math.sin(k * 127.1) * 43758.5453;
     return v - Math.floor(v);
+  };
+  /** Mata de hojas largas con el pie en (`cs`, `cr`) a la altura `base` del mundo. */
+  const tuft = (cs: number, cr: number, base: number, tall: number, color: string, k: number): void => {
+    for (let leaf = 0; leaf < 9; leaf++) {
+      const turn = (leaf / 9) * Math.PI * 2 + noise(k + leaf);
+      const lean = 0.25 + noise(k * 3 + leaf) * 0.35;
+      const [ds, dr] = [Math.cos(turn), Math.sin(turn)];
+      const wide2 = 0.055 + noise(leaf + k) * 0.03;
+      const spot = (out: number, h: number, w: number): Spot => ({ s: cs + ds * out - dr * w, side: cr + dr * out + ds * w, h: base + h });
+      const tip = tall * (0.7 + noise(leaf * 7 + k) * 0.4);
+      const corners = [spot(0.02, 0, -wide2 * 0.5), spot(0.02, 0, wide2 * 0.5), spot(lean * 0.55, tip * 0.7, wide2), spot(lean * 0.55, tip * 0.7, -wide2)];
+      const ends = [corners[3], corners[2], spot(lean, tip, 0.008), spot(lean, tip, -0.008)];
+      for (const side of [-1, 1]) {
+        // La luz le llega sobre todo de arriba: las dos caras miran algo al cielo.
+        const n: Vec = [ds * side * 0.6, dr * side * 0.6, 0.53];
+        mesh.leaf(corners, n, side, color);
+        mesh.leaf(ends, n, side, color);
+      }
+    }
   };
   for (let s = -apron.metres - apron.ease * 0.5, k = 1; bore.apron && s < -1; s += 0.75) {
     for (const d of [-1, 1]) {
@@ -229,21 +287,71 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
         const base = bore.floor(s, d * (half + 0.02));
         const tall = apron.plants * (0.55 + noise(k + 0.7) * 0.6);
         const color = apron.leaves[Math.floor(noise(Math.floor(k / 5)) * apron.leaves.length)];
-        for (let leaf = 0; leaf < 9; leaf++) {
-          const turn = (leaf / 9) * Math.PI * 2 + noise(k + leaf);
-          const lean = 0.25 + noise(k * 3 + leaf) * 0.35;
-          const [ds, dr] = [Math.cos(turn), Math.sin(turn)];
-          const wide2 = 0.055 + noise(leaf + k) * 0.03;
-          const spot = (out: number, h: number, w: number): Spot => ({ s: cs + ds * out - dr * w, side: d * (cr + dr * out + ds * w), h: base + h });
-          const tip = tall * (0.7 + noise(leaf * 7 + k) * 0.4);
-          const corners = [spot(0.02, 0, -wide2 * 0.5), spot(0.02, 0, wide2 * 0.5), spot(lean * 0.55, tip * 0.7, wide2), spot(lean * 0.55, tip * 0.7, -wide2)];
-          const ends = [corners[3], corners[2], spot(lean, tip, 0.008), spot(lean, tip, -0.008)];
-          for (const side of [-1, 1]) {
-            // La luz le llega sobre todo de arriba: las dos caras miran algo al cielo.
-            const n: Vec = [ds * side * 0.6, d * dr * side * 0.6, 0.53];
-            mesh.leaf(corners, n, side, color);
-            mesh.leaf(ends, n, side, color);
-          }
+        tuft(cs, d * cr, base, tall, color, k);
+      }
+    }
+  }
+  // Delante de cada boca con pórtico: celosía negra a dos aguas con su arco.
+  if (info.frame) {
+    const { frame } = cfg;
+    type Joint = readonly [number, number];
+    for (const [end, d] of [[0, -1], [length, 1]] as const) {
+      const s = end + d * frame.ahead;
+      const beam = ([ax, ay]: Joint, [bx, by]: Joint, t: number): void => {
+        const l = Math.hypot(bx - ax, by - ay);
+        const [ux, uy] = [((by - ay) / l) * t, (-(bx - ax) / l) * t];
+        const at = (x: number, y: number, e: number, f: number): Spot => ({ s: s + e * t, side: x + ux * f, h: y + uy * f });
+        for (const e of [-1, 1]) {
+          mesh.quad([at(ax, ay, e, -1), at(bx, by, e, -1), at(bx, by, e, 1), at(ax, ay, e, 1)], [e, 0, 0], LOOK.plain, colors.metal, false, true);
+          mesh.quad([at(ax, ay, -1, e), at(bx, by, -1, e), at(bx, by, 1, e), at(ax, ay, 1, e)], [0, (ux / t) * e, (uy / t) * e], LOOK.plain, colors.metal, false, true);
+        }
+      };
+      const truss = ([ax, ay]: Joint, [bx, by]: Joint): void => {
+        const l = Math.hypot(bx - ax, by - ay);
+        const [nx, ny] = [(-(by - ay) / l) * (frame.depth / 2), ((bx - ax) / l) * (frame.depth / 2)];
+        const n = Math.max(2, Math.round(l / frame.depth));
+        const spot = (k: number, e: number): Joint => [ax + ((bx - ax) * k) / n + nx * e, ay + ((by - ay) * k) / n + ny * e];
+        for (const e of [-1, 1]) beam(spot(0, e), spot(n, e), frame.chord);
+        for (let k = 0; k < n; k++) beam(spot(k, k % 2 ? 1 : -1), spot(k + 1, k % 2 ? -1 : 1), frame.chord * 0.6);
+      };
+      const foot = half - frame.depth / 2;
+      for (const e of [-1, 1]) {
+        truss([e * foot, section.curb], [e * foot, frame.eaves]);
+        truss([e * foot, frame.eaves], [0, frame.top]);
+      }
+      const { half: reach, height, rise } = frame.arc;
+      const bow = (k: number): Joint => [reach * (k / 4 - 1), height + rise * (1 - (k / 4 - 1) ** 2)];
+      for (let k = 0; k < 8; k++) truss(bow(k), bow(k + 1));
+      // A los lados del arco, el ala blanca baja; encima y detrás, la ladera empinada hasta el terreno.
+      const { wing, face } = cfg.bank;
+      const near = end + d * 0.001;
+      const relief = (side: number): number => {
+        const p = line.point(end, side);
+        return bore.heightmap.relief(p.x, p.z) + 0.05;
+      };
+      for (const e of [-1, 1]) {
+        const w = bore.bank(near, e);
+        if (!info.banks || w <= 0) continue;
+        const base = bore.middle(end);
+        const over = Math.min(w, wing.width);
+        const lid = (u: number): number => base + (u < over ? wing.height[0] + ((wing.height[1] - wing.height[0]) * u) / wing.width : 0);
+        const front = end + d * face;
+        const quad = (corners: Spot[], n: Vec, look: number, color: string): void => mesh.quad(corners, n, look, color, true, true);
+        const edges = (u: number): Spot => world(front, e * (wide + u), lid(Math.min(u, over - 0.001)));
+        // El ala, de frente, con su canto hacia la calzada.
+        quad([world(front, e * wide, base), world(front, e * (wide + over), base), edges(over), edges(0)], [d, 0, 0], LOOK.plain, colors.white);
+        quad([world(end, e * wide, base), world(front, e * wide, base), edges(0), { ...edges(0), s: end }], [0, -e, 0], LOOK.plain, colors.white);
+        // Del ala (y de la ladera, más afuera) al terreno.
+        const n = Math.max(2, Math.ceil(w / 1.2));
+        const foot = (q: number): Spot => (q <= over ? edges(q) : world(front, e * (wide + q), Math.min(bore.bankTop(front, e, q), relief(e * (wide + q)))));
+        // Los costados de esa cara, para que no se vea por detrás.
+        for (const [u, m] of [[0, -e], [w, e]]) {
+          const [f, r] = [foot(u), relief(e * (wide + u))];
+          quad([f, world(end, f.side, f.h - 4), world(end, f.side, Math.max(r, f.h)), f], [0, m, 0], LOOK.grass, cfg.bank.color);
+        }
+        for (let k = 0; k < n; k++) {
+          const [u, v] = [(w * k) / n, (w * (k + 1)) / n];
+          quad([foot(u), foot(v), world(end, e * (wide + v), Math.max(relief(e * (wide + v)), foot(v).h)), world(end, e * (wide + u), Math.max(relief(e * (wide + u)), foot(u).h))], [d * 0.9, 0, 0.43], LOOK.grass, cfg.bank.color);
         }
       }
     }
@@ -256,7 +364,9 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
         const p = line.point(s, side);
         return bore.heightmap.relief(p.x, p.z) + 0.05;
       };
-      mesh.quad([world(s, l, bore.roof(s)), world(s, r, bore.roof(s)), world(s, r, top(r)), world(s, l, top(l))], [n, 0, 0], LOOK.plain, colors.concrete, true, true);
+      const [look, color] = info.banks ? [LOOK.grass, cfg.bank.color] : [LOOK.plain, colors.concrete];
+      if (top(l) - bore.deck(s, l) < 0.1 && top(r) - bore.deck(s, r) < 0.1) continue;
+      mesh.quad([world(s, l, bore.deck(s, l)), world(s, r, bore.deck(s, r)), world(s, r, top(r)), world(s, l, top(l))], [n, 0, 0], look, color, true, true);
     }
   }
 
@@ -265,13 +375,15 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
     const s = end ? length : 0;
     const d = end ? 1 : -1;
     const roof = bore.clear(s, 0) + section.roof;
+    if (kind !== 'arrows' && (end ? bore.to < length - 1 : bore.from > 1)) railing({ s: s - d * 0.12, side: -wide + 0.1, h: bore.deck(s, 0) }, { s: s - d * 0.12, side: wide - 0.1, h: bore.deck(s, 0) });
     // Cara del tubo alrededor del hueco.
     const ring = profile(bore, s).slice(1, -1);
+    const [skin, tint] = lawn(s) ? [LOOK.grass, cfg.slab.grass] : [LOOK.plain, info.banks ? colors.white : colors.cream];
     for (let k = 0; k + 1 < ring.length; k++) {
       const [p, q] = [ring[k], ring[k + 1]];
-      mesh.quad([{ s, side: p.side, h: p.h }, { s, side: q.side, h: q.h }, { s, side: q.side, h: roof }, { s, side: p.side, h: roof }], [d, 0, 0], LOOK.plain, colors.cream, false, true);
+      mesh.quad([{ s, side: p.side, h: p.h }, { s, side: q.side, h: q.h }, { s, side: q.side, h: roof }, { s, side: p.side, h: roof }], [d, 0, 0], skin, tint, false, true);
     }
-    for (const e of [-1, 1]) mesh.quad([{ s, side: e * half, h: 0 }, { s, side: e * wide, h: 0 }, { s, side: e * wide, h: roof }, { s, side: e * half, h: roof }], [d, 0, 0], LOOK.plain, colors.cream, false, true);
+    for (const e of [-1, 1]) mesh.quad([{ s, side: e * half, h: 0 }, { s, side: e * wide, h: 0 }, { s, side: e * wide, h: roof }, { s, side: e * half, h: roof }], [d, 0, 0], skin, tint, false, true);
     if (!end) for (const e of [-1, 1]) limitSign(mesh, { s: s + 1.6, side: e * (half - 0.45), h: 3.1 }, -1, String(cfg.traffic.speed), colors);
     if (kind !== 'arch') {
       // Murales a los lados del hueco: composición propia, con los colores de los que hay.

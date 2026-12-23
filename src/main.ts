@@ -191,6 +191,7 @@ async function main(): Promise<void> {
   let tunnels!: Tunnels;
   const heightmapJob = Heightmap.load(manifestUrl, manifest.heightmap).then((hm) => {
     hm.sink(grounds.river);
+    for (const { file } of grounds.zones) for (const { ring, height, margin } of file.even ?? []) hm.even(ring, height, margin);
     // Los túneles quitan el relieve en sus rampas y bocas: sus zonas van antes de armar nada.
     tunnels = new Tunnels(hm);
     grounds.add(tunnels.zones());
@@ -259,7 +260,7 @@ async function main(): Promise<void> {
   });
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
   for (const monument of monuments.group.children) batchStill(monument);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...monuments.unseen], game.streaming.uploadBudgetMs);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen], game.streaming.uploadBudgetMs);
   dropSpares();
   const buildings = new Buildings(
     manifestUrl,
@@ -440,8 +441,8 @@ async function main(): Promise<void> {
   };
   const world: WorldQuery = {
     terrainAt: (x, z, y) => {
-      // Bajo un cerro hay dos suelos: el del túnel, para quien va a su altura, y el de arriba.
-      const floor = y === undefined ? NaN : tunnels.floorAt(x, z, y);
+      // Donde hay un túnel hay dos suelos: el de adentro, para quien va a su altura, y el de arriba.
+      const floor = y === undefined ? NaN : tunnels.standAt(x, z, y);
       return Number.isNaN(floor) ? heightmap.ground(x, z) : floor;
     },
     curbAt: (x, z, y) => tunnels.curbAt(x, z, y) ?? heightmap.rise(x, z),
@@ -572,7 +573,7 @@ async function main(): Promise<void> {
   const follow = new FollowCamera(camera, game.camera, surfaceAt, (x, z, y) => {
     const b = tunnels.inside(x, z, y) ? null : buildings.index.at(x, z, y);
     return Math.max(b ? roofTop(b, x, z) : -Infinity, monuments.wallTop(x, z, y), tunnels.wallTop(x, z, y));
-  });
+  }, (at, target) => tunnels.keepClear(at, target));
   const marker = new DestinationMarker(game.destinationMarker);
   scene.add(marker.group);
 
@@ -996,7 +997,7 @@ async function main(): Promise<void> {
     walled: (x: number, z: number, y: number) => !!world.buildingAt(x, z, y) || world.wallTop(x, z, y) > y,
     tunnels,
   };
-  void later('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit), async (loaded) => {
+  void later('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     // Sus calles son las del mapa del HUD.
     mapLayers.setRoads(loaded.roads);
     await nextFrame();
@@ -1008,7 +1009,7 @@ async function main(): Promise<void> {
     trafficTried = true;
   });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
-  void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, monuments.parkingSpots, fit, game.streaming.uploadBudgetMs), async (loaded) => {
+  void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs), async (loaded) => {
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
@@ -1029,7 +1030,7 @@ async function main(): Promise<void> {
       yield* monuments.seats;
     },
   };
-  void later('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit), async (loaded) => {
+  void later('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
     await loaded.warm(compile);
     await nextFrame();

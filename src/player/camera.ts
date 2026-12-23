@@ -51,6 +51,8 @@ export class FollowCamera {
      * que la cámara no quede dentro.
      */
     private readonly wallTop: (x: number, z: number, y: number) => number,
+    /** Aparta la cámara de lo que tiene tan cerca que se vería a través (las paredes de un túnel). */
+    private readonly keepClear?: (at: THREE.Vector3, target: THREE.Vector3) => void,
   ) {
     this.pitch = THREE.MathUtils.degToRad(cfg.defaultPitchDeg);
     this.distance = cfg.distance;
@@ -111,6 +113,7 @@ export class FollowCamera {
     const free = this.freeDistance(dir, dist);
     this.arm = free < this.arm ? free : this.arm + (free - this.arm) * Math.min(1, c.armReturnRate * dt);
     this.camera.position.copy(this.target).addScaledVector(dir, -this.arm);
+    this.keepClear?.(this.camera.position, this.target);
     const { x, y, z } = this.camera.position;
     const floor = this.groundAt(x, z, y) + c.groundClearance;
     if (this.camera.position.y < floor) this.camera.position.y = floor;

@@ -28,6 +28,19 @@ export function buildFence(shapes: Shapes, walk: Walkable, name: FenceName, line
       shapes.net(p, q, style.mesh[0], style.mesh[1], look);
       for (const y of style.bars) shapes.tube([p[0], p[1] + y, p[2]], [q[0], q[1] + y, q[2]], style.bar, look);
     }
+    const { pickets } = style;
+    if (pickets) {
+      const m = Math.round(long / pickets.every);
+      const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      // Del lado de afuera: a la izquierda de la línea.
+      const [ox, oz] = [Math.sin(turn) * (post.r + pickets.depth / 2), -Math.cos(turn) * (post.r + pickets.depth / 2)];
+      for (let i = 0; i < m; i++) {
+        const f = (i + 0.5) / m;
+        const [x, z] = [a[0] + (b[0] - a[0]) * f + ox, a[1] + (b[1] - a[1]) * f + oz];
+        const y = ground(x, z);
+        shapes.bar([x, y + pickets.foot, z], [x, y + pickets.heights[i % pickets.heights.length], z], pickets.width, pickets.depth, pickets.look, turn);
+      }
+    }
     walk.wall(a, b, [feet[0][1], feet[n][1]], height);
   }
 }

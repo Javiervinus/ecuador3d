@@ -10,6 +10,26 @@ export interface DeckPatch {
   gz: number;
   /** Macizo hasta el suelo: desde abajo es un muro. */
   solid: boolean;
+  /** Una gradería: sus filas entre la línea de adelante (a–b) y la de atrás (d–e); `parts`, los peldaños por fila de una escalera. */
+  rows?: { a: Point; b: Point; d: Point; e: Point; count: number; rise: number; parts: number };
+}
+
+/** Altura de un pedazo de piso en (x, z). */
+function heightOf(p: DeckPatch, x: number, z: number): number {
+  if (!p.rows) return p.h + p.gx * x + p.gz * z;
+  const { a, b, d, e, count, rise, parts } = p.rows;
+  // La fila en que cae: la recta que pasa por el punto entre la de adelante y la de atrás, que en las curvas no son paralelas.
+  const [ox, oz] = [a[0] - x, a[1] - z];
+  const [ux, uz] = [e[0] - a[0], e[1] - a[1]];
+  const [vx, vz] = [b[0] - a[0], b[1] - a[1]];
+  const [wx, wz] = [d[0] - b[0] - ux, d[1] - b[1] - uz];
+  const c0 = ox * vz - oz * vx;
+  const c1 = ox * wz - oz * wx + ux * vz - uz * vx;
+  const c2 = ux * wz - uz * wx;
+  // La raíz que sigue a la del caso paralelo (c2 = 0).
+  const f = (-2 * c0) / (c1 + Math.sign(c1) * Math.sqrt(Math.max(0, c1 * c1 - 4 * c2 * c0)) || 1);
+  const row = Math.max(0, Math.min(count - 0.01, f * count));
+  return p.h + rise * Math.min(count - 1, Math.floor(row * parts) / parts);
 }
 
 /** Lo que cierra el paso: de a a b, con su medio grosor, entre dos alturas en cada punta. */
@@ -63,6 +83,13 @@ export class Walkable {
     this.decks.add(patch, ring, 0);
   }
 
+  /** Una gradería entre dos líneas: en vez de un piso por fila, uno solo que sabe sus filas. */
+  rows(ring: readonly Point[], [a, b, d, e]: readonly Point[], count: number, y: number, rise: number, solid: boolean, parts = 1): void {
+    const patch: DeckPatch = { ring, h: y, gx: 0, gz: 0, solid, rows: { a, b, d, e, count, rise, parts } };
+    this.patches.push(patch);
+    this.decks.add(patch, ring, 0);
+  }
+
   /** Un muro delgado o una baranda. */
   wall(a: Point, b: Point, low: readonly [number, number], height: number, half: number = kit.walk.half): void {
     this.barriers.add({ a, b, half, low, top: [low[0] + height, low[1] + height] }, [a, b], half);
@@ -77,8 +104,9 @@ export class Walkable {
   deckAt(x: number, z: number, maxY: number): number {
     let best = -Infinity;
     for (const d of this.decks.at(x, z) ?? []) {
-      const y = d.h + d.gx * x + d.gz * z;
-      if (y <= maxY && y > best && inRing(d.ring, x, z)) best = y;
+      if (!inRing(d.ring, x, z)) continue;
+      const y = heightOf(d, x, z);
+      if (y <= maxY && y > best) best = y;
     }
     return best;
   }
@@ -98,7 +126,7 @@ export class Walkable {
     }
     for (const d of this.decks.at(x, z) ?? []) {
       if (!d.solid || !inRing(d.ring, x, z)) continue;
-      const deck = d.h + d.gx * x + d.gz * z;
+      const deck = heightOf(d, x, z);
       if (y < deck && deck > top) top = deck;
     }
     return top;

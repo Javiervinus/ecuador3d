@@ -40,6 +40,14 @@ export function buildStand(shapes: Shapes, walk: Walkable, site: StandSite, styl
   };
 
   const { depth, rise, first } = site.row;
+  /** Las escaleras de un tramo: dónde empieza y termina cada una. */
+  const aisles = (s0: number, s1: number): Point[] => {
+    const n = Math.max(1, Math.round((s1 - s0) / style.aisle.every));
+    return Array.from({ length: n + 1 }, (_, i): Point => {
+      const s = Math.min(s1 - style.aisle.width, Math.max(s0, s0 + ((s1 - s0) * i) / n - style.aisle.width / 2));
+      return [s, s + style.aisle.width];
+    });
+  };
   for (const part of site.blocks) {
     const { from: s0, to: s1, rows } = part;
     const top = first + rise * (rows - 1);
@@ -51,16 +59,17 @@ export function buildStand(shapes: Shapes, walk: Walkable, site: StandSite, styl
       deck(s0, s1, t, t + depth, y);
       if (!k) continue;
       // Escaleras: media contrahuella delante de cada fila.
-      const n = Math.max(1, Math.round((s1 - s0) / style.aisle.every));
-      for (let i = 0; i <= n; i++) {
-        const s = Math.min(s1 - style.aisle.width, Math.max(s0, s0 + ((s1 - s0) * i) / n - style.aisle.width / 2));
-        const e = s + style.aisle.width;
+      for (const [s, e] of aisles(s0, s1)) {
         strip(s, e, [t - depth / 2, y - rise], [t - depth / 2, y - rise / 2], dir(0, -1), looks.aisle);
         strip(s, e, [t - depth / 2, y - rise / 2], [t - 0.01, y - rise / 2], [0, 1, 0], looks.aisle);
         strip(s, e, [t - 0.01, y - rise / 2], [t - 0.01, y + 0.01], dir(0, -1), looks.aisle);
         strip(s, e, [t - 0.01, y + 0.01], [t + depth / 2, y + 0.01], [0, 1, 0], looks.aisle);
       }
     }
+    // La primera fila queda alta: delante de cada escalera sin boca, los peldaños para subir desde el suelo.
+    const steps = Math.ceil(first / style.step) - 1;
+    const free = aisles(s0, s1).filter(([s, e]) => !site.doors?.some((d) => s < d + style.door[0] / 2 && e > d - style.door[0] / 2));
+    for (const [s, e] of free) for (let k = 0; k < steps; k++) block([[s, (k - steps) * 0.32], [e, (k - steps) * 0.32], [e, 0], [s, 0]], (first * (k + 1)) / (steps + 1), looks.aisle);
     // Detrás de la última fila: un pasillo y el muro de atrás, o solo el muro.
     const end = rows * depth;
     const wall = Math.max(part.depth, end + style.wall);
@@ -149,7 +158,7 @@ export function buildFloodlight(shapes: Shapes, walk: Walkable, site: Floodlight
     shapes.bar(spot(-0.4, j, 0.3), spot(columns - 0.6, j, 0.3), 0.1, 0.1, style.look);
     for (let i = 0; i < columns; i++) {
       const [p, q] = [spot(i, j, 0.35), spot(i, j, 0.75)];
-      shapes.tube(p, [q[0], q[1] - 0.18, q[2]], 0.12, style.lamp, 0.26);
+      shapes.tube(p, [q[0], q[1] - 0.18, q[2]], 0.12, site.light ? style.lit : style.lamp, 0.26);
     }
   }
 }
