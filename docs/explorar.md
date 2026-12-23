@@ -26,6 +26,8 @@
 | − / + | Velocidad a pie (×0,5 a ×16); manejando, el empuje extra del carro (×1 a ×3) |
 | T o clic en el reloj | Hora siguiente: mañana, mediodía, tarde, noche |
 | M o clic en el minimapa | Abrir o cerrar el mapa |
+| O | Abrir o cerrar los ajustes |
+| K | Encender o apagar los choques con carros |
 | Esc o P | Pausa y menú; otra vez, o un clic en la ciudad, para seguir |
 | ↑ / ↓ o rueda | Zoom de la cámara |
 | Clic + mouse | Mirar (con el puntero capturado; soltarlo también pausa) |
@@ -222,8 +224,13 @@ Todo va en las esquinas, para no tapar la ciudad:
 - **Abajo a la derecha**: el velocímetro, con la actividad (caminando, corriendo, trepando,
   planeando, nadando, manejando), el multiplicador y la altura sobre el suelo en el aire.
 - **Pausa** (Esc o P): el mundo se congela (tráfico, peatones, agua, reloj). El menú tiene
-  **LUGARES**, **HORA**, **CONTROLES**, **COMPARTIR** y **CRÉDITOS**. En COMPARTIR están el link
+  **LUGARES**, **HORA**, **AJUSTES**, **CONTROLES**, **COMPARTIR** y **CRÉDITOS**. En COMPARTIR están el link
   al punto (`?lat=&lon=`) y el mismo punto en Google Maps.
+- **Ajustes** (O, o MENÚ → AJUSTES en el teléfono): interruptores para los choques con carros, con
+  personas y con postes y árboles, en el carro y a pie. Se recuerdan en el navegador. Apagados, se
+  atraviesan; al volver a encenderlos, lo que se tenía encima deja salir antes de ser sólido. Los edificios,
+  los muros, las barandas y los túneles siempre detienen. Cada opción es una entrada de
+  `config/game.json` → `settings`.
 - **Mapa** (M o un clic en el minimapa): el mismo mapa en grande, con la ciudad en pausa:
   - se arrastra, la rueda acerca hacia el cursor y **CENTRAR EN MÍ** vuelve a la posición;
   - los nombres de barrios, parroquias y cantones aparecen según el zoom;

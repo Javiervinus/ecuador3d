@@ -8,6 +8,7 @@ import { nightLight } from '../render/nightLight';
 import { roofTop } from '../world/buildings';
 import { SURFACE } from '../world/roads';
 import { Car, type DriveInput, PARKED } from './car';
+import type { Passage } from './passage';
 import type { Surroundings } from './solids';
 
 /** Superficies que no son calzada (el carro prefiere aparecer fuera de ellas). */
@@ -28,6 +29,8 @@ export interface DrivingCity {
   /** El mundo sin lo que `around` trae con su forma exacta. */
   world: WorldQuery;
   around: Surroundings;
+  /** Lo que el carro atraviesa con los choques apagados. */
+  passage: Passage;
   /** Lugares de la calzada a menos de `reach` m, del más cercano al más lejano. */
   street(x: number, z: number, reach: number): Iterable<{ x: number; z: number; heading: number }>;
   /** El carro trabado acaba de volver a la calle. */
@@ -88,7 +91,7 @@ export class Driving {
 
   private ensureCar(): Car {
     if (!this.car) {
-      this.car = new Car(this.cfg, this.city.world, this.city.around);
+      this.car = new Car(this.cfg, this.city.world, this.city.around, this.city.passage);
       // Oculto hasta que se coloque por primera vez.
       this.car.model.group.visible = false;
       this.scene.add(this.car.model.group);

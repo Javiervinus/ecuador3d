@@ -499,12 +499,15 @@ kbd {
   left: 50%;
   top: 76px;
   transform: translate(-50%, -8px);
-  padding: 9px 14px;
-  border-radius: 999px;
+  width: max-content;
+  max-width: calc(100vw - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  padding: 7px 14px;
+  border-radius: 18px;
   background: var(--glass-strong);
   border: 1px solid var(--line);
-  font: 600 11px/1 var(--mono);
+  font: 600 11px/1.4 var(--mono);
   letter-spacing: 0.04em;
+  text-align: center;
   opacity: 0;
   transition:
     opacity 0.2s ease,
@@ -659,9 +662,10 @@ body.map-open .radar {
   color: var(--muted);
   text-transform: uppercase;
 }
+/* Las seis en una fila; si no caben, se corren con el dedo. */
 .pm-tabs {
   display: flex;
-  gap: 2px;
+  justify-content: space-between;
   padding: 8px 10px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   overflow-x: auto;
@@ -673,9 +677,9 @@ body.map-open .radar {
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
   background: none;
-  padding: 9px 7px 10px;
+  padding: 9px 5px 10px;
   font: 700 9px/1 var(--mono);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.06em;
   color: var(--muted);
 }
 .pm-tabs button:hover {
@@ -810,6 +814,83 @@ body.map-open .radar {
   font: 700 9px/1 var(--mono);
   letter-spacing: 0.14em;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+/* Un interruptor ocupa toda la fila: el nombre y lo que hace a la izquierda, la palanca a la derecha. */
+.pm-switch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  padding: 10px 6px;
+  text-align: left;
+  touch-action: manipulation;
+}
+.pm-switch:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.pm-switch b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 14px/1.2 var(--sans);
+}
+.pm-switch kbd {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px 2px;
+  border-radius: 5px;
+  font-size: 9px;
+}
+.pm-switch span {
+  grid-column: 1;
+}
+.pm-switch span,
+.pm-switches p {
+  font: 500 12px/1.4 var(--sans);
+  color: var(--muted);
+}
+.pm-switches p {
+  margin: 8px 6px 0;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+.pm-switch i {
+  grid-area: 1 / 2 / span 2;
+  position: relative;
+  width: 50px;
+  height: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(4, 12, 16, 0.6);
+  transition: background 0.15s ease;
+}
+.pm-switch i::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.15s ease;
+}
+.pm-switch[aria-checked='true'] i {
+  border-color: var(--celeste);
+  background: var(--celeste);
+}
+.pm-switch[aria-checked='true'] i::after {
+  transform: translateX(22px);
+}
+.pm-tabs button:focus-visible,
+.pm-switch:focus-visible {
+  outline: 2px solid var(--celeste);
+  outline-offset: -2px;
 }
 /* Las descripciones arrancan todas en la misma columna: la de las teclas mide lo que la fila más ancha. */
 .pm-controls {
@@ -1333,6 +1414,7 @@ body.touch {
 }
 body.touch .keys,
 body.touch .pm-foot kbd,
+body.touch .pm-switch kbd,
 body.touch .credits,
 body.touch .location,
 body.touch .radar-hint kbd,
@@ -1396,6 +1478,25 @@ body.touch .place-chip.show {
 }
 body.touch .toast {
   top: 104px;
+}
+
+/* Con los dedos, las pestañas de la pausa van en dos filas de tres, cada una del alto de un dedo. */
+body.touch .pm-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+body.touch .pm-tabs button {
+  min-height: 44px;
+  font-size: 10px;
+}
+body.touch .pause-menu {
+  left: calc(18px + env(safe-area-inset-left, 0px));
+}
+/* Acostado, el alto es para la lista. */
+@media (max-height: 480px) {
+  body.touch .pm-head {
+    display: none;
+  }
 }
 
 /* Vertical: el buscador ocupa todo el ancho arriba; los botones de la esquina van debajo. */

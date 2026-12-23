@@ -3197,6 +3197,7 @@
         "maxSpin": 2.5,
         "align": { "below": 0.92, "rate": 2.4, "seconds": 0.15 },
         "scrape": 0.25,
+        "hitGap": 0.6,
         "pivot": { "seconds": 0.35, "below": 2.5, "rate": 1.6, "facing": 0.6 },
         "escape": { "seconds": 1, "below": 3, "accel": 3 },
         "rescue": { "seconds": 2, "meters": 0.9, "touched": 1, "still": 0.05, "reach": 90, "apart": 5 },
@@ -3284,6 +3285,12 @@
       "map": [
         "KeyM"
       ],
+      "settings": [
+        "KeyO"
+      ],
+      "carCollisions": [
+        "KeyK"
+      ],
       "timeOfDay": [
         "KeyT"
       ],
@@ -3350,6 +3357,7 @@
           { "keys": ["PLANEAR"], "text": "Abrir el ala delta (desde un techo se vuela más lejos)" },
           { "keys": ["CARRO"], "text": "Llamar al carro y subirte; manejando, el joystick acelera, frena y gira" },
           { "keys": ["MAPA"], "text": "Toca el minimapa para abrir el mapa grande (se pellizca para acercar)" },
+          { "keys": ["MENÚ"], "text": "Lugares, hora del día y ajustes: ahí se apagan los choques" },
           { "keys": ["− ×1 +"], "text": "Velocidad al caminar (toca − o + en el velocímetro)" }
         ]
       }
@@ -3536,6 +3544,50 @@
       "noon": { "sky": ["#3f8fd6", "#bfe0f5"], "orb": "#fffbe6", "at": [46, 14] },
       "afternoon": { "sky": ["#5d86c9", "#f0a86b"], "orb": "#ffd79a", "at": [72, 46] },
       "night": { "sky": ["#0b1633", "#28365e"], "orb": "#e4ecff", "at": [64, 18] }
+    }
+  },
+  "settings": {
+    "storageKey": "gye3d.settings",
+    "groups": [
+      {
+        "title": "CHOQUES",
+        "options": [
+          {
+            "id": "cars",
+            "label": "Carros",
+            "text": "Los del tráfico y los parqueados. Apagado, los atraviesas: ni te frenan ni te empujan.",
+            "default": true,
+            "shortcut": {
+              "action": "carCollisions",
+              "help": "Encender o apagar los choques con carros",
+              "on": "Choques con carros: encendidos",
+              "off": "Choques con carros: apagados"
+            }
+          },
+          {
+            "id": "people",
+            "label": "Personas",
+            "text": "Se apartan cuando te acercas. Apagado, siguen su camino y pasas a través, sin golpes.",
+            "default": true
+          },
+          {
+            "id": "props",
+            "label": "Postes y árboles",
+            "text": "También paraderos, puestos y bancas. Apagado, los atraviesas sin frenar.",
+            "default": true
+          }
+        ],
+        "note": "Los edificios, los muros, las barandas y los túneles siempre detienen."
+      }
+    ],
+    "hint": {
+      "id": "crashHint",
+      "options": ["cars", "props"],
+      "hits": 4,
+      "seconds": 30,
+      "text": "¿Muchos choques? Puedes apagarlos en Ajustes ({key})",
+      "touchText": "¿Muchos choques? Puedes apagarlos en MENÚ → Ajustes",
+      "ms": 7000
     }
   },
   "collision": {
@@ -5596,7 +5648,9 @@
     "obstacles": {
       "lookAhead": 40,
       "walk": 0.6,
-      "car": 2.3
+      "car": 2.3,
+      "stopped": 0.5,
+      "patience": 24
     },
     "lights": {
       "head": {
