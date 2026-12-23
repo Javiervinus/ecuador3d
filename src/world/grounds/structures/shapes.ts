@@ -185,6 +185,12 @@ export class Shapes {
     for (let k = 1; k + 1 < points.length; k++) solid.index.push(first, first + (flip ? k + 1 : k), first + (flip ? k : k + 1));
   }
 
+  /** Un piso o un cielo de cualquier contorno, también con entrantes. */
+  flat(ring: readonly Point[], y: number, up: 1 | -1, look: LookName): void {
+    const flat = ring.map(([x, z]) => new THREE.Vector2(x, z));
+    for (const tri of THREE.ShapeUtils.triangulateShape(flat, [])) this.face(tri.map((k): Vec => [ring[k][0], y, ring[k][1]]), [0, up, 0], look);
+  }
+
   /** Superficie curva: filas de puntos con las normales suavizadas, hacia un lado (`side` 1 o −1). Cada cuadro lleva su color. */
   surface(rows: readonly (readonly Vec[])[], side: 1 | -1, look: (i: number, j: number) => LookName): void {
     const last = [rows.length - 1, rows[0].length - 1];

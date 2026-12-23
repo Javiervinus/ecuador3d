@@ -426,7 +426,7 @@ export function stadiumLights(site: StadiumSite, ground: (x: number, z: number) 
       return Array.from({ length: n }, (_, k) => {
         const [x, z] = even[k * 2 + 1];
         const [wx, wz] = [site.at[0] + c * x - s * z, site.at[1] + s * x + c * z];
-        return { x: wx, z: wz, y: ground(wx, wz), h: l.h, arm: 0, power: l.power, led: true };
+        return { x: wx, z: wz, y: ground(wx, wz), h: l.h, arm: 0, power: l.power, led: true, aimed: l.aimed };
       });
     }),
   );

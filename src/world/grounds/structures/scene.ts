@@ -15,13 +15,15 @@ import type { GroundZone } from '../grounds';
 import { buildBlocks } from './blocks';
 import { Deck, buildTerrace } from './bridges';
 import { buildFence } from './fences';
-import { buildBays, buildDome, buildFan, buildMat, buildRaft, buildShell, buildTrack } from './shells';
+import { buildBays, buildDome, buildFan, buildMat, buildRaft, buildSail, buildShell, buildTrack } from './shells';
 import type { Light, RailName, StadiumSite, StandsStyle, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
 import { isLamp, placePiece } from './pieces';
+import { buildPodium } from './podium';
 import { layRail } from './rails';
 import { buildRoof } from './roofs';
 import { Shapes } from './shapes';
+import { buildShed } from './sheds';
 import { buildStadium, stadiumLights } from './stadium';
 import { buildFloodlight, buildStand } from './stands';
 import { Walkable } from './walk';
@@ -137,6 +139,13 @@ export class Structures {
     for (const site of file.shells ?? []) buildShell(shapes, walk, site, ground);
     for (const site of file.domes ?? []) buildDome(shapes, walk, site, ground);
     for (const site of file.tracks ?? []) buildTrack(shapes, site, ground);
+    for (const site of file.podiums ?? []) {
+      buildPodium(shapes, walk, site, ground);
+      for (const [x, z] of site.lamps?.at ?? []) lamp(site.lamps!.what, [x, site.top, z]);
+      if (site.rail) rail(site.id, site.rail, [...site.ring, site.ring[0]].map(([x, z]): Vec => [x, site.top, z]), () => site.top);
+    }
+    for (const site of file.sheds ?? []) buildShed(shapes, walk, site, ground);
+    for (const site of file.sails ?? []) buildSail(shapes, walk, site, ground);
     (file.mats ?? []).forEach((site, k) => buildMat(shapes, site, k % 5, ground));
     for (const row of file.bays ?? []) buildBays(shapes, row, ground);
     for (const [x, z, turn, seed] of file.cars ?? []) this.cars.push({ x, z, heading: rad(turn), seed });
@@ -193,7 +202,9 @@ export class Structures {
   }
 
   private highest(zone: GroundZone, x: number, z: number): number {
-    return Math.max(...AROUND.map(([dx, dz]) => zone.at(x + dx, z + dz)?.y(x + dx, z + dz) ?? -Infinity));
+    // En una zona sin pisos propios, el suelo de los datos.
+    const y = Math.max(...AROUND.map(([dx, dz]) => zone.at(x + dx, z + dz)?.y(x + dx, z + dz) ?? -Infinity));
+    return y > -Infinity ? y : this.ground(x, z);
   }
 
   /** Los autos de sus parqueaderos, detrás de los de las calles modeladas (`others`). */
@@ -224,7 +235,7 @@ export class Structures {
       h: join(others.h, (l) => l.h),
       arm: join(others.arm, (l) => l.arm),
       power: join(others.power, (l) => l.power),
-      led: join(others.led, (l) => (l.led ? 1 : 0)),
+      led: join(others.led, (l) => (l.aimed ? 2 : l.led ? 1 : 0)),
     };
   }
 

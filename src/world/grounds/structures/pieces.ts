@@ -94,6 +94,13 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
     shapes.box(put(seat, 2.12, 0, 6.43), [0.5, 0.1, 0.2], seat.turn, 'greyPaint', true);
     shapes.box(put(seat, 2.12, 0, 6.415), [0.4, 0.015, 0.15], seat.turn, 'lampGlass', true);
   },
+  /** Malecón del Salado: tubo ladrillo sobre un cono de acero, con un globo grande. */
+  globe(seat) {
+    up(seat, -0.05, 0.34, [[0.27, 0], [0.25, 0.07], [0.09, 0.39]], 14, 'steel');
+    seat.shapes.tube(put(seat, 0, 0, 0.3), put(seat, 0, 0, 3.62), 0.065, 'mastBrown');
+    up(seat, 3.6, 3.72, [[0.08, 0], [0.12, 0.12]], 12, 'steel');
+    up(seat, 3.7, 4.26, ball(0.28), 14, 'globe', false);
+  },
   /** Bolardo negro con un globo grande. */
   bollard(seat) {
     up(seat, 0, 0.82, [[0.17, 0], [0.17, 0.72], [0.19, 0.74], [0.19, 0.8], [0.12, 0.82]], 14, 'black');
