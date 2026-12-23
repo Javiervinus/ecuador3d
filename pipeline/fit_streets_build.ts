@@ -9,7 +9,6 @@ import { districtFinder, loadDistricts } from '../src/world/relief/districts';
 import { signedArea } from '../src/world/rings';
 import { encodeFit, type FitColumns, GONE, nudge, StreetFit } from '../src/world/streets/fit';
 import { EdgeGraph, indexedNow } from '../src/world/graph';
-import { TrafficNetwork } from '../src/world/traffic';
 import { findPieces } from './fit_streets_pieces';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
 import { fitSection, narrowest, type Section, type StreetClass } from '../src/world/streets/rule';
@@ -494,6 +493,11 @@ function wayAt(x: number, z: number, dx: number, dz: number, reach: number): { i
   return found;
 }
 
+/** La red del tráfico: carriles de ida y de vuelta, velocidad, clase y marcas de cada tramo. */
+class Lanes extends EdgeGraph {
+  readonly columns = Array.from({ length: 5 }, () => this.column());
+}
+
 /** Cada tramo de una red (walks, traffic) con su vía: se busca por el medio y de ahí se sabe `s` en las puntas. */
 async function edges(name: 'walks' | 'traffic'): Promise<[Int32Array, Int32Array, Int32Array]> {
   const info = manifest[name]!;
@@ -595,13 +599,13 @@ const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
   }
   const net = manifest.traffic!;
   const lanesFile = await readFile(new URL(net.url, world));
-  const graph = indexedNow(new TrafficNetwork(lanesFile.buffer.slice(lanesFile.byteOffset, lanesFile.byteOffset + lanesFile.byteLength) as ArrayBuffer, net, 500), 'traffic');
+  const graph = indexedNow(new Lanes(lanesFile.buffer.slice(lanesFile.byteOffset, lanesFile.byteOffset + lanesFile.byteLength) as ArrayBuffer, net, 500), 'traffic');
   const edge = new Float32Array(6);
   const { half, long, body } = cfg.parked;
   let shut = 0;
   for (let e = 0; e < graph.edges; e++) {
-    if (graph.flags[e] & net.flags.bridge) continue;
-    const lanes = graph.lanes(e, 0) + graph.lanes(e, 1);
+    if (graph.columns[4][e] & net.flags.bridge) continue;
+    const lanes = graph.columns[0][e] + graph.columns[1][e];
     let v = graph.start[e];
     for (let s = 0; s <= graph.length[e]; s++) {
       while (v + 2 < graph.start[e + 1] && graph.arc[v + 1] < s) v++;
