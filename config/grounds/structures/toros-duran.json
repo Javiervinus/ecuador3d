@@ -6,6 +6,7 @@
   "roofs": [],
   "runs": [],
   "spots": [],
+  "sheds": [{"id": "cuarto-1", "at": [6246.7, 2217.5], "turn": -35, "size": [12.5, 6.4], "eave": 2.8, "ridge": 3.3, "over": 0.25, "looks": {"wall": "wornConcrete", "roof": "whiteMetal", "edge": "whiteMetal"}, "holes": [{"on": "right", "at": -4.95, "wide": 0.95, "y": [0, 2.1], "count": 1, "every": 2.6, "look": "boxDark", "frame": "greyPaint"}, {"on": "right", "at": 0.25, "wide": 1.2, "y": [1, 2.1], "count": 3, "every": 2.6, "look": "suiteGlass", "frame": "greyPaint", "grid": [2, 1]}]}, {"id": "cuarto-2", "at": [6239.6, 2226.4], "turn": 69, "size": [11, 5], "eave": 2.8, "ridge": 3.3, "over": 0.25, "looks": {"wall": "wornConcrete", "roof": "whiteMetal", "edge": "whiteMetal"}, "holes": [{"on": "right", "at": -4.2, "wide": 0.95, "y": [0, 2.1], "count": 1, "every": 2.6, "look": "boxDark", "frame": "greyPaint"}, {"on": "right", "at": -0.3, "wide": 1.2, "y": [1, 2.1], "count": 2, "every": 2.6, "look": "suiteGlass", "frame": "greyPaint", "grid": [2, 1]}]}, {"id": "cuarto-3", "at": [6243, 2238.3], "turn": 85, "size": [5.5, 5], "eave": 2.8, "ridge": 3.3, "over": 0.25, "looks": {"wall": "wornConcrete", "roof": "whiteMetal", "edge": "whiteMetal"}, "holes": [{"on": "right", "at": -1.45, "wide": 0.95, "y": [0, 2.1], "count": 1, "every": 2.6, "look": "boxDark", "frame": "greyPaint"}, {"on": "right", "at": 0.95, "wide": 1.2, "y": [1, 2.1], "count": 1, "every": 2.6, "look": "suiteGlass", "frame": "greyPaint", "grid": [2, 1]}]}, {"id": "cuarto-4", "at": [6246.6, 2277.9], "turn": 18, "size": [14, 4.6], "eave": 2.8, "ridge": 3.3, "over": 0.25, "looks": {"wall": "wornConcrete", "roof": "whiteMetal", "edge": "whiteMetal"}, "holes": [{"on": "left", "at": -5.7, "wide": 0.95, "y": [0, 2.1], "count": 1, "every": 2.6, "look": "boxDark", "frame": "greyPaint"}, {"on": "left", "at": -0.5, "wide": 1.2, "y": [1, 2.1], "count": 3, "every": 2.6, "look": "suiteGlass", "frame": "greyPaint", "grid": [2, 1]}]}],
   "stadiums": [
     {
       "id": "toros-duran",
@@ -29,11 +30,7 @@
         {"ring": [[-44.2, -1.5], [-51.5, -1.8], [-51.1, -6.3], [-50.4, -10.7], [-43.2, -9.2], [-43.9, -5.4]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
         {"ring": [[-36.2, 25.4], [-42.2, 29.5], [-44.6, 25.7], [-46.7, 21.8], [-40.1, 18.7], [-38.3, 22.1]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
         {"ring": [[-12.9, 42.3], [-15.1, 49.2], [-19.3, 47.7], [-23.4, 45.9], [-20.1, 39.4], [-16.6, 41.0]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
-        {"ring": [[23.4, 37.5], [27.3, 43.7], [23.4, 45.9], [19.3, 47.7], [16.6, 41.0], [20.1, 39.4]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
-        {"ring": [[50, -29], [60, -36], [64, -31], [53, -22]], "y": [null, 3], "look": "wornConcrete", "top": "whiteMetal"},
-        {"ring": [[46, -25], [50, -26.5], [54, -16], [48.5, -15]], "y": [null, 3], "look": "wornConcrete", "top": "whiteMetal"},
-        {"ring": [[50, -11.5], [55, -11.5], [56, -6], [51, -6]], "y": [null, 3], "look": "wornConcrete", "top": "whiteMetal"},
-        {"ring": [[50, 26.5], [64, 31], [63, 36], [49.5, 30]], "y": [null, 3], "look": "wornConcrete", "top": "whiteMetal"}
+        {"ring": [[23.4, 37.5], [27.3, 43.7], [23.4, 45.9], [19.3, 47.7], [16.6, 41.0], [20.1, 39.4]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"}
       ],
       "lattices": [],
       "ribbons": [
@@ -41,6 +38,7 @@
         {"line": {"ring": [27.4, 27.4, 2], "arc": [0, 360]}, "width": 3.2, "look": "wornConcrete"}
       ],
       "lights": [
+        {"line": {"ring": [13, 13, 2], "arc": [0, 360]}, "every": 27, "h": 24, "power": 0.75, "aimed": true},
         {"line": {"ring": [36, 36, 2], "arc": [0, 360]}, "every": 57, "h": 9, "power": 1},
         {"line": {"ring": [45, 45, 2], "arc": [0, 360]}, "every": 70, "h": 6, "power": 0.8}
       ]

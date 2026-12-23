@@ -333,6 +333,8 @@ export interface PodiumSite {
   rail?: RailName;
   /** Faroles de la terraza. */
   lamps?: { what: string; at: Point[] };
+  /** Muebles de la terraza, por pieza: x, z y giro (grados). */
+  pieces?: Partial<Record<PieceName, [number, number, number][]>>;
   stairs: { at: Point; turn: number; width: number; rise: number; tread: number }[];
   looks: Record<'floor' | 'walk' | 'slab' | 'edge' | 'wall' | 'base' | 'column' | 'stairs', LookName>;
 }
@@ -372,7 +374,10 @@ export interface SailSite {
   /** Alto del piso si no es el del suelo (una terraza). */
   floor?: number;
   looks: { top: LookName; under: LookName };
-  mast: { look: LookName; size: [number, number]; lean: number };
+  /** `core`: el alma del mástil, de otro color y más angosta que su frente. */
+  mast: { look: LookName; size: [number, number]; lean: number; core?: LookName };
+  /** Cables finos de la punta del mástil de una esquina a un punto, `y` m sobre el piso. */
+  cables?: { from: number; to: Point; y: number }[];
 }
 
 export interface TrackSite {
