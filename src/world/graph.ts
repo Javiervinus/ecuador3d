@@ -18,6 +18,13 @@ export async function indexed<T extends EdgeGraph>(net: T, budgetMs: number): Pr
   return net;
 }
 
+/** Para las herramientas: la red armada de una vez. Vacía o sin largos, falla: buscar en ella no encontraría nada. */
+export function indexedNow<T extends EdgeGraph>(net: T, name: string): T {
+  for (const _ of net.index());
+  if (!net.length.some((l) => l > 0)) throw new Error(`${name}: la red quedó vacía o sin largos`);
+  return net;
+}
+
 /**
  * Red de tramos entre nodos del pipeline (traffic.bin, walks.bin), little endian: from y to
  * (uint32 por tramo), inicio de los puntos de cada tramo (uint32, tramos + 1) y puntos (int16
