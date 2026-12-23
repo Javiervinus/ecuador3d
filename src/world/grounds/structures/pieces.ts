@@ -205,6 +205,12 @@ function cafe(seat: Seat, chairs: LookName): void {
   }
 }
 
+/** Foco tibio colgado de un alero. */
+const bulb = (seat: Seat, s: number, t: number, y: number): void => seat.shapes.tube(put(seat, s, t, y), put(seat, s, t, y + 0.07), 0.045, 'globe');
+
+/** La banca curva: radio de su eje, cuánto abarca (rad) y en cuántos tramos. */
+const ARC_BENCH = { r: 3.65, sweep: 1.9, parts: 12 };
+
 interface Piece {
   make(seat: Seat): void;
   /** Lo que estorba: medio largo a lo ancho, radio y alto. */
@@ -234,10 +240,47 @@ const PIECES: Record<PieceName, Piece> = {
           shapes.face([down(a), down(b), b, a], [n[0], 0, n[2]], 'sailWhite');
         }
         shapes.tube(put(seat, s * 0.97, t * 0.97, 0), put(seat, s * 0.97, t * 0.97, 2.35), 0.03, 'whiteMetal');
+        bulb(seat, s * 0.6, t * 0.6, 2.42);
       });
     },
     solid: [0, 0.06, 2.3],
     legs: [[-1.45, -1.45], [1.45, -1.45], [1.45, 1.45], [-1.45, 1.45]],
+  },
+  /** Claraboya redonda de la terraza del Salado: tambor de tablones, borde claro y vidrio en gajos. */
+  skylight: {
+    make(seat) {
+      up(seat, 0, 0.42, [[2.3, 0], [2.3, 0.3]], 32, 'plankRed');
+      up(seat, 0.3, 0.44, [[2.36, 0], [2.36, 0.1], [1.92, 0.14]], 32, 'creamConcrete');
+      up(seat, 0.42, 0.45, [[1.94, 0], [0.01, 0.03]], 32, 'skyGlass');
+      for (let k = 0; k < 3; k++) {
+        const off = (k - 1) * 1.05;
+        const half = Math.sqrt(1.9 * 1.9 - off * off);
+        seat.shapes.bar(put(seat, off, -half, 0.452), put(seat, off, half, 0.452), 0.03, 0.02, 'greyPaint');
+      }
+      seat.shapes.bar(put(seat, -1.9, 0, 0.452), put(seat, 1.9, 0, 0.452), 0.03, 0.02, 'greyPaint');
+    },
+    solid: [0, 2.36, 0.5],
+  },
+  /** Banca curva alrededor de la claraboya: dos muros de concreto y asiento de listones. El pie es el centro del arco. */
+  arcBench: {
+    make(seat) {
+      const { shapes } = seat;
+      const { r, sweep, parts } = ARC_BENCH;
+      const at = (q: number, k: number, y: number): Vec => put(seat, Math.cos((k / parts - 0.5) * sweep) * q, Math.sin((k / parts - 0.5) * sweep) * q, y);
+      const rows = (list: [number, number][]): Vec[][] => list.map(([q, y]) => Array.from({ length: parts + 1 }, (_, k) => at(q, k, y)));
+      for (const [a, b] of [[-0.27, -0.16], [0.16, 0.27]]) {
+        shapes.surface(rows([[r + a, 0], [r + a, 0.42]]), -1, () => 'wornConcrete');
+        shapes.surface(rows([[r + b, 0], [r + b, 0.42]]), 1, () => 'wornConcrete');
+      }
+      for (const q of [-0.19, 0, 0.19]) for (let k = 0; k < parts; k++) shapes.bar(at(r + q, k, 0.44), at(r + q, k + 1, 0.44), 0.16, 0.05, 'plankRed');
+      for (const k of [0, parts]) {
+        const [a, b] = [at(r - 0.27, k, 0), at(r + 0.27, k, 0)];
+        const out: Vec = [at(r, k ? parts + 1 : -1, 0)[0] - at(r, k, 0)[0], 0, at(r, k ? parts + 1 : -1, 0)[2] - at(r, k, 0)[2]];
+        shapes.face([a, b, [b[0], b[1] + 0.42, b[2]], [a[0], a[1] + 0.42, a[2]]], out, 'wornConcrete');
+      }
+    },
+    solid: [0, 0.32, 0.5],
+    legs: Array.from({ length: 21 }, (_, k): Point => [Math.cos((k / 20 - 0.5) * ARC_BENCH.sweep) * ARC_BENCH.r, Math.sin((k / 20 - 0.5) * ARC_BENCH.sweep) * ARC_BENCH.r]),
   },
   /** Quiosco redondo del Salado: barra roja, alero claro y tambor de borde rojo. Sin letrero. */
   roundKiosk: {
@@ -255,6 +298,7 @@ const PIECES: Record<PieceName, Piece> = {
         const a = ((k + 0.5) / 8) * Math.PI * 2;
         const [s, t] = [Math.cos(a) * 2.68, Math.sin(a) * 2.68];
         seat.shapes.tube(put(seat, s, t, 0), put(seat, s, t, 2.75), 0.045, 'steel');
+        for (const e of [-0.13, 0.13]) bulb(seat, Math.cos(a + e) * 3.9, Math.sin(a + e) * 3.9, 2.44);
       }
     },
     solid: [0, 2.85, 3.9],
@@ -377,6 +421,27 @@ const PIECES: Record<PieceName, Piece> = {
 
 export const isLamp = (name: string): name is LampName => name in LAMP;
 
+const pieceOf = (name: string): Piece => {
+  const piece = PIECES[name as PieceName];
+  if (!piece) throw new Error(`No hay una pieza "${name}" para config/grounds/structures/`);
+  return piece;
+};
+
+/** Solo el dibujo de un mueble. */
+export function drawPiece(shapes: Shapes, name: string, at: Vec, turn: number): void {
+  shapes.floor = at[1];
+  pieceOf(name).make({ shapes, at, turn });
+}
+
+/** Solo lo que un mueble estorba. */
+export function blockPiece(walk: Walkable, name: string, at: Vec, turn: number): void {
+  const { solid, legs } = pieceOf(name);
+  const [across, radius, height] = solid;
+  const spot = (s: number, t: number): Point => [at[0] + Math.cos(turn) * s - Math.sin(turn) * t, at[2] + Math.sin(turn) * s + Math.cos(turn) * t];
+  if (legs) for (const [s, t] of legs) walk.post(spot(s, t), radius, at[1], height);
+  else walk.wall(spot(0, -across), spot(0, across), [at[1], at[1]], height, radius);
+}
+
 /** Pone un farol o un mueble con el pie en `at`, mirando hacia `turn` (rad). Los faroles devuelven su luz. */
 export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec, turn: number, floor = at[1]): Light | null {
   const seat = { shapes, at, turn };
@@ -388,16 +453,7 @@ export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec
     const [x, , z] = put(seat, light.reach ?? 0, 0, 0);
     return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led };
   }
-  const piece = PIECES[name as PieceName];
-  if (!piece) throw new Error(`No hay una pieza "${name}" para config/grounds/structures/`);
-  piece.make(seat);
-  const [across, radius, height] = piece.solid;
-  for (const [s, t] of piece.legs ?? []) {
-    const p = put(seat, s, t, 0);
-    walk.post([p[0], p[2]], radius, at[1], height);
-  }
-  if (piece.legs) return null;
-  const [a, b] = [put(seat, 0, -across, 0), put(seat, 0, across, 0)];
-  walk.wall([a[0], a[2]], [b[0], b[2]], [at[1], at[1]], height, radius);
+  pieceOf(name).make(seat);
+  blockPiece(walk, name, at, turn);
   return null;
 }

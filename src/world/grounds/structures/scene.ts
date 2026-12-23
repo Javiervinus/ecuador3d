@@ -16,9 +16,9 @@ import { buildBlocks } from './blocks';
 import { Deck, buildTerrace } from './bridges';
 import { buildFence } from './fences';
 import { buildBays, buildDome, buildFan, buildMat, buildRaft, buildSail, buildShell, buildTrack } from './shells';
-import type { Light, RailName, StadiumSite, StandsStyle, StructuresFile, Vec } from './format';
+import type { Light, PodiumSite, RailName, StadiumSite, StandsStyle, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
-import { isLamp, placePiece } from './pieces';
+import { blockPiece, drawPiece, isLamp, placePiece } from './pieces';
 import { buildPodium } from './podium';
 import { layRail } from './rails';
 import { buildRoof } from './roofs';
@@ -35,11 +35,13 @@ interface Part {
   /** De una malla de barras finas, su medio grosor de mayor a menor. */
   sizes: Float32Array | null;
   /** De un estadio: de cerca va el detalle y de lejos el volumen simple. */
-  stadium?: { place: Stadium; far: boolean };
+  stadium?: { place: Place; far: boolean };
+  /** De los muebles de una terraza: de lejos, nada. */
+  within?: number;
 }
 
 /** Un estadio: su círculo y si su detalle ya está armado. */
-interface Stadium {
+interface Place {
   x: number;
   z: number;
   radius: number;
@@ -148,7 +150,8 @@ export class Structures {
     for (const site of file.podiums ?? []) {
       buildPodium(shapes, walk, site, ground);
       for (const [x, z] of site.lamps?.at ?? []) lamp(site.lamps!.what, [x, site.top, z]);
-      for (const [name, list] of Object.entries(site.pieces ?? {})) for (const [x, z, turn] of list) placePiece(shapes, walk, name, [x, site.top, z], rad(turn));
+      if (site.pieces) this.furnish(site);
+      for (const { at, h, power } of site.glows ?? []) this.lights.push({ x: at[0], z: at[1], y: site.top, h, arm: 0, power, led: false, aimed: true });
       if (site.rail) rail(site.id, site.rail, [...site.ring, site.ring[0]].map(([x, z]): Vec => [x, site.top, z]), () => site.top);
     }
     for (const site of file.sheds ?? []) buildShed(shapes, walk, site, ground);
@@ -184,6 +187,30 @@ export class Structures {
     for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0), s.lift);
   }
 
+  /** Los muebles de una terraza: lo que estorban va desde el principio; se dibujan al acercarse. */
+  private furnish(site: PodiumSite): void {
+    const all = Object.entries(site.pieces ?? {}).flatMap(([name, list]) => list.map(([x, z, turn]) => ({ name, at: [x, site.top, z] as Vec, turn: rad(turn) })));
+    for (const { name, at, turn } of all) blockPiece(this.walk, name, at, turn);
+    const [x, z] = [0, 2].map((c) => all.reduce((sum, p) => sum + p.at[c] / all.length, 0));
+    const radius = Math.max(...all.map((p) => Math.hypot(p.at[0] - x, p.at[2] - z)));
+    const [within, reach] = kit.draw.furniture;
+    const steps = function* (this: Structures): Generator<void> {
+      const shapes = new Shapes(Infinity);
+      for (const [k, { name, at, turn }] of all.entries()) {
+        drawPiece(shapes, name, at, turn);
+        if (k % 8 === 7) yield;
+      }
+      for (const part of shapes.build(kit.draw.tubeSides)) {
+        this.parts.push({ ...part, within });
+        this.group.add(part.mesh);
+        if (part.sizes) this.shadow?.limitFar(part.mesh, 0);
+        markStill(part.mesh);
+        yield;
+      }
+    };
+    this.unseen.push({ x, z, radius, reach, steps: steps.bind(this) });
+  }
+
   /** Su volumen simple y su física van desde el principio; el detalle, al acercarse. */
   private stadium(site: StadiumSite): void {
     const far = new Shapes(Infinity);
@@ -191,7 +218,7 @@ export class Structures {
     this.lights.push(...stadiumLights(site, this.ground));
     const meshes = far.build(kit.draw.tubeSides);
     const { center, radius } = new THREE.Box3().setFromObject(meshes[0].mesh).getBoundingSphere(new THREE.Sphere());
-    const place: Stadium = { x: center.x, z: center.z, radius, ready: false };
+    const place: Place = { x: center.x, z: center.z, radius, ready: false };
     for (const part of meshes) this.simple.push({ ...part, stadium: { place, far: true } });
     const steps = function* (this: Structures): Generator<void> {
       const shapes = new Shapes(Infinity);
@@ -242,7 +269,7 @@ export class Structures {
       h: join(others.h, (l) => l.h),
       arm: join(others.arm, (l) => l.arm),
       power: join(others.power, (l) => l.power),
-      led: join(others.led, (l) => (l.aimed ? 2 : l.led ? 1 : 0)),
+      led: join(others.led, (l) => (l.aimed ? (l.led ? 2 : 3) : l.led ? 1 : 0)),
     };
   }
 
@@ -254,7 +281,7 @@ export class Structures {
 
   /** Lo que se ve desde la cámara: de cada celda, solo las barras que todavía cubren algo de un píxel. */
   update(camera: THREE.Camera): void {
-    for (const { mesh, sizes, stadium } of this.parts) {
+    for (const { mesh, sizes, stadium, within } of this.parts) {
       const { center, radius } = mesh.geometry.boundingSphere!;
       const away = Math.max(0, camera.position.distanceTo(center) - radius);
       if (stadium) {
@@ -264,6 +291,10 @@ export class Structures {
           mesh.visible = false;
           continue;
         }
+      }
+      if (within && away > within) {
+        mesh.visible = false;
+        continue;
       }
       mesh.castShadow = away < kit.draw.shadow[sizes ? 1 : 0];
       if (!sizes) {

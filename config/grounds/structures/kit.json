@@ -1,8 +1,9 @@
 {
   "draw": {
-    "note": "cell: lado de cada lote (m); tubeSides: caras de un tubo; far y shadow: hasta dónde se dibuja lo macizo y hasta dónde dan sombra lo macizo y lo fino (m); detail: hasta dónde se ve la veta (m); vanish: cuánto del píxel cubre una barra cuando desaparece y cuando ya está entera; reach: desnivel que un poste o una punta de puente puede buscar en el suelo; level: diferencia con que dos pisos cuentan como el mismo; passage: margen de la abertura de una baranda donde llega otro piso",
+    "note": "cell: lado de cada lote (m); tubeSides: caras de un tubo; furniture: a cuántos metros se ven los muebles de una terraza y desde cuántos se arman (m); far y shadow: hasta dónde se dibuja lo macizo y hasta dónde dan sombra lo macizo y lo fino (m); detail: hasta dónde se ve la veta (m); vanish: cuánto del píxel cubre una barra cuando desaparece y cuando ya está entera; reach: desnivel que un poste o una punta de puente puede buscar en el suelo; level: diferencia con que dos pisos cuentan como el mismo; passage: margen de la abertura de una baranda donde llega otro piso",
     "cell": 240,
     "tubeSides": 6,
+    "furniture": [90, 130],
     "far": 1400,
     "shadow": [260, 90],
     "detail": 45,
@@ -177,6 +178,8 @@
     "stationRoof": { "color": "#936546", "finish": "paint" },
     "stationFloor": { "color": "#7b7a75", "finish": "slab" },
     "stationBlue": { "color": "#39466e", "finish": "paint" },
+    "plankRed": { "color": "#6f3d31", "finish": "deckBoards" },
+    "skyGlass": { "color": "#8fa09a", "finish": "shop" },
     "tableTop": { "color": "#a08468", "finish": "paint" },
     "chairYellow": { "color": "#b0984c", "finish": "paint" },
     "chairCoral": { "color": "#c97a6e", "finish": "paint" },
@@ -358,6 +361,8 @@
     "cafeYellow": "La misma, con sillas amarillas",
     "cafeCoral": "La misma, con sillas coral",
     "whiteTent": "Carpa blanca de 3 × 3 m",
+    "skylight": "Claraboya redonda de vidrio (Malecón del Salado)",
+    "arcBench": "Banca curva alrededor de la claraboya",
     "roundKiosk": "Quiosco redondo de borde rojo",
     "woodBench": "Banca de listones de madera con patas negras (Jardines)",
     "ironBench": "Banca de hierro oscuro (Puerto Santa Ana)",

@@ -335,6 +335,8 @@ export interface PodiumSite {
   lamps?: { what: string; at: Point[] };
   /** Muebles de la terraza, por pieza: x, z y giro (grados). */
   pieces?: Partial<Record<PieceName, [number, number, number][]>>;
+  /** Luz tibia bajo los toldos, sin farol: dónde, a qué alto sobre la terraza y su potencia. */
+  glows?: { at: Point; h: number; power: number }[];
   stairs: { at: Point; turn: number; width: number; rise: number; tread: number }[];
   looks: Record<'floor' | 'walk' | 'slab' | 'edge' | 'wall' | 'base' | 'column' | 'stairs', LookName>;
 }

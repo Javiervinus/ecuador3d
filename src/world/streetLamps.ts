@@ -63,7 +63,7 @@ export interface LanternLights {
   h: Float32Array;
   arm: Float32Array;
   power: Float32Array;
-  /** 0 = sodio, 1 = LED, 2 = LED sin punto brillante. */
+  /** 0 = sodio, 1 = LED; 2 = LED y 3 = sodio, sin punto brillante. */
   led: Uint8Array;
 }
 
@@ -157,7 +157,7 @@ function decode(
     data.arm[k] = lanterns.arm[j];
     data.pole[k] = 0;
     if (lanterns.led[j] > 1) data.halo[k] = 0;
-    paint(k, lanterns.led[j] ? info.flags.led : 0, lanterns.power[j]);
+    paint(k, lanterns.led[j] % 3 ? info.flags.led : 0, lanterns.power[j]);
   }
   return data;
 }
