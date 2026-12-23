@@ -702,7 +702,7 @@
       "steps": 0.3
     },
     "grade": {
-      "road": 0.055,
+      "road": 0.07,
       "foot": 0.1,
       "steps": 0.6
     },
@@ -741,6 +741,108 @@
       "maxLength": 320,
       "maxTurnDeg": 35,
       "tolerance": 0.5
+    },
+    "overpass": {
+      "maxGrade": 0.09,
+      "gradeSteps": 5,
+      "clearance": 4.8,
+      "step": 3,
+      "reach": 250,
+      "footReach": 60,
+      "lift": 0.12,
+      "solidMax": 3,
+      "crossingPad": 1,
+      "crossingMinSine": 0.35,
+      "mergeMax": 45,
+      "mergeLink": 90,
+      "level": 120,
+      "mergeDrop": 1,
+      "mergeReach": 250,
+      "mergeSpare": 0.9,
+      "mergeSlope": 0.04,
+      "openHeight": 0.5,
+      "walkOpenHeight": 1,
+      "openStep": 0.5,
+      "openBand": [
+        -0.6,
+        -0.25,
+        0.1,
+        0.45
+      ],
+      "openNear": 25,
+      "openSpare": 5,
+      "minEdge": 2,
+      "cornerDeg": 25,
+      "cornerMax": 3,
+      "cornerReach": 300,
+      "cornerLocal": 1,
+      "underAt": 15,
+      "steepGrade": 0.15,
+      "steepSpare": 0.9,
+      "steepTips": [
+        [
+          -9097,
+          1230
+        ]
+      ],
+      "groundStreets": [
+        [
+          -2474,
+          8380
+        ],
+        [
+          -2627,
+          3472
+        ]
+      ],
+      "majorClasses": [
+        "motorway",
+        "trunk"
+      ],
+      "localClasses": [
+        "residential",
+        "living_street",
+        "unclassified",
+        "road",
+        "service",
+        "track"
+      ],
+      "tuck": 0.03,
+      "drop": [
+        [
+          -1106.95,
+          946.98
+        ]
+      ],
+      "lapNear": 0.6,
+      "lap": 0.2,
+      "pierHeadroom": 2,
+      "postReach": 15,
+      "postNear": 30,
+      "shift": {
+        "gap": 1,
+        "max": [
+          4.5,
+          4.5,
+          7.5
+        ],
+        "taper": 8,
+        "taperEnd": 4,
+        "maxAngleDeg": 20,
+        "wall": 2.5,
+        "under": 5.1,
+        "closeUnder": 4.5,
+        "stub": 12,
+        "cutSpare": 20,
+        "lane": 1.2,
+        "beside": 9
+      },
+      "walkways": {
+        "gap": 0.5,
+        "max": 6,
+        "taper": 2,
+        "clearance": 4.5
+      }
     },
     "stairs": {
       "kinds": [
