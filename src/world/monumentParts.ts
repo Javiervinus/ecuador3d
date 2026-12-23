@@ -238,20 +238,27 @@ export function plan(steps: Generator<void>): void {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);
 
-type Sample = (k: number, c: number) => number;
+/** Tres números por vértice dentro de una lista: dónde empiezan y cada cuántos se repiten. */
+interface Numbers {
+  of: ArrayLike<number>;
+  first: number;
+  stride: number;
+}
 
 /**
  * Luz propia y reflectores en half float (ver `halfFloats`), seis números seguidos: `aGlow` = el color de su
  * luz y la fuerza de los reflectores; `aFlood` = de qué altura suben y hasta dónde. Juntos en un búfer:
  * caben ocho por dibujo y las piezas repetidas ya suman el de sus matrices y el de su color.
  */
-function setLightAttributes(g: THREE.BufferGeometry, count: number, glow: Sample, flood: Sample): void {
+function setLightAttributes(g: THREE.BufferGeometry, count: number, glow: Numbers, flood: Numbers): void {
   const array = halfFloats(count * 6);
-  for (let k = 0; k < count; k++) {
-    for (let c = 0; c < 3; c++) {
-      array[k * 6 + c] = glow(k, c);
-      array[k * 6 + 3 + c] = flood(k, c);
-    }
+  for (let k = 0, i = glow.first, j = flood.first; k < array.length; k += 6, i += glow.stride, j += flood.stride) {
+    array[k] = glow.of[i];
+    array[k + 1] = glow.of[i + 1];
+    array[k + 2] = glow.of[i + 2];
+    array[k + 3] = flood.of[j];
+    array[k + 4] = flood.of[j + 1];
+    array[k + 5] = flood.of[j + 2];
   }
   const buffer = new THREE.InterleavedBuffer(array, 6);
   g.setAttribute('aGlow', new THREE.InterleavedBufferAttribute(buffer, 4, 0));
@@ -275,7 +282,7 @@ function compact(g: THREE.BufferGeometry): void {
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
   const glow = g.getAttribute('aGlow').array;
   const flood = g.getAttribute('aFlood').array;
-  setLightAttributes(g, n, (k, c) => glow[k * 3 + c], (k, c) => flood[k * 3 + c]);
+  setLightAttributes(g, n, { of: glow, first: 0, stride: 3 }, { of: flood, first: 0, stride: 3 });
   const ao = g.getAttribute('aAo').array;
   const led = g.getAttribute('aLed').array;
   const tone = g.getAttribute('aTone').array;
@@ -461,7 +468,11 @@ export class Batch {
     this.vertex(b, _bn, color, surface, corners[2], corners[3]);
     this.vertex(c, _bn, color, surface, corners[4], corners[5]);
     this.vertex(d, _bn, color, surface, corners[6], corners[7]);
-    this.index.set([i, i + 1, i + 2, i, i + 2, i + 3], this.indices);
+    const { index, indices: at } = this;
+    index[at] = index[at + 3] = i;
+    index[at + 1] = i + 1;
+    index[at + 2] = index[at + 4] = i + 2;
+    index[at + 5] = i + 3;
     this.indices += 6;
   }
 
@@ -486,7 +497,10 @@ export class Batch {
     const i = this.vertex(a, _bn, color, surface, uv[0], uv[1]);
     this.vertex(b, _bn, color, surface, uv[2], uv[3]);
     this.vertex(c, _bn, color, surface, uv[4], uv[5]);
-    this.index.set([i, i + 1, i + 2], this.indices);
+    const { index, indices: at } = this;
+    index[at] = i;
+    index[at + 1] = i + 1;
+    index[at + 2] = i + 2;
     this.indices += 3;
   }
 
@@ -567,7 +581,7 @@ export class Batch {
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
     g.setAttribute('color', new THREE.BufferAttribute(color, 3, true));
-    setLightAttributes(g, n, (k, c) => v[k * STRIDE + 9 + c], (k, c) => v[k * STRIDE + 18 + c]);
+    setLightAttributes(g, n, { of: v, first: 9, stride: STRIDE }, { of: v, first: 18, stride: STRIDE });
     g.setAttribute('aSurface', new THREE.BufferAttribute(surface, 4, true));
     g.setAttribute('aDetail', new THREE.BufferAttribute(detail, 2));
     const index = this.index.subarray(0, this.indices);
