@@ -808,6 +808,12 @@
         "track"
       ],
       "tuck": 0.03,
+      "drop": [
+        [
+          -1106.95,
+          946.98
+        ]
+      ],
       "pierHeadroom": 2,
       "postReach": 15,
       "postNear": 30,

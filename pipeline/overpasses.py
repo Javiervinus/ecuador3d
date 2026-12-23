@@ -1585,7 +1585,8 @@ def fit_overpasses(
     que queda de las calles que empiezan debajo de ella. Lo último dice a dónde va cada poste de la
     calle que estorba (`clear_posts`)."""
     oc = {**bc["overpass"], "grade": bc["grade"]["road"], "clearance": bc["overpass"]["clearance"], "maxTurnDeg": bc["ramp"]["maxTurnDeg"]}
-    bridges = data["bridges"]
+    # `drop`: tableros de los datos que no existen así (un punto de cada uno), como el que tapaba la boca de un túnel.
+    bridges = [b for b in data["bridges"] if not any(np.hypot(*(points_of(b)[:, :2] - at).T).min() < 0.5 for at in oc["drop"])]
     margin, deck = float(bc["margin"]["road"]), float(bc["deck"]["road"])
     widths = {i: float(b["width"]) for i, b in enumerate(bridges) if b["kind"] == "road"}
     style = {"margin": margin, "deck": deck}
