@@ -32,35 +32,92 @@ const unit = (a: Vec): Vec => {
 };
 const along = (a: Vec, u: Vec, s: number): Vec => [a[0] + u[0] * s, a[1] + u[1] * s, a[2] + u[2] * s];
 
+type Store = Float32Array | Uint8Array | Int8Array | Uint32Array;
+
+/** Una lista de números que crece de a doble y ya está en el tipo que va a la tarjeta. */
+class Column<T extends Store> {
+  length = 0;
+
+  constructor(public data: T) {}
+
+  /** Deja sitio para `count` números más y devuelve dónde empiezan. */
+  grow(count: number): number {
+    const at = this.length;
+    this.length += count;
+    if (this.length > this.data.length) {
+      const wider = new (this.data.constructor as new (n: number) => T)(Math.max(this.length, this.data.length * 2));
+      wider.set(this.data);
+      this.data = wider;
+    }
+    return at;
+  }
+
+  /** Lo escrito, en una lista de su largo justo. */
+  done(): T {
+    return this.data.slice(0, this.length) as T;
+  }
+}
+
 /** Números por barra: de dónde a dónde, sus dos medidas (radio de cada punta, o medio ancho y medio alto) y su giro. */
 const THIN = 9;
 
 /** Barras finas de un tipo (tubos o platinas) de una celda: una pieza repetida, con su sitio por instancia. */
 class Thin {
-  readonly at: number[] = [];
-  readonly color: number[] = [];
+  private readonly at = new Column(new Float32Array(THIN * 32));
+  private readonly color = new Column(new Uint8Array(4 * 32));
+  /** La medida mayor de cada barra. */
+  private readonly size: number[] = [];
 
   push(a: Vec, b: Vec, s0: number, s1: number, turn: number, look: LookName): void {
     const { color, finish } = lookOf(look);
-    this.at.push(...a, s0, ...b, s1, turn);
-    this.color.push(...color, finish);
+    const i = this.at.grow(THIN);
+    const at = this.at.data;
+    at[i] = a[0];
+    at[i + 1] = a[1];
+    at[i + 2] = a[2];
+    at[i + 3] = s0;
+    at[i + 4] = b[0];
+    at[i + 5] = b[1];
+    at[i + 6] = b[2];
+    at[i + 7] = s1;
+    at[i + 8] = turn;
+    const c = this.color.grow(4);
+    const tint = this.color.data;
+    tint[c] = color[0];
+    tint[c + 1] = color[1];
+    tint[c + 2] = color[2];
+    tint[c + 3] = finish;
+    this.size.push(Math.max(s0, s1));
   }
 
   /** De la más gruesa a la más fina: de lejos se dibujan solo las primeras. */
   geometry(unitShape: THREE.BufferGeometry): { geometry: THREE.InstancedBufferGeometry; sizes: Float32Array } | null {
-    const n = this.at.length / THIN;
+    const n = this.size.length;
     if (!n) return null;
-    const size = (k: number): number => Math.max(this.at[k * THIN + 3], this.at[k * THIN + 7]);
-    const order = Array.from({ length: n }, (_, k) => k).sort((p, q) => size(q) - size(p));
+    // Hay pocas medidas distintas: se juntan las barras de cada una, en el orden en que llegaron.
+    const groups = new Map<number, number[]>();
+    this.size.forEach((v, k) => {
+      const group = groups.get(v);
+      if (group) group.push(k);
+      else groups.set(v, [k]);
+    });
+    const from = this.at.data;
+    const tint = this.color.data;
     const at = new Float32Array(n * THIN);
     const color = new Uint8Array(n * 4);
+    const sizes = new Float32Array(n);
     const box = new THREE.Box3();
     const p = new THREE.Vector3();
-    order.forEach((k, i) => {
-      for (let c = 0; c < THIN; c++) at[i * THIN + c] = this.at[k * THIN + c];
-      for (let c = 0; c < 4; c++) color[i * 4 + c] = this.color[k * 4 + c];
-      for (const o of [0, 4]) box.expandByPoint(p.fromArray(at, i * THIN + o));
-    });
+    let i = 0;
+    for (const v of [...groups.keys()].sort((a, b) => b - a)) {
+      for (const k of groups.get(v)!) {
+        for (let c = 0; c < THIN; c++) at[i * THIN + c] = from[k * THIN + c];
+        for (let c = 0; c < 4; c++) color[i * 4 + c] = tint[k * 4 + c];
+        box.expandByPoint(p.fromArray(at, i * THIN));
+        box.expandByPoint(p.fromArray(at, i * THIN + 4));
+        sizes[i++] = v;
+      }
+    }
     const geometry = new THREE.InstancedBufferGeometry();
     for (const [name, value] of Object.entries(unitShape.attributes)) geometry.setAttribute(name, value);
     geometry.setIndex(unitShape.index);
@@ -73,7 +130,7 @@ class Thin {
     geometry.boundingBox = box;
     geometry.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     geometry.boundingSphere.radius += 0.5;
-    return { geometry, sizes: Float32Array.from(order, size) };
+    return { geometry, sizes };
   }
 }
 
@@ -118,22 +175,59 @@ function shape(position: number[], normal: number[], index: number[]): THREE.Buf
 
 /** Lo macizo de una celda, con sus vértices en el mundo. */
 class Solid {
-  readonly position: number[] = [];
-  readonly normal: number[] = [];
-  readonly color: number[] = [];
+  private readonly position = new Column(new Float32Array(3 * 64));
+  private readonly normal = new Column(new Int8Array(4 * 64));
+  private readonly color = new Column(new Uint8Array(4 * 64));
   /** Metros sobre la cara (x a lo largo del puente, y a lo ancho) y alto sobre el suelo. */
-  readonly at: number[] = [];
-  readonly index: number[] = [];
+  private readonly at = new Column(new Float32Array(3 * 64));
+  private readonly index = new Column(new Uint32Array(3 * 64));
+
+  /** Cuántos vértices lleva. */
+  get count(): number {
+    return this.position.length / 3;
+  }
+
+  vertex(x: number, y: number, z: number, n: Vec, { color, finish }: Look, s: number, t: number, up: number): void {
+    const p = this.position.grow(3);
+    const position = this.position.data;
+    position[p] = x;
+    position[p + 1] = y;
+    position[p + 2] = z;
+    const k = this.normal.grow(4);
+    const normal = this.normal.data;
+    normal[k] = Math.round(n[0] * 127);
+    normal[k + 1] = Math.round(n[1] * 127);
+    normal[k + 2] = Math.round(n[2] * 127);
+    const c = this.color.grow(4);
+    const tint = this.color.data;
+    tint[c] = color[0];
+    tint[c + 1] = color[1];
+    tint[c + 2] = color[2];
+    tint[c + 3] = finish;
+    const a = this.at.grow(3);
+    const at = this.at.data;
+    at[a] = s;
+    at[a + 1] = t;
+    at[a + 2] = up;
+  }
+
+  triangle(a: number, b: number, c: number): void {
+    const i = this.index.grow(3);
+    const index = this.index.data;
+    index[i] = a;
+    index[i + 1] = b;
+    index[i + 2] = c;
+  }
 
   geometry(): THREE.BufferGeometry | null {
-    const n = this.position.length / 3;
+    const n = this.count;
     if (!n) return null;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.position), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.normal, (v) => Math.round(v * 127)), 4, true));
-    g.setAttribute('aLook', new THREE.BufferAttribute(Uint8Array.from(this.color), 4, true));
-    g.setAttribute('aAt', new THREE.BufferAttribute(new Float32Array(this.at), 3));
-    g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(this.index) : new Uint32Array(this.index), 1));
+    g.setAttribute('position', new THREE.BufferAttribute(this.position.done(), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.normal.done(), 4, true));
+    g.setAttribute('aLook', new THREE.BufferAttribute(this.color.done(), 4, true));
+    g.setAttribute('aAt', new THREE.BufferAttribute(this.at.done(), 3));
+    g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(this.index.data.subarray(0, this.index.length)) : this.index.done(), 1));
     return g;
   }
 }
@@ -148,7 +242,9 @@ interface Cell {
 
 /** Con qué se dibuja: junta todo en pocas mallas por celda. */
 export class Shapes {
-  private readonly cells = new Map<string, Cell>();
+  private readonly cells = new Map<number, Cell>();
+  /** La última celda usada: casi siempre toca la misma. */
+  private last: { key: number; cell: Cell } | null = null;
   /** Suelo bajo la pieza que se arma: de ahí sale a qué alto queda para la luz de los postes. */
   floor = 0;
 
@@ -157,9 +253,11 @@ export class Shapes {
 
   private cell(x: number, z: number): Cell {
     const cell = this.side;
-    const key = `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+    const key = Math.floor(x / cell) * 65536 + Math.floor(z / cell);
+    if (this.last?.key === key) return this.last.cell;
     let c = this.cells.get(key);
     if (!c) this.cells.set(key, (c = { solid: new Solid(), nets: new Solid(), tubes: new Thin(), bars: new Thin() }));
+    this.last = { key, cell: c };
     return c;
   }
 
@@ -180,9 +278,9 @@ export class Shapes {
     if (!Number.isFinite(n[0]) || Math.hypot(...n) < 0.5) n = unit(out);
     const flip = n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0;
     if (flip) n = [-n[0], -n[1], -n[2]];
-    const first = solid.position.length / 3;
+    const first = solid.count;
     points.forEach((p, k) => this.vertex(solid, p, n, look, at?.[k] ?? facing(p, n)));
-    for (let k = 1; k + 1 < points.length; k++) solid.index.push(first, first + (flip ? k + 1 : k), first + (flip ? k : k + 1));
+    for (let k = 1; k + 1 < points.length; k++) solid.triangle(first, first + (flip ? k + 1 : k), first + (flip ? k : k + 1));
   }
 
   /** Un piso o un cielo de cualquier contorno, también con entrantes. */
@@ -207,13 +305,14 @@ export class Shapes {
     for (let i = 0; i < last[0]; i++) {
       for (let j = 0; j < last[1]; j++) {
         const name = look(i, j);
-        const first = solid.position.length / 3;
+        const first = solid.count;
         for (const [a, b] of [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]] as const) {
           const n = normal(a, b);
           this.vertex(solid, rows[a][b], n, name, facing(rows[a][b], n));
         }
         const [p, q] = side > 0 ? [1, 2] : [2, 1];
-        solid.index.push(first, first + p, first + q, first, first + (side > 0 ? 2 : 3), first + (side > 0 ? 3 : 2));
+        solid.triangle(first, first + p, first + q);
+        solid.triangle(first, first + (side > 0 ? 2 : 3), first + (side > 0 ? 3 : 2));
       }
     }
   }
@@ -223,18 +322,14 @@ export class Shapes {
     const { nets } = this.cell((a[0] + b[0]) / 2, (a[2] + b[2]) / 2);
     const long = Math.hypot(b[0] - a[0], b[2] - a[2]);
     const n: Vec = [-(b[2] - a[2]) / (long || 1), 0, (b[0] - a[0]) / (long || 1)];
-    const first = nets.position.length / 3;
+    const first = nets.count;
     for (const [p, l, h] of [[a, 0, low], [b, long, low], [b, long, high], [a, 0, high]] as const) this.vertex(nets, [p[0], p[1] + h, p[2]], n, look, [l, h]);
-    nets.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    nets.triangle(first, first + 1, first + 2);
+    nets.triangle(first, first + 2, first + 3);
   }
 
-  private vertex(solid: Solid, p: Vec, n: Vec, look: LookName, at: Point): number {
-    const { color, finish } = lookOf(look);
-    solid.position.push(...p);
-    solid.normal.push(n[0], n[1], n[2], 0);
-    solid.color.push(...color, finish);
-    solid.at.push(at[0], at[1], p[1] - this.floor);
-    return solid.position.length / 3 - 1;
+  private vertex(solid: Solid, p: Vec, n: Vec, look: LookName, at: Point): void {
+    solid.vertex(p[0], p[1], p[2], n, lookOf(look), at[0], at[1], p[1] - this.floor);
   }
 
   /** Caja con el pie en (x, y, z), girada `turn` (rad): `size` = a lo largo de `turn`, alto, a lo ancho. */
@@ -278,7 +373,7 @@ export class Shapes {
     };
     const ring = (k: number, n: Point): number => {
       const [r, h] = profile[k];
-      const first = solid.position.length / 3;
+      const first = solid.count;
       for (let j = 0; j <= sides; j++) {
         const t = (j / sides) * Math.PI * 2;
         const d = along(along([0, 0, 0], x, Math.cos(t)), y, Math.sin(t));
@@ -293,7 +388,10 @@ export class Shapes {
       const next = k + 1 < last ? slope(k + 1) : here;
       const mixed: Point = sharp ? here : (unit([here[0] + next[0], here[1] + next[1], 0]) as unknown as Point);
       const above = ring(k + 1, mixed);
-      for (let j = 0; j < sides; j++) solid.index.push(below + j, below + j + 1, above + j + 1, below + j, above + j + 1, above + j);
+      for (let j = 0; j < sides; j++) {
+        solid.triangle(below + j, below + j + 1, above + j + 1);
+        solid.triangle(below + j, above + j + 1, above + j);
+      }
       below = sharp && k + 1 < last ? ring(k + 1, next) : above;
     }
   }
@@ -326,6 +424,7 @@ export class Shapes {
       }
     }
     this.cells.clear();
+    this.last = null;
     return out;
   }
 }

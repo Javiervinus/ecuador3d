@@ -7,8 +7,8 @@ import cfg from '../config/streets-fit.json';
 import type { WorldManifest } from '../src/core/types';
 import { districtFinder, loadDistricts } from '../src/world/relief/districts';
 import { signedArea } from '../src/world/rings';
-import { encodeFit, type FitColumns, GONE, StreetFit } from '../src/world/streets/fit';
-import { EdgeGraph } from '../src/world/graph';
+import { encodeFit, type FitColumns, GONE, nudge, StreetFit } from '../src/world/streets/fit';
+import { EdgeGraph, indexedNow } from '../src/world/graph';
 import { findPieces } from './fit_streets_pieces';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
 import { fitSection, narrowest, type Section, type StreetClass } from '../src/world/streets/rule';
@@ -493,11 +493,16 @@ function wayAt(x: number, z: number, dx: number, dz: number, reach: number): { i
   return found;
 }
 
+/** La red del tráfico: carriles de ida y de vuelta, velocidad, clase y marcas de cada tramo. */
+class Lanes extends EdgeGraph {
+  readonly columns = Array.from({ length: 5 }, () => this.column());
+}
+
 /** Cada tramo de una red (walks, traffic) con su vía: se busca por el medio y de ahí se sabe `s` en las puntas. */
 async function edges(name: 'walks' | 'traffic'): Promise<[Int32Array, Int32Array, Int32Array]> {
   const info = manifest[name]!;
   const file = await readFile(new URL(info.url, world));
-  const graph = new EdgeGraph(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info, 500);
+  const graph = indexedNow(new EdgeGraph(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info, 500), name);
   const [way, from, to] = [new Int32Array(graph.edges).fill(-1), new Int32Array(graph.edges), new Int32Array(graph.edges)];
   let missing = 0;
   for (let e = 0; e < graph.edges; e++) {
@@ -517,7 +522,8 @@ async function edges(name: 'walks' | 'traffic'): Promise<[Int32Array, Int32Array
     from[e] = cm(hit.s - sign * mid);
     to[e] = cm(hit.s + sign * mid);
   }
-  say(`${name}: ${graph.edges} tramos, ${missing} sin vía de carros`);
+  say(`${name}: ${graph.edges} tramos, ${graph.edges - missing} con vía de carros, ${missing} sin ella`);
+  if (missing > graph.edges * cfg.maxMissing) throw new Error(`${name}: ${missing} de ${graph.edges} tramos sin vía; algo no calza y no se guarda nada`);
   return [way, from, to];
 }
 [columns.walkWay, columns.walkFrom, columns.walkTo] = await edges('walks');
@@ -541,23 +547,98 @@ const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
     const z = zmin + j * size + (file.readUInt16LE(o + 2) / 65535) * size;
     const hit = nearestLane(x, z);
     if (!hit) continue;
-    const { way, side, s, nx, nz } = hit;
-    const now = way.sections[Math.min(way.sections.length - 1, Math.max(0, Math.round(s / step)))];
-    if (now.park[side] < cfg.parked) {
+    const { way, side, s, nx, nz, across } = hit;
+    // A lo largo de todo el auto: ni pisa el carril ni se sube a la vereda. Si ahí no cabe, un poco más adelante o atrás.
+    const { half, long, over, spare, slide } = cfg.parked;
+    let put: [number, number] | null = null;
+    for (let n = 0; !put && n <= slide * 4; n++) {
+      const along = (n % 2 ? 0.5 : -0.5) * Math.ceil(n / 2);
+      const [ax, az] = at(way, s + along);
+      let [low, high] = [-Infinity, Infinity];
+      for (const d of [-long, 0, long]) {
+        const now = sectionAt(way, s + along + d);
+        const [bx, bz, dx, dz] = at(way, s + along + d);
+        const [ox, oz] = outward(side, dx, dz);
+        // En una curva las puntas del auto quedan más cerca o más lejos del eje.
+        const bend = (ax - nz * d * (side ? -1 : 1) - bx) * ox + (az + nx * d * (side ? -1 : 1) - bz) * oz;
+        low = Math.max(low, now.travel[side] + half - bend);
+        high = Math.min(high, now.travel[side] + now.park[side] - half - bend);
+      }
+      if (low > high + over) continue;
+      const now = sectionAt(way, s + along);
+      const own = across + now.travel[side] + now.park[side] - way.full.travel[side] - way.full.park[side];
+      // Pegado al bordillo si hace falta: los carriles del tráfico vienen redondeados y pueden quedar más cerca.
+      const off = Math.min(high, Math.max(low + spare, own));
+      put = [ax + nx * off - x, az + nz * off - z];
+    }
+    if (!put) {
       columns.parking.set([GONE, GONE], k * 2);
       gone++;
       continue;
     }
-    const by = now.travel[side] + now.park[side] - way.full.travel[side] - way.full.park[side];
-    if (Math.abs(by) < 0.03) continue;
-    move(columns.parking, k, nx * by, nz * by);
+    if (Math.hypot(...put) < 0.03) continue;
+    move(columns.parking, k, ...put);
     moved++;
   }
-  say(`estacionados: ${moved} se corren, ${gone} no van`);
+  // Los carriles del tráfico no siempre calzan con lo dibujado: el que aun así estorba, no va.
+  const cars = new Map<number, number[]>();
+  const spot = { x: 0, z: 0 };
+  const poses: number[] = [];
+  const cell = 6;
+  const keyOf = (x: number, z: number): number => Math.floor(x / cell) * 65536 + Math.floor(z / cell);
+  for (const [i, j, first, n] of info.chunks) for (let k = first; k < first + n; k++) {
+    const o = k * info.stride;
+    spot.x = xmin + i * size + (file.readUInt16LE(o) / 65535) * size;
+    spot.z = zmin + j * size + (file.readUInt16LE(o + 2) / 65535) * size;
+    const turn = (file.readUInt8(o + 4) / 256) * Math.PI * 2;
+    poses.push(spot.x, spot.z, Math.cos(turn), Math.sin(turn));
+    if (!nudge(columns.parking, k, spot)) continue;
+    poses.splice(k * 4, 2, spot.x, spot.z);
+    const key = keyOf(spot.x, spot.z);
+    cars.set(key, [...(cars.get(key) ?? []), k]);
+  }
+  const net = manifest.traffic!;
+  const lanesFile = await readFile(new URL(net.url, world));
+  const graph = indexedNow(new Lanes(lanesFile.buffer.slice(lanesFile.byteOffset, lanesFile.byteOffset + lanesFile.byteLength) as ArrayBuffer, net, 500), 'traffic');
+  const edge = new Float32Array(6);
+  const { half, long, body } = cfg.parked;
+  let shut = 0;
+  for (let e = 0; e < graph.edges; e++) {
+    if (graph.columns[4][e] & net.flags.bridge) continue;
+    const lanes = graph.columns[0][e] + graph.columns[1][e];
+    let v = graph.start[e];
+    for (let s = 0; s <= graph.length[e]; s++) {
+      while (v + 2 < graph.start[e + 1] && graph.arc[v + 1] < s) v++;
+      const l = graph.arc[v + 1] - graph.arc[v] || 1;
+      const [dx, dz] = [(graph.x[v + 1] - graph.x[v]) / l, (graph.z[v + 1] - graph.z[v]) / l];
+      let [lane, middle] = [net.laneWidth, 0];
+      if (fit.edge('drive', e, s / (graph.length[e] || 1), edge)) [lane, middle] = [Math.min(lane, (edge[0] + edge[1]) / (lanes || 1)), (edge[1] - edge[0]) / 2];
+      for (let n = 0; n < lanes; n++) {
+        const off = (lanes / 2 - n - 0.5) * lane + middle;
+        const [x, z] = [graph.x[v] + dx * (s - graph.arc[v]) - dz * off, graph.z[v] + dz * (s - graph.arc[v]) + dx * off];
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of cars.get(keyOf(x + i * cell, z + j * cell)) ?? []) {
+          const [px, pz, c, w] = [x - poses[k * 4], z - poses[k * 4 + 1], poses[k * 4 + 2], poses[k * 4 + 3]];
+          const ahead = Math.abs(px * c + pz * w) - long;
+          const aside = Math.abs(pz * c - px * w) - half;
+          if (columns.parking[k * 2] === GONE || Math.hypot(Math.max(0, ahead), Math.max(0, aside)) >= body) continue;
+          columns.parking.set([GONE, GONE], k * 2);
+          shut++;
+        }
+      }
+    }
+  }
+  say(`estacionados: ${moved} se corren, ${gone} no van y ${shut} estorbaban en un carril`);
 }
-function nearestLane(x: number, z: number): { way: Way; side: number; s: number; nx: number; nz: number } | null {
+/** Las medidas de una vía en `s`, entre dos muestras. */
+function sectionAt(way: Way, s: number): { travel: number[]; park: number[] } {
+  const f = Math.min(way.sections.length - 1, Math.max(0, s / step));
+  const [a, b] = [way.sections[Math.floor(f)], way.sections[Math.ceil(f)]];
+  const mix = (key: 'travel' | 'park'): number[] => [0, 1].map((side) => a[key][side] + (b[key][side] - a[key][side]) * (f % 1));
+  return { travel: mix('travel'), park: mix('park') };
+}
+function nearestLane(x: number, z: number): { way: Way; side: number; s: number; nx: number; nz: number; across: number } | null {
   let best = 1;
-  let found: { way: Way; side: number; s: number; nx: number; nz: number } | null = null;
+  let found: { way: Way; side: number; s: number; nx: number; nz: number; across: number } | null = null;
   const g = axes.segments;
   axes.each(x - 14, z - 14, x + 14, z + 14, (o) => {
     const way = ways[g[o + 4]];
@@ -573,7 +654,7 @@ function nearestLane(x: number, z: number): { way: Way; side: number; s: number;
     if (off >= best) return;
     best = off;
     const [nx, nz] = outward(side, ex / l, ez / l);
-    found = { way, side, s: g[o + 5] + u * l, nx, nz };
+    found = { way, side, s: g[o + 5] + u * l, nx, nz, across: Math.abs(across) };
   });
   return found;
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { InstancedMesh } from '../render/instancing';
-import { Batch, type Surface, patternOf } from './monumentParts';
+import { Batch, type Surface, isPlanning, patternOf } from './monumentParts';
 import type { PlaceSite } from './placeKit';
 
 /**
@@ -320,7 +320,9 @@ export class WallBuilder {
     const striped = new Set((S.stripe?.faces ?? []).map((f) => (f === 'out' ? outside : -outside)));
 
     // Paños: la cara pintada, vano por vano; lo liso (las otras caras y el remate), de corrido.
-    if (S.body.kind === 'solid') {
+    if (isPlanning()) {
+      // Solo su física, más abajo.
+    } else if (S.body.kind === 'solid') {
       for (const sp of spans) if (striped.size) for (const side of striped) this.stripedFace(sp, side, S, cellAt(sp.s).stone, body, joints);
       this.runs(spans, S.step, (group) => {
         const cellBatch = cellAt((group[0].s + group[group.length - 1].s) / 2).stone;
