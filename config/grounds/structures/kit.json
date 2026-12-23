@@ -50,6 +50,9 @@
     "canvas": { "layer": "plaster", "tint": 0.3, "bump": 0.1, "roughness": 0.9, "through": 0.3 },
     "soil": { "layer": "dirt", "tint": 0.8, "bump": 1, "roughness": 1 },
     "suite": { "roughness": 0.22, "glow": 0.02 },
+    "shop": { "roughness": 0.2, "glow": 0.06 },
+    "turf": { "layer": "grass", "tint": 0.7, "bump": 0.6, "roughness": 1 },
+    "corrugated": { "layer": "sheet", "tint": 0.5, "bump": 0.8, "roughness": 0.6 },
     "flood": { "roughness": 0.3, "glow": 4 }
   },
   "looks": {
@@ -156,7 +159,26 @@
     "benchSea": { "color": "#4f74ad", "finish": "paint" },
     "benchGrey": { "color": "#8a8e91", "finish": "paint" },
     "letterWhite": { "color": "#d3d7da", "finish": "paint" },
-    "boxDark": { "color": "#23272b", "finish": "paint" }
+    "boxDark": { "color": "#23272b", "finish": "paint" },
+    "arenaGround": { "color": "#41492a", "finish": "turf" },
+    "sailWhite": { "color": "#d9dad6", "finish": "canvas" },
+    "sailBrown": { "color": "#8d7355", "finish": "canvas" },
+    "mastOchre": { "color": "#b0701c", "finish": "paint" },
+    "brickTerrace": { "color": "#74584a", "finish": "slab" },
+    "slatGrey": { "color": "#7d766d", "finish": "paint" },
+    "shopGlass": { "color": "#48453f", "finish": "shop" },
+    "portalCream": { "color": "#cdb98f", "finish": "paint" },
+    "shedRed": { "color": "#6e2b26", "finish": "corrugated" },
+    "shedRoof": { "color": "#8a463a", "finish": "corrugated" },
+    "shedDark": { "color": "#3a1d1a", "finish": "paint" },
+    "shedCream": { "color": "#c2ac6b", "finish": "paint" },
+    "clapboard": { "color": "#7c4a2e", "finish": "deckBoards" },
+    "stationTrim": { "color": "#4a2a1c", "finish": "paint" },
+    "stationRoof": { "color": "#936546", "finish": "paint" },
+    "stationFloor": { "color": "#7b7a75", "finish": "slab" },
+    "stationBlue": { "color": "#39466e", "finish": "paint" },
+    "mastBrown": { "color": "#6b3a22", "finish": "paint" },
+    "brickWalk": { "color": "#7a6156", "finish": "slab" }
   },
   "rails": {
     "steel-lattice-x": {
@@ -319,6 +341,7 @@
     "garden": { "light": { "height": 3.75, "power": 0.85, "led": false }, "solid": 0.2 },
     "fin": { "light": { "height": 3.15, "power": 3, "led": true, "reach": 0.9 }, "solid": 0.5 },
     "curved": { "light": { "height": 4.1, "power": 1.1, "led": true, "reach": 1.15 }, "solid": 0.25 },
+    "globe": { "light": { "height": 4, "power": 1, "led": true }, "solid": 0.4 },
     "bollard": { "light": { "height": 1, "power": 0.5, "led": true }, "solid": 0.38 },
     "green": { "light": { "height": 3.25, "power": 0.95, "led": false }, "solid": 0.34 },
     "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 },
