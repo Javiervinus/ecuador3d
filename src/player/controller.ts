@@ -244,15 +244,19 @@ export class PlayerController {
         v.set(0, 0, 0);
         this.mode = 'climb';
         return;
-      } else if (free(nx, p.z, v.x, 0)) {
-        p.x = nx;
-        v.z = 0;
-      } else if (free(p.x, nz, 0, v.z)) {
-        p.z = nz;
-        v.x = 0;
-      } else if (!this.slide(dt, hs)) {
-        v.x = 0;
-        v.z = 0;
+      } else {
+        // Por uno de los ejes, si conserva al menos `least` de lo que llevaba: contra un muro curvo, lo poco que deja un eje lo clavaría.
+        const axis = (least: number): boolean => {
+          if (Math.abs(v.x) >= least * hs && free(nx, p.z, v.x, 0)) {
+            p.x = nx;
+            v.z = 0;
+          } else if (Math.abs(v.z) >= least * hs && free(p.x, nz, 0, v.z)) {
+            p.z = nz;
+            v.x = 0;
+          } else return false;
+          return true;
+        };
+        if (!axis(0.5) && !this.slide(dt, hs) && !axis(0)) v.set(0, v.y, 0);
       }
     }
 

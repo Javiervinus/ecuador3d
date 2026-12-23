@@ -19,7 +19,8 @@
   "nudge": 0.05,
   "placement": { "inset": 0.4, "body": 0.15, "slide": 6, "reach": 5, "strip": 1.6, "crossing": 2.6, "corner": 0.3 },
   "tree": { "inset": 0.45, "body": 0.2, "slide": 4, "reach": 8 },
-  "parked": 1.9,
+  "parked": { "half": 0.93, "long": 2.4, "over": 0.08, "spare": 0.3, "slide": 3, "body": 0.8 },
   "keepParked": true,
+  "maxMissing": 0.2,
   "pieces": { "cell": 3, "green": 0.045, "soil": 0.13, "share": { "grass": 0.62, "dirt": 0.55 }, "narrow": 9, "large": 80000, "beyond": 1.6 }
 }

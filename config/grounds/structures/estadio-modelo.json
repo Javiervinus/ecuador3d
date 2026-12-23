@@ -15,7 +15,8 @@
       "piece": 6,
       "tiers": [
         {"front": {"ring": [78, 98, 2.1], "arc": [55, 233]}, "back": {"ring": [98.5, 121, 2.1], "arc": [55, 233]}, "y": [1.6, 11.2], "rows": 24, "looks": {"tread": "chalkConcrete", "riser": "chalkConcrete", "front": "whiteStone", "side": "concrete"}, "aisles": {"every": 21, "width": 1.6, "look": "concrete"}, "stairs": {"y": 0, "every": 2}},
-        {"front": {"ring": [78, 98, 2.1], "arc": [243, 311]}, "back": {"ring": [98.5, 121, 2.1], "arc": [243, 311]}, "y": [1.6, 11.2], "rows": 24, "looks": {"tread": "chalkConcrete", "riser": "chalkConcrete", "front": "whiteStone", "side": "concrete"}, "aisles": {"every": 21, "width": 1.6, "look": "concrete"}, "stairs": {"y": 0, "every": 2}},
+        {"front": {"ring": [78, 98, 2.1], "arc": [243, 259.4]}, "back": {"ring": [98.5, 121, 2.1], "arc": [243, 259.4]}, "y": [1.6, 11.2], "rows": 24, "looks": {"tread": "roofGrey", "riser": "roofGrey", "front": "whiteStone", "side": "concrete"}, "aisles": {"every": 21, "width": 1.6, "look": "concrete"}, "stairs": {"y": 0, "every": 2}},
+        {"front": {"ring": [78, 98, 2.1], "arc": [259.4, 311]}, "back": {"ring": [98.5, 121, 2.1], "arc": [259.4, 311]}, "y": [1.6, 11.2], "rows": 24, "looks": {"tread": "chalkConcrete", "riser": "chalkConcrete", "front": "whiteStone", "side": "concrete"}, "aisles": {"every": 21, "width": 1.6, "look": "concrete"}, "stairs": {"y": 0, "every": 2}},
         {"front": {"ring": [78, 98, 2.1], "arc": [-47, 50]}, "back": {"ring": [98.5, 121, 2.1], "arc": [-47, 50]}, "y": [1.6, 11.2], "rows": 24, "looks": {"tread": "chalkConcrete", "riser": "chalkConcrete", "front": "whiteStone", "side": "concrete"}, "aisles": {"every": 21, "width": 1.6, "look": "concrete"}, "stairs": {"y": 0, "every": 2}}
       ],
       "levels": [
@@ -47,6 +48,7 @@
         {"line": {"line": [[46.98, 41.0], [46.58, 47.13], [45.38, 53.16], [43.4, 58.98], [40.69, 64.49], [37.27, 69.6], [33.22, 74.22], [28.6, 78.27], [23.49, 81.69], [17.98, 84.4], [12.16, 86.38], [6.13, 87.58], [0.0, 87.98], [-6.13, 87.58], [-12.16, 86.38], [-17.98, 84.4], [-23.49, 81.69], [-28.6, 78.27], [-33.22, 74.22], [-37.27, 69.6], [-40.69, 64.49], [-43.4, 58.98], [-45.38, 53.16], [-46.58, 47.13], [-46.98, 41.0], [-46.98, -41.0], [-46.58, -47.13], [-45.38, -53.16], [-43.4, -58.98], [-40.69, -64.49], [-37.27, -69.6], [-33.22, -74.22], [-28.6, -78.27], [-23.49, -81.69], [-17.98, -84.4], [-12.16, -86.38], [-6.13, -87.58], [-0.0, -87.98], [6.13, -87.58], [12.16, -86.38], [17.98, -84.4], [23.49, -81.69], [28.6, -78.27], [33.22, -74.22], [37.27, -69.6], [40.69, -64.49], [43.4, -58.98], [45.38, -53.16], [46.58, -47.13], [46.98, -41.0], [46.98, 41.0]]}, "width": 0.09, "look": "trackWhite"}
       ],
       "lights": [
+        {"line": {"ring": [36, 58, 2.1], "arc": [0, 360]}, "every": 50, "h": 30, "power": 0.85, "aimed": true},
         {"line": {"ring": [74, 95, 2.1], "arc": [0, 360]}, "every": 45, "h": 12, "power": 1},
         {"line": {"ring": [103, 126, 2.1], "arc": [0, 360]}, "every": 36, "h": 7, "power": 1}
       ]

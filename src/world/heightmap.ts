@@ -156,18 +156,26 @@ export class Heightmap {
     const k = fc - c + fr - r <= 1 ? 0 : 1;
     // Lo que no baja al lecho no es orilla: casi todo.
     if (Math.min(this.at(c + k, r + k), this.at(c + 1, r), this.at(c, r + 1)) >= RIVER_BED) return this.relief(x, z);
-    const nodes: [number, number, number][] = [[c + k, r + k], [c + 1, r], [c, r + 1]].map(([i, j]) => [this.xmin + i * this.spacing, this.at(i, j), this.zmin + j * this.spacing]);
-    return this.riverside(nodes) ?? this.relief(x, z);
+    const [xk, zk] = [this.xmin + (c + k) * this.spacing, this.zmin + (r + k) * this.spacing];
+    const [xr, zd] = [this.xmin + (c + 1) * this.spacing, this.zmin + (r + 1) * this.spacing];
+    return this.bed(xk, this.at(c + k, r + k), zk, xr, this.at(c + 1, r), z0, x0, this.at(c, r + 1), zd) ?? this.relief(x, z);
   }
 
   /** El fondo, si ese triángulo del relieve (x, y, z por vértice) toca un suelo propio y afuera solo tiene río. */
-  riverside(nodes: readonly (readonly [number, number, number])[]): number | null {
+  riverside([a, b, c]: readonly (readonly [number, number, number])[]): number | null {
+    return this.bed(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  }
+
+  /** Lo mismo, con los tres vértices sueltos: se pide por cada punto junto al agua. */
+  private bed(ax: number, ay: number, az: number, bx: number, by: number, bz: number, cx: number, cy: number, cz: number): number | null {
     const { grounds } = this;
-    const low = Math.min(nodes[0][1], nodes[1][1], nodes[2][1]);
+    const low = Math.min(ay, by, cy);
     if (!grounds || low >= RIVER_BED) return null;
-    const [xs, zs] = [nodes.map((n) => n[0]), nodes.map((n) => n[2])];
-    if (!grounds.touches(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs))) return null;
-    return nodes.every(([x, y, z]) => y < RIVER_BED || grounds.near(x, z, 0.5)) ? low : null;
+    if (!grounds.touches(Math.min(ax, bx, cx), Math.min(az, bz, cz), Math.max(ax, bx, cx), Math.max(az, bz, cz))) return null;
+    if (ay >= RIVER_BED && !grounds.near(ax, az, 0.5)) return null;
+    if (by >= RIVER_BED && !grounds.near(bx, bz, 0.5)) return null;
+    if (cy >= RIVER_BED && !grounds.near(cx, cz, 0.5)) return null;
+    return low;
   }
 
   /** La malla del relieve, aunque ahí haya un suelo propio. */

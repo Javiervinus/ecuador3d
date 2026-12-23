@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
+import { measure } from '../render/bounds';
 import { halfFloats } from '../render/halfFloats';
 import { roadSurfaceUniforms } from '../render/materials';
 import { deckLampLight, deckSurface, railCover } from '../render/shading/deck';
@@ -203,7 +204,7 @@ class MeshData {
     g.setAttribute('aLamp', new THREE.BufferAttribute(halfFloats(this.count * 4), 4));
     const index = this.idx.done();
     g.setIndex(new THREE.BufferAttribute(this.count > 65535 ? index : Uint16Array.from(index), 1));
-    g.computeBoundingSphere();
+    measure(g);
     return g;
   }
 }

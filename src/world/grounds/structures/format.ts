@@ -92,6 +92,8 @@ export interface Light {
   arm: number;
   power: number;
   led: boolean;
+  /** Lo que un reflector alumbra lejos de su torre: solo el suelo, sin punto brillante. */
+  aimed?: boolean;
 }
 
 export interface LampStyle {
@@ -154,6 +156,11 @@ export interface StructuresFile {
   fans?: FanSite[];
   /** Pistas pintadas sobre el suelo y plantas flotantes de una laguna. */
   tracks?: TrackSite[];
+  podiums?: PodiumSite[];
+  /** Naves y casas de techo a dos o a cuatro aguas. */
+  sheds?: ShedSite[];
+  /** Velas de tela tensada que dan sombra. */
+  sails?: SailSite[];
   rafts?: RaftSite[];
   /** Anillos de color pintados en el piso de un juego infantil. */
   mats?: MatSite[];
@@ -247,7 +254,7 @@ export interface StadiumSite {
   /** Pistas pintadas en el suelo, cada una sobre la anterior; `width` puede cambiar de punta a punta, en partes iguales. */
   ribbons?: { line: StadiumCurve; width: number | number[]; look: LookName }[];
   /** Luces para el alumbrado de noche. */
-  lights?: { line: StadiumCurve; every: number; h: number; power: number; mirror?: Mirror }[];
+  lights?: { line: StadiumCurve; every: number; h: number; power: number; /** Sin punto brillante: lo que las torres tiran a la cancha. */ aimed?: boolean; mirror?: Mirror }[];
 }
 
 export type FenceName = keyof typeof kit.fences;
@@ -305,6 +312,67 @@ export interface DomeSite {
   eave: number;
   rise: number;
   looks: Record<'wall' | 'band' | 'roof', LookName>;
+}
+
+/** Un edificio bajo con techo de terraza, portal de columnas y escaleras a la calle; alturas del mundo (m). */
+export interface PodiumSite {
+  id: string;
+  ring: Point[];
+  floor: number;
+  top: number;
+  /** Alto del borde de la losa, cuánto baja la base bajo el piso y radio de los pilotes donde el suelo queda más abajo. */
+  slab: number;
+  foot: number;
+  piles: number;
+  /** Fondo del portal. */
+  arcade: number;
+  /** `foot`: alto de su zócalo, del color de las gradas. */
+  column: { every: number; r: number; inset: number; foot?: number };
+  /** Cada cuánto va un parante en las vitrinas. */
+  mullion: number;
+  rail?: RailName;
+  /** Faroles de la terraza. */
+  lamps?: { what: string; at: Point[] };
+  stairs: { at: Point; turn: number; width: number; rise: number; tread: number }[];
+  looks: Record<'floor' | 'walk' | 'slab' | 'edge' | 'wall' | 'base' | 'column' | 'stairs', LookName>;
+}
+
+/** Una nave o casa (m): centro, hacia dónde corre su cumbrera (grados), largo y ancho; alturas sobre su piso. */
+export interface ShedSite {
+  id: string;
+  at: Point;
+  turn: number;
+  size: [number, number];
+  eave: number;
+  ridge: number;
+  /** Alto del piso si no es el del suelo, y cuánto se levanta sobre él. */
+  floor?: number;
+  plinth?: number;
+  /** Cuánto se meten las puntas de la cumbrera: techo a cuatro aguas. */
+  hip?: number;
+  /** Cuánto vuela el alero. */
+  over: number;
+  /** Franja de abajo de otro color. */
+  base?: { height: number; look: LookName };
+  /** Linterna sobre la cumbrera: su ancho y cuánto sube. */
+  monitor?: { wide: number; rise: number };
+  looks: { wall: LookName; roof: LookName; edge: LookName; dark?: LookName };
+  /** Puertas, ventanas y vanos: pared (`start` y `end`, las de las puntas; `left`, la de `t` negativo), centro, ancho y altos; `count` cada `every`. */
+  holes?: { on: 'start' | 'end' | 'left' | 'right'; at: number; wide: number; y: [number, number]; count?: number; every?: number; look: LookName; frame?: LookName; grid?: [number, number] }[];
+  /** Portales a lo largo: de dónde a dónde, fondo, alto del techo junto a la pared y al borde, y sus gradas. */
+  porches?: { on: 'left' | 'right'; span: [number, number]; depth: number; y: [number, number]; every: number; steps?: number; look: LookName; floor: LookName }[];
+}
+
+/** Una vela tensada: sus cuatro puntas con su alto sobre el piso y cuánto se meten sus bordes (0-1). */
+export interface SailSite {
+  id: string;
+  /** `mast`: cuánto pasa el mástil de esa punta; `lean`: cuánto se echa hacia afuera hasta ella. */
+  corners: { at: Point; height: number; mast?: number; lean?: number }[];
+  pull: number;
+  /** Alto del piso si no es el del suelo (una terraza). */
+  floor?: number;
+  looks: { top: LookName; under: LookName };
+  mast: { look: LookName; size: [number, number]; lean: number };
 }
 
 export interface TrackSite {
