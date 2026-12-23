@@ -3582,7 +3582,7 @@
     ],
     "hint": {
       "id": "crashHint",
-      "options": ["cars", "props"],
+      "options": ["cars", "people", "props"],
       "hits": 4,
       "seconds": 30,
       "text": "¿Muchos choques? Puedes apagarlos en Ajustes ({key})",
