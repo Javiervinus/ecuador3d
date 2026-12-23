@@ -247,12 +247,16 @@ class QuarterBuilder {
     this.site.block(outlineOf(ring, 4).points.map((p) => new THREE.Vector3(p.x - ox, 0, p.y - oz)), y0, y1, undefined, open);
   }
 
-  /** Un macizo: sus caras (con o sin fachada), el techo con su antepecho y, si está en el aire, el cielo raso. */
+  /** Un macizo: sus caras (con o sin fachada), el techo con su antepecho y, si está en el aire, el cielo raso. Al planear, solo lo que ataja. */
   private mass(m: Mass, kit: FaceKit, parts: PartsKit): void {
     const { points, first } = outlineOf(m.ring);
     const flip = areaOf(points) > 0;
     const [y0, y1] = m.y;
     const sunk = y0 === 0 ? Math.min(0, Math.min(...points.map((p) => this.ground(p.x, p.y))) - this.f.bury - kit.base) : y0;
+    if (isPlanning()) {
+      if (!m.ghost && !kit.lite) this.block(m.ring, kit.base + sunk, kit.base + y1, y0 > 0 ? kit.base + y0 - this.f.under : undefined);
+      return;
+    }
     const covered = new Set(m.faces?.flatMap((v) => v.edges));
     const faces: Face[] = [...(m.faces ?? []), ...m.ring.map((_, i) => i).filter((i) => !covered.has(i)).map((i) => ({ edges: [i] }))];
     const n = points.length;
