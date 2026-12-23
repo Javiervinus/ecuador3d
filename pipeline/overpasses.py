@@ -480,7 +480,8 @@ class Heights:
 
     def clear_along(self, margin: float) -> None:
         """La calle que corre a lo largo de su viaducto: donde él ya va alto, sube hasta darle el gálibo
-        completo, sin pasar de la pendiente normal desde sus puntas."""
+        completo, sin pasar de la pendiente normal desde sus puntas. El trecho que ni así llega al gálibo en
+        ningún punto se queda como iba: subirlo a medias solo dejaría un lomo en la bajada."""
         net, oc = self.net, self.oc
         flat = np.flatnonzero(~net.deck & (self.lift <= oc["lift"]))
         tree = cKDTree(net.xy[flat])
@@ -490,6 +491,7 @@ class Heights:
                 continue
             k = np.arange(p.first, p.first + p.count)
             cap = np.minimum(self.y[k[0]] + oc["grade"] * p.s, self.y[k[-1]] + oc["grade"] * (p.s[-1] - p.s))
+            want = np.full(p.count, -np.inf)
             for i, near in zip(k.tolist(), tree.query_ball_point(net.xy[k], float(net.half[k[0]] + net.half[flat].max())), strict=True):
                 q = flat[near]
                 gap = np.hypot(*(net.xy[q] - net.xy[i]).T)
@@ -497,7 +499,11 @@ class Heights:
                 under = (gap < net.half[i] + margin + net.half[q] - oc["shift"]["lane"]) & (np.abs(net.tangent[q] @ net.tangent[i]) > cos_max)
                 under &= (up > oc["shift"]["wall"]) & (up < self.clear)
                 if under.any():
-                    self.need[i] = max(self.need[i], min(float(self.y[q[under]].max()) + self.clear, float(cap[i - p.first])))
+                    want[i - p.first] = float(self.y[q[under]].max()) + self.clear
+            asked = np.flatnonzero(np.isfinite(want))
+            for run in np.split(asked, np.flatnonzero(np.diff(p.s[asked]) > 2 * oc["step"]) + 1):
+                if len(run) and (cap[run] > want[run] - oc["lift"]).any():
+                    self.need[k[run]] = np.maximum(self.need[k[run]], np.minimum(want[run], cap[run]))
 
     def soften_toes(self) -> None:
         """Donde la rampa termina en un bordo más alto (la orilla de una zanja), baja desde él con la
@@ -522,7 +528,7 @@ class Heights:
         """Curvas verticales: redondea los quiebres de pendiente de tableros y rampas. Cada muestra se acerca a
         la recta entre sus dos vecinas de frente, sin bajar del gálibo (menos `round.give` m), sin
         subir más de `round.up` y sin levantar una calle de barrio (`local`) ni lo que tiene algo encima.
-        Dos calzadas que se tocan de costado no se separan de alto: quedaría un escalón entre ellas."""
+        Dos calzadas que se tocan (de costado o en una esquina) no se separan de alto: quedaría un escalón entre ellas."""
         net, rc = self.net, self.oc["round"]
         n = len(net.xy)
         a, b, length = net.links
@@ -575,9 +581,11 @@ class Heights:
         near = rise[cKDTree(net.xy[rise]).query_pairs(float(reach[rise].max()) * 2, output_type="ndarray")]
         p, q = near[:, 0], near[:, 1]
         gap = net.xy[q] - net.xy[p]
-        touch = (net.piece[p] != net.piece[q]) & (np.abs(was[p] - was[q]) < rc["beside"])
-        touch &= (np.hypot(*gap.T) < reach[p] + reach[q]) & (np.abs((net.tangent[p] * net.tangent[q]).sum(axis=1)) > 0.9)
-        touch &= np.abs((gap * net.tangent[p]).sum(axis=1)) < self.oc["step"] / 2 + EPS
+        apart, turn = np.hypot(*gap.T), np.abs((net.tangent[p] * net.tangent[q]).sum(axis=1))
+        along = (apart < reach[p] + reach[q]) & (np.abs((gap * net.tangent[p]).sum(axis=1)) < self.oc["step"] / 2 + EPS)
+        # En una esquina se pisan donde el eje de una cae dentro del ancho de la otra.
+        corner = apart < np.maximum(reach[p], reach[q])
+        touch = (net.piece[p] != net.piece[q]) & (np.abs(was[p] - was[q]) < rc["beside"]) & np.where(turn > 0.9, along, corner)
         tail, head = np.concatenate([tail, p[touch]]), np.concatenate([head, q[touch]])
         steepest = np.concatenate([steepest, np.maximum(np.abs(was[p] - was[q])[touch], self.oc["lift"])])
 
@@ -775,6 +783,8 @@ def settle_heights(net: Net, wet: np.ndarray, oc: dict, deck: float, above: floa
     h.fill_valleys(oc["level"])
     h.y = h.solve()
     h.clear_along(margin)
+    h.y = h.solve()
+    h.fill_valleys(oc["level"])
     h.y = h.solve()
 
     ramps = Ramps(h)
