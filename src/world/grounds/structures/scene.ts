@@ -142,6 +142,7 @@ export class Structures {
     for (const site of file.podiums ?? []) {
       buildPodium(shapes, walk, site, ground);
       for (const [x, z] of site.lamps?.at ?? []) lamp(site.lamps!.what, [x, site.top, z]);
+      for (const [name, list] of Object.entries(site.pieces ?? {})) for (const [x, z, turn] of list) placePiece(shapes, walk, name, [x, site.top, z], rad(turn));
       if (site.rail) rail(site.id, site.rail, [...site.ring, site.ring[0]].map(([x, z]): Vec => [x, site.top, z]), () => site.top);
     }
     for (const site of file.sheds ?? []) buildShed(shapes, walk, site, ground);
