@@ -254,10 +254,10 @@ export class StreetCharacter {
     return Math.floor(x / config.cell) === i && Math.floor(z / config.cell) === j;
   }
 
-  /** ¿Está libre de postes, árboles y de lo ya puesto? */
-  private open(cell: Cell, x: number, z: number, radius: number): boolean {
+  /** ¿Está libre de postes, árboles y de lo ya puesto, en esta celda y en las vecinas? */
+  private open(x: number, z: number, radius: number): boolean {
     const { posts, busy } = this.world;
-    if (busy(x, z, radius + 0.35) || hits(cell.solids, x, z, radius + 0.3)) return false;
+    if (busy(x, z, radius + 0.35) || [...this.cells.values()].some((c) => hits(c.solids, x, z, radius + 0.3))) return false;
     for (const q of posts?.around(x, z, radius + 1) ?? []) if (Math.hypot(q.x - x, q.z - z) < radius + 0.3) return false;
     return true;
   }
@@ -298,7 +298,7 @@ export class StreetCharacter {
       const seed = a.e * 2 + a.back;
       if (rand(seed, SALT.shelter) < cfg.shelter.chance && this.shelter(net, a.e, a.back, a.s, cell)) continue;
       const at = this.right(net, a.e, a.back, a.s, cfg.post.needs);
-      if (!at || !this.open(cell, at.spot.x, at.spot.z, 0.15)) continue;
+      if (!at || !this.open(at.spot.x, at.spot.z, 0.15)) continue;
       const it = this.item(cell, 'pole', at.spot, WHITE, cfg.post.height);
       cell.solids.push(it.x, it.z, 0.12);
       for (const u of cfg.post.waiting) this.wait(cell, at.spot, at.dx, at.dz, u, 0.35);
@@ -322,9 +322,9 @@ export class StreetCharacter {
     // Los dos extremos también en la vereda, a la misma distancia del bordillo.
     for (const side of [-1, 1]) {
       const end = this.world.curb.stand(spot.x + dx * half * side, spot.z + dz * half * side, { ...cfg.needs, slack: 0.4 });
-      if (!end || Math.cos(end.arm - spot.arm) < 0.98 || !this.open(cell, end.x, end.z, cfg.needs.radius)) return false;
+      if (!end || Math.cos(end.arm - spot.arm) < 0.98 || !this.open(end.x, end.z, cfg.needs.radius)) return false;
     }
-    if (!this.open(cell, spot.x, spot.z, cfg.needs.radius)) return false;
+    if (!this.open(spot.x, spot.z, cfg.needs.radius)) return false;
     const { roofs } = config.stops;
     const it = this.item(cell, 'shelter', spot, new THREE.Color(roofs[Math.floor(rand(e * 2 + back, SALT.roof) * roofs.length)]));
     for (const u of [-1, -0.5, 0, 0.5, 1]) cell.solids.push(spot.x + dx * u * half, spot.z + dz * u * half, 0.62);
@@ -361,7 +361,7 @@ export class StreetCharacter {
       this.facing(cell, post, name, signs.plate + 0.1 + stack(post.x, post.z), height, nx, nz, 0.15);
       return;
     }
-    if (!this.open(cell, spot.x, spot.z, 0.15)) return;
+    if (!this.open(spot.x, spot.z, 0.15)) return;
     const it = this.item(cell, 'pole', spot, WHITE, signs.pole);
     cell.solids.push(it.x, it.z, 0.1);
     this.facing(cell, it, name, signs.plate, height, nx, nz);
@@ -453,8 +453,9 @@ export class StreetCharacter {
     const { radius } = cfg.needs[kind];
     // Junto a un portal (hay tiendas y paso) hay más puestos que frente a una casa.
     if (!anywhere && !this.shops(spot)) return;
-    if (cell.vendors.some((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < cfg.apart)) return;
-    for (const u of [-1, 0, 1]) if (!this.open(cell, spot.x + dx * u * (cfg.clear / 2), spot.z + dz * u * (cfg.clear / 2), radius * 0.8)) return;
+    // Cuentan también los de las celdas vecinas: una esquina puede quedar justo en el borde.
+    if (this.vendors().some((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < cfg.apart)) return;
+    for (const u of [-1, 0, 1]) if (!this.open(spot.x + dx * u * (cfg.clear / 2), spot.z + dz * u * (cfg.clear / 2), radius * 0.8)) return;
     const it = this.item(cell, kind, spot, new THREE.Color(cfg.cloth[Math.floor(rand(seed, SALT.cloth) * cfg.cloth.length)]));
     for (const u of [-0.5, 0, 0.5]) cell.solids.push(spot.x + dx * u, spot.z + dz * u, radius * 0.75);
     const [up, out, height] = { fruit: [0.58, 0.34, 0.2], juice: [0.58, 0.325, 0.27], stew: [0.63, 0.372, 0.17], chips: [0.55, 0.262, 0.2] }[kind];
