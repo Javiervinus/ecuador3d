@@ -814,6 +814,8 @@
           946.98
         ]
       ],
+      "lapNear": 0.6,
+      "lap": 0.2,
       "pierHeadroom": 2,
       "postReach": 15,
       "postNear": 30,

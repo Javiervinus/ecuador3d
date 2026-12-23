@@ -1557,6 +1557,25 @@ def clear_posts(xz: np.ndarray, tall: np.ndarray, records: list[dict], net: Net,
     return out
 
 
+def lap_joints(records: list[dict], near: float, lap: float) -> None:
+    """Donde un tablero sigue a otro punta con punta, cada uno se alarga `lap` m: con los ejes un poco
+    girados quedaba una rendija entre los dos bordes."""
+    ends = []
+    for r, rec in enumerate(records):
+        p = rec["xyz"]
+        if rec["head"]["kind"] == "road" and len(p) > 1:
+            ends += [(r, 0, p[0], unit(p[0, :2] - p[1, :2])), (r, -1, p[-1], unit(p[-1, :2] - p[-2, :2]))]
+    tree = cKDTree(np.asarray([e[2][:2] for e in ends]))
+    grow = set()
+    for i, j in tree.query_pairs(near):
+        (r1, _, a, t1), (r2, _, b, t2) = ends[i], ends[j]
+        if r1 != r2 and float(t1 @ t2) < -0.9 and abs(a[2] - b[2]) < 0.3:
+            grow |= {i, j}
+    for i in grow:
+        r, k, p, t = ends[i]
+        records[r]["xyz"][k, :2] = p[:2] + t * lap
+
+
 def write_records(records: list[dict]) -> list[dict]:
     out = []
     for rec in records:
@@ -1625,6 +1644,7 @@ def fit_overpasses(
     records += [{"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": points_of(b), "part": np.asarray(b["part"]), "source": None, "rank": 3, "walk": True} for b in bridges if b["kind"] == "quay"]
     open_edges(records, Surfaces(records, net, h, oc["openNear"]), oc)
     carriageways_below(records, net, h, cuts)
+    lap_joints(records, oc["lapNear"], oc["lap"])
     opened = sum(float((np.diff(arc_of(r["xyz"])) * (r["open"][:-1] > 0)).sum()) for r in records)
     lift = h.lift
     log(
