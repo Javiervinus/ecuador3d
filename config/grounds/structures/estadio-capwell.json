@@ -12,6 +12,9 @@
       "at": [-2371, 3493.6],
       "turn": 16.1,
       "piece": 6,
+      "ribbons": [
+        {"line": {"line": [[-60, -73.6], [70, -73.6]]}, "width": 13, "look": "wornConcrete"}
+      ],
       "tiers": [
         {"front": {"line": [[-54, -29.5], [54, -29.5]]}, "back": {"line": [[-54, -42], [54, -42]]}, "y": [1.2, 6.6], "rows": 15, "looks": {"tread": "benchWhite", "riser": "benchSky", "front": "padBlack", "side": "whiteStone"}, "bands": [{"rows": [2, 3], "look": "benchBlue"}, {"rows": [6, 7], "look": "benchBlue"}, {"rows": [10, 11], "look": "benchBlue"}, {"rows": [14, 15], "look": "benchBlue"}], "aisles": {"every": 13.5, "look": "roofGrey"}, "stairs": {"y": 0, "every": 2}},
         {"front": {"line": [[-54, -42], [54, -42]]}, "back": {"line": [[-54, -52], [54, -52]]}, "y": [8, 13.4], "rows": 12, "looks": {"tread": "benchGrey", "riser": "benchGrey", "front": "edgeBlue", "side": "whiteStone"}, "aisles": {"every": 13.5, "look": "roofGrey"}, "stairs": {"y": 6.6, "slope": 0.48, "every": 1}},

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { SignFace, SignRect } from '../render/signAtlas';
 import { type Profile, archHole, rectHole, sweep, wall } from './classical';
-import { type Batch, type Glow, PATTERN, type Surface, colorsOf, glowOf, patternOf } from './monumentParts';
+import { type Batch, type Glow, PATTERN, type Surface, colorsOf, glowOf, isPlanning, patternOf } from './monumentParts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const WHITE = new THREE.Color(1, 1, 1);
@@ -480,22 +480,27 @@ export class DowntownBuilder {
     }
     this.top = this.base + s.ground + this.b.floors * s.floor;
 
+    // Al planear, solo lo que ataja: columnas, letreros en la vereda y el macizo.
+    const drawn = !isPlanning();
     for (const e of this.edges) {
       if (!e.front) continue;
       if (s.ground > 0) {
         if (s.portal.depth > 0) this.portal(e);
         else this.shopfront(e);
       }
+      if (!drawn) continue;
       this.facade(e);
       if (e.arc < 0) {
         this.bands(e);
         this.awning(e);
       }
     }
-    for (const chain of this.chains()) this.chainParts(chain);
-    this.sides();
-    this.roof();
-    this.pitched();
+    if (drawn) {
+      for (const chain of this.chains()) this.chainParts(chain);
+      this.sides();
+      this.roof();
+      this.pitched();
+    }
     this.signs();
     this.physics();
     return { base: this.base, top: this.top };

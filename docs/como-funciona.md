@@ -498,8 +498,8 @@ volúmenes laterales (`solids`), las bocas (`doors`), los paños de la fachada (
 marcos y mástiles (`roof`). Los colores y las secciones comunes están en `config/grounds/stands.json`, y las
 torres de luz van en `floodlights` (con `light`, encendidas de noche). La tribuna de los datos se quita con un contorno en `clear` de la zona.
 Hoy lo usa el estadio Christian Benítez.
-**Estadios enteros** (`world/grounds/structures/stadium.ts`): el Monumental y el George Capwell salen del
-mismo armador, cada uno con sus medidas en `config/grounds/structures/estadio-*.json` → `stadiums`. Todo se da en el marco
+**Estadios enteros** (`world/grounds/structures/stadium.ts`): el Monumental, el George Capwell, el Modelo y el
+Pablo Sandiford salen del mismo armador, cada uno con sus medidas en `config/grounds/structures/estadio-*.json` → `stadiums`. Todo se da en el marco
 de la cancha (`at`, `turn`, metros y alturas sobre ella): graderías entre dos líneas (`tiers`), pisos de palcos o de
 fachada (`levels`), techos, muros, volúmenes, celosías y pistas pintadas. Una línea es de vértices o un tramo de óvalo
 (`ring`, `arc`). De lejos se ve un volumen simple que sale de las mismas medidas; el detalle se arma a `reach` m y se
