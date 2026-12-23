@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { measure } from '../render/bounds';
 import { halfFloats } from '../render/halfFloats';
 
 /** Luz propia de noche: color (sRGB) e intensidad. */
@@ -215,7 +216,7 @@ export class Parts {
     for (const g of this.list) g.dispose();
     this.list.length = 0;
     compact(merged);
-    merged.computeBoundingSphere();
+    measure(merged, true);
     return merged;
   }
 }
@@ -586,7 +587,7 @@ export class Batch {
     g.setAttribute('aDetail', new THREE.BufferAttribute(detail, 2));
     const index = this.index.subarray(0, this.indices);
     g.setIndex(new THREE.BufferAttribute(n > 0xffff ? index.slice() : Uint16Array.from(index), 1));
-    g.computeBoundingSphere();
+    measure(g, true);
     this.count = 0;
     this.indices = 0;
     spare(this.v);

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { measure } from './bounds';
 import { StaticBatch } from './instancing';
 import { sendOnce } from './sendOnce';
 
@@ -169,8 +170,7 @@ function* join(geometries: THREE.BufferGeometry[]): Generator<void, THREE.Buffer
   }
   joined.setIndex(new THREE.BufferAttribute(index, 1));
   yield;
-  joined.computeBoundingBox();
-  joined.computeBoundingSphere();
+  measure(joined, true);
   sendOnce(joined);
   return joined;
 }
