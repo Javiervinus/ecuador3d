@@ -244,8 +244,8 @@ export interface StadiumSite {
   solids?: { ring: Point[]; y: [number | null, number]; look: LookName; top?: LookName; mirror?: Mirror }[];
   /** Celosías de barras paradas; `lean`: dónde terminan arriba. */
   lattices?: { line: StadiumCurve; lean?: StadiumCurve; y: [number, number]; every: number; rows?: number; size: number; look: LookName; mirror?: Mirror }[];
-  /** Pistas pintadas en el suelo, cada una sobre la anterior. */
-  ribbons?: { line: StadiumCurve; width: number; look: LookName }[];
+  /** Pistas pintadas en el suelo, cada una sobre la anterior; `width` puede cambiar de punta a punta, en partes iguales. */
+  ribbons?: { line: StadiumCurve; width: number | number[]; look: LookName }[];
   /** Luces para el alumbrado de noche. */
   lights?: { line: StadiumCurve; every: number; h: number; power: number; mirror?: Mirror }[];
 }

@@ -369,14 +369,19 @@ export function* buildStadium(shapes: Shapes, walk: Walkable, site: StadiumSite,
   }
   // Pistas pintadas en el suelo.
   (site.ribbons ?? []).forEach((r, layer) => {
-    if (coarse && r.width < 1) return;
+    const widths = [r.width].flat();
+    if (coarse && Math.max(...widths) < 1) return;
+    const half = (e: number): number => {
+      const x = Math.min(0.9999, e) * (widths.length - 1);
+      return lerp(widths[Math.floor(x)], widths[Math.min(widths.length - 1, Math.floor(x) + 1)], x % 1) / 2;
+    };
     const path = split(trace(r.line), Math.round(lengthOf(trace(r.line)) / (piece / 2)));
     const last = path.length - 1;
     const shut = span(path[0], path[last]) < 0.01;
     const side = (k: number, way: number): Vec => {
       const [p, q] = [path[k ? k - 1 : shut ? last - 1 : 0], path[k < last ? k + 1 : shut ? 1 : last]];
       const l = span(p, q);
-      const e: Point = [path[k][0] + ((q[1] - p[1]) / l) * way * (r.width / 2), path[k][1] - ((q[0] - p[0]) / l) * way * (r.width / 2)];
+      const e: Point = [path[k][0] + ((q[1] - p[1]) / l) * way * half(k / last), path[k][1] - ((q[0] - p[0]) / l) * way * half(k / last)];
       return at(e, land(e) + 0.04 + layer * 0.006);
     };
     for (let k = 0; k < last; k++) shapes.face([side(k, 1), side(k + 1, 1), side(k + 1, -1), side(k, -1)], UP, r.look);
