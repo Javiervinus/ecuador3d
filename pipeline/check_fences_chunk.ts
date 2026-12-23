@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import game from '../config/game.json';
 import { GeoFrame } from '../src/core/geo';
 import type { WorldManifest } from '../src/core/types';
-import { EdgeGraph } from '../src/world/graph';
+import { EdgeGraph, indexedNow } from '../src/world/graph';
 import { ReliefMesh } from '../src/world/relief/build';
 import { type Footprint, Surroundings, type Wall } from '../src/world/relief/compose';
 import type { DistrictStyle } from '../src/world/relief/districts';
@@ -121,7 +121,7 @@ class Net extends EdgeGraph {
   readonly columns = Array.from({ length: 11 }, () => this.column());
 }
 const walks = await readFile(new URL(info.url, world));
-const net = new Net(walks.buffer.slice(walks.byteOffset, walks.byteOffset + walks.byteLength) as ArrayBuffer, info, game.pedestrians.cell);
+const net = indexedNow(new Net(walks.buffer.slice(walks.byteOffset, walks.byteOffset + walks.byteLength) as ArrayBuffer, info, game.pedestrians.cell), 'walks');
 const metres = (c: number, e: number): number => net.columns[c][e] * info.widthUnit;
 
 /** Punto a `s` m del comienzo de un tramo, corrido `offset` m a la derecha (con la normal suavizada del juego). */
