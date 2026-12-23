@@ -359,6 +359,12 @@ export class Bore {
     if (y < top - 0.2) return off > half || y > this.middle(s) + this.clear(s, side) ? top : -Infinity;
     if (!this.open(s)) return -Infinity;
     const deck = this.deck(s, side);
+    if (off > this.wide - EDGE) {
+      // Donde el cerro queda más alto que la losa, su corte es un muro: no se sube de un paso.
+      const p = this.line.point(s, Math.sign(side) * (this.wide + 0.05));
+      const hill = this.heightmap.relief(p.x, p.z);
+      if (hill > deck + this.cfg.parapet.from) return hill;
+    }
     const edge = off > this.wide - EDGE ? this.side(s, side) - this.cfg.parapet.ramp < deck - this.cfg.parapet.from : s < EDGE || s > this.length - EDGE;
     return edge ? deck + this.cfg.parapet.height : -Infinity;
   }
