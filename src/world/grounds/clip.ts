@@ -13,26 +13,43 @@ const SLIVER = 1e-4;
 /** Parte de un polígono convexo a un lado de la recta a→b (`side` = 1: donde queda adentro de un triángulo positivo). */
 function half(poly: readonly Point[], a: Point, b: Point, side: 1 | -1): Point[] {
   const out: Point[] = [];
-  const at = (p: Point): number => side * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+  const [ax, az] = a;
+  const [ux, uz] = [b[0] - ax, b[1] - az];
+  let p = poly[0];
+  let dp = side * (ux * (p[1] - az) - uz * (p[0] - ax));
   for (let i = 0; i < poly.length; i++) {
-    const [p, q] = [poly[i], poly[(i + 1) % poly.length]];
-    const [dp, dq] = [at(p), at(q)];
+    const q = poly[i + 1 < poly.length ? i + 1 : 0];
+    const dq = side * (ux * (q[1] - az) - uz * (q[0] - ax));
     if (dp >= 0) out.push(p);
     if (dp > 0 !== dq > 0 && dp !== dq) {
       const t = dp / (dp - dq);
       if (t > 0 && t < 1) out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
     }
+    p = q;
+    dp = dq;
   }
   return out;
+}
+
+/** ¿Queda un polígono fuera de un triángulo de área positiva, entero al otro lado de uno de sus lados? */
+function apart(poly: readonly Point[], triangle: readonly Point[]): boolean {
+  for (let k = 0; k < 3; k++) {
+    const a = triangle[k];
+    const b = triangle[k < 2 ? k + 1 : 0];
+    const [ux, uz] = [b[0] - a[0], b[1] - a[1]];
+    let inside = false;
+    for (const p of poly) if (ux * (p[1] - a[1]) - uz * (p[0] - a[0]) > 0) inside = true;
+    if (!inside) return true;
+  }
+  return false;
 }
 
 /** Lo que queda de unos polígonos convexos al quitarles un triángulo de área positiva: también polígonos convexos. */
 export function subtract(pieces: readonly Point[][], triangle: readonly Point[]): Point[][] {
   const out: Point[][] = [];
-  const [x0, x1] = [Math.min(...triangle.map((p) => p[0])), Math.max(...triangle.map((p) => p[0]))];
-  const [z0, z1] = [Math.min(...triangle.map((p) => p[1])), Math.max(...triangle.map((p) => p[1]))];
   for (const piece of pieces) {
-    if (piece.every((p) => p[0] <= x0) || piece.every((p) => p[0] >= x1) || piece.every((p) => p[1] <= z0) || piece.every((p) => p[1] >= z1)) {
+    // Casi ninguno se toca: se ve antes de armar nada.
+    if (apart(piece, triangle)) {
       out.push(piece);
       continue;
     }
