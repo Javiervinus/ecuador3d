@@ -1,3 +1,5 @@
+import type { Action } from '../core/controls';
+import type { Settings } from '../core/settings';
 import type { PhotoCredit } from '../world/photoFacades';
 import type { ControlSection } from './legend';
 import { type DirectoryEntry, formatDistance, type PlaceCategory } from './places';
@@ -86,7 +88,7 @@ function keycaps(keys: string[]): HTMLElement {
 /**
  * Pausa: "En pausa" arriba (con el estilo de los títulos de barrio) y un panel a la izquierda
  * con los lugares (por tipo, con foto y a qué distancia están, del más cercano al más lejano),
- * la hora del día, todos los controles, cómo compartir dónde estás y los créditos completos. El
+ * la hora del día, los ajustes, todos los controles, cómo compartir dónde estás y los créditos completos. El
  * centro de la pantalla queda libre: la ciudad se sigue viendo, quieta.
  */
 export class PauseMenu {
@@ -95,6 +97,8 @@ export class PauseMenu {
   private categories: PlaceCategory[] = [];
   private entries: DirectoryEntry[] = [];
   private share: ShareInfo | null = null;
+  /** La pestaña a la vista. */
+  tab = 'places';
 
   constructor(
     private readonly overlay: HTMLElement,
@@ -114,7 +118,13 @@ export class PauseMenu {
     }
     menu.querySelector('[data-action="copy"]')?.addEventListener('click', () => this.copyLink());
     // Que los clics en el menú no lleguen al mundo (un clic en la ciudad es "seguir").
-    for (const root of [overlay, menu]) root.addEventListener('mousedown', (e) => e.stopPropagation());
+    for (const root of [overlay, menu]) {
+      root.addEventListener('mousedown', (e) => e.stopPropagation());
+      // La barra y las flechas las usa el juego (y las cancela): aquí aprietan el botón enfocado y corren la lista.
+      root.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code.startsWith('Arrow')) e.stopPropagation();
+      });
+    }
   }
 
   show(on: boolean): void {
@@ -203,6 +213,41 @@ export class PauseMenu {
     }
   }
 
+  /** Un interruptor por opción; el teclado los recorre, y los lectores de pantalla dicen si está encendido. */
+  setSettings(settings: Settings, keyOf: (action: Action) => string): void {
+    const panel = this.panels.get('settings');
+    if (!panel) return;
+    panel.replaceChildren();
+    for (const { title, note, options } of settings.groups) {
+      const group = node('div', 'pm-switches');
+      const head = node('div', 'pm-group', title);
+      head.id = `setting-group-${options[0]?.id}`;
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-labelledby', head.id);
+      group.append(head);
+      for (const { id, label, text, shortcut } of options) {
+        const button = node('button', 'pm-switch');
+        button.type = 'button';
+        button.dataset.setting = id;
+        button.setAttribute('role', 'switch');
+        const name = node('b', '', label);
+        const about = node('span', '', text);
+        about.id = `setting-${id}-text`;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-describedby', about.id);
+        button.append(name, about, node('i', ''));
+        if (shortcut) name.append(node('kbd', '', keyOf(shortcut.action)));
+        const show = (): void => button.setAttribute('aria-checked', String(settings.on(id)));
+        show();
+        settings.onChange((changed) => changed === id && show());
+        button.addEventListener('click', () => settings.set(id, !settings.on(id)));
+        group.append(button);
+      }
+      if (note) group.append(node('p', '', note));
+      panel.append(group);
+    }
+  }
+
   setControls(sections: ControlSection[]): void {
     const panel = this.panels.get('controls');
     if (!panel) return;
@@ -253,9 +298,18 @@ export class PauseMenu {
     this.panels.get('credits')?.replaceChildren(app, ...photos.map(photoCredit), ...attributions.map((line) => node('p', '', line)));
   }
 
+  /** Abre el menú ya en una pestaña, con el teclado en ella. */
+  open(id: string): void {
+    this.select(id);
+    this.tabs.find((tab) => tab.dataset.tab === id)?.focus({ preventScroll: true });
+  }
+
   private select(id: string): void {
+    this.tab = id;
     for (const tab of this.tabs) tab.setAttribute('aria-selected', String(tab.dataset.tab === id));
     for (const [key, panel] of this.panels) panel.hidden = key !== id;
+    this.menu.querySelector('.pm-body')?.scrollTo(0, 0);
+    this.tabs.find((tab) => tab.dataset.tab === id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   private copyLink(): void {

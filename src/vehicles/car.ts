@@ -4,7 +4,8 @@ import type { WorldQuery } from '../player/controller';
 import type { DeckHit } from '../world/bridges';
 import { roofTop } from '../world/buildings';
 import { type CarModel, createCarModel } from './carModel';
-import { newSolid, type Solid, Solids, type Surroundings, touch, type Touch } from './solids';
+import type { Pass, Passage } from './passage';
+import { newSolid, type Solid, type SolidKind, Solids, type Surroundings, touch, type Touch } from './solids';
 
 /** Mandos del conductor (0..1, dirección −1..1: positivo = izquierda). */
 export interface DriveInput {
@@ -131,6 +132,8 @@ export class Car {
   /** Lo que se puede tocar en este cuadro, y la caja del propio carro. */
   private readonly around = new Solids();
   private readonly box: Solid = newSolid();
+  /** Lo que ahora atraviesa (ajustes de choques); null = nada, y también al buscar dónde cabe. */
+  private pass: Pass | null = null;
   private readonly hit: Touch = { x: 0, z: 0, nx: 0, nz: 0, depth: 0 };
   /** La pose de ahora no está metida en ningún muro. */
   private free = true;
@@ -140,6 +143,8 @@ export class Car {
   private turnOf = 0;
   /** Segundos desde el último toque. */
   sinceHit = Infinity;
+  /** Cuántos choques lleva con cada clase de cosa (seguir rozando es el mismo). */
+  readonly hits: Record<SolidKind, number> = { cars: 0, props: 0, fixed: 0 };
   /** Cuán de frente fue (0 = de lado, 1 = de frente). */
   private facing = 0;
   /** Hacia dónde gira el rumbo para alejarse del muro que roza (+1 = izquierda, 0 = no roza). */
@@ -154,6 +159,7 @@ export class Car {
     private readonly cfg: VehicleConfig,
     private readonly world: WorldQuery,
     private readonly surroundings: Surroundings | null = null,
+    private readonly passage: Passage | null = null,
   ) {
     this.P = cfg.physics;
     this.model = createCarModel(cfg);
@@ -262,7 +268,7 @@ export class Car {
 
   private wallAt(x: number, z: number, y: number): boolean {
     const b = this.world.buildingAt(x, z, y);
-    const top = Math.max(b ? roofTop(b, x, z) : -Infinity, this.world.wallTop(x, z, y));
+    const top = Math.max(b ? roofTop(b, x, z) : -Infinity, this.world.wallTop(x, z, y, this.pass));
     return top > y + this.P.stepHeight;
   }
 
@@ -279,9 +285,11 @@ export class Car {
 
   /**
    * ¿Cabe el carro aquí (sin muros, sin agua honda y sin quedar ladeado en un talud)? `y`: altura
-   * de referencia para elegir el tablero de un puente (por defecto, el suelo).
+   * de referencia para elegir el tablero de un puente (por defecto, el suelo). Con los choques apagados
+   * también busca un lugar libre.
    */
   fits(x: number, z: number, heading: number, y = -Infinity): boolean {
+    this.pass = null;
     const reach = Math.max(this.world.terrainAt(x, z, y), y) + this.P.stepHeight;
     const ground = this.groundUnder(x, z, reach);
     if (this.world.waterLevel - ground > this.P.wadeDepth) return false;
@@ -358,6 +366,8 @@ export class Car {
     this.asleep = false;
     const h = this.P.fixedStep;
     this.surroundings?.near(this.position.x, this.position.z, this.box.halfLength + 1 + this.speed * dt * 2, dt, this.around);
+    if (this.passage?.now) this.passage.sift(this.shape, this.around);
+    this.pass = this.passage?.now ?? null;
     this.accumulator = Math.min(this.accumulator + dt, h * this.P.maxSubsteps);
     while (this.accumulator >= h) {
       this.capture();
@@ -799,6 +809,7 @@ export class Car {
     const vcz = this.velocity.z - this.r * rx - (s?.vz ?? 0);
     const vn = vcx * nx + vcz * nz;
     const sliding = this.sinceHit < C.align.seconds;
+    if (this.sinceHit > C.hitGap) this.hits[s?.kind ?? 'fixed']++;
     this.sinceHit = 0;
     if (vn < 0) {
       const other = s?.mass ? 1 / s.mass : 0;

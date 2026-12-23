@@ -5,6 +5,7 @@ import type { Heightmap } from './heightmap';
 import { nudge, type StreetFit } from './streets/fit';
 import { detailAt, Fleet, prepareVehicles } from '../vehicles/fleet';
 import { vehicleType } from '../vehicles/models';
+import type { Pass } from '../vehicles/passage';
 import { newSolid, type Solid, type Solids, touch, type Touch } from '../vehicles/solids';
 import { ZoneMix } from '../vehicles/zones';
 
@@ -391,9 +392,9 @@ export class ParkedCars {
 
   /**
    * Techo del auto estacionado en (x, z) (m, altura del mundo), o -Infinity si no hay ninguno:
-   * con él, el jugador y su carro no lo atraviesan (ver WorldQuery.wallTop).
+   * con él, el jugador no lo atraviesa (ver WorldQuery.wallTop), salvo que `pass` lo deje.
    */
-  topAt(x: number, z: number): number {
+  topAt(x: number, z: number, pass: Pass | null = null): number {
     let top = -Infinity;
     const reach = this.cfg.cell;
     const { size, nx, xmin, zmin } = this.grid;
@@ -416,7 +417,7 @@ export class ParkedCars {
               for (let k = ready.cellStart[cell]; k < ready.cellStart[cell + 1]; k++) {
                 const local = ready.items[k];
                 const car = chunk.first + local;
-                if (this.gone[car]) continue;
+                if (this.gone[car] || pass?.lets('cars', ready.centers[local * 3], ready.centers[local * 3 + 2])) continue;
                 const dims = this.sizes[this.kind[car]];
                 const dx = x - ready.centers[local * 3];
                 const dz = z - ready.centers[local * 3 + 2];
@@ -444,7 +445,7 @@ export class ParkedCars {
         const [cx, y, cz] = [ready.centers[local * 3], ready.centers[local * 3 + 1], ready.centers[local * 3 + 2]];
         if (this.gone[car] || Math.abs(cx - x) > reach || Math.abs(cz - z) > reach) continue;
         const { halfLength, halfWidth, height } = this.sizes[this.kind[car]];
-        out.box(cx, cz, this.cos[car], this.sin[car], halfLength, halfWidth, y, y + height);
+        out.box('cars', cx, cz, this.cos[car], this.sin[car], halfLength, halfWidth, y, y + height);
       }
     }
   }

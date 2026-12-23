@@ -6,6 +6,8 @@ import { markStill } from '../../../render/observer';
 import { sendOnce, sendTextureOnce } from '../../../render/sendOnce';
 import { PlantMaterial, type PlantMode, type PlantView } from '../../../render/shading/plants';
 import { shared } from '../../../render/tsl';
+import type { Pass } from '../../../vehicles/passage';
+import type { Solids } from '../../../vehicles/solids';
 import type { Uploads } from '../../../render/uploads';
 import type { Heightmap } from '../../heightmap';
 import { overlay } from './build';
@@ -218,7 +220,7 @@ export class Plants {
   }
 
   /** Hasta dónde llega el tronco que hay en (x, z), si alguno pasa de `y`. */
-  wallTop(x: number, z: number, y: number): number {
+  wallTop(x: number, z: number, y: number, pass: Pass | null = null): number {
     if (!this.trunks.size) return -Infinity;
     const [i, j] = [Math.floor(x / TILE), Math.floor(z / TILE)];
     for (let a = i - 1; a <= i + 1; a++) {
@@ -226,11 +228,20 @@ export class Plants {
         const list = this.trunks.get(`${a},${b}`);
         if (!list) continue;
         for (let k = 0; k < list.length; k += 4) {
-          if (list[k + 3] > y && (list[k] - x) ** 2 + (list[k + 1] - z) ** 2 < list[k + 2] ** 2) return list[k + 3];
+          if (list[k + 3] > y && (list[k] - x) ** 2 + (list[k + 1] - z) ** 2 < list[k + 2] ** 2 && !pass?.lets('props', list[k], list[k + 1])) return list[k + 3];
         }
       }
     }
     return -Infinity;
+  }
+
+  /** Los troncos cercanos (ver vehicles/passage.ts). */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    for (const list of this.trunks.values()) {
+      for (let k = 0; k < list.length; k += 4) {
+        if (Math.abs(list[k] - x) < reach && Math.abs(list[k + 1] - z) < reach) out.round(list[k], list[k + 1], list[k + 2], -Infinity, list[k + 3]);
+      }
+    }
   }
 
   /** Cada cuadro: la brisa, y las que se ven detalladas alrededor de la cámara. */

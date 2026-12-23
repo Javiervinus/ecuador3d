@@ -384,7 +384,7 @@ export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec
   if (isLamp(name)) {
     LAMP[name](seat);
     const { light, solid } = LAMPS[name];
-    walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height);
+    walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height, true);
     const [x, , z] = put(seat, light.reach ?? 0, 0, 0);
     return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led };
   }
@@ -398,6 +398,6 @@ export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec
   }
   if (piece.legs) return null;
   const [a, b] = [put(seat, 0, -across, 0), put(seat, 0, across, 0)];
-  walk.wall([a[0], a[2]], [b[0], b[2]], [at[1], at[1]], height, radius);
+  walk.wall([a[0], a[2]], [b[0], b[2]], [at[1], at[1]], height, radius, true);
   return null;
 }
