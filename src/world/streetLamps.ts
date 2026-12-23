@@ -46,6 +46,8 @@ export interface LampData {
   elevated: Uint8Array;
   /** 1 = se dibuja el poste de concreto; 0 = el farol lo dibuja otro (una calle modelada). */
   pole: Uint8Array;
+  /** 0 = sin su punto brillante: la luz que un reflector tira lejos de su torre. */
+  halo: Uint8Array;
 }
 
 /**
@@ -61,6 +63,7 @@ export interface LanternLights {
   h: Float32Array;
   arm: Float32Array;
   power: Float32Array;
+  /** 0 = sodio, 1 = LED, 2 = LED sin punto brillante. */
   led: Uint8Array;
 }
 
@@ -111,6 +114,7 @@ function decode(
     tint: new Float32Array(count * 3),
     elevated: new Uint8Array(count),
     pole: new Uint8Array(count).fill(1),
+    halo: new Uint8Array(count).fill(1),
   };
   const paint = (k: number, flags: number, power = 1): void => {
     if (flags & info.flags.dead) return;
@@ -152,6 +156,7 @@ function decode(
     data.h[k] = lanterns.h[j];
     data.arm[k] = lanterns.arm[j];
     data.pole[k] = 0;
+    if (lanterns.led[j] > 1) data.halo[k] = 0;
     paint(k, lanterns.led[j] ? info.flags.led : 0, lanterns.power[j]);
   }
   return data;
@@ -327,7 +332,7 @@ export class StreetLamps {
     for (let k = 0; k < n; k++) {
       const reach = cfg.armShare * lamps.h[k];
       positions[k * 3] = lamps.x[k] + Math.cos(lamps.arm[k]) * reach;
-      positions[k * 3 + 1] = lamps.y[k] + lamps.h[k] - cfg.halo.drop;
+      positions[k * 3 + 1] = lamps.halo[k] ? lamps.y[k] + lamps.h[k] - cfg.halo.drop : -1000;
       positions[k * 3 + 2] = lamps.z[k] + Math.sin(lamps.arm[k]) * reach;
     }
     const center = new THREE.InstancedBufferAttribute(positions, 3);

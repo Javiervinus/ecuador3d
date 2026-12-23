@@ -1,5 +1,5 @@
 import type { Point } from '../format';
-import type { DomeSite, FanSite, LookName, MatSite, RaftSite, ShellSite, TrackSite, Vec } from './format';
+import type { DomeSite, FanSite, LookName, MatSite, RaftSite, SailSite, ShellSite, TrackSite, Vec } from './format';
 import type { Shapes } from './shapes';
 import type { Walkable } from './walk';
 
@@ -187,4 +187,38 @@ export function buildFan(shapes: Shapes, walk: Walkable, site: FanSite, ground: 
       }
     }
   }
+}
+
+/** Una vela tensada entre cuatro puntas a distinto alto: dos altas y dos bajas la dejan en silla de montar. */
+export function buildSail(shapes: Shapes, walk: Walkable, site: SailSite, ground: Ground): void {
+  const { corners, pull, looks, mast } = site;
+  const [cx, cz] = [0, 1].map((k) => corners.reduce((sum, c) => sum + c.at[k] / 4, 0));
+  const floor = (shapes.floor = site.floor ?? ground(cx, cz));
+  const tips = corners.map(({ at, height }): Vec => [at[0], floor + height, at[1]]);
+  // Los bordes se curvan hacia adentro, como toda tela tensada.
+  const inner = (s: number, t: number): number => 0.5 + (s - 0.5) * (1 - pull * 4 * t * (1 - t));
+  const N = 10;
+  const rows = steps(N).map((s) =>
+    steps(N).map((t): Vec => {
+      const [u, v] = [inner(s, t), inner(t, s)];
+      const at = (k: number): number => (tips[0][k] * (1 - u) + tips[1][k] * u) * (1 - v) + (tips[3][k] * (1 - u) + tips[2][k] * u) * v;
+      return [at(0), at(1), at(2)];
+    }),
+  );
+  const side = (tips[1][0] - tips[0][0]) * (tips[3][2] - tips[0][2]) - (tips[1][2] - tips[0][2]) * (tips[3][0] - tips[0][0]) > 0 ? -1 : 1;
+  shapes.surface(rows, side, () => looks.top);
+  shapes.surface(rows.map((row) => row.map(([x, y, z]): Vec => [x, y - 0.03, z])), -side as 1 | -1, () => looks.under);
+  tips.forEach(([x, y, z], k) => {
+    const l = Math.hypot(x - cx, z - cz);
+    const [ux, uz] = [(x - cx) / l, (z - cz) / l];
+    const lean = corners[k].lean ?? mast.lean;
+    const high = corners[k].mast ?? 0.3;
+    // El mástil nace adentro y se echa hacia afuera: pasa por la punta de la vela y sigue.
+    const [fx, fz] = [x - ux * lean, z - uz * lean];
+    const foot = site.floor ?? ground(fx, fz);
+    const over = high / (y - foot);
+    shapes.floor = foot;
+    shapes.beam([fx, foot, fz], [x + ux * lean * over, y + high, z + uz * lean * over], mast.size[0], mast.size[1], mast.look);
+    walk.post([fx, fz], mast.size[0], foot, 2.5);
+  });
 }

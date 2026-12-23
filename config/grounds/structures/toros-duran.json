@@ -1,0 +1,49 @@
+{
+  "note": "Plaza de toros de Durán. Planta (ruedo, barrera, graderías, borde blanco y cuartos de techo rojo): foto aérea. No hay foto libre: altos y puertas son estimados (SIN-CONFIRMAR).",
+  "bridges": {},
+  "rails": [],
+  "openings": [],
+  "roofs": [],
+  "runs": [],
+  "spots": [],
+  "stadiums": [
+    {
+      "id": "toros-duran",
+      "at": [6190, 2247],
+      "turn": 0,
+      "piece": 5,
+      "tiers": [
+        {"front": {"ring": [29, 29, 2], "arc": [5, 355]}, "back": {"ring": [41, 41, 2], "arc": [5, 355]}, "y": [1.2, 6.8], "rows": 15, "looks": {"tread": "creamConcrete", "riser": "wornConcrete", "front": "roofBrick", "side": "concrete"}, "aisles": {"every": 14, "width": 1.2, "look": "wornConcrete"}, "stairs": {"y": 0, "every": 3, "first": 1}},
+        {"front": {"ring": [41, 41, 2], "arc": [0, 360]}, "back": {"ring": [43.8, 43.8, 2], "arc": [0, 360]}, "y": [7.2, 7.2], "rows": 2, "lip": 0.5, "closed": true, "looks": {"tread": "whiteStone", "riser": "whiteStone", "front": "whiteStone", "side": "concrete"}}
+      ],
+      "walls": [
+        {"line": {"ring": [43.6, 43.6, 2], "arc": [0, 360]}, "y": [7.2, 8.2], "thick": 0.25, "look": "whiteStone"},
+        {"line": {"ring": [25.8, 25.8, 2], "arc": [4, 86]}, "y": [0, 1.4], "thick": 0.2, "look": "roofBrick"},
+        {"line": {"ring": [25.8, 25.8, 2], "arc": [94, 176]}, "y": [0, 1.4], "thick": 0.2, "look": "roofBrick"},
+        {"line": {"ring": [25.8, 25.8, 2], "arc": [184, 266]}, "y": [0, 1.4], "thick": 0.2, "look": "chalkConcrete"},
+        {"line": {"ring": [25.8, 25.8, 2], "arc": [274, 356]}, "y": [0, 1.4], "thick": 0.2, "look": "chalkConcrete"}
+      ],
+      "solids": [
+        {"ring": [[-17.3, -40.7], [-20.1, -47.4], [-15.9, -49.0], [-11.6, -50.2], [-9.9, -43.1], [-13.7, -42.0]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
+        {"ring": [[20.1, -39.4], [23.4, -45.9], [27.3, -43.7], [31.0, -41.1], [26.6, -35.3], [23.4, -37.5]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
+        {"ring": [[-44.2, -1.5], [-51.5, -1.8], [-51.1, -6.3], [-50.4, -10.7], [-43.2, -9.2], [-43.9, -5.4]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
+        {"ring": [[-36.2, 25.4], [-42.2, 29.5], [-44.6, 25.7], [-46.7, 21.8], [-40.1, 18.7], [-38.3, 22.1]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
+        {"ring": [[-12.9, 42.3], [-15.1, 49.2], [-19.3, 47.7], [-23.4, 45.9], [-20.1, 39.4], [-16.6, 41.0]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
+        {"ring": [[23.4, 37.5], [27.3, 43.7], [23.4, 45.9], [19.3, 47.7], [16.6, 41.0], [20.1, 39.4]], "y": [null, 3.5], "look": "wornConcrete", "top": "stairRed"},
+        {"ring": [[50, -29], [60, -36], [64, -31], [53, -22]], "y": [null, 3], "look": "wornConcrete", "top": "whiteMetal"},
+        {"ring": [[46, -25], [50, -26.5], [54, -16], [48.5, -15]], "y": [null, 3], "look": "wornConcrete", "top": "whiteMetal"},
+        {"ring": [[50, -11.5], [55, -11.5], [56, -6], [51, -6]], "y": [null, 3], "look": "wornConcrete", "top": "whiteMetal"},
+        {"ring": [[50, 26.5], [64, 31], [63, 36], [49.5, 30]], "y": [null, 3], "look": "wornConcrete", "top": "whiteMetal"}
+      ],
+      "lattices": [],
+      "ribbons": [
+        {"line": {"ring": [12.9, 12.9, 2], "arc": [0, 360]}, "width": 25.8, "look": "arenaGround"},
+        {"line": {"ring": [27.4, 27.4, 2], "arc": [0, 360]}, "width": 3.2, "look": "wornConcrete"}
+      ],
+      "lights": [
+        {"line": {"ring": [36, 36, 2], "arc": [0, 360]}, "every": 57, "h": 9, "power": 1},
+        {"line": {"ring": [45, 45, 2], "arc": [0, 360]}, "every": 70, "h": 6, "power": 0.8}
+      ]
+    }
+  ]
+}
