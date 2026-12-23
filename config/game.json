@@ -3697,7 +3697,6 @@
         "height": 0.9,
         "overhang": 0.35
       },
-      "clear": { "gap": 0.4, "step": 1, "along": 0.45, "outside": 6 },
       "sides": 6,
       "buried": 1,
       "perMeter": 0.1,
@@ -3728,8 +3727,7 @@
     },
     "walls": {
       "band": 0.35,
-      "stand": 1.5,
-      "rampStep": 0.4
+      "stand": 1.5
     },
     "lampShadowDepth": 0.25
   },
