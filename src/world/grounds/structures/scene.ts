@@ -5,6 +5,7 @@ import type { CityShadow } from '../../../render/cityShadow';
 import { markStill } from '../../../render/observer';
 import { pixelsPerMeter } from '../../../render/screen';
 import { thinnest } from '../../../render/structureMaterial';
+import type { Task } from '../../../core/nearFirst';
 import type { DeckHit } from '../../bridges';
 import type { Heightmap } from '../../heightmap';
 import type { ExtraSpots } from '../../parkedCars';
@@ -15,12 +16,13 @@ import { buildBlocks } from './blocks';
 import { Deck, buildTerrace } from './bridges';
 import { buildFence } from './fences';
 import { buildBays, buildDome, buildFan, buildMat, buildRaft, buildShell, buildTrack } from './shells';
-import type { Light, RailName, StandsStyle, StructuresFile, Vec } from './format';
+import type { Light, RailName, StadiumSite, StandsStyle, StructuresFile, Vec } from './format';
 import { lengthOf, pieces, pointAt } from './lines';
 import { isLamp, placePiece } from './pieces';
 import { layRail } from './rails';
 import { buildRoof } from './roofs';
 import { Shapes } from './shapes';
+import { buildStadium, stadiumLights } from './stadium';
 import { buildFloodlight, buildStand } from './stands';
 import { Walkable } from './walk';
 
@@ -30,6 +32,16 @@ interface Part {
   mesh: THREE.Mesh;
   /** De una malla de barras finas, su medio grosor de mayor a menor. */
   sizes: Float32Array | null;
+  /** De un estadio: de cerca va el detalle y de lejos el volumen simple. */
+  stadium?: { place: Stadium; far: boolean };
+}
+
+/** Un estadio: su círculo y si su detalle ya está armado. */
+interface Stadium {
+  x: number;
+  z: number;
+  radius: number;
+  ready: boolean;
 }
 
 const STANDS = standsStyle as unknown as StandsStyle;
@@ -46,8 +58,12 @@ export class Structures {
   readonly group = new THREE.Group();
   readonly walk = new Walkable();
   private readonly parts: Part[];
+  /** El detalle de los estadios, que se arma al acercarse. */
+  readonly unseen: Task[] = [];
+  private shadow: CityShadow | null = null;
   private readonly lights: Light[] = [];
   private readonly shapes = new Shapes();
+  private readonly simple: Part[] = [];
   private readonly cars: { x: number; z: number; heading: number; seed: number }[] = [];
 
   constructor(
@@ -59,7 +75,7 @@ export class Structures {
       const file = Object.entries(FILES).find(([path]) => path.endsWith(`/${zone.name}.json`))?.[1];
       if (file) this.zone(zone, file);
     }
-    this.parts = this.shapes.build(kit.draw.tubeSides);
+    this.parts = [...this.shapes.build(kit.draw.tubeSides), ...this.simple];
     for (const { mesh } of this.parts) this.group.add(mesh);
     markStill(this.group);
   }
@@ -133,7 +149,13 @@ export class Structures {
     for (const site of file.rafts ?? []) buildRaft(shapes, site);
     for (const site of file.fans ?? []) buildFan(shapes, walk, site, ground);
     for (const site of file.blocks ?? []) buildBlocks(shapes, walk, site, ground);
-    for (const tower of file.floodlights ?? []) buildFloodlight(shapes, walk, tower, STANDS.floodlight, ground);
+    for (const tower of file.floodlights ?? []) {
+      const [x, z] = tower.at;
+      buildFloodlight(shapes, walk, tower, STANDS.floodlight, ground);
+      if (tower.light) this.lights.push({ x, z, y: ground(x, z), h: tower.height, arm: 0, power: tower.light, led: true });
+    }
+
+    for (const site of file.stadiums ?? []) this.stadium(site);
 
     const stand = (what: string, x: number, z: number, turn: number, lift = 0, lit = true): void => {
       const y = Math.max(ground(x, z), walk.deckAt(x, z, ground(x, z) + kit.draw.reach)) + lift;
@@ -150,6 +172,30 @@ export class Structures {
       }
     }
     for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0), s.lift);
+  }
+
+  /** Su volumen simple y su física van desde el principio; el detalle, al acercarse. */
+  private stadium(site: StadiumSite): void {
+    const far = new Shapes(Infinity);
+    for (const _ of buildStadium(far, this.walk, site, STANDS, this.ground, true));
+    this.lights.push(...stadiumLights(site, this.ground));
+    const meshes = far.build(kit.draw.tubeSides);
+    const { center, radius } = new THREE.Box3().setFromObject(meshes[0].mesh).getBoundingSphere(new THREE.Sphere());
+    const place: Stadium = { x: center.x, z: center.z, radius, ready: false };
+    for (const part of meshes) this.simple.push({ ...part, stadium: { place, far: true } });
+    const steps = function* (this: Structures): Generator<void> {
+      const shapes = new Shapes(Infinity);
+      yield* buildStadium(shapes, new Walkable(), site, STANDS, this.ground, false);
+      for (const part of shapes.build(kit.draw.tubeSides)) {
+        this.parts.push({ ...part, stadium: { place, far: false } });
+        this.group.add(part.mesh);
+        if (part.sizes) this.shadow?.limitFar(part.mesh, 0);
+        markStill(part.mesh);
+        yield;
+      }
+      place.ready = true;
+    };
+    this.unseen.push({ x: place.x, z: place.z, radius, reach: STANDS.reach, steps: steps.bind(this) });
   }
 
   private highest(zone: GroundZone, x: number, z: number): number {
@@ -190,17 +236,26 @@ export class Structures {
 
   /** De lejos, lo fino no llega al mapa de sombras. */
   castWith(shadow: CityShadow): void {
+    this.shadow = shadow;
     for (const { mesh, sizes } of this.parts) if (sizes) shadow.limitFar(mesh, 0);
   }
 
   /** Lo que se ve desde la cámara: de cada celda, solo las barras que todavía cubren algo de un píxel. */
   update(camera: THREE.Camera): void {
-    for (const { mesh, sizes } of this.parts) {
+    for (const { mesh, sizes, stadium } of this.parts) {
       const { center, radius } = mesh.geometry.boundingSphere!;
       const away = Math.max(0, camera.position.distanceTo(center) - radius);
+      if (stadium) {
+        const { place, far } = stadium;
+        const near = place.ready && Math.hypot(camera.position.x - place.x, camera.position.z - place.z) - place.radius < STANDS.near;
+        if (near === far) {
+          mesh.visible = false;
+          continue;
+        }
+      }
       mesh.castShadow = away < kit.draw.shadow[sizes ? 1 : 0];
       if (!sizes) {
-        mesh.visible = away < kit.draw.far;
+        mesh.visible = away < (stadium ? STANDS.far : kit.draw.far);
         continue;
       }
       const least = thinnest(away, pixelsPerMeter.value);

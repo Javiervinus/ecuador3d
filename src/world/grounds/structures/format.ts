@@ -163,6 +163,91 @@ export interface StructuresFile {
   cars?: [number, number, number, number][];
   /** Portales y muros hechos de volúmenes rectos. */
   blocks?: BlockSite[];
+  /** Estadios enteros: de lejos, un volumen simple; el detalle se arma al acercarse. */
+  stadiums?: StadiumSite[];
+}
+
+/** Una línea del plano de un estadio (m, en su marco): sus vértices, o un tramo de óvalo entre dos ángulos. */
+export type StadiumCurve = { line: Point[] } | { /** Medio ancho, medio largo y qué tan cuadradas son sus esquinas (2 = elipse). */ ring: [number, number, number]; arc?: [number, number]; at?: Point };
+
+type Mirror = 'u' | 'v' | 'both';
+
+/** Una gradería entre dos líneas: alto de la primera y de la última fila sobre la cancha. */
+export interface StadiumTier {
+  front: StadiumCurve;
+  back: StadiumCurve;
+  y: [number, number];
+  rows: number;
+  looks: Record<'tread' | 'riser' | 'front' | 'side', LookName>;
+  /** Filas de otro color: de la primera a antes de la última. */
+  bands?: { rows: [number, number]; look: LookName }[];
+  aisles?: { every: number; width?: number; look: LookName };
+  /** Peldaños delante de la primera fila: desde qué alto, y en una de cada cuántas escaleras. */
+  stairs?: { y: number; slope?: number; every: number; first?: number };
+  /** Si vuela: grosor de su losa. Si no, baja hasta el suelo. */
+  lip?: number;
+  /** Antepecho en la primera fila. */
+  rail?: { height: number; look: LookName };
+  /** Da la vuelta entera: sin costados. */
+  closed?: boolean;
+  mirror?: Mirror;
+  /** Letras pintadas en las filas: `at` = fracción del frente; `stroke`, `gap` y `wide` en altos de letra. `marksMirror`: las del lado de enfrente. */
+  marks?: StadiumMark[];
+  marksMirror?: StadiumMark[];
+}
+
+export interface StadiumMark {
+  text: string;
+  at: number;
+  rows: [number, number];
+  stroke: number;
+  gap: number;
+  wide?: number;
+  look: LookName;
+}
+
+/** Un estadio en su marco: `u` hacia `turn` (grados, 0 = este, 90 = sur), `v` a 90° más, la cancha en el centro y las alturas sobre ella. */
+export interface StadiumSite {
+  id: string;
+  at: Point;
+  turn: number;
+  /** Largo de cada pedazo de las curvas (m). */
+  piece: number;
+  tiers: StadiumTier[];
+  /** Pisos con antepecho entre dos líneas: palcos hacia la cancha o la fachada hacia afuera. `y[0]` null = desde el suelo. */
+  levels?: {
+    front: StadiumCurve;
+    back: StadiumCurve;
+    y: [number | null, number];
+    floors: number[];
+    /** Alto del antepecho y grosor de la losa. */
+    band: number;
+    slab: number;
+    looks: { bands: LookName[]; slab: LookName; back: LookName; end?: LookName };
+    columns?: { every: number; out: number; size: [number, number]; look: LookName };
+    mirror?: Mirror;
+  }[];
+  /** Techos entre dos líneas, con el alto de su cara de arriba en cada una. */
+  roofs?: {
+    front: StadiumCurve;
+    back: StadiumCurve;
+    y: [number, number];
+    thick: number | [number, number];
+    looks: Record<'top' | 'under' | 'edge', LookName>;
+    ribs?: { every: number; size: [number, number]; look: LookName; below?: boolean }[];
+    lamps?: { every: number; size: number; inset: number; look: LookName };
+    mirror?: Mirror;
+  }[];
+  /** Muros: con `y[0]` null salen del suelo, y con `rise` su alto se cuenta desde ahí. */
+  walls?: { line: StadiumCurve; y: [number | null, number]; thick: number; look: LookName; rise?: boolean; mirror?: Mirror }[];
+  /** Volúmenes de contorno convexo. */
+  solids?: { ring: Point[]; y: [number | null, number]; look: LookName; top?: LookName; mirror?: Mirror }[];
+  /** Celosías de barras paradas; `lean`: dónde terminan arriba. */
+  lattices?: { line: StadiumCurve; lean?: StadiumCurve; y: [number, number]; every: number; rows?: number; size: number; look: LookName; mirror?: Mirror }[];
+  /** Pistas pintadas en el suelo, cada una sobre la anterior; `width` puede cambiar de punta a punta, en partes iguales. */
+  ribbons?: { line: StadiumCurve; width: number | number[]; look: LookName }[];
+  /** Luces para el alumbrado de noche. */
+  lights?: { line: StadiumCurve; every: number; h: number; power: number; mirror?: Mirror }[];
 }
 
 export type FenceName = keyof typeof kit.fences;
@@ -297,6 +382,8 @@ export interface FloodlightSite {
   /** Hacia dónde alumbra. */
   toward: Point;
   height: number;
+  /** Potencia con que alumbra de noche (1 = un poste de la calle); sin ella está apagada. */
+  light?: number;
 }
 
 /** Lo que comparten todos los estadios (config/grounds/stands.json). */
@@ -308,11 +395,22 @@ export interface StandsStyle {
   aisle: { every: number; width: number };
   /** Lo más alto que se sube de un paso (m). */
   step: number;
+  /** Estadio entero: huella de los peldaños que bajan a la pista; y pendiente y contrahuella de los que salen de otra gradería. */
+  tread: number;
+  steep: number;
+  /** Peldaños por fila en las escaleras de las graderías. */
+  parts: number;
+  stepOver: number;
+  /** A menos de tantos metros de su borde un estadio se ve con todo su detalle, y desde cuántos se empieza a armar. */
+  near: number;
+  reach: number;
+  /** Hasta dónde se ve su volumen simple. */
+  far: number;
   /** Boca: ancho, alto y fondo. */
   door: [number, number, number];
   truss: { every: number; size: number; drop: number; taper: number };
   /** Sección de las patas y de los mástiles (con la separación de su tirante). */
   leg: [number, number];
   mast: [number, number, number];
-  floodlight: { look: LookName; lamp: LookName; r: [number, number]; /** Columnas, filas y separación. */ grid: [number, number, number] };
+  floodlight: { look: LookName; lamp: LookName; lit: LookName; r: [number, number]; /** Columnas, filas y separación. */ grid: [number, number, number] };
 }

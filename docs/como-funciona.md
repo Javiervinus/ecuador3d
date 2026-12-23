@@ -35,7 +35,7 @@ Los lugares modelados a mano (íconos, centros comerciales, urbanizaciones y cal
 | Edificios | Overture Maps (OSM, Google Open Buildings, Microsoft) y Google Open Buildings 2.5D | Huellas de Overture, alturas de Open Buildings 2.5D (satélite + IA), y los edificios que solo Open Buildings detecta. |
 | Calles | OpenStreetMap | Se dibujan nítidas encima de la foto satelital, que de cerca es borrosa: calzada por material, veredas, carriles y pasos cebra. |
 | Árboles | Meta y WRI, High Resolution Canopy Height Maps v2 | Cada copa con su altura real y su radio; el color sale de la foto. |
-| Agua | Overture Maps | Opaca, con el color de la foto del río y del sedimento. |
+| Agua | Overture Maps | Opaca, con el color de la foto del río y del sedimento. Al ras se ve cielo y no el color del agua; las olas que no caben en un píxel inclinan el reflejo (`water.waves.graze`, `water.reflection.sky`). |
 
 Límites de las fuentes:
 - Donde la foto de Esri tiene menor resolución (partes del Suburbio), el suelo y los techos se
@@ -495,8 +495,15 @@ edificios de la ciudad van sin tiendas ni letreros de barrio.
 zona, con sus medidas en metros: la primera fila de punta a punta (`front`), los bloques de gradería, los
 volúmenes laterales (`solids`), las bocas (`doors`), los paños de la fachada (`panels`) y el techo con sus
 marcos y mástiles (`roof`). Los colores y las secciones comunes están en `config/grounds/stands.json`, y las
-torres de luz van en `floodlights`. La tribuna de los datos se quita con un contorno en `clear` de la zona.
+torres de luz van en `floodlights` (con `light`, encendidas de noche). La tribuna de los datos se quita con un contorno en `clear` de la zona.
 Hoy lo usa el estadio Christian Benítez.
+**Estadios enteros** (`world/grounds/structures/stadium.ts`): el Monumental, el George Capwell, el Modelo y el
+Pablo Sandiford salen del mismo armador, cada uno con sus medidas en `config/grounds/structures/estadio-*.json` → `stadiums`. Todo se da en el marco
+de la cancha (`at`, `turn`, metros y alturas sobre ella): graderías entre dos líneas (`tiers`), pisos de palcos o de
+fachada (`levels`), techos, muros, volúmenes, celosías y pistas pintadas. Una línea es de vértices o un tramo de óvalo
+(`ring`, `arc`). De lejos se ve un volumen simple que sale de las mismas medidas; el detalle se arma a `reach` m y se
+muestra a `near` m (`config/grounds/stands.json`). En `config/grounds/zones/estadio-*.json`, `clear` quita la tribuna de
+los datos y `even` empareja el relieve bajo la cancha. Se sube a pie por las escaleras (`aisles`, `stairs`).
 Los parqueaderos de una zona van en `bays` (filas de puestos pintados) y `cars` (los autos de esos puestos).
 Los portales y muros rectos van en `blocks`: volúmenes (`boxes`) y letras de bulto (`signs`), con los trazos de
 cada letra en `config/grounds/letters.json`. Con `clad`, un volumen va enchapado con losas de varios tonos; `tiles` son

@@ -23,6 +23,10 @@ export interface TunnelInfo {
   portals: string[];
   fans: number[];
   mural?: { width: number; sides: (string | number)[][][] };
+  /** Pórtico de celosía delante de cada boca. */
+  frame?: boolean;
+  /** Ladera con plantas en vez de muro a los lados de cada boca (entrada y salida): ancho máximo a izquierda y derecha, y metros de largo. */
+  banks?: number[][];
   bands?: { metres: number; rows: number[][]; color: string };
   /** Puertas de galería: metros desde la entrada y lado (-1 izquierda, 1 derecha). */
   doors?: number[][];
@@ -56,7 +60,11 @@ export class Bore {
   readonly from: number;
   readonly to: number;
   readonly length: number;
+  /** Hacia dónde corre la vereda la cámara que no cabe detrás: 1 o -1. */
+  private leans = 0;
   private readonly mid: Float32Array;
+  /** Ancho de la ladera por fila, a izquierda y derecha. */
+  private readonly banks: [Float32Array, Float32Array];
   private readonly shapes: { s: number; vault: number }[];
   private readonly box: [number, number, number, number];
 
@@ -68,12 +76,12 @@ export class Bore {
     const { section, line } = cfg;
     this.wide = section.half + section.wall;
     this.apron = info.portals[0] === 'arrows' ? cfg.apron.width : 0;
-    this.line = new Line(info.before, info.axis, info.after, line.round, line.step, this.wide + this.apron + 1);
+    this.line = new Line(info.before, info.axis, info.after, line.round, line.step, this.wide + Math.max(this.apron, ...(info.banks ?? []).flatMap(([l, r]) => [l, r])) + 1);
     this.length = this.line.length;
     this.shapes = info.profile.map(([s, name]) => ({ s: s as number, vault: name === 'vault' ? 1 : 0 }));
     const rows = this.line.rows;
     const [xs, zs] = [rows.map((r) => r.x), rows.map((r) => r.z)];
-    const pad = this.wide + this.apron + 1;
+    const pad = this.wide + Math.max(this.apron, ...(info.banks ?? []).flatMap(([l, r]) => [l, r])) + 1;
     this.box = [Math.min(...xs) - pad, Math.max(...xs) + pad, Math.min(...zs) - pad, Math.max(...zs) + pad];
 
     // Piso: de punto a punto, con los quiebres suavizados; en las puntas, el terreno.
@@ -92,6 +100,8 @@ export class Bore {
       return sum / 9;
     });
 
+    this.banks = [-1, 1].map((d) => Float32Array.from(rows, ({ s }) => this.slopes(s, d))) as [Float32Array, Float32Array];
+
     const covered = (s: number): boolean => {
       const need = this.roof(s) + line.cover;
       return [-1, -0.5, 0, 0.5, 1].every((k) => {
@@ -107,13 +117,58 @@ export class Bore {
   /** ¿Puede tocar (x, z)? Lo primero que se mira: casi siempre es que no. */
   private near(x: number, z: number): boolean {
     const b = this.box;
-    return x > b[0] && x < b[1] && z > b[2] && z < b[3] && this.line.project(x, z) && Math.abs(this.line.at.side) <= this.wide + this.flare(this.line.at.s);
+    return x > b[0] && x < b[1] && z > b[2] && z < b[3] && this.line.project(x, z) && Math.abs(this.line.at.side) <= this.wide + this.flare(this.line.at.s) + this.bank(this.line.at.s, this.line.at.side);
   }
 
   /** Lo que se abre la rampa a cada lado en `s`. */
   flare(s: number): number {
     const { metres, ease } = this.cfg.apron;
     return this.apron && s < 0.01 ? this.apron * smooth((s + metres + ease) / ease) : 0;
+  }
+
+  /** Cuánto manda la ladera sobre el muro en `s`: entera junto a la boca, nada lejos de ella o adentro. */
+  private planted(s: number): number {
+    if (!this.info.banks || this.tube(s)) return 0;
+    const { ease } = this.cfg.bank;
+    return smooth((this.info.banks[s < 0 ? 0 : 1][2] + ease - (s < 0 ? -s : s - this.length)) / ease);
+  }
+
+  /** Hasta dónde llega la ladera hacia el lado `d`: donde alcanza el terreno, o su ancho máximo. */
+  private slopes(s: number, d: number): number {
+    const share = this.planted(s);
+    if (share <= 0) return 0;
+    const most = this.info.banks![s < 0 ? 0 : 1][d < 0 ? 0 : 1];
+    const { low, slope } = this.cfg.bank;
+    const base = this.middle(s) + low;
+    let w = 0;
+    for (; w < most; w += 0.5) {
+      const p = this.line.point(s, d * (this.wide + w));
+      if (this.heightmap.relief(p.x, p.z) <= base + w * slope) break;
+    }
+    return Math.min(w, most) * share;
+  }
+
+  /** Ancho de la ladera en `s`, del lado `d`. */
+  bank(s: number, d: number): number {
+    if (!this.info.banks || this.tube(s)) return 0;
+    const [k, t] = this.line.row(s);
+    const list = this.banks[d < 0 ? 0 : 1];
+    // La fila de la boca ya es del tubo: hasta ella llega con el ancho de la anterior.
+    const at = (i: number): number => (this.tube(this.line.rows[i].s) ? list[this.line.rows[i].s < this.length / 2 ? i - 1 : i + 1] : list[i]);
+    return at(k) + (at(k + 1) - at(k)) * t;
+  }
+
+  /** Altura de la ladera a `u` m del muro. */
+  bankTop(s: number, d: number, u: number): number {
+    const w = this.bank(s, d);
+    const foot = this.side(s, d * this.cfg.section.half);
+    if (w <= 0) return foot;
+    const p = this.line.point(s, d * (this.wide + w));
+    const ground = this.heightmap.relief(p.x, p.z);
+    const share = this.planted(s);
+    const { low, slope } = this.cfg.bank;
+    const edge = ground + (Math.min(ground, this.middle(s) + low + w * slope) - ground) * share;
+    return foot + (edge - foot) * Math.min(1, u / w);
   }
 
   /** Piso en el eje. */
@@ -198,7 +253,9 @@ export class Bore {
     const ground = this.heightmap.relief(p.x, p.z);
     const { ramp, from } = this.cfg.parapet;
     const floor = this.floor(s, side);
-    return Math.max(ground, floor) + ramp * smooth((Math.abs(ground - floor) - from) / 0.3);
+    const wall = Math.max(ground, floor) + ramp * smooth((Math.abs(ground - floor) - from) / 0.3);
+    const share = this.planted(s);
+    return share > 0 ? wall + (Math.min(wall, this.middle(s) + this.cfg.bank.low) - wall) * share : wall;
   }
 
   /** Piso del túnel para quien está en (x, z) a la altura `y`, o NaN si va por fuera o por encima. */
@@ -223,6 +280,7 @@ export class Bore {
     const { s, side } = this.line.at;
     const { half, sidewalk, curb } = this.cfg.section;
     if (this.tube(s) && y >= this.roof(s) - 0.2) return this.open(s) ? 0 : null;
+    if (Math.abs(side) > this.wide + this.flare(s)) return null;
     return Math.abs(side) > half - sidewalk ? curb * this.own(s) : 0;
   }
 
@@ -232,40 +290,41 @@ export class Bore {
 
   /**
    * La cámara `at` de quien va adentro no pasa las paredes: se queda en la que cruza su brazo desde `target` y a
-   * `camera.room` de ella (junto a la boca, de a poco). Si así queda encima de quien sigue, sube.
+   * `camera.room` de ella (junto a la boca, de a poco). Si la pared la deja encima de quien sigue, se corre a lo
+   * largo de la vereda hasta quedar a `camera.over`, hacia el lado al que ya iba.
    */
   keepClear(at: Place3, target: Place3): void {
     if (Number.isNaN(this.floorAt(target.x, target.z, target.y))) return;
     const { room, ease, over, near } = this.cfg.camera;
     const from = { ...this.line.at };
     const [dx, dy, dz] = [at.x - target.x, at.y - target.y, at.z - target.z];
+    const axis = this.line.point(from.s, 0);
+    const heads = dx * axis.tx + dz * axis.tz;
+    if (Math.abs(heads) > near || !this.leans) this.leans = heads < 0 ? -1 : 1;
     const steps = Math.ceil(Math.hypot(dx, dz) / near);
-    const wall = (y: number): number => this.wallAt(this.line.at.s, y - this.middle(this.line.at.s));
     let k = 1;
     for (; k <= steps; k++) {
       const t = k / steps;
       if (!this.line.project(target.x + dx * t, target.z + dz * t)) break;
-      if (this.tube(this.line.at.s) && Math.abs(this.line.at.side) > wall(target.y + dy * t) + near) break;
+      const { s, side } = this.line.at;
+      if (this.tube(s) && Math.abs(side) > this.wallAt(s, target.y + dy * t - this.middle(s)) + near) break;
     }
-    const t = k > steps ? 1 : (k - 1) / steps;
+    const blocked = k <= steps;
+    const t = blocked ? (k - 1) / steps : 1;
     at.x = target.x + dx * t;
     at.y = target.y + dy * t;
     at.z = target.z + dz * t;
     if (!this.line.project(at.x, at.z)) return;
-    const { s, side } = this.line.at;
+    let { s, side } = this.line.at;
     const into = smooth((Math.min(s, this.length - s) + ease) / ease);
-    const half = wall(at.y);
-    // De espaldas a la pared no hay esos metros: la cámara queda entre la pared y quien sigue.
-    const along = side * from.side > 0 ? smooth(Math.abs(s - from.s) / over) : 1;
-    const limit = half - near - (room - near) * along;
-    const past = Math.abs(side) - limit;
-    if (past > 0) {
-      const p = this.line.point(s, side - Math.sign(side) * past * into);
-      at.x = p.x;
-      at.z = p.z;
-    }
-    const flat = Math.hypot(at.x - target.x, at.z - target.z);
-    if (flat < over) at.y = Math.min(Math.max(at.y, target.y + over - flat), this.middle(s) + this.clear(s, limit) - near);
+    const past = Math.abs(side) - (this.wallAt(s, at.y - this.middle(s)) - room);
+    if (past > 0) side -= Math.sign(side) * past * into;
+    const along = Math.sqrt(Math.max(0, over * over - (side - from.side) ** 2));
+    if (blocked && Math.abs(s - from.s) < along) s = from.s + this.leans * along;
+    else if (past <= 0) return;
+    const p = this.line.point(s, side);
+    at.x = p.x;
+    at.z = p.z;
   }
 
   /** Techo sobre quien va adentro (Infinity afuera). */
@@ -290,6 +349,8 @@ export class Bore {
     const off = Math.abs(side);
     if (!this.tube(s)) {
       if (off < half) return -Infinity;
+      // La ladera se camina, salvo contra la cara de la boca.
+      if (off > this.wide && off < this.wide + this.bank(s, side)) return Math.min(Math.abs(s), Math.abs(s - this.length)) < EDGE * 2 ? this.roof(s < 0 ? 0 : this.length) + UNDER : -Infinity;
       if (off < half + this.flare(s)) return s > -0.5 ? this.roof(0) : this.floor(s, side);
       const top = this.side(s, Math.sign(side) * half);
       return top - this.floor(s, side) > this.cfg.parapet.from ? top : -Infinity;
@@ -298,6 +359,12 @@ export class Bore {
     if (y < top - 0.2) return off > half || y > this.middle(s) + this.clear(s, side) ? top : -Infinity;
     if (!this.open(s)) return -Infinity;
     const deck = this.deck(s, side);
+    if (off > this.wide - EDGE) {
+      // Donde el cerro queda más alto que la losa, su corte es un muro: no se sube de un paso.
+      const p = this.line.point(s, Math.sign(side) * (this.wide + 0.05));
+      const hill = this.heightmap.relief(p.x, p.z);
+      if (hill > deck + this.cfg.parapet.from) return hill;
+    }
     const edge = off > this.wide - EDGE ? this.side(s, side) - this.cfg.parapet.ramp < deck - this.cfg.parapet.from : s < EDGE || s > this.length - EDGE;
     return edge ? deck + this.cfg.parapet.height : -Infinity;
   }
@@ -314,6 +381,23 @@ export class Bore {
       if (this.flare(a) + this.flare(b) > 0) {
         levels.push(...this.flared(a, b, k));
         continue;
+      }
+      for (const d of [-1, 1]) {
+        const [wa, wb] = [this.bank(a + 0.001, d), this.bank(b - 0.001, d)];
+        if (wa + wb < 0.02) continue;
+        for (const [t, u] of [[0, 0.5], [0.5, 1]]) {
+          const corner = (s: number, w: number): Point => {
+            const p = this.line.point(s, d * (this.wide + w));
+            return [p.x, p.z];
+          };
+          levels.push({
+            id: `${this.info.id}-${k}-b${d}-${t}`,
+            kind: 'road',
+            surface: 'concrete',
+            polygon: [corner(a, wa * t), corner(a, wa * u), corner(b, wb * u), corner(b, wb * t)],
+            height: [[this.bankTop(a + 0.001, d, wa * t), this.bankTop(a + 0.001, d, wa * u), this.bankTop(b - 0.001, d, wb * u), this.bankTop(b - 0.001, d, wb * t)]],
+          });
+        }
       }
       for (let c = 0; c < 3; c++) {
         const inner = c === 1 ? 0 : 0.001;

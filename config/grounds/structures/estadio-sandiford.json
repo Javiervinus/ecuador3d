@@ -1,0 +1,38 @@
+{
+  "note": "Estadio Pablo Sandiford (Durán). Lote, cancha y techo de la tribuna: OSM y foto aérea; no hay foto libre, así que filas, altos y cerramiento son estimados (SIN-CONFIRMAR).",
+  "bridges": {},
+  "rails": [],
+  "openings": [],
+  "roofs": [],
+  "runs": [],
+  "spots": [],
+  "stadiums": [
+    {
+      "id": "sandiford",
+      "at": [3570.7, -603.1],
+      "turn": 39.1,
+      "piece": 6,
+      "tiers": [
+        {"front": {"line": [[-42.5, -24], [-42.5, 26]]}, "back": {"line": [[-50.5, -24], [-50.5, 26]]}, "y": [0.9, 4.6], "rows": 10, "looks": {"tread": "chalkConcrete", "riser": "wornConcrete", "front": "whiteStone", "side": "whiteStone"}, "aisles": {"every": 12.5, "look": "concrete"}, "stairs": {"y": 0, "every": 2}}
+      ],
+      "walls": [
+        {"line": {"line": [[-50.8, -24], [-50.8, 26]]}, "y": [null, 6.2], "thick": 0.3, "look": "whiteStone"},
+        {"line": {"line": [[-27.3, 80.1], [-41.4, 82.0], [-41.4, 57.9], [-53.1, 58.5], [-53.5, -53.8], [41.8, -60.4], [42.8, 47.8], [-7.3, 88.8]]}, "y": [null, 2.6], "thick": 0.25, "look": "whiteStone", "rise": true}
+      ],
+      "solids": [
+        {"ring": [[-53, -50], [-44.5, -50], [-44.5, -33], [-53, -33]], "y": [null, 3.4], "look": "whiteStone", "top": "creamConcrete"},
+        {"ring": [[-53, 62], [-44.5, 62], [-44.5, 81], [-53, 81]], "y": [null, 3.4], "look": "whiteStone", "top": "creamConcrete"}
+      ],
+      "roofs": [
+        {"front": {"line": [[-40.5, -25], [-40.5, 27]]}, "back": {"line": [[-52, -25], [-52, 27]]}, "y": [8.6, 7.6], "thick": 0.18, "looks": {"top": "whiteMetal", "under": "greyPaint", "edge": "whitePaint"}, "ribs": [{"every": 4.6, "size": [0.2, 0.4], "look": "greyPost", "below": true}]}
+      ],
+      "lattices": [
+        {"line": {"line": [[-50.8, -24], [-50.8, 26]]}, "y": [6, 7.4], "every": 5, "size": 0.2, "look": "greyPost"},
+        {"line": {"line": [[-42.2, -24], [-42.2, 26]]}, "y": [0, 8], "every": 10, "size": 0.22, "look": "greyPost"}
+      ],
+      "lights": [
+        {"line": {"line": [[-41, -20], [-41, 22]]}, "every": 21, "h": 8, "power": 1}
+      ]
+    }
+  ]
+}

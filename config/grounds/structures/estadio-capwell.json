@@ -1,0 +1,71 @@
+{
+  "note": "Estadio George Capwell. Planta: contorno de OSM y foto aérea; tribunas, palcos, torres y colores: fotos de Wikimedia Commons (2017 y 2023). Los techos llevan en la vida real la marca de un patrocinador: aquí van lisos. EMELEC está pintado en las gradas. Lo estimado, en SIN-CONFIRMAR.",
+  "bridges": {},
+  "rails": [],
+  "openings": [],
+  "roofs": [],
+  "runs": [],
+  "spots": [],
+  "stadiums": [
+    {
+      "id": "capwell",
+      "at": [-2371, 3493.6],
+      "turn": 16.1,
+      "piece": 6,
+      "ribbons": [
+        {"line": {"line": [[-60, -73.6], [70, -73.6]]}, "width": 13, "look": "wornConcrete"}
+      ],
+      "tiers": [
+        {"front": {"line": [[-54, -29.5], [54, -29.5]]}, "back": {"line": [[-54, -42], [54, -42]]}, "y": [1.2, 6.6], "rows": 15, "looks": {"tread": "benchWhite", "riser": "benchSky", "front": "padBlack", "side": "whiteStone"}, "bands": [{"rows": [2, 3], "look": "benchBlue"}, {"rows": [6, 7], "look": "benchBlue"}, {"rows": [10, 11], "look": "benchBlue"}, {"rows": [14, 15], "look": "benchBlue"}], "aisles": {"every": 13.5, "look": "roofGrey"}, "stairs": {"y": 0, "every": 2}},
+        {"front": {"line": [[-54, -42], [54, -42]]}, "back": {"line": [[-54, -52], [54, -52]]}, "y": [8, 13.4], "rows": 12, "looks": {"tread": "benchGrey", "riser": "benchGrey", "front": "edgeBlue", "side": "whiteStone"}, "aisles": {"every": 13.5, "look": "roofGrey"}, "stairs": {"y": 6.6, "slope": 0.48, "every": 1}},
+        {"front": {"line": [[-54, 46.5], [54, 46.5]]}, "back": {"line": [[-54, 54.5], [54, 54.5]]}, "y": [1.2, 4.8], "rows": 10, "looks": {"tread": "benchWhite", "riser": "benchSky", "front": "padBlack", "side": "whiteStone"}, "bands": [{"rows": [2, 3], "look": "benchBlue"}, {"rows": [6, 7], "look": "benchBlue"}], "aisles": {"every": 13.5, "look": "roofGrey"}, "stairs": {"y": 0, "every": 2}},
+        {"front": {"line": [[-54, 54.5], [54, 54.5]]}, "back": {"line": [[-54, 60], [54, 60]]}, "y": [6.2, 9], "rows": 7, "looks": {"tread": "benchGrey", "riser": "benchGrey", "front": "edgeBlue", "side": "whiteStone"}, "aisles": {"every": 13.5, "look": "roofGrey"}, "stairs": {"y": 4.8, "slope": 0.48, "every": 1}},
+        {"front": {"line": [[56, -39], [56, 49.5]]}, "back": {"line": [[61.5, -39], [61.5, 49.5]]}, "y": [1.1, 3.6], "rows": 7, "looks": {"tread": "benchSea", "riser": "benchSea", "front": "padBlack", "side": "whiteStone"}, "aisles": {"every": 12.6, "look": "roofGrey"}, "stairs": {"y": 0, "every": 2, "first": 1}, "marks": [{"text": "EM", "at": 0.35714, "rows": [1, 6], "stroke": 0.21, "gap": 0.4, "wide": 1.452, "look": "letterWhite"}, {"text": "EL", "at": 0.5, "rows": [1, 6], "stroke": 0.21, "gap": 0.4, "wide": 1.452, "look": "letterWhite"}, {"text": "EC", "at": 0.64286, "rows": [1, 6], "stroke": 0.21, "gap": 0.4, "wide": 1.452, "look": "letterWhite"}]},
+        {"front": {"line": [[61.5, -39], [61.5, 49.5]]}, "back": {"line": [[70, -39], [70, 49.5]]}, "y": [7.2, 13.8], "rows": 14, "lip": 0.6, "looks": {"tread": "benchGrey", "riser": "benchGrey", "front": "edgeBlue", "side": "whiteStone"}, "rail": {"height": 0.95, "look": "edgeBlue"}, "aisles": {"every": 12.6, "look": "benchBlue"}},
+        {"front": {"line": [[-53.5, -39], [-53.5, 49.5]]}, "back": {"line": [[-60, -39], [-60, 49.5]]}, "y": [1.1, 3.9], "rows": 8, "looks": {"tread": "benchSea", "riser": "benchSea", "front": "padBlack", "side": "whiteStone"}, "aisles": {"every": 12.6, "look": "roofGrey"}, "stairs": {"y": 0, "every": 2, "first": 1}, "marks": [{"text": "EM", "at": 0.64286, "rows": [1, 7], "stroke": 0.2, "gap": 0.4, "wide": 1.111, "look": "letterWhite"}, {"text": "EL", "at": 0.5, "rows": [1, 7], "stroke": 0.2, "gap": 0.4, "wide": 1.111, "look": "letterWhite"}, {"text": "EC", "at": 0.35714, "rows": [1, 7], "stroke": 0.2, "gap": 0.4, "wide": 1.111, "look": "letterWhite"}]},
+        {"front": {"line": [[-60, -39], [-60, 49.5]]}, "back": {"line": [[-70, -39], [-70, 49.5]]}, "y": [7.2, 14.7], "rows": 16, "lip": 0.6, "looks": {"tread": "benchGrey", "riser": "benchGrey", "front": "edgeBlue", "side": "whiteStone"}, "rail": {"height": 0.95, "look": "edgeBlue"}, "aisles": {"every": 12.6, "look": "benchBlue"}}
+      ],
+      "levels": [
+        {"front": {"line": [[-54, -52], [54, -52]]}, "back": {"line": [[-54, -57], [54, -57]]}, "y": [13.4, 32], "floors": [14.6, 17.9, 21.2, 24.5, 27.8], "band": 1.05, "slab": 0.4, "looks": {"bands": ["benchWhite"], "slab": "whitePaint", "back": "suiteGlass", "end": "whiteStone"}, "columns": {"every": 9, "out": -0.6, "size": [0.35, 0.35], "look": "whitePaint"}},
+        {"front": {"line": [[-54, -68], [54, -68]]}, "back": {"line": [[-54, -64], [54, -64]]}, "y": [null, 31], "floors": [4, 7.6, 11.2, 14.8, 18.4, 22, 25.6], "band": 1.2, "slab": 0.4, "looks": {"bands": ["benchWhite", "benchWhite", "edgeBlue"], "slab": "whitePaint", "back": "suiteGlass", "end": "whiteStone"}, "columns": {"every": 9, "out": 0.3, "size": [0.6, 0.6], "look": "whitePaint"}},
+        {"front": {"line": [[-54, 60], [54, 60]]}, "back": {"line": [[-54, 65], [54, 65]]}, "y": [9, 32], "floors": [10.2, 13.5, 16.8, 20.1, 23.4, 26.7], "band": 1.05, "slab": 0.4, "looks": {"bands": ["benchWhite"], "slab": "whitePaint", "back": "suiteGlass", "end": "whiteStone"}, "columns": {"every": 9, "out": -0.6, "size": [0.35, 0.35], "look": "whitePaint"}},
+        {"front": {"line": [[-54, 68], [54, 68]]}, "back": {"line": [[-54, 64], [54, 64]]}, "y": [null, 31], "floors": [4, 7.6, 11.2, 14.8, 18.4, 22, 25.6], "band": 1.2, "slab": 0.4, "looks": {"bands": ["benchWhite", "benchWhite", "edgeBlue"], "slab": "whitePaint", "back": "suiteGlass", "end": "whiteStone"}, "columns": {"every": 9, "out": 0.3, "size": [0.6, 0.6], "look": "whitePaint"}},
+        {"front": {"line": [[61.9, -39], [61.9, 49.5]]}, "back": {"line": [[66.0, -39], [66.0, 49.5]]}, "y": [3.6, 6.6000000000000005], "floors": [3.95], "band": 0.9, "slab": 0.35, "looks": {"bands": ["benchWhite"], "slab": "whitePaint", "back": "suiteGlass", "end": "whiteStone"}, "columns": {"every": 5.5, "out": -0.3, "size": [0.35, 0.35], "look": "whitePaint"}},
+        {"front": {"line": [[70.3, -39], [70.3, 49.5]]}, "back": {"line": [[66.5, -39], [66.5, 49.5]]}, "y": [null, 13.8], "floors": [3.8, 7.4, 11, 12.6], "band": 1.2, "slab": 0.4, "looks": {"bands": ["benchWhite", "edgeBlue"], "slab": "whitePaint", "back": "suiteGlass", "end": "whiteStone"}, "columns": {"every": 8, "out": 0.3, "size": [0.55, 0.55], "look": "whitePaint"}},
+        {"front": {"line": [[-60.4, -39], [-60.4, 49.5]]}, "back": {"line": [[-64.5, -39], [-64.5, 49.5]]}, "y": [3.9, 6.6000000000000005], "floors": [4.25], "band": 0.9, "slab": 0.35, "looks": {"bands": ["benchWhite"], "slab": "whitePaint", "back": "suiteGlass", "end": "whiteStone"}, "columns": {"every": 5.5, "out": -0.3, "size": [0.35, 0.35], "look": "whitePaint"}},
+        {"front": {"line": [[-70.3, -39], [-70.3, 49.5]]}, "back": {"line": [[-66.5, -39], [-66.5, 49.5]]}, "y": [null, 14.7], "floors": [3.8, 7.4, 11, 13.5], "band": 1.2, "slab": 0.4, "looks": {"bands": ["benchWhite", "edgeBlue"], "slab": "whitePaint", "back": "suiteGlass", "end": "whiteStone"}, "columns": {"every": 8, "out": 0.3, "size": [0.55, 0.55], "look": "whitePaint"}}
+      ],
+      "roofs": [
+        {"front": {"line": [[-55, -43], [55, -43]]}, "back": {"line": [[-55, -69.5], [55, -69.5]]}, "y": [33.2, 31.8], "thick": [2, 1.2], "looks": {"top": "roofBlue", "under": "whiteMetal", "edge": "edgeBlue"}, "ribs": [{"every": 3.4, "size": [0.12, 0.1], "look": "edgeBlue"}, {"every": 6.8, "size": [0.3, 0.9], "look": "greyPost", "below": true}], "lamps": {"every": 5, "size": 2.4, "inset": 1.4, "look": "floodLamp"}},
+        {"front": {"line": [[-55, 51], [55, 51]]}, "back": {"line": [[-55, 69.5], [55, 69.5]]}, "y": [33.2, 31.8], "thick": [2, 1.2], "looks": {"top": "roofBlue", "under": "whiteMetal", "edge": "edgeBlue"}, "ribs": [{"every": 3.4, "size": [0.12, 0.1], "look": "edgeBlue"}, {"every": 6.8, "size": [0.3, 0.9], "look": "greyPost", "below": true}], "lamps": {"every": 5, "size": 2.4, "inset": 1.4, "look": "floodLamp"}},
+        {"front": {"line": [[58.5, -39], [58.5, 49.5]]}, "back": {"line": [[71.5, -39], [71.5, 49.5]]}, "y": [21.2, 20], "thick": [1.8, 0.9], "looks": {"top": "roofBlue", "under": "whiteMetal", "edge": "edgeBlue"}, "ribs": [{"every": 3.4, "size": [0.12, 0.1], "look": "edgeBlue"}, {"every": 6.8, "size": [0.3, 0.8], "look": "greyPost", "below": true}], "lamps": {"every": 6, "size": 2, "inset": 1.2, "look": "floodLamp"}},
+        {"front": {"line": [[-56.0, -39], [-56.0, 49.5]]}, "back": {"line": [[-71.5, -39], [-71.5, 49.5]]}, "y": [21.2, 20], "thick": [1.8, 0.9], "looks": {"top": "roofBlue", "under": "whiteMetal", "edge": "edgeBlue"}, "ribs": [{"every": 3.4, "size": [0.12, 0.1], "look": "edgeBlue"}, {"every": 6.8, "size": [0.3, 0.8], "look": "greyPost", "below": true}], "lamps": {"every": 6, "size": 2, "inset": 1.2, "look": "floodLamp"}}
+      ],
+      "solids": [
+        {"ring": [[56, -68], [70, -68], [70, -51], [56, -51]], "y": [null, 31], "look": "towerWhite", "top": "greyPost"},
+        {"ring": [[-70, -68], [-56, -68], [-56, -51], [-70, -51]], "y": [null, 31], "look": "towerWhite", "top": "greyPost"},
+        {"ring": [[56, 54.5], [70, 54.5], [70, 68], [56, 68]], "y": [null, 31], "look": "towerWhite", "top": "greyPost"},
+        {"ring": [[-70, 54.5], [-56, 54.5], [-56, 68], [-70, 68]], "y": [null, 31], "look": "towerWhite", "top": "greyPost"},
+        {"ring": [[57.5, -50.9], [66, -50.9], [66, -50.6], [57.5, -50.6]], "y": [21, 27], "look": "padBlack"},
+        {"ring": [[-66, -50.9], [-57.5, -50.9], [-57.5, -50.6], [-66, -50.6]], "y": [21, 27], "look": "padBlack"},
+        {"ring": [[57.5, 54.1], [66, 54.1], [66, 54.4], [57.5, 54.4]], "y": [21, 27], "look": "padBlack"},
+        {"ring": [[-66, 54.1], [-57.5, 54.1], [-57.5, 54.4], [-66, 54.4]], "y": [21, 27], "look": "padBlack"}
+      ],
+      "lattices": [
+        {"line": {"line": [[56, -68], [70, -68], [70, -51], [56, -51], [56, -68]]}, "y": [31, 36], "every": 4.6, "rows": 1, "size": 0.32, "look": "whitePaint"},
+        {"line": {"line": [[-70, -68], [-56, -68], [-56, -51], [-70, -51], [-70, -68]]}, "y": [31, 36], "every": 4.6, "rows": 1, "size": 0.32, "look": "whitePaint"},
+        {"line": {"line": [[56, 54.5], [70, 54.5], [70, 68], [56, 68], [56, 54.5]]}, "y": [31, 36], "every": 4.6, "rows": 1, "size": 0.32, "look": "whitePaint"},
+        {"line": {"line": [[-70, 54.5], [-56, 54.5], [-56, 68], [-70, 68], [-70, 54.5]]}, "y": [31, 36], "every": 4.6, "rows": 1, "size": 0.32, "look": "whitePaint"},
+        {"line": {"line": [[-54, -68.9], [54, -68.9]]}, "lean": {"line": [[-54, -69.3], [54, -69.3]]}, "y": [3.5, 31], "every": 2.7, "size": 0.22, "look": "whitePaint"},
+        {"line": {"line": [[-54, 68.9], [54, 68.9]]}, "lean": {"line": [[-54, 69.3], [54, 69.3]]}, "y": [3.5, 31], "every": 2.7, "size": 0.22, "look": "whitePaint"},
+        {"line": {"line": [[69.5, -39], [69.5, 49.5]]}, "y": [13.8, 19.4], "every": 6.8, "rows": 1, "size": 0.3, "look": "whitePaint"},
+        {"line": {"line": [[-69.5, -39], [-69.5, 49.5]]}, "y": [14.7, 19.4], "every": 6.8, "rows": 1, "size": 0.3, "look": "whitePaint"}
+      ],
+      "lights": [
+        {"line": {"line": [[-46, -42], [46, -42]]}, "every": 23, "h": 30, "power": 1.5},
+        {"line": {"line": [[-46, 51], [46, 51]]}, "every": 23, "h": 30, "power": 1.5},
+        {"line": {"line": [[-70.7, -50], [-70.7, 54]]}, "every": 30, "h": 7, "power": 1.1, "mirror": "u"}
+      ]
+    }
+  ]
+}

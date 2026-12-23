@@ -1,0 +1,58 @@
+{
+  "note": "Estadio Monumental de Guayaquil. Planta: contorno de OSM y foto aérea; colores y pisos: fotos de Wikimedia Commons (2015-2021). Sin marcas de patrocinadores; BSC está pintado en las gradas. Lo estimado, en SIN-CONFIRMAR.",
+  "bridges": {},
+  "rails": [],
+  "openings": [],
+  "roofs": [],
+  "runs": [],
+  "spots": [],
+  "stadiums": [
+    {
+      "id": "monumental",
+      "at": [-5837, 1197.5],
+      "turn": 0,
+      "piece": 5,
+      "tiers": [
+        {"front": {"ring": [43, 62, 8], "arc": [-57, 57]}, "back": {"ring": [58.5, 90, 2.8], "arc": [-61, 61]}, "y": [1.7, 9.3], "rows": 18, "mirror": "u", "looks": {"tread": "benchYellow", "riser": "benchYellow", "front": "padBlack", "side": "concrete"}, "aisles": {"every": 24, "width": 1.6, "look": "stairRed"}, "stairs": {"y": 0, "every": 3, "first": 1}, "marks": [{"text": "B", "at": 0.3, "rows": [2, 17], "stroke": 0.25, "gap": 0, "wide": 2.6, "look": "letterBlack"}, {"text": "S", "at": 0.5, "rows": [2, 17], "stroke": 0.25, "gap": 0, "wide": 2.6, "look": "letterBlack"}, {"text": "C", "at": 0.7, "rows": [2, 17], "stroke": 0.25, "gap": 0, "wide": 2.6, "look": "letterBlack"}]},
+        {"front": {"ring": [58.5, 90, 2.8], "arc": [-61, 61]}, "back": {"ring": [65.5, 100, 2.6], "arc": [-62.5, 62.5]}, "y": [10.7, 14.2], "rows": 8, "mirror": "u", "looks": {"tread": "benchYellow", "riser": "benchYellow", "front": "bandYellow", "side": "concrete"}, "aisles": {"every": 15.8, "width": 1.6, "look": "stairRed"}, "stairs": {"y": 9.3, "slope": 0.52, "every": 2}},
+        {"front": {"line": [[-37, -64], [37, -64]]}, "back": {"line": [[-37, -100], [37, -100]]}, "y": [1.7, 16.5], "rows": 37, "mirror": "v", "looks": {"tread": "wornConcrete", "riser": "wornConcrete", "front": "padBlack", "side": "concrete"}, "aisles": {"every": 18.5, "width": 1.7, "look": "aisleYellow"}, "stairs": {"y": 0, "every": 2}},
+        {"front": {"line": [[-37, -100], [37, -100]]}, "back": {"line": [[-38, -137], [38, -137]]}, "y": [17.9, 33], "rows": 40, "mirror": "v", "looks": {"tread": "creamConcrete", "riser": "creamConcrete", "front": "bandYellow", "side": "concrete"}, "aisles": {"every": 18.5, "width": 1.7, "look": "aisleYellow"}, "stairs": {"y": 16.5, "slope": 0.43, "every": 1}}
+      ],
+      "levels": [
+        {"front": {"ring": [65.5, 100, 2.6], "arc": [-62.5, 62.5]}, "back": {"ring": [70.5, 105, 2.6], "arc": [-63, 63]}, "y": [14.1, 28], "floors": [15.3, 18.6, 21.9, 25.1], "band": 1.1, "slab": 0.35, "mirror": "u", "looks": {"bands": ["bandYellow"], "slab": "concrete", "back": "boxDark", "end": "maroon"}, "columns": {"every": 10, "out": -1.2, "size": [0.5, 0.5], "look": "maroon"}},
+        {"front": {"ring": [93, 115, 2.5], "arc": [-69.5, 69.5]}, "back": {"ring": [88, 110, 2.5], "arc": [-69, 69]}, "y": [null, 26], "floors": [4.4, 8.1, 11.8, 15.5, 19.2, 22.9], "band": 1.7, "slab": 0.6, "mirror": "u", "looks": {"bands": ["bandYellow", "bandYellow", "bandRed", "bandYellow", "bandYellow", "columnOrange"], "slab": "columnOrange", "back": "suiteGlass", "end": "columnOrange"}, "columns": {"every": 7.6, "out": 0.45, "size": [0.9, 0.75], "look": "columnOrange"}},
+        {"front": {"line": [[-38, -140], [38, -140]]}, "back": {"line": [[-38, -137.2], [38, -137.2]]}, "y": [null, 33.6], "floors": [7.5, 11.6, 15.7], "band": 1.4, "slab": 0.6, "mirror": "v", "looks": {"bands": ["bandYellow"], "slab": "columnOrange", "back": "suiteGlass", "end": "bandYellow"}, "columns": {"every": 12.7, "out": 0.4, "size": [1.1, 1.1], "look": "columnOrange"}}
+      ],
+      "roofs": [
+        {"front": {"ring": [59, 94, 2.6], "arc": [-61.5, 61.5]}, "back": {"ring": [90, 112, 2.5], "arc": [-69.2, 69.2]}, "y": [28.4, 29.4], "thick": [0.9, 3], "mirror": "u", "looks": {"top": "roofGrey", "under": "maroon", "edge": "maroon"}, "ribs": [{"every": 8, "size": [0.35, 0.14], "look": "greyPost"}], "lamps": {"every": 4, "size": 2.6, "inset": 1.2, "look": "floodLamp"}},
+        {"front": {"ring": [90, 112, 2.5], "arc": [-69.2, 69.2]}, "back": {"ring": [100.5, 121.5, 2.5], "arc": [-70, 70]}, "y": [29.4, 28.8], "thick": [4, 1], "mirror": "u", "looks": {"top": "roofBrick", "under": "maroon", "edge": "maroon"}, "ribs": [{"every": 8, "size": [0.4, 0.3], "look": "maroon"}]}
+      ],
+      "walls": [
+        {"line": {"ring": [101, 122, 2.5], "arc": [163, 197]}, "y": [27.2, 30.4], "thick": 0.3, "look": "bandYellow"},
+        {"line": {"line": [[-126.4, -47], [-122.2, -26], [-119.6, -8], [-119.6, 9], [-122, 27], [-126, 41]]}, "y": [null, 0.38], "rise": true, "thick": 0.35, "look": "bandRed"},
+        {"line": {"line": [[-123.4, -49], [-119.2, -27], [-116.6, -8], [-116.6, 9], [-119, 28], [-123.2, 43]]}, "y": [null, 0.95], "rise": true, "thick": 0.36, "look": "bandYellow"},
+        {"line": {"line": [[-123.4, -49], [-119.2, -27], [-116.6, -8], [-116.6, 9], [-119, 28], [-123.2, 43]]}, "y": [null, 1.1], "rise": true, "thick": 0.3, "look": "padBlack"},
+        {"line": {"line": [[-114, -19], [-106, -19], [-106, -6.5], [-114, -6.5], [-114, -19]]}, "y": [null, 0.5], "rise": true, "thick": 0.25, "look": "bandYellow"},
+        {"line": {"line": [[-114, 1], [-106, 1], [-106, 14], [-114, 14], [-114, 1]]}, "y": [null, 0.5], "rise": true, "thick": 0.25, "look": "bandYellow"}
+      ],
+      "ribbons": [
+        {"line": {"line": [[-126.8, -47], [-124.8, -26], [-123.5, -8], [-123.5, 9], [-124.7, 27], [-126.4, 41]]}, "width": [0.6, 4.8, 7.6, 7.6, 5, 0.6], "look": "bandYellow"},
+        {"line": {"line": [[-124.9, -48.0], [-120.7, -26.5], [-118.1, -8.0], [-118.1, 9.0], [-120.5, 27.5], [-124.6, 42.0]]}, "width": 2.8, "look": "soil"},
+        {"line": {"line": [[-110, -19], [-110, -6.5]]}, "width": 7.8, "look": "climber"},
+        {"line": {"line": [[-110, 1], [-110, 14]]}, "width": 7.8, "look": "climber"}
+      ],
+      "solids": [
+        {"ring": [[-38.5, -140.6], [38.5, -140.6], [38.5, -140], [-38.5, -140]], "y": [19.6, 34.2], "look": "bandYellow", "mirror": "v"},
+        {"ring": [[-40, -141], [-37.6, -141], [-37.6, -138.4], [-40, -138.4]], "y": [null, 34.4], "look": "bandYellow", "mirror": "both"},
+        {"ring": [[-14, -138.2], [14, -138.2], [14, -137], [-14, -137]], "y": [36, 43.5], "look": "padBlack", "top": "greyPost"},
+        {"ring": [[-10, -138.2], [-9, -138.2], [-9, -137.1], [-10, -137.1]], "y": [null, 36], "look": "greyPost"},
+        {"ring": [[9, -138.2], [10, -138.2], [10, -137.1], [9, -137.1]], "y": [null, 36], "look": "greyPost"},
+        {"ring": [[-104, -8], [-92, -8], [-92, 8], [-104, 8]], "y": [null, 7.4], "look": "bandYellow", "top": "wornConcrete"}
+      ],
+      "lights": [
+        {"line": {"ring": [60, 95, 2.6], "arc": [-60, 60]}, "every": 20, "h": 27, "power": 2.4, "mirror": "u"},
+        {"line": {"ring": [94.4, 116.4, 2.5], "arc": [-62, 62]}, "every": 34, "h": 7, "power": 1.1, "mirror": "u"}
+      ]
+    }
+  ]
+}
