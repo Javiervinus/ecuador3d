@@ -49,6 +49,7 @@ import { type TouchContext, TouchControls } from './ui/touch';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
 import { Surroundings } from './vehicles/solids';
+import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
@@ -260,7 +261,9 @@ async function main(): Promise<void> {
   });
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
   for (const monument of monuments.group.children) batchStill(monument);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen], game.streaming.uploadBudgetMs);
+  const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
+  scene.add(avenueWalls.group);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen], game.streaming.uploadBudgetMs);
   dropSpares();
   const buildings = new Buildings(
     manifestUrl,
@@ -320,9 +323,10 @@ async function main(): Promise<void> {
     game.streaming,
     env.cityShadow,
     uploads,
-    (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z),
+    (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z) || avenueWalls.on(x, z),
     fit,
   );
+  trees.more = (i, j) => avenueWalls.trees(i, j);
   // Los árboles de las veredas de las calles modeladas (siempre cargados).
   trees.addFixed(monuments.streetTrees);
   scene.add(trees.group);
@@ -435,6 +439,7 @@ async function main(): Promise<void> {
       monuments.wallTop(x, z, y),
       tunnels.wallTop(x, z, y),
       plants.wallTop(x, z, y),
+      avenueWalls.wallTop(x, z, y),
       // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso.
       grounds.taken(x, z) ? heightmap.ground(x, z) : -Infinity,
     );
@@ -1335,6 +1340,7 @@ async function main(): Promise<void> {
         structures,
         tunnels,
         monuments,
+        avenueWalls,
         nearFirst,
         palms,
         plants,

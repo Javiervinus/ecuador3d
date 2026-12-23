@@ -84,6 +84,9 @@ export class Trees {
   /** Árboles que no vienen de los chunks (los de las calles modeladas): siempre cargados, con su caja. */
   private readonly fixed: { chunk: TreeChunk; minX: number; maxX: number; minZ: number; maxZ: number }[] = [];
 
+  /** Los que se suman a los datos de un tramo al cargarlo (world/avenueWalls.ts). */
+  more: ((i: number, j: number) => Float32Array | null) | null = null;
+
   /** Árboles de vereda por tramo (world/streetClutter.ts). */
   private readonly street = new Map<number, TreeChunk>();
 
@@ -279,7 +282,14 @@ export class Trees {
       const url = new URL(info.url.replace('{i}', String(k % nx)).replace('{j}', String(Math.floor(k / nx))), this.baseUrl);
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = this.settle(new Float32Array(await res.arrayBuffer()), info.stride, this.firsts.get(k) ?? 0, this.counts.get(k) ?? 0);
+      let data = this.settle(new Float32Array(await res.arrayBuffer()), info.stride, this.firsts.get(k) ?? 0, this.counts.get(k) ?? 0);
+      const more = this.more?.(k % nx, Math.floor(k / nx));
+      if (more) {
+        const all = new Float32Array(data.length + more.length);
+        all.set(data);
+        all.set(more, data.length);
+        data = all;
+      }
       const far = (): boolean => this.distance(k, this.focus.x, this.focus.z) > this.stream.treeRadius + this.stream.treeHysteresis;
       if (far()) return;
       const chunk = await this.uploads.run(() => this.chunk(data, info.stride, this.occupied));

@@ -317,7 +317,7 @@ export class Monuments {
   upload: ((root: THREE.Object3D) => Promise<unknown>) | null = null;
   private readonly time = shared(0);
   /** Píxeles por metro a 1 m de la cámara (tamaño de los LED en pantalla). */
-  private readonly material: THREE.MeshStandardMaterial;
+  readonly material: THREE.MeshStandardMaterial;
   private readonly list: readonly MonumentConfig[];
   /** Macizos de los monumentos que entran como edificios (se trepan y se caminan encima). */
   readonly records: BuildingRecord[] = [];

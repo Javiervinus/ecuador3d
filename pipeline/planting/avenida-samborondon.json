@@ -1,0 +1,16 @@
+{
+  "source": "OpenStreetMap (© colaboradores de OpenStreetMap, ODbL 1.0), 2026-12-22: líneas `barrier=wall` junto a la avenida Samborondón. Alto, color y arbolado, sin confirmar (samborondon/DECISIONES.md, regla 3).",
+  "from": -2.153,
+  "to": -2.1259,
+  "avenue": 70,
+  "road": 1.2,
+  "path": 1.5,
+  "building": 0.4,
+  "gate": 3.5,
+  "push": 7,
+  "turn": 30,
+  "shortest": 4,
+  "join": 1.5,
+  "corner": 0.15,
+  "trees": { "inside": 2.8, "every": 6.5, "sway": 1.4, "clear": 4, "house": 2.2, "height": [5.5, 9.5], "radius": [1.9, 3.1] }
+}
