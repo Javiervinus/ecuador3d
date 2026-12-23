@@ -164,7 +164,7 @@ def build_net(bridges: list[dict], streets: Streets, ground: Callable, oc: dict,
     others = [shapely.LineString(points_of(b)[:, :2]).buffer(oc["footReach"]) for b in bridges if b["kind"] in ("foot", "steps")]
     zone = shapely.union_all([*(line.buffer(oc["reach"]) for line in span_lines.values()), *others])
     shapely.prepare(zone)
-    ground_edges = [e for e in np.flatnonzero(shapely.intersects(zone, lines)).tolist() if e not in deck_of and lines[e].length > 0.3]
+    ground_edges = [e for e in np.flatnonzero(shapely.intersects(zone, lines)).tolist() if e not in deck_of and e not in oc["still"] and lines[e].length > 0.3]
 
     xy: list[np.ndarray] = []
     pieces: list[Piece] = []
@@ -518,6 +518,99 @@ class Heights:
         down = dijkstra(graph, directed=False, indices=n, limit=top + 10)[:n]
         self.y = np.where(up, np.maximum(self.y, top - down), self.y)
 
+    def round_grades(self, local: np.ndarray, margin: float) -> None:
+        """Curvas verticales: redondea los quiebres de pendiente de tableros y rampas. Cada muestra se acerca a
+        la recta entre sus dos vecinas de frente, sin bajar del gálibo (menos `round.give` m), sin
+        subir más de `round.up` y sin levantar una calle de barrio (`local`) ni lo que tiene algo encima.
+        Dos calzadas que se tocan de costado no se separan de alto: quedaría un escalón entre ellas."""
+        net, rc = self.net, self.oc["round"]
+        n = len(net.xy)
+        a, b, length = net.links
+        joint = length <= 2 * EPS
+        count, node = connected_components(csr_matrix((np.ones(int(joint.sum())), (a[joint], b[joint])), shape=(n, n)), directed=False)
+        up = net.deck | (self.lift > self.oc["lift"])
+        was = self.y.copy()
+        low = np.maximum(was - rc["down"], net.ground)
+        finite = np.isfinite(self.need)
+        low[finite] = np.maximum(low[finite], self.need[finite] - rc["give"])
+        # Un tablero llano que va casi en el suelo tampoco sube: la calle de debajo tendría un escalón.
+        slope = np.zeros(n)
+        np.maximum.at(slope, np.concatenate([a, b]), np.tile(np.abs(was[a] - was[b]) / np.maximum(length, 1.0), 2))
+        flat = net.deck & (was - net.ground < self.oc["openHeight"]) & (slope < rc["flat"])
+        high = np.where((local & ~net.deck) | flat, was, was + rc["up"])
+        for over, q in self.crossings:
+            give = np.where(self.spare[over] > 0, 0.0, rc["give"])
+            low[over] = np.maximum(low[over], was[q] + self.clear - self.spare[over] - give)
+            high[q] = min(high[q], was[q])
+        low = np.minimum(np.where(up, low, was), was) - was
+        high = np.where(up, high, was) - was
+        floor, roof = np.full(count, -np.inf), np.full(count, np.inf)
+        np.maximum.at(floor, node, low)
+        np.minimum.at(roof, node, high)
+        # Las dos vecinas de cada nodo que siguen más de frente.
+        beside: dict[int, list[tuple[int, float, np.ndarray]]] = defaultdict(list)
+        for i, j, d in zip(a[~joint].tolist(), b[~joint].tolist(), length[~joint].tolist(), strict=True):
+            if up[i] or up[j]:
+                t = (net.xy[j] - net.xy[i]) / d
+                beside[int(node[i])].append((j, d, t))
+                beside[int(node[j])].append((i, d, -t))
+        rows = []
+        for c, near in beside.items():
+            best = min(((float(u[2] @ v[2]), x, y) for x, u in enumerate(near) for y, v in enumerate(near[:x])), default=(1.0, 0, 0))
+            if best[0] < -0.9:
+                u, v = near[best[1]], near[best[2]]
+                rows.append((c, u[0], v[0], u[1], v[1]))
+        if not rows:
+            return
+        mid, one, two = (np.asarray([r[k] for r in rows], dtype=np.int64) for k in range(3))
+        d1, d2 = (np.asarray([r[k] for r in rows]) for k in (3, 4))
+        base = np.zeros(count)
+        base[node] = was
+        ma, mb, _ = self.merge_cost()
+        path = ~joint & up[a] & up[b]
+        tail, head = a[path], b[path]
+        steepest = np.maximum(self.oc["maxGrade"] * length[path], np.abs(was[tail] - was[head]))
+        reach = net.half + margin
+        rise = np.flatnonzero(up)
+        near = rise[cKDTree(net.xy[rise]).query_pairs(float(reach[rise].max()) * 2, output_type="ndarray")]
+        p, q = near[:, 0], near[:, 1]
+        gap = net.xy[q] - net.xy[p]
+        touch = (net.piece[p] != net.piece[q]) & (np.abs(was[p] - was[q]) < rc["beside"])
+        touch &= (np.hypot(*gap.T) < reach[p] + reach[q]) & (np.abs((net.tangent[p] * net.tangent[q]).sum(axis=1)) > 0.9)
+        touch &= np.abs((gap * net.tangent[p]).sum(axis=1)) < self.oc["step"] / 2 + EPS
+        tail, head = np.concatenate([tail, p[touch]]), np.concatenate([head, q[touch]])
+        steepest = np.concatenate([steepest, np.maximum(np.abs(was[p] - was[q])[touch], self.oc["lift"])])
+
+        def ease(off: np.ndarray, times: int) -> np.ndarray:
+            """Nada queda más empinado que la tope (o que como estaba)."""
+            for _ in range(times):
+                y = was + off[node]
+                rise = y[tail] - y[head]
+                over = np.sign(rise) * np.maximum(np.abs(rise) - steepest, 0) / 2
+                push, hits = np.zeros(count), np.zeros(count)
+                np.add.at(push, node[tail], -over)
+                np.add.at(push, node[head], over)
+                np.add.at(hits, node[tail], over != 0)
+                np.add.at(hits, node[head], over != 0)
+                off = np.clip(off + push / np.maximum(hits, 1), floor, roof)
+            return off
+
+        off = np.zeros(count)
+        for _ in range(rc["turns"]):
+            y = was + off[node]
+            step = np.zeros(count)
+            step[mid] = 0.5 * ((y[one] * d2 + y[two] * d1) / (d1 + d2) - (base + off)[mid])
+            off = np.clip(off + step, floor, roof)
+            off = ease(off, 4)
+            # Lo que va pegado se mueve junto.
+            total, times = off.copy(), np.ones(count)
+            np.add.at(total, node[ma], off[node[mb]])
+            np.add.at(times, node[ma], 1)
+            np.add.at(total, node[mb], off[node[ma]])
+            np.add.at(times, node[mb], 1)
+            off = np.clip(total / times, floor, roof)
+        self.y = was + ease(off, 60)[node]
+
     def join_ramps(self, rank: np.ndarray, free: np.ndarray) -> None:
         """Dos rampas que corren encimadas en el mismo sentido y casi a la misma altura son una sola
         calzada, aunque la red no las una en un nodo."""
@@ -732,6 +825,7 @@ def settle_heights(net: Net, wet: np.ndarray, oc: dict, deck: float, above: floa
     _, group = connected_components(csr_matrix((np.ones(int(joined.sum()) + len(ma)), (np.concatenate([a[joined], ma]), np.concatenate([b[joined], mb]))), shape=(n, n)), directed=False)
     h.y = np.where(~np.isin(group, group[net.deck]) & (h.lift > oc["lift"]), net.ground, h.y)
     h.soften_toes()
+    h.round_grades(kinds == LOCAL, margin)
     return h, ramps
 
 
@@ -919,7 +1013,10 @@ def deck_records(bridges: list[dict], streets: Streets, net: Net, h: Heights, ra
     for run in chain_runs(net, runs, ramps.min_turn):
         p = net.pieces[net.piece[run[len(run) // 2]]]
         head = {"kind": "road", "name": "", **style, "covered": False, "attached": False, **streets.look[p.ref]} if p.kind == "street" else head_of(bridges[p.ref])
+        before = len(out)
         record(head, run, None)
+        for rec in out[before:]:
+            rec["local"] = p.kind == "street" and streets.rank[p.ref] == LOCAL
     return out
 
 
@@ -1566,14 +1663,20 @@ def lap_joints(records: list[dict], near: float, lap: float) -> None:
         if rec["head"]["kind"] == "road" and len(p) > 1:
             ends += [(r, 0, p[0], unit(p[0, :2] - p[1, :2])), (r, -1, p[-1], unit(p[-1, :2] - p[-2, :2]))]
     tree = cKDTree(np.asarray([e[2][:2] for e in ends]))
-    grow = set()
+    grow: dict[int, float] = {}
     for i, j in tree.query_pairs(near):
         (r1, _, a, t1), (r2, _, b, t2) = ends[i], ends[j]
-        if r1 != r2 and float(t1 @ t2) < -0.9 and abs(a[2] - b[2]) < 0.3:
-            grow |= {i, j}
-    for i in grow:
+        if r1 == r2 or float(t1 @ t2) > -0.9 or abs(a[2] - b[2]) > 0.3:
+            continue
+        # Lo que se abre la junta en el borde de afuera, a medias entre los dos.
+        w1, w2 = (records[r]["head"]["width"] / 2 + records[r]["head"]["margin"] for r in (r1, r2))
+        n1, n2 = np.array([-t1[1], t1[0]]) * w1, np.array([-t2[1], t2[0]]) * w2
+        slit = max(float((b[:2] - side * n2 - a[:2] - side * n1) @ t1) for side in (-1, 1))
+        for k in (i, j):
+            grow[k] = max(grow.get(k, lap), min(slit / 2 + 0.05, 1.0))
+    for i, more in grow.items():
         r, k, p, t = ends[i]
-        records[r]["xyz"][k, :2] = p[:2] + t * lap
+        records[r]["xyz"][k, :2] = p[:2] + t * more
 
 
 def write_records(records: list[dict]) -> list[dict]:
@@ -1604,8 +1707,13 @@ def fit_overpasses(
     que queda de las calles que empiezan debajo de ella. Lo último dice a dónde va cada poste de la
     calle que estorba (`clear_posts`)."""
     oc = {**bc["overpass"], "grade": bc["grade"]["road"], "clearance": bc["overpass"]["clearance"], "maxTurnDeg": bc["ramp"]["maxTurnDeg"]}
-    # `drop`: tableros de los datos que no existen así (un punto de cada uno), como el que tapaba la boca de un túnel.
-    bridges = [b for b in data["bridges"] if not any(np.hypot(*(points_of(b)[:, :2] - at).T).min() < 0.5 for at in oc["drop"])]
+    # `keep`: tableros (un punto de cada uno) que se quedan como los dejó `bridges`, con sus rampas: donde la
+    # única bajada levantaría más una calle de barrio, y junto a la boca de un túnel.
+    kept = [b for b in data["bridges"] if b["kind"] == "road" and any(np.hypot(*(points_of(b)[:, :2] - at).T).min() < 0.5 for at in oc["keep"])]
+    bridges = [b for b in data["bridges"] if not any(b is k for k in kept)]
+    decks = shapely.STRtree([shapely.LineString(points_of(b)[:, :2]) for b in kept])
+    middle = [shapely.line_interpolate_point(shapely.LineString(p), 0.5, normalized=True) for p in streets.points]
+    oc["still"] = {int(e) for e in decks.query(middle, predicate="dwithin", distance=1.0)[0]} if kept else set()
     margin, deck = float(bc["margin"]["road"]), float(bc["deck"]["road"])
     widths = {i: float(b["width"]) for i, b in enumerate(bridges) if b["kind"] == "road"}
     style = {"margin": margin, "deck": deck}
@@ -1644,7 +1752,14 @@ def fit_overpasses(
     records += [{"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": points_of(b), "part": np.asarray(b["part"]), "source": None, "rank": 3, "walk": True} for b in bridges if b["kind"] == "quay"]
     open_edges(records, Surfaces(records, net, h, oc["openNear"]), oc)
     carriageways_below(records, net, h, cuts)
+    # Una calle de barrio que apenas sube no lleva muro: en la esquina no dejaba doblar.
+    for rec in records:
+        if rec.get("local"):
+            p = rec["xyz"]
+            low = p[:, 2] - ground(p[:, 0], p[:, 1]) < oc["bareUnder"]
+            rec["open"][:-1] |= np.where(low[:-1] & low[1:], OPEN_LEFT | OPEN_RIGHT, 0)
     lap_joints(records, oc["lapNear"], oc["lap"])
+    records += [{"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": points_of(b), "part": np.asarray(b["part"]), "open": np.zeros(len(b["part"]), dtype=np.int64), "source": None} for b in kept]
     opened = sum(float((np.diff(arc_of(r["xyz"])) * (r["open"][:-1] > 0)).sum()) for r in records)
     lift = h.lift
     log(

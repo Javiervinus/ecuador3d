@@ -479,7 +479,12 @@ Se caminan, se manejan y el tráfico pasa por encima.
 El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos con la red de calles:
 - la rampa baja al 7 % (9 % como tope) y termina antes de la primera esquina si le alcanza;
 - con ella suben solo los ramales y las avenidas que de verdad desembocan en el puente. Una calle de
-  barrio sube 1 m como máximo; si necesita más, termina antes de la rampa y deja de tocarla;
+  barrio sube 1 m como máximo; si necesita más, termina antes de la rampa y deja de tocarla. Mientras
+  va a menos de `bareUnder` m no lleva muros, para que se pueda doblar en la esquina;
+- los quiebres de pendiente se redondean (`round`) sin perder el gálibo ni pasar la pendiente tope;
+- `keep` es el interruptor por tablero: con un punto suyo en la lista, el tablero se queda como lo dejó el
+  paso `bridges`, con sus rampas (donde la única bajada levantaría más una calle de barrio, y junto a
+  la boca de un túnel);
 - la calle que corre pegada a la rampa se aparta; si no cabe y le quedan menos de `shift.closeUnder` m
   libres, ese pedazo se cierra: se sigue viendo, pero el tráfico no entra (0 carriles);
 - `groundStreets` y `steepTips` son puntos del mapa: la calle que se queda en el suelo aunque parezca
