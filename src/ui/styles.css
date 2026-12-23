@@ -508,6 +508,7 @@ kbd {
   font: 600 11px/1.4 var(--mono);
   letter-spacing: 0.04em;
   text-align: center;
+  text-wrap: balance;
   opacity: 0;
   transition:
     opacity 0.2s ease,

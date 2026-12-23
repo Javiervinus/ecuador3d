@@ -3577,7 +3577,7 @@
             "default": true
           }
         ],
-        "note": "Los edificios, los muros, las barandas y los túneles siempre detienen."
+        "note": "Los edificios, los muros, las barandas y los túneles siempre te detienen."
       }
     ],
     "hint": {
