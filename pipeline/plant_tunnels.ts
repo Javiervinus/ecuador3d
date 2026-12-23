@@ -6,6 +6,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import config from '../config/tunnels.json';
+import species from '../config/plants.json';
+import { buildSpecies, sizeOf } from '../src/world/grounds/plants/build';
+import { type PlantsConfig, REACH } from '../src/world/grounds/plants/format';
 import { Bore, type TunnelConfig, type TunnelInfo } from '../src/world/tunnels/bore';
 import { GroundZone } from '../src/world/grounds/grounds';
 import { Heightmap } from '../src/world/heightmap';
@@ -37,15 +40,59 @@ const under = (x: number, z: number): number => {
   }
   return heightmap.relief(x, z);
 };
+/** Las hojas de verdad de cada especie, para saber hasta dónde llega una mata. */
+const kits = new Map<string, { tips: number[][][]; radius: number; top: number; sink: number }>();
+const kitOf = (name: string) => {
+  let kit = kits.get(name);
+  if (!kit) {
+    const all = species as unknown as PlantsConfig;
+    const kind = all.species[name];
+    const built = Array.from({ length: Math.max(kind.variants ?? 1, 1) }, (_, v) => buildSpecies(all, kind, v, false));
+    const tips = built.map((b) => Array.from({ length: b.count }, (_, v) => [0, 1, 2].map((k) => b.position[v * 3 + k] + (b.offset[v * 4 + k] / 32767) * REACH)));
+    kits.set(name, (kit = { tips, ...sizeOf(kind, built[0]), sink: kind.sink ?? 0 }));
+  }
+  return kit;
+};
+/** Si alguna hoja entra en el paso: el hueco del arco con su marco, y la calzada y la vereda de la rampa. */
+const blocks = (name: string, x: number, z: number, y: number, degrees: number, width: number): boolean => {
+  const { tips, radius, sink } = kitOf(name);
+  const size = width / 10 / (2 * radius);
+  const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  return tips.some((list) =>
+    list.some(([px, py, pz]) => {
+      const [ax, ay, az] = [x + (px * cos + pz * sin) * size, y - sink + py * size, z + (pz * cos - px * sin) * size];
+      return bores.some((bore) => {
+        const { line, length } = bore;
+        const { half } = bore.cfg.section;
+        if (!line.project(ax, az)) return false;
+        const { s, side } = line.at;
+        const end = Math.min(length, Math.max(0, s));
+        const h = ay - bore.middle(s);
+        if (s < line.start || s > line.end || h < 0 || Math.abs(side) > half) return false;
+        // Junto al arco cuenta su curva; en la rampa, todo lo que queda sobre la vereda.
+        return Math.abs(s - end) < 1.5 ? h < bore.clear(end, side) + 0.15 : Math.abs(side) < half - 0.2 && h < bore.roof(end) - bore.middle(end);
+      });
+    }),
+  );
+};
 const taken: number[][] = [];
-/** Una mata en (x, z) a la altura `y`, si no queda encima de otra. */
-const plant = (x: number, z: number, y: number, from: readonly (readonly (string | number)[])[] = mix, room = gap): void => {
+let skipped = 0;
+/** Una mata en (x, z) a la altura `y`, si no queda encima de otra ni estorba el paso: prueba con otras y, si puede (`climb`), más arriba. */
+const plant = (px: number, pz: number, y: number, from: readonly (readonly (string | number)[])[] = mix, room = gap, climb = 0): void => {
+  const [x, z] = [+px.toFixed(1), +pz.toFixed(1)];
   if (taken.some(([a, b, c, r]) => Math.hypot(a - x, b - z, c - y) < Math.min(r, room))) return;
-  let r = random() * from.reduce((sum, [, share]) => sum + (share as number), 0);
-  const [name, , w0, w1, h0 = 0, h1 = 0] = from.find(([, share]) => (r -= share as number) <= 0) ?? from[0];
-  taken.push([x, z, y, room]);
-  const lift = Math.round((y - under(x, z)) * 100);
-  (plants[name as string] ??= []).push([+x.toFixed(1), +z.toFixed(1), Math.floor(random() * 360), Math.round(between(w0 as number, w1 as number) * 10), Math.round(between(h0 as number, h1 as number) * 10), ...(Math.abs(lift) > 4 ? [lift] : [])]);
+  for (let k = 0; k < 8; k++) {
+    let r = random() * from.reduce((sum, [, share]) => sum + (share as number), 0);
+    const [name, , w0, w1, h0 = 0, h1 = 0] = from.find(([, share]) => (r -= share as number) <= 0) ?? from[0];
+    const up = y + (climb * k) / 8;
+    const [degrees, width] = [Math.floor(random() * 360), Math.round(between(w0 as number, w1 as number) * 10)];
+    if (blocks(name as string, x, z, up, degrees, width)) continue;
+    taken.push([x, z, up, room]);
+    const lift = Math.round((up - under(x, z)) * 100);
+    (plants[name as string] ??= []).push([x, z, degrees, width, Math.round(between(h0 as number, h1 as number) * 10), ...(Math.abs(lift) > 4 ? [lift] : [])]);
+    return;
+  }
+  skipped++;
 };
 
 for (const bore of bores) {
@@ -90,7 +137,7 @@ for (const bore of bores) {
     if (end ? bore.to < length - 1 : bore.from > 1) continue;
     for (let side = -wide; side <= wide; side += spacing * 0.8) {
       const p = line.point(end + d * 0.25, side);
-      for (let y = bore.roof(end) + 0.25; y < hill(side) + 0.2; y += spacing * 0.7) plant(p.x, p.z, y - 0.3);
+      for (let y = bore.roof(end) + 0.25; y < hill(side) + 0.2; y += spacing * 0.7) plant(p.x, p.z, y - 0.3, mix, gap, 1.2);
       for (const back of [0.6, 1.9, 3.2]) {
         const b = line.point(end - d * back, side + between(-0.4, 0.4));
         plant(b.x, b.z, heightmap.relief(b.x, b.z) - 0.1);
@@ -99,5 +146,6 @@ for (const bore of bores) {
   }
 }
 const names = Object.keys(plants).sort();
+const wrong = names.flatMap((n) => plants[n].filter(([x, z, degrees, width, , lift = 0]) => blocks(n, x, z, under(x, z) + lift / 100, degrees, width)));
 writeFileSync('config/grounds/plants/tuneles.json', `{\n  "plants": {\n${names.map((n) => `    "${n}": ${JSON.stringify(plants[n])}`).join(',\n')}\n  }\n}\n`);
-console.log(names.map((n) => `${n} ${plants[n].length}`).join(', '));
+console.log(names.map((n) => `${n} ${plants[n].length}`).join(', '), `; sin sitio ${skipped}; en el paso ${wrong.length}`);
