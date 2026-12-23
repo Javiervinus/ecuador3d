@@ -25,6 +25,9 @@ const PAVED = WEAR_REACH + 2;
 /** Un remiendo: centro y medio tamaño, a lo largo y a lo ancho de la calle. */
 type Patch = [number, number, number, number];
 
+/** Prioridad de los senderos. */
+const PATH = 1;
+
 /**
  * Estado de una calle, siempre el mismo para la misma calle: qué tan gastada está, sus remiendos,
  * y las tapas. Se arma con el barrio, la jerarquía
@@ -33,6 +36,12 @@ type Patch = [number, number, number, number];
 export class StreetWear {
   readonly wear: number;
   readonly stone: boolean;
+  /** Recién hecha: todo su borde lleva bordillo, por angosta que sea la franja de al lado. */
+  readonly fresh: boolean;
+  /** Radio de la nariz del parterre en sus retornos (m); 0 = sin redondear. */
+  readonly corner: number;
+  /** Paso de peatones que corta el parterre de una avenida así: va en adoquín, sin pintura. */
+  readonly paved: boolean;
   readonly tone: number;
   readonly seed: number;
   /** Lo que sigue a la vereda: PAVED si ahí también es vereda (barrios sin retiro ni jardín). */
@@ -50,7 +59,14 @@ export class StreetWear {
     const byClass = cfg.wearByPriority[Math.min(priority, cfg.wearByPriority.length - 1)];
     this.wear = Math.min(1, Math.max(0, byClass * look.wear + cfg.wearSpread * (rand(seed, 1) - 0.5)));
     this.stone = !!look.stone && priority <= cfg.stone.maxPriority;
-    this.tone = this.stone ? cfg.stone.tone : 1;
+    const zone = cfg.fresh.find(({ box }) => x > box[0] && z > box[1] && x < box[2] && z < box[3]);
+    const fresh = zone && priority >= zone.minPriority ? zone : undefined;
+    this.paved = !!zone && priority <= PATH;
+    this.fresh = !!fresh;
+    this.corner = fresh?.corner ?? 0;
+    if (fresh) this.wear = fresh.wear;
+    // El tono de la calle sale de la foto; uno recién asfaltado es parejo.
+    this.tone = this.stone ? cfg.stone.tone : fresh ? fresh.tone / (header[7] || 1) : 1;
     this.zebra = look.zebra;
     this.behind = look.paved ? PAVED : WEAR_REACH;
 

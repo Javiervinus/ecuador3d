@@ -46,6 +46,8 @@ export interface PostsWorld {
   /** Dónde cabe un poste en la vereda. */
   curb: CurbSide;
   ground: (x: number, z: number) => number;
+  /** Donde no hay postes con cables: los faroles quedan solos. */
+  clear: (x: number, z: number) => boolean;
   /** La red de calles; null si no se pudo cargar. */
   streets: () => TrafficNetwork | null;
 }
@@ -118,7 +120,7 @@ export class UtilityPosts {
     const { lamps } = this;
     const list: Post[] = [];
     for (const k of this.index.get(key) ?? []) {
-      if (lamps.pole[k]) list.push({ x: lamps.x[k], y: lamps.y[k], z: lamps.z[k], h: lamps.h[k], arm: lamps.arm[k], power: true, lamp: true });
+      if (lamps.pole[k] && !this.world.clear(lamps.x[k], lamps.z[k])) list.push({ x: lamps.x[k], y: lamps.y[k], z: lamps.z[k], h: lamps.h[k], arm: lamps.arm[k], power: true, lamp: true });
     }
     this.cells.set(key, list);
     const net = this.world.streets();
@@ -198,7 +200,7 @@ export class UtilityPosts {
       if (this.occupied(x, z, -nx, -nz)) return;
       const spot = this.world.curb.stand(x, z, plant.needs);
       // Junto al bordillo de esta calle, no al de la que cruza.
-      if (!spot || Math.cos(spot.arm) * -nx + Math.sin(spot.arm) * -nz < 0.8) continue;
+      if (!spot || Math.cos(spot.arm) * -nx + Math.sin(spot.arm) * -nz < 0.8 || this.world.clear(spot.x, spot.z)) continue;
       const y = this.world.ground(spot.x, spot.z);
       this.cells.get(`${i},${j}`)!.push({ ...spot, y, h: plant.height, power, lamp: false });
       return;

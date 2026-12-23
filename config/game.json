@@ -1208,6 +1208,7 @@
   },
   "avenueWalls": {
     "enabled": true,
+    "wires": false,
     "source": "Sin confirmar: OpenStreetMap da el trazo de cada muro, no su alto ni su color. Regla 3 de samborondon/DECISIONES.md: crema o blanco, de 2,5 a 3 m, con árboles por dentro.",
     "height": [2.5, 3.0],
     "colors": ["#efe8d8", "#f1eee6", "#e9dec6", "#ece4d2"],

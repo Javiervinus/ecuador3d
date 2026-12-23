@@ -2,6 +2,9 @@
   "streets": {
     "wearByPriority": [0.5, 0.6, 0.7, 0.8, 0.85, 0.6, 0.5, 0.35, 0.25, 0.2],
     "wearSpread": 0.25,
+    "fresh": [
+      { "name": "Avenida Samborondón: fresada y asfaltada entre 2024 y 2025", "box": [800, -5500, 1130, -2700], "minPriority": 5, "wear": 0, "tone": 0.8, "corner": 2.2 }
+    ],
     "districts": {
       "centro": { "wear": 0.7, "walkTiles": 0.85, "zebra": 0.95, "paved": true },
       "penas": { "wear": 0.6, "walkTiles": 0.75, "zebra": 0, "stone": true },
