@@ -51,24 +51,30 @@ function holesOf(grounds: Grounds): Hole[] {
 export function cutTerrain(heightmap: Heightmap, grounds: Grounds, grid: Grid, rect: { x0: number; z0: number; size: number }): THREE.BufferGeometry {
   const holes = holesOf(grounds).filter((h) => h.x1 > rect.x0 && h.x0 < rect.x0 + rect.size && h.z1 > rect.z0 && h.z0 < rect.z0 + rect.size);
   const { positions: p, normals, uvs, index } = grid;
-  const [position, normal, uv] = [Array.from(p), Array.from(normals), Array.from(uvs)];
+  const nearby = byCell(holes, rect, heightmap.spacing);
+  // Los vértices nuevos, detrás de los de la grilla.
+  const [position, normal, uv]: [number[], number[], number[]] = [[], [], []];
+  const known = p.length / 3;
   const out: number[] = [];
   for (let k = 0; k < index.length; k += 3) {
-    const face = [index[k], index[k + 1], index[k + 2]];
-    const at = face.map((v): Point => [p[v * 3], p[v * 3 + 2]]);
-    const [x0, x1] = [Math.min(at[0][0], at[1][0], at[2][0]), Math.max(at[0][0], at[1][0], at[2][0])];
-    const [z0, z1] = [Math.min(at[0][1], at[1][1], at[2][1]), Math.max(at[0][1], at[1][1], at[2][1])];
+    const [i0, i1, i2] = [index[k], index[k + 1], index[k + 2]];
+    const x0 = Math.min(p[i0 * 3], p[i1 * 3], p[i2 * 3]);
+    const x1 = Math.max(p[i0 * 3], p[i1 * 3], p[i2 * 3]);
+    const z0 = Math.min(p[i0 * 3 + 2], p[i1 * 3 + 2], p[i2 * 3 + 2]);
+    const z1 = Math.max(p[i0 * 3 + 2], p[i1 * 3 + 2], p[i2 * 3 + 2]);
     if (!grounds.touches(x0, z0, x1, z1)) {
-      out.push(...face);
+      out.push(i0, i1, i2);
       continue;
     }
+    const face = [i0, i1, i2];
+    const at = face.map((v): Point => [p[v * 3], p[v * 3 + 2]]);
     let left: Point[][] = [at];
-    for (const hole of holes) {
+    for (const hole of nearby(x0, z0)) {
       if (!left.length) break;
       if (hole.x1 > x0 && hole.x0 < x1 && hole.z1 > z0 && hole.z0 < z1) left = subtract(left, hole.triangle);
     }
     if (left.length === 1 && left[0] === at) {
-      out.push(...face);
+      out.push(i0, i1, i2);
       continue;
     }
     // Cada vértice nuevo, por su peso en el triángulo.
@@ -77,7 +83,7 @@ export function cutTerrain(heightmap: Heightmap, grounds: Grounds, grid: Grid, r
     // Lo que sobra junto a un muelle ya es el lecho (ver Heightmap.riverside).
     const bed = heightmap.riverside(face.map((v) => [p[v * 3], p[v * 3 + 1], p[v * 3 + 2]]));
     for (const piece of left) {
-      const first = position.length / 3;
+      const first = known + position.length / 3;
       for (const [x, z] of piece) {
         const wa = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (z - c[1])) / det;
         const wb = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (z - c[1])) / det;
@@ -104,7 +110,7 @@ export function cutTerrain(heightmap: Heightmap, grounds: Grounds, grid: Grid, r
           [...across, heightmap.relief(...across)],
         ].map(([x, z, y]) => [x, y, z] as const));
         if (beside !== null) continue;
-        const base = position.length / 3;
+        const base = known + position.length / 3;
         for (const [x, z] of ends) {
           const t = Math.hypot(x - at[i][0], z - at[i][1]) / Math.hypot(at[j][0] - at[i][0], at[j][1] - at[i][1]);
           for (const y of [height(i) + (height(j) - height(i)) * t, bed]) {
@@ -118,11 +124,31 @@ export function cutTerrain(heightmap: Heightmap, grounds: Grounds, grid: Grid, r
     }
   }
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
-  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normal), 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
+  geometry.setAttribute('position', new THREE.BufferAttribute(joined(p, position), 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(joined(normals, normal), 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(joined(uvs, uv), 2));
   geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(out), 1));
   return geometry;
+}
+
+/** Los huecos que tocan cada cuadro del relieve, en el mismo orden: cada triángulo mira solo los suyos. */
+function byCell(holes: readonly Hole[], rect: { x0: number; z0: number; size: number }, spacing: number): (x: number, z: number) => readonly Hole[] {
+  const side = Math.round(rect.size / spacing);
+  const cells: (Hole[] | undefined)[] = new Array(side * side);
+  const at = (v: number): number => Math.min(Math.max(Math.floor(v / spacing), 0), side - 1);
+  for (const hole of holes) {
+    const [c0, c1] = [at(hole.x0 - rect.x0), at(hole.x1 - rect.x0)];
+    const [r0, r1] = [at(hole.z0 - rect.z0), at(hole.z1 - rect.z0)];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) (cells[r * side + c] ??= []).push(hole);
+  }
+  return (x, z) => cells[at(z - rect.z0 + spacing / 2) * side + at(x - rect.x0 + spacing / 2)] ?? [];
+}
+
+function joined(first: Float32Array, more: readonly number[]): Float32Array {
+  const all = new Float32Array(first.length + more.length);
+  all.set(first);
+  all.set(more, first.length);
+  return all;
 }
 
 /** Las caras de una malla que quedan fuera de los suelos propios (veredas levantadas del relieve). */

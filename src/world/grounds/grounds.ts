@@ -193,7 +193,8 @@ export class Grounds {
 
   /** ¿Hay suelo propio ahí? */
   covers(x: number, z: number): boolean {
-    return this.zones.some((zone) => zone.at(x, z) !== null);
+    for (const zone of this.list) if (zone.at(x, z)) return true;
+    return false;
   }
 
   /** ¿Es suelo de un túnel? Está muy por debajo del terreno de al lado: lo que se apoya en el borde mide el relieve. */
@@ -202,6 +203,7 @@ export class Grounds {
   }
 
   touches(x0: number, z0: number, x1: number, z1: number): boolean {
-    return this.zones.some((zone) => zone.touches(x0, z0, x1, z1));
+    for (const zone of this.list) if (zone.touches(x0, z0, x1, z1)) return true;
+    return false;
   }
 }

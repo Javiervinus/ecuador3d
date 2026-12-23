@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { SignFace, SignRect } from '../render/signAtlas';
 import { deepMerge, seedOf } from './downtown';
-import { type Batch, type Glow, PATTERN, type Surface, glowOf, patternOf } from './monumentParts';
+import { type Batch, type Glow, PATTERN, type Surface, glowOf, isPlanning, patternOf } from './monumentParts';
 import type { LocalRoof, PlaceLight, PlaceSite } from './placeKit';
 import type { PavedStyle } from './street';
 
@@ -211,7 +211,7 @@ export function paveFit(batch: Batch, ring: readonly (readonly number[])[], hole
     const [pa, pb, pc] = [a, b, c].map((p) => new THREE.Vector3(p.x, top(p.x, p.y), p.y));
     facingTri(batch, true, [pa, pb, pc], color, surface, [pa.x, pa.z, pb.x, pb.z, pc.x, pc.z]);
   };
-  for (const [a, b, c] of tris) put(all[a], all[b], all[c]);
+  if (!isPlanning()) for (const [a, b, c] of tris) put(all[a], all[b], all[c]);
   return tris.map((t) => t.map((k) => [all[k].x, all[k].y]));
 }
 
@@ -1290,6 +1290,7 @@ function edgeFrame(ring: readonly (readonly number[])[], i: number, area: number
  * `ground.lift` sobre la losa; partidos donde `paveFit` parte el borde de la losa.
  */
 function curbEdges(batch: Batch, ring: readonly (readonly number[])[], curbs: readonly number[], top: (x: number, z: number) => number, width: number, ground: UrbanGround, height: number, color: THREE.Color): void {
+  if (isPlanning()) return;
   const area = ringArea(ring);
   for (const i of curbs) {
     const { a, b, len, n } = edgeFrame(ring, i, area);
@@ -1318,6 +1319,7 @@ function curbEdges(batch: Batch, ring: readonly (readonly number[])[], curbs: re
  * falta del trazo: con un largo de trazo cualquiera (0,3, 0,6…) el redondeo no traba el avance.
  */
 function curbPaint(batch: Batch, ring: readonly (readonly number[])[], curbs: readonly number[], top: (x: number, z: number) => number, C: NonNullable<FloorStyle['curb']>, ground: UrbanGround, height: number): void {
+  if (isPlanning()) return;
   const colors = C.paint.colors.map((c) => new THREE.Color(c));
   const film = C.paint.film;
   const area = ringArea(ring);
