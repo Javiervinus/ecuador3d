@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import glyphs from '../../config/glyphs.json';
 import type { SignFace } from '../render/signAtlas';
-import { Batch, patternOf } from './monumentParts';
+import { Batch, isPlanning, patternOf } from './monumentParts';
 import type { Building, Clock, Figure, Mass, Part, PavilionFile, Point, Rail, Repeat, Sign, Slab, Solid, Stairs } from './pavilionFormat';
 import { type Ink, Pen, frame, inkOf } from './pavilionPen';
 import { type Glyph, bar, blades, letters, mass, outline, plate, rail, roof, sail, slab, stairs, trace, turned, wire } from './pavilionShapes';
@@ -245,41 +245,43 @@ class PavilionBuilder {
   private part(p: Part, pen: Pen, body: Body): void {
     const { f } = this;
     const open = !!p.open;
+    // Al planear solo cuenta la física: armar las formas para no guardarlas demoraba la entrada.
+    const drawn = !isPlanning();
     switch (p.is) {
       case 'mass':
-        mass(pen, p, f.openings ?? {});
+        if (drawn) mass(pen, p, f.openings ?? {});
         if (!open) this.block(p, pen, body);
         break;
       case 'slab':
-        slab(pen, p);
+        if (drawn) slab(pen, p);
         if (!open) this.floor(p, pen, body);
         break;
       case 'box': {
         const own = pen.at(frame(p.at, p.turn ?? 0, p.tilt));
-        own.box(0, 0, 0, p.size[0], p.size[1], p.size[2], p.look);
+        if (drawn) own.box(0, 0, 0, p.size[0], p.size[1], p.size[2], p.look);
         if (!open && !p.near) body.box(own.matrix, 0, 0, p.size[0] / 2, p.size[2] / 2, 0, 0, p.size[1], !!p.floor);
         break;
       }
       case 'bar':
-        bar(pen, p);
+        if (drawn) bar(pen, p);
         if (p.solid) for (let k = 1; k < p.path.length; k++) this.post(p.path[k - 1], p.path[k], p.r ?? Math.max(...(p.flat ?? [0.04])) / 2, pen, body);
         break;
       case 'wire':
-        wire(pen, p, f.motifs ?? {});
+        if (drawn) wire(pen, p, f.motifs ?? {});
         break;
       case 'rail':
-        rail(pen, p);
+        if (drawn) rail(pen, p);
         if (!open) this.fence(p, pen, body);
         break;
       case 'stairs':
-        stairs(pen, p);
+        if (drawn) stairs(pen, p);
         if (!open) this.flight(p, pen, body);
         break;
       case 'roof':
-        roof(pen, p);
+        if (drawn) roof(pen, p);
         break;
       case 'plate':
-        plate(pen, p);
+        if (drawn) plate(pen, p);
         if (p.solid) {
           const points = trace(p.outline);
           const [us, ys] = [points.map((q) => q[0]), points.map((q) => q[1])];
@@ -288,23 +290,23 @@ class PavilionBuilder {
         }
         break;
       case 'turned':
-        turned(pen, p);
+        if (drawn) turned(pen, p);
         if (p.solid) {
           const ys = p.profile.map((q) => q[1]);
           body.circle(pen.matrix, p.at[0], p.at[2], Math.max(...p.profile.map((q) => q[0])), p.at[1] + Math.min(...ys), p.at[1] + Math.max(...ys), false);
         }
         break;
       case 'sail':
-        sail(pen, p);
+        if (drawn) sail(pen, p);
         break;
       case 'letters':
-        letters(pen, p, FONTS[p.font]);
+        if (drawn) letters(pen, p, FONTS[p.font]);
         break;
       case 'sign':
         this.sign(p, pen);
         break;
       case 'blades':
-        blades(pen, p);
+        if (drawn) blades(pen, p);
         if (!open) body.box(pen.at(frame(p.at, p.turn ?? 0)).matrix, 0, 0, p.size[0] / 2, Math.max(p.size[2], f.wall) / 2, 0, 0, p.size[1] + 0.4, false);
         break;
       case 'figure':

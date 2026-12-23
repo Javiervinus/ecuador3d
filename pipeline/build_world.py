@@ -5015,6 +5015,19 @@ def place_thumb(photo: Path, path: Path, tc: dict, focus: list[float] | None) ->
     img.save(path, "WEBP", quality=int(tc["quality"]), method=6)
 
 
+class ContactRequired(Exception):
+    """El sitio pide un contacto en el User-Agent y no hay uno configurado: se detiene, no se inventa."""
+
+
+def commons_get(ctx: Ctx, url: str) -> bytes:
+    """Wikimedia pide un contacto en el User-Agent de los programas. Sin `places.photos.contact`
+    no se le pide nada: la corrida se detiene antes de perder las fotos que ya están."""
+    contact = ctx.cfg["places"]["photos"]["contact"]
+    if not contact:
+        raise ContactRequired("Wikimedia pide un contacto para descargar fotos: falta places.photos.contact en config/region.json")
+    return http_get(url, f"{ctx.cfg['userAgent']} ({contact})")
+
+
 def commons_photo(ctx: Ctx, title: str, width: int, path: Path) -> dict:
     """Foto de Wikimedia Commons (`title` = "File:…") a `width` px en `path`, con el crédito que
     pide su licencia: autor (sin HTML), licencia y la página del archivo."""
@@ -5032,7 +5045,7 @@ def commons_photo(ctx: Ctx, title: str, width: int, path: Path) -> dict:
     info_path = ctx.cache / "commons" / f"{zlib.crc32(q.encode()):08x}.json"
     if not info_path.exists():
         info_path.parent.mkdir(parents=True, exist_ok=True)
-        info_path.write_bytes(http_get(f"{pc['api']}?{q}", ctx.cfg["userAgent"]))
+        info_path.write_bytes(commons_get(ctx, f"{pc['api']}?{q}"))
     pages = json.loads(info_path.read_text())["query"]["pages"]
     info = next(iter(pages.values()))["imageinfo"][0]
     meta = info.get("extmetadata", {})
@@ -5042,7 +5055,7 @@ def commons_photo(ctx: Ctx, title: str, width: int, path: Path) -> dict:
 
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(http_get(info["thumburl"], ctx.cfg["userAgent"]))
+        path.write_bytes(commons_get(ctx, info["thumburl"]))
     return {
         "artist": text("Artist"),
         "license": text("LicenseShortName"),

@@ -257,7 +257,12 @@ export class PlayerController {
     }
 
     // Vertical.
-    const ground = this.groundAt(p.x, p.z, p.y + m.stepHeight);
+    let ground = this.groundAt(p.x, p.z, p.y + m.stepHeight);
+    if (this.mode === 'ground' && ground < p.y) {
+      // Al bajar junto a un muro bajo se pisa su borde: el piso de al lado lo dejaría metido en él.
+      const edge = this.world.wallTop(p.x, p.z, p.y);
+      if (edge <= p.y + m.stepHeight && edge > ground + m.stepHeight) ground = edge;
+    }
     const water = this.inWater(p.x, p.z, ground);
     const floor = water ? this.world.waterLevel - this.cfg.swimDepth : ground;
     if (this.mode === 'ground' || this.mode === 'swim') {
