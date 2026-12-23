@@ -479,7 +479,8 @@ Se caminan, se manejan y el tráfico pasa por encima.
 El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos con la red de calles:
 - la rampa baja al 7 % (9 % como tope) y termina antes de la primera esquina si le alcanza;
 - con ella suben solo los ramales y las avenidas que de verdad desembocan en el puente. Una calle de
-  barrio sube 1 m como máximo; si necesita más, termina antes de la rampa y deja de tocarla. Mientras
+  barrio sube 1 m como máximo por este paso (las que ya subían más con el puente de antes no suben más
+  que entonces); si necesita más, termina antes de la rampa y deja de tocarla. Mientras
   va a menos de `bareUnder` m no lleva muros, para que se pueda doblar en la esquina;
 - los quiebres de pendiente se redondean (`round`) sin perder el gálibo ni pasar la pendiente tope;
 - `keep` es el interruptor por tablero: con un punto suyo en la lista, el tablero se queda como lo dejó el
@@ -494,7 +495,8 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
 - cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
   por otro tablero), el mismo para el dibujo y para el choque.
 
-Las medidas están en `config/region.json` → `bridges.overpass`.
+Las medidas están en `config/region.json` → `bridges.overpass`. Al terminar hay que correr `npm run streets`:
+las calles y los carros estacionados que se movieron cambian el ajuste de las calzadas.
 
 Los **malecones** (Malecón 2000, Puerto Santa Ana, Malecón del Salado, Jardines del Malecón,
 Malecón Eloy Alfaro y Malecón del Guasmo) salen del borde real del agua junto a los paseos de
