@@ -435,8 +435,8 @@ async function main(): Promise<void> {
       monuments.wallTop(x, z, y),
       tunnels.wallTop(x, z, y),
       plants.wallTop(x, z, y),
-      // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso.
-      grounds.taken(x, z) ? heightmap.ground(x, z) : -Infinity,
+      // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso. Las rampas de los túneles ponen los suyos.
+      grounds.taken(x, z) && tunnels.curbAt(x, z, y) === null ? heightmap.ground(x, z) : -Infinity,
     );
   };
   const world: WorldQuery = {
