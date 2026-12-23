@@ -19,5 +19,7 @@
   "parked": { "half": 0.93, "long": 2.4, "over": 0.08, "spare": 0.3, "slide": 3, "body": 0.8 },
   "keepParked": true,
   "maxMissing": 0.2,
+  "join": 12,
+  "legs": { "step": 2.5, "reach": 1.2, "keep": 0.5, "least": 6, "gap": 25 },
   "pieces": { "cell": 3, "green": 0.045, "soil": 0.13, "share": { "grass": 0.62, "dirt": 0.55 }, "narrow": 9, "large": 80000, "beyond": 1.6 }
 }

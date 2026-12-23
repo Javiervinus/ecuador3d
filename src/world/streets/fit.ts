@@ -6,6 +6,8 @@ import { SegmentGrid } from './segments';
 /** Medidas de una calle en un punto de su eje, por lado (izquierda y derecha del dibujo): circulación, estacionamiento y vereda. */
 export const SECTION = { travel: 0, park: 2, walk: 4 } as const;
 const PARTS = 6;
+/** Un tramo entero de walks.bin o traffic.bin, en `walkAt` y `driveAt`. */
+export const LEG = 65535;
 /** Un corrimiento que significa "esto no va". */
 export const GONE = -128;
 
@@ -41,10 +43,18 @@ export interface FitColumns {
   /** Vía de cada fila de roads/{i}_{j}.json (−1 = no es de carros), en el orden de los tramos del manifest. */
   rowStart: Int32Array;
   rowWay: Int32Array;
-  /** Vía de cada tramo de walks.bin y traffic.bin, y `s` en sus dos puntas (al revés del dibujo si baja). */
+  /**
+   * Por qué vías pasa cada tramo de walks.bin y traffic.bin: dónde empiezan sus trechos (tramos + 1) y, de cada
+   * trecho, a qué parte del tramo empieza (de 0 a `LEG`), su vía (−1 = no es de carros) y `s` en sus dos puntas (al
+   * revés del dibujo si baja).
+   */
+  walkFirst: Int32Array;
+  walkAt: Int32Array;
   walkWay: Int32Array;
   walkFrom: Int32Array;
   walkTo: Int32Array;
+  driveFirst: Int32Array;
+  driveAt: Int32Array;
   driveWay: Int32Array;
   driveFrom: Int32Array;
   driveTo: Int32Array;
@@ -196,6 +206,15 @@ export function roadEdge(ex: number, ez: number, rx: number, rz: number, u: numb
 
 const _section = new Float32Array(PARTS);
 const _other = new Float32Array(PARTS);
+const _seam = new Float32Array(PARTS);
+
+interface Legs {
+  first: Int32Array;
+  at: Int32Array;
+  way: Int32Array;
+  from: Int32Array;
+  to: Int32Array;
+}
 
 /**
  * El borde de cada calle de carros de la ciudad: la única fuente de dónde terminan la calzada y la vereda.
@@ -206,7 +225,15 @@ export class StreetFit {
   private roads: SegmentGrid | null = null;
   private yards: { rings: number[][]; x0: number; x1: number; z0: number; z1: number }[] | null = null;
 
-  constructor(readonly columns: FitColumns) {}
+  private readonly legs: Record<'walk' | 'drive', Legs>;
+
+  constructor(readonly columns: FitColumns) {
+    const c = columns;
+    this.legs = {
+      walk: { first: c.walkFirst, at: c.walkAt, way: c.walkWay, from: c.walkFrom, to: c.walkTo },
+      drive: { first: c.driveFirst, at: c.driveAt, way: c.driveWay, from: c.driveFrom, to: c.driveTo },
+    };
+  }
 
   static async load(baseUrl: string, manifest: WorldManifest): Promise<StreetFit> {
     const res = await fetch(new URL('../streets/fit.bin', baseUrl));
@@ -214,7 +241,7 @@ export class StreetFit {
     const c = decodeFit(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     // Si public/world se rehízo, las columnas ya no van con sus datos.
     const { roads, walks, traffic, parking, lamps, trees } = manifest;
-    const pairs = [[c.rowStart.length - 1, roads?.chunks.length], [c.walkWay.length, walks?.edges], [c.driveWay.length, traffic?.edges], [c.parking.length / 2, parking?.count], [c.lamps.length / 2, lamps?.count], [c.trees.length / 2, trees?.count]];
+    const pairs = [[c.rowStart.length - 1, roads?.chunks.length], [c.walkFirst.length - 1, walks?.edges], [c.driveFirst.length - 1, traffic?.edges], [c.parking.length / 2, parking?.count], [c.lamps.length / 2, lamps?.count], [c.trees.length / 2, trees?.count]];
     if (pairs.some(([own, data]) => own !== (data ?? 0))) throw new Error('streets/fit.bin es de otros datos');
     return new StreetFit(c);
   }
@@ -232,21 +259,40 @@ export class StreetFit {
    * de su propio dibujo; falso si no es de una calle de carros.
    */
   edge(net: 'walk' | 'drive', e: number, f: number, out: Float32Array): boolean {
-    const c = this.columns;
-    const way = (net === 'walk' ? c.walkWay : c.driveWay)[e];
+    const legs = this.legs[net];
+    const { first, at, way, from, to } = legs;
     // Los tramos que se sumaron al cargar (los túneles) no están en el archivo.
-    if (!(way >= 0)) return false;
-    const from = (net === 'walk' ? c.walkFrom : c.driveFrom)[e];
-    const to = (net === 'walk' ? c.walkTo : c.driveTo)[e];
-    this.section(way, (from + (to - from) * f) / 100, out);
-    if (to < from) {
-      for (let p = 0; p < PARTS; p += 2) {
-        const swap = out[p];
-        out[p] = out[p + 1];
-        out[p + 1] = swap;
-      }
+    if (e + 1 >= first.length) return false;
+    const last = first[e + 1] - 1;
+    const u = f * LEG;
+    let k = first[e];
+    while (k < last && at[k + 1] <= u) k++;
+    if (way[k] < 0) return false;
+    this.leg(legs, k, u, last, out);
+    // Donde sigue otra vía de otro ancho, se pasa de una a la otra de a poco.
+    const metres = Math.abs(to[k] - from[k]) / 100 / ((k < last ? at[k + 1] : LEG) - at[k] || 1);
+    for (let d = -1; d <= 1; d += 2) {
+      const other = k + d;
+      if (other < first[e] || other > last || way[other] < 0) continue;
+      const seam = at[d > 0 ? other : k];
+      const share = 0.5 - (Math.abs(seam - u) * metres) / cfg.join;
+      if (share <= 0) continue;
+      this.leg(legs, other, seam, last, _seam);
+      for (let p = 0; p < PARTS; p++) out[p] += (_seam[p] - out[p]) * share;
     }
     return true;
+  }
+
+  /** Medidas de un trecho en `u` (de 0 a `LEG`, a lo largo de su tramo), con los lados del tramo. */
+  private leg({ at, way, from, to }: Legs, k: number, u: number, last: number, out: Float32Array): void {
+    const end = k < last ? at[k + 1] : LEG;
+    this.section(way[k], (from[k] + ((to[k] - from[k]) * (u - at[k])) / (end - at[k] || 1)) / 100, out);
+    if (to[k] >= from[k]) return;
+    for (let p = 0; p < PARTS; p += 2) {
+      const swap = out[p];
+      out[p] = out[p + 1];
+      out[p + 1] = swap;
+    }
   }
 
   /** Las muestras de las calles de un tramo (su lugar en la lista del manifest), para mandarlas al worker. */
