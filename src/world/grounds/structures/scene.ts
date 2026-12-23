@@ -76,9 +76,15 @@ export class Structures {
       decks.set(b.id, new Deck({ id: b.id, style: look.style, width: look.width ?? b.width, axis: b.axis, round: look.round ?? 0, sink: look.sink ?? 0, flat: look.flat ?? [], ground, water }));
     }
     /** ¿Hay ahí otro piso a la misma altura, o una abertura? */
-    const open = (own: string, kind: string) => (p: Vec): boolean =>
-      [...decks].some(([id, deck]) => id !== own && deck.covers(p[0], p[1], p[2], kit.draw.passage)) ||
-      file.openings.some((o) => (!o.only || o.only === own || o.only === kind) && Math.hypot(p[0] - o.at[0], p[2] - o.at[1]) < o.width / 2);
+    const open = (own: string, kind: string): ((p: Vec) => boolean) => {
+      const others = [...decks].filter(([id]) => id !== own).map(([, deck]) => deck);
+      const gaps = file.openings.filter((o) => !o.only || o.only === own || o.only === kind);
+      return (p) => {
+        for (const deck of others) if (deck.covers(p[0], p[1], p[2], kit.draw.passage)) return true;
+        for (const o of gaps) if (Math.hypot(p[0] - o.at[0], p[2] - o.at[1]) < o.width / 2) return true;
+        return false;
+      };
+    };
     const lamp = (name: string, at: Vec, turn = 0, floor?: number, lit = true): void => {
       const light = placePiece(shapes, walk, name, at, turn, floor);
       if (light && lit) this.lights.push(light);
