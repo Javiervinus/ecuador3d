@@ -284,6 +284,8 @@ class Heights:
         self.merged: set[tuple[int, int]] = set()
         self.crossings: list[tuple[np.ndarray, int]] = []
         self.need = np.full(len(net.xy), -np.inf)
+        # Lo que piden los valles rellenos (`fill_valleys`): vale para la pendiente con que se midió.
+        self.level = np.full(len(net.xy), -np.inf)
         # Junto a una punta empinada (`steepTips`) el gálibo es `steepSpare` m menor.
         self.spare = np.zeros(len(net.xy))
         for p in net.pieces:
@@ -386,7 +388,7 @@ class Heights:
         ma, mb, mcost = self.merge_cost()
         cost = np.maximum(length * (self.grade if grade is None else grade), EPS)
         rows, cols, weights = np.concatenate([a, ma]), np.concatenate([b, mb]), np.concatenate([cost, mcost])
-        need = self.need.copy()
+        need = np.maximum(self.need, self.level)
         top = 1000.0
         y = first = None
         for turn in range(8):
@@ -476,7 +478,7 @@ class Heights:
             before = np.where(near & (p.s[None, :] <= p.s[:, None]), y[None, :], -np.inf).max(axis=1)
             after = np.where(near & (p.s[None, :] >= p.s[:, None]), y[None, :], -np.inf).max(axis=1)
             level = np.minimum(before, after)
-            self.need[k] = np.where(level > y + 0.05, np.maximum(self.need[k], level), self.need[k])
+            self.level[k] = np.where(level > y + 0.05, np.maximum(self.level[k], level), self.level[k])
 
     def clear_along(self, margin: float) -> None:
         """La calle que corre a lo largo de su viaducto: donde él ya va alto, sube hasta darle el gálibo
@@ -537,8 +539,9 @@ class Heights:
         up = net.deck | (self.lift > self.oc["lift"])
         was = self.y.copy()
         low = np.maximum(was - rc["down"], net.ground)
-        finite = np.isfinite(self.need)
-        low[finite] = np.maximum(low[finite], self.need[finite] - rc["give"])
+        need = np.maximum(self.need, self.level)
+        finite = np.isfinite(need)
+        low[finite] = np.maximum(low[finite], need[finite] - rc["give"])
         # Un tablero llano que va casi en el suelo tampoco sube: la calle de debajo tendría un escalón.
         slope = np.zeros(n)
         np.maximum.at(slope, np.concatenate([a, b]), np.tile(np.abs(was[a] - was[b]) / np.maximum(length, 1.0), 2))
@@ -828,6 +831,13 @@ def settle_heights(net: Net, wet: np.ndarray, oc: dict, deck: float, above: floa
         for t, v in lower.items():
             k = np.arange(net.pieces[t].first, net.pieces[t].first + net.pieces[t].count)
             h.need[k] = np.maximum(h.need[k] - v, net.ground[k])
+            h.level[k] -= v
+    # Los valles, otra vez con las pendientes que quedaron: con las de antes sobraría un lomo en la bajada.
+    h.level[:] = -np.inf
+    h.y = h.solve()
+    for _ in range(3):
+        h.fill_valleys(oc["level"])
+        h.y = h.solve()
     # Una zanja del terreno lejos de todo tablero no es una rampa: la calle la sigue como antes.
     up = net.deck | (h.lift > oc["lift"])
     joined = up[a] & up[b]
