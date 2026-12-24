@@ -234,16 +234,9 @@ exige que el resultado sea fiel a cómo está el lugar hoy. En resumen:
 - **Comparación desde el mismo punto.** Cada foto de referencia tiene su captura de la app desde
   la misma posición y con el mismo lente (`__mp.shotPhoto`).
 - **Tipos paramétricos.** Palacio, iglesia, columna, parque, calle, centro comercial (`mall`),
-<<<<<<< HEAD
-  torre (`tower`), urbanización (`urbanization`), casa (`house`) y pabellón o edificio público bajo
-  (`pavilion`). Los cinco últimos llevan su
-  config en un archivo propio, `config/sites/<lugar>.json`, y comparten una base
+  torre (`tower`), urbanización (`urbanization`), casa (`house`), barrio de edificios medianos (`quarter`) y pabellón o edificio público bajo
+  (`pavilion`). Los seis últimos llevan su config en un archivo propio, `config/sites/<lugar>.json`, y comparten una base
   (`src/world/placeKit.ts`): la física y el nivel de detalle por pedazos, y los letreros, luces,
-=======
-  torre (`tower`), urbanización (`urbanization`), casa (`house`) y barrio de edificios medianos
-  (`quarter`). Los cinco últimos llevan su config en un archivo propio,
-  `config/sites/<lugar>.json`, y comparten una base (`src/world/placeKit.ts`): la física y el nivel de detalle por pedazos, y los letreros, luces,
->>>>>>> feat/riverside-buildings-psa
   árboles, palmeras y autos que suman a los de la ciudad.
 - **Kit de piezas**:
   - arquitectura (`src/world/classical.ts`, `src/world/monumentParts.ts`): molduras barridas,
