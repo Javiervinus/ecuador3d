@@ -142,6 +142,22 @@ def choose(zones: list[Zone], sw: dict) -> list[Zone]:
     return zones
 
 
+def set_edges(bridges: list[dict], rules: list[dict]) -> int:
+    """El borde de cada lado de un tablero prendido, donde la foto no tiene el muro de siempre (`edges`: [izquierda,
+    derecha] según el sentido del eje). Cada punto de `at` va sobre el eje de su tablero; si está apagado, no hace nada."""
+    lit = [b for b in bridges if b.get("fitted") and b["kind"] == "road"]
+    lines = np.asarray([shapely.LineString(points_of(b)[:, :2]) for b in lit], dtype=object)
+    done = 0
+    for rule in rules if lit else []:
+        for at in rule["at"]:
+            far = shapely.distance(lines, shapely.Point(at))
+            k = int(far.argmin())
+            if far[k] < 1:
+                lit[k]["edges"] = list(rule["edges"])
+                done += 1
+    return done
+
+
 def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log: Callable) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]], list[Join], Callable, list[Zone]]:
     """Lo que entra al mundo según el interruptor: tableros, postes y palmeras de `bridges.json`; ejes de calle o de paso
     que se corren; nodos que se separan; cortes; salidas nuevas, y a dónde va cada poste de la calle que estorba
@@ -164,11 +180,12 @@ def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log:
         if rec["base"] is not None:
             bridges[fit.order[rec["base"]]] = write_record(rec)
     bridges += [write_record(rec) for rec in changed if rec["base"] is None]
+    edged = set_edges(bridges, oc["switch"]["edges"])
     lamps = move_lamps(data["lamps"], fit.bridges, changed, ground_flag)
     moves = [fit.moves[k] for k in sorted(k for z in on for k in z.moves)]
     split = {n: fit.split[n] for z in on for n in z.nodes}
     cuts = {e: fit.cuts[e] for z in on for e in z.cuts}
     joins = [j for j in fit.joins if j.edge in cuts]
-    log(f"Interruptor: {len(on)} de {len(zones)} puentes prendidos ({', '.join(sorted({z.name for z in on})) or 'ninguno'}) · {len(changed)} tableros y rampas cambian")
+    log(f"Interruptor: {len(on)} de {len(zones)} puentes prendidos ({', '.join(sorted({z.name for z in on})) or 'ninguno'}) · {len(changed)} tableros y rampas cambian · {edged} con borde propio")
     posts = partial(clear_posts, records=fit.records, changed=changed, net=fit.net, free=free, reach=float(oc["postReach"]), around=float(oc["postNear"]))
     return {**data, "bridges": bridges, "lamps": lamps}, moves, split, cuts, joins, posts, zones

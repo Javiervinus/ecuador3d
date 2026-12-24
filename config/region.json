@@ -746,6 +746,10 @@
       "switch": {
         "gap": 0.5,
         "reach": 30,
+        "edges": [
+          { "name": "Puente 5 de Junio", "at": [[-2908.9, 1248.1], [-2892.3, 1237.7]], "edges": ["none", "railing"], "why": "Baranda de tubos del lado del Estero (foto de kaart_2, abril de 2023, Mapillary, CC BY-SA 4.0)" },
+          { "name": "Puente 5 de Junio, parterre", "at": [[-2894.9, 1247.8], [-2901.9, 1239.3]], "edges": ["none", "none"], "why": "En la foto el parterre no tiene muro" }
+        ],
         "on": [
           { "name": "Aurora Estrada y Ayala", "at": [[-3221.3, 5179.9]] },
           { "name": "Autopista Narcisa de Jesús", "at": [[-1141.9, -3781.9], [-1126.3, -3776.9], [-5229.7, -11090.4]] },

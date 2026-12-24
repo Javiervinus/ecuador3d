@@ -511,6 +511,8 @@ zonas que tienen un punto en `on`; las de `off` (con su motivo en `why`) y las q
 igual que antes del paso, byte por byte. Lo que entra lleva `fitted` en `bridges.json`, y las reglas nuevas del choque valen
 solo para eso. La cuenta queda guardada en la caché, así que prender o apagar uno tarda segundos; hay que partir de
 `roads`, `traffic`, `walks`, `lamps` y `parking` sin tocar. `overpass-zones.json`, en la caché, dice qué trae cada zona.
+`edges` pone el borde de cada lado de un tablero prendido (`barrier`, `railing` o `none`, [izquierda, derecha] según el
+sentido del eje) donde la foto no tiene el muro de siempre: cada punto va sobre el eje de su tablero.
 
 Las medidas están en `config/region.json` → `bridges.overpass`. Al terminar hay que correr `npm run streets`:
 las calles y los carros estacionados que se movieron cambian el ajuste de las calzadas.
