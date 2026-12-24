@@ -330,6 +330,7 @@ async function main(): Promise<void> {
         : null,
       districts,
     },
+    fit && ((x, z, pad) => fit.roadway(x, z, pad)),
   );
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;

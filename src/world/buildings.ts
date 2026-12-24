@@ -18,6 +18,7 @@ import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle,
 import buildingWorker from './buildingWorker?worker&url';
 import type { Imagery } from './imagery';
 import { RELIEF_TABLE } from './relief/format';
+import type { RoadwayTest } from './relief/awnings';
 import { ReliefView, reliefSample } from './relief/view';
 import type { StreetSources } from './relief/streets';
 import { insideRing } from './rings';
@@ -313,9 +314,11 @@ export class Buildings {
       relief: null,
       districts: null,
     },
+    /** Dónde hay calzada: los toldos no llegan a su franja de postes. */
+    roadway: RoadwayTest | null = null,
   ) {
     this.group.name = 'buildings';
-    this.relief = new ReliefView(cfg.relief, shadow, (x, z) => heightmap.ground(x, z));
+    this.relief = new ReliefView(cfg.relief, shadow, (x, z) => heightmap.ground(x, z), roadway);
     this.group.add(this.relief.group);
     const { size, nx, xmin, zmin } = manifest.chunks;
     this.index = new BuildingIndex(xmin, zmin, nx * size, collisionCell);
