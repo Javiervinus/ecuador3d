@@ -12,5 +12,11 @@
   "shortest": 4,
   "join": 1.5,
   "corner": 0.15,
+  "verge": 4,
+  "median": {
+    "source": "Hileras vistas en la imagen satelital de Esri (2025-05); alto y copa, sin confirmar. Cada una: de qué km a cuál, cuánto se corre del medio (m, + al este) y cada cuánto va un árbol (m).",
+    "rows": [[0.36, 0.72, 0, 6.5], [0.99, 1.24, 0, 7], [1.33, 1.47, 0, 7], [1.47, 3.0, -1.6, 6.5], [1.47, 3.0, 2, 14]],
+    "sway": 1.2, "clear": 3, "height": [3.2, 5.6], "radius": [1.1, 1.9]
+  },
   "trees": { "inside": 2.8, "every": 6.5, "sway": 1.4, "clear": 4, "house": 2.2, "height": [5.5, 9.5], "radius": [1.9, 3.1] }
 }

@@ -122,6 +122,12 @@ export class Bore {
     return x > b[0] && x < b[1] && z > b[2] && z < b[3] && this.line.project(x, z) && Math.abs(this.line.at.side) <= this.wide + this.flare(this.line.at.s) + this.bank(this.line.at.s, this.line.at.side);
   }
 
+  /** ¿Toca su caja el rectángulo? Afuera de ella no hay nada del túnel. */
+  reaches(x0: number, z0: number, x1: number, z1: number): boolean {
+    const b = this.box;
+    return x1 > b[0] && x0 < b[1] && z1 > b[2] && z0 < b[3];
+  }
+
   /** Lo que se abre la rampa a cada lado en `s`. */
   flare(s: number): number {
     const { metres, ease } = this.cfg.apron;
