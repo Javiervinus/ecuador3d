@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """La Terminal Terrestre de Guayaquil: el muro metálico del extremo, las dos cubiertas voladas de acero, las fachadas de lamas y los andenes (tipo `pavilion`).
 
-  python3 config/sites/terminal-terrestre/build.py      (sin dependencias; escribe config/sites/terminal-terrestre.json)
+  python3 config/sites/terminal-terrestre/build.py      (sin dependencias; escribe config/sites/terminal-terrestre.json y config/grounds/plants/terminal-terrestre.json)
 
 Planta: aérea de Esri World Imagery, solo para medir. Alzados: tres panorámicas de kaart_2 ajustadas a la vez contra las esquinas del techo
 y del muro (error de 2 a 10 px sobre 1600), que dan las alturas con ±0,5 m. Marco: x a lo largo, hacia el este-noreste; z hacia los andenes;
@@ -10,9 +10,10 @@ y = 0 es el piso. El suelo de los datos traía ahí un cerro de 5 m que no exist
 import json
 import math
 import pathlib
+import random
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-OUT = ROOT / 'config/sites/terminal-terrestre.json'
+OUT, PLANTS = ROOT / 'config/sites/terminal-terrestre.json', ROOT / 'config/grounds/plants/terminal-terrestre.json'
 AT, TURN, FLOOR = (-760.0, -3530.0), -21.7, 4.6
 MID = 0.5  # el eje del edificio
 EAST, WEST, BLOCK = 93.2, -129.2, 8.0  # las caras de los dos muros de los extremos y su grueso
@@ -26,6 +27,8 @@ LOUVER = ((11.2, 14.8), (6.2, 8.1))  # las dos franjas de lamas
 BAND = (8.1, 11.2)  # la franja lisa del letrero
 CORE = 42.0  # el muro de fondo
 ARC = (47.5, -157.2)  # el centro de las paradas de bus curvas
+# El jardín de la esquina, entre el muro y la entrada de los buses (aérea, ±1 m).
+GARDEN = ((121.7, 42.7), (122.6, 51.6), (120.3, 59.6), (114.4, 65.3), (107.1, 68.2), (97.9, 69.0), (91.7, 68.8), (84.9, 66.0), (80.8, 62.6), (80.0, 58.5), (84.0, 57.8), (89.9, 57.2), (94.4, 55.0), (101.1, 53.4), (108.1, 52.9), (113.9, 49.8), (118.7, 44.6))
 # Lo que el suelo se aparta del plano de cada parada, en cada uno de sus 14 tramos (medido en el relieve).
 SOIL = (
     (-0.14, -0.12, -0.09, -0.05, -0.02, -0.02, -0.02, -0.05, -0.12, -0.19, -0.21, -0.16, -0.07, 0.03),
@@ -55,6 +58,9 @@ LOOKS = {
     'amarillo': {'color': '#e2b21f'},
     'vidrio': {'color': '#4a5c66', 'finish': 'vidrio'},
     'negro': {'color': '#2b2f32'},
+    'cesped': {'color': '#47662c', 'pattern': 'soil'},
+    'reja': {'color': '#8f9696'},
+    'cabina': {'color': '#c9cac6', 'pattern': 'stucco'},
     'aire': {'color': '#c2c4c3', 'pattern': 'bars'},
     'foco': {'color': '#f2efe4', 'glow': {'color': '#fff1d8', 'intensity': 2.4}},
 }
@@ -240,6 +246,20 @@ def stops():
     return parts
 
 
+def entrance():
+    """La entrada de los buses: la cubierta alta sobre los carriles, con sus casetas, y el jardín con su reja."""
+    parts = [slab(rect(98.2, 70.4, 107.0, 98.9), [5.5, 6.5], 'techo', side='canto', bottom='cielo', open=True)]
+    for z in (71.6, 79.6, 90.0, 98.0):
+        parts += [bar([[x, 0, z], [x, 5.5, z]], 'viga', r=0.22, sides=8, solid=True) for x in (99.6, 105.6)]
+    parts += [{'is': 'mass', 'ring': rect(101.4, z - 0.8, 103.8, z + 0.8), 'y': [-0.2, 2.6], 'wall': 'cabina', 'top': 'cabina'} for z in (79.6, 90.0)]
+    parts.append(slab([list(p) for p in GARDEN], [-0.4, 0.16], 'cesped', side='amarillo'))
+    # La reja va un metro adentro del borde, con un paso abierto junto al muro.
+    cx, cz = (sum(p[k] for p in GARDEN) / len(GARDEN) for k in (0, 1))
+    line = [[x + (cx - x) * 0.05, 0.16, z + (cz - z) * 0.12] for x, z in GARDEN[-1:] + GARDEN[:9]]
+    parts.append({'is': 'rail', 'path': line, 'height': 1.5, 'post': {'every': 2.4, 'size': [0.06, 0.06], 'look': 'reja'}, 'lines': {'at': [0.2, 0.42, 0.64, 0.86, 1.08, 1.3], 'r': 0.012, 'look': 'reja'}, 'cap': {'r': 0.03, 'look': 'reja'}})
+    return parts
+
+
 t = math.radians(TURN)
 world = lambda x, z: [AT[0] + x * math.cos(t) - z * math.sin(t), AT[1] + x * math.sin(t) + z * math.cos(t)]
 lamps = []
@@ -253,7 +273,7 @@ for r, step in ((55.6, 22), (77.4, 16)):
         x, z = world(ARC[0] + r * math.cos(math.radians(a)), ARC[1] + r * math.sin(math.radians(a)))
         lamps.append({'x': x, 'z': z, 'lift': 0, 'h': 4.2, 'out': 0, 'power': 0.35, 'led': True})
 
-parts = body() + hall() + canopies() + stops()
+parts = body() + hall() + canopies() + stops() + entrance()
 fan = [(ARC[0] + 84 * math.cos(math.radians(a)), ARC[1] + 84 * math.sin(math.radians(a))) for a in range(50, 211, 10)]
 file = {
     'name': 'Terminal Terrestre de Guayaquil',
@@ -264,7 +284,7 @@ file = {
         'Supuesto: el muro del extremo oeste repite el de la avenida; las puertas de los andenes; los locales de la planta baja',
     ],
     'origin': list(AT),
-    'clear': [[world(x, z) for x, z in ((-131, -82), (92.5, -82), (92.5, 60), (-131, 60))], [world(x, z) for x, z in fan]],
+    'clear': [[world(x, z) for x, z in ((-131, -82), (92.5, -82), (92.5, 60), (-131, 60))], [world(x, z) for x, z in fan], *([world(x, z) for x, z in ((a, c), (b, c), (b, d), (a, d))] for a, b, c, d in ((92, 104, -56, -48), (97, 108, 69, 100), (112, 121, 53, 64), (83, 98, 76.5, 82.5)))],
     'near': 260,
     'wall': 0.3,
     'finishes': FINISHES,
@@ -297,4 +317,22 @@ for key, value in file.items():
         rows.append(f'"{key}": {one(value)}')
 OUT.write_text('{\n' + ',\n'.join(rows) + '\n}\n')
 json.loads(OUT.read_text())
+# Las matas del jardín: el seto junto a la reja, las palmas y el árbol de la punta (6219904278077469).
+rnd, plants = random.Random('terminal'), {}
+
+
+def put(kind, x, z, wide, high=0):
+    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round((FLOOR + 0.16) * 100)])
+
+
+cx, cz = (sum(p[k] for p in GARDEN) / len(GARDEN) for k in (0, 1))
+for (x0, z0), (x1, z1) in zip(GARDEN[:8], GARDEN[1:9]):
+    n = max(1, round(math.hypot(x1 - x0, z1 - z0) / 0.9))
+    for k in range(n):
+        x, z = x0 + (x1 - x0) * k / n, z0 + (z1 - z0) * k / n
+        put('ixora' if rnd.random() < 0.8 else 'croto', x + (cx - x) * 0.09 + rnd.uniform(-0.1, 0.1), z + (cz - z) * 0.24, rnd.randrange(10, 14), rnd.randrange(8, 11))
+for kind, x, z, wide, high in (('manila', 98.0, 61.5, 11, 11), ('manila', 91.0, 62.5, 10, 10), ('manila', 105.5, 59.5, 10, 9), ('washingtonia', 113.5, 56.5, 8, 6), ('neem', 118.5, 50.0, 7, 7), ('fenix', 86.0, 61.0, 12, 11), ('fenix', 101.5, 64.0, 11, 11), ('hoja_ancha', 95.0, 65.5, 13, 12), ('hoja_ancha', 109.5, 62.5, 12, 12)):
+    put(kind, x, z, wide, high)
+PLANTS.write_text('{"note": "Lo escribe config/sites/terminal-terrestre/build.py. De la foto: el seto y las palmas (±1 m); estimado: la especie.", "plants": {\n' + ',\n'.join(f'  "{k}": {one(v)}' for k, v in sorted(plants.items())) + '\n}}\n')
+json.loads(PLANTS.read_text())
 print(OUT.name, len(parts), 'piezas', len(solids), 'cajas', OUT.stat().st_size // 1024, 'kB')

@@ -86,7 +86,7 @@ no se atraviesan.
   metidas detrás de la terraza y los balcones corridos. El lado oeste repite el este: no sale en ninguna foto.
 - **Terminal Terrestre** (`config/sites/terminal-terrestre/`): los dos muros metálicos de los extremos, las cubiertas
   voladas de acero sobre su zigzag de puntales, las franjas de lamas con el letrero azul, el salón de vidrio de la entrada,
-  los andenes y las dos paradas curvas de techo celeste. Se camina por los dos portales y las paradas; adentro no se entra.
+  los andenes, el jardín de la esquina, la entrada de los buses y las dos paradas curvas de techo celeste. Se camina por los dos portales y las paradas; adentro no se entra.
   El extremo oeste no sale de cerca en ninguna foto: repite el de la avenida. El suelo lo empareja la zona
   `terminalTerrestre` de `terrain.levels`: el relieve de los datos traía ahí un cerro de 5 m.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
