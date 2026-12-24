@@ -1,4 +1,3 @@
-import { download } from '../core/retry';
 import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
@@ -54,7 +53,8 @@ export interface RoadRaster {
 
 export interface RoadRequest {
   id: number;
-  url: string;
+  /** El archivo del tramo, como llegó. Se copia en vez de entregarse: si hay que repetir el mensaje tiene que seguir allá. */
+  file: ArrayBuffer;
   x0: number;
   z0: number;
   size: number;
@@ -897,7 +897,7 @@ scope.onmessage = async (event: MessageEvent<RoadRequest | WorkerSetup | CurbReq
   }
   const req = event.data;
   try {
-    const data = (await (await download(req.url)).json()) as ChunkData;
+    const data = JSON.parse(new TextDecoder().decode(req.file)) as ChunkData;
     const { data: textures, floor, raise, spots } = rasterize(data, req);
     const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures, floor, raise, spots };
     scope.postMessage(

@@ -4,6 +4,7 @@ import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
 import verge from '../../config/avenues/samborondon-verge.json';
 import type { Course } from '../core/course';
+import { download } from '../core/retry';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
@@ -303,32 +304,43 @@ export class Roads {
 
   private async request(k: number, urgent = false): Promise<void> {
     this.requested.add(k);
-    const leave = await this.flight.enter('road', urgent ? undefined : () => this.dueOf(k));
     try {
-      // Esperando su turno pudo quedar atrás.
+      // Baja antes de hacer fila: lo que llena la memoria es armarlo, y con una red lenta esperarían todos los demás.
+      const file = await this.file(k);
       if (!this.wanted.has(k)) return;
-      const r = await this.rasterized(k);
-      if (r.ok) await this.install(k, r);
-      else {
-        this.failed.add(k);
-        console.warn('[roads] chunk', k, r.error);
+      const leave = await this.flight.enter('road', urgent ? undefined : () => this.dueOf(k));
+      try {
+        // Esperando su turno pudo quedar atrás.
+        if (!this.wanted.has(k)) return;
+        const r = await this.rasterized(k, file);
+        if (!r.ok) throw new Error(r.error);
+        await this.install(k, r);
+      } finally {
+        leave();
       }
+    } catch (err) {
+      this.failed.add(k);
+      console.warn('[roads] chunk', k, err);
     } finally {
-      leave();
       this.settle(k);
     }
   }
 
+  private async file(k: number): Promise<ArrayBuffer> {
+    const { nx } = this.manifest.chunks;
+    const path = this.manifest.roads!.url.replace('{i}', String(k % nx)).replace('{j}', String(Math.floor(k / nx)));
+    return (await download(new URL(path, this.baseUrl))).arrayBuffer();
+  }
+
   /** Pide a un worker las texturas de un tramo. */
-  private rasterized(k: number): Promise<RoadResult | RoadError> {
-    const info = this.manifest.roads!;
+  private rasterized(k: number, file: ArrayBuffer): Promise<RoadResult | RoadError> {
     const { size, nx, xmin, zmin } = this.manifest.chunks;
     const i = k % nx;
     const j = Math.floor(k / nx);
     const id = this.nextId++;
     const message: Omit<RoadRequest, 'fit' | 'spare'> = {
       id,
-      url: new URL(info.url.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href,
+      file,
       x0: xmin + i * size,
       z0: zmin + j * size,
       size,
