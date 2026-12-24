@@ -5,6 +5,7 @@ import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
 import { lastSide, roadEdge, TILE_ROW, type TileFit, tilePiece, tileSection } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
+import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
@@ -28,7 +29,8 @@ const scope = self as unknown as WorkerScope;
  *       distancia a lo largo del eje a la caja de intersección más cercana (negativa
  *       adentro), distancia a lo largo del eje al cruce peatonal más cercano, y tono
  *   T3  distancia con signo al borde de parques y de canchas, y código de la cancha
- *       (deporte · PITCH_CODE_STRIDE + superficie, ver groundFormat.ts), y qué tan gastada está la calle (0 a 1)
+ *       (deporte · PITCH_CODE_STRIDE + superficie, ver groundFormat.ts), y qué tan gastada está la calle (0 a 1).
+ *       Lejos de las canchas, ese código en negativo es el borde pintado de un parterre (streets/verge.ts)
  *   T4  marco de la cancha: posición a lo largo y a lo ancho desde su centro, medio largo y medio ancho.
  *       Lejos de las canchas (T3 y ≥ `influence`), de qué es la pieza de suelo (streets/pieces.ts),
  *       distancia con signo al remiendo más cercano y vector desde la tapa más cercana (ver streetWear.ts)
@@ -145,6 +147,8 @@ export interface WorkerSetup extends WearSetup {
   raise: RaiseConfig;
   flat: FlatAreas;
   clutter: ClutterConfig;
+  /** Bordillos pintados y franjas de grava de los parterres. */
+  verge: VergeConfig;
 }
 
 const _section = new Float32Array(6);
@@ -362,6 +366,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       }
     }
   }
+
+  if (wearSetup) paintVerge(wearSetup.verge, ground, 2, (p) => ground[p * 4 + 1] >= influence, [g.x0, g.z0], g.t, g.side);
 
   const t0 = new Uint16Array(count * 4);
   const t1 = new Uint16Array(count * 4);

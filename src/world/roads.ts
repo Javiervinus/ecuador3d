@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { DataUtils } from 'three/webgpu';
 import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
+import verge from '../../config/avenues/samborondon-verge.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
 import { sendTextureOnce } from '../render/sendOnce';
@@ -90,7 +91,7 @@ export class Roads {
 
   /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
   setDistricts(districts: DistrictSetup, flat: FlatAreas): void {
-    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter };
+    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter, verge };
     for (const worker of this.workers) worker.postMessage(setup);
   }
 

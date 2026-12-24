@@ -2,6 +2,8 @@ import type { RoadShading } from '../materials';
 import { PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../world/groundFormat';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import config from '../../../config/pavement.json';
+import { look as vergeLook } from '../../../config/avenues/samborondon-verge.json';
+import { VERGE } from '../../world/streets/verge';
 import { materialLayer, sampleMaterial } from '../materialArray';
 import { type Finish, finishLayer, finishLook, linear, pick, type Skin } from './pavement';
 import { GYE_ROAD_EPS, roadSurface } from './roadSurface';
@@ -200,7 +202,12 @@ export const roadShading = once((roads: RoadShading) => {
       const sdMin = min(min(t0.x, t0.y), min(t0.z, t0.w)).sub(hasWalk.mul(CURB_INSET)).toVar();
       // La cara del bordillo levantado cae justo en el borde: se pinta entera como bordillo.
       sdMin.assign(select(face, float(0.05), sdMin));
-      If(sdMin.lessThan(max(walkW, 0.0).add(aa).add(uRoadFeather)).or(paved.greaterThan(0.0)).and(aa.greaterThan(0.0)), () => {
+      // El borde de un parterre: bordillo pintado y franja de grava (world/streets/verge.ts).
+      const verge = known.mul(t3.z.negate()).toVar();
+      const bedded = step(float((VERGE.paint + VERGE.bed) / 2), verge).toVar();
+      const painted = max(step(float(VERGE.paint / 2), verge).sub(bedded), step(float((VERGE.bed + VERGE.both) / 2 + 1), verge)).toVar();
+      const bedW = bedded.mul(vergeLook.depth).toVar();
+      If(sdMin.lessThan(max(max(walkW, bedW), 0.0).add(aa).add(uRoadFeather)).or(paved.greaterThan(0.0)).and(aa.greaterThan(0.0)), () => {
         const t2 = read(uRoad2).toVar();
         // Gradientes en metros de mundo, medidos entre texeles: dentro de una misma calle |∇(distancia al eje)| = 1 y
         // |∇(posición a lo largo)| <= 1. Donde el texel mezcla dos calles distintas no se cumple,
@@ -405,13 +412,28 @@ export const roadShading = once((roads: RoadShading) => {
         walk.assign(mix(walk, linear(W.weeds.color).mul(add(0.5, speck)), max(sprout, foot.mul(smoothstep(0.6, 0.75, small))).mul(W.weeds.amount)));
         const edge = sub(1.0, smoothstep(curbW.sub(aa), curbW.add(aa), sdMin)).toVar();
         const chip = smoothstep(0.55, 0.8, small.mul(0.7).add(speck.mul(0.3))).mul(sidewalk.curb.chips).toVar();
-        const curb = linear(sidewalk.curb.color).mul(add(0.92, mid.sub(0.5).mul(0.3))).mul(sub(1.0, chip)).mul(sub(1.0, gyeJoint(along, float(1.0), float(0.015), aa).mul(frame).mul(gyeFine(float(1.0), aa)).mul(0.4)));
+        const curb = linear(sidewalk.curb.color).mul(add(0.92, mid.sub(0.5).mul(0.3))).mul(sub(1.0, chip)).mul(sub(1.0, gyeJoint(along, float(1.0), float(0.015), aa).mul(frame).mul(gyeFine(float(1.0), aa)).mul(0.4))).toVar();
+        curb.assign(mix(curb, linear(vergeLook.paint.color).mul(add(0.85, mid.mul(0.3))), painted.mul(sub(1.0, chip.mul(vergeLook.paint.chips)))));
         walk.assign(mix(walk, curb, edge));
+
+        // Grava del parterre: roja, con medias lunas blancas contra el bordillo.
+        const rough = small.sub(0.5).mul(0.3).toVar();
+        const bedA = bedded.mul(smoothstep(curbW.sub(aa), curbW.add(aa), sdMin)).mul(sub(1.0, smoothstep(bedW.sub(0.12).sub(aa), bedW.add(0.12).add(aa), sdMin.add(rough)))).toVar();
+        If(bedA.greaterThan(0.0), () => {
+          const moon = verge.sub(select(painted.greaterThan(0.5), float(VERGE.both), float(VERGE.bed))).toVar();
+          // Entre dos tramos el código se mezcla y da medias lunas imposibles: ahí, roja.
+          const pale = step(0.05, moon).mul(step(moon, float(vergeLook.depth))).mul(sub(1.0, smoothstep(aa.negate().sub(0.06), aa.add(0.06), sdMin.sub(moon).add(rough)))).toVar();
+          const { grain } = vergeLook;
+          const stones = mix(0.5, gyeRoadNoise(local.div(grain.size)), gyeFine(float(grain.size), aa)).toVar();
+          const chunk = mix(0.5, gyeRoadNoise(local.div(grain.size * 2.7).add(17.0)), gyeFine(float(grain.size * 2.7), aa)).toVar();
+          const gravel = mix(linear(vergeLook.red), linear(vergeLook.white), pale).mul(add(1 - grain.contrast, stones.mul(0.65).add(chunk.mul(0.35)).mul(2 * grain.contrast))).mul(add(0.88, big.mul(0.24)));
+          walk.assign(mix(walk, gravel, bedA));
+        });
 
         // Donde cambia el dibujo de la baldosa, una hilera de cemento.
         walk.assign(mix(walk, cement, tiled.mul(gyeBand(sdMin.sub(plaza.from), float(plaza.border / 2), aa))));
 
-        const walkA = select(face, float(1.0), inWalk.mul(sub(1.0, covered))).toVar();
+        const walkA = select(face, float(1.0), max(inWalk, bedA).mul(sub(1.0, covered))).toVar();
         // Abajo la cara está más sucia.
         walk.mulAssign(select(face, add(0.72, small.mul(0.35)).mul(sub(1.0, grateAt.mul(0.85))), float(1.0)));
         const alpha = covered.add(walkA).toVar();
