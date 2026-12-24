@@ -29,6 +29,7 @@
     "entrance": { "metres": 55, "gain": 1.2 }, "day": 9,
     "ambient": { "inside": 0.16, "metres": 30 }
   },
+  "lamps": { "height": 11, "inset": 0.3, "led": 1 },
   "colors": {
     "road": "#8a877e", "asphalt": "#55554f", "walk": "#7d7a72", "wall": "#8f9686", "dirt": "#403f38", "ceiling": "#1a1b19",
     "concrete": "#a39e92", "cream": "#c9b999", "white": "#cfcdc4", "blue": "#6fa3c0", "sky": "#a8c6c4",
@@ -93,6 +94,7 @@
       "portals": ["arch", "arch"],
       "fans": [],
       "frame": true,
+      "lamps": [[1, 24, 1], [1, 76, 1]],
       "banks": [[5.3, 14, 26], [2.3, 14, 70]],
       "bands": { "metres": 22, "rows": [[0.18, 1.35], [2.3, 3.4], [4.35, 5.5]], "color": "#2f6f9a" },
       "doors": [[330, -1], [660, -1], [990, -1]]
@@ -111,6 +113,7 @@
       "portals": ["arch", "arch"],
       "fans": [],
       "frame": true,
+      "lamps": [[0, 48, 1]],
       "banks": [[2.3, 14, 70], [5.3, 14, 40]],
       "bands": { "metres": 22, "rows": [[0.18, 1.35], [2.3, 3.4], [4.35, 5.5]], "color": "#2f6f9a" },
       "doors": [[320, -1], [650, -1], [980, -1]]

@@ -28,6 +28,8 @@ export interface TunnelInfo {
   /** Ladera con plantas en vez de muro a los lados de cada boca (entrada y salida): ancho máximo a izquierda y derecha, y metros de largo. */
   banks?: number[][];
   bands?: { metres: number; rows: number[][]; color: string };
+  /** Postes de alumbrado de las rampas: boca (0 entrada, 1 salida), metros hacia afuera y lado (-1 izquierda, 1 derecha). */
+  lamps?: number[][];
   /** Puertas de galería: metros desde la entrada y lado (-1 izquierda, 1 derecha). */
   doors?: number[][];
 }
