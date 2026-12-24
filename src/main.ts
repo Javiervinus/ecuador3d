@@ -1074,6 +1074,12 @@ async function main(): Promise<void> {
     for (const it of [wires, clutter, character]) await it?.warm(warm);
   };
   void later('scenery', () => entered.then(() => true), prepareAround);
+  // Las plantas llegan después, y sus shaders. Lo que va encima de ellas (las iguanas de los ceibos) flotaba mientras tanto.
+  void Promise.all([plants.ready, entered]).then(async () => {
+    if (!plants.shown) return;
+    await compile(plants.group);
+    monuments.planted = true;
+  });
   /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
   const prepareRest = async (): Promise<void> => {
     const unseen: THREE.Object3D[] = [gliderOf(avatar)];

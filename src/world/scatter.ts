@@ -29,6 +29,8 @@ interface Group {
   /** Hasta dónde se ven (m, desde el centro de cada cuadro). */
   near: number;
   shadow?: boolean;
+  /** Están encima de un árbol de config/grounds/plants/: se ven cuando él. */
+  perched?: boolean;
   /** Altura fija de su suelo (el agua, un murito) en vez del terreno. */
   level?: number;
   at?: Spot[];
@@ -201,7 +203,7 @@ function* group(f: ScatterFile, g: Group, kit: PlaceKit, colors: Record<string, 
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     kit.root.add(mesh);
-    site.near(mesh, g.near);
+    site.near(mesh, g.near, g.perched);
     yield;
   }
 }
