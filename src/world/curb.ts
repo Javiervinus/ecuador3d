@@ -13,6 +13,8 @@ export type RaiseConfig = (typeof pavement)['raise'];
 export interface FlatAreas {
   circles: { x: number; z: number; radius: number }[];
   polygons: number[][];
+  /** Suelos propios a ras de la vereda que los rodea: ella llega levantada hasta su borde y un poco por debajo. */
+  flush: number[][];
   /** x0, z0, x1, z1 y medio ancho. */
   spans: number[][];
 }

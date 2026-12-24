@@ -6,6 +6,7 @@ import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
 import { lastSide, roadEdge, TILE_ROW, type TileFit, tilePiece, tileSection } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
+import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
@@ -29,7 +30,8 @@ const scope = self as unknown as WorkerScope;
  *       distancia a lo largo del eje a la caja de intersección más cercana (negativa
  *       adentro), distancia a lo largo del eje al cruce peatonal más cercano, y tono
  *   T3  distancia con signo al borde de parques y de canchas, y código de la cancha
- *       (deporte · PITCH_CODE_STRIDE + superficie, ver groundFormat.ts), y qué tan gastada está la calle (0 a 1)
+ *       (deporte · PITCH_CODE_STRIDE + superficie, ver groundFormat.ts), y qué tan gastada está la calle (0 a 1).
+ *       Lejos de las canchas, ese código en negativo es el borde pintado de un parterre (streets/verge.ts)
  *   T4  marco de la cancha: posición a lo largo y a lo ancho desde su centro, medio largo y medio ancho.
  *       Lejos de las canchas (T3 y ≥ `influence`), de qué es la pieza de suelo (streets/pieces.ts),
  *       distancia con signo al remiendo más cercano y vector desde la tapa más cercana (ver streetWear.ts)
@@ -146,6 +148,8 @@ export interface WorkerSetup extends WearSetup {
   raise: RaiseConfig;
   flat: FlatAreas;
   clutter: ClutterConfig;
+  /** Bordillos pintados y franjas de grava de los parterres. */
+  verge: VergeConfig;
 }
 
 const _section = new Float32Array(6);
@@ -393,6 +397,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     }
   }
 
+  if (wearSetup) paintVerge(wearSetup.verge, ground, 2, (p) => ground[p * 4 + 1] >= influence, [g.x0, g.z0], g.t, g.side);
+
   const t0 = new Uint16Array(count * 4);
   const t1 = new Uint16Array(count * 4);
   const t2 = new Uint16Array(count * 4);
@@ -542,6 +548,9 @@ const smoothstep = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** Hasta cuánto adentro de un suelo a ras sigue subiendo la vereda (m): sus texels no caen justo en el borde. */
+const FLUSH = 3.7;
+
 /** Cuánto sube el suelo en cada texel: la vereda y la manzana detrás, con rebaje en los cruces peatonales. */
 function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Array, fresh: Uint8Array, influence: number, g: Grid, req: RoadRequest): RaiseField {
   const count = curb.length;
@@ -554,6 +563,13 @@ function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Arr
   const away = new Float32Array(count).fill(influence);
   const [x1, z1] = [req.x0 + req.size, req.z0 + req.size];
   for (const ring of flat.polygons) fillArea([ring], 0, away, influence, g, 1);
+  for (const ring of flat.flush) {
+    const d = areaDistance([ring], influence, g);
+    for (let k = 0; d && k < d.sd.length; k++) {
+      const p = (Math.floor(k / d.w) + d.j0) * g.side + (k % d.w) + d.i0;
+      away[p] = Math.min(away[p], d.sd[k] + FLUSH);
+    }
+  }
   const spans = [...flat.spans, ...flat.circles.map((c) => [c.x, c.z, c.x, c.z, c.radius])];
   for (const [ax, az, bx, bz, half] of spans) {
     const reach = half + 2;

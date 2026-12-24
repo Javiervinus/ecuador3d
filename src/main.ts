@@ -267,9 +267,11 @@ async function main(): Promise<void> {
   ]);
   void loadMaterials(renderer).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
+  const flatRing = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
   roads.setDistricts(districts, {
     circles: monuments.exclusions,
-    polygons: [...Monuments.clearings(game.monuments, geo), ...grounds.areas].map((ring) => ring.flatMap((p) => [p.x, p.z])),
+    polygons: [...Monuments.clearings(game.monuments, geo), ...grounds.outlines(false)].map(flatRing),
+    flush: grounds.outlines(true).map(flatRing),
     spans: bridges?.footings(2) ?? [],
   });
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));

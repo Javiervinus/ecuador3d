@@ -62,6 +62,8 @@ export interface GroundZoneFile {
   even?: { ring: Point[]; height: number; margin: number }[];
   /** No da al río ni lo rodea un paseo: los puentes, muelles y postes de los datos que pasan cerca se quedan. */
   inland?: boolean;
+  /** Su borde está a la altura de la vereda (relieve más `pavement.json → raise.height`): ella llega levantada hasta él. */
+  flush?: boolean;
   /** Donde no cruzan los cables de la calle, aunque el suelo sea el de los datos. */
   wireless?: Point[][];
   /** Casas de los datos que se quedan, apoyadas en este suelo: un punto de adentro, la altura de su base y, si solo espera al edificio de verdad (sin tiendas), 1. Las demás salen. */
