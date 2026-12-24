@@ -130,6 +130,9 @@ interface ChunkData {
   f?: RawPitch[];
   /** Pasto de un parque (`floors.lawn` en pipeline/planting/<parque>.json): anillo exterior y huecos. */
   g?: number[][][];
+  /** Esquinas con semáforo, y las que se corrieron a su sitio: ver `paintCorners`. */
+  c?: number[];
+  m?: number[];
 }
 
 interface Grid {
@@ -175,7 +178,7 @@ const PITCH_REACH = 2.5;
 
 let wearSetup: (WorkerSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
 
-function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawns = [] }: ChunkData, req: RoadRequest): { data: Uint16Array[]; floor: FloorField; raise: RaiseField; spots: Float32Array } {
+function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawns = [], c: lit, m: moved }: ChunkData, req: RoadRequest): { data: Uint16Array[]; floor: FloorField; raise: RaiseField; spots: Float32Array } {
   const { texel, influence, period, laneCodeStride, eventFar } = req.raster;
   const cells = Math.round(req.size / texel);
   const g: Grid = { x0: req.x0, z0: req.z0, t: req.size / cells, side: cells + 2 };
@@ -231,7 +234,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       zebra: looks[k]?.zebra ?? 0,
     }),
   );
-  if (wearSetup) paintCorners(arms, wearSetup.config.zebra, req.crossing);
+  if (wearSetup) paintCorners(arms, wearSetup.config.zebra, req.crossing, lit, moved);
   if (wearSetup) cutBy(arms).forEach((cuts, k) => looks[k]?.clear(cuts));
 
   /** Cuánto se aparta un sendero en un texel que ya es de una calle: calzada o vereda (negativo = no lo es). Si va a lo largo de ella, cuenta también lo que se le sale por detrás. */

@@ -1199,11 +1199,15 @@ def open_edges(records: list[dict], surfaces: Surfaces, ground: Callable, oc: di
     rank = np.empty(len(records), dtype=np.int64)
     rank[np.lexsort(([*range(len(records))], [-r["head"]["width"] for r in records], [r["rank"] for r in records]))] = np.arange(len(records))
     stations = []
+    toes = []
     for r, rec in enumerate(records):
         p = rec["xyz"]
         s = arc_of(p)
         n = max(1, round(s[-1] / oc["openStep"]))
         at = (np.arange(n) + 0.5) * s[-1] / n
+        # A cuánto queda de la punta que muere en la calle (el pie de la rampa), por punta.
+        lands = p[[0, -1], 2] - ground(p[[0, -1], 0], p[[0, -1], 1]) <= oc["landTip"]
+        toes.append(np.where(lands & (rec["head"]["kind"] == "road"), np.column_stack([at, s[-1] - at]), np.inf))
         k = np.clip(np.searchsorted(s, at) - 1, 0, len(p) - 2)
         q = p[k] + (p[k + 1] - p[k]) * ((at - s[k]) / np.maximum(s[k + 1] - s[k], 1e-9))[:, None]
         t = p[k + 1, :2] - p[k, :2]
@@ -1241,6 +1245,18 @@ def open_edges(records: list[dict], surfaces: Surfaces, ground: Callable, oc: di
         floor[near] |= bit
         flat = np.abs(ground(st[:, 0] + st[:, 3] * out, st[:, 1] + st[:, 4] * out) - st[:, 2]) < oc["openFloor"]
         floor[flat] |= bit
+    # Al pie de una rampa el suelo va ladeado: la calzada de al lado puede estar a más de `openHeight`, y la punta
+    # del muro quedaba metida en su carril.
+    toe = np.vstack(toes)
+    for side, bit in ((-1, OPEN_LEFT), (1, OPEN_RIGHT)):
+        out = side * (half + oc["openBand"][-1])
+        over = ground(st[:, 0] + st[:, 3] * out, st[:, 1] + st[:, 4] * out) - st[:, 2]
+        flat = (toe.min(axis=1) < oc["toe"]["reach"]) & (over > -oc["openFloor"]) & (over < oc["toe"]["height"])
+        for inset in oc["openBand"]:
+            i, _ = hits(side * (half + inset), surfaces.lanes, oc["toe"]["height"])
+            i = i[flat[i]]
+            bits[i] |= bit
+            floor[i] |= bit
     whole: set | None = None
     touched = np.zeros(len(st), dtype=bool)
     for share in (-1, -0.5, 0, 0.5, 1):
@@ -1260,11 +1276,20 @@ def open_edges(records: list[dict], surfaces: Surfaces, ground: Callable, oc: di
         # La abertura pasa un poco de la otra calzada: la punta del borde también choca.
         for bit in (OPEN_LEFT, OPEN_RIGHT):
             mine |= np.where(widen((mine & bit) > 0, oc["openSpare"]) & ((beside & bit) > 0), bit, 0)
-        # Un pedazo de borde muy corto entre dos aberturas no se deja.
+        # Un pedazo de borde muy corto entre dos aberturas no se deja; tampoco entre una abertura y el pie de la rampa.
+        near_toe = toe[count[r] : count[r + 1]]
         for bit in (OPEN_LEFT, OPEN_RIGHT):
             for a, b in runs_of((mine & bit) == 0):
-                if a > 0 and b < n and (b - a) * oc["openStep"] < oc["minEdge"] and ((beside[a:b] & bit) > 0).all():
+                long = (b - a) * oc["openStep"]
+                last = (a == 0 and b < n and np.isfinite(near_toe[0, 0])) or (a > 0 and b == n and np.isfinite(near_toe[0, 1]))
+                if ((a > 0 and b < n and long < oc["minEdge"]) or (last and long < oc["toe"]["edge"])) and ((beside[a:b] & bit) > 0).all():
                     mine[a:b] |= bit
+        # Por una abertura muy corta no pasa nada y se caía al vacío.
+        if rec["head"]["kind"] == "road":
+            for bit in (OPEN_LEFT, OPEN_RIGHT):
+                for a, b in runs_of(((mine & bit) > 0) & ((mine & COVERED) == 0)):
+                    if a > 0 and b < n and (b - a) * oc["openStep"] < oc["minEdge"] and not (mine[[a - 1, b]] & bit).any():
+                        mine[a:b] &= ~bit
         p, part = rec["xyz"], rec["part"]
         s = arc_of(p)
         # Donde pasa junto a otro tablero de más rango va apenas más bajo: dos caras a ras titilan.
@@ -1625,6 +1650,253 @@ def apply_moves(line: np.ndarray, moves: list[Move], index: shapely.STRtree, ste
     return q[keep], (None if extra is None else np.interp(at[keep], s, extra))
 
 
+def climb_stairs(records: list[dict], sc: dict) -> int:
+    """El paso peatonal que en su primera cuadra sube de golpe desde donde llega una escalera (en OSM, `steps`, que
+    quedaba echada en el suelo): la escalera sube hasta el paso y él va parejo hasta su punta."""
+    stairs = [r for r in records if r.get("walk") and r["head"]["kind"] == "steps"]
+    count = 0
+    for rec in records:
+        if not rec.get("walk") or rec["head"]["kind"] != "foot" or len(rec["xyz"]) < 3:
+            continue
+        for tip, way in ((0, 1), (-1, -1)):
+            p = rec["xyz"][::way]
+            s = arc_of(p)
+            rise = np.diff(p[:, 2]) / np.maximum(np.diff(s), 1e-9)
+            if rise[0] <= sc["grade"]:
+                continue
+            k = int(np.argmax(np.append(rise, 0) <= sc["grade"]))
+            top = float(p[k, 2])
+            for stair in stairs:
+                q = stair["xyz"]
+                end = min((0, -1), key=lambda e: math.dist(q[e, :2], p[0, :2]))
+                long = arc_of(q)[-1]
+                if math.dist(q[end, :2], p[0, :2]) > 1 or abs(q[end, 2] - p[0, 2]) > 1 or (top - q[-1 - end, 2]) > sc["grade"] * long:
+                    continue
+                at = arc_of(q) if end else long - arc_of(q)
+                foot = float(q[-1 - end, 2])
+                q[:, 2] = foot + (top - foot) * at / long
+                stair["part"] = np.full(len(q), STAIRS)
+                p[: k + 1, 2] = top
+                rec.setdefault("landed", set()).add(tip)
+                count += 1
+                break
+    return count
+
+
+def follow_stairs(records: list[dict], stairs: list[np.ndarray], sc: dict) -> int:
+    """El paso peatonal al que en OSM le llega una escalera (`stairs`, ejes en planta) baja por ella: se le quita la
+    bajada recta que le puso el paso `bridges`, que caía en la calle, y queda anotado el camino de la suya. La pone
+    `lay_stairs`, cuando el paso ya está a su altura."""
+    tips = np.array([(*line[end], k, end) for k, line in enumerate(stairs) for end in (0, -1)]).reshape(-1, 4)
+    tree = cKDTree(tips[:, :2]) if len(tips) else None
+    count = 0
+    for rec in records:
+        if tree is None or not rec.get("walk") or rec["head"]["kind"] != "foot":
+            continue
+        for tip, way in ((0, 1), (-1, -1)):
+            level = np.flatnonzero(rec["part"][::way] != STAIRS)
+            if not 0 < (cut := int(level[0]) if len(level) else 0) < len(rec["part"]) - 1:
+                continue
+            here, path, used = rec["xyz"][::way][cut, :2], [], set()
+            for _ in range(8):
+                near = [tips[t] for t in tree.query_ball_point(here, sc["near"]) if int(tips[t, 2]) not in used]
+                # Más allá de la primera solo sigue si no hay de dónde escoger.
+                if not near or (path and len(near) > 1):
+                    break
+                _, _, k, end = max(near, key=lambda t: arc_of(stairs[int(t[2])])[-1])
+                used |= {int(t[2]) for t in near}
+                path.append(stairs[int(k)][:: 1 if end == 0 else -1])
+                here = path[-1][-1]
+            if not path:
+                continue
+            keep = slice(cut, None) if tip == 0 else slice(None, len(rec["part"]) - cut)
+            rec["xyz"], rec["part"] = rec["xyz"][keep], rec["part"][keep]
+            rec.setdefault("stairs", {})[tip] = np.vstack([rec["xyz"][tip, :2], np.vstack(path)[1:]])
+            rec.setdefault("landed", set()).add(tip)
+            count += 1
+    return count
+
+
+def landings(path: np.ndarray, before: np.ndarray, half: float, sc: dict) -> np.ndarray:
+    """Los descansos de una bajada: donde dobla (`before`: por dónde se llega a ella) va a nivel hasta salir de lo ancho
+    del tramo de antes; si no, de un tramo al otro habría que saltar. Devuelve desde y hasta dónde, a lo largo."""
+    line = shapely.LineString(path).simplify(sc["landing"]["line"])
+    q = np.asarray(line.coords)
+    ways = np.vstack([before, np.diff(q, axis=0)])
+    ways /= np.maximum(np.hypot(*ways.T), 1e-9)[:, None]
+    turn = np.arccos(np.clip((ways[1:] * ways[:-1]).sum(axis=1), -1, 1))
+    out = []
+    for at, angle in zip(arc_of(q)[:-1], turn, strict=True):
+        if angle > np.radians(sc["landing"]["turnDeg"]):
+            long = min(half / max(np.sin(max(angle, np.pi / 2)), 1e-9), sc["landing"]["max"])
+            out.append((max(at - long, 0) if at else 0, at + long))
+    return np.array(out).reshape(-1, 2)
+
+
+def sloped(at: np.ndarray, flats: np.ndarray) -> np.ndarray:
+    """Lo que de `at` (distancia desde arriba) va en bajada, sin contar los descansos `flats`."""
+    out = at.astype(float)
+    end = 0.0
+    for a, b in flats:
+        a = max(a, end)
+        if b > a:
+            out -= np.clip(at - a, 0, b - a)
+            end = b
+    return out
+
+
+def lay_stairs(records: list[dict], net: Net, h: Heights, ground: Callable, sc: dict, wc: dict) -> None:
+    """Las escaleras de `follow_stairs`: del alto del paso al suelo, parejo por todo su camino. Donde el camino es corto
+    para bajar con la pendiente de una escalera sigue derecho; donde es largo es una rampa, sin peldaños. Si corre
+    encima de una calzada (las de OSM van a veces unos metros corridas), el paso se alarga y ella baja al lado, entera;
+    si solo pisa la calzada con el pie, termina antes."""
+    flat = np.flatnonzero(~net.deck)
+    tree = cKDTree(net.xy[flat])
+    for rec in records:
+        half = rec["head"]["width"] / 2 + rec["head"]["margin"]
+        for tip, path in rec.get("stairs", {}).items():
+            end = rec["xyz"][tip]
+            top = float(end[2])
+            foot = float(ground(path[-1:, 0], path[-1:, 1])[0])
+            flats = landings(path, path[0] - rec["xyz"][1 if tip == 0 else -2, :2], half, sc)
+            if (short := (top - foot) / sc["grade"] - float(sloped(arc_of(path)[-1:], flats)[0])) > 0:
+                path = np.vstack([path, path[-1] + unit(path[-1] - path[-2]) * short])
+                foot = float(ground(path[-1:, 0], path[-1:, 1])[0])
+
+            def walk(path: np.ndarray, every: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                s = arc_of(path)
+                at = np.unique(np.concatenate([s, np.arange(0, s[-1], every), flats[flats < s[-1]]]))
+                xy = np.column_stack([np.interp(at, s, path[:, j]) for j in (0, 1)])
+                down = sloped(at, flats)
+                return at, xy, np.maximum(top + (foot - top) * down / max(down[-1], 1e-9), ground(xy[:, 0], xy[:, 1]))
+
+            at, xy, y = walk(path, 1.0)
+            along = tangents(xy)
+            push, best = np.zeros(2), 0.0
+            busy = np.zeros(len(at), dtype=bool)
+            for i, near in enumerate(tree.query_ball_point(xy, half + 12)):
+                q = flat[near]
+                gap = np.hypot(*(net.xy[q] - xy[i]).T)
+                here = (y[i] - h.y[q] < wc["clearance"]) & (y[i] - h.y[q] > -1)
+                busy[i] = (here & (gap < net.half[q] + half)).any()
+                need = np.where(here & (np.abs(net.tangent[q] @ along[i]) > 0.8), net.half[q] + half + wc["gap"] - gap, 0)
+                if len(q) and need.max() > best:
+                    k = int(need.argmax())
+                    side = xy[i] - net.xy[q[k]]
+                    best, push = float(need[k]), unit(side - net.tangent[q[k]] * (side @ net.tangent[q[k]])) * need[k]
+            if 0.05 < best <= wc["max"]:
+                path = path + push
+                out = np.array([[*path[0], top]])
+                rec["xyz"] = np.vstack([out, rec["xyz"]] if tip == 0 else [rec["xyz"], out])
+                rec["part"] = np.concatenate([[SPAN], rec["part"]] if tip == 0 else [rec["part"], [SPAN]])
+            elif busy[-1] and not busy.all():
+                clear = float(at[np.flatnonzero(~busy)[-1]])
+                run = float(sloped(np.array([clear]), flats)[0])
+                if run > 1 and (top - foot) / run < sc["steepest"]:
+                    s = arc_of(path)
+                    path = np.vstack([path[s < clear - 0.1], [np.interp(clear, s, path[:, j]) for j in (0, 1)]])
+                    foot = float(ground(path[-1:, 0], path[-1:, 1])[0])
+            at, xy, y = walk(path, 2.0)
+            down = sloped(at, flats)
+            falls = np.diff(down) > 0.01
+            stepped = (top - foot) / max(down[-1], 1e-9) > sc["ramp"]
+            part = np.where(falls & np.append(falls[1:], True) & stepped, STAIRS, SPAN)
+            steps = np.column_stack([xy, y])[1:]
+            rec["xyz"] = np.vstack([steps[::-1], rec["xyz"]] if tip == 0 else [rec["xyz"], steps])
+            rec["part"] = np.concatenate([part, rec["part"]] if tip == 0 else [rec["part"], part])
+
+
+def land_tails(records: list[dict], net: Net, h: Heights, ground: Callable, wet: Callable, sc: dict) -> int:
+    """La punta que ya pasó la última calle y todavía sigue (las rampas en U de un paso peatonal) baja por ahí hasta el
+    suelo, en vez de seguir a nivel y terminar en la bajada recta que le puso el paso `bridges`."""
+    flat = np.flatnonzero(~net.deck)
+    tree = cKDTree(net.xy[flat])
+    walks = [r for r in records if r.get("walk") and r["head"]["kind"] == "foot"]
+    ends = [(r, other["xyz"][tip, :2]) for r, other in enumerate(walks) for tip in (0, -1)]
+    count = 0
+    for r, rec in enumerate(walks):
+        half = rec["head"]["width"] / 2 + rec["head"]["margin"]
+        for tip, way in ((0, 1), (-1, -1)):
+            p, part = rec["xyz"][::way], rec["part"][::way]
+            level = np.flatnonzero(part != STAIRS)
+            if tip in rec.get("landed", ()) or not 0 < (cut := int(level[0]) if len(level) else 0) < len(p) - 2:
+                continue
+            s = arc_of(p)
+            at = np.arange(s[cut], s[-1], 1.0)
+            line = np.column_stack([np.interp(at, s, p[:, j]) for j in range(3)])
+            busy = np.zeros(len(at), dtype=bool)
+            for i, near in enumerate(tree.query_ball_point(line[:, :2], half + 12)):
+                q = flat[near]
+                busy[i] = ((np.hypot(*(net.xy[q] - line[i, :2]).T) < net.half[q] + half) & (h.y[q] < line[i, 2] - 0.5)).any()
+            for o, end in ends:
+                if o != r:
+                    busy |= np.hypot(*(line[:, :2] - end).T) < half + 1
+            if not busy.any():
+                continue
+            long = float(at[np.argmax(busy)] - s[cut] - sc["spare"])
+            foot = float(ground(p[cut : cut + 1, 0], p[cut : cut + 1, 1])[0])
+            top = float(np.interp(s[cut] + long, s, p[:, 2]))
+            if long <= 0 or (top - foot) / sc["grade"] > long or wet(line[at < s[cut] + long, :2]).any():
+                continue
+            keep = np.unique(np.concatenate([s[cut:], [s[cut] + long]]))
+            q = np.column_stack([np.interp(keep, s, p[:, j]) for j in range(3)])
+            down = keep < s[cut] + long
+            q[down, 2] = np.maximum(foot + (top - foot) * (keep[down] - s[cut]) / long, ground(q[down, 0], q[down, 1]))
+            kind = np.where(down, STAIRS if (top - foot) / long > sc["ramp"] else SPAN, part[np.clip(np.searchsorted(s, keep), 0, len(part) - 1)])
+            rec["xyz"], rec["part"] = q[::way], kind[::way]
+            rec.setdefault("landed", set()).add(tip)
+            count += 1
+    return count
+
+
+def rest_stairs(records: list[dict], sc: dict) -> int:
+    """La escalera (`steps`) que sale del costado de un paso peatonal empieza con un descanso: va a nivel hasta dejar
+    atrás lo ancho del paso; si no, al salir de él habría que saltar. Lo mismo en las vueltas de las rampas que
+    quedaron por su propio camino."""
+    walks = [r for r in records if r.get("walk")]
+    lines = [shapely.LineString(r["xyz"][:, :2]) for r in walks]
+    count = 0
+    for r, rec in enumerate(walks):
+        half = rec["head"]["width"] / 2 + rec["head"]["margin"]
+        if rec["head"]["kind"] == "steps":
+            way = 1 if rec["xyz"][0, 2] >= rec["xyz"][-1, 2] else -1
+            p, part = rec["xyz"][::way], rec["part"][::way]
+            s = arc_of(p)
+            over = [o for o, line in enumerate(lines) if o != r and walks[o]["head"]["kind"] == "foot" and line.distance(shapely.Point(p[0, :2])) < 0.5]
+            if not over or s[-1] < 1:
+                continue
+            wide = max(walks[o]["head"]["width"] / 2 + walks[o]["head"]["margin"] for o in over)
+            at = np.arange(0, min(s[-1], sc["landing"]["max"]), 0.1)
+            xy = shapely.points(np.column_stack([np.interp(at, s, p[:, j]) for j in (0, 1)]))
+            inside = np.logical_or.reduce([shapely.distance(lines[o], xy) < wide for o in over])
+            flats = np.array([[0.0, float(at[inside][-1]) + 0.1]]) if inside.any() else np.empty((0, 2))
+            runs = [(0.0, float(s[-1]))]
+        elif rec.get("landed"):
+            p, part, way = rec["xyz"], rec["part"], 1
+            s = arc_of(p)
+            flats = landings(p[:, :2], p[1, :2] - p[0, :2], half, sc)
+            slope = np.abs(np.diff(p[:, 2])) / np.maximum(np.diff(s), 1e-9) > 0.03
+            runs = [(float(s[a]), float(s[b])) for a, b in runs_of(slope)]
+        else:
+            continue
+        for a, b in runs:
+            mine = np.clip(flats, a, b)
+            mine = mine[mine[:, 1] - mine[:, 0] > 0.3]
+            y0, y1 = np.interp([a, b], s, p[:, 2])
+            run = float(sloped(np.array([b - a]), mine - a)[0]) if len(mine) else 0.0
+            if not len(mine) or run <= 0 or abs(y1 - y0) / run > sc["steepest"] or not (np.diff(p[(s >= a) & (s <= b), 2]) * np.sign(y1 - y0) >= 0).all():
+                continue
+            keep = np.unique(np.concatenate([s, mine.ravel()]))
+            q = np.column_stack([np.interp(keep, s, p[:, j]) for j in range(3)])
+            kind = part[np.clip(np.searchsorted(s, keep - 1e-9), 0, len(part) - 1)]
+            here = (keep >= a) & (keep <= b)
+            q[here, 2] = y0 + (y1 - y0) * sloped(keep[here] - a, mine - a) / run
+            p, part, s = q, kind, keep
+            count += 1
+        rec["xyz"], rec["part"] = p[::way], part[::way]
+    return count
+
+
 def raise_walkways(records: list[dict], net: Net, h: Heights, ground: Callable, bc: dict, wc: dict) -> int:
     """Pasos peatonales que cruzan una calle sin gálibo (en OSM empiezan en la vereda de enfrente):
     suben a librarla con la pendiente de su tipo y la punta que queda en el aire baja por escalera.
@@ -1687,7 +1959,7 @@ def raise_walkways(records: list[dict], net: Net, h: Heights, ground: Callable, 
             end = p[tip]
             floor = float(ground(end[:1], end[1:2])[0])
             alone = all(o == r or shapely.LineString(other["xyz"][:, :2]).distance(shapely.Point(end[:2])) > 1 for o, other in enumerate(walks))
-            if rec["part"][tip] == STAIRS or end[2] - floor < st["minRise"] or not alone:
+            if tip in rec.get("landed", ()) or rec["part"][tip] == STAIRS or end[2] - floor < st["minRise"] or not alone:
                 continue
             out = unit(end[:2] - p[1 if tip == 0 else -2, :2])
             run = (end[2] - floor) / st["grade"]
@@ -1985,8 +2257,8 @@ class Fit:
     net: Net
 
 
-def fit_overpasses(data: dict, streets: Streets, ground: Callable, wet: Callable, free: Callable, bc: dict, log: Callable) -> Fit:
-    """Junta todos los tableros con sus calles. Lo que de esto entra al mundo lo dice
+def fit_overpasses(data: dict, streets: Streets, stairs: list[np.ndarray], ground: Callable, wet: Callable, free: Callable, bc: dict, log: Callable) -> Fit:
+    """Junta todos los tableros con sus calles (`stairs`: las escaleras de la red peatonal, en planta). Lo que de esto entra al mundo lo dice
     el interruptor (overpass_switch.py)."""
     oc = {**bc["overpass"], "maxTurnDeg": bc["ramp"]["maxTurnDeg"]}
     # `keep`: tableros (un punto de cada uno) que se quedan como los dejó `bridges`, con sus rampas: donde la
@@ -2030,8 +2302,13 @@ def fit_overpasses(data: dict, streets: Streets, ground: Callable, wet: Callable
     cuts, joins = save_exits(net, h, streets, split, closed, records, free, log)
     sides = [r for r in records if r["source"] is None]
     records += carry_walkways(bridges, records, ground, float(bc["attach"]["slack"]) + float(bc["sample"]) / 2)
+    log(f"  {climb_stairs(records, bc['stairs'])} escaleras suben hasta su paso peatonal")
+    log(f"  {follow_stairs(records, stairs, bc['stairs'])} puntas de paso peatonal bajan por su escalera")
     up = raise_walkways(records, net, h, ground, bc, oc["walkways"])
     log(f"  {up} pasos peatonales suben a librar su calle")
+    lay_stairs(records, net, h, ground, bc["stairs"], oc["walkways"])
+    log(f"  {land_tails(records, net, h, ground, wet, bc['stairs'])} puntas bajan por su propia rampa")
+    log(f"  {rest_stairs(records, bc['stairs'])} descansos de escalera")
     short = trim_walkways(records, net, h, oc["walkways"])
     log(f"  {short} pasos peatonales empiezan al borde de la calle que sube")
     moves += move_walkways(records, net, h, oc["walkways"])

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { measure } from './bounds';
 import { StaticBatch } from './instancing';
 import { sendOnce } from './sendOnce';
+import { outsideOf, type SightedCamera } from './viewVolume';
 
 type Attribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 type Values = Float32Array;
@@ -28,6 +29,7 @@ interface MultiDraw {
 
 const _frustum = new THREE.Frustum();
 const _matrix = new THREE.Matrix4();
+const _center = new THREE.Vector3();
 /** Desde cuántas veces su radio un lote se dibuja entero. */
 const FAR_SIZES = 6;
 const IDENTITY = new THREE.Matrix4();
@@ -66,10 +68,16 @@ class StillBatch extends StaticBatch {
     // Desde lejos el lote ocupa poca pantalla: sale entero, con las piezas vecinas en un solo dibujo.
     const far = seen && this.away(_matrix.elements) > FAR_SIZES;
     if (seen && !far) this.sort(_matrix.elements);
+    const { sight } = camera as SightedCamera;
+    const scale = sight ? this.matrixWorld.getMaxScaleOnAxis() : 1;
     let n = 0;
     let end = -1;
     for (const { start, count, sphere, owners } of seen && !far ? this.pieces : this.inOrder) {
       if (!owners.every((o) => o.visible) || (!far && !_frustum.intersectsSphere(sphere))) continue;
+      if (sight) {
+        const { x, y, z } = _center.copy(sphere.center).applyMatrix4(this.matrixWorld);
+        if (outsideOf(sight, x, y, z, sphere.radius * scale)) continue;
+      }
       if (start === end) counts[n - 1] += count;
       else {
         starts[n] = start * bytes;

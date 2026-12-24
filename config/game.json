@@ -154,6 +154,8 @@
   "render": {
     "maxPixelRatio": 2,
     "quickDraw": true,
+    "quickCull": true,
+    "calmEvery": 4,
     "shareValues": true,
     "programMsPerFrame": 8,
     "keepShaderModules": false,
@@ -287,6 +289,7 @@
       "radius": 1.5,
       "shadowNear": 1,
       "radiusStep": 0.02,
+      "nearSlack": 3,
       "reuseFar": {
         "enabled": true,
         "margin": 0.1,
@@ -5924,6 +5927,7 @@
     "recenter": 50,
     "cell": 150,
     "maxPeople": 240,
+    "unseenEvery": 3,
     "spawnPerFrame": 4,
     "fillMs": 1.5,
     "popDistance": 90,

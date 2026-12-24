@@ -14,8 +14,13 @@ interface Plan {
   turns: Turn[];
   others: Node[];
   perObject: Node[];
+  /** De `perObject`, los que solo dan valores propios del objeto: no hacen falta si esos ya están subidos. */
+  own: Node[];
   renderId: number;
 }
+
+/** El uniforme donde un nodo que se repasa por objeto deja su valor; `null` si no se sabe. */
+const targetOf = (node: Node): Node | null => (node.getValueFromReference ? node.node : node.uniformNode ? node.uniformNode : node.isUniformNode && !node.isTextureNode ? node : null);
 
 /** Un valor común, leído una vez por pasada: `version` cambia solo si cambió él. */
 interface Value {
@@ -78,32 +83,38 @@ export function shareValues(renderer: Node, cfg: { shareValues: boolean }): void
   const turns = new WeakMap<object, Turn>();
   const plans = new WeakMap<object, Plan>();
 
+  const turnOf = (node: Node, perFrame: boolean): Turn => {
+    let turn = turns.get(node);
+    if (!turn) turns.set(node, (turn = { node, perFrame, at: -1 }));
+    return turn;
+  };
+
   const planOf = (state: Node, frame: Node): Plan => {
-    const plan: Plan = { nodes: state.updateNodes, turns: [], others: [], perObject: [], renderId: -1 };
+    const plan: Plan = { nodes: state.updateNodes, turns: [], others: [], perObject: [], own: [], renderId: -1 };
     for (const node of state.updateNodes) {
       const type = node.getUpdateType(frame);
-      if (type === THREE.NodeUpdateType.OBJECT) plan.perObject.push(node);
-      else if (type === THREE.NodeUpdateType.NONE) continue;
+      if (type === THREE.NodeUpdateType.OBJECT) {
+        const shared = targetOf(node)?.groupNode?.shared as boolean | undefined;
+        // De algo fijo (la luz, su sombra) y para el grupo común: igual para todos en la pasada.
+        if (shared && node.getValueFromReference && node.object) plan.turns.push(turnOf(node, false));
+        else (shared === false ? plan.own : plan.perObject).push(node);
+      } else if (type === THREE.NodeUpdateType.NONE) continue;
       // Los que miran otra cosa además del cuadro (el material, el renderer) los lleva three.js.
       else if (node.updateReference !== plain) plan.others.push(node);
-      else {
-        let turn = turns.get(node);
-        if (!turn) turns.set(node, (turn = { node, perFrame: type === THREE.NodeUpdateType.FRAME, at: -1 }));
-        plan.turns.push(turn);
-      }
+      else plan.turns.push(turnOf(node, type === THREE.NodeUpdateType.FRAME));
     }
     plans.set(state, plan);
     return plan;
   };
 
   const updateForRender = nodes.updateForRender;
-  nodes.updateForRender = (renderObject: Node) => {
+  const update = (renderObject: Node, own: boolean): void => {
     if (!cfg.shareValues) return updateForRender.call(nodes, renderObject);
     const frame = nodes.getNodeFrameForRender(renderObject);
     const state = renderObject.getNodeBuilderState();
     let plan = plans.get(state);
     if (plan?.nodes !== state.updateNodes) plan = planOf(state, frame);
-    const { perObject } = plan!;
+    const { perObject, own: rest } = plan!;
     const { renderId, frameId } = frame;
     if (plan!.renderId !== renderId) {
       const { turns: list, others } = plan!;
@@ -118,7 +129,11 @@ export function shareValues(renderer: Node, cfg: { shareValues: boolean }): void
       plan!.renderId = renderId;
     }
     for (let i = 0; i < perObject.length; i++) frame.updateNode(perObject[i]);
+    if (own) for (let i = 0; i < rest.length; i++) frame.updateNode(rest[i]);
   };
+  nodes.updateForRender = (renderObject: Node) => update(renderObject, true);
+  // Para un objeto que ya tiene subido lo suyo (render/quickDraw.ts).
+  nodes.updateCommonForRender = (renderObject: Node) => update(renderObject, false);
 
   const values = new WeakMap<object, Value>();
   const { createUniformBuffer } = backend;
