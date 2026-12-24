@@ -239,6 +239,7 @@ export class StreetFit {
     const res = await fetch(new URL('../streets/fit.bin', baseUrl));
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} streets/fit.bin`);
     const c = decodeFit(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (!c.walkFirst) throw new Error('streets/fit.bin es de un formato anterior');
     // Si public/world se rehízo, las columnas ya no van con sus datos.
     const { roads, walks, traffic, parking, lamps, trees } = manifest;
     const pairs = [[c.rowStart.length - 1, roads?.chunks.length], [c.walkFirst.length - 1, walks?.edges], [c.driveFirst.length - 1, traffic?.edges], [c.parking.length / 2, parking?.count], [c.lamps.length / 2, lamps?.count], [c.trees.length / 2, trees?.count]];

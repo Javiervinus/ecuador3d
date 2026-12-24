@@ -8,7 +8,7 @@ import type { WorldManifest } from '../src/core/types';
 import { districtFinder, loadDistricts } from '../src/world/relief/districts';
 import { signedArea } from '../src/world/rings';
 import { encodeFit, type FitColumns, GONE, LEG, nudge, StreetFit } from '../src/world/streets/fit';
-import { EdgeGraph, indexedNow } from '../src/world/graph';
+import { EdgeGraph, type GraphInfo, indexedNow } from '../src/world/graph';
 import { findPieces } from './fit_streets_pieces';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
 import { fitSection, narrowest, type Section, type StreetClass } from '../src/world/streets/rule';
@@ -499,6 +499,16 @@ class Lanes extends EdgeGraph {
   readonly columns = Array.from({ length: 5 }, () => this.column());
 }
 
+/** Una red con la clase de cada tramo; `before` = cuántas columnas van antes en su archivo. */
+class Classed extends EdgeGraph {
+  readonly kind: Uint8Array;
+  constructor(buffer: ArrayBuffer, info: GraphInfo, before: number) {
+    super(buffer, info, 500);
+    for (let k = 0; k < before; k++) this.column();
+    this.kind = this.column();
+  }
+}
+
 /** Un trecho de un tramo: de `a` a `b` m va por una vía, en ese sentido, con `s` en sus dos puntas. */
 interface Leg {
   id: number;
@@ -512,8 +522,8 @@ interface Leg {
 async function edges(name: 'walks' | 'traffic'): Promise<Int32Array[]> {
   const info = manifest[name]!;
   const file = await readFile(new URL(info.url, world));
-  const graph = indexedNow(new EdgeGraph(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info, 500), name);
-  const { reach, least, gap } = cfg.legs;
+  const graph = indexedNow(new Classed(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info, name === 'walks' ? 9 : 3), name);
+  const { reach, least, drift, cover, paths } = cfg.legs;
   const [first, ats, way, from, to]: number[][] = [[0], [], [], [], []];
   let [missing, several] = [0, 0];
   for (let e = 0; e < graph.edges; e++) {
@@ -530,35 +540,26 @@ async function edges(name: 'walks' | 'traffic'): Promise<Int32Array[]> {
       const hit = wayAt(graph.x[k] + dx * (m - graph.arc[k]), graph.z[k] + dz * (m - graph.arc[k]), dx, dz, reach, last?.id);
       if (!hit) continue;
       const sign = Math.sign(hit.along);
-      if (last && last.id === hit.id && last.sign === sign && Math.abs(hit.s - last.to - sign * (m - last.b)) < 4) [last.b, last.to] = [m, hit.s];
+      if (last && last.id === hit.id && last.sign === sign && Math.abs(hit.s - last.to - sign * (m - last.b)) < drift) [last.b, last.to] = [m, hit.s];
       else legs.push({ id: hit.id, sign, a: m, b: m, from: hit.s, to: hit.s });
     }
     // Un cruce o un pedazo suelto no es una calle aparte.
     const long = legs.filter((leg) => leg.b - leg.a >= least);
     if (long.length) legs = long;
     else legs = legs.sort((p, q) => q.b - q.a - p.b + p.a).slice(0, 1);
+    // Si casi todo el tramo va por otro lado, tampoco es esa calle; un sendero o una escalera, nunca.
+    if (paths.includes(info.classes[graph.kind[e]]) || legs.reduce((sum, leg) => sum + leg.b - leg.a + L / n, 0) < cover * L) legs = [];
     if (!legs.length) {
       missing++;
       legs.push({ id: -1, sign: 1, a: 0, b: L, from: 0, to: 0 });
     }
-    // Cada trecho llega hasta el siguiente; un hueco largo queda sin vía.
+    // Cada trecho llega hasta el siguiente, y los de afuera hasta la punta: un hueco sin vía sería un salto de ancho.
     const stretch = (leg: Leg, a: number, b: number): Leg => {
       const slope = leg.b - leg.a > least ? (leg.to - leg.from) / (leg.b - leg.a) : leg.sign;
       return { ...leg, a, b, from: leg.from - slope * (leg.a - a), to: leg.to + slope * (b - leg.b) };
     };
-    const whole: Leg[] = [];
-    let start = 0;
-    legs.forEach((leg, i) => {
-      const next = legs[i + 1];
-      if (start < leg.a - gap && leg.id >= 0) {
-        whole.push({ id: -1, sign: 1, a: start, b: leg.a, from: 0, to: 0 });
-        start = leg.a;
-      }
-      const end = next ? (next.a - leg.b > gap ? leg.b : (leg.b + next.a) / 2) : L - leg.b > gap ? leg.b : L;
-      whole.push(leg.id < 0 ? leg : stretch(leg, start, end));
-      start = end;
-    });
-    if (start < L) whole.push({ id: -1, sign: 1, a: start, b: L, from: 0, to: 0 });
+    const seams = [0, ...legs.slice(1).map((leg, i) => (legs[i].b + leg.a) / 2), L];
+    const whole = legs.map((leg, i) => (leg.id < 0 ? leg : stretch(leg, seams[i], seams[i + 1])));
     if (whole.length > 1) several++;
     for (const leg of whole) {
       ats.push(Math.round((leg.a / (L || 1)) * LEG));

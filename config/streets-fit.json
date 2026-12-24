@@ -20,6 +20,6 @@
   "keepParked": true,
   "maxMissing": 0.2,
   "join": 12,
-  "legs": { "step": 2.5, "reach": 1.2, "keep": 0.5, "least": 6, "gap": 25 },
+  "legs": { "step": 2.5, "reach": 1.2, "keep": 0.5, "least": 6, "drift": 4, "cover": 0.34, "paths": ["footway", "cycleway", "steps", "path"] },
   "pieces": { "cell": 3, "green": 0.045, "soil": 0.13, "share": { "grass": 0.62, "dirt": 0.55 }, "narrow": 9, "large": 80000, "beyond": 1.6 }
 }
