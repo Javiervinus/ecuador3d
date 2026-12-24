@@ -195,6 +195,8 @@ export class ReliefView {
   readonly group = new THREE.Group();
   private readonly chunks = new Map<number, ReliefChunk>();
   private busy = 0;
+  /** Todo lo que toca ver desde donde se miró por última vez ya está puesto. */
+  settled = false;
 
   constructor(
     private readonly cfg: Config,
@@ -270,6 +272,7 @@ export class ReliefView {
         }
       }
     }
+    this.settled = !next && !this.busy;
     if (next && found && this.busy < this.cfg.near.inFlight) void this.load({ ...next, state: found, away: nearest });
   }
 

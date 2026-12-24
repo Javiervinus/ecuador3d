@@ -147,6 +147,11 @@ export class PhotoFacades {
     return cfg.enabled ? Object.values(FILES).map((zone) => zone.credit) : [];
   }
 
+  /** ¿Están puestas las de las zonas cercanas? La que no se pudo bajar no se espera. */
+  get settled(): boolean {
+    return this.zones.every((zone) => !zone.loading);
+  }
+
   /** Decide qué zonas cargar o soltar según el jugador, y rehace las mallas si cambiaron los edificios. */
   update(x: number, z: number): void {
     for (const zone of this.zones) {

@@ -1251,9 +1251,10 @@ body.map-open .radar {
 .loading .bar i {
   display: block;
   height: 100%;
-  width: 0;
+  /* Se corre, no se estira: así sigue moviéndose aunque el juego esté ocupado armando la ciudad. */
+  transform: translateX(-100%);
   background: linear-gradient(90deg, #fff, var(--celeste));
-  transition: width 0.2s ease;
+  transition: transform 0.4s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

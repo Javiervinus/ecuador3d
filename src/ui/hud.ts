@@ -77,7 +77,7 @@ export class Hud {
   }
 
   setLoading(progress: number, label: string): void {
-    el('loading-bar').style.width = `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`;
+    el('loading-bar').style.transform = `translateX(${Math.round(Math.min(1, Math.max(0, progress)) * 100) - 100}%)`;
     el('loading-label').textContent = label;
   }
 
