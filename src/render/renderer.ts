@@ -7,6 +7,7 @@ import { reportEveryLoss } from './deviceLost';
 import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
+import { installOnePass } from './onePass';
 import { installOutput } from './output';
 import { keepShaders, releaseModules, releaseWithGeometry } from './shaderCache';
 import { installSendOnce } from './sendOnce';
@@ -57,6 +58,7 @@ export async function createRenderer(
   if (!cfg.keepShaderModules) releaseModules(renderer);
   installShortcuts(renderer, cfg);
   dropCanvasSamples(renderer, cfg.phoneCard);
+  installOnePass(renderer, cfg.phoneCard);
   installSendOnce(renderer);
   setTextureRenderer(renderer);
   container.append(renderer.domElement);
