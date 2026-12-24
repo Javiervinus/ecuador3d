@@ -226,10 +226,18 @@ async function main(): Promise<void> {
   // Barandas, pasarelas, cubiertas y faroles de esas zonas (config/grounds/structures/).
   const structuresJob = heightmapJob.then((hm) => new Structures(hm, manifest.waterLevel));
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
-  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, Monuments.footbridges(game.monuments)));
+  const own = Monuments.fromBridges(game.monuments);
+  const ownDecks = [...Monuments.footbridges(game.monuments), ...own.decks];
+  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts, own.opens));
+  const overviewJob = again(() => imagery.loadOverview(manifestUrl));
+  let enter = (): void => {};
+  const entered = new Promise<void>((resolve) => (enter = resolve));
+  // El dibujo del suelo se pide con lo primero: después, mientras se arma la ciudad y se compilan los shaders, lo que
+  // avisa un worker espera varios segundos su turno, y se entraba con el asfalto liso.
+  void again(() => loadMaterials(renderer, entered)).catch((err: unknown) => console.error('Materiales:', err));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
-    step(w.overview, again(() => imagery.loadOverview(manifestUrl))),
+    step(w.overview, overviewJob),
     step(w.water, Water.load(manifestUrl, manifest, game.water, grounds.river)),
     step(w.avatar, again(() => roster.avatar(firstCharacter))),
     step(w.bridges, bridgesJob),
@@ -247,7 +255,7 @@ async function main(): Promise<void> {
           tunnels.lamps(deck?.lamps ?? null),
           {
             lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => hm.sample(x, z), built.lanterns(Monuments.lanterns(game.monuments, geo, hm))),
-            cleared: (x, z) => clearedByPlaces(x, z) || grounds.taken(x, z) || avenueLights.cleared(game.avenuePoles, x, z),
+            cleared: (x, z, height) => clearedByPlaces(x, z) || grounds.taken(x, z) || avenueLights.cleared(game.avenuePoles, x, z) || !!deck?.pierced(x, z, height),
           },
           edges,
         ),
@@ -279,7 +287,6 @@ async function main(): Promise<void> {
     ...monuments.exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
     ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
   ]);
-  void again(() => loadMaterials(renderer)).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   const flatRing = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
   roads.setDistricts(districts, {
@@ -444,7 +451,8 @@ async function main(): Promise<void> {
     await giveWay();
   }
   // Palmeras de los malecones (junto a la baranda de los muelles) y de los retiros de las calles modeladas.
-  const palmList = [...(bridges?.palms ?? []), ...monuments.streetPalms];
+  // Una de muelle que atravesaría el puente que le pasa por encima, no va.
+  const palmList = [...(bridges?.palms ?? []).filter((p) => !monuments.cleared(p[0], p[1]) && !bridges?.pierced(p[0], p[1], p[3], p[2])), ...monuments.streetPalms];
   const palms = palmList.length ? new Palms(palmList, game.palms) : null;
   if (palms) scene.add(palms.group);
   // Plantas de las zonas con suelo propio (config/plants.json).
@@ -992,8 +1000,6 @@ async function main(): Promise<void> {
   };
   const loopStart = performance.now();
   // Lo que no está a la vista al entrar se compila ya jugando, para no hacer cola delante de la ciudad.
-  let enter = (): void => {};
-  const entered = new Promise<void>((resolve) => (enter = resolve));
   const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
   // Con el respaldo los programas se compilan uno tras otro: primero la calle y las casas, y el resto aparece al entrar.
   const laterKinds = new Set<string>(oneByOne ? game.prewarm.later : []);
@@ -1111,7 +1117,7 @@ async function main(): Promise<void> {
     floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
     solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
-    footbridges: Monuments.footbridges(game.monuments),
+    footbridges: ownDecks,
     *places() {
       if (character) yield* character.places();
       yield* monuments.seats;
