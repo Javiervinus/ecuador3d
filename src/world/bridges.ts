@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { download } from '../core/retry';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { measure } from '../render/bounds';
 import { halfFloats } from '../render/halfFloats';
@@ -515,8 +516,7 @@ export class Bridges {
     const info = manifest.bridges;
     if (!info) return null;
     try {
-      const res = await fetch(new URL(info.url, baseUrl));
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await download(new URL(info.url, baseUrl));
       const file = withoutGrounds((await res.json()) as BridgesFile, heightmap.grounds);
       file.bridges = file.bridges.filter((b) => b.kind !== 'foot' || !modeled.some(([x, z]) => passes(b.pts, x, z)));
       for (const b of file.bridges) if (b.kind === 'foot') openEdges(b, opens);
@@ -692,7 +692,9 @@ export class Bridges {
     const concrete = new THREE.Color(cfg.colors.concrete);
     const own = this.railOf(b, style, side);
     const barrierColor = new THREE.Color(own?.base.color ?? cfg.colors.barrier);
-    const faceColor = part === PART.ramp ? new THREE.Color(cfg.colors.rampWall) : style === 'barrier' ? barrierColor : concrete;
+    const faceColor = part === PART.ramp ? new THREE.Color(cfg.colors.rampWall) : style === 'barrier' ? barrierColor : concrete.clone();
+    // Junto a otro tablero, a los pocos centímetros de cara que asoman por debajo no les llega más luz que a la panza: claros, eran una raya.
+    if (part === PART.span && rows.open[a] & (side < 0 ? OPEN.left : OPEN.right)) faceColor.multiplyScalar(cfg.underShade);
     const edge = style === 'barrier' ? cfg.barrier.height : style === 'railing' ? (own?.base ?? cfg.curb).height : 0;
     // Ancho del borde arriba y al pie.
     const inTop = style === 'barrier' ? cfg.barrier.top : (own?.base ?? cfg.curb).width;
@@ -1257,6 +1259,10 @@ export class Bridges {
     const cfg = this.cfg;
     const list = this.cells.get(this.cellKey(x, z));
     if (list) {
+      // En una esquina de un paso peatonal, o donde le llega su escalera, la baranda de un tramo empieza dentro del
+      // otro: ahí no hay nada que estorbe.
+      let rail = -Infinity;
+      let inside = false;
       for (const id of list) {
         const s = this.segments[id];
         if (!this.onSegment(s, x, z)) continue;
@@ -1268,8 +1274,11 @@ export class Bridges {
         const own = this.railOf(record, style, this.probe.side);
         const edge = own ? railHeight(own) : style === 'barrier' ? cfg.barrier.height : cfg.curb.height + cfg.railing.height;
         // Baranda: en la franja del borde, para quien está sobre ese tablero (del lado que la lleva).
-        if (style !== 'none' && lateral >= s.half - cfg.walls.band && y >= deck - cfg.walls.stand && y < deck + edge) {
-          top = Math.max(top, deck + edge);
+        if (y >= deck - cfg.walls.stand && y < deck + edge) {
+          const foot = record.kind !== 'road';
+          if (lateral < s.half - cfg.walls.band) inside ||= foot && this.probe.within;
+          else if (style !== 'none' && foot) rail = Math.max(rail, deck + edge);
+          else if (style !== 'none') top = Math.max(top, deck + edge);
         }
         // Rampa maciza: desde abajo es un muro. No la de al lado o la de adelante, apenas más altas para
         // quien va subiendo por ella.
@@ -1277,6 +1286,7 @@ export class Bridges {
         const solid = s.fitted && style === 'none' && y > deck - cfg.walls.openStep ? s.half - this.records[s.bridge].margin : s.half;
         if (s.part === PART.ramp && lateral <= solid && y < deck - s.rise) top = Math.max(top, deck);
       }
+      if (!inside) top = Math.max(top, rail);
     }
     const piers = this.pierCells.get(this.cellKey(x, z));
     if (piers) {

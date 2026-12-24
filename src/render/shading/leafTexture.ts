@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
+import { sendTextureOnce } from '../sendOnce';
 
 type LeafConfig = GameConfig['trees']['leafTexture'];
 type SprayConfig = LeafConfig['spray'];
@@ -207,5 +208,6 @@ export function leafTexture(cfg: LeafConfig): THREE.DataTexture {
   texture.generateMipmaps = false;
   texture.anisotropy = cfg.anisotropy;
   texture.needsUpdate = true;
+  sendTextureOnce(texture);
   return texture;
 }

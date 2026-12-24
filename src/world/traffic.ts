@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, RoadNetwork, WorldManifest } from '../core/types';
 import { nextFrame, paced } from '../core/pace';
+import { download } from '../core/retry';
 import { Halos } from '../render/halos';
 import { type Signal, TrafficSignals } from './trafficSignals';
 import { nightLight } from '../render/nightLight';
@@ -385,9 +386,7 @@ export class Traffic {
   ): Promise<Traffic | null> {
     const info = manifest.traffic;
     if (!info) return null;
-    const res = await fetch(new URL(info.url, baseUrl));
-    if (!res.ok) throw new Error(`No se pudo cargar el tráfico (${res.status})`);
-    const net = { buffer: await res.arrayBuffer(), info };
+    const net = { buffer: await (await download(new URL(info.url, baseUrl))).arrayBuffer(), info };
     const { buffer, info: all } = ground.tunnels ? await paced(ground.tunnels.roads(net.buffer, info), budgetMs) : net;
     const zones = ground.heightmap.grounds?.zones ?? [];
     const closed = (x: number, z: number): boolean => {
@@ -397,7 +396,9 @@ export class Traffic {
       }
       return false;
     };
-    const [streets] = await Promise.all([indexed(new TrafficNetwork(buffer, all, cfg.cell, closed), budgetMs), prepareVehicles(running(cfg).map((k) => k.name))]);
+    const network = new TrafficNetwork(buffer, all, cfg.cell, closed);
+    fit?.fitLanes([network.forward, network.backward]);
+    const [streets] = await Promise.all([indexed(network, budgetMs), prepareVehicles(running(cfg).map((k) => k.name))]);
     await nextFrame();
     return new Traffic(streets, cfg, ground, fog, fit);
   }

@@ -721,7 +721,9 @@ Configuración: el comportamiento en `config/game.json` → `pedestrians`; las p
 ## Carga por partes
 
 El mundo está dividido en partes (*chunks*) de 500 m. Al inicio se cargan solo el relieve, la vista
-general, el agua y el personaje; lo demás se pide según la posición:
+general, el agua y el personaje; lo demás se pide según la posición. Los workers que arman calles y
+edificios se abren con la página, y lo de alrededor del punto de partida se les pide apenas están el
+relieve y los barrios, mientras el hilo principal arma el resto:
 
 - **Edificios**: un radio que crece con la altura, con un tope de edificios en memoria. La
   geometría se arma en web workers (`src/world/buildingWorker.ts`).
@@ -736,7 +738,7 @@ general, el agua y el personaje; lo demás se pide según la posición:
   todas juntas no pasan de `imagery.maxMegabytes`: si no entran, todas bajan un poco su resolución.
 - **Árboles**: por parte, solo cerca de la cámara. El corte entre cerca y lejos se hace en el
   shader.
-- **Calles**: por parte, hasta ~700 m; se rasterizan en workers (20-70 ms por parte).
+- **Calles**: por parte, hasta ~700 m; se rasterizan en workers (10-40 ms por parte).
 - **Horizonte lejano y tráfico**: se cargan después, con sus shaders compilados antes de
   mostrarse.
 

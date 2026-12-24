@@ -1,6 +1,8 @@
+import { SteadyWorker } from '../core/steadyWorker';
 import type { LocalSearch, SearchHit } from './search';
 import type { SearchConfig, SearchLandmark, SearchResult } from './searchEngine';
 import type { SearchReply, SearchRequest } from './searchWorker';
+import searchWorker from './searchWorker?worker&url';
 
 /** Desde dónde se ordena por cercanía: la posición del jugador. */
 export type Origin = () => { x: number; z: number };
@@ -22,7 +24,7 @@ interface Job {
  * resuelven con null.
  */
 export class PlaceSearch implements LocalSearch {
-  private worker: Worker | null = null;
+  private worker: SteadyWorker | null = null;
   private ready: Promise<boolean> | null = null;
   private current: SearchState;
   private nextId = 1;
@@ -51,9 +53,15 @@ export class PlaceSearch implements LocalSearch {
       return this.ready;
     }
     this.current = 'loading';
-    const worker = new Worker(new URL('./searchWorker.ts', import.meta.url), { type: 'module' });
-    this.worker = worker;
     this.ready = new Promise<boolean>((resolve) => {
+      const fail = (reason: string): void => {
+        this.current = 'failed';
+        console.warn('[search] El worker del buscador falló:', reason);
+        resolve(false);
+        this.flush();
+      };
+      const worker = new SteadyWorker(searchWorker, (reason) => fail(reason.message));
+      this.worker = worker;
       worker.onmessage = (event: MessageEvent<SearchReply>) => {
         const msg = event.data;
         if (msg.type === 'ready') {
@@ -65,15 +73,10 @@ export class PlaceSearch implements LocalSearch {
           resolve(false);
         } else this.answered(msg.id, msg.results);
       };
-      worker.onerror = (event) => {
-        this.current = 'failed';
-        console.warn('[search] El worker del buscador falló:', event.message);
-        resolve(false);
-        this.flush();
-      };
+      worker.onerror = (event) => fail(event.message);
     });
     const init: SearchRequest = { type: 'init', url: this.url, landmarks: this.landmarks, config: this.cfg };
-    worker.postMessage(init);
+    this.worker!.post(() => [init]);
     return this.ready;
   }
 
@@ -105,7 +108,7 @@ export class PlaceSearch implements LocalSearch {
     this.inFlight = job;
     const { id, text, x, z } = job;
     const msg: SearchRequest = { type: 'query', id, text, x, z, limit: this.cfg.maxResults };
-    this.worker?.postMessage(msg);
+    this.worker?.post(() => [msg]);
   }
 
   private answered(id: number, results: SearchResult[]): void {

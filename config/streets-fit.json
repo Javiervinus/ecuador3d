@@ -8,6 +8,7 @@
   "maxPriority": 9,
   "minFootprint": 12,
   "reach": 6,
+  "ramp": { "why": "La rampa de un puente es una pared para la calle de al lado: `from`, desde qué alto; `clear`, hasta qué alto libre; `spare`, m de vereda que se le perdona frente a una casa", "from": 0.4, "clear": 4.5, "spare": 0.9 },
   "sidewalk": { "target": 1.8, "min": 1, "max": 4.5 },
   "lane": { "3": 2.5, "4": 2.6, "5": 3, "6": 2.8, "7": 2.8, "8": 2.9, "9": 3 },
   "unmarked": { "two": 5, "one": 3.4, "tight": 4.2 },
@@ -25,6 +26,6 @@
   "keepParked": true,
   "maxMissing": 0.2,
   "join": 12,
-  "legs": { "step": 2.5, "reach": 1.2, "keep": 0.5, "least": 6, "drift": 4, "cover": 0.34, "paths": ["footway", "cycleway", "steps", "path"] },
+  "legs": { "lane": 1.9, "step": 2.5, "reach": 1.2, "keep": 0.5, "least": 6, "drift": 4, "cover": 0.34, "paths": ["footway", "cycleway", "steps", "path"] },
   "pieces": { "cell": 3, "green": 0.045, "soil": 0.13, "share": { "grass": 0.62, "dirt": 0.55 }, "narrow": 9, "large": 80000, "beyond": 1.6 }
 }

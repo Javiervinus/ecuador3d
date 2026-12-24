@@ -1,4 +1,5 @@
 import { Color } from 'three/webgpu';
+import { hypot } from './quick';
 
 /** Cuentas con huellas de edificios (anillos x, z seguidos), en el marco local. */
 
@@ -59,7 +60,7 @@ export function edgeDistance(ring: number[], x: number, z: number): number {
     const ez = ring[k * 2 + 1] - az;
     const len2 = ex * ex + ez * ez;
     const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / len2)) : 0;
-    best = Math.min(best, Math.hypot(x - ax - t * ex, z - az - t * ez));
+    best = Math.min(best, hypot(x - ax - t * ex, z - az - t * ez));
   }
   return best;
 }

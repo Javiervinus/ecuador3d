@@ -36,6 +36,12 @@ npx wrangler deploy -c server/cloudflare/redirect.wrangler.jsonc --name guayaqui
   desarrollo pasan por un proxy con caché (`server/tileProxy.ts`).
 - **Caché**: `public/_headers` deja un año en caché los archivos de `/assets`, que llevan un hash
   en el nombre.
+- **Si un archivo no llega** (justo después de publicar, la red puede responder 404 un rato), la
+  página espera, pregunta otra vez y sigue sola: el programa principal, sus partes, los workers y los
+  datos sin los que no se entra. Con una versión vieja abierta, se recarga para tomar la nueva. Al
+  final de los intentos avisa, con un botón para probar otra vez. Las esperas, los topes y los textos
+  están en `config/retry.json`; el código, en `src/core/pageRetry.ts` (va escrito dentro del HTML,
+  porque es lo único que hay si falta el programa) y `src/core/retry.ts`.
 - **Vista previa al compartir** (WhatsApp, Facebook, X…): el título, la descripción y la imagen
   (`public/og.jpg`, 1200 × 630) salen de `config/game.json` → `app.share`. El plugin
   `server/shareMeta.ts` los escribe en el HTML al armar la app.
