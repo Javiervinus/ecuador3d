@@ -20,11 +20,13 @@
     <!-- Lo primero que pide el juego baja a la vez que su código, y no después de leerlo. -->
     <link rel="preload" as="fetch" crossorigin href="world/manifest.json" vite-ignore />
     <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/heightmap.bin" vite-ignore />
-    <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="streets/fit.bin" vite-ignore />
     <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/water.json" vite-ignore />
     <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/bridges.json" vite-ignore />
     <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/lamps.bin" vite-ignore />
     <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/zones.json" vite-ignore />
+    <!-- Con internet lento el juego trabaja con lo de arriba mientras llega esto. La vista general es la del perfil de teléfono (config/game.json). -->
+    <link rel="preload" as="fetch" crossorigin fetchpriority="low" media="(pointer: coarse)" href="textures/overview.ktx2" vite-ignore />
+    <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="streets/fit.bin" vite-ignore />
   </head>
   <body>
     <!-- Íconos del HUD (se usan con <use href="#…">). -->
