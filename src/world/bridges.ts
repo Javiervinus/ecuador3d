@@ -1181,7 +1181,7 @@ function withoutGrounds(data: BridgesFile, grounds: Grounds | null): BridgesFile
   const reach = 10;
   /** El paseo da al río por el este: un muelle de los datos que le queda delante, aunque no lo toque, también sobra. */
   const front = 60;
-  const own = (x: number, z: number): boolean => grounds.covers(x, z) && !grounds.sunken(x, z);
+  const own = (x: number, z: number): boolean => grounds.fronts(x, z);
   const free = (x: number, z: number): boolean => {
     if ([[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([u, v]) => own(x + u, z + v))) return false;
     for (let d = reach; d <= front; d += 5) if (own(x - d, z)) return false;

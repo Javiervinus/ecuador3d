@@ -20,10 +20,11 @@ ROOT = Path(__file__).resolve().parents[1]
 WORLD = ROOT / "public/world"
 # Un punto de cada rotonda, de qué es el fondo de su pileta, y cuánto queda el agua bajo el césped (m).
 POOLS = [
-    {"id": "poniente", "points": [(700, -2560)], "within": 60, "surface": "poolTiles"},
+    {"id": "poniente", "points": [(700, -2560)], "within": 60, "surface": "poolGreen"},
     {"id": "naciente", "points": [(858, -2540), (905, -2530)], "within": 60, "surface": "poolPaint"},
 ]
 DEPTH, DROP, RIM = 0.6, 0.12, {"width": 0.35, "height": 0.8, "surface": "paleCurb"}
+LAWN = 5  # césped oscuro alrededor de cada pileta (m), como en la imagen
 BED = -2  # más abajo de esto un punto del relieve es lecho, no suelo
 
 
@@ -40,6 +41,20 @@ for rings in json.loads((WORLD / "water.json").read_text())["polygons"]:
     loops = [np.reshape(r, (-1, 2)) for r in rings]
     if len(loops[0]) >= 4 and np.ptp(loops[0], axis=0).max() < 200:
         water.append(shapely.Polygon(loops[0], loops[1:]))
+
+
+def soft(shape: shapely.Polygon) -> shapely.Polygon:
+    """Los datos traen el contorno con pocas esquinas; las piletas son curvas: cada esquina se corta dos veces."""
+
+    def cut(line: np.ndarray) -> np.ndarray:
+        for _ in range(2):
+            after = np.roll(line, -1, axis=0)
+            line = np.stack([line * 0.75 + after * 0.25, line * 0.25 + after * 0.75], axis=1).reshape(-1, 2)
+        return line
+
+    return shapely.Polygon(cut(shapely.get_coordinates(shape.exterior)[:-1]), [cut(shapely.get_coordinates(i)[:-1]) for i in shape.interiors])
+
+
 ring = lambda line: [[round(x, 1), round(z, 1)] for x, z in shapely.get_coordinates(line)[:-1].tolist()]
 
 levels, even = [], []
@@ -57,8 +72,11 @@ for pool in POOLS:
     level = round(float(np.median(near)), 2)
     print(pool["id"], "césped a", level, "m; alrededor va de", round(min(near), 2), "a", round(max(near), 2), "·", [round(s.area) for s in shapes], "m²")
     even.append({"ring": ring(hull.exterior), "height": level, "margin": 2})
+    shapes = [shapely.orient_polygons(soft(s)) for s in shapes]
+    lawn = shapely.union_all([s.buffer(LAWN, quad_segs=3) for s in shapes]).simplify(0.1).difference(shapely.union_all(shapes))
+    for k, part in enumerate(shapely.get_parts(shapely.orient_polygons(lawn))):
+        levels.append({"id": f"cesped-{pool['id']}-{k + 1}", "kind": "garden", "polygon": ring(part.exterior), "holes": [ring(i) for i in part.interiors], "height": level, "surface": "grass"})
     for k, s in enumerate(shapes):
-        s = shapely.orient_polygons(s)
         bed = round(level - DROP - DEPTH, 2)
         levels.append(
             {"id": f"pileta-{pool['id']}-{k + 1}", "kind": "water", "polygon": ring(s.exterior)}
@@ -67,4 +85,4 @@ for pool in POOLS:
         )
 
 rows = lambda items: "[\n" + ",\n".join("    " + json.dumps(i) for i in items) + "\n  ]"
-(ROOT / "config/grounds/zones/entrada-puntilla.json").write_text(f'{{\n  "heading": 0,\n  "levels": {rows(levels)},\n  "bridges": [],\n  "rails": [],\n  "even": {rows(even)}\n}}\n')
+(ROOT / "config/grounds/zones/entrada-puntilla.json").write_text(f'{{\n  "heading": 0,\n  "inland": true,\n  "levels": {rows(levels)},\n  "bridges": [],\n  "rails": [],\n  "even": {rows(even)}\n}}\n')
