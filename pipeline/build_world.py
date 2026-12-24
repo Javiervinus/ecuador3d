@@ -5986,6 +5986,9 @@ def step_avenues(ctx: Ctx) -> None:
             if len(parts) != 1 or not parts[0].contains(here):
                 raise SystemExit(f"buildings.avenues: {fix['at']} queda en {len(parts)} pedazos: hay que mirarlo a mano")
             kept = parts[0]
+            # Lo que asoma menos que la tolerancia del contorno ya está recortado.
+            if shapely.hausdorff_distance(shapely.boundary(kept), shapely.boundary(poly)) <= ctx.cfg["buildings"]["simplifyTolerance"]:
+                continue
         elif fix["do"] == "shape":
             kept, *others = (
                 shapely.set_precision(shapely.Polygon(np.column_stack(fr.lonlat_to_local(*np.array(r, dtype=float)[:, ::-1].T))), grid)
