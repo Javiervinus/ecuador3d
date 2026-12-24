@@ -854,6 +854,7 @@
       "stretch": 0.15,
       "resizeMs": 250,
       "yield": {
+        "above": 1.15,
         "seconds": 6,
         "steps": [
           { "render.shadow.far": 0.65, "trees.near.radius": 0.75, "traffic.maxVehicles": 0.7, "pedestrians.maxPeople": 0.7 },

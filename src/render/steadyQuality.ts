@@ -227,7 +227,7 @@ export class SteadyQuality implements Quality {
     if (!this.complete || !concession.reached) return;
     this.settled++;
     const frame = trimmedMean(this.frames, cfg.frameTrim);
-    const slow = frame > budget * cfg.declineAbove;
+    const slow = frame > budget * cfg.steady.yield.above;
     if (!slow) {
       this.slowWindows = this.patience = 0;
       this.fastWindows = frame <= budget * cfg.vsyncTolerance ? this.fastWindows + 1 : 0;
