@@ -1,4 +1,5 @@
 import type * as THREE from 'three/webgpu';
+import { wait } from '../core/retry';
 import { inTheBackground } from './shortcuts';
 import type { Node } from './tsl';
 
@@ -6,6 +7,8 @@ import type { Node } from './tsl';
 export interface FirstDraws {
   /** Cuántos programas se dibujan por primera vez en un cuadro, a lo más. */
   perFrame: number;
+  /** Cuánto espera un programa a que termine el anterior, a lo más (s): si uno no vuelve, los demás siguen. */
+  waitSeconds: number;
   /** Solo en el navegador cuyo nombre lleva esto (todos los de iPhone usan el motor de Safari); vacío, en todos. */
   only: string;
 }
@@ -30,7 +33,7 @@ export function installFirstDraws(renderer: THREE.WebGPURenderer, cfg: FirstDraw
     // three.js vuelve a usar el mismo pedido para el siguiente: `multisample` lo cambia adentro.
     const own = { ...descriptor, multisample: { ...descriptor.multisample } };
     const job = last.then(() => ask.call(device, own));
-    last = job.catch(() => {});
+    last = Promise.race([job.catch(() => {}), wait(cfg.waitSeconds)]);
     return job;
   };
 
