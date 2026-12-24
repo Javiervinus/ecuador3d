@@ -3,6 +3,7 @@ import type { DistrictSetup, FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
 
 type Config = (typeof pavement)['streets'];
+type Fresh = Config['fresh'][number];
 type Look = { wear: number; walkTiles: number; zebra: number; stone?: boolean; paved?: boolean };
 
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */
@@ -25,9 +26,6 @@ const PAVED = WEAR_REACH + 2;
 /** Un remiendo: centro y medio tamaño, a lo largo y a lo ancho de la calle. */
 type Patch = [number, number, number, number];
 
-/** Prioridad de los senderos. */
-const PATH = 1;
-
 /** Punto medio, por lo recorrido, de un pedazo de calle: `xz` son pares y `s` la distancia en cada uno. */
 function middle(xz: number[], s: number[]): [number, number] {
   const half = (s[0] + s[s.length - 1]) / 2;
@@ -45,10 +43,8 @@ function middle(xz: number[], s: number[]): [number, number] {
 export class StreetWear {
   readonly wear: number;
   readonly stone: boolean;
-  /** Recién hecha: todo su borde lleva bordillo, por angosta que sea la franja de al lado. */
-  readonly fresh: boolean;
-  /** Radio de la nariz del parterre en sus retornos (m); 0 = sin redondear. */
-  readonly corner: number;
+  /** La avenida recién hecha a la que pertenece, si es de una: su borde lleva bordillo, por angosta que sea la franja de al lado. */
+  readonly fresh: Fresh | null;
   /** Paso de peatones que corta el parterre de una avenida así: va en adoquín, sin pintura. */
   readonly paved: boolean;
   readonly tone: number;
@@ -73,10 +69,9 @@ export class StreetWear {
     // Por su medio: con el primer punto, una rampa que apenas toca la zona entraba entera y la avenida que entra a ella no.
     const [x, z] = middle(xz, s);
     const zone = cfg.fresh.find(({ box }) => x > box[0] && z > box[1] && x < box[2] && z < box[3]);
-    const fresh = zone && priority >= zone.minPriority ? zone : undefined;
-    this.paved = !!zone && priority <= PATH;
-    this.fresh = !!fresh;
-    this.corner = fresh?.corner ?? 0;
+    const fresh = zone && priority >= zone.minPriority ? zone : null;
+    this.paved = !!zone && priority <= zone.pathPriority;
+    this.fresh = fresh;
     if (fresh) this.wear = fresh.wear;
     // El tono de la calle sale de la foto; uno recién asfaltado es parejo.
     this.tone = this.stone ? cfg.stone.tone : fresh ? fresh.tone / (header[7] || 1) : 1;

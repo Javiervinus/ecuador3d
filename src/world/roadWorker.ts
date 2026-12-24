@@ -148,10 +148,6 @@ export interface WorkerSetup extends WearSetup {
 }
 
 const _section = new Float32Array(6);
-/** Prioridad desde la que una calle es la avenida y no su retorno. */
-const NOSE_MAIN = 8;
-/** Hasta dónde manda la avenida fuera de su calzada (m): sus líneas no se cortan donde empieza un retorno, que no lleva marcas. */
-const NOSE_REACH = 2.5;
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
@@ -220,10 +216,13 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       tileSection(fitted, n, at, m);
       reach = Math.max(reach, m[0] + m[2] + m[4] + influence, m[1] + m[3] + m[5] + influence);
     }
-    if (look?.corner) nose ??= { r: look.corner, main: new Float32Array(count).fill(influence), turn: new Float32Array(count).fill(influence) };
-    const edge = look?.corner && nose ? (prio >= NOSE_MAIN ? nose.main : nose.turn) : null;
+    const fresh = look?.fresh;
+    if (fresh) nose ??= { r: fresh.corner, main: new Float32Array(count).fill(influence), turn: new Float32Array(count).fill(influence) };
+    const edge = fresh && nose ? (prio >= fresh.mainPriority ? nose.main : nose.turn) : null;
     const channel = (look?.stone && prio > 1) || look?.paved ? req.stoneChannel : req.channelOf[mat];
     // Las líneas van en la calzada de circulación (sin el estacionamiento).
+    // De su lado de adentro la avenida manda un poco más allá de su calzada: sus líneas no se cortan donde empieza un retorno, que no lleva marcas.
+    const hold = fresh && edge === nose?.main ? fresh.hold : 0;
     const code = laneCount > 0 && (!edge || edge === nose?.main) ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
     for (let k = 0; k + 1 < s.length; k++) {
       const ax = xz[k * 2];
@@ -262,19 +261,19 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           const drives = !!raise && prio >= raise.minPriority;
           if (edge && sd < edge[p]) edge[p] = sd;
           // Una franja más angosta que el texel no se leería: la recién hecha se anota también al otro lado.
-          if (own > 0 && sd > -g.t * 1.5 && sd <= (look?.fresh ? Math.max(own, g.t * 1.5) : own)) {
+          if (own > 0 && sd > -g.t * 1.5 && sd <= (fresh ? Math.max(own, g.t * 1.5) : own)) {
             strip[p] = Math.max(strip[p], own);
-            if (drives) curbStrip[p] = Math.max(curbStrip[p], look?.fresh ? 1 : own);
+            if (drives) curbStrip[p] = Math.max(curbStrip[p], fresh ? 1 : own);
           }
           if (sd < curb[p] && drives) {
             curb[p] = sd;
-            curbWalk[p] = look?.fresh && own > 0 ? 1 : own;
-            curbFresh[p] = look?.fresh ? 1 : 0;
+            curbWalk[p] = fresh && own > 0 ? 1 : own;
+            curbFresh[p] = fresh ? 1 : 0;
             let near = eventFar;
             for (const c of crossings) near = Math.min(near, Math.abs(at - c));
             curbCrossing[p] = near;
           }
-          const key = sd < (edge && edge === nose?.main ? NOSE_REACH : 0) ? sd - prio * priorityWeight : sd;
+          const key = sd < (side < 0 ? hold : 0) ? sd - prio * priorityWeight : sd;
           if (key >= ownKey[p]) continue;
           ownKey[p] = key;
           owned[p] = 1;
@@ -292,7 +291,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           let jd = eventFar;
           for (let b = 0; b < boxes.length; b += 2) jd = Math.min(jd, Math.abs(at - boxes[b]) - boxes[b + 1]);
           // Del lado del parterre no hay rejillas, y las líneas de la avenida siguen de largo en cada boca.
-          if (edge && (edge === nose?.turn || side < -0.75 * hw)) state.set([NO_COVER, NO_COVER], p * 4 + 2);
+          if (fresh && (edge === nose?.turn || side < -fresh.drains * hw)) state.set([NO_COVER, NO_COVER], p * 4 + 2);
           junction[p] = edge ? eventFar : jd;
           let cd = eventFar;
           if (!edge || edge === nose?.main) for (const c of crossings) cd = Math.min(cd, Math.abs(at - c));
