@@ -1,6 +1,7 @@
 import type { GameConfig } from '../core/types';
 import type { Solids } from '../vehicles/solids';
 import type { CurbSide } from './curbSide';
+import { POLE } from './lampPoles';
 import { pointOn } from './graph';
 import { POLE } from './lampPoles';
 import type { FindDistrict } from './relief/districts';
@@ -112,7 +113,8 @@ export class UtilityPosts {
     const { lamps } = this;
     const list: Post[] = [];
     for (const k of this.index.get(key) ?? []) {
-      if (lamps.pole[k] && !this.world.clear(lamps.x[k], lamps.z[k])) list.push({ x: lamps.x[k], y: lamps.y[k], z: lamps.z[k], h: lamps.h[k], arm: lamps.arm[k], power: true, lamp: true });
+      // Por el medio de un parterre no van cables.
+      if (lamps.pole[k] && lamps.pole[k] !== POLE.twin && !this.world.clear(lamps.x[k], lamps.z[k])) list.push({ x: lamps.x[k], y: lamps.y[k], z: lamps.z[k], h: lamps.h[k], arm: lamps.arm[k], power: true, lamp: true });
     }
     this.cells.set(key, list);
     const net = this.world.streets();

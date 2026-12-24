@@ -619,6 +619,7 @@
           "steel": { "maxInstances": 500, "radius": [0.095, 0.045], "top": 0.82, "bends": 5, "color": "#a2a6a8", "roughness": 0.55, "metalness": 0.35 },
           "mast": { "maxInstances": 200, "radius": 0.1, "reach": 0.03, "color": "#6f7477" },
           "hung": { "maxInstances": 200, "power": 0.45, "near": 40, "size": [0.5, 0.17, 0.42], "bracket": 0.12, "lens": 0.74, "tilt": 25, "color": "#4b4e50" },
+          "twin": { "maxInstances": 100 },
           "bent": { "side": 0.2, "top": 0.76, "pipe": 0.04, "foot": [0, 0.3], "back": [-0.13, 0.56], "elbow": [0.23, 0.985], "tip": [0.28, 1.01], "color": "#7b766f" },
           "shaft": {
             "baseRadius": 0.14,
