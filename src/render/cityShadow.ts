@@ -50,6 +50,11 @@ export class CityShadow extends SunLightShadow {
    * pegada a los pies y a las llantas; la lejana, con texeles de medio metro, necesita más.
    */
   biasTexels = 1.5;
+  /**
+   * El radio sube por escalones (0,02 = 2 %). La altura de la cámara lo cambia unos centímetros al caminar o
+   * manejar, y con cada radio la cuadrícula del mapa cae en otro sitio: los bordes de las sombras saltarían.
+   */
+  radiusStep = 0;
 
   reuse: ReuseFar = { enabled: false, margin: 0, coarser: 1, sunDegrees: 0, seconds: { still: 0, cabins: 0 } };
   /**
@@ -66,6 +71,7 @@ export class CityShadow extends SunLightShadow {
   private stale = true;
   private age = 0;
   private readonly drawnDirection = new THREE.Vector3();
+  private readonly steps = Array.from({ length: CASCADES }, () => 0);
 
   /**
    * En la cascada lejana, `mesh` proyecta sombra solo con sus primeros `count` elementos
@@ -115,6 +121,15 @@ export class CityShadow extends SunLightShadow {
   /** Avanza el reloj de la cascada lejana (segundos de juego: en pausa no vence). */
   tick(dt: number): void {
     this.age += dt;
+  }
+
+  /** El escalón para `radius`; se queda en el de antes mientras alcance, para no ir y venir entre dos. */
+  private stepped(cascade: number, radius: number): number {
+    const step = 1 + this.radiusStep;
+    if (step === 1) return radius;
+    const last = this.steps[cascade];
+    if (last < radius || last > radius * step * step) this.steps[cascade] = step ** Math.ceil(Math.log(radius) / Math.log(step));
+    return this.steps[cascade];
   }
 
   /** ¿La lejana dibujada sirve para el tramo `_slice` (marco de la luz) de radio `radius`? */
@@ -211,6 +226,7 @@ export class CityShadow extends SunLightShadow {
         if (this.reusing) slack = radius * this.reuse.margin;
         radius += slack;
       }
+      radius = this.stepped(i, radius);
       if (resolution > 1) {
         radius /= 1 - 1 / resolution;
         const texelX = (2 * radius) / resolutionX;

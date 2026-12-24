@@ -285,6 +285,7 @@
       "normalBias": 0.06,
       "radius": 1.5,
       "shadowNear": 1,
+      "radiusStep": 0.02,
       "reuseFar": {
         "enabled": true,
         "margin": 0.1,
