@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Course } from '../core/course';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { lighting } from '../render/lightingUniforms';
 import type { Uploads } from '../render/uploads';
@@ -21,6 +22,10 @@ export class SkyOcclusion {
   private readonly loading = new Set<number>();
   private readonly listeners = new Set<Listener>();
   private readonly loader = new THREE.ImageBitmapLoader();
+  /** Si ya se puede soltar un tramo, visto desde donde está el jugador. */
+  private past: (i: number, j: number) => boolean = () => false;
+  /** En cuántos segundos hace falta un tramo. */
+  private dueOf: (i: number, j: number) => number = () => 0;
 
   constructor(
     private readonly baseUrl: string,
@@ -59,29 +64,26 @@ export class SkyOcclusion {
     for (const fn of this.listeners) fn(i, j, texture);
   }
 
-  private distance(i: number, j: number, x: number, z: number): number {
-    const { size, xmin, zmin } = this.manifest.chunks;
-    return Math.hypot(
-      Math.max(xmin + i * size - x, 0, x - (xmin + (i + 1) * size)),
-      Math.max(zmin + j * size - z, 0, z - (zmin + (j + 1) * size)),
-    );
-  }
-
-  /** Carga los chunks cercanos (los más cercanos primero) y libera los lejanos. */
-  update(focusX: number, focusZ: number): void {
+  /** Carga los chunks cercanos (los que antes hagan falta primero) y libera los lejanos. */
+  update(focusX: number, focusZ: number, course: Course): void {
     const info = this.manifest.ao;
     if (!info) return;
-    const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
+    const { chunks } = this.manifest;
+    const { size, nx, nz, xmin, zmin } = chunks;
+    const { radius, hysteresis } = this.cfg;
+    const metres = (i: number, j: number): number => course.toTile(chunks, i, j, focusX, focusZ, radius);
+    this.past = (i, j) => metres(i, j) > radius + hysteresis;
+    this.dueOf = (i, j) => course.seconds(metres(i, j));
     for (const [k, texture] of this.loaded) {
       const i = k % nx;
       const j = Math.floor(k / nx);
-      if (this.distance(i, j, focusX, focusZ) > this.cfg.radius + this.cfg.hysteresis) {
+      if (this.past(i, j)) {
         this.loaded.delete(k);
         this.emit(i, j);
         texture.dispose();
       }
     }
-    const r = this.cfg.radius;
+    const r = course.span(radius);
     const wanted: { i: number; j: number; d: number }[] = [];
     const i0 = Math.max(0, Math.floor((focusX - r - xmin) / size));
     const i1 = Math.min(nx - 1, Math.floor((focusX + r - xmin) / size));
@@ -91,16 +93,16 @@ export class SkyOcclusion {
       for (let i = i0; i <= i1; i++) {
         const k = this.key(i, j);
         if (!this.available.has(k) || this.loaded.has(k) || this.loading.has(k)) continue;
-        const d = this.distance(i, j, focusX, focusZ);
-        if (d <= r) wanted.push({ i, j, d });
+        const d = metres(i, j);
+        if (d <= radius) wanted.push({ i, j, d });
       }
     }
     wanted.sort((a, b) => a.d - b.d);
     const free = this.cfg.concurrency - this.loading.size;
-    for (const w of wanted.slice(0, Math.max(0, free))) void this.load(w.i, w.j, focusX, focusZ);
+    for (const w of wanted.slice(0, Math.max(0, free))) void this.load(w.i, w.j);
   }
 
-  private async load(i: number, j: number, focusX: number, focusZ: number): Promise<void> {
+  private async load(i: number, j: number): Promise<void> {
     const info = this.manifest.ao;
     if (!info) return;
     const k = this.key(i, j);
@@ -108,7 +110,7 @@ export class SkyOcclusion {
     try {
       const url = new URL(info.url.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href;
       const bitmap = await this.loader.loadAsync(url);
-      if (this.distance(i, j, focusX, focusZ) > this.cfg.radius + this.cfg.hysteresis) {
+      if (this.past(i, j)) {
         bitmap.close();
         return;
       }
@@ -119,7 +121,7 @@ export class SkyOcclusion {
       texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.magFilter = THREE.LinearFilter;
       texture.needsUpdate = true;
-      await this.uploads.textures([texture]);
+      await this.uploads.textures([texture], this.uploads.line('sky maps', this.dueOf(i, j)));
       // Ya está en la tarjeta: la foto descomprimida sobra.
       bitmap.close();
       this.loaded.set(k, texture);

@@ -1,3 +1,4 @@
+import type { Course } from './course';
 import type { FrameBudget, Line, Steps } from './frameBudget';
 import { giveWay } from './pace';
 
@@ -5,8 +6,6 @@ export type { Steps };
 
 /** Cuánto sigue `around` sin dejar pasar a los demás (ms). */
 const SLICE = 12;
-/** Lo rápido que se acerca el jugador, para saber en cuántos segundos llega (m/s): un carro. */
-const APPROACH = 15;
 
 /** Una parte del mundo que se arma de a pasos: lo que se ve de un lugar, un cuadro del suelo de una zona. */
 export interface Task {
@@ -74,15 +73,15 @@ export class NearFirst {
     }
   }
 
-  /** Arma lo más cercano que haga falta desde (x, z), de a uno y por turnos. */
-  pump(x: number, z: number): void {
+  /** Arma lo que antes haga falta desde (x, z), de a uno y por turnos. */
+  pump(x: number, z: number, course: Course): void {
     if (this.current) return;
-    const next = this.nearest(x, z);
+    const next = this.nearest(x, z, course);
     if (!next) return;
     this.waiting.delete(next);
     const current = { task: next, steps: stepsOf(next), held: null, taken: false };
     this.current = current;
-    this.line.due = NearFirst.away(next, x, z) / APPROACH;
+    this.line.due = course.seconds(course.toCircle(next.x, next.z, next.radius, x, z, next.reach));
     void this.line.steps(this.shared(current)).finally(() => {
       if (this.current === current) this.current = null;
     });
@@ -97,11 +96,11 @@ export class NearFirst {
     }
   }
 
-  private nearest(x: number, z: number): Task | null {
+  private nearest(x: number, z: number, course: Course): Task | null {
     let best: Task | null = null;
     let least = Infinity;
     for (const task of this.waiting) {
-      const d = NearFirst.away(task, x, z);
+      const d = course.toCircle(task.x, task.z, task.radius, x, z, task.reach);
       if (d < task.reach && d < least) [best, least] = [task, d];
     }
     return best;
