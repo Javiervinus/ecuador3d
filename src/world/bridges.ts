@@ -61,6 +61,11 @@ interface BridgeRecord {
   open?: number[];
   /** Calzadas que pasan por debajo (medio ancho, x0, z0, x1, z1): ahí no va ninguna pila. */
   under?: number[][];
+  /**
+   * Lo puso el paso `overpasses` (está prendido en `bridges.overpass.switch` de config/region.json). Un puente
+   * apagado no lo lleva, y se dibuja y se choca igual que antes de ese paso.
+   */
+  fitted?: number;
 }
 
 interface BridgesFile {
@@ -239,6 +244,9 @@ interface Segment {
   bridge: number;
   part: number;
   open: number;
+  fitted: boolean;
+  /** Lo que la rampa puede estar más alta que quien la toca sin ser muro: el carro que sube por ella la tiene delante, más alta. */
+  rise: number;
 }
 
 /** Columna de una pila: centro, radio, alto (fondo del tablero), pie y dirección del puente. */
@@ -636,6 +644,7 @@ export class Bridges {
     // Ancho del borde arriba y al pie.
     const inTop = style === 'barrier' ? cfg.barrier.top : cfg.curb.width;
     const inBase = style === 'barrier' ? cfg.barrier.base : cfg.curb.width;
+    const cut = (open: number): boolean => (open & OPEN.covered) > 0 || this.edgeOf(b, side, open) !== style;
     let prev: number[] | null = null;
     let prevRail: number[] | null = null;
     for (let i = a; i <= z; i++) {
@@ -664,8 +673,9 @@ export class Bridges {
         row.push(g.solid.vertex(tx1, y + edge, tz1, inx, iny, inz, barrierColor));
         row.push(g.solid.vertex(bx1, y, bz1, inx, iny, inz, barrierColor));
         // Punta: donde el borde se corta a mitad del tablero.
-        if ((i === a && a > 0) || (i === z && z < rows.n - 1)) {
-          const dir = i === a ? -1 : 1;
+        const dir = i === a ? -1 : 1;
+        const beyond = dir < 0 ? a - 1 : z;
+        if ((i === a || i === z) && beyond >= 0 && beyond < rows.n - 1 && cut(rows.open[beyond])) {
           const tip = [
             [ox, y + edge, oz],
             [tx1, y + edge, tz1],
@@ -1058,6 +1068,11 @@ export class Bridges {
     const n = p.length / 3;
     const half = b.width / 2 + b.margin;
     const c = this.cfg.index.cell;
+    const steep = (i: number): number => {
+      if (i < 0 || i + 1 >= n) return 0;
+      const run = Math.hypot(p[i * 3 + 3] - p[i * 3], p[i * 3 + 4] - p[i * 3 + 1]);
+      return run > 0.1 ? Math.abs(p[i * 3 + 5] - p[i * 3 + 2]) / run : 0;
+    };
     for (let i = 0; i + 1 < n; i++) {
       const seg: Segment = {
         ax: p[i * 3],
@@ -1070,7 +1085,10 @@ export class Bridges {
         bridge,
         part: segPart(b.part[i], b.part[i + 1]),
         open: b.open?.[i] ?? 0,
+        fitted: b.fitted === 1,
+        rise: 0,
       };
+      if (seg.fitted) seg.rise = Math.max(this.cfg.walls.rampStep, Math.max(steep(i - 1), steep(i), steep(i + 1)) * this.cfg.walls.nose);
       if (seg.open & OPEN.covered) continue;
       const id = this.segments.push(seg) - 1;
       const pad = half + this.cfg.index.slack;
@@ -1140,14 +1158,14 @@ export class Bridges {
       if (!this.onSegment(s, x, z) || this.probe.lateral > s.half) continue;
       const { y, within } = this.probe;
       if (y > maxY) continue;
-      if (s.bridge !== group) {
+      if (s.fitted && s.bridge !== group) {
         group = s.bridge;
         onAxis = false;
         before = best;
         beforeBridge = bridge;
       }
-      if (onAxis && !within) continue;
-      if (within && !onAxis) {
+      if (s.fitted && onAxis && !within) continue;
+      if (s.fitted && within && !onAxis) {
         onAxis = true;
         best = before;
         bridge = beforeBridge;
@@ -1188,7 +1206,9 @@ export class Bridges {
         }
         // Rampa maciza: desde abajo es un muro. No la de al lado o la de adelante, apenas más altas para
         // quien va subiendo por ella.
-        if (s.part === PART.ramp && lateral <= s.half && y < deck - cfg.walls.rampStep) top = Math.max(top, deck);
+        // Donde el borde está abierto a otra calzada, su franja de margen no estorba al carril de al lado.
+        const solid = s.fitted && style === 'none' && y > deck - cfg.walls.openStep ? s.half - this.records[s.bridge].margin : s.half;
+        if (s.part === PART.ramp && lateral <= solid && y < deck - s.rise) top = Math.max(top, deck);
       }
     }
     const piers = this.pierCells.get(this.cellKey(x, z));

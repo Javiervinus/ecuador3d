@@ -483,17 +483,29 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
   que entonces); si necesita más, termina antes de la rampa y deja de tocarla. Mientras
   va a menos de `bareUnder` m no lleva muros, para que se pueda doblar en la esquina;
 - los quiebres de pendiente se redondean (`round`) sin perder el gálibo ni pasar la pendiente tope;
-- `keep` es el interruptor por tablero: con un punto suyo en la lista, el tablero se queda como lo dejó el
-  paso `bridges`, con sus rampas (donde la única bajada levantaría más una calle de barrio, y junto a
-  la boca de un túnel);
+- `keep` son los tableros que ni entran a la cuenta: con un punto suyo en la lista, el tablero se queda como
+  lo dejó el paso `bridges`, con sus rampas (donde la única bajada levantaría más una calle de barrio, y
+  junto a la boca de un túnel);
 - la calle que corre pegada a la rampa se aparta; si no cabe y le quedan menos de `shift.closeUnder` m
   libres, ese pedazo se cierra: se sigue viendo, pero el tráfico no entra (0 carriles);
 - `groundStreets` y `steepTips` son puntos del mapa: la calle que se queda en el suelo aunque parezca
   seguir a la rampa, y la punta que baja más empinada porque del otro lado hay una calle de barrio;
 - cada tablero lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
   pilas para que ninguna caiga en un carril. Los postes de la calle que estorban también se corren;
+- la punta de cada rampa baja hasta el piso (`landTip`): un escalón de pocos centímetros ahí hace saltar al carro;
+- cada calle cortada tiene que conservar su salida: si queda sin salida, se une a la calle vecina que va en el
+  mismo sentido (`join`: hasta `reach` m, con un giro de `maxAngleDeg` como mucho) o, si no hay ninguna, ese pedazo se cierra;
+- un borde se abre solo donde del otro lado hay piso a menos de `openFloor` m: nunca al vacío;
 - cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
   por otro tablero), el mismo para el dibujo y para el choque.
+
+**Interruptor por puente** (`bridges.overpass.switch` en `config/region.json`). El paso calcula la ciudad entera y
+parte lo que cambió en zonas que no se tocan (más de `gap` m entre una y otra): tableros, rampas, calles que se
+corren, cortes, esquinas separadas, postes, carros estacionados y pasos peatonales de un mismo lugar. Solo entran las
+zonas que tienen un punto en `on`; las de `off` (con su motivo en `why`) y las que no están en ninguna lista salen
+igual que antes del paso, byte por byte. Lo que entra lleva `fitted` en `bridges.json`, y las reglas nuevas del choque valen
+solo para eso. La cuenta queda guardada en la caché, así que prender o apagar uno tarda segundos; hay que partir de
+`roads`, `traffic`, `walks`, `lamps` y `parking` sin tocar. `overpass-zones.json`, en la caché, dice qué trae cada zona.
 
 Las medidas están en `config/region.json` → `bridges.overpass`. Al terminar hay que correr `npm run streets`:
 las calles y los carros estacionados que se movieron cambian el ajuste de las calzadas.

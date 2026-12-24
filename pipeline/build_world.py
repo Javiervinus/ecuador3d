@@ -49,10 +49,12 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import hashlib
 import itertools
 import json
 import math
 import os
+import pickle
 import re
 import shutil
 import subprocess
@@ -89,6 +91,7 @@ from scipy.sparse.linalg import spsolve as sparse_solve
 from scipy.spatial import cKDTree
 from shapely.ops import substring
 
+import overpass_switch
 import overpasses
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -3150,9 +3153,13 @@ def read_network(ctx: Ctx, part: dict) -> tuple[np.ndarray, np.ndarray, np.ndarr
     return first, last, starts, points, raw[head + 4 * count :]
 
 
-def save_network(ctx: Ctx, part: dict, lines: list[np.ndarray]) -> dict:
-    """Guarda una red con otros ejes (`lines`, uno por tramo); lo demás queda igual. Devuelve su parte del manifest."""
-    first, last, _, _, rest = read_network(ctx, part)
+def save_network(ctx: Ctx, part: dict, lines: list[np.ndarray], ends: np.ndarray | None = None, rest: bytes = b"") -> dict:
+    """Guarda una red con otros ejes (`lines`, uno por tramo); lo demás queda igual, salvo que se den los
+    nodos de cada punta (`ends`) y los datos por tramo (`rest`). Devuelve su parte del manifest."""
+    if ends is None:
+        first, last, _, _, rest = read_network(ctx, part)
+    else:
+        first, last = ends
     counts = np.concatenate([[0], np.cumsum([len(p) for p in lines])])
     flat = np.round(np.concatenate(lines) / float(part["unit"])).astype("<i2")
     write_file(ctx.out / part["url"], b"".join([first.tobytes(), last.tobytes(), counts.astype("<u4").tobytes(), flat.tobytes(), rest]))
@@ -3172,6 +3179,35 @@ def shift_network(ctx: Ctx, part: dict, moves: list[overpasses.Move], step: floa
             if moved is not None:
                 out[e] = moved[0]
     return save_network(ctx, part, out)
+
+
+def drawn_exit(paths: list[Path], tail: shapely.LineString, at: np.ndarray, dec: int) -> None:
+    """La calle dibujada que seguía por `tail` (de donde se aparta hasta el final) va derecho a `at`."""
+    turn = np.asarray(tail.coords[0])
+    for path in paths:
+        content = json.loads(path.read_text())
+        rows, touched = [], False
+        for r in content["r"]:
+            p, s = np.reshape(r[8], (-1, 2)), np.asarray(r[9])
+            here = shapely.points(p)
+            gone = (shapely.distance(tail, here) < 0.8) & (shapely.line_locate_point(tail, here) > 0.5)
+            first, last = bool(gone[0]), bool(gone[-1])
+            along = shapely.LineString(p)
+            if first == last or shapely.length(shapely.intersection(along, tail.buffer(0.8))) < 0.5 * min(tail.length, along.length):
+                # Un pedazo que es todo de la cola no se dibuja más.
+                touched |= bool(gone.all())
+                rows += [] if gone.all() else [r]
+                continue
+            cut = float(np.interp(along.project(shapely.Point(turn)), overpasses.arc_of(p), s))
+            far = math.dist(turn, at)
+            stay = ~gone & ((s < cut - 0.5) if last else (s > cut + 0.5))
+            new = [turn, at], [cut, cut + far if last else cut - far]
+            p, s = (np.vstack([p[stay], new[0]]), np.r_[s[stay], new[1]]) if last else (np.vstack([new[0][::-1], p[stay]]), np.r_[new[1][::-1], s[stay]])
+            r[8], r[9] = np.round(p, dec).ravel().tolist(), np.round(s, dec).tolist()
+            rows.append(r)
+            touched = True
+        if touched:
+            write_file(path, json.dumps({**content, "r": rows}, separators=(",", ":")))
 
 
 def shift_beside(xz: np.ndarray, moves: list[overpasses.Move], reach: float) -> np.ndarray:
@@ -3194,14 +3230,19 @@ def step_overpasses(ctx: Ctx) -> None:
     """Junta los puentes con las calles de alrededor (ver pipeline/overpasses.py): alturas de las
     rampas y de las calles que entran a ellas, bordes abiertos y calles de servicio que se corren a un
     lado (en la red de tráfico, la peatonal, las calles dibujadas, sus postes y sus carros
-    parqueados). No descarga nada: parte de `bridges-base.json` y de lo ya hecho. Va una sola vez
+    parqueados). Solo entran los puentes prendidos en `bridges.overpass.switch`; los demás quedan como los
+    dejó el paso `bridges`. No descarga nada: parte de `bridges-base.json` y de lo ya hecho. Va una sola vez
     sobre cada red: para repetirlo, antes hay que rehacer `roads`, `traffic` y `walks`."""
     bc = ctx.cfg["bridges"]
     fr = ctx.frame
     manifest = json.loads((ctx.out / "manifest.json").read_text())
+    # Lo que otro paso rehízo después vale más que el manifest, que se escribe al final de la corrida.
+    parts = [p for name in ("overpasses", "roads", "bridges", "traffic", "walks") if (p := ctx.parts / f"{name}.json").exists()]
+    for path in sorted(parts, key=lambda p: p.stat().st_mtime):
+        manifest.update(json.loads(path.read_text()))
+    # Dos veces sobre la misma red correría las calles dos veces.
     if manifest["traffic"].get("fitted"):
-        log("Los pasos a desnivel ya están puestos en esta red: nada que hacer")
-        return
+        raise SystemExit("Los pasos a desnivel ya están puestos en esta red (o quedaron a medias): corre antes `roads`, `traffic`, `walks`, `lamps` y `parking`")
     base = ctx.out / BRIDGES_BASE
     if not base.exists():
         write_file(base, (ctx.out / "bridges.json").read_bytes())
@@ -3232,7 +3273,7 @@ def step_overpasses(ctx: Ctx) -> None:
         for c in part["classes"]
     ]
     rank = np.asarray(ranks)[np.frombuffer(rest, "u1", n, 3 * n)]
-    streets = overpasses.Streets(edges, first, last, (flags & TRAFFIC_BRIDGE) > 0, half, look, rank)
+    streets = overpasses.Streets(edges, first, last, (flags & TRAFFIC_BRIDGE) > 0, half, look, rank, np.stack([np.frombuffer(rest, "u1", n, k * n) for k in (0, 1)]))
 
     hm = load_heightmap(ctx)
     water = shapely.STRtree(local_polygons_from_rings(json.loads((ctx.out / "water.json").read_text())["polygons"]))
@@ -3255,10 +3296,25 @@ def step_overpasses(ctx: Ctx) -> None:
             out[np.unique(houses(i, j).query(here, predicate="within")[0])] = False
         return out
 
-    fitted, moves, split, cuts, clear_posts = overpasses.fit_overpasses(data, streets, hm.sample, wet, free, bc, LAMP_GROUND, log)
+    # El ajuste tarda minutos y no depende del interruptor: prender o apagar un puente parte del guardado.
+    rules = {**bc, "overpass": {k: v for k, v in oc.items() if k != "switch"}}
+    seen = hashlib.sha256(json.dumps(rules, sort_keys=True).encode())
+    for path in (base, ctx.out / part["url"], ctx.out / manifest["heightmap"]["url"], ctx.out / "water.json", Path(overpasses.__file__), *chunk_paths):
+        seen.update(path.read_bytes())
+    saved = ctx.cache / f"overpasses-{seen.hexdigest()[:16]}.pkl"
+    if saved.exists():
+        fit = pickle.loads(saved.read_bytes())
+    else:
+        fit = overpasses.fit_overpasses(data, streets, hm.sample, wet, free, bc, log)
+        write_file(saved, pickle.dumps(fit))
+    fitted, moves, split, cuts, joins, clear_posts, zones = overpass_switch.apply(data, fit, bc, LAMP_GROUND, free, log)
+    # Desde aquí se escribe en varios archivos: si se corta, el siguiente intento no parte de una red a medias.
+    ctx.save_part("overpasses", {"traffic": {**part, "fitted": True}})
+    write_file(ctx.cache / "overpass-zones.json", json.dumps([overpass_switch.describe(z, fit) for z in zones], ensure_ascii=False, indent=1))
     write_file(ctx.out / "bridges.json", json.dumps(fitted, separators=(",", ":"), ensure_ascii=False))
     parts = {"bridges": {**manifest["bridges"], "count": len(fitted["bridges"]), "lamps": len(fitted["lamps"])}}
 
+    dec = int(ctx.cfg["roads"].get("decimals", 1))
     if split:
         # Las vías que ya no se tocan dejan de compartir el nodo: nadie dobla de una a la otra.
         ends = np.stack([first, last]).astype("<u4")
@@ -3280,7 +3336,6 @@ def step_overpasses(ctx: Ctx) -> None:
         # Banderas: la última columna de walks.bin.
         on_deck = (np.frombuffer(read_network(ctx, walks)[4], "u1")[-walks["edges"] :] & WALK_BRIDGE) > 0
         parts["walks"] = shift_network(ctx, walks, moves, step, on_deck)
-        dec = int(ctx.cfg["roads"].get("decimals", 1))
         changed = 0
         for path in chunk_paths:
             content = json.loads(path.read_text())
@@ -3334,11 +3389,24 @@ def step_overpasses(ctx: Ctx) -> None:
                 lines[e] = np.column_stack([np.interp(at, arc, lines[e][:, j]) for j in (0, 1)])
         raw = (ctx.out / part["url"]).read_bytes()
         # La que se cierra entera se queda sin carriles: nadie entra ni aparece en ella.
-        lanes = np.frombuffer(raw, "u1").copy()
-        at = len(raw) - len(rest)
-        lanes[[at + side * n + e for e in shut for side in (0, 1)]] = 0
-        write_file(ctx.out / part["url"], ends.tobytes() + lanes.tobytes()[ends.nbytes :])
-        parts["traffic"] = save_network(ctx, {**part, "nodes": free_node}, lines)
+        rows = np.frombuffer(raw, "u1", offset=len(raw) - len(rest)).reshape(-1, n).copy()
+        rows[:2, shut] = 0
+        for join in joins:
+            # La vía a la que sale se parte ahí: el nodo nuevo es el de las tres.
+            axis = shapely.LineString(lines[join.into])
+            where = axis.project(shapely.Point(join.at))
+            before, after = (shapely.get_coordinates(substring(axis, *part_)) for part_ in ((0, where), (where, axis.length)))
+            tail = shapely.LineString(edges[join.edge])
+            drawn_exit(chunk_paths, substring(tail, join.keep, tail.length), before[-1], dec)
+            lines[join.edge] = np.vstack([lines[join.edge], before[-1:]])
+            lines[join.into] = before
+            lines.append(after)
+            ends = np.column_stack([ends, [free_node, ends[1, join.into]]]).astype("<u4")
+            ends[1, [join.edge, join.into]] = free_node
+            rows = np.column_stack([rows, rows[:, join.into]])
+            free_node += 1
+        part = {**part, "edges": len(lines), "nodes": free_node}
+        parts["traffic"] = save_network(ctx, part, lines, ends, rows.tobytes())
     parts["traffic"] = {**parts.get("traffic", part), "fitted": True}
     ctx.save_part("overpasses", parts)
 

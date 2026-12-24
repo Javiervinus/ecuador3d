@@ -3797,7 +3797,9 @@
     "walls": {
       "band": 0.35,
       "stand": 1.5,
-      "rampStep": 0.4
+      "rampStep": 0.3,
+      "nose": 3,
+      "openStep": 0.6
     },
     "lampShadowDepth": 0.25
   },

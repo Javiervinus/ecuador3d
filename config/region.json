@@ -702,7 +702,7 @@
       "steps": 0.3
     },
     "grade": {
-      "road": 0.07,
+      "road": 0.055,
       "foot": 0.1,
       "steps": 0.6
     },
@@ -743,6 +743,13 @@
       "tolerance": 0.5
     },
     "overpass": {
+      "switch": {
+        "gap": 0.5,
+        "reach": 30,
+        "on": [],
+        "off": []
+      },
+      "grade": 0.07,
       "maxGrade": 0.09,
       "gradeSteps": 5,
       "clearance": 4.8,
@@ -756,6 +763,8 @@
       "mergeMax": 45,
       "mergeLink": 90,
       "level": 120,
+      "joinGap": 60,
+      "joinOver": 1.5,
       "mergeDrop": 1,
       "mergeReach": 250,
       "mergeSpare": 0.9,
@@ -771,6 +780,8 @@
       ],
       "openNear": 25,
       "openSpare": 5,
+      "openFloor": 0.6,
+      "ownStreet": 8,
       "minEdge": 2,
       "cornerDeg": 25,
       "cornerMax": 3,
@@ -924,6 +935,7 @@
       },
       "bareUnder": 0.8,
       "lapNear": 0.6,
+      "landTip": 0.35,
       "lap": 0.2,
       "pierHeadroom": 2,
       "postReach": 15,
@@ -946,9 +958,16 @@
         "lane": 1.2,
         "beside": 9
       },
+      "join": {
+        "reach": 45,
+        "back": 60,
+        "min": 8,
+        "maxAngleDeg": 50
+      },
       "walkways": {
         "gap": 0.5,
-        "max": 6,
+        "buried": 1.5,
+        "max": 8,
         "taper": 2,
         "clearance": 4.5
       }

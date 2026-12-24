@@ -20,12 +20,11 @@ import math
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from functools import partial
 
 import numpy as np
 import shapely
 from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import connected_components, dijkstra
+from scipy.sparse.csgraph import breadth_first_order, connected_components, dijkstra
 from scipy.spatial import cKDTree
 
 # Contrato con src/world/bridges.ts (campo `open`, por tramo del punto k al k + 1).
@@ -52,6 +51,19 @@ class Streets:
     look: list[dict]
     # Qué puede subir a un tablero (LOCAL, AVENUE o LINK).
     rank: np.ndarray
+    # Carriles de ida y de vuelta.
+    lanes: np.ndarray
+    # Los mismos puntos antes de correr ninguna calle.
+    origin: list[np.ndarray] | None = None
+
+    def ends(self, split: dict[int, set]) -> tuple[np.ndarray, int]:
+        """El nodo de cada punta con los de `split` ya separados (lo que va arriba, en uno propio), y cuántos nodos hay."""
+        ends = np.stack([self.start, self.end]).astype(np.int64)
+        count = int(ends.max()) + 1
+        for k, (node, over) in enumerate(sorted(split.items())):
+            here = np.isin(np.arange(ends.shape[1]), [e for e in over if e >= 0])
+            ends[(ends == node) & (here | (self.bridge & any(e < 0 for e in over)))] = count + k
+        return ends, count + len(split)
 
 
 @dataclass
@@ -64,6 +76,8 @@ class Move:
     turn: int = 0
     # Tramo de la red de tráfico al que pertenece (-1: un paso peatonal).
     edge: int = -1
+    # El paso peatonal que se corre (su puesto en `bridges-base.json`).
+    deck: int = -1
 
     @property
     def walk(self) -> bool:
@@ -210,8 +224,16 @@ def build_net(bridges: list[dict], streets: Streets, ground: Callable, oc: dict,
         nodes[node_key(int(streets.start[e]), e)].append(first)
         nodes[node_key(int(streets.end[e]), e)].append(first + len(s) - 1)
 
-    # Rampas de partida por vías que no están en la red (de servicio): se guardan tal cual.
-    street_tree = shapely.STRtree(lines[ground_edges])
+    # Rampas de partida por vías que no están en la red (de servicio): se guardan tal cual. Se miran con
+    # las calles donde estaban: junto a la suya, ya corrida, la rampa de una calle parecería de servicio.
+    street_tree = shapely.STRtree([shapely.LineString((streets.origin or streets.points)[e]) for e in ground_edges])
+    leaving: dict[int, list[np.ndarray]] = defaultdict(list)
+    straight = math.cos(math.radians(oc["maxTurnDeg"]))
+    for e in ground_edges:
+        line = lines[e]
+        for node, ahead in ((int(streets.start[e]), line), (int(streets.end[e]), line.reverse())):
+            tip, far = (np.asarray(ahead.interpolate(d).coords[0]) for d in (0, oc["ownStreet"]))
+            leaving[node].append(unit(far - tip))
     for i in road:
         p = points_of(bridges[i])
         k = np.flatnonzero(np.asarray(bridges[i]["part"]) == SPAN)
@@ -220,7 +242,12 @@ def build_net(bridges: list[dict], streets: Streets, ground: Callable, oc: dict,
             if len(run) < 2:
                 continue
             _, gap = street_tree.query_nearest(shapely.points(p[run[1:], :2]), return_distance=True, all_matches=False)
-            if np.median(gap) > 1.2:
+            # La avenida que sale de frente de esa punta es la rampa, aunque al lado vaya otra vía de
+            # servicio (el carril de la Metrovía): sin esto la avenida se quedaba al pie del muro.
+            tip = deck.s[joint - deck.first]
+            ahead = unit(np.array([np.interp(oc["ownStreet"], arc_of(p[run]), p[run, j]) for j in (0, 1)]) - p[run[0], :2])
+            own = any(float(way @ ahead) > straight for node, at in joints[i] if abs(at - tip) < oc["ownStreet"] / 2 for way in leaving[node])
+            if np.median(gap) > 1.2 and not own:
                 first, _ = add(p[run, :2], [], "service", i, bridges[i]["width"] / 2)
                 nodes[("service", joint)] = [first, joint]
 
@@ -468,17 +495,50 @@ class Heights:
                         self.merged.update(got)
 
     def fill_valleys(self, reach: float) -> None:
-        """Entre dos cruces cercanos (a menos de `reach` m) el tablero va parejo: no baja para volver a subir."""
-        for p in self.net.pieces:
-            if p.kind != "deck" or p.count < 3:
-                continue
-            k = np.arange(p.first, p.first + p.count)
-            y = self.y[k]
-            near = np.abs(p.s[:, None] - p.s[None, :]) <= reach
-            before = np.where(near & (p.s[None, :] <= p.s[:, None]), y[None, :], -np.inf).max(axis=1)
-            after = np.where(near & (p.s[None, :] >= p.s[:, None]), y[None, :], -np.inf).max(axis=1)
+        """Entre dos cruces cercanos (a menos de `reach` m) el tablero va parejo: no baja para volver a subir.
+        Dos tableros seguidos con un pedazo de calle en alto entre ellos cuentan como uno."""
+        lines = [np.arange(p.first, p.first + p.count) for p in self.net.pieces if p.kind == "deck" and p.count >= 3]
+        for k in [*lines, *self.joined_decks()]:
+            y, s = self.y[k], arc_of(self.net.xy[k])
+            near = np.abs(s[:, None] - s[None, :]) <= reach
+            before = np.where(near & (s[None, :] <= s[:, None]), y[None, :], -np.inf).max(axis=1)
+            after = np.where(near & (s[None, :] >= s[:, None]), y[None, :], -np.inf).max(axis=1)
             level = np.minimum(before, after)
             self.level[k] = np.where(level > y + 0.05, np.maximum(self.level[k], level), self.level[k])
+
+    def joined_decks(self) -> list[np.ndarray]:
+        """Tablero, calle y tablero que siguen de frente, si la calle mide menos de `joinGap` m y no baja de `joinOver` m."""
+        ramps, net = Ramps(self), self.net
+        out = []
+        for i, here in net.deck_piece.items():
+            p = net.pieces[here]
+            for tip, way in ((p.first, 1), (p.first + p.count - 1, -1)):
+                q, direction, used, path, long = tip, -ramps.heading(tip, way), set(), [], 0.0
+                while True:
+                    ahead = next(((j, d) for n in net.at_node.get(q, ()) for j in net.nodes[n] for d in (1, -1) if net.deck[j] and net.piece[j] != here and float(ramps.heading(j, d) @ direction) > ramps.min_turn), None)
+                    if ahead is not None:
+                        break
+                    step = ramps.next_street(q, direction, used)
+                    if step is None:
+                        break
+                    k, j, d = step
+                    used.add(k)
+                    s = net.pieces[k]
+                    long += float(s.s[-1])
+                    path += range(s.first, s.first + s.count) if d > 0 else range(s.first + s.count - 1, s.first - 1, -1)
+                    if long > self.oc["joinGap"]:
+                        break
+                    q = path[-1]
+                    direction = -ramps.heading(q, -d)
+                if ahead is None or not path or self.lift[path].min() < self.oc["joinOver"]:
+                    continue
+                j, d = ahead
+                s = net.pieces[net.piece[j]]
+                # Cada par sale una vez.
+                if s.ref > i:
+                    mine = range(p.first + p.count - 1, p.first - 1, -1) if way > 0 else range(p.first, p.first + p.count)
+                    out.append(np.asarray([*mine, *path, *(range(j, s.first + s.count) if d > 0 else range(j, s.first - 1, -1))]))
+        return out
 
     def clear_along(self, margin: float) -> None:
         """La calle que corre a lo largo de su viaducto: donde él ya va alto, sube hasta darle el gálibo
@@ -1005,7 +1065,7 @@ def deck_records(bridges: list[dict], streets: Streets, net: Net, h: Heights, ra
     def record(head: dict, q: list[int], source: int | None) -> None:
         q = np.asarray(q)
         part = np.where(net.deck[q] | under[q], SPAN, RAMP)
-        rec = {"head": head, "xyz": np.column_stack([net.xy[q], y[q]]), "part": part, "source": source, "rank": 0 if source is not None else 1}
+        rec = {"head": head, "xyz": np.column_stack([net.xy[q], y[q]]), "part": part, "source": source, "rank": 0 if source is not None else 1, "base": source}
         done.update(zip(q.tolist(), q[1:].tolist(), strict=False))
         done.update(zip(q[1:].tolist(), q.tolist(), strict=False))
         simplify(rec, spacing)
@@ -1015,10 +1075,15 @@ def deck_records(bridges: list[dict], streets: Streets, net: Net, h: Heights, ra
     def head_of(bridge: dict) -> dict:
         return {k: v for k, v in bridge.items() if k not in ("pts", "part", "open")}
 
+    def as_wide(q: list[int], half: float) -> list[int]:
+        """La rampa llega hasta donde la calle se ensancha: de ahí sigue otra, con el ancho de la calle."""
+        wide = np.flatnonzero(net.half[q] > half + 0.6)
+        return q[: int(wide[0])] if len(wide) else q
+
     out: list[dict] = []
     for i, k in net.deck_piece.items():
         p = net.pieces[k]
-        before, after = mains[i]
+        before, after = (as_wide(q, widths[i] / 2) for q in mains[i])
         record(head_of(bridges[i]), [*before[::-1], *range(p.first, p.first + p.count), *after], i)
 
     runs = []
@@ -1047,7 +1112,7 @@ def carry_walkways(bridges: list[dict], records: list[dict], ground: Callable, r
     tree = shapely.STRtree(lines)
     now = {r["source"]: (shapely.LineString(r["xyz"][:, :2]), r["xyz"]) for r in records if r["source"] is not None}
     out = []
-    for b in bridges:
+    for at, b in enumerate(bridges):
         if b["kind"] not in ("foot", "steps"):
             continue
         p = points_of(b)
@@ -1074,7 +1139,7 @@ def carry_walkways(bridges: list[dict], records: list[dict], ground: Callable, r
             shift = np.nan_to_num(shift)
             s = arc_of(p)
             p[:, 2] += np.interp(s, s[held], shift[held])
-        out.append({"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": p, "part": np.asarray(b["part"]), "source": None, "rank": 2, "walk": True})
+        out.append({"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": p, "part": np.asarray(b["part"]), "source": None, "rank": 2, "walk": True, "base": at})
     return out
 
 
@@ -1115,9 +1180,9 @@ class Surfaces:
         return i, s[:, 8].astype(np.int64), s[:, 2] + (s[:, 5] - s[:, 2]) * np.clip(t, 0, 1)
 
 
-def open_edges(records: list[dict], surfaces: Surfaces, oc: dict) -> None:
+def open_edges(records: list[dict], surfaces: Surfaces, ground: Callable, oc: dict) -> None:
     """El dato `open` de cada tramo, mirado cada medio metro: el lado cuyo borde cae sobre otra
-    calzada a menos de `openHeight` m de altura, y lo que otro tablero cubre entero."""
+    calzada a menos de `openHeight` m de altura, y lo que otro tablero cubre entero. `ground`: alto del piso."""
     rank = np.empty(len(records), dtype=np.int64)
     rank[np.lexsort(([*range(len(records))], [-r["head"]["width"] for r in records], [r["rank"] for r in records]))] = np.arange(len(records))
     stations = []
@@ -1149,6 +1214,14 @@ def open_edges(records: list[dict], surfaces: Surfaces, oc: dict) -> None:
         for inset in oc["openBand"]:
             i, _ = hits(side * (half + inset), surfaces.lanes, drop)
             bits[i] |= bit
+    # Dónde hay piso justo afuera del borde, a menos de `openFloor` m de altura: más allá del vacío no se abre.
+    floor = np.zeros(len(st), dtype=np.int64)
+    for side, bit in ((-1, OPEN_LEFT), (1, OPEN_RIGHT)):
+        out = side * (half + oc["openBand"][-1])
+        near, _ = hits(out, surfaces.decks, oc["openFloor"])
+        floor[near] |= bit
+        flat = np.abs(ground(st[:, 0] + st[:, 3] * out, st[:, 1] + st[:, 4] * out) - st[:, 2]) < oc["openFloor"]
+        floor[flat] |= bit
     whole: set | None = None
     touched = np.zeros(len(st), dtype=bool)
     for share in (-1, -0.5, 0, 0.5, 1):
@@ -1163,14 +1236,15 @@ def open_edges(records: list[dict], surfaces: Surfaces, oc: dict) -> None:
 
     for r, rec in enumerate(records):
         mine = bits[count[r] : count[r + 1]].copy()
+        beside = floor[count[r] : count[r + 1]]
         n = len(mine)
         # La abertura pasa un poco de la otra calzada: la punta del borde también choca.
         for bit in (OPEN_LEFT, OPEN_RIGHT):
-            mine |= np.where(widen((mine & bit) > 0, oc["openSpare"]), bit, 0)
+            mine |= np.where(widen((mine & bit) > 0, oc["openSpare"]) & ((beside & bit) > 0), bit, 0)
         # Un pedazo de borde muy corto entre dos aberturas no se deja.
         for bit in (OPEN_LEFT, OPEN_RIGHT):
             for a, b in runs_of((mine & bit) == 0):
-                if a > 0 and b < n and (b - a) * oc["openStep"] < oc["minEdge"]:
+                if a > 0 and b < n and (b - a) * oc["openStep"] < oc["minEdge"] and ((beside[a:b] & bit) > 0).all():
                     mine[a:b] |= bit
         p, part = rec["xyz"], rec["part"]
         s = arc_of(p)
@@ -1394,6 +1468,100 @@ def close_low(net: Net, h: Heights, records: list[dict], cuts: dict[int, tuple[f
     return out
 
 
+@dataclass
+class Join:
+    """Una calle cortada que en vez de morir en el muro sale a la vía de al lado: se queda hasta `keep` m y
+    sigue derecho hasta `at`, un punto de `into`."""
+
+    edge: int
+    keep: float
+    into: int
+    at: np.ndarray
+
+
+def stranded(streets: Streets, split: dict[int, set], cuts: dict[int, tuple[float, float]], joins: list[Join]) -> np.ndarray:
+    """Tramos de los que un carro ya no puede llegar al resto de la ciudad."""
+    ends, count = streets.ends(split)
+    lanes = streets.lanes.copy()
+    for e, (a, b) in cuts.items():
+        if b <= a:
+            lanes[:, e] = 0
+        for tip, cut in enumerate((a > 0, b < arc_of(streets.points[e])[-1] - 1)):
+            if cut:
+                ends[tip, e] = count
+                count += 1
+    for j in joins:
+        ends[1, j.edge] = ends[1, j.into]
+    (a, b), go, back = ends, lanes[0] > 0, lanes[1] > 0
+    graph = csr_matrix((np.ones(int(go.sum() + back.sum())), (np.r_[a[go], b[back]], np.r_[b[go], a[back]])), shape=(count, count))
+    _, label = connected_components(graph, directed=True, connection="strong")
+    city = int(np.flatnonzero(label == np.bincount(label).argmax())[0])
+    out = np.zeros(count, dtype=bool)
+    out[breadth_first_order(graph.T.tocsr(), city, return_predecessors=False)] = True
+    return (go | back) & ~(go & out[b]) & ~(back & out[a])
+
+
+def save_exits(net: Net, h: Heights, streets: Streets, split: dict[int, set], cuts: dict[int, tuple[float, float]], records: list[dict], free: Callable, log: Callable) -> tuple[dict[int, tuple[float, float]], list[Join]]:
+    """Que ningún corte deje a nadie sin salida: la calle cortada sale a la vía vecina (`Join`) o, si es
+    solo ella la que muere en el muro, se queda sin tráfico. Avisa de lo que no tiene arreglo."""
+    was = stranded(streets, {}, {}, [])
+    cuts, joins = dict(cuts), []
+
+    def left(cuts: dict[int, tuple[float, float]]) -> np.ndarray:
+        return stranded(streets, split, cuts, joins) & ~was
+
+    walls = shapely.STRtree([shapely.LineString(r["xyz"][:, :2]).buffer(r["head"]["width"] / 2 + r["head"]["margin"], cap_style="flat") for r in records])
+    pieces = {p.ref: p for p in net.pieces if p.kind == "street"}
+    for e in sorted(cuts):
+        now = left(cuts)
+        if not now[e]:
+            continue
+        join = best_join(e, cuts[e], pieces, net, h.lift, streets, cuts, walls, free, h.oc)
+        shut = {**cuts, e: (0.0, 0.0)}
+        if join is not None:
+            joins.append(join)
+            cuts[e] = (0.0, join.keep)
+            log(f"  La calle {e} sale a la vía de al lado en {np.round(join.at).tolist()}")
+        elif not (left(shut) & ~now).any():
+            cuts[e] = shut[e]
+    lost = np.flatnonzero(left(cuts))
+    log(f"  {len(lost)} tramos se quedan sin salida" + (f": {lost[:12].tolist()}" if len(lost) else ""))
+    return cuts, joins
+
+
+def best_join(e: int, kept: tuple[float, float], pieces: dict[int, Piece], net: Net, lift: np.ndarray, streets: Streets, cuts: dict, walls: shapely.STRtree, free: Callable, oc: dict) -> Join | None:
+    """La salida más corta de `e` (de un solo sentido, cortada al final) hacia una vía que sigue en el suelo y va para el mismo lado."""
+    p = pieces.get(e)
+    if p is None or kept[0] > 0 or streets.lanes[1, e] or not streets.lanes[0, e]:
+        return None
+    jc = oc["join"]
+    cos_max = math.cos(math.radians(jc["maxAngleDeg"]))
+    best: Join | None = None
+    short = float(jc["reach"])
+    here = [k for k in range(p.first, p.first + p.count) if kept[1] - jc["back"] <= p.s[k - p.first] <= kept[1] and p.s[k - p.first] > 5]
+    for f, q in pieces.items():
+        if f == e or f in cuts or not streets.lanes[0, f] or streets.lanes[1, f]:
+            continue
+        k = np.arange(q.first + 1, q.first + q.count - 1)
+        k = k[lift[k] <= oc["lift"]]
+        if not len(k) or shapely.distance(net.lines[net.piece[p.first]], net.lines[net.piece[q.first]]) > short:
+            continue
+        for i in here:
+            v = net.xy[k] - net.xy[i]
+            far = np.hypot(*v.T)
+            v = v / np.maximum(far, 1e-9)[:, None]
+            ok = (far > jc["min"]) & (far < short) & (v @ net.tangent[i] > cos_max) & ((v * net.tangent[k]).sum(axis=1) > cos_max)
+            for j in k[ok][np.argsort(far[ok])][:3]:
+                line = shapely.LineString([net.xy[i], net.xy[j]])
+                edge = shapely.get_coordinates(shapely.segmentize(line.buffer(float(net.half[i])), 1.0))
+                if len(walls.query(shapely.LineString(shapely.get_coordinates(line)).buffer(float(net.half[i]) / 2), predicate="intersects")) or not free(*edge.T).all():
+                    continue
+                best = Join(e, float(p.s[i - p.first]), f, net.xy[j].copy())
+                short = float(math.dist(net.xy[i], net.xy[j]))
+                break
+    return best
+
+
 def widen(mask: np.ndarray, times: int) -> np.ndarray:
     for _ in range(times):
         mask = mask | np.concatenate([mask[1:], [False]]) | np.concatenate([[False], mask[:-1]])
@@ -1528,7 +1696,8 @@ def raise_walkways(records: list[dict], net: Net, h: Heights, ground: Callable, 
 def move_walkways(records: list[dict], net: Net, h: Heights, wc: dict) -> list[Move]:
     """Escaleras y rampas de pasos peatonales que caen en un carril: se corren de lado hasta dejarlo libre."""
     lift = h.lift
-    flat = np.flatnonzero(~net.deck & (lift <= h.oc["lift"]))
+    flat = np.flatnonzero(~net.deck)
+    ramp = lift[flat] > h.oc["lift"]
     tree = cKDTree(net.xy[flat])
     moves = []
     for rec in records:
@@ -1548,7 +1717,10 @@ def move_walkways(records: list[dict], net: Net, h: Heights, wc: dict) -> list[M
             up = p[k, 2] - h.y[q]
             gap = np.hypot(*(net.xy[q] - p[k, :2]).T)
             limit = half + net.half[q] + wc["gap"]
-            bad = (gap < limit) & (up > h.oc["openHeight"] - 0.1) & (up < wc["clearance"]) & (np.abs(net.tangent[q] @ t[k]) > 0.8)
+            # Junto a una rampa basta con que deje libre el carril, también si sube por dentro de ella.
+            limit = np.where(ramp[near], limit - wc["gap"], limit)
+            least = np.where(ramp[near], -wc["buried"], h.oc["openHeight"] - 0.1)
+            bad = (gap < limit) & (up > least) & (up < wc["clearance"]) & (np.abs(net.tangent[q] @ t[k]) > 0.8)
             if not bad.any():
                 continue
             w = np.flatnonzero(bad)[np.argmin(gap[bad])]
@@ -1566,19 +1738,33 @@ def move_walkways(records: list[dict], net: Net, h: Heights, wc: dict) -> list[M
         for i in range(len(move) - 2, -1, -1):
             move[i] = max(move[i], move[i + 1] - gap[i])
         shift = right * (move * side)[:, None]
-        moves.append(Move(p[:, :2].copy(), shift, 9))
+        moves.append(Move(p[:, :2].copy(), shift, 9, deck=rec["base"]))
         p[:, :2] += shift
     return moves
 
 
 def move_lamps(lamps: list[list], bridges: list[dict], records: list[dict], ground_flag: int) -> list[list]:
-    """Los postes de los tableros, a su altura nueva; sobra el que quedaría en un borde abierto."""
+    """Los postes de los tableros, a su altura nueva; sobra el que quedaría en un borde abierto. Los de un
+    tablero que no está en `records` (apagado) se quedan como estaban."""
     road = [(i, points_of(b)) for i, b in enumerate(bridges) if b["kind"] == "road"]
     lines = [shapely.LineString(p[:, :2]) for _, p in road]
     tree = shapely.STRtree(lines)
     now = {r["source"]: r for r in records if r["source"] is not None}
+    # Un poste de más abajo (el de un malecón) que asoma en la calzada de un tablero sobra.
+    above = [r for r in records if r["head"]["kind"] == "road"]
+    roof = shapely.STRtree([shapely.LineString(r["xyz"][:, :2]).buffer(r["head"]["width"] / 2) for r in above])
+
+    def pierces(lamp: list) -> bool:
+        here = shapely.Point(lamp[0], lamp[1])
+        for j in roof.query(here, predicate="within").tolist():
+            p = above[j]["xyz"]
+            y = float(np.interp(shapely.LineString(p[:, :2]).project(here), arc_of(p), p[:, 2]))
+            if lamp[2] + 0.5 < y < lamp[2] + lamp[3]:
+                return True
+        return False
+
     out = []
-    for lamp in lamps:
+    for lamp in (v for v in lamps if not pierces(v)):
         if lamp[5] & ground_flag:
             out.append(lamp)
             continue
@@ -1592,7 +1778,10 @@ def move_lamps(lamps: list[list], bridges: list[dict], records: list[dict], grou
         if host is None:
             out.append(lamp)
             continue
-        rec = now[host]
+        rec = now.get(host)
+        if rec is None:
+            out.append(lamp)
+            continue
         p = rec["xyz"]
         s = arc_of(p)
         at = shapely.LineString(p[:, :2]).project(here)
@@ -1634,9 +1823,10 @@ def carriageways_below(records: list[dict], net: Net, h: Heights, cuts: dict[int
         rec["under"] = [[round(float(half[j]), 1), *np.round(ends[j].ravel(), 1).tolist()] for j in sorted(found)]
 
 
-def clear_posts(xz: np.ndarray, tall: np.ndarray, records: list[dict], net: Net, free: Callable, reach: float, around: float) -> np.ndarray:
+def clear_posts(xz: np.ndarray, tall: np.ndarray, records: list[dict], changed: list[dict], net: Net, free: Callable, reach: float, around: float) -> np.ndarray:
     """Los postes de la calle que quedarían en una calzada o atravesados en un tablero se pasan al
-    sitio libre más cercano (hasta `reach` m; si no hay, se quedan donde están)."""
+    sitio libre más cercano (hasta `reach` m; si no hay, se quedan donde están). Solo los que están junto a
+    lo que cambió (`changed`)."""
     a, b = net.links[0], net.links[1]
     ok = (net.piece[a] == net.piece[b]) & ~net.deck[a]
     a, b = a[ok], b[ok]
@@ -1651,12 +1841,14 @@ def clear_posts(xz: np.ndarray, tall: np.ndarray, records: list[dict], net: Net,
     lines = shapely.linestrings(ends)
     tree = shapely.STRtree(lines)
     out = xz.copy()
+    if not changed:
+        return out
 
     def taken(at: np.ndarray, j: np.ndarray, gap: float) -> np.ndarray:
         return (shapely.distance(shapely.points(at)[:, None], lines[j][None, :]) < half[j] + gap).any(axis=1)
 
     # Solo alrededor de los tableros: el resto de la ciudad no es asunto de este paso.
-    decks = shapely.STRtree([shapely.LineString(rec["xyz"][:, :2]) for rec in records])
+    decks = shapely.STRtree([shapely.LineString(rec["xyz"][:, :2]) for rec in changed])
     near, _ = decks.query(shapely.points(xz), predicate="dwithin", distance=around)
     turn = np.linspace(0, 2 * np.pi, 24, endpoint=False)
     ring = np.concatenate([r * np.column_stack([np.cos(turn), np.sin(turn)]) for r in np.arange(0.5, reach, 0.5)])
@@ -1672,6 +1864,31 @@ def clear_posts(xz: np.ndarray, tall: np.ndarray, records: list[dict], net: Net,
         if len(spots):
             out[i] = spots[0]
     return out
+
+
+def land_tips(records: list[dict], ground: Callable, near: float, reach: float) -> None:
+    """La punta de una rampa que termina en la calle baja hasta el suelo: con unos centímetros de escalón
+    el carro que llega rápido salta. `near`: a menos de eso otro tablero sigue desde ahí. `reach`: el escalón más alto."""
+    road = [rec for rec in records if rec["head"]["kind"] == "road" and len(rec["xyz"]) > 1]
+    lines = [shapely.LineString(rec["xyz"][:, :2]) for rec in road]
+    tree = shapely.STRtree(lines)
+    arcs = [arc_of(rec["xyz"]) for rec in road]
+    drop = []
+    for r, rec in enumerate(road):
+        for k in (0, -1):
+            tip = rec["xyz"][k]
+            low = float(ground(tip[:1], tip[1:2])[0])
+            here = shapely.Point(tip[:2])
+            # Lo que pasa o sigue por ahí en alto la sostiene; otra rampa que también muere ahí, no.
+            held = False
+            for j in tree.query(here, predicate="dwithin", distance=near).tolist():
+                at = lines[j].project(here)
+                y = float(np.interp(at, arcs[j], road[j]["xyz"][:, 2]))
+                held |= j != r and near < at < arcs[j][-1] - near and abs(y - tip[2]) < 0.5
+            if not held and 0 < tip[2] - low <= reach:
+                drop.append((rec, k, low))
+    for rec, k, low in drop:
+        rec["xyz"][k, 2] = low
 
 
 def lap_joints(records: list[dict], near: float, lap: float) -> None:
@@ -1699,38 +1916,33 @@ def lap_joints(records: list[dict], near: float, lap: float) -> None:
         records[r]["xyz"][k, :2] = p[:2] + t * more
 
 
-def write_records(records: list[dict]) -> list[dict]:
-    out = []
-    for rec in records:
-        p = np.round(rec["xyz"], 2)
-        item = {**rec["head"], "pts": p.ravel().tolist(), "part": rec["part"].tolist()}
-        if rec["open"].any():
-            item["open"] = rec["open"].tolist()
-        if rec.get("under"):
-            item["under"] = rec["under"]
-        out.append(item)
-    return out
+@dataclass
+class Fit:
+    """Lo que cambia en toda la ciudad, antes de mirar el interruptor (overpass_switch.py)."""
+
+    bridges: list[dict]
+    # El puesto en `bridges-base.json` de cada uno de `bridges`.
+    order: list[int]
+    records: list[dict]
+    moves: list[Move]
+    # Nodos de la red donde una rampa pasa por encima, con los tramos que van arriba.
+    split: dict[int, set]
+    # Lo que queda (de, a, en m) de las calles que empiezan debajo de una rampa.
+    cuts: dict[int, tuple[float, float]]
+    # Las cortadas que salen a la vía de al lado.
+    joins: list[Join]
+    net: Net
 
 
-def fit_overpasses(
-    data: dict,
-    streets: Streets,
-    ground: Callable,
-    wet: Callable,
-    free: Callable,
-    bc: dict,
-    ground_flag: int,
-    log: Callable,
-) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]], Callable]:
-    """Tableros, postes y palmeras de `bridges.json`; los ejes de calle o de paso que se corrieron, y
-    los nodos de la red donde una rampa pasa por encima (con los tramos que van arriba), y lo
-    que queda de las calles que empiezan debajo de ella. Lo último dice a dónde va cada poste de la
-    calle que estorba (`clear_posts`)."""
-    oc = {**bc["overpass"], "grade": bc["grade"]["road"], "clearance": bc["overpass"]["clearance"], "maxTurnDeg": bc["ramp"]["maxTurnDeg"]}
+def fit_overpasses(data: dict, streets: Streets, ground: Callable, wet: Callable, free: Callable, bc: dict, log: Callable) -> Fit:
+    """Junta todos los tableros con sus calles. Lo que de esto entra al mundo lo dice
+    el interruptor (overpass_switch.py)."""
+    oc = {**bc["overpass"], "maxTurnDeg": bc["ramp"]["maxTurnDeg"]}
     # `keep`: tableros (un punto de cada uno) que se quedan como los dejó `bridges`, con sus rampas: donde la
     # única bajada levantaría más una calle de barrio, y junto a la boca de un túnel.
     kept = [b for b in data["bridges"] if b["kind"] == "road" and any(np.hypot(*(points_of(b)[:, :2] - at).T).min() < 0.5 for at in oc["keep"])]
-    bridges = [b for b in data["bridges"] if not any(b is k for k in kept)]
+    order = [i for i, b in enumerate(data["bridges"]) if not any(b is k for k in kept)]
+    bridges = [data["bridges"][i] for i in order]
     decks = shapely.STRtree([shapely.LineString(points_of(b)[:, :2]) for b in kept])
     middle = [shapely.line_interpolate_point(shapely.LineString(p), 0.5, normalized=True) for p in streets.points]
     oc["still"] = {int(e) for e in decks.query(middle, predicate="dwithin", distance=1.0)[0]} if kept else set()
@@ -1738,6 +1950,7 @@ def fit_overpasses(
     widths = {i: float(b["width"]) for i, b in enumerate(bridges) if b["kind"] == "road"}
     style = {"margin": margin, "deck": deck}
     streets = copy.copy(streets)
+    streets.origin = streets.points
     streets.points = list(streets.points)
     moves: list[Move] = []
     split: dict[int, set] = {}
@@ -1763,14 +1976,15 @@ def fit_overpasses(
     # De lo que quedaría un pedazo corto y sin salida no queda nada: sale entero del tráfico.
     closed = {e: (a, b) if b - a > oc["shift"]["stub"] else (0.0, 0.0) for e, (a, b) in closed.items()}
     log(f"  {sum(closed[e] != cuts.get(e) for e in closed)} calles se cierran donde no hay altura")
-    cuts = closed
+    cuts, joins = save_exits(net, h, streets, split, closed, records, free, log)
     sides = [r for r in records if r["source"] is None]
     records += carry_walkways(bridges, records, ground, float(bc["attach"]["slack"]) + float(bc["sample"]) / 2)
     up = raise_walkways(records, net, h, ground, bc, oc["walkways"])
     log(f"  {up} pasos peatonales suben a librar su calle")
     moves += move_walkways(records, net, h, oc["walkways"])
-    records += [{"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": points_of(b), "part": np.asarray(b["part"]), "source": None, "rank": 3, "walk": True} for b in bridges if b["kind"] == "quay"]
-    open_edges(records, Surfaces(records, net, h, oc["openNear"]), oc)
+    records += [{"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": points_of(b), "part": np.asarray(b["part"]), "source": None, "rank": 3, "walk": True, "base": i} for i, b in enumerate(bridges) if b["kind"] == "quay"]
+    land_tips(records, ground, oc["lapNear"], oc["landTip"])
+    open_edges(records, Surfaces(records, net, h, oc["openNear"]), ground, oc)
     carriageways_below(records, net, h, cuts)
     # Una calle de barrio que apenas sube no lleva muro: en la esquina no dejaba doblar.
     for rec in records:
@@ -1779,12 +1993,10 @@ def fit_overpasses(
             low = p[:, 2] - ground(p[:, 0], p[:, 1]) < oc["bareUnder"]
             rec["open"][:-1] |= np.where(low[:-1] & low[1:], OPEN_LEFT | OPEN_RIGHT, 0)
     lap_joints(records, oc["lapNear"], oc["lap"])
-    records += [{"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": points_of(b), "part": np.asarray(b["part"]), "open": np.zeros(len(b["part"]), dtype=np.int64), "source": None} for b in kept]
     opened = sum(float((np.diff(arc_of(r["xyz"])) * (r["open"][:-1] > 0)).sum()) for r in records)
     lift = h.lift
     log(
         f"Pasos a desnivel: {len(widths)} tableros, {len(h.crossings)} cruces · {len(sides)} rampas de calles que entran"
         f" ({sum(arc_of(r['xyz'])[-1] for r in sides):.0f} m) · calle levantada hasta {lift.max():.1f} m · {opened:.0f} m con borde abierto"
     )
-    lamps = move_lamps(data["lamps"], bridges, records, ground_flag)
-    return {**data, "bridges": write_records(records), "lamps": lamps}, moves, split, cuts, partial(clear_posts, records=records, net=net, free=free, reach=float(oc["postReach"]), around=float(oc["postNear"]))
+    return Fit(bridges, order, records, moves, split, cuts, joins, net)
