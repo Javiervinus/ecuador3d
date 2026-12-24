@@ -51,6 +51,8 @@ export interface ParkedTally {
   /** Estaban frente a un paradero, o sobre un paso cebra o la calle que cruza. */
   stop: number;
   crossing: number;
+  /** Estaban en pleno campo, sin una casa cerca. */
+  alone: number;
 }
 
 interface Spot {
@@ -125,13 +127,13 @@ function stopZones(net: LaneNet): (x: number, z: number, turn: number) => boolea
     });
 }
 
-export function fitParked(columns: FitColumns, fit: StreetFit, cars: readonly Pose[], net: LaneNet): ParkedTally {
+export function fitParked(columns: FitColumns, fit: StreetFit, cars: readonly Pose[], net: LaneNet, settled: (x: number, z: number) => boolean): ParkedTally {
   const { half, long, over, spare, slide, apart, clear, none } = cfg.parked;
   const { start, x, z, s, full, priority, markStart, markAt, markHalf } = columns;
   const lanes = lanePoints(fit, net);
   const atStop = stopZones(net);
   const section = new Float32Array(6);
-  const tally: ParkedTally = { moved: 0, slid: 0, gone: 0, traffic: 0, taken: 0, stop: 0, crossing: 0 };
+  const tally: ParkedTally = { moved: 0, slid: 0, gone: 0, traffic: 0, taken: 0, stop: 0, crossing: 0, alone: 0 };
 
   /** ¿Cae donde nadie se estaciona, como las islas de un peaje (`none`)? */
   const barred = (px: number, pz: number): boolean => none.some(({ at: [cx, cz], radius }) => Math.hypot(px - cx, pz - cz) < radius);
@@ -241,7 +243,9 @@ export function fitParked(columns: FitColumns, fit: StreetFit, cars: readonly Po
   // Cada auto en su vía y su lado.
   const sides = new Map<number, Spot[]>();
   cars.forEach((car, k) => {
-    if (barred(car.x, car.z)) {
+    const alone = !settled(car.x, car.z);
+    if (alone) tally.alone++;
+    if (alone || barred(car.x, car.z)) {
       columns.parking.set([GONE, GONE], k * 2);
       tally.gone++;
       return;

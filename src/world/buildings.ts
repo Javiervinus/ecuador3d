@@ -383,8 +383,10 @@ export class Buildings {
     });
   }
 
+  /** El número de un tramo; −1 fuera del mapa: si no, el vecino del borde oeste sería el último tramo de la fila de antes. */
   private key(i: number, j: number): number {
-    return j * this.manifest.chunks.nx + i;
+    const { nx } = this.manifest.chunks;
+    return i < 0 || i >= nx ? -1 : j * nx + i;
   }
 
   private distance(k: number, x: number, z: number): number {

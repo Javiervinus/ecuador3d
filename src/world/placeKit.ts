@@ -3,6 +3,7 @@ import type { SignFace, SignRect } from '../render/signAtlas';
 import type { Batch, MonumentBase } from './monumentParts';
 import type { Finish } from '../render/monumentMaterial';
 import type { LotKit } from './streetLots';
+import { type StopsFile, stopFile } from './busStops';
 
 /**
  * Un lugar modelado con su archivo aparte (tipos `mall`, `tower`, `urbanization` y `house`): en
@@ -145,9 +146,15 @@ export interface PlaceType<F> {
 
 const FILES = import.meta.glob('../../config/sites/*.json', { eager: true, import: 'default' });
 
-/** El archivo de config/sites/ de un lugar (por nombre, sin extensión). */
+/** Las paradas ya armadas de sus archivos (world/busStops.ts). */
+const STOPS = new Map<string, unknown>();
+
+/** El archivo de config/sites/ de un lugar (por nombre, sin extensión); `paradas#una`, el de una sola parada. */
 export function siteFile<F>(name: string): F {
-  const key = Object.keys(FILES).find((k) => k.endsWith(`/${name}.json`));
-  if (!key) throw new Error(`No existe config/sites/${name}.json (monuments.list → file)`);
-  return FILES[key] as F;
+  const [file, stop] = name.split('#');
+  const key = Object.keys(FILES).find((k) => k.endsWith(`/${file}.json`));
+  if (!key) throw new Error(`No existe config/sites/${file}.json (monuments.list → file)`);
+  if (stop === undefined) return FILES[key] as F;
+  if (!STOPS.has(name)) STOPS.set(name, stopFile(FILES[key] as StopsFile, stop));
+  return STOPS.get(name) as F;
 }

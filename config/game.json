@@ -5762,6 +5762,16 @@
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.35
+      },
+      {
+        "id": "paradaMetrovia",
+        "type": "stops",
+        "file": "paradas-metrovia",
+        "lat": -2.135055,
+        "lon": -79.9338052,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
       }
     ]
   },

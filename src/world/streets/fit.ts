@@ -221,7 +221,10 @@ export let lastSide = 0;
  * el medio de la calzada: con lados distintos, desde el eje daría un salto.
  */
 export function roadEdge(ex: number, ez: number, rx: number, rz: number, u: number, left: number, right: number): number {
-  return edgeAt(ex * rz - ez * rx, rx * ex + rz * ez, hypot(ex, ez) || 1, u, left, right);
+  const len = hypot(ex, ez);
+  // Un tramo de largo cero (dos puntos iguales en los datos) no tiene lados: cuenta como un círculo.
+  if (!len) return hypot(rx, rz) - (left + right) / 2;
+  return edgeAt(ex * rz - ez * rx, rx * ex + rz * ez, len, u, left, right);
 }
 
 /** Lo mismo con lo que no cambia de un punto a otro ya hecho: los productos en cruz y escalar del eje (de largo `len`) y el punto. */
@@ -513,10 +516,10 @@ export class StreetFit {
   }
 }
 
-/** Corre un punto de los datos (autos, postes, árboles) lo que diga su columna; falso si no va. */
-export function nudge(column: Int8Array, k: number, out: { x: number; z: number }): boolean {
+/** Corre un punto de los datos (autos, postes, árboles) lo que diga su columna, en pasos de `step` m; falso si no va. */
+export function nudge(column: Int8Array, k: number, out: { x: number; z: number }, step = cfg.nudge): boolean {
   if (column[k * 2] === GONE) return false;
-  out.x += column[k * 2] * cfg.nudge;
-  out.z += column[k * 2 + 1] * cfg.nudge;
+  out.x += column[k * 2] * step;
+  out.z += column[k * 2 + 1] * step;
   return true;
 }

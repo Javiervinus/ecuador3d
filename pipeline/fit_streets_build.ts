@@ -135,10 +135,25 @@ class Grid {
 /** Cada muro: ax, az, bx, bz y su edificio (en `footprints`). */
 const walls = new Grid(8, []);
 const footprints: number[][] = [];
+/** Cuadros de `lonely.cell` m por donde pasa la pared de alguna casa. */
+const built = new Set<number>();
+const cellOf = (x: number, z: number): number => Math.floor(x / cfg.lonely.cell) * 65536 + Math.floor(z / cfg.lonely.cell);
+/** ¿Hay una casa a `lonely.reach` m? En pleno campo nadie deja el carro en la vía. */
+const settled = (x: number, z: number): boolean => {
+  const { cell, reach } = cfg.lonely;
+  const n = Math.ceil(reach / cell);
+  for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (Math.hypot(i, j) * cell <= reach && built.has(cellOf(x + i * cell, z + j * cell))) return true;
+  return false;
+};
 for (const [i, j] of manifest.buildings.chunks) {
   const { b } = JSON.parse(await readFile(new URL(`buildings/${i}_${j}.json`, world), 'utf8')) as { b: [number, number, number, number[]][] };
   for (const [, , , ring] of b) {
     footprints.push(ring);
+    for (let k = 0; k < ring.length; k += 2) {
+      const [dx, dz] = [ring[(k + 2) % ring.length] - ring[k], ring[(k + 3) % ring.length] - ring[k + 1]];
+      const n = Math.ceil(Math.hypot(dx, dz) / cfg.lonely.cell) || 1;
+      for (let t = 0; t < n; t++) built.add(cellOf(ring[k] + (dx * t) / n, ring[k + 1] + (dz * t) / n));
+    }
     if (Math.abs(signedArea(ring)) < cfg.minFootprint) continue;
     for (let k = 0; k < ring.length; k += 2) {
       const m = (k + 2) % ring.length;
@@ -770,8 +785,8 @@ async function edges(name: 'walks' | 'traffic'): Promise<Int32Array[]> {
 [columns.driveFirst, columns.driveAt, columns.driveWay, columns.driveFrom, columns.driveTo] = await edges('traffic');
 
 const fit = new StreetFit(columns);
-const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
-  const [a, b] = [Math.round(dx / cfg.nudge), Math.round(dz / cfg.nudge)];
+const move = (column: Int8Array, k: number, dx: number, dz: number, step = cfg.nudge): void => {
+  const [a, b] = [Math.round(dx / step), Math.round(dz / step)];
   const far = Math.max(Math.abs(a), Math.abs(b)) > 127;
   column.set(far ? [GONE, GONE] : [a, b], k * 2);
 };
@@ -808,27 +823,35 @@ const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, st
       turn: (file.readUInt8(o + 4) / 256) * Math.PI * 2,
     };
   }
-  const { moved, slid, gone, traffic, taken, stop, crossing } = fitParked(columns, fit, cars, graph);
-  say(`estacionados: ${moved} se corren (${slid} a otro puesto de la cuadra) y ${gone} no van (${stop} frente a un paradero, ${crossing} en un cruce, ${traffic} en un carril, ${taken} encima de otro)`);
+  const { moved, slid, gone, traffic, taken, stop, crossing, alone } = fitParked(columns, fit, cars, graph, settled);
+  say(`estacionados: ${moved} se corren (${slid} a otro puesto de la cuadra) y ${gone} no van (${stop} frente a un paradero, ${crossing} en un cruce, ${traffic} en un carril, ${taken} encima de otro, ${alone} en pleno campo)`);
 }
 
 // Postes: siempre por la regla; donde no hay vereda (carreteras) se quedan si no pisan la calzada.
 {
   const info = manifest.lamps!;
   const file = await readFile(new URL(info.url, world));
-  let [moved, gone, stay] = [0, 0, 0];
+  let [moved, gone, stay, found] = [0, 0, 0, 0];
+  /** El que no está al borde de ninguna calle es de una que se corrió o se angostó: va a su vereda nueva. */
+  const lost = (x: number, z: number): ReturnType<typeof fit.spot> => {
+    const { edge, reach } = cfg.lostLamp;
+    const spot = fit.roadway(x, z, edge) ? null : fit.spot(x, z, { reach });
+    if (!spot || Math.hypot(spot.x - x, spot.z - z) > reach || footprints.some((ring) => insideRing(ring, spot.x, spot.z))) return null;
+    found++;
+    return spot;
+  };
   for (let k = 0; k < info.count; k++) {
     const [x, z] = [file.readInt16LE(k * info.stride) * info.unit, file.readInt16LE(k * info.stride + 2) * info.unit];
-    const spot = fit.spot(x, z);
+    const spot = fit.spot(x, z) ?? lost(x, z);
     if (spot) {
-      move(columns.lamps, k, spot.x - x, spot.z - z);
+      move(columns.lamps, k, spot.x - x, spot.z - z, cfg.lostLamp.nudge);
       moved++;
     } else if (fit.sidewalkNear(x, z) || fit.roadway(x, z, 0.3)) {
       columns.lamps.set([GONE, GONE], k * 2);
       gone++;
     } else stay++;
   }
-  say(`postes: ${moved} en su vereda, ${stay} sin vereda cerca, ${gone} no van`);
+  say(`postes: ${moved} en su vereda (${found} lejos de toda calle), ${stay} sin vereda cerca, ${gone} no van`);
 }
 
 // Árboles de la foto: los que caen en la calzada o en una vereda, por la misma regla.

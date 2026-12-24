@@ -197,7 +197,9 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
 
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
-  semáforos, árboles, paradas y vendedores.
+  semáforos, árboles, paradas y vendedores. El poste que queda lejos de toda calle, porque la suya se corrió o se
+  angostó, va a la vereda nueva (`lostLamp`, hasta 9 m). Donde no hay una casa a 60 m (`lonely`), no hay autos
+  estacionados: en pleno campo nadie deja el carro en la vía.
 - **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
@@ -614,6 +616,12 @@ piezas en metros: muros con vanos, losas, barandas, escaleras, techos, chapas ca
 (`world/pavilionFormat.ts` dice qué lleva cada una). Lo que no se pudo confirmar con una foto dice por qué en
 `candidate`. Las letras salen de `pipeline/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
 `pipeline/build_olmedo.ts` (`config/sites/figures/`).
+
+**Las paradas de la Metrovía del parterre** (`config/sites/paradas-metrovia.json`, tipo `stops` en `monuments.list`)
+son un solo modelo repetido: el archivo trae las medidas del modelo y, por parada, el sitio, el giro, el largo y el
+ancho del techo, y los bloques de los datos que reemplaza. `world/busStops.ts` arma con eso el pabellón de cada una:
+los marcos, las puertas y las linternas se reparten según el largo. Donde la calle tiene pendiente, `ramp` da el
+largo de la rampa y el alto del suelo en su punta, para que ni quede en el aire ni se entierre.
 
 ## Horizonte lejano
 
