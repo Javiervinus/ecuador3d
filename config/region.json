@@ -1990,6 +1990,280 @@
         "points": [{ "from": [-2.1347822, -79.8675598], "to": [-2.1347760, -79.8675485], "add": true }]
       },
       {
+        "why": "la calle de (-2968, 10546) pasaba por encima de una fila de casas: en la foto va 3 m más al noreste",
+        "points": [],
+        "apart": [
+          { "at": [-2.2702172, -79.8994027], "to": [-2.2701988, -79.8993901], "with": [[-2.2706717, -79.8987594]], "cross": true },
+          { "at": [-2.2706717, -79.8987594], "to": [-2.2706441, -79.8987393], "with": [[-2.2701988, -79.8993901]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-1878, 9340) pasaba por encima de una fila de casas: en la foto va 6 m más al noreste",
+        "points": [
+          { "from": [-2.2593650, -79.8895272], "to": [-2.2593650, -79.8895272], "add": true },
+          { "from": [-2.2594438, -79.8894099], "to": [-2.2593996, -79.8893806], "add": true },
+          { "from": [-2.2594662, -79.8893766], "to": [-2.2594228, -79.8893461] }
+        ],
+        "apart": [
+          { "at": [-2.2596433, -79.8891139], "to": [-2.2595996, -79.8890838], "with": [[-2.2594662, -79.8893766]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-5891, -8569) pasaba por encima de una fila de casas: en la foto va 4 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.0975297, -79.9256151], "to": [-2.0974936, -79.9256122], "with": [[-2.0975693, -79.9252537]], "cross": true },
+          { "at": [-2.0975693, -79.9252537], "to": [-2.0975297, -79.9252512], "with": [[-2.0974936, -79.9256122]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-2378, -2840) pasaba por encima de una fila de casas: en la foto va 14 m más al noroeste",
+        "points": [
+          { "from": [-2.1496594, -79.8942833], "to": [-2.1496813, -79.8942698], "add": true },
+          { "from": [-2.1494006, -79.8940679], "to": [-2.1493693, -79.8941136], "add": true }
+        ],
+        "apart": [
+          { "at": [-2.1492133, -79.8937535], "to": [-2.1491038, -79.8938208], "with": [[-2.1497990, -79.8943995]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-6029, -8575) pasaba por encima de una fila de casas: en la foto va 7 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.0974808, -79.9268838], "to": [-2.0974245, -79.9268833], "with": [[-2.0974960, -79.9265493]], "cross": true },
+          { "at": [-2.0974960, -79.9265493], "to": [-2.0974263, -79.9265483], "with": [[-2.0974245, -79.9268833]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-1706, 9375) pasaba por encima de una fila de casas: en la foto va 6 m más al noroeste",
+        "points": [],
+        "apart": [
+          { "at": [-2.2603201, -79.8881117], "to": [-2.2602944, -79.8881497], "with": [[-2.2594214, -79.8874811]], "cross": true },
+          { "at": [-2.2594214, -79.8874811], "to": [-2.2593857, -79.8875305], "with": [[-2.2602944, -79.8881497]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-6702, 6818) pasaba por encima de una fila de casas: en la foto va 3 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.2365191, -79.9334184], "to": [-2.2364949, -79.9334115], "with": [[-2.2368259, -79.9323850]], "cross": true },
+          { "at": [-2.2368259, -79.9323850], "to": [-2.2367976, -79.9323742], "with": [[-2.2364949, -79.9334115]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-897, 11286) pasaba por encima de una fila de casas: en la foto va 6 m más al noroeste",
+        "points": [],
+        "apart": [
+          { "at": [-2.2777089, -79.8808858], "to": [-2.2776835, -79.8809238], "with": [[-2.2767188, -79.8802257]], "cross": true },
+          { "at": [-2.2767188, -79.8802257], "to": [-2.2766849, -79.8802757], "with": [[-2.2776835, -79.8809238]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-6675, 6915) pasaba por encima de una fila de casas: en la foto va 3 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.2375407, -79.9326713], "to": [-2.2375127, -79.9326608], "with": [[-2.2378006, -79.9318394]], "cross": true },
+          { "at": [-2.2378006, -79.9318394], "to": [-2.2377806, -79.9318314], "with": [[-2.2375127, -79.9326608]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-3289, 8520) pasaba por encima de una fila de casas: en la foto va 4 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.2520939, -79.9021346], "to": [-2.2520455, -79.9021420], "with": [[-2.2521449, -79.9013127]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-6650, 6834) pasaba por encima de una fila de casas: en la foto va 3 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.2368259, -79.9323850], "to": [-2.2367976, -79.9323742], "with": [[-2.2370668, -79.9315486]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-6552, -9355) pasaba por encima de una fila de casas: en la foto va 4 m más al norte",
+        "points": [
+          { "from": [-2.0903130, -79.9306416], "to": [-2.0902747, -79.9306482] },
+          { "from": [-2.0903521, -79.9309095], "to": [-2.0903153, -79.9309146] },
+          { "from": [-2.0903857, -79.9311576], "to": [-2.0903506, -79.9311627] }
+        ],
+        "apart": [
+          { "at": [-2.0903003, -79.9305786], "to": [-2.0902616, -79.9305857], "with": [[-2.0903130, -79.9306416]], "cross": true },
+          { "at": [-2.0904538, -79.9315873], "to": [-2.0904217, -79.9315930], "with": [[-2.0903857, -79.9311576]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-5668, -455) pasaba por encima de una fila de casas: en la foto va 8 m más al noreste",
+        "points": [],
+        "apart": [
+          { "at": [-2.1712965, -79.9231407], "to": [-2.1712709, -79.9231096], "with": [[-2.1707596, -79.9236095]], "cross": true },
+          { "at": [-2.1707596, -79.9236095], "to": [-2.1707028, -79.9235402], "with": [[-2.1712709, -79.9231096]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-6290, 6555) pasaba por encima de una fila de casas: en la foto va 3 m más al noreste",
+        "points": [],
+        "apart": [
+          { "at": [-2.2342220, -79.9291273], "to": [-2.2341821, -79.9291130], "with": [[-2.2349089, -79.9284641]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-5284, 3033) pasaba por encima de una fila de casas: en la foto va 6 m más al norte",
+        "points": [
+          { "from": [-2.2025127, -79.9197713], "to": [-2.2025129, -79.9197714], "add": true },
+          { "from": [-2.2024750, -79.9198976], "to": [-2.2024444, -79.9198972], "add": true }
+        ],
+        "apart": [
+          { "at": [-2.2024654, -79.9201089], "to": [-2.2024169, -79.9200926], "with": [[-2.2025131, -79.9197699]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-8232, 3012) pasaba por encima de una fila de casas: en la foto va 7 m más al suroeste",
+        "points": [
+          { "from": [-2.2022701, -79.9465521], "to": [-2.2023211, -79.9465879] }
+        ],
+        "apart": [
+          { "at": [-2.2025683, -79.9461320], "to": [-2.2026124, -79.9461467], "with": [[-2.2022701, -79.9465521]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-1032, 11486) pasaba por encima de una fila de casas: en la foto va 5 m más al noroeste",
+        "points": [
+          { "from": [-2.2792917, -79.8819448], "to": [-2.2792665, -79.8819824] }
+        ],
+        "apart": [
+          { "at": [-2.2793388, -79.8819753], "to": [-2.2793133, -79.8820130], "with": [[-2.2792917, -79.8819448]], "cross": true },
+          { "at": [-2.2784419, -79.8813717], "to": [-2.2784179, -79.8814067], "with": [[-2.2792917, -79.8819448]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-2630, 7872) pasaba por encima de una fila de casas: en la foto va 7 m más al oeste",
+        "points": [
+          { "from": [-2.2463120, -79.8960694], "to": [-2.2463208, -79.8961306] },
+          { "from": [-2.2459960, -79.8961143], "to": [-2.2459960, -79.8961143], "add": true },
+          { "from": [-2.2461589, -79.8960911], "to": [-2.2461677, -79.8961523], "add": true }
+        ]
+      },
+      {
+        "why": "la calle de (-1846, 9362) pasaba por encima de una fila de casas: en la foto va 9 m más al noreste",
+        "points": [],
+        "apart": [
+          { "at": [-2.2598620, -79.8887909], "to": [-2.2598092, -79.8887548], "with": [[-2.2596433, -79.8891139]], "cross": true },
+          { "at": [-2.2596433, -79.8891139], "to": [-2.2595653, -79.8890603], "with": [[-2.2598092, -79.8887548]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-5567, 7430) pasaba por encima de una fila de casas: en la foto va 3 m más al norte",
+        "points": [
+          { "from": [-2.2423252, -79.9220249], "to": [-2.2423107, -79.9220238] }
+        ],
+        "apart": [
+          { "at": [-2.2422280, -79.9226508], "to": [-2.2421987, -79.9226554], "with": [[-2.2423252, -79.9220249]], "cross": true },
+          { "at": [-2.2423260, -79.9218855], "to": [-2.2423145, -79.9218883], "with": [[-2.2423252, -79.9220249]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-840, 8679) pasaba por encima de una fila de casas: en la foto va 4 m más al oeste",
+        "points": [
+          { "from": [-2.2533745, -79.8800014], "to": [-2.2533745, -79.8800014], "add": true },
+          { "from": [-2.2534708, -79.8799931], "to": [-2.2534738, -79.8800278], "add": true },
+          { "from": [-2.2536752, -79.8799755], "to": [-2.2536752, -79.8799755], "add": true },
+          { "from": [-2.2535789, -79.8799838], "to": [-2.2535819, -79.8800185], "add": true }
+        ]
+      },
+      {
+        "why": "la calle de (-6134, 7516) pasaba por encima de una fila de casas: en la foto va 2 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.2431332, -79.9273071], "to": [-2.2430964, -79.9272968], "with": [[-2.2428977, -79.9280267]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-2372, -6231) pasaba por encima de una fila de casas: en la foto va 3 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.1186376, -79.8936513], "to": [-2.1186055, -79.8936436], "with": [[-2.1186786, -79.8940208]], "cross": true },
+          { "at": [-2.1186786, -79.8940208], "to": [-2.1186468, -79.8940160], "with": [[-2.1186055, -79.8936436]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-46, 8899) pasaba por encima de una fila de casas: en la foto va 5 m más al noreste",
+        "points": [],
+        "apart": [
+          { "at": [-2.2554735, -79.8728857], "to": [-2.2554273, -79.8728556], "with": [[-2.2555981, -79.8726878]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-5029, -5885) pasaba por encima de una fila de casas: en la foto va 7 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.1217951, -79.9174164], "to": [-2.1217713, -79.9174132], "with": [[-2.1218189, -79.9178696]], "cross": true },
+          { "at": [-2.1218189, -79.9178696], "to": [-2.1217396, -79.9178613], "with": [[-2.1217713, -79.9174132]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-5280, -1919) pasaba por encima de una fila de casas: en la foto va 4 m más al noroeste",
+        "points": [],
+        "apart": [
+          { "at": [-2.1576028, -79.9198136], "to": [-2.1575470, -79.9198117], "with": [[-2.1579189, -79.9204077]], "cross": true },
+          { "at": [-2.1579189, -79.9204077], "to": [-2.1579094, -79.9204261], "with": [[-2.1575470, -79.9198117]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-2485, 6296) pasaba por encima de una fila de casas: en la foto va 4 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.2319668, -79.8948797], "to": [-2.2319284, -79.8948754], "with": [[-2.2320745, -79.8938878]], "cross": true },
+          { "at": [-2.2320745, -79.8938878], "to": [-2.2320516, -79.8938855], "with": [[-2.2319284, -79.8948754]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-3806, -2270) pasaba por encima de una fila de casas: en la foto va 8 m más al noroeste",
+        "points": [
+          { "from": [-2.1546026, -79.9069162], "to": [-2.1546075, -79.9069138], "add": true },
+          { "from": [-2.1545081, -79.9067923], "to": [-2.1544739, -79.9068123], "add": true }
+        ],
+        "apart": [
+          { "at": [-2.1544083, -79.9065508], "to": [-2.1543468, -79.9065807], "with": [[-2.1546248, -79.9069454]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-1658, 9934) pasaba por encima de una fila de casas: en la foto va 4 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.2648857, -79.8873978], "to": [-2.2648445, -79.8874022], "with": [[-2.2648702, -79.8872971]], "cross": true },
+          { "at": [-2.2648702, -79.8872971], "to": [-2.2648329, -79.8873023], "with": [[-2.2648445, -79.8874022]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-2588, -5824) pasaba por encima de una fila de casas: en la foto va 6 m más al norte",
+        "points": [
+          { "from": [-2.1223650, -79.8958371], "to": [-2.1223093, -79.8958574] }
+        ],
+        "apart": [
+          { "at": [-2.1223949, -79.8959180], "to": [-2.1223362, -79.8959374], "with": [[-2.1223650, -79.8958371]], "cross": true },
+          { "at": [-2.1221357, -79.8952177], "to": [-2.1220963, -79.8952276], "with": [[-2.1223650, -79.8958371]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (-1041, 9512) pasaba por encima de una fila de casas: en la foto va 3 m más al norte",
+        "points": [],
+        "apart": [
+          { "at": [-2.2609830, -79.8820874], "to": [-2.2609941, -79.8820918], "with": [[-2.2610993, -79.8816467]], "cross": true },
+          { "at": [-2.2610993, -79.8816467], "to": [-2.2610544, -79.8816263], "with": [[-2.2609941, -79.8820918]], "cross": true }
+        ]
+      },
+      {
+        "why": "la calle de (4999, -1517) pasaba por encima de una fila de casas: en la foto va 4 m más al noroeste",
+        "points": [
+          { "from": [-2.1613559, -79.8276481], "to": [-2.1613648, -79.8276365], "add": true },
+          { "from": [-2.1612696, -79.8275952], "to": [-2.1612618, -79.8276065], "add": true }
+        ],
+        "apart": [
+          { "at": [-2.1611467, -79.8274771], "to": [-2.1611244, -79.8275061], "with": [[-2.1615105, -79.8277429]], "cross": true }
+        ]
+      },
+      {
         "why": "la calle de (-9790, -8790) iba por el frente de las casas del oeste: en la foto va hasta 3,5 m más al este, y tiene 5 m entre casa y casa: dos carriles, no tres",
         "points": [
           { "from": [-2.0959208, -79.9606504], "to": [-2.0959262, -79.9606243] },
