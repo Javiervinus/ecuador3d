@@ -15,7 +15,7 @@ import type { Node } from './tsl';
  * - `Bindings.deleteForRender`, con los dos;
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */
-export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean; shareValues: boolean; programMsPerFrame: number }): void {
+export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean; quickCull: boolean; calmEvery: number; shareValues: boolean; programMsPerFrame: number }): void {
   const { _nodes: nodes, _bindings: bindings, backend } = renderer as unknown as Node;
   updateSharedNodesOnce(nodes);
   forgetBuilders(nodes);
