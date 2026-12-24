@@ -1683,10 +1683,19 @@ def climb_stairs(records: list[dict], sc: dict) -> int:
     return count
 
 
-def follow_stairs(records: list[dict], stairs: list[np.ndarray], sc: dict) -> int:
+def follow_stairs(records: list[dict], stairs: list[np.ndarray], streets: Streets, sc: dict) -> int:
     """El paso peatonal al que en OSM le llega una escalera (`stairs`, ejes en planta) baja por ella: se le quita la
     bajada recta que le puso el paso `bridges`, que caía en la calle, y queda anotado el camino de la suya. La pone
-    `lay_stairs`, cuando el paso ya está a su altura."""
+    `lay_stairs`, cuando el paso ya está a su altura. No se sigue la que terminaría a más de `inside` m dentro de una
+    calzada, si la recta pisa menos."""
+    ground = [e for e in range(len(streets.points)) if not streets.bridge[e]]
+    lines = shapely.linestrings(np.concatenate([streets.points[e] for e in ground]), indices=np.repeat(np.arange(len(ground)), [len(streets.points[e]) for e in ground]))
+    roads, half = shapely.STRtree(lines), streets.half[ground]
+
+    def inside(xz: np.ndarray) -> float:
+        foot = shapely.Point(xz)
+        return max((half[k] - lines[k].distance(foot) for k in roads.query(foot, predicate="dwithin", distance=float(half.max()))), default=-math.inf)
+
     tips = np.array([(*line[end], k, end) for k, line in enumerate(stairs) for end in (0, -1)]).reshape(-1, 4)
     tree = cKDTree(tips[:, :2]) if len(tips) else None
     count = 0
@@ -1708,6 +1717,8 @@ def follow_stairs(records: list[dict], stairs: list[np.ndarray], sc: dict) -> in
                 path.append(stairs[int(k)][:: 1 if end == 0 else -1])
                 here = path[-1][-1]
             if not path:
+                continue
+            if (now := inside(here)) > sc["inside"] and now > inside(rec["xyz"][tip, :2]):
                 continue
             keep = slice(cut, None) if tip == 0 else slice(None, len(rec["part"]) - cut)
             rec["xyz"], rec["part"] = rec["xyz"][keep], rec["part"][keep]
@@ -2373,7 +2384,7 @@ def fit_overpasses(data: dict, streets: Streets, stairs: list[np.ndarray], groun
     sides = [r for r in records if r["source"] is None]
     records += carry_walkways(bridges, records, ground, float(bc["attach"]["slack"]) + float(bc["sample"]) / 2)
     log(f"  {climb_stairs(records, bc['stairs'])} escaleras suben hasta su paso peatonal")
-    log(f"  {follow_stairs(records, stairs, bc['stairs'])} puntas de paso peatonal bajan por su escalera")
+    log(f"  {follow_stairs(records, stairs, streets, bc['stairs'])} puntas de paso peatonal bajan por su escalera")
     up = raise_walkways(records, net, h, ground, bc, oc["walkways"])
     log(f"  {up} pasos peatonales suben a librar su calle")
     lay_stairs(records, net, h, ground, bc["stairs"], oc["walkways"])

@@ -158,6 +158,20 @@ def set_edges(bridges: list[dict], rules: list[dict]) -> int:
     return done
 
 
+def outside_lanes(lamps: list[list], bridges: list[dict]) -> list[list]:
+    """Sobran los postes que quedan dentro de la calzada de otro tablero a su misma altura: donde una rampa entra al
+    puente, el borde de uno cae en medio del carril del otro."""
+    road = [(b["width"] / 2 - 0.2, points_of(b)) for b in bridges if b["kind"] == "road"]
+    lines = np.asarray([shapely.LineString(p[:, :2]) for _, p in road], dtype=object)
+    feet = shapely.points([lamp[0] for lamp in lamps], [lamp[1] for lamp in lamps])
+    drop = set()
+    for k, j in shapely.STRtree(lines).query(feet, predicate="dwithin", distance=max((half for half, _ in road), default=0)).T.tolist():
+        half, p = road[j]
+        if shapely.distance(lines[j], feet[k]) < half and abs(np.interp(lines[j].project(feet[k]), arc_of(p), p[:, 2]) - lamps[k][2]) < 1:
+            drop.add(k)
+    return [lamp for k, lamp in enumerate(lamps) if k not in drop]
+
+
 def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log: Callable) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]], list[Join], Callable, Callable, list[Zone]]:
     """Lo que entra al mundo según el interruptor: tableros, postes y palmeras de `bridges.json`; ejes de calle o de paso
     que se corren; nodos que se separan; cortes; salidas nuevas; a dónde va cada poste de la calle que estorba
@@ -181,7 +195,7 @@ def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log:
             bridges[fit.order[rec["base"]]] = write_record(rec)
     bridges += [write_record(rec) for rec in changed if rec["base"] is None]
     edged = set_edges(bridges, oc["switch"]["edges"])
-    lamps = move_lamps(data["lamps"], fit.bridges, changed, ground_flag)
+    lamps = outside_lanes(move_lamps(data["lamps"], fit.bridges, changed, ground_flag), bridges)
     moves = [fit.moves[k] for k in sorted(k for z in on for k in z.moves)]
     split = {n: fit.split[n] for z in on for n in z.nodes}
     cuts = {e: fit.cuts[e] for z in on for e in z.cuts}
