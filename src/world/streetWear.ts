@@ -136,11 +136,20 @@ export interface Arm {
   zebra: number;
 }
 
+/** El vértice de una calle como lo comparten las demás: las esquinas se juntan a 25 cm. */
+const corner = (x: number, z: number): string => `${Math.round(x * 4)},${Math.round(z * 4)}`;
+
 /**
  * Pasos cebra que los datos no traen: en las esquinas claras (dos calles de verdad que comparten un punto y
- * se cruzan casi en escuadra), uno por cada brazo. Una esquina los lleva todos o ninguno.
+ * se cruzan casi en escuadra), uno por cada brazo. Una esquina los lleva todos o ninguno: siempre si tiene semáforo
+ * (`lit`: x, z), y las demás por sorteo, que sale de su posición; en una que se corrió a su sitio, de la que
+ * tenía antes (`moved`: x, z, y dónde estaba). Los dos vienen con las calles del cuadro.
  */
-export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number): void {
+export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number, lit: number[] = [], moved: number[] = []): void {
+  const always = new Set<string>();
+  for (let k = 0; k < lit.length; k += 2) always.add(corner(lit[k], lit[k + 1]));
+  const first = new Map<string, string>();
+  for (let k = 0; k < moved.length; k += 4) first.set(corner(moved[k], moved[k + 1]), corner(moved[k + 2], moved[k + 3]));
   const nodes = new Map<string, { road: Arm; s: number; dx: number; dz: number; arms: number }[]>();
   for (const road of roads) {
     if (road.priority < cfg.minPriority || road.priority > cfg.maxPriority || road.half < cfg.minHalf) continue;
@@ -150,7 +159,7 @@ export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number)
       const [dx, dz] = [xz[b * 2] - xz[a * 2], xz[b * 2 + 1] - xz[a * 2 + 1]];
       const l = Math.hypot(dx, dz);
       if (l < 0.1) continue;
-      const key = `${Math.round(xz[k * 2] * 4)},${Math.round(xz[k * 2 + 1] * 4)}`;
+      const key = corner(xz[k * 2], xz[k * 2 + 1]);
       const list = nodes.get(key) ?? nodes.set(key, []).get(key)!;
       list.push({ road, s: s[k], dx: dx / l, dz: dz / l, arms: a === k || b === k ? 1 : 2 });
     }
@@ -158,9 +167,11 @@ export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number)
   const added: [Arm, number, number][] = [];
   for (const [key, meets] of nodes) {
     if (meets.length < 2 || meets.reduce((sum, m) => sum + m.arms, 0) < 3) continue;
-    const [i, j] = key.split(',').map(Number);
-    const share = Math.min(...meets.map((m) => m.road.zebra));
-    if (rand(i * 3 + j * 7, 13) > share) continue;
+    if (!always.has(key)) {
+      const [i, j] = (first.get(key) ?? key).split(',').map(Number);
+      const share = Math.min(...meets.map((m) => m.road.zebra));
+      if (rand(i * 3 + j * 7, 13) > share) continue;
+    }
     for (const { road, s, dx, dz } of meets) {
       let half = 0;
       for (const other of meets) {

@@ -28,6 +28,7 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
              corren a un lado (overpasses.py); va una vez sobre `traffic`, `walks`, `roads` y `bridges`
   moves      calles que OSM dibuja sobre un edificio bien puesto -> corridas a su sitio (config roads.moves);
              va después de `overpasses`, que necesita las redes tal como salen de OSM
+  corners    red de tráfico -> las esquinas con semáforo, que siempre llevan sus pasos cebra
   roofs      color de la foto + forma -> techos de teja (dos o cuatro aguas) o losa plana
   shops      negocios de Overture (los del buscador) + calles -> locales con su letrero en las plantas bajas
   avenues    correcciones una por una de edificios que pisan una avenida (config buildings.avenues.list)
@@ -111,6 +112,7 @@ STEPS = (
     "walks",
     "overpasses",
     "moves",
+    "corners",
     "roofs",
     "shops",
     "avenues",
@@ -3267,6 +3269,23 @@ def shift_beside(xz: np.ndarray, moves: list[overpasses.Move], reach: float) -> 
     return out
 
 
+def keep_corner_draw(data: dict, moved: list[tuple[tuple[float, float], tuple[float, float]]], rows: list[list[float]]) -> None:
+    """Los pasos cebra de una esquina se sortean con su posición (`paintCorners` en src/world/streetWear.ts): las que
+    se corren a su sitio guardan en `m` dónde quedaron y dónde estaban la primera vez (x, z, x, z), y el sorteo no cambia.
+    `moved`: vértices del cuadro, de dónde a dónde; `rows`: sus calles antes de correrlas (dos que comparten vértice, esquina)."""
+    shared = defaultdict(int)
+    for xz in rows:
+        for spot in {(xz[k], xz[k + 1]) for k in range(0, len(xz), 2)}:
+            shared[spot] += 1
+    known = np.reshape(data.get("m", []), (-1, 4)).tolist()
+    first = {(x, z): (x0, z0) for x, z, x0, z0 in known}
+    for was, now in moved:
+        if shared[was] > 1 and was != now:
+            first[now] = first.pop(was, was)
+    if first:
+        data["m"] = [v for (x, z), (x0, z0) in sorted(first.items()) for v in (x, z, x0, z0)]
+
+
 def step_overpasses(ctx: Ctx) -> None:
     """Junta los puentes con las calles de alrededor (ver pipeline/overpasses.py): alturas de las
     rampas y de las calles que entran a ellas, bordes abiertos y calles de servicio que se corren a un
@@ -3376,13 +3395,15 @@ def step_overpasses(ctx: Ctx) -> None:
         changed = 0
         for path in chunk_paths:
             content = json.loads(path.read_text())
-            touched = False
+            before, spots = [r[8] for r in content["r"]], []
             for r in content["r"]:
                 moved = overpasses.apply_moves(np.reshape(r[8], (-1, 2)), moves, index, step, np.asarray(r[9]))
                 if moved is not None:
+                    was = dict(zip(r[9], zip(r[8][::2], r[8][1::2], strict=True), strict=True))
                     r[8], r[9] = np.round(moved[0], dec).ravel().tolist(), np.round(moved[1], dec).tolist()
-                    touched = True
-            if touched:
+                    spots += [(was[s], spot) for s, *spot in zip(r[9], r[8][::2], r[8][1::2], strict=True) if s in was]
+            if spots:
+                keep_corner_draw(content, [(a, tuple(b)) for a, b in spots], before)
                 changed += write_file(path, json.dumps(content, separators=(",", ":")))
         streets_moved = [m for m in moves if not m.walk]
         reach = float(bc["overpass"]["shift"]["beside"])
@@ -4500,6 +4521,7 @@ def step_moves(ctx: Ctx) -> None:
             spotted |= seen(np.reshape(row[8], (-1, 2)).astype(float), mine[row[0]], 0.3)
     still, done = settled(*spotted)
     for path, data in tiles.items():
+        drawn, trail = [row[8] for row in data["r"]], []
         for row in data["r"]:
             pts = np.reshape(row[8], (-1, 2)).astype(float)
             may = mine[row[0]]
@@ -4529,9 +4551,11 @@ def step_moves(ctx: Ctx) -> None:
             arc = was[0] + np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(after, axis=0).T))])
             row[8] = np.round(after, dec).ravel().tolist()
             row[9] = np.round(arc, dec).tolist()
+            trail += [(tuple(a), tuple(b)) for a, b in zip(pts.tolist(), np.reshape(row[8], (-1, 2)).tolist(), strict=True)]
             row[10] = [round(float(np.interp(v, was, arc) + max(0.0, v - was[-1]) + min(0.0, v - was[0])), dec) if k % 2 == 0 else v for k, v in enumerate(row[10])]
             row[11] = [round(float(np.interp(v, was, arc)), dec) for v in row[11]]
             count += 1
+        keep_corner_draw(data, trail, drawn)
         if data["r"]:
             write_file(path, json.dumps(data, separators=(",", ":")))
     detached = 0
@@ -4619,6 +4643,52 @@ def step_moves(ctx: Ctx) -> None:
         write_file(ctx.out / "parking.bin", cars.tobytes())
     ctx.save_part("moves", {})
     log(f"Calles corridas: {len(local)} vértices, {count} tramos dibujados")
+
+
+def step_corners(ctx: Ctx) -> None:
+    """Las esquinas con semáforo de cada cuadro de calles (`c`: x, z de cada una), que siempre llevan sus pasos cebra; las
+    demás los sortean (`paintCorners` en src/world/streetWear.ts). La regla es la del juego (`lightsAt` en
+    src/world/traffic.ts): un nodo del que salen, sin ir en la misma dirección, dos calles de las clases de
+    config/game.json → traffic.junction.lights, que no sean de una glorieta.
+
+    Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Después va `npm run streets`."""
+    part = ctx.manifest()["traffic"]
+    first, last, starts, points, rest = read_network(ctx, part)
+    n = part["edges"]
+    forward, backward, kind, flags = (np.frombuffer(rest, "u1", n, k * n) for k in (0, 1, 3, 4))
+    lit = json.loads((ROOT / "config" / "game.json").read_text())["traffic"]["junction"]["lights"]["classes"]
+    major = np.isin(kind, [part["classes"].index(c) for c in lit]) & ((flags & part["flags"]["roundabout"]) == 0)
+    a, b = starts[:-1].astype(int), starts[1:].astype(int) - 1
+    leaving = defaultdict(list)
+    for lanes, node, here, there in ((forward, first, a, a + 1), (backward, last, b, b - 1)):
+        for e in np.flatnonzero(major & (lanes > 0)):
+            way = points[there[e]] - points[here[e]]
+            leaving[int(node[e])].append((int(kind[e]), way / max(float(np.hypot(*way)), 1e-6), points[here[e]]))
+    spots = []
+    for ways in leaving.values():
+        main = min(ways, key=lambda w: w[0])
+        if any(abs(float(main[1] @ way)) < 0.7 for _, way, _ in ways):
+            spots.append(main[2])
+    tree = shapely.STRtree(shapely.points(spots))
+    total = changed = 0
+    for path in sorted((ctx.out / "roads").glob("*.json")):
+        text = path.read_text()
+        data = json.loads(text)
+        shared = defaultdict(int)
+        for row in data["r"]:
+            for spot in {(row[8][k], row[8][k + 1]) for k in range(0, len(row[8]), 2)}:
+                shared[spot] += 1
+        corners = sorted(spot for spot, count in shared.items() if count > 1)
+        near = np.unique(tree.query(shapely.points(corners), predicate="dwithin", distance=1.5)[0]) if corners else []
+        data.pop("c", None)
+        if len(near):
+            data["c"] = [v for k in near for v in corners[k]]
+        total += len(near)
+        after = json.dumps(data, separators=(",", ":"))
+        if after != text:
+            changed += write_file(path, after)
+    log(f"Esquinas con semáforo: {len(spots)} cruces, {total} esquinas en los cuadros de calles ({changed} cuadros cambian)")
+    ctx.save_part("corners", {})
 
 
 def step_roofs(ctx: Ctx) -> None:
@@ -8139,6 +8209,7 @@ RUNNERS = {
     "walks": step_walks,
     "overpasses": step_overpasses,
     "moves": step_moves,
+    "corners": step_corners,
     "roofs": step_roofs,
     "shops": step_shops,
     "avenues": step_avenues,
