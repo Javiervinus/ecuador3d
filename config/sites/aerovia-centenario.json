@@ -1,0 +1,261 @@
+{
+ "name": "Estación Parque Centenario de la Aerovía",
+ "sources": [
+  "Planta y techo: datos de la ciudad (24_28), los mismos de la boca del cable (config/region.json → aerialways)",
+  "Forma y colores: kaart_2 en Mapillary, abr 2023 (CC BY-SA 4.0), con los difuminados",
+  "Imagen aérea: Esri World Imagery (Maxar, 9 may 2025), solo para medir"
+ ],
+ "origin": [
+  -1842.9,
+  1561.2
+ ],
+ "clear": [
+  [
+   [
+    -1846.9,
+    1569.8
+   ],
+   [
+    -1844.9,
+    1569.8
+   ],
+   [
+    -1844.9,
+    1571.8
+   ],
+   [
+    -1846.9,
+    1571.8
+   ]
+  ]
+ ],
+ "near": 160,
+ "wall": 0.3,
+ "finishes": {},
+ "looks": {
+  "chapa": {
+   "color": "#8d9294",
+   "pattern": "corrugated",
+   "scale": [
+    2,
+    2
+   ]
+  },
+  "techo": {
+   "color": "#c9ccca",
+   "pattern": "stucco"
+  },
+  "fondo": {
+   "color": "#54585a"
+  },
+  "losa": {
+   "color": "#a3a39d",
+   "pattern": "stucco"
+  },
+  "marco": {
+   "color": "#6b7072"
+  }
+ },
+ "buildings": [
+  {
+   "id": "estacion",
+   "base": 4.17,
+   "candidate": "alto libre (4,9 m bajo las vigas) y sitio de las columnas: estimados; en la foto las columnas van en el parterre, que en los datos es calzada",
+   "parts": [
+    {
+     "is": "mass",
+     "ring": [
+      [
+       -19.88,
+       10.31
+      ],
+      [
+       -19.93,
+       4.9
+      ],
+      [
+       -21.51,
+       4.85
+      ],
+      [
+       -21.53,
+       -5.37
+      ],
+      [
+       -20.08,
+       -5.39
+      ],
+      [
+       -20.11,
+       -10.39
+      ],
+      [
+       21.43,
+       -10.36
+      ],
+      [
+       21.56,
+       10.37
+      ]
+     ],
+     "y": [
+      5.8,
+      19.6
+     ],
+     "wall": "chapa",
+     "top": "techo",
+     "bottom": "fondo",
+     "bands": [
+      {
+       "look": "losa",
+       "size": [
+        0,
+        0.7,
+        0.12
+       ]
+      },
+      {
+       "look": "marco",
+       "size": [
+        13.3,
+        0.5,
+        0.15
+       ]
+      }
+     ]
+    },
+    {
+     "is": "box",
+     "at": [
+      -8.0,
+      4.8999999999999995,
+      0.2
+     ],
+     "size": [
+      0.9,
+      0.9,
+      25.8
+     ],
+     "look": "losa"
+    },
+    {
+     "is": "box",
+     "at": [
+      -8.0,
+      -0.5,
+      -12.25
+     ],
+     "size": [
+      0.9,
+      5.3999999999999995,
+      0.8
+     ],
+     "look": "losa"
+    },
+    {
+     "is": "box",
+     "at": [
+      -8.0,
+      -0.5,
+      12.75
+     ],
+     "size": [
+      0.9,
+      5.3999999999999995,
+      0.8
+     ],
+     "look": "losa"
+    },
+    {
+     "is": "box",
+     "at": [
+      4.0,
+      4.8999999999999995,
+      0.2
+     ],
+     "size": [
+      0.9,
+      0.9,
+      25.8
+     ],
+     "look": "losa"
+    },
+    {
+     "is": "box",
+     "at": [
+      4.0,
+      -0.5,
+      -12.25
+     ],
+     "size": [
+      0.9,
+      5.3999999999999995,
+      0.8
+     ],
+     "look": "losa"
+    },
+    {
+     "is": "box",
+     "at": [
+      4.0,
+      -0.5,
+      12.75
+     ],
+     "size": [
+      0.9,
+      5.3999999999999995,
+      0.8
+     ],
+     "look": "losa"
+    },
+    {
+     "is": "box",
+     "at": [
+      16.0,
+      4.8999999999999995,
+      0.2
+     ],
+     "size": [
+      0.9,
+      0.9,
+      25.8
+     ],
+     "look": "losa"
+    },
+    {
+     "is": "box",
+     "at": [
+      16.0,
+      -0.5,
+      -12.25
+     ],
+     "size": [
+      0.9,
+      5.3999999999999995,
+      0.8
+     ],
+     "look": "losa"
+    },
+    {
+     "is": "box",
+     "at": [
+      16.0,
+      -0.5,
+      12.75
+     ],
+     "size": [
+      0.9,
+      5.3999999999999995,
+      0.8
+     ],
+     "look": "losa"
+    }
+   ],
+   "at": [
+    -1842.9,
+    1561.2
+   ],
+   "turn": -73.4
+  }
+ ]
+}

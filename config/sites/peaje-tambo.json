@@ -1,0 +1,394 @@
+{
+ "name": "Techo del peaje en −2,2188, −79,7751",
+ "sources": [
+  "Planta y color del techo: Esri World Imagery (Maxar, 20 abr 2025), solo para medir",
+  "Forma y colores: kaart_2 en Mapillary, abr 2023 (CC BY-SA 4.0), con los difuminados",
+  "Huella y alto: datos de la ciudad (50_35)"
+ ],
+ "origin": [
+  10833.3,
+  4843.7
+ ],
+ "clear": [
+  [
+   [
+    10832.4,
+    4842.7
+   ],
+   [
+    10834.4,
+    4842.7
+   ],
+   [
+    10834.4,
+    4844.7
+   ],
+   [
+    10832.4,
+    4844.7
+   ]
+  ]
+ ],
+ "near": 160,
+ "wall": 0.3,
+ "finishes": {},
+ "looks": {
+  "viga": {
+   "color": "#6d7173"
+  },
+  "columna": {
+   "color": "#8b9092"
+  },
+  "defensa": {
+   "color": "#b8912a",
+   "pattern": "stucco"
+  },
+  "cielo": {
+   "color": "#5d6163"
+  },
+  "filo": {
+   "color": "#9fa4a6"
+  },
+  "cenefa": {
+   "color": "#b9bdbd"
+  },
+  "techo": {
+   "color": "#c3cbd2",
+   "pattern": "stucco"
+  }
+ },
+ "buildings": [
+  {
+   "id": "techo",
+   "base": "ground",
+   "candidate": "libre por debajo estimado; sin las islas ni las cabinas",
+   "parts": [
+    {
+     "is": "mass",
+     "ring": [
+      [
+       -9.2,
+       -5.05,
+       "a"
+      ],
+      [
+       9.2,
+       -5.05,
+       "b"
+      ],
+      [
+       9.2,
+       5.05,
+       "c"
+      ],
+      [
+       -9.2,
+       5.05,
+       "d"
+      ]
+     ],
+     "y": [
+      4.6,
+      5.9
+     ],
+     "wall": "cenefa",
+     "top": "techo",
+     "bands": [
+      {
+       "look": "filo",
+       "size": [
+        0,
+        0.12,
+        0.04
+       ]
+      },
+      {
+       "look": "filo",
+       "size": [
+        1.1800000000000006,
+        0.12,
+        0.06
+       ]
+      }
+     ]
+    },
+    {
+     "is": "slab",
+     "ring": [
+      {
+       "rect": [
+        -9.1,
+        -4.95,
+        9.1,
+        4.95
+       ]
+      }
+     ],
+     "y": [
+      5.05,
+      5.1
+     ],
+     "top": "techo",
+     "bottom": "cielo",
+     "open": true
+    },
+    {
+     "is": "box",
+     "at": [
+      -8.7,
+      4.619999999999999,
+      0.0
+     ],
+     "size": [
+      0.18,
+      0.42,
+      9.799999999999999
+     ],
+     "look": "viga",
+     "open": true,
+     "repeat": {
+      "count": 7,
+      "step": [
+       2.9,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "is": "box",
+     "at": [
+      0.0,
+      4.619999999999999,
+      -3.65
+     ],
+     "size": [
+      18.099999999999998,
+      0.42,
+      0.24
+     ],
+     "look": "viga",
+     "open": true
+    },
+    {
+     "is": "box",
+     "at": [
+      0.0,
+      4.619999999999999,
+      3.65
+     ],
+     "size": [
+      18.099999999999998,
+      0.42,
+      0.24
+     ],
+     "look": "viga",
+     "open": true
+    },
+    {
+     "is": "bar",
+     "path": [
+      [
+       -8.6,
+       -0.4,
+       -3.6
+      ],
+      [
+       -8.6,
+       4.8999999999999995,
+       -3.6
+      ]
+     ],
+     "r": 0.2,
+     "sides": 12,
+     "look": "columna",
+     "solid": true
+    },
+    {
+     "is": "box",
+     "at": [
+      -8.6,
+      -0.3,
+      -3.6
+     ],
+     "size": [
+      0.9,
+      1.15,
+      0.9
+     ],
+     "look": "defensa"
+    },
+    {
+     "is": "bar",
+     "path": [
+      [
+       -8.6,
+       -0.4,
+       3.6
+      ],
+      [
+       -8.6,
+       4.8999999999999995,
+       3.6
+      ]
+     ],
+     "r": 0.2,
+     "sides": 12,
+     "look": "columna",
+     "solid": true
+    },
+    {
+     "is": "box",
+     "at": [
+      -8.6,
+      -0.3,
+      3.6
+     ],
+     "size": [
+      0.9,
+      1.15,
+      0.9
+     ],
+     "look": "defensa"
+    },
+    {
+     "is": "bar",
+     "path": [
+      [
+       3.0,
+       -0.4,
+       -3.6
+      ],
+      [
+       3.0,
+       4.8999999999999995,
+       -3.6
+      ]
+     ],
+     "r": 0.2,
+     "sides": 12,
+     "look": "columna",
+     "solid": true
+    },
+    {
+     "is": "box",
+     "at": [
+      3.0,
+      -0.3,
+      -3.6
+     ],
+     "size": [
+      0.9,
+      1.15,
+      0.9
+     ],
+     "look": "defensa"
+    },
+    {
+     "is": "bar",
+     "path": [
+      [
+       3.0,
+       -0.4,
+       3.6
+      ],
+      [
+       3.0,
+       4.8999999999999995,
+       3.6
+      ]
+     ],
+     "r": 0.2,
+     "sides": 12,
+     "look": "columna",
+     "solid": true
+    },
+    {
+     "is": "box",
+     "at": [
+      3.0,
+      -0.3,
+      3.6
+     ],
+     "size": [
+      0.9,
+      1.15,
+      0.9
+     ],
+     "look": "defensa"
+    },
+    {
+     "is": "bar",
+     "path": [
+      [
+       8.6,
+       -0.4,
+       -3.6
+      ],
+      [
+       8.6,
+       4.8999999999999995,
+       -3.6
+      ]
+     ],
+     "r": 0.2,
+     "sides": 12,
+     "look": "columna",
+     "solid": true
+    },
+    {
+     "is": "box",
+     "at": [
+      8.6,
+      -0.3,
+      -3.6
+     ],
+     "size": [
+      0.9,
+      1.15,
+      0.9
+     ],
+     "look": "defensa"
+    },
+    {
+     "is": "bar",
+     "path": [
+      [
+       8.6,
+       -0.4,
+       3.6
+      ],
+      [
+       8.6,
+       4.8999999999999995,
+       3.6
+      ]
+     ],
+     "r": 0.2,
+     "sides": 12,
+     "look": "columna",
+     "solid": true
+    },
+    {
+     "is": "box",
+     "at": [
+      8.6,
+      -0.3,
+      3.6
+     ],
+     "size": [
+      0.9,
+      1.15,
+      0.9
+     ],
+     "look": "defensa"
+    }
+   ],
+   "at": [
+    10833.3,
+    4843.7
+   ],
+   "turn": -77
+  }
+ ]
+}

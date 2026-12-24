@@ -5565,6 +5565,46 @@
           "dome": 40,
           "condor": 8
         }
+      },
+      {
+        "id": "peajeBoliche",
+        "type": "pavilion",
+        "file": "peaje-boliche",
+        "lat": -2.2022315,
+        "lon": -79.7534646,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.2
+      },
+      {
+        "id": "peajeYaguachi",
+        "type": "pavilion",
+        "file": "peaje-yaguachi",
+        "lat": -2.1278609,
+        "lon": -79.745145,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.2
+      },
+      {
+        "id": "peajeTambo",
+        "type": "pavilion",
+        "file": "peaje-tambo",
+        "lat": -2.2187459,
+        "lon": -79.7750489,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.2
+      },
+      {
+        "id": "aeroviaCentenario",
+        "type": "pavilion",
+        "file": "aerovia-centenario",
+        "lat": -2.1891447,
+        "lon": -79.8890497,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
       }
     ]
   },
