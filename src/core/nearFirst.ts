@@ -13,8 +13,16 @@ export interface Task {
   radius: number;
   /** A cuántos metros de su borde empieza a hacer falta. */
   reach: number;
+  /** Baja lo que necesita antes de empezar, si algo le falta. Que falle no detiene a los demás: lo resuelve ella. */
+  load?: () => Promise<unknown> | null;
   /** El trabajo: entre un `yield` y el siguiente hay unos pocos milisegundos. Con `yield` de una promesa sigue cuando se cumple. */
   steps(): Steps;
+}
+
+function* stepsOf(task: Task): Steps {
+  const files = task.load?.();
+  if (files) yield files;
+  yield* task.steps();
 }
 
 /**
@@ -25,8 +33,8 @@ export interface Task {
 export class NearFirst {
   private readonly waiting: Set<Task>;
   private current: { task: Task; steps: Steps } | null = null;
-  /** El trabajo en curso espera algo. */
-  private held = false;
+  /** Lo que espera el trabajo en curso. */
+  private held: Promise<unknown> | null = null;
 
   constructor(
     tasks: Iterable<Task>,
@@ -44,10 +52,13 @@ export class NearFirst {
   async around(x: number, z: number, within: number): Promise<void> {
     const near = [...this.waiting].filter((task) => NearFirst.away(task, x, z) < within);
     for (const task of near) this.waiting.delete(task);
-    const all = near.map((task) => task.steps());
+    // Lo que hay que bajar se pide todo de una vez.
+    for (const task of near) void task.load?.();
+    const all = near.map(stepsOf);
     if (this.current && NearFirst.away(this.current.task, x, z) < within) {
       all.unshift(this.current.steps);
       this.current = null;
+      await this.held?.catch(() => {});
     }
     let until = performance.now() + SLICE;
     for (const steps of all) {
@@ -67,15 +78,15 @@ export class NearFirst {
       const next = this.nearest(x, z);
       if (!next) return;
       this.waiting.delete(next);
-      this.current = { task: next, steps: next.steps() };
+      this.current = { task: next, steps: stepsOf(next) };
     }
     const until = performance.now() + this.budgetMs;
     while (this.current) {
       const { done, value } = this.current.steps.next();
       if (done) this.current = null;
       else if (value) {
-        this.held = true;
-        void value.finally(() => (this.held = false));
+        this.held = value;
+        void value.finally(() => (this.held = null));
         return;
       }
       if (performance.now() >= until) return;
