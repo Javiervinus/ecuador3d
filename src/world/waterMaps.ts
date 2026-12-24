@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { sendTextureOnce } from '../render/sendOnce';
 import type { Heightmap } from './heightmap';
+import type { Lakes } from './lakes';
 
 type WaterConfig = GameConfig['water'];
 
@@ -228,6 +229,7 @@ export interface RiverBed {
 export function riverBed(
   hm: Heightmap,
   waterLevel: number,
+  lakes: Lakes,
   fresh: readonly number[][][],
   obstacles: readonly { x: number; z: number; r: number }[],
   clearance: number,
@@ -240,6 +242,8 @@ export function riverBed(
   const depth = 0.5 / DEPTH_RANGE;
   const level = (height: number): number => byte((height - waterLevel) * depth + 0.5);
   for (let r = 0, at = 0; r < height; r++) for (let c = 0; c < width; c++, at += 2) data[at] = level(hm.at(c * every, r * every));
+  // En un lago con su propio nivel, la hondura se mide desde su agua.
+  lakes.nodes(hm, every, (c, r, surface) => (data[(r * width + c) * 2] = level(hm.at(c * every, r * every) - surface + waterLevel)));
   // Un muelle cae a plomo: su primera fila de alturas no es una playa, el agua le llega honda.
   for (const zone of hm.grounds?.zones ?? []) {
     const [c0, c1, r0, r1] = [zone.x0 - xmin, zone.x1 - xmin, zone.z0 - zmin, zone.z1 - zmin].map((v) => Math.round(v / spacing));
