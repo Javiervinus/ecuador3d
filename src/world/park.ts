@@ -60,6 +60,8 @@ export interface ParkKit {
   terrain(x: number, z: number): number;
   box(x: number, z: number, halfU: number, halfV: number, angle: number, top: number, floor: boolean, bottom: number): void;
   circle(x: number, z: number, r: number, top: number, floor: boolean, bottom: number): void;
+  /** Un farol o un mástil: los ajustes dejan atravesarlo. */
+  post(x: number, z: number, r: number, top: number): void;
   /** Piso a `offset` sobre el terreno dentro del polígono. */
   ground(outline: THREE.Vector3[], offset: number): void;
   near(o: THREE.Object3D, distance: number): void;
@@ -228,7 +230,7 @@ export class ParkBuilder {
     const glow = glowOf(p.glow);
     const y = this.floor(x, z);
     this.put(new THREE.CylinderGeometry(r, base, h, p.detail.sides), new THREE.Matrix4().makeTranslation(x, y + h / 2, z), this.col.fence);
-    this.kit.circle(x, z, base, y + h, false, -Infinity);
+    this.kit.post(x, z, base, y + h);
     for (let k = 0; k < arms; k++) {
       const a = (k / arms) * Math.PI * 2;
       const gx = x + Math.cos(a) * reach;
@@ -246,7 +248,7 @@ export class ParkBuilder {
     const [r0, r1] = M.radius;
     const y = this.floor(x, z);
     this.put(new THREE.CylinderGeometry(r1, r0, M.height, p.detail.sides), new THREE.Matrix4().makeTranslation(x, y + M.height / 2, z), this.col.mast, {}, this.stone);
-    this.kit.circle(x, z, r0, y + M.height, false, -Infinity);
+    this.kit.post(x, z, r0, y + M.height);
     const [fl, fh, drop] = M.flag;
     let top = y + M.height - drop;
     M.stripes.forEach((color, k) => {

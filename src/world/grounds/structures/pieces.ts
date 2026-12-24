@@ -184,13 +184,81 @@ function flag(seat: Seat, top: number, length: number, height: number, stripes: 
   }
 }
 
+/** Mesa cuadrada de café con cuatro sillas de tubo y espaldar de listones. */
+function cafe(seat: Seat, chairs: LookName): void {
+  const { shapes } = seat;
+  shapes.box(put(seat, 0, 0, 0.71), [0.72, 0.03, 0.72], seat.turn, 'tableTop', true);
+  shapes.tube(put(seat, 0, 0, 0), put(seat, 0, 0, 0.71), 0.035, 'steel');
+  for (const e of [-1, 1]) shapes.bar(put(seat, -0.25 * e, -0.25, 0.02), put(seat, 0.25 * e, 0.25, 0.02), 0.05, 0.03, 'steel');
+  for (let k = 0; k < 4; k++) {
+    // Cada silla, un poco girada y corrida: nadie las deja en fila.
+    const a = seat.turn + (k * Math.PI) / 2 + Math.sin(seat.at[0] * 3 + k * 2.4) * 0.16;
+    const off = 0.68 + Math.sin(seat.at[2] * 5 + k * 1.7) * 0.07;
+    const chair: Seat = { shapes, at: [seat.at[0] + Math.cos(a) * off, seat.at[1], seat.at[2] + Math.sin(a) * off], turn: a };
+    for (const t of [-0.21, 0.21]) {
+      shapes.tube(put(chair, -0.2, t, 0), put(chair, -0.16, t, 0.44), 0.014, chairs);
+      shapes.tube(put(chair, 0.28, t, 0), put(chair, 0.17, t, 0.44), 0.014, chairs);
+      shapes.tube(put(chair, 0.17, t, 0.42), put(chair, 0.27, t, 0.82), 0.014, chairs);
+    }
+    shapes.bar(put(chair, -0.18, 0, 0.45), put(chair, 0.2, 0, 0.44), 0.42, 0.02, chairs, 0);
+    for (const y of [0.62, 0.76]) shapes.bar(put(chair, 0.21 + (y - 0.6) * 0.25, -0.21, y), put(chair, 0.21 + (y - 0.6) * 0.25, 0.21, y), 0.015, 0.08, chairs);
+  }
+}
+
 interface Piece {
   make(seat: Seat): void;
   /** Lo que estorba: medio largo a lo ancho, radio y alto. */
   solid: [across: number, radius: number, height: number];
+  /** Si solo estorban sus patas: dónde van (`s`, `t`). */
+  legs?: Point[];
 }
 
 const PIECES: Record<PieceName, Piece> = {
+  cafeSteel: { make: (seat) => cafe(seat, 'steel'), solid: [0, 0.8, 0.8] },
+  cafeYellow: { make: (seat) => cafe(seat, 'chairYellow'), solid: [0, 0.8, 0.8] },
+  cafeCoral: { make: (seat) => cafe(seat, 'chairCoral'), solid: [0, 0.8, 0.8] },
+  /** Carpa blanca de 3 × 3 m, a cuatro aguas, con su faldón. */
+  whiteTent: {
+    make(seat) {
+      const { shapes } = seat;
+      const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [s * 1.5, t * 1.5] as Point);
+      const top = put(seat, 0, 0, 3.25);
+      ring.forEach(([s, t], k) => {
+        const [q, r] = ring[(k + 1) % 4];
+        const [a, b] = [put(seat, s, t, 2.35), put(seat, q, r, 2.35)];
+        const out: Vec = [(a[0] + b[0]) / 2 - top[0], 1, (a[2] + b[2]) / 2 - top[2]];
+        const down = (p: Vec): Vec => [p[0], p[1] - 0.24, p[2]];
+        for (const e of [1, -1]) {
+          const n: Vec = [out[0] * e, out[1] * e, out[2] * e];
+          shapes.face([a, b, top], n, 'sailWhite');
+          shapes.face([down(a), down(b), b, a], [n[0], 0, n[2]], 'sailWhite');
+        }
+        shapes.tube(put(seat, s * 0.97, t * 0.97, 0), put(seat, s * 0.97, t * 0.97, 2.35), 0.03, 'whiteMetal');
+      });
+    },
+    solid: [0, 0.06, 2.3],
+    legs: [[-1.45, -1.45], [1.45, -1.45], [1.45, 1.45], [-1.45, 1.45]],
+  },
+  /** Quiosco redondo del Salado: barra roja, alero claro y tambor de borde rojo. Sin letrero. */
+  roundKiosk: {
+    make(seat) {
+      const N = 20;
+      up(seat, 0, 1.12, [[2.6, 0], [2.6, 1.05]], N, 'kioskRed');
+      up(seat, 1.05, 1.13, [[2.3, 0], [2.78, 0], [2.78, 0.07], [2.3, 0.08]], N, 'steelSheet');
+      up(seat, 0, 2.75, [[1.5, 0], [1.5, 2.75]], 12, 'boxDark');
+      up(seat, 2.55, 3.15, [[4.1, 0], [2.95, 0.6]], N, 'whiteMetal');
+      up(seat, 2.5, 3.1, [[4.1, 0], [4.1, 0.05]], N, 'whiteMetal');
+      up(seat, 2.52, 3.1, [[1.5, 0.2], [4.08, 0]], N, 'whiteMetal');
+      up(seat, 3.1, 3.9, [[2.95, 0], [3.02, 0.04], [3.02, 0.62], [3.08, 0.66], [3.08, 0.76], [2.9, 0.78]], N, 'kioskRed');
+      up(seat, 3.86, 3.95, [[2.92, 0], [0.01, 0.08]], N, 'whiteMetal');
+      for (let k = 0; k < 8; k++) {
+        const a = ((k + 0.5) / 8) * Math.PI * 2;
+        const [s, t] = [Math.cos(a) * 2.68, Math.sin(a) * 2.68];
+        seat.shapes.tube(put(seat, s, t, 0), put(seat, s, t, 2.75), 0.045, 'steel');
+      }
+    },
+    solid: [0, 2.85, 3.9],
+  },
   woodBench: { make: (seat) => bench(seat, 'black', 'benchWood', 1.8), solid: [0.85, 0.28, 0.6] },
   goal: { make: (seat) => goal(seat, 7.32, 2.44, 2, 0.06), solid: [3.66, 0.1, 2.44] },
   smallGoal: { make: (seat) => goal(seat, 4, 2, 1.2, 0.045), solid: [2, 0.1, 2] },
@@ -316,7 +384,7 @@ export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec
   if (isLamp(name)) {
     LAMP[name](seat);
     const { light, solid } = LAMPS[name];
-    walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height);
+    walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height, true);
     const [x, , z] = put(seat, light.reach ?? 0, 0, 0);
     return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led };
   }
@@ -324,7 +392,12 @@ export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec
   if (!piece) throw new Error(`No hay una pieza "${name}" para config/grounds/structures/`);
   piece.make(seat);
   const [across, radius, height] = piece.solid;
+  for (const [s, t] of piece.legs ?? []) {
+    const p = put(seat, s, t, 0);
+    walk.post([p[0], p[2]], radius, at[1], height);
+  }
+  if (piece.legs) return null;
   const [a, b] = [put(seat, 0, -across, 0), put(seat, 0, across, 0)];
-  walk.wall([a[0], a[2]], [b[0], b[2]], [at[1], at[1]], height, radius);
+  walk.wall([a[0], a[2]], [b[0], b[2]], [at[1], at[1]], height, radius, true);
   return null;
 }

@@ -998,7 +998,7 @@ export function buildBollards(bp: BollardPlace, S: BollardStyle, zone: Frame, pk
       pk.detail.geometry(g, new THREE.Matrix4().makeTranslation(p.x, y + band * (k + 0.5), p.z), colors[k % colors.length]);
       g.dispose();
     }
-    pk.site.circle(p.x, p.z, S.radius, y + S.height, false, -Infinity);
+    pk.site.post(p.x, p.z, S.radius, y + S.height);
   }
 }
 

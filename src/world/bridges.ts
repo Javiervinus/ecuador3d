@@ -8,6 +8,7 @@ import { tideMark } from '../render/shading/waterLine';
 import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { tsl } from '../render/tsl';
+import type { Pass } from '../vehicles/passage';
 import type { Grounds } from './grounds/grounds';
 import type { Heightmap } from './heightmap';
 import type { LampData } from './streetLamps';
@@ -1168,8 +1169,8 @@ export class Bridges {
    * las barandas del tablero donde está parado, los costados de una rampa maciza (desde abajo)
    * y las pilas. Es muro si el tope queda más alto que lo que se puede subir de un paso.
    */
-  wallTop(x: number, z: number, y: number): number {
-    let top = this.others?.wallTop(x, z, y) ?? -Infinity;
+  wallTop(x: number, z: number, y: number, pass: Pass | null = null): number {
+    let top = this.others?.wallTop(x, z, y, pass) ?? -Infinity;
     const cfg = this.cfg;
     const list = this.cells.get(this.cellKey(x, z));
     if (list) {

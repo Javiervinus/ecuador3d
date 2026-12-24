@@ -575,7 +575,7 @@ export function buildBollards(bo: MallBollards, root: THREE.Object3D, name: stri
   spots.forEach(({ p }, k) => {
     const y = ctx.kit.terrain(p.x, p.y);
     mesh.setMatrixAt(k, m.makeTranslation(p.x, y, p.y));
-    piece.site.circle(p.x, p.y, bo.radius, y + bo.height, false, -Infinity);
+    piece.site.post(p.x, p.y, bo.radius, y + bo.height);
   });
   mesh.computeBoundingSphere();
   mesh.name = name;
@@ -773,7 +773,7 @@ export function buildBillboard(bb: MallBillboard, piece: Piece, ctx: Ctx): void 
       boxAt(piece.bins.of(lamp, true), root.clone().addScaledVector(out, R.arm), t, yTop + lh / 2, lw, lh, ld, lamp.color, surf(lamp, true));
     }
   }
-  piece.site.circle(x, z, r, y + h, false, -Infinity);
+  piece.site.post(x, z, r, y + h);
   piece.site.box(x, z, w / 2, d / 2, Math.atan2(t.y, t.x), y + h + ph, false, y + h);
 }
 
@@ -792,7 +792,7 @@ export function buildTowers(tw: MallTower, piece: Piece, ctx: Ctx): void {
     const g = new THREE.CylinderGeometry(tw.pole.radius, tw.pole.radius, ground + tw.pole.height - foot, ctx.detail.small, 1, true);
     piece.bins.of(pole).geometry(g, new THREE.Matrix4().makeTranslation(x, (foot + ground + tw.pole.height) / 2, z), pole.color, surf(pole, false));
     g.dispose();
-    piece.site.circle(x, z, tw.pole.radius, ground + tw.pole.height, false, -Infinity);
+    piece.site.post(x, z, tw.pole.radius, ground + tw.pole.height);
     for (const p of tw.parts) {
       const l = ctx.skins.look(p.skin);
       const y = ground + p.y;
@@ -935,7 +935,7 @@ export function buildLamps(l: MallLamps, model: MallLampModel, geometry: THREE.B
     const y = ctx.kit.terrain(s.x, s.z);
     // El modelo tiene su brazo +1 hacia +z: girar π/2 − a lo lleva a (cos a, sin a).
     turns.forEach((turn, j) => mesh.setMatrixAt(k * turns.length + j, m.compose(new THREE.Vector3(s.x, y, s.z), q.setFromAxisAngle(UP, Math.PI / 2 - s.a - turn), one)));
-    piece.site.circle(s.x, s.z, baseR, y + model.pole.height, false, -Infinity);
+    piece.site.post(s.x, s.z, baseR, y + model.pole.height);
   });
   mesh.computeBoundingSphere();
   mesh.name = name;

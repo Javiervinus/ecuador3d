@@ -69,6 +69,8 @@ correcta en conjunto y más genérica de cerca, y mejora a medida que se modelan
 | − / + | Velocidad |
 | T | Hora siguiente |
 | M | Mapa |
+| O | Ajustes (choques) |
+| K | Choques con carros: encender o apagar |
 | Esc | Pausa y menú |
 
 En pantallas táctiles aparecen un joystick y botones. La lista completa está en el menú de

@@ -68,6 +68,10 @@ export interface TrafficObstacle {
   radius: number;
   /** La forma exacta de un carro: nadie se le mete. */
   shape?: Solid;
+  /** Se atraviesa (choques con carros apagados): quien ya lo tiene encima sigue de largo. */
+  loose?: boolean;
+  /** Segundos que lleva quieto: si se atraviesa, el tráfico lo espera hasta `obstacles.patience` y sigue. */
+  still?: number;
 }
 
 /**
@@ -697,7 +701,7 @@ export class Traffic {
       const { length, width, height } = this.types[v.kind];
       const r = reach + length / 2;
       if (Math.abs(v.x - x) > r || Math.abs(v.z - z) > r) continue;
-      const s = out.box(v.x, v.z, v.dirX, v.dirZ, length / 2, width / 2, v.y, v.y + height);
+      const s = out.box('cars', v.x, v.z, v.dirX, v.dirZ, length / 2, width / 2, v.y, v.y + height);
       s.vx = v.dirX * v.v + v.kickX;
       s.vz = v.dirZ * v.v + v.kickZ;
       s.mass = this.massOf(v);
@@ -970,12 +974,13 @@ export class Traffic {
     this.pointAt(v.edge, v.back, v.lane, v.s, _p);
     let held = false;
     for (const o of obstacles) {
-      if (o.shape && this.against(v, o.shape)) held = true;
+      if (o.loose && (o.still ?? 0) > cfg.obstacles.patience) continue;
+      if (o.shape && !o.loose && this.against(v, o.shape)) held = true;
       const rx = o.x - _p.x;
       const rz = o.z - _p.z;
       const along = rx * _p.dx + rz * _p.dz;
       const side = Math.abs(rx * _p.dz - rz * _p.dx);
-      if (along > 0 && along < cfg.obstacles.lookAhead && side < this.net.info.laneWidth / 2 + o.radius) {
+      if (along > (o.loose ? length / 2 + o.radius : 0) && along < cfg.obstacles.lookAhead && side < this.net.info.laneWidth / 2 + o.radius) {
         this.consider(along - length / 2 - o.radius, 0);
       }
     }

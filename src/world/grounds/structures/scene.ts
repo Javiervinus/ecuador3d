@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import kit from '../../../../config/grounds/structures/kit.json';
 import standsStyle from '../../../../config/grounds/stands.json';
 import type { CityShadow } from '../../../render/cityShadow';
+import type { Pass } from '../../../vehicles/passage';
 import { markStill } from '../../../render/observer';
 import { pixelsPerMeter } from '../../../render/screen';
 import { thinnest } from '../../../render/structureMaterial';
@@ -148,6 +149,7 @@ export class Structures {
     for (const site of file.podiums ?? []) {
       buildPodium(shapes, walk, site, ground);
       for (const [x, z] of site.lamps?.at ?? []) lamp(site.lamps!.what, [x, site.top, z]);
+      for (const [name, list] of Object.entries(site.pieces ?? {})) for (const [x, z, turn] of list) placePiece(shapes, walk, name, [x, site.top, z], rad(turn));
       if (site.rail) rail(site.id, site.rail, [...site.ring, site.ring[0]].map(([x, z]): Vec => [x, site.top, z]), () => site.top);
     }
     for (const site of file.sheds ?? []) buildShed(shapes, walk, site, ground);
@@ -290,7 +292,7 @@ export class Structures {
     return y;
   }
 
-  wallTop(x: number, z: number, y: number): number {
-    return this.walk.wallTop(x, z, y);
+  wallTop(x: number, z: number, y: number, pass: Pass | null = null): number {
+    return this.walk.wallTop(x, z, y, pass);
   }
 }

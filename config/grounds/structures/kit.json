@@ -177,6 +177,10 @@
     "stationRoof": { "color": "#936546", "finish": "paint" },
     "stationFloor": { "color": "#7b7a75", "finish": "slab" },
     "stationBlue": { "color": "#39466e", "finish": "paint" },
+    "tableTop": { "color": "#a08468", "finish": "paint" },
+    "chairYellow": { "color": "#b0984c", "finish": "paint" },
+    "chairCoral": { "color": "#c97a6e", "finish": "paint" },
+    "kioskRed": { "color": "#a3222a", "finish": "paint" },
     "mastBrown": { "color": "#6b3a22", "finish": "paint" },
     "brickWalk": { "color": "#7a6156", "finish": "slab" }
   },
@@ -350,6 +354,11 @@
     "avenue": { "light": { "height": 6.4, "power": 1, "led": true, "reach": 2.1 }, "solid": 0.4 }
   },
   "pieces": {
+    "cafeSteel": "Mesa con cuatro sillas de metal (Malecón del Salado)",
+    "cafeYellow": "La misma, con sillas amarillas",
+    "cafeCoral": "La misma, con sillas coral",
+    "whiteTent": "Carpa blanca de 3 × 3 m",
+    "roundKiosk": "Quiosco redondo de borde rojo",
     "woodBench": "Banca de listones de madera con patas negras (Jardines)",
     "ironBench": "Banca de hierro oscuro (Puerto Santa Ana)",
     "bin": "Tacho azul marino",
