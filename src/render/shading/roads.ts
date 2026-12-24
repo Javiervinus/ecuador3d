@@ -357,10 +357,12 @@ export const roadShading = once((roads: RoadShading) => {
         const halt = uRoadCross.x.mul(0.5).add(stopLine.gap).toVar();
         const arriving = float(0.0).toVar();
         If(lanes.greaterThan(0.5).and(framed).and(t2.z.lessThan(halt.add(stopLine.solid))).and(codeChange.lessThan(uRoadMarkMisc2.y)), () => {
-          const ahead = read(uRoad2, ruv.add(vec2(normal.y, normal.x.negate()).mul(texel))).y;
-          // Hacia adelante se acerca la intersección: llega quien va en el sentido del eje.
-          const coming = step(ahead, t2.y).toVar();
-          const lane = select(code.lessThan(0.0), coming, select(coming.greaterThan(0.5), step(0.15, across), step(across, -0.15)));
+          const ahead = read(uRoad2, ruv.add(vec2(normal.y, normal.x.negate()).mul(texel))).toVar();
+          // Hacia adelante se acerca la intersección: llega quien va en el sentido del eje. Y el paso cebra también tiene que
+          // quedar adelante: entre él y la intersección no se para nadie.
+          const coming = step(ahead.y, t2.y).toVar();
+          const crossing = step(ahead.z, t2.z).toVar();
+          const lane = select(code.lessThan(0.0), coming.mul(crossing), select(coming.greaterThan(0.5), step(0.15, across).mul(crossing), step(across, -0.15).mul(crossing.oneMinus())));
           const beyond = t2.y.sub(t2.z).toVar();
           arriving.assign(lane.mul(smoothstep(0.0, 0.3, beyond)).mul(step(beyond, 17.0)).mul(step(abs(across), lanes.mul(laneW).mul(0.5))).mul(frame));
         });
