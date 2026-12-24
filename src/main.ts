@@ -1186,6 +1186,7 @@ async function main(): Promise<void> {
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
+    loaded.late = covered < 0;
     traffic = loaded;
   }).then(() => {
     trafficTried = true;
