@@ -5789,6 +5789,16 @@
         "flood": 0.35
       },
       {
+        "id": "puenteElMuerto",
+        "type": "pavilion",
+        "file": "puente-el-muerto",
+        "lat": -2.2324267,
+        "lon": -79.9148999,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
         "id": "aeroviaCentenario",
         "type": "pavilion",
         "file": "aerovia-centenario",
