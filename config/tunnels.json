@@ -75,6 +75,7 @@
       "floor": [[0, 6], [735, 5.6]],
       "profile": [[0, "vault"], [635, "box"]],
       "portals": ["arch", "plain"],
+      "lawn": [true, false],
       "fans": [150, 235, 320, 405, 490]
     },
     {
