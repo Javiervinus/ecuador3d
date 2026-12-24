@@ -87,6 +87,22 @@ no se atraviesan.
 - **Palacio de Correos** (`config/sites/correos/`): la manzana blanca y celeste al oeste de la Gobernación. Portal por los
   cuatro lados sobre pilares de mármol café, el par de pilares gigantes con su franja blanca, y las fachadas norte y sur
   metidas detrás de la terraza y los balcones corridos. El lado oeste repite el este: no sale en ninguna foto.
+- **Terminal Terrestre** (`config/sites/terminal-terrestre/`): los dos muros metálicos de los extremos, las cubiertas
+  voladas de acero sobre su zigzag de puntales, las franjas de lamas con el letrero azul, el salón de vidrio de la entrada,
+  los andenes, el jardín de la esquina, la entrada de los buses y las dos paradas curvas de techo celeste. Se camina por los dos portales y las paradas; adentro no se entra.
+  El extremo oeste no sale de cerca en ninguna foto: repite el de la avenida. El suelo lo empareja la zona
+  `terminalTerrestre` de `terrain.levels`: el relieve de los datos traía ahí un cerro de 5 m.
+- **Aeropuerto José Joaquín de Olmedo** (`config/sites/aeropuerto/`): el salón de vidrio y piedra bajo su techo de ala, con
+  el letrero azul; el paso cubierto de dos pisos que sale en U hacia el viaducto, que se camina abajo y arriba; las oficinas,
+  el ala de vidrio sobre la entrada de ladrillo, el vestíbulo de embarque con sus mangas y los jardines. Adentro no se entra.
+  La calzada del viaducto es el puente 330 de los datos; las dos veredas que llegan a ella son del lugar (`opens` les
+  abre la baranda). El lado de la pista solo sale en la aérea: es sencillo. El suelo lo empareja la zona `aeropuerto` de `terrain.levels`.
+- **Corte Provincial de Justicia** (`config/sites/corte-provincial/`), frente a la estación de la Aerovía: el cuerpo blanco de
+  ventanas corridas sobre columnas metálicas, el relieve de hormigón de su terraza, las lamas y la torre de vidrio de 42 m con un quiebrasol
+  por piso. El relieve y el mosaico del lado del parque llevan sus colores y sus masas, no el dibujo de sus autores.
+- **Biblioteca y Museo Municipal** (`config/sites/biblioteca/`): el pórtico de cuatro pilares de la 10 de Agosto con su escalinata, sus rampas y
+  el vestíbulo, que se camina por la reja abierta del medio; las alas de ventanas hundidas entre machones; y a la espalda, los dos cubos del museo con
+  sus murales y el portón de la calle Sucre. Los murales llevan los colores y las masas del mosaico, no el dibujo de su autor. Adentro no se entra.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
@@ -224,16 +240,9 @@ exige que el resultado sea fiel a cómo está el lugar hoy. En resumen:
 - **Comparación desde el mismo punto.** Cada foto de referencia tiene su captura de la app desde
   la misma posición y con el mismo lente (`__mp.shotPhoto`).
 - **Tipos paramétricos.** Palacio, iglesia, columna, parque, calle, centro comercial (`mall`),
-<<<<<<< HEAD
-  torre (`tower`), urbanización (`urbanization`), casa (`house`) y pabellón o edificio público bajo
-  (`pavilion`). Los cinco últimos llevan su
-  config en un archivo propio, `config/sites/<lugar>.json`, y comparten una base
+  torre (`tower`), urbanización (`urbanization`), casa (`house`), barrio de edificios medianos (`quarter`) y pabellón o edificio público bajo
+  (`pavilion`). Los seis últimos llevan su config en un archivo propio, `config/sites/<lugar>.json`, y comparten una base
   (`src/world/placeKit.ts`): la física y el nivel de detalle por pedazos, y los letreros, luces,
-=======
-  torre (`tower`), urbanización (`urbanization`), casa (`house`) y barrio de edificios medianos
-  (`quarter`). Los cinco últimos llevan su config en un archivo propio,
-  `config/sites/<lugar>.json`, y comparten una base (`src/world/placeKit.ts`): la física y el nivel de detalle por pedazos, y los letreros, luces,
->>>>>>> feat/riverside-buildings-psa
   árboles, palmeras y autos que suman a los de la ciudad.
 - **Kit de piezas**:
   - arquitectura (`src/world/classical.ts`, `src/world/monumentParts.ts`): molduras barridas,

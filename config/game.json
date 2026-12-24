@@ -6018,6 +6018,26 @@
         "flood": 0.4
       },
       {
+        "id": "corteProvincial",
+        "type": "pavilion",
+        "file": "corte-provincial",
+        "lat": -2.1895408,
+        "lon": -79.8887090,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.25
+      },
+      {
+        "id": "bibliotecaMunicipal",
+        "type": "pavilion",
+        "file": "biblioteca",
+        "lat": -2.1954382,
+        "lon": -79.8825385,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.3
+      },
+      {
         "id": "paradaCatedral",
         "type": "pavilion",
         "file": "parada-catedral",
