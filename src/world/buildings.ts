@@ -296,12 +296,13 @@ export class Buildings {
     private readonly heightmap: Heightmap,
     private readonly uploads: Uploads,
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
-    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'quiet' | 'portales' | 'measured' | 'relief' | 'districts'> = {
+    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'quiet' | 'blocks' | 'portales' | 'measured' | 'relief' | 'districts'> = {
       zones: [],
       exclude: [],
       excludeAreas: [],
       seats: [],
       quiet: [],
+      blocks: null,
       portales: { polygon: [], minHeight: Infinity, minArea: Infinity, probability: 0 },
       measured: [],
       relief: null,
@@ -338,6 +339,7 @@ export class Buildings {
       excludeAreas: placement.excludeAreas,
       seats: placement.seats,
       quiet: placement.quiet,
+      blocks: placement.blocks,
       portales: placement.portales,
       measured: placement.measured,
       relief: placement.relief,

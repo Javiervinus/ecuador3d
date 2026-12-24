@@ -61,6 +61,7 @@ import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
 import { Buildings, roofTop } from './world/buildings';
+import { cityBlocks } from './world/cityBlocks';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Plants } from './world/grounds/plants/plants';
@@ -298,6 +299,7 @@ async function main(): Promise<void> {
       excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
       seats: grounds.seats,
       quiet: grounds.quiet,
+      blocks: cityBlocks(game.buildings.blocks, geo),
       portales: {
         polygon: game.buildings.facade.portales.polygon.map(([lat, lon]) => geo.toLocal(lat, lon)),
         minHeight: game.buildings.facade.portales.minHeight,
