@@ -45,3 +45,13 @@ export class Pace {
     this.since = performance.now();
   }
 }
+
+/** Hace un trabajo largo sin pasarse de `budgetMs` por cuadro: en cada `yield` suelta el cuadro si ya se gastó. */
+export async function paced<T>(work: Generator<void, T>, budgetMs: number): Promise<T> {
+  const pace = new Pace(budgetMs);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+    if (pace.spent) await pace.rest();
+  }
+}
