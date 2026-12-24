@@ -3,7 +3,7 @@
 # requires-python = ">=3.11,<3.14"
 # dependencies = ["numpy>=2", "scipy>=1.13", "rasterio>=1.4", "pyproj>=3.6", "shapely>=2.0", "pillow>=10", "pyarrow>=16", "overturemaps>=0.14"]
 # ///
-"""Muros y árboles a lo largo de la avenida Samborondón: config/avenues/samborondon.json.
+"""Muros, árboles y parterre de la avenida Samborondón: config/avenues/samborondon.json.
 
     uv run pipeline/build_avenue_walls.py [osm.json.gz]
 
@@ -50,7 +50,7 @@ stretch = avenue.buffer(rules["avenue"]).intersection(box(minx, north, maxx, sou
 zone = stretch.buffer(60)
 
 # Lo que no se pisa: calzadas y veredas como se dibujan, estacionamientos, senderos y edificios.
-roads, houses = [], []
+roads, houses, lanes, links = [], [], [], []
 i0, j0 = frame.chunk_of(zone.bounds[0], zone.bounds[1])
 i1, j1 = frame.chunk_of(zone.bounds[2], zone.bounds[3])
 for i in range(i0, i1 + 1):
@@ -60,6 +60,10 @@ for i in range(i0, i1 + 1):
             data = json.loads(file.read_text())
             for row in data["r"]:
                 axis = LineString(np.array(row[8], dtype=float).reshape(-1, 2))
+                if row[0] == 9:
+                    lanes.append((axis, row[1], row[3]))
+                else:
+                    links.append(axis.buffer(row[1] + 1.2))
                 park = [*row[12:14], 0, 0][:2]
                 for side, walk, bay in ((-1, row[2], park[0]), (1, row[3], park[1])):
                     # z crece al sur: la izquierda de la vía es la derecha de shapely.
@@ -187,6 +191,37 @@ for wall, plot, _ in walls:
             break
         s += T["every"] + seed.uniform(-T["sway"], T["sway"])
 
+# El medio de la avenida cada 25 m, con lo que ocupa a cada lado, y las hileras del parterre.
+M = rules["median"]
+middle: list[tuple[float, float, float]] = []
+for z in np.arange(south - 270, north - 1, -25):
+    cut = LineString([(minx - 60, z), (maxx + 60, z)])
+    hits = []
+    for axis, half, walk in lanes:
+        p = axis.intersection(cut)
+        if p.geom_type == "Point" and axis.intersects(stretch):
+            hits.append((p.x, half, walk, axis.coords[-1][1] < axis.coords[0][1]))
+    up, down = [h for h in hits if h[3]], [h for h in hits if not h[3]]
+    if not up or not down:
+        continue
+    east, west = max(up), min(down)
+    inner = (west[0] + west[1] + east[0] - east[1]) / 2
+    middle.append((round(inner, 2), float(z), round(max(east[0] + east[1] + east[2] - inner, inner - west[0] + west[1] + west[2]) + rules["verge"], 1)))
+# Los retornos y las calles que lo cruzan, y los pasos elevados.
+turns = unary_union([*(k for k in links if k.intersects(stretch)), footpath.buffer(1.5)])
+shapely.prepare(turns)
+planted = 0
+for start, end, off, every in M["rows"]:
+    z = south - start * 1000 - every * seed.random()
+    while z > south - end * 1000:
+        x, y = float(np.interp(-z, [-m[1] for m in middle], [m[0] for m in middle])) + off + seed.uniform(-0.25, 0.25), z
+        far = np.hypot(known[:, 0] - x, known[:, 1] - y).min() > M["clear"] and all(math.hypot(x - u[0], y - u[1]) > M["clear"] for u in trees)
+        if far and not turns.contains(Point(x, y)):
+            height = seed.uniform(*M["height"])
+            trees.append((round(x, 1), round(y, 1), round(height, 1), round(min(max(height * seed.uniform(0.3, 0.38), M["radius"][0]), M["radius"][1]), 1)))
+            planted += 1
+        z -= every + seed.uniform(-M["sway"], M["sway"])
+
 # Por tramos del mundo: cada uno es una sola malla.
 tiles: dict[tuple[int, int], dict] = {}
 tile = lambda i, j: tiles.setdefault((i, j), {"i": i, "j": j, "walls": [], "trees": []})
@@ -207,5 +242,5 @@ for x, z, h, r in trees:
     tile(*frame.chunk_of(x, z))["trees"] += [x, z, h, r]
 rows = [json.dumps(tiles[k], separators=(",", ":")) for k in sorted(tiles)]
 head = json.dumps({"source": rules["source"]}, ensure_ascii=False)[1:-1]
-(ROOT / "config/avenues/samborondon.json").write_text("{\n  " + head + ',\n  "tiles": [\n    ' + ",\n    ".join(rows) + "\n  ]\n}\n")
-print(f"{len(walls)} muros, {total:.0f} m (OSM {stats['osm']:.0f} m, corridos {stats['pushed']:.0f} m), {len(trees)} árboles, {len(tiles)} tramos")
+(ROOT / "config/avenues/samborondon.json").write_text("{\n  " + head  + ',\n  "axis": ' + json.dumps([list(m) for m in middle], separators=(",", ":")) + ',\n  "tiles": [\n    ' + ",\n    ".join(rows) + "\n  ]\n}\n")
+print(f"{len(walls)} muros, {total:.0f} m (OSM {stats['osm']:.0f} m, corridos {stats['pushed']:.0f} m), {len(trees)} árboles ({planted} en el parterre), {len(tiles)} tramos")

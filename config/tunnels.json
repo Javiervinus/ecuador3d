@@ -18,6 +18,7 @@
   "bank": { "low": 0.8, "slope": 1.3, "ease": 18, "face": 2.4, "color": "#4c5a26", "plants": {
       "spacing": 1.35, "gap": 1.05,
       "mix": [["matorral", 5, 1.7, 3], ["hoja_ancha", 2, 1.4, 2.1], ["enredadera", 1.5, 2.4, 3.6], ["duranta", 1.5, 1.2, 1.7], ["heliconia", 1, 1.8, 2.5]],
+      "fill": { "spacing": 0.8, "gap": 0.6, "lift": 0.12, "mix": [["junco", 3, 1.4, 2.1], ["hoja_ancha", 2, 1.1, 1.6], ["enredadera", 2, 1.6, 2.4]] },
       "trees": { "from": 3, "share": 0.5, "room": 4, "mix": [["neem", 3, 5, 7.5, 5.5, 7.5], ["almendro", 1, 5, 7, 5, 7], ["guayacan", 1, 4.5, 6, 5, 6.5]] }
     }, "wing": { "width": 3.2, "height": [5.4, 4.5] } },
   "slab": { "color": "#85837b", "grass": "#69782f", "joint": 3, "climb": 12, "curb": 0.25, "post": 1.4 },
