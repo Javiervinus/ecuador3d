@@ -29,6 +29,10 @@ no se atraviesan.
   de afuera son de `config/grounds/zones/malecon.json`.
 - **Faro del cerro Santa Ana**. Tiene franjas en espiral, galería, linterna y haces que giran de
   noche.
+- **Escalinata Diego Noboa**, del pie del cerro Santa Ana al Faro: 444 escalones iguales en 73 tramos, con un descanso
+  en cada quiebre. El eje se midió en la foto aérea, por el hueco entre los techos; el largo de cada tramo y el material
+  son supuestos (`candidate`). Sale de `uv run pipeline/plan_santa_ana.py`, que escribe
+  `config/grounds/zones/cerro-santa-ana.json`: hay que volver a correrlo si cambian el relieve o el eje.
 - **Arco del Puente de la A**, sobre el Estero Salado. Un cajón de acero blanco cruza las dos calzadas
   en diagonal; a cada lado un tubo curvo sube, baja por fuera de la baranda y se apoya en el arco, con
   24 tirantes por abanico. Sale de `python3 config/sites/puente-de-la-a/build.py`, con las medidas de
