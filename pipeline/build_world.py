@@ -5506,7 +5506,8 @@ def step_avenues(ctx: Ctx) -> None:
     buildings.avenues.list): `cut` le quita a la planta lo que pisa las calles de clase `minPriority` o más (la suya
     si la entrada la dice: una calle de barrio), hasta
     el borde de afuera de su vereda (con `to: "curb"`, solo hasta el bordillo; con `drop`, sin los pedazos que queden sueltos), `shape` le pone la planta medida en la foto (`ring`, [lat, lon]; `also`, los otros edificios de
-    un predio que los datos dan como un solo bloque) y `remove` saca un bloque que en la foto no es un edificio. `at` es un punto [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
+    un predio que los datos dan como un solo bloque; `height`, sus metros sobre el suelo cuando el bloque trae los de un
+    lote vacío) y `remove` saca un bloque que en la foto no es un edificio. `at` es un punto [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Rehace el horizonte y la
     oclusión de alrededor; después va `npm run streets`, que mira los edificios."""
@@ -5593,6 +5594,8 @@ def step_avenues(ctx: Ctx) -> None:
             for n, other in enumerate(others):
                 data["b"].append([*seated(item, other), zlib.crc32(f"{item[2]}:{n}".encode()) & 0xFFFF, *polygon_rings(other)])
             item[:2] = seated(item, kept)
+            if "height" in fix:
+                item[1] = round(item[0] + sink + fix["height"], 2)
         elif fix["do"] != "remove":
             raise SystemExit(f"buildings.avenues: no existe «{fix['do']}»")
         x0, z0, x1, z1 = poly.bounds
