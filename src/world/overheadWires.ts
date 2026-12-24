@@ -31,6 +31,8 @@ export interface WiresWorld extends PostsWorld {
   ready: (x: number, z: number) => boolean;
   /** Donde no cruza ningún cable (los suelos propios: un malecón, el pie de un cerro). */
   bare: (x: number, z: number) => boolean;
+  /** Altura del tablero de un puente sobre este punto (-Infinity si no hay). */
+  deck: (x: number, z: number) => number;
 }
 
 interface Cell {
@@ -445,10 +447,10 @@ export class OverheadWires {
     return root;
   }
 
-  /** ¿El tramo pasa por dentro de un edificio, a la altura de los cables? Rozar una fachada no cuenta. */
+  /** ¿El tramo pasa por dentro de un edificio, o a ras de un puente, a la altura de los cables? Rozar una fachada no cuenta. */
   private blocked(a: Post, b: Post): boolean {
     const { buildings } = this.world;
-    const { low, graze } = this.cfg;
+    const { low, top, graze, overDeck } = this.cfg;
     const length = Math.hypot(b.x - a.x, b.z - a.z);
     const [nx, nz] = [(-(b.z - a.z) / length) * graze, ((b.x - a.x) / length) * graze];
     const n = Math.ceil(length / 2);
@@ -456,6 +458,8 @@ export class OverheadWires {
       const [x, z] = [lerp(a.x, b.x, k / n), lerp(a.z, b.z, k / n)];
       if (this.world.bare(x, z)) return true;
       const under = lerp(a.y + a.h * low, b.y + b.h * low, k / n) - 1;
+      const deck = this.world.deck(x, z);
+      if (under < deck + overDeck[1] && lerp(a.y + a.h * top, b.y + b.h * top, k / n) > deck - overDeck[0]) return true;
       const wall = (px: number, pz: number): boolean => (buildings.at(px, pz)?.y1 ?? -Infinity) > under;
       if (wall(x, z) && wall(x + nx, z + nz) && wall(x - nx, z - nz)) return true;
     }

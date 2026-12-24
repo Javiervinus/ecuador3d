@@ -207,7 +207,8 @@ modelados (tienen su propia vereda) ni al pie de los puentes.
   de la cámara; los árboles se dibujan con los demás. Los sumideros los pinta el shader, junto a las tapas.
 - **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan;
   `world/overheadWires.ts` tiende entre ellos los mazos, los cruces de esquina y las acometidas, con la densidad
-  de cada barrio (`config/game.json` → `overheadWires`). Es una estimación hecha con fotos.
+  de cada barrio (`config/game.json` → `overheadWires`). Es una estimación hecha con fotos. Ningún tramo cruza un
+  tablero a menos de `overDeck` (m por debajo y por encima de su calzada): ahí la línea se corta.
 - **Paradas, puestos y letreros.** Los datos cargados no los traen: `world/streetCharacter.ts` los pone por regla
   desde la red de calles (`config/character.json`), pegados al bordillo y dejando paso. Son supuestos, con textos
   inventados; `character.places()` dice dónde va la gente.
