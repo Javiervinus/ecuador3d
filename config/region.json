@@ -1017,6 +1017,18 @@
           { "from": [-2.1139127, -79.971474], "to": [-2.1138652, -79.9714324] }, { "from": [-2.1141486, -79.971205], "to": [-2.1141011, -79.9711634] },
           { "from": [-2.1143935, -79.9709342], "to": [-2.114346, -79.9708926] }, { "from": [-2.1147171, -79.970577], "to": [-2.11469, -79.9705533] }
         ]
+      },
+      {
+        "why": "la calzada oeste de la Av. Quito venía con 7 carriles (22 m) y se montaba en la otra; en la foto son 3 por lado con un parterre en medio",
+        "lanes": [
+          { "at": [-2.18984, -79.8892952], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1895722, -79.8892455], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1893519, -79.8891777], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1889484, -79.8890535], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1882974, -79.8888544], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1879907, -79.8887597], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1877478, -79.888683], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1871122, -79.8884857], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1866413, -79.8883404], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1863309, -79.8882466], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1860518, -79.8881619], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1863611, -79.8881254], "class": "secondary", "lanes": 3, "walk": [0, null], "park": [0, 0] }
+        ],
+        "points": []
       }
     ],
     "overpass": {

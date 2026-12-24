@@ -1267,7 +1267,7 @@
     }
   },
   "overheadWires": {
-    "bare": [[-1240, 2169.4, 46]],
+    "bare": [[-1240, 2169.4, 46], [-1843, 1561, 24]],
     "cell": 200, "radius": 260, "segment": 4, "maxSpan": 74, "maxTurn": 0.3, "corner": 40, "minHeight": 7,
     "top": 0.93, "middle": 0.74, "low": 0.62, "secondary": 3, "spread": 0.8, "splice": 0.3, "loose": 8,
     "sag": { "power": 0.012, "loose": [0.01, 0.048], "trunk": [0.018, 0.04] },
