@@ -289,6 +289,7 @@
       "radius": 1.5,
       "shadowNear": 1,
       "radiusStep": 0.02,
+      "nearSlack": 3,
       "reuseFar": {
         "enabled": true,
         "margin": 0.1,
