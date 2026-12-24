@@ -119,6 +119,9 @@ no se atraviesan.
 - **Mall del Sur** (`config/sites/mall-del-sur/`), sobre la 25 de Julio: la pared curva de ladrillo con sus juntas inclinadas y las dos franjas rosadas,
   los locales con sus letreros y toldos, el cubo del cine, las dos entradas de marco rosado y el cilindro de vidrio de la esquina. Adentro no se entra;
   las naves de atrás son estimadas. El suelo lo empareja la zona `mallDelSur` de `terrain.levels`: el relieve de los datos traía ahí un cerro de 7 m que también levantaba la avenida.
+- **Cruce de San Marino** (`config/sites/cruce-san-marino/`), bajo el viaducto de la Av. Plaza Dañín: la isla de adoquín con su franja pintada de colores,
+  el macetero amarillo «Guayaquil», la caseta con su mural de montañas, el bordillo amarillo y negro y las pilas pintadas, copiados de fotos del 5 de
+  septiembre de 2026. Las pilas van alrededor de las columnas que pone el juego (`bridges.piers`): si esas cambian de sitio, cambia `PIERS` en su `build.py`.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
