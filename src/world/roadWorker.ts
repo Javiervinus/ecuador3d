@@ -508,7 +508,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       if (!found.length) return [road.half, road.half];
       return [0, 1].map((k) => found.reduce((sum, w) => sum + w[k], 0) / found.length) as [number, number];
     };
-    markGrids(crossGrids(arms, wearSetup.config.grid, lit ?? [], sides), state, curb, g);
+    markGrids(crossGrids(arms, wearSetup.config.grid, lit ?? [], sides, req.crossing), state, curb, g);
   }
 
   if (wearSetup) paintVerge(wearSetup.verge, ground, 2, (p) => ground[p * 4 + 1] >= influence, [g.x0, g.z0], g.t, g.side);
