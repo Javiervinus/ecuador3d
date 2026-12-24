@@ -5937,8 +5937,10 @@ def aerial_light(ctx: Ctx, x: np.ndarray, z: np.ndarray, zoom: int) -> np.ndarra
 
 def step_alleys(ctx: Ctx) -> None:
     """Abre las calles chicas que la planta de un edificio tapa de lado a lado (ver alleys.py): donde no queda hueco
-    para pasar y la foto aérea muestra la calle, la planta se recorta hasta el bordillo. Ningún edificio se borra; el que
-    junta casas de los dos lados queda en dos. No mira gradas de estadio ni los lugares de `buildings.alleys.skip`.
+    para pasar y la foto aérea muestra la calle, la planta se recorta hasta el bordillo. Ningún edificio medido se borra; el
+    que junta casas de los dos lados queda en dos. Las manchas de `presence_fill` (`alleys.guessed`) pierden además lo que pisan
+    de toda calle de clase `guess.minPriority` o más, y la que se queda sin casa se va. No mira gradas de estadio, los lugares de
+    `buildings.alleys.skip` ni, entre las manchas, lo que `buildings.avenues.list` ya dejó con su planta.
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Rehace el horizonte y la oclusión de
     alrededor; después va `npm run streets`, que mira los edificios."""
@@ -5951,26 +5953,30 @@ def step_alleys(ctx: Ctx) -> None:
         shell, *holes = (np.reshape(r, (-1, 2)) for r in item[3:])
         return shapely.make_valid(shapely.Polygon(shell, [h for h in holes if len(h) >= 3]))
 
-    where, shapes = [], []
+    where, shapes, guess = [], [], []
     for path in sorted(folder.glob("*.json")):
         data = json.loads(path.read_text())
         stands = set(data.get("g", []))
         for b, item in enumerate(data["b"]):
             shapes.append(shape_of(item))
             where.append((path, -1 if b in stands else b))
+            guess.append(b not in stands and alleys.guessed(np.reshape(item[3], (-1, 2)), float(ac["guess"]["share"])))
     decks = [
         shapely.buffer(shapely.linestrings(np.reshape(d["pts"], (-1, 3))[:, :2]), 0.5 * d["width"], cap_style="flat")
         for d in json.loads((ctx.out / "bridges.json").read_text())["bridges"]
     ]
     over = shapely.STRtree(decks)
 
-    rows, seen = [], set()
+    rows, seen, streets = [], set(), []
     for path in sorted((ctx.out / "roads").glob("*.json")):
         for k, row in enumerate(json.loads(path.read_text())["r"]):
             key = json.dumps(row[8])
-            if row[0] not in ac["priorities"] or key in seen:
+            if key in seen:
                 continue
             seen.add(key)
+            streets.append(row)
+            if row[0] not in ac["priorities"]:
+                continue
             rows.append(alleys.Row(f"{path.stem}#{k}", np.reshape(row[8], (-1, 2)).astype(float)))
     log(f"Callejones: {len(shapes)} edificios, {len(rows)} calles chicas")
     rows = alleys.chains(rows)
@@ -5983,19 +5989,30 @@ def step_alleys(ctx: Ctx) -> None:
     report = alleys.Report()
 
     def replace(k: int, parts: list) -> None:
-        """La planta `k` pasa a ser `parts[0]`; las demás son edificios nuevos, al final de su cuadro."""
+        """La planta `k` pasa a ser `parts[0]`; las demás son edificios nuevos, al final de su cuadro. Sin partes, se va: su
+        lugar queda vacío hasta escribir el cuadro, para que los otros no cambien de número."""
         path, b = where[k]
         if path not in tiles:
             before[path] = path.read_text()
             tiles[path] = json.loads(before[path])
         data = tiles[path]
         item = data["b"][b]
+        x0, z0, x1, z1 = shapes[k].bounds
+        i0, j0 = fr.chunk_of(x0 - reach, z0 - reach)
+        i1, j1 = fr.chunk_of(x1 + reach, z1 + reach)
+        dirty[max(i0, 0) : i1 + 1, max(j0, 0) : j1 + 1] = True
+        if not parts:
+            data["b"][b] = None
+            where[k] = (path, -1)
+            shapes[k] = shapely.Polygon()
+            return
         data["b"][b] = [*item[:3], *polygon_rings(parts[0])]
         for n, part in enumerate(parts[1:], 1):
             where.append((path, len(data["b"])))
             # Con otra semilla: que las casas de los dos lados no salgan iguales.
             data["b"].append([*item[:2], (item[2] + 40503 * n) % 65536, *polygon_rings(part)])
             shapes.append(shape_of(data["b"][-1]))
+            guess.append(guess[k])
         # Como en `avenues`: el recortado queda con losa, y su letrero se corre al muro nuevo.
         data["r"] = [r for r in data.get("r", []) if r[0] != b]
         wall = shapely.get_exterior_ring(parts[0])
@@ -6004,48 +6021,88 @@ def step_alleys(ctx: Ctx) -> None:
                 for f in range(SHOP_FIELDS, len(entry), SHOP_NAMED_FIELDS):
                     sign = wall.interpolate(wall.project(shapely.Point(entry[f : f + 2])))
                     entry[f : f + 2] = [round(float(sign.x), 1), round(float(sign.y), 1)]
-        x0, z0, x1, z1 = shapes[k].bounds
-        i0, j0 = fr.chunk_of(x0 - reach, z0 - reach)
-        i1, j1 = fr.chunk_of(x1 + reach, z1 + reach)
-        dirty[max(i0, 0) : i1 + 1, max(j0, 0) : j1 + 1] = True
         shapes[k] = shape_of(data["b"][b])
 
-    # Al abrir una punta puede quedar a la vista otra casa que también tapaba: se repite hasta que no cambia nada, con las
-    # calles que seguían tapadas y las que pasan junto a lo recién recortado.
+    def trim(k: int, lane: object) -> str | None:
+        """Le quita la calzada a la planta `k`; por qué no, si se deja, o nada si ya no la pisaba."""
+        got = alleys.cut(shapes[k], lane, ac, simplify, 10.0**-RING_DECIMALS, polygon_parts, guess[k])
+        if isinstance(got, str):
+            return got
+        # Recortar de nuevo lo ya recortado: lo que asoma a la calle es lo que da la tolerancia del contorno.
+        if len(got) == 1 and shapely.area(shapely.symmetric_difference(got[0], shapes[k])) < 0.5:
+            return "ya estaba"
+        report.left[("manchas recortadas" if got else "manchas quitadas") if guess[k] else "recortes"] += 1
+        report.left["partidos en dos o más"] += len(got) > 1
+        replace(k, got)
+        return None
+
     lines = shapely.STRtree([shapely.LineString(r.xz) for r in rows])
-    todo = rows
-    for turn in range(8):
-        tree = shapely.STRtree(shapes)
-        lanes, shut = alleys.find_paths(todo, tree, lambda x, z: aerial_light(ctx, x, z, zoom), ac, report if turn == 0 else alleys.Report())
-        crossed = defaultdict(list)
-        for lane in shapely.difference(np.asarray(lanes, dtype=object), away) if lanes else []:
-            # Debajo de un puente no se abre nada.
-            if not len(over.query(lane, predicate="intersects")):
-                for k in tree.query(lane, predicate="intersects").tolist():
-                    crossed[k].append(lane)
-        done, kept = [], defaultdict(int)
-        for k, own in sorted(crossed.items()):
-            lane = shapely.union_all(own)
-            if where[k][1] < 0 or shapely.area(shapely.intersection(shapes[k], lane)) < 1:
-                continue
-            got = alleys.cut(shapes[k], lane, ac, simplify, 10.0**-RING_DECIMALS, polygon_parts)
-            if isinstance(got, str):
-                kept[got] += 1
-                continue
-            # Recortar de nuevo lo ya recortado: lo que asoma a la calle es lo que da la tolerancia del contorno.
-            if len(got) == 1 and shapely.area(shapely.symmetric_difference(got[0], shapes[k])) < 0.5:
-                continue
-            report.left["partidos en dos o más"] += len(got) > 1
-            replace(k, got)
-            done.append(k)
-        report.left["recortes"] += len(done)
-        if not done:
-            break
-        beside = lines.query([shapes[k] for k in done], predicate="dwithin", distance=2 * alleys.REACH)[1]
-        todo = list({r.key: r for r in [*shut, *(rows[i] for i in np.unique(beside))]}.values())
-    else:
+    kept: dict[str, int] = {}
+
+    def open_up(todo: list, report: alleys.Report) -> list:
+        """Al abrir una punta puede quedar a la vista otra casa que también tapaba: se repite hasta que no cambia nada, con las
+        calles que seguían tapadas (las que devuelve) y las que pasan junto a lo recién recortado."""
+        for _ in range(8):
+            tree = shapely.STRtree(shapes)
+            lanes, shut = alleys.find_paths(todo, tree, lambda x, z: aerial_light(ctx, x, z, zoom), ac, report)
+            report = alleys.Report()
+            crossed = defaultdict(list)
+            for lane in shapely.difference(np.asarray(lanes, dtype=object), away) if lanes else []:
+                # Debajo de un puente no se abre nada.
+                if not len(over.query(lane, predicate="intersects")):
+                    for k in tree.query(lane, predicate="intersects").tolist():
+                        crossed[k].append(lane)
+            done = []
+            kept.clear()
+            for k, own in sorted(crossed.items()):
+                lane = shapely.union_all(own)
+                if where[k][1] < 0 or shapely.area(shapely.intersection(shapes[k], lane)) < 1:
+                    continue
+                was = shapes[k]
+                why = trim(k, lane)
+                if why is None:
+                    done.append(was)
+                elif why != "ya estaba":
+                    kept[why] = kept.get(why, 0) + 1
+            if not done:
+                return shut
+            todo = beside(shut, done)
         log("  Aviso: después de 8 vueltas todavía quedaba algo por abrir")
+        return shut
+
+    def beside(shut: list, done: list) -> list:
+        near = lines.query(done, predicate="dwithin", distance=2 * alleys.REACH)[1]
+        return list({r.key: r for r in [*shut, *(rows[i] for i in np.unique(near))]}.values())
+
+    shut = open_up(rows, report)
+    # Las manchas pierden además lo que pisan de una calle que ya tiene paso: ahí la calle existe, y la mancha no se midió. Donde la
+    # foto no muestra la calle (un techo la cubre, o los datos la traen corrida) se quedan.
+    streets = [r for r in streets if r[0] >= ac["guess"]["minPriority"]]
+    beyond = float(ac["guess"]["beyond"])
+    paved = shapely.STRtree([shapely.buffer(shapely.linestrings(np.reshape(r[8], (-1, 2))), r[1] + beyond, cap_style="flat") for r in streets])
+    away = shapely.union_all([away, *(shapely.Point(*mid).buffer(0.5 * size + alleys.REACH) for mid, size in report.unseen)])
+    fixed = shapely.STRtree([shapely.Point(*(float(v) for v in fr.lonlat_to_local(f["at"][1], f["at"][0]))) for f in ctx.cfg["buildings"]["avenues"]["list"] if f["do"] != "remove"])
+    done = []
+    for k in np.flatnonzero(guess).tolist():
+        near = paved.query(shapes[k], predicate="intersects") if where[k][1] >= 0 else []
+        if not len(near) or len(over.query(shapes[k], predicate="intersects")) or len(fixed.query(shapes[k], predicate="intersects")):
+            continue
+        lane = shapely.difference(shapely.union_all(paved.geometries[near]), away)
+        was = shapes[k]
+        # Lo que asoma menos que la tolerancia del contorno ya está recortado.
+        if shapely.area(shapely.intersection(was, shapely.buffer(lane, -simplify))) >= 1 and trim(k, lane) is None:
+            done.append(was)
+    if done:
+        open_up(beside(shut, done), alleys.Report())
     for path, data in tiles.items():
+        # Los que se fueron dejan su lugar, y los números de tejados, locales y gradas se corren.
+        number = {b: n for n, b in enumerate(b for b, item in enumerate(data["b"]) if item is not None)}
+        data["b"] = [item for item in data["b"] if item is not None]
+        for key in ("r", "s"):
+            if key in data:
+                data[key] = [[number[e[0]], *e[1:]] for e in data[key] if e[0] in number]
+        if "g" in data:
+            data["g"] = [number[b] for b in data["g"] if b in number]
         write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     ctx.save_part("alleys", {})
     log("  " + " · ".join([f"{name}: {metres / 1000:.1f} km" for name, metres in report.metres.items()]))
