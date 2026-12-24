@@ -170,6 +170,12 @@ def body():
     for z0, z1, y, h, n in ((-40.4, -14.5, 14.35, 0.95, 12), (14.6, 40.4, 14.0, 1.0, 5), (14.6, 40.4, 7.1, 1.1, 5), (-7.0, 7.0, 13.2, 1.0, 4)):
         parts.append(box([EAST + 0.02, y, (z0 + z1) / 2], [0.12, h, z1 - z0], 'vidrio'))
         parts += [box([EAST + 0.05, y, z0 + (z1 - z0) * k / n], [0.12, h, 0.16], 'panel', near=True) for k in range(1, n)]
+    # Las dos ventanas del costado que da a los andenes, sobre la cara inclinada.
+    side = lambda y: MID + FOOT - (FOOT - HEAD) * y / TALL + 0.04
+    for x0, x1, y0, y1 in ((87.2, 91.8, 13.6, 14.7), (86.6, 92.2, 6.8, 8.0)):
+        for k in range(3):
+            a, b = x0 + (x1 - x0) * k / 3 + 0.05, x0 + (x1 - x0) * (k + 1) / 3 - 0.05
+            parts.append({'is': 'sail', 'corners': [[a, y0, side(y0)], [b, y0, side(y0)], [b, y1, side(y1)], [a, y1, side(y1)]], 'sag': [0, 0], 'grid': [1, 1], 'look': 'vidrio', 'under': 'vidrio'})
     parts.append({'is': 'letters', 'text': 'TERMINAL', 'font': 'bold', 'height': 1.35, 'depth': 0.14, 'at': [EAST, 16.1, -40.8], 'turn': -90, 'flush': True, 'spacing': 0.1, 'face': 'naranja', 'side': 'naranja'})
     # El letrero de la calle, de letras sueltas: el salón de la entrada tapa el medio, como en la foto.
     z = MID - lean(BAND[1]) - 0.12
