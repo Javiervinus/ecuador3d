@@ -996,6 +996,10 @@ interface Cabin {
  */
 export class Aerialways {
   readonly group = new THREE.Group();
+  /** ¿Hay cabinas dando sombra? */
+  get casting(): boolean {
+    return this.nearMesh.count > 0;
+  }
   private readonly cabins: Cabin[] = [];
   private readonly nearMesh: THREE.InstancedMesh;
   private readonly farMesh: THREE.InstancedMesh;

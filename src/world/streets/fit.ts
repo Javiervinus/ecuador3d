@@ -1,6 +1,8 @@
+import pavement from '../../../config/pavement.json';
 import cfg from '../../../config/streets-fit.json';
 import type { WorldManifest } from '../../core/types';
 import { edgeDistance, insideRing } from '../rings';
+import { cornerRadius, Corners } from './corners';
 import { SegmentGrid } from './segments';
 
 /** Medidas de una calle en un punto de su eje, por lado (izquierda y derecha del dibujo): circulación, estacionamiento y vereda. */
@@ -206,6 +208,9 @@ export function roadEdge(ex: number, ez: number, rx: number, rz: number, u: numb
 
 const _section = new Float32Array(PARTS);
 const _other = new Float32Array(PARTS);
+/** La esquina que se está midiendo, y el radio de la que hace cada calle (como en roadWorker.ts). */
+const _corner = new Corners(1);
+const cornerOf = (priority: number): number => (priority >= pavement.raise.minPriority ? cornerRadius(pavement.raise.corner, priority) : 0);
 const _seam = new Float32Array(PARTS);
 
 interface Legs {
@@ -377,6 +382,7 @@ export class StreetFit {
     const g = grid.data;
     let hit = false;
     const reach = 14;
+    _corner.clear();
     grid.each(x - reach, z - reach, x + reach, z + reach, (o) => {
       if (hit) return;
       const [ex, ez, rx, rz] = [g[o + 2] - g[o], g[o + 3] - g[o + 1], x - g[o], z - g[o + 1]];
@@ -384,8 +390,13 @@ export class StreetFit {
       const d = Math.hypot(rx - u * ex, rz - u * ez);
       if (d > reach) return;
       this.section(g[o + 4], g[o + 5] + u * (g[o + 6] - g[o + 5]), _other);
-      if (roadEdge(ex, ez, rx, rz, u, _other[0] + _other[2], _other[1] + _other[3]) < pad) hit = true;
+      const [left, right] = [_other[0] + _other[2], _other[1] + _other[3]];
+      const sd = roadEdge(ex, ez, rx, rz, u, left, right);
+      const radius = cornerOf(this.columns.priority[g[o + 4]]);
+      if (sd < pad) hit = true;
+      else if (sd < radius) _corner.add(0, sd, ex, ez, rx, rz, u, (right - left) / 2, radius);
     });
+    if (!hit) _corner.round((_, d) => (hit = d < pad));
     return hit;
   }
 

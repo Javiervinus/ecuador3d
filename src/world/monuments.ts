@@ -23,6 +23,7 @@ import { type Glow, type MonumentBase, NO_GLOW, Parts, colorsOf, dropSpares, glo
 import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { HOUSE } from './house';
+import { FOOTBRIDGE, type FootbridgeFile } from './footbridge';
 import { MALL } from './mall';
 import { type Palace, PalaceBuilder } from './palace';
 import { CATHEDRAL } from './cathedral';
@@ -113,7 +114,7 @@ interface Lighthouse extends MonumentBase {
 type MonumentConfig = FerrisWheel | Hemicycle | Lighthouse | Palace | Street | Church | VictoryColumn | Park | Place;
 
 /** Los tipos de lugar con su archivo en config/sites/ (world/placeKit.ts). */
-const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL, scatter: SCATTER };
+const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL, scatter: SCATTER, footbridge: FOOTBRIDGE };
 
 /** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
 function placeType(m: MonumentConfig): PlaceType<unknown> | undefined {
@@ -463,6 +464,11 @@ export class Monuments {
       for (const poly of polys) out.push(poly.map(([lx, lz]) => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c })));
     }
     return out;
+  }
+
+  /** Un punto (x, z) de cada puente de los datos que una pasarela modelada reemplaza (world/footbridge.ts). */
+  static footbridges(cfg: MonumentsConfig): FootbridgeFile['replaces'][] {
+    return (cfg.list as readonly MonumentConfig[]).filter((m) => m.type === 'footbridge').map((m) => (placeFile(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile).replaces);
   }
 
   /**

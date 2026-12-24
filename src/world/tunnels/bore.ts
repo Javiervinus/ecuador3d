@@ -21,6 +21,8 @@ export interface TunnelInfo {
   floor: number[][];
   profile: (string | number)[][];
   portals: string[];
+  /** Césped en vez de losa sobre cada boca (entrada y salida). */
+  lawn?: boolean[];
   fans: number[];
   mural?: { width: number; sides: (string | number)[][][] };
   /** Pórtico de celosía delante de cada boca. */

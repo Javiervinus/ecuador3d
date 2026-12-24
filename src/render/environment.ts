@@ -144,6 +144,8 @@ export class Environment {
     this.shadow.normalBias = sh.normalBias;
     this.shadow.radius = sh.radius;
     this.shadow.fade = sh.fade;
+    this.shadow.radiusStep = sh.radiusStep;
+    this.shadow.reuse = sh.reuseFar;
     this.shadow.camera.near = sh.shadowNear;
     // Los postes y los faros, como una luz más (ver render/nightLight.ts).
     scene.add(this.sun, new NightLight());
@@ -420,6 +422,7 @@ export class Environment {
   update(dt: number, camera: THREE.Camera, heightAboveGround: number): void {
     this.sky.mesh.position.copy(camera.position);
     this.sky.uniforms.time.value += dt;
+    this.shadow.tick(dt);
     const sh = this.cfg.shadow;
     const h = Math.max(heightAboveGround, 0);
     const split = sh.split + h * sh.splitPerHeight;

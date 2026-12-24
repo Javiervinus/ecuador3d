@@ -6,22 +6,42 @@ import type { Post, PostLevel } from './post';
 import { worldScale } from './screen';
 
 type QualityConfig = GameConfig['quality'];
-interface Level {
+export interface QualityLevel {
   pixelRatio: number;
   shadowMapSize: number;
   post: PostLevel;
 }
 
-const median = (values: number[]): number => {
+/** Lo que le pide el juego a la calidad: esta clase con post-proceso, `SteadyQuality` sin él. */
+export interface Quality {
+  readonly current: QualityLevel & { index: number; levels: number };
+  /** Va a un escalón y se queda (solo para revisar). */
+  hold(level: number): void;
+  /** La pantalla cambió de tamaño; `changed` avisa cada vez que hay que volver a dibujar. */
+  resize(width: number, height: number, changed: () => void): void;
+  /** Se fue la pantalla de carga. */
+  entered(): void;
+  /** Terminó de cargar lo que aparece ya jugando (carros, gente, luces). */
+  loaded(): void;
+  /** Lo que tomó el procesador en armar este cuadro (ms). */
+  worked(ms: number): void;
+  /** Llamar una vez por frame con el tiempo de ese frame (ms). */
+  update(now: number, frameMs: number): void;
+}
+
+/** El valor que deja por debajo a esa parte de la lista (0 si está vacía). */
+export const quantile = (values: number[], share: number): number => {
   const s = [...values].sort((a, b) => a - b);
-  return s.length ? s[Math.floor(s.length / 2)] : 0;
+  return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * share))] : 0;
 };
+
+const median = (values: number[]): number => quantile(values, 0.5);
 
 /**
  * Promedio sin los extremos: ignora los picos sueltos de carga y, a diferencia de la mediana,
  * no se confunde con el ritmo alternado de 60 fps en pantallas de 144 Hz (13,9 / 20,8 ms).
  */
-const trimmedMean = (values: number[], trim: number): number => {
+export const trimmedMean = (values: number[], trim: number): number => {
   const s = [...values].sort((a, b) => a - b);
   const cut = Math.floor(s.length * trim);
   const kept = s.slice(cut, s.length - cut);
@@ -29,8 +49,8 @@ const trimmedMean = (values: number[], trim: number): number => {
 };
 
 /**
- * Calidad adaptativa: si el equipo no llega a `targetFps` porque la GPU no da abasto, baja
- * la resolución interna por escalones (y después las sombras y los efectos); cuando sobra margen,
+ * Calidad adaptativa con post-proceso (la de una computadora; sin él, ver SteadyQuality): si el equipo no
+ * llega a `targetFps` porque la GPU no da abasto, baja la resolución interna por escalones (y después las sombras y los efectos); cuando sobra margen,
  * la vuelve a subir. En un equipo que llega holgado no cambia nada.
  *
  * - Decide con el promedio recortado de ventanas de `windowSeconds` (los picos sueltos de carga
@@ -43,8 +63,8 @@ const trimmedMean = (values: number[], trim: number): number => {
  * - También sin medidor, sube "a prueba" tras un rato estable.
  * - Si al subir tiene que volver a bajar enseguida, se queda en el escalón estable.
  */
-export class AdaptiveQuality {
-  private levels: Level[] = [];
+export class AdaptiveQuality implements Quality {
+  private levels: QualityLevel[] = [];
   private level = 0;
   /** Escalón más alto permitido (sube cuando se detecta que el de arriba no se sostiene). */
   private best = 0;
@@ -63,7 +83,7 @@ export class AdaptiveQuality {
 
   constructor(
     private readonly renderer: THREE.WebGPURenderer,
-    private readonly post: Post | null,
+    private readonly post: Post,
     private readonly sun: { shadow: THREE.LightShadow },
     private readonly cfg: QualityConfig,
     private readonly maxPixelRatio: number,
@@ -78,7 +98,7 @@ export class AdaptiveQuality {
   /** Escalones posibles en esta pantalla (la resolución nunca pasa del devicePixelRatio). */
   private rebuild(): void {
     this.cap = Math.min(window.devicePixelRatio || 1, this.maxPixelRatio);
-    const levels: Level[] = [];
+    const levels: QualityLevel[] = [];
     for (const l of this.cfg.levels) {
       const level = { ...l, post: l.post as PostLevel, pixelRatio: Math.min(l.pixelRatio, this.cap) };
       const prev = levels[levels.length - 1];
@@ -92,11 +112,10 @@ export class AdaptiveQuality {
 
   private apply(): void {
     const l = this.levels[this.level];
-    // Con post-proceso la pantalla queda en su resolución y se achica solo la imagen del mundo.
-    const ratio = this.post ? this.cap : l.pixelRatio;
-    if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
-    worldScale.value = this.post ? l.pixelRatio / this.cap : 1;
-    this.post?.setLevel(l.post);
+    // La pantalla queda en su resolución y se achica solo la imagen del mundo.
+    if (this.renderer.getPixelRatio() !== this.cap) this.renderer.setPixelRatio(this.cap);
+    worldScale.value = l.pixelRatio / this.cap;
+    this.post.setLevel(l.post);
     const shadow = this.sun.shadow;
     if (shadow.mapSize.x !== l.shadowMapSize) {
       // El mapa toma el tamaño nuevo al dibujarse.
@@ -105,23 +124,30 @@ export class AdaptiveQuality {
     }
   }
 
-  get current(): Level & { index: number; levels: number } {
+  get current(): QualityLevel & { index: number; levels: number } {
     return { ...this.levels[this.level], index: this.level, levels: this.levels.length };
   }
 
-  /** Va a un escalón y se queda (solo para revisar). */
   hold(level: number): void {
     this.cfg.adaptive = false;
     this.level = Math.min(level, this.levels.length - 1);
     this.apply();
   }
 
-  /** Lo que tomó el procesador en armar este cuadro (ms). */
+  resize(width: number, height: number, changed: () => void): void {
+    this.renderer.setSize(width, height);
+    // Cambiar el tamaño borra el canvas: en pausa hay que volver a dibujar la última imagen.
+    changed();
+  }
+
+  entered(): void {}
+
+  loaded(): void {}
+
   worked(ms: number): void {
     this.work.push(ms);
   }
 
-  /** Llamar una vez por frame con el tiempo de ese frame (ms). */
   update(now: number, frameMs: number): void {
     if (!this.cfg.adaptive) return;
     // Pestaña oculta o una pausa larga: no es falta de rendimiento.

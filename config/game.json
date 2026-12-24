@@ -65,7 +65,6 @@
         "water": { "bedEvery": 2 },
         "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
-          "startLevel": 2,
           "levels": [
             { "pixelRatio": 2, "shadowMapSize": 1024, "post": "low" },
             { "pixelRatio": 1.75, "shadowMapSize": 1024, "post": "low" },
@@ -156,6 +155,7 @@
     "maxPixelRatio": 2,
     "quickDraw": true,
     "programMsPerFrame": 8,
+    "keepShaderModules": false,
     "frameCap": {
       "maxFps": 60,
       "refreshSamples": 31,
@@ -284,7 +284,18 @@
       "biasTexels": 1.5,
       "normalBias": 0.06,
       "radius": 1.5,
-      "shadowNear": 1
+      "shadowNear": 1,
+      "radiusStep": 0.02,
+      "reuseFar": {
+        "enabled": true,
+        "margin": 0.1,
+        "coarser": 1.15,
+        "sunDegrees": 0.05,
+        "seconds": {
+          "still": 1,
+          "cabins": 0.1
+        }
+      }
     },
     "lighting": {
       "sky": {
@@ -843,6 +854,26 @@
     "vsyncTolerance": 1.03,
     "probeWindows": 8,
     "settleWindows": 3,
+    "steady": {
+      "changes": 1,
+      "settleSeconds": 2,
+      "measureSeconds": 12,
+      "lowShare": 0.25,
+      "rhythmShare": 0.1,
+      "cappedAbove": 1.4,
+      "reach": 1.1,
+      "guessShare": 0.9,
+      "stretch": 0.15,
+      "resizeMs": 250,
+      "yield": {
+        "above": 1.15,
+        "seconds": 6,
+        "steps": [
+          { "render.shadow.far": 0.65, "trees.near.radius": 0.75, "traffic.maxVehicles": 0.7, "pedestrians.maxPeople": 0.7 },
+          { "render.shadow.far": 0.4, "trees.near.radius": 0.5, "traffic.maxVehicles": 0.5, "pedestrians.maxPeople": 0.5, "parking.radius": 0.7, "streaming.buildingRadius": 0.8 }
+        ]
+      }
+    },
     "levels": [
       { "pixelRatio": 2, "shadowMapSize": 4096, "post": "high" },
       { "pixelRatio": 1.75, "shadowMapSize": 4096, "post": "high" },
@@ -1222,6 +1253,42 @@
     "physics": 0.4,
     "reach": 900,
     "trees": { "colors": [[0.2, 0.27, 0.13], [0.23, 0.29, 0.15], [0.17, 0.24, 0.12]] }
+  },
+  "avenuePoles": {
+    "enabled": true,
+    "source": "Aspecto: fotos de Kaart en Mapillary (CC BY-SA 4.0, 14 abr 2023, pKey 2063647460500183 y 601645611914930). Sin confirmar: todas las medidas, estimadas de esas fotos.",
+    "reach": 1200,
+    "cell": 420,
+    "kerb": 0.14,
+    "bury": 0.7,
+    "clear": 21,
+    "lamp": {
+      "sides": 6,
+      "base": [0.5, 0.42],
+      "mast": [0.27, 6.4],
+      "tubes": { "gap": 0.19, "radius": 0.042, "tip": 11.8, "clamp": [8.7, 0.75] },
+      "arm": { "reach": 1.75, "height": 11, "rise": 0.42, "depth": 0.2, "width": 0.16, "parts": 5, "gusset": [0.62, 0.32] },
+      "head": [0.85, 0.09, 0.34],
+      "tilt": 16,
+      "power": 2.2,
+      "glow": { "color": "#f2f6ff", "intensity": 3 },
+      "colors": { "base": "#d9a520", "mast": "#6b2826", "tube": "#b4babd", "arm": "#3b3436", "gusset": "#cfd1cd", "head": "#33383c", "lens": "#e8eef0" }
+    },
+    "line": {
+      "height": 18,
+      "radius": [0.27, 0.13],
+      "sides": 8,
+      "foot": [0.62, 1.1],
+      "white": 2.6,
+      "pattern": "stucco",
+      "phases": [[16.9, 1], [15.6, -1], [14.3, 1]],
+      "insulator": { "length": 1.05, "rise": 0.16, "radius": 0.045, "shed": 0.1, "sheds": 5, "thick": 0.05 },
+      "crossarm": { "height": 11.8, "length": 2.1, "back": 0.25, "size": 0.09, "brace": 1.1, "pins": [0.75, 1.3, 1.95], "pin": 0.22 },
+      "low": [8.4, 7.5],
+      "luminaire": { "height": 9.2, "reach": 2.6, "rise": 0.55, "size": 0.06, "head": [0.7, 0.1, 0.3], "power": 1, "glow": { "color": "#f2f6ff", "intensity": 3 } },
+      "cable": { "sag": 0.014, "width": [0.024, 0.05], "colors": ["#4c5053", "#141517"] },
+      "colors": { "pole": "#a39d92", "foot": "#e9e7e0", "insulator": "#5d5552", "arm": "#6f7376", "lens": "#e8eef0" }
+    }
   },
   "palms": {
     "reference": 10,
@@ -3766,6 +3833,7 @@
         "height": 0.9,
         "overhang": 0.35
       },
+      "clear": { "gap": 0.4, "step": 1, "along": 0.45, "outside": 6 },
       "sides": 6,
       "buried": 1,
       "perMeter": 0.1,
@@ -3796,7 +3864,10 @@
     },
     "walls": {
       "band": 0.35,
-      "stand": 1.5
+      "stand": 1.5,
+      "rampStep": 0.3,
+      "nose": 3,
+      "openStep": 0.6
     },
     "lampShadowDepth": 0.25
   },
@@ -4307,6 +4378,26 @@
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0
+      },
+      {
+        "id": "pasarelaRiocentro",
+        "type": "footbridge",
+        "file": "pasarela-riocentro",
+        "lat": -2.1426633,
+        "lon": -79.8637004,
+        "headingDeg": 93.677,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "pasarelaUees",
+        "type": "footbridge",
+        "file": "pasarela-uees",
+        "lat": -2.1313574,
+        "lon": -79.8630065,
+        "headingDeg": 94.069,
+        "exclude": 0,
+        "flood": 0.35
       },
       {
         "id": "plazaRocafuerte",
