@@ -4878,10 +4878,11 @@ def step_moves(ctx: Ctx) -> None:
     gone = [tuple(np.array(fr.lonlat_to_local(q[k][1], q[k][0]), float) for k in ("from", "to")) for move in ctx.cfg["roads"]["moves"] for q in move.get("gone", [])]
     manifest = ctx.manifest()
 
-    def seen(pts: np.ndarray, allowed: np.ndarray, snap: float) -> np.ndarray:
-        """Qué vértices de la lista están en su lugar de antes y cuáles en el nuevo (2 × vértice)."""
+    def seen(pts: np.ndarray, allowed: np.ndarray, of: np.ndarray, snap: float) -> np.ndarray:
+        """Qué vértices de la lista están en su lugar de antes y cuáles en el nuevo (2 × vértice). `allowed`: qué vértices mueve
+        cada calle; `of`: de qué calle es cada punto."""
         k = np.isfinite(listed.query(pts, distance_upper_bound=snap)[0])
-        pts, allowed = pts[k], np.broadcast_to(allowed, (len(pts), len(old)))[k]
+        pts, allowed = pts[k], allowed[of[k]]
         return np.array([(allowed & (np.hypot(*(pts[:, None] - q[None]).transpose(2, 0, 1)) < snap)).any(axis=0) for q in (old, new)])
 
     def settled(here: np.ndarray, there: np.ndarray) -> tuple[np.ndarray, set[int]]:
@@ -4890,11 +4891,11 @@ def step_moves(ctx: Ctx) -> None:
         done = {int(m) for m in np.unique(entry) if (there & ~here & (entry == m)).sum() > (here & ~there & (entry == m)).sum()}
         return np.isin(entry, list(done)) & here & there, done
 
-    def moved(pts: np.ndarray, snap: float, allowed: np.ndarray) -> np.ndarray:
-        """Cuál de los vértices de la lista es cada punto (-1 = ninguno), si su clase de vía lo mueve (punto × vértice)."""
+    def moved(pts: np.ndarray, snap: float, allowed: np.ndarray, of: np.ndarray) -> np.ndarray:
+        """Cuál de los vértices de la lista es cada punto (-1 = ninguno), si su clase de vía lo mueve (como en `seen`)."""
         out = np.full(len(pts), -1)
         k = np.flatnonzero(np.isfinite(listed.query(pts, distance_upper_bound=snap)[0]))
-        d = np.where(allowed[k], np.hypot(*(pts[k, None] - old[None]).transpose(2, 0, 1)), np.inf)
+        d = np.where(allowed[of[k]], np.hypot(*(pts[k, None] - old[None]).transpose(2, 0, 1)), np.inf)
         out[k] = np.where(d.min(axis=1) < snap, d.argmin(axis=1), -1)
         return out
 
@@ -4928,7 +4929,8 @@ def step_moves(ctx: Ctx) -> None:
     spotted = np.zeros((2, len(old)), dtype=bool)
     for data in tiles.values():
         for row in data["r"]:
-            spotted |= seen(np.reshape(row[8], (-1, 2)).astype(float), mine[row[0]], 0.3)
+            pts = np.reshape(row[8], (-1, 2)).astype(float)
+            spotted |= seen(pts, mine[row[0]][None], np.zeros(len(pts), dtype=int), 0.3)
     still, done = settled(*spotted)
     fresh = ~np.isin(entry, list(done))  # lo ya corrido no gana vértices: otra calle puede pasar ahora por donde estaba
     for path, data in tiles.items():
@@ -4950,7 +4952,7 @@ def step_moves(ctx: Ctx) -> None:
                 arc = np.hypot(*(old[v] - pts[at - 1])) + row[9][at - 1]
                 pts = np.insert(pts, at, old[v], axis=0)
                 row[8], row[9] = pts.ravel().tolist(), [*row[9][:at], round(float(arc), dec), *row[9][at:]]
-            k = moved(pts, 0.3, np.tile(may & ~still, (len(pts), 1)))
+            k = moved(pts, 0.3, (may & ~still)[None], np.zeros(len(pts), dtype=int))
             shift = np.where((k >= 0)[:, None], new[k] - old[k], 0.0)
             lines.append((pts, shift, row[1] + max(row[2] + row[12], row[3] + row[13])))
             if row[11] and bare:
@@ -4984,7 +4986,7 @@ def step_moves(ctx: Ctx) -> None:
         # Cerca de un vértice que se corre o de una calle con otros carriles (aunque ella no se corra).
         spots = np.concatenate([old, np.reshape([at for at, *_ in lanes], (-1, 2))])
         near = np.unique(np.searchsorted(start, np.flatnonzero(np.isfinite(cKDTree(spots).query(pts, distance_upper_bound=fr.chunk)[0])), side="right") - 1) if len(extra) or lanes else []
-        still, done = settled(*seen(pts, np.repeat(may, np.diff(start), axis=0), 0.45))
+        still, done = settled(*seen(pts, may, np.repeat(np.arange(edges), np.diff(start)), 0.45))
         grown: dict[int, list[tuple[float, int]]] = {}
         for e in near:
             piece = pts[start[e] : start[e + 1]]
@@ -5002,7 +5004,7 @@ def step_moves(ctx: Ctx) -> None:
                     start[e + 1 :] += 1
             part["points"] = len(pts)
             raw = bytearray(ends.astype("<u4").tobytes() + start.astype("<u4").tobytes() + np.round(pts / float(part["unit"])).astype("<i2").tobytes() + tail)
-        k = moved(pts, 0.45, np.repeat(may & ~still, np.diff(start), axis=0))
+        k = moved(pts, 0.45, may & ~still, np.repeat(np.arange(edges), np.diff(start)))
         out = np.round(np.where((k >= 0)[:, None], new[k], pts) / float(part["unit"])).astype("<i2")
         raw[at : at + out.nbytes] = out.tobytes()
         # Si solo se fue una parte de las calles de un cruce, las que se quedan ya no lo comparten; si llegó a otro cruce, es de ese.
@@ -5024,11 +5026,12 @@ def step_moves(ctx: Ctx) -> None:
 
     if count:
         axes = shapely.STRtree([shapely.linestrings(p) for p, _, _ in lines])
+        moving = shapely.STRtree([shapely.linestrings(p) for p, shift, _ in lines if shift.any()])
 
         def carried(pts: np.ndarray) -> np.ndarray:
             """Lo que se corre un poste o un auto: lo mismo que el eje de su calle a su altura."""
             out = np.zeros_like(pts)
-            near = np.flatnonzero(np.isfinite(cKDTree(old).query(pts, distance_upper_bound=fr.chunk / 2)[0]))
+            near = np.unique(moving.query(shapely.points(pts), predicate="dwithin", distance=30)[0])
             for k in near:
                 here = shapely.Point(pts[k])
                 gaps = [(axes.geometries[r].distance(here) - lines[r][2], r) for r in axes.query(here.buffer(30))]
@@ -6045,7 +6048,7 @@ def aerial_light(ctx: Ctx, x: np.ndarray, z: np.ndarray, zoom: int) -> np.ndarra
 def step_alleys(ctx: Ctx) -> None:
     """Abre las calles chicas que la planta de un edificio tapa de lado a lado (ver alleys.py): donde no queda hueco
     para pasar y la foto aérea muestra la calle, la planta se recorta hasta el bordillo. Ningún edificio medido se borra; el
-    que junta casas de los dos lados queda en dos. Las sendas de `buildings.alleys.open` (medidas a mano) se abren siempre. Las manchas de `presence_fill` (`alleys.guessed`) pierden además lo que pisan
+    que junta casas de los dos lados queda en dos. Las sendas de `buildings.alleys.open` (medidas a mano) se abren siempre, y las peatonales de barrio, según config/footpaths.json. Las manchas de `presence_fill` (`alleys.guessed`) pierden además lo que pisan
     de toda calle de clase `guess.minPriority` o más, y la que se queda sin casa se va. No mira gradas de estadio, los lugares de
     `buildings.alleys.skip` ni, entre las manchas, lo que `buildings.avenues.list` ya dejó con su planta.
 
@@ -6133,7 +6136,9 @@ def step_alleys(ctx: Ctx) -> None:
     def trim(k: int, lane: object, rule: dict | None = None) -> str | None:
         """Le quita la calzada a la planta `k`; por qué no, si se deja, o nada si ya no la pisaba. Con `rule` (una senda medida
         a mano), queda lo que quede."""
-        got = alleys.cut(shapes[k], lane, rule or ac, simplify, 10.0**-RING_DECIMALS, polygon_parts, guess[k] or rule is not None)
+        # De una mancha no queda una tira más angosta que una casa.
+        deep = {"minDepth": ac["guess"]["minDepth"]} if guess[k] else {}
+        got = alleys.cut(shapes[k], lane, {**(rule or ac), **deep}, simplify, 10.0**-RING_DECIMALS, polygon_parts, guess[k] or rule is not None)
         if isinstance(got, str):
             return got
         # Recortar de nuevo lo ya recortado: lo que asoma a la calle es lo que da la tolerancia del contorno.
@@ -6192,6 +6197,26 @@ def step_alleys(ctx: Ctx) -> None:
             if where[k][1] >= 0 and shapely.area(shapely.intersection(shapes[k], shapely.buffer(paths, -simplify))) >= 0.02:
                 trim(k, paths, hand)
 
+    # Las peatonales de barrio (config/footpaths.json): una mancha no las tapa nunca, y una casa medida les deja paso donde la foto lo muestra.
+    fixed = shapely.STRtree([shapely.Point(*(float(v) for v in fr.lonlat_to_local(f["at"][1], f["at"][0]))) for f in ctx.cfg["buildings"]["avenues"]["list"] if f["do"] != "remove"])
+    foot = ac["footpaths"]
+    half = 0.5 * float(foot["wide"])
+    ribbons = [shapely.buffer(shapely.linestrings(np.reshape(r[8], (-1, 2))), max(half, float(r[1]))) for r in streets if r[0] == 1]
+    passages = [shapely.buffer(shapely.linestrings([fr.lonlat_to_local(q[1], q[0]) for q in w]), half) for w in foot["open"]]
+    for lanes, blobs in ((ribbons, True), (passages, False)):
+        lanes = [lane for lane in shapely.difference(np.asarray(lanes, dtype=object), away) if not lane.is_empty and not len(over.query(lane, predicate="intersects"))] if lanes else []
+        crossed = defaultdict(list)
+        for n, k in zip(*shapely.STRtree(shapes).query(np.asarray(lanes, dtype=object), predicate="intersects").tolist(), strict=True):
+            crossed[k].append(lanes[n])
+        opened = 0
+        for k, own in sorted(crossed.items()):
+            lane = shapely.union_all(own)
+            if where[k][1] < 0 or (blobs and (not guess[k] or len(fixed.query(shapes[k], predicate="intersects")))):
+                continue
+            if shapely.area(shapely.intersection(shapes[k], shapely.buffer(lane, -simplify))) >= 0.5:
+                opened += trim(k, lane) is None
+        log(f"  Peatonales: {opened} {'manchas' if blobs else 'casas medidas'} dejan paso")
+
     shut = open_up(rows, report)
     # Las manchas pierden además lo que pisan de una calle que ya tiene paso: ahí la calle existe, y la mancha no se midió. Donde la
     # foto no muestra la calle (un techo la cubre, o los datos la traen corrida) se quedan.
@@ -6199,7 +6224,6 @@ def step_alleys(ctx: Ctx) -> None:
     beyond = float(ac["guess"]["beyond"])
     paved = shapely.STRtree([shapely.buffer(shapely.linestrings(np.reshape(r[8], (-1, 2))), r[1] + beyond, cap_style="flat") for r in streets])
     away = shapely.union_all([away, *(shapely.Point(*mid).buffer(0.5 * size + alleys.REACH) for mid, size in report.unseen)])
-    fixed = shapely.STRtree([shapely.Point(*(float(v) for v in fr.lonlat_to_local(f["at"][1], f["at"][0]))) for f in ctx.cfg["buildings"]["avenues"]["list"] if f["do"] != "remove"])
     done = []
     for k in np.flatnonzero(guess).tolist():
         near = paved.query(shapes[k], predicate="intersects") if where[k][1] >= 0 else []
@@ -9059,6 +9083,10 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = json.loads(Path(args.config).read_text())
+    # config/footpaths.json: peatonales de barrio, medidas por find_footpaths.py. Se corren con las demás calles y se abren en `alleys`.
+    paths = json.loads((ROOT / "config" / "footpaths.json").read_text())
+    cfg["roads"]["moves"] += paths["moves"]
+    cfg["buildings"]["alleys"]["footpaths"] = paths
     # config/assets.json agrupa los modelos (personajes, multitud…): cada uno queda como "grupo/nombre".
     groups = json.loads(Path(args.assets).read_text())
     assets = {f"{group}/{name}": asset for group, items in groups.items() for name, asset in items.items()}
