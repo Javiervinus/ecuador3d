@@ -10,7 +10,11 @@
   },
   "paint": {
    "color": "#c9921c",
-   "chips": 0.7
+   "chips": 0.7,
+   "line": {
+    "at": 0.17,
+    "width": 0.1
+   }
   }
  },
  "beds": [

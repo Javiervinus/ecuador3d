@@ -351,6 +351,8 @@ export const roadShading = once((roads: RoadShading) => {
           const outside = smoothstep(0.0, 0.3, t2.y.sub(t2.z)).mul(step(t2.y, 20.0));
           white.assign(max(white, line.mul(lane).mul(outside).mul(step(abs(across), halfW)).mul(frame)));
         });
+        // Al pie del bordillo pintado de una franja de grava, su línea.
+        yellow.assign(max(yellow, painted.mul(bedded).mul(gyeBand(sdMin.add(vergeLook.paint.line.at), float(vergeLook.paint.line.width / 2), aa))));
         // La pintura se va primero donde pisan las llantas y a manchas.
         const worn = clamp(small.mul(0.55).add(mid.mul(0.45)).add(speck.sub(0.5).mul(0.5)).add(tyre.mul(0.22)), 0.0, 1.0).toVar();
         const lost = smoothstep(sub(1.0, mul(W.paint, wear)), sub(1.25, mul(W.paint, wear)), worn).toVar();

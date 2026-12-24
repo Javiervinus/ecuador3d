@@ -62,7 +62,8 @@ file = {
     'source': 'Grava roja con medias lunas blancas: imagen satelital de Esri (Maxar, 2025-05) y Mapillary, kaart_2, 2023-04-14, CC BY-SA 4.0. Bordillo amarillo: las mismas fotos (sus números, en cada tramo); la imagen satelital no llega a mostrar si sigue pintado. Lo escribe pipeline/plan_verge.py.',
     'look': {
         'depth': 3.3, 'red': '#93523f', 'white': '#cfc8ba', 'grain': {'size': 0.055, 'contrast': 0.5},
-        'paint': {'color': '#c9921c', 'chips': 0.7},
+        # `line`: la línea amarilla de la calzada, a cuántos metros del bordillo va y su ancho (fotos 3400260546914138, 986217702325808 y 1131004801628136).
+        'paint': {'color': '#c9921c', 'chips': 0.7, 'line': {'at': 0.17, 'width': 0.1}},
     },
     'beds': [{'ring': strip(s, a, b), 'white': {'centre': c, 'period': p, 'depth': d}} for s, a, b, c, p, d in BEDS],
     'paint': [{'photos': photos, 'ring': strip(s, a, b)} for s, a, b, photos in PAINT]
