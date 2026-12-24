@@ -250,8 +250,7 @@ export const roadShading = once((roads: RoadShading) => {
         const here = uRoad4.load(ivec2(cell.add(1.0))).toVar();
         const mark = here.y;
         If(known.greaterThan(0.5).and(mark.lessThan(2.0)), () => {
-          // Se corta derecho donde empieza la intersección: adentro manda la otra calle.
-          patch.assign(max(patchDistance(mark, along, across), t2.y.negate()));
+          patch.assign(patchDistance(mark, along, across));
         });
         // Vector a la tapa, a lo largo y a lo ancho: el del texel y lo que falta desde su centro. Con filtro, entre
         // «cerca de una tapa» y «sin tapa» (64) pasaba por cero y dejaba una fila de puntos negros.

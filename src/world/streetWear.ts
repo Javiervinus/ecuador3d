@@ -51,7 +51,7 @@ export class StreetWear {
   readonly behind: number;
   /** Parte de las esquinas con paso cebra en este barrio. */
   readonly zebra: number;
-  private readonly patches: Patch[] = [];
+  private patches: Patch[] = [];
   private readonly patchSizes: Config['patches'];
   private readonly covers: [number, number][] = [];
   /** Los que tocan el pedazo que se está mirando (ver `focus`), seguidos. */
@@ -88,7 +88,9 @@ export class StreetWear {
       const hl = lerp(p.halfLength[0], p.halfLength[1], rand(seed + c, 3));
       const hw = Math.min(half, lerp(p.halfWidth[0], p.halfWidth[1], rand(seed + c, 4)));
       const at = (c + 0.5 + (rand(seed + c, 5) - 0.5) * 0.4) * p.every;
-      this.patches.push(snapPatch([at, (half - hw) * (rand(seed + c, 6) * 2 - 1), hl, hw], p));
+      const patch = snapPatch([at, (half - hw) * (rand(seed + c, 6) * 2 - 1), hl, hw], p);
+      // Entero o nada: en la punta sigue otra calle, y ahí saldría cortado.
+      if (patch[0] - patch[2] >= from && patch[0] + patch[2] <= to) this.patches.push(patch);
     }
     const m = cfg.covers;
     if (half > 2) {
@@ -98,6 +100,11 @@ export class StreetWear {
         this.covers.push([(c + 0.2 + 0.6 * rand(seed + c, 10)) * m.every, side]);
       }
     }
+  }
+
+  /** Quita los remiendos que otra calle cortaría (`cuts`: centro y medio largo de cada cruce, ver `cutBy`). */
+  clear(cuts: number[]): void {
+    this.patches = this.patches.filter(([at, , hl]) => !cuts.some((mid, c) => c % 2 === 0 && Math.abs(at - mid) < cuts[c + 1] + hl));
   }
 
   /** Antes de preguntar por `patchAt` y `coverAt`: entre qué distancias a lo largo de la calle se va a preguntar. */
@@ -155,14 +162,19 @@ export interface Arm {
   zebra: number;
 }
 
-/**
- * Pasos cebra que los datos no traen: en las esquinas claras (dos calles de verdad que comparten un punto y
- * se cruzan casi en escuadra), uno por cada brazo. Una esquina los lleva todos o ninguno.
- */
-export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number): void {
-  const nodes = new Map<string, { road: Arm; s: number; dx: number; dz: number; arms: number }[]>();
+/** Una calle en un punto que comparte con otras: por dónde va y si termina ahí (un brazo) o sigue de largo (dos). */
+interface Meeting {
+  road: Arm;
+  s: number;
+  dx: number;
+  dz: number;
+  arms: number;
+}
+
+/** Las calles que pasan por cada punto de los datos. */
+function meetings(roads: Arm[]): Map<string, Meeting[]> {
+  const nodes = new Map<string, Meeting[]>();
   for (const road of roads) {
-    if (road.priority < cfg.minPriority || road.priority > cfg.maxPriority || road.half < cfg.minHalf) continue;
     const { xz, s } = road;
     for (let k = 0; k < s.length; k++) {
       const [a, b] = [Math.max(0, k - 1), Math.min(s.length - 1, k + 1)];
@@ -174,6 +186,34 @@ export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number)
       list.push({ road, s: s[k], dx: dx / l, dz: dz / l, arms: a === k || b === k ? 1 : 2 });
     }
   }
+  return nodes;
+}
+
+/**
+ * Dónde otra calle le corta el dibujo a cada una: en el cruce manda la de más jerarquía y, si son iguales, la que
+ * tiene el eje más cerca. Centro y medio largo de cada corte, a lo largo de la calle cortada.
+ */
+export function cutBy(roads: Arm[]): number[][] {
+  const cuts = new Map<Arm, number[]>(roads.map((road) => [road, []]));
+  for (const meets of meetings(roads).values()) {
+    for (const a of meets) {
+      for (const b of meets) {
+        const sin = Math.abs(a.dx * b.dz - a.dz * b.dx);
+        // La que sigue derecho no corta: es la misma calle en otro pedazo.
+        if (a.road === b.road || b.road.priority < a.road.priority || sin < 0.25) continue;
+        cuts.get(a.road)?.push(a.s, (b.road.half + a.road.half * Math.abs(a.dx * b.dx + a.dz * b.dz)) / sin);
+      }
+    }
+  }
+  return roads.map((road) => cuts.get(road) ?? []);
+}
+
+/**
+ * Pasos cebra que los datos no traen: en las esquinas claras (dos calles de verdad que comparten un punto y
+ * se cruzan casi en escuadra), uno por cada brazo. Una esquina los lleva todos o ninguno.
+ */
+export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number): void {
+  const nodes = meetings(roads.filter((road) => road.priority >= cfg.minPriority && road.priority <= cfg.maxPriority && road.half >= cfg.minHalf));
   const added: [Arm, number, number][] = [];
   for (const [key, meets] of nodes) {
     if (meets.length < 2 || meets.reduce((sum, m) => sum + m.arms, 0) < 3) continue;
