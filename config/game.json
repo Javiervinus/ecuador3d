@@ -5858,6 +5858,16 @@
         "flood": 0.3
       },
       {
+        "id": "aeropuerto",
+        "type": "pavilion",
+        "file": "aeropuerto",
+        "lat": -2.1482455,
+        "lon": -79.8844676,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.3
+      },
+      {
         "id": "paradaCatedral",
         "type": "pavilion",
         "file": "parada-catedral",

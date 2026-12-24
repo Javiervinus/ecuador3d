@@ -89,6 +89,11 @@ no se atraviesan.
   los andenes, el jardín de la esquina, la entrada de los buses y las dos paradas curvas de techo celeste. Se camina por los dos portales y las paradas; adentro no se entra.
   El extremo oeste no sale de cerca en ninguna foto: repite el de la avenida. El suelo lo empareja la zona
   `terminalTerrestre` de `terrain.levels`: el relieve de los datos traía ahí un cerro de 5 m.
+- **Aeropuerto José Joaquín de Olmedo** (`config/sites/aeropuerto/`): el salón de vidrio y piedra bajo su techo de ala, con
+  el letrero azul; el paso cubierto de dos pisos que sale en U hacia el viaducto, que se camina abajo y arriba; las oficinas,
+  el ala de vidrio sobre la entrada de ladrillo, el vestíbulo de embarque con sus mangas y los jardines. Adentro no se entra.
+  La calzada del viaducto es el puente 330 de los datos; las dos veredas que llegan a ella son del lugar (`opens` les
+  abre la baranda). El lado de la pista solo sale en la aérea: es sencillo. El suelo lo empareja la zona `aeropuerto` de `terrain.levels`.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
