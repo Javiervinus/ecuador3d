@@ -464,8 +464,11 @@ export const roadShading = once((roads: RoadShading) => {
           walk.assign(mix(walk, gravel, bedA));
         });
 
-        // Donde cambia el dibujo de la baldosa, una hilera de cemento.
-        walk.assign(mix(walk, cement, tiled.mul(gyeBand(sdMin.sub(plaza.from), float(plaza.border / 2), aa))));
+        // La baldosa sigue a la calle en la franja junto al bordillo. Más adentro, y en la punta de la manzana (hasta `corner`
+        // metros de la otra calle), sigue la cuadrícula del centro. Entre las dos, una hilera de cemento.
+        const beyond = max(sdMin.sub(plaza.from), sub(plaza.corner, t2.y)).toVar();
+        const row = gyeBand(beyond, float(plaza.border / 2), aa).toVar();
+        walk.assign(mix(walk, cement, tiled.mul(row)));
 
         const walkA = select(face, float(1.0), max(inWalk, bedA).mul(sub(1.0, covered))).toVar();
         // Abajo la cara está más sucia.
@@ -477,7 +480,7 @@ export const roadShading = once((roads: RoadShading) => {
         // El material que se lee: el de lo que más cubre el punto, alineado a la calle si tiene dibujo.
         If(alpha.greaterThan(0.5), () => {
           const onWalk = walkA.greaterThan(covered).toVar();
-          const tile = onWalk.and(tiled.greaterThan(0.5)).and(edge.lessThan(0.5)).toVar();
+          const tile = onWalk.and(tiled.greaterThan(0.5)).and(edge.lessThan(0.5)).and(row.lessThan(0.5)).toVar();
           skin.layer.assign(select(onWalk, select(tile, int(finishLayer(sidewalk.tiles)), int(finishLayer(sidewalk.cement))), channelLayer(channel)));
           skin.look.assign(select(onWalk, select(tile, finishLook(sidewalk.tiles), finishLook(sidewalk.cement)), channelLook(channel)));
           skin.at.assign(local);
@@ -490,8 +493,8 @@ export const roadShading = once((roads: RoadShading) => {
             skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
             skin.axis.assign(vec2(...plazaAxis));
           });
-          // Plazas y esquinas: lejos del bordillo, o donde se juntan dos calles, la baldosa sigue la cuadrícula del centro, sin cambiar de ángulo con la calle más cercana.
-          If(tile.and(face.not()).and(sdMin.greaterThan(plaza.from).or(laid.lessThan(0.5))), () => {
+          // Plazas y esquinas: ahí la baldosa no cambia de ángulo con la calle más cercana.
+          If(tile.and(face.not()).and(beyond.greaterThan(0.0).or(laid.lessThan(0.5))), () => {
             skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
             skin.axis.assign(vec2(...plazaAxis));
           });
