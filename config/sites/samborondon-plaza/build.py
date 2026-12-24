@@ -274,12 +274,23 @@ Z0, Z1 = -4098.0, -4162.0
 lawn = lambda s0, s1, x: [east(s0, AWAY), *([x, east(s0 + (s1 - s0) * k / 3, 0)[1]] for k in range(4)), *(east(s1 - (s1 - s0) * k / 3, AWAY) for k in range(3))]
 LAWNS = [lawn(13.2, 30.2, 985.2), lawn(43.8, 55.0, 986.6)]
 steps = [Z0 + (Z1 - Z0) * k / 8 for k in range(9)]
-pave = [east(12.2, -0.2), *([curb(z) - EDGE, z] for z in steps), [987.7, Z1], [987.7, -4153.0], [987.7, -4145.5], *(east(55 - 43 * k / 6, -0.2) for k in range(6))]
+pave = [east(12.2, -0.2), *([curb(z) - EDGE, z] for z in steps), [989.4, Z1], [987.7, Z1], [987.7, -4153.0], [987.7, -4145.5], *(east(55 - 43 * k / 6, -0.2) for k in range(6))]
+# Hacia el lote del norte la vereda de los datos se acaba y el adoquín quedaba con un escalón de 8 a 16 cm. En las fotos el piso
+# sigue parejo: baja en RUN metros hasta el terreno. En su punta, hasta la vereda del vecino (`walk`: lo que sube ahí, medido con riseIn).
+RUN = 1.6
+lot = [[989.4, Z1], [987.7, Z1], [987.7, -4153.0], [987.7, -4145.5], east(55, -0.2)]
+foot = [[988.2, Z1 - 1.6], [987.7 - RUN, Z1 - 1.4], [987.7 - RUN, -4153.0], None, None]
+way = unit(lot[3], lot[4])
+slide = lambda t: [round(lot[3][0] + way[0] * t - way[1] * RUN, 3), round(lot[3][1] + way[1] * t + way[0] * RUN, 3)]
+foot[3] = slide((way[1] - 1) * RUN / way[0])
+foot[4] = slide(math.dist(lot[3], lot[4]))
+walk = [0.023, 0, 0, 0, 0]
 high = lambda ring, up: [round(ground(x, z) + RAISE + up, 3) for x, z in ring]
 zone = {
     'heading': round(math.atan2(dE[1], dE[0]), 4), 'inland': True, 'flush': True,
     'levels': [
         {'id': 'adoquin', 'kind': 'platform', 'polygon': pave, 'holes': LAWNS, 'height': [high(pave, 0.025), *(high(r, 0.025) for r in LAWNS)], 'surface': 'slatePavers', 'wall': 'curbStone'},
+        {'id': 'bajada', 'kind': 'ramp', 'polygon': [*lot, *foot[::-1]], 'height': [[*high(lot, 0.025), *(round(ground(*p) + up + 0.01, 3) for p, up in zip(foot[::-1], walk[::-1]))]], 'surface': 'slatePavers', 'wall': 'slatePavers'},
         *({'id': f'cesped-{n}', 'kind': 'garden', 'polygon': r, 'height': [high(r, 0.025)], 'surface': 'grass', 'rim': {'width': 0.12, 'height': 0.04, 'surface': 'curbStone'}} for n, r in zip(('sur', 'norte'), LAWNS)),
     ],
     'bridges': [], 'rails': [],

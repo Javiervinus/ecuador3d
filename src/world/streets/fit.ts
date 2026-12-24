@@ -1,6 +1,8 @@
 import pavement from '../../../config/pavement.json';
 import cfg from '../../../config/streets-fit.json';
+import { download } from '../../core/retry';
 import type { WorldManifest } from '../../core/types';
+import { hypot } from '../quick';
 import { edgeDistance, insideRing } from '../rings';
 import { cornerRadius, Corners } from './corners';
 import { SegmentGrid } from './segments';
@@ -149,6 +151,23 @@ export function tileSection(fit: TileFit, row: number, s: number, out: Float32Ar
   return true;
 }
 
+/** Lo más que llega una fila entre dos `s`: la calzada a la izquierda y a la derecha, y la vereda (en `out`, con un pelo de más). */
+export function widest(fit: TileFit, row: number, from: number, to: number, out: Float32Array): void {
+  const [first, count] = [fit.rows[row * TILE_ROW], fit.rows[row * TILE_ROW + 1]];
+  const clamp = (k: number): number => Math.min(count - 1, Math.max(0, k));
+  const last = clamp(Math.ceil(Math.max(from, to) / fit.step) + 1);
+  let [left, right, walk] = [0, 0, 0];
+  for (let k = clamp(Math.floor(Math.min(from, to) / fit.step) - 1); k <= last; k++) {
+    const o = first + k;
+    left = Math.max(left, fit.bytes[o] + fit.bytes[o + 2 * count]);
+    right = Math.max(right, fit.bytes[o + count] + fit.bytes[o + 3 * count]);
+    walk = Math.max(walk, fit.bytes[o + 4 * count], fit.bytes[o + 5 * count]);
+  }
+  out[0] = left * cfg.quantum + 1e-4;
+  out[1] = right * cfg.quantum + 1e-4;
+  out[2] = walk * cfg.quantum + 1e-4;
+}
+
 /** Código de la pieza de suelo junto a una fila en `s`, de un lado (0 izquierda, 1 derecha); −1 si no se sabe. */
 export function tilePiece(fit: TileFit, row: number, s: number, side: number): number {
   let found = -1;
@@ -200,12 +219,17 @@ export let lastSide = 0;
  * el medio de la calzada: con lados distintos, desde el eje daría un salto.
  */
 export function roadEdge(ex: number, ez: number, rx: number, rz: number, u: number, left: number, right: number): number {
-  const len = Math.hypot(ex, ez);
+  const len = hypot(ex, ez);
   // Un tramo de largo cero (dos puntos iguales en los datos) no tiene lados: cuenta como un círculo.
-  if (!len) return Math.hypot(rx, rz) - (left + right) / 2;
-  const across = (ex * rz - ez * rx) / len - (right - left) / 2;
+  if (!len) return hypot(rx, rz) - (left + right) / 2;
+  return edgeAt(ex * rz - ez * rx, rx * ex + rz * ez, len, u, left, right);
+}
+
+/** Lo mismo con lo que no cambia de un punto a otro ya hecho: los productos en cruz y escalar del eje (de largo `len`) y el punto. */
+export function edgeAt(cross: number, dot: number, len: number, u: number, left: number, right: number): number {
+  const across = cross / len - (right - left) / 2;
   lastSide = across < 0 ? 0 : 1;
-  return Math.hypot(across, (rx * ex + rz * ez) / len - u * len) - (left + right) / 2;
+  return hypot(across, dot / len - u * len) - (left + right) / 2;
 }
 
 const _section = new Float32Array(PARTS);
@@ -243,9 +267,8 @@ export class StreetFit {
   }
 
   static async load(baseUrl: string, manifest: WorldManifest): Promise<StreetFit> {
-    const res = await fetch(new URL('../streets/fit.bin', baseUrl));
-    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} streets/fit.bin`);
-    const c = decodeFit(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const res = await download(new URL('../streets/fit.bin', baseUrl));
+    const c = decodeFit(await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     if (!c.walkFirst) throw new Error('streets/fit.bin es de un formato anterior');
     // Si public/world se rehízo, las columnas ya no van con sus datos.
     const { roads, walks, traffic, parking, lamps, trees } = manifest;

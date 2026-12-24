@@ -1,3 +1,4 @@
+import { download } from '../../core/retry';
 import type { DistrictsConfig, WorldManifest } from '../../core/types';
 import type { SKIRT } from './format';
 import type { IronStyle } from './ironwork';
@@ -213,8 +214,7 @@ export function districtSetup(config: DistrictsConfig, zones: Zone[]): DistrictS
 export async function loadDistricts(config: DistrictsConfig, manifestUrl: string, manifest: WorldManifest): Promise<DistrictSetup> {
   if (!manifest.places) return districtSetup(config, []);
   try {
-    const res = await fetch(new URL(manifest.places.zones, manifestUrl));
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const res = await download(new URL(manifest.places.zones, manifestUrl));
     return districtSetup(config, ((await res.json()) as { zones: Zone[] }).zones);
   } catch (err) {
     console.warn('[districts] sin límites de barrios:', manifest.places.zones, err);

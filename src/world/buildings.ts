@@ -1,20 +1,24 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Pace } from '../core/pace';
+import { SteadyWorker } from '../core/steadyWorker';
 import { measure } from '../render/bounds';
 import type { CityShadow } from '../render/cityShadow';
-import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from '../render/facade';
+import { isSharedShopTable, shopKindIndex, shopTableBytes, shopTableTexture, signLetters } from '../render/facade';
 import { StaticBatch } from '../render/instancing';
 import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
 import { sendOnce } from '../render/sendOnce';
 import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
 import type { Uploads } from '../render/uploads';
+import { startFailed } from '../ui/bootNotice';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { Heightmap, HeightPatch } from './heightmap';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
+import buildingWorker from './buildingWorker?worker&url';
 import type { Imagery } from './imagery';
 import { RELIEF_TABLE } from './relief/format';
+import type { RoadwayTest } from './relief/awnings';
 import { ReliefView, reliefSample } from './relief/view';
 import type { StreetSources } from './relief/streets';
 import { insideRing } from './rings';
@@ -174,7 +178,7 @@ interface LoadedChunk {
   shopStats: BuildResult['shopStats'];
   /** El archivo del tramo y el worker que lo armó (recuerda sus edificios con volumen). */
   url: string;
-  worker: Worker;
+  worker: SteadyWorker;
   /** Altura de su suelo, cuánto subieron sus casas (0…1) y hacia dónde van: 0 = se está yendo. */
   ground: number;
   grown: number;
@@ -182,7 +186,7 @@ interface LoadedChunk {
 }
 
 /** Lo que armó un worker, y cuál fue. */
-type Built = BuildResult & { url: string; worker: Worker };
+type Built = BuildResult & { url: string; worker: SteadyWorker };
 
 /** Los edificios de un chunk dentro de un grupo del horizonte lejano. */
 interface SkylinePart {
@@ -250,6 +254,9 @@ interface SkylineGroup {
 /** Terreno (m) que se le manda al worker más allá del tramo: hasta ahí se asoma una huella que cruza su borde. */
 const TERRAIN_MARGIN = 120;
 
+/** Los workers de los edificios: se abren con la página, como los de las calles (ver `roadCrew`). */
+export const buildingCrew = (count: number): SteadyWorker[] => Array.from({ length: count }, () => new SteadyWorker(buildingWorker, startFailed));
+
 /**
  * Edificios por chunk alrededor del jugador. La geometría se arma en workers y
  * aquí solo se crean los meshes (con un tope por frame para no trabar).
@@ -274,7 +281,6 @@ export class Buildings {
   private readonly requests = new Map<number, Promise<Built | null>>();
   private readonly ready: { key: number; result: Built }[] = [];
   private readonly wanted = new Set<number>();
-  private readonly workers: Worker[];
   private readonly pending = new Map<number, (r: BuildResult | BuildError | DetailResult) => void>();
   /** Edificios con volumen. */
   readonly relief: ReliefView;
@@ -295,6 +301,7 @@ export class Buildings {
     collisionCell: number,
     private readonly heightmap: Heightmap,
     private readonly uploads: Uploads,
+    private readonly workers: readonly SteadyWorker[],
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
     placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'quiet' | 'portales' | 'measured' | 'relief' | 'districts'> = {
       zones: [],
@@ -307,9 +314,11 @@ export class Buildings {
       relief: null,
       districts: null,
     },
+    /** Dónde hay calzada: los toldos no llegan a su franja de postes. */
+    roadway: RoadwayTest | null = null,
   ) {
     this.group.name = 'buildings';
-    this.relief = new ReliefView(cfg.relief, shadow, (x, z) => heightmap.ground(x, z));
+    this.relief = new ReliefView(cfg.relief, shadow, (x, z) => heightmap.ground(x, z), roadway);
     this.group.add(this.relief.group);
     const { size, nx, xmin, zmin } = manifest.chunks;
     this.index = new BuildingIndex(xmin, zmin, nx * size, collisionCell);
@@ -352,16 +361,14 @@ export class Buildings {
         filler: kindIndex.get(shops.scarce.filler) ?? 0,
       },
     };
-    this.workers = Array.from({ length: stream.workers }, () => {
-      const worker = new Worker(new URL('./buildingWorker.ts', import.meta.url), { type: 'module' });
+    for (const worker of workers) {
       worker.onmessage = (e: MessageEvent<BuildResult | BuildError | DetailResult>) => {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
       const setup: SetupRequest = { setup: this.style, grid: { size, xmin, zmin } };
-      worker.postMessage(setup);
-      return worker;
-    });
+      worker.post(() => [setup]);
+    }
     imagery.onChange((i, j, image) => {
       const chunk = this.loaded.get(this.key(i, j));
       if (!chunk) return;
@@ -436,17 +443,17 @@ export class Buildings {
   }
 
   /** Manda un pedido a un worker y espera su respuesta (null si falló). */
-  private ask(message: BuildRequest | DetailRequest, worker: Worker): Promise<BuildResult | DetailResult | null> {
+  private ask(message: BuildRequest | DetailRequest, worker: SteadyWorker): Promise<BuildResult | DetailResult | null> {
     return new Promise((resolve) => {
       this.pending.set(message.id, (r) => {
         if (!r.ok) console.warn('[buildings]', message.url, r.error);
         resolve(r.ok ? r : null);
       });
-      worker.postMessage(message);
+      worker.post(() => [message]);
     });
   }
 
-  private async detail(url: string, worker: Worker, cell: string, level: DetailRequest['level']): Promise<DetailResult | null> {
+  private async detail(url: string, worker: SteadyWorker, cell: string, level: DetailRequest['level']): Promise<DetailResult | null> {
     const r = await this.ask({ id: this.nextId++, url, cell, level }, worker);
     return r && 'detail' in r ? r : null;
   }
@@ -686,7 +693,7 @@ export class Buildings {
     // Si ya está puesto, es este mismo pedido, y sus detalles salen de esa memoria.
     if (this.loaded.has(k) || this.requests.has(k)) return;
     const forget: ForgetRequest = { forget: url };
-    worker.postMessage(forget);
+    worker.post(() => [forget]);
   }
 
   private isFar(k: number): boolean {
@@ -813,7 +820,7 @@ export class Buildings {
     this.relief.remove(k);
     this.onLanterns(k, []);
     const forget: ForgetRequest = { forget: chunk.url };
-    chunk.worker.postMessage(forget);
+    chunk.worker.post(() => [forget]);
     this.index.removeChunk(k);
     this.loaded.delete(k);
     this.refreshSkyline(k);
@@ -835,7 +842,7 @@ export class Buildings {
       out.records += c.shopStats.records;
       out.named += c.shopStats.named;
       out.dropped += c.shopStats.dropped;
-      if (!isSharedShopTable(c.shops)) out.bytes += (c.shops.image.data as Uint16Array).byteLength;
+      if (!isSharedShopTable(c.shops)) out.bytes += shopTableBytes(c.shops);
     }
     return out;
   }

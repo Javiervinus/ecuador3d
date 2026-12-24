@@ -3,14 +3,17 @@ import { DataUtils } from 'three/webgpu';
 import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
 import verge from '../../config/avenues/samborondon-verge.json';
+import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
 import { sendTextureOnce } from '../render/sendOnce';
 import type { Uploads } from '../render/uploads';
+import { startFailed } from '../ui/bootNotice';
 import { type CurbRequest, type CurbResult, type FlatAreas, type RaiseField, riseIn } from './curb';
 import type { StreetFit } from './streets/fit';
 import type { DistrictSetup } from './relief/districts';
 import type { FloorField, RoadError, RoadRequest, RoadResult, WorkerSetup } from './roadWorker';
+import roadWorker from './roadWorker?worker&url';
 
 /** Texturas de calles de un chunk (contenido de cada canal en roadWorker.ts). */
 export interface RoadLayer {
@@ -29,6 +32,12 @@ export const SURFACE = { sidewalk: 'sidewalk', park: 'park', pitch: 'pitch', off
 
 /** En el orden de `FloorField.kind`, después de las calzadas. */
 const BESIDE = [SURFACE.sidewalk, SURFACE.pitch, SURFACE.park, SURFACE.offroad];
+
+/**
+ * Los workers de las calles. Se abren con la página, no con las calles: arrancar uno pide turnos del hilo principal,
+ * que al armar la ciudad casi no los da.
+ */
+export const roadCrew = (count: number): SteadyWorker[] => Array.from({ length: count }, () => new SteadyWorker(roadWorker, startFailed));
 
 type Listener = (i: number, j: number, layer: RoadLayer | null) => void;
 
@@ -50,7 +59,6 @@ export class Roads {
   private readonly listeners = new Set<Listener>();
   private readonly pending = new Map<number, (r: RoadResult | RoadError) => void>();
   private readonly curbs = new Map<number, (r: CurbResult) => void>();
-  private readonly workers: Worker[] = [];
   private readonly channelOf: number[];
   private nextId = 0;
   private nextWorker = 0;
@@ -61,6 +69,7 @@ export class Roads {
     private readonly cfg: GameConfig['roads'],
     private readonly stream: GameConfig['streaming'],
     private readonly uploads: Uploads,
+    private readonly workers: readonly SteadyWorker[],
     /** Dónde termina cada calzada (null: lo que digan los datos). */
     private readonly fit: StreetFit | null = null,
   ) {
@@ -73,9 +82,7 @@ export class Roads {
     });
     const cells = Math.round(manifest.chunks.size / cfg.raster.texel);
     this.shading = createRoadShading(cfg, cells, cells + 2);
-    if (!info) return;
-    for (let w = 0; w < stream.roadWorkers; w++) {
-      const worker = new Worker(new URL('./roadWorker.ts', import.meta.url), { type: 'module' });
+    for (const worker of workers) {
       worker.onmessage = (e: MessageEvent<RoadResult | RoadError | CurbResult>) => {
         if ('positions' in e.data) {
           this.curbs.get(e.data.id)?.(e.data);
@@ -85,14 +92,13 @@ export class Roads {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
-      this.workers.push(worker);
     }
   }
 
   /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
   setDistricts(districts: DistrictSetup, flat: FlatAreas): void {
     const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter, verge };
-    for (const worker of this.workers) worker.postMessage(setup);
+    for (const worker of this.workers) worker.post(() => [setup]);
   }
 
   /** Hay datos de calles en el manifest (si no, el terreno se dibuja solo con la foto). */
@@ -172,6 +178,11 @@ export class Roads {
     return riseIn(layer.raise, layer.side, col, row, u - col, v - row);
   }
 
+  /** Los pedidos se reparten por turnos. */
+  private post(make: () => Parcel): void {
+    this.workers[this.nextWorker++ % this.workers.length].post(make);
+  }
+
   /** Pide a un worker la malla de la vereda en una parte del tramo; null si ahí no sube nada. */
   curbMesh(req: Omit<CurbRequest, 'id' | 'field'>, layer: RoadLayer, col: number, row: number): Promise<CurbResult> | null {
     const side = req.cells + 1;
@@ -189,7 +200,8 @@ export class Roads {
     const message: CurbRequest = { ...req, id, field };
     return new Promise((resolve) => {
       this.curbs.set(id, resolve);
-      this.workers[this.nextWorker++ % this.workers.length].postMessage(message, [field.edge.buffer, field.rise.buffer, message.ground.buffer]);
+      // Se copia en vez de entregarse: son unos pocos KB, y si hay que repetir el mensaje tienen que seguir aquí.
+      this.post(() => [message]);
     });
   }
 
@@ -275,8 +287,7 @@ export class Roads {
       this.failed.add(k);
       console.warn('[roads] chunk', i, j, r.error);
     });
-    const fit = this.fit?.tile(this.available.get(k)!) ?? null;
-    const message: RoadRequest = {
+    const message: Omit<RoadRequest, 'fit'> = {
       id,
       url: new URL(info.url.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href,
       x0: xmin + i * size,
@@ -286,9 +297,11 @@ export class Roads {
       channelOf: this.channelOf,
       crossing: this.cfg.crosswalk.length,
       stoneChannel: this.cfg.drawOrder.indexOf('paving'),
-      fit,
     };
-    this.workers[this.nextWorker++ % this.workers.length].postMessage(message, fit ? [fit.rows.buffer, fit.bytes.buffer, fit.pieceStart.buffer, fit.pieceAt.buffer, fit.piece.buffer] : []);
+    this.post(() => {
+      const fit = this.fit?.tile(this.available.get(k)!) ?? null;
+      return [{ ...message, fit } satisfies RoadRequest, fit ? [fit.rows.buffer, fit.bytes.buffer, fit.pieceStart.buffer, fit.pieceAt.buffer, fit.piece.buffer] : []];
+    });
   }
 
   /** Sube a la GPU las texturas que armó el worker y, cuando están todas, las muestra. */

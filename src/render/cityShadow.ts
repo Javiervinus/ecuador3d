@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { SunLightShadow } from 'three/addons/lights/SunLightShadow.js';
+import { aroundPoints, type SightedCamera } from './viewVolume';
 
 // Debe coincidir con las cascadas del shader de sombras del sol de three.js (SUN_LIGHT_CASCADES).
 const CASCADES = 2;
@@ -14,6 +15,7 @@ const _far = Array.from({ length: 4 }, () => new THREE.Vector3());
 const _toDrawn = new THREE.Matrix4();
 const _corner = new THREE.Vector3();
 const _slice = Array.from({ length: 8 }, () => new THREE.Vector3());
+const _eye = new THREE.Vector3();
 
 /** Cuánto puede quedarse quieta la cascada lejana (config/game.json → render.shadow.reuseFar). */
 export interface ReuseFar {
@@ -55,6 +57,13 @@ export class CityShadow extends SunLightShadow {
    * manejar, y con cada radio la cuadrícula del mapa cae en otro sitio: los bordes de las sombras saltarían.
    */
   radiusStep = 0;
+
+  /**
+   * En la cercana entra solo lo que puede dar sombra sobre lo que se ve. El mapa cubre la esfera que envuelve el
+   * tramo, y con la pantalla parada más de la mitad de esa esfera queda a los lados, fuera de la imagen. Cuántos
+   * puntos del mapa de más alrededor de la vista: los bordes suaves leen a los lados. 0 lo apaga.
+   */
+  nearSlack = 0;
 
   reuse: ReuseFar = { enabled: false, margin: 0, coarser: 1, sunDegrees: 0, seconds: { still: 0, cabins: 0 } };
   /**
@@ -227,13 +236,16 @@ export class CityShadow extends SunLightShadow {
         radius += slack;
       }
       radius = this.stepped(i, radius);
+      let texel = 0;
       if (resolution > 1) {
         radius /= 1 - 1 / resolution;
         const texelX = (2 * radius) / resolutionX;
         const texelY = (2 * radius) / resolutionY;
+        texel = Math.max(texelX, texelY);
         _center.x = Math.round(_center.x / texelX) * texelX;
         _center.y = Math.round(_center.y / texelY) * texelY;
       }
+      if (i === 0) (cam as SightedCamera).sight = this.nearSlack > 0 ? aroundPoints([..._slice, _eye.setFromMatrixPosition(_viewToLight)], _orientation, this.nearSlack * texel) : undefined;
       const top = maxZ + slack;
       _center.z = top + shadowNear;
       _center.applyMatrix4(_orientation);
