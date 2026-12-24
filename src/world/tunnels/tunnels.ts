@@ -69,6 +69,7 @@ export class Tunnels {
       arm: joined(deck?.arm, Float32Array.from(posts, (p) => p.arm)),
       flags: joined(deck?.flags, new Uint8Array(posts.length).fill(led)),
       ground: joined(deck?.ground, new Uint8Array(posts.length).fill(1)),
+      pole: joined(deck?.pole, new Uint8Array(posts.length).fill(1)),
     };
   }
 

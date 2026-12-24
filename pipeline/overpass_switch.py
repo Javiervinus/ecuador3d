@@ -15,7 +15,7 @@ import shapely
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 
-from overpasses import Fit, Join, Move, arc_of, clear_posts, move_lamps, points_of, runs_of, widen
+from overpasses import Fit, Join, Move, arc_of, clear_posts, move_lamps, parkable, points_of, runs_of, widen
 
 
 def write_record(rec: dict) -> dict:
@@ -158,10 +158,24 @@ def set_edges(bridges: list[dict], rules: list[dict]) -> int:
     return done
 
 
-def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log: Callable) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]], list[Join], Callable, list[Zone]]:
+def outside_lanes(lamps: list[list], bridges: list[dict]) -> list[list]:
+    """Sobran los postes que quedan dentro de la calzada de otro tablero a su misma altura: donde una rampa entra al
+    puente, el borde de uno cae en medio del carril del otro."""
+    road = [(b["width"] / 2 - 0.2, points_of(b)) for b in bridges if b["kind"] == "road"]
+    lines = np.asarray([shapely.LineString(p[:, :2]) for _, p in road], dtype=object)
+    feet = shapely.points([lamp[0] for lamp in lamps], [lamp[1] for lamp in lamps])
+    drop = set()
+    for k, j in shapely.STRtree(lines).query(feet, predicate="dwithin", distance=max((half for half, _ in road), default=0)).T.tolist():
+        half, p = road[j]
+        if shapely.distance(lines[j], feet[k]) < half and abs(np.interp(lines[j].project(feet[k]), arc_of(p), p[:, 2]) - lamps[k][2]) < 1:
+            drop.add(k)
+    return [lamp for k, lamp in enumerate(lamps) if k not in drop]
+
+
+def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log: Callable) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]], list[Join], Callable, Callable, list[Zone]]:
     """Lo que entra al mundo según el interruptor: tableros, postes y palmeras de `bridges.json`; ejes de calle o de paso
-    que se corren; nodos que se separan; cortes; salidas nuevas, y a dónde va cada poste de la calle que estorba
-    (`clear_posts`). Lo apagado sale tal cual de `data`, en su mismo puesto."""
+    que se corren; nodos que se separan; cortes; salidas nuevas; a dónde va cada poste de la calle que estorba
+    (`clear_posts`), y qué auto estacionado sigue cabiendo (`parkable`). Lo apagado sale tal cual de `data`, en su mismo puesto."""
     oc = bc["overpass"]
     zones = choose(zones_of(fit, float(oc["switch"]["gap"])), oc["switch"])
     on = [z for z in zones if z.on]
@@ -181,11 +195,12 @@ def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log:
             bridges[fit.order[rec["base"]]] = write_record(rec)
     bridges += [write_record(rec) for rec in changed if rec["base"] is None]
     edged = set_edges(bridges, oc["switch"]["edges"])
-    lamps = move_lamps(data["lamps"], fit.bridges, changed, ground_flag)
+    lamps = outside_lanes(move_lamps(data["lamps"], fit.bridges, changed, ground_flag), bridges)
     moves = [fit.moves[k] for k in sorted(k for z in on for k in z.moves)]
     split = {n: fit.split[n] for z in on for n in z.nodes}
     cuts = {e: fit.cuts[e] for z in on for e in z.cuts}
     joins = [j for j in fit.joins if j.edge in cuts]
     log(f"Interruptor: {len(on)} de {len(zones)} puentes prendidos ({', '.join(sorted({z.name for z in on})) or 'ninguno'}) · {len(changed)} tableros y rampas cambian · {edged} con borde propio")
     posts = partial(clear_posts, records=fit.records, changed=changed, net=fit.net, free=free, reach=float(oc["postReach"]), around=float(oc["postNear"]))
-    return {**data, "bridges": bridges, "lamps": lamps}, moves, split, cuts, joins, posts, zones
+    cars = partial(parkable, changed=changed, **oc["parked"])
+    return {**data, "bridges": bridges, "lamps": lamps}, moves, split, cuts, joins, posts, cars, zones
