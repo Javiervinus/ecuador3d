@@ -692,6 +692,9 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   sola vez al escalón que cabe (`changes`). Lo que falte después lo ceden de a poco las sombras
   lejanas, los árboles con hojas, los carros y la gente (`yield`). Girar el teléfono cambia el lienzo
   una sola vez.
+- **Si se pierde la tarjeta gráfica**, el juego se detiene con un aviso y se puede volver a entrar en
+  el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
+  `render/deviceLost.ts` la avisa igual.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import type { GameConfig } from '../core/types';
 import { CockpitFill, CockpitFillNode } from './cockpit';
+import { reportEveryLoss } from './deviceLost';
 import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
@@ -44,6 +45,7 @@ export async function createRenderer(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   await renderer.init();
+  reportEveryLoss(renderer);
   keepShaders(renderer);
   releaseWithGeometry(renderer);
   installShortcuts(renderer, cfg);
