@@ -130,8 +130,8 @@ export interface Run {
   span?: [from: number, to: number];
   /** Corrido hacia la derecha de la línea (m). */
   side?: number;
-  /** Alternadas: una a cada lado. `every` es entre una y la siguiente del otro lado. */
-  alternate?: boolean;
+  /** Una de cada tantas va del otro lado; con 2, alternadas. `every` cuenta los dos lados. */
+  alternate?: number;
   /** Las que tropiezan con un árbol, una cancha, un cruce u otro farol: cuánto se corren por la línea (m), o null si no caben. */
   dodge?: Record<string, number | null>;
   /** Giro sobre la dirección de la línea (grados). */
