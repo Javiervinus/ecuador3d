@@ -856,11 +856,15 @@ async function main(): Promise<void> {
   stage('around');
   // Los programas de la ciudad son los más largos: se piden con la primera pieza de cada clase, mientras llega el resto.
   const asked = new Set<unknown>();
-  for (const group of oneByOne ? [terrain.group, buildings.relief.group] : [terrain.group, buildings.group, buildings.relief.group]) {
+  for (const group of oneByOne ? [terrain.group, buildings.relief.group] : [terrain.group, buildings.group, buildings.relief.group, trees.group]) {
+    // El suelo de cerca y el de lejos son programas distintos, y también las copas de cerca, las de lejos y los troncos.
+    const mixed = !oneByOne && (group === terrain.group || group === trees.group);
     const ask = (o: THREE.Object3D): void => {
       const { material } = o as THREE.Mesh;
-      if (asked.has(group) || !material) return;
-      asked.add(group);
+      if (!material || Array.isArray(material)) return;
+      const kind = mixed ? `${material.type}${material.customProgramCacheKey()}` : group;
+      if (asked.has(kind)) return;
+      asked.add(kind);
       void compileUnseen(renderer, o, camera, scene);
     };
     group.children.forEach(ask);
@@ -869,6 +873,8 @@ async function main(): Promise<void> {
   // El del horizonte es otro igual de largo: se escribe mientras llegan las casas, no al aparecer.
   const horizon = oneByOne ? null : buildings.skylineSample();
   if (horizon) void compileUnseen(renderer, horizon, camera, scene);
+  // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
+  if (!oneByOne) for (const it of [bridges, clutter]) if (it) void compileUnseen(renderer, it.group, camera, scene);
   // Los de las casas con volumen también: sus detalles de cerca llegan al final, y la entrada los esperaba.
   if (!oneByOne && game.buildings.relief.enabled) void compileUnseen(renderer, buildings.reliefSample(), camera, scene);
   await teleport(start.x, start.z);
@@ -1251,6 +1257,8 @@ async function main(): Promise<void> {
   };
   updateClock();
   if (graphicsLost) return;
+  // Antes del primer cuadro: sin esto las barras finas recién se veían en el segundo, y sus programas se pedían tarde.
+  fitScreen(camera, renderer);
   renderer.setAnimationLoop((timestamp) => {
     if (!limiter.accept(timestamp)) return;
     const began = performance.now();
