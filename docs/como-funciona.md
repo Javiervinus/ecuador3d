@@ -820,7 +820,8 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   conservan aunque la carga por partes libere sus materiales.
 - **La sombra lejana se dibuja solo cuando cambia** (`render.shadow.reuseFar`): va en la mitad derecha del
   mapa de sombras, un poco más grande de lo que se ve, y se queda hasta que la vista se sale de ella, el sol
-  se mueve, entra o sale un edificio, o pasa un segundo. Lo que se mueve cerca (carros, gente, el jugador)
+  se mueve o pasa un segundo. Lo que entra o sale de la ciudad se junta medio segundo (`arrivals`) y se
+  dibuja una sola vez, no una por pieza. Lo que se mueve cerca (carros, gente, el jugador)
   solo da sombra en la cercana. Volando se dibuja en todos los cuadros.
 - **Ajuste de color dentro del tone mapping** (`render.grading`), sin una pasada extra de
   pantalla completa.
