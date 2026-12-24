@@ -6205,8 +6205,8 @@
         "id": "laMerced",
         "type": "pavilion",
         "file": "la-merced",
-        "lat": -2.1901277,
-        "lon": -79.8808326,
+        "lat": -2.1901263,
+        "lon": -79.8808357,
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.4
@@ -6220,6 +6220,26 @@
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.4
+      },
+      {
+        "id": "terminalTerrestre",
+        "type": "pavilion",
+        "file": "terminal-terrestre",
+        "lat": -2.1430852,
+        "lon": -79.8793466,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.3
+      },
+      {
+        "id": "aeropuerto",
+        "type": "pavilion",
+        "file": "aeropuerto",
+        "lat": -2.1482455,
+        "lon": -79.8844676,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.3
       },
       {
         "id": "corteProvincial",
