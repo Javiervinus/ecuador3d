@@ -1,6 +1,7 @@
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import type * as THREE from 'three/webgpu';
 import game from '../../config/game.json';
+import { takeAhead } from '../core/ahead';
 
 /**
  * Las texturas comprimidas (.ktx2: materiales, personas, carrocerías) pasan todas por aquí. Cada una se
@@ -26,7 +27,10 @@ async function load<T extends THREE.CompressedTexture>(file: string): Promise<T>
     // El conversor, a la vez que el archivo: three.js lo pide recién cuando el archivo llegó. Si falla, lo dice la carga.
     loader.init().catch(() => {});
   }
-  return (await loader.loadAsync(url(file))) as unknown as T;
+  const early = await takeAhead(url(file));
+  if (!early) return (await loader.loadAsync(url(file))) as unknown as T;
+  const bytes = await early.arrayBuffer();
+  return new Promise((resolve, reject) => loader!.parse(bytes, (texture) => resolve(texture as unknown as T), reject));
 }
 
 async function queue<C extends THREE.CompressedTexture, T>(file: string, take: (texture: C) => T | Promise<T>): Promise<T> {
