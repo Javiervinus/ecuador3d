@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import type { BuildingRecord } from './buildings';
 import type { Heightmap } from './heightmap';
+import type { Lakes } from './lakes';
 
 /**
  * Hasta qué altura tapa el cielo cada celda del mundo, para que el agua refleje la orilla: el relieve
@@ -21,6 +22,7 @@ export class ShoreHeights {
   constructor(
     hm: Heightmap,
     private readonly waterLevel: number,
+    lakes: Lakes,
     private readonly cfg: GameConfig['water']['reflection'],
   ) {
     const { step } = cfg;
@@ -34,6 +36,10 @@ export class ShoreHeights {
         if (y > 0) this.data[at] = this.code(y + cfg.clutter);
       }
     }
+    // Un lago de loma tapa el cielo hasta su agua, no como una orilla con casas.
+    lakes.nodes(hm, step, (c, r, level) => {
+      if (hm.at(c * step, r * step) < level) this.data[r * this.width + c] = this.code(level - waterLevel);
+    });
     const t = new THREE.DataTexture(this.data, this.width, this.height, THREE.RedFormat);
     t.magFilter = THREE.LinearFilter;
     t.minFilter = THREE.LinearMipmapLinearFilter;

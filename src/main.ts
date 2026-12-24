@@ -519,6 +519,7 @@ async function main(): Promise<void> {
     },
     wallTop: (x, z, y, pass) => Math.max(wallTop(x, z, y, pass), parkedCars && !tunnels.inside(x, z, y) ? parkedCars.topAt(x, z, pass) : -Infinity),
     waterLevel: manifest.waterLevel,
+    waterAt: (x, z) => water.levelAt(x, z),
     clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin),
   };
   const settings = new Settings(game.settings);
@@ -660,7 +661,7 @@ async function main(): Promise<void> {
     const floor = tunnels.floorAt(x, z, y);
     if (!Number.isNaN(floor)) return floor;
     const b = buildings.index.at(x, z, y);
-    return Math.max(heightmap.ground(x, z), tunnels.deckAt(x, z, y), manifest.waterLevel, b ? roofTop(b, x, z) : -Infinity);
+    return Math.max(heightmap.ground(x, z), tunnels.deckAt(x, z, y), water.levelAt(x, z), b ? roofTop(b, x, z) : -Infinity);
   };
   const follow = new FollowCamera(camera, game.camera, surfaceAt, (x, z, y) => {
     const b = tunnels.inside(x, z, y) ? null : buildings.index.at(x, z, y);
@@ -1407,7 +1408,7 @@ async function main(): Promise<void> {
         speed: shownSpeed(),
         speedMultiplier: car ? (car.canBoost ? car.boost : null) : player.canBoost ? player.speedMultiplier : null,
         modeDetail: detail,
-        heightAboveGround: Math.max(0, p.y - Math.max(ground, manifest.waterLevel)),
+        heightAboveGround: Math.max(0, p.y - Math.max(ground, water.levelAt(p.x, p.z))),
       });
       updateClock();
     }

@@ -3,6 +3,7 @@ import type { GameConfig } from '../core/types';
 import { DEPTH_RANGE } from '../world/waterMaps';
 import { nightIrradiance, nightLight } from './nightLight';
 import { depthOf, foamLines, leafColor, raftPresence, raftRoom, SHORE_MAPS, shoreSeen, siltColor, WATER_MAPS, waterBedAt, waterNoise, waterRafts, waveSlope } from './shading/water';
+import { waterLine } from './shading/waterLine';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { bake, type Node, own, ownTexture, shared, tsl } from './tsl';
 
@@ -138,7 +139,7 @@ export class WaterMaterial extends SurfaceMaterial {
       // La orilla tapa parte del cielo que se refleja; de noche, sus luces brillan en las olas.
       ambient: ({ indirectSpecular }) => {
         indirectSpecular.mulAssign(turned.mul(cfg.reflection.sky).add(1));
-        indirectSpecular.mulAssign(mix(1, mix(bank, cfg.reflection.night, nightLight.uLightsOn), shoreSeen(cfg, world.xz, mirrored)));
+        indirectSpecular.mulAssign(mix(1, mix(bank, cfg.reflection.night, nightLight.uLightsOn), shoreSeen(cfg, world.xz, max(world.y.sub(waterLine), 0), mirrored)));
         const fresnel = pow(clamp(dot(normalView, positionViewDirection), 0, 1).oneMinus(), 5);
         indirectSpecular.addAssign(nightIrradiance(builder).mul(fresnel.mul(covered.oneMinus()).mul(cfg.nightSpecular)));
       },
