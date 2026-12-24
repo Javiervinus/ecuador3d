@@ -183,11 +183,15 @@ export class Structures {
     };
     for (const run of file.runs) {
       const line = run.line.map(([x, z]): Vec => [x, 0, z]);
-      const n = Math.max(1, Math.round(lengthOf(line) / run.every));
+      const [from, to] = run.span ?? [0, lengthOf(line)];
+      const n = Math.max(1, Math.round((to - from) / run.every));
       for (let k = 0; k < n; k++) {
-        const { at, dir } = pointAt(line, (lengthOf(line) * (k + 0.5)) / n);
-        const side = run.side ?? 0;
-        stand(run.what, at[0] - dir[1] * side, at[2] + dir[0] * side, Math.atan2(dir[1], dir[0]) + rad(run.turn ?? 0), 0, k % (run.lit ?? 1) === 0);
+        const shift = run.dodge?.[k] ?? 0;
+        if (run.dodge?.[k] === null) continue;
+        const { at, dir } = pointAt(line, from + ((to - from) * (k + 0.5)) / n + shift);
+        const flip = run.alternate && k % 2 ? -1 : 1;
+        const side = (run.side ?? 0) * flip;
+        stand(run.what, at[0] - dir[1] * side, at[2] + dir[0] * side, Math.atan2(dir[1], dir[0]) + rad((run.turn ?? 0) * flip), 0, k % (run.lit ?? 1) === 0);
       }
     }
     for (const s of file.spots) stand(s.what, s.at[0], s.at[1], rad(s.turn ?? 0), s.lift);

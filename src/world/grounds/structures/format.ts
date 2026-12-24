@@ -122,10 +122,18 @@ export interface RoofStyle {
 /** Una fila de faroles o de mobiliario a lo largo de una línea. */
 export interface Run {
   what: string;
+  /** La vía de OSM de donde sale la línea. */
+  way?: number;
   line: Point[];
   every: number;
+  /** Solo de aquí a allá de la línea (m desde su comienzo). */
+  span?: [from: number, to: number];
   /** Corrido hacia la derecha de la línea (m). */
   side?: number;
+  /** Alternadas: una a cada lado. `every` es entre una y la siguiente del otro lado. */
+  alternate?: boolean;
+  /** Las que tropiezan con un árbol, una cancha, un cruce u otro farol: cuánto se corren por la línea (m), o null si no caben. */
+  dodge?: Record<string, number | null>;
   /** Giro sobre la dirección de la línea (grados). */
   turn?: number;
   /** En una fila apretada de faroles, uno de cada tantos alumbra el suelo; todos se ven encendidos. */

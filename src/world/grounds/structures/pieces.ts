@@ -20,6 +20,25 @@ const up = (seat: Seat, y0: number, y1: number, profile: Point[], sides: number,
 
 const ball = (r: number, rows = 6): Point[] => Array.from({ length: rows + 1 }, (_, k): Point => [Math.max(0.004, Math.sin((k / rows) * Math.PI) * r), r - Math.cos((k / rows) * Math.PI) * r]);
 
+/** Pie ancho de chapa de los postes del Parque Samanes. */
+const skirt = (seat: Seat): void => up(seat, -0.12, 0.55, [[0.28, 0], [0.28, 0.24], [0.13, 0.67]], 8, 'greenPaint');
+
+/** Poste del Parque Samanes, como en las fotos: grueso abajo, delgado arriba, y un brazo curvo con su LED hacia el camino. */
+function parkLamp(seat: Seat, height: number, reach: number): void {
+  const { shapes } = seat;
+  skirt(seat);
+  shapes.tube(put(seat, 0, 0, 0.5), put(seat, 0, 0, height * 0.45), 0.095, 'greenPaint');
+  shapes.tube(put(seat, 0, 0, height * 0.45), put(seat, 0, 0, height - 0.6), 0.062, 'greenPaint', 0.05);
+  let last = put(seat, 0, 0, height - 0.62);
+  for (let k = 1; k <= 4; k++) {
+    const next = put(seat, reach * (k / 4), 0, height - 0.62 + 0.6 * Math.sin((k / 4) * Math.PI * 0.5));
+    shapes.tube(last, next, 0.035, 'greenPaint');
+    last = next;
+  }
+  shapes.box(put(seat, reach + 0.25, 0, height - 0.03), [0.62, 0.08, 0.24], seat.turn, 'greenPaint', true);
+  shapes.box(put(seat, reach + 0.27, 0, height - 0.045), [0.5, 0.015, 0.19], seat.turn, 'lampGlass', true);
+}
+
 const LAMP: Record<LampName, (seat: Seat) => void> = {
   /** Jardines: poste negro delgado con una linterna de sombrero plano. */
   garden(seat) {
@@ -72,7 +91,7 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
     shapes.tube(put(seat, 1.15, 0, 4.4), put(seat, 1.15, 0, 4.72), 0.03, 'greyPaint');
     up(seat, 3.92, 4.34, ball(0.21), 14, 'globe', false, 1.15);
   },
-  /** Senderos del Parque Samanes: poste recto gris con una luminaria corta hacia el sendero. */
+  /** Poste recto gris con una luminaria corta hacia el camino. */
   parkPole(seat) {
     const { shapes } = seat;
     shapes.box(put(seat, 0, 0, -0.1), [0.34, 0.22, 0.34], seat.turn, 'concrete');
@@ -80,18 +99,31 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
     shapes.box(put(seat, 0.3, 0, 5.55), [0.62, 0.08, 0.2], seat.turn, 'greyPaint', true);
     shapes.box(put(seat, 0.36, 0, 5.535), [0.42, 0.015, 0.15], seat.turn, 'lampGlass', true);
   },
-  /** Canchas del Parque Samanes: poste gris de 9 m con una cruceta y dos reflectores por lado. */
+  /** Canchas del Parque Samanes: poste oscuro de 9 m con una cruceta sobre dos tirantes en V y dos reflectores por lado. */
   courtPole(seat) {
     const { shapes } = seat;
-    shapes.box(put(seat, 0, 0, -0.1), [0.42, 0.3, 0.42], seat.turn, 'concrete');
-    shapes.tube(put(seat, 0, 0, 0.2), put(seat, 0, 0, 9), 0.085, 'greyPaint', 0.06);
-    shapes.bar(put(seat, 0, -0.75, 8.85), put(seat, 0, 0.75, 8.85), 0.07, 0.07, 'greyPaint');
+    skirt(seat);
+    shapes.tube(put(seat, 0, 0, 0.5), put(seat, 0, 0, 9), 0.085, 'greenPaint', 0.06);
+    shapes.bar(put(seat, 0, -0.75, 8.85), put(seat, 0, 0.75, 8.85), 0.07, 0.07, 'greenPaint');
     for (const d of [-1, 1]) {
+      shapes.tube(put(seat, 0, 0, 8.3), put(seat, 0, d * 0.6, 8.82), 0.025, 'greenPaint');
       for (const t of [-0.55, 0.55]) {
         shapes.bar(put(seat, d * 0.08, t, 8.96), put(seat, d * 0.4, t, 8.78), 0.36, 0.07, 'greyPaint');
         shapes.bar(put(seat, d * 0.09, t, 8.9), put(seat, d * 0.39, t, 8.73), 0.3, 0.015, 'lampGlass');
       }
     }
+  },
+  /** Ciclovía y senderos secundarios del Parque Samanes. */
+  pathPole(seat) {
+    parkLamp(seat, 6, 1.3);
+  },
+  /** Caminos peatonales y parqueos del Parque Samanes. */
+  tallPole(seat) {
+    parkLamp(seat, 10, 1.7);
+  },
+  /** El lado este del Parque Samanes, donde están los postes más altos. */
+  highPole(seat) {
+    parkLamp(seat, 12, 1.9);
   },
   /** Gran Vía del Parque Samanes: poste alto verde casi negro sobre un dado, con un brazo curvo hacia el paseo. */
   avenue(seat) {

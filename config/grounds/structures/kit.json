@@ -354,7 +354,10 @@
     "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 },
     "seminario": { "light": { "height": 3.35, "power": 0.95, "led": false }, "solid": 0.36 },
     "parkPole": { "light": { "height": 5.5, "power": 3, "led": true, "reach": 0.35 }, "solid": 0.2 },
-    "courtPole": { "light": { "height": 8.85, "power": 0.9, "led": true, "spread": 12 }, "solid": 0.3 },
+    "courtPole": { "light": { "height": 8.85, "power": 0.9, "led": true, "spread": 12 }, "solid": 0.4 },
+    "pathPole": { "light": { "height": 5.95, "power": 1.1, "led": true, "reach": 1.55 }, "solid": 0.4 },
+    "tallPole": { "light": { "height": 9.95, "power": 0.55, "led": true, "reach": 1.95 }, "solid": 0.4 },
+    "highPole": { "light": { "height": 11.95, "power": 0.7, "led": true, "reach": 2.15 }, "solid": 0.4 },
     "avenue": { "light": { "height": 6.4, "power": 1, "led": true, "reach": 2.1 }, "solid": 0.4 }
   },
   "pieces": {
