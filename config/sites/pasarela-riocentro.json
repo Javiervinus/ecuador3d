@@ -3,14 +3,15 @@
   "sources": [
     "OpenStreetMap (© colaboradores de OpenStreetMap, ODbL 1.0), 2026-12: por dónde cruza y dónde bajan sus escaleras.",
     "Diario Expreso, 17 jun 2025 (fotos de Francisco Flores, solo para mirar): viga de paneles claros, baranda de vidrio, piso rojo con ciclovía, torres color crema con ascensor de vidrio, escaleras con celosías y pilar que se abre arriba. https://www.expreso.ec/guayaquil/samborondon-puente-peatonal-puntilla-reestructuracion-avenida-octubre-246646.html",
-    "Sin confirmar: todas las medidas son estimadas de las fotos (nadie las midió); los pilares van donde caben hoy, en el parterre y detrás de cada vereda."
+    "Ancho del tablero: 6,1 m con sus bordes, medido en la imagen satelital de Esri (2025-05, a 0,3 m).",
+    "Sin confirmar: las demás medidas son estimadas de las fotos (nadie las midió); los pilares van donde caben hoy, en el parterre y detrás de cada vereda."
   ],
   "replaces": [976.6, -3575.6],
   "piers": [-24.95, 0, 18.24],
-  "width": 3.6,
+  "width": 5.2,
   "clearance": 5,
   "bury": 0.8,
-  "girder": { "depth": 1, "bulge": 0.44, "upstand": [0.12, 0.12], "panel": 1.9, "joint": 0.03, "end": 0.75 },
+  "girder": { "depth": 1, "bulge": 0.44, "upstand": [0.25, 0.35], "panel": 1.9, "joint": 0.03, "end": 0.75 },
   "railing": { "height": 1.1, "post": 0.05, "rail": 0.05, "every": 1.2 },
   "pier": { "shaft": [1, 1.5], "cap": { "along": 1.2, "height": 1.3, "band": 0.3 } },
   "tower": { "from": 0.75, "to": 3.9, "column": 0.32, "height": 3, "fascia": 0.35, "overhang": 0.3, "shaft": [0.95, 3.2, 2.2], "glazed": true, "frame": 0.35, "screen": 2.4 },

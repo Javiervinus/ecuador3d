@@ -3,11 +3,12 @@
   "sources": [
     "OpenStreetMap (© colaboradores de OpenStreetMap, ODbL 1.0), 2026-12: por dónde cruza y dónde bajan sus escaleras.",
     "Mapillary, Kaart, 14 abr 2023, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=773479344191235 y https://www.mapillary.com/app/?pKey=1131004801628136 (viga gris redondeada, baranda de vidrio, torres beige con techo, escalera metálica al sur).",
-    "Sin confirmar: todas las medidas son estimadas de las fotos (nadie las midió); los pilares van donde caben hoy, en el parterre y detrás de cada vereda."
+    "Ancho del tablero: 6,1 m con sus bordes, medido en la imagen satelital de Esri (2025-05, a 0,3 m).",
+    "Sin confirmar: las demás medidas son estimadas de las fotos (nadie las midió); los pilares van donde caben hoy, en el parterre y detrás de cada vereda."
   ],
   "replaces": [1054.2, -4825.5],
   "piers": [-25.77, 0, 22.16],
-  "width": 3,
+  "width": 5.2,
   "clearance": 5,
   "bury": 0.8,
   "girder": { "depth": 1, "bulge": 0.44, "upstand": [0.12, 0.12], "panel": 1.9, "joint": 0.03, "end": 0.75 },
