@@ -47,6 +47,8 @@ export interface PlaceSite {
   box(x: number, z: number, halfU: number, halfV: number, angle: number, top: number, floor: boolean, bottom: number): void;
   /** Obstáculo o piso redondo de radio `r`. */
   circle(x: number, z: number, r: number, top: number, floor: boolean, bottom: number): void;
+  /** Un poste, un tronco o un macetero: los ajustes dejan atravesarlo. */
+  post(x: number, z: number, r: number, top: number): void;
   /** Piso a `offset` sobre el terreno dentro del polígono (una vereda, una plaza). */
   ground(outline: THREE.Vector3[], offset: number): void;
   /** Detalle que solo se ve a menos de `distance` m del centro de este pedazo. */

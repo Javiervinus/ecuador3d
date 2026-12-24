@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import kit from '../../../../config/grounds/structures/kit.json';
 import standsStyle from '../../../../config/grounds/stands.json';
 import type { CityShadow } from '../../../render/cityShadow';
+import type { Pass } from '../../../vehicles/passage';
 import { markStill } from '../../../render/observer';
 import { pixelsPerMeter } from '../../../render/screen';
 import { thinnest } from '../../../render/structureMaterial';
@@ -322,7 +323,7 @@ export class Structures {
     return y;
   }
 
-  wallTop(x: number, z: number, y: number): number {
-    return this.walk.wallTop(x, z, y);
+  wallTop(x: number, z: number, y: number, pass: Pass | null = null): number {
+    return this.walk.wallTop(x, z, y, pass);
   }
 }

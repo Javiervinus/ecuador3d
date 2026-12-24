@@ -311,7 +311,7 @@ export class StreetBuilder {
       group.add(mesh);
       site.near(mesh, style.lamps.near);
       const [baseR] = style.lamps.pole.base;
-      for (const l of lamps) site.circle(l.x, l.z, baseR, this.kit.terrain(l.x, l.z) + style.height + style.lamps.pole.height, false, -Infinity);
+      for (const l of lamps) site.post(l.x, l.z, baseR, this.kit.terrain(l.x, l.z) + style.height + style.lamps.pole.height);
     }
     for (const t of medianTrees(style, [m])) this.kit.tree(t.x, t.z, this.kit.terrain(t.x, t.z) + style.height, t.height, t.radius, t.color);
     const add = (batch: Batch, material: THREE.Material, name: string, shadow: boolean): THREE.Mesh | null => {
@@ -459,10 +459,10 @@ export class StreetBuilder {
     instanced(this.models.grate, trees.filter((t) => !t.planter), 'grates', false);
     instanced(this.models.bench, benches, 'benches', false);
     const baseRadius = Math.max(...F.lamp.base.map(([r]) => r));
-    for (const l of lamps) site.circle(l.x, l.z, baseRadius, top(l.x, l.z) + F.lamp.shaft.height, false, -Infinity);
+    for (const l of lamps) site.post(l.x, l.z, baseRadius, top(l.x, l.z) + F.lamp.shaft.height);
     for (const t of trees) {
       const y = top(t.x, t.z);
-      if (t.planter) site.circle(t.x, t.z, F.planter.radius, y + F.planter.height, false, -Infinity);
+      if (t.planter) site.post(t.x, t.z, F.planter.radius, y + F.planter.height);
       this.kit.tree(t.x, t.z, y, t.height, t.radius, t.color);
     }
     const B = F.bench;

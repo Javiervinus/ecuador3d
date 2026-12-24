@@ -148,7 +148,7 @@ export function buildFloodlight(shapes: Shapes, walk: Walkable, site: Floodlight
   const d: Point = [(site.toward[0] - x) / l, (site.toward[1] - z) / l];
   const top = y + site.height;
   shapes.turned([x, y - 0.3, z], [x, top, z], [[style.r[0], 0], [style.r[1], site.height + 0.3]], 10, style.look);
-  walk.post(site.at, style.r[0] + 0.1, y, site.height);
+  walk.post(site.at, style.r[0] + 0.1, y, site.height, true);
   const [columns, rows, gap] = style.grid;
   const spot = (i: number, j: number, out: number): Vec => {
     const s = (i - (columns - 1) / 2) * gap;

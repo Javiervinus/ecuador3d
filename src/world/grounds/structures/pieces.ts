@@ -438,8 +438,8 @@ export function blockPiece(walk: Walkable, name: string, at: Vec, turn: number):
   const { solid, legs } = pieceOf(name);
   const [across, radius, height] = solid;
   const spot = (s: number, t: number): Point => [at[0] + Math.cos(turn) * s - Math.sin(turn) * t, at[2] + Math.sin(turn) * s + Math.cos(turn) * t];
-  if (legs) for (const [s, t] of legs) walk.post(spot(s, t), radius, at[1], height);
-  else walk.wall(spot(0, -across), spot(0, across), [at[1], at[1]], height, radius);
+  if (legs) for (const [s, t] of legs) walk.post(spot(s, t), radius, at[1], height, true);
+  else walk.wall(spot(0, -across), spot(0, across), [at[1], at[1]], height, radius, true);
 }
 
 /** Pone un farol o un mueble con el pie en `at`, mirando hacia `turn` (rad). Los faroles devuelven su luz. */
@@ -449,7 +449,7 @@ export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec
   if (isLamp(name)) {
     LAMP[name](seat);
     const { light, solid } = LAMPS[name];
-    walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height);
+    walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height, true);
     const [x, , z] = put(seat, light.reach ?? 0, 0, 0);
     return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led };
   }

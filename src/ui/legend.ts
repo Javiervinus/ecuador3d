@@ -1,4 +1,5 @@
 import type { Action, Controls } from '../core/controls';
+import type { Settings } from '../core/settings';
 import type { Character } from '../player/characters';
 import { formatMultiplier, type Legend, type LegendItem } from './hud';
 
@@ -51,7 +52,7 @@ export function legendFor(controls: Controls, character: Character, driving: Dri
 }
 
 /** Todos los controles, por contexto, para la pestaña de la pausa. */
-export function controlSections(controls: Controls, character: Character, canSwitch: boolean): ControlSection[] {
+export function controlSections(controls: Controls, character: Character, canSwitch: boolean, settings: Settings): ControlSection[] {
   const k = (action: Action): string => controls.label(action);
   const item = (text: string, ...actions: Action[]): LegendItem => ({ keys: actions.map(k), text });
   const a = character.abilities;
@@ -84,6 +85,8 @@ export function controlSections(controls: Controls, character: Character, canSwi
       item('Primera o tercera persona', 'camera'),
       item('Hora del día', 'timeOfDay'),
       item('Mapa', 'map'),
+      item('Ajustes', 'settings'),
+      ...settings.shortcuts().map(({ action, help }) => item(help, action)),
       item('Acercar o alejar la cámara', 'zoomIn', 'zoomOut'),
       { keys: [...new Set(controls.labels('pause'))], text: 'Pausa' },
     ],

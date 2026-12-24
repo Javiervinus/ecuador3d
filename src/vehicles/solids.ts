@@ -4,8 +4,12 @@ export interface Pushable {
   push(ix: number, iz: number, x: number, z: number, moveX: number, moveZ: number): boolean;
 }
 
+/** De qué es: los ajustes apagan los choques con `cars` (carros) y `props` (postes, troncos y lo demás de la vereda); `fixed` choca siempre. */
+export type SolidKind = 'cars' | 'props' | 'fixed';
+
 /** Un obstáculo de forma exacta: algo redondo (`radius`) o una caja girada. Medidas en metros. */
 export interface Solid {
+  kind: SolidKind;
   x: number;
   z: number;
   radius: number;
@@ -23,7 +27,7 @@ export interface Solid {
   owner: Pushable | null;
 }
 
-export const newSolid = (): Solid => ({ x: 0, z: 0, radius: 0, halfLength: 0, halfWidth: 0, dirX: 1, dirZ: 0, low: 0, high: 0, vx: 0, vz: 0, mass: 0, owner: null });
+export const newSolid = (): Solid => ({ kind: 'fixed', x: 0, z: 0, radius: 0, halfLength: 0, halfWidth: 0, dirX: 1, dirZ: 0, low: 0, high: 0, vx: 0, vz: 0, mass: 0, owner: null });
 
 /** Los obstáculos de alrededor. Se llena de nuevo cada vez: guarda sus objetos para no crear otros. */
 export class Solids {
@@ -34,8 +38,9 @@ export class Solids {
     this.count = 0;
   }
 
-  private next(x: number, z: number, low: number, high: number): Solid {
+  private next(kind: SolidKind, x: number, z: number, low: number, high: number): Solid {
     const s = (this.list[this.count++] ??= newSolid());
+    s.kind = kind;
     s.x = x;
     s.z = z;
     s.low = low;
@@ -45,12 +50,13 @@ export class Solids {
     return s;
   }
 
+  /** Un poste, un tronco o algo redondo de la vereda. */
   round(x: number, z: number, radius: number, low: number, high: number): void {
-    this.next(x, z, low, high).radius = radius;
+    this.next('props', x, z, low, high).radius = radius;
   }
 
-  box(x: number, z: number, dirX: number, dirZ: number, halfLength: number, halfWidth: number, low: number, high: number): Solid {
-    const s = this.next(x, z, low, high);
+  box(kind: SolidKind, x: number, z: number, dirX: number, dirZ: number, halfLength: number, halfWidth: number, low: number, high: number): Solid {
+    const s = this.next(kind, x, z, low, high);
     s.dirX = dirX;
     s.dirZ = dirZ;
     s.halfLength = halfLength;
@@ -59,7 +65,7 @@ export class Solids {
   }
 
   copy(from: Solid): void {
-    Object.assign(this.next(from.x, from.z, from.low, from.high), from);
+    Object.assign(this.next(from.kind, from.x, from.z, from.low, from.high), from);
   }
 }
 
@@ -186,6 +192,12 @@ export class Surroundings {
     private readonly fixed: () => readonly (SolidSource | null)[],
     private readonly moving: () => readonly (SolidSource | null)[],
   ) {}
+
+  /** Todo lo que hay ahora alrededor de (x, z), se mueva o no, y lo que traiga `more` (ver Passage.close). */
+  all(x: number, z: number, more: readonly SolidSource[], out: Solids): void {
+    out.clear();
+    for (const list of [this.fixed(), this.moving(), more]) for (const source of list) source?.solidsNear(x, z, this.cfg.reach, out);
+  }
 
   /** Deja en `out` lo que se puede tocar a menos de `reach` m de (x, z). */
   near(x: number, z: number, reach: number, dt: number, out: Solids): void {
