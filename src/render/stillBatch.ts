@@ -132,8 +132,8 @@ function* joinArrays(arrays: Values[]): Generator<void, Values> {
   return joined;
 }
 
-/** Las geometrías una tras otra, con los atributos intercalados tal como estaban. */
-function* join(geometries: THREE.BufferGeometry[]): Generator<void, THREE.BufferGeometry> {
+/** Las geometrías una tras otra, con los atributos intercalados tal como estaban. `bound` le pone su caja y su esfera. */
+export function* join(geometries: THREE.BufferGeometry[], bound = (joined: THREE.BufferGeometry): void => measure(joined, true)): Generator<void, THREE.BufferGeometry> {
   const joined = new THREE.BufferGeometry();
   const buffers = new Map<THREE.InterleavedBuffer, THREE.InterleavedBuffer>();
   for (const [name, first] of Object.entries(geometries[0].attributes)) {
@@ -170,7 +170,7 @@ function* join(geometries: THREE.BufferGeometry[]): Generator<void, THREE.Buffer
   }
   joined.setIndex(new THREE.BufferAttribute(index, 1));
   yield;
-  measure(joined, true);
+  bound(joined);
   sendOnce(joined);
   return joined;
 }
