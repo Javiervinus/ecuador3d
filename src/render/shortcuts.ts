@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { giveWay, nextFrame } from '../core/pace';
 import { drawKnownQuickly } from './quickDraw';
 import { installRuns } from './runs';
+import { shareValues } from './sharedValues';
 import type { Node } from './tsl';
 
 /**
@@ -9,10 +10,11 @@ import type { Node } from './tsl';
  * del renderer (no se toca node_modules), así que hay que revisarlos al cambiar de versión:
  * - `NodeManager.updateForRender` y `_createNodeBuilderState`, `Backend.updateBinding` y `createRenderPipeline`, con los dos backends;
  * - `WebGPUBackend.createAttribute` y `_draw` (render/runs.ts);
+ * - `NodeManager.updateForRender`, `Bindings.updateSharedForRender` y `NodeUniformsGroup.update` (render/sharedValues.ts);
  * - `Renderer._renderObjects`, `_renderObjectDirect` y `_projectObject`, con los dos (render/quickDraw.ts);
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */
-export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean; programMsPerFrame: number }): void {
+export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean; shareValues: boolean; programMsPerFrame: number }): void {
   const { _nodes: nodes, backend } = renderer as unknown as Node;
   updateSharedNodesOnce(nodes);
   forgetBuilders(nodes);
@@ -25,6 +27,7 @@ export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDra
   if (backend.isWebGPUBackend) padQuickly(backend);
   installRuns(backend);
   skipSameBuffers(backend);
+  shareValues(renderer as Node, cfg);
   drawKnownQuickly(renderer, cfg, mayBuild(renderer, cfg.programMsPerFrame));
 }
 
