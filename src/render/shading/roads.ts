@@ -328,6 +328,9 @@ export const roadShading = once((roads: RoadShading) => {
         });
         road.mulAssign(sub(1.0, crack.mul(W.cracks.shade)));
 
+        // Centro de la línea de pare, medido desde el del paso cebra.
+        const { stopLine } = config;
+        const halt = uRoadCross.x.mul(0.5).add(stopLine.gap).toVar();
         // Líneas: el código trae carriles, ancho de carril y sentido de la calle dueña del punto.
         const halfW = lanes.mul(laneW).mul(0.5).toVar();
         const white = float(0.0).toVar();
@@ -355,7 +358,8 @@ export const roadShading = once((roads: RoadShading) => {
               white.assign(max(white, gyeBand(ad.sub(halfW.sub(uRoadMark.w)), lh, aa)));
             });
           });
-          const open = smoothstep(0.0, uRoadMarkMisc.z, t2.y).mul(frame).toVar();
+          // Toda raya acaba en la línea de pare: ni la cruza ni se mete en el paso cebra.
+          const open = smoothstep(0.0, uRoadMarkMisc.z, t2.y).mul(smoothstep(aa.negate(), aa, t2.z.sub(halt))).mul(frame).toVar();
           white.mulAssign(open);
           yellow.mulAssign(open);
         });
@@ -366,9 +370,8 @@ export const roadShading = once((roads: RoadShading) => {
         const zebra = smoothstep(0.0, stripeAA, stripe).mul(sub(1.0, smoothstep(uRoadCross.z.sub(stripeAA), uRoadCross.z.add(stripeAA), stripe))).toVar();
         white.assign(max(white, zebraBand.mul(zebra).mul(frame)));
         // Línea de pare: antes del paso cebra, en la mitad de la calle por donde se llega.
-        const { stopLine } = config;
         If(lanes.greaterThan(0.5).and(framed).and(t2.z.lessThan(12.0)).and(codeChange.lessThan(uRoadMarkMisc2.y)), () => {
-          const line = gyeBand(t2.z.sub(uRoadCross.x.mul(0.5).add(stopLine.gap)), float(stopLine.width / 2), aa);
+          const line = gyeBand(t2.z.sub(halt), float(stopLine.width / 2), aa);
           const ahead = read(uRoad2, ruv.add(vec2(normal.y, normal.x.negate()).mul(texel))).y;
           // Hacia adelante se acerca la intersección: llega quien va en el sentido del eje.
           const coming = step(ahead, t2.y).toVar();
