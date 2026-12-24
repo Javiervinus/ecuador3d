@@ -5902,6 +5902,7 @@
     "recenter": 50,
     "cell": 150,
     "maxPeople": 240,
+    "unseenEvery": 3,
     "spawnPerFrame": 4,
     "fillMs": 1.5,
     "popDistance": 90,
