@@ -10,11 +10,13 @@ import type { BuildingIndex } from './buildings';
 import { MODELS, type ModelName, characterModels, plateGeometry } from './characterModels';
 import type { Solids } from '../vehicles/solids';
 import type { CurbNeeds, CurbSide, CurbSpot } from './curbSide';
+import { pointOn } from './graph';
 import type { StandingPlace } from './pedestrians';
 import type { FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
+import { isStop, possibleStops } from './streets/stops';
 import type { TrafficNetwork } from './traffic';
-import { type Post, type UtilityPosts, edgeFrom, pointOn } from './utilityPosts';
+import { type Post, type UtilityPosts, edgeFrom } from './utilityPosts';
 
 export interface CharacterWorld {
   curb: CurbSide;
@@ -87,7 +89,7 @@ type District = keyof typeof config.vendors.districts;
 const WHITE = new THREE.Color('#ffffff');
 
 /** Azar de cada decisión. */
-const SALT = { stop: 11, shelter: 13, roof: 14, vendor: 20, kind: 21, cloth: 22, at: 23, way: 40, pare: 44, parking: 46, poster: 60 } as const;
+const SALT = { shelter: 13, roof: 14, vendor: 20, kind: 21, cloth: 22, at: 23, way: 40, pare: 44, parking: 46, poster: 60 } as const;
 
 /**
  * Lo que da carácter a una vereda de Guayaquil: paraderos, puestos con sombrilla, señales y carteles de
@@ -279,22 +281,9 @@ export class StreetCharacter {
   private stops(i: number, j: number, cell: Cell): void {
     const net = this.world.streets()!;
     const cfg = config.stops;
-    const wanted = new Set(cfg.classes);
-    type Candidate = { e: number; back: number; s: number; x: number; z: number; dx: number; dz: number; rank: number };
-    const all: Candidate[] = [];
-    for (const e of this.near(net, i, j, cfg.apart)) {
-      if (!wanted.has(net.info.classes[net.kind[e]]) || net.length[e] < cfg.minLength) continue;
-      for (const back of [0, 1]) {
-        if (!net.lanes(e, back)) continue;
-        const s = net.length[e] - cfg.before;
-        const p = pointOn(net, e, back ? net.length[e] - s : s);
-        all.push({ e, back, s, x: p.x, z: p.z, dx: back ? -p.dx : p.dx, dz: back ? -p.dz : p.dz, rank: rand(e * 2 + back, SALT.stop) });
-      }
-    }
+    const all = possibleStops(net, this.near(net, i, j, cfg.apart));
     for (const a of all) {
-      if (!this.within(i, j, a.x, a.z) || a.rank > cfg.share) continue;
-      // De los que compiten en la misma avenida queda uno: el mismo desde cualquier celda.
-      if (all.some((b) => b !== a && b.rank < a.rank && a.dx * b.dx + a.dz * b.dz > 0.7 && Math.hypot(a.x - b.x, a.z - b.z) < cfg.apart)) continue;
+      if (!this.within(i, j, a.x, a.z) || !isStop(a, all)) continue;
       const seed = a.e * 2 + a.back;
       if (rand(seed, SALT.shelter) < cfg.shelter.chance && this.shelter(net, a.e, a.back, a.s, cell)) continue;
       const at = this.right(net, a.e, a.back, a.s, cfg.post.needs);

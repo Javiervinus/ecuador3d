@@ -185,13 +185,18 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
   semáforos, árboles, paradas y vendedores.
+- **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
+  cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
+  hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
+  de otro, tapa una parada (`src/world/streets/stops.ts`) o pisa un paso cebra, no va.
 - **Un material por pieza**: la ciudad se separa en manzanas y parterres, y cada uno es entero de baldosa,
   cemento, tierra o pasto, por lo que más se ve en la foto y por el barrio. Solo en los terrenos muy grandes
   decide la foto punto por punto.
 - **Charcos**: `wear.damp.wet` en `config/pavement.json` (0 = seco; el juego no tiene lluvia).
 
 **Vereda levantada** (`src/world/curb.ts`): cerca de la cámara la vereda es una malla 14 cm más alta,
-con la cara del bordillo y rebajes en los pasos cebra. Lo que se apoya en el suelo pregunta su altura
+con la cara del bordillo y rebajes en los pasos cebra. En las esquinas el borde es la curva que
+pinta el shader (`raise.corner`: radio por clase de vía, en `config/pavement.json`). Lo que se apoya en el suelo pregunta su altura
 con `heightmap.ground(x, z)`; `heightmap.sample` es el terreno sin veredas. No sube en los lugares
 modelados (tienen su propia vereda) ni al pie de los puentes.
 
