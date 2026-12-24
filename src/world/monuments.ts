@@ -739,7 +739,7 @@ export class Monuments {
         }
         this.records.push({ y0: root.position.y, y1: y(top), rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: null });
       },
-      near: (object, distance, perched) => lod.items.push({ object, distance, near: true, perched }),
+      near: (object, distance) => lod.items.push({ object, distance, near: true }),
       far: (object, distance) => lod.items.push({ object, distance, near: false }),
     }).build();
     this.lod.push(lod);
@@ -972,7 +972,7 @@ export class Monuments {
   /** Un pedazo de una calle o un lugar para la física y el LOD: sus piezas van a `site` (si esta vez cuentan) y su círculo crece con ellas. */
   private placeSite(root: THREE.Object3D, site: Site | null, lod: LodGroup): PlaceSite {
     const seen: Pick<PlaceSite, 'near' | 'far'> = {
-      near: (object, distance) => lod.items.push({ object, distance, near: true }),
+      near: (object, distance, perched) => lod.items.push({ object, distance, near: true, perched }),
       far: (object, distance) => lod.items.push({ object, distance, near: false }),
     };
     if (!site) return { block: nothing, box: nothing, circle: nothing, post: nothing, ground: nothing, ...seen };
