@@ -182,7 +182,10 @@ export class Terrain {
     const ground = new Float32Array(n * n);
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
         const [px, pz] = [x + c * step, z + r * step];
-        ground[r * n + c] = this.heightmap.grounds?.sunken(px, pz) ? this.heightmap.relief(px, pz) : this.heightmap.sample(px, pz);
+        const { grounds } = this.heightmap;
+        const [own, relief] = [this.heightmap.sample(px, pz), this.heightmap.relief(px, pz)];
+        // Bajo un suelo a ras, la vereda sigue por debajo sin asomar.
+        ground[r * n + c] = grounds?.sunken(px, pz) ? relief : grounds?.level(px, pz) ? Math.min(relief, own - RAISE.height - 0.02) : own;
       }
     chunk.curbs.set(tile, null);
     this.curbJobs++;
