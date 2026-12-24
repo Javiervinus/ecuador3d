@@ -189,7 +189,7 @@ file = {
         'Supuesto: la fachada sur de la torre repite la norte; el relieve y el mosaico llevan sus colores y sus masas, no el dibujo de sus autores',
     ],
     'origin': list(AT),
-    'clear': [ring(-42, 5, 30, 56.4)],
+    'clear': [ring(-42, 5, 30, 56.4), ring(-47.2, 5, -42, 24.4), ring(-47.2, 28.4, -42, 56.4)],  # y su vereda de la Av. Quito, que en la foto no tiene árboles
     'near': 200,
     'wall': 0.3,
     'finishes': FINISHES,

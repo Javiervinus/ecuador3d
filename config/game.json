@@ -5891,8 +5891,8 @@
         "id": "mercadoCentral",
         "type": "pavilion",
         "file": "mercado-central",
-        "lat": -2.1938318,
-        "lon": -79.8878015,
+        "lat": -2.1938352,
+        "lon": -79.8878019,
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.25

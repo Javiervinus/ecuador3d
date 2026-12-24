@@ -24,11 +24,13 @@ CUBE = {'e': (5.0, 26.3, 28.0), 'o': (-26.3, -6.2, 28.0)}  # los cubos del museo
 FOOT, PANEL, CROWN = 2.9, 9.65, 10.6  # el pie del mural, su borde de arriba y el del cubo
 
 LOOKS = {
-    'crema': {'color': '#cfc5ae', 'pattern': 'stucco'},
-    'zocalo': {'color': '#c2b79e', 'pattern': 'stucco'},
+    'crema': {'color': '#cbc4b4', 'pattern': 'stucco'},
+    'zocalo': {'color': '#beb6a5', 'pattern': 'stucco'},
     'cielo': {'color': '#c0b59d', 'pattern': 'stucco', 'ao': 0.75},
     'fondo': {'color': '#bfb298', 'pattern': 'stucco', 'ao': 0.8},
-    'vidrio': {'color': '#4a5254', 'finish': 'vidrio', 'glow': {'color': '#ffe6bd', 'intensity': 0.2}},
+    'vidrio': {'color': '#4a5254', 'finish': 'vidrio'},
+    'prendido': {'color': '#4a5254', 'finish': 'vidrio', 'glow': {'color': '#ffe6bd', 'intensity': 0.2}},
+    'velador': {'color': '#4a5254', 'finish': 'vidrio', 'glow': {'color': '#ffe6bd', 'intensity': 0.05}},
     'marco': {'color': '#c4c5c0'},
     'bloque': {'color': '#b1b2ac', 'pattern': 'bars'},
     'hueco': {'color': '#25282a'},
@@ -66,11 +68,17 @@ FINISHES = {'vidrio': {'roughness': 0.14, 'metalness': 0.0}, 'metal': {'roughnes
 OPENINGS = {
     'alta': {'depth': 0.2, 'fill': 'vidrio', 'frame': {'look': 'marco', 'size': [0.05, 0.05], 'bars': [2, 3]}},
     'chica': {'depth': 0.22, 'fill': 'vidrio', 'frame': {'look': 'marco', 'size': [0.045, 0.04], 'bars': [1, 1]}},
+    'altaPrendida': {'depth': 0.2, 'fill': 'prendido', 'frame': {'look': 'marco', 'size': [0.05, 0.05], 'bars': [2, 3]}},
+    'chicaPrendida': {'depth': 0.22, 'fill': 'prendido', 'frame': {'look': 'marco', 'size': [0.045, 0.04], 'bars': [1, 1]}},
     'sotano': {'depth': 0.2, 'fill': 'hueco', 'frame': {'look': 'reja', 'size': [0.03, 0.03], 'bars': [4, 1]}},
-    'galeria': {'depth': 0.9, 'fill': 'vidrio', 'frame': {'look': 'marco', 'size': [0.05, 0.05], 'bars': [2, 2]}},
+    'galeria': {'depth': 0.9, 'fill': 'velador', 'frame': {'look': 'marco', 'size': [0.05, 0.05], 'bars': [2, 2]}},
     'puerta': {'depth': 0.5, 'fill': 'hueco', 'frame': {'look': 'marco', 'size': [0.07, 0.05], 'bars': [2, 3]}},
     'porton': {'depth': 0.6, 'fill': 'puerta', 'frame': {'look': 'reja', 'size': [0.08, 0.06], 'bars': [2, 2]}},
 }
+
+# De noche está cerrada: quedan prendidas unas pocas salas (ala, piso: ventanas). Supuesto.
+LIT = {(1, 0): (8,), (1, 2): (2, 3), (-1, 1): (5, 6, 7)}
+LIT_SIDE = {(1, 0): (4, 5), (1, 1): (10,), (-1, 2): (2, 3)}
 
 box = lambda at, size, look, **k: {'is': 'box', 'at': at, 'size': size, 'look': look, 'open': True, **k}
 bar = lambda path, look, **k: {'is': 'bar', 'path': path, 'look': look, **k}
@@ -79,16 +87,24 @@ slab = lambda x0, z0, x1, z1, y, top, **k: {'is': 'slab', 'ring': [{'rect': [x0,
 mass = lambda x0, z0, x1, z1, y0, y1, wall, **k: {'is': 'mass', 'ring': rect(x0, z0, x1, z1), 'y': [y0, y1], 'wall': wall, **k}
 
 
+def windows(style, y, h, at, w, lit=()):
+    """Una hilera de ventanas, con las que quedan prendidas de noche aparte."""
+    rows = [(style, [a for k, a in enumerate(at) if k not in lit]), (style + 'Prendida', [at[k] for k in lit])]
+    return [{'style': name, 'y': y - LEDGE, 'h': h, 'w': round(w, 4), 'at': [round(a, 4) for a in some]} for name, some in rows if some]
+
+
 def wing(s):
     """Un ala de la biblioteca (s = 1 la del este): tres pisos de ventanas altas al frente y de ventanas chicas al costado, sobre el zócalo hundido."""
     a, b = sorted((s * (GATE - 0.05), s * HALF))
     side = 'e' if s > 0 else 'o'
     margin = [4.35, 0.1] if s > 0 else [0.1, 4.35]  # visto desde la calle, el este queda a la izquierda
-    rows = [{'style': 'alta', 'y': y - LEDGE, 'h': h, 'count': 11, 'gap': 0.42, 'margin': margin} for y, h in ((2.45, 2.13), (5.22, 2.08), (7.77, 2.02))]
+    wide = (b - a - sum(margin) - 10 * 0.42) / 11
+    front = [margin[0] + wide / 2 + k * (wide + 0.42) for k in range(11)]
+    rows = [row for k, (y, h) in enumerate(((2.45, 2.13), (5.22, 2.08), (7.77, 2.02))) for row in windows('alta', y, h, front, wide, LIT.get((s, k), ()))]
     flank = [2.0 + 1.31 * k + 0.35 for k in range(13)]
     centers = [round(WING - z if s > 0 else z, 3) for z in flank]  # desde la izquierda, visto de afuera
     parts = [
-        mass(a, SUNK, b, WING, LEDGE, WALL, 'crema', top='terraza', bottom='cielo', facades=[{'on': 'n', 'rows': rows}, {'on': side, 'rows': [{'style': 'chica', 'y': y - LEDGE, 'h': 0.7, 'w': 0.7, 'at': centers} for y in (3.45, 5.94, 8.32)]}]),
+        mass(a, SUNK, b, WING, LEDGE, WALL, 'crema', top='terraza', bottom='cielo', facades=[{'on': 'n', 'rows': rows}, {'on': side, 'rows': [row for k, y in enumerate((3.45, 5.94, 8.32)) for row in windows('chica', y, 0.7, centers, 0.7, LIT_SIDE.get((s, k), ()))]}]),
         mass(a + 0.12, 0.12, b - 0.12, WING - 0.1, WALL, TOP, 'crema', top='terraza', parapet={'drop': 0.55, 'thickness': 0.3}),
         mass(a + (0.05 if s > 0 else 0.28), 0.28, b - (0.28 if s > 0 else 0.05), WING, -0.4, LEDGE, 'zocalo', facades=[{'on': 'n', 'rows': [{'style': 'sotano', 'y': 1.2, 'h': 0.52, 'w': 0.8, 'count': 11, 'gap': 0.49, 'margin': [m + (0.2 if m > 1 else -0.05) for m in margin]}]}, {'on': side, 'rows': [{'style': 'sotano', 'y': 1.15, 'h': 0.55, 'w': 0.72, 'at': [round(WING - z, 3) if s > 0 else round(z - 0.28, 3) for z in flank]}]}]),
     ]
@@ -313,7 +329,7 @@ rnd, plants = random.Random('biblioteca'), {}
 
 
 def put(kind, x, z, wide=10, high=10, y=0.14):
-    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round((FLOOR + y) * 100)])
+    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round(y * 100)])  # la altura va sobre el suelo del juego
 
 
 # De las fotos: las palmas del este (z), las tres del sur y las del noreste. Las matas del jardín, estimadas.
@@ -353,7 +369,7 @@ file = {
         'Supuesto: el costado oeste repite el del este; el interior del vestíbulo, por lo que se ve entre los pilares; los murales llevan los colores y las masas del mosaico, no el dibujo de su autor',
     ],
     'origin': list(AT),
-    'clear': [ring(-29.5, -5, 28.5, 53)],
+    'clear': [ring(-29.5, -5, 28.5, 53), ring(-16, -10.5, 16, -5)],  # y la vereda delante del pórtico, que en la foto no tiene árbol ni poste
     'near': 170,
     'wall': 0.3,
     'finishes': FINISHES,
