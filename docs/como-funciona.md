@@ -189,6 +189,8 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
   de otro, tapa una parada (`src/world/streets/stops.ts`) o pisa un paso cebra, no va.
+- **Senderos.** OSM trae dibujadas muchas veredas y cruces como caminos aparte: donde van por la vereda de una calle
+  o cruzan su calzada no se pintan, porque la calle ya los tiene.
 - **Un material por pieza**: la ciudad se separa en manzanas y parterres, y cada uno es entero de baldosa,
   cemento, tierra o pasto, por lo que más se ve en la foto y por el barrio. Solo en los terrenos muy grandes
   decide la foto punto por punto.
