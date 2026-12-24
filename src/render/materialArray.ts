@@ -148,14 +148,15 @@ export function sampleMaterial(layer: number | Node, metres: Node, { dx, dy }: {
   };
   if (spread === true) mixed();
   else if (spread === undefined) If(about.w.lessThan(0), mixed);
-  surface.assign(mix(vec4(...FLAT.map((v) => v / 255)), surface, uRelief));
+  // Sin asignar: hay materiales que la llaman fuera de un `Fn`, y ahí three.js no asigna.
+  const settled = mix(vec4(...FLAT.map((v) => v / 255)), surface, uRelief).toVar();
   return {
     tint: color.rgb.div(about.rgb),
     albedo: color.rgb,
     height: color.a,
-    slope: surface.xy.mul(2).sub(1),
-    roughness: surface.z,
-    occlusion: surface.w,
+    slope: settled.xy.mul(2).sub(1),
+    roughness: settled.z,
+    occlusion: settled.w,
   };
 }
 
