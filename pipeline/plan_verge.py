@@ -18,12 +18,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LAMPS = [p[:2] for p in json.loads((ROOT / 'config/avenues/samborondon-poles.json').read_text())['lamps']]
 STEP, OUT = 20.0, 12.0
 
-# (lado, z del sur, z del norte, centro de una media luna, período, cuánto entra). Medido en la imagen satelital de Esri (2025-05).
+# (lado, z del sur, z del norte, centro de una media luna, período, cuánto entra). Medido en la imagen satelital de Esri (2025-05); los dos
+# primeros del este, en obras en esa imagen, son los de las fotos de 2023 (3400260546914138 y 986217702325808; 1131004801628136 y 773479344191235).
 BEDS = [
-    ('w', -4028, -4186, -4048.0, 20.0, 1.9), ('e', -4146, -4186, -4151.0, 20.0, 1.9),
+    ('e', -4040, -4141, -4117.0, 20.0, 2.2), ('e', -4690, -4812, -4697.0, 20.0, 2.6),
+    ('w', -4028, -4186, -4048.0, 20.0, 1.9), ('e', -4141, -4186, -4151.0, 20.0, 1.9),
     ('w', -4388, -4437, -4398.0, 15.0, 1.9), ('e', -4388, -4437, -4403.0, 15.0, 1.9),
     ('e', -4437, -4572, -4455.0, 19.9, 3.3),
-    ('w', -4686, -4785, -4707.0, 20.0, 2.6), ('e', -4690, -4812, -4697.0, 20.0, 2.6),
+    ('w', -4686, -4785, -4707.0, 20.0, 2.6),
 ]
 # Amarillo donde se ve en las fotos (Mapillary, kaart_2, 2023-04-14), cada tramo hasta medio camino de la primera foto donde ya no está.
 PAINT = [
