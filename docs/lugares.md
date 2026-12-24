@@ -29,6 +29,10 @@ no se atraviesan.
   de afuera son de `config/grounds/zones/malecon.json`.
 - **Faro del cerro Santa Ana**. Tiene franjas en espiral, galería, linterna y haces que giran de
   noche.
+- **Arco del Puente de la A**, sobre el Estero Salado. Un cajón de acero blanco cruza las dos calzadas
+  en diagonal; a cada lado un tubo curvo sube, baja por fuera de la baranda y se apoya en el arco, con
+  24 tirantes por abanico. Sale de `python3 config/sites/puente-de-la-a/build.py`, con las medidas de
+  siete fotos.
 - **Palacio Municipal** (Maccaferri, 1924-1929). Ocupa la manzana entera, en su huella de OSM de
   63,6 × 58,5 m:
   - portales en arcada que se caminan, con baldosas, locales y faroles colgados;

@@ -21,7 +21,11 @@ export function setTextureRenderer(value: THREE.WebGPURenderer): void {
 const url = (file: string): string => new URL(file, document.baseURI).href;
 
 async function load<T extends THREE.CompressedTexture>(file: string): Promise<T> {
-  loader ??= new KTX2Loader().setTranscoderPath(url('basis/')).setWorkerLimit(transcoders).detectSupport(renderer);
+  if (!loader) {
+    loader = new KTX2Loader().setTranscoderPath(url('basis/')).setWorkerLimit(transcoders).detectSupport(renderer);
+    // El conversor, a la vez que el archivo: three.js lo pide recién cuando el archivo llegó. Si falla, lo dice la carga.
+    loader.init().catch(() => {});
+  }
   return (await loader.loadAsync(url(file))) as unknown as T;
 }
 
