@@ -1566,7 +1566,10 @@
           { "at": [-2.2132305, -79.9010727], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.1996823, -79.8969168], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
           { "at": [-2.1994994, -79.8968167], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.1999314, -79.8969391], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] },
           { "at": [-2.2010067, -79.8972553], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.2068637, -79.8991303], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
-          { "at": [-2.2071935, -79.8992366], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }
+          { "at": [-2.2071935, -79.8992366], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2195963, -79.9030067], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2123181, -79.9008419], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2062756, -79.8989491], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }
         ],
         "points": [
           { "from": [-2.1992624, -79.8967472], "to": [-2.1992562, -79.8967698] }, { "from": [-2.1992497, -79.896794], "to": [-2.1992436, -79.8968166] },

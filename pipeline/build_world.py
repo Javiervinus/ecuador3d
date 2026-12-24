@@ -4496,7 +4496,9 @@ def step_moves(ctx: Ctx) -> None:
         start = np.frombuffer(raw, dtype="<u4", count=edges + 1, offset=8 * edges).astype(int)
         kinds = np.frombuffer(raw, dtype=np.uint8, count=edges, offset=at + 4 * part["points"] + kind_at * edges)
         may = np.array([[w is None or c in w for w in only] for c in part["classes"]])[kinds]
-        near = np.unique(np.searchsorted(start, np.flatnonzero((np.hypot(*(pts[:, None] - old[None]).transpose(2, 0, 1)) < fr.chunk).any(axis=1)), side="right") - 1) if len(extra) or lanes else []
+        # Cerca de un vértice que se corre o de una calle con otros carriles (aunque ella no se corra).
+        spots = np.concatenate([old, np.reshape([at for at, _, _, _ in lanes], (-1, 2))])
+        near = np.unique(np.searchsorted(start, np.flatnonzero((np.hypot(*(pts[:, None] - spots[None]).transpose(2, 0, 1)) < fr.chunk).any(axis=1)), side="right") - 1) if len(extra) or lanes else []
         grown: dict[int, list[tuple[float, int]]] = {}
         for e in near:
             piece = pts[start[e] : start[e + 1]]
