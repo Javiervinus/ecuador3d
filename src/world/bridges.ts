@@ -3,14 +3,15 @@ import { download } from '../core/retry';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { measure } from '../render/bounds';
 import { halfFloats } from '../render/halfFloats';
+import { InstancedMesh } from '../render/instancing';
 import { roadSurfaceUniforms } from '../render/materials';
-import { deckLampLight, deckSurface, edgePaint, railCover } from '../render/shading/deck';
+import { deckLampLight, deckSurface, edgePaint, edgeStain, railCover } from '../render/shading/deck';
 import { tideMark } from '../render/shading/waterLine';
 import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { tsl } from '../render/tsl';
 import type { Pass } from '../vehicles/passage';
-import { type RailModel, type RailPoint, buildRail, railHeight, railOn } from './bridgeRails';
+import { type RailModel, type RailPoint, buildRail, postGeometry, railHeight, railOn } from './bridgeRails';
 import type { Grounds } from './grounds/grounds';
 import type { Heightmap } from './heightmap';
 import { insideRing } from './rings';
@@ -123,6 +124,9 @@ interface Rows {
 const NOT_DECK: readonly number[] = [0, 0, -1, 0];
 /** Canal -2: concreto con la punta pintada a franjas (`edgePaint`); su `aSurfaceUv` va en metros desde la punta y sobre la calzada. */
 const PAINTED: readonly number[] = [0, 0, -2, 0];
+/** Canal -3: el concreto de un borde, sin pintar; su `aSurfaceUv` va en metros a lo largo del puente y sobre la calzada. */
+const EDGE: readonly number[] = [0, 0, -3, 0];
+const _post = new THREE.Matrix4();
 /** Color por vértice de la calzada: la pinta el shader (ver BridgeMaterial). */
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -233,10 +237,11 @@ class MeshData {
   }
 }
 
-/** Mallas de una zona: todo el concreto y la calzada en una, las barandas (con transparencia) en otra. */
+/** Mallas de una zona: todo el concreto y la calzada en una, las barandas (con transparencia) en otra, y dónde van los postes de cada baranda con forma propia. */
 interface Group {
   solid: MeshData;
   rail: MeshData;
+  posts: Map<RailModel, number[]>;
 }
 
 /** Tramo del índice de física: eje de a a b con su altura, medio ancho, puente y parte. */
@@ -280,16 +285,20 @@ class BridgeMaterial extends SurfaceMaterial {
 
   private readonly road: ReturnType<typeof roadSurfaceUniforms>;
   private readonly paint: BridgeConfig['paint'];
+  private readonly stain: BridgeConfig['stain'];
+  private readonly top: number;
 
   constructor(roads: GameConfig['roads'], cfg: BridgeConfig) {
     super({ vertexColors: true, roughness: cfg.roughness });
     this.road = roadSurfaceUniforms(roads);
     this.paint = cfg.paint;
+    this.stain = cfg.stain;
+    this.top = cfg.barrier.height;
   }
 
   protected surface(): Surface {
     const paint = edgePaint(this.road, this.paint).toVar();
-    const color = tsl.mix(tsl.diffuseColor.rgb.mul(deckSurface(this.road)), paint.rgb, paint.a);
+    const color = tsl.mix(tsl.diffuseColor.rgb.mul(deckSurface(this.road)).mul(edgeStain(this.road, { ...this.stain, top: this.top })), paint.rgb, paint.a);
     return { ...tideMark(color, tsl.materialRoughness, tsl.float(1), 'wall'), emissive: deckLampLight };
   }
 }
@@ -418,6 +427,8 @@ export class Bridges {
   private readonly records: BridgeRecord[];
   /** Los que llevan una baranda con forma propia (bridges.railings), en vez de la de todos. */
   private readonly rails = new Map<BridgeRecord, RailModel>();
+  private readonly posts: THREE.InstancedMesh[] = [];
+  private readonly postShapes = new Map<RailModel, THREE.BufferGeometry>();
   /** Palmeras de los muelles: x, z, y (tablero), alto y semilla. */
   readonly palms: number[][];
   private readonly segments: Segment[] = [];
@@ -448,14 +459,13 @@ export class Bridges {
     this.group.name = 'bridges';
     this.records = data.bridges;
     this.palms = data.palms ?? [];
-    for (const { model, at, edges } of cfg.railings.own) {
+    for (const { model, at, edges, shut } of cfg.railings.own) {
       for (const b of this.records) {
         if (!at.some(([x, z]) => passes(b.pts, x, z))) continue;
         this.rails.set(b, cfg.railings.models[model as keyof typeof cfg.railings.models]);
-        if (!edges) continue;
-        // El borde de cada lado, de punta a punta: también donde las dos calzadas se tocan.
-        b.edges = edges;
-        b.open = b.open?.map((v) => v & ~(OPEN.left | OPEN.right));
+        if (edges) b.edges = edges;
+        // De punta a punta, también donde las dos calzadas se tocan.
+        if (shut) b.open = b.open?.map((v) => v & ~(OPEN.left | OPEN.right));
       }
     }
     const { size, nx, xmin, zmin } = manifest.chunks;
@@ -487,7 +497,7 @@ export class Bridges {
       const key =
         Math.floor((rows.z[mid] - zmin) / cfg.groupSize) * groupCols + Math.floor((rows.x[mid] - xmin) / cfg.groupSize);
       let g = groups.get(key);
-      if (!g) groups.set(key, (g = { solid: new MeshData(), rail: new MeshData() }));
+      if (!g) groups.set(key, (g = { solid: new MeshData(), rail: new MeshData(), posts: new Map() }));
       const channel = channels.indexOf(b.surface);
       this.build(b, rows, g, Math.max(channel, 0));
       this.index(b, id);
@@ -510,7 +520,26 @@ export class Bridges {
         this.group.add(mesh);
         this.meshes.push(mesh);
       }
+      for (const [model, at] of g.posts) if (at.length) this.addPosts(model, at, solidMaterial);
     }
+  }
+
+  /** Los postes de una zona (x, y, z y hacia dónde es afuera): una sola pieza repetida. */
+  private addPosts(model: RailModel, at: readonly number[], material: THREE.Material): void {
+    let shape = this.postShapes.get(model);
+    if (!shape) this.postShapes.set(model, (shape = postGeometry(model)));
+    const mesh = new InstancedMesh(shape, material, at.length / 5);
+    for (let k = 0; k < mesh.count; k++) {
+      const [x, y, z, ox, oz] = at.slice(k * 5, k * 5 + 5);
+      mesh.setMatrixAt(k, _post.set(ox, 0, -oz, x, 0, 1, 0, y, oz, 0, ox, z, 0, 0, 0, 1));
+    }
+    mesh.geometry.setAttribute('aLamp', new THREE.InstancedBufferAttribute(halfFloats(mesh.count * 4), 4));
+    mesh.computeBoundingSphere();
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    this.group.add(mesh);
+    this.posts.push(mesh);
   }
 
   static async load(
@@ -715,7 +744,7 @@ export class Bridges {
     const inBase = style === 'barrier' ? cfg.barrier.base : base.width;
     const line: RailPoint[] = [];
     const tips = style === 'barrier' && edge >= cfg.barrier.height ? this.paintedTips(rows, a, z) : [];
-    const deck = tips.length ? PAINTED : NOT_DECK;
+    const deck = tips.length ? PAINTED : EDGE;
     const cut = (open: number): boolean => (open & OPEN.covered) > 0 || this.edgeOf(b, side, open) !== style;
     let prev: number[] | null = null;
     let prevRail: number[] | null = null;
@@ -727,7 +756,7 @@ export class Bridges {
       const bottom = part === PART.ramp ? this.heightmap.sample(...at(W)) - cfg.rampWall.footing : y - b.deck;
       const row: number[] = [];
       const [ox, oz] = at(W);
-      const far = tips.length ? Math.min(...tips.map((s) => Math.abs(rows.s[i] - s))) : 0;
+      const far = tips.length ? Math.min(...tips.map((s) => Math.abs(rows.s[i] - s))) : rows.s[i];
       // Cara exterior (de arriba hacia abajo).
       row.push(g.solid.vertex(ox, y + edge, oz, nx, 0, nz, faceColor, far, edge, deck));
       row.push(g.solid.vertex(ox, bottom, oz, nx, 0, nz, faceColor, far, bottom - y, deck));
@@ -779,7 +808,10 @@ export class Bridges {
         prevRail = [r0, r1];
       }
     }
-    if (own) buildRail(g.solid, line, own);
+    if (!own) return;
+    let posts = g.posts.get(own);
+    if (!posts) g.posts.set(own, (posts = []));
+    buildRail(g.solid, posts, line, own);
   }
 
   /** Las puntas del muro entre las filas a..z que se pintan a franjas (m por su eje): las que llegan a la calle, si desde ahí el puente sube de verdad. */
@@ -1363,54 +1395,52 @@ export class Bridges {
     };
     const inv = 1 / (light.stretch * light.stretch);
     const power = light.falloff;
-    for (const mesh of this.meshes) {
-      const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const nor = mesh.geometry.getAttribute('normal') as THREE.BufferAttribute;
-      const out = mesh.geometry.getAttribute('aLamp') as THREE.BufferAttribute;
+    const lit = [0, 0, 0];
+    /** Lo que recibe un punto con su normal, en `lit`. */
+    const lightAt = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): void => {
+      lit.fill(0);
+      for (const k of around(Math.floor(px / cell), Math.floor(pz / cell))) {
+        const h = lamps.h[k];
+        const ax = cos[k];
+        const az = sin[k];
+        const ly = lamps.y[k] + h;
+        const dx = px - headX[k];
+        const dz = pz - headZ[k];
+        const across = dx * ax + dz * az;
+        const along = dz * ax - dx * az;
+        const d2 = across * across + along * along * inv;
+        const limit = h * light.reach;
+        if (d2 > limit * limit) continue;
+        const above = ly - py;
+        // Lo que queda bajo el tablero (su canto, la panza, las pilas) no ve el poste.
+        if (above < light.minHeight || py < lamps.y[k] - this.cfg.lampShadowDepth) continue;
+        const q = d2 + above * above;
+        const rq = Math.sqrt(q);
+        // Coseno con la normal hacia la luz (con las distancias estiradas, como en el suelo).
+        const facing = Math.max((-dx * nx + above * ny - dz * nz) / rq, 0);
+        if (facing <= 0) continue;
+        const e = (light.underLamp * h * h * Math.pow(above / rq, power) * facing) / q;
+        for (let c = 0; c < 3; c++) lit[c] += lamps.tint[k * 3 + c] * e;
+      }
+    };
+    const bake = (out: THREE.BufferAttribute, count: number, at: (v: number) => void): void => {
       const arr = out.array as Float32Array;
       let any = false;
-      for (let v = 0; v < pos.count; v++) {
-        const px = pos.getX(v);
-        const py = pos.getY(v);
-        const pz = pos.getZ(v);
-        const nx = nor.getX(v);
-        const ny = nor.getY(v);
-        const nz = nor.getZ(v);
-        const list = around(Math.floor(px / cell), Math.floor(pz / cell));
-        let r = 0;
-        let gr = 0;
-        let bl = 0;
-        for (const k of list) {
-          const h = lamps.h[k];
-          const ax = cos[k];
-          const az = sin[k];
-          const ly = lamps.y[k] + h;
-          const dx = px - headX[k];
-          const dz = pz - headZ[k];
-          const across = dx * ax + dz * az;
-          const along = dz * ax - dx * az;
-          const d2 = across * across + along * along * inv;
-          const limit = h * light.reach;
-          if (d2 > limit * limit) continue;
-          const above = ly - py;
-          // Lo que queda bajo el tablero (su canto, la panza, las pilas) no ve el poste.
-          if (above < light.minHeight || py < lamps.y[k] - this.cfg.lampShadowDepth) continue;
-          const q = d2 + above * above;
-          const rq = Math.sqrt(q);
-          // Coseno con la normal hacia la luz (con las distancias estiradas, como en el suelo).
-          const facing = Math.max((-dx * nx + above * ny - dz * nz) / rq, 0);
-          if (facing <= 0) continue;
-          const e = (light.underLamp * h * h * Math.pow(above / rq, power) * facing) / q;
-          r += lamps.tint[k * 3] * e;
-          gr += lamps.tint[k * 3 + 1] * e;
-          bl += lamps.tint[k * 3 + 2] * e;
-        }
-        if (r + gr + bl > 0) any = true;
-        arr[v * 4] = r;
-        arr[v * 4 + 1] = gr;
-        arr[v * 4 + 2] = bl;
+      for (let v = 0; v < count; v++) {
+        at(v);
+        if (lit[0] + lit[1] + lit[2] > 0) any = true;
+        arr.set(lit, v * 4);
       }
       if (any) out.needsUpdate = true;
+    };
+    for (const mesh of this.meshes) {
+      const [pos, nor, out] = ['position', 'normal', 'aLamp'].map((name) => mesh.geometry.getAttribute(name) as THREE.BufferAttribute);
+      bake(out, pos.count, (v) => lightAt(pos.getX(v), pos.getY(v), pos.getZ(v), nor.getX(v), nor.getY(v), nor.getZ(v)));
+    }
+    // Un poste de baranda, entero: lo que recibe en su pie, de cara al cielo.
+    for (const mesh of this.posts) {
+      const m = mesh.instanceMatrix.array;
+      bake(mesh.geometry.getAttribute('aLamp') as THREE.BufferAttribute, mesh.count, (k) => lightAt(m[k * 16 + 12], m[k * 16 + 13], m[k * 16 + 14], 0, 1, 0));
     }
   }
 }
