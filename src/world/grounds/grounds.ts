@@ -186,6 +186,12 @@ export class Grounds {
     return [...this.zones.flatMap((zone) => zone.floors.map((floor) => floor.rings[0])), ...this.river].map((ring) => ring.map(([x, z]) => ({ x, z })));
   }
 
+  /** Los mismos contornos, solo los de las zonas a ras de la vereda, o solo los demás. */
+  outlines(flush: boolean): { x: number; z: number }[][] {
+    const own = this.zones.filter((zone) => !!zone.file.flush === flush).flatMap((zone) => zone.floors.map((floor) => floor.rings[0]));
+    return [...own, ...(flush ? [] : this.river)].map((ring) => ring.map(([x, z]) => ({ x, z })));
+  }
+
   /** ¿Hay suelo propio a menos de `margin` m (hacia los cuatro lados)? */
   near(x: number, z: number, margin: number): boolean {
     return this.covers(x, z) || this.covers(x + margin, z) || this.covers(x - margin, z) || this.covers(x, z + margin) || this.covers(x, z - margin);

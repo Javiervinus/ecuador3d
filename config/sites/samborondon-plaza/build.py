@@ -277,10 +277,10 @@ steps = [Z0 + (Z1 - Z0) * k / 8 for k in range(9)]
 pave = [east(12.2, -0.2), *([curb(z) - EDGE, z] for z in steps), [987.7, Z1], [987.7, -4153.0], [987.7, -4145.5], *(east(55 - 43 * k / 6, -0.2) for k in range(6))]
 high = lambda ring, up: [round(ground(x, z) + RAISE + up, 3) for x, z in ring]
 zone = {
-    'heading': round(math.atan2(dE[1], dE[0]), 4), 'inland': True,
+    'heading': round(math.atan2(dE[1], dE[0]), 4), 'inland': True, 'flush': True,
     'levels': [
-        {'id': 'adoquin', 'kind': 'platform', 'polygon': pave, 'holes': LAWNS, 'height': [high(pave, 0.012), *(high(r, 0.012) for r in LAWNS)], 'surface': 'slatePavers', 'wall': 'curbStone'},
-        *({'id': f'cesped-{n}', 'kind': 'garden', 'polygon': r, 'height': [high(r, 0.012)], 'surface': 'grass', 'rim': {'width': 0.12, 'height': 0.04, 'surface': 'curbStone'}} for n, r in zip(('sur', 'norte'), LAWNS)),
+        {'id': 'adoquin', 'kind': 'platform', 'polygon': pave, 'holes': LAWNS, 'height': [high(pave, 0.025), *(high(r, 0.025) for r in LAWNS)], 'surface': 'slatePavers', 'wall': 'curbStone'},
+        *({'id': f'cesped-{n}', 'kind': 'garden', 'polygon': r, 'height': [high(r, 0.025)], 'surface': 'grass', 'rim': {'width': 0.12, 'height': 0.04, 'surface': 'curbStone'}} for n, r in zip(('sur', 'norte'), LAWNS)),
     ],
     'bridges': [], 'rails': [],
 }

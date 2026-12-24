@@ -518,6 +518,9 @@ const smoothstep = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** Hasta cuánto adentro de un suelo a ras sigue subiendo la vereda (m): sus texels no caen justo en el borde. */
+const FLUSH = 3.7;
+
 /** Cuánto sube el suelo en cada texel: la vereda y la manzana detrás, con rebaje en los cruces peatonales. */
 function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Array, fresh: Uint8Array, influence: number, g: Grid, req: RoadRequest): RaiseField {
   const count = curb.length;
@@ -530,6 +533,13 @@ function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Arr
   const away = new Float32Array(count).fill(influence);
   const [x1, z1] = [req.x0 + req.size, req.z0 + req.size];
   for (const ring of flat.polygons) fillArea([ring], 0, away, influence, g, 1);
+  for (const ring of flat.flush) {
+    const d = areaDistance([ring], influence, g);
+    for (let k = 0; d && k < d.sd.length; k++) {
+      const p = (Math.floor(k / d.w) + d.j0) * g.side + (k % d.w) + d.i0;
+      away[p] = Math.min(away[p], d.sd[k] + FLUSH);
+    }
+  }
   const spans = [...flat.spans, ...flat.circles.map((c) => [c.x, c.z, c.x, c.z, c.radius])];
   for (const [ax, az, bx, bz, half] of spans) {
     const reach = half + 2;
