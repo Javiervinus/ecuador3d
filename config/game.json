@@ -3819,22 +3819,46 @@
     "railings": {
       "own": [
         { "name": "Puente 5 de Junio, hacia el Estero", "model": "tubes", "at": [[-2908.9, 1248.1], [-2892.3, 1237.7]] },
-        { "name": "Puente 5 de Junio, pasos de tablas", "model": "posts", "at": [[-2896.0, 1257.2], [-2889.0, 1233.8]] }
+        { "name": "Puente 5 de Junio, pasos de tablas", "model": "posts", "at": [[-2896.0, 1257.2], [-2889.0, 1233.8]] },
+        { "name": "Puente del Velero, las dos calzadas", "model": "guard", "at": [[-3210.0, 1534.9], [-3215.7, 1546.8]] },
+        { "name": "Puente del Velero, vereda de tablas del sur", "model": "wood", "at": [[-3150.6, 1589.9]] }
       ],
       "models": {
         "tubes": {
+          "on": "railing",
+          "side": 0,
           "source": "Mapillary, kaart_2, 2023-04-12, CC BY-SA 4.0: 1153246955372447 (de frente, medida con la persona que camina detrás: ±0,1 m), 764427101998240 y 1516604128870220",
           "base": { "height": 0.25, "width": 0.32, "color": "#98948a" },
           "verge": false,
           "post": { "every": 1.92, "radius": 0.095, "height": 1.22, "sides": 8, "color": "#9da19d", "cap": "#b9bcb7" },
-          "tubes": { "sides": 6, "color": "#c6c9c5", "list": [{ "at": 1.14, "radius": 0.036 }, { "at": 0.67, "radius": 0.026 }, { "at": 0.38, "radius": 0.026 }, { "at": 0.15, "radius": 0.026 }] }
+          "tubes": { "sides": 6, "list": [{ "at": 1.14, "radius": 0.036, "color": "#c6c9c5" }, { "at": 0.67, "radius": 0.026, "color": "#c6c9c5" }, { "at": 0.38, "radius": 0.026, "color": "#c6c9c5" }, { "at": 0.15, "radius": 0.026, "color": "#c6c9c5" }] }
         },
         "posts": {
+          "on": "railing",
+          "side": 0,
           "source": "La baranda de atrás, junto al agua, en las mismas fotos",
           "base": { "height": 0.08, "width": 0.12, "color": "#98948a" },
           "verge": true,
           "post": { "every": 1.55, "radius": 0.022, "height": 0.95, "sides": 6, "color": "#cdcfca", "cap": "#cdcfca" },
-          "tubes": { "sides": 6, "color": "#5a5047", "list": [{ "at": 0.96, "radius": 0.032 }] }
+          "tubes": { "sides": 6, "list": [{ "at": 0.96, "radius": 0.032, "color": "#5a5047" }] }
+        },
+        "guard": {
+          "on": "barrier",
+          "side": 1,
+          "source": "Mapillary, kaart_2, 2023-04-12, CC BY-SA 4.0: 786618499494309, 1301332753749497 y 1115190609434673 (sobre la barrera, solo del lado del agua; medida con las columnas de la arcada)",
+          "base": { "height": 0.85, "width": 0.2, "color": "#c0c1bb" },
+          "verge": true,
+          "post": { "every": 1.65, "radius": 0.1, "height": 0.77, "sides": 8, "color": "#858b8f", "cap": "#c4c7c7" },
+          "tubes": { "sides": 6, "list": [{ "at": 0.65, "radius": 0.055, "color": "#c4c7c7" }, { "at": 0.43, "radius": 0.035, "color": "#858a8d" }, { "at": 0.19, "radius": 0.035, "color": "#858a8d" }] }
+        },
+        "wood": {
+          "on": "railing",
+          "side": 0,
+          "source": "Mapillary, kaart_2, 2023-04-12, CC BY-SA 4.0: 1115190609434673 y 247430351126266 (granate, con el cuello de acero en cada poste; ±0,1 m)",
+          "base": { "height": 0.08, "width": 0.14, "color": "#5b5652" },
+          "verge": true,
+          "post": { "every": 2.3, "radius": 0.085, "height": 1.02, "sides": 6, "color": "#6d3a34", "cap": "#b9bcbb" },
+          "tubes": { "sides": 6, "list": [{ "at": 0.94, "radius": 0.055, "color": "#7a443c" }, { "at": 0.6, "radius": 0.035, "color": "#6d3a34" }, { "at": 0.32, "radius": 0.035, "color": "#6d3a34" }] }
         }
       }
     },

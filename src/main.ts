@@ -214,7 +214,7 @@ async function main(): Promise<void> {
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
   const own = Monuments.fromBridges(game.monuments);
   const ownDecks = [...Monuments.footbridges(game.monuments), ...own.decks];
-  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts));
+  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts, own.opens));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
     step(w.overview, imagery.loadOverview(manifestUrl)),

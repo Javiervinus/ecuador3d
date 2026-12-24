@@ -482,7 +482,8 @@ una tiene:
 - su tablero, con un perfil de altura que sube por rampas desde el suelo y respeta el gálibo
   sobre el agua;
 - pilas;
-- barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto (`bridges.railings`, en `config/game.json`);
+- barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto, en el borde o encima de la barrera, y de un
+  solo lado si hace falta (`bridges.railings`, en `config/game.json`);
 - postes de luz. Un poste o una palma de la calle de abajo que atravesaría el tablero no se pone (`pierced`, en `world/bridges.ts`).
 
 Se caminan, se manejan y el tráfico pasa por encima.
@@ -593,7 +594,9 @@ museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo 
 piezas en metros: muros con vanos, losas, barandas, escaleras, techos, chapas caladas, hierro forjado, lonas y letras
 (`world/pavilionFormat.ts` dice qué lleva cada una). Con `replaces`, el puente peatonal de los datos que pasa por ese
 punto no se arma; con `posts`, el poste de luz de un puente lo dibuja el lugar a su modo y su luz sigue siendo la de los
-datos. Así se hizo el del arco del Malecón del Salado (`puente-arco-salado/build.py` escribe su archivo). Lo que no se pudo confirmar con una foto dice por qué en
+datos; con `opens`, un puente peatonal queda sin borde en ese contorno, para salir de él a un piso del lugar. Así se
+hicieron el del arco del Malecón del Salado y los balcones del Velero (el `build.py` de cada carpeta de `config/sites/`
+escribe su archivo). Lo que no se pudo confirmar con una foto dice por qué en
 `candidate`. Las letras salen de `pipeline/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
 `pipeline/build_olmedo.ts` (`config/sites/figures/`).
 

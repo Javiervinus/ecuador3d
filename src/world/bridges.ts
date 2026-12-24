@@ -9,9 +9,10 @@ import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { tsl } from '../render/tsl';
 import type { Pass } from '../vehicles/passage';
-import { type RailModel, type RailPoint, buildRail, railHeight } from './bridgeRails';
+import { type RailModel, type RailPoint, buildRail, railHeight, railOn } from './bridgeRails';
 import type { Grounds } from './grounds/grounds';
 import type { Heightmap } from './heightmap';
+import { insideRing } from './rings';
 import type { LampData } from './streetLamps';
 
 type BridgeConfig = GameConfig['bridges'];
@@ -373,6 +374,21 @@ function resample(b: BridgeRecord, step: number): Rows {
   return rows;
 }
 
+/** Quita el borde de cada tramo que cae dentro de uno de los contornos. */
+function openEdges(b: BridgeRecord, rings: readonly (readonly (readonly [number, number])[])[]): void {
+  const reach = b.width / 2 + b.margin;
+  const flat = rings.map((ring) => ring.flat());
+  for (let k = 0; k + 5 < b.pts.length; k += 3) {
+    const [dx, dz] = [b.pts[k + 3] - b.pts[k], b.pts[k + 4] - b.pts[k + 1]];
+    const [x, z, l] = [b.pts[k] + dx / 2, b.pts[k + 1] + dz / 2, Math.hypot(dx, dz) || 1];
+    for (const [side, bit] of [[-1, OPEN.left], [1, OPEN.right]]) {
+      if (!flat.some((ring) => insideRing(ring, x - (dz / l) * reach * side, z + (dx / l) * reach * side))) continue;
+      b.open ??= Array.from({ length: b.pts.length / 3 }, () => 0);
+      b.open[k / 3] |= bit;
+    }
+  }
+}
+
 /** ¿Pasa el eje de un puente (x, z, y por punto) a menos de 2 m de (x, z)? */
 function passes(pts: readonly number[], x: number, z: number): boolean {
   for (let k = 0; k + 5 < pts.length; k += 3) {
@@ -493,6 +509,8 @@ export class Bridges {
     modeled: readonly (readonly [number, number])[] = [],
     /** El pie (x, z) de cada poste de luz que dibuja otro, y si lo pone en otro lado, dónde. */
     posts: readonly (readonly number[])[] = [],
+    /** Contornos donde los puentes peatonales no llevan su borde: ahí sigue el piso de un lugar, que pone el suyo. */
+    opens: readonly (readonly (readonly [number, number])[])[] = [],
   ): Promise<Bridges | null> {
     const info = manifest.bridges;
     if (!info) return null;
@@ -501,6 +519,7 @@ export class Bridges {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const file = withoutGrounds((await res.json()) as BridgesFile, heightmap.grounds);
       file.bridges = file.bridges.filter((b) => b.kind !== 'foot' || !modeled.some(([x, z]) => passes(b.pts, x, z)));
+      for (const b of file.bridges) if (b.kind === 'foot') openEdges(b, opens);
       return new Bridges(file, manifest, cfg, roads, heightmap, posts);
     } catch (err) {
       console.warn('[bridges] sin puentes:', err);
@@ -544,6 +563,12 @@ export class Bridges {
     const known = STYLES.find((s) => s === style);
     if (!known) throw new Error(`Borde desconocido en bridges.json (${b.name || b.kind}): ${style}`);
     return known;
+  }
+
+  /** La baranda con forma propia de este puente, si va en un borde de tipo `style` y de ese lado. */
+  private railOf(b: BridgeRecord, style: Style, side: number): RailModel | undefined {
+    const rail = this.rails.get(b);
+    return rail && railOn(rail, style, side) ? rail : undefined;
   }
 
   private perKind(values: Record<string, number>, kind: string, what: string): number {
@@ -665,7 +690,7 @@ export class Bridges {
   private buildEdge(b: BridgeRecord, rows: Rows, a: number, z: number, side: number, style: Style, part: number, W: number, g: Group): void {
     const cfg = this.cfg;
     const concrete = new THREE.Color(cfg.colors.concrete);
-    const own = style === 'railing' ? this.rails.get(b) : undefined;
+    const own = this.railOf(b, style, side);
     const barrierColor = new THREE.Color(own?.base.color ?? cfg.colors.barrier);
     const faceColor = part === PART.ramp ? new THREE.Color(cfg.colors.rampWall) : style === 'barrier' ? barrierColor : concrete;
     const edge = style === 'barrier' ? cfg.barrier.height : style === 'railing' ? (own?.base ?? cfg.curb).height : 0;
@@ -1240,8 +1265,8 @@ export class Bridges {
         if (lateral > s.half + cfg.index.slack) continue;
         const record = this.records[s.bridge];
         const style = this.edgeOf(record, this.probe.side, s.open);
-        const own = this.rails.get(record);
-        const edge = style === 'barrier' ? cfg.barrier.height : own ? railHeight(own) : cfg.curb.height + cfg.railing.height;
+        const own = this.railOf(record, style, this.probe.side);
+        const edge = own ? railHeight(own) : style === 'barrier' ? cfg.barrier.height : cfg.curb.height + cfg.railing.height;
         // Baranda: en la franja del borde, para quien está sobre ese tablero (del lado que la lleva).
         if (style !== 'none' && lateral >= s.half - cfg.walls.band && y >= deck - cfg.walls.stand && y < deck + edge) {
           top = Math.max(top, deck + edge);

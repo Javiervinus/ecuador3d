@@ -472,10 +472,10 @@ export class Monuments {
     return (cfg.list as readonly MonumentConfig[]).filter((m) => m.type === 'footbridge').map((m) => (placeFile(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile).replaces);
   }
 
-  /** Lo que los lugares dibujan en vez de los puentes de los datos: un punto de cada puente peatonal (`replaces`) y el pie de cada poste de luz (`posts`). */
-  static fromBridges(cfg: MonumentsConfig): { decks: Point[]; posts: number[][] } {
+  /** Lo que los lugares dibujan en vez de los puentes de los datos: un punto de cada puente peatonal (`replaces`), el pie de cada poste de luz (`posts`) y dónde quedan sin borde (`opens`). */
+  static fromBridges(cfg: MonumentsConfig): { decks: Point[]; posts: number[][]; opens: Point[][] } {
     const files = (cfg.list as readonly MonumentConfig[]).filter((m) => m.type === 'pavilion').map((m) => placeFile(m as Place, PAVILION as PlaceType<unknown>) as PavilionFile);
-    return { decks: files.flatMap((f) => f.replaces ?? []), posts: files.flatMap((f) => f.posts ?? []) };
+    return { decks: files.flatMap((f) => f.replaces ?? []), posts: files.flatMap((f) => f.posts ?? []), opens: files.flatMap((f) => f.opens ?? []) };
   }
 
   /**

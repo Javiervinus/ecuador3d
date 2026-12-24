@@ -24,6 +24,8 @@ export interface PavilionFile {
   replaces?: Point[];
   /** El pie (x, z) de cada poste de luz de los puentes que este lugar dibuja a su modo, y si lo corre, su sitio nuevo: la luz sigue siendo la de los datos. */
   posts?: number[][];
+  /** Contornos (metros del mundo) donde los puentes peatonales de los datos van sin borde: ahí empieza un piso de este lugar. */
+  opens?: Point[][];
   /** Hasta dónde se ve lo chico (m, desde el centro de cada grupo de edificios). */
   near: number;
   /** Grosor de la física de barandas y hojas (m): más que lo que se avanza corriendo en un cuadro. */
