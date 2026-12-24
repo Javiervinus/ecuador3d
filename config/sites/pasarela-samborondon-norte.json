@@ -1,0 +1,28 @@
+{
+  "name": "Pasarela de la Av. Samborondón, norte",
+  "sources": [
+    "OpenStreetMap (© colaboradores de OpenStreetMap, ODbL 1.0), 2026-12: por dónde cruza y dónde bajan sus escaleras.",
+    "Mapillary, kaart_2, 14 abr 2023, CC BY-SA 4.0: https://www.mapillary.com/app/?pKey=183592011288089 (viga gris redondeada, baranda de vidrio, torres beige con techo, escalera metálica con mamparas).",
+    "Ancho del tablero: el de la Pasarela de la UEES, de la misma obra.",
+    "Aérea de Esri World Imagery (solo para medir): eje, giro, largo y pilar del medio.",
+    "Sin confirmar: las demás medidas son estimadas de las fotos (nadie las midió)."
+  ],
+  "replaces": [-65.7, -7834.2],
+  "clear": [[[-31.5, -9.5], [-24.5, -9.5], [-24.5, 8.5], [-31.5, 8.5]]],
+  "piers": [-24.3, 0, 24.3],
+  "width": 5.2,
+  "clearance": 5,
+  "bury": 0.8,
+  "girder": { "depth": 1, "bulge": 0.44, "upstand": [0.12, 0.12], "panel": 1.9, "joint": 0.03, "end": 0.75 },
+  "railing": { "height": 1.1, "post": 0.05, "rail": 0.05, "every": 1.2 },
+  "pier": { "shaft": [1, 1.5], "cap": { "along": 1.2, "height": 1.3, "band": 0.3 } },
+  "tower": { "from": 0.75, "to": 3.9, "column": 0.32, "height": 3, "fascia": 1.15, "overhang": 0.3, "shaft": [0.95, 3.2, 2.2], "glazed": false, "frame": 0.35, "screen": 0 },
+  "stairs": { "from": 0.3, "landing": [1.3, 1.4], "run": 3, "lane": 1.3, "gap": 0.35, "between": 0.08, "steps": 11, "slab": 0.12, "tread": 0.05, "stringer": [0.05, 0.28], "frame": 0.16 },
+  "lamps": { "every": 9.5, "height": 3.2, "arm": 0.45, "rise": 0.14, "post": 0.09, "head": [0.5, 0.06, 0.2], "glow": { "color": "#f2f6ff", "intensity": 3 } },
+  "marks": null,
+  "physics": { "rail": 0.25, "slices": 2 },
+  "near": { "stairs": 260, "deck": 420 },
+  "glass": { "roughness": 0.05, "metalness": 0.1, "opacity": 0.3 },
+  "patterns": { "wall": "stucco", "louver": "shutter" },
+  "colors": { "panel": "#c3c1ba", "belly": "#a5a49e", "pier": "#adaca6", "tower": "#b7a57f", "roof": "#a8977a", "steel": "#8f959a", "floor": "#b8867a", "glass": "#a9c3c0", "louver": "#8c9094", "door": "#6d7478", "lens": "#e8eef0" }
+}

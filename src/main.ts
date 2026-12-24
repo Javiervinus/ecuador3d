@@ -75,6 +75,7 @@ import { Imagery } from './world/imagery';
 import { CurbSide } from './world/curbSide';
 import { DestinationMarker } from './world/marker';
 import { dropSpares } from './world/monumentParts';
+import type { Crossing } from './world/footbridge';
 import { MONUMENT_CHUNK, Monuments } from './world/monuments';
 import { Palms } from './world/palms';
 import { PhotoFacades } from './world/photoFacades';
@@ -227,7 +228,8 @@ async function main(): Promise<void> {
   const structuresJob = heightmapJob.then((hm) => new Structures(hm, manifest.waterLevel));
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
   const own = Monuments.fromBridges(game.monuments);
-  const ownDecks = [...Monuments.footbridges(game.monuments), ...own.decks];
+  const crossings = Monuments.footbridges(game.monuments, geo);
+  const ownDecks = [...crossings.map((c) => c.at), ...own.decks];
   const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts, own.opens));
   const overviewJob = again(() => imagery.loadOverview(manifestUrl));
   let enter = (): void => {};
@@ -1116,7 +1118,7 @@ async function main(): Promise<void> {
     floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
     solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
-    footbridges: ownDecks,
+    footbridges: [...crossings, ...own.decks.map((at): Crossing => ({ at, shift: [0, 0] }))],
     *places() {
       if (character) yield* character.places();
       yield* monuments.seats;

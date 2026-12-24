@@ -4789,6 +4789,26 @@
         "flood": 0.35
       },
       {
+        "id": "pasarelaSamborondonNorte",
+        "type": "footbridge",
+        "file": "pasarela-samborondon-norte",
+        "lat": -2.1040984,
+        "lon": -79.8730891,
+        "headingDeg": 77.3,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "pasarelaSamborondonCentro",
+        "type": "footbridge",
+        "file": "pasarela-samborondon-centro",
+        "lat": -2.1116708,
+        "lon": -79.8711655,
+        "headingDeg": 227.96,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
         "id": "plazaRocafuerte",
         "type": "pavilion",
         "file": "plaza-rocafuerte",
@@ -6095,6 +6115,16 @@
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.35
+      },
+      {
+        "id": "puenteSamborondon",
+        "type": "pavilion",
+        "file": "puente-samborondon",
+        "lat": -2.152663,
+        "lon": -79.8653132,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.2
       },
       {
         "id": "aeroviaCentenario",
