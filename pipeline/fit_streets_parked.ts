@@ -125,13 +125,15 @@ function stopZones(net: LaneNet): (x: number, z: number, turn: number) => boolea
 }
 
 export function fitParked(columns: FitColumns, fit: StreetFit, cars: readonly Pose[], net: LaneNet): ParkedTally {
-  const { half, long, over, spare, slide, apart, clear } = cfg.parked;
+  const { half, long, over, spare, slide, apart, clear, none } = cfg.parked;
   const { start, x, z, s, full, priority, markStart, markAt, markHalf } = columns;
   const lanes = lanePoints(fit, net);
   const atStop = stopZones(net);
   const section = new Float32Array(6);
   const tally: ParkedTally = { moved: 0, slid: 0, gone: 0, traffic: 0, taken: 0, stop: 0, crossing: 0 };
 
+  /** ¿Cae donde nadie se estaciona, como las islas de un peaje (`none`)? */
+  const barred = (px: number, pz: number): boolean => none.some(({ at: [cx, cz], radius }) => Math.hypot(px - cx, pz - cz) < radius);
   /** ¿Pasa algún carril tan cerca que un carro lo rozaría? */
   const inTheWay = (px: number, pz: number, turn: number): boolean => {
     const [c, w] = [Math.cos(turn), Math.sin(turn)];
@@ -238,6 +240,11 @@ export function fitParked(columns: FitColumns, fit: StreetFit, cars: readonly Po
   // Cada auto en su vía y su lado.
   const sides = new Map<number, Spot[]>();
   cars.forEach((car, k) => {
+    if (barred(car.x, car.z)) {
+      columns.parking.set([GONE, GONE], k * 2);
+      tally.gone++;
+      return;
+    }
     let best = 1;
     let found = -1;
     const spot: Spot = { car: k, s: 0, across: 0 };
@@ -284,6 +291,7 @@ export function fitParked(columns: FitColumns, fit: StreetFit, cars: readonly Po
       const off = across.find((d) => !inTheWay(ax + ox * d, az + oz * d, car.turn)) ?? across[1];
       const [px, pz] = [ax + ox * off, az + oz * off];
       if (Math.max(Math.abs(px - car.x), Math.abs(pz - car.z)) > 126 * cfg.nudge) return 'gone';
+      if (barred(px, pz)) return 'gone';
       if (onCrossing(w, at)) return 'crossing';
       if (atStop(px, pz, car.turn)) return 'stop';
       if (inTheWay(px, pz, car.turn)) return 'traffic';

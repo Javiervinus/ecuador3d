@@ -478,12 +478,69 @@
         { "at": [-2.102394, -79.917569], "do": "cut", "why": "fábrica: la planta se sale unos 6 m sobre la calzada" },
         { "at": [-2.086085, -79.977778], "do": "remove", "why": "en la foto es un terreno con casitas sueltas, no un edificio" },
         { "at": [-2.176815, -79.943362], "do": "remove", "why": "paso peatonal macizo: ya está en los puentes" },
+        { "at": [-2.2199488, -79.9031458], "do": "remove", "why": "en la foto ahí es la calzada de Esmeraldas, con carros, no un edificio" },
+        { "at": [-2.20222, -79.7538089], "do": "remove", "why": "en la foto ahí es la calzada de la vía, con carros, antes del peaje Boliche" },
         { "at": [-2.24667, -79.892501], "do": "cut", "why": "la manzana entera pisa la calle de atrás" },
         { "at": [-2.246733, -79.894081], "do": "cut", "why": "la manzana entera pisa la calle de atrás" },
         { "at": [-2.142144, -79.933344], "do": "cut", "why": "el frente pisa el ramal" },
         { "at": [-2.254826, -79.877809], "do": "cut", "why": "el frente de la manzana pisa la calle" },
         { "at": [-2.099471, -79.934619], "do": "cut", "why": "la esquina pisa la calle" },
-        { "at": [-2.279649, -79.881316], "do": "cut", "why": "el frente pisa la avenida" }
+        { "at": [-2.279649, -79.881316], "do": "cut", "why": "el frente pisa la avenida" },
+        { "at": [-2.1936171, -79.8846909], "do": "shape", "ring": [[-2.1934576, -79.8846822], [-2.1937684, -79.884742], [-2.1937767, -79.8846996], [-2.1934658, -79.8846398]], "why": "la parada La Catedral con su planta medida en la foto" },
+        { "at": [-2.235902, -79.888097], "do": "cut", "drop": true, "why": "la nave llega hasta la acera: lo que pisa es la calle, y la cuña del sur es vereda con carros" },
+        { "at": [-2.14773, -79.927496], "do": "cut", "drop": true, "to": "curb", "why": "la casa de techo rojo pisa el pasaje: queda la mitad que está fuera de la calzada" },
+        { "at": [-2.255104, -79.901663], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.255068, -79.901901], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.147888, -79.919871], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.14829, -79.91993], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.277592, -79.889212], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.277699, -79.8897], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.145739, -79.929374], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.238203, -79.924364], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.237776, -79.923887], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.246171, -79.892854], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.246131, -79.891633], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.259882, -79.885911], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.262099, -79.887412], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.125425, -79.922469], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.134751, -79.938335], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.166507, -79.901633], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.102748, -79.960949], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.245151, -79.903661], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.268449, -79.888161], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.178353, -79.88996], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.087617, -79.913013], "do": "cut", "drop": true, "why": "el frente pisa la calle y deja un pedazo suelto en la otra acera" },
+        { "at": [-2.254767, -79.903788], "do": "remove", "why": "en la foto no hay edificio ahí: es la calle" },
+        { "at": [-2.234335, -79.923458], "do": "remove", "why": "en la foto no hay edificio ahí: es la calle" },
+        { "at": [-2.270627, -79.882347], "do": "remove", "why": "en la foto no hay edificio ahí: es la calle" },
+        { "at": [-2.163288, -79.924733], "do": "remove", "why": "en la foto no hay edificio ahí: es la calle" },
+        { "at": [-2.091569, -79.911593], "do": "remove", "why": "es una piscina, no un edificio" },
+        { "at": [-2.197528, -79.882521], "do": "remove", "why": "en la foto no hay edificio ahí: es la calle" },
+        { "at": [-2.190225, -79.879547], "do": "remove", "why": "tajada de 80 m de alto sobre la calle: la torre es la otra planta" },
+        { "at": [-2.104343, -79.936724], "do": "remove", "why": "en la foto no hay edificio ahí: es la calle" },
+        { "at": [-2.0811685, -79.9504066], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.0599684, -79.9445152], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.0777373, -79.9400196], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.2189619, -79.9383749], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.2234628, -79.9417152], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.0666963, -79.9246719], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.0786903, -79.9247374], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.079067, -79.927651], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.2005577, -79.9211928], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.085186, -79.92025], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.1951495, -79.916222], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.2046608, -79.9053807], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.186646, -79.8936368], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.2649227, -79.8937839], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.25816, -79.889732], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.1707999, -79.8849405], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.1797834, -79.8243858], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.1831173, -79.8160367], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.2121186, -79.8027778], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.2183061, -79.7769851], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.1520111, -79.7757938], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.1291249, -79.7467232], "do": "remove", "why": "un bus o un camión visto desde arriba, no un edificio" },
+        { "at": [-2.1669402, -79.8919231], "do": "remove", "why": "un muro de 64 m a lo largo de la avenida: en la foto son carriles con carros" }
       ]
     },
     "stadiums": {
@@ -1257,6 +1314,147 @@
           { "from": [-2.2441295, -79.8915490], "to": [-2.2441313, -79.8915651] },
           { "from": [-2.2450267, -79.8914611], "to": [-2.2450286, -79.8914862] }
         ]
+      },
+      {
+        "why": "las dos calzadas y el carril de buses de Boyacá pasaban por encima de la parada La Catedral; en la foto la dejan en medio",
+        "lanes": [{ "at": [-2.1936204, -79.8846434], "class": "primary", "lanes": 2 }, { "at": [-2.1944776, -79.8848298], "class": "primary", "lanes": 2 }],
+        "points": [
+          { "from": [-2.1931359, -79.8846193], "to": [-2.1931329, -79.8846334] },
+          { "from": [-2.1934194, -79.8846774], "to": [-2.1934136, -79.8847051], "add": true },
+          { "from": [-2.1937915, -79.8847536], "to": [-2.1937857, -79.8847813], "add": true },
+          { "from": [-2.1939673, -79.8847896], "to": [-2.1939643, -79.8848037] },
+          { "from": [-2.1931431, -79.8845807], "to": [-2.1931401, -79.8845948] },
+          { "from": [-2.1934252, -79.8846493], "to": [-2.1934163, -79.8846924], "add": true },
+          { "from": [-2.1936298, -79.884699], "to": [-2.1936224, -79.8847346] },
+          { "from": [-2.1938542, -79.8847339], "to": [-2.1938455, -79.8847757] },
+          { "from": [-2.1939736, -79.8847617], "to": [-2.1939707, -79.8847758] },
+          { "from": [-2.1934701, -79.8846107], "to": [-2.1934709, -79.8846067], "add": true },
+          { "from": [-2.1937794, -79.884678], "to": [-2.1937812, -79.8846693], "add": true }
+        ]
+      },
+      {
+        "why": "las dos calzadas de Esmeraldas y Francisco Segura iban de 3 a 6 m al este, encima de 113 casas; en la foto aérea la calzada empieza donde terminan las casas y tiene 3 carriles en total (11 m entre bordillos), no 5",
+        "lanes": [
+          { "at": [-2.2176964, -79.9025194], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2143353, -79.9015026], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2177185, -79.9024623], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.216798, -79.9022565], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2150481, -79.9017245], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2159448, -79.9019951], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2150686, -79.9016636], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.2159674, -79.9019335], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] },
+          { "at": [-2.2168224, -79.9021995], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.2026762, -79.8977833], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] },
+          { "at": [-2.2034151, -79.8980815], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2043553, -79.8983692], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2009954, -79.8973016], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2017441, -79.8975412], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2024734, -79.8977803], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2003802, -79.8971187], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2003906, -79.8970759], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.2072823, -79.8992187], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] },
+          { "at": [-2.2059341, -79.8988435], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2075387, -79.8993438], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2081743, -79.8995479], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.208837, -79.8997555], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2050221, -79.898571], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2047086, -79.8984265], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] },
+          { "at": [-2.2137974, -79.9013241], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2118363, -79.9006835], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2102887, -79.900157], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.212473, -79.9008917], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2132057, -79.9011308], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2128116, -79.9009349], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] },
+          { "at": [-2.2138195, -79.9012679], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.2095219, -79.8999659], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2101991, -79.9001807], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2108021, -79.9003696], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2113418, -79.9005319], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }, { "at": [-2.2143551, -79.9014451], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] },
+          { "at": [-2.2132305, -79.9010727], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.1996823, -79.8969168], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.1994994, -79.8968167], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.1999314, -79.8969391], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] },
+          { "at": [-2.2010067, -79.8972553], "class": "secondary", "lanes": 2, "walk": [0, null], "park": [0, null] }, { "at": [-2.2068637, -79.8991303], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] },
+          { "at": [-2.2071935, -79.8992366], "class": "secondary", "lanes": 1, "walk": [null, 0], "park": [null, 0] }
+        ],
+        "points": [
+          { "from": [-2.1992624, -79.8967472], "to": [-2.1992562, -79.8967698] }, { "from": [-2.1992497, -79.896794], "to": [-2.1992436, -79.8968166] },
+          { "from": [-2.1997365, -79.8968862], "to": [-2.1997282, -79.8969222] }, { "from": [-2.1997265, -79.8969294], "to": [-2.1997182, -79.8969654] },
+          { "from": [-2.2001264, -79.8969921], "to": [-2.2001169, -79.8970314] }, { "from": [-2.2001156, -79.897037], "to": [-2.2001061, -79.8970764] },
+          { "from": [-2.2006548, -79.8971598], "to": [-2.2006445, -79.8972017] }, { "from": [-2.2006449, -79.8972003], "to": [-2.2006346, -79.8972422] },
+          { "from": [-2.2013587, -79.8973508], "to": [-2.2013481, -79.8973945] }, { "from": [-2.201346, -79.897403], "to": [-2.2013355, -79.8974467] },
+          { "from": [-2.2021567, -79.8976236], "to": [-2.2021454, -79.8976671] }, { "from": [-2.2021422, -79.8976793], "to": [-2.202131, -79.8977229] },
+          { "from": [-2.202819, -79.8978272], "to": [-2.2028078, -79.8978689] }, { "from": [-2.2028045, -79.8978812], "to": [-2.2027933, -79.8979229] },
+          { "from": [-2.2033292, -79.8979968], "to": [-2.203321, -79.8980354] }, { "from": [-2.2033175, -79.8980516], "to": [-2.2033092, -79.8980903] },
+          { "from": [-2.2040449, -79.8982165], "to": [-2.2040335, -79.8982563] }, { "from": [-2.2040296, -79.8982696], "to": [-2.2040181, -79.8983094] },
+          { "from": [-2.2046936, -79.898422], "to": [-2.2046823, -79.8984636] }, { "from": [-2.204681, -79.8984687], "to": [-2.2046697, -79.8985104] },
+          { "from": [-2.205374, -79.898631], "to": [-2.2053628, -79.8986745] }, { "from": [-2.2053632, -79.8986732], "to": [-2.205352, -79.8987168] },
+          { "from": [-2.2060598, -79.8988373], "to": [-2.2060482, -79.8988807] }, { "from": [-2.206049, -79.8988778], "to": [-2.2060373, -79.8989212] },
+          { "from": [-2.2065041, -79.8990168], "to": [-2.2064899, -79.8990633] }, { "from": [-2.2072351, -79.8992042], "to": [-2.2072192, -79.8992577] },
+          { "from": [-2.2072234, -79.8992438], "to": [-2.2072075, -79.8992973] }, { "from": [-2.2078648, -79.8993979], "to": [-2.2078514, -79.8994549] },
+          { "from": [-2.207854, -79.8994438], "to": [-2.2078405, -79.8995007] }, { "from": [-2.2085099, -79.8995962], "to": [-2.2084944, -79.8996526] },
+          { "from": [-2.2084946, -79.8996519], "to": [-2.208479, -79.8997083] }, { "from": [-2.2091912, -79.8998133], "to": [-2.2091785, -79.8998629] },
+          { "from": [-2.2091795, -79.8998591], "to": [-2.2091667, -79.8999088] }, { "from": [-2.2098761, -79.9000277], "to": [-2.2098636, -79.9000755] },
+          { "from": [-2.2098644, -79.9000726], "to": [-2.2098519, -79.9001205] }, { "from": [-2.2105483, -79.9002385], "to": [-2.210535, -79.9002852] },
+          { "from": [-2.2105339, -79.9002889], "to": [-2.2105205, -79.9003355] }, { "from": [-2.2110903, -79.9004062], "to": [-2.2110703, -79.9004506] },
+          { "from": [-2.2110704, -79.9004503], "to": [-2.2110504, -79.9004947] }, { "from": [-2.2116322, -79.9005632], "to": [-2.2116154, -79.9006078] },
+          { "from": [-2.2116133, -79.9006136], "to": [-2.2115965, -79.9006582] }, { "from": [-2.2120719, -79.9007031], "to": [-2.2120606, -79.9007485] },
+          { "from": [-2.2120593, -79.9007535], "to": [-2.2120479, -79.9007988] }, { "from": [-2.2124845, -79.9008296], "to": [-2.2124664, -79.9008708] },
+          { "from": [-2.2124592, -79.9008872], "to": [-2.2124412, -79.9009284] }, { "from": [-2.2129134, -79.9009678], "to": [-2.2128968, -79.9010057] },
+          { "from": [-2.2128872, -79.901028], "to": [-2.2128706, -79.901066] }, { "from": [-2.2135476, -79.9011777], "to": [-2.213533, -79.9012125] },
+          { "from": [-2.2135241, -79.9012335], "to": [-2.2135095, -79.9012683] }, { "from": [-2.2140914, -79.901358], "to": [-2.214079, -79.9013919] },
+          { "from": [-2.2140706, -79.9014147], "to": [-2.2140582, -79.9014485] }, { "from": [-2.2146189, -79.9015321], "to": [-2.2146083, -79.9015647] },
+          { "from": [-2.2145999, -79.9015906], "to": [-2.2145893, -79.9016231] }, { "from": [-2.2152142, -79.9017061], "to": [-2.2152043, -79.901737] },
+          { "from": [-2.2151943, -79.9017682], "to": [-2.2151845, -79.901799] }, { "from": [-2.215311, -79.9017348], "to": [-2.2153013, -79.901762] },
+          { "from": [-2.2152893, -79.901796], "to": [-2.2152797, -79.9018231] }, { "from": [-2.2155182, -79.9017958], "to": [-2.2155075, -79.9018264] },
+          { "from": [-2.2154956, -79.9018606], "to": [-2.215485, -79.9018911] }, { "from": [-2.2164166, -79.9020712], "to": [-2.2164043, -79.9021031] },
+          { "from": [-2.216394, -79.9021296], "to": [-2.2163818, -79.9021616] }, { "from": [-2.2172282, -79.9023277], "to": [-2.2172068, -79.9023734] },
+          { "from": [-2.217202, -79.9023835], "to": [-2.2171806, -79.9024291] }, { "from": [-2.2182089, -79.9025968], "to": [-2.218193, -79.9026483] },
+          { "from": [-2.2181909, -79.9026552], "to": [-2.218175, -79.9027068] }, { "from": [-2.2198564, -79.9030164], "to": [-2.2198483, -79.9030533] },
+          { "from": [-2.2198447, -79.9030694], "to": [-2.2198366, -79.9031063] }, { "from": [-2.2071636, -79.8992294], "to": [-2.2071479, -79.8992823] },
+          { "from": [-2.2158132, -79.9019556], "to": [-2.2158019, -79.9019867] }, { "from": [-2.2170057, -79.9023216], "to": [-2.2169864, -79.9023639] },
+          { "from": [-2.199304, -79.8968083], "to": [-2.1992977, -79.8968324] }, { "from": [-2.1991864, -79.8967257], "to": [-2.1991812, -79.8967448] },
+          { "from": [-2.1989222, -79.8966405], "to": [-2.198921, -79.8966448] }, { "from": [-2.2202093, -79.9031465], "to": [-2.2202023, -79.9031721] },
+          { "from": [-2.2202328, -79.903151], "to": [-2.2202259, -79.9031766] }, { "from": [-2.2205856, -79.9032137], "to": [-2.2205902, -79.9032383] },
+          { "from": [-2.2208118, -79.9032531], "to": [-2.2208151, -79.9032707] }, { "from": [-2.2209348, -79.9032754], "to": [-2.2209373, -79.9032887] }
+        ]
+      },
+      {
+        "why": "el ramal pasaba 3 m encima del frente de dos casas; en la foto aérea va entre ellas y el muro del viaducto",
+        "points": [
+          { "from": [-2.1416273, -79.935068], "to": [-2.141611, -79.9350635] }, { "from": [-2.1417563, -79.9346075], "to": [-2.141731, -79.9346003] },
+          { "from": [-2.1417825, -79.9345536], "to": [-2.141759, -79.9345356] }, { "from": [-2.1418114, -79.9345266], "to": [-2.141796, -79.9345104] }
+        ]
+      },
+      {
+        "why": "la calle va de 1 a 6 m más al oeste en la foto aérea, y dobla antes de la esquina; pasaba por encima del frente de las casas",
+        "points": [
+          { "from": [-2.1228001, -79.9136412], "to": [-2.1228001, -79.913652] }, { "from": [-2.1226038, -79.9136269], "to": [-2.1226038, -79.9136521] },
+          { "from": [-2.1223116, -79.9136101], "to": [-2.1223081, -79.9136297] }, { "from": [-2.1219073, -79.9136112], "to": [-2.1219073, -79.9136409] },
+          { "from": [-2.1212885, -79.9135334], "to": [-2.1212804, -79.9135865] }, { "from": [-2.1206111, -79.9134362], "to": [-2.1206034, -79.9134892], "add": true },
+          { "from": [-2.1203477, -79.9133983], "to": [-2.1203459, -79.9134136] }
+        ]
+      },
+      {
+        "why": "la calle pasa unos 4 m más al noroeste en la foto aérea, entre las casas y no encima de ellas",
+        "points": [
+          { "from": [-2.2349045, -79.924897], "to": [-2.2348806, -79.9249176] }, { "from": [-2.2351969, -79.925234], "to": [-2.2351703, -79.9252569] },
+          { "from": [-2.2355527, -79.9256437], "to": [-2.2355356, -79.9256584] }, { "from": [-2.2346437, -79.9246224], "to": [-2.2346437, -79.9246224], "add": true }
+        ]
+      },
+      {
+        "why": "un vértice arrastrado 240 m al este hacía pasar la avenida dos veces por encima de las casas; en la foto aérea sube derecho por el borde del barrio",
+        "only": ["tertiary", "service"],
+        "points": [
+          { "from": [-2.178323, -79.8464455], "to": [-2.1784913, -79.8487624] }
+        ]
+      },
+      {
+        "why": "el cruce está 16 m más al sur en la foto aérea; la avenida pasaba por encima de tres casas",
+        "points": [
+          { "from": [-2.220895, -79.9277225], "to": [-2.2210289, -79.9277898] }
+        ]
+      },
+      {
+        "why": "la vía va por delante de las casas en la foto aérea; pasaba 7 m encima de ellas",
+        "points": [
+          { "from": [-2.1134363, -79.9719814], "to": [-2.1134126, -79.9719606] }, { "from": [-2.1136813, -79.9717241], "to": [-2.1136337, -79.9716826] },
+          { "from": [-2.1139127, -79.971474], "to": [-2.1138652, -79.9714324] }, { "from": [-2.1141486, -79.971205], "to": [-2.1141011, -79.9711634] },
+          { "from": [-2.1143935, -79.9709342], "to": [-2.114346, -79.9708926] }, { "from": [-2.1147171, -79.970577], "to": [-2.11469, -79.9705533] }
+        ]
+      },
+      {
+        "why": "la calzada oeste de la Av. Quito venía con 7 carriles (22 m) y se montaba en la otra; en la foto son 3 por lado con un parterre en medio",
+        "lanes": [
+          { "at": [-2.18984, -79.8892952], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1895722, -79.8892455], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1893519, -79.8891777], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1889484, -79.8890535], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1882974, -79.8888544], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1879907, -79.8887597], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1877478, -79.888683], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1871122, -79.8884857], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1866413, -79.8883404], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1863309, -79.8882466], "class": "primary", "lanes": 3, "walk": [null, 4.4] },
+          { "at": [-2.1860518, -79.8881619], "class": "primary", "lanes": 3, "walk": [null, 4.4] }, { "at": [-2.1863611, -79.8881254], "class": "secondary", "lanes": 3, "walk": [0, null], "park": [0, 0] }
+        ],
+        "points": []
       }
     ],
     "overpass": {

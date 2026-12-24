@@ -4396,7 +4396,7 @@ def step_moves(ctx: Ctx) -> None:
     roads.moves): cada vértice de `points` pasa de `from` a `to` ([lat, lon]) en todas las calles que lo comparten,
     así los cruces siguen unidos; con `only` (clases de vía), solo en esas, y las demás se quedan donde están. Con `add`,
     el vértice todavía no existe: se pone en la calle que pasa por `from`. `lanes` deja con tantos carriles (y su ancho)
-    la calle que pasa por cada punto de su lista. De paso quita los pasos peatonales de roads.crossings.none, que en
+    la calle que pasa por cada punto de su lista, y `walk` y `park` con esos anchos de vereda y de estacionar (izquierda, derecha; null deja el que tenía). De paso quita los pasos peatonales de roads.crossings.none, que en
     la foto no están. Cambia lo que guarda ejes: las calles, el tráfico y las veredas; los postes y los autos estacionados de esas calles se corren
     con ellas, menos los de un tramo que estaba en otra parte (más de `moveCarry` m): esos los quita `npm run streets`.
 
@@ -4414,7 +4414,7 @@ def step_moves(ctx: Ctx) -> None:
     old, new = (np.array([m[k] for m in local]).reshape(-1, 2) for k in (0, 1))
     extra = np.flatnonzero([bool(p.get("add")) for move in ctx.cfg["roads"]["moves"] for p in move["points"]])
     lanes = [
-        (np.array(fr.lonlat_to_local(q["at"][1], q["at"][0]), float), int(q["lanes"]), q["class"])
+        (np.array(fr.lonlat_to_local(q["at"][1], q["at"][0]), float), int(q["lanes"]), q["class"], q)
         for move in ctx.cfg["roads"]["moves"]
         for q in move.get("lanes", [])
     ]
@@ -4439,10 +4439,10 @@ def step_moves(ctx: Ctx) -> None:
                 out.append((int(gap.argmin()) + 1 + float(t[gap.argmin()]) * 1e-3, int(v)))
         return sorted(out)
 
-    def nearest(pts: np.ndarray, name: str) -> int:
-        """Los carriles que le tocan a una calle según `lanes`, o 0."""
+    def nearest(pts: np.ndarray, name: str) -> tuple[int, dict]:
+        """Los carriles que le tocan a una calle según `lanes` (o 0), y esa entrada."""
         line = shapely.linestrings(pts)
-        return next((n for at, n, c in lanes if c == name and line.distance(shapely.Point(at)) < 1.0), 0)
+        return next(((n, q) for at, n, c, q in lanes if c == name and line.distance(shapely.Point(at)) < 1.0), (0, {}))
 
     dec = int(ctx.cfg["roads"]["decimals"])
     lines: list[tuple[np.ndarray, np.ndarray, float]] = []  # eje de antes, cuánto se corre y hasta dónde llega la vereda
@@ -4454,9 +4454,14 @@ def step_moves(ctx: Ctx) -> None:
         for row in data["r"]:
             pts = np.reshape(row[8], (-1, 2)).astype(float)
             may = np.array([w is None or row[0] in {classes[c]["priority"] for c in w} for w in only])
-            named = next((c for _, _, c in lanes if classes[c]["priority"] == row[0]), None)
-            if named and (n := nearest(pts, named)) and n != row[5]:
+            named = next((c for _, _, c, _ in lanes if classes[c]["priority"] == row[0]), None)
+            n, spec = nearest(pts, named) if named else (0, {})
+            if n and n != row[5]:
                 row[1], row[5] = round(0.5 * n * float(ctx.cfg["roads"]["laneWidth"]), 2), n
+            for key, first in (("walk", 2), ("park", 12)):
+                for side, width in enumerate(spec.get(key, [])):
+                    if width is not None:
+                        row[first + side] = float(width)
             for before, v in reversed(missing(pts, may, 0.3)):
                 at = int(before)
                 arc = np.hypot(*(old[v] - pts[at - 1])) + row[9][at - 1]
@@ -4498,7 +4503,7 @@ def step_moves(ctx: Ctx) -> None:
             if len(piece) < 2:
                 continue
             grown |= {e: m} if (m := missing(piece, may[e], 0.45)) else {}
-            if name == "traffic" and (n := nearest(piece, part["classes"][kinds[e]])):
+            if name == "traffic" and (n := nearest(piece, part["classes"][kinds[e]])[0]):
                 column = at + 4 * part["points"] + e
                 raw[column] = n
         if grown:
@@ -5252,7 +5257,7 @@ def ao_chunk(args: tuple) -> tuple[int, int, bool]:
 def step_avenues(ctx: Ctx) -> None:
     """Corrige, uno por uno, los edificios que pisan una avenida y ya se vieron en la foto aérea (config
     buildings.avenues.list): `cut` le quita a la planta lo que pisa las calles de clase `minPriority` o más, hasta
-    el borde de afuera de su vereda, `shape` le pone la planta medida en la foto (`ring`, [lat, lon]) y `remove` saca
+    el borde de afuera de su vereda (con `to: "curb"`, solo hasta el bordillo; con `drop`, sin los pedazos que queden sueltos), `shape` le pone la planta medida en la foto (`ring`, [lat, lon]) y `remove` saca
     un bloque que en la foto no es un edificio. `at` es un punto [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Rehace el horizonte y la
@@ -5308,11 +5313,14 @@ def step_avenues(ctx: Ctx) -> None:
                         rows[json.dumps(row[8])] = row
             if not rows:
                 continue
-            rest = shapely.difference(poly, shapely.union_all([corridor(row) for row in rows.values()]))
+            curb = fix.get("to") == "curb"
+            rest = shapely.difference(poly, shapely.union_all([corridor([*row[:2], 0, 0, *row[4:12], 0, 0] if curb else row) for row in rows.values()]))
             body = shapely.buffer(shapely.buffer(rest, -side, join_style="mitre"), side, join_style="mitre")
             body = shapely.simplify(shapely.intersection(body, rest), ctx.cfg["buildings"]["simplifyTolerance"])
             parts = polygon_parts(np.asarray([shapely.make_valid(shapely.set_precision(body, grid))], dtype=object))
             parts = sorted((p for p in parts if p.area >= ac["minArea"]), key=lambda p: -p.area)
+            if fix.get("drop"):
+                parts = [p for p in parts if p.contains(here)]
             if len(parts) != 1 or not parts[0].contains(here):
                 raise SystemExit(f"buildings.avenues: {fix['at']} queda en {len(parts)} pedazos: hay que mirarlo a mano")
             kept = parts[0]
