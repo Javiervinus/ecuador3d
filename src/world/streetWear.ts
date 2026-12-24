@@ -55,6 +55,9 @@ export class StreetWear {
   readonly zebra: number;
   private readonly patches: Patch[] = [];
   private readonly covers: [number, number][] = [];
+  /** Los que tocan el pedazo que se está mirando (ver `focus`), seguidos. */
+  private patchesHere = new Float64Array(0);
+  private coversHere = new Float64Array(0);
 
   constructor(cfg: Config, find: FindDistrict, header: number[], half: number, xz: number[], s: number[]) {
     const [priority] = header;
@@ -97,10 +100,19 @@ export class StreetWear {
     }
   }
 
+  /** Antes de preguntar por `patchAt` y `coverAt`: entre qué distancias a lo largo de la calle se va a preguntar. */
+  focus(from: number, to: number): void {
+    // Con un milímetro de sobra, por los redondeos.
+    const touches = (at: number, reach: number): boolean => at + reach + 0.001 >= from && at - reach - 0.001 <= to;
+    this.patchesHere = Float64Array.from(this.patches.filter(([at, , hl]) => touches(at, hl + WEAR_REACH)).flat());
+    this.coversHere = Float64Array.from(this.covers.filter(([at]) => touches(at, COVER_REACH)).flat());
+  }
+
   /** Distancia con signo al borde del remiendo más cercano (negativa adentro). */
   patchAt(along: number, across: number): number {
     let d = WEAR_REACH;
-    for (const [at, side, hl, hw] of this.patches) d = Math.min(d, Math.max(Math.abs(along - at) - hl, Math.abs(across - side) - hw));
+    const { patchesHere: near } = this;
+    for (let k = 0; k < near.length; k += 4) d = Math.min(d, Math.max(Math.abs(along - near[k]) - near[k + 2], Math.abs(across - near[k + 1]) - near[k + 3]));
     return d;
   }
 
@@ -112,12 +124,13 @@ export class StreetWear {
     let best = COVER_REACH;
     out[o] = NO_COVER;
     out[o + 1] = NO_COVER;
-    for (const [at, side] of this.covers) {
-      const u = along - at;
+    const { coversHere: near } = this;
+    for (let k = 0; k < near.length; k += 2) {
+      const u = along - near[k];
       if (Math.abs(u) >= best) continue;
       best = Math.abs(u);
       out[o] = u;
-      out[o + 1] = across - side;
+      out[o + 1] = across - near[k + 1];
     }
   }
 }

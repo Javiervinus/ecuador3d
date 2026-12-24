@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Pace } from '../core/pace';
+import { download } from '../core/retry';
 import type { Heightmap } from './heightmap';
 import { nudge, type StreetFit } from './streets/fit';
 import { detailAt, Fleet, prepareVehicles } from '../vehicles/fleet';
@@ -329,9 +330,7 @@ export class ParkedCars {
   ): Promise<ParkedCars | null> {
     const info = manifest.parking;
     if (!info) return null;
-    const res = await fetch(new URL(info.url, baseUrl));
-    if (!res.ok) throw new Error(`No se pudieron cargar los autos estacionados (${res.status})`);
-    const buffer = await res.arrayBuffer();
+    const buffer = await (await download(new URL(info.url, baseUrl))).arrayBuffer();
     await prepareVehicles(Object.keys(cfg.kinds));
     const cars = new ParkedCars(buffer, info, cfg, traffic, manifest.chunks, heightmap, extra, fit);
     await cars.untangle(Object.keys(cfg.kinds), new Pace(budgetMs));

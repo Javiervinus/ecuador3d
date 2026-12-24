@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { SharedObserver } from './observer';
+import { ViewVolume } from './viewVolume';
 import type { Node } from './tsl';
 
 /** Lo que tenía un objeto la última vez que three.js lo revisó entero en una pasada. */
@@ -25,6 +26,10 @@ interface Seen {
   gone: boolean;
 }
 
+/** Revisiones seguidas sin cambios para darlo por quieto. */
+const CALM = 60;
+let born = 0;
+
 /** Los objetos de una pasada (una imagen, una cámara con sus luces). */
 interface Pass {
   passId: string | null;
@@ -34,15 +39,27 @@ interface Pass {
   back: WeakMap<THREE.Object3D, Seen>;
 }
 
-/** De un material, lo que three.js revisa por cada objeto: aquí una vez por cuadro. */
+/**
+ * De un material, lo que three.js revisa por cada objeto: aquí una vez por cuadro. Y si lleva `CALM` revisiones
+ * igual, una vez cada `calmEvery` cuadros: casi todos los de la ciudad no cambian nunca. El que cambia vuelve a
+ * revisarse en todos, y el que avisa (`userData.revision`, `needsUpdate`) se revisa en ese cuadro.
+ */
 class MaterialState {
   revision = 0;
-  frame = -1;
+  frame = -Infinity;
+  /** Cada uno empieza en otro número: así no les toca a todos en el mismo cuadro. */
+  private calm = -(born++ % 8);
+  private version = -1;
+  private notice: unknown;
   private last: unknown[] = [];
 
-  check(m: Node, frame: number): number {
-    if (this.frame === frame) return this.revision;
+  check(m: Node, frame: number, calmEvery: number): number {
+    if (frame === this.frame) return this.revision;
+    const notice = m.userData.revision;
+    if (this.calm > CALM && frame - this.frame < calmEvery && m.version === this.version && notice === this.notice) return this.revision;
     this.frame = frame;
+    this.version = m.version;
+    this.notice = notice;
     let k = 0;
     let changed = false;
     const { last } = this;
@@ -55,15 +72,20 @@ class MaterialState {
     };
     const picture = (t: THREE.Texture | null | undefined): void => {
       see(t);
-      see(t?.version);
-      see(t?.offset.x);
-      see(t?.offset.y);
-      see(t?.repeat.x);
-      see(t?.repeat.y);
-      see(t?.rotation);
+      // Casi ninguno trae las suyas de three.js: sin imagen no hay más que mirar.
+      if (!t) {
+        k += 6;
+        return;
+      }
+      see(t.version);
+      see(t.offset.x);
+      see(t.offset.y);
+      see(t.repeat.x);
+      see(t.repeat.y);
+      see(t.rotation);
     };
     see(m.version);
-    see(m.userData.revision);
+    see(notice);
     see(m.side);
     see(m.shadowSide);
     see(m.transparent);
@@ -115,6 +137,7 @@ class MaterialState {
     picture(m.bumpMap);
     picture(m.envMap);
     if (changed) this.revision++;
+    this.calm = changed ? 0 : this.calm + 1;
     return this.revision;
   }
 }
@@ -142,7 +165,7 @@ const versionsOf = (object: Node, buffers: { version: number }[], index: THREE.B
  * lee cada shader) y lo raro (grupos, esqueletos) sigue el camino de siempre. `render.quickDraw` en falso
  * (config/game.json) lo apaga, también en marcha.
  */
-export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean }, mayBuild: (renderObject: Node) => boolean): void {
+export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean; quickCull: boolean; calmEvery: number }, mayBuild: (renderObject: Node) => boolean): void {
   const r = renderer as unknown as Node;
   const passes = new WeakMap<object, Map<string, Pass>>();
   const states = new WeakMap<THREE.Material, MaterialState>();
@@ -185,7 +208,7 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDra
     seen.pipeline = renderObject.pipeline;
     seen.material = material;
     seen.state = stateOf(material);
-    seen.revision = seen.state.check(material, nodes.nodeFrame.frameId);
+    seen.revision = seen.state.check(material, nodes.nodeFrame.frameId, cfg.calmEvery);
     seen.index = geometry.index;
     seen.versions = versionsOf(object, seen.buffers, geometry.index);
     seen.receives = object.receiveShadow;
@@ -200,7 +223,7 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDra
     const { geometry, renderObject } = seen;
     if (seen.gone || seen.material !== material || object.geometry !== geometry || seen.receives !== object.receiveShadow) return false;
     if (renderObject.pipeline !== seen.pipeline || renderObject.attributes !== seen.attributes || geometry.index !== seen.index) return false;
-    if (seen.revision !== seen.state.check(material, frame)) return false;
+    if (seen.revision !== seen.state.check(material, frame, cfg.calmEvery)) return false;
     if (seen.observer.stampOf(renderObject.material, renderId) !== seen.stamp) return false;
     const { names, values, matrix } = seen;
     if (matrix === null) return object.static;
@@ -228,7 +251,7 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDra
     if (first) {
       observer.renderId = renderId;
       nodes.updateBefore(renderObject);
-      nodes.updateForRender(renderObject);
+      nodes.updateCommonForRender(renderObject);
       bindings.updateSharedForRender(renderObject);
     }
     backend.draw(renderObject, info);
@@ -274,16 +297,45 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDra
     if (into && source && group === null && this._currentRenderBundle === null) remember(renderObject, object, source, into);
   };
 
-  // A las pasadas de sombra solo entra lo que da sombra: three.js lo descarta después de medirlo y ordenarlo.
+  // A las pasadas de sombra solo entra lo que da sombra, y a todas solo lo que la cámara alcanza: three.js lo
+  // descarta después de más vueltas, y casi todo lo de la ciudad queda afuera.
   const projectObject = r._projectObject;
+  const view = new ViewVolume();
   let onlyCasters = false;
+  let culls = false;
+  let walking = false;
+  /** Los grupos y lo que se descarta, aquí mismo; el resto, por three.js. */
+  const walk = (children: Node[], camera: Node, order: number, list: Node, clipping: Node): void => {
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i];
+      if (child.visible === false) continue;
+      if (child.isMesh) {
+        if (!((onlyCasters && !child.castShadow) || (child.frustumCulled && view.misses(child)))) projectObject.call(r, child, camera, order, list, clipping);
+        else if (child.children.length > 0) walk(child.children, camera, order, list, clipping);
+      } else if (child.isGroup && !child.isClippingGroup && !child.isBundleGroup && child.layers.test(camera.layers)) walk(child.children, camera, child.renderOrder, list, clipping);
+      else projectObject.call(r, child, camera, order, list, clipping);
+    }
+  };
   r._projectObject = function (object: Node, camera: Node, order: number, list: Node, clipping: Node) {
-    if (object.visible === false) return;
-    // Un pase de pantalla completa se dibuja sin escena.
-    if (object.parent === null) onlyCasters = cfg.quickDraw && !!object.overrideMaterial?.isShadowPassMaterial && this.shadowMap.type !== THREE.VSMShadowMap;
-    if (!onlyCasters || !object.isMesh || object.castShadow) return projectObject.call(this, object, camera, order, list, clipping);
-    const { children } = object;
-    for (let i = 0; i < children.length; i++) this._projectObject(children[i], camera, order, list, clipping);
+    if (walking) {
+      if (object.visible === false) return;
+      // Lo que cuelga de algo que siguió por three.js.
+      if (culls) walk([object], camera, order, list, clipping);
+      else if (!onlyCasters || !object.isMesh || object.castShadow) projectObject.call(this, object, camera, order, list, clipping);
+      else for (const child of object.children) this._projectObject(child, camera, order, list, clipping);
+      return;
+    }
+    // La raíz: la escena, o un grupo suelto que se compila. Un pase de pantalla completa se dibuja sin escena.
+    onlyCasters = cfg.quickDraw && !!object.overrideMaterial?.isShadowPassMaterial && this.shadowMap.type !== THREE.VSMShadowMap;
+    culls = cfg.quickCull && !camera.isArrayCamera;
+    if (culls) view.look(camera);
+    walking = true;
+    try {
+      if (culls && object.isScene && object.visible) walk(object.children, camera, order, list, clipping);
+      else this._projectObject(object, camera, order, list, clipping);
+    } finally {
+      walking = false;
+    }
   };
 
   const renderObjects = r._renderObjects;

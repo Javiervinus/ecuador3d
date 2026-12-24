@@ -185,7 +185,9 @@ export class StreetClutter {
   private readonly chunks = new Map<string, ClutterChunk>();
   private readonly meshes: InstancedMesh[];
   private readonly center = new THREE.Vector3(Infinity, 0, Infinity);
-  private readonly lamps = new Map<string, number[]>();
+  /** Los postes por celda de 8 m: el primero de cada casilla (−1, ninguno) y, por poste, el que le sigue en la suya. */
+  private readonly lampFirst = new Int32Array(1 << 17).fill(-1);
+  private readonly lampNext: Int32Array;
   private dirty = true;
   private readonly loose: Loose[] = [];
 
@@ -206,11 +208,11 @@ export class StreetClutter {
       return mesh;
     });
     const { lamps } = world;
+    this.lampNext = new Int32Array(lamps?.count ?? 0);
     for (let k = 0; lamps && k < lamps.count; k++) {
-      const key = this.lampKey(lamps.x[k], lamps.z[k]);
-      const list = this.lamps.get(key);
-      if (list) list.push(k);
-      else this.lamps.set(key, [k]);
+      const at = this.lampSlot(lamps.x[k], lamps.z[k]);
+      this.lampNext[k] = this.lampFirst[at];
+      this.lampFirst[at] = k;
     }
   }
 
@@ -220,8 +222,9 @@ export class StreetClutter {
     this.dirty = true;
   }
 
-  private lampKey(x: number, z: number): string {
-    return `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
+  /** La casilla de una celda; dos celdas lejanas pueden compartirla: quien busca mira la distancia. */
+  private lampSlot(x: number, z: number): number {
+    return (Math.imul(Math.floor(x / 8), 73856093) ^ Math.imul(Math.floor(z / 8), 19349663)) & (this.lampFirst.length - 1);
   }
 
   private byLamp(x: number, z: number, reach: number): boolean {
@@ -229,7 +232,7 @@ export class StreetClutter {
     if (!lamps) return false;
     for (const dx of [-reach, reach]) {
       for (const dz of [-reach, reach]) {
-        for (const k of this.lamps.get(this.lampKey(x + dx, z + dz)) ?? []) if (Math.hypot(lamps.x[k] - x, lamps.z[k] - z) < reach) return true;
+        for (let k = this.lampFirst[this.lampSlot(x + dx, z + dz)]; k >= 0; k = this.lampNext[k]) if (Math.hypot(lamps.x[k] - x, lamps.z[k] - z) < reach) return true;
       }
     }
     return false;

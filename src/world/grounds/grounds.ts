@@ -3,6 +3,9 @@ import { type GroundZoneFile, inRing, type Point } from './format';
 
 /** Lado de los cuadros en que se reparten los niveles (m). */
 const CELL = 4;
+/** Y los de todo el mundo, para no preguntarle a cada zona por un punto que está lejos de todas (m). */
+const TILE = 128;
+const NONE: readonly GroundZone[] = [];
 
 /** ¿Toca el anillo el rectángulo? (algún lado lo cruza, o uno contiene al otro). */
 function touches(ring: readonly Point[], x0: number, z0: number, x1: number, z1: number): boolean {
@@ -111,8 +114,15 @@ export class GroundZone {
 /** Todos los suelos propios del mundo. */
 export class Grounds {
   private readonly wetAreas: { ring: Point[]; box: [number, number, number, number] }[];
+  /** Las zonas que asoman a cada cuadro, en su orden. */
+  private tiles: (GroundZone[] | undefined)[] = [];
+  private col0 = 0;
+  private row0 = 0;
+  private cols = 0;
+  private rows = 0;
 
   constructor(private readonly list: GroundZone[]) {
+    this.share();
     this.wetAreas = this.river.map((ring) => {
       const [xs, zs] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
       return { ring, box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
@@ -126,11 +136,35 @@ export class Grounds {
   /** Más zonas, antes de que nadie las use. */
   add(zones: readonly GroundZone[]): void {
     this.list.push(...zones);
+    this.share();
+  }
+
+  private share(): void {
+    const floored = this.list.filter((zone) => zone.floors.length);
+    const span = (from: number[], to: number[]): [number, number] => {
+      const first = Math.floor(Math.min(...from) / TILE);
+      return floored.length ? [first, Math.floor(Math.max(...to) / TILE) - first + 1] : [0, 0];
+    };
+    [this.col0, this.cols] = span(floored.map((zone) => zone.x0), floored.map((zone) => zone.x1));
+    [this.row0, this.rows] = span(floored.map((zone) => zone.z0), floored.map((zone) => zone.z1));
+    this.tiles = new Array(this.cols * this.rows).fill(undefined);
+    for (const zone of floored) {
+      for (let r = Math.floor(zone.z0 / TILE); r <= Math.floor(zone.z1 / TILE); r++) {
+        for (let c = Math.floor(zone.x0 / TILE); c <= Math.floor(zone.x1 / TILE); c++) (this.tiles[(r - this.row0) * this.cols + c - this.col0] ??= []).push(zone);
+      }
+    }
+  }
+
+  /** Las zonas que pueden tener suelo en un punto. */
+  private around(x: number, z: number): readonly GroundZone[] {
+    const c = Math.floor(x / TILE) - this.col0;
+    const r = Math.floor(z / TILE) - this.row0;
+    return (c >= 0 && c < this.cols && r >= 0 && r < this.rows && this.tiles[r * this.cols + c]) || NONE;
   }
 
   /** Altura del suelo propio en un punto, o NaN donde manda el relieve. */
   heightAt(x: number, z: number): number {
-    for (const zone of this.zones) {
+    for (const zone of this.around(x, z)) {
       const floor = zone.at(x, z);
       if (floor) return floor.y(x, z);
     }
@@ -159,7 +193,7 @@ export class Grounds {
 
   /** Hasta dónde llega el agua de un estanque o del río de una zona en un punto, o −Infinity. */
   waterAt(x: number, z: number): number {
-    for (const zone of this.zones) {
+    for (const zone of this.around(x, z)) {
       const floor = zone.at(x, z);
       if (floor) return floor.level.water ?? -Infinity;
     }
@@ -199,27 +233,32 @@ export class Grounds {
 
   /** ¿Hay suelo propio ahí? */
   covers(x: number, z: number): boolean {
-    for (const zone of this.list) if (zone.at(x, z)) return true;
+    for (const zone of this.around(x, z)) if (zone.at(x, z)) return true;
     return false;
   }
 
   /** ¿Es suelo de un túnel? Está muy por debajo del terreno de al lado: lo que se apoya en el borde mide el relieve. */
   sunken(x: number, z: number): boolean {
-    return this.zones.some((zone) => zone.drawnApart && zone.at(x, z) !== null);
+    return this.around(x, z).some((zone) => zone.drawnApart && zone.at(x, z) !== null);
   }
 
   /** ¿Es suelo a ras de la vereda? Ella sigue por debajo de él un poco más allá del borde. */
   level(x: number, z: number): boolean {
-    return this.list.some((zone) => zone.file.flush && zone.at(x, z) !== null);
+    return this.around(x, z).some((zone) => zone.file.flush && zone.at(x, z) !== null);
   }
 
   /** ¿Es suelo propio que se lleva lo que los datos ponen alrededor (un paseo o un muelle)? Ni un túnel ni una plaza tierra adentro. */
   fronts(x: number, z: number): boolean {
-    return !this.sunken(x, z) && this.zones.some((zone) => !zone.file.inland && zone.at(x, z) !== null);
+    return !this.sunken(x, z) && this.around(x, z).some((zone) => !zone.file.inland && zone.at(x, z) !== null);
   }
 
   touches(x0: number, z0: number, x1: number, z1: number): boolean {
-    for (const zone of this.list) if (zone.touches(x0, z0, x1, z1)) return true;
+    const c0 = Math.max(0, Math.floor(x0 / TILE) - this.col0);
+    const c1 = Math.min(this.cols - 1, Math.floor(x1 / TILE) - this.col0);
+    const r1 = Math.min(this.rows - 1, Math.floor(z1 / TILE) - this.row0);
+    for (let r = Math.max(0, Math.floor(z0 / TILE) - this.row0); r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) for (const zone of this.tiles[r * this.cols + c] ?? NONE) if (zone.touches(x0, z0, x1, z1)) return true;
+    }
     return false;
   }
 }

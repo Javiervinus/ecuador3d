@@ -1,3 +1,5 @@
+import { hypot, type Scratch } from '../quick';
+
 /**
  * Las esquinas de las manzanas, redondeadas. La distancia al borde de la calzada es la menor de las que dan
  * las calles de alrededor: donde se juntan dos, la vereda terminaría en punta. Aquí se guardan, por texel,
@@ -22,10 +24,9 @@ export class Corners {
   private readonly first: Float32Array;
   private readonly second: Float32Array;
 
-  constructor(private readonly count: number) {
-    this.first = new Float32Array(count * 4);
-    this.second = new Float32Array(count * 4);
-    this.clear();
+  constructor(private readonly count: number, scratch?: Scratch) {
+    this.first = scratch?.take(Float32Array, count * 4, Infinity) ?? new Float32Array(count * 4).fill(Infinity);
+    this.second = scratch?.take(Float32Array, count * 4, Infinity) ?? new Float32Array(count * 4).fill(Infinity);
   }
 
   clear(): void {
@@ -40,19 +41,28 @@ export class Corners {
   add(p: number, d: number, ex: number, ez: number, rx: number, rz: number, u: number, middle: number, radius: number): void {
     const { first, second } = this;
     // Hacia dónde se aleja de ella: desde el medio de lo dibujado, o desde su punta.
-    const len = Math.hypot(ex, ez) || 1;
+    const len = hypot(ex, ez) || 1;
     const off = (ex * rz - ez * rx) / len - middle;
     const past = (rx * ex + rz * ez) / len - u * len;
-    const far = Math.hypot(off, past) * len || 1;
-    const [gx, gz] = [(ex * past - ez * off) / far, (ez * past + ex * off) / far];
+    const far = hypot(off, past) * len || 1;
+    const gx = (ex * past - ez * off) / far;
+    const gz = (ez * past + ex * off) / far;
     const o = p * 4;
     const twin = first[o] < Infinity && first[o + 1] * gx + first[o + 2] * gz > SAME;
     if (d < first[o]) {
       // La que era la más cercana pasa a segunda, si no es la misma calle; la segunda se queda solo si sigue siendo otra.
       if (!twin && first[o] < Infinity) for (let k = 0; k < 4; k++) second[o + k] = first[o + k];
       else if (second[o] < Infinity && second[o + 1] * gx + second[o + 2] * gz > SAME) second[o] = Infinity;
-      [first[o], first[o + 1], first[o + 2], first[o + 3]] = [d, gx, gz, radius];
-    } else if (!twin && d < second[o]) [second[o], second[o + 1], second[o + 2], second[o + 3]] = [d, gx, gz, radius];
+      first[o] = d;
+      first[o + 1] = gx;
+      first[o + 2] = gz;
+      first[o + 3] = radius;
+    } else if (!twin && d < second[o]) {
+      second[o] = d;
+      second[o + 1] = gx;
+      second[o + 2] = gz;
+      second[o + 3] = radius;
+    }
   }
 
   /** Distancia al borde ya redondeado en cada texel donde cambia. */

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { download } from '../core/retry';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { type PhotoRect, WaterMaterial } from '../render/waterMaterial';
 import type { BuildingRecord } from './buildings';
@@ -65,8 +66,7 @@ export class Water {
   }
 
   static async load(baseUrl: string, manifest: WorldManifest, cfg: GameConfig['water'], river: readonly (readonly Point[])[]): Promise<Water> {
-    const res = await fetch(new URL(manifest.water.url, baseUrl));
-    if (!res.ok) throw new Error(`No se pudo cargar el agua (${res.status})`);
+    const res = await download(new URL(manifest.water.url, baseUrl));
     const data = (await res.json()) as { polygons: number[][][]; fresh?: number[] };
     // El río que falta en los datos delante de las zonas con suelo propio.
     for (const ring of river) {

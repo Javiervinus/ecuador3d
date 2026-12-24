@@ -11,6 +11,7 @@ import { encodeFit, type FitColumns, GONE, LEG, StreetFit } from '../src/world/s
 import { EdgeGraph, type GraphInfo, indexedNow } from '../src/world/graph';
 import { fitParked, LaneNet, type Pose } from './fit_streets_parked';
 import { findPieces } from './fit_streets_pieces';
+import { findRamps } from './fit_streets_ramps';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
 import { GROUND, NARROW } from '../src/world/streets/pieces';
 import { clearWalls, fitSection, keptSides, narrowest, type Section, type StreetClass } from '../src/world/streets/rule';
@@ -244,6 +245,7 @@ const inScope = (way: Way): boolean => way.priority >= cfg.minPriority && way.pr
 /** A la izquierda del dibujo queda (dz, −dx): x = este, z = sur. */
 const outward = (side: number, dx: number, dz: number): [number, number] => (side === 0 ? [dz, -dx] : [-dz, dx]);
 
+const rampAt = await findRamps('http://world/', manifest);
 for (const [id, way] of ways.entries()) {
   if (!inScope(way)) continue;
   const count = Math.floor(way.s[way.s.length - 1] / step) + 2;
@@ -261,6 +263,12 @@ for (const [id, way] of ways.entries()) {
           const [x, z, dx, dz] = at(way, s);
           const [ox, oz] = outward(side, dx, dz);
           const d = wallAt(x, z, ox, oz, reach);
+          // El muro de un puente pegado a la calzada cuenta como pared, aunque la suya sea la próxima calzada.
+          const ramp = Math.max(SMALL, rampAt(x, z, ox, oz, reach) + cfg.ramp.spare);
+          if (ramp < Math.min(d, curb + cfg.sidewalk.target)) {
+            front[side] = Math.min(front[side], ramp);
+            continue;
+          }
           // Otra calzada antes de la pared: es un parterre o una esquina.
           let cut = Infinity;
           for (let r = curb * 0.6; r < Math.min(d, curb + 5); r += 0.25) {

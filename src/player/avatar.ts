@@ -47,6 +47,9 @@ export class Avatar {
       mesh.receiveShadow = true;
       // Con un solo personaje en pantalla no vale la pena calcular su caja animada.
       mesh.frustumCulled = false;
+      // La cabeza trae 67 gestos para hablar y el juego no usa ninguno: ocupaban 9 MB y se sumaban, en cero, a cada vértice.
+      mesh.geometry.morphAttributes = {};
+      mesh.morphTargetInfluences = mesh.morphTargetDictionary = undefined;
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         const tint = tints[m.name];
         if (tint) (m as THREE.MeshStandardMaterial).color.set(tint);
