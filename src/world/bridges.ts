@@ -9,6 +9,7 @@ import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { tsl } from '../render/tsl';
 import type { Pass } from '../vehicles/passage';
+import { type RailModel, type RailPoint, buildRail, railHeight } from './bridgeRails';
 import type { Grounds } from './grounds/grounds';
 import type { Heightmap } from './heightmap';
 import type { LampData } from './streetLamps';
@@ -390,6 +391,8 @@ export class Bridges {
   readonly group = new THREE.Group();
   readonly lamps: DeckLamps;
   private readonly records: BridgeRecord[];
+  /** Los que llevan una baranda con forma propia (bridges.railings), en vez de la de todos. */
+  private readonly rails = new Map<BridgeRecord, RailModel>();
   /** Palmeras de los muelles: x, z, y (tablero), alto y semilla. */
   readonly palms: number[][];
   private readonly segments: Segment[] = [];
@@ -419,6 +422,9 @@ export class Bridges {
     this.group.name = 'bridges';
     this.records = data.bridges;
     this.palms = data.palms ?? [];
+    for (const { model, at } of cfg.railings.own) {
+      for (const [x, z] of at) for (const b of this.records) if (passes(b.pts, x, z)) this.rails.set(b, cfg.railings.models[model as keyof typeof cfg.railings.models]);
+    }
     const { size, nx, xmin, zmin } = manifest.chunks;
     this.x0 = xmin;
     this.z0 = zmin;
@@ -550,7 +556,7 @@ export class Bridges {
     const laneCode = b.lanes * (b.oneway ? -1 : 1);
     // Vereda solo en los puentes con carriles; en los peatonales todo el ancho es paso.
     const halfC = b.lanes > 0 ? b.width / 2 : W;
-    const walk = b.lanes > 0 ? 1 : 0;
+    const walk = b.lanes > 0 && this.rails.get(b)?.verge !== false ? 1 : 0;
     const deckCode = [halfC, laneCode, channel, walk];
 
     // Tramos seguidos de la misma parte.
@@ -652,12 +658,14 @@ export class Bridges {
   private buildEdge(b: BridgeRecord, rows: Rows, a: number, z: number, side: number, style: Style, part: number, W: number, g: Group): void {
     const cfg = this.cfg;
     const concrete = new THREE.Color(cfg.colors.concrete);
-    const barrierColor = new THREE.Color(cfg.colors.barrier);
+    const own = style === 'railing' ? this.rails.get(b) : undefined;
+    const barrierColor = new THREE.Color(own?.base.color ?? cfg.colors.barrier);
     const faceColor = part === PART.ramp ? new THREE.Color(cfg.colors.rampWall) : style === 'barrier' ? barrierColor : concrete;
-    const edge = style === 'barrier' ? cfg.barrier.height : style === 'railing' ? cfg.curb.height : 0;
+    const edge = style === 'barrier' ? cfg.barrier.height : style === 'railing' ? (own?.base ?? cfg.curb).height : 0;
     // Ancho del borde arriba y al pie.
-    const inTop = style === 'barrier' ? cfg.barrier.top : cfg.curb.width;
-    const inBase = style === 'barrier' ? cfg.barrier.base : cfg.curb.width;
+    const inTop = style === 'barrier' ? cfg.barrier.top : (own?.base ?? cfg.curb).width;
+    const inBase = style === 'barrier' ? cfg.barrier.base : (own?.base ?? cfg.curb).width;
+    const line: RailPoint[] = [];
     const cut = (open: number): boolean => (open & OPEN.covered) > 0 || this.edgeOf(b, side, open) !== style;
     let prev: number[] | null = null;
     let prevRail: number[] | null = null;
@@ -708,7 +716,10 @@ export class Bridges {
       }
       prev = row;
 
-      if (style === 'railing') {
+      if (own) {
+        const [rx, rz] = at(W - own.base.width / 2);
+        line.push({ x: rx, y: y + edge, z: rz, s: rows.s[i], nx, nz });
+      } else if (style === 'railing') {
         const [rx, rz] = at(W - cfg.curb.width / 2);
         const r0 = g.rail.vertex(rx, y + edge, rz, -nx, 0, -nz, concrete, rows.s[i], 0);
         const r1 = g.rail.vertex(rx, y + edge + cfg.railing.height, rz, -nx, 0, -nz, concrete, rows.s[i], cfg.railing.height);
@@ -716,6 +727,7 @@ export class Bridges {
         prevRail = [r0, r1];
       }
     }
+    if (own) buildRail(g.solid, line, own);
   }
 
   /** Posición, lado (unitario, horizontal) e inglete de la fila i. */
@@ -1212,8 +1224,10 @@ export class Bridges {
         const deck = this.probe.y;
         const lateral = this.probe.lateral;
         if (lateral > s.half + cfg.index.slack) continue;
-        const style = this.edgeOf(this.records[s.bridge], this.probe.side, s.open);
-        const edge = style === 'barrier' ? cfg.barrier.height : cfg.curb.height + cfg.railing.height;
+        const record = this.records[s.bridge];
+        const style = this.edgeOf(record, this.probe.side, s.open);
+        const own = this.rails.get(record);
+        const edge = style === 'barrier' ? cfg.barrier.height : own ? railHeight(own) : cfg.curb.height + cfg.railing.height;
         // Baranda: en la franja del borde, para quien está sobre ese tablero (del lado que la lleva).
         if (style !== 'none' && lateral >= s.half - cfg.walls.band && y >= deck - cfg.walls.stand && y < deck + edge) {
           top = Math.max(top, deck + edge);
