@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { FrameBudget, Line, Steps } from '../core/frameBudget';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { Pace } from '../core/pace';
 import { SteadyWorker } from '../core/steadyWorker';
 import { measure } from '../render/bounds';
 import type { CityShadow } from '../render/cityShadow';
@@ -15,7 +14,7 @@ import type { Uploads } from '../render/uploads';
 import { startFailed } from '../ui/bootNotice';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { Heightmap, HeightPatch } from './heightmap';
-import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
+import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest, SkylineResult } from './buildingWorker';
 import buildingWorker from './buildingWorker?worker&url';
 import type { Imagery } from './imagery';
 import { RELIEF_TABLE } from './relief/format';
@@ -24,6 +23,7 @@ import { type ReliefChunk, ReliefView, reliefSample } from './relief/view';
 import type { StreetSources } from './relief/streets';
 import { insideRing } from './rings';
 import type { SkyOcclusion } from './skyOcclusion';
+import type { SkylinePart } from './skylineParts';
 
 /** Techo inclinado: centro, dirección de la cumbrera, medio ancho/largo, pendiente y altura del borde. */
 export interface RoofShape {
@@ -202,55 +202,6 @@ interface MadeChunk {
   sky: THREE.Texture;
 }
 
-/** Los edificios de un chunk dentro de un grupo del horizonte lejano. */
-interface SkylinePart {
-  positions: Float32Array;
-  facade: Float32Array;
-  tint: Uint8Array;
-  index: Uint32Array;
-}
-
-/**
- * Separa la geometría de un grupo del horizonte según el "c" de cada vértice (2·chunk + nivel
- * de su edificio): cada chunk y nivel queda con sus propios vértices, renumerados.
- */
-function splitByChunk(r: BuildResult, chunkOf: Uint16Array): Map<number, SkylinePart> {
-  const vertices = chunkOf.length;
-  const local = new Uint32Array(vertices);
-  const counts = new Map<number, { vertices: number; indices: number }>();
-  for (let v = 0; v < vertices; v++) {
-    let c = counts.get(chunkOf[v]);
-    if (!c) counts.set(chunkOf[v], (c = { vertices: 0, indices: 0 }));
-    local[v] = c.vertices++;
-  }
-  for (let t = 0; t < r.index.length; t += 3) counts.get(chunkOf[r.index[t]])!.indices += 3;
-  const parts = new Map<number, SkylinePart & { filled: number }>();
-  for (const [chunk, c] of counts) {
-    parts.set(chunk, {
-      positions: new Float32Array(c.vertices * 3),
-      facade: new Float32Array(c.vertices * 4),
-      tint: new Uint8Array(c.vertices * 4),
-      index: new Uint32Array(c.indices),
-      filled: 0,
-    });
-  }
-  const { positions, facade, tint } = r;
-  for (let v = 0; v < vertices; v++) {
-    const p = parts.get(chunkOf[v])!;
-    const l = local[v];
-    for (let k = 0; k < 3; k++) p.positions[l * 3 + k] = positions[v * 3 + k];
-    for (let k = 0; k < 4; k++) {
-      p.facade[l * 4 + k] = facade[v * 4 + k];
-      p.tint[l * 4 + k] = tint[v * 4 + k];
-    }
-  }
-  for (let t = 0; t < r.index.length; t += 3) {
-    const p = parts.get(chunkOf[r.index[t]])!;
-    for (let k = 0; k < 3; k++) p.index[p.filled++] = local[r.index[t + k]];
-  }
-  return parts;
-}
-
 /** Los medianos de un cuadro de `streaming.skylineCell` tramos de un grupo del horizonte. */
 interface SkylineCell {
   group: SkylineGroup;
@@ -296,7 +247,7 @@ export class Buildings {
   /** Los que se están pidiendo, armando o subiendo; `whole`: se ponen ya crecidos, estén donde estén. */
   private readonly arrivals = new Map<number, { line: Line; done: Promise<void>; whole: boolean }>();
   private readonly wanted = new Set<number>();
-  private readonly pending = new Map<number, (r: BuildResult | BuildError | DetailResult) => void>();
+  private readonly pending = new Map<number, (r: BuildResult | SkylineResult | BuildError | DetailResult) => void>();
   /** Edificios con volumen. */
   readonly relief: ReliefView;
   /** Llegaron (o se fueron, con una lista vacía) los faroles de las fachadas de un tramo. */
@@ -380,7 +331,7 @@ export class Buildings {
       },
     };
     for (const worker of workers) {
-      worker.onmessage = (e: MessageEvent<BuildResult | BuildError | DetailResult>) => {
+      worker.onmessage = (e: MessageEvent<BuildResult | SkylineResult | BuildError | DetailResult>) => {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
@@ -455,15 +406,15 @@ export class Buildings {
     };
   }
 
-  /** Arma en un worker el archivo de edificios `template` ({i}, {j} → i, j). */
-  private work(template: string, i: number, j: number, beside?: string[], streets?: StreetSources, terrain?: HeightPatch): Promise<Built | null> {
-    const url = this.fileOf(template, i, j);
+  /** Arma en un worker los edificios del tramo (i, j). */
+  private work(i: number, j: number, beside?: string[], streets?: StreetSources, terrain?: HeightPatch): Promise<Built | null> {
+    const url = this.fileOf(this.manifest.buildings.url, i, j);
     const worker = this.workers[this.nextWorker++ % this.workers.length];
     return this.ask({ id: this.nextId++, url, beside, streets, terrain }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
   }
 
   /** Manda un pedido a un worker y espera su respuesta (null si falló). */
-  private ask(message: BuildRequest | DetailRequest, worker: SteadyWorker): Promise<BuildResult | DetailResult | null> {
+  private ask(message: BuildRequest | DetailRequest, worker: SteadyWorker): Promise<BuildResult | SkylineResult | DetailResult | null> {
     return new Promise((resolve) => {
       this.pending.set(message.id, (r) => {
         if (!r.ok) console.warn('[buildings]', message.url, r.error);
@@ -484,7 +435,7 @@ export class Buildings {
     const { nx, size, xmin, zmin } = this.manifest.chunks;
     const [i, j] = [k % nx, Math.floor(k / nx)];
     const terrain = this.style.relief ? this.heightmap.patch(xmin + i * size, zmin + j * size, size, TERRAIN_MARGIN) : undefined;
-    const job = this.work(this.manifest.buildings.url, i, j, this.beside(i, j), this.streets(i, j), terrain).finally(() => this.requests.delete(k));
+    const job = this.work(i, j, this.beside(i, j), this.streets(i, j), terrain).finally(() => this.requests.delete(k));
     this.requests.set(k, job);
     return job;
   }
@@ -522,12 +473,10 @@ export class Buildings {
     this.skylineBusy = true;
     const { size, xmin, zmin } = this.manifest.chunks;
     const span = info.group;
-    const pace = new Pace(this.stream.uploadBudgetMs);
     for (const [gi, gj] of [...info.groups].sort((a, b) => b[2] - a[2])) {
-      const r = await this.work(info.url, gi, gj);
-      if (!r?.chunk) continue;
-      if (pace.spent) await pace.rest();
-      const parts = splitByChunk(r, r.chunk);
+      const r = await this.skylineGroup(gi, gj);
+      if (!r) continue;
+      const { parts } = r;
       const i0 = gi * span;
       const j0 = gj * span;
       const material = createBuildingMaterial(
@@ -538,58 +487,71 @@ export class Buildings {
         shopTableTexture(r.shops),
       );
       if (!this.stream.skylineAhead) {
-        await this.addSkyline(`skyline-${gi}-${gj}`, material, parts, pace);
+        await this.addSkyline(`skyline-${gi}-${gj}`, material, parts);
         continue;
       }
       const group = { gi, gj, material };
-      const cells = this.cellsOf(group, parts.keys());
+      const cells = this.cellsOf(group, parts.map(({ code }) => code));
       this.skylineCells.push(...cells);
-      await this.addSkyline(`skyline-${gi}-${gj}`, material, new Map([...parts].filter(([code]) => code & 1)), pace);
-      await this.fillCells(cells, parts, pace);
+      await this.addSkyline(`skyline-${gi}-${gj}`, material, parts.filter(({ code }) => code & 1));
+      await this.fillCells(cells, parts);
     }
     this.skylineBusy = false;
   }
 
-  /** Una malla del horizonte con un trozo por tramo y nivel. */
-  private async addSkyline(name: string, material: THREE.Material, parts: Map<number, SkylinePart>, pace: Pace): Promise<THREE.BatchedMesh | null> {
-    if (!parts.size) return null;
+  private async skylineGroup(gi: number, gj: number): Promise<SkylineResult | null> {
+    const worker = this.workers[this.nextWorker++ % this.workers.length];
+    const r = await this.ask({ id: this.nextId++, url: this.fileOf(this.manifest.skyline!.url, gi, gj) }, worker);
+    return r && 'parts' in r ? r : null;
+  }
+
+  /** Una malla del horizonte con un trozo por tramo y nivel: se arma y sube por turnos, y se pone entera. */
+  private async addSkyline(name: string, material: THREE.Material, parts: readonly SkylinePart[]): Promise<THREE.BatchedMesh | null> {
+    if (!parts.length) return null;
+    const line = this.budget.line('skyline', this.stream.skylineSeconds, 2);
+    const { mesh, pieces } = await line.steps(this.joinSkyline(name, material, parts));
+    await this.uploads.tree(mesh, line);
+    await line.run(() => this.prepareSkyline?.(mesh));
+    await line.run(() => {
+      for (const { chunk, instance, tall } of pieces) {
+        mesh.setVisibleAt(instance, this.skylineShown(chunk, tall));
+        const list = this.skylineParts.get(chunk);
+        if (list) list.push({ mesh, instance, tall });
+        else this.skylineParts.set(chunk, [{ mesh, instance, tall }]);
+      }
+      this.skyline.add(mesh);
+    });
+    return mesh;
+  }
+
+  private *joinSkyline(name: string, material: THREE.Material, parts: readonly SkylinePart[]): Steps<{ mesh: StaticBatch; pieces: { chunk: number; instance: number; tall: boolean }[] }> {
     let vertices = 0;
     let indices = 0;
-    for (const p of parts.values()) {
+    for (const p of parts) {
       vertices += p.positions.length / 3;
       indices += p.index.length;
     }
-    const mesh = new StaticBatch(parts.size, vertices, indices, material);
+    const mesh = new StaticBatch(parts.length, vertices, indices, material);
     // Lejos de la sombra del sol: ni la proyecta ni la recibe.
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.name = name;
     const pieces: { chunk: number; instance: number; tall: boolean }[] = [];
-    for (const [code, p] of parts) {
-      if (pace.spent) await pace.rest();
-      // "c" = 2·chunk + nivel (1: los altos, que se ven desde toda la ciudad).
-      const chunk = code >> 1;
-      const tall = (code & 1) === 1;
+    for (const { code, positions, facade, tint, index } of parts) {
+      yield;
       const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(p.positions, 3));
-      geometry.setAttribute('aFacade', new THREE.BufferAttribute(p.facade, 4));
-      geometry.setAttribute('aTint', new THREE.BufferAttribute(p.tint, 4, true));
-      geometry.setIndex(new THREE.BufferAttribute(p.index, 1));
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('aFacade', new THREE.BufferAttribute(facade, 4));
+      geometry.setAttribute('aTint', new THREE.BufferAttribute(tint, 4, true));
+      geometry.setIndex(new THREE.BufferAttribute(index, 1));
       const id = mesh.addGeometry(geometry);
       // three.js la calcula con los vértices la primera vez que la pide.
       mesh.getBoundingSphereAt(id, new THREE.Sphere());
-      pieces.push({ chunk, instance: mesh.addInstance(id), tall });
+      pieces.push({ chunk: code >> 1, instance: mesh.addInstance(id), tall: (code & 1) === 1 });
     }
+    yield;
     sendOnce(mesh.geometry);
-    if (this.prepareSkyline) await this.prepareSkyline(mesh);
-    for (const { chunk, instance, tall } of pieces) {
-      mesh.setVisibleAt(instance, this.skylineShown(chunk, tall));
-      const list = this.skylineParts.get(chunk);
-      if (list) list.push({ mesh, instance, tall });
-      else this.skylineParts.set(chunk, [{ mesh, instance, tall }]);
-    }
-    this.skyline.add(mesh);
-    return mesh;
+    return { mesh, pieces };
   }
 
   /** Los cuadros de un grupo que tienen medianos. */
@@ -614,12 +576,12 @@ export class Buildings {
     return cell.chunks.some((k) => this.distance(k, this.focus.x, this.focus.z) <= reach);
   }
 
-  private async fillCells(cells: SkylineCell[], parts: Map<number, SkylinePart>, pace: Pace): Promise<void> {
+  private async fillCells(cells: SkylineCell[], parts: readonly SkylinePart[]): Promise<void> {
     for (const cell of cells) {
       if (cell.mesh || !this.cellNear(cell)) continue;
       const { gi, gj, material } = cell.group;
-      const own = new Map(cell.chunks.map((k) => [k * 2, parts.get(k * 2)!]));
-      cell.mesh = await this.addSkyline(`skyline-${gi}-${gj}-mid`, material, own, pace);
+      const own = new Set(cell.chunks.map((k) => k * 2));
+      cell.mesh = await this.addSkyline(`skyline-${gi}-${gj}-mid`, material, parts.filter(({ code }) => own.has(code)));
     }
   }
 
@@ -639,8 +601,8 @@ export class Buildings {
     if (!missing) return;
     this.skylineBusy = true;
     const { group } = missing;
-    void this.work(this.manifest.skyline!.url, group.gi, group.gj)
-      .then((r) => r?.chunk && this.fillCells(this.skylineCells.filter((cell) => cell.group === group), splitByChunk(r, r.chunk), new Pace(this.stream.uploadBudgetMs)))
+    void this.skylineGroup(group.gi, group.gj)
+      .then((r) => r && this.fillCells(this.skylineCells.filter((cell) => cell.group === group), r.parts))
       .finally(() => (this.skylineBusy = false));
   }
 

@@ -673,6 +673,7 @@
     "skylineMidRadius": 4000,
     "skylineAhead": 0,
     "skylineCell": 4,
+    "skylineSeconds": 5,
     "maxResidentBuildings": 160000,
     "treeRadius": 1300,
     "treeHysteresis": 250,
