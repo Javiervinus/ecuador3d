@@ -663,6 +663,7 @@
     "leastMs": 2,
     "marginMs": 3,
     "megabytes": 8,
+    "msPerMegabyte": 1,
     "longTimes": 1.5,
     "restFrames": 2,
     "coveredMs": 40
@@ -3544,7 +3545,6 @@
       "maxFactor": 3.5,
       "rate": 2
     },
-    "tileBudgetMs": 3,
     "places": {
       "fill": "rgba(9, 24, 32, 0.9)",
       "stroke": "#58b7e8",

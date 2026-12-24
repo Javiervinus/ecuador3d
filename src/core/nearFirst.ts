@@ -1,9 +1,12 @@
+import type { FrameBudget, Line, Steps } from './frameBudget';
 import { giveWay } from './pace';
+
+export type { Steps };
 
 /** Cuánto sigue `around` sin dejar pasar a los demás (ms). */
 const SLICE = 12;
-
-export type Steps = Generator<Promise<unknown> | void>;
+/** Lo rápido que se acerca el jugador, para saber en cuántos segundos llega (m/s): un carro. */
+const APPROACH = 15;
 
 /** Una parte del mundo que se arma de a pasos: lo que se ve de un lugar, un cuadro del suelo de una zona. */
 export interface Task {
@@ -32,15 +35,13 @@ function* stepsOf(task: Task): Steps {
  */
 export class NearFirst {
   private readonly waiting: Set<Task>;
-  private current: { task: Task; steps: Steps } | null = null;
-  /** Lo que espera el trabajo en curso. */
-  private held: Promise<unknown> | null = null;
+  /** Lo que se arma por turnos; `held` es lo que espera, y `taken` cuando `around` se queda con el resto. */
+  private current: { task: Task; steps: Steps; held: Promise<unknown> | null; taken: boolean } | null = null;
+  private readonly line: Line;
 
-  constructor(
-    tasks: Iterable<Task>,
-    private readonly budgetMs: number,
-  ) {
+  constructor(tasks: Iterable<Task>, budget: FrameBudget) {
     this.waiting = new Set(tasks);
+    this.line = budget.line('places', 1, 2);
   }
 
   /** Metros del punto al borde de esa parte. */
@@ -56,9 +57,11 @@ export class NearFirst {
     for (const task of near) void task.load?.();
     const all = near.map(stepsOf);
     if (this.current && NearFirst.away(this.current.task, x, z) < within) {
-      all.unshift(this.current.steps);
+      const { current } = this;
+      all.unshift(current.steps);
+      current.taken = true;
       this.current = null;
-      await this.held?.catch(() => {});
+      await current.held?.catch(() => {});
     }
     let until = performance.now() + SLICE;
     for (const steps of all) {
@@ -71,25 +74,26 @@ export class NearFirst {
     }
   }
 
-  /** Sigue con lo más cercano que haga falta desde (x, z), sin pasarse del tiempo de un cuadro. */
+  /** Arma lo más cercano que haga falta desde (x, z), de a uno y por turnos. */
   pump(x: number, z: number): void {
-    if (this.held) return;
-    if (!this.current) {
-      const next = this.nearest(x, z);
-      if (!next) return;
-      this.waiting.delete(next);
-      this.current = { task: next, steps: stepsOf(next) };
-    }
-    const until = performance.now() + this.budgetMs;
-    while (this.current) {
-      const { done, value } = this.current.steps.next();
-      if (done) this.current = null;
-      else if (value) {
-        this.held = value;
-        void value.finally(() => (this.held = null));
-        return;
-      }
-      if (performance.now() >= until) return;
+    if (this.current) return;
+    const next = this.nearest(x, z);
+    if (!next) return;
+    this.waiting.delete(next);
+    const current = { task: next, steps: stepsOf(next), held: null, taken: false };
+    this.current = current;
+    this.line.due = NearFirst.away(next, x, z) / APPROACH;
+    void this.line.steps(this.shared(current)).finally(() => {
+      if (this.current === current) this.current = null;
+    });
+  }
+
+  private *shared(current: NonNullable<NearFirst['current']>): Steps {
+    while (!current.taken) {
+      const { done, value } = current.steps.next();
+      if (done) return;
+      current.held = value ?? null;
+      yield value;
     }
   }
 

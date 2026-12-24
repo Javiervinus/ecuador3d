@@ -5,7 +5,7 @@ import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
 import { fetchAhead } from './core/ahead';
 import { again, download, forgetReloads } from './core/retry';
-import './core/schedulerYield';
+import { writeByTurns } from './core/schedulerYield';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
 import blocks from '../config/blocks.json';
@@ -394,7 +394,7 @@ async function main(): Promise<void> {
   const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
   const avenuePoles = new AvenuePoles(game.avenuePoles, game.overheadWires, monuments.material, (x, z) => heightmap.sample(x, z));
   scene.add(avenueWalls.group, avenuePoles.group);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], game.streaming.uploadBudgetMs);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], budget);
   dropSpares();
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
@@ -752,6 +752,7 @@ async function main(): Promise<void> {
   // Mapa dibujado de la ciudad (minimapa y mapa grande): el agua ya está; los parques y las
   // calles (la red del tráfico) se suman apenas llegan.
   const mapLayers = new MapLayers(game.map, manifest);
+  const tiles = budget.line('map tiles', 0.5, 3);
   mapLayers.setWater(water.polygons);
   MapLayers.loadParks(manifestUrl, manifest)
     .then((parks) => {
@@ -1073,6 +1074,9 @@ async function main(): Promise<void> {
     stage('play');
     doneEntering();
     budget.covered = false;
+    // Lo que ya entró en la vista sin su shader falta en la imagen: casi lo primero.
+    const shaders = budget.line('shaders', 0.2, 3);
+    writeByTurns(() => shaders.next());
     quality.entered();
     enter();
   };
@@ -1520,7 +1524,7 @@ async function main(): Promise<void> {
       updateClock();
     }
     updateRadar(dt);
-    mapLayers.pump(game.minimap.tileBudgetMs);
+    mapLayers.offer(tiles);
 
     const unseen = working();
     if (unseen) buildings.relief.update(camera.position);

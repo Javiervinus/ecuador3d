@@ -4,6 +4,18 @@ import type { GameConfig } from './types';
 /** Un trabajo por pasos: entre un `yield` y el siguiente, pocos milisegundos. Con `yield` de una promesa sigue cuando se cumple. */
 export type Steps<T = void> = Generator<Promise<unknown> | void, T>;
 
+/** Lo que toma un turno: siempre, y por cada MB que pasa a la tarjeta gráfica (ms). */
+interface Cost {
+  each: number;
+  perMegabyte: number;
+}
+
+const MEGABYTE = 2 ** 20;
+/** Desde cuántos MB el tiempo de un turno es el de subirlos. */
+const BIG = 0.1;
+/** Lo aprendido sube rápido y baja lento: pasarse alarga un cuadro, quedarse corto solo deja un hueco. */
+const learnt = (known: number, seen: number): number => known + (seen - known) * (seen > known ? 0.5 : 0.1);
+
 interface Job {
   asked: number;
   /** Lo que pasa a la tarjeta gráfica en cada turno. */
@@ -36,8 +48,8 @@ export class FrameBudget {
   covered = true;
   /** Lo que ha gastado cada uno desde que se abrió el juego (ms). */
   readonly spent = new Map<string, number>();
-  /** Lo que toma un turno de cada uno en este aparato (ms). */
-  private readonly costs = new Map<string, number>();
+  /** Lo que toma un turno de cada uno en este aparato. */
+  private readonly costs = new Map<string, Cost>();
   private readonly waiting = new Set<Line>();
   private started = false;
   private going = false;
@@ -46,6 +58,9 @@ export class FrameBudget {
   private used = 0;
   private sent = 0;
   private turns = 0;
+  /** Cuadros repartidos, y lo que trabajaron en lo suyo: un turno que sigue afuera puede tener uno en medio. */
+  private frames = 0;
+  private worked = 0;
   /** Lo que dura un cuadro ahora, sin contar los que se alargan. */
   private usual: number;
   private rested = 0;
@@ -59,7 +74,7 @@ export class FrameBudget {
 
   /** Una fila para algo que hará falta en `due` segundos (0: ya se ve; Infinity: cuando no quede nada más). Un turno suyo toma unos `ms`. */
   line(who: string, due: number, ms = 1): Line {
-    if (!this.costs.has(who)) this.costs.set(who, ms);
+    if (!this.costs.has(who)) this.costs.set(who, { each: ms, perMegabyte: this.cfg.msPerMegabyte });
     return new Line(this, who, due);
   }
 
@@ -71,6 +86,8 @@ export class FrameBudget {
   /** Una vez por cuadro, con todo lo suyo ya hecho: cuánto pasó desde el anterior y cuánto trabajó este (ms). */
   pump(intervalMs: number, workedMs: number): void {
     this.started = true;
+    this.frames++;
+    this.worked += workedMs;
     this.room = this.roomIn(intervalMs, workedMs);
     this.used = this.sent = this.turns = 0;
     if (!this.going) void this.go();
@@ -98,20 +115,27 @@ export class FrameBudget {
   private async go(): Promise<void> {
     this.going = true;
     for (let line = this.first(); line && this.fits(line); line = this.first()) {
-      const { who } = line;
+      const { who, megabytes } = line;
+      const { frames, worked } = this;
       const start = performance.now();
       this.turns++;
-      this.sent += line.bytes;
+      this.sent += megabytes;
       // Lo que sigue en una función async corre antes que esto.
       if (line.go()) await giveWay();
-      const ms = performance.now() - start;
-      this.used += ms;
+      // Si en medio pasó un cuadro, lo suyo no es de este turno, y lo gastado fue antes de empezar a contar el nuevo.
+      const ms = Math.max(0, performance.now() - start - (this.worked - worked));
+      if (this.frames === frames) this.used += ms;
       this.spent.set(who, (this.spent.get(who) ?? 0) + ms);
-      const cost = this.costs.get(who)!;
-      this.costs.set(who, cost + (ms - cost) * (ms > cost ? 0.5 : 0.1));
+      this.learn(who, ms, megabytes);
       if (!line.length) this.waiting.delete(line);
     }
     this.going = false;
+  }
+
+  private learn(who: string, ms: number, megabytes: number): void {
+    const cost = this.costs.get(who)!;
+    if (megabytes < BIG) cost.each = learnt(cost.each, ms);
+    else cost.perMegabyte = learnt(cost.perMegabyte, Math.max(0, ms - cost.each) / megabytes);
   }
 
   /** La que antes hace falta. */
@@ -125,8 +149,9 @@ export class FrameBudget {
   private fits(line: Line): boolean {
     if (!this.room) return false;
     if (!this.turns) return true;
-    if (this.used + this.costs.get(line.who)! > this.room) return false;
-    return this.covered || this.sent + line.bytes <= this.cfg.megabytes * 2 ** 20;
+    const { each, perMegabyte } = this.costs.get(line.who)!;
+    if (this.used + each + perMegabyte * line.megabytes > this.room) return false;
+    return this.covered || this.sent + line.megabytes <= this.cfg.megabytes;
   }
 }
 
@@ -162,8 +187,9 @@ export class Line {
     return Math.max(this.since, this.jobs[0].asked) + this.seconds * 1000;
   }
 
-  get bytes(): number {
-    return this.jobs[0].bytes;
+  /** Lo que el de adelante pasa a la tarjeta gráfica. */
+  get megabytes(): number {
+    return this.jobs[0].bytes / MEGABYTE;
   }
 
   /** Hace `job` de una vez cuando le toque, que pasa `bytes` a la tarjeta gráfica. */
