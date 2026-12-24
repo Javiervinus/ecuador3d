@@ -98,6 +98,10 @@ const ROOM = 12;
  */
 export class ParkedCars {
   readonly group = new THREE.Group();
+  /** Los carros: el detalle de cada uno, y con él su sombra, cambia con la distancia a la cámara. */
+  get cars(): THREE.Object3D {
+    return this.fleet.group;
+  }
   private readonly x: Float32Array;
   private readonly z: Float32Array;
   private readonly cos: Float32Array;

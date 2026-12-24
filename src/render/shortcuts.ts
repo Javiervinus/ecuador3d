@@ -118,6 +118,17 @@ export function drawInBackground(draw: () => void): void {
   }
 }
 
+/** Lo contrario, también adentro de `drawInBackground`: si falta el programa se espera, porque ese dibujo no puede faltar. */
+export function drawAtOnce(draw: () => void): void {
+  const before = inBackground;
+  inBackground = false;
+  try {
+    draw();
+  } finally {
+    inBackground = before;
+  }
+}
+
 /**
  * Escribir el shader de algo nuevo toma de 20 a 400 ms: al girar hacia un lugar nuevo se juntaban varios en
  * un cuadro. Ya jugando, cada cuadro escribe los que alcanza en `budgetMs` y el resto queda para el siguiente.
