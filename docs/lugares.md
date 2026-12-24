@@ -77,6 +77,9 @@ no se atraviesan.
 - **Basílica de La Merced** (`config/sites/la-merced/`): la portada de arquivoltas con su gablete y el rosetón, las
   dos torres con sus agujas y relojes, el costado de cinco tramos sobre Pedro Carbo y, detrás, la casa parroquial.
   La nave va un 10 % más corta que la real para que quepa en la huella de los datos.
+- **Palacio de Correos** (`config/sites/correos/`): la manzana blanca y celeste al oeste de la Gobernación. Portal por los
+  cuatro lados sobre pilares de mármol café, el par de pilares gigantes con su franja blanca, y las fachadas norte y sur
+  metidas detrás de la terraza y los balcones corridos. El lado oeste repite el este: no sale en ninguna foto.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
