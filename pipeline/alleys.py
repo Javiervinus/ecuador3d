@@ -109,15 +109,15 @@ def occupied(tree: shapely.STRtree, p: np.ndarray, d: np.ndarray) -> np.ndarray:
 
 
 def passage(taken: np.ndarray, alley: float, wide: float, most: float) -> tuple[float, float] | None:
-    """El hueco libre donde cabe un callejón, con el centro de la calzada a `most` m del eje como mucho (la misma cuenta que
-    `passage` en pipeline/fit_streets_build.ts): sus dos bordes."""
+    """El hueco libre donde cabe un callejón, con el centro de la calzada a `most` m del eje como mucho y el eje adentro (la
+    misma cuenta que `passage` en pipeline/fit_streets_build.ts): sus dos bordes."""
     edges = np.flatnonzero(np.diff(np.concatenate([[1], taken.astype(np.int8), [1]])))
     best, score = None, -math.inf
     for a, b in zip(edges[::2], edges[1::2], strict=True):
         lo, hi = ACROSS[a] - CELL / 2, ACROSS[b - 1] + CELL / 2
         free = min(wide, hi - lo)
         off = max(0.0, lo + free / 2, free / 2 - hi)
-        if free >= alley and off <= most and free * REACH - off > score:
+        if free >= alley and off <= min(most, free / 2) and free * REACH - off > score:
             best, score = (lo, hi), free * REACH - off
     return best
 
