@@ -499,6 +499,8 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
   junto a la boca de un túnel);
 - la calle que corre pegada a la rampa se aparta; si no cabe y le quedan menos de `shift.closeUnder` m
   libres, ese pedazo se cierra: se sigue viendo, pero el tráfico no entra (0 carriles);
+- `slides` corre un cruce entero (tableros, calles, tráfico, veredas y postes) que OSM dibuja a un lado de donde está en la
+  foto aérea;
 - `groundStreets` y `steepTips` son puntos del mapa: la calle que se queda en el suelo aunque parezca
   seguir a la rampa, y la punta que baja más empinada porque del otro lado hay una calle de barrio;
 - cada tablero lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
@@ -512,6 +514,12 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
 - donde una rampa se une a otro tablero, el valle entre los dos se rellena para que el carro no baje y vuelva a subir;
 - el paso peatonal que termina en medio de una calle que ahora sube se recorta (`walkways.trim`: hasta esos metros) o se
   corre a la vereda (`walkways.max`);
+- la vereda que corre junto a un tablero queda por fuera de su muro (`walkways.inside`, `level`, `beside`), no encima;
+- `ground` son los puentes de OSM que en la foto son una calle de barrio a nivel: el tablero se quita y la calle se dibuja
+  como la que pasa por `like` (o queda la del suelo, si OSM también la trae);
+- los carros estacionados que quedarían dentro de una rampa o bajo un tablero donde no caben se quitan (`parked`);
+- la punta de los muros de una rampa lleva franjas amarillas y negras gastadas: son pintura del juego, no del mapa
+  (`config/game.json` → `bridges.paint`; `paintedTips` en `src/world/bridges.ts` y `edgePaint` en `src/render/shading/deck.ts`);
 - cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
   por otro tablero), el mismo para el dibujo y para el choque.
 

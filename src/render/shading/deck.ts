@@ -1,3 +1,4 @@
+import { Color } from 'three/webgpu';
 import pavement from '../../../config/pavement.json';
 import { footprint, materialLayer, sampleMaterial } from '../materialArray';
 import type { RoadShading } from '../materials';
@@ -5,7 +6,7 @@ import { nightLight } from '../nightLight';
 import { type Node, once, tsl } from '../tsl';
 import { GYE_ROAD_EPS, roadSurface } from './roadSurface';
 
-const { BRDF_Lambert, Fn, If, abs, attribute, clamp, diffuseContribution, floor, float, fwidth, int, max, min, mix, mod, positionWorld, select, smoothstep, sub, vec2, vec3 } = tsl;
+const { BRDF_Lambert, Fn, If, abs, attribute, clamp, diffuseContribution, floor, float, fwidth, int, max, min, mix, mod, positionWorld, select, smoothstep, sub, vec2, vec3, vec4 } = tsl;
 
 /** Tablero: coordenadas en metros (a lo ancho desde el eje, a lo largo). Barandas: a lo largo y altura. */
 const aSurfaceUv = attribute('aSurfaceUv', 'vec2');
@@ -89,6 +90,42 @@ export const deckSurface = once((values: RoadShading['surface']) => {
     return surf;
   })();
 });
+
+/** Pintura de la punta de un muro de rampa (m): cuánto se pinta, el ancho de cada franja, cuánto se inclina por metro de alto, los colores y su desgaste. */
+export interface EdgePaint {
+  length: number;
+  stripe: number;
+  lean: number;
+  yellow: string;
+  black: string;
+  wear: number;
+}
+
+/** Franjas amarillas y negras, gastadas, donde el canal es -2: color, y cuánto cubren del concreto. */
+export const edgePaint = (values: RoadShading['surface'], p: EdgePaint): Node => {
+  const { gyeRoadNoise } = roadSurface(values);
+  const [yellow, black] = [p.yellow, p.black].map((c) => vec3(...new Color(c).toArray()));
+  return Fn(() => {
+    const at = aSurfaceUv.toVar();
+    const across = at.x.add(at.y.mul(p.lean)).toVar();
+    // Derivadas fuera de la rama.
+    const fw = max(fwidth(across), 1e-3).toVar();
+    const fwAt = max(fwidth(at), vec2(1e-3)).toVar();
+    const out = vec4(0).toVar();
+    If(aDeck.z.lessThan(-1.5), () => {
+      // De lejos, cuando una franja mide menos que un píxel, queda el color medio.
+      const edge = abs(mod(across, p.stripe * 2).sub(p.stripe)).sub(p.stripe / 2);
+      const stripes = clamp(edge.div(fw).add(0.5), 0, 1);
+      const inside = clamp(sub(p.length, at.x).div(fwAt.x).add(0.5), 0, 1).mul(clamp(at.y.div(fwAt.y).add(0.5), 0, 1));
+      const seed = floor(positionWorld.xz.div(37)).mul(5.3);
+      const chips = gyeRoadNoise(at.mul(vec2(5, 9)).add(seed)).mul(0.65).add(gyeRoadNoise(at.mul(vec2(23, 31)).add(seed)).mul(0.35));
+      const worn = smoothstep(0.52, 0.72, chips.add(at.x.div(p.length).mul(0.12))).mul(p.wear);
+      const dull = gyeRoadNoise(at.mul(vec2(1.1, 2)).add(seed)).mul(0.25).add(0.78);
+      out.assign(vec4(mix(black, yellow, stripes).mul(dull), inside.mul(sub(1, worn))));
+    });
+    return out;
+  })();
+};
 
 /** Medidas de una baranda (m): barrotes y postes (cada cuánto y de qué ancho), alto y grosor del pasamanos. */
 export interface Railing {
