@@ -1,0 +1,61 @@
+/**
+ * Las esquinas de las manzanas, redondeadas. La distancia al borde de la calzada es la menor de las que dan
+ * las calles de alrededor: donde se juntan dos, la vereda terminaría en punta. Aquí se guardan, por texel,
+ * las dos calzadas más cercanas que no van en la misma dirección, y con ellas se redondea la punta.
+ */
+export type CornerConfig = Record<string, number>;
+
+/** Más juntas que esto (coseno entre lo que se aleja de cada una) son la misma calle, o una curva suya. */
+const SAME = 0.94;
+/** Cuánto se come una esquina recta, por metro de radio: en una punta más cerrada el radio baja y se come lo mismo. */
+const BITE = Math.SQRT2 - 1;
+
+/** Radio de la esquina que hace una calle de cada prioridad (m); lo que no está en la lista, el de la anterior. */
+export function cornerRadius(cfg: CornerConfig, priority: number): number {
+  let radius = 0;
+  for (const [from, r] of Object.entries(cfg)) if (priority >= Number(from)) radius = r;
+  return radius;
+}
+
+export class Corners {
+  /** De cada una de las dos: distancia a su borde, hacia dónde se aleja (x, z) y radio. */
+  private readonly first: Float32Array;
+  private readonly second: Float32Array;
+
+  constructor(private readonly count: number) {
+    this.first = new Float32Array(count * 4).fill(Infinity);
+    this.second = new Float32Array(count * 4).fill(Infinity);
+  }
+
+  /** Una calzada a `d` m (negativa adentro) del texel `p`; (gx, gz) es hacia dónde se aleja, de largo 1. */
+  add(p: number, d: number, gx: number, gz: number, radius: number): void {
+    const { first, second } = this;
+    const o = p * 4;
+    const twin = first[o] < Infinity && first[o + 1] * gx + first[o + 2] * gz > SAME;
+    if (d < first[o]) {
+      // La que era la más cercana pasa a segunda, si no es la misma calle; la segunda se queda solo si sigue siendo otra.
+      if (!twin && first[o] < Infinity) for (let k = 0; k < 4; k++) second[o + k] = first[o + k];
+      else if (second[o] < Infinity && second[o + 1] * gx + second[o + 2] * gz > SAME) second[o] = Infinity;
+      [first[o], first[o + 1], first[o + 2], first[o + 3]] = [d, gx, gz, radius];
+    } else if (!twin && d < second[o]) [second[o], second[o + 1], second[o + 2], second[o + 3]] = [d, gx, gz, radius];
+  }
+
+  /** Distancia al borde ya redondeado en cada texel donde cambia. */
+  round(set: (p: number, d: number) => void): void {
+    const { first, second } = this;
+    for (let p = 0; p < this.count; p++) {
+      const o = p * 4;
+      if (second[o] === Infinity) continue;
+      const c = Math.max(-1, first[o + 1] * second[o + 1] + first[o + 2] * second[o + 2]);
+      // Seno de medio ángulo de la punta.
+      const half = Math.sqrt((1 + c) / 2);
+      if (half < 0.05) continue;
+      const r = Math.min(first[o + 3], second[o + 3]) * Math.min(1, BITE / (1 / half - 1 || BITE));
+      const [a, b] = [r - first[o], r - second[o]];
+      // Solo en el pedazo de la punta que queda fuera del círculo que toca los dos bordes.
+      if (a <= b * c || b <= a * c || a <= 0 || b <= 0) continue;
+      const d = r - Math.sqrt((a * a + b * b - 2 * a * b * c) / (1 - c * c));
+      if (d < first[o]) set(p, d);
+    }
+  }
+}

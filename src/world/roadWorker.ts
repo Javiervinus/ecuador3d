@@ -3,6 +3,7 @@ import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpo
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
+import { cornerRadius, Corners } from './streets/corners';
 import { lastSide, roadEdge, TILE_ROW, type TileFit, tilePiece, tileSection } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
 import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
@@ -176,6 +177,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   const strip = new Float32Array(count);
   const curbStrip = new Float32Array(count);
   const curbCrossing = new Float32Array(count).fill(eventFar);
+  const corners = new Corners(count);
   const state = new Float32Array(count * 4);
   for (let p = 0; p < count; p++) state.set([pieceValue(0), WEAR_REACH, NO_COVER, NO_COVER], p * 4);
   /** Código de la pieza de suelo que ve la calle dueña al borde de cada vereda (−1 = nadie lo dice). */
@@ -216,6 +218,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       reach = Math.max(reach, m[0] + m[2] + m[4] + influence, m[1] + m[3] + m[5] + influence);
     }
     const channel = look?.stone && prio > 1 ? req.stoneChannel : req.channelOf[mat];
+    const round = raise && prio >= raise.minPriority ? cornerRadius(raise.corner, prio) : 0;
     // Las líneas van en la calzada de circulación (sin el estacionamiento).
     const code = laneCount > 0 ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
     for (let k = 0; k + 1 < s.length; k++) {
@@ -257,6 +260,13 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
             strip[p] = Math.max(strip[p], own);
             if (drives) curbStrip[p] = Math.max(curbStrip[p], own);
           }
+          if (sd < round) {
+            // Hacia dónde se aleja de esta calzada: desde el medio de lo dibujado, o desde su punta.
+            const off = (ex * rz - ez * rx) / len - (fitted ? m[1] + m[3] - m[0] - m[2] : parkRight - parkLeft) / 2;
+            const past = (rx * ex + rz * ez) / len - u * len;
+            const far = Math.hypot(off, past) * len || 1;
+            corners.add(p, sd, (ex * past - ez * off) / far, (ez * past + ex * off) / far, round);
+          }
           if (sd < curb[p] && drives) {
             curb[p] = sd;
             curbWalk[p] = own;
@@ -294,6 +304,14 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     sidewalk[p] = Math.max(sidewalk[p], strip[p]);
     curbWalk[p] = Math.max(curbWalk[p], curbStrip[p]);
   }
+
+  corners.round((p, d) => {
+    curb[p] = Math.min(curb[p], d);
+    let top = 0;
+    for (let c = 1; c < 4; c++) if (surface[p * 4 + c] < surface[p * 4 + top]) top = c;
+    // Entre dos calles de distinto material, junto al borde van las dos: el shader lee cada material por su lado.
+    for (let c = 0; c < 4; c++) if (c === top || (d > -g.t && surface[p * 4 + c] < influence)) surface[p * 4 + c] = Math.min(surface[p * 4 + c], d);
+  });
 
   if (req.fit) fillPieces(seen, curb, curbWalk, sidewalk, surface, state, g);
 
