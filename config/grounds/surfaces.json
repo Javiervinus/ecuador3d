@@ -40,6 +40,7 @@
     "tanPavers": { "layer": "pavers", "color": "#83786a", "tint": 0.7, "bump": 0.6, "roughness": 0.9, "scale": 0.5 },
     "canalBed": { "layer": "dirt", "color": "#2e2a26", "tint": 0.5, "bump": 0.8, "roughness": 1 },
     "trackLine": { "layer": "plaster", "color": "#b9b4ab", "tint": 0.2, "bump": 0.1, "roughness": 0.85 },
+    "slatePavers": { "layer": "pavers", "color": "#575452", "tint": 0.6, "bump": 0.6, "roughness": 0.92, "scale": 0.45 },
     "avenuePavers": { "layer": "pavers", "color": "#766c63", "tint": 0.65, "bump": 0.6, "roughness": 0.9, "scale": 0.45 }
   }
 }

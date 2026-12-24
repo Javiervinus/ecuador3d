@@ -4215,6 +4215,16 @@
         "flood": 0
       },
       {
+        "id": "samborondonPlaza",
+        "type": "quarter",
+        "file": "samborondon-plaza",
+        "lat": -2.1378275,
+        "lon": -79.8638856,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
         "id": "duranCity",
         "type": "urbanization",
         "file": "duran-city",
