@@ -1,0 +1,197 @@
+import cfg from '../../config/meter.json';
+import game from '../../config/game.json';
+import { browser, type Trace } from '../core/bootGuard';
+import type { Compared, Report, Stretch, Way } from './counts';
+
+export interface Sheet {
+  /** Llegó cada cuánto deja dibujar la pantalla (ms). */
+  screen(interval: number): void;
+}
+
+interface Content {
+  /** Este intento; `null` si no alcanzó a entrar. */
+  now: Report | null;
+  light: boolean;
+  renderer: string;
+  /** El intento anterior, si se cerró solo. */
+  before: Trace | null;
+  compared: Compared | null;
+  close: () => void;
+  /** Empezar a medir de cero; `null` si ya no hay juego. */
+  again: (() => void) | null;
+}
+
+const WAYS: Record<Way, [row: string, doing: string]> = { walk: ['A pie', 'a pie'], drive: ['Manejando', 'manejando'], fly: ['Volando', 'volando'] };
+const UNKNOWN = 'no disponible';
+/** Ritmos de pantalla que existen: los tiempos de Safari vienen redondeados a 1 ms. */
+const SCREENS = [30, 40, 48, 60, 80, 90, 120, 144];
+
+const number = (value: number, digits = 0): string => value.toLocaleString('es-EC', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const length = (ms: number): string => (ms >= 1000 ? `${number(ms / 1000, 1)} s` : `${number(ms)} ms`);
+const time = (seconds: number): string => {
+  const s = Math.round(seconds);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
+};
+const signed = (value: number): string => `${value > 0 ? '+' : value < 0 ? '−' : ''}${number(Math.abs(value), 1)}`;
+
+function node(tag: string, className: string, ...children: (Node | string)[]): HTMLElement {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.append(...children);
+  return el;
+}
+
+/** El archivo principal del juego: su nombre cambia con cada versión publicada. */
+function version(): string {
+  const main = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src ?? '';
+  return /index-([\w-]+)\.js/.exec(main)?.[1] ?? 'en desarrollo';
+}
+
+const quality = (r: Report): string =>
+  `nivel ${r.level} de ${r.levels}${r.level === 1 ? ' (el más alto)' : ''}, ${r.yielded ? `cedió ${r.yielded} de ${r.steps} pasos` : 'no cedió nada'}`;
+const resolution = (r: Report): string => `${r.size.join('×')} (×${number(r.pixelRatio, r.pixelRatio % 1 ? 2 : 0)} de ×${number(devicePixelRatio, devicePixelRatio % 1 ? 2 : 0)})`;
+const memory = (r: Report): string => `${number(r.megabytes)} MB o más, ${number(r.programs)} programas`;
+
+function table(className: string, head: string[], rows: string[][]): HTMLElement {
+  const line = (cell: string, cells: string[]): HTMLElement => node('tr', '', ...cells.map((text) => node(cell, '', text)));
+  return node('table', className, node('thead', '', line('th', head)), node('tbody', '', ...rows.map((cells) => line('td', cells))));
+}
+
+/** Los tres números que se leen primero, y cómo fue cambiando el ritmo. */
+function headline({ all, trail }: Report): HTMLElement[] {
+  const big = (value: string, text: string): HTMLElement => node('div', '', node('strong', '', value), node('span', '', text));
+  const bars = node('div', 'ms-trail');
+  for (const fps of trail) {
+    const bar = node('i', '');
+    bar.style.height = `${Math.min(100, (fps / game.render.frameCap.maxFps) * 100)}%`;
+    bars.append(bar);
+  }
+  return [
+    node('div', 'ms-big', big(number(all.fps), 'cuadros por segundo'), big(number(all.low), 'o menos, en el 5 % más lento'), big(length(all.longest), `el cuadro más largo, a los ${time(all.longestAt)} de entrar`)),
+    node('div', 'ms-pace', bars, node('small', '', `Cuadros por segundo cada ${cfg.trailSeconds} s; arriba, ${game.render.frameCap.maxFps}`)),
+  ];
+}
+
+function ways(report: Report): HTMLElement {
+  const cells = (s: Stretch | undefined): string[] => (s ? [time(s.seconds), number(s.fps), number(s.low), length(s.longest)] : ['–', '–', '–', '–']);
+  return table('ms-table', ['', 'Tiempo', 'Cuadros/s', '5 % lento', 'Más largo'], (Object.keys(WAYS) as Way[]).map((way) => [WAYS[way][0], ...cells(report.ways[way])]));
+}
+
+/** Hasta dónde llegó el intento que se cerró. */
+function died(before: Trace, restarts: number): HTMLElement {
+  const { meter } = before;
+  const stages: Record<string, string> = game.bootGuard.stages;
+  const doing = meter ? `, ${WAYS[meter.now][1]}` : '';
+  const lines = [`El intento anterior se cerró a los ${time(before.seconds)}${doing}, en la etapa «${stages[before.stage] ?? before.stage}»${before.profiles.split(' ').includes('light') ? ', en modo liviano' : ''}.`];
+  if (meter) {
+    lines.push(`${number(meter.all.fps)} cuadros por segundo; el 5 % más lento, ${number(meter.all.low)} o menos; el más largo, ${length(meter.all.longest)}.`);
+    lines.push(`Calidad: ${quality(meter)}. Resolución: ${meter.size.join('×')}. Memoria gráfica: ${memory(meter)}.`);
+  } else lines.push('No alcanzó a medir cuadros.', ...(before.memory ? [`Memoria gráfica: ${before.memory}.`] : []));
+  if (before.reason) lines.push(`Motivo: ${before.reason}`);
+  return node('section', 'ms-died', node('h2', '', restarts > 1 ? `La página se reinició ${restarts} veces` : 'La página se reinició'), ...lines.map((text) => node('p', '', text)));
+}
+
+function comparison({ name, on, off, gain, moved }: Compared): HTMLElement {
+  const ms = (value: number | null): string => (value === null ? UNKNOWN : `${number(value, 1)} ms`);
+  let verdict = 'Este navegador no dice cuánto trabaja la tarjeta gráfica: si los dos van a 60, la ganancia no se puede ver aquí.';
+  if (gain) {
+    const range = `entre ${signed(gain.least)} y ${signed(gain.most)} ms`;
+    if (gain.most < 0) verdict = `La tarjeta gráfica trabaja ${number(-gain.mean, 1)} ms menos por cuadro (${range}).`;
+    else if (gain.least > 0) verdict = `La tarjeta gráfica trabaja ${number(gain.mean, 1)} ms más por cuadro (${range}).`;
+    else verdict = `No se distingue: la diferencia de la tarjeta gráfica va ${range}.`;
+  }
+  if (moved) verdict = `La vista se movió: esta comparación no vale, repítela sin tocar nada. ${verdict}`;
+  return node(
+    'section',
+    'ms-compared',
+    node('h2', '', `Con y sin «${name}»`),
+    table('ms-table', ['', 'Gráfica', 'Procesador', 'Cuadros/s'], [['Con', ms(on.gpu), ms(on.cpu), number(on.fps)], ['Sin', ms(off.gpu), ms(off.cpu), number(off.fps)]]),
+    node('p', '', verdict),
+  );
+}
+
+/**
+ * La hoja del medidor (meter/meter.ts): todo en una pantalla de teléfono, para sacarle una captura. Lo que el
+ * navegador no deja leer dice «no disponible»: nada se estima.
+ */
+export function showSheet({ now, light, renderer, before, compared, close, again }: Content): Sheet {
+  const pace = node('dd', '', 'midiendo…');
+  const facts: [string, string | HTMLElement][] = [];
+  if (now) {
+    facts.push(
+      ['Calidad', quality(now)],
+      ['Resolución', resolution(now)],
+      ['Pantalla', pace],
+      ['Gráfica', now.gpu === null ? UNKNOWN : `${number(now.gpu, 1)} ms por cuadro`],
+      ['Procesador', `${number(now.cpu, 1)} ms por cuadro`],
+      ['Memoria', `gráfica, ${memory(now)}; total, ${UNKNOWN}`],
+      ['Entró en', time(now.entered)],
+    );
+  }
+  facts.push(['Dibuja con', renderer || before?.renderer || UNKNOWN], ['Navegador', browser() || UNKNOWN], ['Juego', version()], ['Teléfono', `modelo y temperatura, ${UNKNOWN}`]);
+
+  const sheet = node('section', 'meter-sheet');
+  sheet.tabIndex = -1;
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-label', 'Medida del juego');
+  const when = new Date().toLocaleString('es-EC', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+  const list = node('dl', 'ms-facts');
+  for (const [name, value] of facts) list.append(node('dt', '', name), typeof value === 'string' ? node('dd', '', value) : value);
+
+  const leave = (then: () => void): void => {
+    window.removeEventListener('resize', fit);
+    for (const el of still) el.inert = false;
+    sheet.remove();
+    then();
+  };
+  const button = (className: string, text: string, run: () => void): HTMLElement => {
+    const el = node('button', className, text) as HTMLButtonElement;
+    el.type = 'button';
+    el.addEventListener('click', () => leave(run));
+    return el;
+  };
+  const buttons = node('div', 'ms-buttons', button('ms-main', again ? 'Seguir jugando' : 'Cerrar', close));
+  if (again) buttons.append(button('', 'Medir de nuevo', again));
+
+  sheet.append(
+    node(
+      'div',
+      'ms-page',
+      node('header', '', node('h1', '', 'Medida del juego'), node('span', '', now ? `${when} · ${time(now.all.seconds)} de juego` : when)),
+      ...(light ? [node('p', 'ms-light', 'Modo liviano: estos números no se comparan con los del modo normal.')] : []),
+      ...(now ? headline(now) : []),
+      ...(compared ? [comparison(compared)] : now ? [ways(now)] : []),
+      ...(before ? [died(before, now ? now.restarts : (before.meter?.restarts ?? 0) + 1)] : []),
+      list,
+      node('footer', '', node('p', '', 'Haz una captura de esta pantalla. No se envía nada.'), buttons),
+    ),
+  );
+  // Las teclas del juego no le quitan Espacio ni Enter a los botones.
+  sheet.addEventListener('keydown', (e) => e.stopPropagation());
+  const still = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !el.inert);
+  for (const el of still) el.inert = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  document.body.append(sheet);
+
+  /** Todo en una pantalla, sin deslizar: si no cabe, la letra se achica. */
+  const fit = (): void => {
+    for (let k = 100; k >= 60; k -= 2) {
+      sheet.style.setProperty('--k', String(k / 100));
+      if (sheet.scrollHeight <= sheet.clientHeight) return;
+    }
+  };
+  fit();
+  window.addEventListener('resize', fit);
+  void document.fonts.ready.then(fit);
+  sheet.focus();
+
+  return {
+    screen(interval) {
+      const measured = 1000 / interval;
+      const rate = SCREENS.find((hz) => Math.abs(measured / hz - 1) < 0.08) ?? Math.round(measured);
+      if (interval >= cfg.cappedAboveMs) pace.textContent = `limitada a ${rate} por segundo (ahorro de batería o calor)`;
+      else pace.textContent = `${rate} por segundo, sin límite de 30`;
+      fit();
+    },
+  };
+}

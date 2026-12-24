@@ -130,6 +130,11 @@ function setupPlaceSearch(
   if (import.meta.env.DEV) Object.assign(window, { __gyeSearch: places });
 }
 
+/** El link con el que se abrió la página. */
+const params = new URLSearchParams(window.location.search);
+/** `?medir=1`: cuenta los cuadros mientras se juega y los muestra en una hoja. Solo así se baja ese código, y sin él se juega igual. */
+const meterCode = params.has('medir') ? import('./meter/meter').catch(() => null) : null;
+
 async function main(): Promise<void> {
   const container = document.getElementById('world');
   if (!container) throw new Error('Falta #world');
@@ -184,7 +189,6 @@ async function main(): Promise<void> {
   // Punto de partida: ?lat=&lon= en la URL (un link compartido), o donde quedaste la última
   // vez, o el spawn del manifest, o el centro.
   const lastPlace = new LastPlace(game.resume);
-  const params = new URLSearchParams(window.location.search);
   const fromUrl =
     params.has('lat') && params.has('lon') ? geo.toLocal(Number(params.get('lat')), Number(params.get('lon'))) : null;
   const linked = fromUrl && geo.contains(fromUrl.x, fromUrl.z) ? fromUrl : null;
@@ -763,6 +767,8 @@ async function main(): Promise<void> {
     const url = new URL(window.location.href);
     url.searchParams.set('lat', ll.lat.toFixed(6));
     url.searchParams.set('lon', ll.lon.toFixed(6));
+    // El medidor es de quien mide, no de quien recibe el link.
+    url.searchParams.delete('medir');
     const maps = game.hud.mapsUrl.replace('{lat}', ll.lat.toFixed(6)).replace('{lon}', ll.lon.toFixed(6));
     return { place: zoneName, lat: ll.lat, lon: ll.lon, link: url.toString(), mapsUrl: maps };
   };
@@ -1178,12 +1184,25 @@ async function main(): Promise<void> {
     scene.addEventListener('childadded', ({ child }) => void uploads.treeLater(child));
   }
 
+  const meter =
+    meterCode &&
+    (await meterCode)?.startMeter({
+      what: params.get('medir')!,
+      config: game,
+      renderer,
+      quality,
+      gpuTimer,
+      camera,
+      entered,
+      way: () => (driving.active ? 'drive' : player.mode === 'glide' ? 'fly' : 'walk'),
+      pause: (on) => setScreen(on ? 'pause' : 'play'),
+    });
   bootGuard.describe = () => {
     const { x, y, z } = player.position;
     const altitude = Math.round(y - heightmap.sample(x, z));
     const { total, programs } = renderer.info.memory;
     const verb = driving.active ? 'manejando' : player.mode === 'glide' ? `volando a ${altitude} m` : 'a pie';
-    return { doing: verb, memory: `${Math.round(total / 1e6)} MB o más, ${programs} programas` };
+    return { doing: verb, memory: `${Math.round(total / 1e6)} MB o más, ${programs} programas`, meter: meter?.report() };
   };
 
   const { hint } = game.settings;
@@ -1396,8 +1415,10 @@ async function main(): Promise<void> {
     mapLayers.pump(game.minimap.tileBudgetMs);
 
     draw();
-    quality.worked(performance.now() - began);
+    const worked = performance.now() - began;
+    quality.worked(worked);
     uncover();
+    meter?.frame(frameSeconds * 1000, worked);
     controls.input.endFrame();
     for (const hook of frameHooks) hook(frameSeconds * 1000);
   });
@@ -1486,8 +1507,10 @@ async function main(): Promise<void> {
 }
 
 startCovered();
-if (bootGuard.blocked) showBlocked();
-else {
+if (bootGuard.blocked) {
+  showBlocked();
+  void meterCode?.then((code) => code?.showLast());
+} else {
   main().catch((err: unknown) => {
     console.error(err);
     startFailed(err);

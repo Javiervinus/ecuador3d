@@ -1,0 +1,14 @@
+{
+  "seconds": 180,
+  "trailSeconds": 15,
+  "slowShare": 0.05,
+  "screenFrames": 45,
+  "cappedAboveMs": 28,
+  "compare": {
+    "seconds": 12,
+    "skipSeconds": 3,
+    "rounds": 2,
+    "still": { "turn": 0.02, "metres": 0.5 },
+    "names": { "phoneCard": "ahorro de gráfica", "behindBuildings": "no dibujar lo tapado" }
+  }
+}

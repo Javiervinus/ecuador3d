@@ -1,0 +1,221 @@
+import type * as THREE from 'three/webgpu';
+import cfg from '../../config/meter.json';
+import { bootGuard, type Trace } from '../core/bootGuard';
+import type { GameConfig } from '../core/types';
+import type { GpuTimer } from '../render/gpuTimer';
+import type { Quality } from '../render/quality';
+import { Comparison, Tally, type Report, type Stretch, type Way } from './counts';
+import { type Sheet, showSheet } from './sheet';
+import './meter.css';
+
+interface Host {
+  /** Lo que dice el link: `1`, o el nombre de un cambio que se prende y se apaga (`game.render.<nombre>.enabled`). */
+  what: string;
+  config: GameConfig;
+  renderer: THREE.WebGPURenderer;
+  quality: Quality;
+  gpuTimer: GpuTimer | null;
+  camera: THREE.Camera;
+  way: () => Way;
+  pause: (on: boolean) => void;
+  /** Se fue la pantalla de carga. */
+  entered: Promise<unknown>;
+}
+
+const clock = (seconds: number): string => {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+/** Cada cuánto deja dibujar la pantalla con el juego detenido (ms): la mitad de los intervalos dura menos. */
+function screenInterval(frames: number): Promise<number> {
+  return new Promise((resolve) => {
+    const gaps: number[] = [];
+    let last = 0;
+    const tick = (now: number): void => {
+      if (last) gaps.push(now - last);
+      last = now;
+      if (gaps.length < frames) requestAnimationFrame(tick);
+      else resolve(gaps.sort((a, b) => a - b)[frames >> 1]);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+/**
+ * El medidor: `?medir=1`. Cuenta los cuadros mientras se juega y a los `seconds` abre sola una hoja para sacarle una
+ * captura. Lo que lleva va también con cada señal de vida de core/bootGuard.ts: si el sistema cierra la página, la que se abre después
+ * muestra hasta dónde llegó. Con `?medir=<nombre>` compara un cambio prendido y apagado (`Comparison`).
+ *
+ * No manda nada a ninguna parte. Sin el parámetro este código ni se baja (main.ts).
+ */
+export class Meter {
+  /** El intento anterior, si murió. */
+  private before: Trace | null = bootGuard.previous;
+  private restarts = this.before ? (this.before.meter?.restarts ?? 0) + 1 : 0;
+  private all = new Tally();
+  private ways: Partial<Record<Way, Tally>> = {};
+  private trail: Tally[] = [];
+  private cpu = 0;
+  private gpu = { ms: 0, count: 0 };
+  private yielded = 0;
+  private entered: number | null = null;
+  private second = -1;
+  private shown = false;
+  private sheet: Sheet | null = null;
+  private comparison: Comparison | null = null;
+  private readonly button = document.createElement('button');
+  private readonly label = document.createElement('b');
+
+  constructor(private readonly host: Host) {
+    void host.entered.then(() => {
+      this.entered = performance.now() / 1000;
+      this.refresh();
+      document.body.append(this.button);
+    });
+    host.gpuTimer?.onSample((ms) => {
+      if (this.sheet) return;
+      this.gpu.ms += ms;
+      this.gpu.count++;
+      this.comparison?.gpu(ms);
+    });
+    this.button.type = 'button';
+    this.button.className = 'meter-button';
+    this.button.append(document.createElement('span'), this.label);
+    this.button.addEventListener('click', () => (this.switch && !this.comparison ? this.compare() : this.open()));
+    // Se perdió la tarjeta gráfica: la hoja va encima del aviso, con lo que se alcanzó a medir.
+    const lost = host.renderer.onDeviceLost;
+    host.renderer.onDeviceLost = (info) => {
+      lost.call(host.renderer, info);
+      this.open(true);
+    };
+  }
+
+  /** El cambio que se compara, si el link nombra uno que existe. */
+  private get switch(): { enabled: boolean } | null {
+    const found = (this.host.config.render as unknown as Record<string, unknown>)[this.host.what] as { enabled?: unknown } | undefined;
+    return typeof found?.enabled === 'boolean' ? (found as { enabled: boolean }) : null;
+  }
+
+  /** Cada cuadro dibujado jugando: lo que duró y lo que tomó el procesador en armarlo (ms). */
+  frame(ms: number, cpu: number): void {
+    if (this.entered === null || ms <= 0) return;
+    const { all, host } = this;
+    const at = all.ms / 1000;
+    const way = host.way();
+    all.add(ms, at);
+    (this.ways[way] ??= new Tally()).add(ms, at);
+    (this.trail[Math.floor(at / cfg.trailSeconds)] ??= new Tally()).add(ms, at);
+    this.cpu += cpu;
+    if (this.comparison?.frame(ms, cpu, host.camera.matrixWorld.elements)) {
+      host.config.quality.adaptive = true;
+      return this.open();
+    }
+    if (Math.floor(at) === this.second) return;
+    this.second = Math.floor(at);
+    this.yielded = Math.max(this.yielded, host.quality.current.yielding ?? 0);
+    this.refresh();
+    if (!this.shown && !this.switch && at >= cfg.seconds) this.open();
+  }
+
+  /** Lo que va con la señal de vida. */
+  report(): Report | undefined {
+    if (this.entered === null) return undefined;
+    const { all, host, gpu } = this;
+    const { index, levels, pixelRatio } = host.quality.current;
+    const { domElement, info } = host.renderer;
+    const stretch = (tally: Tally): Stretch => tally.stretch(cfg.slowShare);
+    return {
+      restarts: this.restarts,
+      all: { ...stretch(all), longestAt: all.longestAt },
+      ways: Object.fromEntries(Object.entries(this.ways).map(([way, tally]) => [way, stretch(tally)])),
+      now: host.way(),
+      trail: Array.from(this.trail, (tally) => (tally ? Math.round(stretch(tally).fps) : 0)),
+      level: index + 1,
+      levels,
+      yielded: this.yielded,
+      steps: host.config.quality.steady.yield.steps.length,
+      pixelRatio,
+      size: [domElement.width, domElement.height],
+      gpu: gpu.count ? gpu.ms / gpu.count : null,
+      cpu: all.frames ? this.cpu / all.frames : 0,
+      megabytes: Math.round(info.memory.total / 1e6),
+      programs: info.memory.programs,
+      entered: this.entered,
+    };
+  }
+
+  /** Lo que dice el botón: cuánto falta, y si la página se cerró sola. */
+  private refresh(): void {
+    const [title, comparison] = [this.button.firstElementChild!, this.comparison];
+    if (comparison && !comparison.done) title.textContent = 'No toques nada';
+    else if (this.switch && !comparison) title.textContent = 'Párate y toca aquí';
+    else title.textContent = this.restarts ? 'Se reinició' : 'Midiendo';
+    if (comparison && !comparison.done) this.label.textContent = clock(comparison.left);
+    else if (this.switch && !comparison) this.label.textContent = 'Comparar';
+    else this.label.textContent = this.shown ? 'Ver hoja' : `Ver · ${clock(cfg.seconds - this.all.ms / 1000)}`;
+  }
+
+  private compare(): void {
+    const change = this.switch!;
+    const names: Record<string, string> = cfg.compare.names;
+    // Nada más puede cambiar mientras se compara: la calidad se queda como está.
+    this.host.config.quality.adaptive = false;
+    this.comparison = new Comparison(names[this.host.what] ?? this.host.what, (on) => (change.enabled = on), cfg.compare);
+    this.refresh();
+  }
+
+  /** Se abrió la hoja a medio comparar: no hay resultado, y todo vuelve a como estaba. */
+  private stopComparing(): void {
+    this.comparison = null;
+    this.switch!.enabled = this.host.config.quality.adaptive = true;
+  }
+
+  /** Abre la hoja y detiene el juego. `stopped`: ya no hay juego que detener ni que seguir. */
+  private open(stopped = false): void {
+    if (this.sheet) return;
+    this.shown = true;
+    if (this.comparison && !this.comparison.done) this.stopComparing();
+    const now = this.report();
+    if (!stopped) this.host.pause(true);
+    this.sheet = showSheet({
+      now: now ?? null,
+      light: (document.documentElement.dataset.profiles ?? '').split(' ').includes('light'),
+      renderer: bootGuard.renderer,
+      before: this.before,
+      compared: this.comparison?.done ? this.comparison.result() : null,
+      close: () => this.close(stopped),
+      again: stopped ? null : () => this.again(),
+    });
+    // Los cuadros más seguidos de lo jugado dicen lo mismo, si el juego llegó a ir al ritmo de la pantalla.
+    const played = this.all.frames ? this.all.slowest(0.95) : Infinity;
+    void screenInterval(cfg.screenFrames).then((ms) => this.sheet?.screen(Math.min(ms, played)));
+  }
+
+  private close(stopped: boolean): void {
+    this.sheet = null;
+    this.refresh();
+    if (!stopped) this.host.pause(false);
+  }
+
+  private again(): void {
+    this.before = null;
+    this.restarts = this.cpu = this.yielded = 0;
+    this.all = new Tally();
+    this.ways = {};
+    this.trail = [];
+    this.gpu = { ms: 0, count: 0 };
+    this.second = -1;
+    this.shown = false;
+    this.comparison = null;
+    this.close(false);
+  }
+}
+
+export const startMeter = (host: Host): Meter => new Meter(host);
+
+/** El juego no se carga porque se cerró varias veces seguidas: la hoja sale con el último intento, encima del aviso. */
+export function showLast(): void {
+  const { last } = bootGuard;
+  if (last) showSheet({ now: null, light: false, renderer: '', before: last, compared: null, close: () => {}, again: null });
+}
