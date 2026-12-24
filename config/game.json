@@ -284,7 +284,18 @@
       "biasTexels": 1.5,
       "normalBias": 0.06,
       "radius": 1.5,
-      "shadowNear": 1
+      "shadowNear": 1,
+      "radiusStep": 0.02,
+      "reuseFar": {
+        "enabled": true,
+        "margin": 0.1,
+        "coarser": 1.15,
+        "sunDegrees": 0.05,
+        "seconds": {
+          "still": 1,
+          "cabins": 0.1
+        }
+      }
     },
     "lighting": {
       "sky": {

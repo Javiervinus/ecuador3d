@@ -759,6 +759,10 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.
+- **La sombra lejana se dibuja solo cuando cambia** (`render.shadow.reuseFar`): va en la mitad derecha del
+  mapa de sombras, un poco más grande de lo que se ve, y se queda hasta que la vista se sale de ella, el sol
+  se mueve, entra o sale un edificio, o pasa un segundo. Lo que se mueve cerca (carros, gente, el jugador)
+  solo da sombra en la cercana. Volando se dibuja en todos los cuadros.
 - **Ajuste de color dentro del tone mapping** (`render.grading`), sin una pasada extra de
   pantalla completa.
 - **Imagen satelital recortada a cada parte**: ~47 % menos memoria de video que con tiles

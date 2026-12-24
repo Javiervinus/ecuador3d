@@ -1187,10 +1187,14 @@ async function main(): Promise<void> {
     const arc = daytime.dayArc();
     clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
   };
+  const { cityShadow } = env;
+  cityShadow.movers = () => [avatar.root, driving.active ? driving.car!.model.group : null, traffic?.cars, parkedCars?.cars, pedestrians?.group];
+  for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, ...monuments.group.children]) cityShadow.watch(group);
   const draw = (): void => {
     fitScreen(camera, renderer);
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
-    monuments.cull(camera, env.cityShadow.far);
+    monuments.cull(camera, cityShadow.far);
+    cityShadow.farMoving = player.mode === 'glide' || player.mode === 'air' ? 'flyer' : aerialways?.casting ? 'cabins' : 'nothing';
     buildings.relief.update(camera.position);
     renderer.info.reset();
     holdBack();
