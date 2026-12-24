@@ -471,10 +471,10 @@
       "keepHeightSources": [0, 1]
     },
     "alleys": {
-      "why": "Calles chicas que tapa la planta de un edificio. Se recorren cada `step` m; hay paso si entre las casas queda un hueco de `alley` m con el centro a `most` m del eje como mucho (lo mismo que `passage` en streets-fit.json). Si no, y la foto muestra la calle, se abre un callejón de `wide` m. offAxis, follow y bend: lo que cuesta alejarse del eje, del hueco vecino y doblar. photo: los pesos salen de comparar 660 callejones con hueco y 1700 franjas de techo en nueve barrios (acierta el 84 % de las calles y el 89 % de los techos en 12 m)",
+      "why": "Calles chicas que tapa la planta de un edificio. Se recorren cada `step` m; hay paso si entre las casas queda un hueco de `alley` m, lo que piden dos autos que se cruzan, con el centro a `most` m del eje como mucho. Si no, y la foto muestra la calle, se abre un callejón de `wide` m. offAxis, follow y bend: lo que cuesta alejarse del eje, del hueco vecino y doblar. photo: los pesos salen de comparar 660 callejones con hueco y 1700 franjas de techo en nueve barrios (acierta el 84 % de las calles y el 89 % de los techos en 12 m)",
       "priorities": [3, 4],
       "step": 2,
-      "alley": 2.8,
+      "alley": 4.2,
       "wide": 4.6,
       "most": 3,
       "join": 6,

@@ -427,6 +427,18 @@ for (const way of ways) {
     const left = spare[0] + spare[1] < lack ? Math.min(lack, Math.max(0, even)) : Math.min(spare[0], Math.max(lack / 2, lack - spare[1]));
     s.travel = [s.travel[0] + left, s.travel[1] + lack - left];
   });
+  // Entre una casa a la izquierda y otra a la derecha la calzada cruza de a poco: nadie dobla de golpe.
+  const centres = way.sections.map((s) => (s.travel[1] - s.travel[0]) / 2);
+  const eased = [1, -1].map((dir) => {
+    const v = [...centres];
+    for (let k = dir > 0 ? 1 : v.length - 2; k >= 0 && k < v.length; k += dir) v[k] = Math.min(v[k - dir] + cfg.passage.swerve, Math.max(v[k - dir] - cfg.passage.swerve, v[k]));
+    return v;
+  });
+  way.sections.forEach((s, k) => {
+    const half = (s.travel[0] + s.travel[1]) / 2;
+    const centre = Math.min(half, Math.max(-half, (eased[0][k] + eased[1][k]) / 2));
+    if (Math.abs(centre - centres[k]) > 1e-6) s.travel = [half - centre, half + centre];
+  });
   const wall = wallsOf(way);
   clearWalls(cfg, way.sections, wall);
   way.sections.forEach((s, k) => {

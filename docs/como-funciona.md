@@ -178,11 +178,12 @@ barrio. Cerca, la foto satelital solo da el tono. En las laderas de `ground.hill
 trae de los techos (blanco o azulado) se cambia por el tono del cerro.
 
 **Callejones tapados** (paso `alleys`, `config/region.json` → `buildings.alleys`). Los contornos de edificios juntan a
-veces las casas de los dos lados de un callejón en una sola planta. Donde no queda hueco para pasar, la foto aérea dice
-si ahí hay calle: a lo largo de una calle la luz cambia poco y cada lado tiene un escalón seguido, el alero; en una fila de
-techos cambia de casa en casa. Si la hay, la planta se recorta hasta el bordillo, y la que juntaba dos filas queda en dos.
-Ningún edificio se borra, y se deja como está el que quedaría con una pared de menos de 2 m de fondo o perdería más de la
-mitad. Los letreros se corren al muro nuevo. Repetirlo no cambia nada; después va `npm run streets`.
+veces las casas de los dos lados de un callejón en una sola planta. Donde no queda hueco para que se crucen dos autos,
+la foto aérea dice si ahí hay calle: a lo largo de una calle la luz cambia poco y cada lado tiene un escalón seguido,
+el alero; en una fila de techos cambia de casa en casa. Si la hay, la planta se recorta hasta el bordillo, y la que
+juntaba dos filas queda en dos. Ningún edificio se borra, y se deja como está el que quedaría con una pared de menos
+de 2 m de fondo o perdería más de la mitad. Los letreros se corren al muro nuevo. Repetirlo no cambia nada; después va
+`npm run streets`.
 
 **Dónde termina cada calzada** (`npm run streets` → `public/streets/fit.bin`; reglas en
 `config/streets-fit.json`). Los anchos por clase a veces llegan hasta la pared: el script mide cada 5 m a
