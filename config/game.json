@@ -75,6 +75,7 @@
             { "pixelRatio": 0.75, "shadowMapSize": 1024, "post": "low" }
           ]
         },
+        "frameBudget": { "mostMs": 5, "megabytes": 4 },
         "streaming": {
           "uploadBudgetMs": 2,
           "terrainRadius": 1600,
@@ -651,6 +652,15 @@
       }
     },
     "skyScaleOfFar": 0.55
+  },
+  "frameBudget": {
+    "mostMs": 8,
+    "leastMs": 2,
+    "marginMs": 3,
+    "megabytes": 8,
+    "longTimes": 1.5,
+    "restFrames": 2,
+    "coveredMs": 40
   },
   "streaming": {
     "updateIntervalSeconds": 0.25,
