@@ -7,6 +7,7 @@ import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
+import { crossGrids, markGrids } from './streets/grids';
 import { seams } from './streets/seams';
 import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, cutBy, goesOn, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
@@ -179,6 +180,8 @@ const ONWARD = 1;
 const DIVIDED = 2;
 /** Hasta dónde (m) después de un paso cebra puede estar el cruce que lo tiene. */
 const CROSSING_REACH = 30;
+/** A qué distancia (m) del centro de un cruce se mide cuánto miden sus calles. */
+const GRID_LOOK = 9;
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
@@ -242,6 +245,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       boxes: [...road[10]],
       crossings: [...road[11]],
       zebra: looks[k]?.zebra ?? 0,
+      grid: looks[k]?.grid ?? 0,
       oneway: !!road[6],
     }),
   );
@@ -474,6 +478,20 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
         frame[p * 4 + 3] = hw;
       }
     }
+  }
+
+  if (wearSetup) {
+    // En el cruce mismo el ajuste no manda: el ancho de cada calle se mira antes y después de él.
+    const sides = (road: Arm, at: number): [number, number] => {
+      const n = arms.indexOf(road);
+      const found = [at - GRID_LOOK, at + GRID_LOOK].filter((q) => req.fit && q > road.s[0] && q < road.s[road.s.length - 1] && tileSection(req.fit, n, q, _section)).map((q) => {
+        tileSection(req.fit!, n, q, _section);
+        return [_section[0] + _section[2], _section[1] + _section[3]];
+      });
+      if (!found.length) return [road.half, road.half];
+      return [0, 1].map((k) => found.reduce((sum, w) => sum + w[k], 0) / found.length) as [number, number];
+    };
+    markGrids(crossGrids(arms, wearSetup.config.grid, lit ?? [], sides), state, curb, g);
   }
 
   if (wearSetup) paintVerge(wearSetup.verge, ground, 2, (p) => ground[p * 4 + 1] >= influence, [g.x0, g.z0], g.t, g.side);

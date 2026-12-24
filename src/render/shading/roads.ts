@@ -4,6 +4,7 @@ import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import config from '../../../config/pavement.json';
 import { look as vergeLook } from '../../../config/avenues/samborondon-verge.json';
 import { PATCH, PATCH_CODE } from '../../world/streets/patches';
+import { GRID_AT, GRID_CODE, GRID_STRIDE } from '../../world/streets/grids';
 import { VERGE } from '../../world/streets/verge';
 import { materialLayer, sampleMaterial } from '../materialArray';
 import { type Finish, finishLayer, finishLook, linear, pick, type Skin } from './pavement';
@@ -261,6 +262,9 @@ export const roadShading = once((roads: RoadShading) => {
         // «cerca de una tapa» y «sin tapa» (64) pasaba por cero y dejaba una fila de puntos negros.
         const inCell = fract(cell).sub(0.5).mul(metre).toVar();
         const coverAt = mix(vec2(8.0), here.zw.add(vec2(dot(inCell, vec2(normal.y, normal.x.negate())), dot(inCell, normal))), known).toVar();
+        // En un cruce con rombos, ese lugar dice dónde cae el texel dentro de él (world/streets/grids.ts): ahí no van tapas.
+        const latticed = known.greaterThan(0.5).and(here.z.greaterThan(GRID_AT / 2)).and(here.z.lessThan(GRID_AT * 4)).toVar();
+        coverAt.assign(select(latticed, vec2(64.0), coverAt));
         const big = gyeRoadNoise(local.div(9.0)).toVar();
         const mid = gyeRoadNoise(local.div(2.3).add(31.0)).toVar();
         const small = gyeRoadNoise(local.div(0.42).add(7.0)).toVar();
@@ -415,6 +419,19 @@ export const roadShading = once((roads: RoadShading) => {
             const shaft = max(laneOff.sub(arrow.halfWidth), max(y.sub(arrow.length), float(head.length / 2).sub(y)));
             white.assign(max(white, sub(1.0, smoothstep(aa.negate(), aa, min(max(side, barb), shaft))).mul(arriving)));
           });
+        });
+        // Rombos de «no bloquear»: un borde y dos familias de diagonales que se encuentran en él.
+        If(latticed, () => {
+          const { cell: size, width } = config.streets.grid;
+          const cells = here.y.sub(GRID_CODE);
+          const [n, m] = [mod(cells, GRID_STRIDE), floor(cells.div(GRID_STRIDE))];
+          const fromEdge = (u: Node, v: Node): Node => min(min(u, n.sub(u)), min(v, m.sub(v))).mul(size);
+          const [u, v] = [t4.z.sub(GRID_AT).toVar(), t4.w];
+          const inside = fromEdge(u, v).toVar();
+          const line = (e: Node): Node => abs(fract(e.add(0.5)).sub(0.5)).mul(size / Math.SQRT2);
+          const cross = gyeBand(min(line(u.add(v)), line(u.sub(v))), float(width / 2), aa).mul(step(0.0, inside));
+          // Más allá del texel que toca el borde, el lugar se mezcla con el de lo que hay afuera: ahí no se pinta.
+          white.assign(max(white, max(cross, gyeBand(inside, float(width / 2), aa)).mul(step(fromEdge(here.z.sub(GRID_AT), here.w).negate(), 1.0))));
         });
         // Al pie del bordillo pintado de una franja de grava, su línea.
         yellow.assign(max(yellow, painted.mul(bedded).mul(gyeBand(sdMin.add(vergeLook.paint.line.at), float(vergeLook.paint.line.width / 2), aa))));
