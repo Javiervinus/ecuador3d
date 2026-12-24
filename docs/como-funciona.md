@@ -511,7 +511,7 @@ cada letra en `config/grounds/letters.json`. Con `clad`, un volumen va enchapado
 cuadros de color pegados a su cara.
 Otras formas del mismo archivo: `fences` (cercas de malla), `shells` (concha acústica), `domes` (edificio de techo
 abovedado), `sheds` (naves y casas de techo a dos o cuatro aguas, con linterna, vanos y portal), `podiums` (edificio
-bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio: chocan desde el inicio, pero se arman a `draw.furniture` m; `glows` son luces cálidas de noche), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
+bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio: las mesas chocan desde el inicio, pero se arman a `draw.tables.reach` m; `glows` son luces cálidas de noche), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
 
 La **Catedral Metropolitana** es del tipo `cathedral` (`world/cathedral.ts`): pórtico, torres, rosetón, nave y
 cimborrio con sus medidas y colores en `config/sites/catedral-metropolitana.json`, armados con las piezas góticas de

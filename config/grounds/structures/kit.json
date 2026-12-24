@@ -1,9 +1,9 @@
 {
   "draw": {
-    "note": "cell: lado de cada lote (m); tubeSides: caras de un tubo; furniture: a cuántos metros se ven los muebles de una terraza y desde cuántos se arman (m); far y shadow: hasta dónde se dibuja lo macizo y hasta dónde dan sombra lo macizo y lo fino (m); detail: hasta dónde se ve la veta (m); vanish: cuánto del píxel cubre una barra cuando desaparece y cuando ya está entera; reach: desnivel que un poste o una punta de puente puede buscar en el suelo; level: diferencia con que dos pisos cuentan como el mismo; passage: margen de la abertura de una baranda donde llega otro piso",
+    "note": "cell: lado de cada lote (m); tubeSides: caras de un tubo; tables: qué piezas de una terraza son mesas, hasta dónde se ven y desde cuántos metros se arman; far y shadow: hasta dónde se dibuja lo macizo y hasta dónde dan sombra lo macizo y lo fino (m); detail: hasta dónde se ve la veta (m); vanish: cuánto del píxel cubre una barra cuando desaparece y cuando ya está entera; reach: desnivel que un poste o una punta de puente puede buscar en el suelo; level: diferencia con que dos pisos cuentan como el mismo; passage: margen de la abertura de una baranda donde llega otro piso",
     "cell": 240,
     "tubeSides": 6,
-    "furniture": [90, 130],
+    "tables": { "pieces": ["cafeSteel", "cafeYellow", "cafeCoral"], "seen": 90, "reach": 130 },
     "far": 1400,
     "shadow": [260, 90],
     "detail": 45,

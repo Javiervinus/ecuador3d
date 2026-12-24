@@ -433,7 +433,7 @@ export function drawPiece(shapes: Shapes, name: string, at: Vec, turn: number): 
   pieceOf(name).make({ shapes, at, turn });
 }
 
-/** Solo lo que un mueble estorba. */
+/** Solo lo que un mueble estorba. Es un mueble (`prop`): los ajustes pueden apagar su choque. */
 export function blockPiece(walk: Walkable, name: string, at: Vec, turn: number): void {
   const { solid, legs } = pieceOf(name);
   const [across, radius, height] = solid;

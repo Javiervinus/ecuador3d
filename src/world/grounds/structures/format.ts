@@ -92,6 +92,8 @@ export interface Light {
   arm: number;
   power: number;
   led: boolean;
+  /** Desde qué alto se reparte su luz, si no es el suyo: el mapa de luz mide desde el relieve, no desde una terraza. */
+  spread?: number;
   /** Lo que un reflector alumbra lejos de su torre: solo el suelo, sin punto brillante. */
   aimed?: boolean;
 }
