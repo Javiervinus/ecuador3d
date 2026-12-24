@@ -139,6 +139,13 @@ async function main(): Promise<void> {
   hud.setWorldName(manifest.name, app.name, app.titleFormat.replace('{world}', manifest.name).replace('{name}', app.name));
   hud.setCredits(game.hud.shortCredits);
 
+  // El relieve y las calles no necesitan la tarjeta gráfica: se abren mientras el navegador la entrega.
+  const reliefJob = Heightmap.load(manifestUrl, manifest.heightmap);
+  // Si falla, lo dice quien lo espera más abajo.
+  reliefJob.catch(() => {});
+  // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
+  const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
+
   stage('renderer');
   const renderer = await createRenderer(container, game.render, game.quality.gpuTimer);
   const oneByOne = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
@@ -211,10 +218,8 @@ async function main(): Promise<void> {
   // Zonas con su propio suelo, más fino que el relieve (config/grounds/): ahí no va nada de los datos.
   const grounds = loadGrounds();
   const clearedByPlaces = Monuments.clearedTest(game.monuments, geo);
-  // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
-  const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
   let tunnels!: Tunnels;
-  const heightmapJob = Heightmap.load(manifestUrl, manifest.heightmap).then((hm) => {
+  const heightmapJob = reliefJob.then((hm) => {
     hm.sink(grounds.river);
     for (const { file } of grounds.zones) for (const { ring, height, margin } of file.even ?? []) hm.even(ring, height, margin);
     // Los túneles quitan el relieve en sus rampas y bocas: sus zonas van antes de armar nada.
