@@ -397,7 +397,9 @@ export class Traffic {
       }
       return false;
     };
-    const [streets] = await Promise.all([indexed(new TrafficNetwork(buffer, all, cfg.cell, closed), budgetMs), prepareVehicles(running(cfg).map((k) => k.name))]);
+    const network = new TrafficNetwork(buffer, all, cfg.cell, closed);
+    fit?.fitLanes([network.forward, network.backward]);
+    const [streets] = await Promise.all([indexed(network, budgetMs), prepareVehicles(running(cfg).map((k) => k.name))]);
     await nextFrame();
     return new Traffic(streets, cfg, ground, fog, fit);
   }

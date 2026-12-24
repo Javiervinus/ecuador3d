@@ -17,7 +17,8 @@ type TrafficInfo = NonNullable<WorldManifest['traffic']>;
 
 /** La red del tráfico: por tramo, carriles de ida y de vuelta, clase y marcas. */
 export class LaneNet extends EdgeGraph implements StopNet {
-  private readonly ways = [this.column(), this.column()];
+  /** Carriles de ida y de vuelta de cada tramo. */
+  readonly ways = [this.column(), this.column()];
   readonly speed = this.column();
   readonly kind = this.column();
   readonly flags = this.column();

@@ -676,6 +676,25 @@ const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
   column.set(far ? [GONE, GONE] : [a, b], k * 2);
 };
 
+const streets = await readFile(new URL(manifest.traffic!.url, world));
+const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, streets.byteOffset + streets.byteLength) as ArrayBuffer, manifest.traffic!), 'traffic');
+// Carriles del tráfico: en una calle que se angostó entre sus casas no entran todos los de OSM, y los carros irían uno encima de otro.
+{
+  const own = new Float32Array(6);
+  const tight: number[] = [];
+  for (let e = 0; e < graph.edges; e++) {
+    const [there, back] = [graph.lanes(e, 0), graph.lanes(e, 1)];
+    if (Math.max(there, back) < 2) continue;
+    const wide = [0.25, 0.5, 0.75].map((f) => (fit.edge('drive', e, f, own) ? own[0] + own[1] : Infinity));
+    let most = Math.max(there, back);
+    while (most > 1 && (Math.min(there, most) + Math.min(back, most)) * cfg.legs.lane > Math.min(...wide)) most--;
+    if (most < Math.max(there, back)) tight.push(e * 8 + most);
+  }
+  columns.lanes = Int32Array.from(tight);
+  fit.fitLanes(graph.ways);
+  say(`carriles: ${tight.length} tramos del tráfico quedan con los que entran en su calzada`);
+}
+
 // Autos estacionados: en el carril que quedó, o no van.
 {
   const info = manifest.parking!;
@@ -689,9 +708,6 @@ const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
       turn: (file.readUInt8(o + 4) / 256) * Math.PI * 2,
     };
   }
-  const net = manifest.traffic!;
-  const lanes = await readFile(new URL(net.url, world));
-  const graph = indexedNow(new LaneNet(lanes.buffer.slice(lanes.byteOffset, lanes.byteOffset + lanes.byteLength) as ArrayBuffer, net), 'traffic');
   const { moved, slid, gone, traffic, taken, stop, crossing } = fitParked(columns, fit, cars, graph);
   say(`estacionados: ${moved} se corren (${slid} a otro puesto de la cuadra) y ${gone} no van (${stop} frente a un paradero, ${crossing} en un cruce, ${traffic} en un carril, ${taken} encima de otro)`);
 }
