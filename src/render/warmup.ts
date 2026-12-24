@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
-import { allCompiled, drawUntilWritten } from './shortcuts';
+import { allCompiled, compiledInSight, drawUntilWritten } from './shortcuts';
 
 /** Escena mínima con el sol y una superficie que recibe su sombra: sin ella no se dibuja el mapa. */
 interface Stage {
@@ -49,7 +49,7 @@ function programOf(material: THREE.Material): string {
  * Basta una pieza de cada clase: mismo shader y mismos datos por vértice.
  */
 export function compileUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
-  return askUnseen(renderer, root, camera, scene).then(allCompiled);
+  return askUnseen(renderer, root, camera, scene).then(compiledInSight);
 }
 
 /** Lo mismo, hasta que quedan pedidos: la tarjeta gráfica los compila mientras aquí se sigue con otra cosa. */

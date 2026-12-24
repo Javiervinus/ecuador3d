@@ -147,6 +147,11 @@ export async function allCompiled(): Promise<void> {
   await Promise.all(compiling);
 }
 
+/** Lo mismo, si alguien está mirando: con la pantalla de carga puesta la que espera es ella (`stillCompiling`), y aquí se sigue. */
+export async function compiledInSight(): Promise<void> {
+  if (!entering) await allCompiled();
+}
+
 /** Si algo que hace falta para entrar todavía espera su programa. */
 export const stillCompiling = (): boolean => missing.size > 0;
 

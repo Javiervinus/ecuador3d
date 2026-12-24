@@ -4,7 +4,7 @@ import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered 
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
 import { fetchAhead } from './core/ahead';
-import { again, download, forgetReloads } from './core/retry';
+import { again, download, forgetReloads, wait } from './core/retry';
 import { writeByTurns } from './core/schedulerYield';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
@@ -44,7 +44,7 @@ import { drawToCanvas } from './render/canvasSamples';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { batchStill } from './render/stillBatch';
-import { entered as doneEntering, stillCompiling } from './render/shortcuts';
+import { allCompiled, entered as doneEntering, stillCompiling } from './render/shortcuts';
 import { askUnseen, compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -1059,6 +1059,9 @@ async function main(): Promise<void> {
   container.focus();
   /** Cuadros seguidos con todos los programas de lo que se ve; -1 cuando ya se entró. */
   let covered = 0;
+  /** Los primeros dibujos piden los programas de lo que se ve; mientras la tarjeta los compila ya se hace lo cercano. */
+  let toDraw = 2;
+  let started = false;
   /** Cuándo estuvo lista la primera imagen (ms). */
   let firstAt = 0;
   let begin = (): void => {};
@@ -1067,22 +1070,26 @@ async function main(): Promise<void> {
   const near = { steps: 0, done: 0 };
   let nearReady = false;
   /**
-   * La pantalla de carga se va en dos tiempos. Primero, que lo que se ve tenga sus programas (o tarden demasiado).
-   * Desde ahí se hace lo cercano sin que se vea: los programas de lo que aparece al girar, el tráfico, la gente, los
-   * materiales a su tamaño. Se entra cuando está todo, o a los `maxMs` si la red no da: el resto llega ya jugando.
+   * La pantalla de carga se va cuando lo cercano está completo. Primero se dibuja, para pedir los programas de lo que
+   * se ve; desde ahí se hace lo demás sin dibujar: los programas de lo que aparece al girar, el tráfico, la gente, los
+   * materiales a su tamaño. Si la red no da, se entra a los `maxMs` de la primera imagen y el resto llega ya jugando.
    */
   const uncover = (drawn: boolean): void => {
     if (covered < 0) return;
     covered = !drawn || stillCompiling() ? 0 : covered + 1;
     const now = performance.now();
-    if (!firstAt) {
-      if (covered < game.prewarm.quietFrames && now - loopStart < game.prewarm.maxWaitMs) return;
-      firstAt = now;
-      covered = 0;
+    if (!started && !toDraw) {
+      started = true;
       workHidden(game.frameBudget.coveredMs);
       begin();
-      return;
+      const written = allCompiled().catch((err: unknown) => console.error('[programas]', err));
+      void Promise.race([written, wait(game.prewarm.maxWaitMs / 1000)]).then(() => {
+        firstAt = performance.now();
+        // Lo que apareció mientras tanto pide lo suyo ahora, y no al entrar.
+        toDraw = 1;
+      });
     }
+    if (!firstAt) return;
     const share = Math.min(1, (now - firstAt) / gate.maxMs);
     hud.setLoading(gate.barBefore + (1 - gate.barBefore) * Math.max(share, near.done / near.steps), gate.label);
     if (share < 1 && covered < game.prewarm.quietFrames) return;
@@ -1102,19 +1109,22 @@ async function main(): Promise<void> {
   };
   /** Con la primera imagen lista y la pantalla puesta no hace falta dibujar: el tiempo es para lo cercano. */
   const working = (): boolean => {
-    if (covered < 0 || !firstAt || nearReady || performance.now() - firstAt > gate.maxMs) return false;
+    if (covered < 0 || nearReady || (firstAt && performance.now() - firstAt > gate.maxMs)) return false;
+    if (toDraw) {
+      toDraw--;
+      return false;
+    }
     const { x, z } = camera.position;
-    nearReady = near.done === near.steps && buildings.relief.settled && facades.settled && imagery.settled(x, z, gate.photos);
+    nearReady = firstAt > 0 && near.done === near.steps && buildings.relief.settled && facades.settled && imagery.settled(x, z, gate.photos);
     return !nearReady;
   };
-  const loopStart = performance.now();
   // Lo que no está a la vista al entrar se compila ya jugando, para no hacer cola delante de la ciudad.
   const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
   // Con el respaldo los programas se compilan uno tras otro: primero la calle y las casas, y el resto aparece al entrar.
   const laterKinds = new Set<string>(oneByOne ? game.prewarm.later : []);
   const held: THREE.Object3D[] = [];
   const holdBack = (): void => {
-    if (firstAt || !laterKinds.size) return;
+    if (started || !laterKinds.size) return;
     scene.traverseVisible((o) => {
       const { material } = o as THREE.Mesh;
       if (material && !Array.isArray(material) && laterKinds.has(material.name || material.type)) held.push(o);
