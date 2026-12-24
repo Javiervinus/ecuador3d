@@ -7,7 +7,7 @@ import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
 import { installOutput } from './output';
-import { keepShaders, releaseWithGeometry } from './shaderCache';
+import { keepShaders, releaseModules, releaseWithGeometry } from './shaderCache';
 import { installSendOnce } from './sendOnce';
 import { setTextureRenderer } from './textureFiles';
 import { installShortcuts } from './shortcuts';
@@ -53,6 +53,7 @@ export async function createRenderer(
   reportEveryLoss(renderer);
   keepShaders(renderer);
   releaseWithGeometry(renderer);
+  if (!cfg.keepShaderModules) releaseModules(renderer);
   installShortcuts(renderer, cfg);
   installSendOnce(renderer);
   setTextureRenderer(renderer);
