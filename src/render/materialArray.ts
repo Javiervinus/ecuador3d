@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/materials.json';
-import { sendTextureOnce } from './sendOnce';
-import { loadTextures } from './textureFiles';
-import { type Node, sharedTexture, tsl } from './tsl';
+import { loadTextures, sendLayers } from './textureFiles';
+import { type Node, shared, sharedTexture, tsl } from './tsl';
+import type { Uploads } from './uploads';
 
 /**
  * Materiales con relieve (asfalto, enlucido, bloque, teja…): dos arreglos de texturas comunes a todo lo
@@ -39,11 +39,30 @@ function prepare(texture: THREE.Texture): THREE.Texture {
   return texture;
 }
 
+/** El relieve mientras no baja: plano, de aspereza media y sin huecos oscuros. */
+const FLAT = [128, 128, 200, 255];
+
 const uColor = sharedTexture(placeholder(({ mean }) => {
   const [r, g, b] = new THREE.Color(mean[0], mean[1], mean[2]).convertLinearToSRGB().toArray();
   return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), 128];
 }, THREE.SRGBColorSpace));
-const uSurface = sharedTexture(placeholder(() => [128, 128, 200, 255], THREE.NoColorSpace));
+const uSurface = sharedTexture(placeholder(() => FLAT, THREE.NoColorSpace));
+
+/** Cuántas veces más grueso se lee el color: al llegar uno del doble de ancho, en 2 se ve igual que el de antes. */
+const uCoarse = shared(1);
+/** Cuánto se nota el relieve: 0 mientras no baja. */
+const uRelief = shared(0);
+
+/** Lo que llega con el juego andando entra de a poco. `step` recibe cuánto va, de 0 a 1. */
+function fadeIn(step: (share: number) => void): void {
+  const start = performance.now();
+  const advance = (): void => {
+    const share = Math.min(1, (performance.now() - start) / 1000 / config.fadeSeconds);
+    step(share);
+    if (share < 1) requestAnimationFrame(advance);
+  };
+  advance();
+}
 
 /** El color ya está a su tamaño: si hay que volver a pedir algo, el de media resolución no lo reemplaza. */
 let sharp = false;
@@ -52,19 +71,23 @@ let sharp = false;
  * Baja los arreglos y los pone en todos los materiales. Primero el color a media resolución, que pesa la octava
  * parte que los dos grandes: al entrar, el suelo ya tiene dibujo. No se destruye al llegar el grande: lo que está
  * fuera de vista todavía lo tiene en la mano. Los grandes esperan a `entered`, para no competir con la entrada.
+ * Cada arreglo sube por partes, se pone recién cuando está entero en la tarjeta y se afina de a poco.
  */
-export async function loadMaterials(renderer: THREE.WebGPURenderer, entered: Promise<void>): Promise<void> {
-  const put = (target: { value: THREE.Texture }, file: string): Promise<void> =>
-    loadTextures(file, (texture) => {
+export async function loadMaterials(renderer: THREE.WebGPURenderer, uploads: Uploads, entered: Promise<void>): Promise<void> {
+  const put = (target: { value: THREE.Texture }, file: string, arrive: (wider: number) => void): Promise<void> =>
+    loadTextures(file, async (texture) => {
       prepare(texture);
-      sendTextureOnce(texture);
-      renderer.initTexture(texture);
+      await sendLayers(renderer, uploads, texture, config.layersPerUpload);
+      const wider = texture.image.width / (target.value.image as { width: number }).width;
       target.value = texture;
+      arrive(wider);
     });
+  const putColor = (file: string): Promise<void> => put(uColor, file, (wider) => fadeIn((share) => (uCoarse.value = wider ** (1 - share))));
+  const putSurface = (file: string): Promise<void> => put(uSurface, file, () => fadeIn((share) => (uRelief.value = share)));
   const { first, color, surface } = config.files;
-  if (!sharp) await put(uColor, first).catch((err: unknown) => console.warn('Materiales a media resolución:', err));
+  if (!sharp) await putColor(first).catch((err: unknown) => console.warn('Materiales a media resolución:', err));
   await entered;
-  await Promise.all([put(uColor, color).then(() => (sharp = true)), put(uSurface, surface)]);
+  await Promise.all([putColor(color).then(() => (sharp = true)), putSurface(surface)]);
 }
 
 export interface MaterialSample {
@@ -109,7 +132,8 @@ export function sampleMaterial(layer: number | Node, metres: Node, { dx, dy }: {
   const about = info.element(id).toVar();
   const scale = abs(about.w).toVar();
   const uv = metres.mul(scale).toVar();
-  const [gx, gy] = [dx.mul(scale).toVar(), dy.mul(scale).toVar()];
+  const step = scale.mul(uCoarse).toVar();
+  const [gx, gy] = [dx.mul(step).toVar(), dy.mul(step).toVar()];
   const read = (map: Node, at: Node): Node => map.sample(at).depth(id).grad(gx, gy);
   const color = vec4(read(uColor, uv)).toVar();
   const surface = vec4(read(uSurface, uv)).toVar();
@@ -124,6 +148,7 @@ export function sampleMaterial(layer: number | Node, metres: Node, { dx, dy }: {
   };
   if (spread === true) mixed();
   else if (spread === undefined) If(about.w.lessThan(0), mixed);
+  surface.assign(mix(vec4(...FLAT.map((v) => v / 255)), surface, uRelief));
   return {
     tint: color.rgb.div(about.rgb),
     albedo: color.rgb,
