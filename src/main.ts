@@ -14,7 +14,7 @@ import { Controls } from './core/controls';
 import { currentPosition } from './core/deviceLocation';
 import { GeoFrame } from './core/geo';
 import { NearFirst } from './core/nearFirst';
-import { calm, giveWay, nextFrame } from './core/pace';
+import { calm, giveWay, nextFrame, paced } from './core/pace';
 import { Input } from './core/input';
 import { Settings } from './core/settings';
 import type { ModelConfig, WorldManifest } from './core/types';
@@ -1064,6 +1064,8 @@ async function main(): Promise<void> {
   const prepareRest = async (): Promise<void> => {
     const unseen: THREE.Object3D[] = [gliderOf(avatar)];
     for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
+    // De día, la luz de los postes en el suelo y en el río se prepara recién ahora.
+    for (const work of [lamps?.prepareNight(), glints?.prepare()]) if (work) await paced(work, game.streaming.uploadBudgetMs);
     for (const it of [lamps, palms, glints]) if (it) await compile(it.group);
     const carModel = drives ? await driving.prewarm(renderer, camera) : null;
     await compile(avatar.root);

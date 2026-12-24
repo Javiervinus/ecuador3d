@@ -55,3 +55,11 @@ export async function paced<T>(work: Generator<void, T>, budgetMs: number): Prom
     if (pace.spent) await pace.rest();
   }
 }
+
+/** El mismo trabajo, de una sola vez. */
+export function atOnce<T>(work: Generator<void, T>): T {
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
