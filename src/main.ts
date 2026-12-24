@@ -325,6 +325,7 @@ async function main(): Promise<void> {
     game.collision.gridCell,
     heightmap,
     uploads,
+    budget,
     crews.buildings,
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
@@ -369,8 +370,6 @@ async function main(): Promise<void> {
     compileUnseen(renderer, mesh, camera, scene),
   );
   scene.add(facades.group);
-  // Lo que cada tramo pone fuera de la vista sube de a poco, no todo junto al girar.
-  for (const group of [buildings.group, buildings.relief.group]) group.addEventListener('childadded', ({ child }) => void uploads.tree(child));
   buildings.relief.prepare = (mesh) => compileUnseen(renderer, mesh, camera, scene);
   const trees = new Trees(
     manifestUrl,
@@ -685,7 +684,6 @@ async function main(): Promise<void> {
       const streets = roads.ensure(x, z, game.streaming.prepareRoads);
       const { prepareRadius } = game.streaming;
       await Promise.all([streets, buildings.ensure(x, z, prepareRadius), terrain.ensure(x, z, prepareRadius), nearFirst.around(x, z, prepareRadius)]);
-      await uploads.tree(buildings.group);
       await wires?.arrive(x, z);
     } finally {
       traveling--;

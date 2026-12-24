@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { FrameBudget, Line, Steps } from '../core/frameBudget';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Pace } from '../core/pace';
 import { SteadyWorker } from '../core/steadyWorker';
@@ -6,7 +7,7 @@ import { measure } from '../render/bounds';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableBytes, shopTableTexture, signLetters } from '../render/facade';
 import { StaticBatch } from '../render/instancing';
-import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
+import { createBuildingMaterial, createReliefMaterials, type PhotoImage, setRoofImage, setSkyMap } from '../render/materials';
 import { sendOnce } from '../render/sendOnce';
 import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
@@ -19,7 +20,7 @@ import buildingWorker from './buildingWorker?worker&url';
 import type { Imagery } from './imagery';
 import { RELIEF_TABLE } from './relief/format';
 import type { RoadwayTest } from './relief/awnings';
-import { ReliefView, reliefSample } from './relief/view';
+import { type ReliefChunk, ReliefView, reliefSample } from './relief/view';
 import type { StreetSources } from './relief/streets';
 import { insideRing } from './rings';
 import type { SkyOcclusion } from './skyOcclusion';
@@ -188,6 +189,19 @@ interface LoadedChunk {
 /** Lo que armó un worker, y cuál fue. */
 type Built = BuildResult & { url: string; worker: SteadyWorker };
 
+/** Un tramo armado que todavía no está en la escena. */
+interface MadeChunk {
+  mesh: THREE.Mesh;
+  material: THREE.MeshStandardMaterial;
+  shops: THREE.DataTexture;
+  records: BuildingRecord[];
+  ground: number;
+  relief: ReliefChunk | null;
+  /** La foto y el cielo que había al armarlo. */
+  image: PhotoImage;
+  sky: THREE.Texture;
+}
+
 /** Los edificios de un chunk dentro de un grupo del horizonte lejano. */
 interface SkylinePart {
   positions: Float32Array;
@@ -258,8 +272,8 @@ const TERRAIN_MARGIN = 120;
 export const buildingCrew = (count: number): SteadyWorker[] => Array.from({ length: count }, () => new SteadyWorker(buildingWorker, startFailed));
 
 /**
- * Edificios por chunk alrededor del jugador. La geometría se arma en workers y
- * aquí solo se crean los meshes (con un tope por frame para no trabar).
+ * Edificios por chunk alrededor del jugador. La geometría se arma en workers; aquí se hacen los
+ * meshes y se suben por turnos (core/frameBudget.ts), y se ponen cuando ya están enteros en la tarjeta.
  * Más allá, el horizonte lejano: los edificios altos de toda la ciudad (paso `skyline`), con
  * el mismo material (no se nota el cambio al acercarse). Cada grupo es un BatchedMesh con un
  * trozo por chunk: se apaga el trozo donde ya están los de cerca y la GPU no lo procesa.
@@ -279,7 +293,8 @@ export class Buildings {
   private readonly counts = new Map<number, number>();
   private readonly loaded = new Map<number, LoadedChunk>();
   private readonly requests = new Map<number, Promise<Built | null>>();
-  private readonly ready: { key: number; result: Built }[] = [];
+  /** Los que se están pidiendo, armando o subiendo; `whole`: se ponen ya crecidos, estén donde estén. */
+  private readonly arrivals = new Map<number, { line: Line; done: Promise<void>; whole: boolean }>();
   private readonly wanted = new Set<number>();
   private readonly pending = new Map<number, (r: BuildResult | BuildError | DetailResult) => void>();
   /** Edificios con volumen. */
@@ -301,6 +316,7 @@ export class Buildings {
     collisionCell: number,
     private readonly heightmap: Heightmap,
     private readonly uploads: Uploads,
+    private readonly budget: FrameBudget,
     private readonly workers: readonly SteadyWorker[],
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
     placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'quiet' | 'blocks' | 'portales' | 'measured' | 'relief' | 'districts'> = {
@@ -319,7 +335,7 @@ export class Buildings {
     roadway: RoadwayTest | null = null,
   ) {
     this.group.name = 'buildings';
-    this.relief = new ReliefView(cfg.relief, shadow, (x, z) => heightmap.ground(x, z), roadway);
+    this.relief = new ReliefView(cfg.relief, shadow, uploads, budget, stream.approach, (x, z) => heightmap.ground(x, z), roadway);
     this.group.add(this.relief.group);
     const { size, nx, xmin, zmin } = manifest.chunks;
     this.index = new BuildingIndex(xmin, zmin, nx * size, collisionCell);
@@ -672,32 +688,59 @@ export class Buildings {
       else this.unload(k);
     }
     for (const k of this.wanted) {
-      if (this.loaded.has(k) || this.requests.has(k)) continue;
-      if (this.requests.size >= s.workers * 2) break;
-      void this.request(k).then((result) => {
-        if (!result) return;
-        if (this.wanted.has(k) && !this.loaded.has(k)) this.ready.push({ key: k, result });
-        else this.discard(k, result);
-      });
+      if (this.loaded.has(k)) continue;
+      const arrival = this.arrivals.get(k);
+      if (arrival) {
+        arrival.line.due = this.dueOf(k);
+        continue;
+      }
+      // Los que esperan su turno para subir también ocupan memoria.
+      if (this.requests.size >= s.workers * 2 || this.arrivals.size >= s.workers * 4) break;
+      void this.load(k, this.dueOf(k));
     }
   }
 
-  /** Convierte en meshes los chunks que ya armaron los workers (tope por frame). */
+  /** En cuántos segundos hace falta un tramo. */
+  private dueOf(k: number): number {
+    return this.distance(k, this.focus.x, this.focus.z) / this.stream.approach;
+  }
+
+  /** Trae un tramo y lo pone; si ya viene en camino, es ese mismo. */
+  private load(k: number, due: number, whole = false): Promise<void> {
+    const known = this.arrivals.get(k);
+    if (known) {
+      known.line.due = Math.min(known.line.due, due);
+      known.whole ||= whole;
+      return known.done;
+    }
+    const line = this.budget.line('buildings', due, 3);
+    const done = this.arrive(k, line).finally(() => this.arrivals.delete(k));
+    this.arrivals.set(k, { line, done, whole });
+    return done;
+  }
+
+  /** Un worker arma el tramo; aquí se arma lo que falta y se sube por turnos, y solo entonces se pone. */
+  private async arrive(k: number, line: Line): Promise<void> {
+    const built = await this.request(k);
+    if (!built) return;
+    let made: MadeChunk | null = null;
+    if (this.wanted.has(k)) made = await line.steps(this.make(k, built));
+    if (made && this.wanted.has(k)) {
+      const { mesh, relief } = made;
+      await Promise.all([this.uploads.tree(mesh, line), relief && this.uploads.tree(relief.shell, line)]);
+    }
+    await line.run(() => {
+      if (made && this.wanted.has(k)) return this.show(k, built, made);
+      // Ya no hace falta: el worker que lo armó también lo olvida.
+      if (made) this.drop(made);
+      const forget: ForgetRequest = { forget: built.url };
+      built.worker.post(() => [forget]);
+    });
+  }
+
+  /** Cada cuadro: las casas que suben o se hunden. */
   pump(dt: number): void {
     for (const [k, chunk] of this.loaded) if (chunk.grown !== chunk.goal) this.grow(k, chunk, dt);
-    for (let n = 0; n < this.stream.maxMeshesPerFrame && this.ready.length; n++) {
-      const { key, result } = this.ready.shift()!;
-      if (this.wanted.has(key) && !this.loaded.has(key)) this.install(key, result, this.isFar(key) ? 0 : 1);
-      else this.discard(key, result);
-    }
-  }
-
-  /** Un tramo que llegó cuando ya no hacía falta: el worker que lo armó también lo olvida. */
-  private discard(k: number, { url, worker }: Built): void {
-    // Si ya está puesto, es este mismo pedido, y sus detalles salen de esa memoria.
-    if (this.loaded.has(k) || this.requests.has(k)) return;
-    const forget: ForgetRequest = { forget: url };
-    worker.post(() => [forget]);
   }
 
   private isFar(k: number): boolean {
@@ -717,23 +760,21 @@ export class Buildings {
     return new THREE.Vector3(ground, smooth(grown), this.cfg.rise.below);
   }
 
-  /** Carga ya (sin esperar turno) los chunks alrededor de un punto: para teletransportes. */
+  /** Carga los chunks alrededor de un punto antes que todo lo demás: para teletransportes. */
   async ensure(x: number, z: number, radius: number): Promise<void> {
     const keys = [...this.counts.keys()].filter((k) => this.distance(k, x, z) <= radius);
     await Promise.all(
       keys.map(async (k) => {
         this.wanted.add(k);
-        if (this.loaded.has(k)) return;
-        const result = await this.request(k);
-        // De a uno por turno: cinco tramos juntos traban la imagen.
-        if (result) await this.uploads.run(() => {
-          if (!this.loaded.has(k)) this.install(k, result, 1);
-        });
+        if (!this.loaded.has(k)) await this.load(k, 0, true);
+        // El que venía en camino se pudo soltar justo antes de este pedido.
+        if (!this.loaded.has(k)) await this.load(k, 0, true);
       }),
     );
   }
 
-  private install(k: number, r: Built, grown: number): void {
+  /** Arma, un paso por turno, lo que un tramo pone en la escena. */
+  private *make(k: number, r: Built): Steps<MadeChunk> {
     const { size, nx, xmin, zmin } = this.manifest.chunks;
     const i = k % nx;
     const j = Math.floor(k / nx);
@@ -743,21 +784,33 @@ export class Buildings {
     geometry.setAttribute('aTint', new THREE.BufferAttribute(r.tint, 4, true));
     geometry.setIndex(new THREE.BufferAttribute(r.index, 1));
     measure(geometry);
+    yield;
     const shops = shopTableTexture(r.shops);
-    const material = createBuildingMaterial(
-      this.cfg,
-      this.imagery.current(i, j),
-      { x0: xmin + i * size, z0: zmin + j * size, size },
-      this.sky.current(i, j),
-      shops,
-    );
+    const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
+    const [image, sky] = [this.imagery.current(i, j), this.sky.current(i, j)];
+    const material = createBuildingMaterial(this.cfg, image, rect, sky, shops);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.shadow.limitFar(mesh, r.farShadowCount);
     mesh.name = `buildings-${i}-${j}`;
-    this.group.add(mesh);
+    yield;
+    const records = this.recordsOf(k, r);
+    // El décimo más bajo, no el mínimo: una casa suelta en una hondonada no baja a las demás.
+    const feet = records.map((b) => b.y0).sort((a, b) => a - b);
+    const ground = feet[Math.floor(feet.length / 10)] ?? 0;
+    let relief: ReliefChunk | null = null;
+    if (r.relief) {
+      yield;
+      const table = reliefTableTexture(r.relief.table);
+      const materials = createReliefMaterials(this.cfg, image, rect, sky, shops, table, this.riseOf(ground, 1));
+      const { url, worker } = r;
+      relief = this.relief.make(r.relief, materials, table, (cell, level) => this.detail(url, worker, cell, level));
+    }
+    return { mesh, material, shops, records, ground, relief, image, sky };
+  }
 
+  private recordsOf(k: number, r: Built): BuildingRecord[] {
     const count = r.meta.length / META_STRIDE;
     const records: BuildingRecord[] = new Array(count);
     for (let b = 0; b < count; b++) {
@@ -798,18 +851,28 @@ export class Buildings {
       const ground = this.heightmap.ground((minX + maxX) / 2, (minZ + maxZ) / 2);
       records.push({ y0: ground - 1, y1: ground + top, minX, maxX, minZ, maxZ, rings: [Float32Array.from(ring)], chunk: k, roof: null });
     }
+    return records;
+  }
+
+  /** Pone en la escena un tramo que ya está entero en la tarjeta. */
+  private show(k: number, r: Built, made: MadeChunk): void {
+    const { nx } = this.manifest.chunks;
+    const [i, j] = [k % nx, Math.floor(k / nx)];
+    const { mesh, material, shops, records, ground, relief } = made;
+    const grown = this.isFar(k) && !this.arrivals.get(k)?.whole ? 0 : 1;
     this.index.addChunk(k, records);
-    // El décimo más bajo, no el mínimo: una casa suelta en una hondonada no baja a las demás.
-    const feet = records.map((b) => b.y0).sort((a, b) => a - b);
-    const ground = feet[Math.floor(feet.length / 10)] ?? 0;
-    this.loaded.set(k, { mesh, material, shops, count, shopStats: r.shopStats, url: r.url, worker: r.worker, ground, grown, goal: 1 });
-    if (r.relief) {
-      if (r.relief.lanterns.length) this.onLanterns(k, r.relief.lanterns);
-      const table = reliefTableTexture(r.relief.table);
-      const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
-      const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table, this.riseOf(ground, grown));
-      const { url, worker } = r;
-      this.relief.add(k, r.relief, materials, table, (cell, level) => this.detail(url, worker, cell, level));
+    this.group.add(mesh);
+    this.loaded.set(k, { mesh, material, shops, count: r.meta.length / META_STRIDE, shopStats: r.shopStats, url: r.url, worker: r.worker, ground, grown, goal: 1 });
+    if (relief) {
+      if (r.relief!.lanterns.length) this.onLanterns(k, r.relief!.lanterns);
+      this.relief.add(k, relief);
+      for (const m of this.relief.materialsOf(k)) (m as unknown as SurfaceMaterial).setData('rise', this.riseOf(ground, grown));
+    }
+    // Mientras subía pudo cambiar la foto de sus techos, o el cielo que ve.
+    const [image, sky] = [this.imagery.current(i, j), this.sky.current(i, j)];
+    for (const m of [material, ...this.relief.materialsOf(k)]) {
+      if (image.texture !== made.image.texture) setRoofImage(m, image);
+      if (sky !== made.sky) setSkyMap(m, sky);
     }
     this.refreshSkyline(k);
   }
@@ -817,10 +880,7 @@ export class Buildings {
   private unload(k: number): void {
     const chunk = this.loaded.get(k);
     if (!chunk) return;
-    this.group.remove(chunk.mesh);
-    chunk.mesh.geometry.dispose();
-    chunk.material.dispose();
-    if (!isSharedShopTable(chunk.shops)) chunk.shops.dispose();
+    this.drop(chunk);
     this.relief.remove(k);
     this.onLanterns(k, []);
     const forget: ForgetRequest = { forget: chunk.url };
@@ -830,10 +890,18 @@ export class Buildings {
     this.refreshSkyline(k);
   }
 
+  private drop({ mesh, material, shops, relief }: Pick<MadeChunk, 'mesh' | 'material' | 'shops'> & { relief?: ReliefChunk | null }): void {
+    this.group.remove(mesh);
+    mesh.geometry.dispose();
+    material.dispose();
+    if (!isSharedShopTable(shops)) shops.dispose();
+    relief?.dispose();
+  }
+
   get stats(): { chunks: number; buildings: number; queued: number } {
     let buildings = 0;
     for (const c of this.loaded.values()) buildings += c.count;
-    return { chunks: this.loaded.size, buildings, queued: this.requests.size + this.ready.length };
+    return { chunks: this.loaded.size, buildings, queued: this.arrivals.size };
   }
 
   /**

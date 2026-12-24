@@ -11,7 +11,7 @@ const ownerOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): {
 /** El índice en 16 bits, la mitad de memoria, si alcanza. No para uno que se vuelve a escribir: WebGPU copia de a cuatro bytes. */
 export function shortIndex(geometry: THREE.BufferGeometry): void {
   const { index } = geometry;
-  if (index?.array instanceof Uint32Array && geometry.attributes.position.count < 0xffff) geometry.setIndex(new THREE.BufferAttribute(Uint16Array.from(index.array), 1));
+  if (index?.array instanceof Uint32Array && geometry.attributes.position.count < 0xffff) geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(index.array), 1));
 }
 
 /** Los datos por vértice de esta malla se sueltan al subirlos, menos los de `keep`; con `index`, también su índice. */

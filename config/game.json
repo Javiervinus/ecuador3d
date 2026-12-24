@@ -678,7 +678,7 @@
     "treeHysteresis": 250,
     "treesPerUpdate": 4,
     "workers": 2,
-    "maxMeshesPerFrame": 1,
+    "approach": 20,
     "prepareRadius": 450,
     "prepareRoads": 160,
     "terrainMeshesPerUpdate": 8,

@@ -23,7 +23,7 @@ import { type Fence, type FenceBlock, FenceLines, buildFence, fenceBlocks, layFe
 import { type Bounds, type StreetSources, type Streets, loadStreets } from './relief/streets';
 import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, lanternLight, packPlan, wallsOf } from './relief/compose';
 import { type DistrictSetup, type DistrictStyle, type FindDistrict, districtFinder, weighted } from './relief/districts';
-import { RELIEF_TABLE } from './relief/format';
+import { RELIEF_TABLE, SHELL_STRIDE } from './relief/format';
 import { type PitchedFrame, type RoofPlan, frameAt, pitchedFrame, pitchedWalls } from './relief/roofs';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
@@ -147,9 +147,9 @@ export interface ArcadeShape {
 
 /** Lo que un tramo trae de sus edificios con volumen. */
 export interface ReliefResult {
-  /** Los edificios lisos, del más alto al más bajo. */
+  /** Los edificios lisos: primero los que dan sombra de lejos, y los de cada celda seguidos. */
   shell: ReliefGeometry;
-  /** Por edificio de `shell`: primer índice, su celda en `far` y si proyecta sombra de lejos (SHELL_STRIDE valores), con centinela final. */
+  /** Por tanda de `shell`: primer índice, su celda en `far` y si da sombra de lejos (SHELL_STRIDE valores), con centinela final. */
   shells: Uint32Array;
   table: Uint16Array;
   /** Celdas ("i,j") de relief.far.cell y de relief.near.cell metros que tienen edificios. */
@@ -1178,8 +1178,7 @@ function build(
     shopStats: { records: table.size, named: table.named, dropped: table.dropped },
     relief: relief && subjects.length
       ? {
-          shell: shell.finish(),
-          shells: new Uint32Array([...shells, shell.indices, 0, 0]),
+          ...byCell(shell.finish(), shells),
           table: wallTable.slice(0, Math.ceil(texels / RELIEF_TABLE.width) * RELIEF_TABLE.width * 4),
           far: [...farCells.keys()],
           near: [...nearCells],
@@ -1190,6 +1189,26 @@ function build(
       : null,
     memory: around && subjects.length ? { subjects, around } : null,
   };
+}
+
+/**
+ * Pone seguidos los índices de los edificios lisos de una misma celda, los altos primero: al llegar o irse su volumen
+ * se apagan o se prenden de una vez, sin volver a escribir los demás. `shells`: por edificio, primer índice, celda y si es alto.
+ */
+function byCell(shell: ReliefGeometry, shells: readonly number[]): Pick<ReliefResult, 'shell' | 'shells'> {
+  const index = new Uint32Array(shell.index.length);
+  const runs: number[] = [];
+  let filled = 0;
+  const each = Array.from({ length: shells.length / SHELL_STRIDE }, (_, k) => {
+    const [from, cell, tall, to = shell.index.length] = shells.slice(k * SHELL_STRIDE, (k + 1) * SHELL_STRIDE + 1);
+    return { from, to, cell, tall };
+  });
+  for (const { from, to, cell, tall } of each.sort((a, b) => b.tall - a.tall || a.cell - b.cell)) {
+    if (runs.at(-2) !== cell || runs.at(-1) !== tall) runs.push(filled, cell, tall);
+    index.set(shell.index.subarray(from, to), filled);
+    filled += to - from;
+  }
+  return { shell: { ...shell, index }, shells: new Uint32Array([...runs, filled, 0, 0]) };
 }
 
 /** Lo que el worker recuerda de un tramo para armar sus piezas cuando alguien se acerca. */

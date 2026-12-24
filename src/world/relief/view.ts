@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
+import type { FrameBudget, Steps } from '../../core/frameBudget';
 import type { GameConfig } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
 import type { ReliefMaterials } from '../../render/materials';
 import { shopTableBytes } from '../../render/facade';
 import { sendOnce } from '../../render/sendOnce';
 import { reliefView } from '../../render/shading/relief';
+import type { Uploads } from '../../render/uploads';
 import type { DetailResult, ReliefResult } from '../buildingWorker';
 import { type RoadwayTest, layAwnings } from './awnings';
 import type { ReliefGeometry } from './build';
@@ -15,19 +17,30 @@ type Config = GameConfig['buildings']['relief'];
 type Level = 'volume' | 'near';
 const LEVELS: readonly Level[] = ['volume', 'near'];
 
-/** Lo que pisa el suelo sigue al terreno y a la vereda, que el worker no conoce. Devuelve si algo cambió. */
-function layFloors(g: Pick<ReliefGeometry, 'positions' | 'relief' | 'tint'>, lift: number, groundAt: (x: number, z: number) => number): boolean {
+/** Lo que pisa el suelo sigue al terreno y a la vereda, que el worker no conoce. Devuelve del primero al último vértice que cambió. */
+function layFloors(g: Pick<ReliefGeometry, 'positions' | 'relief' | 'tint'>, lift: number, groundAt: (x: number, z: number) => number): [number, number] | null {
   const reach = RELIEF_REACH / 0x7fff;
-  let changed = false;
+  let changed: [number, number] | null = null;
   for (let k = 0; k < g.tint.length / 4; k++) {
     if (g.tint[k * 4 + 3] !== PART.floor) continue;
     const [x, z] = [g.positions[k * 3] + g.relief[k * 4] * reach, g.positions[k * 3 + 2] + g.relief[k * 4 + 2] * reach];
     const y = Math.fround(groundAt(x, z) + lift);
     if (g.positions[k * 3 + 1] === y) continue;
     g.positions[k * 3 + 1] = y;
-    changed = true;
+    if (changed) changed[1] = k;
+    else changed = [k, k];
   }
   return changed;
+}
+
+/** Vuelve a poner los pisos de una malla a su altura; se suben solo los que cambiaron. */
+function settleFloors({ attributes }: THREE.BufferGeometry, lift: number, groundAt: (x: number, z: number) => number): void {
+  const position = attributes.position as THREE.BufferAttribute;
+  const g = { positions: position.array as Float32Array, relief: attributes.aRelief.array as Int16Array, tint: attributes.aTint.array as Uint8Array };
+  const changed = layFloors(g, lift, groundAt);
+  if (!changed) return;
+  position.addUpdateRange(changed[0] * 3, (changed[1] - changed[0] + 1) * 3);
+  position.needsUpdate = true;
 }
 
 /** Lo que hace falta para volver a poner los pisos a su altura. */
@@ -79,7 +92,7 @@ interface Cell {
  * Los edificios de un tramo: lisos y siempre puestos, y por celdas sus piezas con volumen y los detalles
  * de cerca. Una celda con volumen reemplaza a sus edificios lisos.
  */
-class ReliefChunk {
+export class ReliefChunk {
   readonly shell: THREE.Mesh;
   readonly cells: Record<Level, Map<string, Cell>>;
   /** Las mismas, para recorrerlas en cada cuadro sin dejar basura. */
@@ -87,7 +100,10 @@ class ReliefChunk {
   /** Primeros índices de lo que se dibuja ahora de los lisos que dan sombra de lejos. */
   tall = 0;
   private readonly index: Uint32Array;
-  private readonly data: Pick<ReliefResult, 'shells' | 'far'>;
+  private readonly runs: Uint32Array;
+  private readonly far: string[];
+  /** Las celdas con su volumen puesto. */
+  private readonly covered = new Set<number>();
 
   constructor(
     data: Pick<ReliefResult, 'shell' | 'shells' | 'far' | 'near'>,
@@ -98,10 +114,11 @@ class ReliefChunk {
     cfg: Config,
   ) {
     this.index = data.shell.index;
-    this.data = { shells: data.shells, far: data.far };
+    this.runs = data.shells;
+    this.far = data.far;
     this.shell = new THREE.Mesh(geometryOf({ ...data.shell, index: this.index.slice() }), materials.volume);
     this.shell.name = 'relief-shell';
-    // El índice no: `refresh` lo reescribe.
+    // El índice no: `cover` lo reescribe.
     sendOnce(this.shell.geometry, false);
     this.shell.castShadow = true;
     this.shell.receiveShadow = true;
@@ -114,34 +131,65 @@ class ReliefChunk {
       );
     this.cells = { volume: cellsOf(data.far, cfg.far.cell), near: cellsOf(data.near, cfg.near.cell) };
     this.lists = { volume: [...this.cells.volume.values()], near: [...this.cells.near.values()] };
-    this.refresh();
+    this.trim();
   }
 
-  /** Deja de los lisos solo los de las celdas que no tienen su volumen puesto. */
-  refresh(): void {
-    const { shells, far } = this.data;
-    const covered = far.map((cell) => !!this.cells.volume.get(cell)!.mesh);
+  /**
+   * El volumen de `cell` llegó o se fue: sus edificios lisos se apagan (triángulos sin área) o vuelven. Cada celda
+   * tiene los suyos seguidos (`byCell`, en el worker), y se suben solo esos índices.
+   */
+  cover(cell: string, on: boolean): void {
+    const { runs } = this;
+    const id = this.far.indexOf(cell);
+    if (on) this.covered.add(id);
+    else this.covered.delete(id);
     const attribute = this.shell.geometry.index!;
     const out = attribute.array as Uint32Array;
+    for (let k = 0; k + SHELL_STRIDE < runs.length; k += SHELL_STRIDE) {
+      if (runs[k + 1] !== id) continue;
+      const [from, to] = [runs[k], runs[k + SHELL_STRIDE]];
+      if (on) out.fill(0, from, to);
+      else out.set(this.index.subarray(from, to), from);
+      attribute.addUpdateRange(from, to - from);
+    }
+    attribute.needsUpdate = true;
+    this.trim();
+  }
+
+  /** Se dibuja hasta la última tanda prendida. */
+  private trim(): void {
+    const { runs } = this;
     let count = 0;
     this.tall = 0;
-    for (let k = 0; k + SHELL_STRIDE < shells.length; k += SHELL_STRIDE) {
-      if (covered[shells[k + 1]]) continue;
-      const part = this.index.subarray(shells[k], shells[k + SHELL_STRIDE]);
-      out.set(part, count);
-      count += part.length;
-      if (shells[k + 2]) this.tall = count;
+    for (let k = 0; k + SHELL_STRIDE < runs.length; k += SHELL_STRIDE) {
+      if (this.covered.has(runs[k + 1])) continue;
+      count = runs[k + SHELL_STRIDE];
+      if (runs[k + 2]) this.tall = count;
     }
     this.shell.geometry.setDrawRange(0, count);
     this.shell.visible = count > 0;
-    attribute.needsUpdate = true;
   }
+
+  dispose(): void {
+    for (const level of LEVELS) for (const { mesh } of this.cells[level].values()) drop(mesh);
+    drop(this.shell);
+    this.materials.volume.dispose();
+    this.materials.near.dispose();
+    this.table.dispose();
+  }
+}
+
+function drop(mesh: THREE.Mesh | null): void {
+  if (!mesh) return;
+  mesh.removeFromParent();
+  mesh.geometry.dispose();
 }
 
 /**
  * Pone y quita los edificios con volumen. De lejos son muros lisos con todo pintado; al acercarse llegan
  * primero las piezas que cambian la silueta y después los detalles. Las dos cosas aparecen todavía pegadas
- * al muro y crecen con la distancia, así que no se nota cuándo llegan.
+ * al muro y crecen con la distancia, así que no se nota cuándo llegan. Se arman y se suben por turnos, y se ponen
+ * recién cuando están enteras en la tarjeta.
  */
 export class ReliefView {
   readonly group = new THREE.Group();
@@ -151,6 +199,10 @@ export class ReliefView {
   constructor(
     private readonly cfg: Config,
     private readonly shadow: CityShadow,
+    private readonly uploads: Uploads,
+    private readonly budget: FrameBudget,
+    /** Metros por segundo con que se calcula cuándo se llega a verlo. */
+    private readonly approach: number,
     private readonly groundAt: (x: number, z: number) => number,
     /** Sin calles ajustadas, los toldos se quedan como salen. */
     private readonly roadway: RoadwayTest | null,
@@ -166,33 +218,26 @@ export class ReliefView {
   /** Compila los dos materiales antes de mostrar nada (sin tirones). */
   prepare: ((mesh: THREE.Mesh) => Promise<unknown>) | null = null;
 
-  add(key: number, data: ReliefResult, materials: ReliefMaterials, table: THREE.Texture, detail: ReliefChunk['detail']): void {
+  /** Los edificios lisos de un tramo, todavía sin poner. */
+  make(data: ReliefResult, materials: ReliefMaterials, table: THREE.Texture, detail: ReliefChunk['detail']): ReliefChunk {
     const chunk = new ReliefChunk(data, materials, table, detail, this.cfg);
-    this.chunks.set(key, chunk);
     this.shadow.limitFar(chunk.shell, () => chunk.tall);
+    return chunk;
+  }
+
+  add(key: number, chunk: ReliefChunk): void {
+    this.chunks.set(key, chunk);
     this.group.add(chunk.shell);
   }
 
   remove(key: number): void {
-    const chunk = this.chunks.get(key);
-    if (!chunk) return;
+    this.chunks.get(key)?.dispose();
     this.chunks.delete(key);
-    for (const level of ['volume', 'near'] as const) for (const { mesh } of chunk.cells[level].values()) this.drop(mesh);
-    this.drop(chunk.shell);
-    chunk.materials.volume.dispose();
-    chunk.materials.near.dispose();
-    chunk.table.dispose();
   }
 
   materialsOf(key: number): THREE.Material[] {
     const chunk = this.chunks.get(key);
     return chunk ? [chunk.materials.volume, chunk.materials.near] : [];
-  }
-
-  private drop(mesh: THREE.Mesh | null): void {
-    if (!mesh) return;
-    mesh.removeFromParent();
-    mesh.geometry.dispose();
   }
 
   /** Cada cuadro: desde dónde se mira, y qué celdas entran o salen (las más cercanas primero). */
@@ -203,7 +248,6 @@ export class ReliefView {
     let nearest = Infinity;
     const ground = this.groundAt(eye.x, eye.z);
     for (const [key, chunk] of this.chunks) {
-      let changed = false;
       for (const level of LEVELS) {
         if (level === 'near' && !this.details) continue;
         const { radius, hysteresis } = level === 'near' ? this.cfg.near : this.cfg.far;
@@ -213,8 +257,8 @@ export class ReliefView {
           const dz = Math.max(0, Math.abs(eye.z - state.z) - state.half);
           const d = Math.sqrt(dx * dx + up * up + dz * dz);
           if (d > radius + hysteresis) {
-            if (state.mesh && level === 'volume') changed = true;
-            this.drop(state.mesh);
+            if (state.mesh && level === 'volume') chunk.cover(state.id, false);
+            drop(state.mesh);
             state.mesh = null;
             state.asked = false;
           } else if (d <= radius && !state.asked && d < nearest) {
@@ -225,42 +269,50 @@ export class ReliefView {
           }
         }
       }
-      if (changed) chunk.refresh();
     }
-    if (next && found && this.busy < this.cfg.near.inFlight) void this.load({ ...next, cell: found.id });
+    if (next && found && this.busy < this.cfg.near.inFlight) void this.load({ ...next, state: found, away: nearest });
   }
 
-  private async load({ key, chunk, cell, level }: { key: number; chunk: ReliefChunk; cell: string; level: Level }): Promise<void> {
-    const state = chunk.cells[level].get(cell)!;
+  /** Pone los pisos, los toldos y las cercas de una celda sobre el terreno y arma su malla. */
+  private *build({ detail, farShadowCount }: DetailResult, material: THREE.Material, state: Cell, level: Level): Steps<THREE.Mesh> {
+    layFloors(detail, this.cfg.arcade.floorLift, this.groundAt);
+    yield;
+    if (this.roadway) layAwnings(detail, this.cfg.ground.awning, this.roadway);
+    layFences(detail, this.cfg.fences.sink, this.groundAt);
+    yield;
+    const geometry = geometryOf(detail);
+    state.floors = hasFloors(detail);
+    sendOnce(geometry, true, state.floors ? FLOOR_DATA : []);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = `relief-${level}-${state.id}`;
+    mesh.receiveShadow = true;
+    if (level === 'volume') {
+      mesh.castShadow = true;
+      this.shadow.limitFar(mesh, () => farShadowCount);
+    }
+    return mesh;
+  }
+
+  private async load({ key, chunk, state, level, away }: { key: number; chunk: ReliefChunk; state: Cell; level: Level; away: number }): Promise<void> {
+    const cell = state.id;
+    const line = this.budget.line(`relief-${level}`, Math.max(0, away - this.cfg[level === 'near' ? 'near' : 'far'].morph[1]) / this.approach, 2);
     const current = (): boolean => state.asked && !state.mesh && this.chunks.get(key) === chunk;
     state.asked = true;
     this.busy++;
     try {
       const r = await chunk.detail(cell, level);
       if (!r || !current()) return;
-      layFloors(r.detail, this.cfg.arcade.floorLift, this.groundAt);
-      if (this.roadway) layAwnings(r.detail, this.cfg.ground.awning, this.roadway);
-      layFences(r.detail, this.cfg.fences.sink, this.groundAt);
-      const geometry = geometryOf(r.detail);
-      state.floors = hasFloors(r.detail);
-      sendOnce(geometry, true, state.floors ? FLOOR_DATA : []);
-      const mesh = new THREE.Mesh(geometry, level === 'near' ? chunk.materials.near : chunk.materials.volume);
-      mesh.name = `relief-${level}-${cell}`;
-      mesh.receiveShadow = true;
-      if (level === 'volume') {
-        mesh.castShadow = true;
-        this.shadow.limitFar(mesh, () => r.farShadowCount);
-      }
-      await this.prepare?.(mesh);
-      if (!current()) {
-        mesh.geometry.dispose();
-        return;
-      }
-      // Mientras se compilaba pudo llegar la vereda.
-      if (layFloors(r.detail, this.cfg.arcade.floorLift, this.groundAt)) mesh.geometry.attributes.position.needsUpdate = true;
-      state.mesh = mesh;
-      this.group.add(mesh);
-      if (level === 'volume') chunk.refresh();
+      const mesh = await line.steps(this.build(r, level === 'near' ? chunk.materials.near : chunk.materials.volume, state, level));
+      if (current()) await this.uploads.tree(mesh, line);
+      if (current()) await line.run(() => this.prepare?.(mesh));
+      await line.run(() => {
+        if (!current()) return mesh.geometry.dispose();
+        // Mientras subía pudo llegar la vereda.
+        if (state.floors) settleFloors(mesh.geometry, this.cfg.arcade.floorLift, this.groundAt);
+        state.mesh = mesh;
+        this.group.add(mesh);
+        if (level === 'volume') chunk.cover(cell, true);
+      });
     } finally {
       this.busy--;
     }
@@ -272,9 +324,7 @@ export class ReliefView {
       for (const level of ['volume', 'near'] as const) {
         for (const { x, z, half, mesh, floors } of cells[level].values()) {
           if (!mesh || !floors || x + half < x0 || x - half > x0 + size || z + half < z0 || z - half > z0 + size) continue;
-          const { position, aRelief, aTint } = mesh.geometry.attributes;
-          const g = { positions: position.array as Float32Array, relief: aRelief.array as Int16Array, tint: aTint.array as Uint8Array };
-          if (layFloors(g, this.cfg.arcade.floorLift, this.groundAt)) position.needsUpdate = true;
+          settleFloors(mesh.geometry, this.cfg.arcade.floorLift, this.groundAt);
         }
       }
     }

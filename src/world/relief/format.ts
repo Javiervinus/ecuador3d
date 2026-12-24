@@ -121,5 +121,5 @@ export const CORNER = { shift: 10, step: 0.1 } as const;
 /** aRelief: cuánto se corre el vértice cuando el relieve está completo, en metros / RELIEF_REACH; w = cielo que ve. */
 export const RELIEF_REACH = 8;
 
-/** Valores por edificio liso en ReliefResult.shells. */
+/** Valores por tanda de edificios lisos en ReliefResult.shells. */
 export const SHELL_STRIDE = 3;
