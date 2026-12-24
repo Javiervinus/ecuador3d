@@ -24,6 +24,7 @@
     "lowLightTop": 0.75,
     "contact": {"opacity": 0.88, "soft": [0.22, 0.52], "grow": [0.13, 0.42], "lift": 0.02, "far": 420}
   },
+  "draw": {"note": "together: todos los tipos y niveles en un solo objeto (render/runs.ts); en falso, una malla por tipo y nivel.", "together": true, "joinMs": 4},
   "zones": {
     "note": "Supuesto, no medida: cuántas veces más (o menos) abunda cada tipo cerca de cada centro.",
     "areas": [

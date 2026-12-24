@@ -52,6 +52,7 @@ import { SearchBox } from './ui/searchBox';
 import { type TouchContext, TouchControls } from './ui/touch';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
+import { fleetDraw } from './vehicles/fleet';
 import { type Pass, Passage } from './vehicles/passage';
 import { newSolid, type Solid, type SolidKind, Solids, Surroundings } from './vehicles/solids';
 import { AvenuePoles, avenueLights } from './world/avenuePoles';
@@ -1052,7 +1053,8 @@ async function main(): Promise<void> {
     await compile(new THREE.Group().add(loaded.near, loaded.far));
     monuments.setBronzes(loaded);
   });
-  // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo).
+  // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo). Todas las
+  // carrocerías en una geometría pesan 10 MB: suben por partes.
   const trafficGround = {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
@@ -1063,6 +1065,7 @@ async function main(): Promise<void> {
     // Sus calles son las del mapa del HUD.
     mapLayers.setRoads(loaded.roads);
     await nextFrame();
+    if (fleetDraw.together) await uploads.tree(loaded.group);
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
@@ -1072,6 +1075,7 @@ async function main(): Promise<void> {
   });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
   void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs), async (loaded) => {
+    if (fleetDraw.together) await uploads.tree(loaded.group);
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
@@ -1438,6 +1442,7 @@ async function main(): Promise<void> {
         post,
         limiter,
         gpuTimer,
+        fleetDraw,
         avatar: () => avatar,
         screen: () => screen,
         setScreen,
