@@ -657,6 +657,11 @@ const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
     const o = k * info.stride;
     const x = xmin + i * size + (file.readUInt16LE(o) / 65535) * size;
     const z = zmin + j * size + (file.readUInt16LE(o + 2) / 65535) * size;
+    if (cfg.parked.none.some(({ at: [cx, cz], radius }) => Math.hypot(x - cx, z - cz) < radius)) {
+      columns.parking.set([GONE, GONE], k * 2);
+      gone++;
+      continue;
+    }
     const hit = nearestLane(x, z);
     if (!hit) continue;
     const { way, side, s, nx, nz, across } = hit;
