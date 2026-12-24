@@ -698,6 +698,7 @@
     "terrainMeshesPerUpdate": 8,
     "roadRadius": 700,
     "roadHysteresis": 200,
+    "placesHysteresis": 400,
     "spareRoads": 2,
     "roadWorkers": 2,
     "atOnce": { "megabytes": 240, "road": 40, "photo": 6, "sky": 2, "trees": 1 },

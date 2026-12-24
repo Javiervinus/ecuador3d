@@ -19,26 +19,29 @@ export interface Task {
   load?: () => Promise<unknown> | null;
   /** El trabajo: entre un `yield` y el siguiente hay unos pocos milisegundos. Con `yield` de una promesa sigue cuando se cumple. */
   steps(): Steps;
-}
-
-function* stepsOf(task: Task): Steps {
-  const files = task.load?.();
-  if (files) yield files;
-  yield* task.steps();
+  /** Quita lo que se armó; si se vuelve, `steps` lo arma otra vez. Sin esto, se queda para siempre. */
+  clear?(): void;
 }
 
 /**
  * Lo que no se arma al abrir el juego sino cuando hace falta, lo más cercano primero: al llegar a un sitio, lo
  * de alrededor de una vez (`around`), y el resto un poco por cuadro (`pump`). Así ni la entrada espera a lo
- * lejano ni la memoria carga con lo que nadie ve.
+ * lejano ni la memoria carga con lo que nadie ve. Lo que queda atrás se quita (`Task.clear`).
  */
 export class NearFirst {
   private readonly waiting: Set<Task>;
   /** Lo que se arma por turnos; `held` es lo que espera, y `taken` cuando `around` se queda con el resto. */
   private current: { task: Task; steps: Steps; held: Promise<unknown> | null; taken: boolean } | null = null;
+  /** Lo armado que se puede quitar. */
+  private readonly shown: Task[] = [];
   private readonly line: Line;
 
-  constructor(tasks: Iterable<Task>, budget: FrameBudget) {
+  /** `keep`: cuántos metros más allá de donde se arma se queda lo armado, para no quitar y poner al ir y volver. */
+  constructor(
+    tasks: Iterable<Task>,
+    budget: FrameBudget,
+    private readonly keep: number,
+  ) {
     this.waiting = new Set(tasks);
     this.line = budget.line('places', 1, 2);
   }
@@ -48,13 +51,32 @@ export class NearFirst {
     return Math.max(0, Math.hypot(px - x, pz - z) - radius);
   }
 
+  private *stepsOf(task: Task): Steps {
+    const files = task.load?.();
+    if (files) yield files;
+    yield* task.steps();
+    if (task.clear) this.shown.push(task);
+  }
+
+  /** Quita lo que quedó lejos: mira una parte por cuadro. */
+  private tidy(x: number, z: number, course: Course): void {
+    const task = this.shown.shift();
+    if (!task) return;
+    const away = Math.min(NearFirst.away(task, x, z), course.toCircle(task.x, task.z, task.radius, x, z, task.reach));
+    if (away < task.reach + this.keep) this.shown.push(task);
+    else {
+      task.clear!();
+      this.waiting.add(task);
+    }
+  }
+
   /** Arma todo lo que queda a menos de `within` m, dejando pasar a los demás cada tanto. */
   async around(x: number, z: number, within: number): Promise<void> {
     const near = [...this.waiting].filter((task) => NearFirst.away(task, x, z) < within);
     for (const task of near) this.waiting.delete(task);
     // Lo que hay que bajar se pide todo de una vez.
     for (const task of near) void task.load?.();
-    const all = near.map(stepsOf);
+    const all = near.map((task) => this.stepsOf(task));
     if (this.current && NearFirst.away(this.current.task, x, z) < within) {
       const { current } = this;
       all.unshift(current.steps);
@@ -73,13 +95,14 @@ export class NearFirst {
     }
   }
 
-  /** Arma lo que antes haga falta desde (x, z), de a uno y por turnos. */
+  /** Arma lo que antes haga falta desde (x, z), de a uno y por turnos, y quita lo que quedó atrás. */
   pump(x: number, z: number, course: Course): void {
+    this.tidy(x, z, course);
     if (this.current) return;
     const next = this.nearest(x, z, course);
     if (!next) return;
     this.waiting.delete(next);
-    const current = { task: next, steps: stepsOf(next), held: null, taken: false };
+    const current = { task: next, steps: this.stepsOf(next), held: null, taken: false };
     this.current = current;
     this.line.due = course.seconds(course.toCircle(next.x, next.z, next.radius, x, z, next.reach));
     void this.line.steps(this.shared(current)).finally(() => {

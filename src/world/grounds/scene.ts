@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { discardAll } from '../../render/discard';
 import { markStill } from '../../render/observer';
 import type { GameConfig } from '../../core/types';
 import { pavingMaterial } from '../../render/pavingMaterial';
@@ -35,10 +36,15 @@ export class GroundScene {
   ) {
     this.group.name = 'grounds';
     this.water = new PondMaterial(cfg, maps);
-    this.unseen = (heightmap.grounds?.zones ?? []).filter((zone) => !zone.drawnApart).flatMap((zone) => tilesOf(zone).map(({ x, z, radius, floors }) => ({ x, z, radius, reach, steps: () => this.show(zone, floors) })));
+    this.unseen = (heightmap.grounds?.zones ?? []).filter((zone) => !zone.drawnApart).flatMap((zone) => tilesOf(zone).map(({ x, z, radius, floors }) => this.task(zone, floors, { x, z, radius, reach })));
   }
 
-  private *show(zone: GroundZone, floors: readonly Floor[]): Generator<void> {
+  private task(zone: GroundZone, floors: readonly Floor[], at: Pick<Task, 'x' | 'z' | 'radius' | 'reach'>): Task {
+    const made: THREE.Object3D[] = [];
+    return { ...at, steps: () => this.show(zone, floors, made), clear: () => discardAll(made) };
+  }
+
+  private *show(zone: GroundZone, floors: readonly Floor[], made: THREE.Object3D[]): Generator<void> {
     const { floor, water } = yield* buildTile(zone, floors, (x, z) => deepest(this.heightmap, x, z));
     const add = (geometry: THREE.BufferGeometry, material: THREE.Material, name: string): void => {
       sendOnce(geometry);
@@ -48,6 +54,7 @@ export class GroundScene {
       mesh.castShadow = name === 'floor';
       markStill(mesh);
       this.group.add(mesh);
+      made.push(mesh);
     };
     add(floor, pavingMaterial(), 'floor');
     if (water) add(water, this.water as unknown as THREE.Material, 'water');
