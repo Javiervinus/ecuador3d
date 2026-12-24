@@ -382,7 +382,7 @@ export const PAVILION: PlaceType<PavilionFile> = {
   check,
   signs,
   lights,
-  // Lo que había en los datos ya lo quita el suelo propio de la zona (config/grounds/zones → clear).
-  clear: () => [],
+  // Con el rumbo en 90 (se comprueba al armar), el marco del lugar es el del mundo corrido a su origen.
+  clear: (f) => (f.clear ?? []).map((ring) => ring.map(([x, z]): Point => [x - f.origin[0], z - f.origin[1]])),
   build: (f, kit) => new PavilionBuilder(f, kit).build(),
 };

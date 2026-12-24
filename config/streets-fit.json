@@ -2,7 +2,7 @@
   "step": 5,
   "rays": 2,
   "avenues": [
-    { "name": "Avenida Samborondón, km 0,3 a 3", "source": "Ancho del parterre medido en la imagen satelital de Esri (2025-05): [z, m]. Lo que sobra hasta la otra calzada es asfalto.", "box": [800, -5500, 1130, -2700], "priority": 9, "reach": 45, "most": 3.2, "slope": 0.06, "kerb": 0.35, "turns": 5, "median": [[-2700, 3.5], [-3780, 3.5], [-3920, 9], [-5500, 9]] }
+    { "name": "Avenida Samborondón, km 0,3 a 3", "source": "Ancho del parterre medido en la imagen satelital de Esri (2025-05): [z, m]. Lo que sobra hasta la otra calzada es asfalto. `divider`: el separador entre un carril de retorno y la calzada contraria, en la misma imagen (z -3620 a -3730).", "box": [800, -5500, 1130, -2700], "priority": 9, "reach": 45, "most": 3.2, "slope": 0.06, "kerb": 0.35, "turns": 5, "beside": 0.94, "divider": 2.9, "give": 1.8, "median": [[-2700, 3.5], [-3780, 3.5], [-3920, 9], [-5500, 9]] }
   ],
   "minPriority": 3,
   "maxPriority": 9,
@@ -14,12 +14,13 @@
   "shift": 1.5,
   "verge": 0.7,
   "divider": { "from": 0.2, "width": 2.6, "give": 0.6 },
-  "slope": { "travel": 0.04, "park": 0.4 },
+  "slope": { "travel": 0.04, "park": 0.5 },
   "quantum": 0.1,
   "nudge": 0.05,
   "placement": { "inset": 0.4, "body": 0.15, "slide": 6, "reach": 5, "strip": 1.6, "crossing": 2.6, "corner": 0.3 },
   "tree": { "inset": 0.45, "body": 0.2, "slide": 4, "reach": 8 },
-  "parked": { "half": 0.93, "long": 2.4, "over": 0.08, "spare": 0.3, "slide": 3, "body": 0.8 },
+  "parked": { "half": 0.93, "long": 2.4, "over": 0.2, "spare": 0.3, "slide": 6, "body": 0.95, "wide": 1.27, "apart": 5.5, "clear": { "end": 5, "corner": 7, "crossing": 5, "garage": 3.5, "stop": [10, 2], "over": [1, 2] } },
+  "keep": { "turn": 7, "roomier": 0.5, "hold": 0.3 },
   "keepParked": true,
   "maxMissing": 0.2,
   "join": 12,

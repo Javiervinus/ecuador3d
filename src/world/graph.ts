@@ -167,3 +167,12 @@ export class EdgeGraph {
     return back ? this.from[e] : this.to[e];
   }
 }
+
+/** Un punto a `s` m del comienzo de un tramo, y hacia dónde va ahí. */
+export function pointOn(net: EdgeGraph, e: number, s: number): { x: number; z: number; dx: number; dz: number } {
+  let k = net.start[e];
+  while (k + 2 < net.start[e + 1] && net.arc[k + 1] < s) k++;
+  const len = net.arc[k + 1] - net.arc[k] || 1;
+  const [dx, dz] = [(net.x[k + 1] - net.x[k]) / len, (net.z[k + 1] - net.z[k]) / len];
+  return { x: net.x[k] + dx * (s - net.arc[k]), z: net.z[k] + dz * (s - net.arc[k]), dx, dz };
+}

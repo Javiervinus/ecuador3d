@@ -35,7 +35,8 @@ Los lugares modelados a mano (íconos, centros comerciales, urbanizaciones y cal
 | Edificios | Overture Maps (OSM, Google Open Buildings, Microsoft) y Google Open Buildings 2.5D | Huellas de Overture, alturas de Open Buildings 2.5D (satélite + IA), y los edificios que solo Open Buildings detecta. |
 | Calles | OpenStreetMap | Se dibujan nítidas encima de la foto satelital, que de cerca es borrosa: calzada por material, veredas, carriles y pasos cebra. |
 | Árboles | Meta y WRI, High Resolution Canopy Height Maps v2 | Cada copa con su altura real y su radio; el color sale de la foto. |
-| Muros de la avenida Samborondón (km 0 a 3) | OpenStreetMap (`barrier=wall`) | `pipeline/build_avenue_walls.py` corre hacia adentro lo que pisa una calle y deja abierto cada paso → `config/avenues/samborondon.json`, sin nombres. Alto, color y la fila de árboles de adentro, sin confirmar: `config/game.json` → `avenueWalls` (`enabled: false` los quita). Ancho del parterre: `config/streets-fit.json` → `avenues` (lo aplica `npm run streets`); asfalto y nariz de los retornos: `config/pavement.json` → `streets.fresh`; sin cables de barrio mientras `avenueWalls.wires` sea `false`. |
+| Muros de la avenida Samborondón (km 0 a 3) | OpenStreetMap (`barrier=wall`) | `pipeline/build_avenue_walls.py` corre hacia adentro lo que pisa una calle y deja abierto cada paso → `config/avenues/samborondon.json`, sin nombres. Alto, color y la fila de árboles de adentro, sin confirmar: `config/game.json` → `avenueWalls` (`enabled: false` los quita, con los árboles del parterre). Ancho del parterre y del separador junto a los carriles de retorno: `config/streets-fit.json` → `avenues` (lo aplica `npm run streets`); asfalto y nariz de los retornos: `config/pavement.json` → `streets.fresh`; sin cables de barrio mientras `avenueWalls.wires` sea `false`. |
+| Postes y línea de 69 kV de la avenida Samborondón | OpenStreetMap (los postes de la línea), sombras en la imagen de Esri (cada poste de luz) y fotos de Mapillary (aspecto) | `pipeline/build_avenue_poles.py` corre lo que cae en una calle, un muro o una casa → `config/avenues/samborondon-poles.json`. Los que faltan en el mapa van repartidos y marcados como inferidos; las medidas son estimadas |
 | Agua | Overture Maps | Opaca, con el color de la foto del río y del sedimento. Al ras se ve cielo y no el color del agua; las olas que no caben en un píxel inclinan el reflejo (`water.waves.graze`, `water.reflection.sky`). |
 
 Límites de las fuentes:
@@ -184,13 +185,18 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
   semáforos, árboles, paradas y vendedores.
+- **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
+  cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
+  hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
+  de otro, tapa una parada (`src/world/streets/stops.ts`) o pisa un paso cebra, no va.
 - **Un material por pieza**: la ciudad se separa en manzanas y parterres, y cada uno es entero de baldosa,
   cemento, tierra o pasto, por lo que más se ve en la foto y por el barrio. Solo en los terrenos muy grandes
   decide la foto punto por punto.
 - **Charcos**: `wear.damp.wet` en `config/pavement.json` (0 = seco; el juego no tiene lluvia).
 
 **Vereda levantada** (`src/world/curb.ts`): cerca de la cámara la vereda es una malla 14 cm más alta,
-con la cara del bordillo y rebajes en los pasos cebra. Lo que se apoya en el suelo pregunta su altura
+con la cara del bordillo y rebajes en los pasos cebra. En las esquinas el borde es la curva que
+pinta el shader (`raise.corner`: radio por clase de vía, en `config/pavement.json`). Lo que se apoya en el suelo pregunta su altura
 con `heightmap.ground(x, z)`; `heightmap.sample` es el terreno sin veredas. No sube en los lugares
 modelados (tienen su propia vereda) ni al pie de los puentes.
 
@@ -498,8 +504,16 @@ edificios de la ciudad van sin tiendas ni letreros de barrio.
 zona, con sus medidas en metros: la primera fila de punta a punta (`front`), los bloques de gradería, los
 volúmenes laterales (`solids`), las bocas (`doors`), los paños de la fachada (`panels`) y el techo con sus
 marcos y mástiles (`roof`). Los colores y las secciones comunes están en `config/grounds/stands.json`, y las
-torres de luz van en `floodlights` (con `light`, encendidas de noche). La tribuna de los datos se quita con un contorno en `clear` de la zona.
+torres de luz van en `floodlights` (con `light`, encendidas de noche); lo que tiran a su cancha,
+en `beams`. La tribuna de los datos se quita con un contorno en `clear` de la zona.
 Hoy lo usa el estadio Christian Benítez.
+
+**Postes del Parque Samanes**: cada camino es una fila de `runs` con su vía de OSM (`way`, `line`), la separación
+(`every`), el lado (`side`; `alternate`, uno a cada lado) y el alto (`pathPole`, 6 m; `tallPole`, 10 m). La separación, el
+lado y el alto salen de la tesis de Beltrán y Burgos (ESPOL, 2025); el lugar exacto de cada poste es una regla, no un dato.
+`dodge` corre los que tropiezan con un tronco, una cancha, un cruce u otro farol. Al este, `highPole` (12 m) en lugares
+supuestos.
+
 **Estadios enteros** (`world/grounds/structures/stadium.ts`): el Monumental, el George Capwell, el Modelo y el
 Pablo Sandiford, y también la plaza de toros de Durán, salen del mismo armador, cada uno con sus medidas en `config/grounds/structures/estadio-*.json` → `stadiums`. Todo se da en el marco
 de la cancha (`at`, `turn`, metros y alturas sobre ella): graderías entre dos líneas (`tiers`), pisos de palcos o de
@@ -513,7 +527,12 @@ cada letra en `config/grounds/letters.json`. Con `clad`, un volumen va enchapado
 cuadros de color pegados a su cara.
 Otras formas del mismo archivo: `fences` (cercas de malla), `shells` (concha acústica), `domes` (edificio de techo
 abovedado), `sheds` (naves y casas de techo a dos o cuatro aguas, con linterna, vanos y portal), `podiums` (edificio
-bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
+bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio: las mesas chocan desde el inicio, pero se arman a `draw.tables.reach` m; `glows` son luces cálidas de noche), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
+
+**Las piletas de la entrada a La Puntilla** (las dos rotondas bajo el paso elevado) las escribe `pipeline/plan_puntilla.py` en
+`config/grounds/zones/entrada-puntilla.json`. Los datos traen toda agua al nivel del río: el paso `terrain` baja el relieve
+ahí a −4 m, y una pileta tierra adentro queda como un hoyo. `even` lo empareja y la pileta lleva su propia agua; qué agua va
+sobre cada fondo lo dice `config/grounds/ponds.json` (`floors`). A las otras lagunas del mapa todavía les pasa.
 
 La **Catedral Metropolitana** es del tipo `cathedral` (`world/cathedral.ts`): pórtico, torres, rosetón, nave y
 cimborrio con sus medidas y colores en `config/sites/catedral-metropolitana.json`, armados con las piezas góticas de
@@ -688,6 +707,15 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   por escalones y, al final, el mapa de sombras. Cuando sobra margen, la sube. Usa el tiempo real
   de GPU (marcas de tiempo de WebGPU o WebGL2) para distinguir si el límite es la GPU o el
   procesador, y predice si el escalón siguiente cabe antes de subir.
+- **Sin efectos de imagen** (celulares y modo liviano) la resolución es la del lienzo, y Safari pierde
+  memoria cada vez que cambia de tamaño lo que dibuja una página con WebGPU. Ahí manda `quality.steady`:
+  arranca en la resolución más alta, mide los primeros segundos y, si la GPU no da abasto, salta una
+  sola vez al escalón que cabe (`changes`). Lo que falte después lo ceden de a poco las sombras
+  lejanas, los árboles con hojas, los carros y la gente (`yield`). Girar el teléfono cambia el lienzo
+  una sola vez.
+- **Si se pierde la tarjeta gráfica**, el juego se detiene con un aviso y se puede volver a entrar en
+  el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
+  `render/deviceLost.ts` la avisa igual.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.

@@ -21,6 +21,8 @@
     "marble": { "layer": "concrete", "color": "#86827a", "tint": 0.35, "bump": 0.2, "roughness": 0.55 },
     "whiteMarble": { "layer": "concrete", "color": "#aea89c", "tint": 0.4, "bump": 0.08, "roughness": 0.45 },
     "poolTiles": { "layer": "pavers", "color": "#22586f", "tint": 0.5, "bump": 0.3, "roughness": 0.5, "scale": 0.25 },
+    "poolPaint": { "layer": "plaster", "color": "#6fb9b1", "tint": 0.4, "bump": 0.2, "roughness": 0.6 },
+    "poolGreen": { "layer": "plaster", "color": "#2f6a58", "tint": 0.4, "bump": 0.2, "roughness": 0.6 },
     "greyStone": { "layer": "pavers", "color": "#6f6c66", "tint": 0.7, "bump": 0.7, "roughness": 0.85, "scale": 0.8 },
     "creamStone": { "layer": "pavers", "color": "#96907f", "tint": 0.6, "bump": 0.5, "roughness": 0.8, "scale": 0.6 },
     "brick": { "layer": "brick", "color": "#70463a", "tint": 0.9, "bump": 0.9, "roughness": 0.92 },

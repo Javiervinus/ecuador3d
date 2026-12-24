@@ -470,6 +470,22 @@
       "seed": 3,
       "keepHeightSources": [0, 1]
     },
+    "avenues": {
+      "minPriority": 5,
+      "minWidth": 3,
+      "minArea": 25,
+      "list": [
+        { "at": [-2.102394, -79.917569], "do": "cut", "why": "fábrica: la planta se sale unos 6 m sobre la calzada" },
+        { "at": [-2.086085, -79.977778], "do": "remove", "why": "en la foto es un terreno con casitas sueltas, no un edificio" },
+        { "at": [-2.176815, -79.943362], "do": "remove", "why": "paso peatonal macizo: ya está en los puentes" },
+        { "at": [-2.24667, -79.892501], "do": "cut", "why": "la manzana entera pisa la calle de atrás" },
+        { "at": [-2.246733, -79.894081], "do": "cut", "why": "la manzana entera pisa la calle de atrás" },
+        { "at": [-2.142144, -79.933344], "do": "cut", "why": "el frente pisa el ramal" },
+        { "at": [-2.254826, -79.877809], "do": "cut", "why": "el frente de la manzana pisa la calle" },
+        { "at": [-2.099471, -79.934619], "do": "cut", "why": "la esquina pisa la calle" },
+        { "at": [-2.279649, -79.881316], "do": "cut", "why": "el frente pisa la avenida" }
+      ]
+    },
     "stadiums": {
       "select": [
         "way[\"leisure\"=\"stadium\"]",
@@ -831,6 +847,33 @@
     }
   },
   "roads": {
+    "moveCarry": 30,
+    "moves": [
+      {
+        "why": "la calle pasaba 8 m encima de tres edificios; en la foto aérea la calzada va por delante de ellos",
+        "points": [
+          { "from": [-2.1406928, -79.9259396], "to": [-2.1406686, -79.9259275] },
+          { "from": [-2.1408167, -79.9258559], "to": [-2.1407924, -79.9258438] },
+          { "from": [-2.1408573, -79.9257921], "to": [-2.1407927, -79.9257597] },
+          { "from": [-2.1409350, -79.9256436], "to": [-2.1408704, -79.9256113] },
+          { "from": [-2.1409793, -79.9255510], "to": [-2.1409146, -79.9255187] },
+          { "from": [-2.1410154, -79.9254422], "to": [-2.1409507, -79.9254099] }
+        ]
+      },
+      {
+        "why": "la avenida iba sobre el frente de dos casas y la calle que sale de ella sobre su costado; en la foto aérea la calzada pasa unos 4 m más al norte y la otra unos 3 m más al oeste",
+        "points": [
+          { "from": [-2.2430327, -79.8920812], "to": [-2.2430146, -79.8920812] },
+          { "from": [-2.2430063, -79.8919104], "to": [-2.2429792, -79.8919104] },
+          { "from": [-2.2429881, -79.8917656], "to": [-2.2429537, -79.8917657] },
+          { "from": [-2.2429690, -79.8916622], "to": [-2.2429374, -79.8916910] },
+          { "from": [-2.2429318, -79.8914195], "to": [-2.2428929, -79.8914195] },
+          { "from": [-2.2429227, -79.8913583], "to": [-2.2428847, -79.8913584] },
+          { "from": [-2.2441295, -79.8915490], "to": [-2.2441313, -79.8915651] },
+          { "from": [-2.2450267, -79.8914611], "to": [-2.2450286, -79.8914862] }
+        ]
+      }
+    ],
     "overpass": {
       "endpoints": [
         "https://overpass-api.de/api/interpreter",
@@ -1169,7 +1212,10 @@
         "traffic_signals",
         "uncontrolled"
       ],
-      "untagged": false
+      "untagged": false,
+      "none": [
+        { "at": [-2.2022324, -79.7534682], "radius": 45, "why": "el peaje Boliche: las diez vías de sus casetas pintaban cada una su paso, en pedazos" }
+      ]
     },
     "junctions": {
       "minPriority": 6,

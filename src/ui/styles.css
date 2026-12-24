@@ -42,6 +42,8 @@ body {
 
 #world canvas {
   display: block;
+  /* El borde transparente de una hoja se suma a lo que hay detrás: con negro queda su color (render/renderer.ts). */
+  background: #000;
   width: 100%;
   height: 100%;
 }

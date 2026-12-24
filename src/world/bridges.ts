@@ -346,6 +346,16 @@ function resample(b: BridgeRecord, step: number): Rows {
   return rows;
 }
 
+/** ¿Pasa el eje de un puente (x, z, y por punto) a menos de 2 m de (x, z)? */
+function passes(pts: readonly number[], x: number, z: number): boolean {
+  for (let k = 0; k + 5 < pts.length; k += 3) {
+    const [ax, az, dx, dz] = [pts[k], pts[k + 1], pts[k + 3] - pts[k], pts[k + 4] - pts[k + 1]];
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 2) return true;
+  }
+  return false;
+}
+
 /**
  * Puentes 3D (pipeline → paso `bridges`): tablero con la misma calzada y marcas que las calles,
  * barreras de concreto o barandas, pilas, rampas macizas, escaleras y techos de los pasos
@@ -443,13 +453,17 @@ export class Bridges {
     cfg: BridgeConfig,
     roads: GameConfig['roads'],
     heightmap: Heightmap,
+    /** Un punto (x, z) del eje de cada pasarela que dibuja otro (world/footbridge.ts). */
+    modeled: readonly (readonly [number, number])[] = [],
   ): Promise<Bridges | null> {
     const info = manifest.bridges;
     if (!info) return null;
     try {
       const res = await fetch(new URL(info.url, baseUrl));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return new Bridges(withoutGrounds((await res.json()) as BridgesFile, heightmap.grounds), manifest, cfg, roads, heightmap);
+      const file = withoutGrounds((await res.json()) as BridgesFile, heightmap.grounds);
+      file.bridges = file.bridges.filter((b) => b.kind !== 'foot' || !modeled.some(([x, z]) => passes(b.pts, x, z)));
+      return new Bridges(file, manifest, cfg, roads, heightmap);
     } catch (err) {
       console.warn('[bridges] sin puentes:', err);
       return null;
@@ -1167,7 +1181,7 @@ function withoutGrounds(data: BridgesFile, grounds: Grounds | null): BridgesFile
   const reach = 10;
   /** El paseo da al río por el este: un muelle de los datos que le queda delante, aunque no lo toque, también sobra. */
   const front = 60;
-  const own = (x: number, z: number): boolean => grounds.covers(x, z) && !grounds.sunken(x, z);
+  const own = (x: number, z: number): boolean => grounds.fronts(x, z);
   const free = (x: number, z: number): boolean => {
     if ([[0, 0], [reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([u, v]) => own(x + u, z + v))) return false;
     for (let d = reach; d <= front; d += 5) if (own(x - d, z)) return false;

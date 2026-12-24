@@ -1,7 +1,7 @@
 import type { GameConfig } from '../core/types';
 import type { Solids } from '../vehicles/solids';
 import type { CurbSide } from './curbSide';
-import type { EdgeGraph } from './graph';
+import { pointOn } from './graph';
 import type { FindDistrict } from './relief/districts';
 import { rand } from './rings';
 import type { LampData } from './streetLamps';
@@ -10,15 +10,6 @@ import type { TrafficNetwork } from './traffic';
 type WiresConfig = GameConfig['overheadWires'];
 /** `secondary`: cables de baja tensión, si no son los de siempre. */
 export type WireDistrict = WiresConfig['districts']['default'] & { secondary?: number };
-
-/** Un punto a `s` m del comienzo de un tramo, y hacia dónde va ahí. */
-export function pointOn(net: EdgeGraph, e: number, s: number): { x: number; z: number; dx: number; dz: number } {
-  let k = net.start[e];
-  while (k + 2 < net.start[e + 1] && net.arc[k + 1] < s) k++;
-  const len = net.arc[k + 1] - net.arc[k] || 1;
-  const [dx, dz] = [(net.x[k + 1] - net.x[k]) / len, (net.z[k + 1] - net.z[k]) / len];
-  return { x: net.x[k] + dx * (s - net.arc[k]), z: net.z[k] + dz * (s - net.arc[k]), dx, dz };
-}
 
 /** Metros desde el eje de una calle hasta salir de la calzada hacia (nx, nz). */
 export function edgeFrom(curb: CurbSide, x: number, z: number, nx: number, nz: number, reach: number): number {
