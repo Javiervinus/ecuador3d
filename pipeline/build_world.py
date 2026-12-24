@@ -24,7 +24,10 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
   aerial     teleféricos de OSM (la Aerovía) -> torres con su altura, estaciones y bocas del cable
   traffic    calles de OSM -> red de tramos entre cruces para el tráfico (sentido, carriles, velocidad)
   walks      calles y senderos de OSM -> red peatonal (veredas a cada lado, senderos, cruces)
-  moves      calles que OSM dibuja sobre un edificio bien puesto -> corridas a su sitio (config roads.moves)
+  overpasses alturas de las rampas y de las calles que entran a ellas, bordes abiertos y calles que se
+             corren a un lado (overpasses.py); va una vez sobre `traffic`, `walks`, `roads` y `bridges`
+  moves      calles que OSM dibuja sobre un edificio bien puesto -> corridas a su sitio (config roads.moves);
+             va después de `overpasses`, que necesita las redes tal como salen de OSM
   roofs      color de la foto + forma -> techos de teja (dos o cuatro aguas) o losa plana
   shops      negocios de Overture (los del buscador) + calles -> locales con su letrero en las plantas bajas
   avenues    correcciones una por una de edificios que pisan una avenida (config buildings.avenues.list)
@@ -33,8 +36,6 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
   ao         edificios + copas + relieve -> cielo visible desde el suelo (oclusión ambiental)
   landmarks  Nominatim acotado al bbox
   places     lugares con ficha (config/places.json): barrios de OSM y fotos de Wikimedia Commons
-  overpasses alturas de las rampas y de las calles que entran a ellas, bordes abiertos y calles que se
-             corren a un lado (overpasses.py); va una vez sobre `traffic`, `walks`, `roads` y `bridges`
   search     calles y cruces de OSM, negocios de Overture, barrios -> índice del buscador (search.json)
   assets     personaje y peatones (humanos CC0 armados con pipeline/build_model.ts)
 
@@ -108,8 +109,8 @@ STEPS = (
     "aerial",
     "traffic",
     "walks",
-    "moves",
     "overpasses",
+    "moves",
     "roofs",
     "shops",
     "avenues",
@@ -247,6 +248,38 @@ class Ctx:
         """El relieve guardado: del último paso `terrain`/`settle` o, sin caché, del manifest."""
         path = self.parts / "terrain.json"
         return json.loads((path if path.exists() else self.out / "manifest.json").read_text())
+
+    def manifest(self) -> dict:
+        """El manifest al día. `manifest.json` se escribe al final de la corrida: lo que un paso guardó después
+        de esa vez (en esta corrida, o en una que se cayó) vale más, en el orden en que se guardó. Las redes
+        (`traffic.bin`, `walks.bin`) tienen que casar con su parte: la de otro mundo que quedó en la caché, no."""
+        path = self.out / "manifest.json"
+        said = [(path.stat().st_mtime_ns, json.loads(path.read_text()))] if path.exists() else []
+        since = said[0][0] if said else 0
+        cached = sorted((p.stat().st_mtime_ns, p.name, p) for p in self.parts.glob("*.json"))
+        said += [(at, json.loads(p.read_text())) for at, _, p in cached if at > since]
+        out: dict = {}
+        for _, some in said:
+            out.update(some)
+        for name in ("traffic", "walks"):
+            if name in out:
+                fits = [some[name] for _, some in said if name in some and network_fits(self.out, some[name])]
+                if not fits:
+                    raise SystemExit(f"{name}.bin no casa con lo que dicen el manifest ni la caché: rehaz el paso `{name}`")
+                out[name] = fits[-1]
+        return out
+
+
+def network_fits(out: Path, part: dict) -> bool:
+    """Si una red guardada (tramos, su inicio en los puntos y los puntos) es la que describe su parte del manifest."""
+    path = out / part["url"]
+    raw = path.read_bytes() if path.exists() else b""
+    edges, points = part["edges"], part["points"]
+    head = 4 * (3 * edges + 1)
+    if len(raw) < head + 4 * points or (len(raw) - head - 4 * points) % max(edges, 1):
+        return False
+    starts = np.frombuffer(raw, "<u4", edges + 1, 8 * edges)
+    return bool(starts[0] == 0 and starts[-1] == points and (np.diff(starts.astype(np.int64)) > 0).all())
 
 
 def http_get(url: str, user_agent: str, retries: int = 4, timeout: int = 90) -> bytes:
@@ -466,8 +499,9 @@ def step_water(ctx: Ctx) -> None:
             if p.area >= wc["minArea"]:
                 polys.append(p)
                 kinds.append(kind)
-    (ctx.out / "water.json").write_text(
-        json.dumps({"polygons": [polygon_rings(p) for p in polys], "fresh": kinds}, separators=(",", ":"))
+    write_file(
+        ctx.out / "water.json",
+        json.dumps({"polygons": [polygon_rings(p) for p in polys], "fresh": kinds}, separators=(",", ":")),
     )
     area_km2 = sum(p.area for p in polys) / 1e6
     fresh_km2 = sum(p.area for p, k in zip(polys, kinds, strict=True) if k) / 1e6
@@ -1431,7 +1465,7 @@ def step_buildings(ctx: Ctx) -> None:
     index = []
     for (i, j), items in sorted(chunks.items()):
         data = {"b": items, **({"g": stand_index[(i, j)]} if stand_index.get((i, j)) else {})}
-        (out_dir / f"{i}_{j}.json").write_text(json.dumps(data, separators=(",", ":")))
+        write_file(out_dir / f"{i}_{j}.json", json.dumps(data, separators=(",", ":")))
         index.append([i, j, len(items)])
 
     labels = ["Overture", "pisos", "Open Buildings", "por defecto", "huella nueva (Open Buildings)"]
@@ -1566,7 +1600,9 @@ def step_imagery(ctx: Ctx) -> None:
     img = render_local(
         fr, ov["zoom"], im["tileSize"], str(ctx.cache), (fr.xmin, fr.zmin, width_m, height_m), out_w, out_h
     )
-    Image.fromarray(img).save(ctx.out / "overview.jpg", quality=im["jpegQuality"], optimize=True)
+    blob = io.BytesIO()
+    Image.fromarray(img).save(blob, "JPEG", quality=im["jpegQuality"], optimize=True)
+    write_file(ctx.out / "overview.jpg", blob.getvalue())
 
     # Restos del formato anterior (texturas pre-horneadas por chunk).
     for old in ("imagery", "minimap.jpg"):
@@ -2015,7 +2051,7 @@ def street_lamps(
         arm = np.array([r[4] for r in rows])
         lamps["arm"] = (np.round((arm % (2 * math.pi)) / (2 * math.pi) * 256) % 256).astype(np.uint8)
         lamps["seed"] = rng.integers(0, 256, len(rows), dtype=np.uint8)
-    (ctx.out / "lamps.bin").write_bytes(lamps.tobytes())
+    write_file(ctx.out / "lamps.bin", lamps.tobytes())
     led = int(np.count_nonzero(lamps["flags"] & LAMP_LED))
     dead = int(np.count_nonzero(lamps["flags"] & LAMP_DEAD))
     log(f"  {len(lamps)} postes de alumbrado ({led} LED, {dead} apagados) · {lamps.nbytes / 1e6:.1f} MB")
@@ -2418,7 +2454,7 @@ def parking_spots(
     out["z"] = np.clip(np.round((spots[:, 1] - (fr.zmin + cj * fr.chunk)) / fr.chunk * step), 0, step)
     out["heading"] = np.round((spots[:, 2] % (2 * math.pi)) / (2 * math.pi) * 256).astype(np.int64) % 256
     out["seed"] = rng.integers(0, 256, len(spots), dtype=np.uint8)
-    (ctx.out / "parking.bin").write_bytes(out.tobytes())
+    write_file(ctx.out / "parking.bin", out.tobytes())
     keys, first, counts = np.unique(np.column_stack([ci, cj]), axis=0, return_index=True, return_counts=True)
     chunks = [[int(i), int(j), int(a), int(c)] for (i, j), a, c in zip(keys, first, counts, strict=True)]
     log(f"  {len(out)} autos estacionados en {len(chunks)} chunks · {out.nbytes / 1e6:.1f} MB")
@@ -2759,7 +2795,7 @@ def step_roads(ctx: Ctx) -> None:
     index, total_bytes = [], 0
     for (i, j), content in sorted(chunks.items()):
         text = json.dumps(content, separators=(",", ":"))
-        (out_dir / f"{i}_{j}.json").write_text(text)
+        write_file(out_dir / f"{i}_{j}.json", text)
         total_bytes += len(text)
         index.append([i, j, sum(len(v) for v in content.values())])
 
@@ -2810,7 +2846,7 @@ def map_layers(ctx: Ctx, parks: list) -> dict:
         if p.area >= mc["minParkArea"]
     ]
     text = json.dumps({"parks": out}, separators=(",", ":"))
-    (ctx.out / "map.json").write_text(text)
+    write_file(ctx.out / "map.json", text)
     log(f"  Mapa: {len(out)} parques · {len(text) / 1e3:.0f} KB")
     return {"url": "map.json", "parks": len(out)}
 
@@ -3111,7 +3147,7 @@ def step_walks(ctx: Ctx) -> None:
         *(np.asarray(columns[k], dtype="u1") for k in names),
     ]
     blob = b"".join(part.tobytes() for part in parts)
-    (ctx.out / "walks.bin").write_bytes(blob)
+    write_file(ctx.out / "walks.bin", blob)
     edges = len(edge_from)
     kinds = np.asarray(columns["kind"])
     km_sidewalk = 0.0
@@ -3240,11 +3276,7 @@ def step_overpasses(ctx: Ctx) -> None:
     sobre cada red: para repetirlo, antes hay que rehacer `roads`, `traffic` y `walks`."""
     bc = ctx.cfg["bridges"]
     fr = ctx.frame
-    manifest = json.loads((ctx.out / "manifest.json").read_text())
-    # Lo que otro paso rehízo después vale más que el manifest, que se escribe al final de la corrida.
-    parts = [p for name in ("overpasses", "roads", "bridges", "traffic", "walks") if (p := ctx.parts / f"{name}.json").exists()]
-    for path in sorted(parts, key=lambda p: p.stat().st_mtime):
-        manifest.update(json.loads(path.read_text()))
+    manifest = ctx.manifest()
     # Dos veces sobre la misma red correría las calles dos veces.
     if manifest["traffic"].get("fitted"):
         raise SystemExit("Los pasos a desnivel ya están puestos en esta red (o quedaron a medias): corre antes `roads`, `traffic`, `walks`, `lamps` y `parking`")
@@ -4366,7 +4398,7 @@ def step_traffic(ctx: Ctx) -> None:
         flow_backward,
     ]
     blob = b"".join(part.tobytes() for part in parts)
-    (ctx.out / "traffic.bin").write_bytes(blob)
+    write_file(ctx.out / "traffic.bin", blob)
     edges = len(edge_from)
     log(
         f"Tráfico: {len(ways)} vías → {edges} tramos entre {len(node_index)} nodos · {len(points)} puntos · "
@@ -4420,7 +4452,7 @@ def step_moves(ctx: Ctx) -> None:
         for q in move.get("lanes", [])
     ]
     bare = [(np.array(fr.lonlat_to_local(q["at"][1], q["at"][0]), float), float(q["radius"])) for q in ctx.cfg["roads"]["crossings"].get("none", [])]
-    manifest = json.loads((ctx.out / "manifest.json").read_text())
+    manifest = ctx.manifest()
 
     def seen(pts: np.ndarray, allowed: np.ndarray, snap: float) -> np.ndarray:
         """Qué vértices de la lista están en su lugar de antes y cuáles en el nuevo (2 × vértice)."""
@@ -4548,9 +4580,7 @@ def step_moves(ctx: Ctx) -> None:
                 detached += 1
         raw[: ends.nbytes] = ends.astype("<u4").tobytes()
         write_file(ctx.out / part["url"], bytes(raw))
-        if detached or grown:
-            saved = ctx.parts / f"{name}.json"
-            ctx.save_part(name, {**(json.loads(saved.read_text()) if saved.exists() else {}), name: part})
+        ctx.save_part(name, {name: part})
 
     if count:
         axes = shapely.STRtree([shapely.linestrings(p) for p, _, _ in lines])
@@ -4692,7 +4722,7 @@ def step_roofs(ctx: Ctx) -> None:
                 ]
                 pitched += len(chosen)
                 hips += int(hip.sum())
-        path.write_text(json.dumps(data, separators=(",", ":")))
+        write_file(path, json.dumps(data, separators=(",", ":")))
     log(f"Techos de teja: {pitched} de {total} edificios ({pitched / max(total, 1):.1%}), {hips} a cuatro aguas")
     ctx.save_part("roofs", {"roofs": {"pitched": pitched, "hip": hips, "buildings": total}})
 
@@ -5550,7 +5580,7 @@ def network_points(ctx: Ctx, name: str, step: float) -> np.ndarray:
     """Puntos (x, z) por donde pasa una red del pipeline (walks.bin, traffic.bin), cada `step` m
     a lo largo de sus tramos (un puente largo puede ser una sola recta entre sus dos extremos).
     Formato: from, to e inicio de cada tramo (uint32) y los puntos de a pares int16 en `unit` m."""
-    part = json.loads((ctx.parts / f"{name}.json").read_text())[name]
+    part = ctx.manifest()[name]
     raw = (ctx.out / part["url"]).read_bytes()
     edges, count = part["edges"], part["points"]
     starts = np.frombuffer(raw, dtype="<u4", count=edges + 1, offset=4 * 2 * edges).astype(np.int64)
@@ -5658,16 +5688,18 @@ def place_thumb(photo: Path, path: Path, tc: dict, focus: list[float] | None) ->
     y0 = min(max(h * fy / 100 - side / 2, 0), h - side)
     size = int(tc["size"])
     img = img.crop((round(x0), round(y0), round(x0) + side, round(y0) + side)).resize((size, size), Image.LANCZOS)
-    img.save(path, "WEBP", quality=int(tc["quality"]), method=6)
+    blob = io.BytesIO()
+    img.save(blob, "WEBP", quality=int(tc["quality"]), method=6)
+    write_file(path, blob.getvalue())
 
 
 class ContactRequired(Exception):
-    """El sitio pide un contacto en el User-Agent y no hay uno configurado: se detiene, no se inventa."""
+    """El sitio pide un contacto en el User-Agent y no hay uno configurado: no se le pide nada, no se inventa."""
 
 
 def commons_get(ctx: Ctx, url: str) -> bytes:
     """Wikimedia pide un contacto en el User-Agent de los programas. Sin `places.photos.contact`
-    no se le pide nada: la corrida se detiene antes de perder las fotos que ya están."""
+    no se le pide nada, y quedan las fotos que ya están."""
     contact = ctx.cfg["places"]["photos"]["contact"]
     if not contact:
         raise ContactRequired("Wikimedia pide un contacto para descargar fotos: falta places.photos.contact en config/region.json")
@@ -5744,11 +5776,12 @@ def step_places(ctx: Ctx) -> None:
             zones.append({"name": name, "kind": levels[level], "bbox": box, "rings": rings})
     # De la más chica a la más grande: la primera que contiene al jugador es la que se muestra.
     zones.sort(key=lambda z: (z["bbox"][2] - z["bbox"][0]) * (z["bbox"][3] - z["bbox"][1]))
-    (ctx.out / "zones.json").write_text(json.dumps({"zones": zones}, ensure_ascii=False, separators=(",", ":")))
+    write_file(ctx.out / "zones.json", json.dumps({"zones": zones}, ensure_ascii=False, separators=(",", ":")))
 
     places = json.loads((ROOT / "config" / "places.json").read_text())["places"]
     anchors = place_anchors(ctx, places)
-    photos = {}
+    photos, kept = {}, 0
+    known = ctx.manifest().get("places", {}).get("photos", {})
     for place in places:
         photo = place.get("photo")
         if not photo:
@@ -5759,12 +5792,19 @@ def step_places(ctx: Ctx) -> None:
             credit = commons_photo(ctx, photo["file"], int(pc["photos"]["width"]), ctx.out / rel)
             place_thumb(ctx.out / rel, ctx.out / thumb, pc["photos"]["thumb"], photo.get("focus"))
             photos[place["id"]] = {"url": rel, "thumb": thumb, **credit}
+        except ContactRequired as err:
+            # Sin contacto no se descarga nada: valen la foto y el crédito que el mundo ya tenía.
+            if place["id"] in known and (ctx.out / rel).exists() and (ctx.out / thumb).exists():
+                photos[place["id"]] = known[place["id"]]
+                kept += 1
+            else:
+                log(f"  Aviso: sin foto para '{place['id']}': {err}")
         except (RuntimeError, KeyError, StopIteration, urllib.error.HTTPError) as err:
             log(f"  Aviso: sin foto para '{place['id']}' ({photo['file']}): {err}")
     kinds = defaultdict(int)
     for z in zones:
         kinds[z["kind"]] += 1
-    log(f"Zonas: {dict(kinds)} · fotos de lugares: {len(photos)} de {sum(1 for p in places if p.get('photo'))}")
+    log(f"Zonas: {dict(kinds)} · fotos de lugares: {len(photos)} de {sum(1 for p in places if p.get('photo'))} ({kept} de las que ya estaban)")
     ctx.save_part("places", {"places": {"zones": "zones.json", "anchors": anchors, "photos": photos}})
 
 
@@ -6655,7 +6695,7 @@ def search_sidewalks(ctx: Ctx, step: float) -> np.ndarray:
     de cada vereda, a su lado del eje (medio ancho de la calzada, el estacionamiento y media
     vereda; la izquierda según el sentido del dibujo), sin los recortes de las esquinas, y el eje
     de los senderos (`walks.paths`). Cada `step` m, más las puntas: las esquinas de las veredas."""
-    part = json.loads((ctx.parts / "walks.json").read_text())["walks"]
+    part = ctx.manifest()["walks"]
     raw = (ctx.out / part["url"]).read_bytes()
     edges, count = part["edges"], part["points"]
     starts = np.frombuffer(raw, dtype="<u4", count=edges + 1, offset=4 * 2 * edges).astype(np.int64)
@@ -6896,7 +6936,7 @@ def step_search(ctx: Ctx) -> None:
         },
     }
     raw = json.dumps(index, ensure_ascii=False, separators=(",", ":")).encode()
-    (ctx.out / sc["file"]).write_bytes(raw)
+    write_file(ctx.out / sc["file"], raw)
     log(
         f"Buscador: {len(streets)} calles, {len(crossings)} cruces, {len(places)} lugares, {len(areas)} zonas · "
         f"{len(raw) / 1e6:.2f} MB ({len(gzip.compress(raw, 9)) / 1e6:.2f} MB con gzip)"
@@ -7293,7 +7333,7 @@ def step_shops(ctx: Ctx) -> None:
         chunks[c]["s"] = entries
         chunks[c]["sn"] = list(signs)
     for path, data in zip(files, chunks, strict=True):
-        path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+        write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
 
     generic = int((commercial & ~is_biz).sum())
     log(
@@ -7976,7 +8016,7 @@ def step_settle(ctx: Ctx) -> None:
         bridges, n_bridges = settle_bridges(ctx, new, delta, water_level)
         if (ctx.out / BRIDGES_BASE).exists():
             write_file(ctx.out / BRIDGES_BASE, settle_bridges(ctx, new, delta, water_level, BRIDGES_BASE)[0])
-        aerial = json.loads((ctx.out / "manifest.json").read_text()).get("aerialways")
+        aerial = ctx.manifest().get("aerialways")
         before = []
         for line in aerial["lines"] if aerial else []:
             xs, zs = [p[1] for p in line["points"]], [p[2] for p in line["points"]]
@@ -8074,18 +8114,10 @@ def write_manifest(ctx: Ctx) -> None:
             )
         ),
     }
-    missing = []
-    for step in STEPS:
-        p = ctx.parts / f"{step}.json"
-        if p.exists():
-            manifest.update(json.loads(p.read_text()))
-        else:
-            missing.append(step)
-    # Sin la parte de un paso (caché vacía) vale lo que ya decía el manifest.
+    missing = [step for step in STEPS if not (ctx.parts / f"{step}.json").exists()]
     path = ctx.out / "manifest.json"
     before = json.loads(path.read_text()) if path.exists() else {}
-    if missing:
-        manifest = {**before, **manifest}
+    manifest = {**manifest, **{k: v for k, v in ctx.manifest().items() if k not in manifest}}
     if {**before, "generatedAt": ""} == {**manifest, "generatedAt": ""}:
         log("El manifest no cambia")
         return
@@ -8105,8 +8137,8 @@ RUNNERS = {
     "aerial": step_aerial,
     "traffic": step_traffic,
     "walks": step_walks,
-    "moves": step_moves,
     "overpasses": step_overpasses,
+    "moves": step_moves,
     "roofs": step_roofs,
     "shops": step_shops,
     "avenues": step_avenues,

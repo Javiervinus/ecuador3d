@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
@@ -771,5 +771,7 @@ const out = new URL('../../../public/streets/', import.meta.url);
 await mkdir(out, { recursive: true });
 const raw = encodeFit(columns);
 const packed = gzipSync(raw, { level: 9 });
-await writeFile(new URL('fit.bin', out), packed);
+// Con un renombre: fit.bin puede ser el mismo archivo (un enlace duro) que el de otra copia del proyecto.
+await writeFile(new URL('fit.bin.part', out), packed);
+await rename(new URL('fit.bin.part', out), new URL('fit.bin', out));
 say(`public/streets/fit.bin: ${(packed.length / 1e6).toFixed(2)} MB (${(raw.length / 1e6).toFixed(1)} MB sin comprimir)`);
