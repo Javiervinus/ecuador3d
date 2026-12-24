@@ -1097,6 +1097,7 @@ async function main(): Promise<void> {
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco.
   void later('skyline', () => entered.then(() => true), () => buildings.loadSkyline(compile)).then(() => horizon?.dispose());
   void later('lights', () => entered.then(() => true), prepareRest).then(() => stage('play'));
+  void line.then(() => quality.loaded());
   // Ante qué frena el tráfico: el jugador a pie en el suelo y su carro (manejándolo o estacionado).
   const walker: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.walk };
   const parked: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.car };

@@ -21,6 +21,8 @@ export interface Quality {
   resize(width: number, height: number, changed: () => void): void;
   /** Se fue la pantalla de carga. */
   entered(): void;
+  /** Terminó de cargar lo que aparece ya jugando (carros, gente, luces). */
+  loaded(): void;
   /** Lo que tomó el procesador en armar este cuadro (ms). */
   worked(ms: number): void;
   /** Llamar una vez por frame con el tiempo de ese frame (ms). */
@@ -139,6 +141,8 @@ export class AdaptiveQuality implements Quality {
   }
 
   entered(): void {}
+
+  loaded(): void {}
 
   worked(ms: number): void {
     this.work.push(ms);

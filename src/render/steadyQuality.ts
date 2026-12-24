@@ -35,6 +35,7 @@ export class SteadyQuality implements Quality {
   /** Hasta cuándo se mide si toca cambiar el lienzo (ms); 0 si no se está midiendo. */
   private until = 0;
   private looked = false;
+  private complete = false;
   /** Lo que puede durar un cuadro. */
   private budget: number;
   private readonly rhythm: number[] = [];
@@ -132,6 +133,11 @@ export class SteadyQuality implements Quality {
     if (this.left) this.look(this.since);
   }
 
+  /** Antes de esto no se cede nada: los carros y la gente reservan su lugar con el valor completo de la config. */
+  loaded(): void {
+    this.complete = true;
+  }
+
   /** Mide por un rato si el lienzo tiene que cambiar. */
   private look(now: number): void {
     const { settleSeconds, measureSeconds } = this.cfg.steady;
@@ -217,8 +223,8 @@ export class SteadyQuality implements Quality {
   /** Cede un paso si falta rendimiento, lo devuelve si sobra. */
   private trade(now: number): void {
     const { cfg, concession, budget } = this;
-    // Todavía está cediendo: lo que se mida ahora no dice nada.
-    if (!concession.reached) return;
+    // Todavía está cargando o cediendo: lo que se mida ahora no dice nada.
+    if (!this.complete || !concession.reached) return;
     this.settled++;
     const frame = trimmedMean(this.frames, cfg.frameTrim);
     const slow = frame > budget * cfg.declineAbove;
