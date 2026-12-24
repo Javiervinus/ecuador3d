@@ -3,18 +3,18 @@
 "generated": "config/sites/mercado-central/build.py",
 "sources": ["Fachada norte: panorámicas de kaart_2 en Mapillary, 185636261027706, 650058503567055, 584878796747202 y 654751569812710 (2023-04-12), CC BY-SA 4.0. Ajuste conjunto; alturas ±0,3 m", "Fachada sur y esquinas: kaart_2 en Mapillary, 1691362037983939, 1929942304046978, 1596660244135776 y 160360683354556 (2023-04-12), CC BY-SA 4.0. La primera letra del portón se lee a medias: X, el 10 en romanos", "Fachada este: kaartcam en Mapillary, 626221211664395 y 148026380668355 (2016-06-12), CC BY-SA 4.0; los colores son los de 2023", "Ritmo de los lados largos, retiros y techos: aérea de Esri World Imagery, solo para medir (±0,5 m)", "Supuesto: el lado oeste repite el este, con un portón donde llega la bóveda y sin nombre; las naves por dentro son sencillas, por lo que se ve desde los portones; los puestos y sus jabas, estimados; los bolardos de los portones, supuestos"],
 "origin": [-1704.5, 2079.85],
-"clear": [[[-1730.583, 2031.189], [-1665.398, 2040.873], [-1678.417, 2128.511], [-1743.602, 2118.827]]],
+"clear": [[[-1730.583, 2031.189], [-1665.398, 2040.873], [-1678.417, 2128.511], [-1743.602, 2118.827]], [[-1729.122, 2025.441], [-1670.021, 2034.221], [-1670.976, 2040.651], [-1730.077, 2031.871]], [[-1742.92, 2118.322], [-1732.188, 2119.916], [-1733.143, 2126.346], [-1743.876, 2124.751]], [[-1728.232, 2120.504], [-1678.923, 2127.829], [-1679.878, 2134.259], [-1729.187, 2126.933]], [[-1666.08, 2041.378], [-1659.65, 2042.333], [-1666.042, 2085.361], [-1672.472, 2084.406]], [[-1673.06, 2088.362], [-1666.63, 2089.318], [-1671.376, 2121.267], [-1677.806, 2120.312]], [[-1741.606, 2065.239], [-1735.176, 2066.194], [-1739.937, 2098.242], [-1746.367, 2097.287]], [[-1746.955, 2101.244], [-1740.525, 2102.199], [-1742.92, 2118.322], [-1749.35, 2117.367]], [[-1736.507, 2030.916], [-1730.077, 2031.871], [-1734.589, 2062.237], [-1741.018, 2061.282]]],
 "near": 150,
 "wall": 0.3,
 "finishes": {"metal": {"roughness": 0.4, "metalness": 0.7}},
 "looks": {
-  "crema": {"color": "#d0c49f", "pattern": "stucco"},
-  "claro": {"color": "#c6bda1", "pattern": "stucco"},
+  "crema": {"color": "#cdc5ac", "pattern": "stucco"},
+  "claro": {"color": "#c5beab", "pattern": "stucco"},
   "moldura": {"color": "#bdb7a5", "pattern": "stucco"},
   "cafe": {"color": "#745c45", "pattern": "stucco"},
   "tierra": {"color": "#876a50", "pattern": "stucco"},
   "blanca": {"color": "#c8c5bd", "pattern": "stucco"},
-  "relieve": {"color": "#bcb8ae", "pattern": "rubble", "scale": [5, 5]},
+  "relieve": {"color": "#cbc9c4", "pattern": "rubble", "scale": [9, 8]},
   "zocalo": {"color": "#45413c", "pattern": "stucco"},
   "junta": {"color": "#a79d80"},
   "sombra": {"color": "#1b1b1a", "ao": 0.6},
@@ -598,5 +598,5 @@
     {"is": "use", "module": "meson", "at": [-3.57, 0.08, 6.1], "turn": -90, "repeat": {"count": 8, "step": [0, 0, 4.35]}},
     {"is": "use", "module": "meson", "at": [-6.1, 0.08, 3.57], "turn": 180, "repeat": {"count": 6, "step": [-4.35, 0, 0]}},
     {"is": "use", "module": "meson", "at": [6.1, 0.08, 3.57], "turn": 180, "repeat": {"count": 6, "step": [4.35, 0, 0]}}]}],
-"lights": [{"x": -1695.29, "z": 2036.028, "lift": 0, "h": 5.2, "out": 0, "power": 0.4, "led": false}, {"x": -1700.573, "z": 2035.243, "lift": 0, "h": 5.2, "out": 0, "power": 0.4, "led": false}, {"x": -1713.71, "z": 2123.672, "lift": 0, "h": 5.2, "out": 0, "power": 0.4, "led": false}, {"x": -1708.427, "z": 2124.457, "lift": 0, "h": 5.2, "out": 0, "power": 0.4, "led": false}, {"x": -1671.904, "z": 2087.392, "lift": 0, "h": 5.2, "out": 0, "power": 0.4, "led": false}, {"x": -1671.12, "z": 2082.11, "lift": 0, "h": 5.2, "out": 0, "power": 0.4, "led": false}, {"x": -1737.096, "z": 2072.308, "lift": 0, "h": 5.2, "out": 0, "power": 0.4, "led": false}, {"x": -1737.88, "z": 2077.59, "lift": 0, "h": 5.2, "out": 0, "power": 0.4, "led": false}]
+"lights": [{"x": -1695.29, "z": 2036.028, "lift": 0, "h": 5.5, "out": 0, "power": 0.4, "led": false}, {"x": -1700.573, "z": 2035.243, "lift": 0, "h": 5.5, "out": 0, "power": 0.4, "led": false}, {"x": -1713.71, "z": 2123.672, "lift": 0, "h": 5.5, "out": 0, "power": 0.4, "led": false}, {"x": -1708.427, "z": 2124.457, "lift": 0, "h": 5.5, "out": 0, "power": 0.4, "led": false}, {"x": -1671.904, "z": 2087.392, "lift": 0, "h": 5.5, "out": 0, "power": 0.4, "led": false}, {"x": -1671.12, "z": 2082.11, "lift": 0, "h": 5.5, "out": 0, "power": 0.4, "led": false}, {"x": -1737.096, "z": 2072.308, "lift": 0, "h": 5.5, "out": 0, "power": 0.4, "led": false}, {"x": -1737.88, "z": 2077.59, "lift": 0, "h": 5.5, "out": 0, "power": 0.4, "led": false}]
 }

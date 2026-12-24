@@ -3,7 +3,7 @@
 "generated": "config/sites/corte-provincial/build.py",
 "sources": ["Cuerpo blanco, lamas, torre y cerco: panorámicas de kaart_2 en Mapillary, 148719694833036, 950298599514620 y 238291052076891 (2023-04-12), CC BY-SA 4.0. Alturas ±0,5 m", "Lado del Parque Centenario: jose_ecu en Mapillary, 312169776921244 (2017-07-21), CC BY-SA 4.0", "Largo de los dos cuerpos: aérea de Esri World Imagery, solo para medir", "Supuesto: la fachada sur de la torre repite la norte; el relieve y el mosaico llevan sus colores y sus masas, no el dibujo de sus autores"],
 "origin": [-1805, 1605],
-"clear": [[[-1846.489, 1596.777], [-1778.013, 1619.026], [-1793.897, 1667.91], [-1862.373, 1645.661]]],
+"clear": [[[-1846.489, 1596.777], [-1778.013, 1619.026], [-1793.897, 1667.91], [-1862.373, 1645.661]], [[-1851.435, 1595.17], [-1846.489, 1596.777], [-1852.484, 1615.227], [-1857.43, 1613.62]], [[-1858.666, 1617.424], [-1853.72, 1619.031], [-1862.373, 1645.661], [-1867.318, 1644.054]]],
 "near": 200,
 "wall": 0.3,
 "finishes": {"vidrio": {"roughness": 0.12, "metalness": 0}, "metal": {"roughness": 0.38, "metalness": 0.75}},
