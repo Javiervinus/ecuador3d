@@ -160,6 +160,8 @@ export interface Arm {
   crossings: number[];
   /** Parte de las esquinas con cebra. */
   zebra: number;
+  /** De una sola mano, en el sentido de sus puntos. */
+  oneway: boolean;
 }
 
 /** El vértice de una calle como lo comparten las demás: las esquinas se juntan a 25 cm. */
@@ -209,6 +211,26 @@ export function cutBy(roads: Arm[]): number[][] {
     }
   }
   return roads.map((road) => cuts.get(road) ?? []);
+}
+
+/** ¿Se puede seguir derecho al llegar a cada punta de la calle? Al principio y al final. */
+export function goesOn(roads: Arm[], minPriority: number): [boolean, boolean][] {
+  const ends = new Map<Arm, [boolean, boolean]>(roads.map((road) => [road, [false, false]]));
+  for (const meets of meetings(roads).values()) {
+    for (const a of meets) {
+      if (a.arms === 2) continue;
+      const last = a.s > a.road.s[0];
+      const way = last ? 1 : -1;
+      ends.get(a.road)![last ? 1 : 0] = meets.some((b) => {
+        if (b.road === a.road || b.road.priority < minPriority) return false;
+        const same = way * (a.dx * b.dx + a.dz * b.dz);
+        // De la otra se sale hacia adelante si no termina ahí, y hacia atrás si no empieza ahí y es de dos manos.
+        const [ahead, back] = [b.arms === 2 || b.s === b.road.s[0], (b.arms === 2 || b.s > b.road.s[0]) && !b.road.oneway];
+        return (ahead && same > 0.85) || (back && same < -0.85);
+      });
+    }
+  }
+  return roads.map((road) => ends.get(road)!);
 }
 
 /**

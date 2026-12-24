@@ -999,7 +999,7 @@ function build(
     const height = y1 - y0;
     const area = Math.abs(signedArea(rings[0]));
     const stand = standRows.has(b);
-    const big = area >= style.industrial.minArea && height <= style.industrial.maxHeight;
+    const big = height <= style.industrial.maxHeight && (area >= style.industrial.minArea || !!style.blocks?.sheds.some((p) => insideRing(rings[0], p.x, p.z)));
     const kind = stand
       ? BUILDING_STYLE.stand
       : big && !style.blocks?.places.some((p) => insideRing(rings[0], p.x, p.z))

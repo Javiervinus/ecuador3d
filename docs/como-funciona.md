@@ -178,18 +178,20 @@ barrio. Cerca, la foto satelital solo da el tono. En las laderas de `ground.hill
 trae de los techos (blanco o azulado) se cambia por el tono del cerro.
 
 **Callejones tapados** (paso `alleys`, `config/region.json` → `buildings.alleys`). Los contornos de edificios juntan a
-veces las casas de los dos lados de un callejón en una sola planta. Donde no queda hueco para pasar, la foto aérea dice
-si ahí hay calle: a lo largo de una calle la luz cambia poco y cada lado tiene un escalón seguido, el alero; en una fila de
-techos cambia de casa en casa. Si la hay, la planta se recorta hasta el bordillo, y la que juntaba dos filas queda en dos.
-Ningún edificio se borra, y se deja como está el que quedaría con una pared de menos de 2 m de fondo o perdería más de la
-mitad. Los letreros se corren al muro nuevo. Repetirlo no cambia nada; después va `npm run streets`.
+veces las casas de los dos lados de un callejón en una sola planta. Donde no queda hueco para que se crucen dos autos,
+la foto aérea dice si ahí hay calle: a lo largo de una calle la luz cambia poco y cada lado tiene un escalón seguido,
+el alero; en una fila de techos cambia de casa en casa. Si la hay, la planta se recorta hasta el bordillo, y la que
+juntaba dos filas queda en dos. Ningún edificio se borra, y se deja como está el que quedaría con una pared de menos
+de 2 m de fondo o perdería más de la mitad. Los letreros se corren al muro nuevo. Repetirlo no cambia nada; después va
+`npm run streets`.
 
 **Dónde termina cada calzada** (`npm run streets` → `public/streets/fit.bin`; reglas en
 `config/streets-fit.json`). Los anchos por clase a veces llegan hasta la pared: el script mide cada 5 m a
 cuánto están las fachadas y angosta lo dibujado hasta que quepa una vereda (1,8 m; mínimo 1 m), sin bajar del
 ancho mínimo de carril de su clase, corriendo la calzada hacia el lado libre y, si no alcanza, quitando el
 estacionamiento. En las calles chicas, si las casas tapan el eje, la calzada va por el hueco libre de al lado
-(`passage`), a la misma distancia de las dos paredes si no sobra lugar. Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
+(`passage`), a la misma distancia de las dos paredes si no sobra lugar. Si no hay hueco y la calle cruza una casa, el
+tráfico no pasa por ahí (`closed`). Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
 el bordillo, las líneas, los carriles del tráfico, los peatones y los autos estacionados. Un tramo largo del
 tráfico o de las veredas puede ir por varias calles: el archivo dice por cuál va en cada trecho (`legs`) y se pasa
 de un ancho al otro en unos metros (`join`). **Hay que correrlo de nuevo si cambia `public/world`**; si no
