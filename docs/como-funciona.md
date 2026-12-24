@@ -832,6 +832,10 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   los estacionados, las luces, los materiales a su tamaño y la gente, y se esperan el detalle de las casas, las
   fachadas con foto y las fotos aéreas de cerca. Sus archivos se bajan mientras se arma la ciudad
   (`core/ahead.ts`). Si la red no alcanza, se entra a los `maxMs` y lo que falta llega de a poco.
+- **Rodeos para Safari** (`only` dice en qué navegador; en los demás no cambian nada). Hasta la 27.3 guarda un número
+  por pasada en cada vista de textura y no lo borra: `render/freshViews.ts` las renueva cada `seconds`. Y detiene la
+  página cada vez que three.js llena un búfer nuevo: `render/plainBuffers.ts` lo escribe sin esa espera. La cabecera
+  `Cross-Origin-Opener-Policy` (`public/_headers`) le hace abrir cada visita sin la memoria de la anterior.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.
