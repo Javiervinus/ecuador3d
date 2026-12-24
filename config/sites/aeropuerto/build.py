@@ -285,7 +285,7 @@ rnd, plants = random.Random('aeropuerto'), {}
 
 
 def put(kind, x, z, wide, high, y=0.2):
-    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round((FLOOR + y) * 100) if y else 0])
+    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round(y * 100)])  # la altura va sobre el suelo del juego
 
 
 def hedge(kinds, x0, x1, z0, z1, every, wide, high):
