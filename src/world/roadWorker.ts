@@ -207,7 +207,19 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   );
   if (wearSetup) paintCorners(arms, wearSetup.config.zebra, req.crossing);
 
-  for (const [n, road] of roads.entries()) {
+  /** Metros que un texel está dentro de una vereda (0 = afuera). Si el sendero va a lo largo de ella, cuenta también lo que se le sale por detrás. */
+  const offWalk = (p: number, dx: number, dz: number, half: number): number => {
+    const walk = Math.max(curbWalk[p], curbStrip[p]);
+    if (walk <= 0 || curb[p] <= 0) return 0;
+    const [gx, gz] = [curb[p + 1] - curb[p - 1], curb[p + g.side] - curb[p - g.side]];
+    const beside = Math.abs(gx * dx + gz * dz) < 0.5 * Math.hypot(gx, gz);
+    return Math.min(curb[p], walk + (beside ? 2 * half : 0) - curb[p]);
+  };
+  // Los senderos van al final: los que la gente dibujó por una vereda no se pintan encima de ella.
+  const minPriority = raise?.minPriority ?? 0;
+  const order = [...roads.keys()].sort((a, b) => Number(roads[a][0] < minPriority) - Number(roads[b][0] < minPriority));
+  for (const n of order) {
+    const road = roads[n];
     const { boxes, crossings } = arms[n];
     const look = looks[n];
     const [prio, hw, swLeft, swRight, mat, laneCount, oneway, roadTone, xz, s, , , parkLeft = 0, parkRight = 0] = road;
@@ -260,8 +272,15 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
             sd = roadEdge(ex, ez, rx, rz, u, hw + parkLeft, hw + parkRight);
             own = lastSide ? swRight : swLeft;
           }
-          if (sd < surface[p * 4 + channel]) surface[p * 4 + channel] = sd;
           const drives = !!raise && prio >= raise.minPriority;
+          if (!drives && !look?.paved && sd < influence) {
+            const free = offWalk(p, ex / len, ez / len, hw);
+            if (free > 0) {
+              surface[p * 4 + channel] = Math.min(surface[p * 4 + channel], Math.max(sd, free));
+              continue;
+            }
+          }
+          if (sd < surface[p * 4 + channel]) surface[p * 4 + channel] = sd;
           if (edge && sd < edge[p]) edge[p] = sd;
           // Una franja más angosta que el texel no se leería: la recién hecha se anota también al otro lado.
           if (own > 0 && sd > -g.t * 1.5 && sd <= (fresh ? Math.max(own, g.t * 1.5) : own)) {
