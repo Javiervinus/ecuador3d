@@ -667,13 +667,16 @@ export class Buildings {
     const built = await this.request(k);
     if (!built) return;
     let made: MadeChunk | null = null;
+    let sent = false;
     if (this.wanted.has(k)) made = await line.steps(this.make(k, built));
     if (made && this.wanted.has(k)) {
       const { mesh, relief } = made;
       await Promise.all([this.uploads.tree(mesh, line), relief && this.uploads.tree(relief.shell, line)]);
+      sent = true;
     }
     await line.run(() => {
-      if (made && this.wanted.has(k)) return this.show(k, built, made);
+      // Si dejó de hacer falta y se volvió a pedir, no llegó a subir: viene otra vez.
+      if (made && sent && this.wanted.has(k)) return this.show(k, built, made);
       // Ya no hace falta: el worker que lo armó también lo olvida.
       if (made) this.drop(made);
       const forget: ForgetRequest = { forget: built.url };
@@ -705,7 +708,14 @@ export class Buildings {
     await Promise.all(
       keys.map(async (k) => {
         this.wanted.add(k);
-        if (!this.loaded.has(k)) await this.load(k, 0, true);
+        const chunk = this.loaded.get(k);
+        if (chunk) {
+          // El que se estaba yendo se queda, y se llega con sus casas en pie.
+          chunk.goal = 1;
+          if (chunk.grown < 1) this.grow(k, chunk, this.cfg.rise.seconds);
+          return;
+        }
+        await this.load(k, 0, true);
         // El que venía en camino se pudo soltar justo antes de este pedido.
         if (!this.loaded.has(k)) await this.load(k, 0, true);
       }),
