@@ -69,7 +69,7 @@ correcta en conjunto y más genérica de cerca, y mejora a medida que se modelan
 | − / + | Velocidad |
 | T | Hora siguiente |
 | M | Mapa |
-| O | Ajustes (choques) |
+| O | Ajustes (choques y calles mojadas) |
 | K | Choques con carros: encender o apagar |
 | Esc | Pausa y menú |
 

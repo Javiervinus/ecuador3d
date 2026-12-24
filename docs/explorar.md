@@ -229,8 +229,8 @@ Todo va en las esquinas, para no tapar la ciudad:
 - **Ajustes** (O, o MENÚ → AJUSTES en el teléfono): interruptores para los choques con carros, con
   personas y con postes y árboles, en el carro y a pie. Se recuerdan en el navegador. Apagados, se
   atraviesan; al volver a encenderlos, lo que se tenía encima deja salir antes de ser sólido. Los edificios,
-  los muros, las barandas y los túneles siempre detienen. Cada opción es una entrada de
-  `config/game.json` → `settings`.
+  los muros, las barandas y los túneles siempre detienen. En **CLIMA**, «Después de la lluvia» moja las
+  calles y deja charcos. Cada opción es una entrada de `config/game.json` → `settings`.
 - **Mapa** (M o un clic en el minimapa): el mismo mapa en grande, con la ciudad en pausa:
   - se arrastra, la rueda acerca hacia el cursor y **CENTRAR EN MÍ** vuelve a la posición;
   - los nombres de barrios, parroquias y cantones aparecen según el zoom;

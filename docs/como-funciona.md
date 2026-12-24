@@ -228,7 +228,11 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
 - **Un material por pieza**: la ciudad se separa en manzanas y parterres, y cada uno es entero de baldosa,
   cemento, tierra o pasto, por lo que más se ve en la foto y por el barrio. Solo en los terrenos muy grandes
   decide la foto punto por punto.
-- **Charcos**: `wear.damp.wet` en `config/pavement.json` (0 = seco; el juego no tiene lluvia).
+- **Después de la lluvia** (Ajustes, apagado al empezar; `src/render/shading/rain.ts`): el piso mojado es más oscuro y
+  más liso, y se hacen charcos donde ya está hundido o gastado. Reflejan el cielo del mapa de entorno; de noche, los
+  postes, que se buscan en el mapa de luz del suelo siguiendo el reflejo de la vista. No se dibuja nada otra vez. En
+  computadora con WebGPU los charcos reflejan además lo que se ve en pantalla. Lo que está bajo un puente queda
+  seco. Todo se ajusta en `config/pavement.json` → `rain`.
 
 **Vereda levantada** (`src/world/curb.ts`): cerca de la cámara la vereda es una malla 14 cm más alta,
 con la cara del bordillo y rebajes en los pasos cebra. En las esquinas el borde es la curva que
