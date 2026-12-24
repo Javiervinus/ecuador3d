@@ -4,7 +4,7 @@ import type { GameConfig, WorldManifest } from '../core/types';
 import { measure } from '../render/bounds';
 import { halfFloats } from '../render/halfFloats';
 import { roadSurfaceUniforms } from '../render/materials';
-import { deckLampLight, deckSurface, railCover } from '../render/shading/deck';
+import { deckLampLight, deckSurface, edgePaint, railCover } from '../render/shading/deck';
 import { tideMark } from '../render/shading/waterLine';
 import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
@@ -121,6 +121,8 @@ interface Rows {
 
 /** Atributo `aDeck` de lo que no es calzada (concreto, pilas…): canal -1 = color por vértice. */
 const NOT_DECK: readonly number[] = [0, 0, -1, 0];
+/** Canal -2: concreto con la punta pintada a franjas (`edgePaint`); su `aSurfaceUv` va en metros desde la punta y sobre la calzada. */
+const PAINTED: readonly number[] = [0, 0, -2, 0];
 /** Color por vértice de la calzada: la pinta el shader (ver BridgeMaterial). */
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -277,14 +279,18 @@ class BridgeMaterial extends SurfaceMaterial {
   }
 
   private readonly road: ReturnType<typeof roadSurfaceUniforms>;
+  private readonly paint: BridgeConfig['paint'];
 
   constructor(roads: GameConfig['roads'], cfg: BridgeConfig) {
     super({ vertexColors: true, roughness: cfg.roughness });
     this.road = roadSurfaceUniforms(roads);
+    this.paint = cfg.paint;
   }
 
   protected surface(): Surface {
-    return { ...tideMark(tsl.diffuseColor.rgb.mul(deckSurface(this.road)), tsl.materialRoughness, tsl.float(1), 'wall'), emissive: deckLampLight };
+    const paint = edgePaint(this.road, this.paint).toVar();
+    const color = tsl.mix(tsl.diffuseColor.rgb.mul(deckSurface(this.road)), paint.rgb, paint.a);
+    return { ...tideMark(color, tsl.materialRoughness, tsl.float(1), 'wall'), emissive: deckLampLight };
   }
 }
 
@@ -700,6 +706,8 @@ export class Bridges {
     const inTop = style === 'barrier' ? cfg.barrier.top : (own?.base ?? cfg.curb).width;
     const inBase = style === 'barrier' ? cfg.barrier.base : (own?.base ?? cfg.curb).width;
     const line: RailPoint[] = [];
+    const tips = style === 'barrier' ? this.paintedTips(rows, a, z) : [];
+    const deck = tips.length ? PAINTED : NOT_DECK;
     const cut = (open: number): boolean => (open & OPEN.covered) > 0 || this.edgeOf(b, side, open) !== style;
     let prev: number[] | null = null;
     let prevRail: number[] | null = null;
@@ -711,33 +719,35 @@ export class Bridges {
       const bottom = part === PART.ramp ? this.heightmap.sample(...at(W)) - cfg.rampWall.footing : y - b.deck;
       const row: number[] = [];
       const [ox, oz] = at(W);
+      const far = tips.length ? Math.min(...tips.map((s) => Math.abs(rows.s[i] - s))) : 0;
       // Cara exterior (de arriba hacia abajo).
-      row.push(g.solid.vertex(ox, y + edge, oz, nx, 0, nz, faceColor));
-      row.push(g.solid.vertex(ox, bottom, oz, nx, 0, nz, faceColor));
+      row.push(g.solid.vertex(ox, y + edge, oz, nx, 0, nz, faceColor, far, edge, deck));
+      row.push(g.solid.vertex(ox, bottom, oz, nx, 0, nz, faceColor, far, bottom - y, deck));
       if (style !== 'none') {
         // Cara superior e interior del borde.
         const [tx1, tz1] = at(W - inTop);
         const [bx1, bz1] = at(W - inBase);
-        row.push(g.solid.vertex(ox, y + edge, oz, 0, 1, 0, barrierColor));
-        row.push(g.solid.vertex(tx1, y + edge, tz1, 0, 1, 0, barrierColor));
+        row.push(g.solid.vertex(ox, y + edge, oz, 0, 1, 0, barrierColor, far, edge, deck));
+        row.push(g.solid.vertex(tx1, y + edge, tz1, 0, 1, 0, barrierColor, far, edge, deck));
         // Normal de la cara interior: hacia la calzada y algo hacia arriba si está inclinada.
         const dh = inBase - inTop;
         const nl = Math.hypot(edge, dh);
         const inx = (-nx * edge) / nl;
         const inz = (-nz * edge) / nl;
         const iny = dh / nl;
-        row.push(g.solid.vertex(tx1, y + edge, tz1, inx, iny, inz, barrierColor));
-        row.push(g.solid.vertex(bx1, y, bz1, inx, iny, inz, barrierColor));
-        // Punta: donde el borde se corta a mitad del tablero.
+        row.push(g.solid.vertex(tx1, y + edge, tz1, inx, iny, inz, barrierColor, far, edge, deck));
+        row.push(g.solid.vertex(bx1, y, bz1, inx, iny, inz, barrierColor, far, 0, deck));
+        // Punta: donde el borde se corta a mitad del tablero, y donde la rampa llega a la calle.
         const dir = i === a ? -1 : 1;
         const beyond = dir < 0 ? a - 1 : z;
-        if ((i === a || i === z) && beyond >= 0 && beyond < rows.n - 1 && cut(rows.open[beyond])) {
+        const last = beyond < 0 || beyond >= rows.n - 1;
+        if ((i === a || i === z) && (last ? tips.length > 0 : cut(rows.open[beyond]))) {
           const tip = [
-            [ox, y + edge, oz],
-            [tx1, y + edge, tz1],
-            [bx1, y, bz1],
-            [ox, y, oz],
-          ].map(([vx, vy, vz]) => g.solid.vertex(vx, vy, vz, rows.tx[i] * dir, 0, rows.tz[i] * dir, barrierColor));
+            [ox, y + edge, oz, 0],
+            [tx1, y + edge, tz1, inTop],
+            [bx1, y, bz1, inBase],
+            [ox, y, oz, 0],
+          ].map(([vx, vy, vz, u]) => g.solid.vertex(vx, vy, vz, rows.tx[i] * dir, 0, rows.tz[i] * dir, barrierColor, far + u, vy - y, deck));
           g.solid.quad(tip[0], tip[1], tip[2], tip[3]);
         }
       }
@@ -762,6 +772,13 @@ export class Bridges {
       }
     }
     if (own) buildRail(g.solid, line, own);
+  }
+
+  /** Las puntas del muro entre las filas a..z que se pintan a franjas (m por su eje): las que llegan a la calle, si desde ahí el puente sube de verdad. */
+  private paintedTips(rows: Rows, a: number, z: number): number[] {
+    const { low, rise } = this.cfg.paint;
+    const top = rows.y.slice(a, z + 1).reduce((u, v) => Math.max(u, v));
+    return [a, z].filter((i) => top - rows.y[i] > rise && rows.y[i] - this.heightmap.sample(rows.x[i], rows.z[i]) < low).map((i) => rows.s[i]);
   }
 
   /** Posición, lado (unitario, horizontal) e inglete de la fila i. */

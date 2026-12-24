@@ -16,11 +16,17 @@
       "gated": { "wear": 0.5, "walkTiles": 0.1, "zebra": 0.4 }
     },
     "stone": { "maxPriority": 4, "tone": 0.6 },
-    "patches": { "minPriority": 3, "every": 13, "share": 0.4, "halfLength": [0.9, 3.2], "halfWidth": [0.8, 1.7] },
+    "patches": { "minPriority": 3, "every": 13, "share": 0.4, "halfLength": [0.9, 3], "halfWidth": [0.8, 1.7] },
     "covers": { "every": 34, "share": 0.6 },
-    "zebra": { "gap": 0.7, "clear": 9, "minPriority": 4, "maxPriority": 8, "minHalf": 2.4, "square": 0.75 }
+    "zebra": { "gap": 0.7, "clear": 9, "minPriority": 4, "maxPriority": 8, "minHalf": 2.4, "square": 0.75 },
+    "seam": { "reach": 7, "known": 3 }
   },
-  "stopLine": { "gap": 1.1, "width": 0.45 },
+  "stopLine": {
+    "gap": 1.1,
+    "width": 0.45,
+    "solid": 15,
+    "arrow": { "gap": 1.2, "length": 3.6, "halfWidth": 0.16, "head": { "length": 1.4, "halfWidth": 0.5, "barb": 0.25 } }
+  },
   "raise": {
     "height": 0.14,
     "minPriority": 2,
@@ -45,7 +51,7 @@
   "sidewalk": {
     "cement": { "layer": "concrete", "color": "#807b71", "tint": 1.3, "bump": 0.8, "roughness": 0.93 },
     "tiles": { "layer": "floorTiles", "color": "#7d5748", "tint": 0.8, "bump": 0.8, "roughness": 0.9 },
-    "plaza": { "from": 2.8, "angleDeg": 27, "border": 0.3 },
+    "plaza": { "from": 2.8, "corner": 4.8, "angleDeg": 15, "border": 0.3 },
     "laid": { "across": 0.1, "along": 0.3 },
     "slab": 1.6,
     "joint": 0.022,
@@ -61,6 +67,8 @@
     "seamShade": 0.5,
     "oil": 0.34,
     "oilWidth": 0.45,
+    "trackFade": 2,
+    "slabs": { "tar": 0.6, "width": 0.045, "wander": 0.03, "tone": 0.2, "patch": 3.1 },
     "cracks": { "shade": 0.42, "metres": 5.5, "from": 0.72, "line": 0.011, "lineScale": 3.7 },
     "drain": { "half": 0.5, "width": 0.4, "bar": 0.07, "color": "#4a4843" },
     "cover": { "radius": 0.33, "ring": 0.09, "color": "#3b3a38", "roughness": 0.62 },

@@ -110,7 +110,9 @@ export function fitSection(cfg: FitConfig, c: StreetClass, full: Section, front:
   // Lo más cerca posible de donde estaba el centro.
   const high = room[1] - walk - park[1] - travel / 2;
   const low = -(room[0] - walk - park[0] - travel / 2);
-  const centre = low > high ? (low + high) / 2 : Math.min(high, Math.max(low, middle));
+  const best = low > high ? (low + high) / 2 : Math.min(high, Math.max(low, middle));
+  // El eje queda siempre dentro de la calzada.
+  const centre = Math.min(travel / 2, Math.max(-travel / 2, best));
   return { travel: [travel / 2 - centre, travel / 2 + centre], park, walk: full.walk };
 }
 

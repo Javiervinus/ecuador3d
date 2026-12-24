@@ -1,6 +1,7 @@
 import type pavement from '../../config/pavement.json';
 import type { DistrictSetup, FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
+import { type Patch, packPatch, PATCH, snapPatch } from './streets/patches';
 
 type Config = (typeof pavement)['streets'];
 type Fresh = Config['fresh'][number];
@@ -12,7 +13,7 @@ export interface WearSetup {
   districts: DistrictSetup;
 }
 
-/** Hasta dónde se guarda la distancia al borde de un parche o de un cambio de acabado (m). */
+/** Valor de `patchAt` donde no hay remiendo. */
 export const WEAR_REACH = 3;
 /**
  * Hasta dónde (m, a lo largo) se guarda el vector a una tapa, y el que va donde no hay ninguna: bien lejos a
@@ -22,9 +23,6 @@ const COVER_REACH = 2.4;
 export const NO_COVER = 64;
 /** Valor de `patchAt` fuera de la calzada donde la vereda llega hasta las fachadas (el shader corta en WEAR_REACH + 1). */
 const PAVED = WEAR_REACH + 2;
-
-/** Un remiendo: centro y medio tamaño, a lo largo y a lo ancho de la calle. */
-type Patch = [number, number, number, number];
 
 /** Punto medio, por lo recorrido, de un pedazo de calle: `xz` son pares y `s` la distancia en cada uno. */
 function middle(xz: number[], s: number[]): [number, number] {
@@ -53,7 +51,8 @@ export class StreetWear {
   readonly behind: number;
   /** Parte de las esquinas con paso cebra en este barrio. */
   readonly zebra: number;
-  private readonly patches: Patch[] = [];
+  private patches: Patch[] = [];
+  private readonly patchSizes: Config['patches'];
   private readonly covers: [number, number][] = [];
   /** Los que tocan el pedazo que se está mirando (ver `focus`), seguidos. */
   private patchesHere = new Float64Array(0);
@@ -83,12 +82,15 @@ export class StreetWear {
 
     // Remiendos: solo donde pasan carros todo el día, no en senderos ni en vías de servicio.
     const p = cfg.patches;
+    this.patchSizes = p;
     for (let c = Math.floor(from / p.every); c <= Math.floor(to / p.every); c++) {
       if (this.stone || priority < p.minPriority || rand(seed + c, 2) > p.share * this.wear * 1.4) continue;
       const hl = lerp(p.halfLength[0], p.halfLength[1], rand(seed + c, 3));
       const hw = Math.min(half, lerp(p.halfWidth[0], p.halfWidth[1], rand(seed + c, 4)));
       const at = (c + 0.5 + (rand(seed + c, 5) - 0.5) * 0.4) * p.every;
-      this.patches.push([at, (half - hw) * (rand(seed + c, 6) * 2 - 1), hl, hw]);
+      const patch = snapPatch([at, (half - hw) * (rand(seed + c, 6) * 2 - 1), hl, hw], p);
+      // Entero o nada: en la punta sigue otra calle, y ahí saldría cortado.
+      if (patch[0] - patch[2] >= from && patch[0] + patch[2] <= to) this.patches.push(patch);
     }
     const m = cfg.covers;
     if (half > 2) {
@@ -100,20 +102,31 @@ export class StreetWear {
     }
   }
 
+  /** Quita los remiendos que otra calle cortaría (`cuts`: centro y medio largo de cada cruce, ver `cutBy`). */
+  clear(cuts: number[]): void {
+    this.patches = this.patches.filter(([at, , hl]) => !cuts.some((mid, c) => c % 2 === 0 && Math.abs(at - mid) < cuts[c + 1] + hl));
+  }
+
   /** Antes de preguntar por `patchAt` y `coverAt`: entre qué distancias a lo largo de la calle se va a preguntar. */
   focus(from: number, to: number): void {
     // Con un milímetro de sobra, por los redondeos.
     const touches = (at: number, reach: number): boolean => at + reach + 0.001 >= from && at - reach - 0.001 <= to;
-    this.patchesHere = Float64Array.from(this.patches.filter(([at, , hl]) => touches(at, hl + WEAR_REACH)).flat());
+    this.patchesHere = Float64Array.from(this.patches.filter(([at, , hl]) => touches(at, hl + PATCH.margin)).flat());
     this.coversHere = Float64Array.from(this.covers.filter(([at]) => touches(at, COVER_REACH)).flat());
   }
 
-  /** Distancia con signo al borde del remiendo más cercano (negativa adentro). */
+  /** Qué remiendo toca este punto, en un número (streets/patches.ts); WEAR_REACH si ninguno llega. */
   patchAt(along: number, across: number): number {
-    let d = WEAR_REACH;
+    let best: number = PATCH.margin;
+    let code = WEAR_REACH;
     const { patchesHere: near } = this;
-    for (let k = 0; k < near.length; k += 4) d = Math.min(d, Math.max(Math.abs(along - near[k]) - near[k + 2], Math.abs(across - near[k + 1]) - near[k + 3]));
-    return d;
+    for (let k = 0; k < near.length; k += 4) {
+      const d = Math.max(Math.abs(along - near[k]) - near[k + 2], Math.abs(across - near[k + 1]) - near[k + 3]);
+      if (d >= best) continue;
+      best = d;
+      code = packPatch(near[k], near[k + 1], near[k + 2], near[k + 3], this.patchSizes);
+    }
+    return code;
   }
 
   /**
@@ -147,10 +160,78 @@ export interface Arm {
   crossings: number[];
   /** Parte de las esquinas con cebra. */
   zebra: number;
+  /** De una sola mano, en el sentido de sus puntos. */
+  oneway: boolean;
 }
 
 /** El vértice de una calle como lo comparten las demás: las esquinas se juntan a 25 cm. */
 const corner = (x: number, z: number): string => `${Math.round(x * 4)},${Math.round(z * 4)}`;
+
+/** Una calle en un punto que comparte con otras: por dónde va y si termina ahí (un brazo) o sigue de largo (dos). */
+interface Meeting {
+  road: Arm;
+  s: number;
+  dx: number;
+  dz: number;
+  arms: number;
+}
+
+/** Las calles que pasan por cada punto de los datos. */
+function meetings(roads: Arm[]): Map<string, Meeting[]> {
+  const nodes = new Map<string, Meeting[]>();
+  for (const road of roads) {
+    const { xz, s } = road;
+    for (let k = 0; k < s.length; k++) {
+      const [a, b] = [Math.max(0, k - 1), Math.min(s.length - 1, k + 1)];
+      const [dx, dz] = [xz[b * 2] - xz[a * 2], xz[b * 2 + 1] - xz[a * 2 + 1]];
+      const l = Math.hypot(dx, dz);
+      if (l < 0.1) continue;
+      const key = corner(xz[k * 2], xz[k * 2 + 1]);
+      const list = nodes.get(key) ?? nodes.set(key, []).get(key)!;
+      list.push({ road, s: s[k], dx: dx / l, dz: dz / l, arms: a === k || b === k ? 1 : 2 });
+    }
+  }
+  return nodes;
+}
+
+/**
+ * Dónde otra calle le corta el dibujo a cada una: en el cruce manda la de más jerarquía y, si son iguales, la que
+ * tiene el eje más cerca. Centro y medio largo de cada corte, a lo largo de la calle cortada.
+ */
+export function cutBy(roads: Arm[]): number[][] {
+  const cuts = new Map<Arm, number[]>(roads.map((road) => [road, []]));
+  for (const meets of meetings(roads).values()) {
+    for (const a of meets) {
+      for (const b of meets) {
+        const sin = Math.abs(a.dx * b.dz - a.dz * b.dx);
+        // La que sigue derecho no corta: es la misma calle en otro pedazo.
+        if (a.road === b.road || b.road.priority < a.road.priority || sin < 0.25) continue;
+        cuts.get(a.road)?.push(a.s, (b.road.half + a.road.half * Math.abs(a.dx * b.dx + a.dz * b.dz)) / sin);
+      }
+    }
+  }
+  return roads.map((road) => cuts.get(road) ?? []);
+}
+
+/** ¿Se puede seguir derecho al llegar a cada punta de la calle? Al principio y al final. */
+export function goesOn(roads: Arm[], minPriority: number): [boolean, boolean][] {
+  const ends = new Map<Arm, [boolean, boolean]>(roads.map((road) => [road, [false, false]]));
+  for (const meets of meetings(roads).values()) {
+    for (const a of meets) {
+      if (a.arms === 2) continue;
+      const last = a.s > a.road.s[0];
+      const way = last ? 1 : -1;
+      ends.get(a.road)![last ? 1 : 0] = meets.some((b) => {
+        if (b.road === a.road || b.road.priority < minPriority) return false;
+        const same = way * (a.dx * b.dx + a.dz * b.dz);
+        // De la otra se sale hacia adelante si no termina ahí, y hacia atrás si no empieza ahí y es de dos manos.
+        const [ahead, back] = [b.arms === 2 || b.s === b.road.s[0], (b.arms === 2 || b.s > b.road.s[0]) && !b.road.oneway];
+        return (ahead && same > 0.85) || (back && same < -0.85);
+      });
+    }
+  }
+  return roads.map((road) => ends.get(road)!);
+}
 
 /**
  * Pasos cebra que los datos no traen: en las esquinas claras (dos calles de verdad que comparten un punto y
@@ -163,20 +244,7 @@ export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number,
   for (let k = 0; k < lit.length; k += 2) always.add(corner(lit[k], lit[k + 1]));
   const first = new Map<string, string>();
   for (let k = 0; k < moved.length; k += 4) first.set(corner(moved[k], moved[k + 1]), corner(moved[k + 2], moved[k + 3]));
-  const nodes = new Map<string, { road: Arm; s: number; dx: number; dz: number; arms: number }[]>();
-  for (const road of roads) {
-    if (road.priority < cfg.minPriority || road.priority > cfg.maxPriority || road.half < cfg.minHalf) continue;
-    const { xz, s } = road;
-    for (let k = 0; k < s.length; k++) {
-      const [a, b] = [Math.max(0, k - 1), Math.min(s.length - 1, k + 1)];
-      const [dx, dz] = [xz[b * 2] - xz[a * 2], xz[b * 2 + 1] - xz[a * 2 + 1]];
-      const l = Math.hypot(dx, dz);
-      if (l < 0.1) continue;
-      const key = corner(xz[k * 2], xz[k * 2 + 1]);
-      const list = nodes.get(key) ?? nodes.set(key, []).get(key)!;
-      list.push({ road, s: s[k], dx: dx / l, dz: dz / l, arms: a === k || b === k ? 1 : 2 });
-    }
-  }
+  const nodes = meetings(roads.filter((road) => road.priority >= cfg.minPriority && road.priority <= cfg.maxPriority && road.half >= cfg.minHalf));
   const added: [Arm, number, number][] = [];
   for (const [key, meets] of nodes) {
     if (meets.length < 2 || meets.reduce((sum, m) => sum + m.arms, 0) < 3) continue;

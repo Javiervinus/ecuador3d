@@ -63,6 +63,10 @@ Límites de las fuentes:
 | `traffic` | OSM → red de tramos entre cruces para el tráfico (sentido, carriles, velocidad, puentes) |
 | `walks` | OSM + `roads` + muelles → red peatonal (veredas a cada lado, senderos, paseos junto al agua) |
 | `overpasses` | Lo ya hecho por `bridges`, `roads`, `traffic` y `walks` → cómo se juntan los pasos a desnivel con sus calles; va una vez, sin descargar nada |
+| `moves` | `config/region.json` → `roads.moves` → calles que en la foto pasan por otro lado, o con otro ancho; va después de `overpasses` |
+| `corners` | OSM + `roads` → la nota de cada cruce con semáforo, para que tenga su paso cebra |
+| `avenues` | `config/region.json` → `buildings.avenues` → plantas que pisaban una calle, corregidas una por una con la foto |
+| `alleys` | Edificios + `roads` + foto → abre las calles chicas que una planta tapa de lado a lado (`pipeline/alleys.py`) |
 | `roofs` | Foto + forma → techos de teja o losa |
 | `shops` | Negocios de Overture Places + calles → locales con su nombre en las plantas bajas y calles comerciales |
 | `skyline` | Los edificios altos de toda la ciudad, en grupos → el horizonte lejano |
@@ -173,11 +177,19 @@ suelo, sin mallas nuevas. Los pasos cebra que OSM no trae se agregan en las esqu
 barrio. Cerca, la foto satelital solo da el tono. En las laderas de `ground.hill.places`, lo que la foto
 trae de los techos (blanco o azulado) se cambia por el tono del cerro.
 
+**Callejones tapados** (paso `alleys`, `config/region.json` → `buildings.alleys`). Los contornos de edificios juntan a
+veces las casas de los dos lados de un callejón en una sola planta. Donde no queda hueco para pasar, la foto aérea dice
+si ahí hay calle: a lo largo de una calle la luz cambia poco y cada lado tiene un escalón seguido, el alero; en una fila de
+techos cambia de casa en casa. Si la hay, la planta se recorta hasta el bordillo, y la que juntaba dos filas queda en dos.
+Ningún edificio se borra, y se deja como está el que quedaría con una pared de menos de 2 m de fondo o perdería más de la
+mitad. Los letreros se corren al muro nuevo. Repetirlo no cambia nada; después va `npm run streets`.
+
 **Dónde termina cada calzada** (`npm run streets` → `public/streets/fit.bin`; reglas en
 `config/streets-fit.json`). Los anchos por clase a veces llegan hasta la pared: el script mide cada 5 m a
 cuánto están las fachadas y angosta lo dibujado hasta que quepa una vereda (1,8 m; mínimo 1 m), sin bajar del
 ancho mínimo de carril de su clase, corriendo la calzada hacia el lado libre y, si no alcanza, quitando el
-estacionamiento. Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
+estacionamiento. En las calles chicas, si las casas tapan el eje, la calzada va por el hueco libre de al lado
+(`passage`), a la misma distancia de las dos paredes si no sobra lugar. Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
 el bordillo, las líneas, los carriles del tráfico, los peatones y los autos estacionados. Un tramo largo del
 tráfico o de las veredas puede ir por varias calles: el archivo dice por cuál va en cada trecho (`legs`) y se pasa
 de un ancho al otro en unos metros (`join`). **Hay que correrlo de nuevo si cambia `public/world`**; si no
@@ -185,7 +197,9 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
 
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
-  semáforos, árboles, paradas y vendedores.
+  semáforos, árboles, paradas y vendedores. El poste que queda lejos de toda calle, porque la suya se corrió o se
+  angostó, va a la vereda nueva (`lostLamp`, hasta 9 m). Donde no hay una casa a 60 m (`lonely`), no hay autos
+  estacionados: en pleno campo nadie deja el carro en la vía.
 - **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
@@ -500,6 +514,8 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
   junto a la boca de un túnel);
 - la calle que corre pegada a la rampa se aparta; si no cabe y le quedan menos de `shift.closeUnder` m
   libres, ese pedazo se cierra: se sigue viendo, pero el tráfico no entra (0 carriles);
+- `slides` corre un cruce entero (tableros, calles, tráfico, veredas y postes) que OSM dibuja a un lado de donde está en la
+  foto aérea;
 - `groundStreets` y `steepTips` son puntos del mapa: la calle que se queda en el suelo aunque parezca
   seguir a la rampa, y la punta que baja más empinada porque del otro lado hay una calle de barrio;
 - cada tablero lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
@@ -513,6 +529,12 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
 - donde una rampa se une a otro tablero, el valle entre los dos se rellena para que el carro no baje y vuelva a subir;
 - el paso peatonal que termina en medio de una calle que ahora sube se recorta (`walkways.trim`: hasta esos metros) o se
   corre a la vereda (`walkways.max`);
+- la vereda que corre junto a un tablero queda por fuera de su muro (`walkways.inside`, `level`, `beside`), no encima;
+- `ground` son los puentes de OSM que en la foto son una calle de barrio a nivel: el tablero se quita y la calle se dibuja
+  como la que pasa por `like` (o queda la del suelo, si OSM también la trae);
+- los carros estacionados que quedarían dentro de una rampa o bajo un tablero donde no caben se quitan (`parked`);
+- la punta de los muros de una rampa lleva franjas amarillas y negras gastadas: son pintura del juego, no del mapa
+  (`config/game.json` → `bridges.paint`; `paintedTips` en `src/world/bridges.ts` y `edgePaint` en `src/render/shading/deck.ts`);
 - cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
   por otro tablero), el mismo para el dibujo y para el choque.
 
@@ -599,6 +621,12 @@ hicieron el del arco del Malecón del Salado y los balcones del Velero (el `buil
 escribe su archivo). Lo que no se pudo confirmar con una foto dice por qué en
 `candidate`. Las letras salen de `pipeline/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
 `pipeline/build_olmedo.ts` (`config/sites/figures/`).
+
+**Las paradas de la Metrovía del parterre** (`config/sites/paradas-metrovia.json`, tipo `stops` en `monuments.list`)
+son un solo modelo repetido: el archivo trae las medidas del modelo y, por parada, el sitio, el giro, el largo y el
+ancho del techo, y los bloques de los datos que reemplaza. `world/busStops.ts` arma con eso el pabellón de cada una:
+los marcos, las puertas y las linternas se reparten según el largo. Donde la calle tiene pendiente, `ramp` da el
+largo de la rampa y el alto del suelo en su punta, para que ni quede en el aire ni se entierre.
 
 ## Horizonte lejano
 

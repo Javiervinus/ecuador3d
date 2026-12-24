@@ -3802,6 +3802,16 @@
       "base": 0.42,
       "top": 0.2
     },
+    "paint": {
+      "length": 9,
+      "stripe": 0.5,
+      "lean": 0.8,
+      "yellow": "#c8961e",
+      "black": "#2a2a29",
+      "wear": 0.75,
+      "low": 1.2,
+      "rise": 2
+    },
     "curb": {
       "height": 0.18,
       "width": 0.25
@@ -4126,7 +4136,7 @@
     "signs": {
       "size": [
         2048,
-        1024
+        2048
       ],
       "pixelsPerMeter": 56,
       "maxPixels": [
@@ -5748,6 +5758,16 @@
         "flood": 0.2
       },
       {
+        "id": "puenteDeLaA",
+        "type": "pavilion",
+        "file": "puente-de-la-a",
+        "lat": -2.2186458,
+        "lon": -79.9156577,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
         "id": "aeroviaCentenario",
         "type": "pavilion",
         "file": "aerovia-centenario",
@@ -5843,6 +5863,16 @@
         "file": "parada-catedral",
         "lat": -2.1936171,
         "lon": -79.8846909,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "paradaMetrovia",
+        "type": "stops",
+        "file": "paradas-metrovia",
+        "lat": -2.135055,
+        "lon": -79.9338052,
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.35
