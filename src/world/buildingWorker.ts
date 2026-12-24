@@ -918,7 +918,7 @@ function build(
   });
   if (relief && findDistrict) {
     const taken = new Set([...roofs.map((r) => r[0]), ...stands, ...measured.flatMap((own, b) => (own ? [b] : []))]);
-    if (style.blocks) shops = splitBlocks(raw, shops, style.blocks, taken);
+    if (style.blocks) shops = splitBlocks(raw, shops, style.blocks, taken, findDistrict);
     splitRows(raw, new Set([...taken, ...shops.map((s) => s[0])]), measured, relief.cfg.rows, findDistrict);
   }
   const m = new MeshBuilder(chunks !== undefined);

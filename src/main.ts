@@ -7,6 +7,7 @@ import { again, download, forgetReloads } from './core/retry';
 import './core/schedulerYield';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
+import blocks from '../config/blocks.json';
 import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
 import { Controls } from './core/controls';
@@ -315,7 +316,7 @@ async function main(): Promise<void> {
       excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
       seats: grounds.seats,
       quiet: grounds.quiet,
-      blocks: cityBlocks(game.buildings.blocks, geo),
+      blocks: cityBlocks(blocks, geo),
       portales: {
         polygon: game.buildings.facade.portales.polygon.map(([lat, lon]) => geo.toLocal(lat, lon)),
         minHeight: game.buildings.facade.portales.minHeight,
