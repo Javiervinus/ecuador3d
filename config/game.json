@@ -5798,6 +5798,16 @@
         "flood": 0.35
       },
       {
+        "id": "gobernacion",
+        "type": "pavilion",
+        "file": "gobernacion",
+        "lat": -2.1944788,
+        "lon": -79.8806865,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.4
+      },
+      {
         "id": "paradaCatedral",
         "type": "pavilion",
         "file": "parada-catedral",

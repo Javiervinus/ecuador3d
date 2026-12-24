@@ -70,6 +70,10 @@ no se atraviesan.
 
   Se sube a la terraza por la rampa o las escaleras, se camina el soportal y bajo la marquesina,
   y el malecón pasa por el lado del río.
+- **Palacio de la Gobernación** (`config/sites/gobernacion/`), hoy también Universidad de las Artes: el portal de
+  arcos se camina por los cuatro lados y el pasaje de techo de vidrio cruza la manzana, del Malecón a Pichincha,
+  por la hoja abierta de la reja (a pie se pasa, en carro no). Del lado de Pichincha solo hay fotos de esquina, y el
+  del Municipio es supuesto: repite el de Aguirre.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
