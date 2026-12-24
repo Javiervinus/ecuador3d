@@ -81,9 +81,10 @@ export function narrowMedians({ curb, owner, bearing, across }: StripFields, sin
 
 /**
  * El suelo entre las dos calzadas de una avenida (`divided`: de una mano y sin vereda a su izquierda): 1 en cada texel que, hacia
- * su izquierda, tiene enfrente la otra. Un acceso o una rampa no tiene ninguna, y su orilla se queda como está.
+ * su izquierda, tiene enfrente la otra, aunque por el medio vaya un sendero (`path`). Un acceso o una rampa no tiene ninguna, y su
+ * orilla se queda como está.
  */
-export function betweenHalves({ curb, owner, bearing, across }: StripFields, divided: boolean[], cfg: MedianConfig, side: number, t: number): Uint8Array {
+export function betweenHalves({ curb, owner, bearing, across }: StripFields, divided: boolean[], path: boolean[], cfg: MedianConfig, side: number, t: number): Uint8Array {
   const found = new Uint8Array(curb.length);
   if (!divided.includes(true)) return found;
   const over = Math.ceil(cfg.island.over / t);
@@ -103,8 +104,14 @@ export function betweenHalves({ curb, owner, bearing, across }: StripFields, div
         break;
       }
       const q = j * side + i;
-      if (owner[q] < 0 || owner[q] === owner[p]) continue;
-      if (divided[owner[q]] && across[q] < 0 && Math.cos(bearing[q] - bearing[p]) < -0.9) found[p] = 1;
+      if (owner[q] < 0 || owner[q] === owner[p] || path[owner[q]]) continue;
+      if (!divided[owner[q]] || across[q] >= 0 || Math.cos(bearing[q] - bearing[p]) >= -0.9) break;
+      found[p] = 1;
+      // Lo que hay hasta allá, que puede ser del sendero.
+      for (let r = 1; r < k; r++) {
+        const between = Math.round(row - cos * r) * side + Math.round(col + sin * r);
+        if (curb[between] > 0) found[between] = 1;
+      }
       break;
     }
   }

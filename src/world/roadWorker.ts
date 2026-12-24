@@ -455,7 +455,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   // El de cualquier ancho sube con su bordillo, como en todas las fotos: su avenida no le sabe ninguna vereda.
   const [slow, fast] = medians?.island.priority ?? [0, 0];
   const divided = roads.map(([prio, , swLeft, , , , oneway], n) => !!oneway && swLeft <= 0 && prio >= slow && prio <= fast && !looks[n]?.fresh);
-  const island = medians ? betweenHalves({ curb, owner, bearing, across }, divided, medians, g.side, g.t) : new Uint8Array(count);
+  const island = medians ? betweenHalves({ curb, owner, bearing, across }, divided, roads.map(([prio]) => prio < minPriority), medians, g.side, g.t) : new Uint8Array(count);
 
   if (req.fit) fillPieces(seen, curb, curbWalk, sidewalk, surface, state, median, island, medians, g);
 
