@@ -4136,7 +4136,7 @@
     "signs": {
       "size": [
         2048,
-        1024
+        2048
       ],
       "pixelsPerMeter": 56,
       "maxPixels": [
