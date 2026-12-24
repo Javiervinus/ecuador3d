@@ -1,0 +1,9 @@
+{"name":"Techo sobre dos calles de entrada","sources":["Largo, ancho, giro y color: aérea de Esri World Imagery (solo para medir)","Alto, grosor y apoyos: estimados; no hay foto de calle con licencia libre de este lugar"],"origin":[557.5,-4450.2],"near":160,"wall":0.3,"finishes":{},
+"looks":{"losa":{"color":"#d6cfc1","pattern":"stucco"},"cielo":{"color":"#c9c4b8"},"columna":{"color":"#cbc4b6","pattern":"stucco"},"bordillo":{"color":"#a5a29a","pattern":"stucco"}},
+"buildings":[{"id":"techo","base":"ground","candidate":"alto libre 4,7 m estimado (± 0,5); los apoyos van donde no estorban a la calzada","at":[557.5,-4450.2],"turn":-28.8,"parts":[
+{"is":"slab","ring":[{"rect":[-8.1,-2.8,8.1,2.8]}],"y":[4.7,5.2],"top":"losa","side":"losa","bottom":"cielo"},
+{"is":"box","at":[-7.8,-0.2,0],"size":[0.6,0.35,5.2],"look":"bordillo"},
+{"is":"box","at":[-7.8,0.15,-2.1],"size":[0.35,4.55,0.35],"look":"columna","repeat":{"count":2,"step":[0,0,4.2]}},
+{"is":"box","at":[-2.5,-0.2,0],"size":[0.8,0.35,6.4],"look":"bordillo"},
+{"is":"box","at":[-2.5,0.15,-2.1],"size":[0.35,4.55,0.35],"look":"columna","repeat":{"count":2,"step":[0,0,4.2]}},
+{"is":"box","at":[7.7,-0.2,-2.1],"size":[0.35,4.9,0.35],"look":"columna","repeat":{"count":2,"step":[0,0,4.2]}}]}]}

@@ -522,8 +522,8 @@
       "why": "Calles chicas que tapa la planta de un edificio. Se recorren cada `step` m; hay paso si entre las casas queda un hueco de `alley` m, lo que piden dos autos que se cruzan, con el centro a `most` m del eje como mucho. Si no, y la foto muestra la calle, se abre un callejón de `wide` m. offAxis, follow y bend: lo que cuesta alejarse del eje, del hueco vecino y doblar. photo: los pesos salen de comparar 660 callejones con hueco y 1700 franjas de techo en nueve barrios (acierta el 84 % de las calles y el 89 % de los techos en 12 m)",
       "priorities": [3, 4],
       "step": 2,
-      "alley": 4.2,
-      "wide": 4.6,
+      "alley": 5,
+      "wide": 5.6,
       "most": 3,
       "join": 6,
       "offAxis": 0.15,
@@ -560,6 +560,7 @@
       "minArea": 25,
       "absent": "config/absent-buildings.json",
       "list": [
+        { "at": [-2.1347457, -79.8675338], "do": "remove", "why": "es un techo sobre dos calles de entrada, no un edificio: lo dibuja config/sites/techo-de-entrada.json, con el paso por debajo" },
         { "at": [-2.1496365, -79.9200014], "do": "shape", "ring": [[-2.1495576, -79.9199541], [-2.1495534, -79.9199614], [-2.1496401, -79.9200197], [-2.1496546, -79.9199981]], "why": "el frente pisa la calle: en la foto llega hasta la acera" },
         { "at": [-2.1495921, -79.9200252], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
         { "at": [-2.1494374, -79.9198805], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
@@ -1932,6 +1933,10 @@
   "roads": {
     "moveCarry": 30,
     "moves": [
+      {
+        "why": "la entrada de (552, -4450) rozaba el apoyo oeste de su techo: en la foto pasa 1,4 m más al este",
+        "points": [{ "from": [-2.1347822, -79.8675598], "to": [-2.1347760, -79.8675485], "add": true }]
+      },
       {
         "why": "la calle de (-9790, -8790) iba por el frente de las casas del oeste: en la foto va hasta 3,5 m más al este, y tiene 5 m entre casa y casa: dos carriles, no tres",
         "points": [
