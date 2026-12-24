@@ -27,6 +27,8 @@ interface Post {
   z: number;
   across: number;
   lit: boolean;
+  /** El vano que sale de aquí hacia el siguiente pasa sobre una pasarela: sin los cables bajos, que la cruzarían. */
+  over: boolean;
 }
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -46,12 +48,12 @@ function offset(x: number, z: number): number | null {
 
 const LAMPS: readonly Lamp[] = (poles.lamps as number[][]).map(([x, z, across]) => ({ x, z, across }));
 
-const POSTS: readonly Post[] = (poles.line as [number, number, string, number, number][]).map(([x, z, , lit], k, all) => {
+const POSTS: readonly Post[] = (poles.line as [number, number, string, number, number, number?][]).map(([x, z, , lit, , over], k, all) => {
   const [a, b] = [all[Math.max(0, k - 1)], all[Math.min(all.length - 1, k + 1)]];
   let across = Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI / 2;
   // Hacia la avenida: al oeste.
   if (Math.cos(across) > 0) across += Math.PI;
-  return { x, z, across, lit: lit === 1 };
+  return { x, z, across, lit: lit === 1, over: over === 1 };
 });
 
 /** Una barra de sección w × h entre dos puntos. */
@@ -276,7 +278,7 @@ export class AvenuePoles {
       const [a, b] = [POSTS[k], POSTS[k + 1]];
       if (!b) continue;
       const sag = Math.hypot(b.x - a.x, b.z - a.z) * P.cable.sag;
-      for (const [out, y, thick, thin] of hung) cables.cable(at(a, out, y), at(b, out, y), sag, thick, thin ? phase : cable);
+      for (const [out, y, thick, thin] of hung) if (thin || !a.over) cables.cable(at(a, out, y), at(b, out, y), sag, thick, thin ? phase : cable);
       yield;
     }
     const meshes = yield* cables.build(wireMaterial(), this.material);

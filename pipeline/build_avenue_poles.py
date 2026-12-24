@@ -69,6 +69,7 @@ trees = np.array([t["trees"][k : k + 2] for t in avenue["tiles"] for k in range(
 bridges = [json.loads(f.read_text())["replaces"] for f in sorted((ROOT / "config/sites").glob("pasarela-*.json"))]
 
 L = rules["lamps"]
+turning = json.loads((ROOT / "config/streets-fit.json").read_text())["avenues"][0]
 crossed = unary_union([line.buffer(half + L["cross"]) for line, half in links])
 shapely.prepare(crossed)
 
@@ -88,9 +89,26 @@ def median(z: float) -> tuple[float, float] | None:
     return a + ha + L["strip"], b - hb - L["strip"]
 
 
+def beside(z: float, edges: tuple[float, float]) -> tuple[float, float] | None:
+    """Donde un carril de retorno va a lo largo del parterre, su separador: el del lado de la calzada contraria."""
+    cut = LineString([(edges[0], z), (edges[1], z)])
+    for line, half in links:
+        p = line.intersection(cut)
+        if p.geom_type != "Point":
+            continue
+        at = line.project(p)
+        a, b = line.interpolate(max(0, at - 2)), line.interpolate(min(line.length, at + 2))
+        if abs(b.y - a.y) < turning["beside"] * math.hypot(b.x - a.x, b.y - a.y):
+            continue
+        # Se circula por la derecha: el que sube al norte (z menor) tiene la calzada contraria al oeste.
+        return (p.x - half - turning["divider"], p.x - half) if b.y < a.y else (p.x + half, p.x + half + turning["divider"])
+    return None
+
+
 def lamp(z: float) -> tuple[float, float] | None:
     """El sitio de un poste a esa altura, o nada: en el medio del parterre, lejos de cruces, árboles y pasarelas."""
     edges = median(z)
+    edges = edges and (beside(z, edges) or edges)
     if not edges or edges[1] - edges[0] < L["narrowest"]:
         return None
     x = (edges[0] + edges[1]) / 2
@@ -102,15 +120,18 @@ def lamp(z: float) -> tuple[float, float] | None:
 
 
 lamps = []
-for z in np.arange(axis[0][1], axis[-1][1], -L["every"]):
+nowhere = []
+for z, *hidden in L["seen"]:
     for shift in sorted(np.arange(-L["shift"], L["shift"] + 0.1, 0.5), key=abs):
         spot = lamp(float(z + shift))
         if spot:
             x, at = spot
             # Los brazos, de lado a lado de la avenida.
             along = math.atan2(-20, middle(at - 10) - middle(at + 10))
-            lamps.append([round(x, 2), round(at, 2), round(along + math.pi / 2, 3)])
+            lamps.append([round(x, 2), round(at, 2), round(along + math.pi / 2, 3), *hidden])
             break
+    else:
+        nowhere.append(z)
 
 N = rules["line"]
 solid = unary_union([p.buffer(N["road"]) for p in paved] + [w.buffer(N["wall"]) for w in walls] + [h.buffer(N["house"]) for h in houses])
@@ -118,7 +139,7 @@ shapely.prepare(solid)
 inside = lambda z: axis[-1][1] <= z <= axis[0][1]
 raw = []
 for (ident, x0, z0, kind), (_, x1, z1, _) in zip(nodes, nodes[1:] + nodes[-1:]):
-    raw.append((x0, z0, kind, int(ident in N["lit"]), 0))
+    raw.append((x0, z0, kind, int(ident in N["lit"]), 0, 0))
     gap = math.hypot(x1 - x0, z1 - z0)
     if gap <= N["widest"]:
         continue
@@ -129,29 +150,37 @@ for (ident, x0, z0, kind), (_, x1, z1, _) in zip(nodes, nodes[1:] + nodes[-1:]):
         if inside(z0) and inside(z1):
             # Sigue la curva de la avenida: lo que se interpola es la distancia al medio.
             x = middle(z) + (x0 - middle(z0)) * (1 - t) + (x1 - middle(z1)) * t
-        raw.append((x, z, "pole", 0, 1))
+        raw.append((x, z, "pole", 0, 1, math.atan2(z1 - z0, x1 - x0)))
 line, moved, stuck = [], [], []
-for k, (x, z, kind, lit, guessed) in enumerate(raw):
+for k, (x, z, kind, lit, guessed, way) in enumerate(raw):
     (px, pz), (qx, qz) = raw[max(0, k - 1)][:2], raw[min(len(raw) - 1, k + 1)][:2]
     turn = math.atan2(qz - pz, qx - px) + math.pi / 2
     best = None
-    for off in sorted(np.arange(-N["reach"], N["reach"] + 0.01, N["step"]), key=abs):
-        spot = Point(x + math.cos(turn) * off, z + math.sin(turn) * off)
-        if not solid.contains(spot):
-            best = (spot, abs(off))
+    # A uno inferido lo ata menos: si de lado no cabe, también se corre a lo largo.
+    for on in sorted(np.arange(-N["slide"], N["slide"] + 0.01, 2.5), key=abs) if guessed else [0]:
+        for off in sorted(np.arange(-N["reach"], N["reach"] + 0.01, N["step"]), key=abs):
+            spot = Point(x + math.cos(turn) * off + math.cos(way) * on, z + math.sin(turn) * off + math.sin(way) * on)
+            if not solid.contains(spot):
+                best = (spot, abs(off))
+                break
+        if best:
             break
     if not best:
         stuck.append((round(x, 1), round(z, 1)))
         continue
     if best[1] > 1:
-        moved.append((round(x, 1), round(z, 1), round(best[1], 2)))
+        moved.append((round(x, 1), round(z, 1), float(round(best[1], 2))))
     line.append([round(best[0].x, 2), round(best[0].y, 2), kind, lit, guessed])
+# Un 1 más donde el vano que sale de ese poste pasa sobre una pasarela: ahí no van los cables bajos.
+for a, b in zip(line, line[1:]):
+    if any((a[1] - bz) * (b[1] - bz) < 0 and abs((a[0] + b[0]) / 2 - bx) < 45 for bx, bz in bridges):
+        a.append(1)
 
 rows = lambda items: "[\n    " + ",\n    ".join(json.dumps(r) for r in items) + "\n  ]"
 text = "{\n  " + json.dumps({"source": rules["source"], "estimated": rules["estimated"]}, ensure_ascii=False)[1:-1] + f',\n  "lamps": {rows(lamps)},\n  "line": {rows(line)}\n}}\n'
 json.loads(text)
 gaps = [math.dist(a[:2], b[:2]) for a, b in zip(line, line[1:])]
-print(f"{len(lamps)} postes de luz; línea: {len(line)} postes ({sum(r[4] for r in line)} inferidos), vanos de {min(gaps):.0f} a {max(gaps):.0f} m; corridos más de 1 m: {moved}; sin lugar: {stuck}")
+print(f"{len(lamps)} postes de luz ({sum(len(p) > 3 for p in lamps)} tapados por un árbol en la imagen), sin sitio: {nowhere}; línea: {len(line)} postes ({sum(r[4] for r in line)} inferidos), vanos de {min(gaps):.0f} a {max(gaps):.0f} m; corridos más de 1 m: {moved}; sin lugar: {stuck}")
 if "--check" in sys.argv:
     if text != target.read_text():
         sys.exit("config/avenues/samborondon-poles.json no es lo que arma este script")
