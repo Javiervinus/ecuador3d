@@ -12,6 +12,14 @@ export const SECTION = { travel: 0, park: 2, walk: 4 } as const;
 const PARTS = 6;
 /** Un tramo entero de walks.bin o traffic.bin, en `walkAt` y `driveAt`. */
 export const LEG = 65535;
+/**
+ * Del medio de una calzada de `width` m al medio de su carril `lane` (0 = el de la derecha del que avanza), hacia la derecha. En un
+ * callejón donde no entran dos carros a la vez los dos sentidos van casi por el mismo medio: se ceden el paso, y ninguno pisa el bordillo.
+ */
+export function laneOffset(lanes: number, lane: number, laneWidth: number, width: number): number {
+  const most = Math.max(0, width / 2 - cfg.passage.kerb);
+  return Math.max(-most, Math.min(most, (lanes / 2 - lane - 0.5) * laneWidth));
+}
 /** Un corrimiento que significa "esto no va". */
 export const GONE = -128;
 

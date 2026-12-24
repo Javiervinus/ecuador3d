@@ -2,7 +2,7 @@ import game from '../config/game.json';
 import cfg from '../config/streets-fit.json';
 import type { WorldManifest } from '../src/core/types';
 import { EdgeGraph } from '../src/world/graph';
-import { type FitColumns, GONE, type StreetFit } from '../src/world/streets/fit';
+import { type FitColumns, GONE, laneOffset, type StreetFit } from '../src/world/streets/fit';
 import { SegmentGrid } from '../src/world/streets/segments';
 import { isStop, possibleStops, type Stop, type StopNet } from '../src/world/streets/stops';
 
@@ -85,10 +85,10 @@ export function lanePoints(fit: StreetFit, net: LaneNet): LanePoints {
       while (v + 2 < net.start[e + 1] && net.arc[v + 1] < s) v++;
       const l = net.arc[v + 1] - net.arc[v] || 1;
       const [dx, dz] = [(net.x[v + 1] - net.x[v]) / l, (net.z[v + 1] - net.z[v]) / l];
-      let [lane, middle] = [net.info.laneWidth, 0];
-      if (fit.edge('drive', e, s / (net.length[e] || 1), edge)) [lane, middle] = [Math.min(lane, (edge[0] + edge[1]) / (lanes || 1)), (edge[1] - edge[0]) / 2];
+      let [lane, middle, width] = [net.info.laneWidth, 0, Infinity];
+      if (fit.edge('drive', e, s / (net.length[e] || 1), edge)) [lane, middle, width] = [Math.min(lane, (edge[0] + edge[1]) / (lanes || 1)), (edge[1] - edge[0]) / 2, edge[0] + edge[1]];
       for (let n = 0; n < lanes; n++) {
-        const off = (lanes / 2 - n - 0.5) * lane + middle;
+        const off = laneOffset(lanes, n, lane, width) + middle;
         const [x, z] = [net.x[v] + dx * (s - net.arc[v]) - dz * off, net.z[v] + dz * (s - net.arc[v]) + dx * off];
         const key = keyOf(x, z);
         const list = points.get(key);

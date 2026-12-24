@@ -12,7 +12,7 @@ import { newSolid, type Pushable, type Solid, type Solids, type SolidSource, tou
 import { ZoneMix } from '../vehicles/zones';
 import { EdgeGraph, indexed, STEP } from './graph';
 import type { Heightmap } from './heightmap';
-import type { StreetFit } from './streets/fit';
+import { laneOffset, type StreetFit } from './streets/fit';
 import { TUNNEL_FLAG } from './tunnels/roads';
 import type { Tunnels } from './tunnels/tunnels';
 
@@ -1256,15 +1256,17 @@ export class Traffic {
     // A la derecha del avance (x, z) → (-dz, dx), con x al este y z al sur.
     out.lane = net.info.laneWidth;
     let middle = 0;
+    let width = Infinity;
     // Donde la calzada se angostó o se corrió, los carriles van con ella.
     if (this.fit?.edge('drive', e, along / (L || 1), _section)) {
       // Sin desarmar el arreglo: en uno tipado eso crea un iterador por carro y cuadro.
       const left = _section[0];
       const right = _section[1];
-      out.lane = Math.min(out.lane, (left + right) / (lanesHere + lanesThere || 1));
+      width = left + right;
+      out.lane = Math.min(out.lane, width / (lanesHere + lanesThere || 1));
       middle = ((right - left) / 2) * (back ? -1 : 1);
     }
-    const offset = ((lanesHere + lanesThere) / 2 - (lane + 0.5)) * out.lane + middle;
+    const offset = laneOffset(lanesHere + lanesThere, lane, out.lane, width) + middle;
     out.x = net.x[lo] + (net.x[hi] - net.x[lo]) * t - dz * offset;
     out.z = net.z[lo] + (net.z[hi] - net.z[lo]) * t + dx * offset;
     out.dx = dx;
