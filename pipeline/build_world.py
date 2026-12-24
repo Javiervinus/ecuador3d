@@ -36,7 +36,7 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
              calle (alleys.py); ningún edificio se borra
   skyline    edificios altos de toda la ciudad, en grupos -> el horizonte lejano
   trees      altura de copas (Meta/WRI) -> árboles con su altura real y el color de la foto
-  ao         edificios + copas + relieve -> cielo visible desde el suelo (oclusión ambiental)
+  ao         edificios + copas + relieve + puentes -> cielo visible desde el suelo (oclusión ambiental)
   landmarks  Nominatim acotado al bbox
   places     lugares con ficha (config/places.json): barrios de OSM y fotos de Wikimedia Commons
   search     calles y cruces de OSM, negocios de Overture, barrios -> índice del buscador (search.json)
@@ -5649,7 +5649,57 @@ def _ao_worker_state(out: str, frame_dict: dict, canopy_path: str) -> dict:
     if not _AO_STATE:
         _AO_STATE["hm"] = read_heightmap(Path(out), frame_dict["_heightmap"])
         _AO_STATE["canopy"] = np.load(canopy_path, mmap_mode="r")
+        _AO_STATE["decks"] = open_decks(Path(out))
     return _AO_STATE
+
+
+def open_decks(out: Path) -> list[tuple[np.ndarray, np.ndarray, float, float]]:
+    """Tableros con aire debajo (las rampas van macizas): puntos (x, z, alto), qué tramos cuentan, medio ancho y espesor."""
+    decks = []
+    for b in json.loads((out / "bridges.json").read_text())["bridges"]:
+        pts = np.asarray(b["pts"], dtype=np.float64).reshape(-1, 3)
+        part = np.asarray(b["part"])
+        hidden = np.asarray(b.get("open") or np.zeros(len(pts) - 1, dtype=int))[: len(pts) - 1] & overpasses.COVERED
+        spans = (part[:-1] == 0) & (part[1:] == 0) & (hidden == 0) & (np.hypot(*np.diff(pts[:, :2], axis=0).T) > 1e-6)
+        if spans.any():
+            decks.append((pts, spans, 0.5 * float(b["width"]) + float(b["margin"]), float(b["deck"])))
+    return decks
+
+
+def deck_shade(decks: list, x: np.ndarray, z: np.ndarray, ground: np.ndarray, reach: float, clearance: list[float], bounce: float) -> np.ndarray:
+    """Parte de la luz del cielo que le quitan al suelo los tableros que tiene encima o al lado (0…1, ponderada por el coseno).
+
+    Cada tablero es una losa larga a su altura: tapa ½ (sen a + sen b), con a y b los ángulos desde la vertical
+    hasta sus dos bordes. `bounce` de eso vuelve igual: la luz de lo soleado de alrededor, que rebota en la cara de
+    abajo. Donde el aire de abajo no llega a `clearance` (m) no cuenta: ahí nadie ve el suelo, y oscurecería la
+    calle que entra al puente."""
+    total = np.zeros(x.shape)
+    low, full = clearance
+    for pts, spans, half, thick in decks:
+        side = half + reach
+        low_end, high_end = np.minimum(pts[:-1, :2], pts[1:, :2]), np.maximum(pts[:-1, :2], pts[1:, :2])
+        close = spans & (high_end >= (x.min() - side, z.min() - side)).all(axis=1) & (low_end <= (x.max() + side, z.max() + side)).all(axis=1)
+        if not close.any():
+            continue
+        best = np.full(x.shape, np.inf)
+        off, top = np.zeros(x.shape), np.zeros(x.shape)
+        for k in np.flatnonzero(close):
+            (px, pz, py), (dx, dz, dy) = pts[k], pts[k + 1] - pts[k]
+            length = math.hypot(dx, dz)
+            along = ((x - px) * dx + (z - pz) * dz) / length
+            on = np.clip(along, 0, length)
+            across = np.abs((x - px) * dz - (z - pz) * dx) / length
+            far = np.hypot(along - on, across)
+            near = far < best
+            best = np.where(near, far, best)
+            off = np.where(near, across + np.abs(along - on), off)
+            top = np.where(near, py + dy * on / length, top)
+        rise = top - thick - ground
+        air = np.clip((rise - low) / (full - low), 0, 1)
+        rise = np.maximum(rise, low)
+        edge = [v / np.hypot(v, rise) for v in (half + off, half - off)]
+        total += np.where(best < side, 0.5 * (edge[0] + edge[1]) * air, 0)
+    return np.minimum(total, 1) * (1 - bounce)
 
 
 @lru_cache(maxsize=64)
@@ -5735,6 +5785,9 @@ def ao_chunk(args: tuple) -> tuple[int, int, bool]:
     ground = dem[pad : pad + n, pad : pad + n]
     svf_b, canyon = horizon_scan(buildings, ground, pad, res, int(ac["directions"]), distances)
     svf_a, _ = horizon_scan(everything, ground, pad, res, int(ac["directions"]), distances)
+    inner = slice(pad, pad + n)
+    shade = deck_shade(state["decks"], gx[inner, inner], gz[inner, inner], ground, **ac["decks"])
+    svf_b, svf_a = svf_b * (1 - shade), svf_a * (1 - shade)
     if float(svf_a.min()) > float(ac["skipAbove"]):
         return i, j, False
     # Cuantizado en pasos de `svfStep`/255: la imagen comprime mucho mejor y, filtrada, no se nota.
@@ -6146,8 +6199,8 @@ def step_skyline(ctx: Ctx) -> None:
 def step_ao(ctx: Ctx) -> None:
     """Oclusión ambiental precalculada: cuánto cielo ve el suelo en cada punto.
 
-    Por chunk, una imagen WebP sin pérdida de `resolution` m por píxel: R = cielo visible entre edificios y
-    relieve, G = lo mismo contando las copas de los árboles, B = altura media de lo que tapa
+    Por chunk, una imagen WebP sin pérdida de `resolution` m por píxel: R = cielo visible entre edificios,
+    relieve y tableros de puentes, G = lo mismo contando las copas de los árboles, B = altura media de lo que tapa
     el horizonte (en `heightUnit` m; las fachadas la usan para aclararse hacia arriba). El
     juego la aplica solo a la luz del cielo (la del sol ya tiene sus sombras). Los chunks a
     cielo abierto no llevan imagen.

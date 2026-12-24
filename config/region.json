@@ -1324,6 +1324,7 @@
     "svfStep": 4,
     "heightUnit": 2,
     "skipAbove": 0.995,
+    "decks": { "reach": 40, "clearance": [1.5, 3], "bounce": 0.35 },
     "webpEffort": 4
   },
   "bridges": {
