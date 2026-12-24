@@ -7,6 +7,7 @@ import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
+import { seams } from './streets/seams';
 import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, cutBy, goesOn, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
@@ -197,6 +198,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   /** 0 = de ninguna calle; si no, 1 más ONWARD y DIVIDED. */
   const owned = scratch.take(Uint8Array, count);
   const lanes = scratch.take(Float32Array, count);
+  /** De qué calle es cada texel (su fila) y hacia dónde va ahí. */
+  const owner = scratch.take(Float32Array, count, -1);
+  const bearing = scratch.take(Float32Array, count);
   const junction = scratch.take(Float32Array, count, eventFar);
   const crossing = scratch.take(Float32Array, count, eventFar);
   const tone = scratch.take(Float32Array, count, 1);
@@ -280,7 +284,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const hold = fresh && edge === nose?.main ? fresh.hold : 0;
     const code = laneCount > 0 && (!edge || edge === nose?.main) ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
     const drives = !!raise && prio >= raise.minPriority;
-    const owner = 1 + (oneway && swLeft <= 0 ? DIVIDED : 0);
+    const known = 1 + (oneway && swLeft <= 0 ? DIVIDED : 0);
     const [first, last] = [s[0], s[s.length - 1]];
     const nearly = reach * reach * (1 - 1e-9);
     for (let k = 0; k + 1 < s.length; k++) {
@@ -292,6 +296,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       if (len2 <= 0) continue;
       const len = Math.sqrt(len2);
       const axis = hypot(ex, ez) || 1;
+      const heading = Math.atan2(ez, ex);
       // Lo más que llegan aquí la calzada desde su eje y su vereda: con eso se salta lo que esta calle ya no cambia.
       if (fitted) widest(fitted, n, s[k], s[k + 1], m);
       const far = fitted ? Math.max(m[0], m[1]) : hw + Math.max(parkLeft, parkRight);
@@ -394,7 +399,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           }
           crossing[p] = cd;
           const onward = at < next ? ends[n][1] || last - next > CROSSING_REACH : at > next && (ends[n][0] || next - first > CROSSING_REACH);
-          owned[p] = owner + (onward ? ONWARD : 0);
+          owned[p] = known + (onward ? ONWARD : 0);
+          owner[p] = n;
+          bearing[p] = heading;
         }
       }
     }
@@ -508,6 +515,19 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     floor.walk[p] = t1[o];
     floor.crossing[p] = t2[o + 2];
     floor.junction[p] = t2[o + 1];
+  }
+  // Donde se juntan las veredas de dos calles es una esquina aunque los datos no traigan el cruce: el shader pone ahí una sola cuadrícula.
+  if (wearSetup) {
+    const ground = scratch.take(Uint8Array, count);
+    // También el primer texel de la calzada, para que la mezcla entre texeles no la corte en el bordillo; donde hay paso cebra no, que ya es esquina.
+    for (let p = 0; p < count; p++) ground[p] = floor.kind[p] === 4 && owned[p] ? 2 : floor.kind[p] > 3 || (curb[p] > -1.5 * g.t && crossing[p] > 12) ? 1 : 0;
+    const touched: number[] = [];
+    seams(owner, bearing, ground, g.side, g.t, wearSetup.config.seam, (p, d) => {
+      if (d >= junction[p]) return;
+      junction[p] = d;
+      touched.push(p);
+    });
+    halves(Float32Array.from(touched, (p) => junction[p])).forEach((v, k) => (t2[touched[k] * 4 + 1] = v));
   }
   return { data: t4.some((v) => v !== 0) ? [t0, t1, t2, t3, t4] : [t0, t1, t2, t3], floor, raise: raiseField(curb, curbWalk, curbCrossing, curbFresh, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
 }
