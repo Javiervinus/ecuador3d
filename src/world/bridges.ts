@@ -1490,88 +1490,109 @@ export class Bridges {
    * E = I·cos^k(θ)·(n·l) / r², estirada a lo largo de la calle, con I = luz bajo el poste · h².
    */
   bakeNight(lamps: LampData, light: LightsConfig): void {
-    const own: number[] = [];
-    for (let k = 0; k < lamps.count; k++) if (lamps.elevated[k]) own.push(k);
-    if (own.length === 0) return;
-    // Índice de postes por celda del alcance máximo.
-    let maxH = 0;
-    for (const k of own) maxH = Math.max(maxH, lamps.h[k]);
-    const cell = maxH * light.reach * light.stretch;
-    const grid = new Map<number, number[]>();
+    // Qué postes alcanzan cada cuadro de pocos metros, con sus cuentas hechas una vez.
+    const grid = new Map<number, DeckLight[]>();
+    const cellOf = (v: number): number => Math.floor(v / LAMP_CELL);
     const keyOf = (i: number, j: number): number => i * 65536 + j;
-    const n = lamps.count;
-    const [cos, sin, headX, headZ] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
-    for (const k of own) {
-      cos[k] = Math.cos(lamps.arm[k]);
-      sin[k] = Math.sin(lamps.arm[k]);
-      headX[k] = lamps.x[k] + cos[k] * lamps.reach[k];
-      headZ[k] = lamps.z[k] + sin[k] * lamps.reach[k];
-      const key = keyOf(Math.floor(headX[k] / cell), Math.floor(headZ[k] / cell));
-      const list = grid.get(key);
-      if (list) list.push(k);
-      else grid.set(key, [k]);
+    for (let k = 0; k < lamps.count; k++) {
+      if (!lamps.elevated[k]) continue;
+      const h = lamps.h[k];
+      const [cos, sin] = [Math.cos(lamps.arm[k]), Math.sin(lamps.arm[k])];
+      const [x, z] = [lamps.x[k] + cos * lamps.reach[k], lamps.z[k] + sin * lamps.reach[k]];
+      const [r, g, b] = lamps.tint.subarray(k * 3, k * 3 + 3);
+      const across = h * light.reach;
+      const along = across * light.stretch;
+      const lamp: DeckLight = { x, z, cos, sin, top: lamps.y[k] + h, low: lamps.y[k] - this.cfg.lampShadowDepth, limit2: across * across, power: light.underLamp * h * h, r, g, b };
+      const [rx, rz] = [Math.hypot(across * cos, along * sin), Math.hypot(across * sin, along * cos)];
+      for (let i = cellOf(x - rx); i <= cellOf(x + rx); i++) {
+        for (let j = cellOf(z - rz); j <= cellOf(z + rz); j++) {
+          const key = keyOf(i, j);
+          const list = grid.get(key);
+          if (list) list.push(lamp);
+          else grid.set(key, [lamp]);
+        }
+      }
     }
-    /** Los postes de una celda y sus vecinas. Los vértices seguidos caen casi siempre en la misma. */
-    let near: number[] = [];
+    if (grid.size === 0) return;
+    /** Los del cuadro de ahora. Los vértices seguidos caen casi siempre en el mismo. */
+    let near: DeckLight[] = [];
     let last = NaN;
-    const around = (ci: number, cj: number): number[] => {
-      const key = keyOf(ci, cj);
-      if (key === last) return near;
-      last = key;
-      near = [];
-      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) near.push(...(grid.get(keyOf(ci + di, cj + dj)) ?? []));
-      return near;
-    };
     const inv = 1 / (light.stretch * light.stretch);
-    const power = light.falloff;
-    const lit = [0, 0, 0];
-    /** Lo que recibe un punto con su normal, en `lit`. */
-    const lightAt = (px: number, py: number, pz: number, nx: number, ny: number, nz: number): void => {
-      lit.fill(0);
-      for (const k of around(Math.floor(px / cell), Math.floor(pz / cell))) {
-        const h = lamps.h[k];
-        const ax = cos[k];
-        const az = sin[k];
-        const ly = lamps.y[k] + h;
-        const dx = px - headX[k];
-        const dz = pz - headZ[k];
-        const across = dx * ax + dz * az;
-        const along = dz * ax - dx * az;
+    /** Anota en `out`, desde `at`, lo que recibe un punto con su normal, y dice si recibe algo. */
+    const lightAt = (out: Float32Array, at: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number): boolean => {
+      const key = keyOf(cellOf(px), cellOf(pz));
+      if (key !== last) {
+        last = key;
+        near = grid.get(key) ?? [];
+      }
+      // Lo que mira derecho hacia abajo no ve ningún poste.
+      if (ny < 0 && nx === 0 && nz === 0) return false;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (const lamp of near) {
+        const dx = px - lamp.x;
+        const dz = pz - lamp.z;
+        const across = dx * lamp.cos + dz * lamp.sin;
+        const along = dz * lamp.cos - dx * lamp.sin;
         const d2 = across * across + along * along * inv;
-        const limit = h * light.reach;
-        if (d2 > limit * limit) continue;
-        const above = ly - py;
+        if (d2 > lamp.limit2) continue;
+        const above = lamp.top - py;
         // Lo que queda bajo el tablero (su canto, la panza, las pilas) no ve el poste.
-        if (above < light.minHeight || py < lamps.y[k] - this.cfg.lampShadowDepth) continue;
+        if (above < light.minHeight || py < lamp.low) continue;
+        // Coseno con la normal hacia la luz (con las distancias estiradas, como en el suelo).
+        const toward = -dx * nx + above * ny - dz * nz;
+        if (toward <= 0) continue;
         const q = d2 + above * above;
         const rq = Math.sqrt(q);
-        // Coseno con la normal hacia la luz (con las distancias estiradas, como en el suelo).
-        const facing = Math.max((-dx * nx + above * ny - dz * nz) / rq, 0);
-        if (facing <= 0) continue;
-        const e = (light.underLamp * h * h * Math.pow(above / rq, power) * facing) / q;
-        for (let c = 0; c < 3; c++) lit[c] += lamps.tint[k * 3 + c] * e;
+        const e = (lamp.power * Math.pow(above / rq, light.falloff) * (toward / rq)) / q;
+        r += lamp.r * e;
+        g += lamp.g * e;
+        b += lamp.b * e;
       }
-    };
-    const bake = (out: THREE.BufferAttribute, count: number, at: (v: number) => void): void => {
-      const arr = out.array as Float32Array;
-      let any = false;
-      for (let v = 0; v < count; v++) {
-        at(v);
-        if (lit[0] + lit[1] + lit[2] > 0) any = true;
-        arr.set(lit, v * 4);
-      }
-      if (any) out.needsUpdate = true;
+      if (r + g + b === 0) return false;
+      out[at] = r;
+      out[at + 1] = g;
+      out[at + 2] = b;
+      return true;
     };
     for (const mesh of this.meshes) {
       const [pos, nor, out] = ['position', 'normal', 'aLamp'].map((name) => mesh.geometry.getAttribute(name) as THREE.BufferAttribute);
-      bake(out, pos.count, (v) => lightAt(pos.getX(v), pos.getY(v), pos.getZ(v), nor.getX(v), nor.getY(v), nor.getZ(v)));
+      const [p, n, lit] = [pos.array, nor.array, out.array as Float32Array];
+      let any = false;
+      // Las normales van en 8 bits (ver `geometry`).
+      for (let v = 0, k = 0; v < pos.count; v++, k += 3) {
+        any = lightAt(lit, v * 4, p[k], p[k + 1], p[k + 2], Math.max(n[k] / 127, -1), Math.max(n[k + 1] / 127, -1), Math.max(n[k + 2] / 127, -1)) || any;
+      }
+      if (any) out.needsUpdate = true;
     }
     // Un poste de baranda, entero: lo que recibe en su pie, de cara al cielo.
     for (const mesh of this.posts) {
       const m = mesh.instanceMatrix.array;
-      bake(mesh.geometry.getAttribute('aLamp') as THREE.BufferAttribute, mesh.count, (k) => lightAt(m[k * 16 + 12], m[k * 16 + 13], m[k * 16 + 14], 0, 1, 0));
+      const out = mesh.geometry.getAttribute('aLamp') as THREE.BufferAttribute;
+      let any = false;
+      for (let k = 0; k < mesh.count; k++) any = lightAt(out.array as Float32Array, k * 4, m[k * 16 + 12], m[k * 16 + 13], m[k * 16 + 14], 0, 1, 0) || any;
+      if (any) out.needsUpdate = true;
     }
   }
+}
+
+/** Cuadro en que se buscan los postes que alcanzan un punto del tablero (m). */
+const LAMP_CELL = 8;
+
+/** Un poste que alumbra su tablero: dónde está su luz, hacia dónde mira, entre qué alturas y hasta dónde (al cuadrado) llega, y su color. */
+interface DeckLight {
+  x: number;
+  z: number;
+  cos: number;
+  sin: number;
+  top: number;
+  low: number;
+  limit2: number;
+  power: number;
+  r: number;
+  g: number;
+  b: number;
 }
 
 /** Alto libre que tiene que dejar un puente sobre la rampa de un túnel (m). */
