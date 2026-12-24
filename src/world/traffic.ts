@@ -547,40 +547,50 @@ export class Traffic {
   /** Un poste por cada acceso con semáforo, en la vereda de su derecha y antes de la calle que cruza. */
   private plantSignals(): void {
     const net = this.net;
-    const { reach, radius, shortest, stand, place } = this.cfg.signals;
     const found: Signal[] = [];
+    const missed: number[] = [];
     for (const e of this.candidates) {
       for (const back of [0, 1]) {
-        const lanes = net.lanes(e, back);
-        const L = net.length[e];
-        if (!lanes || L < shortest) continue;
-        const node = net.endNode(e, back);
-        const lights = this.lightsAt(node);
+        if (!net.lanes(e, back) || net.length[e] < this.cfg.signals.shortest) continue;
+        const lights = this.lightsAt(net.endNode(e, back));
         if (!lights || (net.flags[e] & net.info.flags.bridge) !== 0) continue;
-        this.pointAt(e, back, 0, L - Math.min(this.acrossOf(e * 2 + back, node) + stand, L * 0.45), _p);
-        if (Math.hypot(_p.x - this.center.x, _p.z - this.center.y) > radius) continue;
-        // Desde el carril de la derecha hacia afuera, hasta donde sube la vereda.
-        let out = _p.lane / 2;
-        while (out < 5 && this.ground.heightmap.rise(_p.x - _p.dz * out, _p.z + _p.dx * out) < 0.08) out += 0.2;
-        if (out >= 5) out = _p.lane / 2;
-        out += place.inset;
-        let [x, z] = [_p.x - _p.dz * out, _p.z + _p.dx * out];
-        if (this.fit) {
-          // La regla de todo lo que va en la vereda; si a su derecha no hay dónde, no se pone.
-          const spot = this.fit.spot(x, z, place);
-          if (!spot) continue;
-          out = (_p.z - spot.z) * -_p.dx - (spot.x - _p.x) * _p.dz;
-          if (out < _p.lane / 2 || out > reach + _p.lane) continue;
-          ({ x, z } = spot);
-        }
-        if (found.some((o) => o.dx * _p.dx + o.dz * _p.dz > 0.7 && Math.hypot(o.x - x, o.z - z) < SAME_SIGNAL)) continue;
-        const main = Math.abs(_p.dx * lights.dx + _p.dz * lights.dz) >= 0.7;
-        found.push({ x, y: this.ground.heightmap.ground(x, z), z, dx: _p.dx, dz: _p.dz, reach: Math.min(reach, out + _p.lane * 0.5), light: () => this.lightOf(lights, main) });
+        if (!this.plantSignal(e, back, lights, found, false)) missed.push(e * 2 + back);
       }
     }
+    // Junto a donde sube la vereda puede quedar otra calle, sin sitio: un cruce sin ningún poste se busca desde el carril.
+    for (const code of missed) this.plantSignal(code >> 1, code & 1, this.lightsAt(net.endNode(code >> 1, code & 1))!, found, true);
     const { x, y } = this.center;
     found.sort((a, b) => Math.hypot(a.x - x, a.z - y) - Math.hypot(b.x - x, b.z - y));
     this.signals.place(found);
+  }
+
+  /** El poste de un acceso; falso si a su derecha no hay dónde. Con `alone`, solo si no hay otro cerca, y junto al carril. */
+  private plantSignal(e: number, back: number, lights: Lights, found: Signal[], alone: boolean): boolean {
+    const { reach, radius, stand, place, apart } = this.cfg.signals;
+    const L = this.net.length[e];
+    this.pointAt(e, back, 0, L - Math.min(this.acrossOf(e * 2 + back, this.net.endNode(e, back)) + stand, L * 0.45), _p);
+    if (Math.hypot(_p.x - this.center.x, _p.z - this.center.y) > radius - (alone ? apart : 0)) return true;
+    // Desde el carril de la derecha hacia afuera, hasta donde sube la vereda.
+    let out = _p.lane / 2;
+    if (!alone) {
+      while (out < 5 && this.ground.heightmap.rise(_p.x - _p.dz * out, _p.z + _p.dx * out) < 0.08) out += 0.2;
+      if (out >= 5) out = _p.lane / 2;
+    }
+    out += place.inset;
+    let [x, z] = [_p.x - _p.dz * out, _p.z + _p.dx * out];
+    if (this.fit) {
+      // La regla de todo lo que va en la vereda; si a su derecha no hay dónde, no se pone.
+      const spot = this.fit.spot(x, z, place);
+      if (!spot) return false;
+      out = (_p.z - spot.z) * -_p.dx - (spot.x - _p.x) * _p.dz;
+      if (out < _p.lane / 2 || out > reach + _p.lane) return false;
+      ({ x, z } = spot);
+    }
+    if (alone && found.some((o) => Math.hypot(o.x - x, o.z - z) < apart)) return false;
+    if (found.some((o) => o.dx * _p.dx + o.dz * _p.dz > 0.7 && Math.hypot(o.x - x, o.z - z) < SAME_SIGNAL)) return true;
+    const main = Math.abs(_p.dx * lights.dx + _p.dz * lights.dz) >= 0.7;
+    found.push({ x, y: this.ground.heightmap.ground(x, z), z, dx: _p.dx, dz: _p.dz, reach: Math.min(reach, out + _p.lane * 0.5), light: () => this.lightOf(lights, main) });
+    return true;
   }
 
   /** 0 = rojo, 1 = amarillo (los últimos segundos del verde), 2 = verde. */
