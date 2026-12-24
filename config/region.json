@@ -1686,7 +1686,8 @@
         { "at": [-2.1119037, -79.9729994], "do": "remove", "why": "en la foto no hay edificio: es la calle o su orilla" },
         { "at": [-2.1484041, -79.9258021], "do": "remove", "why": "en la foto no hay edificio: es la calle o su orilla" },
         { "at": [-2.2073711, -79.9204748], "do": "remove", "why": "en la foto no hay edificio: es la calle o su orilla" },
-        { "at": [-2.2407926, -79.9070769], "do": "remove", "why": "en la foto no hay edificio: es la calle o su orilla" }
+        { "at": [-2.2407926, -79.9070769], "do": "remove", "why": "en la foto no hay edificio: es la calle o su orilla" },
+        { "at": [-2.0659726, -79.9447657], "do": "cut", "to": "curb", "minPriority": 2, "why": "el borde del galpón pisa el callejón que lo separa del de al lado: en la foto el callejón está libre" }
       ]
     },
     "stadiums": {
