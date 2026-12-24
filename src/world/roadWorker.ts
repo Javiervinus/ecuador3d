@@ -9,6 +9,7 @@ import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, wides
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
 import { crossGrids, markGrids } from './streets/grids';
 import { betweenHalves, halfAvenues, type MedianConfig, narrowMedians, shiftAt } from './streets/strips';
+import { straightZebras } from './streets/zebras';
 import { seams } from './streets/seams';
 import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, cutBy, goesOn, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
@@ -433,6 +434,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       surface[p * 4] = Math.min(surface[p * 4], sd);
     }
   }
+
+  const middle = (n: number, at: number): number => (req.fit && tileSection(req.fit, n, at, _section) ? (_section[1] - _section[0]) / 2 : 0);
+  straightZebras({ curb, owner, bearing, across, along, crossing, ramp: curbCrossing }, arms.map(({ xz, s, crossings, half }, n) => ({ xz, s, crossings, half, shift: (at) => middle(n, at) })), g, eventFar);
 
   // Un parterre angosto se ensancha hasta donde la textura lo dibuja entero; su raya amarilla se corre con él.
   const medians = wearSetup?.config.median;
