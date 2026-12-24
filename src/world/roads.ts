@@ -4,6 +4,7 @@ import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
 import verge from '../../config/avenues/samborondon-verge.json';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
+import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, ROAD_TEXTURES, type RoadShading } from '../render/materials';
 import { sendTextureOnce } from '../render/sendOnce';
@@ -75,7 +76,8 @@ export class Roads {
    */
   private readonly spare: { textures: THREE.DataTexture[]; buffers: ArrayBuffer[] } = { textures: [], buffers: [] };
   private nextId = 0;
-  private nextWorker = 0;
+  /** Cuántos pedidos le faltan contestar a cada worker. */
+  private readonly owed: number[];
 
   constructor(
     private readonly baseUrl: string,
@@ -84,6 +86,7 @@ export class Roads {
     private readonly stream: GameConfig['streaming'],
     private readonly uploads: Uploads,
     private readonly workers: readonly SteadyWorker[],
+    private readonly flight: InFlight,
     /** Dónde termina cada calzada (null: lo que digan los datos). */
     private readonly fit: StreetFit | null = null,
   ) {
@@ -96,8 +99,10 @@ export class Roads {
     });
     const cells = Math.round(manifest.chunks.size / cfg.raster.texel);
     this.shading = createRoadShading(cfg, cells, cells + 2);
-    for (const worker of workers) {
+    this.owed = workers.map(() => 0);
+    workers.forEach((worker, w) => {
       worker.onmessage = (e: MessageEvent<RoadResult | RoadError | CurbResult>) => {
+        this.owed[w]--;
         if ('positions' in e.data) {
           this.curbs.get(e.data.id)?.(e.data);
           this.curbs.delete(e.data.id);
@@ -106,7 +111,7 @@ export class Roads {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
-    }
+    });
   }
 
   /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
@@ -193,8 +198,11 @@ export class Roads {
   }
 
   /** Los pedidos se reparten por turnos. */
+  /** Al menos ocupado. Si da igual, siempre al primero: cada uno que trabaja guarda 30 MB, y el otro los suelta. */
   private post(make: () => Parcel): void {
-    this.workers[this.nextWorker++ % this.workers.length].post(make);
+    const w = this.owed.indexOf(Math.min(...this.owed));
+    this.owed[w]++;
+    this.workers[w].post(make);
   }
 
   /** Pide a un worker la malla de la vereda en una parte del tramo; null si ahí no sube nada. */
@@ -252,7 +260,7 @@ export class Roads {
       .sort((a, b) => this.distance(a, focusX, focusZ) - this.distance(b, focusX, focusZ));
     for (const k of todo) {
       if (this.requested.size >= this.workers.length * 2) break;
-      this.request(k);
+      void this.request(k);
     }
   }
 
@@ -268,7 +276,7 @@ export class Roads {
     await Promise.all(
       near.map((k) => {
         this.wanted.add(k);
-        if (!this.requested.has(k)) this.request(k);
+        if (!this.requested.has(k)) void this.request(k, true);
         return new Promise<void>((resolve) => {
           const list = this.waiting.get(k);
           if (list) list.push(resolve);
@@ -285,22 +293,31 @@ export class Roads {
     this.waiting.delete(k);
   }
 
-  private request(k: number): void {
+  private async request(k: number, urgent = false): Promise<void> {
+    this.requested.add(k);
+    const leave = await this.flight.enter('road', urgent);
+    try {
+      // Esperando su turno pudo quedar atrás.
+      if (!this.wanted.has(k)) return;
+      const r = await this.rasterized(k);
+      if (r.ok) await this.install(k, r);
+      else {
+        this.failed.add(k);
+        console.warn('[roads] chunk', k, r.error);
+      }
+    } finally {
+      leave();
+      this.settle(k);
+    }
+  }
+
+  /** Pide a un worker las texturas de un tramo. */
+  private rasterized(k: number): Promise<RoadResult | RoadError> {
     const info = this.manifest.roads!;
     const { size, nx, xmin, zmin } = this.manifest.chunks;
     const i = k % nx;
     const j = Math.floor(k / nx);
     const id = this.nextId++;
-    this.requested.add(k);
-    this.pending.set(id, (r) => {
-      if (r.ok) {
-        void this.install(k, r).finally(() => this.settle(k));
-        return;
-      }
-      this.settle(k);
-      this.failed.add(k);
-      console.warn('[roads] chunk', i, j, r.error);
-    });
     const message: Omit<RoadRequest, 'fit' | 'spare'> = {
       id,
       url: new URL(info.url.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href,
@@ -312,12 +329,14 @@ export class Roads {
       crossing: this.cfg.crosswalk.length,
       stoneChannel: this.cfg.drawOrder.indexOf('paving'),
     };
+    const answer = new Promise<RoadResult | RoadError>((resolve) => this.pending.set(id, resolve));
     this.post(() => {
       const fit = this.fit?.tile(this.available.get(k)!) ?? null;
       const spare = this.spare.buffers.splice(0, ROAD_TEXTURES);
       const lent = fit ? [fit.rows.buffer, fit.bytes.buffer, fit.pieceStart.buffer, fit.pieceAt.buffer, fit.piece.buffer] : [];
       return [{ ...message, fit, spare } satisfies RoadRequest, [...lent, ...spare]];
     });
+    return answer;
   }
 
   /** Sube a la GPU las texturas que armó el worker y, cuando están todas, las muestra. */

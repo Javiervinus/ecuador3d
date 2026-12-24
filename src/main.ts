@@ -13,6 +13,7 @@ import game from '../config/game.json';
 import { Controls } from './core/controls';
 import { currentPosition } from './core/deviceLocation';
 import { GeoFrame } from './core/geo';
+import { InFlight } from './core/inFlight';
 import { NearFirst } from './core/nearFirst';
 import { calm, giveWay, nextFrame } from './core/pace';
 import { Input } from './core/input';
@@ -185,7 +186,8 @@ async function main(): Promise<void> {
     : new SteadyQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer, game);
   const geo = new GeoFrame(manifest);
   const uploads = new Uploads(renderer, game.streaming.uploadBudgetMs);
-  const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads);
+  const flight = new InFlight(game.streaming.atOnce);
+  const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads, flight);
   const models: Record<string, ModelConfig> = assets.characters;
   const roster = new Roster(game.characters, models, document.baseURI);
   // Punto de partida: ?lat=&lon= en la URL (un link compartido), o donde quedaste la última
@@ -277,8 +279,8 @@ async function main(): Promise<void> {
   const firstAvatar = await roster.avatar(firstCharacter);
   stage('city');
 
-  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, fit);
-  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
+  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, flight, fit);
+  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads, flight);
   const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
@@ -377,6 +379,7 @@ async function main(): Promise<void> {
     game.streaming,
     env.cityShadow,
     uploads,
+    flight,
     (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z) || avenueWalls.on(x, z),
     fit,
   );

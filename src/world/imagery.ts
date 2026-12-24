@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GeoFrame } from '../core/geo';
 import { SteadyWorker } from '../core/steadyWorker';
+import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { pixelsPerMeter, worldScale } from '../render/screen';
 import { sendTextureOnce } from '../render/sendOnce';
@@ -87,6 +88,7 @@ export class Imagery {
     private readonly cfg: GameConfig['imagery'],
     renderer: THREE.WebGPURenderer,
     private readonly uploads: Uploads,
+    private readonly flight: InFlight,
   ) {
     this.anisotropy = renderer.getMaxAnisotropy();
     this.format = renderer.hasFeature('texture-compression-astc') ? 'astc' : renderer.hasFeature('texture-compression-bc') ? 'bc7' : null;
@@ -290,7 +292,10 @@ export class Imagery {
   private async load(k: number, i: number, j: number, zoom: number): Promise<void> {
     const wanted = (): boolean => this.plan.get(k) === zoom;
     this.loading.set(k, zoom);
+    const leave = await this.flight.enter('photo');
     try {
+      // Esperando su turno pudo tocarle otro detalle.
+      if (!wanted()) return;
       const image = await this.build(i, j, zoom);
       if (wanted()) await this.uploads.textures([image.texture]);
       if (!wanted()) {
@@ -306,6 +311,7 @@ export class Imagery {
       this.retryAt.set(k, performance.now() + this.cfg.retrySeconds * 1000);
       console.warn('[imagery] chunk', i, j, err);
     } finally {
+      leave();
       this.loading.delete(k);
     }
   }
