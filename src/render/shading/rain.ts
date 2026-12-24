@@ -12,11 +12,17 @@ const { focus } = lamps;
 export const soakShade = (wet: Node, pool: Node): Node => mix(mix(1, film.shade, wet), puddle.shade, pool);
 export const soakRoughness = (dry: Node, wet: Node, pool: Node): Node => mix(mix(dry, film.roughness, wet), puddle.roughness, pool);
 
-/** Moja lo que mira al cielo en un piso que no lleva charcos (adoquín, tableros de puente, veredas con baldosa); `open` = 0 bajo techo. */
-export const soak = (color: Node, roughness: Node, share: number, open: Node | number = 1): { color: Node; roughness: Node } => {
-  const wet = normalWorldGeometry.y.smoothstep(0.7, 0.95).mul(lighting.uWet).mul(share).mul(open).toVar();
+/** Cuánta agua lleva lo que mira al cielo; `open` = 0 bajo techo. */
+const rained = (share: number, open: Node | number = 1): Node => normalWorldGeometry.y.smoothstep(0.7, 0.95).mul(lighting.uWet).mul(share).mul(open);
+
+/** Moja un piso que no lleva charcos (adoquín, tableros de puente, veredas con baldosa). */
+export const soak = (color: Node, roughness: Node, share: number, open?: Node): { color: Node; roughness: Node } => {
+  const wet = rained(share, open).toVar();
   return { color: color.mul(soakShade(wet, 0)), roughness: soakRoughness(roughness, wet, 0) };
 };
+
+/** Cuánto refleja el agua según lo rasante de la mirada (`down`: 0 = al ras, 1 = desde arriba). */
+const mirrored = (down: Node): Node => down.oneMinus().pow(5).mul(0.98).add(0.02).mul(lamps.gain);
 
 /** El reflejo de una luz se estira hacia quien mira: la misma, vista por el agua más y menos inclinada, y cuánto pesa cada una. */
 const TILTS = [0.5, 0.63, 0.79, 1, 1.26, 1.59, 2];
@@ -45,8 +51,14 @@ export const lampReflection = (normal: Node, wet: Node, pool: Node): Node =>
         // Las luminarias fuertes de una avenida brillan como las demás: el agua no blanquea la calle.
         out.addAssign(light.div(max(strength, 1)).mul(over).mul(mix(WEIGHTS[k], tilt === 1 ? 1 : 0, pool)).mul(smoothstep(lamps.far, lamps.near, away)));
       });
-      const grazing = clamp(eye.y.add(1), 0, 1).toVar();
-      out.mulAssign(grazing.pow(5).mul(0.98).add(0.02).mul(lamps.gain).mul(water));
+      out.mulAssign(mirrored(clamp(eye.y.negate(), 0, 1)).mul(water));
     });
     return out;
   })();
+
+/**
+ * El brillo de los postes en un tablero mojado. La luz de esos postes va por vértice y no en el mapa del
+ * suelo, así que no se puede buscar cuál se refleja; al ras, donde el agua brilla, los reflejos de una
+ * fila de postes se juntan y basta la luz del lugar.
+ */
+export const lampSheen = (light: Node, share: number): Node => light.mul(mirrored(clamp(normalize(cameraPosition.sub(positionWorld)).y, 0, 1))).mul(rained(share)).mul(film.shine);

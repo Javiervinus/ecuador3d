@@ -5,8 +5,8 @@ import { measure } from '../render/bounds';
 import { halfFloats } from '../render/halfFloats';
 import { InstancedMesh } from '../render/instancing';
 import { roadSurfaceUniforms } from '../render/materials';
-import { deckLampLight, deckSurface, edgePaint, edgeStain, railCover, underside } from '../render/shading/deck';
-import { film, soak } from '../render/shading/rain';
+import { deckLampLight, deckLamps, deckSurface, edgePaint, edgeStain, railCover, underside } from '../render/shading/deck';
+import { film, lampSheen, soak } from '../render/shading/rain';
 import { tideMark } from '../render/shading/waterLine';
 import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
@@ -313,7 +313,7 @@ class BridgeMaterial extends SurfaceMaterial {
     return {
       ...shore,
       ...soak(shore.color, shore.roughness, film.on.asphalt),
-      emissive: deckLampLight,
+      emissive: deckLampLight.add(lampSheen(deckLamps, film.on.asphalt)),
       normal: under.normal,
       sunlit: under.sunlit,
       ambient: ({ indirectDiffuse, indirectSpecular }) => {
