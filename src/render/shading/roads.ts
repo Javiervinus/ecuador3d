@@ -227,18 +227,19 @@ export const roadShading = once((roads: RoadShading) => {
         const t2 = read(uRoad2).toVar();
         // Gradientes en metros de mundo, medidos entre texeles: dentro de una misma calle |∇(distancia al eje)| = 1 y
         // |∇(posición a lo largo)| <= 1. Donde el texel mezcla dos calles distintas no se cumple,
-        // y ahí se apagan los patrones que dependen del eje (líneas, cebras, juntas).
+        // y ahí se apagan los patrones que dependen del eje (líneas, cebras, juntas). Tampoco donde las dos no van en escuadra (`markings.square`).
         const ex = read(uRoad1, ruv.add(vec2(texel, 0))).toVar();
         const ez = read(uRoad1, ruv.add(vec2(0, texel))).toVar();
         const metre = uRoadRect.z.div(uRoadGrid.x).toVar();
         const gradient = vec2(ex.y.sub(t1.y), ez.y.sub(t1.y)).div(metre).toVar();
         const gradAcross = length(gradient).toVar();
         const turn = (e: Node): Node => atan(t1.w.mul(e.z).sub(t1.z.mul(e.w)), t1.w.mul(e.w).add(t1.z.mul(e.z)));
-        const gradAlong = length(vec2(turn(ex), turn(ez))).mul(uRoadMarkMisc.x).div(mul(2.0, PI)).div(metre).toVar();
+        const turns = vec2(turn(ex), turn(ez)).mul(uRoadMarkMisc.x).div(mul(2.0, PI)).div(metre).toVar();
+        const gradAlong = length(turns).toVar();
         const codeChange = abs(read(uRoad2, ruv.add(vec2(texel, 0))).x.sub(t2.x)).add(abs(read(uRoad2, ruv.add(vec2(0, texel))).x.sub(t2.x))).toVar();
         const tol = uRoadMarkRules.w.toVar();
-        const frameOK = sub(1.0, smoothstep(tol, tol.mul(2.0), abs(gradAcross.sub(1.0)))).mul(sub(1.0, smoothstep(add(1.0, tol), add(1.0, tol.mul(2.0)), gradAlong))).toVar();
         const normal = gradient.div(max(gradAcross, GYE_ROAD_EPS)).toVar();
+        const frameOK = sub(1.0, smoothstep(tol, tol.mul(2.0), abs(gradAcross.sub(1.0)))).mul(sub(1.0, smoothstep(add(1.0, tol), add(1.0, tol.mul(2.0)), gradAlong))).mul(sub(1.0, step(config.markings.square, abs(dot(normal, turns))))).toVar();
         const period = uRoadMarkMisc.x.toVar();
         const reach = length(t1.zw).toVar();
         const owned = clamp(reach, 0.0, 1.0).toVar();

@@ -750,7 +750,7 @@
       "junctionFade": 1.5,
       "wear": 0.35,
       "wearScale": 1.3,
-      "stableTolerance": 0.08,
+      "stableTolerance": 0.14,
       "doubleCenterMinLanes": 4,
       "edgeLinesMinLanes": 4,
       "edgeLinesMinLanesOneway": 2,
