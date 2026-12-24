@@ -21,6 +21,13 @@ import { Fleet, isPrepared, SIGNAL } from './fleet';
 type Rgb = THREE.Color;
 type Pt = [number, number];
 
+/** Cambia lo que alumbra una luz y lo avisa: así se revisa en el mismo cuadro (render/quickDraw.ts). */
+function glow(material: THREE.MeshStandardMaterial, intensity: number): void {
+  if (material.emissiveIntensity === intensity) return;
+  material.emissiveIntensity = intensity;
+  material.userData.revision = ((material.userData.revision as number | undefined) ?? 0) + 1;
+}
+
 /** Geometría lista para fusionar: sin índice y solo con posición, normal y (opcional) color. */
 function part(geometry: THREE.BufferGeometry, color?: Rgb): THREE.BufferGeometry {
   const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -628,13 +635,13 @@ export function createCarModel(cfg: VehicleConfig): CarModel {
     },
     setLights(brake, rev) {
       rolling.brake = brake ? 1 : 0;
-      tailMat.emissiveIntensity = brake ? cfg.brakeGlow : cfg.taillightGlow;
-      reverseMat.emissiveIntensity = rev ? cfg.reverseGlow : 0;
+      glow(tailMat, brake ? cfg.brakeGlow : cfg.taillightGlow);
+      glow(reverseMat, rev ? cfg.reverseGlow : 0);
     },
     setHeadlights(level) {
       rolling.lit = level > 0.2;
       dress();
-      headMat.emissiveIntensity = THREE.MathUtils.lerp(cfg.headlightGlow, cfg.headlights.lensGlow, level);
+      glow(headMat, THREE.MathUtils.lerp(cfg.headlightGlow, cfg.headlights.lensGlow, level));
     },
     dispose() {
       for (const m of meshes) m.geometry.dispose();

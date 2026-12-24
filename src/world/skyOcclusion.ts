@@ -79,7 +79,6 @@ export class SkyOcclusion {
         this.loaded.delete(k);
         this.emit(i, j);
         texture.dispose();
-        (texture.image as ImageBitmap).close();
       }
     }
     const r = this.cfg.radius;
@@ -121,6 +120,8 @@ export class SkyOcclusion {
       texture.magFilter = THREE.LinearFilter;
       texture.needsUpdate = true;
       await this.uploads.textures([texture]);
+      // Ya está en la tarjeta: la foto descomprimida sobra.
+      bitmap.close();
       this.loaded.set(k, texture);
       this.emit(i, j);
     } catch (err) {
