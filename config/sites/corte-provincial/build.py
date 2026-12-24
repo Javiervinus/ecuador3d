@@ -43,11 +43,15 @@ LOOKS = {
     'terraza': {'color': '#9b9a94', 'pattern': 'stucco'},
     'cesped': {'color': '#47662c', 'pattern': 'soil'},
     'reja': {'color': '#4b5257'},
-    'azul': {'color': '#2c469c', 'pattern': 'mosaic'},
-    'celeste': {'color': '#4f86ad', 'pattern': 'mosaic'},
-    'ocre': {'color': '#a7662f', 'pattern': 'mosaic'},
-    'cafe': {'color': '#5d4630', 'pattern': 'mosaic'},
-    'arena': {'color': '#b98d4d', 'pattern': 'mosaic'},
+    'azul': {'color': '#273266', 'pattern': 'tiles', 'scale': [4, 4]},
+    'celeste': {'color': '#5d86a0', 'pattern': 'tiles', 'scale': [4, 4]},
+    'ocre': {'color': '#8d6040', 'pattern': 'tiles', 'scale': [4, 4]},
+    'cafe': {'color': '#453a31', 'pattern': 'tiles', 'scale': [4, 4]},
+    'arena': {'color': '#96825a', 'pattern': 'tiles', 'scale': [4, 4]},
+    'pardo': {'color': '#5f5346', 'pattern': 'tiles', 'scale': [4, 4]},
+    'teja': {'color': '#96583f', 'pattern': 'tiles', 'scale': [4, 4]},
+    'linea': {'color': '#24211e'},
+    'cruz': {'color': '#bfc1bf'},
     'letras': {'color': '#aeb3b6'},
     'piso': {'color': '#8d8a84', 'pattern': 'slabs', 'scale': [0.8, 0.8]},
     'aire': {'color': '#c2c4c3', 'pattern': 'bars'},
@@ -135,6 +139,49 @@ def screen():
     return parts
 
 
+def mosaic():
+    """El mosaico del lado del parque: la rueda de brazos arriba, la multitud y, abajo, el agua con sus cruces. Lleva sus colores y sus masas, no el dibujo del artista; x = 0 es su eje e y = 0 su pie."""
+    r, parts = random.Random('mosaico'), []
+    put = lambda out, outline, look, **k: parts.append({'is': 'plate', 'at': [0, 0, out], 'outline': [[round(a, 3), round(min(max(b, 0.05), 31.5), 3)] for a, b in outline], 'thickness': 0, 'face': look, 'edge': look, **k})
+    oval = lambda a, b, rx, ry, n=12: [[a + rx * math.cos(2 * math.pi * k / n), b + ry * math.sin(2 * math.pi * k / n)] for k in range(n)]
+
+    def person(a, foot, h, w, look, face, out):
+        lean = r.uniform(-0.12, 0.12) * w
+        body = lambda e: [[a - w * 0.42 - e, foot - e], [a + w * 0.42 + e, foot - e], [a + w * 0.5 + e, foot + h * 0.5], [a + w * 0.4 + lean + e, foot + h * 0.8 + e], [a + w * 0.14 + lean, foot + h * 0.86 + e], [a - w * 0.14 + lean, foot + h * 0.86 + e], [a - w * 0.42 + lean - e, foot + h * 0.78 + e], [a - w * 0.5 - e, foot + h * 0.45]]
+        put(out, body(0.07), 'linea')
+        put(out + 0.01, body(0), look)
+        put(out + 0.01, oval(a + lean, foot + h * 0.92, w * 0.24 + 0.06, h * 0.085 + 0.06), 'linea')
+        put(out + 0.02, oval(a + lean, foot + h * 0.92, w * 0.24, h * 0.085), face)
+        put(out + 0.02, [[a - w * 0.1, foot + h * 0.12], [a + w * 0.2, foot + h * 0.16], [a + w * 0.24, foot + h * 0.62], [a - w * 0.02, foot + h * 0.7]], r.choice(('cafe', 'pardo', 'ocre', 'arena')), near=True)
+
+    # La multitud, de atrás hacia adelante: tres filas que bajan.
+    for k, (foot, h, n, w) in enumerate(((15.6, 6.6, 5, 1.6), (11.4, 6.8, 5, 1.7), (7.4, 6.6, 5, 1.55))):
+        for j in range(n):
+            a = -2.35 + 4.5 * j / (n - 1) + r.uniform(-0.15, 0.15)
+            person(a, foot + r.uniform(-0.5, 0.5), h * r.uniform(0.92, 1.06), w, r.choice(('cafe', 'cafe', 'pardo', 'pardo', 'ocre')), r.choice(('ocre', 'arena', 'pardo')), 0.02 + 0.03 * k)
+    # La orilla y las figuras chicas del agua.
+    put(0.12, [[-3.1, 6.7], [-1.2, 6.1], [0.6, 6.6], [2.7, 6.9], [2.9, 7.5], [1.0, 7.4], [-0.8, 7.0], [-3.1, 7.6]], 'pardo')
+    for k in range(9):
+        a, b, s = -2.6 + 5.0 * (k % 3) / 2 + r.uniform(-0.3, 0.3), 0.7 + 1.85 * (k // 3) + r.uniform(-0.2, 0.2), r.choice((-1, 1))
+        limb = [[-0.8, 0.1], [-0.3, 0.55], [0.35, 0.5], [0.85, 1.1], [0.95, 0.85], [0.5, 0.1], [0.0, 0.05], [-0.6, -0.25]]
+        put(0.02, [[a + s * q[0], b + q[1]] for q in limb][::-s], r.choice(('cafe', 'ocre', 'arena', 'azul')))
+        put(0.03, oval(a - s * 0.55, b + 0.62, 0.26, 0.3, 8), r.choice(('ocre', 'arena')))
+    # La rueda de brazos, en gajos.
+    tones = ('teja', 'ocre', 'teja', 'arena', 'cafe', 'ocre', 'teja', 'pardo')
+    at = lambda d, rx, ry: [0.1 + rx * math.cos(math.radians(d)), 27.0 + ry * math.sin(math.radians(d))]
+    put(0.03, oval(0.1, 27.0, 2.5, 3.75, 24), 'linea')
+    for k, look in enumerate(tones):
+        a = [45 * k + 11.25 * j for j in range(5)]
+        put(0.05, [at(d, 2.4, 3.65) for d in a] + [at(d, 1.05, 1.6) for d in a[::-1]], look)
+    put(0.04, oval(0.1, 27.0, 1.08, 1.65, 20), 'celeste')
+    put(0.06, [[1.2, 28.7], [2.0, 30.2], [2.9, 30.7], [2.7, 31.3], [1.6, 30.9], [0.4, 29.2]], 'arena')
+    put(0.06, [[-0.5, 21.9], [0.6, 21.9], [0.8, 23.9], [-0.6, 23.9]], 'pardo')
+    # Las cruces blancas.
+    for a, b, s in ((1.9, 21.6, 1.0), (-2.7, 14.2, 0.8), (2.2, 13.3, 0.7), (2.3, 8.3, 0.9), (-2.5, 4.9, 0.55), (-0.9, 5.3, 0.5), (0.6, 4.6, 0.5), (2.3, 5.4, 0.6), (-0.2, 1.3, 0.5)):
+        put(0.14, [[a + s * q[0], b + s * q[1]] for q in ((-0.14, -0.95), (0.14, -0.95), (0.14, 0.15), (0.52, 0.15), (0.52, 0.45), (0.14, 0.45), (0.14, 0.9), (-0.14, 0.9), (-0.14, 0.45), (-0.52, 0.45), (-0.52, 0.15), (-0.14, 0.15))], 'cruz')
+    return parts
+
+
 def tower():
     """La torre: la base oscura con sus pilares, la franja verde agua, el vidrio con un quiebrasol por piso y el mosaico del lado del parque."""
     a, b, c, d = TOWER
@@ -158,14 +205,10 @@ def tower():
         parts += belt(ring, y, 0.06, 0.04, 'marco', near=True)
     for x0, z0, dx, dz, n in ((ring[0], ring[1] - 0.02, 2.47, 0, 27), (ring[0] - 0.02, ring[1], 0, 2.23, 11), (ring[2] + 0.02, ring[1], 0, 2.23, 11), (ring[0], ring[3] + 0.02, 2.47, 0, 27)):
         parts.append(box([x0, GLASS, z0], [0.07, CAP - 0.4 - GLASS, 0.07], 'marco', near=True, repeat={'count': n, 'step': [dx, 0, dz]}))
-    # El mosaico: sus colores y sus masas, no el dibujo del artista.
+    # El mosaico, sobre su losa celeste con el canto azul.
     x, u, v = c - 0.2, 48.6, 55.0
     parts += [box([x + 0.5, 5.0, (u + v) / 2], [1.0, 31.6, v - u], 'celeste'), box([x + 0.45, 5.0, u - 0.2], [1.3, 31.9, 0.4], 'azul')]
-    parts += [box([x + 1.03, y, z], [0.08, h, w], look) for z, y, w, h, look in (
-        (49.9, 13.2, 1.0, 11.0, 'cafe'), (51.0, 12.4, 0.95, 13.6, 'ocre'), (52.0, 13.0, 0.9, 12.2, 'arena'), (53.0, 12.2, 1.0, 14.2, 'cafe'), (54.1, 13.4, 0.95, 11.2, 'ocre'),
-        (50.4, 26.0, 0.7, 2.0, 'arena'), (52.4, 26.4, 0.75, 2.2, 'ocre'), (53.9, 25.8, 0.7, 1.8, 'cafe'), (50.2, 7.0, 0.9, 3.0, 'cafe'), (51.9, 6.6, 1.1, 2.4, 'arena'), (53.6, 7.2, 0.9, 3.2, 'cafe'))]
-    mid = (u + v) / 2
-    parts += [bar([[x + 1.06, 31.8 + 2.3 * math.sin(math.radians(t0)), mid + 1.9 * math.cos(math.radians(t0))] for t0 in range(0, 361, 20)], 'ocre', flat=[0.75, 0.75])]
+    parts.append({'is': 'group', 'at': [x + 1.0, 5.0, (u + v) / 2], 'turn': -90, 'parts': mosaic()})
     # Los equipos y las antenas de la azotea.
     parts += [box([-30.0 + 9.5 * k, CAP, 44.0], [4.2, 2.0, 3.4], 'aire', near=True) for k in range(5)]
     return parts

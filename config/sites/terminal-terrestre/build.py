@@ -322,7 +322,7 @@ rnd, plants = random.Random('terminal'), {}
 
 
 def put(kind, x, z, wide, high=0):
-    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round((FLOOR + 0.16) * 100)])
+    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, 16])  # la altura va sobre el suelo del juego
 
 
 cx, cz = (sum(p[k] for p in GARDEN) / len(GARDEN) for k in (0, 1))

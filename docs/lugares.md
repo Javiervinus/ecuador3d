@@ -113,6 +113,9 @@ no se atraviesan.
   las torres de franjas café y blancas con el escudo, los ventanales de reja, los relieves, la balaustrada de cruces, las esquinas ochavadas, la
   jardinera con sus palmas y los techos de teja con las dos bóvedas en cruz. Se entra por los cuatro portones y se cruza de lado a lado; adentro es
   sencillo y estimado. El lado de la 6 de Marzo no sale en ninguna foto: repite el de la Lorenzo de Garaycoa.
+- **Iglesia de Santo Domingo y casa del convento** (`config/sites/santo-domingo/`), en la Plaza Colón, al pie de Las Peñas: la portada con sus dos
+  linternas de cúpula rosada y el rosetón, el atrio en alto al que se sube por dos escalinatas, el muro de azulejos «Santiago de Guayaquil», la casa de
+  dos pisos con sus ventanas dobles y la pileta. Adentro no se entra; el alto de la nave es estimado.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
@@ -278,7 +281,7 @@ exige que el resultado sea fiel a cómo está el lugar hoy. En resumen:
     `bronces.json`.
 - **Materiales** (`src/render/surfacePatterns.ts`): cada vértice lleva su oclusión ambiental y un
   dibujo procedural con relieve (revoque, escamas, cortinas metálicas, terrazo, baldosas, losas,
-  teja, piedra rústica, rombos, mosaico de placas de colores, franjas pintadas, plancha ondulada,
+  teja, piedra rústica, rombos, mosaico de placas (`mosaic`: trae sus propios rojos; para teselas de otro color, `tiles`), franjas pintadas, plancha ondulada,
   bloque en hiladas y, calados, la malla de alambre y los hilos de un cerco). De noche, los
   reflectores alumbran según la orientación de cada cara.
 - **Casas repetidas.** Van instanciadas por celdas: cada modelo se arma una vez, cada casa lleva

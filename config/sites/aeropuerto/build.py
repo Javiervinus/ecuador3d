@@ -27,7 +27,7 @@ DECK, EDGE = 6.2, 25.8  # el piso del viaducto y dónde empieza su calzada
 LEGS = ((-49.5, -39.0), (22.0, 33.0))  # las dos patas del paso cubierto
 BAR = 19.5  # y su tramo junto al viaducto
 WALK = (33.0, 103.0)  # la vereda descubierta
-COLUMNS = [-44.0 + 11.0 * k for k in range(14)]  # las columnas redondas, frente a las del viaducto
+COLUMNS = [round(-63.85 + 10.74 * k, 2) for k in range(2, 16)]  # las columnas redondas, frente a las del viaducto (puente 330 de los datos)
 BACK = (-128.0, 206.5, -84.0, -57.0)  # el vestíbulo de embarque
 
 LOOKS = {
@@ -285,7 +285,7 @@ rnd, plants = random.Random('aeropuerto'), {}
 
 
 def put(kind, x, z, wide, high, y=0.2):
-    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round((FLOOR + y) * 100) if y else 0])
+    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round(y * 100)])  # la altura va sobre el suelo del juego
 
 
 def hedge(kinds, x0, x1, z0, z1, every, wide, high):
