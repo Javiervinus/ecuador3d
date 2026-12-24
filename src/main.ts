@@ -229,7 +229,7 @@ async function main(): Promise<void> {
           hm,
           game.render.lighting.streetLights,
           game.render.fog,
-          deck?.lamps ?? null,
+          tunnels.lamps(deck?.lamps ?? null),
           {
             lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => hm.sample(x, z), built.lanterns(Monuments.lanterns(game.monuments, geo, hm))),
             cleared: (x, z) => clearedByPlaces(x, z) || grounds.taken(x, z) || avenueLights.cleared(game.avenuePoles, x, z),

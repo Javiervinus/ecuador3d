@@ -151,7 +151,56 @@ for (const bore of bores) {
     }
   }
 }
+/**
+ * En la ladera, el lado de abajo de una mata queda en el aire: cada una baja hasta que su pie toca el suelo por todos
+ * lados, sin enterrar más de `seat.bury` de su alto. El pasto alto (`seat.swap`), que por abajo es un corte recto, solo
+ * se queda donde así no se le ve; en lo demás va una mata que cuelga, como las de la foto.
+ */
+const { seat } = config.bank.plants;
+/** Cuánto hay de aire (m) bajo el punto más levantado del pie. */
+const hover = (name: string, x: number, z: number, y: number, degrees: number, width: number): number => {
+  const { tips, radius, top, sink } = kitOf(name);
+  const size = width / 10 / (2 * radius);
+  const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+  let air = -Infinity;
+  for (const list of tips)
+    for (const [px, py, pz] of list) {
+      if (py > top * seat.foot) continue;
+      const [ax, az] = [x + (px * cos + pz * sin) * size, z + (pz * cos - px * sin) * size];
+      // Lo que asoma sobre el muro de la rampa cuelga de él.
+      if (bores.some((bore) => bore.line.project(ax, az) && Math.abs(bore.line.at.side) < bore.wide)) continue;
+      air = Math.max(air, y - sink + py * size - under(ax, az));
+    }
+  return air;
+};
+const seated = { lowered: 0, swapped: 0, gone: 0 };
+const settle = (name: string, row: number[]): { row: number[]; hangs: boolean } => {
+  const [x, z, degrees, width, height, lift = 0] = row;
+  const { radius, top } = kitOf(name);
+  const air = hover(name, x, z, under(x, z) + lift / 100, degrees, width) - seat.air;
+  if (air <= 0) return { row, hangs: false };
+  const most = (seat.bury * top * width) / 10 / (2 * radius);
+  seated.lowered++;
+  return { row: [x, z, degrees, width, height, Math.round(lift - Math.min(air, most) * 100)], hangs: air > most };
+};
+const swaps = seat.swap as Record<string, (string | number)[][]>;
+for (const name of Object.keys(plants).sort((a, b) => +!!swaps[a] - +!!swaps[b])) {
+  if (trees.mix.some(([tree]) => tree === name)) continue;
+  plants[name] = plants[name].flatMap((row, k) => {
+    // Las de la cara empinada junto al arco no se apoyan en el suelo de su sitio.
+    if (Math.abs(row[5] ?? 0) > seat.face * 100) return [row];
+    const placed = settle(name, row);
+    if (!placed.hangs || !swaps[name]) return [placed.row];
+    const [other, w0, w1] = swaps[name][k % swaps[name].length] as [string, number, number];
+    const [x, z, degrees] = row;
+    const leafy = settle(other, [x, z, degrees, Math.round((w0 + ((w1 - w0) * (degrees % 10)) / 9) * 10), 0, row[5] ?? 0]).row;
+    if (blocks(other, x, z, under(x, z) + (leafy[5] ?? 0) / 100, degrees, leafy[3])) return (seated.gone++, []);
+    seated.swapped++;
+    (plants[other] ??= []).push(leafy);
+    return [];
+  });
+}
 const names = Object.keys(plants).sort();
 const wrong = names.flatMap((n) => plants[n].filter(([x, z, degrees, width, , lift = 0]) => blocks(n, x, z, under(x, z) + lift / 100, degrees, width)));
 writeFileSync('config/grounds/plants/tuneles.json', `{\n  "plants": {\n${names.map((n) => `    "${n}": ${JSON.stringify(plants[n])}`).join(',\n')}\n  }\n}\n`);
-console.log(names.map((n) => `${n} ${plants[n].length}`).join(', '), `; sin sitio ${skipped}; en el paso ${wrong.length}`);
+console.log(names.map((n) => `${n} ${plants[n].length}`).join(', '), `; sin sitio ${skipped}; en el paso ${wrong.length}; hundidas ${seated.lowered}, cambiadas ${seated.swapped}, quitadas ${seated.gone}`);
