@@ -23,7 +23,7 @@ import { type Glow, type MonumentBase, NO_GLOW, Parts, colorsOf, dropSpares, glo
 import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { HOUSE } from './house';
-import { FOOTBRIDGE, type FootbridgeFile } from './footbridge';
+import { type Crossing, FOOTBRIDGE, type FootbridgeFile } from './footbridge';
 import type { PavilionFile, Point } from './pavilionFormat';
 import { MALL } from './mall';
 import { type Palace, PalaceBuilder } from './palace';
@@ -487,9 +487,20 @@ export class Monuments {
     return out;
   }
 
-  /** Un punto (x, z) de cada puente de los datos que una pasarela modelada reemplaza (world/footbridge.ts). */
-  static footbridges(cfg: MonumentsConfig): FootbridgeFile['replaces'][] {
-    return listOf(cfg).filter((m) => m.type === 'footbridge').map((m) => (placeFile(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile).replaces);
+  /**
+   * Cada puente de los datos que una pasarela modelada reemplaza (world/footbridge.ts): un punto (x, z) de su eje, y
+   * cuánto hay que correrlo para caer en el de la modelada (la aérea no siempre está donde el mapa).
+   */
+  static footbridges(cfg: MonumentsConfig, geo: GeoFrame): Crossing[] {
+    return listOf(cfg)
+      .filter((m) => m.type === 'footbridge')
+      .map((m) => {
+        const { replaces } = placeFile(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile;
+        const at = geo.toLocal(m.lat, m.lon);
+        const h = THREE.MathUtils.degToRad(m.headingDeg ?? 0);
+        const off = (at.x - replaces[0]) * Math.cos(h) + (at.z - replaces[1]) * Math.sin(h);
+        return { at: replaces, shift: [off * Math.cos(h), off * Math.sin(h)] };
+      });
   }
 
   /** Lo que los lugares dibujan en vez de los puentes de los datos: un punto de cada puente peatonal (`replaces`), el pie de cada poste de luz (`posts`) y dónde quedan sin borde (`opens`). */
