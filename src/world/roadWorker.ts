@@ -521,12 +521,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const ground = scratch.take(Uint8Array, count);
     // También el primer texel de la calzada, para que la mezcla entre texeles no la corte en el bordillo; donde hay paso cebra no, que ya es esquina.
     for (let p = 0; p < count; p++) ground[p] = floor.kind[p] === 4 && owned[p] ? 2 : floor.kind[p] > 3 || (curb[p] > -1.5 * g.t && crossing[p] > 12) ? 1 : 0;
-    const touched: number[] = [];
-    seams(owner, bearing, ground, g.side, g.t, wearSetup.config.seam, (p, d) => {
-      if (d >= junction[p]) return;
-      junction[p] = d;
-      touched.push(p);
-    });
+    const { reach, known } = wearSetup.config.seam;
+    const touched = seams(owner, bearing, ground, junction, g.side, g.t, reach, known);
     halves(Float32Array.from(touched, (p) => junction[p])).forEach((v, k) => (t2[touched[k] * 4 + 1] = v));
   }
   return { data: t4.some((v) => v !== 0) ? [t0, t1, t2, t3, t4] : [t0, t1, t2, t3], floor, raise: raiseField(curb, curbWalk, curbCrossing, curbFresh, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };

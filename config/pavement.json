@@ -19,7 +19,7 @@
     "patches": { "minPriority": 3, "every": 13, "share": 0.4, "halfLength": [0.9, 3], "halfWidth": [0.8, 1.7] },
     "covers": { "every": 34, "share": 0.6 },
     "zebra": { "gap": 0.7, "clear": 9, "minPriority": 4, "maxPriority": 8, "minHalf": 2.4, "square": 0.75 },
-    "seam": 7
+    "seam": { "reach": 7, "known": 3 }
   },
   "stopLine": {
     "gap": 1.1,
