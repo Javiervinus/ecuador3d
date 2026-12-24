@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
@@ -11,6 +11,7 @@ import { encodeFit, type FitColumns, GONE, LEG, StreetFit } from '../src/world/s
 import { EdgeGraph, type GraphInfo, indexedNow } from '../src/world/graph';
 import { fitParked, LaneNet, type Pose } from './fit_streets_parked';
 import { findPieces } from './fit_streets_pieces';
+import { findRamps } from './fit_streets_ramps';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
 import { GROUND, NARROW } from '../src/world/streets/pieces';
 import { clearWalls, fitSection, keptSides, narrowest, type Section, type StreetClass } from '../src/world/streets/rule';
@@ -53,9 +54,13 @@ const rowsOf: number[][] = [];
     for (const row of r) {
       const [priority, half, left, right, mat, lanes, oneway, tone, xz, s, , , parkL = 0, parkR = 0] = row;
       const head = [priority, half, left, right, mat, lanes, oneway, tone, parkL, parkR].map((v) => Math.round(v * 1000)).join();
-      const keys = s.map((at, k) => `${head}|${Math.round(xz[k * 2] * 5)},${Math.round(xz[k * 2 + 1] * 5)},${Math.round(at * 2)}`);
+      // Dos pedazos son de la misma vía si comparten un segmento o si uno empieza donde termina el otro. Compartir un punto no
+      // alcanza: de un cruce salen dos vías con las mismas medidas, cada una con su s = 0.
+      const spot = (k: number): string => `${head}|${Math.round(xz[k * 2] * 5)},${Math.round(xz[k * 2 + 1] * 5)},${Math.round(s[k] * 2)}`;
+      const last = s.length - 1;
+      const keys = s.slice(1).map((_, k) => `${spot(k)} ${spot(k + 1)}`);
       let id = -1;
-      for (const key of keys) id = Math.max(id, known.get(key) ?? -1);
+      for (const key of [...keys, `${spot(0)} ends`, `${spot(last)} starts`]) id = Math.max(id, known.get(key) ?? -1);
       if (id < 0) {
         id = ways.length;
         ways.push({ priority, lanes, oneway: oneway === 1, full: { travel: [half, half], park: [parkL, parkR], walk: [left, right] }, s: [...s], xz: [...xz], sections: [], front: [], median: [], gap: [], changed: false });
@@ -69,7 +74,7 @@ const rowsOf: number[][] = [];
           way.xz.splice(to * 2, 0, xz[k * 2], xz[k * 2 + 1]);
         });
       }
-      for (const key of keys) known.set(key, id);
+      for (const key of [...keys, `${spot(last)} ends`, ...(s[0] > 0.05 ? [`${spot(0)} starts`] : [])]) known.set(key, id);
       mine.push(id);
     }
     rowsOf.push(mine);
@@ -190,10 +195,13 @@ const at = (way: Way, s: number): [number, number, number, number] => {
   const t = Math.min(1, Math.max(0, (s - way.s[k]) / ((way.s[k + 1] - way.s[k]) || 1)));
   return [ax + (bx - ax) * t, az + (bz - az) * t, (bx - ax) / l, (bz - az) / l];
 };
+/** Una pared más cerca del eje que esto es un error de los datos. */
+const SMALL = 1.5;
 const inScope = (way: Way): boolean => way.priority >= cfg.minPriority && way.priority <= cfg.maxPriority && way.s.length > 1;
 /** A la izquierda del dibujo queda (dz, −dx): x = este, z = sur. */
 const outward = (side: number, dx: number, dz: number): [number, number] => (side === 0 ? [dz, -dx] : [-dz, dx]);
 
+const rampAt = await findRamps('http://world/', manifest);
 for (const [id, way] of ways.entries()) {
   if (!inScope(way)) continue;
   const count = Math.floor(way.s[way.s.length - 1] / step) + 2;
@@ -211,6 +219,12 @@ for (const [id, way] of ways.entries()) {
           const [x, z, dx, dz] = at(way, s);
           const [ox, oz] = outward(side, dx, dz);
           const d = wallAt(x, z, ox, oz, reach);
+          // El muro de un puente pegado a la calzada cuenta como pared, aunque la suya sea la próxima calzada.
+          const ramp = Math.max(SMALL, rampAt(x, z, ox, oz, reach) + cfg.ramp.spare);
+          if (ramp < Math.min(d, curb + cfg.sidewalk.target)) {
+            front[side] = Math.min(front[side], ramp);
+            continue;
+          }
           // Otra calzada antes de la pared: es un parterre o una esquina.
           let cut = Infinity;
           for (let r = curb * 0.6; r < Math.min(d, curb + 5); r += 0.25) {
@@ -235,8 +249,7 @@ for (const [id, way] of ways.entries()) {
 say('fachadas medidas');
 
 const copy = (s: Section): Section => ({ travel: [...s.travel], park: [...s.park], walk: [...s.walk] });
-const SMALL = 1.5;
-/** La pared de cada lado; una que tapa el eje es un error de los datos. */
+/** La pared de cada lado, sin las que tapan el eje. */
 const wallsOf = (way: Way): [number, number][] => way.front.map((front) => front.map((d) => (d < SMALL ? Infinity : d)) as [number, number]);
 for (const way of ways) {
   if (!inScope(way)) continue;
@@ -491,12 +504,12 @@ const kept = [...slot.keys()];
 /** Pasos cebra e intersecciones de cada vía: los mismos que pinta roadWorker.ts en cada tramo. */
 const marks = new Map<Way, [number, number][]>();
 for (const [c, [i, j]] of roadChunks.entries()) {
-  const { r } = JSON.parse(await readFile(new URL(`roads/${i}_${j}.json`, world), 'utf8')) as { r: Row[] };
+  const { r, c: lit, m: moved } = JSON.parse(await readFile(new URL(`roads/${i}_${j}.json`, world), 'utf8')) as { r: Row[]; c?: number[]; m?: number[] };
   const arms = r.map((row): Arm => ({
     priority: row[0], half: row[1] + Math.max(row[12] ?? 0, row[13] ?? 0), xz: row[8], s: row[9], boxes: [...row[10]], crossings: [...row[11]],
     zebra: new StreetWear(pavement.streets, find, row.slice(0, 8) as number[], row[1], row[8], row[9]).zebra,
   }));
-  paintCorners(arms, pavement.streets.zebra, game.roads.crosswalk.length);
+  paintCorners(arms, pavement.streets.zebra, game.roads.crosswalk.length, lit, moved);
   const [x0, z0] = [xmin + i * size, zmin + j * size];
   arms.forEach((arm, n) => {
     const way = ways[rowsOf[c][n]];
@@ -672,6 +685,25 @@ const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
   column.set(far ? [GONE, GONE] : [a, b], k * 2);
 };
 
+const streets = await readFile(new URL(manifest.traffic!.url, world));
+const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, streets.byteOffset + streets.byteLength) as ArrayBuffer, manifest.traffic!), 'traffic');
+// Carriles del tráfico: en una calle que se angostó entre sus casas no entran todos los de OSM, y los carros irían uno encima de otro.
+{
+  const own = new Float32Array(6);
+  const tight: number[] = [];
+  for (let e = 0; e < graph.edges; e++) {
+    const [there, back] = [graph.lanes(e, 0), graph.lanes(e, 1)];
+    if (Math.max(there, back) < 2) continue;
+    const wide = [0.25, 0.5, 0.75].map((f) => (fit.edge('drive', e, f, own) ? own[0] + own[1] : Infinity));
+    let most = Math.max(there, back);
+    while (most > 1 && (Math.min(there, most) + Math.min(back, most)) * cfg.legs.lane > Math.min(...wide)) most--;
+    if (most < Math.max(there, back)) tight.push(e * 8 + most);
+  }
+  columns.lanes = Int32Array.from(tight);
+  fit.fitLanes(graph.ways);
+  say(`carriles: ${tight.length} tramos del tráfico quedan con los que entran en su calzada`);
+}
+
 // Autos estacionados: en el carril que quedó, o no van.
 {
   const info = manifest.parking!;
@@ -685,9 +717,6 @@ const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
       turn: (file.readUInt8(o + 4) / 256) * Math.PI * 2,
     };
   }
-  const net = manifest.traffic!;
-  const lanes = await readFile(new URL(net.url, world));
-  const graph = indexedNow(new LaneNet(lanes.buffer.slice(lanes.byteOffset, lanes.byteOffset + lanes.byteLength) as ArrayBuffer, net), 'traffic');
   const { moved, slid, gone, traffic, taken, stop, crossing } = fitParked(columns, fit, cars, graph);
   say(`estacionados: ${moved} se corren (${slid} a otro puesto de la cuadra) y ${gone} no van (${stop} frente a un paradero, ${crossing} en un cruce, ${traffic} en un carril, ${taken} encima de otro)`);
 }
@@ -771,5 +800,7 @@ const out = new URL('../../../public/streets/', import.meta.url);
 await mkdir(out, { recursive: true });
 const raw = encodeFit(columns);
 const packed = gzipSync(raw, { level: 9 });
-await writeFile(new URL('fit.bin', out), packed);
+// Con un renombre: fit.bin puede ser el mismo archivo (un enlace duro) que el de otra copia del proyecto.
+await writeFile(new URL('fit.bin.part', out), packed);
+await rename(new URL('fit.bin.part', out), new URL('fit.bin', out));
 say(`public/streets/fit.bin: ${(packed.length / 1e6).toFixed(2)} MB (${(raw.length / 1e6).toFixed(1)} MB sin comprimir)`);
