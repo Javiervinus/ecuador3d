@@ -151,12 +151,14 @@ function joined(first: Float32Array, more: readonly number[]): Float32Array {
   return all;
 }
 
-/** Las caras de una malla que quedan fuera de los suelos propios (veredas levantadas del relieve). */
+/** Las caras de una malla que quedan fuera de los suelos propios (veredas levantadas del relieve). Bajo uno a ras siguen las que tocan su borde: sin ellas quedaría una zanja. */
 export function outside(grounds: Grounds, positions: ArrayLike<number>, index: Uint32Array | Uint16Array): Uint32Array {
   const out: number[] = [];
+  const free = (v: number): boolean => !grounds.covers(positions[v], positions[v + 2]);
   for (let k = 0; k < index.length; k += 3) {
     const [a, b, c] = [index[k] * 3, index[k + 1] * 3, index[k + 2] * 3];
-    if (!grounds.covers((positions[a] + positions[b] + positions[c]) / 3, (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3)) out.push(index[k], index[k + 1], index[k + 2]);
+    const [x, z] = [(positions[a] + positions[b] + positions[c]) / 3, (positions[a + 2] + positions[b + 2] + positions[c + 2]) / 3];
+    if (!grounds.covers(x, z) || (grounds.level(x, z) && (free(a) || free(b) || free(c)))) out.push(index[k], index[k + 1], index[k + 2]);
   }
   return new Uint32Array(out);
 }

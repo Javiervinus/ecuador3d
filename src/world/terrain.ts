@@ -182,7 +182,7 @@ export class Terrain {
     const ground = new Float32Array(n * n);
     for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
         const [px, pz] = [x + c * step, z + r * step];
-        ground[r * n + c] = this.heightmap.grounds?.sunken(px, pz) ? this.heightmap.relief(px, pz) : this.heightmap.sample(px, pz);
+        ground[r * n + c] = this.heightmap.grounds?.sunken(px, pz) || this.heightmap.grounds?.level(px, pz) ? this.heightmap.relief(px, pz) : this.heightmap.sample(px, pz);
       }
     chunk.curbs.set(tile, null);
     this.curbJobs++;

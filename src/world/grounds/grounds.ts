@@ -208,6 +208,11 @@ export class Grounds {
     return this.zones.some((zone) => zone.drawnApart && zone.at(x, z) !== null);
   }
 
+  /** ¿Es suelo a ras de la vereda? Ella sigue por debajo de él un poco más allá del borde. */
+  level(x: number, z: number): boolean {
+    return this.list.some((zone) => zone.file.flush && zone.at(x, z) !== null);
+  }
+
   /** ¿Es suelo propio que se lleva lo que los datos ponen alrededor (un paseo o un muelle)? Ni un túnel ni una plaza tierra adentro. */
   fronts(x: number, z: number): boolean {
     return !this.sunken(x, z) && this.zones.some((zone) => !zone.file.inland && zone.at(x, z) !== null);
