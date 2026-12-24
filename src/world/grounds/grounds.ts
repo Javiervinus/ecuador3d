@@ -202,6 +202,11 @@ export class Grounds {
     return this.zones.some((zone) => zone.drawnApart && zone.at(x, z) !== null);
   }
 
+  /** ¿Es suelo propio que se lleva lo que los datos ponen alrededor (un paseo o un muelle)? Ni un túnel ni una plaza tierra adentro. */
+  fronts(x: number, z: number): boolean {
+    return !this.sunken(x, z) && this.zones.some((zone) => !zone.file.inland && zone.at(x, z) !== null);
+  }
+
   touches(x0: number, z0: number, x1: number, z1: number): boolean {
     for (const zone of this.list) if (zone.touches(x0, z0, x1, z1)) return true;
     return false;

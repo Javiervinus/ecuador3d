@@ -19,6 +19,8 @@ const WALKABLE = 0.9;
 const PROBE = 0.5;
 /** A cuánto de un corte se da la vuelta (m). */
 const TURN = 0.8;
+/** Más alto que cualquier tablero (m). */
+const HIGH = 1000;
 
 /**
  * Red peatonal (pipeline/build_world.py, paso `walks`): tramos entre cruces con su eje, el medio
@@ -219,6 +221,8 @@ export interface PedestrianGround {
   solid: (x: number, z: number, y: number) => boolean;
   /** ¿Es la calzada de los carros? */
   roadway: (x: number, z: number) => boolean;
+  /** Un punto (x, z) sobre el tablero de cada pasarela modelada (world/footbridge.ts): el suyo lo da `floorAt`. */
+  footbridges: readonly (readonly [number, number])[];
   /** Los sitios cargados donde siempre hay alguien (o casi). */
   places: () => Iterable<StandingPlace>;
 }
@@ -248,6 +252,8 @@ export class Pedestrians {
   private readonly seen = new Set<number>();
   /** Por tramo ya mirado: la parte que se puede recorrer (ver stretch). */
   private readonly stretches = new Map<number, readonly [number, number]>();
+  /** La altura del tablero de los tramos que van por una pasarela modelada. */
+  private readonly decks = new Map<number, number>();
   private weights = new Float64Array(0);
   private expected = 0;
   /** Quién ocupa cada sitio fijo, por su posición. */
@@ -584,6 +590,8 @@ export class Pedestrians {
   }
 
   private longestFree(e: number): readonly [number, number] {
+    const deck = this.modeledDeck(e);
+    if (deck) return deck;
     const net = this.net;
     const L = net.length[e];
     const grounds = this.ground.heightmap.grounds;
@@ -617,6 +625,48 @@ export class Pedestrians {
     if (best0 > 0) best0 += TURN;
     if (best1 < L - 1e-6) best1 -= TURN;
     return best1 - best0 > TURN * 4 ? [best0, best1] : [0, 0];
+  }
+
+  /**
+   * En una pasarela modelada se camina por su tablero de torre a torre, y por las escaleras que traían los datos
+   * no va nadie: las suyas están en otro lado. Null si el tramo no es de una.
+   */
+  private modeledDeck(e: number): readonly [number, number] | null {
+    const { net, ground } = this;
+    const { bridge, steps } = net.info.flags;
+    if (net.flags[e] & steps) {
+      const ends = [net.from[e], net.to[e]].flatMap((n) => [...net.outEdge.subarray(net.outStart[n], net.outStart[n + 1])]);
+      return ends.some((out) => net.flags[out >> 1] & bridge && this.footbridge(out >> 1)) ? [0, 0] : null;
+    }
+    const at = net.flags[e] & bridge ? this.footbridge(e) : undefined;
+    if (!at) return null;
+    const { stepHeight } = this.cfg.walking;
+    const y = ground.floorAt(at[0], at[1], HIGH);
+    const L = net.length[e];
+    const reach = (sign: number): number => {
+      let s = L / 2;
+      while (s + sign * PROBE > 0 && s + sign * PROBE < L) {
+        this.centerAt(e, s + sign * PROBE, _edge);
+        if (!(Math.abs(ground.floorAt(_edge.x, _edge.z, y + stepHeight) - y) < 0.05)) break;
+        s += sign * PROBE;
+      }
+      return s;
+    };
+    this.decks.set(e, y);
+    return [reach(-1) + TURN, reach(1) - TURN];
+  }
+
+  /** El punto de la pasarela modelada por la que va ese tramo. */
+  private footbridge(e: number): readonly [number, number] | undefined {
+    const { net } = this;
+    return this.ground.footbridges.find(([x, z]) => {
+      for (let k = net.start[e]; k + 1 < net.start[e + 1]; k++) {
+        const [ax, az, dx, dz] = [net.x[k], net.z[k], net.x[k + 1] - net.x[k], net.z[k + 1] - net.z[k]];
+        const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 2) return true;
+      }
+      return false;
+    });
   }
 
   private remove(i: number): void {
@@ -670,7 +720,7 @@ export class Pedestrians {
       return;
     }
     if (p.mode === WALK) {
-      const y = this.surface(p.x, p.z, p.y + cfg.walking.stepHeight);
+      const y = this.decks.get(e) ?? this.surface(p.x, p.z, p.y + cfg.walking.stepHeight);
       const lane = this.freeLane(e, back, side, s, p.offset, y);
       // En medio de la calzada o de una pared no aparece nadie.
       if (Number.isNaN(lane)) {
@@ -866,7 +916,7 @@ export class Pedestrians {
     this.place(p);
     // Sobre un puente, el tablero más alto; si no, el suelo (aunque pase un puente por encima).
     const bridge = (this.net.flags[e] & this.net.info.flags.bridge) !== 0;
-    p.y = this.surface(p.x, p.z, bridge ? Infinity : this.ground.heightmap.ground(p.x, p.z) + cfg.walking.stepHeight);
+    p.y = this.decks.get(e) ?? this.surface(p.x, p.z, bridge ? Infinity : this.ground.heightmap.ground(p.x, p.z) + cfg.walking.stepHeight);
     this.centerAt(e, back ? this.net.length[e] - s : s, _edge);
     const sign = back ? -1 : 1;
     p.heading = Math.atan2(-_edge.dz * sign, _edge.dx * sign);

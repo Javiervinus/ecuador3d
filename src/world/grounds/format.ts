@@ -60,6 +60,8 @@ export interface GroundZoneFile {
   clear?: Point[][];
   /** Donde el relieve de los datos se empareja: a qué alto (m), y en cuántos metros alrededor vuelve al suyo (la cancha de un estadio). */
   even?: { ring: Point[]; height: number; margin: number }[];
+  /** No da al río ni lo rodea un paseo: los puentes, muelles y postes de los datos que pasan cerca se quedan. */
+  inland?: boolean;
   /** Donde no cruzan los cables de la calle, aunque el suelo sea el de los datos. */
   wireless?: Point[][];
   /** Casas de los datos que se quedan, apoyadas en este suelo: un punto de adentro, la altura de su base y, si solo espera al edificio de verdad (sin tiendas), 1. Las demás salen. */
