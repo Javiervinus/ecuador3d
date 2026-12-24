@@ -70,6 +70,12 @@ no se atraviesan.
 
   Se sube a la terraza por la rampa o las escaleras, se camina el soportal y bajo la marquesina,
   y el malecón pasa por el lado del río.
+- **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
+  la torre del ascensor, que se suben a pie.
+- **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
+  carpeta de `config/sites/` escribe su archivo y dice de cuáles):
+  - el **puente peatonal del arco**, junto al 5 de Junio (`puente-arco-salado/`): tablero curvo de tablas
+    colgado de un arco inclinado, sus patas en trípode, las escaleras amarillas y las dos explanadas.
 
 ## Centros comerciales
 
