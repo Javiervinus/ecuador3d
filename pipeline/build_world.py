@@ -32,6 +32,8 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
   roofs      color de la foto + forma -> techos de teja (dos o cuatro aguas) o losa plana
   shops      negocios de Overture (los del buscador) + calles -> locales con su letrero en las plantas bajas
   avenues    correcciones una por una de edificios que pisan una avenida (config buildings.avenues.list)
+  alleys     plantas que tapan una calle chica: se recortan hasta el bordillo donde la foto aérea muestra la
+             calle (alleys.py); ningún edificio se borra
   skyline    edificios altos de toda la ciudad, en grupos -> el horizonte lejano
   trees      altura de copas (Meta/WRI) -> árboles con su altura real y el color de la foto
   ao         edificios + copas + relieve -> cielo visible desde el suelo (oclusión ambiental)
@@ -58,6 +60,7 @@ import io
 import itertools
 import json
 import math
+import multiprocessing
 import os
 import pickle
 import re
@@ -96,6 +99,7 @@ from scipy.sparse.linalg import spsolve as sparse_solve
 from scipy.spatial import cKDTree
 from shapely.ops import substring
 
+import alleys
 import overpass_switch
 import overpasses
 
@@ -116,6 +120,7 @@ STEPS = (
     "roofs",
     "shops",
     "avenues",
+    "alleys",
     "skyline",
     "trees",
     "ao",
@@ -4756,6 +4761,7 @@ def step_moves(ctx: Ctx) -> None:
         for row in data["r"]:
             spotted |= seen(np.reshape(row[8], (-1, 2)).astype(float), mine[row[0]], 0.3)
     still, done = settled(*spotted)
+    fresh = ~np.isin(entry, list(done))  # lo ya corrido no gana vértices: otra calle puede pasar ahora por donde estaba
     for path, data in tiles.items():
         drawn, trail = [row[8] for row in data["r"]], []
         for row in data["r"]:
@@ -4770,7 +4776,7 @@ def step_moves(ctx: Ctx) -> None:
                 for side, width in enumerate(spec.get(key, [])):
                     if width is not None:
                         row[first + side] = float(width)
-            for before, v in reversed(missing(pts, may, 0.3)):
+            for before, v in reversed(missing(pts, may & fresh, 0.3)):
                 at = int(before)
                 arc = np.hypot(*(old[v] - pts[at - 1])) + row[9][at - 1]
                 pts = np.insert(pts, at, old[v], axis=0)
@@ -5619,8 +5625,9 @@ def step_avenues(ctx: Ctx) -> None:
     """Corrige, uno por uno, los edificios que pisan una avenida y ya se vieron en la foto aérea (config
     buildings.avenues.list): `cut` le quita a la planta lo que pisa las calles de clase `minPriority` o más (la suya
     si la entrada la dice: una calle de barrio), hasta
-    el borde de afuera de su vereda (con `to: "curb"`, solo hasta el bordillo; con `drop`, sin los pedazos que queden sueltos), `shape` le pone la planta medida en la foto (`ring`, [lat, lon]) y `remove` saca
-    un bloque que en la foto no es un edificio. `at` es un punto [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
+    el borde de afuera de su vereda (con `to: "curb"`, solo hasta el bordillo; con `drop`, sin los pedazos que queden sueltos), `shape` le pone la planta medida en la foto (`ring`, [lat, lon]; `also`, los otros edificios de
+    un predio que los datos dan como un solo bloque; `height`, sus metros sobre el suelo cuando el bloque trae los de un
+    lote vacío) y `remove` saca un bloque que en la foto no es un edificio. `at` es un punto [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Rehace el horizonte y la
     oclusión de alrededor; después va `npm run streets`, que mira los edificios."""
@@ -5638,6 +5645,16 @@ def step_avenues(ctx: Ctx) -> None:
             [shapely.buffer(line, row[1], cap_style="flat")]
             + [shapely.buffer(line, d, cap_style="flat", join_style="mitre", single_sided=True) for d in (-left, right)]
         )
+
+    ground = load_heightmap(ctx, "solid")
+    sink, tolerance = float(ctx.cfg["buildings"]["baseSink"]), float(ctx.cfg["buildings"]["seatTolerance"])
+
+    def seated(item: list, plan: object) -> list[float]:
+        """Base y techo de una planta nueva: la misma regla de step_seat, con el alto del bloque de donde sale."""
+        ring = np.asarray(plan.exterior.coords)
+        base = float(np.min(ground.drawn(ring[:, 0], ring[:, 1]))) - sink
+        shift = base - item[0] if abs(base - item[0]) > tolerance else 0.0
+        return [round(item[0] + shift, 2), round(item[1] + shift, 2)]
 
     done = {"cut": "recortado", "shape": "con su planta", "remove": "quitado"}
     dirty = np.zeros((fr.nx, fr.nz), dtype=bool)
@@ -5688,10 +5705,17 @@ def step_avenues(ctx: Ctx) -> None:
                 raise SystemExit(f"buildings.avenues: {fix['at']} queda en {len(parts)} pedazos: hay que mirarlo a mano")
             kept = parts[0]
         elif fix["do"] == "shape":
-            ring = np.column_stack(fr.lonlat_to_local(*np.array(fix["ring"], dtype=float)[:, ::-1].T))
-            kept = shapely.set_precision(shapely.Polygon(ring), grid)
+            kept, *others = (
+                shapely.set_precision(shapely.Polygon(np.column_stack(fr.lonlat_to_local(*np.array(r, dtype=float)[:, ::-1].T))), grid)
+                for r in (fix["ring"], *fix.get("also", []))
+            )
             if shapely.area(shapely.symmetric_difference(kept, poly)) < 0.5:
                 continue
+            for n, other in enumerate(others):
+                data["b"].append([*seated(item, other), zlib.crc32(f"{item[2]}:{n}".encode()) & 0xFFFF, *polygon_rings(other)])
+            item[:2] = seated(item, kept)
+            if "height" in fix:
+                item[1] = round(item[0] + sink + fix["height"], 2)
         elif fix["do"] != "remove":
             raise SystemExit(f"buildings.avenues: no existe «{fix['do']}»")
         x0, z0, x1, z1 = poly.bounds
@@ -5726,26 +5750,170 @@ def step_avenues(ctx: Ctx) -> None:
     step_skyline(ctx)
 
 
-def shade_again(ctx: Ctx, chunks: list[tuple[int, int]], before: dict[Path, str]) -> None:
-    """Oclusión ambiental de `chunks` después de cambiar edificios de un mundo ya hecho, sin el mosaico de copas:
-    el cielo que tapan edificios y relieve se calcula de nuevo, y el que tapan además las copas cambia lo mismo.
-    `before`: lo que decían los chunks de edificios que cambiaron."""
-    fr, ac = ctx.frame, ctx.cfg["ao"]
+def aerial_light(ctx: Ctx, x: np.ndarray, z: np.ndarray, zoom: int) -> np.ndarray:
+    """Luz (0-255) de la foto aérea en puntos locales, bajando los tiles que falten; NaN donde no hay foto."""
+    ts = ctx.cfg["imagery"]["tileSize"]
+    px, py = lonlat_to_px(*ctx.frame.local_to_lonlat(x.ravel(), z.ravel()), zoom, ts)
+    todo = [
+        t
+        for t in np.unique(np.column_stack([px // ts, py // ts]).astype(int), axis=0).tolist()
+        if not tile_path(ctx.cache, zoom, *t).exists()
+    ]
+    url = ctx.cfg["imagery"]["urlTemplate"]
+    with ThreadPoolExecutor(max_workers=ctx.cfg["imagery"]["concurrency"]) as pool:
+        list(pool.map(lambda t: cached_download(ctx, url.format(z=zoom, x=t[0], y=t[1]), tile_path(ctx.cache, zoom, *t)), todo))
+    rgb = sample_tiles(ctx, x.ravel(), z.ravel(), zoom).astype(np.float32)
+    rgb[rgb[:, 0] < 0] = np.nan
+    return (rgb @ np.array([0.3, 0.59, 0.11], np.float32)).reshape(x.shape)
+
+
+def step_alleys(ctx: Ctx) -> None:
+    """Abre las calles chicas que la planta de un edificio tapa de lado a lado (ver alleys.py): donde no queda hueco
+    para pasar y la foto aérea muestra la calle, la planta se recorta hasta el bordillo. Ningún edificio se borra; el que
+    junta casas de los dos lados queda en dos. No mira gradas de estadio ni los lugares de `buildings.alleys.skip`.
+
+    Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Rehace el horizonte y la oclusión de
+    alrededor; después va `npm run streets`, que mira los edificios."""
+    ac = ctx.cfg["buildings"]["alleys"]
+    fr = ctx.frame
+    folder = ctx.out / "buildings"
+    away = shapely.union_all([shapely.Point(*(float(v) for v in fr.lonlat_to_local(s["at"][1], s["at"][0]))).buffer(float(s["radius"])) for s in ac["skip"]])
+
+    def shape_of(item: list) -> object:
+        shell, *holes = (np.reshape(r, (-1, 2)) for r in item[3:])
+        return shapely.make_valid(shapely.Polygon(shell, [h for h in holes if len(h) >= 3]))
+
+    where, shapes = [], []
+    for path in sorted(folder.glob("*.json")):
+        data = json.loads(path.read_text())
+        stands = set(data.get("g", []))
+        for b, item in enumerate(data["b"]):
+            shapes.append(shape_of(item))
+            where.append((path, -1 if b in stands else b))
+    decks = [
+        shapely.buffer(shapely.linestrings(np.reshape(d["pts"], (-1, 3))[:, :2]), 0.5 * d["width"], cap_style="flat")
+        for d in json.loads((ctx.out / "bridges.json").read_text())["bridges"]
+    ]
+    over = shapely.STRtree(decks)
+
+    rows, seen = [], set()
+    for path in sorted((ctx.out / "roads").glob("*.json")):
+        for k, row in enumerate(json.loads(path.read_text())["r"]):
+            key = json.dumps(row[8])
+            if row[0] not in ac["priorities"] or key in seen:
+                continue
+            seen.add(key)
+            rows.append(alleys.Row(f"{path.stem}#{k}", np.reshape(row[8], (-1, 2)).astype(float)))
+    log(f"Callejones: {len(shapes)} edificios, {len(rows)} calles chicas")
+    rows = alleys.chains(rows)
+    zoom = int(ac["photo"]["zoom"])
+    simplify = float(ctx.cfg["buildings"]["simplifyTolerance"])
+    dirty = np.zeros((fr.nx, fr.nz), dtype=bool)
+    reach = max(float(d) for d in ctx.cfg["ao"]["distances"])
+    before: dict[Path, str] = {}
+    tiles: dict[Path, dict] = {}
+    report = alleys.Report()
+
+    def replace(k: int, parts: list) -> None:
+        """La planta `k` pasa a ser `parts[0]`; las demás son edificios nuevos, al final de su cuadro."""
+        path, b = where[k]
+        if path not in tiles:
+            before[path] = path.read_text()
+            tiles[path] = json.loads(before[path])
+        data = tiles[path]
+        item = data["b"][b]
+        data["b"][b] = [*item[:3], *polygon_rings(parts[0])]
+        for n, part in enumerate(parts[1:], 1):
+            where.append((path, len(data["b"])))
+            # Con otra semilla: que las casas de los dos lados no salgan iguales.
+            data["b"].append([*item[:2], (item[2] + 40503 * n) % 65536, *polygon_rings(part)])
+            shapes.append(shape_of(data["b"][-1]))
+        # Como en `avenues`: el recortado queda con losa, y su letrero se corre al muro nuevo.
+        data["r"] = [r for r in data.get("r", []) if r[0] != b]
+        wall = shapely.get_exterior_ring(parts[0])
+        for entry in data.get("s", []):
+            if entry[0] == b:
+                for f in range(SHOP_FIELDS, len(entry), SHOP_NAMED_FIELDS):
+                    sign = wall.interpolate(wall.project(shapely.Point(entry[f : f + 2])))
+                    entry[f : f + 2] = [round(float(sign.x), 1), round(float(sign.y), 1)]
+        x0, z0, x1, z1 = shapes[k].bounds
+        i0, j0 = fr.chunk_of(x0 - reach, z0 - reach)
+        i1, j1 = fr.chunk_of(x1 + reach, z1 + reach)
+        dirty[max(i0, 0) : i1 + 1, max(j0, 0) : j1 + 1] = True
+        shapes[k] = shape_of(data["b"][b])
+
+    # Al abrir una punta puede quedar a la vista otra casa que también tapaba: se repite hasta que no cambia nada, con las
+    # calles que seguían tapadas y las que pasan junto a lo recién recortado.
+    lines = shapely.STRtree([shapely.LineString(r.xz) for r in rows])
+    todo = rows
+    for turn in range(8):
+        tree = shapely.STRtree(shapes)
+        lanes, shut = alleys.find_paths(todo, tree, lambda x, z: aerial_light(ctx, x, z, zoom), ac, report if turn == 0 else alleys.Report())
+        crossed = defaultdict(list)
+        for lane in shapely.difference(np.asarray(lanes, dtype=object), away) if lanes else []:
+            # Debajo de un puente no se abre nada.
+            if not len(over.query(lane, predicate="intersects")):
+                for k in tree.query(lane, predicate="intersects").tolist():
+                    crossed[k].append(lane)
+        done, kept = [], defaultdict(int)
+        for k, own in sorted(crossed.items()):
+            lane = shapely.union_all(own)
+            if where[k][1] < 0 or shapely.area(shapely.intersection(shapes[k], lane)) < 1:
+                continue
+            got = alleys.cut(shapes[k], lane, ac, simplify, 10.0**-RING_DECIMALS, polygon_parts)
+            if isinstance(got, str):
+                kept[got] += 1
+                continue
+            # Recortar de nuevo lo ya recortado: lo que asoma a la calle es lo que da la tolerancia del contorno.
+            if len(got) == 1 and shapely.area(shapely.symmetric_difference(got[0], shapes[k])) < 0.5:
+                continue
+            report.left["partidos en dos o más"] += len(got) > 1
+            replace(k, got)
+            done.append(k)
+        report.left["recortes"] += len(done)
+        if not done:
+            break
+        beside = lines.query([shapes[k] for k in done], predicate="dwithin", distance=2 * alleys.REACH)[1]
+        todo = list({r.key: r for r in [*shut, *(rows[i] for i in np.unique(beside))]}.values())
+    else:
+        log("  Aviso: después de 8 vueltas todavía quedaba algo por abrir")
+    for path, data in tiles.items():
+        write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    ctx.save_part("alleys", {})
+    log("  " + " · ".join([f"{name}: {metres / 1000:.1f} km" for name, metres in report.metres.items()]))
+    log("  " + " · ".join(f"{name}: {n}" for name, n in report.left.items()) + " | se dejan · " + " · ".join(f"{name}: {n}" for name, n in kept.items()))
+    if not tiles:
+        log("Callejones: nada por abrir")
+        return
+    shade_again(ctx, [(int(i), int(j)) for i, j in np.argwhere(dirty)], before)
+    step_skyline(ctx)
+
+
+# Lo que comparten los procesos de `shade_again` (se hereda al abrirlos).
+SHADE: dict = {}
+
+
+def shade_chunk(spot: tuple[int, int]) -> bool:
+    """La oclusión de un chunk otra vez (ver `shade_again`)."""
+    i, j = spot
+    fr, ac, out, hm, before = (SHADE[k] for k in ("frame", "ao", "out", "heightmap", "before"))
+    path = out / "ao" / f"{i}_{j}.webp"
+    if not path.exists():
+        return False
     res, unit = float(ac["resolution"]), float(ac["heightUnit"])
     distances = [float(d) for d in ac["distances"]]
-    hm = load_heightmap(ctx)
     n, pad = round(fr.chunk / res), math.ceil(max(distances) / res)
     size, quantum = n + 2 * pad, float(ac["svfStep"])
+    x0, z0 = fr.chunk_origin(i, j)
+    wx0, wz0 = x0 - pad * res, z0 - pad * res
+    gx, gz = np.meshgrid(wx0 + (np.arange(size) + 0.5) * res, wz0 + (np.arange(size) + 0.5) * res)
+    dem = hm.sample(gx.ravel(), gz.ravel()).reshape(size, size).astype(np.float32)
 
-    def scan(i: int, j: int, texts: dict[Path, str]) -> tuple[np.ndarray, np.ndarray]:
-        x0, z0 = fr.chunk_origin(i, j)
-        wx0, wz0 = x0 - pad * res, z0 - pad * res
-        gx, gz = np.meshgrid(wx0 + (np.arange(size) + 0.5) * res, wz0 + (np.arange(size) + 0.5) * res)
-        dem = hm.sample(gx.ravel(), gz.ravel()).reshape(size, size).astype(np.float32)
+    def scan(texts: dict[Path, str]) -> tuple[np.ndarray, np.ndarray]:
         shapes = []
         for near in itertools.product(range(i - 1, i + 2), range(j - 1, j + 2)):
-            path = ctx.out / "buildings" / f"{near[0]}_{near[1]}.json"
-            for b in json.loads(texts.get(path) or path.read_text())["b"] if path.exists() else []:
+            folder = out / "buildings" / f"{near[0]}_{near[1]}.json"
+            for b in json.loads(texts.get(folder) or folder.read_text())["b"] if folder.exists() else []:
                 shell, *holes = [np.reshape(r, (-1, 2)) for r in b[3:]]
                 if len(shell) >= 3:
                     shapes.append((shapely.Polygon(shell, [h for h in holes if len(h) >= 3]), float(b[1])))
@@ -5755,23 +5923,28 @@ def shade_again(ctx: Ctx, chunks: list[tuple[int, int]], before: dict[Path, str]
             top = np.maximum(dem, rasterize(shapes, out_shape=(size, size), transform=Affine(res, 0, wx0, 0, res, wz0), fill=-1e9, dtype="float32"))
         return horizon_scan(top, dem[pad : pad + n, pad : pad + n], pad, res, int(ac["directions"]), distances)
 
-    done = 0
-    for i, j in chunks:
-        path = ctx.out / "ao" / f"{i}_{j}.webp"
-        if not path.exists():
-            continue
-        old = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
-        (svf0, h0), (svf1, h1) = scan(i, j, before), scan(i, j, {})
-        moved = (np.abs(svf1 - svf0) > 1e-4) | (np.abs(h1 - h0) > 1e-3)
-        if not moved.any():
-            continue
-        sky = np.round(svf1 * 255 / quantum) * quantum
-        leafy = np.minimum(np.round((old[..., 1] + (svf1 - svf0) * 255) / quantum) * quantum, sky)
-        new = np.stack([sky, leafy, np.round(h1 / unit)], axis=-1)
-        out = np.where(moved[..., None], np.clip(new, 0, 255), old).astype(np.uint8)
-        blob = io.BytesIO()
-        Image.fromarray(out, "RGB").save(blob, "WEBP", lossless=True, method=int(ac["webpEffort"]), quality=100)
-        done += write_file(path, blob.getvalue())
+    old = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
+    (svf0, h0), (svf1, h1) = scan(before), scan({})
+    moved = (np.abs(svf1 - svf0) > 1e-4) | (np.abs(h1 - h0) > 1e-3)
+    if not moved.any():
+        return False
+    sky = np.round(svf1 * 255 / quantum) * quantum
+    leafy = np.minimum(np.round((old[..., 1] + (svf1 - svf0) * 255) / quantum) * quantum, sky)
+    new = np.stack([sky, leafy, np.round(h1 / unit)], axis=-1)
+    done = np.where(moved[..., None], np.clip(new, 0, 255), old).astype(np.uint8)
+    blob = io.BytesIO()
+    Image.fromarray(done, "RGB").save(blob, "WEBP", lossless=True, method=int(ac["webpEffort"]), quality=100)
+    return write_file(path, blob.getvalue())
+
+
+def shade_again(ctx: Ctx, chunks: list[tuple[int, int]], before: dict[Path, str]) -> None:
+    """Oclusión ambiental de `chunks` después de cambiar edificios de un mundo ya hecho, sin el mosaico de copas:
+    el cielo que tapan edificios y relieve se calcula de nuevo, y el que tapan además las copas cambia lo mismo.
+    `before`: lo que decían los chunks de edificios que cambiaron."""
+    SHADE.update(frame=ctx.frame, ao=ctx.cfg["ao"], out=ctx.out, heightmap=load_heightmap(ctx), before=before)
+    with ProcessPoolExecutor(max_workers=min(3, os.cpu_count() or 1), mp_context=multiprocessing.get_context("fork")) as pool:
+        done = sum(pool.map(shade_chunk, chunks, chunksize=4))
+    SHADE.clear()
     log(f"Oclusión ambiental: {done} chunks de nuevo")
 
 
@@ -8456,6 +8629,7 @@ RUNNERS = {
     "roofs": step_roofs,
     "shops": step_shops,
     "avenues": step_avenues,
+    "alleys": step_alleys,
     "skyline": step_skyline,
     "trees": step_trees,
     "park_trees": step_park_trees,

@@ -45,12 +45,15 @@ const uColor = sharedTexture(placeholder(({ mean }) => {
 }, THREE.SRGBColorSpace));
 const uSurface = sharedTexture(placeholder(() => [128, 128, 200, 255], THREE.NoColorSpace));
 
+/** El color ya está a su tamaño: si hay que volver a pedir algo, el de media resolución no lo reemplaza. */
+let sharp = false;
+
 /**
  * Baja los arreglos y los pone en todos los materiales. Primero el color a media resolución, que pesa la octava
  * parte que los dos grandes: al entrar, el suelo ya tiene dibujo. No se destruye al llegar el grande: lo que está
- * fuera de vista todavía lo tiene en la mano.
+ * fuera de vista todavía lo tiene en la mano. Los grandes esperan a `entered`, para no competir con la entrada.
  */
-export async function loadMaterials(renderer: THREE.WebGPURenderer): Promise<void> {
+export async function loadMaterials(renderer: THREE.WebGPURenderer, entered: Promise<void>): Promise<void> {
   const put = (target: { value: THREE.Texture }, file: string): Promise<void> =>
     loadTextures(file, (texture) => {
       prepare(texture);
@@ -59,8 +62,11 @@ export async function loadMaterials(renderer: THREE.WebGPURenderer): Promise<voi
       target.value = texture;
     });
   const { first, color, surface } = config.files;
-  if (first !== color) await put(uColor, first).catch((err: unknown) => console.warn('Materiales a media resolución:', err));
-  await Promise.all([put(uColor, color), put(uSurface, surface)]);
+  if (first !== color) {
+    if (!sharp) await put(uColor, first).catch((err: unknown) => console.warn('Materiales a media resolución:', err));
+    await entered;
+  }
+  await Promise.all([put(uColor, color).then(() => (sharp = true)), put(uSurface, surface)]);
 }
 
 export interface MaterialSample {

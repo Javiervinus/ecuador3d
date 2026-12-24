@@ -13,6 +13,7 @@ import {
   SURFACE,
   packShopMix,
 } from './buildingFormat';
+import { type CityBlocks, splitBlocks } from './cityBlocks';
 import { download } from '../core/retry';
 import { type Rgb, type Vec3, edgeDistance, inPolygon, insideRing, lerp, palette, rand, reversedRing, signedArea } from './rings';
 import pavement from '../../config/pavement.json';
@@ -71,6 +72,8 @@ export interface BuildingStyle {
   seats: number[][];
   /** Zonas sin tiendas ni letreros de barrio: el contorno de cada nivel y hasta cuántos metros de él. */
   quiet: { ring: [number, number][]; reach: number }[];
+  /** Manzanas de edificios que los datos traen como una sola planta: ni galpón ni un solo muro. */
+  blocks: CityBlocks | null;
   /**
    * Portales (galería en la planta baja): los edificios de al menos `minHeight` m y `minArea`
    * m² cuyo centro cae en el polígono (marco local), con esa probabilidad.
@@ -913,7 +916,11 @@ function build(
     const own = measured[k];
     return own ? ([b[0], b[0] + (relief?.cfg.sink ?? 0) + own.height, ...b.slice(2)] as RawBuilding) : b;
   });
-  if (relief && findDistrict) splitRows(raw, new Set([...roofs.map((r) => r[0]), ...shops.map((s) => s[0]), ...stands]), measured, relief.cfg.rows, findDistrict);
+  if (relief && findDistrict) {
+    const taken = new Set([...roofs.map((r) => r[0]), ...stands, ...measured.flatMap((own, b) => (own ? [b] : []))]);
+    if (style.blocks) shops = splitBlocks(raw, shops, style.blocks, taken, findDistrict);
+    splitRows(raw, new Set([...taken, ...shops.map((s) => s[0])]), measured, relief.cfg.rows, findDistrict);
+  }
   const m = new MeshBuilder(chunks !== undefined);
   const shopOf = new Map(shops.map((s) => [s[0], s]));
   const table = new ShopTable(style.shops, signs);
@@ -992,9 +999,10 @@ function build(
     const height = y1 - y0;
     const area = Math.abs(signedArea(rings[0]));
     const stand = standRows.has(b);
+    const big = area >= style.industrial.minArea && height <= style.industrial.maxHeight;
     const kind = stand
       ? BUILDING_STYLE.stand
-      : area >= style.industrial.minArea && height <= style.industrial.maxHeight
+      : big && !style.blocks?.places.some((p) => insideRing(rings[0], p.x, p.z))
         ? BUILDING_STYLE.industrial
         : height >= style.glassMinHeight && rand(seed, 1) < style.glassProbability
           ? BUILDING_STYLE.glass

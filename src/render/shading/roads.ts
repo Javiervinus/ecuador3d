@@ -3,12 +3,13 @@ import { PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../world/groun
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import config from '../../../config/pavement.json';
 import { look as vergeLook } from '../../../config/avenues/samborondon-verge.json';
+import { PATCH, PATCH_CODE } from '../../world/streets/patches';
 import { VERGE } from '../../world/streets/verge';
 import { materialLayer, sampleMaterial } from '../materialArray';
 import { type Finish, finishLayer, finishLook, linear, pick, type Skin } from './pavement';
 import { GYE_ROAD_EPS, roadSurface } from './roadSurface';
 
-const { Fn, If, Loop, PI, abs, add, atan, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, int, length, max, min, mix, mod, mul, positionWorld, select, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
+const { Fn, If, Loop, PI, abs, add, atan, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mod, mul, positionWorld, select, sign, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
 
 const GYE_PITCH_STRIDE = float(PITCH_CODE_STRIDE);
 const GYE_SPORT_SOCCER = float(PITCH_SPORT.soccer);
@@ -169,6 +170,20 @@ export const roadShading = once((roads: RoadShading) => {
   const channelLayer = byChannel((f) => int(finishLayer(f)));
   const channelLook = byChannel(finishLook);
   const { sidewalk, wear: W } = config;
+
+  /** Distancia con signo al remiendo que dice `mark` (world/streets/patches.ts), en el punto (along, across) de su calle. */
+  const patchDistance = (mark: Node, along: Node, across: Node): Node => {
+    const { halfLength, halfWidth } = config.streets.patches;
+    const code = floor(mark.sub(PATCH_CODE.from).mul(PATCH_CODE.steps).add(0.5)).toVar();
+    const digit = (unit: number, levels: number): Node => mod(floor(code.div(unit)), float(levels));
+    const nth = (k: Node, levels: number, [lo, hi]: number[]): Node => k.mul((hi - lo) / (levels - 1)).add(lo);
+    const lengths = PATCH.period;
+    const widths = lengths * PATCH.lengths;
+    const sides = widths * PATCH.widths;
+    const off = abs(mod(along.sub(digit(1, PATCH.period)).add(PATCH.period / 2), float(PATCH.period)).sub(PATCH.period / 2));
+    const side = floor(code.div(sides)).sub((PATCH.sides - 1) / 2).mul(PATCH.sideStep);
+    return max(off.sub(nth(digit(lengths, PATCH.lengths), PATCH.lengths, halfLength)), abs(across.sub(side)).sub(nth(digit(widths, PATCH.widths), PATCH.widths, halfWidth)));
+  };
   const { plaza } = sidewalk;
   const plazaTurn = (plaza.angleDeg * Math.PI) / 180;
   const plazaAxis: [number, number] = [Math.cos(plazaTurn), Math.sin(plazaTurn)];
@@ -230,8 +245,17 @@ export const roadShading = once((roads: RoadShading) => {
         const along = mod(atan(t1.z, t1.w.add(step(owned, 0.0))).div(mul(2.0, PI)).mul(period), period).toVar();
         const across = t1.y.toVar();
         const wear = t3.w.toVar();
-        const patch = mix(3.0, t4.y, known).toVar();
-        const coverAt = mix(vec2(8.0), t4.zw, known).toVar();
+        const patch = float(3.0).toVar();
+        // Estos dos datos no se mezclan entre texeles: se lee el que toca.
+        const here = uRoad4.load(ivec2(cell.add(1.0))).toVar();
+        const mark = here.y;
+        If(known.greaterThan(0.5).and(mark.lessThan(2.0)), () => {
+          patch.assign(patchDistance(mark, along, across));
+        });
+        // Vector a la tapa, a lo largo y a lo ancho: el del texel y lo que falta desde su centro. Con filtro, entre
+        // «cerca de una tapa» y «sin tapa» (64) pasaba por cero y dejaba una fila de puntos negros.
+        const inCell = fract(cell).sub(0.5).mul(metre).toVar();
+        const coverAt = mix(vec2(8.0), here.zw.add(vec2(dot(inCell, vec2(normal.y, normal.x.negate())), dot(inCell, normal))), known).toVar();
         const big = gyeRoadNoise(local.div(9.0)).toVar();
         const mid = gyeRoadNoise(local.div(2.3).add(31.0)).toVar();
         const small = gyeRoadNoise(local.div(0.42).add(7.0)).toVar();
@@ -271,7 +295,8 @@ export const roadShading = once((roads: RoadShading) => {
         const lanes = floor(abs(code).div(uRoadMarkMisc.y)).toVar();
         // Entre dos calles el código interpolado pasa por cualquier valor: un ancho cero daría puntos negros.
         const laneW = max(select(lanes.greaterThan(0.5), abs(code).sub(lanes.mul(uRoadMarkMisc.y)), abs(across).sub(sdMin)), 1.0).toVar();
-        const steady = frame.mul(step(codeChange, uRoadMarkMisc2.y)).toVar();
+        // En la intersección cada carro va por su lado: la huella se borra.
+        const steady = frame.mul(step(codeChange, uRoadMarkMisc2.y)).mul(smoothstep(-W.trackFade, W.trackFade, t2.y)).toVar();
         const lanePos = select(lanes.greaterThan(0.5).and(mod(lanes, 2.0).greaterThan(0.5)), across.add(laneW.mul(0.5)), across).toVar();
         const laneOff = abs(mod(lanePos, laneW).sub(laneW.mul(0.5))).toVar();
         const oil = exp(laneOff.div(W.oilWidth).pow(2.0).negate()).mul(smoothstep(0.35, 0.75, mid)).mul(add(0.55, small.mul(0.9))).toVar();
@@ -303,6 +328,9 @@ export const roadShading = once((roads: RoadShading) => {
         });
         road.mulAssign(sub(1.0, crack.mul(W.cracks.shade)));
 
+        // Centro de la línea de pare, medido desde el del paso cebra.
+        const { stopLine } = config;
+        const halt = uRoadCross.x.mul(0.5).add(stopLine.gap).toVar();
         // Líneas: el código trae carriles, ancho de carril y sentido de la calle dueña del punto.
         const halfW = lanes.mul(laneW).mul(0.5).toVar();
         const white = float(0.0).toVar();
@@ -330,7 +358,8 @@ export const roadShading = once((roads: RoadShading) => {
               white.assign(max(white, gyeBand(ad.sub(halfW.sub(uRoadMark.w)), lh, aa)));
             });
           });
-          const open = smoothstep(0.0, uRoadMarkMisc.z, t2.y).mul(frame).toVar();
+          // Toda raya acaba en la línea de pare: ni la cruza ni se mete en el paso cebra.
+          const open = smoothstep(0.0, uRoadMarkMisc.z, t2.y).mul(smoothstep(aa.negate(), aa, t2.z.sub(halt))).mul(frame).toVar();
           white.mulAssign(open);
           yellow.mulAssign(open);
         });
@@ -341,9 +370,8 @@ export const roadShading = once((roads: RoadShading) => {
         const zebra = smoothstep(0.0, stripeAA, stripe).mul(sub(1.0, smoothstep(uRoadCross.z.sub(stripeAA), uRoadCross.z.add(stripeAA), stripe))).toVar();
         white.assign(max(white, zebraBand.mul(zebra).mul(frame)));
         // Línea de pare: antes del paso cebra, en la mitad de la calle por donde se llega.
-        const { stopLine } = config;
         If(lanes.greaterThan(0.5).and(framed).and(t2.z.lessThan(12.0)).and(codeChange.lessThan(uRoadMarkMisc2.y)), () => {
-          const line = gyeBand(t2.z.sub(uRoadCross.x.mul(0.5).add(stopLine.gap)), float(stopLine.width / 2), aa);
+          const line = gyeBand(t2.z.sub(halt), float(stopLine.width / 2), aa);
           const ahead = read(uRoad2, ruv.add(vec2(normal.y, normal.x.negate()).mul(texel))).y;
           // Hacia adelante se acerca la intersección: llega quien va en el sentido del eje.
           const coming = step(ahead, t2.y).toVar();
@@ -373,8 +401,12 @@ export const roadShading = once((roads: RoadShading) => {
 
         // Tapas de alcantarilla.
         const coverR = length(coverAt).toVar();
-        const lid = sub(1.0, smoothstep(sub(W.cover.radius, aa), add(W.cover.radius, aa), coverR)).mul(hard).mul(framed.select(1.0, 0.0)).toVar();
-        const rim = sub(1.0, smoothstep(sub(W.cover.radius + W.cover.ring, aa), add(W.cover.radius + W.cover.ring, aa), coverR)).mul(hard).mul(framed.select(1.0, 0.0)).toVar();
+        // En una calle angosta caería sobre la rejilla del sumidero: ahí no va. Del centro de la tapa al bordillo de este lado.
+        const beside = coverAt.y.mul(sign(across)).sub(sdMin);
+        const room = hasWalk.mul(step(beside, W.drain.width + W.cover.radius + W.cover.ring + 0.15)).oneMinus();
+        const lidOn = hard.mul(framed.select(1.0, 0.0)).mul(room).toVar();
+        const lid = sub(1.0, smoothstep(sub(W.cover.radius, aa), add(W.cover.radius, aa), coverR)).mul(lidOn).toVar();
+        const rim = sub(1.0, smoothstep(sub(W.cover.radius + W.cover.ring, aa), add(W.cover.radius + W.cover.ring, aa), coverR)).mul(lidOn).toVar();
         const studs = smoothstep(0.35, 0.65, abs(fract(coverAt.x.add(coverAt.y).div(0.09)).sub(0.5)).add(abs(fract(coverAt.x.sub(coverAt.y).div(0.09)).sub(0.5)))).mul(gyeFine(float(0.09), aa));
         road.assign(mix(road, linear(sidewalk.curb.color).mul(0.7), rim.mul(0.8)));
         road.assign(mix(road, linear(W.cover.color).mul(add(0.75, studs.mul(0.7))).mul(smoothstep(0.0, 0.035, abs(coverR.sub(W.cover.radius))).mul(0.7).add(0.3)), lid));
@@ -434,8 +466,11 @@ export const roadShading = once((roads: RoadShading) => {
           walk.assign(mix(walk, gravel, bedA));
         });
 
-        // Donde cambia el dibujo de la baldosa, una hilera de cemento.
-        walk.assign(mix(walk, cement, tiled.mul(gyeBand(sdMin.sub(plaza.from), float(plaza.border / 2), aa))));
+        // La baldosa sigue a la calle en la franja junto al bordillo. Más adentro, y en la punta de la manzana (hasta `corner`
+        // metros de la otra calle), sigue la cuadrícula del centro. Entre las dos, una hilera de cemento.
+        const beyond = max(sdMin.sub(plaza.from), sub(plaza.corner, t2.y)).toVar();
+        const row = gyeBand(beyond, float(plaza.border / 2), aa).toVar();
+        walk.assign(mix(walk, cement, tiled.mul(row)));
 
         const walkA = select(face, float(1.0), max(inWalk, bedA).mul(sub(1.0, covered))).toVar();
         // Abajo la cara está más sucia.
@@ -447,7 +482,7 @@ export const roadShading = once((roads: RoadShading) => {
         // El material que se lee: el de lo que más cubre el punto, alineado a la calle si tiene dibujo.
         If(alpha.greaterThan(0.5), () => {
           const onWalk = walkA.greaterThan(covered).toVar();
-          const tile = onWalk.and(tiled.greaterThan(0.5)).and(edge.lessThan(0.5)).toVar();
+          const tile = onWalk.and(tiled.greaterThan(0.5)).and(edge.lessThan(0.5)).and(row.lessThan(0.5)).toVar();
           skin.layer.assign(select(onWalk, select(tile, int(finishLayer(sidewalk.tiles)), int(finishLayer(sidewalk.cement))), channelLayer(channel)));
           skin.look.assign(select(onWalk, select(tile, finishLook(sidewalk.tiles), finishLook(sidewalk.cement)), channelLook(channel)));
           skin.at.assign(local);
@@ -460,8 +495,8 @@ export const roadShading = once((roads: RoadShading) => {
             skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
             skin.axis.assign(vec2(...plazaAxis));
           });
-          // Plazas y esquinas: lejos del bordillo, o donde se juntan dos calles, la baldosa sigue la cuadrícula del centro, sin cambiar de ángulo con la calle más cercana.
-          If(tile.and(face.not()).and(sdMin.greaterThan(plaza.from).or(laid.lessThan(0.5))), () => {
+          // Plazas y esquinas: ahí la baldosa no cambia de ángulo con la calle más cercana.
+          If(tile.and(face.not()).and(beyond.greaterThan(0.0).or(laid.lessThan(0.5))), () => {
             skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
             skin.axis.assign(vec2(...plazaAxis));
           });
