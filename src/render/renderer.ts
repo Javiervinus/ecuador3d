@@ -4,6 +4,7 @@ import type { GameConfig } from '../core/types';
 import { dropCanvasSamples } from './canvasSamples';
 import { CockpitFill, CockpitFillNode } from './cockpit';
 import { reportEveryLoss } from './deviceLost';
+import { drawSolidFirst } from './drawOrder';
 import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
@@ -59,6 +60,7 @@ export async function createRenderer(
   installShortcuts(renderer, cfg);
   dropCanvasSamples(renderer, cfg.phoneCard);
   installOnePass(renderer, cfg.phoneCard);
+  drawSolidFirst(renderer, cfg.phoneCard);
   installSendOnce(renderer);
   setTextureRenderer(renderer);
   container.append(renderer.domElement);
