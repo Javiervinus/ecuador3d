@@ -822,6 +822,10 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   los estacionados, las luces, los materiales a su tamaño y la gente, y se esperan el detalle de las casas, las
   fachadas con foto y las fotos aéreas de cerca. Sus archivos se bajan mientras se arma la ciudad
   (`core/ahead.ts`). Si la red no alcanza, se entra a los `maxMs` y lo que falta llega de a poco.
+- **Ningún programa se estrena jugando**: pedirlo no basta, porque Safari 27.2 lo termina de armar en su primer dibujo
+  y ahí se traba. Detrás de la pantalla de carga, una pieza de cada clase que se preparó sin verse sale en un cuadro
+  del juego, con sus sombras (`drawUnseen`). En los navegadores con motor de Safari se piden de a uno y se estrena uno
+  por cuadro, también jugando (`render.firstDraws`).
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.

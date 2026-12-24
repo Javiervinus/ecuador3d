@@ -5,6 +5,7 @@ import { dropCanvasSamples } from './canvasSamples';
 import { CockpitFill, CockpitFillNode } from './cockpit';
 import { reportEveryLoss } from './deviceLost';
 import { drawSolidFirst } from './drawOrder';
+import { installFirstDraws } from './firstDraws';
 import { installFreshViews } from './freshViews';
 import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
@@ -62,6 +63,7 @@ export async function createRenderer(
   dropCanvasSamples(renderer, cfg.phoneCard);
   installOnePass(renderer, cfg.phoneCard);
   installFreshViews(renderer, cfg.freshViews);
+  installFirstDraws(renderer, cfg.firstDraws);
   drawSolidFirst(renderer, cfg.solidFirst);
   installSendOnce(renderer);
   setTextureRenderer(renderer);

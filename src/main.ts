@@ -30,6 +30,7 @@ import { LastPlace, type Place } from './player/lastPlace';
 import { PlayerController, type WorldQuery } from './player/controller';
 import { createGlider } from './player/glider';
 import { Environment } from './render/environment';
+import { heldDraws } from './render/firstDraws';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
 import { markStill, restHere } from './render/observer';
@@ -45,7 +46,7 @@ import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { batchStill } from './render/stillBatch';
 import { allCompiled, entered as doneEntering, stillCompiling } from './render/shortcuts';
-import { askUnseen, compileUnseen, warmShadowPrograms } from './render/warmup';
+import { askUnseen, compileUnseen, drawUnseen, forgetUnseen, stillUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
@@ -1069,6 +1070,9 @@ async function main(): Promise<void> {
   /** Pasos de lo cercano: los que hay y los que ya terminaron. */
   const near = { steps: 0, done: 0 };
   let nearReady = false;
+  /** Los estrenos en turno al terminar el último dibujo, y si ese dejó alguno (solo en Safari). */
+  let queued = 0;
+  let owes = false;
   /**
    * La pantalla de carga se va cuando lo cercano está completo. Primero se dibuja, para pedir los programas de lo que
    * se ve; desde ahí se hace lo demás sin dibujar: los programas de lo que aparece al girar, el tráfico, la gente, los
@@ -1076,7 +1080,9 @@ async function main(): Promise<void> {
    */
   const uncover = (drawn: boolean): void => {
     if (covered < 0) return;
-    covered = !drawn || stillCompiling() ? 0 : covered + 1;
+    owes = heldDraws() !== queued;
+    queued = heldDraws();
+    covered = !drawn || stillCompiling() || owes ? 0 : covered + 1;
     const now = performance.now();
     if (!started && !toDraw) {
       started = true;
@@ -1100,6 +1106,8 @@ async function main(): Promise<void> {
     forgetReloads();
     stage('play');
     doneEntering();
+    forgetUnseen();
+    if (!nearReady) env.cityShadow.gatherFar();
     budget.covered = false;
     // Lo que ya entró en la vista sin su shader falta en la imagen: casi lo primero.
     const shaders = budget.line('shaders', 0.2, 3);
@@ -1115,8 +1123,26 @@ async function main(): Promise<void> {
       return false;
     }
     const { x, z } = camera.position;
-    nearReady = firstAt > 0 && near.done === near.steps && buildings.relief.settled && facades.settled && imagery.settled(x, z, gate.photos);
+    nearReady = firstAt > 0 && near.done === near.steps && !stillUnseen() && !owes && buildings.relief.settled && facades.settled && imagery.settled(x, z, gate.photos);
+    // Sin lo que se dibujó solo para estrenarlo.
+    if (nearReady) env.cityShadow.redrawFar();
     return !nearReady;
+  };
+  let debutAt = 0;
+  let idle = 0;
+  /**
+   * Lo que se preparó sin verse se dibuja una vez aquí detrás (`drawUnseen`): cada `gate.drawEveryMs` mientras la
+   * tarjeta compila, y al terminar ella, seguido. Si algo no sale nunca (un programa con error), no se espera más.
+   */
+  const debut = (): void => {
+    const now = performance.now();
+    const ready = !stillCompiling();
+    if (!started || (!stillUnseen() && !owes) || (!ready && !owes && now < debutAt)) return;
+    beforeDraw();
+    drawUnseen(scene, paint);
+    debutAt = performance.now() + gate.drawEveryMs;
+    idle = ready && !stillCompiling() && heldDraws() === queued ? idle + 1 : 0;
+    if (idle > game.prewarm.quietFrames) forgetUnseen();
   };
   // Lo que no está a la vista al entrar se compila ya jugando, para no hacer cola delante de la ciudad.
   const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
@@ -1376,7 +1402,7 @@ async function main(): Promise<void> {
   const { cityShadow } = env;
   cityShadow.movers = () => [avatar.root, driving.active ? driving.car!.model.group : null, traffic?.cars, parkedCars?.cars, pedestrians?.group];
   for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, avenueWalls.group, avenuePoles.group, ...monuments.group.children]) cityShadow.watch(group);
-  const draw = (): void => {
+  const beforeDraw = (): void => {
     fitScreen(camera, renderer);
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
     monuments.cull(camera, cityShadow.far);
@@ -1384,6 +1410,8 @@ async function main(): Promise<void> {
     buildings.relief.update(camera.position);
     renderer.info.reset();
     holdBack();
+  };
+  const paint = (): void => {
     // Un programa que falta no detiene la imagen: lo suyo aparece unos cuadros después.
     const drawWorld = (): void => renderer.render(scene, camera);
     const drawCockpit = (): void => cockpit.render(renderer, scene, camera);
@@ -1391,6 +1419,10 @@ async function main(): Promise<void> {
     else if (cockpit.active) drawToCanvas(drawWorld, drawCockpit);
     else drawToCanvas(drawWorld);
     gpuTimer?.end();
+  };
+  const draw = (): void => {
+    beforeDraw();
+    paint();
   };
   /** Luces y cielo de lo que se ve (la hora cambió en pausa): todo quieto, `dt` 0. */
   const redrawFrozen = (): void => {
@@ -1556,12 +1588,14 @@ async function main(): Promise<void> {
     updateRadar(dt);
     mapLayers.offer(tiles);
 
-    const unseen = working();
-    if (unseen) buildings.relief.update(camera.position);
-    else draw();
+    const hidden = working();
+    if (hidden) {
+      buildings.relief.update(camera.position);
+      debut();
+    } else draw();
     const worked = performance.now() - began;
     quality.worked(worked);
-    uncover(!unseen);
+    uncover(!hidden);
     budget.pump(frameSeconds * 1000, worked);
     meter?.frame(frameSeconds * 1000, worked);
     controls.input.endFrame();

@@ -160,6 +160,12 @@ export function entered(): void {
   entering = false;
 }
 
+/** Si lo que se dibuja ahora puede salir sin lo que todavía no está listo. */
+export const inTheBackground = (): boolean => inBackground;
+
+/** Si todavía está puesta la pantalla de carga. */
+export const isEntering = (): boolean => entering;
+
 /** Cuántas veces un dibujo dejó un shader para el cuadro siguiente (`mayBuild`). */
 let putOff = 0;
 

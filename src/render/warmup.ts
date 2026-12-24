@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
-import { allCompiled, compiledInSight, drawUntilWritten } from './shortcuts';
+import { missedDraws } from './quickDraw';
+import { allCompiled, compiledInSight, drawUntilWritten, isEntering } from './shortcuts';
 
 /** Escena mínima con el sol y una superficie que recibe su sombra: sin ella no se dibuja el mapa. */
 interface Stage {
@@ -49,11 +50,14 @@ function programOf(material: THREE.Material): string {
  * Basta una pieza de cada clase: mismo shader y mismos datos por vértice.
  */
 export function compileUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
-  return askUnseen(renderer, root, camera, scene).then(compiledInSight);
+  return askUnseen(renderer, root, camera, scene, isEntering()).then(compiledInSight);
 }
 
-/** Lo mismo, hasta que quedan pedidos: la tarjeta gráfica los compila mientras aquí se sigue con otra cosa. */
-export function askUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
+/**
+ * Lo mismo, hasta que quedan pedidos: la tarjeta gráfica los compila mientras aquí se sigue con otra cosa. Con `keep`,
+ * se dibujan una vez antes de entrar (`drawUnseen`).
+ */
+export function askUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene, keep = false): Promise<void> {
   const saved: { o: THREE.Object3D; visible: boolean; frustumCulled: boolean; layers: number }[] = [];
   const kinds = new Set<string>();
   root.traverse((o) => {
@@ -64,8 +68,10 @@ export function askUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object3D, 
     if (!geometry) return;
     const materials = Array.isArray(material) ? material : [material];
     const kind = [o.type, o.receiveShadow, !!geometry.index, ...Object.keys(geometry.attributes), ...materials.map(programOf)].join();
-    o.layers.mask = kinds.has(kind) ? 0 : camera.layers.mask;
+    const known = kinds.has(kind);
+    o.layers.mask = known ? 0 : camera.layers.mask;
     kinds.add(kind);
+    if (keep && !known) unseen.add(o as THREE.Mesh);
   });
   // La lista de lo que hay que compilar se arma antes de la primera espera.
   const done = renderer.compileAsync(root, camera, scene);
@@ -75,6 +81,56 @@ export function askUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object3D, 
     o.layers.mask = layers;
   }
   return done;
+}
+
+/** Lo que se preparó detrás de la pantalla de carga y todavía no sale en ningún dibujo: una pieza de cada clase. */
+const unseen = new Set<THREE.Mesh>();
+export const stillUnseen = (): boolean => unseen.size > 0;
+
+/** Lo que no se estrenó antes de entrar se estrena al aparecer. */
+export const forgetUnseen = (): void => unseen.clear();
+
+/**
+ * Dibuja un cuadro del juego con todo eso a la vista, esté donde esté, y lo deja como estaba. Un programa pedido no
+ * siempre está listo: Safari lo termina en su primer dibujo, y ahí se traba. Aquí ese dibujo pasa detrás de la pantalla
+ * de carga, con sus sombras y en la misma imagen que el juego. Se repite hasta que no falte ninguno.
+ */
+export function drawUnseen(scene: THREE.Scene, draw: () => void): void {
+  const undo: (() => void)[] = [];
+  for (const mesh of unseen) {
+    const { frustumCulled } = mesh;
+    mesh.frustumCulled = false;
+    undo.push(() => (mesh.frustumCulled = frustumCulled));
+    const { count } = mesh as THREE.InstancedMesh;
+    if ((mesh as THREE.InstancedMesh).isInstancedMesh && !count) {
+      (mesh as THREE.InstancedMesh).count = 1;
+      undo.push(() => ((mesh as THREE.InstancedMesh).count = count));
+    }
+    const { geometry } = mesh as THREE.Mesh<THREE.InstancedBufferGeometry>;
+    if (geometry.isInstancedBufferGeometry && !geometry.instanceCount) {
+      geometry.instanceCount = 1;
+      undo.push(() => (geometry.instanceCount = 0));
+    }
+    let top: THREE.Object3D = mesh;
+    for (let o: THREE.Object3D | null = mesh; o; o = o.parent) {
+      top = o;
+      if (o.visible) continue;
+      const hidden = o;
+      hidden.visible = true;
+      undo.push(() => (hidden.visible = false));
+    }
+    if (top !== scene) {
+      scene.add(top);
+      undo.push(() => scene.remove(top));
+    }
+  }
+  const missed = missedDraws();
+  try {
+    draw();
+  } finally {
+    for (const back of undo.reverse()) back();
+  }
+  if (missedDraws() === missed) unseen.clear();
 }
 
 /**
