@@ -1259,6 +1259,10 @@
         [
           -9097,
           1230
+        ],
+        [
+          -8401.4,
+          -2080.3
         ]
       ],
       "groundStreets": [
@@ -1405,6 +1409,11 @@
       "pierHeadroom": 2,
       "postReach": 15,
       "postNear": 30,
+      "parked": {
+        "flat": 0.15,
+        "tall": 1.7,
+        "beside": 0.6
+      },
       "shift": {
         "gap": 1,
         "max": [
@@ -1435,7 +1444,10 @@
         "trim": 12,
         "max": 6,
         "taper": 2,
-        "clearance": 4.5
+        "clearance": 4.5,
+        "inside": 1.5,
+        "level": 0.6,
+        "beside": 20
       }
     },
     "stairs": {

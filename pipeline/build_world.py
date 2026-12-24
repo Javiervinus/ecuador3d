@@ -3420,7 +3420,7 @@ def step_overpasses(ctx: Ctx) -> None:
         return out
 
     # El ajuste tarda minutos y no depende del interruptor: prender o apagar un puente parte del guardado.
-    rules = {**bc, "overpass": {k: v for k, v in oc.items() if k != "switch"}}
+    rules = {**bc, "overpass": {**{k: v for k, v in oc.items() if k != "switch"}, "edges": oc["switch"]["edges"]}}
     seen = hashlib.sha256(json.dumps(rules, sort_keys=True).encode())
     for path in (base, ctx.out / part["url"], ctx.out / manifest["walks"]["url"], ctx.out / manifest["heightmap"]["url"], ctx.out / "water.json", Path(overpasses.__file__), *chunk_paths):
         seen.update(path.read_bytes())
@@ -3430,7 +3430,7 @@ def step_overpasses(ctx: Ctx) -> None:
     else:
         fit = overpasses.fit_overpasses(data, streets, stairs, hm.sample, wet, free, bc, log)
         write_file(saved, pickle.dumps(fit))
-    fitted, moves, split, cuts, joins, clear_posts, zones = overpass_switch.apply(data, fit, bc, LAMP_GROUND, free, log)
+    fitted, moves, split, cuts, joins, clear_posts, parkable, zones = overpass_switch.apply(data, fit, bc, LAMP_GROUND, free, log)
     # Desde aquí se escribe en varios archivos: si se corta, el siguiente intento no parte de una red a medias.
     ctx.save_part("overpasses", {"traffic": {**part, "fitted": True}})
     write_file(ctx.cache / "overpass-zones.json", json.dumps([overpass_switch.describe(z, fit) for z in zones], ensure_ascii=False, indent=1))
@@ -3492,7 +3492,17 @@ def step_overpasses(ctx: Ctx) -> None:
         shift = shift_beside(spots, streets_moved, reach)
         for k, axis in enumerate(("x", "z")):
             cars[axis] = np.clip(np.round((spots[:, k] + shift[:, k] - corner[:, k]) / fr.chunk * full), 0, full)
-        write_file(ctx.out / "parking.bin", cars.tobytes())
+        # El que quedaría metido en una rampa o bajo un tablero donde no cabe, sobra.
+        stays = parkable(spots + shift, hm.sample(*(spots + shift).T))
+        write_file(ctx.out / "parking.bin", cars[stays].tobytes())
+        chunks, first = [], 0
+        for i, j, a, c in manifest["parking"]["chunks"]:
+            count = int(stays[a : a + c].sum())
+            if count:
+                chunks.append([i, j, first, count])
+            first += count
+        parts["parking"] = {**manifest["parking"], "count": first, "chunks": chunks}
+        log(f"  {int((~stays).sum())} autos estacionados sobran: quedaban metidos en una rampa o bajo un tablero")
         log(f"  {len(moves)} ejes corridos ({sum(m.walk for m in moves)} de pasos peatonales) · {changed} chunks de calles")
     if cuts:
         # El recorte va en metros del eje ya corrido. Cada punta cortada queda en un nodo propio: nadie
