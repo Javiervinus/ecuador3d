@@ -29,13 +29,13 @@ SIDES = {
 TOWER, EDGE = 8.6, 11.8  # las torres del arco grande: su eje y su canto de afuera
 
 LOOKS = {
-    'celeste': {'color': '#b9bdc9', 'pattern': 'slabs', 'scale': [0.5, 5.6]},
-    'sillar': {'color': '#a9adba', 'pattern': 'stucco'},
+    'celeste': {'color': '#c2c4cd', 'pattern': 'slabs', 'scale': [0.5, 5.6]},
+    'sillar': {'color': '#b1b4be', 'pattern': 'stucco'},
     'blanco': {'color': '#e6e8ec', 'pattern': 'stucco'},
     'fondo': {'color': '#c9ccd4', 'pattern': 'stucco'},
     'cielo': {'color': '#dfe0e2', 'pattern': 'stucco', 'ao': 0.8},
     'piso': {'color': '#8d8f92', 'pattern': 'tiles', 'scale': [0.7, 0.7]},
-    'terraza': {'color': '#d8d5cc', 'pattern': 'stucco'},
+    'terraza': {'color': '#b4b0a5', 'pattern': 'stucco'},
     'vidrio': {'color': '#3d4650', 'finish': 'vidrio'},
     'vitral': {'color': '#2b3a35', 'finish': 'vidrio'},
     'ventanal': {'color': '#56616b', 'pattern': 'glazing'},
@@ -176,7 +176,7 @@ def wings(kind):
     s = SIDES[kind]
     parts = []
     for side in (-1, 1):
-        parts += arcade(*sorted((side * s['from'], side * H)), sorted(side * x for x in s['bays']), 0)
+        parts += arcade(*sorted((side * s['from'], side * (H - 0.02))), sorted(side * x for x in s['bays']), 0)  # 2 cm antes de la esquina: ahí no se pisan los dos muros
         for x in s['pilasters']:
             parts += pilaster(side * x, 0)
         for x in s['bays']:
