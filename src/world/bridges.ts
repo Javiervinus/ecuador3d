@@ -605,6 +605,40 @@ export class Bridges {
     }
   }
 
+  /**
+   * El costado de tablero (de calzada o de paso peatonal) más cercano a (x, z) que ve de frente quien va hacia `heading` (grados desde el norte):
+   * un punto a `gap` m por fuera del borde, el alto del tablero ahí y hacia dónde mira quien lo lee de frente.
+   * Null si no hay ninguno a `reach` m.
+   */
+  sideAt(x: number, z: number, heading: number, gap: number, reach: number): { x: number; z: number; y: number; heading: number } | null {
+    const turn = THREE.MathUtils.degToRad(heading);
+    const [fx, fz] = [Math.sin(turn), -Math.cos(turn)];
+    let best = reach;
+    let found: { x: number; z: number; y: number; heading: number } | null = null;
+    for (const b of this.records) {
+      if (b.kind !== 'road' && b.kind !== 'foot') continue;
+      const out = b.width / 2 + b.margin + gap;
+      for (let k = 0; k + 5 < b.pts.length; k += 3) {
+        const [ax, az, ay, bx, bz, by] = b.pts.slice(k, k + 6);
+        const [dx, dz] = [bx - ax, bz - az];
+        const long = Math.hypot(dx, dz) || 1;
+        // Hacia afuera, del lado de quien viene. Un tablero que va con él no le muestra ningún costado.
+        const facing = (dz * fx - dx * fz) / long;
+        if (Math.abs(facing) < 0.4) continue;
+        const side = facing > 0 ? -1 : 1;
+        const [nx, nz] = [(side * dz) / long, (-side * dx) / long];
+        const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (long * long)));
+        const [px, pz] = [ax + dx * t + nx * out, az + dz * t + nz * out];
+        const far = Math.hypot(px - x, pz - z);
+        if (far < best) {
+          best = far;
+          found = { x: px, z: pz, y: ay + (by - ay) * t, heading: THREE.MathUtils.radToDeg(Math.atan2(-nx, nz)) };
+        }
+      }
+    }
+    return found;
+  }
+
   /** Dónde están las pilas y su radio. */
   get columns(): readonly { x: number; z: number; r: number }[] {
     return this.piers;
@@ -1351,6 +1385,11 @@ export class Bridges {
         }
       }
     }
+  }
+
+  /** Un poste ajeno a los tableros (la pata de un pórtico): que nadie lo atraviese. */
+  addPost(x: number, z: number, r: number, top: number): void {
+    this.addPier({ x, z, r, top, base: this.heightmap.sample(x, z), dx: 0, dz: 0 });
   }
 
   private addPier(pier: Pier): void {
