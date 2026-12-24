@@ -1,3 +1,4 @@
+import { contentOf, gunzip } from '../core/packed';
 import { download } from '../core/retry';
 import type { WorldManifest } from '../core/types';
 import { inRing, type Point } from './grounds/format';
@@ -47,7 +48,7 @@ export class Heightmap {
    */
   static async load(baseUrl: string, info: WorldManifest['heightmap']): Promise<Heightmap> {
     const res = await download(new URL(info.url, baseUrl));
-    const raw = await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const raw = await (info.packed ? contentOf(res, true) : gunzip(res));
     const data = new Uint16Array(raw);
     const expected = info.width * info.height;
     if (data.length !== expected) {

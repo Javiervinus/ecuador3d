@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { SunShadowNode } from 'three/addons/lights/SunShadowNode.js';
 import { CityShadow } from './cityShadow';
+import { inOnePass } from './onePass';
 import { missedDraws } from './quickDraw';
 import { drawAtOnce } from './shortcuts';
 import { type Node, tsl } from './tsl';
@@ -50,9 +51,13 @@ class CityShadowNode extends SunShadowNode {
     const update = scene.matrixWorldAutoUpdate;
     // El cuadro ya la calculó al empezar.
     scene.matrixWorldAutoUpdate = false;
+    // De la sombra solo se lee la profundidad: sin pintar color, la gráfica no pasa por cada punto.
+    scene.overrideMaterial.colorWrite = false;
     // La otra es la que prepara los programas de sombra (warmup.ts).
     if (shadow instanceof CityShadow) this.renderCity(frame, shadow);
     else super.renderShadow(frame);
+    // En WebGL2 «sin color» quedaría puesto, y la próxima imagen no se limpiaría.
+    frame.renderer.backend.state?.setColorMask(true);
     scene.matrixWorldAutoUpdate = update;
   }
 
@@ -73,16 +78,14 @@ class CityShadowNode extends SunShadowNode {
     const { name } = scene;
     scene.name = `Shadow Map [ ${light.name || `ID: ${light.id}`} ]`;
     renderer.autoClear = false;
-    if (!shadow.farKept) renderer.clear();
-    // La primera vez, de más: para que su programa esté listo antes de necesitarlo.
-    if (shadow.farKept || !this.drawnIn) {
+    const erase = (): void => {
       shadowMap.viewport.set(0, 0, width, height);
       const draw = renderer.getRenderObjectFunction();
       renderer.setRenderObjectFunction(null);
       drawAtOnce(() => renderer.render(this.eraser, this.camera));
       renderer.setRenderObjectFunction(draw);
-    }
-    for (let i = 0; i < (shadow.farKept ? 1 : cascades); i++) {
+    };
+    const cascade = (i: number): void => {
       const at = shadow.getViewport(i);
       // Los viewports se miden desde arriba y las matrices de las sombras, desde abajo.
       shadowMap.viewport.set(width * at.x, height * (1 - at.y - at.w), width * at.z, height * at.w);
@@ -93,6 +96,17 @@ class CityShadowNode extends SunShadowNode {
       // Le faltó algo que todavía se compila: no sirve para quedarse.
       if (i > 0 && missed !== missedDraws()) shadow.redrawFar();
       for (const o of hidden) o.visible = true;
+    };
+    if (shadow.farKept) {
+      inOnePass(renderer, shadowMap, () => {
+        erase();
+        cascade(0);
+      });
+    } else {
+      renderer.clear();
+      // De más, la primera vez: para que su programa esté listo antes de necesitarlo.
+      if (!this.drawnIn) erase();
+      for (let i = 0; i < cascades; i++) cascade(i);
     }
     this.drawnIn = depthTexture;
     this.drawnVersion = depthTexture.version;

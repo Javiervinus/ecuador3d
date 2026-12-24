@@ -109,7 +109,7 @@
         "map": { "maxPixelRatio": 1.5, "spareTiles": 12 }
       },
       "files": {
-        "materials": { "files": { "color": "textures/material-color-512.ktx2", "surface": "textures/material-surface-512.ktx2" } },
+        "materials": { "files": { "first": "textures/material-color-256.ktx2", "color": "textures/material-color-512.ktx2", "surface": "textures/material-surface-512.ktx2" } },
         "people": { "files": { "color": "people/people-color-256.ktx2" } },
         "assets": { "characters": {"man": {"publicUrl": "people/player-man-512.glb"}, "woman": {"publicUrl": "people/player-woman-512.glb"}} },
         "vehicles": { "skin": { "file": "vehicles/skins-512.ktx2" } }
@@ -159,6 +159,8 @@
     "shareValues": true,
     "programMsPerFrame": 8,
     "keepShaderModules": false,
+    "phoneCard": { "enabled": true },
+    "solidFirst": { "enabled": false },
     "frameCap": {
       "maxFps": 60,
       "refreshSamples": 31,
@@ -6049,6 +6051,16 @@
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.3
+      },
+      {
+        "id": "iglesiaSantoDomingo",
+        "type": "pavilion",
+        "file": "santo-domingo",
+        "lat": -2.1825763,
+        "lon": -79.8774834,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
       },
       {
         "id": "mercadoCentral",
