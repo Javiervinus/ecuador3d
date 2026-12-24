@@ -505,10 +505,12 @@ export class Bridges {
     this.z0 = zmin;
     this.cellCols = Math.ceil((nx * size) / cfg.index.cell);
 
-    const masts = this.masts(manifest.lamps?.flags.led ?? 0);
-    const street = data.lamps.length;
-    const l = [...data.lamps, ...masts];
+    const led = manifest.lamps?.flags.led ?? 0;
     const groundFlag = manifest.bridges?.groundFlag ?? 0;
+    const masts = this.masts(led);
+    const street = data.lamps.length;
+    const hung = street + masts.length;
+    const l = [...data.lamps, ...masts, ...this.reflectors(led | groundFlag)];
     const bent = this.records.filter((b) => cfg.bentLamps.some(([x, z]) => passes(b.pts, x, z)));
     const own = l.map((r) => posts.find((p) => Math.hypot(r[0] - p[0], r[1] - p[1]) < 1));
     this.lamps = {
@@ -520,7 +522,7 @@ export class Bridges {
       arm: Float32Array.from(l, (r) => r[4]),
       flags: Uint8Array.from(l, (r) => r[5]),
       ground: Uint8Array.from(l, (r) => (r[5] & groundFlag ? 1 : 0)),
-      pole: Uint8Array.from(l, (r, k) => (own[k] ? POLE.none : k >= street ? POLE.mast : bent.some((b) => passes(b.pts, r[0], r[1], b.width / 2 + b.margin + 1)) ? POLE.bent : r[5] & groundFlag ? POLE.concrete : POLE.steel)),
+      pole: Uint8Array.from(l, (r, k) => (own[k] ? POLE.none : k >= hung ? POLE.hung : k >= street ? POLE.mast : bent.some((b) => passes(b.pts, r[0], r[1], b.width / 2 + b.margin + 1)) ? POLE.bent : r[5] & groundFlag ? POLE.concrete : POLE.steel)),
     };
 
     const channels = roads.drawOrder;
@@ -1281,6 +1283,44 @@ export class Bridges {
         for (let k = 0; k < count; k++) {
           const r = this.rowAt(rows, i, j, rows.s[i] + ((rows.s[j] - rows.s[i]) * (k + 0.5)) / count);
           out.push([r.x + r.sx * edge, r.zz + r.sz * edge, r.y, lamps.height, Math.atan2(-r.sz, -r.sx), led]);
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Los reflectores colgados bajo los pasos a desnivel, sobre las calles que cruzan: x, z, y del suelo, alto, hacia dónde miran (rad) y banderas. */
+  private reflectors(flags: number): number[][] {
+    const cfg = this.cfg.reflectors;
+    const out: number[][] = [];
+    /** Dónde ya hay: un puente al lado de otro se alumbra con los del primero. */
+    const taken: [number, number][] = [];
+    for (const b of this.records) {
+      if (b.kind !== 'road' || b.attached || !b.under?.length) continue;
+      const rows = resample(b, this.cfg.sampleStep);
+      const lit = (i: number): boolean => {
+        if (rows.part[i] !== PART.span || this.laneGap(b, rows.x[i], rows.z[i]) > cfg.gap) return false;
+        const free = rows.y[i] - b.deck - this.heightmap.sample(rows.x[i], rows.z[i]);
+        return free >= cfg.clear[0] && free <= cfg.clear[1];
+      };
+      const across = b.width >= cfg.pair ? [-1, 1] : [1];
+      for (let i = 0; i < rows.n - 1; i++) {
+        if (!lit(i)) continue;
+        const from = i;
+        while (i < rows.n - 2 && lit(i + 1)) i++;
+        const length = rows.s[i + 1] - rows.s[from];
+        const count = Math.max(1, Math.round(length / cfg.every));
+        for (let k = 0; k < count; k++) {
+          const r = this.rowAt(rows, from, i + 1, rows.s[from] + (length * (k + 0.5)) / count);
+          if (taken.some(([x, z]) => Math.hypot(x - r.x, z - r.zz) < cfg.apart)) continue;
+          taken.push([r.x, r.zz]);
+          for (const side of across) {
+            const edge = side * (b.width / 2) * cfg.out;
+            const [x, z] = [r.x + r.sx * edge, r.zz + r.sz * edge];
+            const ground = this.heightmap.sample(x, z);
+            // Miran hacia el eje.
+            out.push([x, z, ground, r.y - b.deck - ground, Math.atan2(-r.sz * side, -r.sx * side), flags]);
+          }
         }
       }
     }

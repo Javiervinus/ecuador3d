@@ -616,6 +616,7 @@
           "stain": { "height": 1.1, "shade": 0.62 },
           "steel": { "maxInstances": 500, "radius": [0.095, 0.045], "top": 0.82, "bends": 5, "color": "#a2a6a8", "roughness": 0.55, "metalness": 0.35 },
           "mast": { "maxInstances": 200, "radius": 0.1, "reach": 0.03, "color": "#6f7477" },
+          "hung": { "maxInstances": 200, "power": 0.45, "near": 40, "size": [0.75, 0.22, 0.6], "tilt": 22, "color": "#7d8184" },
           "bent": { "side": 0.2, "top": 0.76, "pipe": 0.04, "foot": [0, 0.3], "back": [-0.13, 0.56], "elbow": [0.23, 0.985], "tip": [0.28, 1.01], "color": "#7b766f" },
           "shaft": {
             "baseRadius": 0.14,
@@ -4286,6 +4287,7 @@
       "openStep": 0.6
     },
     "bentLamps": [[2014.1, -1755.2], [2040.9, -1767.4], [-67.7, -2382.2], [-54.8, -2355.7], [809.4, -2474.9], [783.0, -2437.5]],
+    "reflectors": { "every": 24, "apart": 18, "out": 0.62, "pair": 6, "gap": 1.5, "clear": [3.8, 12] },
     "lampShadowDepth": 0.25
   },
   "monuments": {
