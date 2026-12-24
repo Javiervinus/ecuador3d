@@ -33,6 +33,12 @@ no se atraviesan.
   en cada quiebre. El eje se midió en la foto aérea, por el hueco entre los techos; el largo de cada tramo y el material
   son supuestos (`candidate`). Sale de `uv run pipeline/plan_santa_ana.py`, que escribe
   `config/grounds/zones/cerro-santa-ana.json`: hay que volver a correrlo si cambian el relieve o el eje.
+- **La Bahía**, las calles peatonales Manabí, Huancavilca y Huayna Cápac: un pasillo entre dos filas de puestos de techo
+  rojo, con toldos de lona a dos aguas encima, y al lado la plaza de ladrillo del Palacio de Cristal. El ancho, el largo
+  y los toldos se midieron en la foto aérea; las formas salen de fotos de Mapillary (2016 y 2023). Cuántos puestos hay y
+  qué venden es supuesto, sin letreros ni marcas. Sale de `uv run pipeline/plan_bahia.py`
+  (`config/grounds/zones/la-bahia.json` y `config/grounds/structures/la-bahia.json`); necesita los pasajes abiertos en
+  el mapa (`buildings.alleys.open`).
 - **Arco del Puente de la A**, sobre el Estero Salado. Un cajón de acero blanco cruza las dos calzadas
   en diagonal; a cada lado un tubo curvo sube, baja por fuera de la baranda y se apoya en el arco, con
   24 tirantes por abanico. Sale de `python3 config/sites/puente-de-la-a/build.py`, con las medidas de

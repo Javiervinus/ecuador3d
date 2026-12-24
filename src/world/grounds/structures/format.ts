@@ -106,13 +106,25 @@ export interface LampStyle {
 }
 
 export interface RoofStyle {
-  /** Forma: losa plana, bóveda (curva a lo ancho), a un agua, abanico o paraguas. */
-  shape: 'flat' | 'vault' | 'awning' | 'pergola' | 'round';
+  /** Forma: losa plana, bóveda (curva a lo ancho), a un agua, a dos aguas, abanico o paraguas. */
+  shape: 'flat' | 'vault' | 'awning' | 'gable' | 'pergola' | 'round';
   look: LookName;
+  /** De qué se ve por debajo, si no es igual que por encima. */
+  under?: LookName;
   frame: LookName;
   post?: { r: number; every: number; look: LookName; inset: number };
-  /** En lugar de postes, un quiosco cerrado: cuánto se mete del alero y sus cortinas metálicas. */
-  body?: { inset: number; look: LookName; shutter: LookName; from: number; to: number };
+  /** Un quiosco cerrado bajo el techo: cuánto se mete del alero y sus cortinas metálicas. */
+  body?: {
+    inset: number;
+    look: LookName;
+    shutter: LookName;
+    from: number;
+    to: number;
+    /** Una fila de puestos: cada cuántos metros empieza otro, con su cortina adelante y atrás. */
+    every?: number;
+    /** Lo que cuelga en el lado alto de unos puestos: en cuántos (0…1), columnas, filas y sus colores. */
+    goods?: { share: number; grid: [number, number]; looks: LookName[] };
+  };
   thickness: number;
   /** Cuánto sube el centro (bóveda) o un lado (a un agua). */
   rise: number;
