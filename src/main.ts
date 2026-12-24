@@ -314,6 +314,7 @@ async function main(): Promise<void> {
         : null,
       districts,
     },
+    fit && ((x, z, pad) => fit.roadway(x, z, pad)),
   );
   roads.onChange((i, j) => {
     const { size, xmin, zmin } = manifest.chunks;

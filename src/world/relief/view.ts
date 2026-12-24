@@ -5,6 +5,7 @@ import type { ReliefMaterials } from '../../render/materials';
 import { sendOnce } from '../../render/sendOnce';
 import { reliefView } from '../../render/shading/relief';
 import type { DetailResult, ReliefResult } from '../buildingWorker';
+import { type RoadwayTest, layAwnings } from './awnings';
 import type { ReliefGeometry } from './build';
 import { layFences } from './fences';
 import { PART, RELIEF_REACH, SHELL_STRIDE } from './format';
@@ -37,7 +38,7 @@ function hasFloors({ tint }: Pick<ReliefGeometry, 'tint'>): boolean {
   return false;
 }
 
-function geometryOf(g: ReliefGeometry): THREE.BufferGeometry {
+function geometryOf(g: Omit<ReliefGeometry, 'awnings'>): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(g.positions, 3));
   geometry.setAttribute('aFacade', new THREE.BufferAttribute(g.facade, 4));
@@ -150,6 +151,8 @@ export class ReliefView {
     private readonly cfg: Config,
     private readonly shadow: CityShadow,
     private readonly groundAt: (x: number, z: number) => number,
+    /** Sin calles ajustadas, los toldos se quedan como salen. */
+    private readonly roadway: RoadwayTest | null,
   ) {
     this.group.name = 'relief';
     reliefView.uMorph.value.set(cfg.near.morph[0], cfg.near.morph[1]);
@@ -235,6 +238,7 @@ export class ReliefView {
       const r = await chunk.detail(cell, level);
       if (!r || !current()) return;
       layFloors(r.detail, this.cfg.arcade.floorLift, this.groundAt);
+      if (this.roadway) layAwnings(r.detail, this.cfg.ground.awning, this.roadway);
       layFences(r.detail, this.cfg.fences.sink, this.groundAt);
       const geometry = geometryOf(r.detail);
       state.floors = hasFloors(r.detail);
