@@ -4,7 +4,7 @@ import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered 
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
 import { again, download, forgetReloads } from './core/retry';
-import './core/schedulerYield';
+import { writeByTurns } from './core/schedulerYield';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
 import blocks from '../config/blocks.json';
@@ -1008,6 +1008,9 @@ async function main(): Promise<void> {
     doneEntering();
     budget.covered = false;
     quality.entered();
+    // Lo que ya entró en la vista sin su shader falta en la imagen: casi lo primero.
+    const shaders = budget.line('shaders', 0.2, 3);
+    writeByTurns(() => shaders.next());
     enter();
   };
   const loopStart = performance.now();

@@ -1,28 +1,37 @@
 /**
- * `scheduler.yield()` para el navegador que no la tiene (Safari): suelta el hilo y sigue apenas le toque. Al compilar
- * de antemano, three.js 0.186.1 la llama unas diez veces por cada shader nuevo, y sin ella espera en cada una un cuadro
- * entero: el juego entraba segundos después sin hacer nada. Quitar al pasar a three.js 0.188, que solo suelta el hilo
- * cuando lleva unos milisegundos trabajando (github.com/mrdoob/three.js/issues/35932).
+ * Cómo suelta el hilo three.js 0.186.1 mientras escribe shaders de antemano: llama a `scheduler.yield()` unas diez
+ * veces por cada uno. Aquí se decide cuándo sigue:
+ * - Antes de entrar, enseguida. Safari no tiene esa función, y sin ella three.js espera un cuadro entero cada vez: el
+ *   juego entraba segundos después sin hacer nada.
+ * - Ya jugando (`writeByTurns`), cuando le toque en el tiempo del cuadro (core/frameBudget.ts). Lo que espera en
+ *   `scheduler.yield()` sigue antes de que el navegador pinte: con varios shaders en fila salía una imagen cada 100 ms.
  *
- * Solo pone `yield`: core/pace.ts mira si existe `postTask`.
+ * Quitar al pasar a three.js 0.188, que ya lo hace (`CompileScheduler`, en su Renderer.js).
+ * Solo toca `yield`: core/pace.ts mira si existe `postTask`.
  */
 interface Scheduler {
   yield?(): Promise<void>;
 }
 
 const scope = globalThis as { scheduler?: Scheduler };
+const native = scope.scheduler?.yield?.bind(scope.scheduler);
 
-if (!scope.scheduler?.yield) {
-  const waiting: (() => void)[] = [];
-  const { port1, port2 } = new MessageChannel();
-  port1.onmessage = () => waiting.shift()?.();
-  const own: Scheduler = scope.scheduler ?? {};
-  own.yield = () =>
-    new Promise((resolve) => {
-      waiting.push(resolve);
-      port2.postMessage(null);
-    });
-  scope.scheduler ??= own;
+const waiting: (() => void)[] = [];
+const { port1, port2 } = new MessageChannel();
+port1.onmessage = () => waiting.shift()?.();
+/** En otra vuelta del hilo, apenas le toque. */
+const soon = (): Promise<void> =>
+  new Promise((resolve) => {
+    waiting.push(resolve);
+    port2.postMessage(null);
+  });
+
+let next = native ?? soon;
+const own: Scheduler = scope.scheduler ?? {};
+own.yield = () => next();
+scope.scheduler ??= own;
+
+/** Desde ahora cada parte de un shader espera a `turn`. */
+export function writeByTurns(turn: () => Promise<void>): void {
+  next = turn;
 }
-
-export {};
