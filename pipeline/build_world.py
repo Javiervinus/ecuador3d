@@ -8757,6 +8757,14 @@ def settle_bridges(ctx: Ctx, new: Heightmap, delta: Heightmap, water_level: floa
                     cap[k] = min(cap[k], cap[k + 1] + climb[k])
                 after[1:-1] = np.maximum(np.minimum(after, cap), ground)[1:-1]
             after = np.maximum(after, dry)
+            # Un viaducto de `raised` lleva la altura que da la foto: el suelo baja y el piso se queda.
+            for item in bc.get("overpass", {}).get("raised", []) if bridge["kind"] == "road" else []:
+                line = np.asarray(item["line"], dtype=float)
+                spots, axis = shapely.points(line[:, :2]), shapely.LineString(xz)
+                if shapely.distance(axis, spots).max() <= 2:
+                    at, arc = shapely.line_locate_point(axis, spots), np.concatenate([[0.0], np.cumsum(step)])
+                    order, k = np.argsort(at), np.flatnonzero((arc >= at.min()) & (arc <= at.max()))
+                    after[k] = np.maximum(after[k], np.interp(arc[k], at[order], line[order, 2]))
         bridge["pts"] = [round(float(v), 2) for trio in zip(xz[:, 0], xz[:, 1], after, strict=True) for v in trio]
         decks.append((shapely.LineString(xz), np.concatenate([[0.0], np.cumsum(step)]), y, after, half))
     lines = np.asarray([d[0] for d in decks], dtype=object)
