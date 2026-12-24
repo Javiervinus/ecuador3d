@@ -182,7 +182,8 @@ export function splitBlocks(raw: Building[], shops: number[][], blocks: CityBloc
     if (Math.hypot(place.x - ox, place.z - oz) > REACH) continue;
     const b = raw.findIndex((other) => insideRing(other[3], place.x, place.z));
     if (b < 0 || taken.has(b)) continue;
-    if (place.lots && raw[b].length === 4) split(b, place.lots);
+    // Sus patios, un hueco de pocos metros entre los techos, quedan adentro de los lotes.
+    if (place.lots) split(b, place.lots);
     else taken.add(b);
   }
   for (let b = 0; b < count; b++) {
