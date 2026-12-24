@@ -160,6 +160,7 @@
     "programMsPerFrame": 8,
     "keepShaderModules": false,
     "phoneCard": { "enabled": true },
+    "solidFirst": { "enabled": false },
     "frameCap": {
       "maxFps": 60,
       "refreshSamples": 31,

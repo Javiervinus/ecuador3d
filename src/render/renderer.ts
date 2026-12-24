@@ -60,7 +60,7 @@ export async function createRenderer(
   installShortcuts(renderer, cfg);
   dropCanvasSamples(renderer, cfg.phoneCard);
   installOnePass(renderer, cfg.phoneCard);
-  drawSolidFirst(renderer, cfg.phoneCard);
+  drawSolidFirst(renderer, cfg.solidFirst);
   installSendOnce(renderer);
   setTextureRenderer(renderer);
   container.append(renderer.domElement);

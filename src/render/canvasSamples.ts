@@ -30,7 +30,7 @@ export function drawToCanvas(...passes: (() => void)[]): void {
  * - Si el cuadro es de una sola pasada y el navegador lo permite (`TRANSIENT_ATTACHMENT`), ni siquiera se les aparta
  *   sitio en la memoria del aparato.
  *
- * `render.phoneCard.enabled` se puede apagar jugando, para comparar (con onePass.ts y drawOrder.ts): entonces se guardan, como en three.js.
+ * `render.phoneCard.enabled` se puede apagar jugando, para comparar (con onePass.ts): entonces se guardan, como en three.js.
  */
 export function dropCanvasSamples(renderer: THREE.WebGPURenderer, cfg: { enabled: boolean }): void {
   const { backend } = renderer as unknown as Node;
