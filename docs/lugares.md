@@ -100,6 +100,10 @@ no se atraviesan.
 - **Biblioteca y Museo Municipal** (`config/sites/biblioteca/`): el pórtico de cuatro pilares de la 10 de Agosto con su escalinata, sus rampas y
   el vestíbulo, que se camina por la reja abierta del medio; las alas de ventanas hundidas entre machones; y a la espalda, los dos cubos del museo con
   sus murales y el portón de la calle Sucre. Los murales llevan los colores y las masas del mosaico, no el dibujo de su autor. Adentro no se entra.
+- **Mercado Central** (`config/sites/mercado-central/`), la cuadra entera de Clemente Ballén, Lorenzo de Garaycoa, 10 de Agosto y 6 de Marzo:
+  las torres de franjas café y blancas con el escudo, los ventanales de reja, los relieves, la balaustrada de cruces, las esquinas ochavadas, la
+  jardinera con sus palmas y los techos de teja con las dos bóvedas en cruz. Se entra por los cuatro portones y se cruza de lado a lado; adentro es
+  sencillo y estimado. El lado de la 6 de Marzo no sale en ninguna foto: repite el de la Lorenzo de Garaycoa.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada

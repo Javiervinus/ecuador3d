@@ -5868,6 +5868,16 @@
         "flood": 0.3
       },
       {
+        "id": "mercadoCentral",
+        "type": "pavilion",
+        "file": "mercado-central",
+        "lat": -2.1938318,
+        "lon": -79.8878015,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.25
+      },
+      {
         "id": "paradaCatedral",
         "type": "pavilion",
         "file": "parada-catedral",
