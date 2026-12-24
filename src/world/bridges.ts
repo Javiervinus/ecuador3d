@@ -448,8 +448,15 @@ export class Bridges {
     this.group.name = 'bridges';
     this.records = data.bridges;
     this.palms = data.palms ?? [];
-    for (const { model, at } of cfg.railings.own) {
-      for (const [x, z] of at) for (const b of this.records) if (passes(b.pts, x, z)) this.rails.set(b, cfg.railings.models[model as keyof typeof cfg.railings.models]);
+    for (const { model, at, edges } of cfg.railings.own) {
+      for (const b of this.records) {
+        if (!at.some(([x, z]) => passes(b.pts, x, z))) continue;
+        this.rails.set(b, cfg.railings.models[model as keyof typeof cfg.railings.models]);
+        if (!edges) continue;
+        // El borde de cada lado, de punta a punta: también donde las dos calzadas se tocan.
+        b.edges = edges;
+        b.open = b.open?.map((v) => v & ~(OPEN.left | OPEN.right));
+      }
     }
     const { size, nx, xmin, zmin } = manifest.chunks;
     this.x0 = xmin;
@@ -701,12 +708,13 @@ export class Bridges {
     const faceColor = part === PART.ramp ? new THREE.Color(cfg.colors.rampWall) : style === 'barrier' ? barrierColor : concrete.clone();
     // Junto a otro tablero, a los pocos centímetros de cara que asoman por debajo no les llega más luz que a la panza: claros, eran una raya.
     if (part === PART.span && rows.open[a] & (side < 0 ? OPEN.left : OPEN.right)) faceColor.multiplyScalar(cfg.underShade);
-    const edge = style === 'barrier' ? cfg.barrier.height : style === 'railing' ? (own?.base ?? cfg.curb).height : 0;
+    const base = own?.base ?? (style === 'barrier' ? { height: cfg.barrier.height, width: cfg.barrier.top } : cfg.curb);
+    const edge = style === 'none' ? 0 : base.height;
     // Ancho del borde arriba y al pie.
-    const inTop = style === 'barrier' ? cfg.barrier.top : (own?.base ?? cfg.curb).width;
-    const inBase = style === 'barrier' ? cfg.barrier.base : (own?.base ?? cfg.curb).width;
+    const inTop = base.width;
+    const inBase = style === 'barrier' ? cfg.barrier.base : base.width;
     const line: RailPoint[] = [];
-    const tips = style === 'barrier' ? this.paintedTips(rows, a, z) : [];
+    const tips = style === 'barrier' && edge >= cfg.barrier.height ? this.paintedTips(rows, a, z) : [];
     const deck = tips.length ? PAINTED : NOT_DECK;
     const cut = (open: number): boolean => (open & OPEN.covered) > 0 || this.edgeOf(b, side, open) !== style;
     let prev: number[] | null = null;

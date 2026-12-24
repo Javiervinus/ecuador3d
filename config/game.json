@@ -3835,7 +3835,10 @@
         { "name": "Puente 5 de Junio, hacia el Estero", "model": "tubes", "at": [[-2908.9, 1248.1], [-2892.3, 1237.7]] },
         { "name": "Puente 5 de Junio, pasos de tablas", "model": "posts", "at": [[-2896.0, 1257.2], [-2889.0, 1233.8]] },
         { "name": "Puente del Velero, las dos calzadas", "model": "guard", "at": [[-3210.0, 1534.9], [-3215.7, 1546.8]] },
-        { "name": "Puente del Velero, vereda de tablas del sur", "model": "wood", "at": [[-3150.6, 1589.9]] }
+        { "name": "Puente del Velero, vereda de tablas del sur", "model": "wood", "at": [[-3150.6, 1589.9]] },
+        { "name": "Puente de la A, las dos calzadas", "model": "beam", "at": [[-4806.1, 4817.6], [-4799.0, 4823.1]], "edges": ["barrier", "barrier"] },
+        { "name": "Puente de la A, vereda del norte", "model": "parapet", "at": [[-4803.6, 4810.5]], "edges": ["none", "railing"] },
+        { "name": "Puente de la A, vereda del sur", "model": "parapet", "at": [[-4801.4, 4830.1]], "edges": ["railing", "none"] }
       ],
       "models": {
         "tubes": {
@@ -3873,6 +3876,24 @@
           "verge": true,
           "post": { "every": 2.3, "radius": 0.085, "height": 1.02, "sides": 6, "color": "#6d3a34", "cap": "#b9bcbb" },
           "tubes": { "sides": 6, "list": [{ "at": 0.94, "radius": 0.055, "color": "#7a443c" }, { "at": 0.6, "radius": 0.035, "color": "#6d3a34" }, { "at": 0.32, "radius": 0.035, "color": "#6d3a34" }] }
+        },
+        "beam": {
+          "on": "barrier",
+          "side": 0,
+          "source": "Mapillary, kaart_2, 2023-04-12, CC BY-SA 4.0: 222309193774325 y 566275302163099 (guardavía de acero a los dos lados de cada calzada; el doblez de la lámina va como dos tubos juntos)",
+          "base": { "height": 0.05, "width": 0.24, "color": "#8f8c84" },
+          "verge": true,
+          "post": { "every": 2, "radius": 0.055, "height": 0.56, "sides": 6, "color": "#777873", "cap": "#8b8d89" },
+          "tubes": { "sides": 6, "list": [{ "at": 0.6, "radius": 0.085, "color": "#9a9d9e" }, { "at": 0.45, "radius": 0.085, "color": "#8f9293" }] }
+        },
+        "parapet": {
+          "on": "railing",
+          "side": 0,
+          "source": "Mapillary, kaart_2, 2023-04-12, CC BY-SA 4.0: 222309193774325 y 920156149249010 (murete de hormigón con su pasamanos, separado; ±0,1 m)",
+          "base": { "height": 0.74, "width": 0.18, "color": "#8d897f" },
+          "verge": true,
+          "post": { "every": 2, "radius": 0.075, "height": 0.3, "sides": 6, "color": "#8d897f", "cap": "#a19d93" },
+          "tubes": { "sides": 6, "list": [{ "at": 0.27, "radius": 0.1, "color": "#a19d93" }] }
         }
       }
     },

@@ -4,6 +4,7 @@
 "sources": ["Forma, color y medidas: fotos de kaart_2 en Mapillary, 2023-04-12, CC BY-SA 4.0 (1556938948049496, 222309193774325, 229387563110245, 920156149249010, 281579020859992, 779863753625630, 566275302163099 y 1423459401741296), con sus difuminados", "Dónde va: el tablero del Puente de la A de los datos (OpenStreetMap) y aérea de Esri World Imagery (solo para medir). Las patas y los tubos pasan por fuera de la baranda, como en las fotos", "Estimado: los apoyos de concreto bajo el tablero y el grueso de las cadenas"],
 "origin": [-4804.48, 4820.43],
 "near": 170,
+"posts": [[-4781.9, 4803.0], [-4810.1, 4823.3], [-4844.2, 4830.2], [-4806.7, 4830.4], [-4778.3, 4810.2]],
 "wall": 0.3,
 "finishes": {"pintura": {"roughness": 0.5, "metalness": 0.0}},
 "looks": {
