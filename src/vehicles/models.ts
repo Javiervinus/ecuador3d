@@ -21,8 +21,6 @@ interface Piece {
   until?: number;
   /** Dobla con la rueda de adelante. */
   steers?: boolean;
-  /** Nace en la carrocería: su primer punto baja hasta tocarla (una antena en un techo curvo). */
-  rooted?: boolean;
 }
 
 interface WheelSet {
@@ -383,15 +381,6 @@ function addWheel(b: MeshBuilder, set: WheelSet, z: number, side: 1 | -1, level:
 
 const DETAIL: readonly (readonly [number, number, number])[] = [[14, 8, 8], [8, 5, 5], [6, 3, 3]];
 
-/** El punto de la carrocería que queda justo debajo de `at`, un poco adentro. */
-function onBody(shellName: string, [x, y, z]: readonly number[]): number[] {
-  const shell = shells[shellName];
-  const field = shellField(shell.body, sizeOf(shellName));
-  let low = y;
-  while (low > 0 && field(x - (shell.offset ?? 0), low, z) > -0.01) low -= 0.005;
-  return low > 0 ? [x, low, z] : [x, y, z];
-}
-
 function addPiece(b: MeshBuilder, p: Piece, level: number, type: VehicleType): void {
   if (level > (p.until ?? 0)) return;
   const finish = finishOf(p.finish);
@@ -402,7 +391,7 @@ function addPiece(b: MeshBuilder, p: Piece, level: number, type: VehicleType): v
     const flip = (v: readonly number[]): Vec3 => [v[0], v[1], v[2] * side];
     if (p.box) b.box(flip(p.box[0]), p.box[1] as unknown as Vec3, finish);
     if (p.blob) b.blob(flip(p.blob[0]), p.blob[1] as unknown as Vec3, finish, [around, rows], p.square ?? 0.4, ((p.tilt ?? 0) * Math.PI) / 180);
-    if (p.tube) b.tube((p.rooted && type.shell ? [onBody(type.shell, p.tube[0]), ...p.tube.slice(1)] : p.tube).map(flip), p.radius ?? 0.02, finish, sides);
+    if (p.tube) b.tube(p.tube.map(flip), p.radius ?? 0.02, finish, sides);
     if (p.fender) {
       const [x, y, z, r, half, from, to] = p.fender;
       const arc = [(from * Math.PI) / 180, (to * Math.PI) / 180];
