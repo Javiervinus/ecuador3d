@@ -13,10 +13,13 @@ const aSurfaceUv = attribute('aSurfaceUv', 'vec2');
 /** Medio ancho de calzada, código de carriles, canal del material (-1 = concreto) y si le queda una franja entre la calzada y el borde (con un cuarto más, está en el aire y lleva juntas). En el costado de un vano (canal -5): de qué lado va. En la panza (canal -6): hacia dónde queda su derecha (x, z) y el medio ancho del tablero. */
 const aDeck = attribute('aDeck', 'vec4');
 
-/** La luz que los postes dejan en el tablero (irradiancia precalculada por vértice), solo de noche. */
-export const deckLamps: Node = attribute('aLamp', 'vec4').xyz.mul(nightLight.uLightsOn);
-/** La misma, ya reflejada por la superficie: se suma como luz propia del material. */
-export const deckLampLight: Node = deckLamps.mul(BRDF_Lambert({ diffuseColor: diffuseContribution }));
+/**
+ * Luz de los postes del tablero (irradiancia precalculada por vértice), solo de noche. Es luz
+ * difusa ya reflejada por la superficie: se suma como luz propia del material.
+ */
+export const deckLampLight: Node = attribute('aLamp', 'vec4').xyz
+  .mul(nightLight.uLightsOn)
+  .mul(BRDF_Lambert({ diffuseColor: diffuseContribution }));
 
 /** Color de la calzada de un tablero, con las marcas de carril y las veredas; 1 en lo que es concreto. */
 export const deckSurface = once((values: RoadShading['surface']) => {

@@ -229,10 +229,12 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
   cemento, tierra o pasto, por lo que más se ve en la foto y por el barrio. Solo en los terrenos muy grandes
   decide la foto punto por punto.
 - **Después de la lluvia** (Ajustes, apagado al empezar; `src/render/shading/rain.ts`): el piso mojado es más oscuro y
-  más liso, y se hacen charcos donde ya está hundido o gastado. Reflejan el cielo del mapa de entorno; de noche, los
-  postes, que se buscan en el mapa de luz del suelo siguiendo el reflejo de la vista. No se dibuja nada otra vez. En
-  computadora con WebGPU los charcos reflejan además lo que se ve en pantalla. Lo que está bajo un puente queda
-  seco. Todo se ajusta en `config/pavement.json` → `rain`.
+  más liso, y se hacen charcos donde ya está hundido o gastado, con la orilla empapada. No se dibuja nada otra vez:
+  el charco refleja el cielo del mapa de entorno y la silueta de las fachadas que hay detrás, y de noche cada farol
+  a la vista deja su franja larga hacia quien mira, con la fórmula del reflejo en el río. Qué faroles se ven y qué
+  fachada tapa el cielo en cada rumbo lo dice `src/world/wetStreets.ts`, que en seco no hace nada. En computadora con
+  WebGPU los charcos reflejan además lo que se ve en pantalla. Lo que está bajo un puente queda seco. Todo se ajusta
+  en `config/pavement.json` → `rain`.
 
 **Vereda levantada** (`src/world/curb.ts`): cerca de la cámara la vereda es una malla 14 cm más alta,
 con la cara del bordillo y rebajes en los pasos cebra. En las esquinas el borde es la curva que

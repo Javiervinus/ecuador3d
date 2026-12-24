@@ -492,6 +492,19 @@ export class StreetLamps {
     }
   }
 
+  /** Los postes a menos de `reach` m, por su número en `data`. */
+  around(x: number, z: number, reach: number): number[] {
+    const { radius } = this.cfg.poles;
+    const { xmin, zmin } = this.chunks;
+    const out: number[] = [];
+    for (let j = Math.floor((z - reach - zmin) / radius); j <= Math.floor((z + reach - zmin) / radius); j++) {
+      for (let i = Math.floor((x - reach - xmin) / radius); i <= Math.floor((x + reach - xmin) / radius); i++) {
+        for (const k of this.cells.get(j * this.cellCols + i) ?? []) if (Math.hypot(this.lamps.x[k] - x, this.lamps.z[k] - z) < reach) out.push(k);
+      }
+    }
+    return out;
+  }
+
   /** Postes en 3D a menos de `radius` del foco. */
   private placePoles(x: number, z: number): void {
     const p = this.cfg.poles;

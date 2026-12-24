@@ -70,15 +70,16 @@
   "rain": {
     "shelter": [0.05, 0.2],
     "film": {
-      "shade": 0.45, "roughness": 0.41, "level": 0.5, "shine": 0.4,
+      "shade": 0.45, "roughness": 0.41, "level": 0.5, "shine": 0.3, "slope": [0.12, 0.04], "brightest": 0.3,
       "on": { "asphalt": 1, "concrete": 0.9, "paving": 0.85, "unpaved": 0.6 },
       "sidewalk": 0.8, "cement": 0.7, "dirt": 0.5, "grass": 0.25, "open": 0.3
     },
     "puddle": {
-      "from": 0.7, "edge": 0.05, "ragged": 0.26, "ruts": 0.12, "shade": 0.42, "roughness": 0.06,
+      "from": 0.7, "edge": 0.05, "ragged": 0.26, "ruts": 0.12, "shade": 0.42, "roughness": 0.06, "slope": [0.03, 0.02], "brightest": 1.5, "shore": 0.09, "soaked": 0.35,
       "on": { "asphalt": 1, "concrete": 1, "paving": 0, "unpaved": 1 }
     },
-    "lamps": { "height": 8, "under": 0.6, "focus": { "near": 3, "far": 1.2, "from": 20, "to": 80 }, "gain": 1.8, "calm": 0.6, "lowest": 0.03, "near": 60, "far": 180 }
+    "lamps": { "most": 32, "reach": 140, "recenter": 10, "step": 2.5, "checks": 8, "fade": 4, "calm": 0.6, "lowest": 0.05 },
+    "horizon": { "bearings": 256, "sweep": 16, "first": 3, "growth": 1.12, "reach": 400, "low": 0.03, "soft": [0.12, 0.025], "film": 0.7, "tint": "#aaa69c", "trees": { "reach": 120, "recenter": 2 } }
   },
   "wear": {
     "patchShade": 0.62,

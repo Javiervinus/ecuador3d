@@ -519,6 +519,8 @@ export const roadShading = once((roads: RoadShading) => {
         const sunk = low.add(mid.sub(0.5).mul(puddle.ragged)).add(tyre.mul(steady).mul(puddle.ruts)).toVar();
         const holds = pick(channel, drawOrder.map((name) => float((puddle.on as Record<string, number>)[name])));
         const pool = smoothstep(puddle.from, float(puddle.from + puddle.edge), sunk).mul(holds).mul(sub(1.0, inPatch)).toVar();
+        // Alrededor, el suelo empapado: más oscuro y más liso que el resto.
+        const shore = smoothstep(float(puddle.from - puddle.shore), puddle.from, sunk).mul(holds).mul(sub(1.0, inPatch)).mul(puddle.soaked).toVar();
         road.mulAssign(mix(1.0, W.damp.shade, moist));
 
         // Vereda: paños de cemento o baldosa según el lote, y el bordillo.
@@ -595,7 +597,7 @@ export const roadShading = once((roads: RoadShading) => {
             skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
             skin.axis.assign(vec2(...plazaAxis));
           });
-          skin.film.assign(select(onWalk, float(film.sidewalk), pick(channel, drawOrder.map((name) => float((film.on as Record<string, number>)[name])))));
+          skin.film.assign(select(onWalk, float(film.sidewalk), pick(channel, drawOrder.map((name) => float((film.on as Record<string, number>)[name]))).add(shore)));
           skin.damp.assign(pool.mul(covered).mul(select(onWalk, 0.0, 1.0)));
           const iron = lid.mul(covered).toVar();
           skin.look.assign(mix(skin.look, vec4(0.3, 0.2, W.cover.roughness, 1.0), iron));

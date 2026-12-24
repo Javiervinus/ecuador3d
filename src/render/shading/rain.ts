@@ -1,16 +1,17 @@
+import * as THREE from 'three/webgpu';
 import config from '../../../config/pavement.json';
 import { lighting } from '../lightingUniforms';
-import { lampsAt, nightLight } from '../nightLight';
+import { nightLight } from '../nightLight';
 import { type Node, tsl } from '../tsl';
+import { lampAt, lampTint, wallAt, wetLight } from '../wetLight';
 
-const { Fn, If, cameraPosition, clamp, dot, float, max, mix, normalize, normalWorldGeometry, positionWorld, reflect, smoothstep, vec3 } = tsl;
+const { Fn, If, Loop, atan, cameraPosition, dot, exp, float, inverseSqrt, length, luminance, max, min, mix, normalize, normalWorldGeometry, positionWorld, smoothstep, step, vec2, vec3 } = tsl;
 export const { film } = config.rain;
-const { puddle, lamps } = config.rain;
-const { focus } = lamps;
+const { puddle, lamps, horizon } = config.rain;
 
-/** El agua llena los poros: el suelo se ve más oscuro y más liso. */
+/** El agua llena los poros: el suelo se ve más oscuro y más liso (`wet` pasa de 1 en la orilla empapada de un charco: más oscura, no más lisa). */
 export const soakShade = (wet: Node, pool: Node): Node => mix(mix(1, film.shade, wet), puddle.shade, pool);
-export const soakRoughness = (dry: Node, wet: Node, pool: Node): Node => mix(mix(dry, film.roughness, wet), puddle.roughness, pool);
+export const soakRoughness = (dry: Node, wet: Node, pool: Node): Node => mix(mix(dry, film.roughness, min(wet, 1)), puddle.roughness, pool);
 
 /** Cuánta agua lleva lo que mira al cielo; `open` = 0 bajo techo. */
 const rained = (share: number, open: Node | number = 1): Node => normalWorldGeometry.y.smoothstep(0.7, 0.95).mul(lighting.uWet).mul(share).mul(open);
@@ -21,44 +22,66 @@ export const soak = (color: Node, roughness: Node, share: number, open?: Node): 
   return { color: color.mul(soakShade(wet, 0)), roughness: soakRoughness(roughness, wet, 0) };
 };
 
-/** Cuánto refleja el agua según lo rasante de la mirada (`down`: 0 = al ras, 1 = desde arriba). */
-const mirrored = (down: Node): Node => down.oneMinus().pow(5).mul(0.98).add(0.02).mul(lamps.gain);
-
-/** El reflejo de una luz se estira hacia quien mira: la misma, vista por el agua más y menos inclinada, y cuánto pesa cada una. */
-const TILTS = [0.5, 0.63, 0.79, 1, 1.26, 1.59, 2];
-const WEIGHTS = [0.07, 0.13, 0.19, 0.22, 0.19, 0.13, 0.07];
-
 /**
- * Los postes reflejados en el suelo mojado, sin dibujar nada otra vez: se sigue el reflejo de la vista hasta la
- * altura de las luminarias y se mira cuánta luz dejan en el suelo justo ahí debajo (el mapa de luz de los
- * postes). Donde es mucha hay una luminaria encima, y es la que se refleja. Se suma a los reflejos del
- * cielo: en un charco, el post-proceso cambia los dos por la imagen de verdad (render/post.ts).
+ * Los faroles reflejados en el suelo mojado, sin dibujar nada otra vez: el destello de cada uno, con la
+ * fórmula del reflejo en el río (world/waterGlints.ts). `slope`: cuánto se inclina el agua hacia quien mira y
+ * hacia los costados. Al ras, un poco de inclinación devuelve la luz desde muy lejos a lo largo y desde muy
+ * cerca a lo ancho: sale la franja larga y angosta que viene hacia quien mira. Con tope en lo que brilla la
+ * propia luminaria. Se suma a los reflejos del cielo: en un charco, el post-proceso cambia los dos por la
+ * imagen de verdad (render/post.ts).
  */
 export const lampReflection = (normal: Node, wet: Node, pool: Node): Node =>
   Fn(() => {
     const out = vec3(0).toVar();
     const water = max(wet.mul(film.shine), pool).mul(nightLight.uLightsOn).toVar();
     If(water.greaterThan(0.01), () => {
-      const eye = normalize(positionWorld.sub(cameraPosition)).toVar();
-      const ray = reflect(eye, normalize(mix(normal, vec3(0, 1, 0), lamps.calm))).toVar();
-      TILTS.forEach((tilt, k) => {
-        const away = float(lamps.height).div(max(ray.y.mul(tilt), lamps.lowest)).toVar();
-        const light = lampsAt(positionWorld.xz.add(ray.xz.mul(away))).toVar();
-        // Bajo una luminaria hay `under`; a unos metros, mucho menos: con la potencia queda solo la luz de encima.
-        // Lejos, menos potencia: si no, entre una inclinación y la siguiente quedan huecos.
-        const strength = dot(light, vec3(0.2126, 0.7152, 0.0722)).div(lamps.under).toVar();
-        const over = clamp(strength, 0, 1).pow(mix(focus.near, focus.far, away.smoothstep(focus.from, focus.to)));
-        // Las luminarias fuertes de una avenida brillan como las demás: el agua no blanquea la calle.
-        out.addAssign(light.div(max(strength, 1)).mul(over).mul(mix(WEIGHTS[k], tilt === 1 ? 1 : 0, pool)).mul(smoothstep(lamps.far, lamps.near, away)));
+      const toEye = normalize(cameraPosition.sub(positionWorld)).toVar();
+      const ahead = normalize(toEye.xz).toVar();
+      const up = normalize(mix(normal, vec3(0, 1, 0), lamps.calm)).toVar();
+      const lean = up.xz.div(up.y).toVar();
+      const slope = mix(vec2(film.slope[0], film.slope[1]), vec2(puddle.slope[0], puddle.slope[1]), pool).toVar();
+      const scale = float(1 / (8 * Math.PI)).div(slope.x.mul(slope.y).mul(max(dot(up, toEye), lamps.lowest))).toVar();
+      Loop(wetLight.uLamps, ({ i }: Node) => {
+        const lamp = lampAt(i).toVar();
+        const toLamp = lamp.xyz.sub(positionWorld).toVar();
+        const far2 = dot(toLamp, toLamp).toVar();
+        // La cara del agua que devuelve esa luz a la cámara: qué tan inclinada, a lo largo y a lo ancho.
+        const half = normalize(toLamp.mul(inverseSqrt(far2)).add(toEye)).toVar();
+        const rise = max(half.y, 0.2).toVar();
+        const tilt = half.xz.div(rise).sub(lean).toVar();
+        const miss = vec2(dot(tilt, ahead), tilt.x.mul(ahead.y).sub(tilt.y.mul(ahead.x))).div(slope).toVar();
+        const light = lamp.w.mul(scale).mul(exp(dot(miss, miss).mul(-0.5))).div(rise.pow(4).mul(far2));
+        const fresnel = dot(half, toEye).oneMinus().pow(5).mul(0.98).add(0.02);
+        out.addAssign(lampTint(i).mul(min(light, puddle.brightest)).mul(fresnel).mul(step(0, toLamp.y)));
       });
-      out.mulAssign(mirrored(clamp(eye.y.negate(), 0, 1)).mul(water));
+      out.mulAssign(water);
+      // Donde se juntan muchas franjas (una avenida entera de frente), la suma no blanquea el suelo.
+      out.divAssign(luminance(out).div(mix(film.brightest, puddle.brightest, pool)).add(1));
     });
     return out;
   })();
 
+/** Lo mismo en un piso sin charcos que mira al cielo (tableros de puente). */
+export const lampSheen = (share: number): Node => lampReflection(normalWorldGeometry, rained(share), float(0));
+
+const facade = new THREE.Color(horizon.tint);
+
 /**
- * El brillo de los postes en un tablero mojado. La luz de esos postes va por vértice y no en el mapa del
- * suelo, así que no se puede buscar cuál se refleja; al ras, donde el agua brilla, los reflejos de una
- * fila de postes se juntan y basta la luz del lugar.
+ * Cuánto cambia el cielo que refleja el suelo mojado por las fachadas que lo tapan: el reflejo sigue el mismo
+ * rumbo de la vista, así que basta saber, por rumbo, qué tan alta es la que se levanta detrás. Con forma en
+ * los charcos; en la capa fina, que dispersa, apenas una sombra.
  */
-export const lampSheen = (light: Node, share: number): Node => light.mul(mirrored(clamp(normalize(cameraPosition.sub(positionWorld)).y, 0, 1))).mul(rained(share)).mul(film.shine);
+export const facadeReflection = (wet: Node, pool: Node): Node =>
+  Fn(() => {
+    const seen = float(0).toVar();
+    const water = max(wet.min(1).mul(horizon.film), pool).toVar();
+    If(water.greaterThan(0.01), () => {
+      const view = positionWorld.sub(cameraPosition).toVar();
+      const flat = max(length(view.xz), 0.5).toVar();
+      const wall = wallAt(atan(view.z, view.x).div(2 * Math.PI).add(1)).toVar();
+      const height = max(wall.x.sub(positionWorld.y).div(max(wall.y.sub(flat), 2)), horizon.low);
+      const soft = mix(horizon.soft[0], horizon.soft[1], pool).toVar();
+      seen.assign(smoothstep(soft.negate(), soft, height.add(view.y.div(flat))).mul(water));
+    });
+    return mix(vec3(1), vec3(facade.r, facade.g, facade.b), seen);
+  })();

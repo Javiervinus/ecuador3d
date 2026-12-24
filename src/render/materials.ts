@@ -9,7 +9,7 @@ import { facadeShading } from './shading/facades';
 import { createSkin, finishLayer, finishLook, readSkin, wetSkin } from './shading/pavement';
 import { fieldGreen, groundShading } from './shading/ground';
 import { reliefPosition, reliefShading } from './shading/relief';
-import { lampReflection, soakShade } from './shading/rain';
+import { facadeReflection, lampReflection, soakShade } from './shading/rain';
 import { roadShading } from './shading/roads';
 import { tideMark } from './shading/waterLine';
 import { gyeSkyAt, skyAmbient } from './shading/skyMap';
@@ -271,6 +271,7 @@ export class TerrainMaterial extends SurfaceMaterial {
       normal: tsl.transformNormalToView(read.normal).normalize(),
       ambient: (light) => {
         skyAmbient(sky.mul(read.occlusion))(light);
+        light.indirectSpecular.mulAssign(facadeReflection(skin.film, skin.damp));
         light.indirectSpecular.addAssign(lampReflection(read.normal, skin.film, skin.damp));
       },
     };
