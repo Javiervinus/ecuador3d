@@ -1033,14 +1033,14 @@ export class Bridges {
 
   /** A cuántos metros queda un punto del borde de la calzada más cercana que pasa por debajo (negativo: adentro). */
   private laneGap(b: BridgeRecord, x: number, z: number): number {
-    return Math.min(
-      ...(b.under ?? []).map(([half, x0, z0, x1, z1]) => {
-        const dx = x1 - x0;
-        const dz = z1 - z0;
-        const t = Math.min(Math.max(((x - x0) * dx + (z - z0) * dz) / Math.max(dx * dx + dz * dz, 1e-6), 0), 1);
-        return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half;
-      }),
-    );
+    let gap = Infinity;
+    for (const [half, x0, z0, x1, z1] of b.under ?? []) {
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const t = Math.min(Math.max(((x - x0) * dx + (z - z0) * dz) / Math.max(dx * dx + dz * dz, 1e-6), 0), 1);
+      gap = Math.min(gap, Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half);
+    }
+    return gap;
   }
 
   /**
@@ -1298,16 +1298,16 @@ export class Bridges {
     for (const b of this.records) {
       if (b.kind !== 'road' || b.attached || !b.under?.length) continue;
       const rows = resample(b, this.cfg.sampleStep);
-      const lit = (i: number): boolean => {
-        if (rows.part[i] !== PART.span || this.laneGap(b, rows.x[i], rows.z[i]) > cfg.gap) return false;
+      const lit = Array.from(rows.part, (part, i) => {
+        if (part !== PART.span) return false;
         const free = rows.y[i] - b.deck - this.heightmap.sample(rows.x[i], rows.z[i]);
-        return free >= cfg.clear[0] && free <= cfg.clear[1];
-      };
+        return free >= cfg.clear[0] && free <= cfg.clear[1] && this.laneGap(b, rows.x[i], rows.z[i]) <= cfg.gap;
+      });
       const across = b.width >= cfg.pair ? [-1, 1] : [1];
       for (let i = 0; i < rows.n - 1; i++) {
-        if (!lit(i)) continue;
+        if (!lit[i]) continue;
         const from = i;
-        while (i < rows.n - 2 && lit(i + 1)) i++;
+        while (i < rows.n - 2 && lit[i + 1]) i++;
         const length = rows.s[i + 1] - rows.s[from];
         const count = Math.max(1, Math.round(length / cfg.every));
         for (let k = 0; k < count; k++) {
