@@ -260,13 +260,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
             strip[p] = Math.max(strip[p], own);
             if (drives) curbStrip[p] = Math.max(curbStrip[p], own);
           }
-          if (sd < round) {
-            // Hacia dónde se aleja de esta calzada: desde el medio de lo dibujado, o desde su punta.
-            const off = (ex * rz - ez * rx) / len - (fitted ? m[1] + m[3] - m[0] - m[2] : parkRight - parkLeft) / 2;
-            const past = (rx * ex + rz * ez) / len - u * len;
-            const far = Math.hypot(off, past) * len || 1;
-            corners.add(p, sd, (ex * past - ez * off) / far, (ez * past + ex * off) / far, round);
-          }
+          if (sd < round) corners.add(p, sd, ex, ez, rx, rz, u, (fitted ? m[1] + m[3] - m[0] - m[2] : parkRight - parkLeft) / 2, round);
           if (sd < curb[p] && drives) {
             curb[p] = sd;
             curbWalk[p] = own;

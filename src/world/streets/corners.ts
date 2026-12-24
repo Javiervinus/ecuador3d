@@ -23,13 +23,28 @@ export class Corners {
   private readonly second: Float32Array;
 
   constructor(private readonly count: number) {
-    this.first = new Float32Array(count * 4).fill(Infinity);
-    this.second = new Float32Array(count * 4).fill(Infinity);
+    this.first = new Float32Array(count * 4);
+    this.second = new Float32Array(count * 4);
+    this.clear();
   }
 
-  /** Una calzada a `d` m (negativa adentro) del texel `p`; (gx, gz) es hacia dónde se aleja, de largo 1. */
-  add(p: number, d: number, gx: number, gz: number, radius: number): void {
+  clear(): void {
+    this.first.fill(Infinity);
+    this.second.fill(Infinity);
+  }
+
+  /**
+   * Una calzada a `d` m (negativa adentro) del texel `p`: el tramo va hacia (ex, ez), el texel está en (rx, rz)
+   * desde su comienzo, más cerca de la fracción `u`, y el medio de la calzada queda `middle` m a la derecha del eje.
+   */
+  add(p: number, d: number, ex: number, ez: number, rx: number, rz: number, u: number, middle: number, radius: number): void {
     const { first, second } = this;
+    // Hacia dónde se aleja de ella: desde el medio de lo dibujado, o desde su punta.
+    const len = Math.hypot(ex, ez) || 1;
+    const off = (ex * rz - ez * rx) / len - middle;
+    const past = (rx * ex + rz * ez) / len - u * len;
+    const far = Math.hypot(off, past) * len || 1;
+    const [gx, gz] = [(ex * past - ez * off) / far, (ez * past + ex * off) / far];
     const o = p * 4;
     const twin = first[o] < Infinity && first[o + 1] * gx + first[o + 2] * gz > SAME;
     if (d < first[o]) {
