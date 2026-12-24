@@ -13,15 +13,16 @@ import random
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OUT, PLANTS = ROOT / 'config/sites/mall-del-sur.json', ROOT / 'config/grounds/plants/mall-del-sur.json'
-AT, TURN, FLOOR = (-2844.74, 5987.64), -98.3, 5.2
+AT, TURN, FLOOR = (-2849.84, 5984.04), -98.3, 5.2
+CURB = 6.2  # hasta dónde llega el piso de la entrada: ahí empieza la vereda de la calle, y el bordillo está en 8,5
 SHOP, WALL = 5.1, 17.3  # el alto de los locales y el del muro gris
 NORTH, SOUTH = 75.3, -80.0  # hasta dónde llega el ladrillo
 RIM = [(-80.0, 5.1), (-79.3, 7.5), (-75.6, 9.0), (-71.3, 10.4), (-63.2, 12.8), (-59.0, 13.6), (-51.9, 15.0), (-43.2, 16.6), (-36.8, 17.6), (-27.2, 18.8), (-20.9, 19.4), (-10.9, 19.9), (-3.5, 20.05),
        (3.5, 20.0), (13.6, 19.4), (19.7, 18.8), (24.0, 18.2), (29.3, 17.3), (35.2, 16.6), (43.1, 15.2), (53.6, 13.0), (61.0, 11.4), (67.3, 9.7), (72.5, 7.6), (75.3, 5.1)]
 SEAMS = [(-67.0, -66.0), (-60.0, -59.6), (-50.9, -52.1), (-29.0, -27.2), (-19.1, -20.9), (-12.9, -10.9), (5.1, 3.5), (11.6, 13.6), (21.4, 19.7), (52.1, 51.8), (57.6, 59.4), (67.7, 67.3)]  # las juntas inclinadas: pie y punta
 STRIPES = [((-42.4, -37.7), (-43.4, -36.8), 17.55), ((30.4, 35.0), (29.5, 35.2), 17.5)]  # las franjas rosadas: pie, punta y alto
-DOORS = {'n': (82.8, 92.2), 's': (-82.0, -90.0)}  # las dos entradas: el lado del ladrillo y el de la pata rosada
-CINE = (95.1, 113.4, 20.9)
+DOORS = {'n': (83.8, 94.0), 's': (-82.0, -90.0)}  # las dos entradas: el lado del ladrillo y el de la pata rosada
+CINE = (98.8, 117.0, 20.9)
 DRUM, RADIUS = (-107.3, -14.5), 10.6
 PANEL = (-96.0, -115.0, -8.0, 25.3)  # el paño alto detrás del cilindro
 
@@ -101,8 +102,8 @@ SHOPS = [  # de sur a norte: color del letrero y lo que dice en la foto (solo lo
 
 def paving():
     """La vereda de adentro, que sigue la de la calle hasta la pared."""
-    return [{'is': 'slab', 'ring': [[-90, -2], [-90, 1.6], [116, 1.6], [116, -2]][::-1], 'y': [-0.6, 0.14], 'top': 'piso', 'floor': True},
-            {'is': 'slab', 'ring': [[-126.5, 1.6], [-90, 1.6], [-90, -13], [-123.3, -13]][::-1], 'y': [-0.6, 0.14], 'top': 'piso', 'floor': True}]
+    return [{'is': 'slab', 'ring': [[-90, -2], [-90, CURB], [121.5, CURB], [121.5, -2]][::-1], 'y': [-0.6, 0.14], 'top': 'piso', 'floor': True},
+            {'is': 'slab', 'ring': [[-124, CURB], [-90, CURB], [-90, -13], [-119.5, -13]][::-1], 'y': [-0.6, 0.14], 'top': 'piso', 'floor': True}]
 
 
 def shops():
@@ -126,10 +127,10 @@ def shops():
             parts.append(text(said, [mid, 3.5, -0.75], 0.52 if len(said) < 11 else 0.4, 'negro' if look in ('blanco', 'amarillo') else 'blanco', depth=0.05, near=True))
     # Los toldos: donde los hay en las fotos, con sus tirantes blancos en uve.
     for x0, x1 in ((-57, -46), (-30.5, -16), (-15, 0), (1, 14), (15, 27.5), (44, 58), (59, 74.5)):
-        parts += [{'is': 'slab', 'ring': [[x0, 0.12], [x1, 0.12], [x1, 1.9], [x0, 1.9]], 'y': [4.62, 4.68], 'top': 'toldo', 'side': 'perfil', 'bottom': 'toldo', 'open': True}, span(x0, x1, 4.52, 4.74, 1.84, 1.96, 'perfil', open=True)]
+        parts += [{'is': 'slab', 'ring': [[x0, 0.12], [x1, 0.12], [x1, 3.0], [x0, 3.0]], 'y': [4.62, 4.68], 'top': 'toldo', 'side': 'perfil', 'bottom': 'toldo', 'open': True}, span(x0, x1, 4.52, 4.74, 2.94, 3.06, 'perfil', open=True)]
         for k in range(round((x1 - x0) / 7.4)):
             x = x0 + 3.7 + 7.4 * k
-            parts += [bar([[x - 0.7, 4.74, 1.6], [x, 6.0, 0.05]], 0.035, 'blanco', near=True, open=True), bar([[x + 0.7, 4.74, 1.6], [x, 6.0, 0.05]], 0.035, 'blanco', near=True, open=True)]
+            parts += [bar([[x - 0.7, 4.74, 2.6], [x, 6.4, 0.05]], 0.035, 'blanco', near=True, open=True), bar([[x + 0.7, 4.74, 2.6], [x, 6.4, 0.05]], 0.035, 'blanco', near=True, open=True)]
     return parts
 
 
@@ -161,17 +162,17 @@ def entrance(side, sill, lip, wide):
 def north():
     """La torre clara, la entrada, el paño de piedra y el cubo del cine."""
     x0, x1, top = CINE
-    parts = [plate([0, 0, 0.9], [[NORTH, 0], [82.8, 0], [82.8, 19.25], [77.1, 19.25]], 9.0, 'cemento', solid=True), span(77.6, 81.4, 0.2, 3.0, 0.9, 0.96, 'vitrina'), span(77.4, 81.8, 3.0, 4.2, 0.9, 1.1, 'naranja')]
+    parts = [plate([0, 0, 0.9], [[NORTH, 0], [83.8, 0], [83.8, 19.25], [77.1, 19.25]], 9.0, 'cemento', solid=True), span(78.1, 81.9, 0.2, 3.0, 0.9, 0.96, 'vitrina'), span(77.9, 82.3, 3.0, 4.2, 0.9, 1.1, 'naranja')]
     parts += entrance('n', 6.35, 7.3, 2.6)
     # El letrero de la entrada.
-    parts += [plate([0, 0, -0.9], [[86.0, 6.0], [87.0, 5.05], [86.15, 4.2], [86.5, 5.05]][::-1], 0.08, 'oro'), plate([0, 0, -0.9], [[88.0, 6.0], [87.1, 5.2], [88.0, 4.1], [87.45, 5.05]], 0.08, 'verde')]
-    parts += [text('MALL', [87.0, 3.6, -1.15], 0.42, 'blanco', font='serif', depth=0.08), text('DEL', [87.0, 3.25, -1.15], 0.26, 'blanco', font='serif', depth=0.08), text('SUR', [87.0, 2.78, -1.15], 0.42, 'blanco', font='serif', depth=0.08)]
-    parts += [mass(rect(92.2, -24, x0, -0.3), [0, 11.0], 'crema', 'azotea'), span(82.8, x0 + 0.5, 16.75, 18.4, -6, -1.6, 'gris')] + mullions(92.2, x0, 11.0, 16.3, -0.9, 3, 4) + [mass(rect(92.2, -24, x0, -1.1), [11.0, 16.75], 'gris', 'azotea')]
+    parts += [plate([0, 0, -0.9], [[87.0, 6.0], [88.0, 5.05], [87.15, 4.2], [87.5, 5.05]][::-1], 0.08, 'oro'), plate([0, 0, -0.9], [[89.0, 6.0], [88.1, 5.2], [89.0, 4.1], [88.45, 5.05]], 0.08, 'verde')]
+    parts += [text('MALL', [88.0, 3.6, -1.15], 0.42, 'blanco', font='serif', depth=0.08), text('DEL', [88.0, 3.25, -1.15], 0.26, 'blanco', font='serif', depth=0.08), text('SUR', [88.0, 2.78, -1.15], 0.42, 'blanco', font='serif', depth=0.08)]
+    parts += [mass(rect(94.0, -24, x0, -0.3), [0, 11.0], 'crema', 'azotea'), span(83.8, x0 + 0.5, 16.75, 18.4, -6, -1.6, 'gris')] + mullions(94.0, x0, 11.0, 16.3, -0.9, 4, 4) + [mass(rect(94.0, -24, x0, -1.1), [11.0, 16.75], 'gris', 'azotea')]
     parts += [mass(rect(x0, -30, x1, 0.9), [0, top], 'gris', 'azotea', parapet={'drop': 0.7, 'thickness': 0.3})]
     # El local de la esquina, con su franja blanca y roja.
-    parts += [span(98.6, 111.0, 3.35, 4.55, 0.9, 1.15, 'blanco'), span(98.6, 111.0, 2.95, 3.35, 0.9, 1.15, 'rojo'), span(98.6, 111.0, 0.0, 0.7, 0.9, 1.1, 'rojo'), span(98.6, 105.0, 0.7, 2.95, 0.9, 1.05, 'losa'), span(105.0, 111.0, 0.7, 2.95, 0.9, 1.05, 'vitrina'), span(100.8, 104.0, 0.9, 2.5, 1.05, 1.1, 'vitrina')]
-    parts += [text('KENTUCKY FRIED CHICKEN', [106.0, 3.72, 1.15], 0.47, 'rojo', font='serif', depth=0.06), span(98.9, 100.3, 3.4, 4.5, 1.15, 1.2, 'rojo')]
-    parts += [text('CINEMARK 3D', [104.8, 13.25, 0.9], 1.45, 'rojo', depth=0.35)]
+    parts += [span(102.2, 114.6, 3.35, 4.55, 0.9, 1.15, 'blanco'), span(102.2, 114.6, 2.95, 3.35, 0.9, 1.15, 'rojo'), span(102.2, 114.6, 0.0, 0.7, 0.9, 1.1, 'rojo'), span(102.2, 108.6, 0.7, 2.95, 0.9, 1.05, 'losa'), span(108.6, 114.6, 0.7, 2.95, 0.9, 1.05, 'vitrina'), span(104.4, 107.6, 0.9, 2.5, 1.05, 1.1, 'vitrina')]
+    parts += [text('KENTUCKY FRIED CHICKEN', [109.6, 3.72, 1.15], 0.47, 'rojo', font='serif', depth=0.06), span(102.5, 103.9, 3.4, 4.5, 1.15, 1.2, 'rojo')]
+    parts += [text('CINEMARK 3D', [108.4, 13.25, 0.9], 1.45, 'rojo', depth=0.35)]
     # El costado de vidrio del cine, con sus aleros blancos.
     parts.append(mass(rect(x1, -19, x1 + 2.6, -1.0), [0, 17.2], 'curvo', 'azotea'))
     for y in (4.6, 9.0, 13.2, 17.0):
@@ -218,7 +219,7 @@ def south():
     parts.append(text('ETAFASHION', [-122.0 + 9.7 * u, 17.6, -16 - 36 * u], 2.0, 'blanco', turn=math.degrees(math.atan2(36, -9.7)), depth=0.3))
     # Las tres astas blancas de la esquina.
     for x in (-90.4, -92.6, -94.8):
-        parts.append(turned([x, 0, 3.0], [[0.2, 0], [0.17, 6], [0.07, 13.2], [0, 13.3]], 'blanco', 10, solid=True))
+        parts.append(turned([x, 0, 4.0], [[0.2, 0], [0.17, 6], [0.07, 13.2], [0, 13.3]], 'blanco', 10, solid=True))
     return parts
 
 
@@ -244,14 +245,14 @@ def put(kind, x, z, wide, high, y=0.0):
 
 # Las diez palmas reales, con el paso medido en dos fotos, y los árboles del lado sur.
 for x in (4.9, 12.9, 21.0, 27.8, 37.4, 45.4, 52.5, 60.4, 67.9, 74.5):
-    put('palma_real', x, 2.75, rnd.randrange(58, 66), rnd.randrange(126, 141))
+    put('palma_real', x, 6.0, rnd.randrange(58, 66), rnd.randrange(126, 141))
 for x in (-52.0, -58.5, -64.5, -71.0):
-    put('ficus', x, 2.6, rnd.randrange(44, 54), rnd.randrange(56, 68))
+    put('ficus', x, 6.0, rnd.randrange(44, 54), rnd.randrange(56, 68))
 
 parts = paving() + halls() + front() + shops() + north() + south()
 lamps = []
 for x in (-52, -37, -21, -6, 9, 24, 40, 55, 70, 86, 105, -86, -100):
-    a, b = world(x, 1.4)
+    a, b = world(x, 3.6)
     lamps.append({'x': a, 'z': b, 'lift': 0, 'h': 4.4, 'out': 0, 'power': 0.4, 'led': True})
 file = {
     'name': 'Mall del Sur',
@@ -260,10 +261,10 @@ file = {
         'Frente: kaart_2 en Mapillary, 1196464137701471, 1134600394600456, 783153880192881, 782171446643881 y 626265352330480 (2023-04-12), CC BY-SA 4.0. Ajuste conjunto; largo ±1 m, alturas ±0,5 m',
         'Entrada norte y local de la esquina: kaart_2 en Mapillary, 965501697819805 (2023-04-12), CC BY-SA 4.0. Cilindro y muro de la calle lateral: 1294544428090296 y 134947442811928 (2023-04-12)',
         'Techos, cilindro y domo: aérea de Esri World Imagery, solo para medir (±2 m)',
-        'Supuesto: el alto de las naves de atrás y del domo; el muro oeste. En el juego la vereda tiene 4 m y en la foto unos 8: los toldos vuelan 1,9 m en vez de 3 y las palmas quedan más cerca de la pared',
+        'Supuesto: el alto de las naves de atrás y del domo; el muro oeste',
     ],
     'origin': list(AT),
-    'clear': [[world(x, z) for x, z in ((-128, 3), (137, 3), (137, -60), (120, -75), (100, -90), (20, -100), (-10, -106), (-60, -121), (-100, -124))]],
+    'clear': [[world(x, z) for x, z in ((-128, 7), (137, 7), (137, -60), (120, -75), (100, -90), (20, -100), (-10, -106), (-60, -121), (-100, -124))]],
     'near': 220,
     'wall': 0.3,
     'finishes': {'vidrio': {'roughness': 0.14, 'metalness': 0}},
