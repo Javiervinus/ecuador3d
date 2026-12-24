@@ -2,7 +2,7 @@ import pavement from '../../../config/pavement.json';
 import cfg from '../../../config/streets-fit.json';
 import type { WorldManifest } from '../../core/types';
 import { edgeDistance, insideRing } from '../rings';
-import { cornerRadius, Corners } from './corners';
+import { cornerRadius, Corners, roomyRadius } from './corners';
 import { SegmentGrid } from './segments';
 
 /** Medidas de una calle en un punto de su eje, por lado (izquierda y derecha del dibujo): circulación, estacionamiento y vereda. */
@@ -392,7 +392,7 @@ export class StreetFit {
       this.section(g[o + 4], g[o + 5] + u * (g[o + 6] - g[o + 5]), _other);
       const [left, right] = [_other[0] + _other[2], _other[1] + _other[3]];
       const sd = roadEdge(ex, ez, rx, rz, u, left, right);
-      const radius = cornerOf(this.columns.priority[g[o + 4]]);
+      const radius = roomyRadius(cornerOf(this.columns.priority[g[o + 4]]), _other[4 + lastSide], pavement.raise.cornerRoom);
       if (sd < pad) hit = true;
       else if (sd < radius) _corner.add(0, sd, ex, ez, rx, rz, u, (right - left) / 2, radius);
     });

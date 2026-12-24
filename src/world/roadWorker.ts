@@ -3,7 +3,7 @@ import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpo
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
-import { cornerRadius, Corners } from './streets/corners';
+import { cornerRadius, Corners, roomyRadius } from './streets/corners';
 import { lastSide, roadEdge, TILE_ROW, type TileFit, tilePiece, tileSection } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
 import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
@@ -289,7 +289,10 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
             strip[p] = Math.max(strip[p], own);
             if (drives) curbStrip[p] = Math.max(curbStrip[p], fresh ? 1 : own);
           }
-          if (sd < round) corners.add(p, sd, ex, ez, rx, rz, u, (fitted ? m[1] + m[3] - m[0] - m[2] : parkRight - parkLeft) / 2, round);
+          if (sd < round) {
+            const radius = roomyRadius(round, own, raise!.cornerRoom);
+            if (sd < radius) corners.add(p, sd, ex, ez, rx, rz, u, (fitted ? m[1] + m[3] - m[0] - m[2] : parkRight - parkLeft) / 2, radius);
+          }
           if (sd < curb[p] && drives) {
             curb[p] = sd;
             curbWalk[p] = fresh && own > 0 ? 1 : own;
