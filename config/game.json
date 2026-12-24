@@ -1340,7 +1340,7 @@
     "sag": { "power": 0.012, "loose": [0.01, 0.048], "trunk": [0.018, 0.04] },
     "width": { "power": 0.014, "secondary": 0.022, "loose": [0.012, 0.034], "trunk": [0.045, 0.085], "drop": 0.02 },
     "colors": { "power": ["#5c5f61"], "cable": ["#0d0d0f", "#111214", "#17181a", "#2a2b2d"] },
-    "post": { "reference": 10, "radius": [0.15, 0.09], "max": 900, "color": "#a19d94" }, "graze": 0.9,
+    "post": { "reference": 10, "radius": [0.15, 0.09], "max": 900, "color": "#a19d94" }, "graze": 0.9, "overDeck": [1, 4],
     "plant": {
       "classes": ["secondary", "tertiary", "residential", "unclassified", "road", "living_street"],
       "spacing": 33, "corner": 5, "minLength": 22, "height": 9.5, "apart": 21, "near": 6, "reach": 14, "shifts": [0, 4, -4, 8, -8, 12],
