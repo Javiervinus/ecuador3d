@@ -7,6 +7,7 @@ import type { BuildingRecord } from './buildings';
 import type { Point } from './grounds/format';
 import type { Heightmap } from './heightmap';
 import { Hyacinths } from './hyacinth';
+import { type LakeFile, Lakes } from './lakes';
 import { waterLine } from '../render/shading/waterLine';
 import { ShoreHeights } from './shoreHeights';
 import { hyacinthRafts, noiseMap, rippleMap, riverBed } from './waterMaps';
@@ -30,6 +31,8 @@ export class Water {
     readonly polygons: number[][][],
     /** Los de agua dulce. */
     private readonly fresh: number[][][],
+    /** Los lagos que tienen su propio nivel. */
+    private readonly lakes: Lakes,
   ) {
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.name = 'water';
@@ -52,10 +55,15 @@ export class Water {
     for (const material of [this.mesh.material, this.hyacinths.material]) for (const [name, value] of Object.entries(maps)) material.setData(name, value);
   }
 
+  /** Hasta dónde llega el agua en un punto: el lago que haya ahí o el nivel del río. */
+  levelAt(x: number, z: number): number {
+    return Math.max(this.lakes.at(x, z), this.waterLevel);
+  }
+
   /** El fondo del río (color y espuma de la orilla) y lo que se levanta del agua, que los lechuguines rodean. */
   setBed(heightmap: Heightmap, obstacles: readonly { x: number; z: number; r: number }[]): void {
-    const { texture, origin, spacing } = riverBed(heightmap, this.waterLevel, this.fresh, obstacles, this.cfg.hyacinth.clearance, this.cfg.bedEvery);
-    this.shore = new ShoreHeights(heightmap, this.waterLevel, this.cfg.reflection);
+    const { texture, origin, spacing } = riverBed(heightmap, this.waterLevel, this.lakes, this.fresh, obstacles, this.cfg.hyacinth.clearance, this.cfg.bedEvery);
+    this.shore = new ShoreHeights(heightmap, this.waterLevel, this.lakes, this.cfg.reflection);
     this.mesh.material.setData('waterShore', this.shore.texture);
     this.mesh.material.setData('waterShoreRect', this.shore.rect);
     const { width, height } = texture.image;
@@ -67,7 +75,7 @@ export class Water {
 
   static async load(baseUrl: string, manifest: WorldManifest, cfg: GameConfig['water'], river: readonly (readonly Point[])[]): Promise<Water> {
     const res = await download(new URL(manifest.water.url, baseUrl));
-    const data = (await res.json()) as { polygons: number[][][]; fresh?: number[] };
+    const data = (await res.json()) as { polygons: number[][][]; fresh?: number[]; lakes?: LakeFile[] };
     // El río que falta en los datos delante de las zonas con suelo propio.
     for (const ring of river) {
       data.polygons.push([ring.flat()]);
@@ -79,22 +87,27 @@ export class Water {
       for (let k = 0; k < ring.length; k += 2) pts.push(new THREE.Vector2(ring[k], -ring[k + 1]));
       return pts;
     };
-    // Una geometría por clase de agua, con su marca por vértice, y después una sola malla.
+    // Una geometría por clase de agua y una por lago, con su marca por vértice, y después una sola malla.
     const parts: THREE.BufferGeometry[] = [];
-    for (const kind of [0, 1]) {
-      const shapes = data.polygons
-        .filter((_, k) => (data.fresh?.[k] ?? 0) === kind)
-        .map(([outer, ...holes]) => {
+    const add = (polygons: number[][][], kind: number, height: number): void => {
+      if (!polygons.length) return;
+      const part = new THREE.ShapeGeometry(
+        polygons.map(([outer, ...holes]) => {
           const shape = new THREE.Shape(toPoints(outer));
           shape.holes = holes.map((hole) => new THREE.Path(toPoints(hole)));
           return shape;
-        });
-      if (!shapes.length) continue;
-      const part = new THREE.ShapeGeometry(shapes);
+        }),
+      );
       part.deleteAttribute('uv');
       part.setAttribute('aFresh', new THREE.BufferAttribute(new Float32Array(part.getAttribute('position').count).fill(kind), 1));
+      // Todavía en el plano XY: al rotarla, z pasa a ser la altura.
+      part.translate(0, 0, height);
       parts.push(part);
-    }
+    };
+    const lakes = data.lakes ?? [];
+    const own = new Set(lakes.map((lake) => lake.polygon));
+    for (const kind of [0, 1]) add(data.polygons.filter((_, k) => !own.has(k) && (data.fresh?.[k] ?? 0) === kind), kind, 0);
+    for (const { outline, level } of lakes) add(outline, 0, level - manifest.waterLevel);
     const geometry = mergeGeometries(parts);
     if (!geometry) throw new Error('No se pudo armar el agua');
     for (const part of parts) part.dispose();
@@ -108,6 +121,7 @@ export class Water {
       manifest.waterLevel,
       data.polygons,
       data.polygons.filter((_, k) => data.fresh?.[k]),
+      new Lakes(lakes),
     );
   }
 
