@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { measure } from '../render/bounds';
-import { halfFloats } from '../render/halfFloats';
+import { lightIndex } from '../render/lightTable';
 
 /** Luz propia de noche: color (sRGB) e intensidad. */
 export interface Glow {
@@ -247,28 +247,29 @@ interface Numbers {
 }
 
 /**
- * Luz propia y reflectores en half float (ver `halfFloats`), seis números seguidos: `aGlow` = el color de su
- * luz y la fuerza de los reflectores; `aFlood` = de qué altura suben y hasta dónde. Juntos en un búfer:
- * caben ocho por dibujo y las piezas repetidas ya suman el de sus matrices y el de su color.
+ * El número de la luz de cada vértice (render/lightTable.ts): el color de su luz propia, la fuerza de los reflectores,
+ * de qué altura suben y hasta dónde. Toda una pieza lleva la misma.
  */
-function setLightAttributes(g: THREE.BufferGeometry, count: number, glow: Numbers, flood: Numbers): void {
-  const array = halfFloats(count * 6);
-  for (let k = 0, i = glow.first, j = flood.first; k < array.length; k += 6, i += glow.stride, j += flood.stride) {
-    array[k] = glow.of[i];
-    array[k + 1] = glow.of[i + 1];
-    array[k + 2] = glow.of[i + 2];
-    array[k + 3] = flood.of[j];
-    array[k + 4] = flood.of[j + 1];
-    array[k + 5] = flood.of[j + 2];
+function setLightAttribute(g: THREE.BufferGeometry, count: number, glow: Numbers, flood: Numbers): void {
+  const numbers = new Uint32Array(count);
+  const light = [NaN, 0, 0, 0, 0, 0];
+  let number = 0;
+  for (let k = 0, i = glow.first, j = flood.first; k < count; k++, i += glow.stride, j += flood.stride) {
+    let same = true;
+    for (let c = 0; c < 3; c++) {
+      same &&= light[c] === glow.of[i + c] && light[c + 3] === flood.of[j + c];
+      light[c] = glow.of[i + c];
+      light[c + 3] = flood.of[j + c];
+    }
+    if (!same) number = lightIndex(light);
+    numbers[k] = number;
   }
-  const buffer = new THREE.InterleavedBuffer(array, 6);
-  g.setAttribute('aGlow', new THREE.InterleavedBufferAttribute(buffer, 4, 0));
-  g.setAttribute('aFlood', new THREE.InterleavedBufferAttribute(buffer, 2, 4));
+  g.setAttribute('aLight', new THREE.BufferAttribute(numbers, 1));
 }
 
 /**
  * Atributos compactos para la GPU (la mitad de memoria que en float32): normales en 8 bits, color
- * en bytes, luz propia y reflectores en half float (ver `setLightAttributes`), y oclusión, LED, tipo de dibujo y su tono en un solo
+ * en bytes, luz propia y reflectores en un número (ver `setLightAttribute`), y oclusión, LED, tipo de dibujo y su tono en un solo
  * vec4 de bytes (`aSurface`); las uv del dibujo quedan en float32 (las juntas de 8 mm lo piden).
  */
 function compact(g: THREE.BufferGeometry): void {
@@ -283,7 +284,9 @@ function compact(g: THREE.BufferGeometry): void {
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
   const glow = g.getAttribute('aGlow').array;
   const flood = g.getAttribute('aFlood').array;
-  setLightAttributes(g, n, { of: glow, first: 0, stride: 3 }, { of: flood, first: 0, stride: 3 });
+  setLightAttribute(g, n, { of: glow, first: 0, stride: 3 }, { of: flood, first: 0, stride: 3 });
+  g.deleteAttribute('aGlow');
+  g.deleteAttribute('aFlood');
   const ao = g.getAttribute('aAo').array;
   const led = g.getAttribute('aLed').array;
   const tone = g.getAttribute('aTone').array;
@@ -582,7 +585,7 @@ export class Batch {
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
     g.setAttribute('color', new THREE.BufferAttribute(color, 3, true));
-    setLightAttributes(g, n, { of: v, first: 9, stride: STRIDE }, { of: v, first: 18, stride: STRIDE });
+    setLightAttribute(g, n, { of: v, first: 9, stride: STRIDE }, { of: v, first: 18, stride: STRIDE });
     g.setAttribute('aSurface', new THREE.BufferAttribute(surface, 4, true));
     g.setAttribute('aDetail', new THREE.BufferAttribute(detail, 2));
     const index = this.index.subarray(0, this.indices);
