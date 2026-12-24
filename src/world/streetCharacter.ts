@@ -10,11 +10,13 @@ import type { BuildingIndex } from './buildings';
 import { MODELS, type ModelName, characterModels, plateGeometry } from './characterModels';
 import type { Solids } from '../vehicles/solids';
 import type { CurbNeeds, CurbSide, CurbSpot } from './curbSide';
+import { pointOn } from './graph';
 import type { StandingPlace } from './pedestrians';
 import type { FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
+import { isStop, possibleStops } from './streets/stops';
 import type { TrafficNetwork } from './traffic';
-import { type Post, type UtilityPosts, edgeFrom, pointOn } from './utilityPosts';
+import { type Post, type UtilityPosts, edgeFrom } from './utilityPosts';
 
 export interface CharacterWorld {
   curb: CurbSide;
@@ -82,12 +84,14 @@ interface Side {
 
 /** Alto (m) de lo que ocupa lugar. */
 const SOLID_HEIGHT = 2;
+/** Hasta cuánto fuera de su celda puede quedar algo puesto en ella, con su radio (m). */
+const SOLID_REACH = 3;
 
 type District = keyof typeof config.vendors.districts;
 const WHITE = new THREE.Color('#ffffff');
 
 /** Azar de cada decisión. */
-const SALT = { stop: 11, shelter: 13, roof: 14, vendor: 20, kind: 21, cloth: 22, at: 23, way: 40, pare: 44, parking: 46, poster: 60 } as const;
+const SALT = { shelter: 13, roof: 14, vendor: 20, kind: 21, cloth: 22, at: 23, way: 40, pare: 44, parking: 46, poster: 60 } as const;
 
 /**
  * Lo que da carácter a una vereda de Guayaquil: paraderos, puestos con sombrilla, señales y carteles de
@@ -254,10 +258,23 @@ export class StreetCharacter {
     return Math.floor(x / config.cell) === i && Math.floor(z / config.cell) === j;
   }
 
-  /** ¿Está libre de postes, árboles y de lo ya puesto? */
-  private open(cell: Cell, x: number, z: number, radius: number): boolean {
+  /** Las celdas ya puestas a menos de `reach` m de un punto: una esquina puede quedar justo en el borde entre dos. */
+  private around(x: number, z: number, reach: number): Cell[] {
+    const { cell } = config;
+    const list: Cell[] = [];
+    for (let j = Math.floor((z - reach) / cell); j <= Math.floor((z + reach) / cell); j++) {
+      for (let i = Math.floor((x - reach) / cell); i <= Math.floor((x + reach) / cell); i++) {
+        const found = this.cells.get(`${i},${j}`);
+        if (found) list.push(found);
+      }
+    }
+    return list;
+  }
+
+  /** ¿Está libre de postes, árboles y de lo ya puesto, también en las celdas vecinas? */
+  private open(x: number, z: number, radius: number): boolean {
     const { posts, busy } = this.world;
-    if (busy(x, z, radius + 0.35) || hits(cell.solids, x, z, radius + 0.3)) return false;
+    if (busy(x, z, radius + 0.35) || this.around(x, z, radius + SOLID_REACH).some((c) => hits(c.solids, x, z, radius + 0.3))) return false;
     for (const q of posts?.around(x, z, radius + 1) ?? []) if (Math.hypot(q.x - x, q.z - z) < radius + 0.3) return false;
     return true;
   }
@@ -279,26 +296,13 @@ export class StreetCharacter {
   private stops(i: number, j: number, cell: Cell): void {
     const net = this.world.streets()!;
     const cfg = config.stops;
-    const wanted = new Set(cfg.classes);
-    type Candidate = { e: number; back: number; s: number; x: number; z: number; dx: number; dz: number; rank: number };
-    const all: Candidate[] = [];
-    for (const e of this.near(net, i, j, cfg.apart)) {
-      if (!wanted.has(net.info.classes[net.kind[e]]) || net.length[e] < cfg.minLength) continue;
-      for (const back of [0, 1]) {
-        if (!net.lanes(e, back)) continue;
-        const s = net.length[e] - cfg.before;
-        const p = pointOn(net, e, back ? net.length[e] - s : s);
-        all.push({ e, back, s, x: p.x, z: p.z, dx: back ? -p.dx : p.dx, dz: back ? -p.dz : p.dz, rank: rand(e * 2 + back, SALT.stop) });
-      }
-    }
+    const all = possibleStops(net, this.near(net, i, j, cfg.apart));
     for (const a of all) {
-      if (!this.within(i, j, a.x, a.z) || a.rank > cfg.share) continue;
-      // De los que compiten en la misma avenida queda uno: el mismo desde cualquier celda.
-      if (all.some((b) => b !== a && b.rank < a.rank && a.dx * b.dx + a.dz * b.dz > 0.7 && Math.hypot(a.x - b.x, a.z - b.z) < cfg.apart)) continue;
+      if (!this.within(i, j, a.x, a.z) || !isStop(a, all)) continue;
       const seed = a.e * 2 + a.back;
       if (rand(seed, SALT.shelter) < cfg.shelter.chance && this.shelter(net, a.e, a.back, a.s, cell)) continue;
       const at = this.right(net, a.e, a.back, a.s, cfg.post.needs);
-      if (!at || !this.open(cell, at.spot.x, at.spot.z, 0.15)) continue;
+      if (!at || !this.open(at.spot.x, at.spot.z, 0.15)) continue;
       const it = this.item(cell, 'pole', at.spot, WHITE, cfg.post.height);
       cell.solids.push(it.x, it.z, 0.12);
       for (const u of cfg.post.waiting) this.wait(cell, at.spot, at.dx, at.dz, u, 0.35);
@@ -322,9 +326,9 @@ export class StreetCharacter {
     // Los dos extremos también en la vereda, a la misma distancia del bordillo.
     for (const side of [-1, 1]) {
       const end = this.world.curb.stand(spot.x + dx * half * side, spot.z + dz * half * side, { ...cfg.needs, slack: 0.4 });
-      if (!end || Math.cos(end.arm - spot.arm) < 0.98 || !this.open(cell, end.x, end.z, cfg.needs.radius)) return false;
+      if (!end || Math.cos(end.arm - spot.arm) < 0.98 || !this.open(end.x, end.z, cfg.needs.radius)) return false;
     }
-    if (!this.open(cell, spot.x, spot.z, cfg.needs.radius)) return false;
+    if (!this.open(spot.x, spot.z, cfg.needs.radius)) return false;
     const { roofs } = config.stops;
     const it = this.item(cell, 'shelter', spot, new THREE.Color(roofs[Math.floor(rand(e * 2 + back, SALT.roof) * roofs.length)]));
     for (const u of [-1, -0.5, 0, 0.5, 1]) cell.solids.push(spot.x + dx * u * half, spot.z + dz * u * half, 0.62);
@@ -361,7 +365,7 @@ export class StreetCharacter {
       this.facing(cell, post, name, signs.plate + 0.1 + stack(post.x, post.z), height, nx, nz, 0.15);
       return;
     }
-    if (!this.open(cell, spot.x, spot.z, 0.15)) return;
+    if (!this.open(spot.x, spot.z, 0.15)) return;
     const it = this.item(cell, 'pole', spot, WHITE, signs.pole);
     cell.solids.push(it.x, it.z, 0.1);
     this.facing(cell, it, name, signs.plate, height, nx, nz);
@@ -453,8 +457,8 @@ export class StreetCharacter {
     const { radius } = cfg.needs[kind];
     // Junto a un portal (hay tiendas y paso) hay más puestos que frente a una casa.
     if (!anywhere && !this.shops(spot)) return;
-    if (cell.vendors.some((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < cfg.apart)) return;
-    for (const u of [-1, 0, 1]) if (!this.open(cell, spot.x + dx * u * (cfg.clear / 2), spot.z + dz * u * (cfg.clear / 2), radius * 0.8)) return;
+    if (this.around(spot.x, spot.z, cfg.apart).some((c) => c.vendors.some((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < cfg.apart))) return;
+    for (const u of [-1, 0, 1]) if (!this.open(spot.x + dx * u * (cfg.clear / 2), spot.z + dz * u * (cfg.clear / 2), radius * 0.8)) return;
     const it = this.item(cell, kind, spot, new THREE.Color(cfg.cloth[Math.floor(rand(seed, SALT.cloth) * cfg.cloth.length)]));
     for (const u of [-0.5, 0, 0.5]) cell.solids.push(spot.x + dx * u, spot.z + dz * u, radius * 0.75);
     const [up, out, height] = { fruit: [0.58, 0.34, 0.2], juice: [0.58, 0.325, 0.27], stew: [0.63, 0.372, 0.17], chips: [0.55, 0.262, 0.2] }[kind];

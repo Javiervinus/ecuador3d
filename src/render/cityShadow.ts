@@ -11,7 +11,21 @@ const _up = new THREE.Vector3();
 const _center = new THREE.Vector3();
 const _near = Array.from({ length: 4 }, () => new THREE.Vector3());
 const _far = Array.from({ length: 4 }, () => new THREE.Vector3());
+const _toDrawn = new THREE.Matrix4();
+const _corner = new THREE.Vector3();
 const _slice = Array.from({ length: 8 }, () => new THREE.Vector3());
+
+/** Cuánto puede quedarse quieta la cascada lejana (config/game.json → render.shadow.reuseFar). */
+export interface ReuseFar {
+  enabled: boolean;
+  /** Cuánto más grande se dibuja, como parte de su radio: lo que la cámara puede girar y avanzar sin salirse. */
+  margin: number;
+  /** Cuántas veces más ancha de lo que hace falta puede quedar (al bajar del cielo sobra casi toda). */
+  coarser: number;
+  sunDegrees: number;
+  /** Segundos que dura si nada avisó de un cambio, y con cabinas de la Aerovía dando sombra. */
+  seconds: { still: number; cabins: number };
+}
 
 /**
  * Sombras del sol en dos cascadas (SunLightShadow de three.js) con los cortes que necesita
@@ -21,6 +35,9 @@ const _slice = Array.from({ length: 8 }, () => new THREE.Vector3());
  * y `far`) los ajusta Environment según la altura de la cámara. Mismo ajuste que three.js: esfera
  * que envuelve cada tramo (estable al girar), alineada a los texeles (no titila) y con un
  * techo que incluye lo que proyecta sombra desde fuera de la vista.
+ *
+ * La lejana casi no cambia de un cuadro al otro: con `reuse` se dibuja un poco más grande y se queda como
+ * está, mapa y matriz juntos, hasta que la vista se sale de ella, se mueve el sol, cambia la ciudad o vence.
  */
 export class CityShadow extends SunLightShadow {
   /** Fin de la cascada cercana y de la lejana (m de profundidad de vista). */
@@ -33,6 +50,28 @@ export class CityShadow extends SunLightShadow {
    * pegada a los pies y a las llantas; la lejana, con texeles de medio metro, necesita más.
    */
   biasTexels = 1.5;
+  /**
+   * El radio sube por escalones (0,02 = 2 %). La altura de la cámara lo cambia unos centímetros al caminar o
+   * manejar, y con cada radio la cuadrícula del mapa cae en otro sitio: los bordes de las sombras saltarían.
+   */
+  radiusStep = 0;
+
+  reuse: ReuseFar = { enabled: false, margin: 0, coarser: 1, sunDegrees: 0, seconds: { still: 0, cabins: 0 } };
+  /**
+   * Lo que se mueve cerca de la cámara. Sus sombras caben en la cascada cercana: en una lejana que se queda
+   * quieta saldrían congeladas.
+   */
+  movers: () => (THREE.Object3D | null | undefined)[] = () => [];
+  /** Qué da sombra lejos y se mueve: nada, cabinas de la Aerovía, o quien vuela (entonces se dibuja siempre). */
+  farMoving: 'nothing' | 'cabins' | 'flyer' = 'nothing';
+  /** En este cuadro sirve la cascada lejana que ya está en el mapa. */
+  farKept = false;
+  /** Cuántas veces se ha dibujado la lejana (para medir). */
+  farDraws = 0;
+  private stale = true;
+  private age = 0;
+  private readonly drawnDirection = new THREE.Vector3();
+  private readonly steps = Array.from({ length: CASCADES }, () => 0);
 
   /**
    * En la cascada lejana, `mesh` proyecta sombra solo con sus primeros `count` elementos
@@ -61,6 +100,50 @@ export class CityShadow extends SunLightShadow {
       else mesh.geometry.drawRange.count = saved;
       saved = -1;
     };
+  }
+
+  /** La lejana ya no sirve: cambió la ciudad, o el mapa. */
+  readonly redrawFar = (): void => {
+    this.stale = true;
+  };
+
+  /** Lo que se agregue o se quite de `group` se nota en la cascada lejana. */
+  watch(group: THREE.Object3D): void {
+    group.addEventListener('childadded', this.redrawFar);
+    group.addEventListener('childremoved', this.redrawFar);
+  }
+
+  /** Se puede dejar quieta la lejana (volando, no: el ala da sombra a cientos de metros). */
+  get reusing(): boolean {
+    return this.reuse.enabled && this.farMoving !== 'flyer';
+  }
+
+  /** Avanza el reloj de la cascada lejana (segundos de juego: en pausa no vence). */
+  tick(dt: number): void {
+    this.age += dt;
+  }
+
+  /** El escalón para `radius`; se queda en el de antes mientras alcance, para no ir y venir entre dos. */
+  private stepped(cascade: number, radius: number): number {
+    const step = 1 + this.radiusStep;
+    if (step === 1) return radius;
+    const last = this.steps[cascade];
+    if (last < radius || last > radius * step * step) this.steps[cascade] = step ** Math.ceil(Math.log(radius) / Math.log(step));
+    return this.steps[cascade];
+  }
+
+  /** ¿La lejana dibujada sirve para el tramo `_slice` (marco de la luz) de radio `radius`? */
+  private keeps(radius: number, far: number, camera: THREE.OrthographicCamera): boolean {
+    const { margin, coarser, sunDegrees, seconds } = this.reuse;
+    if (this.stale || !this.reusing || this.age >= (this.farMoving === 'cabins' ? seconds.cabins : seconds.still)) return false;
+    if (camera.right > radius * (1 + margin) * coarser) return false;
+    if (_direction.dot(this.drawnDirection) < Math.cos(THREE.MathUtils.degToRad(sunDegrees))) return false;
+    _toDrawn.multiplyMatrices(camera.matrixWorldInverse, _orientation);
+    return _slice.every((corner) => {
+      const { x, y, z } = _corner.copy(corner).applyMatrix4(_toDrawn);
+      // Hacia la luz tiene que seguir quedando el tramo de `far` metros de lo que proyecta desde fuera de la vista.
+      return Math.abs(x) <= camera.right && Math.abs(y) <= camera.top && z <= -far && z >= -camera.far;
+    });
   }
 
   updateMatrices(light: THREE.Light, viewCamera?: THREE.Camera): void {
@@ -131,6 +214,19 @@ export class CityShadow extends SunLightShadow {
         minZ = Math.min(minZ, corner.z);
       }
       let radius = Math.sqrt(radiusSq);
+      const cam = self._cameras[i];
+      let slack = 0;
+      if (i > 0) {
+        this.farKept = this.keeps(radius, far, cam);
+        if (this.farKept) continue;
+        this.stale = false;
+        this.age = 0;
+        this.farDraws++;
+        this.drawnDirection.copy(_direction);
+        if (this.reusing) slack = radius * this.reuse.margin;
+        radius += slack;
+      }
+      radius = this.stepped(i, radius);
       if (resolution > 1) {
         radius /= 1 - 1 / resolution;
         const texelX = (2 * radius) / resolutionX;
@@ -138,10 +234,10 @@ export class CityShadow extends SunLightShadow {
         _center.x = Math.round(_center.x / texelX) * texelX;
         _center.y = Math.round(_center.y / texelY) * texelY;
       }
-      _center.z = maxZ + shadowNear;
+      const top = maxZ + slack;
+      _center.z = top + shadowNear;
       _center.applyMatrix4(_orientation);
 
-      const cam = self._cameras[i];
       cam.position.copy(_center);
       cam.quaternion.setFromRotationMatrix(_orientation);
       cam.left = -radius;
@@ -149,7 +245,7 @@ export class CityShadow extends SunLightShadow {
       cam.top = radius;
       cam.bottom = -radius;
       cam.near = shadowNear;
-      cam.far = maxZ - minZ + 2 * shadowNear;
+      cam.far = top - minZ + slack + 2 * shadowNear;
       cam.coordinateSystem = this.camera.coordinateSystem;
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld();

@@ -284,6 +284,10 @@ interface LanePoint {
  */
 export class Traffic {
   readonly group = new THREE.Group();
+  /** Los carros (en `group` van también los semáforos). */
+  get cars(): THREE.Object3D {
+    return this.fleet.group;
+  }
   private readonly kinds: VehicleKind[];
   private readonly types: VehicleType[];
   private readonly fleet: Fleet;

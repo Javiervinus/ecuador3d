@@ -36,7 +36,8 @@ export const deckSurface = once((values: RoadShading['surface']) => {
     If(aDeck.z.greaterThan(-0.5), () => {
       const aa = max(fw.x, fw.y).mul(0.75).add(GYE_ROAD_EPS).toVar();
       const halfC = aDeck.x.toVar();
-      const code = aDeck.y.toVar();
+      // Entero: interpolado entre vértices llega como 1,9999 o 2,0001, y las líneas que piden «2 o más» salían picadas.
+      const code = aDeck.y.round().toVar();
       const channel = int(aDeck.z.add(0.5)).toVar();
       surf.assign(gyeRoadSurface(channel, along, across, float(1), float(1), aa));
       // Marcas: el código trae los carriles (negativo = un solo sentido).
