@@ -528,9 +528,12 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
   libres, ese pedazo se cierra: se sigue viendo, pero el tráfico no entra (0 carriles);
 - `slides` corre un cruce entero (tableros, calles, tráfico, veredas y postes) que OSM dibuja a un lado de donde está en la
   foto aérea;
+- `raised` son los viaductos que no cruzan ninguna calle del mapa y por eso quedarían a ras: la foto da el alto de su piso en
+  unos puntos del eje (`line`: x, z, y) y entre ellos va recto; con `solid`, el primer y el último
+  tramo van sobre un muro. Son alturas del juego: si cambia el suelo de abajo, hay que corregirlas;
 - `groundStreets` y `steepTips` son puntos del mapa: la calle que se queda en el suelo aunque parezca
   seguir a la rampa, y la punta que baja más empinada porque del otro lado hay una calle de barrio;
-- cada tablero lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
+- cada tablero, también el que está apagado en `switch`, lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
   pilas para que ninguna caiga en un carril. Los postes de la calle que estorban también se corren;
 - la punta de cada rampa baja hasta el piso (`landTip`): un escalón de pocos centímetros ahí hace saltar al carro;
 - cada calle cortada tiene que conservar su salida: si queda sin salida, se une a la calle vecina que va en el
