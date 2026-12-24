@@ -368,6 +368,17 @@ export const roadShading = once((roads: RoadShading) => {
         const halfW = lanes.mul(laneW).mul(0.5).toVar();
         const white = float(0.0).toVar();
         const yellow = float(0.0).toVar();
+        // La raya del borde de la calzada (`from` = su distancia al eje) termina entera en la boca de otra calle: el cambio de
+        // calle se mira media celda hacia el bordillo; donde empieza justo bajo la raya, quedaba un hilo de puntos.
+        const edgeLine = (from: Node, lh: Node): Node => {
+          const line = gyeBand(from, lh, aa).toVar();
+          If(line.greaterThan(0.0), () => {
+            const out = ruv.add(normal.mul(sign(across)).mul(texel).mul(0.5)).toVar();
+            const own = read(uRoad2, out).x.toVar();
+            line.mulAssign(step(abs(read(uRoad2, out.add(vec2(texel, 0))).x.sub(own)).add(abs(read(uRoad2, out.add(vec2(0, texel))).x.sub(own))), uRoadMarkMisc2.y));
+          });
+          return line;
+        };
         If(lanes.greaterThan(0.5).and(codeChange.lessThan(uRoadMarkMisc2.y)).and(abs(across).lessThan(halfW)), () => {
           const lh = uRoadMark.x.mul(0.5).toVar();
           const dash = smoothstep(aa.negate(), aa, along).mul(sub(1.0, smoothstep(uRoadMark.z.sub(aa), uRoadMark.z.add(aa), along))).toVar();
@@ -382,7 +393,7 @@ export const roadShading = once((roads: RoadShading) => {
               white.assign(gyeBand(ad.sub(k.mul(laneW)), lh, aa).mul(parting));
             });
             If(lanes.greaterThanEqual(uRoadMarkRules.y), () => {
-              white.assign(max(white, gyeBand(ad.sub(halfW.sub(uRoadMark.w)), lh, aa)));
+              white.assign(max(white, edgeLine(ad.sub(halfW.sub(uRoadMark.w)), lh)));
             });
           }).Else(() => {
             const k = floor(across.add(halfW).div(laneW).add(0.5)).toVar();
@@ -391,7 +402,7 @@ export const roadShading = once((roads: RoadShading) => {
             });
             If(lanes.greaterThanEqual(uRoadMarkRules.z), () => {
               // Junto al parterre, a la izquierda de quien va, la raya del borde es amarilla.
-              const edge = gyeBand(ad.sub(halfW.sub(uRoadMark.w)), lh, aa).toVar();
+              const edge = edgeLine(ad.sub(halfW.sub(uRoadMark.w)), lh);
               yellow.assign(edge.mul(divided).mul(step(across, 0.0)));
               white.assign(max(white, edge.sub(yellow)));
             });
