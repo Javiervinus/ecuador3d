@@ -151,7 +151,9 @@ export class FrameBudget {
     if (!this.turns) return true;
     const { each, perMegabyte } = this.costs.get(line.who)!;
     if (this.used + each + perMegabyte * line.megabytes > this.room) return false;
-    return this.covered || this.sent + line.megabytes <= this.cfg.megabytes;
+    // Lo que se mide no lo dice todo: la tarjeta trabaja después, y hay relojes que solo avanzan de 1 en 1 ms (Safari).
+    const { megabytes, turns } = this.cfg;
+    return this.covered || (this.turns < turns && this.sent + line.megabytes <= megabytes);
   }
 }
 
