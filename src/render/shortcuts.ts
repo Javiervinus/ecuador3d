@@ -109,16 +109,6 @@ export function entered(): void {
   entering = false;
 }
 
-/** Lo que `draw` necesite compilar se pide sin esperarlo (y no sale en ese dibujo). */
-export function drawInBackground(draw: () => void): void {
-  inBackground = true;
-  try {
-    draw();
-  } finally {
-    inBackground = false;
-  }
-}
-
 /** Cuántas veces un dibujo dejó un shader para el cuadro siguiente (`mayBuild`). */
 let putOff = 0;
 
@@ -132,11 +122,21 @@ export async function drawUntilWritten(draw: () => void): Promise<void> {
   }
 }
 
+/** Lo que `draw` necesite compilar se pide sin esperarlo (y no sale en ese dibujo). */
+export function drawInBackground(draw: () => void): void {
+  inBackground = true;
+  try {
+    draw();
+  } finally {
+    inBackground = false;
+  }
+}
+
 /**
- * Escribir el shader de algo nuevo toma de 20 a 400 ms, y al girar hacia un lugar nuevo se juntaban varios en un
- * cuadro. Ya jugando, los de la imagen del mundo se escriben por partes entre cuadros (`writeInParts`): lo nuevo
- * aparece unos cuadros después. Los de sombra son cortos y comparten un material que cambia con cada objeto: van
- * enteros, los que alcanzan en `budgetMs`, y el resto queda para el siguiente.
+ * Escribir el shader de algo nuevo toma de 20 a 400 ms: al girar hacia un lugar nuevo se juntaban varios en
+ * un cuadro. Ya jugando, los de la imagen del mundo se escriben por partes entre cuadros (`writeInParts`): lo
+ * nuevo aparece unos cuadros después. Los de sombra son cortos y comparten un material que cambia con cada
+ * objeto: van enteros, los que alcanzan en `budgetMs`, y el resto queda para el siguiente.
  */
 function mayBuild(renderer: THREE.WebGPURenderer, budgetMs: number): (renderObject: Node) => boolean {
   const { _nodes: nodes } = renderer as Node;
