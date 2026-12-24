@@ -4111,24 +4111,28 @@ def step_traffic(ctx: Ctx) -> None:
 def step_moves(ctx: Ctx) -> None:
     """Corre a su sitio las calles que OSM dibuja sobre un edificio que sí está donde dice la foto (config
     roads.moves): cada vértice de `points` pasa de `from` a `to` ([lat, lon]) en todas las calles que lo comparten,
-    así los cruces siguen unidos. Cambia lo que guarda ejes: las calles, el tráfico y las veredas; los postes y los
-    autos estacionados de esas calles se corren con ellas.
+    así los cruces siguen unidos; con `only` (clases de vía), solo en esas, y las demás se quedan donde están. Cambia lo
+    que guarda ejes: las calles, el tráfico y las veredas; los postes y los autos estacionados de esas calles se corren
+    con ellas, menos los de un tramo que estaba en otra parte (más de `moveCarry` m): esos los quita `npm run streets`.
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Después va `npm run streets`."""
     fr = ctx.frame
+    classes = ctx.cfg["roads"]["classes"]
+    carry = float(ctx.cfg["roads"]["moveCarry"])
     local = [
         (np.array(fr.lonlat_to_local(p["from"][1], p["from"][0]), float), np.array(fr.lonlat_to_local(p["to"][1], p["to"][0]), float))
         for move in ctx.cfg["roads"]["moves"]
         for p in move["points"]
     ]
+    # Qué clases de vía mueve cada vértice: todas, o las de su lista.
+    only = [move.get("only") for move in ctx.cfg["roads"]["moves"] for _ in move["points"]]
     old, new = (np.array([m[k] for m in local]).reshape(-1, 2) for k in (0, 1))
     manifest = json.loads((ctx.out / "manifest.json").read_text())
 
-    def moved(pts: np.ndarray, snap: float) -> np.ndarray:
-        """Cuánto se corre cada punto: lo de su vértice, si es uno de los de la lista."""
-        d = np.hypot(*(pts[:, None] - old[None]).transpose(2, 0, 1))
-        k = d.argmin(axis=1)
-        return np.where((d.min(axis=1) < snap)[:, None], new[k] - old[k], 0.0)
+    def moved(pts: np.ndarray, snap: float, allowed: np.ndarray) -> np.ndarray:
+        """Cuál de los vértices de la lista es cada punto (-1 = ninguno), si su clase de vía lo mueve (punto × vértice)."""
+        d = np.where(allowed, np.hypot(*(pts[:, None] - old[None]).transpose(2, 0, 1)), np.inf)
+        return np.where(d.min(axis=1) < snap, d.argmin(axis=1), -1)
 
     dec = int(ctx.cfg["roads"]["decimals"])
     lines: list[tuple[np.ndarray, np.ndarray, float]] = []  # eje de antes, cuánto se corre y hasta dónde llega la vereda
@@ -4139,7 +4143,9 @@ def step_moves(ctx: Ctx) -> None:
         data = json.loads(path.read_text()) if path.exists() else {"r": []}
         for row in data["r"]:
             pts = np.reshape(row[8], (-1, 2)).astype(float)
-            shift = moved(pts, 0.3)
+            may = np.array([w is None or row[0] in {classes[c]["priority"] for c in w} for w in only])
+            k = moved(pts, 0.3, np.tile(may, (len(pts), 1)))
+            shift = np.where((k >= 0)[:, None], new[k] - old[k], 0.0)
             lines.append((pts, shift, row[1] + max(row[2] + row[12], row[3] + row[13])))
             if not shift.any():
                 continue
@@ -4153,15 +4159,34 @@ def step_moves(ctx: Ctx) -> None:
             count += 1
         if data["r"]:
             write_file(path, json.dumps(data, separators=(",", ":")))
-    for name in ("traffic", "walks"):
+    detached = 0
+    for name, kind_at in (("traffic", 3), ("walks", 9)):  # la columna de la clase de vía: src/world/traffic.ts y pedestrians.ts
         part = manifest[name]
         raw = bytearray((ctx.out / part["url"]).read_bytes())
-        at = 4 * (3 * part["edges"] + 1)
+        edges = int(part["edges"])
+        at = 4 * (3 * edges + 1)
         pts = np.frombuffer(raw, dtype="<i2", count=part["points"] * 2, offset=at).reshape(-1, 2) * float(part["unit"])
-        shift = moved(pts, 0.45)
-        out = np.round((np.where(shift.any(axis=1)[:, None], old[np.hypot(*(pts[:, None] - old[None]).transpose(2, 0, 1)).argmin(axis=1)], pts) + shift) / float(part["unit"])).astype("<i2")
+        ends = np.frombuffer(raw, dtype="<u4", count=edges * 2).copy()  # nodo de salida de cada tramo y, después, el de llegada
+        start = np.frombuffer(raw, dtype="<u4", count=edges + 1, offset=8 * edges).astype(int)
+        kinds = np.frombuffer(raw, dtype=np.uint8, count=edges, offset=at + 4 * part["points"] + kind_at * edges)
+        may = np.array([[w is None or c in w for w in only] for c in part["classes"]])[kinds]
+        k = moved(pts, 0.45, np.repeat(may, np.diff(start), axis=0))
+        out = np.round(np.where((k >= 0)[:, None], new[k], pts) / float(part["unit"])).astype("<i2")
         raw[at : at + out.nbytes] = out.tobytes()
+        # Si solo se fue una parte de las calles de un cruce, las que se quedan ya no lo comparten.
+        tip = np.concatenate([start[:-1], start[1:] - 1])
+        for v in range(len(old)):
+            gone = k[tip] == v
+            shared = np.isin(ends, np.unique(ends[gone])) & ~gone
+            if gone.any() and shared.any():
+                ends[gone] = part["nodes"]
+                part["nodes"] = int(part["nodes"]) + 1
+                detached += 1
+        raw[: ends.nbytes] = ends.astype("<u4").tobytes()
         write_file(ctx.out / part["url"], bytes(raw))
+        if detached:
+            saved = ctx.parts / f"{name}.json"
+            ctx.save_part(name, {**(json.loads(saved.read_text()) if saved.exists() else {}), name: part})
 
     if count:
         axes = shapely.STRtree([shapely.linestrings(p) for p, _, _ in lines])
@@ -4178,7 +4203,8 @@ def step_moves(ctx: Ctx) -> None:
                 axis, shift, _ = lines[min(gaps)[1]]
                 arc = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(axis, axis=0).T))])
                 s = axes.geometries[min(gaps)[1]].project(here)
-                out[k] = [np.interp(s, arc, shift[:, 0]), np.interp(s, arc, shift[:, 1])]
+                if np.hypot(*shift.T).max() < carry:
+                    out[k] = [np.interp(s, arc, shift[:, 0]), np.interp(s, arc, shift[:, 1])]
             return out
 
         lamps = np.frombuffer(bytearray((ctx.out / "lamps.bin").read_bytes()), dtype=LAMP_DTYPE)
