@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Course } from '../core/course';
+import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
 import { InstancedMesh } from '../render/instancing';
@@ -98,6 +99,7 @@ export class Trees {
     private readonly stream: GameConfig['streaming'],
     private readonly shadow: CityShadow,
     private readonly uploads: Uploads,
+    private readonly flight: InFlight,
     /** ¿Hay algo construido (un tablero de puente, una rampa) entre el suelo y `top` en (x, z)? */
     private readonly occupied: ((x: number, z: number, top: number) => boolean) | null = null,
     /** Los que la foto vio sobre la calzada van a la vereda (streets/fit.ts). */
@@ -289,7 +291,11 @@ export class Trees {
     const info = this.manifest.trees;
     if (!info) return;
     this.loading.add(k);
+    const due = (): number => this.focus.course?.seconds(this.away(k)) ?? 0;
+    const leave = await this.flight.enter('trees', due);
     try {
+      // Esperando su turno pudo quedar atrás.
+      if (this.past(k)) return;
       const { nx } = this.manifest.chunks;
       const url = new URL(info.url.replace('{i}', String(k % nx)).replace('{j}', String(Math.floor(k / nx))), this.baseUrl);
       const res = await fetch(url);
@@ -303,7 +309,7 @@ export class Trees {
         data = all;
       }
       if (this.past(k)) return;
-      const line = this.uploads.line('trees', this.focus.course?.seconds(this.away(k)) ?? 0);
+      const line = this.uploads.line('trees', due());
       const chunk = await this.uploads.run(() => this.chunk(data, info.stride, this.occupied), line);
       await Promise.all([this.uploads.tree(chunk.canopy, line), this.uploads.tree(chunk.trunks, line)]);
       if (this.past(k)) {
@@ -316,6 +322,7 @@ export class Trees {
     } catch (err) {
       console.warn('[trees] chunk', k, err);
     } finally {
+      leave();
       this.loading.delete(k);
     }
   }

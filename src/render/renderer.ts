@@ -11,6 +11,7 @@ import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
 import { installOnePass } from './onePass';
 import { installOutput } from './output';
+import { installPlainBuffers } from './plainBuffers';
 import { keepShaders, releaseModules, releaseWithGeometry } from './shaderCache';
 import { installSendOnce } from './sendOnce';
 import { setTextureRenderer } from './textureFiles';
@@ -62,6 +63,7 @@ export async function createRenderer(
   dropCanvasSamples(renderer, cfg.phoneCard);
   installOnePass(renderer, cfg.phoneCard);
   installFreshViews(renderer, cfg.freshViews);
+  installPlainBuffers(renderer, cfg.plainBuffers);
   drawSolidFirst(renderer, cfg.solidFirst);
   installSendOnce(renderer);
   setTextureRenderer(renderer);

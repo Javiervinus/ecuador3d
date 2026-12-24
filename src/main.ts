@@ -19,6 +19,7 @@ import { Course } from './core/course';
 import { currentPosition } from './core/deviceLocation';
 import { FrameBudget } from './core/frameBudget';
 import { GeoFrame } from './core/geo';
+import { InFlight } from './core/inFlight';
 import { NearFirst } from './core/nearFirst';
 import { calm, giveWay, nextFrame, paced, workHidden } from './core/pace';
 import { Input } from './core/input';
@@ -200,7 +201,8 @@ async function main(): Promise<void> {
   const geo = new GeoFrame(manifest);
   const budget = new FrameBudget(game.frameBudget, 1000 / game.render.frameCap.maxFps);
   const uploads = new Uploads(renderer, budget);
-  const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads);
+  const flight = new InFlight(game.streaming.atOnce);
+  const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads, flight);
   const models: Record<string, ModelConfig> = assets.characters;
   const roster = new Roster(game.characters, models, document.baseURI);
   // Punto de partida: ?lat=&lon= en la URL (un link compartido), o donde quedaste la última
@@ -254,11 +256,11 @@ async function main(): Promise<void> {
   const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts, own.opens));
   const overviewJob = again(() => imagery.loadOverview(manifestUrl));
   const districtsJob = loadDistricts(districtsConfig, manifestUrl, manifest);
-  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
+  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads, flight);
   // Los programas del suelo y de las casas son los más largos: se piden con una pieza vacía apenas está la vista
   // general, y la tarjeta los compila mientras llega el resto y se arma la ciudad. Con el respaldo van de a uno, después.
   const samplesJob = overviewJob.then(async () => {
-    const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, await fitJob);
+    const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, flight, await fitJob);
     if (oneByOne) return { roads, horizon: null };
     const horizon = skylineSample(game.buildings, manifest, imagery, sky);
     const samples: THREE.Object3D[] = [groundSample(game.terrain, manifest, imagery, roads, sky), blockSample(game.buildings, manifest, imagery, sky), horizon];
@@ -423,6 +425,7 @@ async function main(): Promise<void> {
     game.streaming,
     env.cityShadow,
     uploads,
+    flight,
     (x, z, top) => (bridges ? bridges.deckAt(x, z, top) > -Infinity : false) || monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z) || avenueWalls.on(x, z),
     fit,
   );
