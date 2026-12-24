@@ -513,9 +513,12 @@ export const roadShading = once((roads: RoadShading) => {
 
         // Humedad que no termina de secarse: junto al bordillo y en lo hundido de las calles gastadas.
         const low = gyeRoadNoise(local.div(W.damp.scale).add(3.7)).add(gutter.mul(0.16)).add(small.sub(0.5).mul(0.07)).add(wear.sub(1.0).mul(0.1)).toVar();
-        // En seco (`wet` 0) no hay charcos: solo queda la mancha oscura contra el bordillo.
-        const damp = smoothstep(W.damp.from, float(W.damp.from + 0.03), low).mul(hard).mul(sub(1.0, inPatch)).mul(W.damp.wet).toVar();
-        const moist = smoothstep(float(W.damp.from - 0.07), float(W.damp.from + 0.01), low).mul(hard).mul(mix(smoothstep(0.35, 0.8, gutter), 1.0, W.damp.wet)).toVar();
+        const moist = smoothstep(float(W.damp.from - 0.07), float(W.damp.from + 0.01), low).mul(hard).mul(smoothstep(0.35, 0.8, gutter)).toVar();
+        // Si llovió (`wetSkin`), charcos: en lo hundido, en las huellas de las llantas y contra el bordillo.
+        const { film, puddle } = config.rain;
+        const sunk = low.add(mid.sub(0.5).mul(puddle.ragged)).add(tyre.mul(steady).mul(puddle.ruts)).toVar();
+        const holds = pick(channel, drawOrder.map((name) => float((puddle.on as Record<string, number>)[name])));
+        const pool = smoothstep(puddle.from, float(puddle.from + puddle.edge), sunk).mul(holds).mul(sub(1.0, inPatch)).toVar();
         road.mulAssign(mix(1.0, W.damp.shade, moist));
 
         // Vereda: paños de cemento o baldosa según el lote, y el bordillo.
@@ -592,7 +595,8 @@ export const roadShading = once((roads: RoadShading) => {
             skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
             skin.axis.assign(vec2(...plazaAxis));
           });
-          skin.damp.assign(damp.mul(covered));
+          skin.film.assign(select(onWalk, float(film.sidewalk), pick(channel, drawOrder.map((name) => float((film.on as Record<string, number>)[name])))));
+          skin.damp.assign(pool.mul(covered).mul(select(onWalk, 0.0, 1.0)));
           const iron = lid.mul(covered).toVar();
           skin.look.assign(mix(skin.look, vec4(0.3, 0.2, W.cover.roughness, 1.0), iron));
           // La pintura tapa el grano.

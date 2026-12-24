@@ -27,6 +27,7 @@ import { createGlider } from './player/glider';
 import { Environment } from './render/environment';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
+import { lighting } from './render/lightingUniforms';
 import { markStill, restHere } from './render/observer';
 import { createRenderer } from './render/renderer';
 import { loadMaterials } from './render/materialArray';
@@ -582,6 +583,11 @@ async function main(): Promise<void> {
   };
   for (const { id } of settings.options()) if (!settings.on(id)) setCollision(id, false);
   settings.onChange(setCollision);
+  const wetStreets = (): void => {
+    lighting.uWet.value = settings.on('rain') ? 1 : 0;
+  };
+  wetStreets();
+  settings.onChange(wetStreets);
 
   // Personaje visible: cada modelo lleva su propia ala delta (el trapecio depende de su altura).
   const gliders = new Map<Avatar, THREE.Group>();

@@ -3671,6 +3671,17 @@
           }
         ],
         "note": "Los edificios, los muros, las barandas y los túneles siempre te detienen."
+      },
+      {
+        "title": "CLIMA",
+        "options": [
+          {
+            "id": "rain",
+            "label": "Después de la lluvia",
+            "text": "Calles mojadas y charcos que reflejan el cielo y los postes.",
+            "default": false
+          }
+        ]
       }
     ],
     "hint": {

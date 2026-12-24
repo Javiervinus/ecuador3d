@@ -1,7 +1,9 @@
 import * as THREE from 'three/webgpu';
 import config from '../../../config/pavement.json';
+import { lighting } from '../lightingUniforms';
 import { materialLayer, sampleMaterial } from '../materialArray';
 import { type Node, tsl } from '../tsl';
+import { soakRoughness, soakShade } from './rain';
 
 const { If, dFdx, dFdy, dot, float, int, mix, select, vec2, vec3 } = tsl;
 
@@ -34,7 +36,8 @@ export interface Skin {
   axis: Node;
   /** Dibujo, relieve, rugosidad y escala. */
   look: Node;
-  /** Agua encima: 1 = charco. */
+  /** Agua encima, si llovió: la capa fina que moja el piso y los charcos (0…1). */
+  film: Node;
   damp: Node;
 }
 
@@ -44,12 +47,21 @@ export function createSkin(at: Node): Skin {
     at: at.toVar(),
     axis: vec2(1, 0).toVar(),
     look: tsl.vec4(0, 0, 1, 1).toVar(),
+    film: float(config.rain.film.open).toVar(),
     damp: float(0).toVar(),
   };
 }
 
 export const finishLook = (f: Finish): Node => tsl.vec4(f.tint, f.bump, f.roughness, 1 / (f.scale ?? 1));
 export const finishLayer = (f: Finish): number => materialLayer(f.layer as never);
+
+/** Moja el suelo si llovió, salvo donde algo tapa el cielo. */
+export function wetSkin(skin: Skin, sky: Node): void {
+  const { shelter } = config.rain;
+  const rained = lighting.uWet.mul(sky.smoothstep(shelter[0], shelter[1])).toVar();
+  skin.film.mulAssign(rained);
+  skin.damp.mulAssign(rained);
+}
 
 /** Lee el material elegido: cuánto cambia el color, la normal del mundo, la rugosidad y la oclusión. */
 export function readSkin(skin: Skin, world: Node, normal: Node, dist: Node): { tint: Node; normal: Node; roughness: Node; occlusion: Node; height: Node } {
@@ -66,7 +78,7 @@ export function readSkin(skin: Skin, world: Node, normal: Node, dist: Node): { t
     const m = sampleMaterial(skin.layer, skin.at.mul(skin.look.w), { dx: turn(dx), dy: turn(dy) });
     const fade = dist.smoothstep(config.relief.near, config.relief.near * 2).oneMinus().toVar();
     tint.assign(mix(vec3(1), m.tint, skin.look.x.mul(fade)).max(0.05));
-    const slope = m.slope.mul(skin.look.y).mul(config.relief.bump).mul(fade).mul(skin.damp.oneMinus()).toVar();
+    const slope = m.slope.mul(skin.look.y).mul(config.relief.bump).mul(fade).mul(skin.film.mul(config.rain.film.level).oneMinus()).mul(skin.damp.oneMinus()).toVar();
     const across = skin.axis.mul(slope.x).add(side.mul(slope.y));
     bent.assign(normal.add(vec3(across.x, 0, across.y)).normalize());
     // La rugosidad de la textura mueve la del acabado; nunca tanto como para verse mojado.
@@ -74,6 +86,7 @@ export function readSkin(skin: Skin, world: Node, normal: Node, dist: Node): { t
     occlusion.assign(mix(1, m.occlusion, fade));
     height.assign(m.height);
   });
-  roughness.assign(mix(roughness, config.wear.damp.roughness, skin.damp));
+  tint.mulAssign(soakShade(skin.film, skin.damp));
+  roughness.assign(soakRoughness(roughness, skin.film, skin.damp));
   return { tint, normal: bent, roughness, occlusion, height };
 }

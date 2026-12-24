@@ -67,6 +67,19 @@
     "repairs": 0.07,
     "curb": { "color": "#8f8a80", "width": 0.17, "chips": 0.35 }
   },
+  "rain": {
+    "shelter": [0.05, 0.2],
+    "film": {
+      "shade": 0.45, "roughness": 0.41, "level": 0.5, "shine": 0.4,
+      "on": { "asphalt": 1, "concrete": 0.9, "paving": 0.85, "unpaved": 0.6 },
+      "sidewalk": 0.8, "cement": 0.7, "dirt": 0.5, "grass": 0.25, "open": 0.3
+    },
+    "puddle": {
+      "from": 0.7, "edge": 0.05, "ragged": 0.26, "ruts": 0.12, "shade": 0.42, "roughness": 0.06,
+      "on": { "asphalt": 1, "concrete": 1, "paving": 0, "unpaved": 1 }
+    },
+    "lamps": { "height": 8, "under": 0.6, "focus": { "near": 3, "far": 1.2, "from": 20, "to": 80 }, "gain": 1.8, "calm": 0.6, "lowest": 0.03, "near": 60, "far": 180 }
+  },
   "wear": {
     "patchShade": 0.62,
     "seam": 0.05,
@@ -80,7 +93,7 @@
     "cover": { "radius": 0.33, "ring": 0.09, "color": "#3b3a38", "roughness": 0.62 },
     "dirt": { "color": "#6d614f", "width": 0.55, "amount": 0.75 },
     "weeds": { "color": "#5a6a35", "amount": 0.5 },
-    "damp": { "wet": 0, "from": 0.87, "scale": 5.3, "shade": 0.55, "roughness": 0.3 },
+    "damp": { "from": 0.87, "scale": 5.3, "shade": 0.55 },
     "paint": 0.85
   },
   "deck": {

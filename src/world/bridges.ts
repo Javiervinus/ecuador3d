@@ -6,6 +6,7 @@ import { halfFloats } from '../render/halfFloats';
 import { InstancedMesh } from '../render/instancing';
 import { roadSurfaceUniforms } from '../render/materials';
 import { deckLampLight, deckSurface, edgePaint, edgeStain, railCover, underside } from '../render/shading/deck';
+import { film, soak } from '../render/shading/rain';
 import { tideMark } from '../render/shading/waterLine';
 import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
@@ -308,8 +309,10 @@ class BridgeMaterial extends SurfaceMaterial {
     const paint = edgePaint(this.road, this.paint).toVar();
     const under = underside(this.girders, this.top);
     const color = tsl.mix(tsl.diffuseColor.rgb.mul(deckSurface(this.road)).mul(edgeStain(this.road, this.stain, under)), paint.rgb, paint.a);
+    const shore = tideMark(color, tsl.materialRoughness, tsl.float(1), 'wall');
     return {
-      ...tideMark(color, tsl.materialRoughness, tsl.float(1), 'wall'),
+      ...shore,
+      ...soak(shore.color, shore.roughness, film.on.asphalt),
       emissive: deckLampLight,
       normal: under.normal,
       sunlit: under.sunlit,
