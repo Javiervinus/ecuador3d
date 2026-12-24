@@ -4,15 +4,16 @@ import type { GameConfig, WorldManifest } from '../core/types';
 import { measure } from '../render/bounds';
 import { halfFloats } from '../render/halfFloats';
 import { roadSurfaceUniforms } from '../render/materials';
-import { deckLampLight, deckSurface, railCover } from '../render/shading/deck';
+import { deckLampLight, deckSurface, edgePaint, railCover } from '../render/shading/deck';
 import { tideMark } from '../render/shading/waterLine';
 import { shareObserver } from '../render/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { tsl } from '../render/tsl';
 import type { Pass } from '../vehicles/passage';
-import { type RailModel, type RailPoint, buildRail, railHeight } from './bridgeRails';
+import { type RailModel, type RailPoint, buildRail, railHeight, railOn } from './bridgeRails';
 import type { Grounds } from './grounds/grounds';
 import type { Heightmap } from './heightmap';
+import { insideRing } from './rings';
 import type { LampData } from './streetLamps';
 
 type BridgeConfig = GameConfig['bridges'];
@@ -89,6 +90,8 @@ export interface DeckLamps {
   flags: Uint8Array;
   /** 1 = tablero a ras del suelo (muelle): el poste alumbra también el suelo, como uno de la calle. */
   ground: Uint8Array;
+  /** 0 = el poste lo dibuja un lugar (config/sites → posts): aquí va solo su luz. */
+  pole: Uint8Array;
 }
 
 /** Lo que `deckAt` deja además de la altura: el material de la calzada (agarre del carro). */
@@ -118,6 +121,8 @@ interface Rows {
 
 /** Atributo `aDeck` de lo que no es calzada (concreto, pilas…): canal -1 = color por vértice. */
 const NOT_DECK: readonly number[] = [0, 0, -1, 0];
+/** Canal -2: concreto con la punta pintada a franjas (`edgePaint`); su `aSurfaceUv` va en metros desde la punta y sobre la calzada. */
+const PAINTED: readonly number[] = [0, 0, -2, 0];
 /** Color por vértice de la calzada: la pinta el shader (ver BridgeMaterial). */
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -274,14 +279,18 @@ class BridgeMaterial extends SurfaceMaterial {
   }
 
   private readonly road: ReturnType<typeof roadSurfaceUniforms>;
+  private readonly paint: BridgeConfig['paint'];
 
   constructor(roads: GameConfig['roads'], cfg: BridgeConfig) {
     super({ vertexColors: true, roughness: cfg.roughness });
     this.road = roadSurfaceUniforms(roads);
+    this.paint = cfg.paint;
   }
 
   protected surface(): Surface {
-    return { ...tideMark(tsl.diffuseColor.rgb.mul(deckSurface(this.road)), tsl.materialRoughness, tsl.float(1), 'wall'), emissive: deckLampLight };
+    const paint = edgePaint(this.road, this.paint).toVar();
+    const color = tsl.mix(tsl.diffuseColor.rgb.mul(deckSurface(this.road)), paint.rgb, paint.a);
+    return { ...tideMark(color, tsl.materialRoughness, tsl.float(1), 'wall'), emissive: deckLampLight };
   }
 }
 
@@ -372,6 +381,21 @@ function resample(b: BridgeRecord, step: number): Rows {
   return rows;
 }
 
+/** Quita el borde de cada tramo que cae dentro de uno de los contornos. */
+function openEdges(b: BridgeRecord, rings: readonly (readonly (readonly [number, number])[])[]): void {
+  const reach = b.width / 2 + b.margin;
+  const flat = rings.map((ring) => ring.flat());
+  for (let k = 0; k + 5 < b.pts.length; k += 3) {
+    const [dx, dz] = [b.pts[k + 3] - b.pts[k], b.pts[k + 4] - b.pts[k + 1]];
+    const [x, z, l] = [b.pts[k] + dx / 2, b.pts[k + 1] + dz / 2, Math.hypot(dx, dz) || 1];
+    for (const [side, bit] of [[-1, OPEN.left], [1, OPEN.right]]) {
+      if (!flat.some((ring) => insideRing(ring, x - (dz / l) * reach * side, z + (dx / l) * reach * side))) continue;
+      b.open ??= Array.from({ length: b.pts.length / 3 }, () => 0);
+      b.open[k / 3] |= bit;
+    }
+  }
+}
+
 /** ¿Pasa el eje de un puente (x, z, y por punto) a menos de 2 m de (x, z)? */
 function passes(pts: readonly number[], x: number, z: number): boolean {
   for (let k = 0; k + 5 < pts.length; k += 3) {
@@ -419,6 +443,7 @@ export class Bridges {
     private readonly cfg: BridgeConfig,
     roads: GameConfig['roads'],
     private readonly heightmap: Heightmap,
+    posts: readonly (readonly number[])[],
   ) {
     this.group.name = 'bridges';
     this.records = data.bridges;
@@ -433,15 +458,17 @@ export class Bridges {
 
     const l = data.lamps;
     const groundFlag = manifest.bridges?.groundFlag ?? 0;
+    const own = l.map((r) => posts.find((p) => Math.hypot(r[0] - p[0], r[1] - p[1]) < 1));
     this.lamps = {
       count: l.length,
-      x: Float32Array.from(l, (r) => r[0]),
-      z: Float32Array.from(l, (r) => r[1]),
+      x: Float32Array.from(l, (r, k) => own[k]?.[2] ?? r[0]),
+      z: Float32Array.from(l, (r, k) => own[k]?.[3] ?? r[1]),
       y: Float32Array.from(l, (r) => r[2]),
       h: Float32Array.from(l, (r) => r[3]),
       arm: Float32Array.from(l, (r) => r[4]),
       flags: Uint8Array.from(l, (r) => r[5]),
       ground: Uint8Array.from(l, (r) => (r[5] & groundFlag ? 1 : 0)),
+      pole: Uint8Array.from(own, (p) => (p ? 0 : 1)),
     };
 
     const channels = roads.drawOrder;
@@ -487,6 +514,10 @@ export class Bridges {
     heightmap: Heightmap,
     /** Un punto (x, z) del eje de cada pasarela que dibuja otro (world/footbridge.ts). */
     modeled: readonly (readonly [number, number])[] = [],
+    /** El pie (x, z) de cada poste de luz que dibuja otro, y si lo pone en otro lado, dónde. */
+    posts: readonly (readonly number[])[] = [],
+    /** Contornos donde los puentes peatonales no llevan su borde: ahí sigue el piso de un lugar, que pone el suyo. */
+    opens: readonly (readonly (readonly [number, number])[])[] = [],
   ): Promise<Bridges | null> {
     const info = manifest.bridges;
     if (!info) return null;
@@ -494,7 +525,8 @@ export class Bridges {
       const res = await download(new URL(info.url, baseUrl));
       const file = withoutGrounds((await res.json()) as BridgesFile, heightmap.grounds);
       file.bridges = file.bridges.filter((b) => b.kind !== 'foot' || !modeled.some(([x, z]) => passes(b.pts, x, z)));
-      return new Bridges(file, manifest, cfg, roads, heightmap);
+      for (const b of file.bridges) if (b.kind === 'foot') openEdges(b, opens);
+      return new Bridges(file, manifest, cfg, roads, heightmap, posts);
     } catch (err) {
       console.warn('[bridges] sin puentes:', err);
       return null;
@@ -537,6 +569,12 @@ export class Bridges {
     const known = STYLES.find((s) => s === style);
     if (!known) throw new Error(`Borde desconocido en bridges.json (${b.name || b.kind}): ${style}`);
     return known;
+  }
+
+  /** La baranda con forma propia de este puente, si va en un borde de tipo `style` y de ese lado. */
+  private railOf(b: BridgeRecord, style: Style, side: number): RailModel | undefined {
+    const rail = this.rails.get(b);
+    return rail && railOn(rail, style, side) ? rail : undefined;
   }
 
   private perKind(values: Record<string, number>, kind: string, what: string): number {
@@ -658,7 +696,7 @@ export class Bridges {
   private buildEdge(b: BridgeRecord, rows: Rows, a: number, z: number, side: number, style: Style, part: number, W: number, g: Group): void {
     const cfg = this.cfg;
     const concrete = new THREE.Color(cfg.colors.concrete);
-    const own = style === 'railing' ? this.rails.get(b) : undefined;
+    const own = this.railOf(b, style, side);
     const barrierColor = new THREE.Color(own?.base.color ?? cfg.colors.barrier);
     const faceColor = part === PART.ramp ? new THREE.Color(cfg.colors.rampWall) : style === 'barrier' ? barrierColor : concrete.clone();
     // Junto a otro tablero, a los pocos centímetros de cara que asoman por debajo no les llega más luz que a la panza: claros, eran una raya.
@@ -668,6 +706,8 @@ export class Bridges {
     const inTop = style === 'barrier' ? cfg.barrier.top : (own?.base ?? cfg.curb).width;
     const inBase = style === 'barrier' ? cfg.barrier.base : (own?.base ?? cfg.curb).width;
     const line: RailPoint[] = [];
+    const tips = style === 'barrier' ? this.paintedTips(rows, a, z) : [];
+    const deck = tips.length ? PAINTED : NOT_DECK;
     const cut = (open: number): boolean => (open & OPEN.covered) > 0 || this.edgeOf(b, side, open) !== style;
     let prev: number[] | null = null;
     let prevRail: number[] | null = null;
@@ -679,33 +719,35 @@ export class Bridges {
       const bottom = part === PART.ramp ? this.heightmap.sample(...at(W)) - cfg.rampWall.footing : y - b.deck;
       const row: number[] = [];
       const [ox, oz] = at(W);
+      const far = tips.length ? Math.min(...tips.map((s) => Math.abs(rows.s[i] - s))) : 0;
       // Cara exterior (de arriba hacia abajo).
-      row.push(g.solid.vertex(ox, y + edge, oz, nx, 0, nz, faceColor));
-      row.push(g.solid.vertex(ox, bottom, oz, nx, 0, nz, faceColor));
+      row.push(g.solid.vertex(ox, y + edge, oz, nx, 0, nz, faceColor, far, edge, deck));
+      row.push(g.solid.vertex(ox, bottom, oz, nx, 0, nz, faceColor, far, bottom - y, deck));
       if (style !== 'none') {
         // Cara superior e interior del borde.
         const [tx1, tz1] = at(W - inTop);
         const [bx1, bz1] = at(W - inBase);
-        row.push(g.solid.vertex(ox, y + edge, oz, 0, 1, 0, barrierColor));
-        row.push(g.solid.vertex(tx1, y + edge, tz1, 0, 1, 0, barrierColor));
+        row.push(g.solid.vertex(ox, y + edge, oz, 0, 1, 0, barrierColor, far, edge, deck));
+        row.push(g.solid.vertex(tx1, y + edge, tz1, 0, 1, 0, barrierColor, far, edge, deck));
         // Normal de la cara interior: hacia la calzada y algo hacia arriba si está inclinada.
         const dh = inBase - inTop;
         const nl = Math.hypot(edge, dh);
         const inx = (-nx * edge) / nl;
         const inz = (-nz * edge) / nl;
         const iny = dh / nl;
-        row.push(g.solid.vertex(tx1, y + edge, tz1, inx, iny, inz, barrierColor));
-        row.push(g.solid.vertex(bx1, y, bz1, inx, iny, inz, barrierColor));
-        // Punta: donde el borde se corta a mitad del tablero.
+        row.push(g.solid.vertex(tx1, y + edge, tz1, inx, iny, inz, barrierColor, far, edge, deck));
+        row.push(g.solid.vertex(bx1, y, bz1, inx, iny, inz, barrierColor, far, 0, deck));
+        // Punta: donde el borde se corta a mitad del tablero, y donde la rampa llega a la calle.
         const dir = i === a ? -1 : 1;
         const beyond = dir < 0 ? a - 1 : z;
-        if ((i === a || i === z) && beyond >= 0 && beyond < rows.n - 1 && cut(rows.open[beyond])) {
+        const last = beyond < 0 || beyond >= rows.n - 1;
+        if ((i === a || i === z) && (last ? tips.length > 0 : cut(rows.open[beyond]))) {
           const tip = [
-            [ox, y + edge, oz],
-            [tx1, y + edge, tz1],
-            [bx1, y, bz1],
-            [ox, y, oz],
-          ].map(([vx, vy, vz]) => g.solid.vertex(vx, vy, vz, rows.tx[i] * dir, 0, rows.tz[i] * dir, barrierColor));
+            [ox, y + edge, oz, 0],
+            [tx1, y + edge, tz1, inTop],
+            [bx1, y, bz1, inBase],
+            [ox, y, oz, 0],
+          ].map(([vx, vy, vz, u]) => g.solid.vertex(vx, vy, vz, rows.tx[i] * dir, 0, rows.tz[i] * dir, barrierColor, far + u, vy - y, deck));
           g.solid.quad(tip[0], tip[1], tip[2], tip[3]);
         }
       }
@@ -730,6 +772,13 @@ export class Bridges {
       }
     }
     if (own) buildRail(g.solid, line, own);
+  }
+
+  /** Las puntas del muro entre las filas a..z que se pintan a franjas (m por su eje): las que llegan a la calle, si desde ahí el puente sube de verdad. */
+  private paintedTips(rows: Rows, a: number, z: number): number[] {
+    const { low, rise } = this.cfg.paint;
+    const top = rows.y.slice(a, z + 1).reduce((u, v) => Math.max(u, v));
+    return [a, z].filter((i) => top - rows.y[i] > rise && rows.y[i] - this.heightmap.sample(rows.x[i], rows.z[i]) < low).map((i) => rows.s[i]);
   }
 
   /** Posición, lado (unitario, horizontal) e inglete de la fila i. */
@@ -1210,6 +1259,13 @@ export class Bridges {
     return best;
   }
 
+  /** ¿Atraviesa un tablero algo de `tall` m plantado en (x, z)? Un poste o una palma de la calle de abajo, con el pie en `y` o en el suelo. */
+  pierced(x: number, z: number, tall: number, y?: number): boolean {
+    if (!this.others && !this.cells.has(this.cellKey(x, z))) return false;
+    const foot = y ?? this.heightmap.sample(x, z);
+    return this.deckAt(x, z, foot + tall) > foot + 0.2;
+  }
+
   /**
    * Tope del obstáculo de puente en (x, z) para alguien a la altura y (-Infinity si no hay):
    * las barandas del tablero donde está parado, los costados de una rampa maciza (desde abajo)
@@ -1232,8 +1288,8 @@ export class Bridges {
         if (lateral > s.half + cfg.index.slack) continue;
         const record = this.records[s.bridge];
         const style = this.edgeOf(record, this.probe.side, s.open);
-        const own = this.rails.get(record);
-        const edge = style === 'barrier' ? cfg.barrier.height : own ? railHeight(own) : cfg.curb.height + cfg.railing.height;
+        const own = this.railOf(record, style, this.probe.side);
+        const edge = own ? railHeight(own) : style === 'barrier' ? cfg.barrier.height : cfg.curb.height + cfg.railing.height;
         // Baranda: en la franja del borde, para quien está sobre ese tablero (del lado que la lleva).
         if (y >= deck - cfg.walls.stand && y < deck + edge) {
           const foot = record.kind !== 'road';

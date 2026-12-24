@@ -24,11 +24,13 @@ import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { HOUSE } from './house';
 import { FOOTBRIDGE, type FootbridgeFile } from './footbridge';
+import type { PavilionFile, Point } from './pavilionFormat';
 import { MALL } from './mall';
 import { type Palace, PalaceBuilder } from './palace';
 import { CATHEDRAL } from './cathedral';
 import { SCATTER } from './scatter';
 import { PAVILION } from './pavilion';
+import type { StopsFile } from './busStops';
 import { type LocalRoof, type Place, type PlaceKit, type PlaceSite, type PlaceType, siteFile } from './placeKit';
 import { type Church, ChurchBuilder } from './church';
 import type { Bronzes } from './bronzes';
@@ -119,6 +121,23 @@ const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOW
 /** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
 function placeType(m: MonumentConfig): PlaceType<unknown> | undefined {
   return Object.hasOwn(PLACE_TYPES, m.type) ? PLACE_TYPES[m.type] : undefined;
+}
+
+/** Las listas ya desplegadas (una por config). */
+const LISTS = new WeakMap<object, readonly MonumentConfig[]>();
+
+/** La lista de lugares: un archivo de paradas (tipo `stops`, world/busStops.ts) vale por un pabellón en cada una. */
+function listOf(cfg: MonumentsConfig): readonly MonumentConfig[] {
+  let list = LISTS.get(cfg);
+  if (!list) {
+    list = (cfg.list as readonly MonumentConfig[]).flatMap((m) =>
+      m.type === 'stops'
+        ? siteFile<StopsFile>((m as Place).file).stops.map((s): Place => ({ ...(m as Place), id: `${m.id}-${s.id}`, type: 'pavilion', file: `${(m as Place).file}#${s.id}`, lat: s.lat, lon: s.lon }))
+        : [m],
+    );
+    LISTS.set(cfg, list);
+  }
+  return list;
 }
 
 /** Archivos de config/sites/ ya revisados (se revisan una vez, al pedirlos por primera vez). */
@@ -357,7 +376,7 @@ export class Monuments {
     this.material = createMonumentMaterial(cfg, {}, this.signAtlas.texture);
     this.clearAreas = Monuments.clearAreasOf(cfg, geo);
     // Asignarla a los tipos de arriba valida la config al compilar.
-    this.list = cfg.list;
+    this.list = listOf(cfg);
     for (const m of this.list) {
       const at = geo.toLocal(m.lat, m.lon);
       const root = new THREE.Group();
@@ -428,7 +447,7 @@ export class Monuments {
 
   /** Los letreros de los edificios de todas las calles modeladas y de los lugares de config/sites/ (para armar el atlas). */
   private static signFaces(cfg: MonumentsConfig): SignFace[] {
-    return (cfg.list as readonly MonumentConfig[]).flatMap((m) => {
+    return listOf(cfg).flatMap((m) => {
       if (m.type === 'street') return streetFile((m as Street).file).blocks.flatMap((b) => b.buildings.flatMap((bd) => bd.signs ?? []));
       const type = placeType(m);
       return type ? type.signs(placeFile(m as Place, type)) : [];
@@ -447,7 +466,7 @@ export class Monuments {
    */
   static clearings(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number }[][] {
     const out: { x: number; z: number }[][] = [];
-    for (const m of cfg.list as readonly MonumentConfig[]) {
+    for (const m of listOf(cfg)) {
       const type = placeType(m);
       const polys =
         m.type === 'street'
@@ -468,7 +487,13 @@ export class Monuments {
 
   /** Un punto (x, z) de cada puente de los datos que una pasarela modelada reemplaza (world/footbridge.ts). */
   static footbridges(cfg: MonumentsConfig): FootbridgeFile['replaces'][] {
-    return (cfg.list as readonly MonumentConfig[]).filter((m) => m.type === 'footbridge').map((m) => (placeFile(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile).replaces);
+    return listOf(cfg).filter((m) => m.type === 'footbridge').map((m) => (placeFile(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile).replaces);
+  }
+
+  /** Lo que los lugares dibujan en vez de los puentes de los datos: un punto de cada puente peatonal (`replaces`), el pie de cada poste de luz (`posts`) y dónde quedan sin borde (`opens`). */
+  static fromBridges(cfg: MonumentsConfig): { decks: Point[]; posts: number[][]; opens: Point[][] } {
+    const files = (cfg.list as readonly MonumentConfig[]).filter((m) => m.type === 'pavilion').map((m) => placeFile(m as Place, PAVILION as PlaceType<unknown>) as PavilionFile);
+    return { decks: files.flatMap((f) => f.replaces ?? []), posts: files.flatMap((f) => f.posts ?? []), opens: files.flatMap((f) => f.opens ?? []) };
   }
 
   /**
@@ -477,7 +502,7 @@ export class Monuments {
    */
   static lanterns(cfg: MonumentsConfig, geo: GeoFrame, heightmap: Heightmap): LanternLights {
     const lights: { x: number; z: number; y: number; h: number; arm: number; power: number; led: boolean }[] = [];
-    for (const m of cfg.list as readonly MonumentConfig[]) {
+    for (const m of listOf(cfg)) {
       const type = placeType(m);
       if (m.type !== 'street' && m.type !== 'park' && !type) continue;
       const at = geo.toLocal(m.lat, m.lon);

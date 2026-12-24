@@ -29,6 +29,10 @@ no se atraviesan.
   de afuera son de `config/grounds/zones/malecon.json`.
 - **Faro del cerro Santa Ana**. Tiene franjas en espiral, galería, linterna y haces que giran de
   noche.
+- **Arco del Puente de la A**, sobre el Estero Salado. Un cajón de acero blanco cruza las dos calzadas
+  en diagonal; a cada lado un tubo curvo sube, baja por fuera de la baranda y se apoya en el arco, con
+  24 tirantes por abanico. Sale de `python3 config/sites/puente-de-la-a/build.py`, con las medidas de
+  siete fotos.
 - **Palacio Municipal** (Maccaferri, 1924-1929). Ocupa la manzana entera, en su huella de OSM de
   63,6 × 58,5 m:
   - portales en arcada que se caminan, con baldosas, locales y faroles colgados;
@@ -70,6 +74,16 @@ no se atraviesan.
 
   Se sube a la terraza por la rampa o las escaleras, se camina el soportal y bajo la marquesina,
   y el malecón pasa por el lado del río.
+- **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
+  la torre del ascensor, que se suben a pie.
+- **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
+  carpeta de `config/sites/` escribe su archivo y dice de cuáles):
+  - el **puente peatonal del arco**, junto al 5 de Junio (`puente-arco-salado/`): tablero curvo de tablas
+    colgado de un arco inclinado, sus patas en trípode, las escaleras amarillas y las dos explanadas;
+  - el **Puente del Velero** (`puente-velero/`): dos mástiles en el parterre, las dos arcadas grises con dientes
+    y las velas de tirantes; la baranda de tubos sobre la barrera es de `bridges.railings`;
+  - la **plaza redonda** al pie del Velero (`plaza-velero/`): cubierta en abanico colgada de ocho pares de
+    tubos, tarima con costillas de madera, portón y el paseo junto al agua.
 
 ## Centros comerciales
 

@@ -636,7 +636,6 @@ export const facadeShading = once((building: BuildingValues) => {
     If(portal, () => {
       style.subAssign(GYE_STYLE_PORTAL);
     });
-    const seed = vTint.r.mul(13.0).add(vTint.g.mul(7.0)).add(vTint.b.mul(3.0)).add(style).toVar();
     const tall = abs(style.sub(GYE_STYLE_HIGH)).lessThan(0.5).toVar();
     const glassy = abs(style.sub(GYE_STYLE_GLASS)).lessThan(0.5).toVar();
     const house = abs(style.sub(GYE_STYLE_HOUSE)).lessThan(0.5).toVar();
@@ -682,9 +681,11 @@ export const facadeShading = once((building: BuildingValues) => {
       c.assign(mix(c, wall.mul(uShedA.w), step(v, uShedA.z)));
       const band = gyeBox(v, h.sub(uShedB.y), h.sub(uShedB.x)).mul(gyeBox(fract(u.div(uShedB.z)), 0.12, 0.88)).toVar();
       band.mulAssign(step(uShedB.y.add(uShedC.y), h));
+      // El azar del edificio, sin interpolar: sacado del color, cambiaba de un píxel a otro y cada portón salía a puntos.
+      const seed = fract(vFacadeSeed.mul(GYE_SHOP_RECORDS.div(GYE_SEED_SPAN))).mul(97.0).toVar();
       const slot = floor(u.div(uShedB.w)).toVar();
       const across = abs(fract(u.div(uShedB.w)).sub(0.5)).mul(uShedB.w).toVar();
-      const door = step(across, uShedC.x.mul(0.5)).mul(step(v, uShedC.y)).mul(step(sub(1.0, uShedC.z), gyeHash(vec2(slot, seed)))).toVar();
+      const door = step(across, uShedC.x.mul(0.5)).mul(step(v, uShedC.y)).mul(step(sub(1.0, uShedC.z), gyeFacHash(vec2(slot.add(seed), 41.0)).x)).toVar();
       door.mulAssign(step(uShedC.y.add(1.0), h));
       c.assign(mix(c, wall.mul(uShedC.w).mul(sub(1.0, mul(0.12, step(0.5, fract(v.div(uShedSlat)))))), door));
       c.assign(mix(c, mix(uWindowColor, uGlassColor, 0.35), band));
@@ -693,7 +694,7 @@ export const facadeShading = once((building: BuildingValues) => {
       gyeBase.assign(c);
       gyeGlass.assign(band);
       If(uWindowGlow.greaterThan(0.0), () => {
-        gyeLit.assign(gyeWindowLight(vec2(floor(u.div(uShedB.z)), seed), uWindowLit).mul(band));
+        gyeLit.assign(gyeWindowLight(vec2(floor(u.div(uShedB.z)).add(seed), 41.0), uWindowLit).mul(band));
       });
     }).Else(() => {
       facadeWall(wall, style, tall, glassy, house, portal, gyeBase, gyeGlass, gyeHole, gyeLit, gyeInside, gyeGlow);

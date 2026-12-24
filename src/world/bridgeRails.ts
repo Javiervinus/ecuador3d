@@ -23,6 +23,9 @@ export interface RailPoint {
 /** Alto de la baranda sobre el tablero, con su murete (m): hasta ahí es muro. */
 export const railHeight = (m: RailModel): number => m.base.height + m.post.height;
 
+/** Si esta baranda va en el borde de tipo `style`, del lado `side` (-1 izquierda, 1 derecha; un modelo con lado 0 va en los dos). */
+export const railOn = (m: RailModel, style: string, side: number): boolean => m.on === style && (m.side === 0 || m.side === side);
+
 /** Los postes, con su tapa, cada `every` m del puente. */
 function posts(mesh: Sink, line: readonly RailPoint[], { post }: RailModel): void {
   const [side, top] = [new THREE.Color(post.color), new THREE.Color(post.cap)];
@@ -47,9 +50,9 @@ function posts(mesh: Sink, line: readonly RailPoint[], { post }: RailModel): voi
 
 /** Los tubos, a lo largo de toda la línea. */
 function tubes(mesh: Sink, line: readonly RailPoint[], model: RailModel): void {
-  const { sides, list, color } = model.tubes;
-  const paint = new THREE.Color(color);
-  for (const { at, radius } of list) {
+  const { sides, list } = model.tubes;
+  for (const { at, radius, color } of list) {
+    const paint = new THREE.Color(color);
     let last: number[] | null = null;
     for (const p of line) {
       const row = Array.from({ length: sides + 1 }, (_, i) => {

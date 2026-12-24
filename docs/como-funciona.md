@@ -199,7 +199,9 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
 
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
-  semáforos, árboles, paradas y vendedores.
+  semáforos, árboles, paradas y vendedores. El poste que queda lejos de toda calle, porque la suya se corrió o se
+  angostó, va a la vereda nueva (`lostLamp`, hasta 9 m). Donde no hay una casa a 60 m (`lonely`), no hay autos
+  estacionados: en pleno campo nadie deja el carro en la vía.
 - **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
@@ -496,8 +498,9 @@ una tiene:
 - su tablero, con un perfil de altura que sube por rampas desde el suelo y respeta el gálibo
   sobre el agua;
 - pilas;
-- barandas o muretes según el tipo;
-- postes de luz.
+- barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto, en el borde o encima de la barrera, y de un
+  solo lado si hace falta (`bridges.railings`, en `config/game.json`);
+- postes de luz. Un poste o una palma de la calle de abajo que atravesaría el tablero no se pone (`pierced`, en `world/bridges.ts`).
 
 Se caminan, se manejan y el tráfico pasa por encima.
 
@@ -513,6 +516,8 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
   junto a la boca de un túnel);
 - la calle que corre pegada a la rampa se aparta; si no cabe y le quedan menos de `shift.closeUnder` m
   libres, ese pedazo se cierra: se sigue viendo, pero el tráfico no entra (0 carriles);
+- `slides` corre un cruce entero (tableros, calles, tráfico, veredas y postes) que OSM dibuja a un lado de donde está en la
+  foto aérea;
 - `groundStreets` y `steepTips` son puntos del mapa: la calle que se queda en el suelo aunque parezca
   seguir a la rampa, y la punta que baja más empinada porque del otro lado hay una calle de barrio;
 - cada tablero lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
@@ -526,6 +531,12 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
 - donde una rampa se une a otro tablero, el valle entre los dos se rellena para que el carro no baje y vuelva a subir;
 - el paso peatonal que termina en medio de una calle que ahora sube se recorta (`walkways.trim`: hasta esos metros) o se
   corre a la vereda (`walkways.max`);
+- la vereda que corre junto a un tablero queda por fuera de su muro (`walkways.inside`, `level`, `beside`), no encima;
+- `ground` son los puentes de OSM que en la foto son una calle de barrio a nivel: el tablero se quita y la calle se dibuja
+  como la que pasa por `like` (o queda la del suelo, si OSM también la trae);
+- los carros estacionados que quedarían dentro de una rampa o bajo un tablero donde no caben se quitan (`parked`);
+- la punta de los muros de una rampa lleva franjas amarillas y negras gastadas: son pintura del juego, no del mapa
+  (`config/game.json` → `bridges.paint`; `paintedTips` en `src/world/bridges.ts` y `edgePaint` en `src/render/shading/deck.ts`);
 - cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
   por otro tablero), el mismo para el dibujo y para el choque.
 
@@ -605,9 +616,19 @@ maceteros, bancas, faroles y el monumento los dibuja `pipeline/plan_rocafuerte.p
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`
 (`malecon-*.json`, `palacio-cristal.json`, `torre-morisca.json`) con sus materiales y, por edificio, una lista de
 piezas en metros: muros con vanos, losas, barandas, escaleras, techos, chapas caladas, hierro forjado, lonas y letras
-(`world/pavilionFormat.ts` dice qué lleva cada una). Lo que no se pudo confirmar con una foto dice por qué en
+(`world/pavilionFormat.ts` dice qué lleva cada una). Con `replaces`, el puente peatonal de los datos que pasa por ese
+punto no se arma; con `posts`, el poste de luz de un puente lo dibuja el lugar a su modo y su luz sigue siendo la de los
+datos; con `opens`, un puente peatonal queda sin borde en ese contorno, para salir de él a un piso del lugar. Así se
+hicieron el del arco del Malecón del Salado y los balcones del Velero (el `build.py` de cada carpeta de `config/sites/`
+escribe su archivo). Lo que no se pudo confirmar con una foto dice por qué en
 `candidate`. Las letras salen de `pipeline/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
 `pipeline/build_olmedo.ts` (`config/sites/figures/`).
+
+**Las paradas de la Metrovía del parterre** (`config/sites/paradas-metrovia.json`, tipo `stops` en `monuments.list`)
+son un solo modelo repetido: el archivo trae las medidas del modelo y, por parada, el sitio, el giro, el largo y el
+ancho del techo, y los bloques de los datos que reemplaza. `world/busStops.ts` arma con eso el pabellón de cada una:
+los marcos, las puertas y las linternas se reparten según el largo. Donde la calle tiene pendiente, `ramp` da el
+largo de la rampa y el alto del suelo en su punta, para que ni quede en el aire ni se entierre.
 
 ## Horizonte lejano
 
@@ -664,7 +685,8 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
   persona o un carro en la calle.
 - **Cruces**: turnos de acceso, como un semáforo adaptativo. Donde se cortan dos calles principales
   hay además rojo y verde fijos (`traffic.junction.lights`), con filas de espera: los tiempos y los
-  lugares son un supuesto, y los postes del semáforo no se dibujan.
+  lugares son un supuesto. Cada poste va a la derecha del que llega, antes de la calle que cruza; si ahí no
+  hay sitio y el cruce se queda sin ninguno, se busca más atrás (`traffic.signals.further`).
 - **Manejo**: cada quien deja su propia distancia (`care`), frena de a poco (`jerk`) y va un poco
   corrido dentro de su carril (`drift`).
 - **Flujo por calle**: no hay aforos abiertos de toda la ciudad, así que se estima como en los
