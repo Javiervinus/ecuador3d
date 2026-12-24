@@ -476,6 +476,7 @@
       "minArea": 25,
       "list": [
         { "at": [-2.102394, -79.917569], "do": "cut", "why": "fábrica: la planta se sale unos 6 m sobre la calzada" },
+        { "at": [-2.1395026, -79.9418031], "do": "shape", "ring": [[-2.1394275, -79.9417573], [-2.1394312, -79.9418544], [-2.1394882, -79.9418553], [-2.1394882, -79.9418769], [-2.139547, -79.9418777], [-2.139547, -79.9418768], [-2.1395524, -79.9418768], [-2.1395542, -79.9417599]], "why": "la planta se metía 2,4 m bajo el Viaducto Flavio Alfaro: en la foto el techo termina antes del tablero" },
         { "at": [-2.086085, -79.977778], "do": "remove", "why": "en la foto es un terreno con casitas sueltas, no un edificio" },
         { "at": [-2.176815, -79.943362], "do": "remove", "why": "paso peatonal macizo: ya está en los puentes" },
         { "at": [-2.2199488, -79.9031458], "do": "remove", "why": "en la foto ahí es la calzada de Esmeraldas, con carros, no un edificio" },
