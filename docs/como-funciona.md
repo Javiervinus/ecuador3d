@@ -62,6 +62,7 @@ Límites de las fuentes:
 | `aerial` | Teleféricos de OSM (la Aerovía) → torres con su altura, estaciones y cable |
 | `traffic` | OSM → red de tramos entre cruces para el tráfico (sentido, carriles, velocidad, puentes) |
 | `walks` | OSM + `roads` + muelles → red peatonal (veredas a cada lado, senderos, paseos junto al agua) |
+| `overpasses` | Lo ya hecho por `bridges`, `roads`, `traffic` y `walks` → cómo se juntan los pasos a desnivel con sus calles; va una vez, sin descargar nada |
 | `roofs` | Foto + forma → techos de teja o losa |
 | `shops` | Negocios de Overture Places + calles → locales con su nombre en las plantas bajas y calles comerciales |
 | `skyline` | Los edificios altos de toda la ciudad, en grupos → el horizonte lejano |
@@ -482,6 +483,45 @@ una tiene:
 - postes de luz.
 
 Se caminan, se manejan y el tráfico pasa por encima.
+
+El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos con la red de calles:
+- la rampa baja al 7 % (9 % como tope) y termina antes de la primera esquina si le alcanza;
+- con ella suben solo los ramales y las avenidas que de verdad desembocan en el puente. Una calle de
+  barrio sube 1 m como máximo por este paso (las que ya subían más con el puente de antes no suben más
+  que entonces); si necesita más, termina antes de la rampa y deja de tocarla. Mientras
+  va a menos de `bareUnder` m no lleva muros, para que se pueda doblar en la esquina;
+- los quiebres de pendiente se redondean (`round`) sin perder el gálibo ni pasar la pendiente tope;
+- `keep` son los tableros que ni entran a la cuenta: con un punto suyo en la lista, el tablero se queda como
+  lo dejó el paso `bridges`, con sus rampas (donde la única bajada levantaría más una calle de barrio, y
+  junto a la boca de un túnel);
+- la calle que corre pegada a la rampa se aparta; si no cabe y le quedan menos de `shift.closeUnder` m
+  libres, ese pedazo se cierra: se sigue viendo, pero el tráfico no entra (0 carriles);
+- `groundStreets` y `steepTips` son puntos del mapa: la calle que se queda en el suelo aunque parezca
+  seguir a la rampa, y la punta que baja más empinada porque del otro lado hay una calle de barrio;
+- cada tablero lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
+  pilas para que ninguna caiga en un carril. Los postes de la calle que estorban también se corren;
+- la punta de cada rampa baja hasta el piso (`landTip`): un escalón de pocos centímetros ahí hace saltar al carro;
+- cada calle cortada tiene que conservar su salida: si queda sin salida, se une a la calle vecina que va en el
+  mismo sentido (`join`: hasta `reach` m, con un giro de `maxAngleDeg` como mucho) o, si no hay ninguna, ese pedazo se cierra;
+- un borde se abre solo donde del otro lado hay piso a menos de `openFloor` m: nunca al vacío;
+- la baranda que queda metida bajo otro tablero hasta `openFloor` m más alto también se abre: si no, asoma como un murito
+  en medio del carril donde dos tableros se juntan;
+- donde una rampa se une a otro tablero, el valle entre los dos se rellena para que el carro no baje y vuelva a subir;
+- el paso peatonal que termina en medio de una calle que ahora sube se recorta (`walkways.trim`: hasta esos metros) o se
+  corre a la vereda (`walkways.max`);
+- cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
+  por otro tablero), el mismo para el dibujo y para el choque.
+
+**Interruptor por puente** (`bridges.overpass.switch` en `config/region.json`). El paso calcula la ciudad entera y
+parte lo que cambió en zonas que no se tocan (más de `gap` m entre una y otra): tableros, rampas, calles que se
+corren, cortes, esquinas separadas, postes, carros estacionados y pasos peatonales de un mismo lugar. Solo entran las
+zonas que tienen un punto en `on`; las de `off` (con su motivo en `why`) y las que no están en ninguna lista salen
+igual que antes del paso, byte por byte. Lo que entra lleva `fitted` en `bridges.json`, y las reglas nuevas del choque valen
+solo para eso. La cuenta queda guardada en la caché, así que prender o apagar uno tarda segundos; hay que partir de
+`roads`, `traffic`, `walks`, `lamps` y `parking` sin tocar. `overpass-zones.json`, en la caché, dice qué trae cada zona.
+
+Las medidas están en `config/region.json` → `bridges.overpass`. Al terminar hay que correr `npm run streets`:
+las calles y los carros estacionados que se movieron cambian el ajuste de las calzadas.
 
 Los **malecones** (Malecón 2000, Puerto Santa Ana, Malecón del Salado, Jardines del Malecón,
 Malecón Eloy Alfaro y Malecón del Guasmo) salen del borde real del agua junto a los paseos de
