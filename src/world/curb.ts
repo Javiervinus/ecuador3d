@@ -202,12 +202,19 @@ export function buildCurbs(req: CurbRequest): CurbResult {
       feet.push(push(x, y, z, tx / l, 0, tz / l));
       push(x, y - lift - 0.04, z, tx / l, 0, tz / l);
     }
-    // En abanico desde las esquinas de adentro.
+    // En abanico desde la esquina que está en la diagonal de la celda: así el alto es el de sus dos triángulos (`faceted`).
     const [first, last] = [inside[0], inside[inside.length - 1]];
-    const hub = (k: number): number => (inside.length === 3 ? inside[1] : inside.length === 2 && k >= BENDS / 2 ? first : last);
-    for (let k = 0; k < BENDS; k++) index.push(hub(k), tops[k], tops[k + 1]);
-    if (inside.length === 2) index.push(first, last, tops[BENDS / 2]);
-    if (inside.length === 3) index.push(inside[1], last, tops[0], inside[1], tops[BENDS], first);
+    const diagonal = (k: number): boolean => ring[(start + k) % 4] === a + 1 || ring[(start + k) % 4] === a + side;
+    const middle = BENDS / 2;
+    if (inside.length === 3 && !diagonal(1)) {
+      for (let k = 0; k < BENDS; k++) index.push(k < middle ? last : first, tops[k], tops[k + 1]);
+      index.push(first, last, tops[middle], first, inside[1], last);
+    } else {
+      const hub = inside.length === 3 ? inside[1] : inside.length === 2 && diagonal(1) ? last : first;
+      for (let k = 0; k < BENDS; k++) index.push(hub, tops[k], tops[k + 1]);
+      if (inside.length > 1 && hub !== last) index.push(hub, last, tops[0]);
+      if (inside.length > 1 && hub !== first) index.push(hub, tops[BENDS], first);
+    }
     if (raised) for (let k = 0; k < BENDS; k++) index.push(feet[k], feet[k] + 1, feet[k + 1], feet[k] + 1, feet[k + 1] + 1, feet[k + 1]);
     return true;
   };
