@@ -216,6 +216,17 @@ for x in (-21.0, -13.6, -9.9, 23.2, 37.9):
 for x, w in ((-31.8, 3.9), (37.4, 0.6)):
     add({**box([x, 0.1, w], [0.55, 1.15, 0.42], 'bolardo', near=True), 'open': False})
 
+# 7. Los faroles negros de fierro, uno por punta y dos en medio, con su luz; y la de la marquesina.
+lamps = []
+for x, w, turn in ((-39.0, 3.75, 90), (-13.85, 4.2, 90), (6.0, 4.05, 90), (38.4, 2.4, 60)):
+    d = (math.cos(math.radians(turn)), math.sin(math.radians(turn)))
+    add({'is': 'turned', 'at': [x, 0.1, w], 'profile': [[0.2, 0], [0.2, 0.12], [0.13, 0.3], [0.11, 1.0], [0.075, 1.1], [0.055, 4.9], [0.0, 5.3]], 'sides': 10, 'look': 'bolardo', 'solid': True})
+    add({'is': 'bar', 'path': [[x, 4.6, w], [x + 0.3 * d[0], 5.05, w + 0.3 * d[1]], [x + 0.7 * d[0], 5.0, w + 0.7 * d[1]]], 'r': 0.03, 'sides': 6, 'look': 'bolardo', 'open': True})
+    add({'is': 'turned', 'at': [x + 0.7 * d[0], 4.42, w + 0.7 * d[1]], 'profile': [[0.0, 0], [0.13, 0.05], [0.17, 0.24]], 'sides': 10, 'look': 'foco'})
+    add({'is': 'turned', 'at': [x + 0.7 * d[0], 4.65, w + 0.7 * d[1]], 'profile': [[0.27, 0], [0.24, 0.08], [0.05, 0.26], [0.0, 0.4]], 'sides': 10, 'look': 'bolardo'})
+    lamps.append((x + 0.7 * d[0], w + 0.7 * d[1], 4.4, 0.45))
+lamps.append((13.1, 2.0, 3.9, 0.35))
+
 plants = {'neem': [[-28.6, 4.1, 40, 50, 62, 19], [28.4, 2.85, 140, 44, 58, 19], [34.4, 2.85, 250, 46, 60, 19]]}
 
 t = math.radians(TURN)
@@ -236,6 +247,7 @@ file = {
     'finishes': FINISHES,
     'looks': LOOKS,
     'openings': OPENINGS,
+    'lights': [{**dict(zip('xz', world(x, z))), 'lift': 0, 'h': h, 'out': 0, 'power': power, 'led': False} for x, z, h, power in lamps],
     'buildings': [{'id': 'parqueSeminarioNorte', 'base': 'ground', 'at': list(AT), 'turn': TURN, 'parts': parts}],
 }
 
