@@ -180,6 +180,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   const strip = new Float32Array(count);
   const curbStrip = new Float32Array(count);
   const curbCrossing = new Float32Array(count).fill(eventFar);
+  /** Donde la calle más cercana es una recién hecha. */
+  const curbFresh = new Uint8Array(count);
   // En una avenida recién hecha, la distancia a sus calzadas y a sus retornos por separado: de ahí sale la nariz del parterre.
   let nose: { r: number; main: Float32Array; turn: Float32Array } | null = null;
   const state = new Float32Array(count * 4);
@@ -267,6 +269,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           if (sd < curb[p] && drives) {
             curb[p] = sd;
             curbWalk[p] = look?.fresh && own > 0 ? 1 : own;
+            curbFresh[p] = look?.fresh ? 1 : 0;
             let near = eventFar;
             for (const c of crossings) near = Math.min(near, Math.abs(at - c));
             curbCrossing[p] = near;
@@ -392,7 +395,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     floor.crossing[p] = t2[o + 2];
     floor.junction[p] = t2[o + 1];
   }
-  return { data: t4.some((v) => v !== 0) ? [t0, t1, t2, t3, t4] : [t0, t1, t2, t3], floor, raise: raiseField(curb, curbWalk, curbCrossing, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
+  return { data: t4.some((v) => v !== 0) ? [t0, t1, t2, t3, t4] : [t0, t1, t2, t3], floor, raise: raiseField(curb, curbWalk, curbCrossing, curbFresh, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
 }
 
 /**
@@ -511,7 +514,7 @@ const smoothstep = (a: number, b: number, x: number): number => {
 };
 
 /** Cuánto sube el suelo en cada texel: la vereda y la manzana detrás, con rebaje en los cruces peatonales. */
-function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Array, influence: number, g: Grid, req: RoadRequest): RaiseField {
+function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Array, fresh: Uint8Array, influence: number, g: Grid, req: RoadRequest): RaiseField {
   const count = curb.length;
   const edge = new Int16Array(count);
   const rise = new Uint8Array(count);
@@ -541,7 +544,7 @@ function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Arr
     }
   }
   // Un parterre más angosto que un par de texeles saldría hecho pedazos: se queda al ras. Lo ancho que es cada
-  // lugar es la mayor distancia al borde que hay cerca.
+  // lugar es la mayor distancia al borde que hay cerca. El de una avenida recién hecha sube entero, por angosto que sea.
   const { side } = g;
   const spread = (from: Float32Array, stride: number): Float32Array => {
     const to = from.slice();
@@ -551,7 +554,8 @@ function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Arr
   const wide = spread(spread(curb, 1), side);
   for (let p = 0; p < count; p++) {
     const d = curb[p];
-    const up = smoothstep(cfg.wide[0], cfg.wide[1], wide[p]) * smoothstep(cfg.walk[0], cfg.walk[1], walk[p]) * (1 - smoothstep(influence - cfg.back, influence - 0.05, d)) * smoothstep(0, 1.8, away[p]);
+    const [low, high] = fresh[p] ? cfg.thin : cfg.wide;
+    const up = smoothstep(low, high, wide[p]) * smoothstep(cfg.walk[0], cfg.walk[1], walk[p]) * (1 - smoothstep(influence - cfg.back, influence - 0.05, d)) * smoothstep(0, 1.8, away[p]);
     if (up <= 0) continue;
     const { ramp } = cfg;
     const flush = Math.max(smoothstep(ramp.from, ramp.to, crossing[p]), smoothstep(0.1, ramp.depth, d));
