@@ -5789,6 +5789,58 @@ def ao_chunk(args: tuple) -> tuple[int, int, bool]:
     return i, j, True
 
 
+def drop_buildings(data: dict, gone: set[int]) -> None:
+    """Saca edificios de un chunk. Los tejados, los locales y las gradas guardan el número de su edificio: se corren."""
+    place, n = {}, 0
+    for b in range(len(data["b"])):
+        if b not in gone:
+            place[b] = n
+            n += 1
+    data["b"] = [item for b, item in enumerate(data["b"]) if b not in gone]
+    for key in ("r", "s"):
+        if key in data:
+            data[key] = [[place[e[0]], *e[1:]] for e in data[key] if e[0] in place]
+    if "g" in data:
+        data["g"] = [place[k] for k in data["g"] if k in place]
+
+
+def absent_buildings(ctx: Ctx, source: str, before: dict[Path, str], touch: Callable[[object], None]) -> None:
+    """Saca las plantas que en la foto aérea no son un edificio (`source`: un punto adentro de cada una y sus m²). Los
+    contornos de los datos traen miles de solares, jardines, canchas, sombras y carros. Con otra planta en el punto,
+    más grande que la que se miró (`slack` veces), no hace nada."""
+    fr = ctx.frame
+    spec = json.loads((ROOT / source).read_text())
+    points = np.asarray(spec["points"], dtype=float)
+    x, z = fr.lonlat_to_local(points[:, 1], points[:, 0])
+    tree = shapely.STRtree(shapely.points(x, z))
+    spots = {fr.chunk_of(float(a), float(b)) for a, b in zip(x, z)}
+    total, area = 0, 0.0
+    for i, j in sorted({(i + a, j + b) for i, j in spots for a in (-1, 0, 1) for b in (-1, 0, 1)}):
+        path = ctx.out / "buildings" / f"{i}_{j}.json"
+        if not path.exists():
+            continue
+        text = path.read_text()
+        data = json.loads(text)
+        plans = []
+        for item in data["b"]:
+            shell, *holes = (np.reshape(r, (-1, 2)) for r in item[3:])
+            plans.append(shapely.make_valid(shapely.Polygon(shell, holes)))
+        gone = {
+            int(b)
+            for b, p in zip(*tree.query(plans, predicate="contains"))
+            if plans[b].area <= spec["slack"] * points[p, 2]
+        } if plans else set()
+        if not gone:
+            continue
+        before.setdefault(path, text)
+        for b in gone:
+            touch(plans[b])
+            total, area = total + 1, area + plans[b].area
+        drop_buildings(data, gone)
+        write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    log(f"  {total} plantas que no son un edificio, fuera: {area:.0f} m²")
+
+
 def step_avenues(ctx: Ctx) -> None:
     """Corrige, uno por uno, los edificios que pisan una avenida y ya se vieron en la foto aérea (config
     buildings.avenues.list): `cut` le quita a la planta lo que pisa las calles de clase `minPriority` o más (la suya
@@ -5796,6 +5848,7 @@ def step_avenues(ctx: Ctx) -> None:
     el borde de afuera de su vereda (con `to: "curb"`, solo hasta el bordillo; con `drop`, sin los pedazos que queden sueltos), `shape` le pone la planta medida en la foto (`ring`, [lat, lon]; `also`, los otros edificios de
     un predio que los datos dan como un solo bloque; `height`, sus metros sobre el suelo cuando el bloque trae los de un
     lote vacío) y `remove` saca un bloque que en la foto no es un edificio. `at` es un punto [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
+    `absent` es el archivo de las plantas que se sacan sin más (ver `absent_buildings`).
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Rehace el horizonte y la
     oclusión de alrededor; después va `npm run streets`, que mira los edificios."""
@@ -5828,6 +5881,14 @@ def step_avenues(ctx: Ctx) -> None:
     dirty = np.zeros((fr.nx, fr.nz), dtype=bool)
     reach = max(float(d) for d in ctx.cfg["ao"]["distances"])
     before = {}
+
+    def touch(poly: object) -> None:
+        x0, z0, x1, z1 = poly.bounds
+        i0, j0 = fr.chunk_of(x0 - reach, z0 - reach)
+        i1, j1 = fr.chunk_of(x1 + reach, z1 + reach)
+        dirty[max(i0, 0) : i1 + 1, max(j0, 0) : j1 + 1] = True
+
+    absent_buildings(ctx, ac["absent"], before, touch)
     for fix in ac["list"]:
         x, z = fr.lonlat_to_local(fix["at"][1], fix["at"][0])
         here = shapely.Point(float(x), float(z))
@@ -5886,10 +5947,7 @@ def step_avenues(ctx: Ctx) -> None:
                 item[1] = round(item[0] + sink + fix["height"], 2)
         elif fix["do"] != "remove":
             raise SystemExit(f"buildings.avenues: no existe «{fix['do']}»")
-        x0, z0, x1, z1 = poly.bounds
-        i0, j0 = fr.chunk_of(x0 - reach, z0 - reach)
-        i1, j1 = fr.chunk_of(x1 + reach, z1 + reach)
-        dirty[max(i0, 0) : i1 + 1, max(j0, 0) : j1 + 1] = True
+        touch(poly)
         before.setdefault(path, path.read_text())
         if kept is not None:
             data["b"][b] = [*item[:3], *polygon_rings(kept)]
@@ -5902,12 +5960,7 @@ def step_avenues(ctx: Ctx) -> None:
                         sign = wall.interpolate(wall.project(shapely.Point(entry[f : f + 2])))
                         entry[f : f + 2] = [round(float(sign.x), 1), round(float(sign.y), 1)]
         else:
-            del data["b"][b]
-            for key in ("r", "s"):
-                if key in data:
-                    data[key] = [[e[0] - (e[0] > b), *e[1:]] for e in data[key] if e[0] != b]
-            if "g" in data:
-                data["g"] = [k - (k > b) for k in data["g"] if k != b]
+            drop_buildings(data, {b})
         write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
         log(f"  {done[fix['do']]} {path.stem}#{b}: {poly.area:.0f} -> {kept.area if kept is not None else 0:.0f} m² · {fix['why']}")
     ctx.save_part("avenues", {})
