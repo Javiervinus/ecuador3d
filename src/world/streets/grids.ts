@@ -20,11 +20,19 @@ export interface CrossGrid {
 /** Hasta dónde llega la calzada de una calle desde su eje, a su izquierda y a su derecha, cerca de `s`. */
 export type Sides = (road: Arm, s: number) => [number, number];
 
+/** Desde aquí (coseno) una calle va a lo largo de un lado de los rombos. */
+const ALONG = 0.9;
+/** Un paso cebra más adentro que esto (parte del lado) no los corta. */
+const DEEPEST = 0.4;
+
 /** Más de esto no cabe en el código de un texel. */
 const MOST = 15;
 
-/** Los cruces con semáforo (`lit`: x, z) que llevan rombos: los que se ven en una foto fechada, y de los demás una parte, según el barrio. */
-export function crossGrids(roads: Arm[], cfg: Config, lit: number[], sides: Sides): CrossGrid[] {
+/**
+ * Los cruces con semáforo (`lit`: x, z) que llevan rombos: los que se ven en una foto fechada, y de los demás una parte, según
+ * el barrio. `crossing` es el ancho de un paso cebra (m).
+ */
+export function crossGrids(roads: Arm[], cfg: Config, lit: number[], sides: Sides, crossing: number): CrossGrid[] {
   if (!lit.length) return [];
   const always = new Set<string>();
   for (let k = 0; k < lit.length; k += 2) always.add(corner(lit[k], lit[k + 1]));
@@ -64,8 +72,53 @@ export function crossGrids(roads: Arm[], cfg: Config, lit: number[], sides: Side
   }
   // Una explanada de varias avenidas no lleva rombos.
   const whole = joined(out, cfg.join).filter((g) => Math.max(...g.length) <= cfg.max);
+  if (whole.length) for (const zebra of zebras(roads)) for (const g of whole) stopBefore(g, zebra, crossing / 2 + cfg.clear);
   for (const g of whole) g.cells = g.length.map((l) => Math.min(MOST, Math.max(2, Math.round(l / cfg.cell)))) as [number, number];
-  return whole;
+  return whole.filter((g) => Math.min(...g.length) >= cfg.min);
+}
+
+/** Las dos puntas de un paso cebra, de un borde al otro de su calle, y hacia dónde va ella. */
+interface Zebra {
+  ends: [number, number][];
+  dx: number;
+  dz: number;
+}
+
+function zebras(roads: Arm[]): Zebra[] {
+  const out: Zebra[] = [];
+  for (const { xz, s, half, crossings } of roads) {
+    for (const at of crossings) {
+      let k = 1;
+      while (k < s.length - 1 && s[k] < at) k++;
+      const l = s[k] - s[k - 1];
+      if (!(l > 0)) continue;
+      const [dx, dz] = [(xz[k * 2] - xz[k * 2 - 2]) / l, (xz[k * 2 + 1] - xz[k * 2 - 1]) / l];
+      const [x, z] = [xz[k * 2 - 2] + dx * (at - s[k - 1]), xz[k * 2 - 1] + dz * (at - s[k - 1])];
+      out.push({ ends: [-half, half].map((w): [number, number] => [x - dz * w, z + dx * w]), dx, dz });
+    }
+  }
+  return out;
+}
+
+/** Los rombos acaban `keep` m antes del medio de un paso cebra, que en los datos a veces queda dentro del cruce. */
+function stopBefore(g: CrossGrid, { ends, dx, dz }: Zebra, keep: number): void {
+  const [p, q] = ends.map(([x, z]) => place(g, x, z));
+  const gap = keep / Math.abs(g.a[0] * g.b[1] - g.a[1] * g.b[0]);
+  for (const [k, side] of [g.a, g.b].entries()) {
+    if (Math.abs(side[0] * dx + side[1] * dz) < ALONG) continue;
+    const [length, across] = [g.length[k], g.length[1 - k]];
+    // Solo si cruza de verdad por delante, y no en medio del cruce.
+    const met = Math.min(across, Math.max(p[1 - k], q[1 - k])) - Math.max(0, Math.min(p[1 - k], q[1 - k]));
+    const from = Math.max(p[k], q[k]) + gap;
+    const to = Math.min(p[k], q[k]) - gap;
+    if (met < 1) continue;
+    if (from > 0 && from < length * DEEPEST) {
+      g.x += side[0] * from;
+      g.z += side[1] * from;
+      g.length[k] -= from;
+      for (const e of [p, q]) e[k] -= from;
+    } else if (to < length && to > length * (1 - DEEPEST)) g.length[k] = to;
+  }
 }
 
 /** Dónde cae un punto en un cruce: a lo largo de cada uno de sus lados (m), desde su esquina. */

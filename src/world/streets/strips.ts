@@ -5,7 +5,8 @@ import type pavement from '../../../config/pavement.json';
  * como mucho (`grow`), y desde qué largo cuenta. A 1,25 m por texel, uno de menos de `full` saldría festoneado y en pedazos.
  * `walk`: hasta dónde llega el cemento desde cada bordillo, por suelo (GROUND): entero, o el puro bordillo.
  * `island`: el de cualquier ancho, hasta `over`: qué clases de calle, qué parte de una pieza de suelo tiene que serlo para que lo
- * sea toda, con sus puntas, y su bordillo.
+ * sea toda, con sus puntas, y su bordillo. `half`: el que los datos dan como vereda de la izquierda: hasta qué ancho, qué parte
+ * de la calle tiene que tener enfrente la otra calzada y desde cuánto de ella se decide.
  */
 export type MedianConfig = (typeof pavement)['streets']['median'];
 
@@ -122,6 +123,34 @@ export function betweenHalves({ curb, owner, bearing, across }: StripFields, div
     found[p] = same < 0 ? 1 : same;
   }
   return found;
+}
+
+/**
+ * Qué calles de una mano (`single`) son media avenida aunque los datos le den una vereda a su izquierda: esa vereda es el
+ * parterre, porque a `near` m o menos de su bordillo ya está la otra calzada, que va al revés, en casi todo su largo.
+ */
+export function halfAvenues({ curb, owner, bearing, across }: StripFields, single: boolean[], cfg: MedianConfig, side: number, t: number): boolean[] {
+  const seen = single.map(() => [0, 0]);
+  const { near, share, least } = cfg.half;
+  const over = Math.ceil(near / t);
+  for (let p = 0; p < curb.length; p++) {
+    if (curb[p] <= 0 || curb[p] >= t || owner[p] < 0 || across[p] >= 0 || !single[owner[p]]) continue;
+    const [sin, cos] = [Math.sin(bearing[p]), Math.cos(bearing[p])];
+    const col = p % side;
+    const row = (p - col) / side;
+    for (let k = 1; k <= over + 1; k++) {
+      const i = Math.round(col + sin * k);
+      const j = Math.round(row - cos * k);
+      if (i < 0 || j < 0 || i >= side || j >= side) break;
+      const q = j * side + i;
+      const met = owner[q] >= 0 && owner[q] !== owner[p] && curb[q] < 0;
+      if (!met && k <= over) continue;
+      seen[owner[p]][1]++;
+      if (met && single[owner[q]] && across[q] < 0 && Math.cos(bearing[q] - bearing[p]) < -0.9) seen[owner[p]][0]++;
+      break;
+    }
+  }
+  return seen.map(([yes, all]) => all * t >= least && yes >= all * share);
 }
 
 /** Cuánto se corre de su eje lo que pinta la calzada a `curb` m del borde viejo: así su raya no queda bajo el parterre. */

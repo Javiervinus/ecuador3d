@@ -8,7 +8,7 @@ import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
 import { crossGrids, markGrids } from './streets/grids';
-import { betweenHalves, type MedianConfig, narrowMedians, shiftAt } from './streets/strips';
+import { betweenHalves, halfAvenues, type MedianConfig, narrowMedians, shiftAt } from './streets/strips';
 import { seams } from './streets/seams';
 import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, cutBy, goesOn, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
@@ -437,6 +437,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   // Un parterre angosto se ensancha hasta donde la textura lo dibuja entero; su raya amarilla se corre con él.
   const medians = wearSetup?.config.median;
   const single = roads.map((road, n) => !!road[6] && road[0] >= minPriority && !looks[n]?.fresh);
+  // La que lleva el parterre anotado como vereda de su izquierda también es media avenida: ahí la raya del bordillo es amarilla.
+  const halved = medians ? halfAvenues({ curb, owner, bearing, across }, single, medians, g.side, g.t) : [];
+  if (halved.includes(true)) for (let p = 0; p < count; p++) if (owned[p] && owned[p] < 1 + DIVIDED && halved[owner[p]]) owned[p] += DIVIDED;
   const median = medians ? narrowMedians({ curb, owner, bearing, across }, single, medians, g.side, g.t) : new Float32Array(count);
   for (let p = 0; p < count; p++) {
     if (!median[p]) continue;
@@ -508,7 +511,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       if (!found.length) return [road.half, road.half];
       return [0, 1].map((k) => found.reduce((sum, w) => sum + w[k], 0) / found.length) as [number, number];
     };
-    markGrids(crossGrids(arms, wearSetup.config.grid, lit ?? [], sides), state, curb, g);
+    markGrids(crossGrids(arms, wearSetup.config.grid, lit ?? [], sides, req.crossing), state, curb, g);
   }
 
   if (wearSetup) paintVerge(wearSetup.verge, ground, 2, (p) => ground[p * 4 + 1] >= influence, [g.x0, g.z0], g.t, g.side);
