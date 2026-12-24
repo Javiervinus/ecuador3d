@@ -140,7 +140,7 @@ export class Terrain {
     }
     if (maskDirty) this.mask.needsUpdate = true;
     const metres = (i: number, j: number): number => course.toTile(chunks, i, j, focusX, focusZ, radius);
-    for (const w of this.missing(focusX, focusZ, radius, course.span(radius), metres).slice(0, this.stream.terrainMeshesPerUpdate)) void this.addChunk(w.i, w.j);
+    for (const w of this.missing(focusX, focusZ, radius, course.span(radius), metres).slice(0, this.stream.terrainMeshesPerUpdate)) void this.addChunk(w.i, w.j, course.seconds(w.d));
   }
 
   private dropCurbs(chunk: NearChunk): void {
@@ -234,7 +234,7 @@ export class Terrain {
 
   /** Pone los chunks a menos de `radius` m de un punto, sin soltar los demás: para teletransportes. */
   async ensure(x: number, z: number, radius: number): Promise<void> {
-    await Promise.all(this.missing(x, z, radius).map((w) => this.addChunk(w.i, w.j)));
+    await Promise.all(this.missing(x, z, radius).map((w) => this.addChunk(w.i, w.j, 0)));
   }
 
   private distance(i: number, j: number, x: number, z: number): number {
@@ -303,13 +303,14 @@ export class Terrain {
   }
 
   /** Arma el chunk y, cuando ya está en la GPU, lo pone en lugar de la malla general. */
-  private async addChunk(i: number, j: number): Promise<void> {
+  private async addChunk(i: number, j: number, due: number): Promise<void> {
     const k = this.key(i, j);
     this.near.set(k, null);
-    const chunk = await this.uploads.run(() => (this.near.has(k) ? this.build(i, j) : null));
+    const line = this.uploads.line('terrain', due);
+    const chunk = await this.uploads.run(() => (this.near.has(k) ? this.build(i, j) : null), line);
     if (!chunk) return;
     this.near.set(k, chunk);
-    await this.uploads.tree(chunk.mesh);
+    await this.uploads.tree(chunk.mesh, line);
     if (this.near.get(k) !== chunk) return;
     this.group.add(chunk.mesh);
     this.mask.image.data![k] = 255;

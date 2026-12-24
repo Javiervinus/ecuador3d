@@ -11,8 +11,12 @@ export interface Tiles {
   zmin: number;
 }
 
-/** Pasos para buscar el punto del camino que más acerca algo: con 12 el error es de un par de metros. */
-const STEPS = 12;
+/** Metros de un punto a un rectángulo. */
+function gap(x0: number, z0: number, x1: number, z1: number, x: number, z: number): number {
+  const dx = Math.max(x0 - x, 0, x - x1);
+  const dz = Math.max(z0 - z, 0, z - z1);
+  return Math.sqrt(dx * dx + dz * dz);
+}
 
 /**
  * Hacia dónde va el jugador y a qué velocidad, para pedir primero lo que va a hacer falta y no lo que ya pasó.
@@ -66,27 +70,37 @@ export class Course {
   metres(x0: number, z0: number, x1: number, z1: number, x: number, z: number, reach: number): number {
     const { weight, behind } = this.cfg;
     const stretch = this.stretch(reach);
-    const least = this.along(x0, z0, x1, z1, x, z, stretch, weight);
-    if (stretch < 1 || least === 0) return least;
-    const [dx, dz] = [(x0 + x1) / 2 - x, (z0 + z1) / 2 - z];
-    return least + Math.max(0, -(dx * this.vx + dz * this.vz) / (Math.hypot(dx, dz) * this.speed)) * stretch * behind;
+    const here = gap(x0, z0, x1, z1, x, z);
+    // Lo que está muy lejos lo está vaya donde vaya.
+    if (stretch < 1 || here === 0 || here - stretch * (1 - weight) > reach * 2) return here;
+    const dx = (x0 + x1) / 2 - x;
+    const dz = (z0 + z1) / 2 - z;
+    const back = Math.max(0, -(dx * this.vx + dz * this.vz) / (Math.sqrt(dx * dx + dz * dz) * this.speed));
+    return this.along(x0, z0, x1, z1, x, z, stretch, weight) + back * stretch * behind;
   }
 
-  /** Lo menos que suman, en un punto del camino a no más de `stretch` m, lo que falta de ahí al rectángulo y `weight` por metro recorrido. */
+  /**
+   * Lo menos que suman, en un punto del camino a no más de `stretch` m, lo que falta de ahí al rectángulo y `weight`
+   * por metro recorrido. Esa cuenta baja y después sube, así que alcanza con mirar dónde puede dar la vuelta: al final,
+   * al entrar en el rectángulo o donde el camino ya se acerca a una esquina menos de lo que cuesta.
+   */
   private along(x0: number, z0: number, x1: number, z1: number, x: number, z: number, stretch: number, weight: number): number {
-    const away = (px: number, pz: number): number => Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(z0 - pz, 0, pz - z1));
-    const here = away(x, z);
-    if (stretch < 1 || here === 0) return here;
-    const [ux, uz] = [this.vx / this.speed, this.vz / this.speed];
-    const at = (s: number): number => away(x + ux * s, z + uz * s) + weight * s;
-    // La cuenta baja y después sube: se va cerrando sobre el punto más bajo.
-    let [from, to] = [0, stretch];
-    for (let n = 0; n < STEPS; n++) {
-      const third = (to - from) / 3;
-      if (at(from + third) <= at(to - third)) to -= third;
-      else from += third;
-    }
-    return Math.min(here, at((from + to) / 2));
+    let least = gap(x0, z0, x1, z1, x, z);
+    if (stretch < 1 || least === 0) return least;
+    const ux = this.vx / this.speed;
+    const uz = this.vz / this.speed;
+    const early = weight / Math.sqrt(1 - weight * weight);
+    const look = (s: number): void => {
+      if (s > 0 && s <= stretch) least = Math.min(least, gap(x0, z0, x1, z1, x + ux * s, z + uz * s) + weight * s);
+    };
+    const corner = (cx: number, cz: number): void => look((cx - x) * ux + (cz - z) * uz - Math.abs((cx - x) * uz - (cz - z) * ux) * early);
+    look(stretch);
+    corner(x0, z0);
+    corner(x1, z0);
+    corner(x0, z1);
+    corner(x1, z1);
+    look(Math.max(ux ? ((ux > 0 ? x0 : x1) - x) / ux : 0, uz ? ((uz > 0 ? z0 : z1) - z) / uz : 0));
+    return least;
   }
 
   /** Lo mismo para el tramo (i, j) de la cuadrícula. */

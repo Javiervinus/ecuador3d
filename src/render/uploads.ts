@@ -22,15 +22,20 @@ export class Uploads {
 
   constructor(
     private readonly renderer: THREE.WebGPURenderer,
-    budget: FrameBudget,
+    private readonly budget: FrameBudget,
   ) {
     this.jobs = budget.line('uploads', 1);
     this.spare = budget.line('spare uploads', Infinity);
   }
 
+  /** Una fila propia para algo que hará falta en `due` segundos. */
+  line(who: string, due: number): Line {
+    return this.budget.line(who, due);
+  }
+
   /** Hace `job` cuando le toque su turno. */
-  run<T>(job: () => T): Promise<T> {
-    return this.jobs.run(job);
+  run<T>(job: () => T, line = this.jobs): Promise<T> {
+    return line.run(job);
   }
 
   /** Un trabajo por pasos, antes que lo que se pida después. */

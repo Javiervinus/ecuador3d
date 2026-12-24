@@ -283,11 +283,11 @@ export class Imagery {
     const now = performance.now();
     const todo = plan
       .filter(({ k, level }) => !this.loading.has(k) && this.streamed.get(k)?.zoom !== level.zoom && !(this.retryAt.get(k)! > now))
-      .map(({ k, d, level }) => ({ k, level, blur: this.texelNow(k) / Math.max(1, d), finer: level.texel < this.texelNow(k) }))
+      .map(({ k, d, level }) => ({ k, d, level, blur: this.texelNow(k) / Math.max(1, d), finer: level.texel < this.texelNow(k) }))
       // Primero lo que más borroso se ve; al final, lo que solo ahorra memoria.
       .sort((a, b) => Number(b.finer) - Number(a.finer) || b.blur - a.blur);
     let full = false;
-    for (const { k, level, finer } of todo) {
+    for (const { k, d, level, finer } of todo) {
       if (this.loading.size >= this.cfg.concurrency) break;
       // Una peor, para ahorrar memoria, solo con la red libre o si falta lugar para una mejor.
       if (!finer && this.loading.size && !full) break;
@@ -297,7 +297,7 @@ export class Imagery {
         continue;
       }
       used += level.bytes;
-      void this.load(k, k % nx, Math.floor(k / nx), level.zoom);
+      void this.load(k, k % nx, Math.floor(k / nx), level.zoom, course.seconds(d));
     }
   }
 
@@ -337,13 +337,13 @@ export class Imagery {
   }
 
   /** Arma y pone la foto de un chunk; si al terminar ya le toca otro zoom, la suelta. */
-  private async load(k: number, i: number, j: number, zoom: number): Promise<void> {
+  private async load(k: number, i: number, j: number, zoom: number, due: number): Promise<void> {
     // Si cambió el plan mientras bajaba, sirve igual mientras mejore lo que hay.
     const wanted = (): boolean => this.plan.has(k) && (this.plan.get(k) === zoom || this.levels.find((l) => l.zoom === zoom)!.texel < this.texelNow(k));
     this.loading.set(k, zoom);
     try {
       const image = await this.build(i, j, zoom);
-      if (wanted()) await this.uploads.textures([image.texture]);
+      if (wanted()) await this.uploads.textures([image.texture], this.uploads.line('ground photos', due));
       if (!wanted()) {
         image.texture.dispose();
         return;

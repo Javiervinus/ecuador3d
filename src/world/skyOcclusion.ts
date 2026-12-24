@@ -24,6 +24,8 @@ export class SkyOcclusion {
   private readonly loader = new THREE.ImageBitmapLoader();
   /** Si ya se puede soltar un tramo, visto desde donde está el jugador. */
   private past: (i: number, j: number) => boolean = () => false;
+  /** En cuántos segundos hace falta un tramo. */
+  private dueOf: (i: number, j: number) => number = () => 0;
 
   constructor(
     private readonly baseUrl: string,
@@ -69,7 +71,9 @@ export class SkyOcclusion {
     const { chunks } = this.manifest;
     const { size, nx, nz, xmin, zmin } = chunks;
     const { radius, hysteresis } = this.cfg;
-    this.past = (i, j) => course.toTile(chunks, i, j, focusX, focusZ, radius) > radius + hysteresis;
+    const metres = (i: number, j: number): number => course.toTile(chunks, i, j, focusX, focusZ, radius);
+    this.past = (i, j) => metres(i, j) > radius + hysteresis;
+    this.dueOf = (i, j) => course.seconds(metres(i, j));
     for (const [k, texture] of this.loaded) {
       const i = k % nx;
       const j = Math.floor(k / nx);
@@ -89,7 +93,7 @@ export class SkyOcclusion {
       for (let i = i0; i <= i1; i++) {
         const k = this.key(i, j);
         if (!this.available.has(k) || this.loaded.has(k) || this.loading.has(k)) continue;
-        const d = course.toTile(chunks, i, j, focusX, focusZ, radius);
+        const d = metres(i, j);
         if (d <= radius) wanted.push({ i, j, d });
       }
     }
@@ -117,7 +121,7 @@ export class SkyOcclusion {
       texture.minFilter = THREE.LinearMipmapLinearFilter;
       texture.magFilter = THREE.LinearFilter;
       texture.needsUpdate = true;
-      await this.uploads.textures([texture]);
+      await this.uploads.textures([texture], this.uploads.line('sky maps', this.dueOf(i, j)));
       // Ya está en la tarjeta: la foto descomprimida sobra.
       bitmap.close();
       this.loaded.set(k, texture);

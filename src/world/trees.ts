@@ -303,8 +303,9 @@ export class Trees {
         data = all;
       }
       if (this.past(k)) return;
-      const chunk = await this.uploads.run(() => this.chunk(data, info.stride, this.occupied));
-      await Promise.all([this.uploads.tree(chunk.canopy), this.uploads.tree(chunk.trunks)]);
+      const line = this.uploads.line('trees', this.focus.course?.seconds(this.away(k)) ?? 0);
+      const chunk = await this.uploads.run(() => this.chunk(data, info.stride, this.occupied), line);
+      await Promise.all([this.uploads.tree(chunk.canopy, line), this.uploads.tree(chunk.trunks, line)]);
       if (this.past(k)) {
         this.discard(chunk);
         return;

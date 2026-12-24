@@ -63,6 +63,8 @@ export class Roads {
   private readonly channelOf: number[];
   private nextId = 0;
   private nextWorker = 0;
+  /** En cuántos segundos hace falta un tramo, visto desde el último foco. */
+  private dueOf: (k: number) => number = () => 0;
 
   constructor(
     private readonly baseUrl: string,
@@ -230,6 +232,7 @@ export class Roads {
     const seen = (d: number, slack: number): boolean => d <= roadRadius + slack && Math.hypot(d, Math.max(altitude, 0)) <= end + slack;
     this.wanted.clear();
     const away = new Map<number, number>();
+    this.dueOf = (k) => course.seconds(course.toTile(chunks, k % chunks.nx, Math.floor(k / chunks.nx), focusX, focusZ, roadRadius));
     for (const k of this.available.keys()) {
       const [i, j] = [k % chunks.nx, Math.floor(k / chunks.nx)];
       const d = course.toTile(chunks, i, j, focusX, focusZ, roadRadius);
@@ -322,7 +325,7 @@ export class Roads {
       sendTextureOnce(texture);
       return texture;
     });
-    await this.uploads.textures(textures);
+    await this.uploads.textures(textures, this.uploads.line('roads', this.dueOf(k)));
     if (!this.wanted.has(k)) {
       for (const texture of textures) texture.dispose();
       return;
