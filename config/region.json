@@ -1036,7 +1036,7 @@
         "on": [
           { "name": "Aurora Estrada y Ayala", "at": [[-3221.3, 5179.9]] },
           { "name": "Autopista Narcisa de Jesús", "at": [[-1141.9, -3781.9], [-1126.3, -3776.9], [-5229.7, -11090.4]] },
-          { "name": "Avenida 25 de Julio", "at": [[-2899.8, 5276.5], [-2798.7, 6133.0], [-2782.7, 6122.0]] },
+          { "name": "Avenida 25 de Julio", "at": [[-2899.8, 5276.5], [-2798.7, 6133.0]] },
           { "name": "Avenida 5 de Junio", "at": [[-3032.8, 1144.5]] },
           { "name": "Avenida Barcelona", "at": [[-4412.8, 1516.9]] },
           { "name": "Avenida Benjamín Rosales", "at": [[-735.9, -2180.2]] },
@@ -1218,6 +1218,15 @@
       "openNear": 25,
       "openSpare": 5,
       "openFloor": 0.6,
+      "slides": [
+        {
+          "why": "Viaducto Flavio Alfaro y sus ramas: en la foto aérea van 2,6 a 3,4 m al norte de como los dibuja OSM (medido en 9 puntos de 5 tableros), y la calle de abajo hasta 4 m; las casas sí están en su sitio",
+          "box": [-7130, -3740, -6790, -3700],
+          "fade": [100, 60, 50, 15],
+          "by": [0, -3.1]
+        }
+      ],
+      "toe": { "reach": 12, "height": 1, "edge": 6 },
       "ownStreet": 8,
       "minEdge": 2,
       "cornerDeg": 25,
@@ -1418,6 +1427,11 @@
       "grade": 0.6,
       "minRise": 0.8,
       "maxLength": 24,
+      "near": 2.5,
+      "ramp": 0.25,
+      "spare": 1.5,
+      "steepest": 0.75,
+      "landing": { "turnDeg": 35, "max": 3, "line": 0.5 },
       "openKinds": [
         "steps"
       ]

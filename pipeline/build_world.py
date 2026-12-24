@@ -3231,6 +3231,64 @@ def shift_beside(xz: np.ndarray, moves: list[overpasses.Move], reach: float) -> 
     return out
 
 
+def slide_streets(ctx: Ctx, manifest: dict, data: dict, slides: list[dict]) -> dict:
+    """Corre un cruce entero que OSM dibuja a un lado de donde está en la foto (config bridges.overpass.slides): todo lo
+    que va por sus calles se corre `by` metros [x, z] dentro de `box` [xmin, zmin, xmax, zmax] y cada vez menos en los
+    `fade` metros de cada lado, así ninguna calle se parte. Los edificios no: esos sí están en su sitio. Escribe las
+    calles, el tráfico, la red peatonal, los postes y los autos estacionados; devuelve los puentes (`data`) corridos."""
+    boxes = [(np.asarray(s["box"], float), np.asarray(s["fade"], float), np.asarray(s["by"], float)) for s in slides]
+
+    def slid(xz: np.ndarray) -> np.ndarray:
+        out = xz.astype(float)
+        for box, fade, by in boxes:
+            gap = np.maximum(np.concatenate([box[:2] - xz, xz - box[2:]], axis=1), 0) / fade
+            out += np.clip(1 - gap, 0, 1).prod(axis=1)[:, None] * by
+        return out
+
+    dec = int(ctx.cfg["roads"].get("decimals", 1))
+    count = 0
+    for path in sorted((ctx.out / "roads").glob("*.json")):
+        content = json.loads(path.read_text())
+        touched = False
+        for r in content["r"]:
+            was = np.reshape(r[8], (-1, 2)).astype(float)
+            now = slid(was)
+            if (now != was).any():
+                r[8] = np.round(now, dec).ravel().tolist()
+                touched = True
+                count += 1
+        if touched:
+            write_file(path, json.dumps(content, separators=(",", ":")))
+    for name in ("traffic", "walks"):
+        _, _, starts, points, _ = read_network(ctx, manifest[name])
+        save_network(ctx, manifest[name], np.split(slid(points), starts[1:-1]))
+    lamps = np.frombuffer((ctx.out / "lamps.bin").read_bytes(), LAMP_DTYPE).copy()
+    unit = float(manifest["lamps"]["unit"])
+    feet = slid(np.column_stack([lamps["x"], lamps["z"]]) * unit)
+    lamps["x"], lamps["z"] = np.round(feet / unit).astype(np.int16).T
+    write_file(ctx.out / "lamps.bin", lamps.tobytes())
+    cars = np.frombuffer((ctx.out / "parking.bin").read_bytes(), PARKING_DTYPE).copy()
+    full, size = np.iinfo(np.uint16).max, ctx.frame.chunk
+    corner = np.zeros((len(cars), 2))
+    for i, j, a, c in manifest["parking"]["chunks"]:
+        corner[a : a + c] = ctx.frame.chunk_origin(i, j)
+    spots = np.column_stack([cars["x"], cars["z"]]) / full * size + corner
+    cars["x"], cars["z"] = np.clip(np.round((slid(spots) - corner) / size * full), 0, full).astype(np.uint16).T
+    write_file(ctx.out / "parking.bin", cars.tobytes())
+    decks = 0
+    for b in data["bridges"]:
+        was = np.reshape(b["pts"], (-1, 3)).astype(float)
+        now = np.round(np.column_stack([slid(was[:, :2]), was[:, 2]]), 2)
+        if np.abs(now - was).max() > 0.005:
+            b["pts"] = now.ravel().tolist()
+            decks += 1
+    for name in ("lamps", "palms"):
+        for row in data[name]:
+            row[0], row[1] = np.round(slid(np.asarray([row[:2]], float))[0], 2).tolist()
+    log(f"  {len(slides)} cruces corridos a su sitio: {decks} tableros · {count} trazos de calle")
+    return data
+
+
 def step_overpasses(ctx: Ctx) -> None:
     """Junta los puentes con las calles de alrededor (ver pipeline/overpasses.py): alturas de las
     rampas y de las calles que entran a ellas, bordes abiertos y calles de servicio que se corren a un
@@ -3252,6 +3310,10 @@ def step_overpasses(ctx: Ctx) -> None:
     if not base.exists():
         write_file(base, (ctx.out / "bridges.json").read_bytes())
     data = json.loads(base.read_text())
+    if slides := bc["overpass"].get("slides"):
+        # Desde aquí hay archivos corridos: si se corta, no se corren dos veces.
+        ctx.save_part("overpasses", {"traffic": {**manifest["traffic"], "fitted": True}})
+        data = slide_streets(ctx, manifest, data, slides)
 
     # La red de tráfico, con el ancho y el material con que se dibuja cada calle.
     part = manifest["traffic"]
@@ -3280,6 +3342,11 @@ def step_overpasses(ctx: Ctx) -> None:
     rank = np.asarray(ranks)[np.frombuffer(rest, "u1", n, 3 * n)]
     streets = overpasses.Streets(edges, first, last, (flags & TRAFFIC_BRIDGE) > 0, half, look, rank, np.stack([np.frombuffer(rest, "u1", n, k * n) for k in (0, 1)]))
 
+    # Las escaleras del suelo: por ellas bajan los pasos peatonales.
+    _, _, cut_at, spots, columns = read_network(ctx, manifest["walks"])
+    signs = np.frombuffer(columns, "u1")[-manifest["walks"]["edges"] :]
+    stairs = [line for line, sign in zip(np.split(spots, cut_at[1:-1]), signs, strict=True) if sign & WALK_STEPS and not sign & WALK_BRIDGE]
+
     hm = load_heightmap(ctx)
     water = shapely.STRtree(local_polygons_from_rings(json.loads((ctx.out / "water.json").read_text())["polygons"]))
 
@@ -3304,13 +3371,13 @@ def step_overpasses(ctx: Ctx) -> None:
     # El ajuste tarda minutos y no depende del interruptor: prender o apagar un puente parte del guardado.
     rules = {**bc, "overpass": {k: v for k, v in oc.items() if k != "switch"}}
     seen = hashlib.sha256(json.dumps(rules, sort_keys=True).encode())
-    for path in (base, ctx.out / part["url"], ctx.out / manifest["heightmap"]["url"], ctx.out / "water.json", Path(overpasses.__file__), *chunk_paths):
+    for path in (base, ctx.out / part["url"], ctx.out / manifest["walks"]["url"], ctx.out / manifest["heightmap"]["url"], ctx.out / "water.json", Path(overpasses.__file__), *chunk_paths):
         seen.update(path.read_bytes())
     saved = ctx.cache / f"overpasses-{seen.hexdigest()[:16]}.pkl"
     if saved.exists():
         fit = pickle.loads(saved.read_bytes())
     else:
-        fit = overpasses.fit_overpasses(data, streets, hm.sample, wet, free, bc, log)
+        fit = overpasses.fit_overpasses(data, streets, stairs, hm.sample, wet, free, bc, log)
         write_file(saved, pickle.dumps(fit))
     fitted, moves, split, cuts, joins, clear_posts, zones = overpass_switch.apply(data, fit, bc, LAMP_GROUND, free, log)
     # Desde aquí se escribe en varios archivos: si se corta, el siguiente intento no parte de una red a medias.
