@@ -53,9 +53,13 @@ const rowsOf: number[][] = [];
     for (const row of r) {
       const [priority, half, left, right, mat, lanes, oneway, tone, xz, s, , , parkL = 0, parkR = 0] = row;
       const head = [priority, half, left, right, mat, lanes, oneway, tone, parkL, parkR].map((v) => Math.round(v * 1000)).join();
-      const keys = s.map((at, k) => `${head}|${Math.round(xz[k * 2] * 5)},${Math.round(xz[k * 2 + 1] * 5)},${Math.round(at * 2)}`);
+      // Dos pedazos son de la misma vía si comparten un segmento o si uno empieza donde termina el otro. Compartir un punto no
+      // alcanza: de un cruce salen dos vías con las mismas medidas, cada una con su s = 0.
+      const spot = (k: number): string => `${head}|${Math.round(xz[k * 2] * 5)},${Math.round(xz[k * 2 + 1] * 5)},${Math.round(s[k] * 2)}`;
+      const last = s.length - 1;
+      const keys = s.slice(1).map((_, k) => `${spot(k)} ${spot(k + 1)}`);
       let id = -1;
-      for (const key of keys) id = Math.max(id, known.get(key) ?? -1);
+      for (const key of [...keys, `${spot(0)} ends`, `${spot(last)} starts`]) id = Math.max(id, known.get(key) ?? -1);
       if (id < 0) {
         id = ways.length;
         ways.push({ priority, lanes, oneway: oneway === 1, full: { travel: [half, half], park: [parkL, parkR], walk: [left, right] }, s: [...s], xz: [...xz], sections: [], front: [], median: [], gap: [], changed: false });
@@ -69,7 +73,7 @@ const rowsOf: number[][] = [];
           way.xz.splice(to * 2, 0, xz[k * 2], xz[k * 2 + 1]);
         });
       }
-      for (const key of keys) known.set(key, id);
+      for (const key of [...keys, `${spot(last)} ends`, ...(s[0] > 0.05 ? [`${spot(0)} starts`] : [])]) known.set(key, id);
       mine.push(id);
     }
     rowsOf.push(mine);
