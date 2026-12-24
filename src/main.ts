@@ -996,21 +996,29 @@ async function main(): Promise<void> {
     };
     return (line = (inLine ? line : entered).then(step).catch((err: unknown) => console.error(`[${name}]`, err)));
   };
-  /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
-  const prepareRest = async (): Promise<void> => {
-    const unseen: THREE.Object3D[] = [gliderOf(avatar)];
-    for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
-    for (const it of [lamps, palms, glints, monuments]) if (it) await compile(it.group);
-    const carModel = drives ? await driving.prewarm(renderer, camera) : null;
-    await compile(avatar.root);
-    if (carModel && !driving.active) unseen.push(carModel);
-    await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
+  /**
+   * Lo que ya está puesto y aparece con solo girar: los lugares modelados, las lagunas y lo de las veredas. Va antes que el
+   * tráfico y la gente: sus shaders se escribían al darles la vista, varios de más de 100 ms seguidos.
+   */
+  const prepareAround = async (): Promise<void> => {
+    for (const it of [monuments, groundScene]) await compile(it.group);
     // En el centro casi no hay cables, paraderos ni puestos: sin esto se compilaban al entrar manejando a un barrio.
     const warm = async (group: THREE.Object3D): Promise<void> => {
       await compile(group);
       await warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize);
     };
     for (const it of [wires, clutter, character]) await it?.warm(warm);
+  };
+  void later('scenery', () => entered.then(() => true), prepareAround);
+  /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
+  const prepareRest = async (): Promise<void> => {
+    const unseen: THREE.Object3D[] = [gliderOf(avatar)];
+    for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
+    for (const it of [lamps, palms, glints]) if (it) await compile(it.group);
+    const carModel = drives ? await driving.prewarm(renderer, camera) : null;
+    await compile(avatar.root);
+    if (carModel && !driving.active) unseen.push(carModel);
+    await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   };
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   let places: PlaceGuide | null = null;

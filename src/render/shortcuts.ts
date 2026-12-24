@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { nextFrame } from '../core/pace';
+import { giveWay, nextFrame } from '../core/pace';
 import { drawKnownQuickly } from './quickDraw';
 import type { Node } from './tsl';
 
@@ -23,7 +23,7 @@ export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDra
   }
   if (backend.isWebGPUBackend) padQuickly(backend);
   skipSameBuffers(backend);
-  drawKnownQuickly(renderer, cfg, mayBuild(nodes, cfg.programMsPerFrame));
+  drawKnownQuickly(renderer, cfg, mayBuild(renderer, cfg.programMsPerFrame));
 }
 
 /**
@@ -133,10 +133,14 @@ export async function drawUntilWritten(draw: () => void): Promise<void> {
 }
 
 /**
- * Escribir el shader de algo nuevo toma de 20 a 400 ms: al girar hacia un lugar nuevo se juntaban varios en
- * un cuadro. Ya jugando, cada cuadro escribe los que alcanza en `budgetMs` y el resto queda para el siguiente.
+ * Escribir el shader de algo nuevo toma de 20 a 400 ms, y al girar hacia un lugar nuevo se juntaban varios en un
+ * cuadro. Ya jugando, los de la imagen del mundo se escriben por partes entre cuadros (`writeInParts`): lo nuevo
+ * aparece unos cuadros después. Los de sombra son cortos y comparten un material que cambia con cada objeto: van
+ * enteros, los que alcanzan en `budgetMs`, y el resto queda para el siguiente.
  */
-function mayBuild(nodes: Node, budgetMs: number): (renderObject: Node) => boolean {
+function mayBuild(renderer: THREE.WebGPURenderer, budgetMs: number): (renderObject: Node) => boolean {
+  const { _nodes: nodes } = renderer as Node;
+  const inParts = writeInParts(renderer);
   let used = 0;
   let frame = -1;
   const { _createNodeBuilder: begin, _createNodeBuilderState: end } = nodes;
@@ -151,14 +155,49 @@ function mayBuild(nodes: Node, budgetMs: number): (renderObject: Node) => boolea
   };
   return (renderObject) => {
     if (entering || !inBackground) return true;
+    if (renderObject._nodeBuilderState !== null || nodes.nodeBuilderCache.has(renderObject.initialCacheKey)) return true;
     const { frameId } = nodes.nodeFrame;
     if (frame !== frameId) {
       frame = frameId;
       used = 0;
     }
-    const may = used < budgetMs || renderObject._nodeBuilderState !== null || nodes.nodeBuilderCache.has(renderObject.initialCacheKey);
-    if (!may) putOff++;
-    return may;
+    if (!inParts(renderObject) && used < budgetMs) return true;
+    putOff++;
+    return false;
+  };
+}
+
+/**
+ * Escribe de a uno los shaders que un dibujo echó en falta, soltando el cuadro entre etapa y etapa como
+ * `compileAsync`. Dice si se encarga de ese: solo de los de la imagen que queda puesta entre cuadros, porque
+ * el material pregunta a dónde dibuja mientras se escribe.
+ */
+function writeInParts(renderer: THREE.WebGPURenderer): (renderObject: Node) => boolean {
+  const { _nodes: nodes, _renderContexts: contexts } = renderer as Node;
+  const asked = new WeakSet<object>();
+  const whole = new WeakSet<object>();
+  const line: Node[] = [];
+  let busy = false;
+  const work = async (): Promise<void> => {
+    for (let next = line.shift(); next; next = line.shift()) {
+      if (nodes.nodeBuilderCache.has(next.initialCacheKey)) continue;
+      // Después del cuadro que lo pidió.
+      await giveWay();
+      if (contexts.get(renderer.getRenderTarget(), (renderer as Node)._mrt) !== next.context) whole.add(next);
+      else await nodes.getForRenderAsync(next).catch(() => whole.add(next));
+    }
+    busy = false;
+  };
+  return (renderObject) => {
+    if (renderObject.material.isShadowPassMaterial || whole.has(renderObject)) return false;
+    if (asked.has(renderObject)) return true;
+    asked.add(renderObject);
+    line.push(renderObject);
+    if (!busy) {
+      busy = true;
+      void work();
+    }
+    return true;
   };
 }
 
