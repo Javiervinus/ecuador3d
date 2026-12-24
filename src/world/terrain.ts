@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import pavement from '../../config/pavement.json';
 import type { Course } from '../core/course';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { createFarTerrainMaterial, createTerrainMaterial, setPhoto, setRoadLayer, setSkyMap, showRoads, softenPhoto } from '../render/materials';
+import { createFarTerrainMaterial, createTerrainMaterial, setFarPhoto, setPhoto, setRoadLayer, setSkyMap, showRoads, softenPhoto } from '../render/materials';
 import { markStill } from '../render/observer';
 import { sendOnce } from '../render/sendOnce';
 import type { Uploads } from '../render/uploads';
@@ -36,6 +36,7 @@ export class Terrain {
   /** null: pedido, todavía sin armar. */
   private readonly near = new Map<number, NearChunk | null>();
   private readonly mask: THREE.DataTexture;
+  private farMaterial: THREE.Material | null = null;
   /** Los chunks con algo que todavía está apareciendo. */
   private readonly entering = new Set<NearChunk>();
   /** Lo que es igual en todos los chunks detallados. */
@@ -77,6 +78,11 @@ export class Terrain {
     return j * this.manifest.chunks.nx + i;
   }
 
+  /** Llegó una vista general más fina. */
+  setFarPhoto(overview: THREE.Texture): void {
+    if (this.farMaterial) setFarPhoto(this.farMaterial, overview);
+  }
+
   /** Malla general de todo el mundo con la vista general. */
   buildFar(overview: THREE.Texture): void {
     const hm = this.heightmap;
@@ -110,7 +116,8 @@ export class Terrain {
     geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geometry.setIndex(new THREE.BufferAttribute(gridIndex(cols, rows), 1));
     sendOnce(geometry);
-    const mesh = new THREE.Mesh(geometry, createFarTerrainMaterial(this.cfg, overview, this.mask, this.manifest.chunks));
+    this.farMaterial = createFarTerrainMaterial(this.cfg, overview, this.mask, this.manifest.chunks);
+    const mesh = new THREE.Mesh(geometry, this.farMaterial);
     mesh.receiveShadow = true;
     mesh.name = 'terrain-far';
     this.group.add(mesh);

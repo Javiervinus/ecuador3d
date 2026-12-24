@@ -57,7 +57,8 @@
       "scenery": "lugares cercanos",
       "materials": "texturas del suelo",
       "behind": "lo que queda a la espalda",
-      "bronzes": "estatuas"
+      "bronzes": "estatuas",
+      "overview": "vista general"
     }
   },
   "profiles": {

@@ -223,6 +223,8 @@ export interface WorldManifest {
   };
   /** Publicado, `streets/fit.bin` va en dos archivos de su carpeta: lo que hace falta para entrar, y lo demás. */
   fit?: { first: string; rest: string };
+  /** Publicado, las texturas que viajan en dos archivos (core/splitTexture.ts). */
+  split?: string[];
   waterLevel: number;
   water: { url: string; polygons: number };
   buildings: {

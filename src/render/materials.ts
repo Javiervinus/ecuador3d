@@ -549,6 +549,11 @@ export function setPhoto(material: THREE.Material, image: PhotoImage): void {
   material.setData('photoMatrix', image.matrix);
 }
 
+/** Cambia la vista general del suelo lejano. */
+export function setFarPhoto(material: THREE.Material, overview: THREE.Texture): void {
+  if (material instanceof FarTerrainMaterial) material.setData('photo', overview);
+}
+
 /** Cambia la foto de los techos de un chunk de edificios. */
 export function setRoofImage(material: THREE.Material, roof: PhotoImage): void {
   if (!(material instanceof BuildingMaterial || material instanceof ReliefMaterial)) return;
