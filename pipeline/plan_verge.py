@@ -104,9 +104,15 @@ plants['palma_real'] += [[x, z, turn(), 68, round(h * 10)] for x, z, h in WALK]
 plants['coco'] = [[x, z, turn(), 82, round(h * 10)] for x, z, h in ENTRY]
 for side, a, b, *_ in BEDS:
     inside = (file['look']['depth'] + HEDGE['behind']) * (1 if side == 'w' else -1)
-    z, red = a - 0.6, 0
+    z, red, left = a - 0.6, 0, seed.randrange(5, 11)
     while z > b + 0.6:
         x = curb(side, z) + inside
+        # Bloques de 5 a 10 m con un claro de césped entre uno y otro.
+        left -= 1
+        if left < 0:
+            left, red = seed.randrange(5, 11), 0
+            z -= HEDGE['every'] * seed.uniform(1.2, 2.2)
+            continue
         # La ixora va por tramos, no salteada.
         red = red - 1 if red else (seed.randrange(3, 8) if seed.random() < HEDGE['red'] / 5 else 0)
         if red:
