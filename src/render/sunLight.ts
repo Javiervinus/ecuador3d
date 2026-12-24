@@ -19,6 +19,8 @@ function eraser(): THREE.Mesh {
   material.fragmentNode = tsl.vec4(0);
   material.depthFunc = THREE.AlwaysDepth;
   material.blending = THREE.NoBlending;
+  // El color del mapa no se lee, y pintarlo costaba más que la cascada que se ahorra.
+  material.colorWrite = false;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
   const mesh = new THREE.Mesh(geometry, material);
