@@ -1410,7 +1410,7 @@
       "plinthMatch": 0.85,
       "depth": 0.16,
       "materials": { "strength": 0.85, "relief": 0.9, "rust": 0.35, "peeling": 0.45 },
-      "near": { "cell": 62.5, "radius": 130, "hysteresis": 25, "morph": [55, 105], "speeds": [6, 30], "inFlight": 4 },
+      "near": { "cell": 62.5, "radius": 130, "hysteresis": 25, "morph": [55, 105], "speeds": [6, 24], "inFlight": 4 },
       "flatRoof": { "slab": "#b9b4aa", "photo": 0.7, "stain": 0.24, "patch": 0.08, "reach": [90, 260] },
       "shops": { "day": 0.75 },
       "bounce": {
