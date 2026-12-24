@@ -47,15 +47,15 @@ LOOKS = {
     'terraza': {'color': '#6b6d6c', 'pattern': 'stucco'},
     'zinc': {'color': '#d6d1c6', 'pattern': 'corrugated'},
     'verdeTecho': {'color': '#8c9443', 'pattern': 'corrugated'},
-    'noche': {'color': '#3b4153', 'pattern': 'mosaic'},
-    'cafe': {'color': '#5f5a43', 'pattern': 'mosaic'},
-    'cafeHondo': {'color': '#494531', 'pattern': 'mosaic'},
-    'linea': {'color': '#2a2820'},
-    'vino': {'color': '#553a31', 'pattern': 'mosaic'},
-    'verde': {'color': '#83988b', 'pattern': 'mosaic'},
-    'azul': {'color': '#456583', 'pattern': 'mosaic'},
-    'claro': {'color': '#b7b8ae', 'pattern': 'mosaic'},
-    'filo': {'color': '#b3ad97', 'pattern': 'mosaic'},
+    'noche': {'color': '#343843', 'pattern': 'tiles', 'scale': [4, 4]},
+    'cafe': {'color': '#504c3c', 'pattern': 'tiles', 'scale': [4, 4]},
+    'cafeHondo': {'color': '#3a3628', 'pattern': 'tiles', 'scale': [4, 4]},
+    'linea': {'color': '#1f1d17'},
+    'vino': {'color': '#402c26', 'pattern': 'tiles', 'scale': [4, 4]},
+    'verde': {'color': '#7f9288', 'pattern': 'tiles', 'scale': [4, 4]},
+    'azul': {'color': '#41586b', 'pattern': 'tiles', 'scale': [4, 4]},
+    'claro': {'color': '#a9aaa2', 'pattern': 'tiles', 'scale': [4, 4]},
+    'filo': {'color': '#b9b7ac', 'pattern': 'tiles', 'scale': [4, 4]},
     'aire': {'color': '#c2c4c3', 'pattern': 'bars'},
     'amarillo': {'color': '#d9a91f'},
     'azulBandera': {'color': '#24468f'},
@@ -234,8 +234,8 @@ def mural(place, long, seed, band=None):
         fit = lambda pts, e=0.0: [[round(min(max(a, u0 + 0.05), u1 - 0.05), 3), round(min(max(b, y0 + 0.04), y1 - 0.05), 3)] for a, b in pts]
         cx, cy = sum(q[0] for q in body) / 12, sum(q[1] for q in body) / 12
         grow = lambda pts, e: fit([[a + e * (a - cx) / max(math.hypot(a - cx, b - cy), 0.3), b + e * (b - cy) / max(math.hypot(a - cx, b - cy), 0.3)] for a, b in pts])
-        put(0.13 + lift, grow(body, 0.13), 'filo')
-        put(0.13 + lift, [{'arc': [*head, round(rad + 0.11, 3), 0, 330]}], 'filo')
+        put(0.13 + lift, grow(body, 0.09), 'filo')
+        put(0.13 + lift, [{'arc': [*head, round(rad + 0.08, 3), 0, 330]}], 'filo')
         put(0.145 + lift, fit(arm), 'cafeHondo')
         put(0.16 + lift, fit(body), 'cafe')
         put(0.16 + lift, [{'arc': [*head, round(rad, 3), 0, 330]}], 'cafe')
