@@ -830,16 +830,29 @@ export class Buildings {
 const riseOf = (cfg: GameConfig['buildings'], ground: number, grown: number): THREE.Vector3 => new THREE.Vector3(ground, smooth(grown), cfg.rise.below);
 
 /** Un horizonte vacío: con su programa listo de antes, el de verdad no traba la imagen al llegar. */
-export function skylineSample(cfg: GameConfig['buildings'], { chunks }: WorldManifest, imagery: Imagery, sky: SkyOcclusion): StaticBatch {
+export function skylineSample(cfg: GameConfig['buildings'], manifest: WorldManifest, imagery: Imagery, sky: SkyOcclusion): StaticBatch {
+  const { geometry, material } = wallSample(cfg, manifest, imagery, sky);
+  const mesh = new StaticBatch(1, 3, 3, material);
+  mesh.addInstance(mesh.addGeometry(geometry));
+  return mesh;
+}
+
+/** Una cuadra de casas vacía: es otro programa que el horizonte, y el más largo de los que espera la entrada. */
+export function blockSample(cfg: GameConfig['buildings'], manifest: WorldManifest, imagery: Imagery, sky: SkyOcclusion): THREE.Mesh {
+  const { geometry, material } = wallSample(cfg, manifest, imagery, sky);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function wallSample(cfg: GameConfig['buildings'], { chunks }: WorldManifest, imagery: Imagery, sky: SkyOcclusion): { geometry: THREE.BufferGeometry; material: THREE.Material } {
   const rect = { x0: chunks.xmin, z0: chunks.zmin, size: chunks.size };
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
   geometry.setAttribute('aFacade', new THREE.BufferAttribute(new Float32Array(12), 4));
   geometry.setAttribute('aTint', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
   geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1));
-  const mesh = new StaticBatch(1, 3, 3, createBuildingMaterial(cfg, imagery.overviewSpan(0, 0, 1), rect, sky.open, shopTableTexture(null)));
-  mesh.addInstance(mesh.addGeometry(geometry));
-  return mesh;
+  return { geometry, material: createBuildingMaterial(cfg, imagery.overviewSpan(0, 0, 1), rect, sky.open, shopTableTexture(null)) };
 }
 
 /** Una pieza vacía de las casas con volumen y otra de sus detalles de cerca, con los programas de todas las demás. */

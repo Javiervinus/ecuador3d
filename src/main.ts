@@ -62,7 +62,7 @@ import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
-import { buildingCrew, Buildings, housesSample, roofTop, skylineSample } from './world/buildings';
+import { blockSample, buildingCrew, Buildings, housesSample, roofTop, skylineSample } from './world/buildings';
 import { cityBlocks } from './world/cityBlocks';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
@@ -243,7 +243,7 @@ async function main(): Promise<void> {
     const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, await fitJob);
     if (oneByOne) return { roads, horizon: null };
     const horizon = skylineSample(game.buildings, manifest, imagery, sky);
-    const samples: THREE.Object3D[] = [groundSample(game.terrain, manifest, imagery, roads, sky), horizon];
+    const samples: THREE.Object3D[] = [groundSample(game.terrain, manifest, imagery, roads, sky), blockSample(game.buildings, manifest, imagery, sky), horizon];
     // Los detalles de cerca de las casas llegan al final, y la entrada los esperaba.
     if (game.buildings.relief.enabled) samples.push(housesSample(game.buildings, manifest, imagery, sky));
     await Promise.all(samples.map((sample) => askUnseen(renderer, sample, camera, scene)));
