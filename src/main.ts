@@ -12,6 +12,7 @@ import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
 import { Controls } from './core/controls';
 import { currentPosition } from './core/deviceLocation';
+import { FrameBudget } from './core/frameBudget';
 import { GeoFrame } from './core/geo';
 import { NearFirst } from './core/nearFirst';
 import { calm, giveWay, nextFrame, paced } from './core/pace';
@@ -191,7 +192,8 @@ async function main(): Promise<void> {
     ? new AdaptiveQuality(renderer, post, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer)
     : new SteadyQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer, game);
   const geo = new GeoFrame(manifest);
-  const uploads = new Uploads(renderer, game.streaming.uploadBudgetMs);
+  const budget = new FrameBudget(game.frameBudget, 1000 / game.render.frameCap.maxFps);
+  const uploads = new Uploads(renderer, budget);
   const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads);
   const models: Record<string, ModelConfig> = assets.characters;
   const roster = new Roster(game.characters, models, document.baseURI);
@@ -1026,6 +1028,7 @@ async function main(): Promise<void> {
     forgetReloads();
     stage('play');
     doneEntering();
+    budget.covered = false;
     quality.entered();
     enter();
   };
@@ -1300,7 +1303,6 @@ async function main(): Promise<void> {
   renderer.setAnimationLoop((timestamp) => {
     if (!limiter.accept(timestamp)) return;
     const began = performance.now();
-    uploads.pump();
     timer.update(timestamp);
     const frameSeconds = timer.getDelta();
 
@@ -1340,6 +1342,7 @@ async function main(): Promise<void> {
       if (screen !== 'map') updateRadar(0);
       bigMap.update();
       mapLayers.pump(game.map.big.tileBudgetMs);
+      budget.pump(frameSeconds * 1000, performance.now() - began);
       controls.input.endFrame();
       return;
     }
@@ -1446,6 +1449,7 @@ async function main(): Promise<void> {
     const worked = performance.now() - began;
     quality.worked(worked);
     uncover();
+    budget.pump(frameSeconds * 1000, worked);
     meter?.frame(frameSeconds * 1000, worked);
     controls.input.endFrame();
     for (const hook of frameHooks) hook(frameSeconds * 1000);
@@ -1519,6 +1523,7 @@ async function main(): Promise<void> {
         quality,
         post,
         limiter,
+        budget,
         gpuTimer,
         renderCfg: game.render,
         fleetDraw,
