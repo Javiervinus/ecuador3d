@@ -374,11 +374,37 @@ for (const avenue of cfg.avenues) {
       s.travel = [...way.full.travel];
     });
   }
+  /** El carril de retorno que va a lo largo, por dentro del parterre: metros hasta su borde y si va en contra; null si no hay. */
+  const lanes = ways.filter((w) => w.priority === avenue.turns && w.s.length > 1 && w.xz.every((v, k) => (k % 2 ? v > z0 && v < z1 : v > x0 && v < x1)));
+  const beside = (x: number, z: number, dx: number, dz: number, reach: number): { gap: number; against: boolean } | null => {
+    const [ox, oz] = outward(0, dx, dz);
+    let best: { far: number; gap: number; against: boolean } | null = null;
+    for (const w of lanes) {
+      for (let k = 0; k + 1 < w.s.length; k++) {
+        const [ax, az] = [w.xz[k * 2] - x, w.xz[k * 2 + 1] - z];
+        const [ex, ez] = [w.xz[k * 2 + 2] - w.xz[k * 2], w.xz[k * 2 + 3] - w.xz[k * 2 + 1]];
+        const ahead = ex * dx + ez * dz;
+        if (Math.abs(ahead) < avenue.beside * Math.hypot(ex, ez)) continue;
+        const det = ox * ez - oz * ex;
+        const [far, u] = [(ax * ez - az * ex) / det, (ax * oz - az * ox) / det];
+        if (u >= -0.01 && u <= 1.01 && far > 0 && far < (best?.far ?? reach)) best = { far, gap: far - w.sections[0].travel[0], against: ahead < 0 };
+      }
+    }
+    return best;
+  };
+  // Un carril de retorno va pegado a la calzada de su mismo sentido; de la contraria lo aparta un separador, y si no cabe, ella cede.
   const strips = own.map((way) =>
     way.sections.map((s, k) => {
       const [x, z, dx, dz] = at(way, Math.min(way.s[way.s.length - 1], Math.max(way.s[0], k * step)));
       const hit = x > x0 && x < x1 && z > z0 && z < z1 ? across(x, z, dx, dz) : null;
-      return hit ? Math.min(avenue.most, Math.max(0, (hit[0] - hit[1] - s.travel[0] - wide(z)) / 2)) : 0;
+      if (!hit) return 0;
+      const lane = beside(x, z, dx, dz, hit[0]);
+      if (lane) {
+        const free = lane.gap - s.travel[0];
+        if (lane.against) return Math.max(-avenue.give, Math.min(0, free - avenue.divider));
+        return free < avenue.divider ? Math.min(avenue.most, Math.max(0, free)) : 0;
+      }
+      return Math.min(avenue.most, Math.max(0, (hit[0] - hit[1] - s.travel[0] - wide(z)) / 2));
     }),
   );
   own.forEach((way, n) => {
@@ -386,7 +412,8 @@ for (const avenue of cfg.avenues) {
     for (let k = 1; k < v.length; k++) v[k] = Math.min(v[k], v[k - 1] + avenue.slope * step);
     for (let k = v.length - 2; k >= 0; k--) v[k] = Math.min(v[k], v[k + 1] + avenue.slope * step);
     way.sections.forEach((s, k) => {
-      s.park[0] += v[k];
+      s.park[0] += Math.max(0, v[k]);
+      s.travel[0] += Math.min(0, v[k]);
       const [x, z] = at(way, Math.min(way.s[way.s.length - 1], Math.max(way.s[0], k * step)));
       if (x > x0 && x < x1 && z > z0 && z < z1) s.walk[0] = avenue.kerb;
     });

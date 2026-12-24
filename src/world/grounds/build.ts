@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { measure } from '../../render/bounds';
 import { pavingIndex } from '../../render/pavingMaterial';
+import { pondIndex } from '../../render/pondMaterial';
 import { area } from './clip';
 import type { Floor, Piece } from './floor';
 import type { Point } from './format';
@@ -91,7 +92,7 @@ export function* buildTile(zone: GroundZone, floors: readonly Floor[], relief: (
       for (const [k, ring] of piece.rings.entries()) edges(mesh, ring, k > 0, piece, wall, beyond);
     }
     if (level.rim) rim(mesh, f, along);
-    if (level.water !== undefined) cover(water, f.rings, () => level.water!, along, level.surface === 'poolTiles' ? 1 : 0);
+    if (level.water !== undefined) cover(water, f.rings, () => level.water!, along, pondIndex(level.surface));
     yield;
   }
   return { floor: mesh.geometry(), water: water.index.length ? water.geometry() : null };

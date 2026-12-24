@@ -104,7 +104,7 @@ function turnsOf(sides: number): Float64Array {
 }
 
 /** Lo que se dibuja de una celda: los cables (cintas que miran a la cámara) y los herrajes de los postes. */
-class CellBuilder {
+export class CellBuilder {
   private readonly s = borrow();
 
   constructor(
@@ -317,7 +317,8 @@ const ENDS = [-1, 1];
  * transparente. Así una línea lejana se apaga en vez de titilar. De noche es casi negro contra el cielo y
  * solo lo aclara el farol que tiene cerca.
  */
-function wireMaterial(): THREE.Material {
+export function wireMaterial(): THREE.Material {
+  if (wire) return wire;
   const { attribute, cameraPosition, cameraProjectionMatrix, cross, float, max, modelWorldMatrix, normalize, positionLocal, positionWorld, screenSize, varying, vec3, vec4 } = tsl;
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const size: Node = attribute('aSize', 'vec2');
@@ -328,8 +329,9 @@ function wireMaterial(): THREE.Material {
   material.positionNode = positionLocal.add(normalize(cross(attribute('aDirection', 'vec3'), ray)).mul(size.x).mul(width).mul(0.5));
   const lamps = nightShading(nightLight).gyeNightLight(positionWorld, vec3(0, 1, 0), float(0)).mul(nightLight.uNightSurface.z);
   material.colorNode = vec4(attribute('aColor', 'vec3').mul(lighting.uSelfLight.add(lamps)), varying(size.y.div(width)));
-  return material;
+  return (wire = material);
 }
+let wire: THREE.Material | null = null;
 
 /** Poste de hormigón liso de 10 m, con el pie en el origen. */
 function postGeometry(cfg: WiresConfig['post']): THREE.BufferGeometry {
