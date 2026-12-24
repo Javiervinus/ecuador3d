@@ -239,7 +239,10 @@ export const roadShading = once((roads: RoadShading) => {
         const frameOK = sub(1.0, smoothstep(tol, tol.mul(2.0), abs(gradAcross.sub(1.0)))).mul(sub(1.0, smoothstep(add(1.0, tol), add(1.0, tol.mul(2.0)), gradAlong))).toVar();
         const normal = gradient.div(max(gradAcross, GYE_ROAD_EPS)).toVar();
         const period = uRoadMarkMisc.x.toVar();
-        const owned = clamp(length(t1.zw), 0.0, 1.0).toVar();
+        const reach = length(t1.zw).toVar();
+        const owned = clamp(reach, 0.0, 1.0).toVar();
+        // Media avenida: el worker lo dice con el largo de este vector.
+        const divided = step(1.5, reach);
         const frame = owned.mul(frameOK).toVar();
         const framed = frame.greaterThan(0.5).toVar();
         const along = mod(atan(t1.z, t1.w.add(step(owned, 0.0))).div(mul(2.0, PI)).mul(period), period).toVar();
@@ -355,7 +358,10 @@ export const roadShading = once((roads: RoadShading) => {
               white.assign(gyeBand(across.add(halfW).sub(k.mul(laneW)), lh, aa).mul(dash));
             });
             If(lanes.greaterThanEqual(uRoadMarkRules.z), () => {
-              white.assign(max(white, gyeBand(ad.sub(halfW.sub(uRoadMark.w)), lh, aa)));
+              // Junto al parterre, a la izquierda de quien va, la raya del borde es amarilla.
+              const edge = gyeBand(ad.sub(halfW.sub(uRoadMark.w)), lh, aa).toVar();
+              yellow.assign(edge.mul(divided).mul(step(across, 0.0)));
+              white.assign(max(white, edge.sub(yellow)));
             });
           });
           // Toda raya acaba en la línea de pare: ni la cruza ni se mete en el paso cebra.

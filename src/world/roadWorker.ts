@@ -173,6 +173,8 @@ export interface WorkerSetup extends WearSetup {
 
 const _section = new Float32Array(6);
 const scratch = new Scratch(3000);
+/** El largo del vector de la posición a lo largo en media avenida: una calzada de una mano, sin vereda a su izquierda (va el parterre). */
+const DIVIDED = 2;
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
@@ -189,6 +191,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   const sidewalk = scratch.take(Float32Array, count);
   const across = scratch.take(Float32Array, count);
   const along = scratch.take(Float32Array, count);
+  /** 0 = de ninguna calle; 2 = de una que tiene el parterre a su izquierda. */
   const owned = scratch.take(Uint8Array, count);
   const lanes = scratch.take(Float32Array, count);
   const junction = scratch.take(Float32Array, count, eventFar);
@@ -272,6 +275,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const hold = fresh && edge === nose?.main ? fresh.hold : 0;
     const code = laneCount > 0 && (!edge || edge === nose?.main) ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
     const drives = !!raise && prio >= raise.minPriority;
+    const owner = oneway && swLeft <= 0 ? DIVIDED : 1;
     const nearly = reach * reach * (1 - 1e-9);
     for (let k = 0; k + 1 < s.length; k++) {
       const ax = xz[k * 2];
@@ -358,7 +362,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           const key = sd < (side < 0 ? hold : 0) ? sd - prio * priorityWeight : sd;
           if (key >= ownKey[p]) continue;
           ownKey[p] = key;
-          owned[p] = 1;
+          owned[p] = owner;
           sidewalk[p] = own;
           across[p] = side;
           along[p] = at;
@@ -464,8 +468,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     pair[o] = sidewalk[p];
     pair[o + 1] = across[p];
     if (!owned[p]) continue;
-    pair[o + 2] = Math.sin(along[p] * turn);
-    pair[o + 3] = Math.cos(along[p] * turn);
+    // Solo importa el ángulo: el largo dice si la calzada es media avenida.
+    pair[o + 2] = Math.sin(along[p] * turn) * owned[p];
+    pair[o + 3] = Math.cos(along[p] * turn) * owned[p];
   }
   const t1 = halves(pair);
   for (let p = 0; p < count; p++) {
