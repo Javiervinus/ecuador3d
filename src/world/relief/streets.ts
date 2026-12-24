@@ -1,3 +1,4 @@
+import { contentOf } from '../../core/packed';
 import { download } from '../../core/retry';
 import type { WorldManifest } from '../../core/types';
 import { hypot } from '../quick';
@@ -10,9 +11,9 @@ type LampsInfo = NonNullable<WorldManifest['lamps']>;
 export interface StreetSources {
   /** Archivos de calles del tramo y de sus vecinos (roads/{i}_{j}.json). */
   roads: string[];
-  walks: { url: string; info: Pick<WalksInfo, 'edges' | 'points' | 'unit' | 'widthUnit'> } | null;
+  walks: { url: string; info: Pick<WalksInfo, 'packed' | 'edges' | 'points' | 'unit' | 'widthUnit'> } | null;
   bridges: string | null;
-  lamps: { url: string; info: Pick<LampsInfo, 'count' | 'stride' | 'unit'> } | null;
+  lamps: { url: string; info: Pick<LampsInfo, 'packed' | 'count' | 'stride' | 'unit'> } | null;
   /** Lugares hechos a mano (marco local): polígonos y círculos. */
   areas: { x: number; z: number }[][];
   circles: { x: number; z: number; radius: number }[];
@@ -530,9 +531,9 @@ function cached<T>(url: string, read: (res: Response) => Promise<T>): Promise<T>
 export async function loadStreets(sources: StreetSources, bounds: Bounds): Promise<Streets> {
   const [roads, walks, bridges, lamps] = await Promise.all([
     Promise.all(sources.roads.map((url) => cached(url, async (res) => parseRoads(await res.json())))),
-    sources.walks && cached(sources.walks.url, async (res) => parseWalks(await res.arrayBuffer(), sources.walks!.info)),
+    sources.walks && cached(sources.walks.url, async (res) => parseWalks(await contentOf(res, sources.walks!.info.packed), sources.walks!.info)),
     sources.bridges && cached(sources.bridges, async (res) => parseBridges(await res.json())),
-    sources.lamps && cached(sources.lamps.url, async (res) => parseLamps(await res.arrayBuffer(), sources.lamps!.info)),
+    sources.lamps && cached(sources.lamps.url, async (res) => parseLamps(await contentOf(res, sources.lamps!.info.packed), sources.lamps!.info)),
   ]);
   const rim = 40;
   const box: Bounds = { minX: bounds.minX - rim, maxX: bounds.maxX + rim, minZ: bounds.minZ - rim, maxZ: bounds.maxZ + rim };

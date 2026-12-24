@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, RoadNetwork, WorldManifest } from '../core/types';
 import { nextFrame, paced } from '../core/pace';
+import { contentOf } from '../core/packed';
 import { download } from '../core/retry';
 import { Halos } from '../render/halos';
 import { type Signal, TrafficSignals } from './trafficSignals';
@@ -386,7 +387,8 @@ export class Traffic {
   ): Promise<Traffic | null> {
     const info = manifest.traffic;
     if (!info) return null;
-    const net = { buffer: await (await download(new URL(info.url, baseUrl))).arrayBuffer(), info };
+    await fit?.whole();
+    const net = { buffer: await contentOf(await download(new URL(info.url, baseUrl)), info.packed), info };
     const { buffer, info: all } = ground.tunnels ? await paced(ground.tunnels.roads(net.buffer, info), budgetMs) : net;
     const zones = ground.heightmap.grounds?.zones ?? [];
     const closed = (x: number, z: number): boolean => {

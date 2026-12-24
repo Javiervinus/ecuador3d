@@ -7,9 +7,9 @@ import cfg from '../config/streets-fit.json';
 import type { WorldManifest } from '../src/core/types';
 import { districtFinder, loadDistricts } from '../src/world/relief/districts';
 import { insideRing, signedArea } from '../src/world/rings';
-import { encodeFit, type FitColumns, GONE, LEG, StreetFit } from '../src/world/streets/fit';
+import { encodeFit, type FitColumns, GONE, LEG, type SpotRules, StreetFit } from '../src/world/streets/fit';
 import { EdgeGraph, type GraphInfo, indexedNow } from '../src/world/graph';
-import { fitParked, LaneNet, type Pose } from './fit_streets_parked';
+import { brushed, fitParked, LaneNet, lanePoints, type Pose } from './fit_streets_parked';
 import { findPieces } from './fit_streets_pieces';
 import { findRamps } from './fit_streets_ramps';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
@@ -442,6 +442,18 @@ for (const way of ways) {
     const left = spare[0] + spare[1] < lack ? Math.min(lack, Math.max(0, even)) : Math.min(spare[0], Math.max(lack / 2, lack - spare[1]));
     s.travel = [s.travel[0] + left, s.travel[1] + lack - left];
   });
+  // Entre una casa a la izquierda y otra a la derecha la calzada cruza de a poco: nadie dobla de golpe.
+  const centres = way.sections.map((s) => (s.travel[1] - s.travel[0]) / 2);
+  const eased = [1, -1].map((dir) => {
+    const v = [...centres];
+    for (let k = dir > 0 ? 1 : v.length - 2; k >= 0 && k < v.length; k += dir) v[k] = Math.min(v[k - dir] + cfg.passage.swerve, Math.max(v[k - dir] - cfg.passage.swerve, v[k]));
+    return v;
+  });
+  way.sections.forEach((s, k) => {
+    const half = (s.travel[0] + s.travel[1]) / 2;
+    const centre = Math.min(half, Math.max(-half, (eased[0][k] + eased[1][k]) / 2));
+    if (Math.abs(centre - centres[k]) > 1e-6) s.travel = [half - centre, half + centre];
+  });
   const wall = wallsOf(way);
   clearWalls(cfg, way.sections, wall);
   way.sections.forEach((s, k) => {
@@ -611,10 +623,13 @@ const kept = [...slot.keys()];
 const marks = new Map<Way, [number, number][]>();
 for (const [c, [i, j]] of roadChunks.entries()) {
   const { r, c: lit, m: moved } = JSON.parse(await readFile(new URL(`roads/${i}_${j}.json`, world), 'utf8')) as { r: Row[]; c?: number[]; m?: number[] };
-  const arms = r.map((row): Arm => ({
-    priority: row[0], oneway: !!row[6], half: row[1] + Math.max(row[12] ?? 0, row[13] ?? 0), xz: row[8], s: row[9], boxes: [...row[10]], crossings: [...row[11]],
-    zebra: new StreetWear(pavement.streets, find, row.slice(0, 8) as number[], row[1], row[8], row[9]).zebra,
-  }));
+  const arms = r.map((row): Arm => {
+    const { zebra, grid } = new StreetWear(pavement.streets, find, row.slice(0, 8) as number[], row[1], row[8], row[9]);
+    return {
+      priority: row[0], oneway: !!row[6], half: row[1] + Math.max(row[12] ?? 0, row[13] ?? 0), xz: row[8], s: row[9], boxes: [...row[10]], crossings: [...row[11]],
+      zebra, grid,
+    };
+  });
   paintCorners(arms, pavement.streets.zebra, game.roads.crosswalk.length, lit, moved);
   const [x0, z0] = [xmin + i * size, zmin + j * size];
   arms.forEach((arm, n) => {
@@ -793,6 +808,74 @@ const move = (column: Int8Array, k: number, dx: number, dz: number, step = cfg.n
 
 const streets = await readFile(new URL(manifest.traffic!.url, world));
 const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, streets.byteOffset + streets.byteLength) as ArrayBuffer, manifest.traffic!), 'traffic');
+/**
+ * Los tramos chicos que cruzan una casa (el dato la pone encima de la calle y no quedó hueco al lado): por ahí no va el
+ * tráfico. Tampoco por los de un solo sentido que solo llevan a uno de esos: el carro se quedaría sin salida.
+ */
+function throughHouses(): Set<number> {
+  const cell = 32;
+  const boxes = new Float32Array(footprints.length * 4);
+  const about = new Map<number, number[]>();
+  const key = (i: number, j: number): number => i * 65536 + j;
+  footprints.forEach((ring, id) => {
+    let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < ring.length; k += 2) {
+      [x0, x1] = [Math.min(x0, ring[k]), Math.max(x1, ring[k])];
+      [z0, z1] = [Math.min(z0, ring[k + 1]), Math.max(z1, ring[k + 1])];
+    }
+    boxes.set([x0, z0, x1, z1], id * 4);
+    for (let i = Math.floor((x0 - xmin) / cell); i <= Math.floor((x1 - xmin) / cell); i++) {
+      for (let j = Math.floor((z0 - zmin) / cell); j <= Math.floor((z1 - zmin) / cell); j++) {
+        const list = about.get(key(i, j));
+        if (list) list.push(id);
+        else about.set(key(i, j), [id]);
+      }
+    }
+  });
+  const housed = (x: number, z: number): boolean =>
+    (about.get(key(Math.floor((x - xmin) / cell), Math.floor((z - zmin) / cell))) ?? []).some((id) => {
+      const o = id * 4;
+      return x > boxes[o] && z > boxes[o + 1] && x < boxes[o + 2] && z < boxes[o + 3] && insideRing(footprints[id], x, z);
+    });
+  const { flags } = manifest.traffic!;
+  const out = new Set<number>();
+  const own = new Float32Array(6);
+  for (let e = 0; e < graph.edges; e++) {
+    const way = columns.driveWay[columns.driveFirst[e]];
+    if (graph.flags[e] & ~flags.roundabout || way < 0 || columns.priority[way] > cfg.passage.maxPriority) continue;
+    let inside = 0;
+    for (let k = graph.start[e]; k + 1 < graph.start[e + 1]; k++) {
+      const [dx, dz] = [graph.x[k + 1] - graph.x[k], graph.z[k + 1] - graph.z[k]];
+      const l = Math.hypot(dx, dz);
+      const n = Math.ceil(l);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const off = fit.edge('drive', e, (graph.arc[k] + t * l) / (graph.length[e] || 1), own) ? (own[1] - own[0]) / 2 : 0;
+        if (housed(graph.x[k] + t * dx - (dz / l) * off, graph.z[k] + t * dz + (dx / l) * off)) inside += l / n;
+      }
+    }
+    if (inside > cfg.passage.closed) out.add(e);
+  }
+  // Cuántas salidas le quedan a cada nodo, sin contar la vuelta por donde se vino.
+  const open = (e: number, back: number): boolean => graph.lanes(e, back) > 0 && !out.has(e);
+  const near = new Set<number>([...out].flatMap((e) => [graph.endNode(e, 0), graph.endNode(e, 1)]));
+  for (let more = true; more; ) {
+    more = false;
+    const exits = new Map<number, number>();
+    for (let e = 0; e < graph.edges; e++) for (const back of [0, 1]) if (open(e, back)) exits.set(graph.endNode(e, 1 - back), (exits.get(graph.endNode(e, 1 - back)) ?? 0) + 1);
+    for (let e = 0; e < graph.edges; e++) {
+      const back = graph.lanes(e, 0) ? 0 : 1;
+      if (!open(e, back) || graph.lanes(e, 1 - back)) continue;
+      const node = graph.endNode(e, back);
+      if (!near.has(node) || exits.get(node)) continue;
+      out.add(e);
+      near.add(graph.endNode(e, 1 - back));
+      more = true;
+    }
+  }
+  return out;
+}
+
 // Carriles del tráfico: en una calle que se angostó entre sus casas no entran todos los de OSM, y los carros irían uno encima de otro.
 {
   const own = new Float32Array(6);
@@ -805,9 +888,22 @@ const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, st
     while (most > 1 && (Math.min(there, most) + Math.min(back, most)) * cfg.legs.lane > Math.min(...wide)) most--;
     if (most < Math.max(there, back)) tight.push(e * 8 + most);
   }
-  columns.lanes = Int32Array.from(tight);
+  const closed = throughHouses();
+  columns.lanes = Int32Array.from([...tight.filter((v) => !closed.has(v >> 3)), ...[...closed].map((e) => e * 8)].sort((a, b) => a - b));
   fit.fitLanes(graph.ways);
-  say(`carriles: ${tight.length} tramos del tráfico quedan con los que entran en su calzada`);
+  say(`carriles: ${tight.length} tramos del tráfico quedan con los que entran en su calzada, y por ${closed.size} no pasa nadie: van por dentro de una casa`);
+}
+
+/** Por dónde va cada carro del tráfico: nada queda parado ahí. */
+const lanes = lanePoints(fit, graph);
+/** El puesto en la vereda de algo de radio `radius`, más adentro si un carro lo tocaría desde su carril. */
+function standing(x: number, z: number, rules: SpotRules, radius: number): ReturnType<typeof fit.spot> {
+  const { deeper, inset } = { inset: cfg.placement.inset, ...cfg.standing, ...rules };
+  for (const more of [0, ...deeper]) {
+    const spot = fit.spot(x, z, { ...rules, inset: inset + more });
+    if (!spot || !brushed(lanes, spot.x, spot.z, radius)) return spot;
+  }
+  return null;
 }
 
 // Autos estacionados: en el carril que quedó, o no van.
@@ -823,7 +919,7 @@ const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, st
       turn: (file.readUInt8(o + 4) / 256) * Math.PI * 2,
     };
   }
-  const { moved, slid, gone, traffic, taken, stop, crossing, alone } = fitParked(columns, fit, cars, graph, settled);
+  const { moved, slid, gone, traffic, taken, stop, crossing, alone } = fitParked(columns, fit, cars, graph, lanes, settled);
   say(`estacionados: ${moved} se corren (${slid} a otro puesto de la cuadra) y ${gone} no van (${stop} frente a un paradero, ${crossing} en un cruce, ${traffic} en un carril, ${taken} encima de otro, ${alone} en pleno campo)`);
 }
 
@@ -832,21 +928,22 @@ const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, st
   const info = manifest.lamps!;
   const file = await readFile(new URL(info.url, world));
   let [moved, gone, stay, found] = [0, 0, 0, 0];
+  const { radius } = cfg.standing;
   /** El que no está al borde de ninguna calle es de una que se corrió o se angostó: va a su vereda nueva. */
   const lost = (x: number, z: number): ReturnType<typeof fit.spot> => {
     const { edge, reach } = cfg.lostLamp;
-    const spot = fit.roadway(x, z, edge) ? null : fit.spot(x, z, { reach });
+    const spot = fit.roadway(x, z, edge) ? null : standing(x, z, { reach }, radius);
     if (!spot || Math.hypot(spot.x - x, spot.z - z) > reach || footprints.some((ring) => insideRing(ring, spot.x, spot.z))) return null;
     found++;
     return spot;
   };
   for (let k = 0; k < info.count; k++) {
     const [x, z] = [file.readInt16LE(k * info.stride) * info.unit, file.readInt16LE(k * info.stride + 2) * info.unit];
-    const spot = fit.spot(x, z) ?? lost(x, z);
+    const spot = standing(x, z, {}, radius) ?? lost(x, z);
     if (spot) {
       move(columns.lamps, k, spot.x - x, spot.z - z, cfg.lostLamp.nudge);
       moved++;
-    } else if (fit.sidewalkNear(x, z) || fit.roadway(x, z, 0.3)) {
+    } else if (fit.sidewalkNear(x, z) || fit.roadway(x, z, 0.3) || brushed(lanes, x, z, radius)) {
       columns.lamps.set([GONE, GONE], k * 2);
       gone++;
     } else stay++;
@@ -864,8 +961,9 @@ const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, st
     for (let t = 0; t < n; t++, k++) {
       const o = t * info.stride * 4;
       const [x, z] = [file.readFloatLE(o), file.readFloatLE(o + 8)];
-      if (!fit.roadway(x, z, cfg.tree.body) && !fit.sidewalkNear(x, z, 0)) continue;
-      const spot = fit.spot(x, z, cfg.tree);
+      const radius = game.trees.trunkRadius * file.readFloatLE(o + 16);
+      if (!fit.roadway(x, z, cfg.tree.body) && !fit.sidewalkNear(x, z, 0) && !brushed(lanes, x, z, radius)) continue;
+      const spot = standing(x, z, cfg.tree, radius);
       if (spot) {
         move(columns.trees, k, spot.x - x, spot.z - z);
         moved++;

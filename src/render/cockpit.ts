@@ -95,17 +95,17 @@ export class Cockpit {
       cam.aspect = main.aspect;
       cam.updateProjectionMatrix();
     }
-    const autoClear = renderer.autoClear;
+    const { autoClearColor } = renderer;
     const shadows = this.shadow.autoUpdate;
     const matrices = scene.matrixWorldAutoUpdate;
-    renderer.autoClear = false;
+    // La profundidad se limpia al empezar esta misma pasada: con `clearDepth()` sería otra pasada entera.
+    renderer.autoClearColor = false;
     this.shadow.autoUpdate = false;
     scene.matrixWorldAutoUpdate = false;
-    renderer.clearDepth();
     fillColor.value.copy(this.fill);
     renderer.render(scene, cam);
     fillColor.value.setScalar(0);
-    renderer.autoClear = autoClear;
+    renderer.autoClearColor = autoClearColor;
     this.shadow.autoUpdate = shadows;
     scene.matrixWorldAutoUpdate = matrices;
   }

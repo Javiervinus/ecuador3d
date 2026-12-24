@@ -103,7 +103,7 @@ export class PeopleMaterial extends SurfaceMaterial {
   }
 
   constructor(private readonly textures: PeopleTextures, box: { min: number[]; size: number }) {
-    super({ metalness: 0, side: THREE.DoubleSide });
+    super({ metalness: 0, side: THREE.DoubleSide }, { cuts: true });
     this.name = 'people';
     this.positionNode = placeVertex(textures, box, true);
     this.castShadowPositionNode = placeVertex(textures, box, false);

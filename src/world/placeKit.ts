@@ -136,6 +136,8 @@ export interface PlaceType<F> {
   lights(f: F): PlaceLight[];
   /** Polígonos (marco local) donde no quedan edificios, árboles ni postes de los datos. */
   clear(f: F): number[][][];
+  /** Baja lo que solo hace falta para dibujarlo, si hay algo; se espera antes de armarlo por segunda vez. */
+  load?(f: F): Promise<unknown> | null;
   /**
    * Arma el lugar de a pasos de pocos milisegundos. Se llama dos veces con el mismo resultado: al abrir el
    * juego, sin dibujar nada (`plan`, monumentParts.ts), de donde sale su física; y al acercarse, de donde sale

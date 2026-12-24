@@ -6,20 +6,26 @@
       { "name": "Avenida Samborondón: fresada y asfaltada entre 2024 y 2025", "box": [800, -5650, 1130, -2700], "minPriority": 5, "mainPriority": 8, "pathPriority": 1, "wear": 0, "tone": 0.8, "corner": 2.2, "hold": 2.5, "drains": 0.75 }
     ],
     "districts": {
-      "centro": { "wear": 0.7, "walkTiles": 0.85, "zebra": 0.95, "paved": true },
-      "penas": { "wear": 0.6, "walkTiles": 0.75, "zebra": 0, "stone": true },
-      "urdesa": { "wear": 0.9, "walkTiles": 0.12, "zebra": 0.35 },
-      "alborada": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.35 },
-      "sauces": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.25 },
-      "suburbio": { "wear": 1.1, "walkTiles": 0.25, "zebra": 0.45, "paved": true },
-      "guasmo": { "wear": 1.2, "walkTiles": 0.05, "zebra": 0.05 },
-      "gated": { "wear": 0.5, "walkTiles": 0.1, "zebra": 0.4 }
+      "centro": { "wear": 0.7, "walkTiles": 0.85, "zebra": 0.95, "grid": 0.35, "paved": true },
+      "penas": { "wear": 0.6, "walkTiles": 0.75, "zebra": 0, "grid": 0, "stone": true },
+      "urdesa": { "wear": 0.9, "walkTiles": 0.12, "zebra": 0.35, "grid": 0.1 },
+      "alborada": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.35, "grid": 0.1 },
+      "sauces": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.25, "grid": 0.1 },
+      "suburbio": { "wear": 1.1, "walkTiles": 0.25, "zebra": 0.45, "grid": 0.1, "paved": true },
+      "guasmo": { "wear": 1.2, "walkTiles": 0.05, "zebra": 0.05, "grid": 0.05 },
+      "gated": { "wear": 0.5, "walkTiles": 0.1, "zebra": 0.4, "grid": 0 }
     },
     "stone": { "maxPriority": 4, "tone": 0.6 },
     "patches": { "minPriority": 3, "every": 13, "share": 0.4, "halfLength": [0.9, 3], "halfWidth": [0.8, 1.7] },
     "covers": { "every": 34, "share": 0.6 },
     "zebra": { "gap": 0.7, "clear": 9, "minPriority": 4, "maxPriority": 8, "minHalf": 2.4, "square": 0.75 },
-    "seam": { "reach": 7, "known": 3 }
+    "seam": { "reach": 7, "known": 3 },
+    "median": { "least": 0.9, "most": 3.2, "full": 2, "grow": 0.7, "length": 14, "walk": [2, 2, 0.3, 0.3], "island": { "over": 30, "share": 0.4, "priority": [4, 9], "curb": 0.3 }, "half": { "near": 12, "share": 0.6, "least": 15 } },
+    "grid": {
+      "cell": 2.7, "width": 0.15, "inset": 0.35, "clear": 0.15, "min": 5, "max": 26, "square": 0.75, "minPriority": 4, "maxPriority": 8, "minHalf": 2.4, "near": 20, "join": 4,
+      "yes": [[-1362.6, 1189.2], [-1256.3, 1628.8], [-1498.6, 2171.1], [-1971.7, 1970.3], [-2347.3, -4327.3]],
+      "no": [[-1576.1, 2156.9], [-1551.8, 1957], [-1803.1, 1434], [-1913.3, 1476.9], [-1581.2, 2625.3], [-859.7, 2124.4], [-1564.9, 2051.6], [-6903.2, 3243.1]]
+    }
   },
   "stopLine": {
     "gap": 1.1,
@@ -76,6 +82,11 @@
     "weeds": { "color": "#5a6a35", "amount": 0.5 },
     "damp": { "wet": 0, "from": 0.87, "scale": 5.3, "shade": 0.55, "roughness": 0.3 },
     "paint": 0.85
+  },
+  "deck": {
+    "age": 0.65,
+    "tone": 0.8,
+    "joint": { "every": 28, "at": 3.5, "width": 0.45, "rib": 0.09, "piece": 2.6, "color": "#2e2f30" }
   },
   "ground": {
     "near": { "start": 45, "end": 115 },

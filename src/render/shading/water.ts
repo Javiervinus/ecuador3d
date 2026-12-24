@@ -25,10 +25,10 @@ const shoreMap = ownTexture('waterShore');
 const shoreRect = own('waterShoreRect', 'vec4');
 
 /**
- * Cuánto de la orilla (relieve y edificios) ve reflejada el agua en `from` hacia `direction`, en vez de
- * cielo: el rayo avanza sobre el mapa de alturas con pasos que crecen, cada uno en el mipmap de su largo.
+ * Cuánto de la orilla (relieve y edificios) ve reflejada el agua en `from`, a `height` m sobre el río, hacia
+ * `direction`, en vez de cielo: el rayo avanza sobre el mapa de alturas con pasos que crecen, cada uno en el mipmap de su largo.
  */
-export function shoreSeen(cfg: WaterConfig, from: Node, direction: Node): Node {
+export function shoreSeen(cfg: WaterConfig, from: Node, height: Node, direction: Node): Node {
   const r = cfg.reflection;
   const flat = max(length(direction.xz), 1e-3).toVar();
   const heading = direction.xz.div(flat).toVar();
@@ -40,7 +40,7 @@ export function shoreSeen(cfg: WaterConfig, from: Node, direction: Node): Node {
     const level = Math.max(Math.log2((far * (r.growth - 1)) / cell), 0);
     const top = shoreMap.sample(from.add(heading.mul(far)).sub(shoreRect.xy).mul(shoreRect.zw)).level(level).x.mul(r.range);
     const soft = r.soft[0] + r.soft[1] * far;
-    seen.assign(max(seen, smoothstep(-soft, soft, top.sub(rise.mul(far)).sub(soft))));
+    seen.assign(max(seen, smoothstep(-soft, soft, top.sub(height).sub(rise.mul(far)).sub(soft))));
   }
   return seen;
 }

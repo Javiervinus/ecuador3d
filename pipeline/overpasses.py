@@ -327,8 +327,30 @@ class Heights:
             self.need[k] = net.ground[k] + np.minimum(above, 0.05 * from_end)
         river = wet & net.deck
         self.need[river] = np.maximum(self.need[river], net.base[river])
+        # Los estribos macizos de un tablero de `raised`.
+        self.solid = np.zeros(len(net.xy), dtype=bool)
+        for item in oc.get("raised", []):
+            self.raise_deck(item)
         self.tree = shapely.STRtree(net.lines)
         self.y = net.ground.copy()
+
+    def raise_deck(self, item: dict) -> None:
+        """Un viaducto que no cruza nada (`raised`): la foto da el alto de su piso en unos puntos de su eje
+        (`line`: x, z, y), y entre ellos va recto. Las puntas siguen bajando a la calle, y con `solid` el primer y el
+        último tramo van sobre un muro y no sobre pilas."""
+        line = np.asarray(item["line"], dtype=float)
+        spots = shapely.points(line[:, :2])
+        decks = [k for k, p in enumerate(self.net.pieces) if p.kind == "deck"]
+        far = np.asarray([shapely.distance(self.net.lines[k], spots).max() for k in decks])
+        if far.min() > 2:
+            raise ValueError(f"bridges.overpass.raised: ningún tablero pasa por los puntos de {item['name']}")
+        p = self.net.pieces[decks[int(far.argmin())]]
+        at = shapely.line_locate_point(self.net.lines[decks[int(far.argmin())]], spots)
+        order = np.argsort(at)
+        k = p.first + np.flatnonzero((p.s >= at.min()) & (p.s <= at.max()))
+        self.need[k] = np.maximum(self.need[k], np.interp(p.s[k - p.first], at[order], line[order, 2]))
+        if item.get("solid"):
+            self.solid[p.first : p.first + p.count] = (p.s < at[order[1]]) | (p.s > at[order[-2]])
 
     @property
     def lift(self) -> np.ndarray:
@@ -1077,7 +1099,7 @@ def deck_records(bridges: list[dict], streets: Streets, net: Net, h: Heights, ra
 
     def record(head: dict, q: list[int], source: int | None) -> None:
         q = np.asarray(q)
-        part = np.where(net.deck[q] | under[q], SPAN, RAMP)
+        part = np.where((net.deck[q] & ~h.solid[q]) | under[q], SPAN, RAMP)
         rec = {"head": head, "xyz": np.column_stack([net.xy[q], y[q]]), "part": part, "source": source, "rank": 0 if source is not None else 1, "base": source}
         done.update(zip(q.tolist(), q[1:].tolist(), strict=False))
         done.update(zip(q[1:].tolist(), q.tolist(), strict=False))
@@ -1687,7 +1709,7 @@ def follow_stairs(records: list[dict], stairs: list[np.ndarray], streets: Street
     """El paso peatonal al que en OSM le llega una escalera (`stairs`, ejes en planta) baja por ella: se le quita la
     bajada recta que le puso el paso `bridges`, que caía en la calle, y queda anotado el camino de la suya. La pone
     `lay_stairs`, cuando el paso ya está a su altura. No se sigue la que terminaría a más de `inside` m dentro de una
-    calzada, si la recta pisa menos."""
+    calzada y no alcanza a bajar antes de entrar en ella, si la recta pisa menos."""
     ground = [e for e in range(len(streets.points)) if not streets.bridge[e]]
     lines = shapely.linestrings(np.concatenate([streets.points[e] for e in ground]), indices=np.repeat(np.arange(len(ground)), [len(streets.points[e]) for e in ground]))
     roads, half = shapely.STRtree(lines), streets.half[ground]
@@ -1695,6 +1717,14 @@ def follow_stairs(records: list[dict], stairs: list[np.ndarray], streets: Street
     def inside(xz: np.ndarray) -> float:
         foot = shapely.Point(xz)
         return max((half[k] - lines[k].distance(foot) for k in roads.query(foot, predicate="dwithin", distance=float(half.max()))), default=-math.inf)
+
+    def stops(path: np.ndarray, before: np.ndarray, reach: float, rise: float) -> bool:
+        """¿Alcanza a bajar antes de la calzada donde termina? Es lo que `lay_stairs` le va a recortar."""
+        s = arc_of(path)
+        at = np.arange(0, s[-1], 0.5)
+        free = [a for a, *xz in zip(at, np.interp(at, s, path[:, 0]), np.interp(at, s, path[:, 1]), strict=True) if inside(np.array(xz)) <= -reach]
+        run = float(sloped(np.array(free[-1:] or [0.0]), landings(path, before, reach, sc))[0])
+        return run > 1 and rise / run < sc["steepest"]
 
     tips = np.array([(*line[end], k, end) for k, line in enumerate(stairs) for end in (0, -1)]).reshape(-1, 4)
     tree = cKDTree(tips[:, :2]) if len(tips) else None
@@ -1718,11 +1748,14 @@ def follow_stairs(records: list[dict], stairs: list[np.ndarray], streets: Street
                 here = path[-1][-1]
             if not path:
                 continue
-            if (now := inside(here)) > sc["inside"] and now > inside(rec["xyz"][tip, :2]):
+            p = rec["xyz"][::way]
+            way_down = np.vstack([p[cut, :2], np.vstack(path)[1:]])
+            reach = rec["head"]["width"] / 2 + rec["head"]["margin"]
+            if (now := inside(here)) > sc["inside"] and now > inside(p[0, :2]) and not stops(way_down, p[cut, :2] - p[cut + 1, :2], reach, float(p[cut, 2] - p[0, 2])):
                 continue
             keep = slice(cut, None) if tip == 0 else slice(None, len(rec["part"]) - cut)
             rec["xyz"], rec["part"] = rec["xyz"][keep], rec["part"][keep]
-            rec.setdefault("stairs", {})[tip] = np.vstack([rec["xyz"][tip, :2], np.vstack(path)[1:]])
+            rec.setdefault("stairs", {})[tip] = way_down
             rec.setdefault("landed", set()).add(tip)
             count += 1
     return count

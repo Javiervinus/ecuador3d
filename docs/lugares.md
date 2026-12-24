@@ -33,6 +33,15 @@ no se atraviesan.
   en diagonal; a cada lado un tubo curvo sube, baja por fuera de la baranda y se apoya en el arco, con
   24 tirantes por abanico. Sale de `python3 config/sites/puente-de-la-a/build.py`, con las medidas de
   siete fotos.
+- **Arcos del Puente Estero - El Muerto**. Dos tubos de acero nacen en las esquinas del tablero, se
+  inclinan hacia adentro y se tocan en la cumbre, a 22 m de la calzada; cuatro travesaños y un tirante
+  cada 12,9 m. Sale de `python3 config/sites/puente-el-muerto/build.py`, con las medidas de cuatro fotos.
+- **Celosías del puente de la Av. Samborondón**, sobre la vía a Durán. A cada lado, 88 m de lamas grises
+  y de color madera que se abren hacia afuera, con techo en la parte del medio y la punta norte en alto.
+  Sale de `python3 config/sites/puente-samborondon/build.py`.
+- **Pasarelas de la Av. Samborondón** (tipo `footbridge`: UEES, Riocentro, centro y norte). Viga de caja gris
+  redondeada, baranda de vidrio y una torre con escalera en cada punta. Eje, giro y largo salen de la aérea; la
+  gente camina por el tablero modelado aunque el mapa lo tenga unos metros al lado (`replaces`).
 - **Palacio Municipal** (Maccaferri, 1924-1929). Ocupa la manzana entera, en su huella de OSM de
   63,6 × 58,5 m:
   - portales en arcada que se caminan, con baldosas, locales y faroles colgados;

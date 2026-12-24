@@ -68,8 +68,10 @@ const STRIDE = 7;
 const CELL = 6;
 const keyOf = (x: number, z: number): number => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL);
 
+/** Tríos x, z, cuánto hay que apartarse (m), por celda de CELL m. */
+export type LanePoints = Map<number, number[]>;
 /** El medio de cada carril del tráfico, cada metro, y cuánto hay que apartarse de él (por donde van buses y camiones, más), en una grilla. */
-function lanePoints(fit: StreetFit, net: LaneNet): Map<number, number[]> {
+export function lanePoints(fit: StreetFit, net: LaneNet): LanePoints {
   const points = new Map<number, number[]>();
   const edge = new Float32Array(6);
   const { body, wide } = cfg.parked;
@@ -96,6 +98,15 @@ function lanePoints(fit: StreetFit, net: LaneNet): Map<number, number[]> {
     }
   }
   return points;
+}
+
+/** ¿Tocaría un auto que va por el medio de su carril algo de radio `radius` parado en (x, z)? */
+export function brushed(lanes: LanePoints, x: number, z: number, radius: number): boolean {
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const list = lanes.get(keyOf(x + i * CELL, z + j * CELL));
+    for (let k = 0; list && k < list.length; k += 3) if (Math.hypot(list[k] - x, list[k + 1] - z) < cfg.parked.body + radius) return true;
+  }
+  return false;
 }
 
 /** Dónde para un bus: lo que hay a la derecha del paradero, a lo largo de un bus (`clear.stop`: m atrás y adelante). */
@@ -127,10 +138,9 @@ function stopZones(net: LaneNet): (x: number, z: number, turn: number) => boolea
     });
 }
 
-export function fitParked(columns: FitColumns, fit: StreetFit, cars: readonly Pose[], net: LaneNet, settled: (x: number, z: number) => boolean): ParkedTally {
+export function fitParked(columns: FitColumns, fit: StreetFit, cars: readonly Pose[], net: LaneNet, lanes: LanePoints, settled: (x: number, z: number) => boolean): ParkedTally {
   const { half, long, over, spare, slide, apart, clear, none } = cfg.parked;
   const { start, x, z, s, full, priority, markStart, markAt, markHalf } = columns;
-  const lanes = lanePoints(fit, net);
   const atStop = stopZones(net);
   const section = new Float32Array(6);
   const tally: ParkedTally = { moved: 0, slid: 0, gone: 0, traffic: 0, taken: 0, stop: 0, crossing: 0, alone: 0 };
