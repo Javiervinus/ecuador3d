@@ -67,6 +67,7 @@
     "oil": 0.34,
     "oilWidth": 0.45,
     "trackFade": 2,
+    "slabs": { "tar": 0.6, "width": 0.045, "wander": 0.03, "tone": 0.2, "patch": 3.1 },
     "cracks": { "shade": 0.42, "metres": 5.5, "from": 0.72, "line": 0.011, "lineScale": 3.7 },
     "drain": { "half": 0.5, "width": 0.4, "bar": 0.07, "color": "#4a4843" },
     "cover": { "radius": 0.33, "ring": 0.09, "color": "#3b3a38", "roughness": 0.62 },

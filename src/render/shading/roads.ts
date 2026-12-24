@@ -295,6 +295,20 @@ export const roadShading = once((roads: RoadShading) => {
         const hard = step(channel, 1.5).toVar();
         road.mulAssign(add(1.0, big.sub(0.5).mul(pick(channel, drawOrder.map((name) => float(surfaces[name].mottle)))).mul(2.0)).mul(add(1.0, mid.sub(0.5).mul(0.16))));
 
+        // Hormigón: cada losa se vació otro día, y la brea de sus juntas va desigual y a tramos.
+        If(abs(channel.sub(drawOrder.indexOf('concrete'))).lessThan(0.5).and(framed), () => {
+          const { slabs } = W;
+          const long = k.uRoadSlabs.x;
+          const inSlab = mod(along, long).sub(long.mul(0.5)).toVar();
+          const ahead = vec2(normal.y, normal.x.negate());
+          // El centro de la losa en el mundo: el ruido leído ahí es uno solo para toda ella.
+          const middle = local.sub(ahead.mul(inSlab)).sub(normal.mul(across.sub(sign(across).mul(long.mul(0.4)))));
+          road.mulAssign(add(1.0, gyeRoadNoise(middle.div(slabs.patch)).sub(0.5).mul(slabs.tone).mul(frame)));
+          const joint = min(long.mul(0.5).sub(abs(inSlab)), abs(across)).add(small.sub(0.5).mul(slabs.wander)).toVar();
+          const tar = gyeBand(joint, float(slabs.width / 2), aa).mul(smoothstep(0.3, 0.45, mid.add(speck.sub(0.5).mul(0.2)))).mul(gyeFine(long, aa));
+          road.mulAssign(sub(1.0, tar.mul(slabs.tar).mul(frame)));
+        });
+
         // Huella: las llantas pulen dos franjas y entre ellas gotea el aceite.
         const code = t2.x.toVar();
         const lanes = floor(abs(code).div(uRoadMarkMisc.y)).toVar();
