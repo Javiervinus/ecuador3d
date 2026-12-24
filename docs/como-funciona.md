@@ -482,8 +482,9 @@ una tiene:
 - su tablero, con un perfil de altura que sube por rampas desde el suelo y respeta el gálibo
   sobre el agua;
 - pilas;
-- barandas o muretes según el tipo;
-- postes de luz.
+- barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto, en el borde o encima de la barrera, y de un
+  solo lado si hace falta (`bridges.railings`, en `config/game.json`);
+- postes de luz. Un poste o una palma de la calle de abajo que atravesaría el tablero no se pone (`pierced`, en `world/bridges.ts`).
 
 Se caminan, se manejan y el tráfico pasa por encima.
 
@@ -599,7 +600,11 @@ maceteros, bancas, faroles y el monumento los dibuja `pipeline/plan_rocafuerte.p
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`
 (`malecon-*.json`, `palacio-cristal.json`, `torre-morisca.json`) con sus materiales y, por edificio, una lista de
 piezas en metros: muros con vanos, losas, barandas, escaleras, techos, chapas caladas, hierro forjado, lonas y letras
-(`world/pavilionFormat.ts` dice qué lleva cada una). Lo que no se pudo confirmar con una foto dice por qué en
+(`world/pavilionFormat.ts` dice qué lleva cada una). Con `replaces`, el puente peatonal de los datos que pasa por ese
+punto no se arma; con `posts`, el poste de luz de un puente lo dibuja el lugar a su modo y su luz sigue siendo la de los
+datos; con `opens`, un puente peatonal queda sin borde en ese contorno, para salir de él a un piso del lugar. Así se
+hicieron el del arco del Malecón del Salado y los balcones del Velero (el `build.py` de cada carpeta de `config/sites/`
+escribe su archivo). Lo que no se pudo confirmar con una foto dice por qué en
 `candidate`. Las letras salen de `pipeline/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
 `pipeline/build_olmedo.ts` (`config/sites/figures/`).
 
@@ -658,7 +663,8 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
   persona o un carro en la calle.
 - **Cruces**: turnos de acceso, como un semáforo adaptativo. Donde se cortan dos calles principales
   hay además rojo y verde fijos (`traffic.junction.lights`), con filas de espera: los tiempos y los
-  lugares son un supuesto, y los postes del semáforo no se dibujan.
+  lugares son un supuesto. Cada poste va a la derecha del que llega, antes de la calle que cruza; si ahí no
+  hay sitio y el cruce se queda sin ninguno, se busca más atrás (`traffic.signals.further`).
 - **Manejo**: cada quien deja su propia distancia (`care`), frena de a poco (`jerk`) y va un poco
   corrido dentro de su carril (`drift`).
 - **Flujo por calle**: no hay aforos abiertos de toda la ciudad, así que se estima como en los
