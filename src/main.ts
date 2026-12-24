@@ -35,10 +35,11 @@ import { AdaptiveQuality, type Quality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { SteadyQuality } from './render/steadyQuality';
 import { TimeOfDay } from './render/timeOfDay';
+import { drawToCanvas } from './render/canvasSamples';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { batchStill } from './render/stillBatch';
-import { drawInBackground, entered as doneEntering, stillCompiling } from './render/shortcuts';
+import { entered as doneEntering, stillCompiling } from './render/shortcuts';
 import { compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -1247,10 +1248,8 @@ async function main(): Promise<void> {
     const drawWorld = (): void => renderer.render(scene, camera);
     const drawCockpit = (): void => cockpit.render(renderer, scene, camera);
     if (post) post.render(camera, drawWorld, drawCockpit);
-    else {
-      drawInBackground(drawWorld);
-      drawInBackground(drawCockpit);
-    }
+    else if (cockpit.active) drawToCanvas(drawWorld, drawCockpit);
+    else drawToCanvas(drawWorld);
     gpuTimer?.end();
   };
   /** Luces y cielo de lo que se ve (la hora cambió en pausa): todo quieto, `dt` 0. */
