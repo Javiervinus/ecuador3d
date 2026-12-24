@@ -34,7 +34,7 @@ class PhotoFacadeMaterial extends SurfaceMaterial {
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
       },
-      { photo: map },
+      { photo: map, cuts: true },
     );
     this.positionNode = reliefGrowth;
   }

@@ -9,8 +9,8 @@
 "finishes": {"vidrio": {"roughness": 0.18, "metalness": 0}},
 "looks": {
   "blanco": {"color": "#d8d6d2", "pattern": "stucco"},
-  "celeste": {"color": "#3f93d6", "pattern": "stucco"},
-  "marmol": {"color": "#ab8a62", "pattern": "slabs", "scale": [4.2, 3]},
+  "celeste": {"color": "#4f95c3", "pattern": "stucco"},
+  "marmol": {"color": "#9d8874", "pattern": "slabs", "scale": [4.2, 3]},
   "franja": {"color": "#74492f", "pattern": "stucco"},
   "fondo": {"color": "#cfcdc6", "pattern": "stucco"},
   "cielo": {"color": "#c6c5c0", "pattern": "stucco", "ao": 0.8},

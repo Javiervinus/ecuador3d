@@ -7,9 +7,9 @@ import cfg from '../config/streets-fit.json';
 import type { WorldManifest } from '../src/core/types';
 import { districtFinder, loadDistricts } from '../src/world/relief/districts';
 import { insideRing, signedArea } from '../src/world/rings';
-import { encodeFit, type FitColumns, GONE, LEG, StreetFit } from '../src/world/streets/fit';
+import { encodeFit, type FitColumns, GONE, LEG, type SpotRules, StreetFit } from '../src/world/streets/fit';
 import { EdgeGraph, type GraphInfo, indexedNow } from '../src/world/graph';
-import { fitParked, LaneNet, type Pose } from './fit_streets_parked';
+import { brushed, fitParked, LaneNet, lanePoints, type Pose } from './fit_streets_parked';
 import { findPieces } from './fit_streets_pieces';
 import { findRamps } from './fit_streets_ramps';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
@@ -623,10 +623,13 @@ const kept = [...slot.keys()];
 const marks = new Map<Way, [number, number][]>();
 for (const [c, [i, j]] of roadChunks.entries()) {
   const { r, c: lit, m: moved } = JSON.parse(await readFile(new URL(`roads/${i}_${j}.json`, world), 'utf8')) as { r: Row[]; c?: number[]; m?: number[] };
-  const arms = r.map((row): Arm => ({
-    priority: row[0], oneway: !!row[6], half: row[1] + Math.max(row[12] ?? 0, row[13] ?? 0), xz: row[8], s: row[9], boxes: [...row[10]], crossings: [...row[11]],
-    zebra: new StreetWear(pavement.streets, find, row.slice(0, 8) as number[], row[1], row[8], row[9]).zebra,
-  }));
+  const arms = r.map((row): Arm => {
+    const { zebra, grid } = new StreetWear(pavement.streets, find, row.slice(0, 8) as number[], row[1], row[8], row[9]);
+    return {
+      priority: row[0], oneway: !!row[6], half: row[1] + Math.max(row[12] ?? 0, row[13] ?? 0), xz: row[8], s: row[9], boxes: [...row[10]], crossings: [...row[11]],
+      zebra, grid,
+    };
+  });
   paintCorners(arms, pavement.streets.zebra, game.roads.crosswalk.length, lit, moved);
   const [x0, z0] = [xmin + i * size, zmin + j * size];
   arms.forEach((arm, n) => {
@@ -891,6 +894,18 @@ function throughHouses(): Set<number> {
   say(`carriles: ${tight.length} tramos del tráfico quedan con los que entran en su calzada, y por ${closed.size} no pasa nadie: van por dentro de una casa`);
 }
 
+/** Por dónde va cada carro del tráfico: nada queda parado ahí. */
+const lanes = lanePoints(fit, graph);
+/** El puesto en la vereda de algo de radio `radius`, más adentro si un carro lo tocaría desde su carril. */
+function standing(x: number, z: number, rules: SpotRules, radius: number): ReturnType<typeof fit.spot> {
+  const { deeper, inset } = { inset: cfg.placement.inset, ...cfg.standing, ...rules };
+  for (const more of [0, ...deeper]) {
+    const spot = fit.spot(x, z, { ...rules, inset: inset + more });
+    if (!spot || !brushed(lanes, spot.x, spot.z, radius)) return spot;
+  }
+  return null;
+}
+
 // Autos estacionados: en el carril que quedó, o no van.
 {
   const info = manifest.parking!;
@@ -904,7 +919,7 @@ function throughHouses(): Set<number> {
       turn: (file.readUInt8(o + 4) / 256) * Math.PI * 2,
     };
   }
-  const { moved, slid, gone, traffic, taken, stop, crossing, alone } = fitParked(columns, fit, cars, graph, settled);
+  const { moved, slid, gone, traffic, taken, stop, crossing, alone } = fitParked(columns, fit, cars, graph, lanes, settled);
   say(`estacionados: ${moved} se corren (${slid} a otro puesto de la cuadra) y ${gone} no van (${stop} frente a un paradero, ${crossing} en un cruce, ${traffic} en un carril, ${taken} encima de otro, ${alone} en pleno campo)`);
 }
 
@@ -913,21 +928,22 @@ function throughHouses(): Set<number> {
   const info = manifest.lamps!;
   const file = await readFile(new URL(info.url, world));
   let [moved, gone, stay, found] = [0, 0, 0, 0];
+  const { radius } = cfg.standing;
   /** El que no está al borde de ninguna calle es de una que se corrió o se angostó: va a su vereda nueva. */
   const lost = (x: number, z: number): ReturnType<typeof fit.spot> => {
     const { edge, reach } = cfg.lostLamp;
-    const spot = fit.roadway(x, z, edge) ? null : fit.spot(x, z, { reach });
+    const spot = fit.roadway(x, z, edge) ? null : standing(x, z, { reach }, radius);
     if (!spot || Math.hypot(spot.x - x, spot.z - z) > reach || footprints.some((ring) => insideRing(ring, spot.x, spot.z))) return null;
     found++;
     return spot;
   };
   for (let k = 0; k < info.count; k++) {
     const [x, z] = [file.readInt16LE(k * info.stride) * info.unit, file.readInt16LE(k * info.stride + 2) * info.unit];
-    const spot = fit.spot(x, z) ?? lost(x, z);
+    const spot = standing(x, z, {}, radius) ?? lost(x, z);
     if (spot) {
       move(columns.lamps, k, spot.x - x, spot.z - z, cfg.lostLamp.nudge);
       moved++;
-    } else if (fit.sidewalkNear(x, z) || fit.roadway(x, z, 0.3)) {
+    } else if (fit.sidewalkNear(x, z) || fit.roadway(x, z, 0.3) || brushed(lanes, x, z, radius)) {
       columns.lamps.set([GONE, GONE], k * 2);
       gone++;
     } else stay++;
@@ -945,8 +961,9 @@ function throughHouses(): Set<number> {
     for (let t = 0; t < n; t++, k++) {
       const o = t * info.stride * 4;
       const [x, z] = [file.readFloatLE(o), file.readFloatLE(o + 8)];
-      if (!fit.roadway(x, z, cfg.tree.body) && !fit.sidewalkNear(x, z, 0)) continue;
-      const spot = fit.spot(x, z, cfg.tree);
+      const radius = game.trees.trunkRadius * file.readFloatLE(o + 16);
+      if (!fit.roadway(x, z, cfg.tree.body) && !fit.sidewalkNear(x, z, 0) && !brushed(lanes, x, z, radius)) continue;
+      const spot = standing(x, z, cfg.tree, radius);
       if (spot) {
         move(columns.trees, k, spot.x - x, spot.z - z);
         moved++;

@@ -3,8 +3,12 @@
 Los contornos de edificios juntan a veces las casas de los dos lados de un callejón en una sola planta, y la calle
 queda debajo. Donde entre las casas no queda hueco para una calzada, la foto aérea dice si ahí hay calle: lo que se ve a
 lo largo de una calle cambia poco; en una fila de techos, cambia de casa en casa. Donde la hay, la planta se recorta hasta
-el bordillo. Ningún edificio se borra: el que no quedaría bien (una pared de menos de `minDepth` m de fondo, un pedazo
+el bordillo. Ningún edificio medido se borra: el que no quedaría bien (una pared de menos de `minDepth` m de fondo, un pedazo
 chico, demasiada casa perdida) se deja como está y se cuenta.
+
+Las plantas que no son una huella medida, sino la mancha que `presence_fill` dibujó con la trama de Open Buildings (4 m por
+píxel), no tienen esa defensa: su borde se equivoca por varios metros, y la calle no. Se les quita toda la calzada, y la que se
+queda sin casa se va.
 """
 
 from __future__ import annotations
@@ -244,14 +248,24 @@ def trace(row: Row, s: np.ndarray, a: int, b: int, free: list, photo: Callable, 
     return shapely.buffer(shapely.simplify(shapely.linestrings(line), 0.2), wide / 2, cap_style="flat", join_style="mitre", mitre_limit=2.0)
 
 
-def cut(poly: object, lane: object, ac: dict, simplify: float, grid: float, parts_of: Callable) -> list | str:
-    """Lo que queda de la planta sin la calzada (la mayor primero; más de una si juntaba casas de los dos lados), o por qué se deja como está."""
+def guessed(ring: np.ndarray, share: float) -> bool:
+    """Si esta planta es una mancha de `presence_fill` y no una huella medida: sus esquinas caen en metros enteros del marco
+    local (la trama), al menos tres y al menos `share` de todas (las demás son de los recortes de después)."""
+    whole = int((np.abs(ring - np.round(ring)) < 1e-6).all(axis=1).sum())
+    return whole >= 3 and whole >= share * len(ring)
+
+
+def cut(poly: object, lane: object, ac: dict, simplify: float, grid: float, parts_of: Callable, guess: bool = False) -> list | str:
+    """Lo que queda de la planta sin la calzada (la mayor primero; más de una si juntaba casas de los dos lados), o por qué se deja
+    como está. Una mancha (`guess`) no se deja como está: queda lo que quede, o nada."""
     deep = 0.5 * float(ac["minDepth"])
     rest = shapely.difference(poly, lane)
     body = shapely.buffer(shapely.buffer(rest, -deep, join_style="mitre"), deep, join_style="mitre", mitre_limit=2.0)
     body = shapely.simplify(shapely.intersection(body, rest), simplify)
     parts = parts_of(np.asarray([shapely.make_valid(shapely.set_precision(body, grid))], dtype=object))
     kept = sorted((q for q in parts if q.area >= float(ac["minArea"])), key=lambda q: -q.area)
+    if guess:
+        return kept
     if not kept:
         return "no quedaría nada"
     lost = poly.area - sum(q.area for q in kept)

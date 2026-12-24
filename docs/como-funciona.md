@@ -65,14 +65,14 @@ Límites de las fuentes:
 | `overpasses` | Lo ya hecho por `bridges`, `roads`, `traffic` y `walks` → cómo se juntan los pasos a desnivel con sus calles; va una vez, sin descargar nada |
 | `moves` | `config/region.json` → `roads.moves` → calles que en la foto pasan por otro lado, o con otro ancho; va después de `overpasses` |
 | `corners` | OSM + `roads` → la nota de cada cruce con semáforo, para que tenga su paso cebra |
-| `avenues` | `config/region.json` → `buildings.avenues` → plantas que pisaban una calle, corregidas una por una con la foto |
+| `avenues` | `config/region.json` → `buildings.avenues` → plantas que pisaban una calle, corregidas una por una con la foto. Antes salen las de `config/absent-buildings.json`: bloques que en la foto aérea no son un edificio, uno por punto (latitud, longitud y m²; solo sale la planta que contiene el punto si no mide más de `slack` veces ese tamaño) |
 | `alleys` | Edificios + `roads` + foto → abre las calles chicas que una planta tapa de lado a lado (`pipeline/alleys.py`) |
 | `roofs` | Foto + forma → techos de teja o losa |
 | `shops` | Negocios de Overture Places + calles → locales con su nombre en las plantas bajas y calles comerciales |
 | `skyline` | Los edificios altos de toda la ciudad, en grupos → el horizonte lejano |
 | `trees` | Meta/WRI → árboles con su altura real |
 | `park_trees` | Foto satelital → los árboles de parques y plazas que faltan en ese mapa (lo corre `trees`) |
-| `ao` | Edificios + copas + relieve → cielo visible desde el suelo (oclusión ambiental) |
+| `ao` | Edificios + copas + relieve + tableros de puentes → cielo visible desde el suelo (oclusión ambiental) |
 | `landmarks` | Nominatim → lugares emblemáticos (la lista de LUGARES y el mapa) |
 | `places` | `config/places.json` + límites de OSM → ubicación de cada ficha, fotos de Wikimedia Commons y barrios |
 | `search` | Calles, esquinas y barrios de OSM + negocios de Overture Places validados con OSM → índice del buscador (`search.json`) |
@@ -200,8 +200,9 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
   semáforos, árboles, paradas y vendedores. El poste que queda lejos de toda calle, porque la suya se corrió o se
-  angostó, va a la vereda nueva (`lostLamp`, hasta 9 m). Donde no hay una casa a 60 m (`lonely`), no hay autos
-  estacionados: en pleno campo nadie deja el carro en la vía.
+  angostó, va a la vereda nueva (`lostLamp`, hasta 9 m). El poste o el árbol que un carro tocaría sin
+  salirse de su carril va más adentro de la vereda (`standing`, hasta 75 cm) o no va. Donde no hay una casa a 60 m
+  (`lonely`), no hay autos estacionados: en pleno campo nadie deja el carro en la vía.
 - **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima

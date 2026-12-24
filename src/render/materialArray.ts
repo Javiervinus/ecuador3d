@@ -62,10 +62,8 @@ export async function loadMaterials(renderer: THREE.WebGPURenderer, entered: Pro
       target.value = texture;
     });
   const { first, color, surface } = config.files;
-  if (first !== color) {
-    if (!sharp) await put(uColor, first).catch((err: unknown) => console.warn('Materiales a media resolución:', err));
-    await entered;
-  }
+  if (!sharp) await put(uColor, first).catch((err: unknown) => console.warn('Materiales a media resolución:', err));
+  await entered;
   await Promise.all([put(uColor, color).then(() => (sharp = true)), put(uSurface, surface)]);
 }
 

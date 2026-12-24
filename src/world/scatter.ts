@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { InstancedMesh } from '../render/instancing';
 import { Batch, PATTERN, colorsOf, isPlanning, patternOf } from './monumentParts';
-import { figureGeometry } from './pavilion';
+import { figureGeometry, loadFigures } from './figures';
 import type { PlaceKit, PlaceType } from './placeKit';
 
 /** Una figura de config/sites/figures/. `bands`: hacia atrás de `from` (m en la figura) va con franjas de `width` m. */
@@ -70,8 +70,9 @@ function check(f: ScatterFile, where: string): void {
 const WHITE = new THREE.Color('#ffffff');
 
 /** La forma en claro, por pasos: la tiñe el color de cada instancia. */
-function* figure({ figure: file, pattern, bands }: FigureShape): Generator<void, THREE.BufferGeometry> {
+function* figure({ figure: file, pattern, bands }: FigureShape): Generator<void, THREE.BufferGeometry | null> {
   const g = figureGeometry(file);
+  if (!g) return null;
   yield;
   const index = g.getIndex()!;
   const p = g.getAttribute('position');
@@ -176,14 +177,15 @@ function* group(f: ScatterFile, g: Group, kit: PlaceKit, colors: Record<string, 
   const local = (a: Spot): [number, number] => [a[0] - f.origin[0], a[1] - f.origin[1]];
   const ground = (x: number, z: number): number => g.level ?? kit.terrain(x, z);
   const { shape } = g;
-  const geometry = 'hoop' in shape ? hoop(shape.hoop) : 'iron' in shape ? iron(shape.iron) : yield* figure(shape);
+  // Al planear solo cuenta la física.
+  const geometry = isPlanning() ? null : 'hoop' in shape ? hoop(shape.hoop) : 'iron' in shape ? iron(shape.iron) : yield* figure(shape);
   yield;
   for (const list of cells.values()) {
     const at = list.map(local);
     const [cx, cz] = [0, 1].map((k) => at.reduce((sum, p) => sum + p[k], 0) / at.length);
     const site = kit.site(cx, cz);
     if (solid) for (const [k, [x, z]] of at.entries()) site.post(x, z, solid[0] * list[k][4], ground(x, z) + solid[1] * list[k][4]);
-    if (isPlanning()) continue;
+    if (!geometry) continue;
     const mesh = new InstancedMesh(geometry, kit.materials.paint, list.length);
     mesh.name = `${kit.root.name}-${'hoop' in shape ? 'hoops' : 'iron' in shape ? 'iron' : shape.figure}`;
     const m = new THREE.Matrix4();
@@ -209,6 +211,7 @@ export const SCATTER: PlaceType<ScatterFile> = {
   signs: () => [],
   lights: () => [],
   clear: () => [],
+  load: (f) => loadFigures(f.groups.flatMap(({ shape }) => ('figure' in shape ? shape.figure : []))),
   *build(f, kit) {
     const colors = colorsOf(f.colors);
     for (const g of f.groups) yield* group(f, g, kit, colors);

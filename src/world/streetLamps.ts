@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { lostLamp } from '../../config/streets-fit.json';
 import { footprint, materialLayer, sampleMaterial } from '../render/materialArray';
 import { InstancedMesh } from '../render/instancing';
+import { contentOf } from '../core/packed';
 import { download } from '../core/retry';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { GameConfig, WorldManifest } from '../core/types';
@@ -339,7 +340,7 @@ export class StreetLamps {
     const info = manifest.lamps;
     if (!info) return null;
     const res = await download(new URL(info.url, baseUrl));
-    const lamps = decode(await res.arrayBuffer(), info, heightmap, cfg, deck, modeled, fit);
+    const lamps = decode(await contentOf(res, info.packed), info, heightmap, cfg, deck, modeled, fit);
     return new StreetLamps(lamps, heightmap, manifest.chunks, cfg, fog);
   }
 

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import people from '../../config/people.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { nextFrame } from '../core/pace';
+import { contentOf } from '../core/packed';
 import { download } from '../core/retry';
 import type { Uploads } from '../render/uploads';
 import { EdgeGraph, indexed, STEP } from './graph';
@@ -305,8 +306,9 @@ export class Pedestrians {
   ): Promise<Pedestrians | null> {
     const info = manifest.walks;
     if (!info) return null;
+    await fit?.whole();
     const [network, crowd] = await Promise.all([
-      download(new URL(info.url, baseUrl)).then(async (res) => indexed(new WalkNetwork(await res.arrayBuffer(), info, cfg.cell, fit), budgetMs)),
+      download(new URL(info.url, baseUrl)).then(async (res) => indexed(new WalkNetwork(await contentOf(res, info.packed), info, cfg.cell, fit), budgetMs)),
       People.load(renderer, uploads, document.baseURI, cfg.maxPeople),
     ]);
     await nextFrame();
