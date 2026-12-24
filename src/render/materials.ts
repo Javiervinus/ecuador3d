@@ -133,7 +133,7 @@ export function createRoadShading(cfg: GameConfig['roads'], cells: number, side:
 }
 
 /** Texturas por chunk que arma src/world/roadWorker.ts (T0…T4). */
-const ROAD_TEXTURES = 5;
+export const ROAD_TEXTURES = 5;
 
 /** Pone (o quita, con null) las texturas de calles de un chunk en su material de terreno. */
 export function setRoadLayer(material: THREE.Material, layer: RoadLayerTextures | null): void {

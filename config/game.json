@@ -86,7 +86,8 @@
           "skylineMidRadius": 3000,
           "skylineAhead": 700,
           "treeRadius": 800,
-          "roadRadius": 500
+          "roadRadius": 500,
+          "spareRoads": 1
         },
         "trees": {
           "visibleRadius": 900,
@@ -675,6 +676,7 @@
     "terrainMeshesPerUpdate": 8,
     "roadRadius": 700,
     "roadHysteresis": 200,
+    "spareRoads": 2,
     "roadWorkers": 2,
     "uploadBudgetMs": 4,
     "uploadAhead": true

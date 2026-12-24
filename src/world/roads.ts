@@ -5,7 +5,7 @@ import pavement from '../../config/pavement.json';
 import verge from '../../config/avenues/samborondon-verge.json';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { createRoadShading, type RoadShading } from '../render/materials';
+import { createRoadShading, ROAD_TEXTURES, type RoadShading } from '../render/materials';
 import { sendTextureOnce } from '../render/sendOnce';
 import type { Uploads } from '../render/uploads';
 import { startFailed } from '../ui/bootNotice';
@@ -41,6 +41,15 @@ export const roadCrew = (count: number): SteadyWorker[] => Array.from({ length: 
 
 type Listener = (i: number, j: number, layer: RoadLayer | null) => void;
 
+function newTexture(side: number): THREE.DataTexture {
+  const texture = new THREE.DataTexture(null, side, side, THREE.RGBAFormat, THREE.HalfFloatType);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  sendTextureOnce(texture);
+  return texture;
+}
+
 /**
  * Calles alrededor del jugador: cada chunk se rasteriza en un worker a texturas de
  * distancia, que el shader del terreno usa para dibujar calzada, veredas y marcas
@@ -60,6 +69,11 @@ export class Roads {
   private readonly pending = new Map<number, (r: RoadResult | RoadError) => void>();
   private readonly curbs = new Map<number, (r: CurbResult) => void>();
   private readonly channelOf: number[];
+  /**
+   * Lo de los tramos que se fueron, para los que llegan: todos miden lo mismo (6 MB en la tarjeta y otro tanto de
+   * paso). Pedirlo y soltarlo en cada tramo deja memoria sin devolver, sobre todo en Safari.
+   */
+  private readonly spare: { textures: THREE.DataTexture[]; buffers: ArrayBuffer[] } = { textures: [], buffers: [] };
   private nextId = 0;
   private nextWorker = 0;
 
@@ -287,7 +301,7 @@ export class Roads {
       this.failed.add(k);
       console.warn('[roads] chunk', i, j, r.error);
     });
-    const message: Omit<RoadRequest, 'fit'> = {
+    const message: Omit<RoadRequest, 'fit' | 'spare'> = {
       id,
       url: new URL(info.url.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href,
       x0: xmin + i * size,
@@ -300,7 +314,9 @@ export class Roads {
     };
     this.post(() => {
       const fit = this.fit?.tile(this.available.get(k)!) ?? null;
-      return [{ ...message, fit } satisfies RoadRequest, fit ? [fit.rows.buffer, fit.bytes.buffer, fit.pieceStart.buffer, fit.pieceAt.buffer, fit.piece.buffer] : []];
+      const spare = this.spare.buffers.splice(0, ROAD_TEXTURES);
+      const lent = fit ? [fit.rows.buffer, fit.bytes.buffer, fit.pieceStart.buffer, fit.pieceAt.buffer, fit.piece.buffer] : [];
+      return [{ ...message, fit, spare } satisfies RoadRequest, [...lent, ...spare]];
     });
   }
 
@@ -308,17 +324,16 @@ export class Roads {
   private async install(k: number, r: RoadResult): Promise<void> {
     if (!this.wanted.has(k)) return;
     const textures = r.data.map((data) => {
-      const texture = new THREE.DataTexture(data, r.side, r.side, THREE.RGBAFormat, THREE.HalfFloatType);
-      texture.magFilter = THREE.LinearFilter;
-      texture.minFilter = THREE.LinearFilter;
-      texture.generateMipmaps = false;
+      const texture = this.spare.textures.pop() ?? newTexture(r.side);
+      texture.image.data = data;
       texture.needsUpdate = true;
-      sendTextureOnce(texture);
       return texture;
     });
     await this.uploads.textures(textures);
+    const { buffers } = this.spare;
+    for (const { buffer } of r.data) if (buffers.length < this.stream.spareRoads * ROAD_TEXTURES) buffers.push(buffer);
     if (!this.wanted.has(k)) {
-      for (const texture of textures) texture.dispose();
+      this.keep(textures);
       return;
     }
     const layer: RoadLayer = { textures, floor: r.floor, side: r.side, raise: r.raise, spots: r.spots };
@@ -331,7 +346,16 @@ export class Roads {
     if (!layer) return;
     this.loaded.delete(k);
     this.emit(k, null);
-    for (const texture of layer.textures) texture.dispose();
+    this.keep(layer.textures);
+  }
+
+  /** Guarda para otro tramo las texturas de uno que se fue; las que sobran se sueltan. */
+  private keep(textures: THREE.DataTexture[]): void {
+    const { textures: spare } = this.spare;
+    for (const texture of textures) {
+      if (spare.length < this.stream.spareRoads * ROAD_TEXTURES) spare.push(texture);
+      else texture.dispose();
+    }
   }
 
   private emit(k: number, layer: RoadLayer | null): void {
