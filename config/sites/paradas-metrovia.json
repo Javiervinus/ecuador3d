@@ -17,8 +17,8 @@
     "malla": {"color": "#23272a", "pattern": "bars", "finish": "calado"},
     "marco": {"color": "#c9cdce"},
     "vidrio": {"color": "#1d2a30", "finish": "vidrio"},
-    "rojo": {"color": "#8e3a2c", "pattern": "corrugated", "scale": [2, 2]},
-    "rojoOscuro": {"color": "#6f2a23"},
+    "rojo": {"color": "#7c3a31", "pattern": "corrugated", "scale": [2, 2]},
+    "rojoOscuro": {"color": "#66282a"},
     "forro": {"color": "#3a2b29", "ao": 0.75},
     "rejilla": {"color": "#4a2622"},
     "lampara": {"color": "#e9e6da", "glow": {"color": "#fff1d6", "intensity": 1.6}}
