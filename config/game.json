@@ -828,7 +828,6 @@
   "textures": { "transcoders": 4, "inLine": false },
   "prewarm": {
     "inLine": false,
-    "yieldMs": 5,
     "shadowMapSize": 16,
     "quietFrames": 3,
     "maxWaitMs": 15000,

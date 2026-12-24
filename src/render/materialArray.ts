@@ -45,36 +45,21 @@ const uColor = sharedTexture(placeholder(({ mean }) => {
 }, THREE.SRGBColorSpace));
 const uSurface = sharedTexture(placeholder(() => [128, 128, 200, 255], THREE.NoColorSpace));
 
-/** El color ya está a su tamaño: el de media resolución no lo reemplaza, aunque llegue después. */
-let sharp = false;
-
 /**
  * Baja los arreglos y los pone en todos los materiales. Primero el color a media resolución, que pesa la octava
- * parte que los dos grandes: al entrar, el suelo ya tiene dibujo. Los grandes se piden apenas ese terminó de bajar.
- * No se destruye al llegar el grande: lo que está fuera de vista todavía lo tiene en la mano.
+ * parte que los dos grandes: al entrar, el suelo ya tiene dibujo. No se destruye al llegar el grande: lo que está
+ * fuera de vista todavía lo tiene en la mano.
  */
 export async function loadMaterials(renderer: THREE.WebGPURenderer): Promise<void> {
-  const { first, color, surface } = config.files;
-  const put = (target: { value: THREE.Texture }, file: string, arrived?: () => void): Promise<void> =>
-    loadTextures(
-      file,
-      (texture) => {
-        if (file === first && sharp) return texture.dispose();
-        prepare(texture);
-        sendTextureOnce(texture);
-        renderer.initTexture(texture);
-        target.value = texture;
-        sharp ||= file === color;
-      },
-      arrived,
-    );
-  if (first !== color && !sharp) {
-    await new Promise<void>((next) => {
-      put(uColor, first, next)
-        .catch((err: unknown) => console.warn('Materiales a media resolución:', err))
-        .finally(next);
+  const put = (target: { value: THREE.Texture }, file: string): Promise<void> =>
+    loadTextures(file, (texture) => {
+      prepare(texture);
+      sendTextureOnce(texture);
+      renderer.initTexture(texture);
+      target.value = texture;
     });
-  }
+  const { first, color, surface } = config.files;
+  if (first !== color) await put(uColor, first).catch((err: unknown) => console.warn('Materiales a media resolución:', err));
   await Promise.all([put(uColor, color), put(uSurface, surface)]);
 }
 
