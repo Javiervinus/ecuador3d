@@ -778,6 +778,74 @@ const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
 
 const streets = await readFile(new URL(manifest.traffic!.url, world));
 const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, streets.byteOffset + streets.byteLength) as ArrayBuffer, manifest.traffic!), 'traffic');
+/**
+ * Los tramos chicos que cruzan una casa (el dato la pone encima de la calle y no quedó hueco al lado): por ahí no va el
+ * tráfico. Tampoco por los de un solo sentido que solo llevan a uno de esos: el carro se quedaría sin salida.
+ */
+function throughHouses(): Set<number> {
+  const cell = 32;
+  const boxes = new Float32Array(footprints.length * 4);
+  const about = new Map<number, number[]>();
+  const key = (i: number, j: number): number => i * 65536 + j;
+  footprints.forEach((ring, id) => {
+    let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let k = 0; k < ring.length; k += 2) {
+      [x0, x1] = [Math.min(x0, ring[k]), Math.max(x1, ring[k])];
+      [z0, z1] = [Math.min(z0, ring[k + 1]), Math.max(z1, ring[k + 1])];
+    }
+    boxes.set([x0, z0, x1, z1], id * 4);
+    for (let i = Math.floor((x0 - xmin) / cell); i <= Math.floor((x1 - xmin) / cell); i++) {
+      for (let j = Math.floor((z0 - zmin) / cell); j <= Math.floor((z1 - zmin) / cell); j++) {
+        const list = about.get(key(i, j));
+        if (list) list.push(id);
+        else about.set(key(i, j), [id]);
+      }
+    }
+  });
+  const housed = (x: number, z: number): boolean =>
+    (about.get(key(Math.floor((x - xmin) / cell), Math.floor((z - zmin) / cell))) ?? []).some((id) => {
+      const o = id * 4;
+      return x > boxes[o] && z > boxes[o + 1] && x < boxes[o + 2] && z < boxes[o + 3] && insideRing(footprints[id], x, z);
+    });
+  const { flags } = manifest.traffic!;
+  const out = new Set<number>();
+  const own = new Float32Array(6);
+  for (let e = 0; e < graph.edges; e++) {
+    const way = columns.driveWay[columns.driveFirst[e]];
+    if (graph.flags[e] & ~flags.roundabout || way < 0 || columns.priority[way] > cfg.passage.maxPriority) continue;
+    let inside = 0;
+    for (let k = graph.start[e]; k + 1 < graph.start[e + 1]; k++) {
+      const [dx, dz] = [graph.x[k + 1] - graph.x[k], graph.z[k + 1] - graph.z[k]];
+      const l = Math.hypot(dx, dz);
+      const n = Math.ceil(l);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const off = fit.edge('drive', e, (graph.arc[k] + t * l) / (graph.length[e] || 1), own) ? (own[1] - own[0]) / 2 : 0;
+        if (housed(graph.x[k] + t * dx - (dz / l) * off, graph.z[k] + t * dz + (dx / l) * off)) inside += l / n;
+      }
+    }
+    if (inside > cfg.passage.closed) out.add(e);
+  }
+  // Cuántas salidas le quedan a cada nodo, sin contar la vuelta por donde se vino.
+  const open = (e: number, back: number): boolean => graph.lanes(e, back) > 0 && !out.has(e);
+  const near = new Set<number>([...out].flatMap((e) => [graph.endNode(e, 0), graph.endNode(e, 1)]));
+  for (let more = true; more; ) {
+    more = false;
+    const exits = new Map<number, number>();
+    for (let e = 0; e < graph.edges; e++) for (const back of [0, 1]) if (open(e, back)) exits.set(graph.endNode(e, 1 - back), (exits.get(graph.endNode(e, 1 - back)) ?? 0) + 1);
+    for (let e = 0; e < graph.edges; e++) {
+      const back = graph.lanes(e, 0) ? 0 : 1;
+      if (!open(e, back) || graph.lanes(e, 1 - back)) continue;
+      const node = graph.endNode(e, back);
+      if (!near.has(node) || exits.get(node)) continue;
+      out.add(e);
+      near.add(graph.endNode(e, 1 - back));
+      more = true;
+    }
+  }
+  return out;
+}
+
 // Carriles del tráfico: en una calle que se angostó entre sus casas no entran todos los de OSM, y los carros irían uno encima de otro.
 {
   const own = new Float32Array(6);
@@ -790,9 +858,10 @@ const graph = indexedNow(new LaneNet(streets.buffer.slice(streets.byteOffset, st
     while (most > 1 && (Math.min(there, most) + Math.min(back, most)) * cfg.legs.lane > Math.min(...wide)) most--;
     if (most < Math.max(there, back)) tight.push(e * 8 + most);
   }
-  columns.lanes = Int32Array.from(tight);
+  const closed = throughHouses();
+  columns.lanes = Int32Array.from([...tight.filter((v) => !closed.has(v >> 3)), ...[...closed].map((e) => e * 8)].sort((a, b) => a - b));
   fit.fitLanes(graph.ways);
-  say(`carriles: ${tight.length} tramos del tráfico quedan con los que entran en su calzada`);
+  say(`carriles: ${tight.length} tramos del tráfico quedan con los que entran en su calzada, y por ${closed.size} no pasa nadie: van por dentro de una casa`);
 }
 
 // Autos estacionados: en el carril que quedó, o no van.

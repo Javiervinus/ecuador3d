@@ -13,7 +13,7 @@
   "lane": { "3": 2.5, "4": 2.6, "5": 3, "6": 2.8, "7": 2.8, "8": 2.9, "9": 3 },
   "unmarked": { "two": 5, "one": 3.4, "tight": 4.2 },
   "shift": 1.5,
-  "passage": { "why": "Una calle cuyo eje tapan las casas va por el hueco libre de al lado: hasta dónde se busca, cuánto se corre como mucho, el callejón más angosto (m), hasta qué clase, y cuánto puede tapar el eje la casa del borde (el eje no sale de la calzada)", "reach": 10, "most": 3, "alley": 2.8, "maxPriority": 4, "past": 0.6 },
+  "passage": { "why": "Una calle cuyo eje tapan las casas va por el hueco libre de al lado: hasta dónde se busca, cuánto se corre como mucho, el callejón más angosto (m), hasta qué clase, y cuánto puede tapar el eje la casa del borde (el eje no sale de la calzada). `closed`: con más de estos m por dentro de una casa, por esa calle no va el tráfico", "reach": 10, "most": 3, "alley": 2.8, "maxPriority": 4, "past": 0.6, "closed": 1.5 },
   "verge": 0.7,
   "divider": { "from": 0.2, "width": 2.6, "give": 0.6 },
   "slope": { "travel": 0.04, "park": 0.5 },
