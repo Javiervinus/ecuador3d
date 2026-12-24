@@ -17,6 +17,11 @@ export function cornerRadius(cfg: CornerConfig, priority: number): number {
   return radius;
 }
 
+/** Con la casa cerca, la esquina se redondea menos: que le queden `room` m de vereda por delante. Sin vereda no se sabe dónde está la casa. */
+export function roomyRadius(radius: number, walk: number, room: number): number {
+  return walk > 0 ? Math.min(radius, Math.max(0, (Math.SQRT2 * walk - room) / BITE)) : radius;
+}
+
 export class Corners {
   /** De cada una de las dos: distancia a su borde, hacia dónde se aleja (x, z) y radio. */
   private readonly first: Float32Array;

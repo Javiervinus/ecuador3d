@@ -397,12 +397,14 @@ export const roadShading = once((roads: RoadShading) => {
         // Vereda: paños de cemento o baldosa según el lote, y el bordillo.
         const inWalk = hasWalk.mul(smoothstep(aa.negate(), aa, sdMin)).mul(sub(1.0, smoothstep(walkW.sub(float(0.05)), walkW.add(aa), sdMin.add(small.sub(0.5).mul(0.1))).mul(sub(1.0, paved)))).toVar();
         const curbW = float(sidewalk.curb.width);
+        // En la punta de la manzana se mezclan las medidas de dos calles: ahí las losas no siguen a ninguna, o saldrían torcidas.
+        const laid = frame.mul(step(abs(gradAcross.sub(1.0)), float(sidewalk.laid.across))).mul(step(abs(gradAlong.sub(1.0)), float(sidewalk.laid.along))).toVar();
         // Paños arreglados: cortes rectos por las juntas, con cemento de otro día.
         const cellId = vec2(floor(along.div(sidewalk.slab)).add(floor(sdMin.sub(curbW).div(sidewalk.slab)).mul(17.0)), floor(local.x.add(local.y).div(period.mul(2.0))));
-        const fixed = step(float(1 - sidewalk.repairs), gyeRoadHash(cellId.add(vec2(5.3, 9.1)))).mul(frame).mul(step(1.5, t2.y)).toVar();
+        const fixed = step(float(1 - sidewalk.repairs), gyeRoadHash(cellId.add(vec2(5.3, 9.1)))).mul(laid).mul(step(1.5, t2.y)).toVar();
         const tiled = smoothstep(aa.negate(), aa, mix(-3.0, t4.x, known)).toVar();
-        const slab = max(gyeJoint(along, float(sidewalk.slab), float(sidewalk.joint), aa).mul(frame), gyeJoint(sdMin.sub(curbW), float(sidewalk.slab), float(sidewalk.joint), aa)).mul(gyeFine(float(sidewalk.slab), aa)).toVar();
-        const slabTone = gyeRoadHash(cellId).sub(0.5).mul(sidewalk.tone).mul(frame).add(fixed.mul(0.12).mul(sub(1.0, tiled))).toVar();
+        const slab = max(gyeJoint(along, float(sidewalk.slab), float(sidewalk.joint), aa).mul(laid), gyeJoint(sdMin.sub(curbW), float(sidewalk.slab), float(sidewalk.joint), aa)).mul(gyeFine(float(sidewalk.slab), aa)).toVar();
+        const slabTone = gyeRoadHash(cellId).sub(0.5).mul(sidewalk.tone).mul(laid).add(fixed.mul(0.12).mul(sub(1.0, tiled))).toVar();
         const stain = smoothstep(0.5, 0.95, mid.mul(0.6).add(small.mul(0.25)).add(big.mul(0.3))).toVar();
         const cement = linear(sidewalk.cement.color).mul(sub(1.0, slab.mul(sidewalk.jointShade))).mul(add(1.0, slabTone)).toVar();
         const walk = mix(cement, linear(sidewalk.tiles.color), tiled).toVar();
@@ -458,8 +460,8 @@ export const roadShading = once((roads: RoadShading) => {
             skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
             skin.axis.assign(vec2(...plazaAxis));
           });
-          // Plazas: lejos del bordillo la baldosa sigue la cuadrícula del centro, sin cambiar de ángulo con la calle más cercana.
-          If(tile.and(face.not()).and(sdMin.greaterThan(plaza.from)), () => {
+          // Plazas y esquinas: lejos del bordillo, o donde se juntan dos calles, la baldosa sigue la cuadrícula del centro, sin cambiar de ángulo con la calle más cercana.
+          If(tile.and(face.not()).and(sdMin.greaterThan(plaza.from).or(laid.lessThan(0.5))), () => {
             skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
             skin.axis.assign(vec2(...plazaAxis));
           });

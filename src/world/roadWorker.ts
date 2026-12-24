@@ -3,7 +3,7 @@ import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpo
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { districtFinder } from './relief/districts';
-import { cornerRadius, Corners } from './streets/corners';
+import { cornerRadius, Corners, roomyRadius } from './streets/corners';
 import { lastSide, roadEdge, TILE_ROW, type TileFit, tilePiece, tileSection } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
 import { paintVerge, type VergeConfig } from './streets/verge';
@@ -211,15 +211,17 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   );
   if (wearSetup) paintCorners(arms, wearSetup.config.zebra, req.crossing);
 
-  /** Metros que un texel está dentro de una vereda (0 = afuera). Si el sendero va a lo largo de ella, cuenta también lo que se le sale por detrás. */
-  const offWalk = (p: number, dx: number, dz: number, half: number): number => {
+  /** Cuánto se aparta un sendero en un texel que ya es de una calle: calzada o vereda (negativo = no lo es). Si va a lo largo de ella, cuenta también lo que se le sale por detrás. */
+  const onStreet = (p: number, dx: number, dz: number, half: number): number => {
+    const d = curb[p];
+    if (d <= 0) return -d;
     const walk = Math.max(curbWalk[p], curbStrip[p]);
-    if (walk <= 0 || curb[p] <= 0) return 0;
+    if (walk <= 0) return -1;
     const [gx, gz] = [curb[p + 1] - curb[p - 1], curb[p + g.side] - curb[p - g.side]];
     const beside = Math.abs(gx * dx + gz * dz) < 0.5 * Math.hypot(gx, gz);
-    return Math.min(curb[p], walk + (beside ? 2 * half : 0) - curb[p]);
+    return Math.min(d, walk + (beside ? 2 * half : 0) - d);
   };
-  // Los senderos van al final: los que la gente dibujó por una vereda no se pintan encima de ella.
+  // Los senderos van al final: los que van por una vereda o cruzan una calzada no se pintan encima.
   const minPriority = raise?.minPriority ?? 0;
   const order = [...roads.keys()].sort((a, b) => Number(roads[a][0] < minPriority) - Number(roads[b][0] < minPriority));
   for (const n of order) {
@@ -278,8 +280,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           }
           const drives = !!raise && prio >= raise.minPriority;
           if (!drives && !look?.paved && sd < influence) {
-            const free = offWalk(p, ex / len, ez / len, hw);
-            if (free > 0) {
+            const free = onStreet(p, ex / len, ez / len, hw);
+            if (free >= 0) {
               surface[p * 4 + channel] = Math.min(surface[p * 4 + channel], Math.max(sd, free));
               continue;
             }
@@ -291,7 +293,10 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
             strip[p] = Math.max(strip[p], own);
             if (drives) curbStrip[p] = Math.max(curbStrip[p], fresh ? 1 : own);
           }
-          if (sd < round) corners.add(p, sd, ex, ez, rx, rz, u, (fitted ? m[1] + m[3] - m[0] - m[2] : parkRight - parkLeft) / 2, round);
+          if (sd < round) {
+            const radius = roomyRadius(round, own, raise!.cornerRoom);
+            if (sd < radius) corners.add(p, sd, ex, ez, rx, rz, u, (fitted ? m[1] + m[3] - m[0] - m[2] : parkRight - parkLeft) / 2, radius);
+          }
           if (sd < curb[p] && drives) {
             curb[p] = sd;
             curbWalk[p] = fresh && own > 0 ? 1 : own;
