@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Halos } from '../render/halos';
 import { nightLight } from '../render/nightLight';
+import { sendTextureOnce } from '../render/sendOnce';
 import { tsl } from '../render/tsl';
 import type { DeckLamps } from './bridges';
 import type { Solids } from '../vehicles/solids';
@@ -387,6 +388,7 @@ export class StreetLamps {
     t.wrapT = THREE.ClampToEdgeWrapping;
     t.generateMipmaps = false;
     t.needsUpdate = true;
+    sendTextureOnce(t);
     return t;
   }
 

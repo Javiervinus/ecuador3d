@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
 import type { ReliefMaterials } from '../../render/materials';
+import { shopTableBytes } from '../../render/facade';
 import { sendOnce } from '../../render/sendOnce';
 import { reliefView } from '../../render/shading/relief';
 import type { DetailResult, ReliefResult } from '../buildingWorker';
@@ -277,7 +278,7 @@ export class ReliefView {
 
   get stats(): { chunks: number; volume: number; near: number; triangles: number; bytes: number; tables: number } {
     const out = { chunks: this.chunks.size, volume: 0, near: 0, triangles: 0, bytes: 0, tables: 0 };
-    for (const { table } of this.chunks.values()) out.tables += ((table as THREE.DataTexture).image.data as Uint32Array).byteLength;
+    for (const { table } of this.chunks.values()) out.tables += shopTableBytes(table);
     this.group.traverse((o) => {
       const { geometry } = o as THREE.Mesh;
       if (!geometry) return;

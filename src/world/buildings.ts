@@ -3,7 +3,7 @@ import type { GameConfig, WorldManifest } from '../core/types';
 import { Pace } from '../core/pace';
 import { measure } from '../render/bounds';
 import type { CityShadow } from '../render/cityShadow';
-import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from '../render/facade';
+import { isSharedShopTable, shopKindIndex, shopTableBytes, shopTableTexture, signLetters } from '../render/facade';
 import { StaticBatch } from '../render/instancing';
 import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
 import { sendOnce } from '../render/sendOnce';
@@ -835,7 +835,7 @@ export class Buildings {
       out.records += c.shopStats.records;
       out.named += c.shopStats.named;
       out.dropped += c.shopStats.dropped;
-      if (!isSharedShopTable(c.shops)) out.bytes += (c.shops.image.data as Uint16Array).byteLength;
+      if (!isSharedShopTable(c.shops)) out.bytes += shopTableBytes(c.shops);
     }
     return out;
   }
