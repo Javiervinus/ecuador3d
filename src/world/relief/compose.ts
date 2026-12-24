@@ -157,7 +157,7 @@ const pick = <T>(list: readonly T[], r: number): T => list[Math.min(list.length 
 
 /** Huellas del tramo en una grilla: "¿hay un edificio en (x, z)?" sin recorrerlas todas. */
 export class Surroundings {
-  private readonly cells = new Map<string, Footprint[]>();
+  private readonly cells = new Map<number, Footprint[]>();
 
   constructor(
     footprints: Footprint[],
@@ -166,7 +166,7 @@ export class Surroundings {
     for (const f of footprints) {
       for (let i = Math.floor(f.minX / size); i <= Math.floor(f.maxX / size); i++) {
         for (let j = Math.floor(f.minZ / size); j <= Math.floor(f.maxZ / size); j++) {
-          const key = `${i},${j}`;
+          const key = this.key(i, j);
           const list = this.cells.get(key);
           if (list) list.push(f);
           else this.cells.set(key, [f]);
@@ -175,9 +175,15 @@ export class Surroundings {
     }
   }
 
+  private key(i: number, j: number): number {
+    return (i + 2048) * 4096 + j + 2048;
+  }
+
   occupied(x: number, z: number, own: number[]): boolean {
-    const list = this.cells.get(`${Math.floor(x / this.size)},${Math.floor(z / this.size)}`);
-    return !!list?.some((f) => f.ring !== own && x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ && insideRing(f.ring, x, z));
+    const list = this.cells.get(this.key(Math.floor(x / this.size), Math.floor(z / this.size)));
+    if (!list) return false;
+    for (const f of list) if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ && f.ring !== own && insideRing(f.ring, x, z)) return true;
+    return false;
   }
 }
 

@@ -154,6 +154,7 @@
   "render": {
     "maxPixelRatio": 2,
     "quickDraw": true,
+    "shareValues": true,
     "programMsPerFrame": 8,
     "keepShaderModules": false,
     "frameCap": {
@@ -1437,7 +1438,7 @@
       "ground": {
         "shop": 3.8,
         "door": [1, 2.15],
-        "awning": { "depth": [0.8, 1.3], "drop": 0.4, "below": 0.82, "shops": 2 },
+        "awning": { "depth": [0.8, 1.3], "drop": 0.4, "below": 0.82, "shops": 2, "kerb": 0.65, "least": 0.4 },
         "garage": [2.6, 2.7, 2.3],
         "plinth": [0.55, 1.05]
       },
@@ -3832,6 +3833,28 @@
       ],
       "roughness": 0.55,
       "metalness": 0.5
+    },
+    "railings": {
+      "own": [
+        { "name": "Puente 5 de Junio, hacia el Estero", "model": "tubes", "at": [[-2908.9, 1248.1], [-2892.3, 1237.7]] },
+        { "name": "Puente 5 de Junio, pasos de tablas", "model": "posts", "at": [[-2896.0, 1257.2], [-2889.0, 1233.8]] }
+      ],
+      "models": {
+        "tubes": {
+          "source": "Mapillary, kaart_2, 2023-04-12, CC BY-SA 4.0: 1153246955372447 (de frente, medida con la persona que camina detrás: ±0,1 m), 764427101998240 y 1516604128870220",
+          "base": { "height": 0.25, "width": 0.32, "color": "#98948a" },
+          "verge": false,
+          "post": { "every": 1.92, "radius": 0.095, "height": 1.22, "sides": 8, "color": "#9da19d", "cap": "#b9bcb7" },
+          "tubes": { "sides": 6, "color": "#c6c9c5", "list": [{ "at": 1.14, "radius": 0.036 }, { "at": 0.67, "radius": 0.026 }, { "at": 0.38, "radius": 0.026 }, { "at": 0.15, "radius": 0.026 }] }
+        },
+        "posts": {
+          "source": "La baranda de atrás, junto al agua, en las mismas fotos",
+          "base": { "height": 0.08, "width": 0.12, "color": "#98948a" },
+          "verge": true,
+          "post": { "every": 1.55, "radius": 0.022, "height": 0.95, "sides": 6, "color": "#cdcfca", "cap": "#cdcfca" },
+          "tubes": { "sides": 6, "color": "#5a5047", "list": [{ "at": 0.96, "radius": 0.032 }] }
+        }
+      }
     },
     "piers": {
       "spacing": {

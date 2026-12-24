@@ -1,4 +1,5 @@
 import game from '../../config/game.json';
+import retry from '../../config/retry.json';
 import { bootGuard, type Trace } from '../core/bootGuard';
 import './bootNotice.css';
 
@@ -125,6 +126,26 @@ export function showPrevious(): void {
   line.append(text, close);
   document.body.append(line);
   window.setTimeout(() => line.remove(), cfg.traceSeconds * 1000);
+}
+
+/** Falta algo sin lo que se puede jugar: se dice una vez, y recargar queda a gusto de la persona. */
+export function showMissing(reason: Error): void {
+  console.error('[retry]', reason.message);
+  if (document.querySelector('.boot-notice, .boot-trace.missing')) return;
+  const { text, button } = retry.missing;
+  const line = node('aside', 'boot-trace missing');
+  const message = node('div', '');
+  message.setAttribute('role', 'status');
+  const again = node('button', 'bt-again', button);
+  again.type = 'button';
+  again.addEventListener('click', () => location.reload());
+  const close = node('button', '', '×');
+  close.type = 'button';
+  close.setAttribute('aria-label', 'Cerrar este aviso');
+  close.addEventListener('click', () => line.remove());
+  line.append(message, again, close);
+  document.body.append(line);
+  message.append(node('p', '', text));
 }
 
 // Lo que falla antes de que main() empiece (config, módulos) no pasa por su catch.

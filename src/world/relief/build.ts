@@ -12,6 +12,8 @@ export interface ReliefGeometry {
   tint: Uint8Array;
   relief: Int16Array;
   index: Uint32Array;
+  /** Primer vértice de cada toldo: se acortan al llegar, donde se conoce la calzada (awnings.ts). */
+  awnings: Uint32Array;
   /** Centro y radio de la esfera que lo envuelve. */
   sphere: [number, number, number, number];
 }
@@ -39,6 +41,7 @@ export class ReliefMesh {
   private index = new Uint32Array(6144);
   private count = 0;
   private used = 0;
+  private readonly awnings: number[] = [];
   color: Rgb = [0, 0, 0];
   part: number = PART.wall;
   address = 0;
@@ -108,6 +111,11 @@ export class ReliefMesh {
     }
   }
 
+  /** Los próximos vértices son de un toldo. */
+  awning(): void {
+    this.awnings.push(this.count);
+  }
+
   get indices(): number {
     return this.used;
   }
@@ -123,6 +131,7 @@ export class ReliefMesh {
       tint: this.tints.slice(0, this.count * 4),
       relief: this.reliefs.slice(0, this.count * 4),
       index: this.index.slice(0, this.used),
+      awnings: Uint32Array.from(this.awnings),
       sphere: this.sphere(),
     };
   }
@@ -424,6 +433,7 @@ export function buildVolume(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void
       const v = plan.base - a.below;
       const [i, o] = [cfg.depth, cfg.depth + plan.awning];
       m.color = plan.plinth;
+      m.awning();
       for (const s of [1, -1]) b.quad([b.at(0.2, v, i), b.at(w.length - 0.2, v, i), b.at(w.length - 0.2, v - a.drop, o), b.at(0.2, v - a.drop, o)], [w.nx * 0.2 * s, s, w.nz * 0.2 * s]);
     }
     for (const o of b.openings()) balcony(m, b, o, plan, cfg, trim);

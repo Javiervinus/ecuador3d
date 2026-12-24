@@ -2,16 +2,20 @@ import * as THREE from 'three/webgpu';
 import { footprint, materialLayer, sampleMaterial } from '../render/materialArray';
 import { InstancedMesh } from '../render/instancing';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { download } from '../core/retry';
+import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Halos } from '../render/halos';
 import { nightLight } from '../render/nightLight';
 import { tsl } from '../render/tsl';
+import { showMissing } from '../ui/bootNotice';
 import type { DeckLamps } from './bridges';
 import type { Solids } from '../vehicles/solids';
 import type { Heightmap } from './heightmap';
 import { nudge, type StreetFit } from './streets/fit';
 import { WallLanterns } from './wallLanterns';
 import type { GroundGrid, LampMessage, LampResult } from './lampWorker';
+import lampWorker from './lampWorker?worker&url';
 
 type LightsConfig = GameConfig['render']['lighting']['streetLights'];
 type LampsInfo = NonNullable<WorldManifest['lamps']>;
@@ -232,7 +236,7 @@ function poleGeometry(cfg: LightsConfig): { body: THREE.BufferGeometry; lens: TH
  */
 export class StreetLamps {
   readonly group = new THREE.Group();
-  private readonly worker: Worker;
+  private readonly worker: SteadyWorker;
   private readonly nearTexture: THREE.DataTexture;
   private readonly regionTexture: THREE.DataTexture;
   private nextId = 1;
@@ -261,37 +265,10 @@ export class StreetLamps {
     this.group.name = 'street-lamps';
     const n = lamps.count;
 
-    // Luz de cada poste para el worker: I = luz bajo la lámpara · h² (E = I / h² justo debajo).
-    const color = new Float32Array(n * 3);
-    const [footX, footZ] = [lamps.x.slice(), lamps.z.slice()];
-    for (let k = 0; k < n; k++) {
-      // Los de los puentes no alumbran el suelo (el tablero los tapa): quedan en negro.
-      const intensity = lamps.elevated[k] ? 0 : cfg.underLamp * lamps.spread[k] * lamps.spread[k];
-      // El brazo se mide en alturas: con otra, el pie se corre para que la luz caiga en el mismo lugar.
-      const shift = cfg.armShare * (lamps.h[k] - lamps.spread[k]);
-      footX[k] += Math.cos(lamps.arm[k]) * shift;
-      footZ[k] += Math.sin(lamps.arm[k]) * shift;
-      for (let c = 0; c < 3; c++) color[k * 3 + c] = lamps.tint[k * 3 + c] * intensity;
-    }
-    this.worker = new Worker(new URL('./lampWorker.ts', import.meta.url), { type: 'module' });
+    this.worker = new SteadyWorker(lampWorker, showMissing);
     this.worker.onmessage = (event: MessageEvent<LampResult>) => this.receive(event.data);
     this.worker.onerror = (event) => console.error('[lamps] worker', event.message);
-    const setup: LampMessage = {
-      type: 'setup',
-      x: footX,
-      z: footZ,
-      y: lamps.y.slice(),
-      h: lamps.spread.slice(),
-      arm: lamps.arm.slice(),
-      color,
-      armShare: cfg.armShare,
-      stretch: cfg.stretch,
-      reach: cfg.reach,
-      falloff: cfg.falloff,
-      minHeight: cfg.minHeight,
-      maxIrradiance: cfg.maxIrradiance,
-    };
-    this.worker.postMessage(setup, [setup.x.buffer, setup.z.buffer, setup.y.buffer, setup.h.buffer, setup.arm.buffer, color.buffer]);
+    this.worker.post(() => this.setup());
 
     // Las texturas nacen con su tamaño final: three.js reserva la memoria una sola vez y después
     // solo reemplaza el contenido.
@@ -373,8 +350,7 @@ export class StreetLamps {
   ): Promise<StreetLamps | null> {
     const info = manifest.lamps;
     if (!info) return null;
-    const res = await fetch(new URL(info.url, baseUrl));
-    if (!res.ok) throw new Error(`No se pudieron cargar los postes (${res.status})`);
+    const res = await download(new URL(info.url, baseUrl));
     const lamps = decode(await res.arrayBuffer(), info, heightmap, cfg, deck, modeled, fit);
     return new StreetLamps(lamps, heightmap, manifest.chunks, cfg, fog);
   }
@@ -397,6 +373,39 @@ export class StreetLamps {
     return j * this.cellCols + i;
   }
 
+  /** Luz de cada poste para el worker: I = luz bajo la lámpara · h² (E = I / h² justo debajo). */
+  private setup(): Parcel {
+    const { lamps, cfg } = this;
+    const n = lamps.count;
+    const color = new Float32Array(n * 3);
+    const [footX, footZ] = [lamps.x.slice(), lamps.z.slice()];
+    for (let k = 0; k < n; k++) {
+      // Los de los puentes no alumbran el suelo (el tablero los tapa): quedan en negro.
+      const intensity = lamps.elevated[k] ? 0 : cfg.underLamp * lamps.spread[k] * lamps.spread[k];
+      // El brazo se mide en alturas: con otra, el pie se corre para que la luz caiga en el mismo lugar.
+      const shift = cfg.armShare * (lamps.h[k] - lamps.spread[k]);
+      footX[k] += Math.cos(lamps.arm[k]) * shift;
+      footZ[k] += Math.sin(lamps.arm[k]) * shift;
+      for (let c = 0; c < 3; c++) color[k * 3 + c] = lamps.tint[k * 3 + c] * intensity;
+    }
+    const setup: LampMessage = {
+      type: 'setup',
+      x: footX,
+      z: footZ,
+      y: lamps.y.slice(),
+      h: lamps.spread.slice(),
+      arm: lamps.arm.slice(),
+      color,
+      armShare: cfg.armShare,
+      stretch: cfg.stretch,
+      reach: cfg.reach,
+      falloff: cfg.falloff,
+      minHeight: cfg.minHeight,
+      maxIrradiance: cfg.maxIrradiance,
+    };
+    return [setup, [setup.x.buffer, setup.z.buffer, setup.y.buffer, setup.h.buffer, setup.arm.buffer, color.buffer]];
+  }
+
   /** Mapa grueso de toda la ciudad (una sola vez): suelo en el centro de cada texel. */
   private requestRegion(): void {
     const { size, nx, nz, xmin, zmin } = this.chunks;
@@ -404,14 +413,15 @@ export class StreetLamps {
     const depth = nz * size;
     const texelsX = this.regionSize.x;
     const texelsZ = this.regionSize.y;
-    const ground = new Float32Array(texelsX * texelsZ);
-    for (let j = 0; j < texelsZ; j++) {
-      const z = zmin + ((j + 0.5) * depth) / texelsZ;
-      for (let i = 0; i < texelsX; i++) ground[j * texelsX + i] = this.heightmap.sample(xmin + ((i + 0.5) * width) / texelsX, z);
-    }
-    this.regionId = this.nextId++;
-    const msg: LampMessage = { type: 'region', id: this.regionId, x0: xmin, z0: zmin, width, depth, texelsX, texelsZ, ground };
-    this.worker.postMessage(msg, [ground.buffer]);
+    const id = (this.regionId = this.nextId++);
+    this.worker.post(() => {
+      const ground = new Float32Array(texelsX * texelsZ);
+      for (let j = 0; j < texelsZ; j++) {
+        const z = zmin + ((j + 0.5) * depth) / texelsZ;
+        for (let i = 0; i < texelsX; i++) ground[j * texelsX + i] = this.heightmap.sample(xmin + ((i + 0.5) * width) / texelsX, z);
+      }
+      return [{ type: 'region', id, x0: xmin, z0: zmin, width, depth, texelsX, texelsZ, ground } satisfies LampMessage, [ground.buffer]];
+    });
     nightLight.uNightRegionRect.value.set(xmin, zmin, width, depth);
   }
 
@@ -432,12 +442,13 @@ export class StreetLamps {
     const step = size / texels;
     const x0 = Math.round((x - size / 2) / step) * step;
     const z0 = Math.round((z - size / 2) / step) * step;
-    const ground = this.groundPatch(x0, z0, size);
-    this.nearPending = this.nextId++;
+    const id = (this.nearPending = this.nextId++);
     this.nearAsked.set(x, z);
     this.nearRect.set(x0, z0, size, this.cfg.near.edge);
-    const msg: LampMessage = { type: 'near', id: this.nearPending, x0, z0, size, texels, ground };
-    this.worker.postMessage(msg, [ground.data.buffer]);
+    this.worker.post(() => {
+      const ground = this.groundPatch(x0, z0, size);
+      return [{ type: 'near', id, x0, z0, size, texels, ground } satisfies LampMessage, [ground.data.buffer]];
+    });
   }
 
   private receive(result: LampResult): void {
@@ -517,7 +528,7 @@ export class StreetLamps {
   setLanterns(chunk: number, list: readonly number[]): void {
     if (!this.lanterns.set(chunk, list)) return;
     const points = this.lanterns.points();
-    this.worker.postMessage({ type: 'lanterns', ...points } satisfies LampMessage);
+    this.worker.post(() => [{ type: 'lanterns', ...points } satisfies LampMessage]);
     // El mapa se vuelve a pintar en el próximo cuadro de noche.
     this.nearAsked.set(Infinity, Infinity);
   }
