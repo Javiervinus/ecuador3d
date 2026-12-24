@@ -80,6 +80,19 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
     shapes.box(put(seat, 0.3, 0, 5.55), [0.62, 0.08, 0.2], seat.turn, 'greyPaint', true);
     shapes.box(put(seat, 0.36, 0, 5.535), [0.42, 0.015, 0.15], seat.turn, 'lampGlass', true);
   },
+  /** Canchas del Parque Samanes: poste gris de 9 m con una cruceta y dos reflectores por lado. */
+  courtPole(seat) {
+    const { shapes } = seat;
+    shapes.box(put(seat, 0, 0, -0.1), [0.42, 0.3, 0.42], seat.turn, 'concrete');
+    shapes.tube(put(seat, 0, 0, 0.2), put(seat, 0, 0, 9), 0.085, 'greyPaint', 0.06);
+    shapes.bar(put(seat, 0, -0.75, 8.85), put(seat, 0, 0.75, 8.85), 0.07, 0.07, 'greyPaint');
+    for (const d of [-1, 1]) {
+      for (const t of [-0.55, 0.55]) {
+        shapes.bar(put(seat, d * 0.08, t, 8.96), put(seat, d * 0.4, t, 8.78), 0.36, 0.07, 'greyPaint');
+        shapes.bar(put(seat, d * 0.09, t, 8.9), put(seat, d * 0.39, t, 8.73), 0.3, 0.015, 'lampGlass');
+      }
+    }
+  },
   /** Gran Vía del Parque Samanes: poste alto verde casi negro sobre un dado, con un brazo curvo hacia el paseo. */
   avenue(seat) {
     const { shapes } = seat;
@@ -451,7 +464,7 @@ export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec
     const { light, solid } = LAMPS[name];
     walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height, true);
     const [x, , z] = put(seat, light.reach ?? 0, 0, 0);
-    return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led };
+    return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led, spread: light.spread };
   }
   pieceOf(name).make(seat);
   blockPiece(walk, name, at, turn);

@@ -100,7 +100,7 @@ export interface Light {
 
 export interface LampStyle {
   /** Alto de la luz sobre el suelo, y su potencia (1 = un poste de la calle). */
-  light: { height: number; power: number; led: boolean; /** Brazo: cuánto sale del poste. */ reach?: number };
+  light: { height: number; power: number; led: boolean; /** Brazo: cuánto sale del poste. */ reach?: number; /** Desde qué alto reparte su luz (m), si su óptica abre más el charco. */ spread?: number };
   /** Diámetro con que estorba el paso. */
   solid: number;
 }
@@ -150,6 +150,8 @@ export interface StructuresFile {
   /** Tribunas de estadio, con sus medidas, y las torres de luz de las canchas. */
   stands?: StandSite[];
   floodlights?: FloodlightSite[];
+  /** Lo que los reflectores de esas torres tiran a su cancha: dónde cae, desde qué alto se reparte y su potencia. */
+  beams?: { at: Point; h: number; power: number }[];
   /** Cercas de malla: su línea, con las aberturas ya quitadas. */
   fences?: { style: FenceName; line: Point[] }[];
   /** Conchas acústicas, edificios de techo abovedado y bancas en abanico. */

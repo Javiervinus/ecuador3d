@@ -496,7 +496,8 @@ edificios de la ciudad van sin tiendas ni letreros de barrio.
 zona, con sus medidas en metros: la primera fila de punta a punta (`front`), los bloques de gradería, los
 volúmenes laterales (`solids`), las bocas (`doors`), los paños de la fachada (`panels`) y el techo con sus
 marcos y mástiles (`roof`). Los colores y las secciones comunes están en `config/grounds/stands.json`, y las
-torres de luz van en `floodlights` (con `light`, encendidas de noche). La tribuna de los datos se quita con un contorno en `clear` de la zona.
+torres de luz van en `floodlights` (con `light`, encendidas de noche); lo que tiran a su cancha,
+en `beams`. La tribuna de los datos se quita con un contorno en `clear` de la zona.
 Hoy lo usa el estadio Christian Benítez.
 **Estadios enteros** (`world/grounds/structures/stadium.ts`): el Monumental, el George Capwell, el Modelo y el
 Pablo Sandiford, y también la plaza de toros de Durán, salen del mismo armador, cada uno con sus medidas en `config/grounds/structures/estadio-*.json` → `stadiums`. Todo se da en el marco

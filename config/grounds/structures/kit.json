@@ -354,6 +354,7 @@
     "greenShort": { "light": { "height": 1.95, "power": 0.5, "led": false }, "solid": 0.3 },
     "seminario": { "light": { "height": 3.35, "power": 0.95, "led": false }, "solid": 0.36 },
     "parkPole": { "light": { "height": 5.5, "power": 3, "led": true, "reach": 0.35 }, "solid": 0.2 },
+    "courtPole": { "light": { "height": 8.85, "power": 0.9, "led": true, "spread": 12 }, "solid": 0.3 },
     "avenue": { "light": { "height": 6.4, "power": 1, "led": true, "reach": 2.1 }, "solid": 0.4 }
   },
   "pieces": {

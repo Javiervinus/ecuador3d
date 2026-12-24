@@ -172,6 +172,7 @@ export class Structures {
       buildFloodlight(shapes, walk, tower, STANDS.floodlight, ground);
       if (tower.light) this.lights.push({ x, z, y: ground(x, z), h: tower.height, arm: 0, power: tower.light, led: true });
     }
+    for (const { at, h, power } of file.beams ?? []) this.lights.push({ x: at[0], z: at[1], y: ground(...at), h, arm: 0, power, led: true, aimed: true });
 
     for (const site of file.stadiums ?? []) this.stadium(site);
 
