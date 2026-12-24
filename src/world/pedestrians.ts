@@ -7,6 +7,7 @@ import type { Uploads } from '../render/uploads';
 import { EdgeGraph, indexed, STEP } from './graph';
 import type { Heightmap } from './heightmap';
 import { type Character, type Figure, People, type PeopleClip, PROPS } from './people';
+import type { Crossing } from './footbridge';
 import type { StreetFit } from './streets/fit';
 import type { TrafficObstacle } from './traffic';
 
@@ -225,8 +226,8 @@ export interface PedestrianGround {
   solid: (x: number, z: number, y: number) => boolean;
   /** ¿Es la calzada de los carros? */
   roadway: (x: number, z: number) => boolean;
-  /** Un punto (x, z) sobre el tablero de cada pasarela modelada (world/footbridge.ts): el suyo lo da `floorAt`. */
-  footbridges: readonly (readonly [number, number])[];
+  /** Las pasarelas modeladas (world/footbridge.ts): el alto de su tablero lo da `floorAt`. */
+  footbridges: readonly Crossing[];
   /** Los sitios cargados donde siempre hay alguien (o casi). */
   places: () => Iterable<StandingPlace>;
 }
@@ -258,6 +259,8 @@ export class Pedestrians {
   private readonly stretches = new Map<number, readonly [number, number]>();
   /** La altura del tablero de los tramos que van por una pasarela modelada. */
   private readonly decks = new Map<number, number>();
+  /** La pasarela modelada de cada tramo de puente que ya se miró. */
+  private readonly crossings = new Map<number, Crossing | undefined>();
   private weights = new Float64Array(0);
   private expected = 0;
   /** Quién ocupa cada sitio fijo, por su posición. */
@@ -650,7 +653,12 @@ export class Pedestrians {
     const at = net.flags[e] & bridge ? this.footbridge(e) : undefined;
     if (!at) return null;
     const { stepHeight } = this.cfg.walking;
-    const y = ground.floorAt(at[0], at[1], HIGH);
+    const [dx, dz] = at.shift;
+    for (let k = net.start[e]; k < net.start[e + 1]; k++) {
+      net.x[k] += dx;
+      net.z[k] += dz;
+    }
+    const y = ground.floorAt(at.at[0] + dx, at.at[1] + dz, HIGH);
     const L = net.length[e];
     const reach = (sign: number): number => {
       let s = L / 2;
@@ -665,10 +673,11 @@ export class Pedestrians {
     return [reach(-1) + TURN, reach(1) - TURN];
   }
 
-  /** El punto de la pasarela modelada por la que va ese tramo. */
-  private footbridge(e: number): readonly [number, number] | undefined {
+  /** La pasarela modelada por la que va ese tramo. */
+  private footbridge(e: number): Crossing | undefined {
+    if (this.crossings.has(e)) return this.crossings.get(e);
     const { net } = this;
-    return this.ground.footbridges.find(([x, z]) => {
+    const found = this.ground.footbridges.find(({ at: [x, z] }) => {
       for (let k = net.start[e]; k + 1 < net.start[e + 1]; k++) {
         const [ax, az, dx, dz] = [net.x[k], net.z[k], net.x[k + 1] - net.x[k], net.z[k + 1] - net.z[k]];
         const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
@@ -676,6 +685,8 @@ export class Pedestrians {
       }
       return false;
     });
+    this.crossings.set(e, found);
+    return found;
   }
 
   private remove(i: number): void {

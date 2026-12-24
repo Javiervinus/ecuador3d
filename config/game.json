@@ -612,6 +612,9 @@
           "maxInstances": 3000,
           "referenceHeight": 10,
           "stain": { "height": 1.1, "shade": 0.62 },
+          "steel": { "maxInstances": 500, "radius": [0.095, 0.045], "top": 0.82, "bends": 5, "color": "#a2a6a8", "roughness": 0.55, "metalness": 0.35 },
+          "mast": { "maxInstances": 200, "radius": 0.1, "reach": 0.03, "color": "#6f7477" },
+          "bent": { "side": 0.2, "top": 0.76, "pipe": 0.04, "foot": [0, 0.3], "back": [-0.13, 0.56], "elbow": [0.23, 0.985], "tip": [0.28, 1.01], "color": "#7b766f" },
           "shaft": {
             "baseRadius": 0.14,
             "topRadius": 0.08,
@@ -3810,6 +3813,16 @@
       "grain": 1,
       "joint": [7, 0.035]
     },
+    "girders": {
+      "slab": 0.35,
+      "overhang": 0.9,
+      "depth": 0.95,
+      "width": 0.5,
+      "every": 2.2,
+      "diaphragm": [10, 0.25, 0.2],
+      "shade": [0.42, 0.5],
+      "fade": [0.25, 0.8]
+    },
     "paint": {
       "length": 9,
       "stripe": 0.5,
@@ -3841,6 +3854,41 @@
     },
     "railings": {
       "own": [
+        { "name": "Paso peatonal: Av. Pedro Menéndez Gilbert, frente al aeropuerto", "model": "steel", "at": [[-834.9, -1024.9]], "metal": "#a9adad" },
+        { "name": "Paso peatonal: Luis Cordero Crespo y Av. de las Américas", "model": "steel", "at": [[-2080.8, 255.8]], "metal": "#a9adad" },
+        { "name": "Paso peatonal: Vía a Daule y La Joya de los Sachas", "model": "steel", "at": [[-7633.4, -11235.8]], "metal": "#3d5a94" },
+        { "name": "Paso peatonal: Terminal Terrestre, Av. Benjamín Rosales", "model": "steel", "at": [[-919.1, -3767.9]], "metal": "#b4b8b9" },
+        { "name": "Paso peatonal: Vía Perimetral y Calle 38B", "model": "steel", "at": [[-6134.9, -10620.1]], "metal": "#27327a" },
+        { "name": "Paso peatonal: Autopista Narcisa de Jesús", "model": "steel", "at": [[-2962.2, -11687.9]], "metal": "#27327a" },
+        { "name": "Paso peatonal: Av. Joaquín Orrantia", "model": "steel", "at": [[-2117.3, -2089.9]], "metal": "#c4c7c6" },
+        { "name": "Paso peatonal: Vía a la Costa", "model": "steel", "at": [[-10387.4, 1252.1]], "metal": "#c4c7c6" },
+        { "name": "Paso peatonal: Vía a la Costa, el otro tramo", "model": "steel", "at": [[-10383.0, 1222.7]], "metal": "#c4c7c6" },
+        { "name": "Paso peatonal: Av. de las Américas y José Alavedra Tama", "model": "steel", "at": [[-2168.0, -809.3]], "metal": "#33383a" },
+        { "name": "Paso peatonal: Av. del Bombero", "model": "steel", "at": [[-6885.2, -964.9]], "metal": "#7a3a33" },
+        { "name": "Paso peatonal: Av. Carlos Luis Plaza Dañín y 11B", "model": "steel", "at": [[-2696.2, -419.0]], "metal": "#c4c7c6" },
+        { "name": "Paso peatonal: Av. 25 de Julio", "model": "steel", "at": [[-2585.3, 7539.5]], "metal": "#6c7072" },
+        { "name": "Paso peatonal: Vía Perimetral y Cayambe", "model": "steel", "at": [[-6904.6, -10507.0]], "metal": "#9a9fa1" },
+        { "name": "Paso peatonal: Vía Perimetral y Pasaje 46", "model": "steel", "at": [[-8161.0, -2860.1]], "metal": "#9a9fa1" },
+        { "name": "Paso peatonal: José de Antepara y García Goyena", "model": "steel", "at": [[-2760.1, 3856.0]], "metal": "#8d9296" },
+        { "name": "Paso peatonal: Autopista Narcisa de Jesús y Calle 16A", "model": "steel", "at": [[-1082.8, -5152.9]], "metal": "#33599c" },
+        { "name": "Paso peatonal: Autopista Narcisa de Jesús y Avenida 4", "model": "steel", "at": [[-2725.8, -10006.1]], "metal": "#33599c" },
+        { "name": "Paso peatonal: Autopista Narcisa de Jesús, Metrópolis", "model": "steel", "at": [[-4241.3, -11960.4]], "metal": "#27335f" },
+        { "name": "Paso peatonal: Vía Perimetral y Calle I", "model": "steel", "at": [[-8369.5, -6832.3]], "metal": "#9a9fa1" },
+        { "name": "Paso peatonal: Vía Perimetral, norte", "model": "steel", "at": [[-8376.4, -8764.7]], "metal": "#9a9fa1" },
+        { "name": "Paso peatonal: Vía Perimetral y Calle L", "model": "steel", "at": [[-8465.0, -4940.0]], "metal": "#27327a" },
+        { "name": "Paso peatonal: Av. de las Américas y 13D", "model": "steel", "at": [[-1783.7, -1810.9]], "metal": "#d5d8d7" },
+        { "name": "Paso peatonal: Terminal Terrestre, sobre la Av. Benjamín Rosales", "model": "steel", "at": [[-894.8, -3788.6]], "metal": "#b4b8b9" },
+        { "name": "Paso peatonal: Vía a Daule y Luis Alcívar Elizalde", "model": "steel", "at": [[-6371.3, -2071.0]], "metal": "#8a8f92" },
+        { "name": "Paso peatonal: Av. Benjamín Rosales y Pedro Menéndez Gilbert", "model": "steel", "at": [[-864.6, -1615.0]], "metal": "#55585a" },
+        { "name": "Paso peatonal: Av. Machala y Luis Cordero Crespo", "model": "steel", "at": [[-1851.3, 868.6]], "metal": "#8d9296" },
+        { "name": "Paso peatonal: Av. Carlos Luis Plaza Dañín y General Boloña", "model": "steel", "at": [[-3074.4, -622.9]], "metal": "#6f7477" },
+        { "name": "Paso peatonal: José Julián Coronel y Rumichaca", "model": "steel", "at": [[-1506.1, 941.4]], "metal": "#5b5653" },
+        { "name": "Paso peatonal: Av. Marcel Laniado de Wind", "model": "steel", "at": [[-7538.8, -9191.6]], "metal": "#a39a86" },
+        { "name": "Paso peatonal: Vía Perimetral, sur", "model": "steel", "at": [[-8392.8, 735.3]], "metal": "#6f7674" },
+        { "name": "Paso peatonal: Av. Barcelona", "model": "steel", "at": [[-5938.3, 1456.4]], "metal": "#c9a92f" },
+        { "name": "Paso peatonal: calle Benjamín Carrión Mora", "model": "steel", "at": [[-4251.1, -3250.3]], "metal": "#5f6366" },
+        { "name": "Paso peatonal: Vía Perimetral y Callejón 48", "model": "steel", "at": [[-6374.9, 6843.9]], "metal": "#6f7477" },
+        { "name": "Paso peatonal: Vía a Daule y Fernando Vidal", "model": "cream", "at": [[-6181.0, -1620.9]], "metal": "#98948a" },
         { "name": "Puente 5 de Junio, hacia el Estero", "model": "tubes", "at": [[-2908.9, 1248.1], [-2892.3, 1237.7]] },
         { "name": "Puente 5 de Junio, pasos de tablas", "model": "posts", "at": [[-2896.0, 1257.2], [-2889.0, 1233.8]] },
         { "name": "Puente del Velero, las dos calzadas", "model": "guard", "at": [[-3210.0, 1534.9], [-3215.7, 1546.8]] },
@@ -3849,7 +3897,8 @@
         { "name": "Puente de la A, vereda del norte", "model": "parapet", "at": [[-4803.6, 4810.5]], "edges": ["none", "railing"], "shut": true },
         { "name": "Puente de la A, vereda del sur", "model": "parapet", "at": [[-4801.4, 4830.1]], "edges": ["railing", "none"], "shut": true },
         { "name": "Puente Unidad Nacional", "model": "river", "at": [[2014.1, -1755.2], [2040.9, -1767.4], [-67.7, -2382.2], [-54.8, -2355.7]] },
-        { "name": "Avenida Samborondón", "model": "river", "at": [[809.4, -2474.9], [783.0, -2437.5]] },
+        { "name": "Avenida Samborondón", "model": "river", "at": [[809.4, -2474.9], [783.0, -2437.5]], "wall": "#8a6a52" },
+        { "name": "Avenida Samborondón, las veredas de la celosía", "model": "walkway", "at": [[782.5, -2469.0], [814.1, -2461.5]] },
         { "name": "Luis Cordero Crespo, la curva", "model": "river", "at": [[-2156.1, 81.1]] },
         { "name": "Avenida Camilo Ponce Enríquez", "model": "slot", "at": [[-6739.4, -4948.8], [-7041.1, -8317.6], [-6726.6, -4969.4], [-7032.1, -8347.5], [-6528.3, -5815.6], [-6536.4, -5804.7]] },
         { "name": "Avenida Kennedy", "model": "slot", "at": [[-2731.3, 549.9], [-2721.8, 543.0]] },
@@ -3875,9 +3924,26 @@
         { "name": "Presidente José María Velasco Ibarra", "model": "posted", "at": [[-4108.7, 359.8]] },
         { "name": "Vía San Jacinto de Yaguachi, Durán", "model": "walled", "at": [[6883.2, 1113.7], [6897.0, 1117.9]] },
         { "name": "Manuel Galecio Ligero", "model": "slot", "at": [[-1782.8, 1117.7]] },
-        { "name": "Puente Estero - El Muerto", "model": "beam", "at": [[-4712.9, 6336.8]] }
+        { "name": "Puente Estero - El Muerto", "model": "beam", "at": [[-4712.9, 6336.8]] },
+        { "name": "Viaducto de salidas del aeropuerto", "model": "terminal", "at": [[-1341.1, -3000.9]], "edges": ["railing", "railing"], "wall": "#b3a68f", "place": true }
       ],
       "models": {
+        "steel": {
+          "on": "railing",
+          "side": 0,
+          "source": "Las mismas fotos de bridges.canopies.models: pasamanos y dos tubos en parantes delgados, del color de cada paso (`metal`)",
+          "base": { "height": 0.1, "width": 0.14, "color": "#98948a" },
+          "verge": true,
+          "post": { "every": 2, "radius": 0.025, "height": 0.98, "sides": 4, "color": "#a9adad", "cap": "#a9adad", "finish": "plain" },
+          "tubes": {
+            "sides": 6,
+            "list": [
+              { "at": 0.98, "radius": 0.032, "color": "#a9adad", "finish": "plain" },
+              { "at": 0.66, "radius": 0.02, "color": "#a9adad", "finish": "plain" },
+              { "at": 0.34, "radius": 0.02, "color": "#a9adad", "finish": "plain" }
+            ]
+          }
+        },
         "tubes": {
           "on": "railing",
           "side": 0,
@@ -3923,6 +3989,15 @@
           "post": { "every": 2, "radius": 0.055, "height": 0.56, "sides": 6, "color": "#777873", "cap": "#8b8d89", "finish": "plain" },
           "tubes": { "sides": 6, "list": [{ "at": 0.6, "radius": 0.092, "color": "#7d8183", "finish": "plain" }, { "at": 0.44, "radius": 0.092, "color": "#74787a", "finish": "plain" }] }
         },
+        "walkway": {
+          "on": "railing",
+          "side": 0,
+          "source": "Mapillary, kaart_2, 2023-04-13, CC BY-SA 4.0: 539347001725344 y 256088023546956 (pasamanos claro de las veredas; la celosía va en config/sites/puente-samborondon; ±0,1 m)",
+          "base": { "height": 0.15, "width": 0.2, "color": "#8b887f" },
+          "verge": true,
+          "post": { "every": 2.1, "radius": 0.025, "height": 0.9, "sides": 4, "color": "#7f8486", "cap": "#7f8486", "finish": "plain" },
+          "tubes": { "sides": 6, "list": [{ "at": 0.9, "radius": 0.035, "color": "#8b9093", "finish": "plain" }] }
+        },
         "parapet": {
           "on": "railing",
           "side": 0,
@@ -3965,6 +4040,15 @@
           "verge": true,
           "post": { "every": 2.3, "radius": 0.13, "height": 0.64, "sides": 4, "color": "#cfc8b6", "cap": "#d8d1bf", "finish": "concrete" },
           "tubes": { "sides": 6, "list": [{ "at": 0.16, "radius": 0.055, "color": "#c9c2b0", "finish": "concrete" }, { "at": 0.46, "radius": 0.055, "color": "#c9c2b0", "finish": "concrete" }] }
+        },
+        "terminal": {
+          "on": "railing",
+          "side": 0,
+          "source": "Mapillary, kaart_2, 2023-04-13, CC BY-SA 4.0: 912800296651891 (canto de hormigón, postes cuadrados y tres tubos, todo blanco; medida con la columna de 1,2 m de al lado: ±0,1 m)",
+          "base": { "height": 0.12, "width": 0.3, "color": "#a59c8a" },
+          "verge": true,
+          "post": { "every": 1.9, "radius": 0.06, "height": 0.95, "sides": 4, "color": "#d8d8d2", "cap": "#dededa", "finish": "plain" },
+          "tubes": { "sides": 6, "list": [{ "at": 0.88, "radius": 0.05, "color": "#d8d8d2", "finish": "plain" }, { "at": 0.52, "radius": 0.035, "color": "#d8d8d2", "finish": "plain" }, { "at": 0.18, "radius": 0.035, "color": "#d8d8d2", "finish": "plain" }] }
         },
         "river": {
           "on": "barrier",
@@ -4043,6 +4127,7 @@
         "steps": 6
       },
       "minHeight": 1.2,
+      "feet": { "height": 1.5, "reach": 5 },
       "column": {
         "road": 1.3,
         "foot": 0.35,
@@ -4054,9 +4139,15 @@
         "overhang": 0.35
       },
       "clear": { "gap": 0.4, "step": 1, "along": 0.45, "outside": 6 },
-      "sides": 6,
+      "sides": { "road": 10, "foot": 4, "steps": 4 },
+      "hung": [
+        { "name": "Puente Estero - El Muerto: el tablero cuelga de los arcos", "at": [-4721.3, 6344], "reach": 78 }
+      ],
+      "own": [
+        { "name": "Viaducto de salidas del aeropuerto: una fila de columnas bajo la calzada; la otra va bajo la vereda techada", "at": [-1341.1, -3000.9], "spacing": 11, "column": 1.2, "offsets": [-1.1], "cap": [-1.9, 4.15], "color": "#b3a68f" }
+      ],
       "buried": 1,
-      "perMeter": 0.1,
+      "perMeter": { "road": 0.1, "foot": 0.14, "steps": 0.1 },
       "align": {
         "reach": 22,
         "maxAngleDeg": 8,
@@ -4078,6 +4169,73 @@
       "postSpacing": 4,
       "post": 0.1
     },
+    "canopies": {
+      "level": 0.04,
+      "from": 3,
+      "gap": 4,
+      "shortest": 8,
+      "own": [
+        { "name": "Paso peatonal: Av. Pedro Menéndez Gilbert, frente al aeropuerto", "model": "amber", "at": [[-834.9, -1024.9]] },
+        { "name": "Paso peatonal: Luis Cordero Crespo y Av. de las Américas", "model": "amber", "at": [[-2080.8, 255.8]] },
+        { "name": "Paso peatonal: Vía a Daule y La Joya de los Sachas", "model": "blueArch", "at": [[-7633.4, -11235.8]] },
+        { "name": "Paso peatonal: Terminal Terrestre, Av. Benjamín Rosales", "model": "tunnel", "at": [[-919.1, -3767.9]], "ramps": true },
+        { "name": "Paso peatonal: Vía Perimetral y Calle 38B", "model": "navyTruss", "at": [[-6134.9, -10620.1]] },
+        { "name": "Paso peatonal: Autopista Narcisa de Jesús", "model": "navyTruss", "at": [[-2962.2, -11687.9]] },
+        { "name": "Paso peatonal: Av. Joaquín Orrantia", "model": "whiteTruss", "at": [[-2117.3, -2089.9]] },
+        { "name": "Paso peatonal: Vía a la Costa", "model": "openTruss", "at": [[-10387.4, 1252.1]] },
+        { "name": "Paso peatonal: Vía a la Costa, el otro tramo", "model": "openTruss", "at": [[-10383.0, 1222.7]] },
+        { "name": "Paso peatonal: Av. de las Américas y José Alavedra Tama", "model": "darkTruss", "at": [[-2168.0, -809.3]] },
+        { "name": "Paso peatonal: Av. del Bombero", "model": "orangeRoof", "at": [[-6885.2, -964.9]] },
+        { "name": "Paso peatonal: Av. Carlos Luis Plaza Dañín y 11B", "model": "plainRoof", "at": [[-2696.2, -419.0]] },
+        { "name": "Paso peatonal: Av. 25 de Julio", "model": "beigeRoof", "at": [[-2585.3, 7539.5]] },
+        { "name": "Paso peatonal: Vía Perimetral y Cayambe", "model": "hoops", "at": [[-6904.6, -10507.0]] },
+        { "name": "Paso peatonal: Vía Perimetral y Pasaje 46", "model": "hoops", "at": [[-8161.0, -2860.1]] },
+        { "name": "Paso peatonal: José de Antepara y García Goyena", "model": "hoops", "at": [[-2760.1, 3856.0]] },
+        { "name": "Paso peatonal: Autopista Narcisa de Jesús y Calle 16A", "model": "blueHoops", "at": [[-1082.8, -5152.9]] },
+        { "name": "Paso peatonal: Autopista Narcisa de Jesús y Avenida 4", "model": "blueHoops", "at": [[-2725.8, -10006.1]] },
+        { "name": "Paso peatonal: Autopista Narcisa de Jesús, Metrópolis", "model": "navyHoops", "at": [[-4241.3, -11960.4]] },
+        { "name": "Paso peatonal: Vía Perimetral y Calle I", "model": "hoops", "at": [[-8369.5, -6832.3]] },
+        { "name": "Paso peatonal: Vía Perimetral, norte", "model": "hoops", "at": [[-8376.4, -8764.7]] },
+        { "name": "Paso peatonal: Vía Perimetral y Calle L", "model": "navyTruss", "at": [[-8465.0, -4940.0]] },
+        { "name": "Paso peatonal: Av. de las Américas y 13D", "model": "whiteArch", "at": [[-1783.7, -1810.9]] },
+        { "name": "Paso peatonal: Terminal Terrestre, sobre la Av. Benjamín Rosales", "model": "tunnel", "at": [[-894.8, -3788.6]], "ramps": true },
+        { "name": "Paso peatonal: Vía a Daule y Luis Alcívar Elizalde", "model": "redRoof", "at": [[-6371.3, -2071.0]] },
+        { "name": "Paso peatonal: Av. Benjamín Rosales y Pedro Menéndez Gilbert", "model": "orangePanel", "at": [[-864.6, -1615.0]] },
+        { "name": "Paso peatonal: Av. Machala y Luis Cordero Crespo", "model": "darkPanel", "at": [[-1851.3, 868.6]] },
+        { "name": "Paso peatonal: Av. Carlos Luis Plaza Dañín y General Boloña", "model": "bluePanel", "at": [[-3074.4, -622.9]] },
+        { "name": "Paso peatonal: José Julián Coronel y Rumichaca", "model": "redPanel", "at": [[-1506.1, 941.4]] },
+        { "name": "Paso peatonal: Av. Marcel Laniado de Wind", "model": "orangeBeam", "at": [[-7538.8, -9191.6]] },
+        { "name": "Paso peatonal: Vía Perimetral, sur", "model": "frames", "at": [[-8392.8, 735.3]] },
+        { "name": "Paso peatonal: Av. Barcelona", "model": "masts", "at": [[-5938.3, 1456.4]] },
+        { "name": "Paso peatonal: calle Benjamín Carrión Mora", "model": "greyRoof", "at": [[-4251.1, -3250.3]] },
+        { "name": "Paso peatonal: Vía Perimetral y Callejón 48", "model": "hoops", "at": [[-6374.9, 6843.9]] }
+      ],
+      "models": {
+        "amber": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 231734502771558 (2023-04-13), 618648623525883 (2023-04-13)", "rib": { "every": 3, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 1.75, "rise": 0.8, "color": "#b4b8b8" }, "brace": { "from": 0.12, "radius": 0.035 }, "eaves": [1.75], "roof": { "color": "#c9a262", "overhang": 0.12, "through": 0.85 }, "panel": { "top": 0.12, "bottom": -0.95, "color": "#262a31", "back": "#4a4d52" }, "lamps": null },
+        "blueArch": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 3414018882187548 (2023-04-14)", "rib": { "every": 2.6, "radius": 0.06, "out": 0.06, "sink": 0.35, "straight": 1.45, "rise": 1.15, "color": "#3d5a94" }, "brace": { "from": 0.12, "radius": 0.04 }, "eaves": [1.45], "roof": { "color": "#cdb27c", "overhang": 0.08, "through": 0.85 }, "panel": null, "lamps": null },
+        "whiteArch": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 773981614246986 (2023-04-13)", "rib": { "every": 2.6, "radius": 0.06, "out": 0.06, "sink": 0.35, "straight": 1.3, "rise": 1.3, "color": "#dcdedd" }, "brace": { "from": 0.12, "radius": 0.04 }, "eaves": [1.3], "roof": { "color": "#d6b46a", "overhang": 0.08, "through": 0.85 }, "panel": null, "lamps": null },
+        "tunnel": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 147692858243804 (2023-04-13), 1237774266850195 (2023-04-13)", "rib": { "every": 2.4, "radius": 0.04, "out": 0.06, "sink": 0.35, "straight": 1.15, "rise": 1.55, "color": "#b4b8b9" }, "brace": null, "eaves": [1.15], "roof": { "color": "#1f63c8", "overhang": 0.05, "through": 0.95 }, "panel": null, "lamps": null },
+        "navyTruss": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 186518513821691 (2023-04-14), 164754666220666 (2023-04-14), 1161991187812405 (2023-04-14)", "rib": { "every": 2.6, "radius": 0.06, "out": 0.06, "sink": 0.35, "straight": 2.3, "rise": 0, "color": "#27327a" }, "brace": { "from": 0.12, "radius": 0.045 }, "eaves": [1.05, 2.3], "roof": null, "panel": { "top": 0.06, "bottom": -0.5, "color": "#27327a", "back": "#27327a" }, "lamps": { "every": 7.5, "height": 4.3 } },
+        "whiteTruss": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 224559046860734 (2023-04-13)", "rib": { "every": 2.6, "radius": 0.06, "out": 0.06, "sink": 0.35, "straight": 2.5, "rise": 0, "color": "#cfd2d1" }, "brace": { "from": 0.12, "radius": 0.045 }, "eaves": [2.5], "roof": { "color": "#c3c6c4", "overhang": 0.04, "through": 0.85 }, "panel": { "top": 0.12, "bottom": -0.8, "color": "#262a31", "back": "#4a4d52" }, "lamps": null },
+        "openTruss": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 6113875331983528 (2023-04-15)", "rib": { "every": 2.6, "radius": 0.06, "out": 0.06, "sink": 0.35, "straight": 2.3, "rise": 0, "color": "#cfd2d1" }, "brace": { "from": 0.12, "radius": 0.045 }, "eaves": [1.05, 2.3], "roof": null, "panel": null, "lamps": null },
+        "darkTruss": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1013256026303282 (2023-04-13)", "rib": { "every": 2.6, "radius": 0.06, "out": 0.06, "sink": 0.35, "straight": 2.4, "rise": 0, "color": "#33383a" }, "brace": { "from": 0.12, "radius": 0.045 }, "eaves": [2.4], "roof": { "color": "#a68f5c", "overhang": 0.04, "through": 0.85 }, "panel": { "top": 1.25, "bottom": 0.15, "color": "#262a31", "back": "#4a4d52" }, "lamps": null },
+        "orangeRoof": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1012715936773040 (2023-04-15)", "rib": { "every": 3.2, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 2.45, "rise": 0, "color": "#7a3a33" }, "brace": null, "eaves": [2.45], "roof": { "color": "#c98236", "overhang": 0.3, "through": 0.85 }, "panel": { "top": 0.12, "bottom": -0.8, "color": "#262a31", "back": "#4a4d52" }, "lamps": null },
+        "plainRoof": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1491842044969237 (2023-04-13)", "rib": { "every": 3, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 2.45, "rise": 0, "color": "#cfd2d1" }, "brace": { "from": 0.12, "radius": 0.03 }, "eaves": [2.45], "roof": { "color": "#a9a59b", "overhang": 0.3, "through": 0.6 }, "panel": { "top": 0.12, "bottom": -0.8, "color": "#262a31", "back": "#4a4d52" }, "lamps": null },
+        "beigeRoof": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 146785961531117 (2023-04-12)", "rib": { "every": 3, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 2.45, "rise": 0, "color": "#6c7072" }, "brace": null, "eaves": [2.45], "roof": { "color": "#bcb08f", "overhang": 0.35, "through": 0.85 }, "panel": { "top": 0.15, "bottom": -0.75, "color": "#b7b7b0", "back": "#b7b7b0" }, "lamps": null },
+        "hoops": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1344338829758647 (2023-04-14), 677668667702845 (2023-04-14), 770645897762411 (2023-04-17), 160564753333901 (2023-04-14), 2004882349845083 (2023-04-12), 2330680230426593 (2023-04-12)", "rib": { "every": 6.5, "radius": 0.06, "out": 0.06, "sink": 0.35, "straight": 1.3, "rise": 0.95, "color": "#8f9497" }, "brace": null, "eaves": [], "roof": null, "panel": null, "lamps": { "every": 7, "height": 4.3 } },
+        "blueHoops": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 607869171398129 (2023-04-14), 958213338655940 (2023-04-14)", "rib": { "every": 5, "radius": 0.06, "out": 0.06, "sink": 0.35, "straight": 1.3, "rise": 0.95, "color": "#33599c" }, "brace": null, "eaves": [], "roof": null, "panel": { "top": 0.06, "bottom": -0.45, "color": "#33599c", "back": "#33599c" }, "lamps": { "every": 7, "height": 4.3 } },
+        "navyHoops": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 466821608946071 (2023-04-13)", "rib": { "every": 3.6, "radius": 0.06, "out": 0.06, "sink": 0.35, "straight": 1.6, "rise": 0.45, "color": "#27335f" }, "brace": null, "eaves": [], "roof": null, "panel": null, "lamps": { "every": 7, "height": 4.3 } },
+        "redRoof": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1180213949262733 (2023-04-15)", "rib": { "every": 3, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 2.35, "rise": 0, "color": "#8a8f92" }, "brace": null, "eaves": [2.35], "roof": { "color": "#96503f", "overhang": 0.3, "through": 0.7 }, "panel": { "top": 0.15, "bottom": -0.7, "color": "#c4c3bc", "back": "#c4c3bc" }, "lamps": null },
+        "orangePanel": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1441046996648305 (2023-04-13)", "rib": { "every": 3, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 2.45, "rise": 0, "color": "#55585a" }, "brace": null, "eaves": [2.45], "roof": { "color": "#6a6d6f", "overhang": 0.25, "through": 0.6 }, "panel": { "top": 0.12, "bottom": -0.95, "color": "#c4622f", "back": "#4a4d52" }, "lamps": null },
+        "darkPanel": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1079736916318318 (2023-04-12)", "rib": { "every": 0, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 0, "rise": 0, "color": "#8d9296" }, "brace": null, "eaves": [], "roof": null, "panel": { "top": 0.15, "bottom": -0.9, "color": "#262a31", "back": "#4a4d52" }, "lamps": null },
+        "bluePanel": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 108678332216785 (2023-04-14)", "rib": { "every": 0, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 0, "rise": 0, "color": "#6f7477" }, "brace": null, "eaves": [], "roof": null, "panel": { "top": 0.15, "bottom": -0.8, "color": "#2a4f9c", "back": "#4a4d52" }, "lamps": null },
+        "redPanel": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1982550428762227 (2023-04-13)", "rib": { "every": 0, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 0, "rise": 0, "color": "#5b5653" }, "brace": null, "eaves": [], "roof": null, "panel": { "top": 0.15, "bottom": -0.8, "color": "#a8322b", "back": "#4a4d52" }, "lamps": null },
+        "orangeBeam": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1402030470616900 (2023-04-14)", "rib": { "every": 0, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 0, "rise": 0, "color": "#c4532a" }, "brace": null, "eaves": [], "roof": null, "panel": { "top": -0.3, "bottom": -0.85, "color": "#c4532a", "back": "#c4532a" }, "lamps": null },
+        "frames": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 1440218853464889 (2023-04-17)", "rib": { "every": 6, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 2.3, "rise": 0, "color": "#6f7674" }, "brace": null, "eaves": [2.3], "roof": null, "panel": null, "lamps": null },
+        "masts": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 3608889322731678 (2023-04-12)", "rib": { "every": 0, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 0, "rise": 0, "color": "#3f4347" }, "brace": null, "eaves": [], "roof": null, "panel": null, "lamps": { "every": 8, "height": 4.6 } },
+        "greyRoof": { "source": "Mapillary, kaart_2, CC BY-SA 4.0: 149299304777051 (2023-04-15)", "rib": { "every": 3, "radius": 0.05, "out": 0.06, "sink": 0.35, "straight": 2.45, "rise": 0, "color": "#5f6366" }, "brace": null, "eaves": [2.45], "roof": { "color": "#bdb9ad", "overhang": 0.35, "through": 0.85 }, "panel": null, "lamps": null }
+      }
+    },
     "index": {
       "cell": 16,
       "slack": 0.4
@@ -4089,6 +4247,7 @@
       "nose": 3,
       "openStep": 0.6
     },
+    "bentLamps": [[2014.1, -1755.2], [2040.9, -1767.4], [-67.7, -2382.2], [-54.8, -2355.7], [809.4, -2474.9], [783.0, -2437.5]],
     "lampShadowDepth": 0.25
   },
   "monuments": {
@@ -4626,6 +4785,26 @@
         "lat": -2.1313574,
         "lon": -79.8630065,
         "headingDeg": 94.069,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "pasarelaSamborondonNorte",
+        "type": "footbridge",
+        "file": "pasarela-samborondon-norte",
+        "lat": -2.1040984,
+        "lon": -79.8730891,
+        "headingDeg": 77.3,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "pasarelaSamborondonCentro",
+        "type": "footbridge",
+        "file": "pasarela-samborondon-centro",
+        "lat": -2.1116708,
+        "lon": -79.8711655,
+        "headingDeg": 227.96,
         "exclude": 0,
         "flood": 0.35
       },
@@ -5936,6 +6115,16 @@
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.35
+      },
+      {
+        "id": "puenteSamborondon",
+        "type": "pavilion",
+        "file": "puente-samborondon",
+        "lat": -2.152663,
+        "lon": -79.8653132,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.2
       },
       {
         "id": "aeroviaCentenario",
