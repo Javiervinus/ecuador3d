@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/materials.json';
-import { sendTextureOnce } from './sendOnce';
-import { loadTextures } from './textureFiles';
+import { loadTextures, sendLayers } from './textureFiles';
 import { type Node, sharedTexture, tsl } from './tsl';
+import type { Uploads } from './uploads';
 
 /**
  * Materiales con relieve (asfalto, enlucido, bloque, teja…): dos arreglos de texturas comunes a todo lo
@@ -52,13 +52,13 @@ let sharp = false;
  * Baja los arreglos y los pone en todos los materiales. Primero el color a media resolución, que pesa la octava
  * parte que los dos grandes: al entrar, el suelo ya tiene dibujo. No se destruye al llegar el grande: lo que está
  * fuera de vista todavía lo tiene en la mano. Los grandes esperan a `entered`, para no competir con la entrada.
+ * Cada arreglo sube por partes y se pone recién cuando está entero en la tarjeta.
  */
-export async function loadMaterials(renderer: THREE.WebGPURenderer, entered: Promise<void>): Promise<void> {
+export async function loadMaterials(renderer: THREE.WebGPURenderer, uploads: Uploads, entered: Promise<void>): Promise<void> {
   const put = (target: { value: THREE.Texture }, file: string): Promise<void> =>
-    loadTextures(file, (texture) => {
+    loadTextures(file, async (texture) => {
       prepare(texture);
-      sendTextureOnce(texture);
-      renderer.initTexture(texture);
+      await sendLayers(renderer, uploads, texture, config.layersPerUpload);
       target.value = texture;
     });
   const { first, color, surface } = config.files;

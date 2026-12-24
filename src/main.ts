@@ -241,7 +241,7 @@ async function main(): Promise<void> {
   const entered = new Promise<void>((resolve) => (enter = resolve));
   // El dibujo del suelo se pide con lo primero: después, mientras se arma la ciudad y se compilan los shaders, lo que
   // avisa un worker espera varios segundos su turno, y se entraba con el asfalto liso.
-  void again(() => loadMaterials(renderer, entered)).catch((err: unknown) => console.error('Materiales:', err));
+  void again(() => loadMaterials(renderer, uploads, entered)).catch((err: unknown) => console.error('Materiales:', err));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
     step(w.overview, overviewJob),
