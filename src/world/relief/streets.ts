@@ -1,4 +1,5 @@
 import type { WorldManifest } from '../../core/types';
+import { hypot } from '../quick';
 import { edgeDistance, insideRing } from '../rings';
 
 type WalksInfo = NonNullable<WorldManifest['walks']>;
@@ -117,6 +118,8 @@ interface Walks {
    * de cada punta se deja de caminar por él (inicio izquierda y derecha, final izquierda y derecha).
    */
   widths: Uint8Array;
+  /** Recuadro de cada tramo, en las unidades de `points`: minX, maxX, minZ, maxZ. */
+  boxes: Int16Array;
   edges: number;
   unit: number;
   widthUnit: number;
@@ -125,11 +128,30 @@ interface Walks {
 function parseWalks(buffer: ArrayBuffer, info: NonNullable<StreetSources['walks']>['info']): Walks {
   const { edges, points } = info;
   const at = (edges * 2 + edges + 1) * 4;
+  const start = new Uint32Array(buffer, edges * 8, edges + 1);
+  const p = new Int16Array(buffer, at, points * 2);
+  const boxes = new Int16Array(edges * 4);
+  for (let e = 0; e < edges; e++) {
+    let [minX, maxX, minZ, maxZ] = [32767, -32768, 32767, -32768];
+    for (let k = start[e]; k < start[e + 1]; k++) {
+      const x = p[k * 2];
+      const z = p[k * 2 + 1];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    boxes[e * 4] = minX;
+    boxes[e * 4 + 1] = maxX;
+    boxes[e * 4 + 2] = minZ;
+    boxes[e * 4 + 3] = maxZ;
+  }
   return {
     from: new Uint32Array(buffer, 0, edges),
     to: new Uint32Array(buffer, edges * 4, edges),
-    start: new Uint32Array(buffer, edges * 8, edges + 1),
-    points: new Int16Array(buffer, at, points * 2),
+    start,
+    points: p,
+    boxes,
     widths: new Uint8Array(buffer, at + points * 4, edges * 9),
     edges,
     unit: info.unit,
@@ -147,9 +169,11 @@ interface Tip {
 function walkStrips(w: Walks, box: Bounds): { strips: number[]; nodes: Map<number, Tip[]> } {
   const strips: number[] = [];
   const nodes = new Map<number, Tip[]>();
-  const { points: p, start, widths, edges, unit } = w;
+  const { points: p, start, widths, boxes, edges, unit } = w;
   const [x0, x1, z0, z1] = [box.minX / unit, box.maxX / unit, box.minZ / unit, box.maxZ / unit];
   for (let e = 0; e < edges; e++) {
+    // Casi toda la ciudad queda lejos.
+    if (boxes[e * 4 + 1] < x0 || boxes[e * 4] > x1 || boxes[e * 4 + 3] < z0 || boxes[e * 4 + 2] > z1) continue;
     const width = (column: number): number => widths[column * edges + e] * w.widthUnit;
     let touched = false;
     for (let k = start[e]; k + 1 < start[e + 1]; k++) {
@@ -226,7 +250,7 @@ function* hops(nodes: Map<number, Tip[]>): Generator<[number, number, number, nu
         for (const a of from.sides) {
           // Cada quien va al lado que le queda más cerca, según por qué parte de la vereda venga.
           for (const o of [0, 2] as const) {
-            const near = (b: Tip['sides'][number]): number => Math.hypot(b[o] - a[o], b[o + 1] - a[o + 1]);
+            const near = (b: Tip['sides'][number]): number => hypot(b[o] - a[o], b[o + 1] - a[o + 1]);
             const b = to.sides.reduce((x, y) => (near(y) < near(x) ? y : x));
             yield [a[o], a[o + 1], b[o], b[o + 1]];
           }
@@ -266,6 +290,8 @@ export class Streets {
   private used = 0;
   private lane = 0;
   private walk = 0;
+  /** La última franja que tapó un punto en `covered`. */
+  private last = -1;
 
   constructor(
     strips: Float32Array[],
@@ -295,7 +321,7 @@ export class Streets {
     const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
     for (let k = 0; k <= n; k++) {
       const f = n ? k / n : 0;
-      if (this.edge(ax + (bx - ax) * f, az + (bz - az) * f) <= -BODY / 3) continue;
+      if (this.covered(ax + (bx - ax) * f, az + (bz - az) * f, -BODY / 3)) continue;
       return this.add([ax, az, bx, bz, BODY, BODY, BODY, BODY, KIND.path], 0);
     }
   }
@@ -333,11 +359,14 @@ export class Streets {
   /** Distancia de (x, z) al eje de una franja; deja en `lane` y `walk` hasta dónde llegan ahí su calzada y su vereda. */
   private reach(o: number, x: number, z: number): number {
     const s = this.strips;
-    const [ax, az, ex, ez] = [s[o], s[o + 1], s[o + 2] - s[o], s[o + 3] - s[o + 1]];
+    const ax = s[o];
+    const az = s[o + 1];
+    const ex = s[o + 2] - ax;
+    const ez = s[o + 3] - az;
     const len2 = ex * ex + ez * ez;
     const along = len2 > 0 ? ((x - ax) * ex + (z - az) * ez) / len2 : 0;
     const t = Math.min(1, Math.max(0, along));
-    const d = Math.hypot(x - ax - t * ex, z - az - t * ez);
+    const d = hypot(x - ax - t * ex, z - az - t * ez);
     const length = Math.sqrt(len2);
     // Pasada la punta (en una curva cerrada, o donde la vía se acaba) no hay izquierda ni derecha.
     const past = Math.abs(along - t) * length > d / 2;
@@ -388,15 +417,29 @@ export class Streets {
     return best;
   }
 
+  /** ¿`edge` da `depth` (negativo) o menos? Basta una franja que llegue: no hace falta mirar las demás. */
+  private covered(x: number, z: number, depth: number): boolean {
+    const b = this.bounds;
+    if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return true;
+    // La que tapaba el punto anterior casi siempre tapa también éste.
+    if (this.last >= 0 && this.reach(this.last, x, z) - this.walk <= depth) return true;
+    for (const o of this.cells.get(this.key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NONE) {
+      if (this.reach(o, x, z) - this.walk > depth) continue;
+      this.last = o;
+      return true;
+    }
+    return this.edge(x, z) <= depth;
+  }
+
   /** Cuánto se come el redondeo del suelo en la esquina entre la calle más cercana y otra que la cruza. */
   private rounding(list: readonly number[], nearest: number, best: number, x: number, z: number): number {
     const s = this.strips;
     const [ex, ez] = [s[nearest + 2] - s[nearest], s[nearest + 3] - s[nearest + 1]];
-    const own = Math.hypot(ex, ez);
+    const own = hypot(ex, ez);
     let other = Infinity;
     for (const o of list) {
       const [fx, fz] = [s[o + 2] - s[o], s[o + 3] - s[o + 1]];
-      if (Math.abs(ex * fz - ez * fx) <= ROUND.turn * own * Math.hypot(fx, fz)) continue;
+      if (Math.abs(ex * fz - ez * fx) <= ROUND.turn * own * hypot(fx, fz)) continue;
       const d = this.reach(o, x, z);
       other = Math.min(other, d - this.walk);
     }
@@ -456,7 +499,7 @@ function segmentDistance(x: number, z: number, ax: number, az: number, bx: numbe
   const ez = bz - az;
   const len2 = ex * ex + ez * ez;
   const t = len2 > 0 ? Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / len2)) : 0;
-  return Math.hypot(x - ax - t * ex, z - az - t * ez);
+  return hypot(x - ax - t * ex, z - az - t * ez);
 }
 
 /** Lo bajado y leído, por URL; los archivos de calles que hace más que no se usan se sueltan. */
