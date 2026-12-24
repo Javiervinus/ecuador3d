@@ -185,7 +185,9 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
 
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
-  semáforos, árboles, paradas y vendedores.
+  semáforos, árboles, paradas y vendedores. El poste que queda lejos de toda calle, porque la suya se corrió o se
+  angostó, va a la vereda nueva (`lostLamp`, hasta 9 m). Donde no hay una casa a 60 m (`lonely`), no hay autos
+  estacionados: en pleno campo nadie deja el carro en la vía.
 - **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima

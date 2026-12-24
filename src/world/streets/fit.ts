@@ -200,7 +200,9 @@ export let lastSide = 0;
  * el medio de la calzada: con lados distintos, desde el eje daría un salto.
  */
 export function roadEdge(ex: number, ez: number, rx: number, rz: number, u: number, left: number, right: number): number {
-  const len = Math.hypot(ex, ez) || 1;
+  const len = Math.hypot(ex, ez);
+  // Un tramo de largo cero (dos puntos iguales en los datos) no tiene lados: cuenta como un círculo.
+  if (!len) return Math.hypot(rx, rz) - (left + right) / 2;
   const across = (ex * rz - ez * rx) / len - (right - left) / 2;
   lastSide = across < 0 ? 0 : 1;
   return Math.hypot(across, (rx * ex + rz * ez) / len - u * len) - (left + right) / 2;
@@ -484,10 +486,10 @@ export class StreetFit {
   }
 }
 
-/** Corre un punto de los datos (autos, postes, árboles) lo que diga su columna; falso si no va. */
-export function nudge(column: Int8Array, k: number, out: { x: number; z: number }): boolean {
+/** Corre un punto de los datos (autos, postes, árboles) lo que diga su columna, en pasos de `step` m; falso si no va. */
+export function nudge(column: Int8Array, k: number, out: { x: number; z: number }, step = cfg.nudge): boolean {
   if (column[k * 2] === GONE) return false;
-  out.x += column[k * 2] * cfg.nudge;
-  out.z += column[k * 2 + 1] * cfg.nudge;
+  out.x += column[k * 2] * step;
+  out.z += column[k * 2 + 1] * step;
   return true;
 }

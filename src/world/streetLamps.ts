@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { lostLamp } from '../../config/streets-fit.json';
 import { footprint, materialLayer, sampleMaterial } from '../render/materialArray';
 import { InstancedMesh } from '../render/instancing';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -95,7 +96,7 @@ function decode(
   const place = (k: number): boolean => {
     foot.x = view.getInt16(k * info.stride + FIELD.x, true) * info.unit;
     foot.z = view.getInt16(k * info.stride + FIELD.z, true) * info.unit;
-    return !fit || nudge(fit.columns.lamps, k, foot);
+    return !fit || nudge(fit.columns.lamps, k, foot, lostLamp.nudge);
   };
   // Los postes de los datos, menos los que caen donde una calle modelada pone sus faroles.
   const kept: number[] = [];
