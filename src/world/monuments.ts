@@ -366,7 +366,7 @@ export class Monuments {
 
   constructor(
     private readonly cfg: MonumentsConfig,
-    private readonly geo: GeoFrame,
+    geo: GeoFrame,
     private readonly heightmap: Heightmap,
     private readonly waterLevel: number,
     private readonly fog: FogConfig,
@@ -455,8 +455,10 @@ export class Monuments {
   }
 
   /** Círculos (marco local) donde los monumentos reemplazan a los edificios de los datos. */
-  get exclusions(): { x: number; z: number; radius: number }[] {
-    return this.list.filter((m) => m.exclude > 0).map((m) => ({ ...this.geo.toLocal(m.lat, m.lon), radius: m.exclude }));
+  static exclusions(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number; radius: number }[] {
+    return listOf(cfg)
+      .filter((m) => m.exclude > 0)
+      .map((m) => ({ ...geo.toLocal(m.lat, m.lon), radius: m.exclude }));
   }
 
   /**

@@ -39,7 +39,7 @@ import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { batchStill } from './render/stillBatch';
 import { drawInBackground, entered as doneEntering, stillCompiling } from './render/shortcuts';
-import { compileUnseen, warmShadowPrograms } from './render/warmup';
+import { askUnseen, compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
@@ -62,7 +62,7 @@ import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
-import { buildingCrew, Buildings, roofTop } from './world/buildings';
+import { buildingCrew, Buildings, housesSample, roofTop, skylineSample } from './world/buildings';
 import { cityBlocks } from './world/cityBlocks';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
@@ -87,7 +87,7 @@ import { StreetFit } from './world/streets/fit';
 import { ParkedCars } from './world/parkedCars';
 import { type PedestrianGround, Pedestrians } from './world/pedestrians';
 import { Traffic, type TrafficObstacle } from './world/traffic';
-import { Terrain } from './world/terrain';
+import { groundSample, Terrain } from './world/terrain';
 import { Trees } from './world/trees';
 import { Water } from './world/water';
 import { WaterGlints } from './world/waterGlints';
@@ -235,6 +235,22 @@ async function main(): Promise<void> {
   const ownDecks = [...Monuments.footbridges(game.monuments), ...own.decks];
   const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts, own.opens));
   const overviewJob = again(() => imagery.loadOverview(manifestUrl));
+  const districtsJob = loadDistricts(districtsConfig, manifestUrl, manifest);
+  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
+  // Los programas del suelo y de las casas son los más largos: se piden con una pieza vacía apenas está la vista
+  // general, y la tarjeta los compila mientras llega el resto y se arma la ciudad. Con el respaldo van de a uno, después.
+  const samplesJob = overviewJob.then(async () => {
+    const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, await fitJob);
+    if (oneByOne) return { roads, horizon: null };
+    const horizon = skylineSample(game.buildings, manifest, imagery, sky);
+    const samples: THREE.Object3D[] = [groundSample(game.terrain, manifest, imagery, roads, sky), horizon];
+    // Los detalles de cerca de las casas llegan al final, y la entrada los esperaba.
+    if (game.buildings.relief.enabled) samples.push(housesSample(game.buildings, manifest, imagery, sky));
+    await Promise.all(samples.map((sample) => askUnseen(renderer, sample, camera, scene)));
+    return { roads, horizon };
+  });
+  // Si falla, lo dice quien lo espera más abajo.
+  samplesJob.catch(() => {});
   let enter = (): void => {};
   const entered = new Promise<void>((resolve) => (enter = resolve));
   // El dibujo del suelo se pide con lo primero: después, mientras se arma la ciudad y se compilan los shaders, lo que
@@ -275,41 +291,19 @@ async function main(): Promise<void> {
   const firstAvatar = await roster.avatar(firstCharacter);
   stage('city');
 
-  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, fit);
-  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
-  const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
-  terrain.buildFar(overview);
-  const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
-  water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
-  const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
-  tunnels.build(game.monuments.signs);
-  scene.add(terrain.group, water.group, groundScene.group, tunnels.group);
-  // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
-  const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
-  scene.add(monuments.group);
-  water.setBed(heightmap, [
-    ...(bridges?.columns ?? []),
-    ...monuments.exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
-    ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
-  ]);
-  const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
+  const { roads, horizon } = await samplesJob;
+  const districts = await districtsJob;
+  // Lo de alrededor del punto de partida se pide antes de armar nada: los workers trabajan mientras aquí se hace el resto.
+  // No se pone nada antes del próximo turno, así que quien escucha a las calles y a los edificios tiene hasta ahí para apuntarse.
+  const exclusions = Monuments.exclusions(game.monuments, geo);
   const flatRing = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
   roads.setDistricts(districts, {
-    circles: monuments.exclusions,
+    circles: exclusions,
     polygons: [...Monuments.clearings(game.monuments, geo), ...grounds.outlines(false)].map(flatRing),
     flush: grounds.outlines(true).map(flatRing),
     spans: bridges?.footings(2) ?? [],
   });
-  heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
-  // Lo de alrededor del punto de partida se pide apenas se puede: los workers lo arman mientras aquí se hace el resto.
-  // No se pone nada antes del próximo turno, así que quien escucha a las calles y a los edificios tiene hasta ahí para apuntarse.
   void roads.ensure(start.x, start.z, game.streaming.prepareRoads);
-  for (const monument of monuments.group.children) batchStill(monument);
-  const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
-  const avenuePoles = new AvenuePoles(game.avenuePoles, game.overheadWires, monuments.material, (x, z) => heightmap.sample(x, z));
-  scene.add(avenueWalls.group, avenuePoles.group);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], game.streaming.uploadBudgetMs);
-  dropSpares();
   const buildings = new Buildings(
     manifestUrl,
     manifest,
@@ -324,7 +318,7 @@ async function main(): Promise<void> {
     crews.buildings,
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
-      exclude: monuments.exclusions,
+      exclude: exclusions,
       excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
       seats: grounds.seats,
       quiet: grounds.quiet,
@@ -347,6 +341,29 @@ async function main(): Promise<void> {
     },
     fit && ((x, z, pad) => fit.roadway(x, z, pad)),
   );
+  void buildings.ensure(start.x, start.z, game.streaming.prepareRadius);
+  const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
+  terrain.buildFar(overview);
+  const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
+  water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
+  const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
+  tunnels.build(game.monuments.signs);
+  scene.add(terrain.group, water.group, groundScene.group, tunnels.group);
+  // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
+  const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
+  scene.add(monuments.group);
+  water.setBed(heightmap, [
+    ...(bridges?.columns ?? []),
+    ...exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
+    ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
+  ]);
+  heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
+  for (const monument of monuments.group.children) batchStill(monument);
+  const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
+  const avenuePoles = new AvenuePoles(game.avenuePoles, game.overheadWires, monuments.material, (x, z) => heightmap.sample(x, z));
+  scene.add(avenueWalls.group, avenuePoles.group);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], game.streaming.uploadBudgetMs);
+  dropSpares();
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
   roads.onChange((i, j) => {
@@ -357,7 +374,6 @@ async function main(): Promise<void> {
   scene.add(buildings.group);
   buildings.index.onAdd = (records) => water.addBuildings(records);
   buildings.relief.details = !oneByOne;
-  void buildings.ensure(start.x, start.z, game.streaming.prepareRadius);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
@@ -875,13 +891,8 @@ async function main(): Promise<void> {
     group.children.forEach(ask);
     group.addEventListener('childadded', ({ child }) => ask(child));
   }
-  // El del horizonte es otro igual de largo: se escribe mientras llegan las casas, no al aparecer.
-  const horizon = oneByOne ? null : buildings.skylineSample();
-  if (horizon) void compileUnseen(renderer, horizon, camera, scene);
   // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
   if (!oneByOne) for (const it of [bridges, clutter]) if (it) void compileUnseen(renderer, it.group, camera, scene);
-  // Los de las casas con volumen también: sus detalles de cerca llegan al final, y la entrada los esperaba.
-  if (!oneByOne && game.buildings.relief.enabled) void compileUnseen(renderer, buildings.reliefSample(), camera, scene);
   await teleport(start.x, start.z);
 
   hud.setLoading(progress, 'Preparando la ciudad…');
