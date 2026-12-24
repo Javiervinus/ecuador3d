@@ -25,6 +25,7 @@ import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall
 import { type DistrictSetup, type DistrictStyle, type FindDistrict, districtFinder, weighted } from './relief/districts';
 import { RELIEF_TABLE, SHELL_STRIDE } from './relief/format';
 import { type PitchedFrame, type RoofPlan, frameAt, pitchedFrame, pitchedWalls } from './relief/roofs';
+import { type SkylinePart, splitByChunk } from './skylineParts';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
@@ -182,13 +183,19 @@ export interface BuildResult {
    * índices son los de al menos `farShadowMinHeight` m (los que hacen sombra de lejos).
    */
   farShadowCount: number;
-  /** Solo en el horizonte lejano: el "c" del edificio de cada vértice (2·chunk + nivel, ver el paso `skyline`). */
-  chunk?: Uint16Array;
   /** Tabla de locales (RGBA16UI de SHOP_TABLE.width texels de ancho) o null si no hay locales. */
   shops: Uint16Array | null;
   /** Edificios con locales, con letrero y los que se quedaron sin lugar en la tabla (para el banco). */
   shopStats: { records: number; named: number; dropped: number };
   relief: ReliefResult | null;
+}
+
+/** Un grupo del horizonte lejano, ya separado por tramo y nivel. */
+export interface SkylineResult {
+  id: number;
+  ok: true;
+  parts: SkylinePart[];
+  shops: Uint16Array | null;
 }
 
 export interface DetailResult {
@@ -908,7 +915,7 @@ function build(
   beside: Footprint[] = [],
   streets: Streets | null = null,
   terrain: Heightmap | null = null,
-): Omit<BuildResult, 'id' | 'ok'> & { memory: Remembered | null } {
+): Omit<BuildResult, 'id' | 'ok'> & { memory: Remembered | null; chunk?: Uint16Array } {
   // De lejos (los grupos del horizonte) no hay volumen que se note.
   const relief = chunks === undefined ? style.relief : null;
   const measured = data.map((b) => measuredFor(b[3], style));
@@ -1411,7 +1418,13 @@ scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | Detai
     if (message.beside) remember(url, footprints(data.b), grid);
     const beside = message.beside ? await footprintsBeside(data.b, message.beside, grid) : [];
     const streets = message.streets ? await loadStreets(message.streets, around(data.b, STREET_MARGIN)) : null;
-    const { memory, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside, streets, message.terrain ? new Heightmap(message.terrain.grid, message.terrain.data) : null);
+    const { memory, chunk, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside, streets, message.terrain ? new Heightmap(message.terrain.grid, message.terrain.data) : null);
+    if (chunk) {
+      const { shops } = built;
+      const parts = splitByChunk(built, chunk);
+      scope.postMessage({ id, ok: true, parts, shops } satisfies SkylineResult, [...parts.flatMap((p) => [p.positions.buffer, p.facade.buffer, p.tint.buffer, p.index.buffer]), ...(shops ? [shops.buffer] : [])]);
+      return;
+    }
     if (memory) remembered.set(url, memory);
     const result: BuildResult = { id, ok: true, ...built };
     const transfer: Transferable[] = [
@@ -1424,7 +1437,6 @@ scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | Detai
       result.ringStarts.buffer,
       result.buildingRings.buffer,
     ];
-    if (result.chunk) transfer.push(result.chunk.buffer);
     if (result.shops) transfer.push(result.shops.buffer);
     if (result.relief) transfer.push(...buffersOf(result.relief.shell), result.relief.shells.buffer, result.relief.table.buffer);
     scope.postMessage(result, transfer);
