@@ -7,8 +7,8 @@ import cfg from '../config/streets-fit.json';
 import type { WorldManifest } from '../src/core/types';
 import { districtFinder, loadDistricts } from '../src/world/relief/districts';
 import { signedArea } from '../src/world/rings';
-import { encodeFit, type FitColumns, GONE, nudge, StreetFit } from '../src/world/streets/fit';
-import { EdgeGraph, indexedNow } from '../src/world/graph';
+import { encodeFit, type FitColumns, GONE, LEG, nudge, StreetFit } from '../src/world/streets/fit';
+import { EdgeGraph, type GraphInfo, indexedNow } from '../src/world/graph';
 import { findPieces } from './fit_streets_pieces';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
 import { GROUND, NARROW } from '../src/world/streets/pieces';
@@ -520,8 +520,8 @@ const columns: FitColumns = {
   ringStart: Int32Array.from(rings.starts), ringArea: Int32Array.from(rings.areas), ringXZ: Int32Array.from(rings.xz),
   rowStart: new Int32Array(rowsOf.length + 1),
   rowWay: Int32Array.from(rowsOf.flatMap((rows) => rows.map((id) => slot.get(ways[id]) ?? -1))),
-  walkWay: new Int32Array(0), walkFrom: new Int32Array(0), walkTo: new Int32Array(0),
-  driveWay: new Int32Array(0), driveFrom: new Int32Array(0), driveTo: new Int32Array(0),
+  walkFirst: new Int32Array(0), walkAt: new Int32Array(0), walkWay: new Int32Array(0), walkFrom: new Int32Array(0), walkTo: new Int32Array(0),
+  driveFirst: new Int32Array(0), driveAt: new Int32Array(0), driveWay: new Int32Array(0), driveFrom: new Int32Array(0), driveTo: new Int32Array(0),
   parking: new Int8Array(manifest.parking!.count * 2),
   lamps: new Int8Array(manifest.lamps!.count * 2),
   trees: new Int8Array(manifest.trees!.count * 2),
@@ -538,8 +538,8 @@ kept.forEach((w, k) => {
 });
 rowsOf.forEach((rows, k) => (columns.rowStart[k + 1] = columns.rowStart[k] + rows.length));
 
-/** La vía que pasa por un punto en esa dirección, y su `s` ahí. */
-function wayAt(x: number, z: number, dx: number, dz: number, reach: number): { id: number; s: number; along: number } | null {
+/** La vía que pasa por un punto en esa dirección, y su `s` ahí. `same`: la que ya se venía siguiendo, que se queda si está casi igual de cerca. */
+function wayAt(x: number, z: number, dx: number, dz: number, reach: number, same = -1): { id: number; s: number; along: number } | null {
   let best = reach;
   let found: { id: number; s: number; along: number } | null = null;
   const g = axes.segments;
@@ -550,7 +550,8 @@ function wayAt(x: number, z: number, dx: number, dz: number, reach: number): { i
     const along = (ex * dx + ez * dz) / (l || 1);
     if (Math.abs(along) < 0.9) return;
     const u = Math.min(1, Math.max(0, ((x - g[o]) * ex + (z - g[o + 1]) * ez) / (l * l || 1)));
-    const d = Math.hypot(x - g[o] - u * ex, z - g[o + 1] - u * ez);
+    const far = Math.hypot(x - g[o] - u * ex, z - g[o + 1] - u * ez);
+    const d = g[o + 4] === same && far < reach ? far - cfg.legs.keep : far;
     if (d >= best) return;
     best = d;
     found = { id: g[o + 4], s: g[o + 5] + u * l, along };
@@ -563,36 +564,82 @@ class Lanes extends EdgeGraph {
   readonly columns = Array.from({ length: 5 }, () => this.column());
 }
 
-/** Cada tramo de una red (walks, traffic) con su vía: se busca por el medio y de ahí se sabe `s` en las puntas. */
-async function edges(name: 'walks' | 'traffic'): Promise<[Int32Array, Int32Array, Int32Array]> {
+/** Una red con la clase de cada tramo; `before` = cuántas columnas van antes en su archivo. */
+class Classed extends EdgeGraph {
+  readonly kind: Uint8Array;
+  constructor(buffer: ArrayBuffer, info: GraphInfo, before: number) {
+    super(buffer, info, 500);
+    for (let k = 0; k < before; k++) this.column();
+    this.kind = this.column();
+  }
+}
+
+/** Un trecho de un tramo: de `a` a `b` m va por una vía, en ese sentido, con `s` en sus dos puntas. */
+interface Leg {
+  id: number;
+  sign: number;
+  a: number;
+  b: number;
+  from: number;
+  to: number;
+}
+/** Las vías por las que pasa cada tramo de una red (walks, traffic): se buscan cada pocos metros. */
+async function edges(name: 'walks' | 'traffic'): Promise<Int32Array[]> {
   const info = manifest[name]!;
   const file = await readFile(new URL(info.url, world));
-  const graph = indexedNow(new EdgeGraph(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info, 500), name);
-  const [way, from, to] = [new Int32Array(graph.edges).fill(-1), new Int32Array(graph.edges), new Int32Array(graph.edges)];
-  let missing = 0;
+  const graph = indexedNow(new Classed(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, info, name === 'walks' ? 9 : 3), name);
+  const { reach, least, drift, cover, paths } = cfg.legs;
+  const [first, ats, way, from, to]: number[][] = [[0], [], [], [], []];
+  let [missing, several] = [0, 0];
   for (let e = 0; e < graph.edges; e++) {
-    const mid = graph.length[e] / 2;
+    const L = graph.length[e];
+    const n = Math.max(1, Math.ceil(L / cfg.legs.step));
+    let legs: Leg[] = [];
     let k = graph.start[e];
-    while (k + 2 < graph.start[e + 1] && graph.arc[k + 1] < mid) k++;
-    const l = graph.arc[k + 1] - graph.arc[k] || 1;
-    const [dx, dz] = [(graph.x[k + 1] - graph.x[k]) / l, (graph.z[k + 1] - graph.z[k]) / l];
-    const t = mid - graph.arc[k];
-    const hit = wayAt(graph.x[k] + dx * t, graph.z[k] + dz * t, dx, dz, 1.2);
-    if (!hit) {
-      missing++;
-      continue;
+    for (let i = 0; i < n; i++) {
+      const m = ((i + 0.5) * L) / n;
+      while (k + 2 < graph.start[e + 1] && graph.arc[k + 1] < m) k++;
+      const l = graph.arc[k + 1] - graph.arc[k] || 1;
+      const [dx, dz] = [(graph.x[k + 1] - graph.x[k]) / l, (graph.z[k + 1] - graph.z[k]) / l];
+      const last = legs[legs.length - 1];
+      const hit = wayAt(graph.x[k] + dx * (m - graph.arc[k]), graph.z[k] + dz * (m - graph.arc[k]), dx, dz, reach, last?.id);
+      if (!hit) continue;
+      const sign = Math.sign(hit.along);
+      if (last && last.id === hit.id && last.sign === sign && Math.abs(hit.s - last.to - sign * (m - last.b)) < drift) [last.b, last.to] = [m, hit.s];
+      else legs.push({ id: hit.id, sign, a: m, b: m, from: hit.s, to: hit.s });
     }
-    way[e] = slot.get(ways[hit.id])!;
-    const sign = Math.sign(hit.along);
-    from[e] = cm(hit.s - sign * mid);
-    to[e] = cm(hit.s + sign * mid);
+    // Un cruce o un pedazo suelto no es una calle aparte.
+    const long = legs.filter((leg) => leg.b - leg.a >= least);
+    if (long.length) legs = long;
+    else legs = legs.sort((p, q) => q.b - q.a - p.b + p.a).slice(0, 1);
+    // Si casi todo el tramo va por otro lado, tampoco es esa calle; un sendero o una escalera, nunca.
+    if (paths.includes(info.classes[graph.kind[e]]) || legs.reduce((sum, leg) => sum + leg.b - leg.a + L / n, 0) < cover * L) legs = [];
+    if (!legs.length) {
+      missing++;
+      legs.push({ id: -1, sign: 1, a: 0, b: L, from: 0, to: 0 });
+    }
+    // Cada trecho llega hasta el siguiente, y los de afuera hasta la punta: un hueco sin vía sería un salto de ancho.
+    const stretch = (leg: Leg, a: number, b: number): Leg => {
+      const slope = leg.b - leg.a > least ? (leg.to - leg.from) / (leg.b - leg.a) : leg.sign;
+      return { ...leg, a, b, from: leg.from - slope * (leg.a - a), to: leg.to + slope * (b - leg.b) };
+    };
+    const seams = [0, ...legs.slice(1).map((leg, i) => (legs[i].b + leg.a) / 2), L];
+    const whole = legs.map((leg, i) => (leg.id < 0 ? leg : stretch(leg, seams[i], seams[i + 1])));
+    if (whole.length > 1) several++;
+    for (const leg of whole) {
+      ats.push(Math.round((leg.a / (L || 1)) * LEG));
+      way.push(leg.id < 0 ? -1 : slot.get(ways[leg.id])!);
+      from.push(cm(leg.from));
+      to.push(cm(leg.to));
+    }
+    first.push(ats.length);
   }
-  say(`${name}: ${graph.edges} tramos, ${graph.edges - missing} con vía de carros, ${missing} sin ella`);
+  say(`${name}: ${graph.edges} tramos, ${graph.edges - missing} con vía de carros (${several} pasan por varias), ${missing} sin ella`);
   if (missing > graph.edges * cfg.maxMissing) throw new Error(`${name}: ${missing} de ${graph.edges} tramos sin vía; algo no calza y no se guarda nada`);
-  return [way, from, to];
+  return [first, ats, way, from, to].map((v) => Int32Array.from(v));
 }
-[columns.walkWay, columns.walkFrom, columns.walkTo] = await edges('walks');
-[columns.driveWay, columns.driveFrom, columns.driveTo] = await edges('traffic');
+[columns.walkFirst, columns.walkAt, columns.walkWay, columns.walkFrom, columns.walkTo] = await edges('walks');
+[columns.driveFirst, columns.driveAt, columns.driveWay, columns.driveFrom, columns.driveTo] = await edges('traffic');
 
 const fit = new StreetFit(columns);
 const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
@@ -694,11 +741,11 @@ const move = (column: Int8Array, k: number, dx: number, dz: number): void => {
   }
   say(`estacionados: ${moved} se corren, ${gone} no van y ${shut} estorbaban en un carril`);
 }
-/** Las medidas de una vía en `s`, entre dos muestras. */
+/** Las medidas de una vía en `s`, entre dos muestras, tal como se guardan. */
 function sectionAt(way: Way, s: number): { travel: number[]; park: number[] } {
   const f = Math.min(way.sections.length - 1, Math.max(0, s / step));
   const [a, b] = [way.sections[Math.floor(f)], way.sections[Math.ceil(f)]];
-  const mix = (key: 'travel' | 'park'): number[] => [0, 1].map((side) => a[key][side] + (b[key][side] - a[key][side]) * (f % 1));
+  const mix = (key: 'travel' | 'park'): number[] => [0, 1].map((side) => (q(a[key][side]) * (1 - (f % 1)) + q(b[key][side]) * (f % 1)) * cfg.quantum);
   return { travel: mix('travel'), park: mix('park') };
 }
 function nearestLane(x: number, z: number): { way: Way; side: number; s: number; nx: number; nz: number; across: number } | null {
