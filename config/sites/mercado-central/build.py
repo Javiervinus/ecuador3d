@@ -31,13 +31,13 @@ SMALL = (3.15, 4.9)  # la ventana junto al portón
 ROLLERS = ((21.05, 23.05), (23.35, 25.3), (26.05, 28.4))  # las cortinas metálicas de la esquina noroeste
 
 LOOKS = {
-    'crema': {'color': '#d0c49f', 'pattern': 'stucco'},
-    'claro': {'color': '#c6bda1', 'pattern': 'stucco'},
+    'crema': {'color': '#cdc5ac', 'pattern': 'stucco'},
+    'claro': {'color': '#c5beab', 'pattern': 'stucco'},
     'moldura': {'color': '#bdb7a5', 'pattern': 'stucco'},
     'cafe': {'color': '#745c45', 'pattern': 'stucco'},
     'tierra': {'color': '#876a50', 'pattern': 'stucco'},
     'blanca': {'color': '#c8c5bd', 'pattern': 'stucco'},
-    'relieve': {'color': '#bcb8ae', 'pattern': 'rubble', 'scale': [5, 5]},
+    'relieve': {'color': '#cbc9c4', 'pattern': 'rubble', 'scale': [9, 8]},
     'zocalo': {'color': '#45413c', 'pattern': 'stucco'},
     'junta': {'color': '#a79d80'},
     'sombra': {'color': '#1b1b1a', 'ao': 0.6},
@@ -341,7 +341,7 @@ rnd, plants = random.Random('mercado central'), {}
 
 
 def put(kind, x, z, wide=10, high=10, y=0.2):
-    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round((FLOOR + y) * 100)])
+    plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round(y * 100)])  # la altura va sobre el suelo del juego
 
 
 # Las fachadas: dónde va cada una, hacia dónde mira, su portón y sus dos mitades (la de la derecha visto de afuera va sin reflejar).
@@ -358,7 +358,7 @@ for key, (at, turn, text, left, right) in SIDES.items():
         solids.append({'box': [x, z, 0.16, 0.16, 0], 'y': [-0.2, 0.98]})
     for s in (-1, 1):
         x, z = world(*place[key](s * (GATE + 0.42), 1.0))
-        lamps.append({'x': x, 'z': z, 'lift': 0, 'h': 5.2, 'out': 0, 'power': 0.4, 'led': False})
+        lamps.append({'x': x, 'z': z, 'lift': 0, 'h': 5.5, 'out': 0, 'power': 0.4, 'led': False})
         # El seto de la jardinera y, delante de cada paño, las palmas de Manila en grupos de tres.
         end = ROLLERS[0][0] - 0.8 if key == 'n' and s > 0 else spec['end'] - 0.7
         u = (b if spec is LONG else a) + 0.7
@@ -386,7 +386,9 @@ file = {
         'Supuesto: el lado oeste repite el este, con un portón donde llega la bóveda y sin nombre; las naves por dentro son sencillas, por lo que se ve desde los portones; los puestos y sus jabas, estimados; los bolardos de los portones, supuestos',
     ],
     'origin': list(AT),
-    'clear': [ring(-W - 0.6, -L - 0.6, W + 0.6, L + 0.6)],
+    # La cuadra y su vereda, sin los arbolitos sueltos de las calles (en las fotos no los hay); quedan fuera las franjas donde los datos traen postes de luz.
+    'clear': [ring(-W - 0.6, -L - 0.6, W + 0.6, L + 0.6), ring(-W, -L - 6.5, 27.4, -L), ring(-W, L, -21.5, L + 6.5), ring(-17.5, L, W, L + 6.5),
+              ring(W, -L, W + 6.5, -0.2), ring(W, 3.8, W + 6.5, 36.1), ring(-W - 6.5, -9, -W, 23.4), ring(-W - 6.5, 27.4, -W, L), ring(-W - 6.5, -L, -W, -13)],
     'near': 150,
     'wall': 0.3,
     'finishes': FINISHES,
