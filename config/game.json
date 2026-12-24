@@ -5730,6 +5730,16 @@
         "flood": 0.35
       },
       {
+        "id": "aeroviaAccesos",
+        "type": "pavilion",
+        "file": "aerovia-accesos",
+        "lat": -2.1891447,
+        "lon": -79.8890497,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
         "id": "paradaCatedral",
         "type": "pavilion",
         "file": "parada-catedral",
