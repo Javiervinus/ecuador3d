@@ -174,7 +174,10 @@ export const avenueLights = {
       lights.forEach((l, k) => (all[others.count + k] = value(l)));
       return all;
     };
+    // Lo que los demás traigan y estos postes no usen va en 0.
+    const rest = Object.fromEntries(Object.entries(others).flatMap(([name, list]) => (typeof list === 'number' ? [] : [[name, join(list, () => 0)]])));
     return {
+      ...rest,
       count: others.count + lights.length,
       x: join(others.x, (l) => l.x),
       z: join(others.z, (l) => l.z),

@@ -22,5 +22,5 @@
   "near": { "stairs": 260, "deck": 420 },
   "glass": { "roughness": 0.05, "metalness": 0.1, "opacity": 0.3 },
   "patterns": { "wall": "stucco", "louver": "shutter" },
-  "colors": { "panel": "#c3c1ba", "belly": "#a5a49e", "pier": "#adaca6", "tower": "#b7a57f", "roof": "#a8977a", "steel": "#8f959a", "floor": "#a8a59c", "glass": "#a9c3c0", "louver": "#8c9094", "door": "#6d7478", "lens": "#e8eef0" }
+  "colors": { "panel": "#c3c1ba", "belly": "#a5a49e", "pier": "#adaca6", "tower": "#b7a57f", "roof": "#a8977a", "steel": "#8f959a", "floor": "#b8867a", "glass": "#a9c3c0", "louver": "#8c9094", "door": "#6d7478", "lens": "#e8eef0" }
 }

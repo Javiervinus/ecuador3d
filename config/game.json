@@ -1239,9 +1239,9 @@
       "arm": { "reach": 1.75, "height": 11, "rise": 0.42, "depth": 0.2, "width": 0.16, "parts": 5, "gusset": [0.62, 0.32] },
       "head": [0.85, 0.09, 0.34],
       "tilt": 16,
-      "power": 1.2,
+      "power": 2.2,
       "glow": { "color": "#f2f6ff", "intensity": 3 },
-      "colors": { "base": "#d9a520", "mast": "#8c2f2d", "tube": "#b4babd", "arm": "#3b3436", "gusset": "#cfd1cd", "head": "#33383c", "lens": "#e8eef0" }
+      "colors": { "base": "#d9a520", "mast": "#6b2826", "tube": "#b4babd", "arm": "#3b3436", "gusset": "#cfd1cd", "head": "#33383c", "lens": "#e8eef0" }
     },
     "line": {
       "height": 18,
