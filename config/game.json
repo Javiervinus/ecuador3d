@@ -159,6 +159,7 @@
     "shareValues": true,
     "programMsPerFrame": 8,
     "keepShaderModules": false,
+    "phoneCard": { "enabled": true },
     "frameCap": {
       "maxFps": 60,
       "refreshSamples": 31,
