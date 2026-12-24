@@ -1,23 +1,13 @@
 import * as THREE from 'three/webgpu';
 import glyphs from '../../config/glyphs.json';
 import type { SignFace } from '../render/signAtlas';
+import { figureGeometry, isFigure, loadFigures } from './figures';
 import { Batch, isPlanning, patternOf } from './monumentParts';
 import type { Building, Clock, Figure, Mass, Part, PavilionFile, Point, Rail, Repeat, Sign, Slab, Solid, Stairs } from './pavilionFormat';
 import { type Ink, Pen, frame, inkOf } from './pavilionPen';
 import { type Glyph, bar, blades, letters, mass, outline, plate, rail, roof, sail, slab, stairs, trace, turned, wire } from './pavilionShapes';
 import type { PlaceKit, PlaceLight, PlaceSite, PlaceType } from './placeKit';
 
-/** Una figura esculpida: posiciones en 16 bits dentro de su caja, normales en 8, su índice y, si tiene, un tono (rgb lineal en 8 bits) por punto, en base64. */
-interface FigureFile {
-  min: number[];
-  size: number[];
-  position: string;
-  normal: string;
-  index: string;
-  tone?: string;
-}
-
-const FIGURES = import.meta.glob<FigureFile>('../../config/sites/figures/*.json', { eager: true, import: 'default' });
 const FONTS = glyphs as unknown as Record<string, Record<string, Glyph>>;
 /** Ancho de las cajas con las que se rellena un piso que no es un rectángulo (m). */
 const STRIP = 1;
@@ -54,14 +44,17 @@ function check(f: PavilionFile, where: string): void {
     for (const p of everyPart(parts)) {
       if (p.is === 'use') need(!!f.modules && Object.hasOwn(f.modules, p.module), where, `${name}: módulo desconocido "${p.module}"`);
       if (p.is === 'letters') need(Object.hasOwn(FONTS, p.font), where, `${name}: letra desconocida "${p.font}"`);
-      if (p.is === 'figure') need(Object.keys(FIGURES).some((k) => k.endsWith(`/${p.file}.json`)), where, `${name}: falta la figura "${p.file}"`);
+      if (p.is === 'figure') need(isFigure(p.file), where, `${name}: falta la figura "${p.file}"`);
     }
   }
 }
 
-function signs(f: PavilionFile): SignFace[] {
-  return [...f.buildings.map((b) => b.parts), ...Object.values(f.modules ?? {})].flatMap((parts) => [...everyPart(parts)].filter((p): p is Sign => p.is === 'sign'));
+/** Todas las piezas de una clase, también las de los módulos. */
+function every<P extends Part>(f: PavilionFile, is: P['is']): P[] {
+  return [...f.buildings.map((b) => b.parts), ...Object.values(f.modules ?? {})].flatMap((parts) => [...everyPart(parts)].filter((p): p is P => p.is === is));
 }
+
+const signs = (f: PavilionFile): SignFace[] => every<Sign>(f, 'sign');
 
 const lights = (f: PavilionFile): PlaceLight[] => (f.lights ?? []).map((l) => ({ ...l, x: l.x - f.origin[0], z: l.z - f.origin[1] }));
 
@@ -78,26 +71,6 @@ function copies(r: Repeat | undefined): THREE.Matrix4[] {
 }
 
 const MIRROR = new THREE.Matrix4().makeScale(1, 1, -1);
-
-function bytes(text: string): ArrayBuffer {
-  const raw = atob(text);
-  const out = new Uint8Array(raw.length);
-  for (let k = 0; k < raw.length; k++) out[k] = raw.charCodeAt(k);
-  return out.buffer;
-}
-
-export function figureGeometry(name: string): THREE.BufferGeometry {
-  const f = Object.entries(FIGURES).find(([k]) => k.endsWith(`/${name}.json`))![1];
-  const raw = new Uint16Array(bytes(f.position));
-  const position = new Float32Array(raw.length);
-  for (let k = 0; k < raw.length; k++) position[k] = f.min[k % 3] + (raw[k] / 65535) * f.size[k % 3];
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(bytes(f.normal)), 3, true));
-  g.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(f.index)), 1));
-  if (f.tone) g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(bytes(f.tone)), 3, true));
-  return g;
-}
 
 /** La física de una pieza: lo que su matriz (sin inclinaciones) lleva del marco de la pieza al del lugar. */
 class Body {
@@ -310,7 +283,7 @@ class PavilionBuilder {
         if (!open) body.box(pen.at(frame(p.at, p.turn ?? 0)).matrix, 0, 0, p.size[0] / 2, Math.max(p.size[2], f.wall) / 2, 0, 0, p.size[1] + 0.4, false);
         break;
       case 'figure':
-        this.figure(p, pen);
+        if (drawn) this.figure(p, pen);
         break;
       case 'clock':
         this.faces.push(pen.at(frame(p.at, p.turn ?? 0)).matrix);
@@ -374,7 +347,8 @@ class PavilionBuilder {
   }
 
   private figure(p: Figure, pen: Pen): void {
-    pen.at(frame(p.at, p.turn ?? 0).scale(new THREE.Vector3(p.scale, p.scale, p.scale))).geometry(figureGeometry(p.file), p.look);
+    const shape = figureGeometry(p.file);
+    if (shape) pen.at(frame(p.at, p.turn ?? 0).scale(new THREE.Vector3(p.scale, p.scale, p.scale))).geometry(shape, p.look);
   }
 }
 
@@ -384,5 +358,6 @@ export const PAVILION: PlaceType<PavilionFile> = {
   lights,
   // Con el rumbo en 90 (se comprueba al armar), el marco del lugar es el del mundo corrido a su origen.
   clear: (f) => (f.clear ?? []).map((ring) => ring.map(([x, z]): Point => [x - f.origin[0], z - f.origin[1]])),
+  load: (f) => loadFigures(every<Figure>(f, 'figure').map((p) => p.file)),
   build: (f, kit) => new PavilionBuilder(f, kit).build(),
 };
