@@ -45,6 +45,7 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
 Aparte, solo si se pide:
   settle     cambia los niveles del suelo (terrain.levels) de un mundo ya hecho y vuelve a apoyar
              edificios, horizonte, árboles, puentes y teleféricos, sin descargar nada
+  deck_shade pone la sombra de cielo de los puentes en la oclusión ya hecha, sin rehacer la de las copas
 
 Uso:
   uv run pipeline/build_world.py                 # todo
@@ -6394,6 +6395,48 @@ def step_ao(ctx: Ctx) -> None:
     )
 
 
+def step_deck_shade(ctx: Ctx) -> None:
+    """La sombra de cielo de los tableros (`deck_shade`) sobre la oclusión de un mundo ya hecho, sin rehacerla.
+
+    `ao` entero vuelve a leer las copas del satélite, y el juego ya no tiene todos esos árboles (zonas despejadas,
+    parques sembrados a mano): devuelve su sombra al suelo sin el árbol. Aquí la de las copas no se toca. Una vez
+    por mundo: queda anotado en el manifest (`ao.decks`), y `overpasses` siempre sale de un mapa sin tableros."""
+    fr, ac = ctx.frame, ctx.cfg["ao"]
+    info = ctx.manifest()["ao"]
+    if info.get("decks"):
+        log("Sombra de los tableros: ya está en este mundo")
+        return
+    decks, ground = open_decks(ctx.out), load_heightmap(ctx)
+    res, quantum = float(ac["resolution"]), float(ac["svfStep"])
+    n = round(fr.chunk / res)
+    index, touched = {tuple(c) for c in info["chunks"]}, 0
+    near = set()
+    for pts, _, half, _ in decks:
+        side = half + float(ac["decks"]["reach"])
+        for a, b in zip(pts[:-1, :2], pts[1:, :2]):
+            i0, j0 = fr.chunk_of(*(np.minimum(a, b) - side))
+            i1, j1 = fr.chunk_of(*(np.maximum(a, b) + side))
+            near |= set(itertools.product(range(max(i0, 0), min(i1, fr.nx - 1) + 1), range(max(j0, 0), min(j1, fr.nz - 1) + 1)))
+    for i, j in sorted(near):
+        x0, z0 = fr.chunk_origin(i, j)
+        gx, gz = np.meshgrid(x0 + (np.arange(n) + 0.5) * res, z0 + (np.arange(n) + 0.5) * res)
+        shade = deck_shade(decks, gx, gz, ground.sample(gx.ravel(), gz.ravel()).reshape(n, n), **ac["decks"])
+        path = ctx.out / "ao" / f"{i}_{j}.webp"
+        old = np.asarray(Image.open(path).convert("RGB")) if (i, j) in index else np.full((n, n, 3), (255, 255, 0), np.uint8)
+        done = old.copy()
+        dark = np.round(old[..., :2] * (1 - shade[..., None]) / quantum) * quantum
+        done[..., :2] = np.minimum(old[..., :2], dark)
+        if (done == old).all() or ((i, j) not in index and done[..., 1].min() > 255 * float(ac["skipAbove"])):
+            continue
+        blob = io.BytesIO()
+        Image.fromarray(done, "RGB").save(blob, "WEBP", lossless=True, method=int(ac["webpEffort"]), quality=100)
+        write_file(path, blob.getvalue())
+        index.add((i, j))
+        touched += 1
+    ctx.save_part("ao", {"ao": {**info, "decks": True, "chunks": sorted(map(list, index))}})
+    log(f"Sombra de los tableros: {touched} chunks")
+
+
 def network_points(ctx: Ctx, name: str, step: float) -> np.ndarray:
     """Puntos (x, z) por donde pasa una red del pipeline (walks.bin, traffic.bin), cada `step` m
     a lo largo de sus tramos (un puente largo puede ser una sola recta entre sus dos extremos).
@@ -8992,6 +9035,7 @@ RUNNERS = {
     "search": step_search,
     "assets": step_assets,
     "settle": step_settle,
+    "deck_shade": step_deck_shade,
     "seat": step_seat,
 }
 
