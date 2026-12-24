@@ -35,7 +35,7 @@ Los lugares modelados a mano (íconos, centros comerciales, urbanizaciones y cal
 | Edificios | Overture Maps (OSM, Google Open Buildings, Microsoft) y Google Open Buildings 2.5D | Huellas de Overture, alturas de Open Buildings 2.5D (satélite + IA), y los edificios que solo Open Buildings detecta. |
 | Calles | OpenStreetMap | Se dibujan nítidas encima de la foto satelital, que de cerca es borrosa: calzada por material, veredas, carriles y pasos cebra. |
 | Árboles | Meta y WRI, High Resolution Canopy Height Maps v2 | Cada copa con su altura real y su radio; el color sale de la foto. |
-| Muros de la avenida Samborondón (km 0 a 3) | OpenStreetMap (`barrier=wall`) | `pipeline/build_avenue_walls.py` corre hacia adentro lo que pisa una calle y deja abierto cada paso → `config/avenues/samborondon.json`, sin nombres. Alto, color y la fila de árboles de adentro, sin confirmar: `config/game.json` → `avenueWalls` (`enabled: false` los quita). |
+| Muros de la avenida Samborondón (km 0 a 3) | OpenStreetMap (`barrier=wall`) | `pipeline/build_avenue_walls.py` corre hacia adentro lo que pisa una calle y deja abierto cada paso → `config/avenues/samborondon.json`, sin nombres. Alto, color y la fila de árboles de adentro, sin confirmar: `config/game.json` → `avenueWalls` (`enabled: false` los quita). Ancho del parterre: `config/streets-fit.json` → `avenues` (lo aplica `npm run streets`); asfalto y nariz de los retornos: `config/pavement.json` → `streets.fresh`; sin cables de barrio mientras `avenueWalls.wires` sea `false`. |
 | Agua | Overture Maps | Opaca, con el color de la foto del río y del sedimento. Al ras se ve cielo y no el color del agua; las olas que no caben en un píxel inclinan el reflejo (`water.waves.graze`, `water.reflection.sky`). |
 
 Límites de las fuentes:
@@ -176,8 +176,10 @@ trae de los techos (blanco o azulado) se cambia por el tono del cerro.
 cuánto están las fachadas y angosta lo dibujado hasta que quepa una vereda (1,8 m; mínimo 1 m), sin bajar del
 ancho mínimo de carril de su clase, corriendo la calzada hacia el lado libre y, si no alcanza, quitando el
 estacionamiento. Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
-el bordillo, las líneas, los carriles del tráfico, los peatones y los autos estacionados. **Hay que correrlo de
-nuevo si cambia `public/world`**; si no coincide, el juego avisa en la consola y usa los anchos de los datos.
+el bordillo, las líneas, los carriles del tráfico, los peatones y los autos estacionados. Un tramo largo del
+tráfico o de las veredas puede ir por varias calles: el archivo dice por cuál va en cada trecho (`legs`) y se pasa
+de un ancho al otro en unos metros (`join`). **Hay que correrlo de nuevo si cambia `public/world`**; si no
+coincide, el juego avisa en la consola y usa los anchos de los datos.
 
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),

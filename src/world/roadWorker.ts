@@ -149,6 +149,10 @@ export interface WorkerSetup extends WearSetup {
 }
 
 const _section = new Float32Array(6);
+/** Prioridad desde la que una calle es la avenida y no su retorno. */
+const NOSE_MAIN = 8;
+/** Hasta dónde manda la avenida fuera de su calzada (m): sus líneas no se cortan donde empieza un retorno, que no lleva marcas. */
+const NOSE_REACH = 2.5;
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
@@ -178,6 +182,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   const curbStrip = new Float32Array(count);
   const curbCrossing = new Float32Array(count).fill(eventFar);
   const corners = new Corners(count);
+  // En una avenida recién hecha, la distancia a sus calzadas y a sus retornos por separado: de ahí sale la nariz del parterre.
+  let nose: { r: number; main: Float32Array; turn: Float32Array } | null = null;
   const state = new Float32Array(count * 4);
   for (let p = 0; p < count; p++) state.set([pieceValue(0), WEAR_REACH, NO_COVER, NO_COVER], p * 4);
   /** Código de la pieza de suelo que ve la calle dueña al borde de cada vereda (−1 = nadie lo dice). */
@@ -189,10 +195,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   for (const road of roads) deepest = Math.max(deepest, road[1] + Math.max(road[12] ?? 0, road[13] ?? 0));
   const priorityWeight = 2 * (deepest + influence);
 
-  const looks = roads.map((road) => {
-    const s = road[9];
-    return wearSetup && new StreetWear(wearSetup.config, wearSetup.find, road.slice(0, 8) as number[], road[1], road[8][0], road[8][1], s[0], s[s.length - 1]);
-  });
+  const looks = roads.map((road) => wearSetup && new StreetWear(wearSetup.config, wearSetup.find, road.slice(0, 8) as number[], road[1], road[8], road[9]));
   const arms = roads.map(
     (road, k): Arm => ({
       priority: road[0],
@@ -217,10 +220,12 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       tileSection(fitted, n, at, m);
       reach = Math.max(reach, m[0] + m[2] + m[4] + influence, m[1] + m[3] + m[5] + influence);
     }
-    const channel = look?.stone && prio > 1 ? req.stoneChannel : req.channelOf[mat];
+    if (look?.corner) nose ??= { r: look.corner, main: new Float32Array(count).fill(influence), turn: new Float32Array(count).fill(influence) };
+    const edge = look?.corner && nose ? (prio >= NOSE_MAIN ? nose.main : nose.turn) : null;
+    const channel = (look?.stone && prio > 1) || look?.paved ? req.stoneChannel : req.channelOf[mat];
     const round = raise && prio >= raise.minPriority ? cornerRadius(raise.corner, prio) : 0;
     // Las líneas van en la calzada de circulación (sin el estacionamiento).
-    const code = laneCount > 0 ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
+    const code = laneCount > 0 && (!edge || edge === nose?.main) ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
     for (let k = 0; k + 1 < s.length; k++) {
       const ax = xz[k * 2];
       const az = xz[k * 2 + 1];
@@ -256,19 +261,21 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           }
           if (sd < surface[p * 4 + channel]) surface[p * 4 + channel] = sd;
           const drives = !!raise && prio >= raise.minPriority;
-          if (own > 0 && sd > -g.t * 1.5 && sd <= own) {
+          if (edge && sd < edge[p]) edge[p] = sd;
+          // Una franja más angosta que el texel no se leería: la recién hecha se anota también al otro lado.
+          if (own > 0 && sd > -g.t * 1.5 && sd <= (look?.fresh ? Math.max(own, g.t * 1.5) : own)) {
             strip[p] = Math.max(strip[p], own);
-            if (drives) curbStrip[p] = Math.max(curbStrip[p], own);
+            if (drives) curbStrip[p] = Math.max(curbStrip[p], look?.fresh ? 1 : own);
           }
           if (sd < round) corners.add(p, sd, ex, ez, rx, rz, u, (fitted ? m[1] + m[3] - m[0] - m[2] : parkRight - parkLeft) / 2, round);
           if (sd < curb[p] && drives) {
             curb[p] = sd;
-            curbWalk[p] = own;
+            curbWalk[p] = look?.fresh && own > 0 ? 1 : own;
             let near = eventFar;
             for (const c of crossings) near = Math.min(near, Math.abs(at - c));
             curbCrossing[p] = near;
           }
-          const key = sd < 0 ? sd - prio * priorityWeight : sd;
+          const key = sd < (edge && edge === nose?.main ? NOSE_REACH : 0) ? sd - prio * priorityWeight : sd;
           if (key >= ownKey[p]) continue;
           ownKey[p] = key;
           owned[p] = 1;
@@ -285,9 +292,11 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           }
           let jd = eventFar;
           for (let b = 0; b < boxes.length; b += 2) jd = Math.min(jd, Math.abs(at - boxes[b]) - boxes[b + 1]);
-          junction[p] = jd;
+          // Del lado del parterre no hay rejillas, y las líneas de la avenida siguen de largo en cada boca.
+          if (edge && (edge === nose?.turn || side < -0.75 * hw)) state.set([NO_COVER, NO_COVER], p * 4 + 2);
+          junction[p] = edge ? eventFar : jd;
           let cd = eventFar;
-          for (const c of crossings) cd = Math.min(cd, Math.abs(at - c));
+          if (!edge || edge === nose?.main) for (const c of crossings) cd = Math.min(cd, Math.abs(at - c));
           crossing[p] = cd;
         }
       }
@@ -306,6 +315,15 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     // Entre dos calles de distinto material, junto al borde van las dos: el shader lee cada material por su lado.
     for (let c = 0; c < 4; c++) if (c === top || (d > -g.t && surface[p * 4 + c] < influence)) surface[p * 4 + c] = Math.min(surface[p * 4 + c], d);
   });
+  if (nose) {
+    const { r, main, turn } = nose;
+    for (let p = 0; p < count; p++) {
+      if (main[p] >= r || turn[p] >= r) continue;
+      const sd = r - Math.hypot(r - main[p], r - turn[p]);
+      curb[p] = Math.min(curb[p], sd);
+      surface[p * 4] = Math.min(surface[p * 4], sd);
+    }
+  }
 
   if (req.fit) fillPieces(seen, curb, curbWalk, sidewalk, surface, state, g);
 
