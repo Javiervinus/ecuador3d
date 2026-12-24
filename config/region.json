@@ -411,6 +411,13 @@
           "level": 2.6
         }
       ],
+      "banks": {
+        "freeboard": 0.2,
+        "road": 0.8,
+        "deck": 2,
+        "reach": 10,
+        "skip": []
+      },
       "lakes": {
         "depth": 1.6,
         "freeboard": 0.4,

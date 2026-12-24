@@ -699,15 +699,16 @@ def apply_levels(
     return drawn, solid
 
 
-def raise_lakes(ctx: Ctx, base: np.ndarray, lakes: dict) -> tuple[np.ndarray, str]:
+def raise_lakes(ctx: Ctx, base: np.ndarray, lakes: dict, water_level: float) -> tuple[np.ndarray, dict, np.ndarray]:
     """Los lagos que no están al nivel del río (config → terrain.levels.lakes). El paso `terrain` hunde toda el
     agua hasta el fondo del río, y un lago de loma queda como un hoyo de decenas de metros.
 
     `list`: [lat, lon, nivel]: el lecho sube a `depth` m bajo su nivel y la orilla queda al menos `freeboard` m
     sobre él. `dry`: [lat, lon] de lo que los datos dan como agua y en la foto aérea no lo es (tanques, zanjas,
-    lotes): el suelo pasa parejo de orilla a orilla. Devuelve el relieve y water.json:
-    sin lo seco (va en `dry`, para poder repetir el paso) y con `lakes`: qué polígono es, su nivel, y hasta
-    dónde se dibuja (las celdas que tocan su lecho): la orilla la marca el terreno, no el borde del dibujo."""
+    lotes): el suelo pasa parejo de orilla a orilla. Devuelve el relieve, lo que va en water.json (sin lo
+    seco, que queda en `dry` para poder repetir el paso, y con `lakes`: qué polígono es, su nivel, y hasta dónde
+    se dibuja, las celdas que tocan su lecho: la orilla la marca el terreno, no el borde del dibujo) y el nivel
+    del agua sobre cada celda del lecho (NaN en tierra)."""
     fr, s = ctx.frame, float(ctx.cfg["terrain"]["gridSpacing"])
     data = json.loads((ctx.out / "water.json").read_text())
     rings = [*data["polygons"], *data.get("dry", [])]
@@ -731,8 +732,10 @@ def raise_lakes(ctx: Ctx, base: np.ndarray, lakes: dict) -> tuple[np.ndarray, st
     wet = cells([p for k, p in enumerate(shapes) if k not in dry])
     out = base.astype(np.float64)
     drawn = {}
+    surface = np.where(wet, water_level, np.nan)
     for k, level in levels.items():
         inside = cells([shapes[k]])
+        surface[inside] = level
         z, x = np.argwhere(inside).T * s + [[fr.zmin], [fr.xmin]]
         others = shapely.union_all(np.delete(shapes, [k, *dry]))
         drawn[k] = shapely.difference(shapely.union_all(shapely.box(x - s, z - s, x + s, z + s)), others)
@@ -743,20 +746,79 @@ def raise_lakes(ctx: Ctx, base: np.ndarray, lakes: dict) -> tuple[np.ndarray, st
     domain = ndimage.binary_dilation(hollow, around) & ~wet
     out = np.where(hollow, relax(np.where(hollow, 0.0, out), domain & ~hollow, domain), out)
     kept = [k for k in range(len(rings)) if k not in dry]
-    text = json.dumps(
-        {
-            "polygons": [rings[k] for k in kept],
-            "fresh": [fresh[k] for k in kept],
-            "lakes": [
-                {"polygon": kept.index(k), "level": level, "outline": [polygon_rings(p) for p in polygon_parts(np.asarray([shapely.simplify(drawn[k], 0.5)], dtype=object))]}
-                for k, level in levels.items()
-            ],
-            "dry": [rings[k] for k in dry],
-        },
-        separators=(",", ":"),
-    )
+    data = {
+        "polygons": [rings[k] for k in kept],
+        "fresh": [fresh[k] for k in kept],
+        "lakes": [
+            {"polygon": kept.index(k), "level": level, "outline": [polygon_rings(p) for p in polygon_parts(np.asarray([shapely.simplify(drawn[k], 0.5)], dtype=object))]}
+            for k, level in levels.items()
+        ],
+        "dry": [rings[k] for k in dry],
+    }
     log(f"Lagos: {len(levels)} a su nivel y {len(dry)} que no son agua; {int((out != base).sum())} celdas suben hasta {(out - base).max():.0f} m")
-    return out.astype(np.float32), text
+    return out.astype(np.float32), data, surface
+
+
+def raise_banks(ctx: Ctx, land: np.ndarray, surface: np.ndarray, water: dict, banks: dict, water_level: float) -> tuple[np.ndarray, list[dict]]:
+    """Las orillas (config → terrain.levels.banks). `surface`: el nivel del agua sobre cada celda del lecho, NaN en tierra.
+
+    El relieve guarda una altura cada `gridSpacing` m, y una calle sobre un dique angosto entre dos piscinas cae en
+    celdas del lecho: bajaba hasta el fondo. Las que pisa una calle a nivel (no un puente) suben con la tierra de al
+    lado y quedan al menos `road` m sobre el agua; en `skip` ([lat, lon, radio]) la calle es un muelle y no hay dique.
+    La tierra queda al menos `freeboard` m sobre el agua. Devuelve el relieve y hasta dónde se dibuja el agua, por
+    clase: sus polígonos con `reach` m más, porque el terreno baja al lecho de una celda a la otra, y el agua que
+    acababa en su polígono dejaba una zanja seca. Lo que sobra queda debajo de la orilla."""
+    fr, s = ctx.frame, float(ctx.cfg["terrain"]["gridSpacing"])
+    out = land.astype(np.float64)
+    wet = ~np.isnan(surface)
+    low = ~wet & (out < water_level + float(banks["freeboard"]))
+    out[low] = water_level + float(banks["freeboard"])
+    decks = []
+    if (ctx.out / "bridges.json").exists():
+        for bridge in json.loads((ctx.out / "bridges.json").read_text())["bridges"]:
+            if bridge["kind"] != "quay":
+                line = shapely.linestrings(np.reshape(bridge["pts"], (-1, 3))[:, :2])
+                decks.append(shapely.buffer(line, bridge["width"] / 2 + bridge["margin"] + float(banks["deck"])))
+    decks += [shapely.Point(*(float(v) for v in fr.lonlat_to_local(lon, lat))).buffer(radius) for lat, lon, radius in banks["skip"]]
+    streets = {json.dumps(r[8]): r[1] for path in sorted((ctx.out / "roads").glob("*.json")) for r in json.loads(path.read_text())["r"]}
+    points = []
+    for path, half in streets.items():
+        line = np.reshape(json.loads(path), (-1, 2)).astype(np.float64)
+        c, r = ((line - [fr.xmin, fr.zmin]) / s).T
+        r0, r1, c0, c1 = (int(np.clip(v, 0, m)) for v, m in ((r.min() - 2, wet.shape[0]), (r.max() + 3, wet.shape[0]), (c.min() - 2, wet.shape[1]), (c.max() + 3, wet.shape[1])))
+        if not wet[r0:r1, c0:c1].any():
+            continue
+        arc = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+        at = np.linspace(0, arc[-1], max(2, math.ceil(arc[-1] / (s / 4)) + 1))
+        middle = np.column_stack([np.interp(at, arc, line[:, 0]), np.interp(at, arc, line[:, 1])])
+        ahead = np.gradient(middle, axis=0)
+        side = np.column_stack([-ahead[:, 1], ahead[:, 0]]) / np.maximum(np.hypot(*ahead.T), 1e-9)[:, None]
+        points += [middle + side * across for across in (-half, 0.0, half)]
+    dike = np.zeros(wet.shape, dtype=bool)
+    if points:
+        xz = np.concatenate(points)
+        covered, _ = shapely.STRtree(decks).query(shapely.points(xz), predicate="intersects") if decks else ([], [])
+        c, r = (np.delete((xz - [fr.xmin, fr.zmin]) / s, covered, axis=0)).astype(int).T
+        for dr, dc in itertools.product((0, 1), (0, 1)):
+            dike[np.clip(r + dr, 0, wet.shape[0] - 1), np.clip(c + dc, 0, wet.shape[1] - 1)] = True
+        dike &= wet
+    if dike.any():
+        shore = ndimage.binary_dilation(dike, np.ones((3, 3))) & ~wet
+        out[dike] = np.maximum(relax(np.where(dike, 0.0, out), shore, dike | shore), surface + float(banks["road"]))[dike]
+    own = {lake["polygon"] for lake in water.get("lakes", [])}
+    pools = [
+        shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(p[0], (-1, 2)), [np.reshape(h, (-1, 2)) for h in p[1:]])) for k, p in enumerate(water["polygons"]) if k not in own and water["fresh"][k] == kind])
+        for kind in (0, 1)
+    ]
+    reach = float(banks["reach"])
+    river = shapely.difference(shapely.buffer(pools[1], reach, join_style="bevel"), pools[0])
+    still = shapely.difference(shapely.buffer(pools[0], reach, join_style="bevel"), river)
+    shores = [
+        {"fresh": kind, "outline": [polygon_rings(p) for p in polygon_parts(np.asarray([shapely.make_valid(shapely.set_precision(shapely.simplify(area, reach / 5), 0.1))], dtype=object))]}
+        for kind, area in ((0, still), (1, river))
+    ]
+    log(f"Orillas: {int(dike.sum())} celdas del lecho suben a dique bajo una calle y {int(low.sum())} de tierra asoman del agua")
+    return out.astype(np.float32), shores
 
 
 def leveled_heightmap(ctx: Ctx, base: np.ndarray, water_level: float) -> tuple[dict[str, bytes], dict]:
@@ -774,7 +836,9 @@ def leveled_heightmap(ctx: Ctx, base: np.ndarray, water_level: float) -> tuple[d
     base = decode_heightmap(raw, {**info, "scale": scale, "offset": offset})
     files, filled = {}, base
     if "lakes" in levels and (ctx.out / "water.json").exists():
-        filled, files["water.json"] = raise_lakes(ctx, base, levels["lakes"])
+        filled, water, surface = raise_lakes(ctx, base, levels["lakes"], water_level)
+        filled, water["shores"] = raise_banks(ctx, filled, surface, water, levels["banks"], water_level)
+        files["water.json"] = json.dumps(water, separators=(",", ":"))
     drawn, solid = apply_levels(filled, levels, fr, s, water_level)
     span = (float(min(base.min(), drawn.min())), float(max(base.max(), solid.max())))
     raw, scale, offset = encode_heightmap(drawn, span)
@@ -8545,7 +8609,7 @@ def step_settle(ctx: Ctx) -> None:
     El relieve nuevo sale del de antes de los niveles (`heightmap-base.bin`), así que da lo mismo
     correrlo una vez o varias, y sirve para cambiar los niveles cuando haga falta. El `ao` no se
     toca (guarda cuánto cielo se ve desde el suelo, y suelo y edificios se mueven juntos), salvo donde
-    un lago hundido subió a su nivel: ahí el hoyo tapaba cielo."""
+    un lago hundido subió más que la hondura del río: ahí el hoyo tapaba cielo."""
     # Las cosas están sobre el suelo firme (`solid`): lo que baja con `river` no las arrastra.
     old = load_heightmap(ctx, "solid")
     water_level = float(ctx.terrain_part()["waterLevel"])
@@ -8617,7 +8681,7 @@ def step_settle(ctx: Ctx) -> None:
     for name, content in files.items():
         write_file(ctx.out / name, content)
     ctx.save_part("terrain", part)
-    raised = np.argwhere(sunk & (delta.data > 0)) * old.spacing + [old.zmin, old.xmin]
+    raised = np.argwhere(sunk & (delta.data > float(ctx.cfg["terrain"]["waterDepth"]))) * old.spacing + [old.zmin, old.xmin]
     if len(raised):
         reach = max(float(d) for d in ctx.cfg["ao"]["distances"])
         chunks = {ctx.frame.chunk_of(x + a * reach, z + b * reach) for z, x in raised for a in (-1, 0, 1) for b in (-1, 0, 1)}

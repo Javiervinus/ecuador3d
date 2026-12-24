@@ -75,9 +75,11 @@ export class Water {
 
   static async load(baseUrl: string, manifest: WorldManifest, cfg: GameConfig['water'], river: readonly (readonly Point[])[]): Promise<Water> {
     const res = await download(new URL(manifest.water.url, baseUrl));
-    const data = (await res.json()) as { polygons: number[][][]; fresh?: number[]; lakes?: LakeFile[] };
-    // El río que falta en los datos delante de las zonas con suelo propio.
+    const data = (await res.json()) as { polygons: number[][][]; fresh?: number[]; lakes?: LakeFile[]; shores?: { fresh: number; outline: number[][][] }[] };
+    // Lo que se dibuja: el agua de cada clase hasta debajo de sus orillas, y el río que falta en los datos delante de las zonas con suelo propio.
+    const drawn = data.shores ? [0, 1].map((kind) => data.shores!.filter(({ fresh }) => fresh === kind).flatMap(({ outline }) => outline)) : null;
     for (const ring of river) {
+      drawn?.[1].push([ring.flat()]);
       data.polygons.push([ring.flat()]);
       (data.fresh ??= [])[data.polygons.length - 1] = 1;
     }
@@ -106,7 +108,7 @@ export class Water {
     };
     const lakes = data.lakes ?? [];
     const own = new Set(lakes.map((lake) => lake.polygon));
-    for (const kind of [0, 1]) add(data.polygons.filter((_, k) => !own.has(k) && (data.fresh?.[k] ?? 0) === kind), kind, 0);
+    for (const kind of [0, 1]) add(drawn?.[kind] ?? data.polygons.filter((_, k) => !own.has(k) && (data.fresh?.[k] ?? 0) === kind), kind, 0);
     for (const { outline, level } of lakes) add(outline, 0, level - manifest.waterLevel);
     const geometry = mergeGeometries(parts);
     if (!geometry) throw new Error('No se pudo armar el agua');
