@@ -5,9 +5,9 @@ import type { GameConfig } from '../core/types';
 export type RailModel = GameConfig['bridges']['railings']['models'][keyof GameConfig['bridges']['railings']['models']];
 
 /** Lo que hace falta de una malla en construcción (world/bridges.ts → MeshData). */
-interface Sink {
+export interface Sink {
   vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: THREE.Color, u?: number, v?: number, deck?: readonly number[]): number;
-  quad(a: number, b: number, c: number, d: number): void;
+  quad(a: number, b: number, c: number, d: number, back?: boolean): void;
 }
 
 /** Un punto de la línea de la baranda: dónde está, arriba del murete, a cuánto del inicio y hacia dónde es afuera. */
@@ -19,6 +19,10 @@ export interface RailPoint {
   nx: number;
   nz: number;
 }
+
+/** El mismo modelo con su fierro de otro color. */
+export const painted = (m: RailModel, metal: string): RailModel =>
+  ({ ...m, post: { ...m.post, color: metal, cap: metal }, tubes: { ...m.tubes, list: m.tubes.list.map((t) => ({ ...t, color: metal })) } }) as RailModel;
 
 /** Alto de la baranda sobre el tablero, con su murete (m): hasta ahí es muro. */
 export const railHeight = (m: RailModel): number => m.base.height + m.post.height;
@@ -91,7 +95,7 @@ function placePosts(line: readonly RailPoint[], { post: { every } }: RailModel, 
 }
 
 /** Los puntos que hacen falta: en lo recto, uno cada `gap` m (la luz de los postes va por vértice). */
-function thin(line: readonly RailPoint[], gap = 9, off = 0.012): RailPoint[] {
+export function thin(line: readonly RailPoint[], gap = 9, off = 0.012): RailPoint[] {
   const out = [line[0]];
   for (let from = 0; from + 1 < line.length; ) {
     const a = line[from];

@@ -20,12 +20,20 @@ interface Marks {
  * una escalera metálica de tres tramos al costado sur. El eje x va a lo largo del tablero desde el pilar del
  * medio; z, hacia el costado de las escaleras. Medidas en m.
  */
+/** Un puente de los datos que se dibuja modelado: un punto (x, z) de su eje y cuánto se corre para caer en el modelado (m). */
+export interface Crossing {
+  at: readonly [number, number];
+  shift: readonly [number, number];
+}
+
 export interface FootbridgeFile {
   name: string;
   /** De dónde salió cada cosa, con su fecha. */
   sources: string[];
   /** Un punto (x, z del mundo) sobre el eje del puente de los datos que esta reemplaza. */
   replaces: [number, number];
+  /** Contornos (x a lo largo del tablero, z hacia un lado) sin edificios, árboles ni postes de los datos: la planta de sus propias torres, que los datos traen como casa. */
+  clear?: [number, number][][];
   /** Dónde van los tres pilares (m del eje). */
   piers: [number, number, number];
   /** Ancho que se camina y lo que queda libre entre la calle y la viga. */
@@ -430,4 +438,4 @@ function* build(f: FootbridgeFile, kit: PlaceKit): Generator<void> {
   mesh(w.glass, 'glass', kit.finish(f.glass), false);
 }
 
-export const FOOTBRIDGE: PlaceType<FootbridgeFile> = { check, signs: () => [], lights: () => [], clear: () => [], build } as PlaceType<FootbridgeFile>;
+export const FOOTBRIDGE: PlaceType<FootbridgeFile> = { check, signs: () => [], lights: () => [], clear: (f) => f.clear ?? [], build } as PlaceType<FootbridgeFile>;

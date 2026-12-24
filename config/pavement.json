@@ -83,6 +83,11 @@
     "damp": { "wet": 0, "from": 0.87, "scale": 5.3, "shade": 0.55, "roughness": 0.3 },
     "paint": 0.85
   },
+  "deck": {
+    "age": 0.65,
+    "tone": 0.8,
+    "joint": { "every": 28, "at": 3.5, "width": 0.45, "rib": 0.09, "piece": 2.6, "color": "#2e2f30" }
+  },
   "ground": {
     "near": { "start": 45, "end": 115 },
     "light": { "lit": 0.85, "self": 0.22 },

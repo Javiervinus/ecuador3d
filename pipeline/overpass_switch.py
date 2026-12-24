@@ -175,7 +175,8 @@ def outside_lanes(lamps: list[list], bridges: list[dict]) -> list[list]:
 def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log: Callable) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]], list[Join], Callable, Callable, list[Zone]]:
     """Lo que entra al mundo según el interruptor: tableros, postes y palmeras de `bridges.json`; ejes de calle o de paso
     que se corren; nodos que se separan; cortes; salidas nuevas; a dónde va cada poste de la calle que estorba
-    (`clear_posts`), y qué auto estacionado sigue cabiendo (`parkable`). Lo apagado sale tal cual de `data`, en su mismo puesto."""
+    (`clear_posts`), y qué auto estacionado sigue cabiendo (`parkable`). Lo apagado sale tal cual de `data`, en su
+    mismo puesto; solo se le agregan las calzadas de abajo (`under`), para que sus columnas no caigan en un carril."""
     oc = bc["overpass"]
     zones = choose(zones_of(fit, float(oc["switch"]["gap"])), oc["switch"])
     on = [z for z in zones if z.on]
@@ -193,6 +194,10 @@ def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log:
     for rec in changed:
         if rec["base"] is not None:
             bridges[fit.order[rec["base"]]] = write_record(rec)
+    for r, rec in enumerate(fit.records):
+        if r not in live and rec["base"] is not None and rec["under"]:
+            k = fit.order[rec["base"]]
+            bridges[k] = {**bridges[k], "under": rec["under"]}
     bridges += [write_record(rec) for rec in changed if rec["base"] is None]
     edged = set_edges(bridges, oc["switch"]["edges"])
     lamps = outside_lanes(move_lamps(data["lamps"], fit.bridges, changed, ground_flag), bridges)
