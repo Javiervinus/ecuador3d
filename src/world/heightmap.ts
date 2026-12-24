@@ -1,3 +1,4 @@
+import { download } from '../core/retry';
 import type { WorldManifest } from '../core/types';
 import { inRing, type Point } from './grounds/format';
 import type { Grounds } from './grounds/grounds';
@@ -45,9 +46,8 @@ export class Heightmap {
    * navegador y se suma fila por fila ahí mismo: queda en 16 bits, la mitad que en floats.
    */
   static async load(baseUrl: string, info: WorldManifest['heightmap']): Promise<Heightmap> {
-    const res = await fetch(new URL(info.url, baseUrl));
-    if (!res.ok || !res.body) throw new Error(`No se pudo cargar el heightmap (${res.status})`);
-    const raw = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const res = await download(new URL(info.url, baseUrl));
+    const raw = await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const data = new Uint16Array(raw);
     const expected = info.width * info.height;
     if (data.length !== expected) {

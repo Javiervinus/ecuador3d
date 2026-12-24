@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu';
 import file from '../../../../config/plants.json';
 import { activeProfiles } from '../../../core/profile';
+import { download } from '../../../core/retry';
+import { type Parcel, SteadyWorker } from '../../../core/steadyWorker';
 import { InstancedMesh } from '../../../render/instancing';
 import { markStill } from '../../../render/observer';
 import { sendOnce, sendTextureOnce } from '../../../render/sendOnce';
@@ -9,17 +11,19 @@ import { shared } from '../../../render/tsl';
 import type { Pass } from '../../../vehicles/passage';
 import type { Solids } from '../../../vehicles/solids';
 import type { Uploads } from '../../../render/uploads';
+import { showMissing } from '../../../ui/bootNotice';
 import type { Heightmap } from '../../heightmap';
 import { overlay } from './build';
 import { type CellMade, type CellRequest, type FarArrays, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from './format';
+import plantWorker from './plantWorker?worker&url';
 import { hash } from './random';
 
 const base = file as unknown as PlantsConfig;
 /** La config con los ajustes del perfil (celular, liviano) encima. */
 export const plantsConfig: PlantsConfig = activeProfiles.reduce((cfg, name) => overlay(cfg, base.profiles[name] ?? {}), base);
 
-/** Lo plantado en cada zona (lo arma pipeline/plant_grounds.py). */
-const PLANTING = import.meta.glob<PlantingFile>('../../../../config/grounds/plants/*.json', { import: 'default' });
+/** Lo plantado en cada zona (lo arma pipeline/plant_grounds.py). Se baja como dato y no con `import()`: un módulo que falla no se puede volver a pedir. */
+const PLANTING = import.meta.glob<string>('../../../../config/grounds/plants/*.json', { query: '?url', import: 'default', eager: true });
 
 /** Las detalladas de una especie: todas sus plantas, y la malla con las que están cerca. */
 interface Near {
@@ -75,7 +79,7 @@ export class Plants {
   private readonly view: PlantView = { cut: shared(new THREE.Vector4(0, 1e6, 0, 1)), time: shared(0) };
   private readonly near: Near[] = [];
   private far: Far[] = [];
-  private worker: Worker | null = null;
+  private worker: SteadyWorker | null = null;
   private farMaterial: PlantMaterial | null = null;
   private readonly tufts: Tufts[] = [];
   private readonly center = new THREE.Vector3(Infinity, Infinity, Infinity);
@@ -89,21 +93,24 @@ export class Plants {
     private readonly uploads: Uploads,
   ) {
     this.group.name = 'plants';
-    this.ready = this.load().catch((err: unknown) => console.error('Plantas:', err));
+    this.ready = this.load().catch((err: unknown) => showMissing(new Error(`Plantas: ${err}`)));
   }
 
   private async load(): Promise<void> {
-    const files = await Promise.all(Object.values(PLANTING).map((load) => load()));
-    const job: PlantJob = { config: this.cfg, plants: {} };
-    for (const id of Object.keys(this.cfg.species)) {
-      const rows = files.flatMap(({ plants }) => plants[id] ?? []);
-      job.plants[id] = new Float32Array(rows.flatMap(([x, z, turn, width, height, lift = 0]) => [x, z, this.heightmap.sample(x, z) + lift / 100, (turn * Math.PI) / 180, width / 10, height / 10]));
-    }
-    const worker = new Worker(new URL('./plantWorker.ts', import.meta.url), { type: 'module' });
+    const files = await Promise.all(Object.values(PLANTING).map(async (url) => (await (await download(url)).json()) as PlantingFile));
+    const order = (): Parcel => {
+      const job: PlantJob = { config: this.cfg, plants: {} };
+      for (const id of Object.keys(this.cfg.species)) {
+        const rows = files.flatMap(({ plants }) => plants[id] ?? []);
+        job.plants[id] = new Float32Array(rows.flatMap(([x, z, turn, width, height, lift = 0]) => [x, z, this.heightmap.sample(x, z) + lift / 100, (turn * Math.PI) / 180, width / 10, height / 10]));
+      }
+      return [job, Object.values(job.plants).map((a) => a.buffer)];
+    };
+    const worker = new SteadyWorker(plantWorker, showMissing);
     const made = await new Promise<PlantsMade>((resolve, reject) => {
       worker.onmessage = (event: MessageEvent<PlantsMade>) => resolve(event.data);
       worker.onerror = (event) => reject(new Error(event.message));
-      worker.postMessage(job, Object.values(job.plants).map((a) => a.buffer));
+      worker.post(order);
     });
     this.worker = worker;
     worker.onmessage = (event: MessageEvent<CellMade>) => void this.arrive(event.data);
@@ -201,7 +208,7 @@ export class Plants {
       for (const { it, past } of list) {
         if (!it.asked && (past < ahead || it === closest)) {
           it.asked = true;
-          this.worker!.postMessage({ bake: this.far.indexOf(it) } satisfies CellRequest);
+          this.worker!.post(() => [{ bake: this.far.indexOf(it) } satisfies CellRequest]);
         } else if (it.mesh && it !== closest && past > ahead * 2) {
           this.group.remove(it.mesh);
           it.mesh.geometry.dispose();

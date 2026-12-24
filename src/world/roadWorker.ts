@@ -1,10 +1,11 @@
-import { DataUtils } from 'three/webgpu';
+import { download } from '../core/retry';
 import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
+import { halves, hypot, Scratch } from './quick';
 import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
-import { lastSide, roadEdge, TILE_ROW, type TileFit, tilePiece, tileSection } from './streets/fit';
+import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
 import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
@@ -143,6 +144,21 @@ function span(lo: number, hi: number, origin: number, g: Grid): [number, number]
   return [Math.max(0, Math.ceil((lo - origin) / g.t + 0.5)), Math.min(g.side - 1, Math.floor((hi - origin) / g.t + 0.5))];
 }
 
+/**
+ * Las intersecciones (`stride` 2: centro y medio largo) o los pasos cebra (1) de una calle que pueden ser lo más
+ * cercano a algún punto entre `from` y `to`: los demás quedan más lejos que el peor caso de otro.
+ */
+function eventsNear(events: readonly number[], stride: 1 | 2, from: number, to: number): Float64Array {
+  let worst = Infinity;
+  for (let e = 0; e < events.length; e += stride) worst = Math.min(worst, Math.max(events[e] - from, to - events[e]) - (stride === 2 ? events[e + 1] : 0));
+  const kept: number[] = [];
+  for (let e = 0; e < events.length; e += stride) {
+    if (Math.max(from - events[e], events[e] - to, 0) - (stride === 2 ? events[e + 1] : 0) > worst + 1e-6) continue;
+    for (let k = 0; k < stride; k++) kept.push(events[e + k]);
+  }
+  return Float64Array.from(kept);
+}
+
 /** Barrios, desgaste y dónde sube la vereda: llegan una vez, antes que el primer pedido. */
 export interface WorkerSetup extends WearSetup {
   raise: RaiseConfig;
@@ -153,6 +169,7 @@ export interface WorkerSetup extends WearSetup {
 }
 
 const _section = new Float32Array(6);
+const scratch = new Scratch(3000);
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
@@ -163,33 +180,38 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   const cells = Math.round(req.size / texel);
   const g: Grid = { x0: req.x0, z0: req.z0, t: req.size / cells, side: cells + 2 };
   const count = g.side * g.side;
-  const surface = new Float32Array(count * 4).fill(influence);
-  const ownKey = new Float32Array(count).fill(Infinity);
-  const sidewalk = new Float32Array(count);
-  const across = new Float32Array(count);
-  const along = new Float32Array(count);
-  const owned = new Uint8Array(count);
-  const lanes = new Float32Array(count);
-  const junction = new Float32Array(count).fill(eventFar);
-  const crossing = new Float32Array(count).fill(eventFar);
-  const tone = new Float32Array(count).fill(1);
-  const wear = new Float32Array(count);
+  scratch.start();
+  const surface = scratch.take(Float32Array, count * 4, influence);
+  const ownKey = scratch.take(Float32Array, count, Infinity);
+  const sidewalk = scratch.take(Float32Array, count);
+  const across = scratch.take(Float32Array, count);
+  const along = scratch.take(Float32Array, count);
+  const owned = scratch.take(Uint8Array, count);
+  const lanes = scratch.take(Float32Array, count);
+  const junction = scratch.take(Float32Array, count, eventFar);
+  const crossing = scratch.take(Float32Array, count, eventFar);
+  const tone = scratch.take(Float32Array, count, 1);
+  const wear = scratch.take(Float32Array, count);
   // Lo mismo, solo con las calles de carros: de ahí sale la vereda levantada.
-  const curb = new Float32Array(count).fill(influence);
-  const curbWalk = new Float32Array(count);
+  const curb = scratch.take(Float32Array, count, influence);
+  const curbWalk = scratch.take(Float32Array, count);
   // Ancho de la vereda que cubre el texel, sea o no de la calle más cercana (el parterre entre dos calzadas).
-  const strip = new Float32Array(count);
-  const curbStrip = new Float32Array(count);
-  const curbCrossing = new Float32Array(count).fill(eventFar);
-  const corners = new Corners(count);
+  const strip = scratch.take(Float32Array, count);
+  const curbStrip = scratch.take(Float32Array, count);
+  const curbCrossing = scratch.take(Float32Array, count, eventFar);
+  const corners = new Corners(count, scratch);
   /** Donde la calle más cercana es una recién hecha. */
-  const curbFresh = new Uint8Array(count);
+  const curbFresh = scratch.take(Uint8Array, count);
   // En una avenida recién hecha, la distancia a sus calzadas y a sus retornos por separado: de ahí sale la nariz del parterre.
   let nose: { r: number; main: Float32Array; turn: Float32Array } | null = null;
-  const state = new Float32Array(count * 4);
-  for (let p = 0; p < count; p++) state.set([pieceValue(0), WEAR_REACH, NO_COVER, NO_COVER], p * 4);
+  const state = scratch.take(Float32Array, count * 4);
+  for (let o = 0; o < count * 4; o += 4) {
+    state[o] = pieceValue(0);
+    state[o + 1] = WEAR_REACH;
+    state[o + 2] = state[o + 3] = NO_COVER;
+  }
   /** Código de la pieza de suelo que ve la calle dueña al borde de cada vereda (−1 = nadie lo dice). */
-  const seen = new Int8Array(count).fill(-1);
+  const seen = scratch.take(Int8Array, count, -1);
 
   const raise = wearSetup?.raise;
   // La prioridad pesa más que cualquier profundidad dentro de la calzada.
@@ -218,7 +240,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const walk = Math.max(curbWalk[p], curbStrip[p]);
     if (walk <= 0) return -1;
     const [gx, gz] = [curb[p + 1] - curb[p - 1], curb[p + g.side] - curb[p - g.side]];
-    const beside = Math.abs(gx * dx + gz * dz) < 0.5 * Math.hypot(gx, gz);
+    const beside = Math.abs(gx * dx + gz * dz) < 0.5 * hypot(gx, gz);
     return Math.min(d, walk + (beside ? 2 * half : 0) - d);
   };
   // Los senderos van al final: los que van por una vereda o cruzan una calzada no se pintan encima.
@@ -237,7 +259,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       reach = Math.max(reach, m[0] + m[2] + m[4] + influence, m[1] + m[3] + m[5] + influence);
     }
     const fresh = look?.fresh;
-    if (fresh) nose ??= { r: fresh.corner, main: new Float32Array(count).fill(influence), turn: new Float32Array(count).fill(influence) };
+    if (fresh) nose ??= { r: fresh.corner, main: scratch.take(Float32Array, count, influence), turn: scratch.take(Float32Array, count, influence) };
     const edge = fresh && nose ? (prio >= fresh.mainPriority ? nose.main : nose.turn) : null;
     const channel = (look?.stone && prio > 1) || look?.paved ? req.stoneChannel : req.channelOf[mat];
     const round = raise && prio >= raise.minPriority ? cornerRadius(raise.corner, prio) : 0;
@@ -245,6 +267,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     // De su lado de adentro la avenida manda un poco más allá de su calzada: sus líneas no se cortan donde empieza un retorno, que no lleva marcas.
     const hold = fresh && edge === nose?.main ? fresh.hold : 0;
     const code = laneCount > 0 && (!edge || edge === nose?.main) ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
+    const drives = !!raise && prio >= raise.minPriority;
+    const nearly = reach * reach * (1 - 1e-9);
     for (let k = 0; k + 1 < s.length; k++) {
       const ax = xz[k * 2];
       const az = xz[k * 2 + 1];
@@ -253,32 +277,57 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       const len2 = ex * ex + ez * ez;
       if (len2 <= 0) continue;
       const len = Math.sqrt(len2);
+      const axis = hypot(ex, ez) || 1;
+      // Lo más que llegan aquí la calzada desde su eje y su vereda: con eso se salta lo que esta calle ya no cambia.
+      if (fitted) widest(fitted, n, s[k], s[k + 1], m);
+      const far = fitted ? Math.max(m[0], m[1]) : hw + Math.max(parkLeft, parkRight);
+      const most = fitted ? m[2] : Math.max(swLeft, swRight);
+      const stripTo = fresh ? Math.max(most, g.t * 1.5) : most;
+      const least = Math.max(hold, round, 0);
+      const [near, far1] = [Math.min(s[k], s[k + 1]), Math.max(s[k], s[k + 1])];
+      const boxesHere = eventsNear(boxes, 2, near, far1);
+      const crossingsHere = eventsNear(crossings, 1, near, far1);
+      look?.focus(near, far1);
       const [i0, i1] = span(Math.min(ax, ax + ex) - reach, Math.max(ax, ax + ex) + reach, g.x0, g);
       const [j0, j1] = span(Math.min(az, az + ez) - reach, Math.max(az, az + ez) + reach, g.z0, g);
       for (let j = j0; j <= j1; j++) {
         const rz = g.z0 + (j - 0.5) * g.t - az;
-        for (let i = i0; i <= i1; i++) {
+        const along0 = rz * ez;
+        // De la fila, solo lo que queda a menos de `reach` del eje (con un texel de sobra).
+        const mid = ((ex * rz) / ez + ax - g.x0) / g.t + 0.5;
+        const half = (reach * len) / Math.abs(ez) / g.t + 1;
+        const from = mid - half > i0 ? Math.ceil(mid - half) : i0;
+        const to = mid + half < i1 ? Math.floor(mid + half) : i1;
+        for (let i = from; i <= to; i++) {
           const rx = g.x0 + (i - 0.5) * g.t - ax;
-          const u = Math.min(1, Math.max(0, (rx * ex + rz * ez) / len2));
-          const dist = Math.hypot(rx - u * ex, rz - u * ez);
-          if (dist > reach) continue;
+          const dot = rx * ex + along0;
+          const u = Math.min(1, Math.max(0, dot / len2));
+          const [qx, qz] = [rx - u * ex, rz - u * ez];
+          const dist2 = qx * qx + qz * qz;
+          if (dist2 > nearly && hypot(qx, qz) > reach) continue;
           const p = j * g.side + i;
+          // Al borde no puede haber menos que esto. Si ya nadie gana nada con esta calle, ni se mide (la mayoría de las veces).
+          const low = Math.sqrt(dist2) - far - 1e-5;
+          if (
+            low >= ownKey[p] && low >= least && low >= surface[p * 4 + channel] && (!drives || low >= curb[p]) && (!edge || low >= edge[p]) &&
+            (low > stripTo || (strip[p] >= most && (!drives || curbStrip[p] >= (fresh ? 1 : most))))
+          ) continue;
           // x = este, z = sur: con la vía hacia el este, la izquierda (norte) da distancia negativa.
-          let side = (ex * rz - ez * rx) / len;
+          const cross = ex * rz - ez * rx;
+          let side = cross / len;
           const at = s[k] + u * (s[k + 1] - s[k]);
           let own: number;
           let sd: number;
           if (fitted) {
             tileSection(fitted, n, at, m);
-            sd = roadEdge(ex, ez, rx, rz, u, m[0] + m[2], m[1] + m[3]);
+            sd = edgeAt(cross, dot, axis, u, m[0] + m[2], m[1] + m[3]);
             own = m[4 + lastSide];
             // Las líneas van desde el medio de la calzada que quedó.
             side -= (m[1] - m[0]) / 2;
           } else {
-            sd = roadEdge(ex, ez, rx, rz, u, hw + parkLeft, hw + parkRight);
+            sd = edgeAt(cross, dot, axis, u, hw + parkLeft, hw + parkRight);
             own = lastSide ? swRight : swLeft;
           }
-          const drives = !!raise && prio >= raise.minPriority;
           if (!drives && !look?.paved && sd < influence) {
             const free = onStreet(p, ex / len, ez / len, hw);
             if (free >= 0) {
@@ -298,9 +347,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
             curb[p] = sd;
             curbWalk[p] = fresh && own > 0 ? 1 : own;
             curbFresh[p] = fresh ? 1 : 0;
-            let near = eventFar;
-            for (const c of crossings) near = Math.min(near, Math.abs(at - c));
-            curbCrossing[p] = near;
+            let cd = eventFar;
+            for (let c = 0; c < crossingsHere.length; c++) cd = Math.min(cd, Math.abs(at - crossingsHere[c]));
+            curbCrossing[p] = cd;
           }
           const key = sd < (side < 0 ? hold : 0) ? sd - prio * priorityWeight : sd;
           if (key >= ownKey[p]) continue;
@@ -318,12 +367,12 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
             look.coverAt(at, side, state, p * 4 + 2);
           }
           let jd = eventFar;
-          for (let b = 0; b < boxes.length; b += 2) jd = Math.min(jd, Math.abs(at - boxes[b]) - boxes[b + 1]);
+          for (let b = 0; b < boxesHere.length; b += 2) jd = Math.min(jd, Math.abs(at - boxesHere[b]) - boxesHere[b + 1]);
           // Del lado del parterre no hay rejillas, y las líneas de la avenida siguen de largo en cada boca.
-          if (fresh && (edge === nose?.turn || side < -fresh.drains * hw)) state.set([NO_COVER, NO_COVER], p * 4 + 2);
+          if (fresh && (edge === nose?.turn || side < -fresh.drains * hw)) state[p * 4 + 2] = state[p * 4 + 3] = NO_COVER;
           junction[p] = edge ? eventFar : jd;
           let cd = eventFar;
-          if (!edge || edge === nose?.main) for (const c of crossings) cd = Math.min(cd, Math.abs(at - c));
+          if (!edge || edge === nose?.main) for (let c = 0; c < crossingsHere.length; c++) cd = Math.min(cd, Math.abs(at - crossingsHere[c]));
           crossing[p] = cd;
         }
       }
@@ -362,7 +411,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
 
   // Parques en el canal 0; canchas en el 1, y cada texel (también el borde de `influence`
   // alrededor) guarda el código y el marco de la cancha más cercana para dibujar sus líneas.
-  const ground = new Float32Array(count * 4);
+  const ground = scratch.take(Float32Array, count * 4);
   const frame = state;
   for (let p = 0; p < count; p++) {
     ground[p * 4] = influence;
@@ -401,33 +450,39 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
 
   if (wearSetup) paintVerge(wearSetup.verge, ground, 2, (p) => ground[p * 4 + 1] >= influence, [g.x0, g.z0], g.t, g.side);
 
-  const t0 = new Uint16Array(count * 4);
-  const t1 = new Uint16Array(count * 4);
-  const t2 = new Uint16Array(count * 4);
-  const t3 = new Uint16Array(count * 4);
-  const t4 = new Uint16Array(count * 4);
-  const floor: FloorField = { kind: new Uint8Array(count), edge: new Uint16Array(count), walk: new Uint16Array(count), crossing: new Uint16Array(count), junction: new Uint16Array(count) };
-  const half = DataUtils.toHalfFloat;
+  const t0 = halves(surface);
+  const t3 = halves(ground);
+  const t4 = halves(frame);
+  const pair = scratch.take(Float32Array, count * 4);
   const turn = (2 * Math.PI) / period;
   for (let p = 0; p < count; p++) {
     const o = p * 4;
-    for (let c = 0; c < 4; c++) t0[o + c] = half(surface[o + c]);
-    t1[o] = half(sidewalk[p]);
-    t1[o + 1] = half(across[p]);
-    t1[o + 2] = half(owned[p] ? Math.sin(along[p] * turn) : 0);
-    t1[o + 3] = half(owned[p] ? Math.cos(along[p] * turn) : 0);
-    t2[o] = half(lanes[p]);
-    t2[o + 1] = half(junction[p]);
-    t2[o + 2] = half(crossing[p]);
-    t2[o + 3] = half(tone[p]);
-    for (let c = 0; c < 4; c++) {
-      t3[o + c] = half(ground[o + c]);
-      t4[o + c] = half(frame[o + c]);
+    pair[o] = sidewalk[p];
+    pair[o + 1] = across[p];
+    if (!owned[p]) continue;
+    pair[o + 2] = Math.sin(along[p] * turn);
+    pair[o + 3] = Math.cos(along[p] * turn);
+  }
+  const t1 = halves(pair);
+  for (let p = 0; p < count; p++) {
+    const o = p * 4;
+    pair[o] = lanes[p];
+    pair[o + 1] = junction[p];
+    pair[o + 2] = crossing[p];
+    pair[o + 3] = tone[p];
+  }
+  const t2 = halves(pair);
+  const floor: FloorField = { kind: new Uint8Array(count), edge: new Uint16Array(count), walk: new Uint16Array(count), crossing: new Uint16Array(count), junction: new Uint16Array(count) };
+  for (let p = 0; p < count; p++) {
+    const o = p * 4;
+    let nearest = o;
+    let inside = -1;
+    for (let c = 3; c >= 0; c--) {
+      if (surface[o + c] <= surface[nearest]) nearest = o + c;
+      if (surface[o + c] < 0) inside = c;
     }
-    const inside = [0, 1, 2, 3].findIndex((c) => surface[o + c] < 0);
-    const nearest = Math.min(surface[o], surface[o + 1], surface[o + 2], surface[o + 3]);
-    floor.kind[p] = inside >= 0 ? inside : nearest <= sidewalk[p] ? 4 : ground[o + 1] < 0 ? 5 : ground[o] < 0 ? 6 : 7;
-    floor.edge[p] = half(nearest);
+    floor.kind[p] = inside >= 0 ? inside : surface[nearest] <= sidewalk[p] ? 4 : ground[o + 1] < 0 ? 5 : ground[o] < 0 ? 6 : 7;
+    floor.edge[p] = t0[nearest];
     floor.walk[p] = t1[o];
     floor.crossing[p] = t2[o + 2];
     floor.junction[p] = t2[o + 1];
@@ -440,6 +495,20 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
  * las texturas saldría festoneado), y una franja sin vereda ni pasto, si no llega a `bare`.
  */
 const SLIVER = { any: 1.6, bare: 5 };
+
+/** La mayor distancia al borde a `reach` texeles o menos de `p` (deja de buscar al llegar a `enough`): lo ancho que es el lugar. */
+function widthAt(curb: Float32Array, p: number, reach: number, side: number, enough: number): number {
+  const count = curb.length;
+  let most = curb[p];
+  const rows = p >= reach * side && p < count - reach * side ? reach : 0;
+  for (let r = -rows; r <= rows; r++) {
+    const q = p + r * side;
+    const cols = q >= reach && q < count - reach ? reach : 0;
+    for (let c = q - cols; c <= q + cols; c++) if (curb[c] > most) most = curb[c];
+    if (most >= enough) return most;
+  }
+  return most;
+}
 
 /**
  * Cada pieza de suelo entre calzadas, de un solo material: las calles de alrededor traen su código (`seen`)
@@ -497,15 +566,8 @@ function fillPieces(seen: Int8Array, curb: Float32Array, walk: Float32Array, sid
     }
   }
   // La punta de un parterre que se va cerrando: se corta donde ya no llega al ancho.
-  const reach = 3;
-  const spread = (from: Float32Array, stride: number): Float32Array => {
-    const to = from.slice();
-    for (let p = reach * stride; p < count - reach * stride; p++) for (let k = 1; k <= reach; k++) to[p] = Math.max(to[p], from[p - k * stride], from[p + k * stride]);
-    return to;
-  };
-  const wide = spread(spread(curb, 1), side);
   for (let p = 0; p < count; p++) {
-    if (curb[p] <= 0 || wide[p] >= SLIVER.any / 2) continue;
+    if (curb[p] <= 0 || curb[p] >= SLIVER.any / 2 || widthAt(curb, p, 3, side, SLIVER.any / 2) >= SLIVER.any / 2) continue;
     surface[p * 4] = Math.min(surface[p * 4], -0.3);
     curb[p] = -0.3;
   }
@@ -514,8 +576,7 @@ function fillPieces(seen: Int8Array, curb: Float32Array, walk: Float32Array, sid
     for (let p = 0; p < count; p++) {
       if (from[p] >= 0) continue;
       const i = p % side;
-      const near = [i > 0 ? from[p - 1] : -1, i < side - 1 ? from[p + 1] : -1, p >= side ? from[p - side] : -1, p < count - side ? from[p + side] : -1];
-      code[p] = Math.max(...near);
+      code[p] = Math.max(i > 0 ? from[p - 1] : -1, i < side - 1 ? from[p + 1] : -1, p >= side ? from[p - side] : -1, p < count - side ? from[p + side] : -1);
     }
   }
   for (let p = 0; p < count; p++) if (code[p] >= 0) state[p * 4] = pieceValue(code[p]);
@@ -562,7 +623,7 @@ function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Arr
   if (!wearSetup) return { edge, rise };
   const { raise: cfg, flat } = wearSetup;
   // Distancia a lo que se queda como está (0 = adentro).
-  const away = new Float32Array(count).fill(influence);
+  const away = scratch.take(Float32Array, count, influence);
   const [x1, z1] = [req.x0 + req.size, req.z0 + req.size];
   for (const ring of flat.polygons) fillArea([ring], 0, away, influence, g, 1);
   for (const ring of flat.flush) {
@@ -586,25 +647,21 @@ function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Arr
         const rz = g.z0 + (j - 0.5) * g.t - az;
         const u = Math.min(1, Math.max(0, (rx * ex + rz * ez) / len2));
         const p = j * g.side + i;
-        away[p] = Math.min(away[p], Math.hypot(rx - u * ex, rz - u * ez) - half);
+        away[p] = Math.min(away[p], hypot(rx - u * ex, rz - u * ez) - half);
       }
     }
   }
   // Un parterre más angosto que un par de texeles saldría hecho pedazos: se queda al ras. Lo ancho que es cada
   // lugar es la mayor distancia al borde que hay cerca. El de una avenida recién hecha sube entero, por angosto que sea.
   const { side } = g;
-  const spread = (from: Float32Array, stride: number): Float32Array => {
-    const to = from.slice();
-    for (let p = 2 * stride; p < count - 2 * stride; p++) to[p] = Math.max(from[p], from[p - stride], from[p + stride], from[p - 2 * stride], from[p + 2 * stride]);
-    return to;
-  };
-  const wide = spread(spread(curb, 1), side);
+  const { ramp } = cfg;
   for (let p = 0; p < count; p++) {
     const d = curb[p];
+    // Los demás no suben, sea lo ancho que sea.
+    if (walk[p] <= cfg.walk[0] || d >= influence - 0.05 || away[p] <= 0) continue;
     const [low, high] = fresh[p] ? cfg.thin : cfg.wide;
-    const up = smoothstep(low, high, wide[p]) * smoothstep(cfg.walk[0], cfg.walk[1], walk[p]) * (1 - smoothstep(influence - cfg.back, influence - 0.05, d)) * smoothstep(0, 1.8, away[p]);
+    const up = smoothstep(low, high, d >= high ? d : widthAt(curb, p, 2, side, high)) * smoothstep(cfg.walk[0], cfg.walk[1], walk[p]) * (1 - smoothstep(influence - cfg.back, influence - 0.05, d)) * smoothstep(0, 1.8, away[p]);
     if (up <= 0) continue;
-    const { ramp } = cfg;
     const flush = Math.max(smoothstep(ramp.from, ramp.to, crossing[p]), smoothstep(0.1, ramp.depth, d));
     rise[p] = Math.round(cfg.height * 1000 * up * (ramp.share + (1 - ramp.share) * flush));
   }
@@ -664,8 +721,10 @@ function areaDistance(
         for (let i = Math.max(c0, i0); i <= Math.min(c1, i1); i++) {
           const rx = g.x0 + (i - 0.5) * g.t - ax;
           const u = len2 > 0 ? Math.min(1, Math.max(0, (rx * ex + rz * ez) / len2)) : 0;
-          const d = Math.hypot(rx - u * ex, rz - u * ez);
+          const [qx, qz] = [rx - u * ex, rz - u * ez];
           const q = (j - j0) * w + i - i0;
+          if (qx * qx + qz * qz > dist[q] * dist[q] * (1 + 1e-9)) continue;
+          const d = hypot(qx, qz);
           if (d < dist[q]) dist[q] = d;
         }
       }
@@ -708,9 +767,7 @@ scope.onmessage = async (event: MessageEvent<RoadRequest | WorkerSetup | CurbReq
   }
   const req = event.data;
   try {
-    const res = await fetch(req.url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = (await res.json()) as ChunkData;
+    const data = (await (await download(req.url)).json()) as ChunkData;
     const { data: textures, floor, raise, spots } = rasterize(data, req);
     const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures, floor, raise, spots };
     scope.postMessage(

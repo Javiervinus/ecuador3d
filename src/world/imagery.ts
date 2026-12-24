@@ -1,11 +1,14 @@
 import * as THREE from 'three/webgpu';
 import type { GeoFrame } from '../core/geo';
+import { SteadyWorker } from '../core/steadyWorker';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { pixelsPerMeter, worldScale } from '../render/screen';
 import { sendTextureOnce } from '../render/sendOnce';
 import { loadTexture } from '../render/textureFiles';
 import type { Uploads } from '../render/uploads';
+import { showMissing } from '../ui/bootNotice';
 import type { ImageryError, ImageryRequest, ImageryResult } from './imageryWorker';
+import imageryWorker from './imageryWorker?worker&url';
 import { BLOCK_ALIGN, type BlockFormat, photoBytes } from './photoBlocks';
 
 /**
@@ -65,7 +68,7 @@ export class Imagery {
   private readonly anisotropy: number;
   /** URL de cada tile con {z}, {x} e {y}: el proxy del servidor de Vite o la fuente directa. */
   private readonly tileTemplate: string;
-  private readonly worker: Worker;
+  private readonly worker: SteadyWorker;
   private readonly pending = new Map<number, (r: ImageryResult | ImageryError) => void>();
   private nextId = 0;
   private readonly format: BlockFormat | null;
@@ -96,17 +99,21 @@ export class Imagery {
     // En desarrollo, el proxy con caché en disco (la misma del pipeline). Publicado no hay ese
     // servidor: se piden directo a la fuente, que permite CORS.
     this.tileTemplate = import.meta.env.DEV ? `${new URL(`${cfg.proxyPath}/`, document.baseURI).href}{z}/{x}/{y}` : __IMAGERY_SOURCE__;
-    this.worker = new Worker(new URL('./imageryWorker.ts', import.meta.url), { type: 'module' });
+    // Si el worker falla, los pedidos en curso se cierran con error en vez de quedar colgados
+    // ocupando cupos de `concurrency` (el chunk sigue con la vista general).
+    const fail = (reason: string): void => {
+      for (const [id, done] of this.pending) done({ id, ok: false, error: reason });
+      this.pending.clear();
+    };
+    this.worker = new SteadyWorker(imageryWorker, (reason) => {
+      fail(reason.message);
+      showMissing(reason);
+    });
     this.worker.onmessage = (e: MessageEvent<ImageryResult | ImageryError>) => {
       this.pending.get(e.data.id)?.(e.data);
       this.pending.delete(e.data.id);
     };
-    // Si el worker falla, los pedidos en curso se cierran con error en vez de quedar colgados
-    // ocupando cupos de `concurrency` (el chunk sigue con la vista general).
-    this.worker.onerror = (e) => {
-      for (const [id, done] of this.pending) done({ id, ok: false, error: e.message });
-      this.pending.clear();
-    };
+    this.worker.onerror = (e) => fail(e.message);
   }
 
   private key(i: number, j: number): number {
@@ -327,7 +334,7 @@ export class Imagery {
     };
     return new Promise((resolve, reject) => {
       this.pending.set(id, (r) => (r.ok ? resolve(r.photo) : reject(new Error(r.error))));
-      this.worker.postMessage(request);
+      this.worker.post(() => [request]);
     });
   }
 

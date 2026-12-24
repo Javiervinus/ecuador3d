@@ -13,6 +13,7 @@ import {
   SURFACE,
   packShopMix,
 } from './buildingFormat';
+import { download } from '../core/retry';
 import { type Rgb, type Vec3, edgeDistance, inPolygon, insideRing, lerp, palette, rand, reversedRing, signedArea } from './rings';
 import pavement from '../../config/pavement.json';
 import { Heightmap, type HeightPatch } from './heightmap';
@@ -783,8 +784,7 @@ async function footprintsBeside(raw: RawBuilding[], urls: string[], grid: Grid):
       const known = seen.get(url);
       if (known) return known;
       try {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const res = await download(url);
         return remember(url, footprints(((await res.json()) as { b: RawBuilding[] }).b), grid);
       } catch (err) {
         console.warn('[buildings] tramo vecino', url, err);
@@ -1368,8 +1368,7 @@ scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | Detai
   }
   const { id, url } = message;
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const res = await download(url);
     // `c`: 2·chunk + nivel de cada edificio, solo en los grupos del horizonte lejano; `g`: filas
     // de gradería de los estadios; `s` y `sn`: locales comerciales y sus letreros.
     const data = (await res.json()) as {

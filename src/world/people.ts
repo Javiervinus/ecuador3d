@@ -1,6 +1,7 @@
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as THREE from 'three/webgpu';
 import config from '../../config/people.json';
+import { download } from '../core/retry';
 import { InstancedMesh } from '../render/instancing';
 import { DATA_WIDTH_BITS, PEOPLE_ATTRIBUTES, type PeopleAttribute, PeopleMaterial } from '../render/shading/people';
 import { sendTextureOnce } from '../render/sendOnce';
@@ -108,12 +109,6 @@ async function sendColors(renderer: THREE.WebGPURenderer, uploads: Uploads, colo
     });
   }
   return color;
-}
-
-async function download(url: string): Promise<Response> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`No se pudo cargar ${url} (${response.status})`);
-  return response;
 }
 
 /**

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import people from '../../config/people.json';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { nextFrame } from '../core/pace';
+import { download } from '../core/retry';
 import type { Uploads } from '../render/uploads';
 import { EdgeGraph, indexed, STEP } from './graph';
 import type { Heightmap } from './heightmap';
@@ -298,10 +299,7 @@ export class Pedestrians {
     const info = manifest.walks;
     if (!info) return null;
     const [network, crowd] = await Promise.all([
-      fetch(new URL(info.url, baseUrl)).then(async (res) => {
-        if (!res.ok) throw new Error(`No se pudo cargar la red peatonal (${res.status})`);
-        return indexed(new WalkNetwork(await res.arrayBuffer(), info, cfg.cell, fit), budgetMs);
-      }),
+      download(new URL(info.url, baseUrl)).then(async (res) => indexed(new WalkNetwork(await res.arrayBuffer(), info, cfg.cell, fit), budgetMs)),
       People.load(renderer, uploads, document.baseURI, cfg.maxPeople),
     ]);
     await nextFrame();
