@@ -25,7 +25,10 @@ export interface WorldQuery {
   ceilingAt(x: number, z: number, y: number): number;
   /** Superficie bajo (x, z) según las calles cargadas (material, vereda, parque…) o null si no hay datos. */
   surfaceAt(x: number, z: number, y?: number): string | null;
+  /** Altura del río y los esteros. */
   waterLevel: number;
+  /** Hasta dónde llega el agua en (x, z) si no es la del río: un lago con su propio nivel. */
+  waterAt?(x: number, z: number): number;
   clampToWorld(x: number, z: number): { x: number; z: number };
 }
 
@@ -111,8 +114,12 @@ export class PlayerController {
     return ground;
   }
 
+  private waterAt(x: number, z: number): number {
+    return this.world.waterAt?.(x, z) ?? this.world.waterLevel;
+  }
+
   private inWater(x: number, z: number, ground: number): boolean {
-    return ground < this.world.waterLevel - this.cfg.swimDepth * 0.5 && !this.world.buildingAt(x, z);
+    return ground < this.waterAt(x, z) - this.cfg.swimDepth * 0.5 && !this.world.buildingAt(x, z);
   }
 
   teleport(x: number, z: number): void {
@@ -120,7 +127,7 @@ export class PlayerController {
     const b = this.world.buildingAt(p.x, p.z);
     // Sobre un puente se llega al tablero de más arriba.
     const ground = Math.max(b ? roofTop(b, p.x, p.z) : this.world.terrainAt(p.x, p.z), this.world.deckAt(p.x, p.z, Infinity));
-    this.position.set(p.x, Math.max(ground, this.world.waterLevel) + this.cfg.spawnHeightOffset, p.z);
+    this.position.set(p.x, Math.max(ground, this.waterAt(p.x, p.z)) + this.cfg.spawnHeightOffset, p.z);
     this.velocity.set(0, 0, 0);
     this.climbing = null;
     this.mode = 'air';
@@ -144,7 +151,7 @@ export class PlayerController {
   /** Baja del vehículo de pie en (x, z), mirando hacia `facing`; `y`: altura del carro (sobre un puente). */
   exitVehicle(x: number, z: number, facing: number, y = -Infinity): void {
     const ground = this.groundAt(x, z, Math.max(this.world.terrainAt(x, z, y), y) + this.m.stepHeight);
-    this.position.set(x, Math.max(ground, this.world.waterLevel - this.cfg.swimDepth), z);
+    this.position.set(x, Math.max(ground, this.waterAt(x, z) - this.cfg.swimDepth), z);
     this.velocity.set(0, 0, 0);
     this.facing = facing;
     this.mode = 'air';
@@ -269,7 +276,7 @@ export class PlayerController {
       if (edge <= p.y + m.stepHeight && edge > ground + m.stepHeight) ground = edge;
     }
     const water = this.inWater(p.x, p.z, ground);
-    const floor = water ? this.world.waterLevel - this.cfg.swimDepth : ground;
+    const floor = water ? this.waterAt(p.x, p.z) - this.cfg.swimDepth : ground;
     if (this.mode === 'ground' || this.mode === 'swim') {
       if (p.y - floor > m.stepHeight * 1.5) {
         this.mode = 'air';
@@ -413,8 +420,8 @@ export class PlayerController {
     }
     // Aterrizar en el tablero de un puente (lo que quede al alcance para agarrarse) o en el suelo.
     const ground = Math.max(this.world.terrainAt(p.x, p.z, p.y), this.world.deckAt(p.x, p.z, p.y + c.grabHeight));
-    const water = ground < this.world.waterLevel;
-    const floor = water ? this.world.waterLevel - this.cfg.swimDepth : ground;
+    const water = ground < this.waterAt(p.x, p.z);
+    const floor = water ? this.waterAt(p.x, p.z) - this.cfg.swimDepth : ground;
     if (p.y <= floor) {
       p.y = floor;
       this.land();

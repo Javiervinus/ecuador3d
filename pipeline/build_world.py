@@ -699,6 +699,128 @@ def apply_levels(
     return drawn, solid
 
 
+def raise_lakes(ctx: Ctx, base: np.ndarray, lakes: dict, water_level: float) -> tuple[np.ndarray, dict, np.ndarray]:
+    """Los lagos que no están al nivel del río (config → terrain.levels.lakes). El paso `terrain` hunde toda el
+    agua hasta el fondo del río, y un lago de loma queda como un hoyo de decenas de metros.
+
+    `list`: [lat, lon, nivel]: el lecho sube a `depth` m bajo su nivel y la orilla queda al menos `freeboard` m
+    sobre él. `dry`: [lat, lon] de lo que los datos dan como agua y en la foto aérea no lo es (tanques, zanjas,
+    lotes): el suelo pasa parejo de orilla a orilla. Devuelve el relieve, lo que va en water.json (sin lo
+    seco, que queda en `dry` para poder repetir el paso, y con `lakes`: qué polígono es, su nivel, y hasta dónde
+    se dibuja, las celdas que tocan su lecho: la orilla la marca el terreno, no el borde del dibujo) y el nivel
+    del agua sobre cada celda del lecho (NaN en tierra)."""
+    fr, s = ctx.frame, float(ctx.cfg["terrain"]["gridSpacing"])
+    data = json.loads((ctx.out / "water.json").read_text())
+    rings = [*data["polygons"], *data.get("dry", [])]
+    fresh = [*data["fresh"], *[0] * len(data.get("dry", []))]
+    shapes = np.asarray([shapely.make_valid(shapely.Polygon(shell, holes)) for shell, *holes in ([np.reshape(r, (-1, 2)) for r in p] for p in rings)], dtype=object)
+
+    def cells(items: list) -> np.ndarray:
+        window = Affine(s, 0, fr.xmin - s / 2, 0, s, fr.zmin - s / 2)
+        return rasterize([(p, 1) for p in items], out_shape=base.shape, transform=window, fill=0, dtype="uint8").astype(bool)
+
+    def owner(lat: float, lon: float) -> int:
+        here = shapely.Point(*(float(v) for v in fr.lonlat_to_local(lon, lat)))
+        found = np.flatnonzero(shapely.contains(shapes, here))
+        if len(found) != 1:
+            raise SystemExit(f"terrain.levels.lakes: en [{lat}, {lon}] hay {len(found)} polígonos de agua, no uno")
+        return int(found[0])
+
+    dry = sorted(owner(*at) for at in lakes["dry"])
+    levels = {owner(lat, lon): level for lat, lon, level in lakes["list"]}
+    around = np.ones((3, 3), dtype=bool)
+    wet = cells([p for k, p in enumerate(shapes) if k not in dry])
+    out = base.astype(np.float64)
+    drawn = {}
+    surface = np.where(wet, water_level, np.nan)
+    for k, level in levels.items():
+        inside = cells([shapes[k]])
+        surface[inside] = level
+        z, x = np.argwhere(inside).T * s + [[fr.zmin], [fr.xmin]]
+        others = shapely.union_all(np.delete(shapes, [k, *dry]))
+        drawn[k] = shapely.difference(shapely.union_all(shapely.box(x - s, z - s, x + s, z + s)), others)
+        out[inside] = level - float(lakes["depth"])
+        shore = ndimage.binary_dilation(inside, around) & ~wet
+        out[shore] = np.maximum(out[shore], level + float(lakes["freeboard"]))
+    hollow = cells([shapes[k] for k in dry]) & ~wet
+    domain = ndimage.binary_dilation(hollow, around) & ~wet
+    out = np.where(hollow, relax(np.where(hollow, 0.0, out), domain & ~hollow, domain), out)
+    kept = [k for k in range(len(rings)) if k not in dry]
+    data = {
+        "polygons": [rings[k] for k in kept],
+        "fresh": [fresh[k] for k in kept],
+        "lakes": [
+            {"polygon": kept.index(k), "level": level, "outline": [polygon_rings(p) for p in polygon_parts(np.asarray([shapely.simplify(drawn[k], 0.5)], dtype=object))]}
+            for k, level in levels.items()
+        ],
+        "dry": [rings[k] for k in dry],
+    }
+    log(f"Lagos: {len(levels)} a su nivel y {len(dry)} que no son agua; {int((out != base).sum())} celdas suben hasta {(out - base).max():.0f} m")
+    return out.astype(np.float32), data, surface
+
+
+def raise_banks(ctx: Ctx, land: np.ndarray, surface: np.ndarray, water: dict, banks: dict, water_level: float) -> tuple[np.ndarray, list[dict]]:
+    """Las orillas (config → terrain.levels.banks). `surface`: el nivel del agua sobre cada celda del lecho, NaN en tierra.
+
+    El relieve guarda una altura cada `gridSpacing` m, y una calle sobre un dique angosto entre dos piscinas cae en
+    celdas del lecho: bajaba hasta el fondo. Las que pisa una calle a nivel (no un puente) suben con la tierra de al
+    lado y quedan al menos `road` m sobre el agua; en `skip` ([lat, lon, radio]) la calle es un muelle y no hay dique.
+    La tierra queda al menos `freeboard` m sobre el agua. Devuelve el relieve y hasta dónde se dibuja el agua, por
+    clase: sus polígonos con `reach` m más, porque el terreno baja al lecho de una celda a la otra, y el agua que
+    acababa en su polígono dejaba una zanja seca. Lo que sobra queda debajo de la orilla."""
+    fr, s = ctx.frame, float(ctx.cfg["terrain"]["gridSpacing"])
+    out = land.astype(np.float64)
+    wet = ~np.isnan(surface)
+    low = ~wet & (out < water_level + float(banks["freeboard"]))
+    out[low] = water_level + float(banks["freeboard"])
+    decks = []
+    if (ctx.out / "bridges.json").exists():
+        for bridge in json.loads((ctx.out / "bridges.json").read_text())["bridges"]:
+            if bridge["kind"] != "quay":
+                line = shapely.linestrings(np.reshape(bridge["pts"], (-1, 3))[:, :2])
+                decks.append(shapely.buffer(line, bridge["width"] / 2 + bridge["margin"] + float(banks["deck"])))
+    decks += [shapely.Point(*(float(v) for v in fr.lonlat_to_local(lon, lat))).buffer(radius) for lat, lon, radius in banks["skip"]]
+    streets = {json.dumps(r[8]): r[1] for path in sorted((ctx.out / "roads").glob("*.json")) for r in json.loads(path.read_text())["r"]}
+    points = []
+    for path, half in streets.items():
+        line = np.reshape(json.loads(path), (-1, 2)).astype(np.float64)
+        c, r = ((line - [fr.xmin, fr.zmin]) / s).T
+        r0, r1, c0, c1 = (int(np.clip(v, 0, m)) for v, m in ((r.min() - 2, wet.shape[0]), (r.max() + 3, wet.shape[0]), (c.min() - 2, wet.shape[1]), (c.max() + 3, wet.shape[1])))
+        if not wet[r0:r1, c0:c1].any():
+            continue
+        arc = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(line, axis=0).T))])
+        at = np.linspace(0, arc[-1], max(2, math.ceil(arc[-1] / (s / 4)) + 1))
+        middle = np.column_stack([np.interp(at, arc, line[:, 0]), np.interp(at, arc, line[:, 1])])
+        ahead = np.gradient(middle, axis=0)
+        side = np.column_stack([-ahead[:, 1], ahead[:, 0]]) / np.maximum(np.hypot(*ahead.T), 1e-9)[:, None]
+        points += [middle + side * across for across in (-half, 0.0, half)]
+    dike = np.zeros(wet.shape, dtype=bool)
+    if points:
+        xz = np.concatenate(points)
+        covered, _ = shapely.STRtree(decks).query(shapely.points(xz), predicate="intersects") if decks else ([], [])
+        c, r = (np.delete((xz - [fr.xmin, fr.zmin]) / s, covered, axis=0)).astype(int).T
+        for dr, dc in itertools.product((0, 1), (0, 1)):
+            dike[np.clip(r + dr, 0, wet.shape[0] - 1), np.clip(c + dc, 0, wet.shape[1] - 1)] = True
+        dike &= wet
+    if dike.any():
+        shore = ndimage.binary_dilation(dike, np.ones((3, 3))) & ~wet
+        out[dike] = np.maximum(relax(np.where(dike, 0.0, out), shore, dike | shore), surface + float(banks["road"]))[dike]
+    own = {lake["polygon"] for lake in water.get("lakes", [])}
+    pools = [
+        shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(p[0], (-1, 2)), [np.reshape(h, (-1, 2)) for h in p[1:]])) for k, p in enumerate(water["polygons"]) if k not in own and water["fresh"][k] == kind])
+        for kind in (0, 1)
+    ]
+    reach = float(banks["reach"])
+    river = shapely.difference(shapely.buffer(pools[1], reach, join_style="bevel"), pools[0])
+    still = shapely.difference(shapely.buffer(pools[0], reach, join_style="bevel"), river)
+    shores = [
+        {"fresh": kind, "outline": [polygon_rings(p) for p in polygon_parts(np.asarray([shapely.make_valid(shapely.set_precision(shapely.simplify(area, reach / 5), 0.1))], dtype=object))]}
+        for kind, area in ((0, still), (1, river))
+    ]
+    log(f"Orillas: {int(dike.sum())} celdas del lecho suben a dique bajo una calle y {int(low.sum())} de tierra asoman del agua")
+    return out.astype(np.float32), shores
+
+
 def leveled_heightmap(ctx: Ctx, base: np.ndarray, water_level: float) -> tuple[dict[str, bytes], dict]:
     """Aplica `terrain.levels` a un relieve y lo deja listo para guardar: archivos y parte del
     manifest. Aparte de `heightmap.bin` (el único que baja el juego) quedan dos recortes con las
@@ -712,10 +834,15 @@ def leveled_heightmap(ctx: Ctx, base: np.ndarray, water_level: float) -> tuple[d
     # Los niveles van sobre lo que se guarda, no sobre el DEM: así `settle` da después lo mismo.
     raw, scale, offset = encode_heightmap(base)
     base = decode_heightmap(raw, {**info, "scale": scale, "offset": offset})
-    drawn, solid = apply_levels(base, levels, fr, s, water_level)
+    files, filled = {}, base
+    if "lakes" in levels and (ctx.out / "water.json").exists():
+        filled, water, surface = raise_lakes(ctx, base, levels["lakes"], water_level)
+        filled, water["shores"] = raise_banks(ctx, filled, surface, water, levels["banks"], water_level)
+        files["water.json"] = json.dumps(water, separators=(",", ":"))
+    drawn, solid = apply_levels(filled, levels, fr, s, water_level)
     span = (float(min(base.min(), drawn.min())), float(max(base.max(), solid.max())))
     raw, scale, offset = encode_heightmap(drawn, span)
-    files = {"heightmap.bin": raw}
+    files["heightmap.bin"] = raw
     part = {
         "url": "heightmap.bin",
         **info,
@@ -5896,7 +6023,7 @@ SHADE: dict = {}
 def shade_chunk(spot: tuple[int, int]) -> bool:
     """La oclusión de un chunk otra vez (ver `shade_again`)."""
     i, j = spot
-    fr, ac, out, hm, before = (SHADE[k] for k in ("frame", "ao", "out", "heightmap", "before"))
+    fr, ac, out, now, before, was = (SHADE[k] for k in ("frame", "ao", "out", "heightmap", "before", "was"))
     path = out / "ao" / f"{i}_{j}.webp"
     if not path.exists():
         return False
@@ -5907,9 +6034,9 @@ def shade_chunk(spot: tuple[int, int]) -> bool:
     x0, z0 = fr.chunk_origin(i, j)
     wx0, wz0 = x0 - pad * res, z0 - pad * res
     gx, gz = np.meshgrid(wx0 + (np.arange(size) + 0.5) * res, wz0 + (np.arange(size) + 0.5) * res)
-    dem = hm.sample(gx.ravel(), gz.ravel()).reshape(size, size).astype(np.float32)
 
-    def scan(texts: dict[Path, str]) -> tuple[np.ndarray, np.ndarray]:
+    def scan(texts: dict[Path, str], ground: Heightmap) -> tuple[np.ndarray, np.ndarray]:
+        dem = ground.sample(gx.ravel(), gz.ravel()).reshape(size, size).astype(np.float32)
         shapes = []
         for near in itertools.product(range(i - 1, i + 2), range(j - 1, j + 2)):
             folder = out / "buildings" / f"{near[0]}_{near[1]}.json"
@@ -5924,7 +6051,7 @@ def shade_chunk(spot: tuple[int, int]) -> bool:
         return horizon_scan(top, dem[pad : pad + n, pad : pad + n], pad, res, int(ac["directions"]), distances)
 
     old = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
-    (svf0, h0), (svf1, h1) = scan(before), scan({})
+    (svf0, h0), (svf1, h1) = scan(before, was), scan({}, now)
     moved = (np.abs(svf1 - svf0) > 1e-4) | (np.abs(h1 - h0) > 1e-3)
     if not moved.any():
         return False
@@ -5937,11 +6064,12 @@ def shade_chunk(spot: tuple[int, int]) -> bool:
     return write_file(path, blob.getvalue())
 
 
-def shade_again(ctx: Ctx, chunks: list[tuple[int, int]], before: dict[Path, str]) -> None:
+def shade_again(ctx: Ctx, chunks: list[tuple[int, int]], before: dict[Path, str], was: Heightmap | None = None) -> None:
     """Oclusión ambiental de `chunks` después de cambiar edificios de un mundo ya hecho, sin el mosaico de copas:
     el cielo que tapan edificios y relieve se calcula de nuevo, y el que tapan además las copas cambia lo mismo.
-    `before`: lo que decían los chunks de edificios que cambiaron."""
-    SHADE.update(frame=ctx.frame, ao=ctx.cfg["ao"], out=ctx.out, heightmap=load_heightmap(ctx), before=before)
+    `before`: lo que decían los chunks de edificios que cambiaron; `was`: el relieve de antes, si también cambió."""
+    now = load_heightmap(ctx)
+    SHADE.update(frame=ctx.frame, ao=ctx.cfg["ao"], out=ctx.out, heightmap=now, before=before, was=was or now)
     with ProcessPoolExecutor(max_workers=min(3, os.cpu_count() or 1), mp_context=multiprocessing.get_context("fork")) as pool:
         done = sum(pool.map(shade_chunk, chunks, chunksize=4))
     SHADE.clear()
@@ -8382,12 +8510,13 @@ def settle_trees(ctx: Ctx, new: Heightmap, delta: Heightmap, chunks: list[tuple[
     return files, moved
 
 
-def settle_bridges(ctx: Ctx, new: Heightmap, delta: Heightmap, water_level: float, name: str = "bridges.json") -> tuple[str, int]:
+def settle_bridges(ctx: Ctx, new: Heightmap, delta: Heightmap, water_level: float, lakes: list[tuple[float, object]], name: str = "bridges.json") -> tuple[str, int]:
     """Puentes sobre el suelo nuevo, sin volver a pedir OSM. Cada punto del tablero sube o baja lo
     que el suelo debajo: las rampas y estribos siguen en tierra, los pasos elevados conservan su
     gálibo, los puentes que comparten un punto siguen unidos, y sobre el agua (que no se mueve) la
     altura es la misma. Una pasarela sobre el agua baja hacia su orilla nueva con la pendiente de
-    su tipo. Los muelles se calculan de nuevo (`quay_tops`). Postes y palmeras van con su tablero."""
+    su tipo. Los muelles se calculan de nuevo (`quay_tops`). Postes y palmeras van con su tablero.
+    `lakes`: hasta dónde llega el agua de cada lago con nivel propio y su contorno: ningún tablero queda debajo."""
     bc = ctx.cfg["bridges"]
     data = json.loads((ctx.out / name).read_text())
     decks = []
@@ -8395,7 +8524,10 @@ def settle_bridges(ctx: Ctx, new: Heightmap, delta: Heightmap, water_level: floa
         pts = np.array(bridge["pts"], dtype=np.float64).reshape(-1, 3)
         xz, y = pts[:, :2], pts[:, 2]
         rise = delta.sample(xz[:, 0], xz[:, 1])
-        if not np.abs(rise).any():
+        dry = np.full(len(y), -np.inf)
+        for level, outline in lakes:
+            dry[shapely.intersects_xy(outline, xz[:, 0], xz[:, 1])] = level
+        if not np.abs(rise).any() and not (y < dry).any():
             continue
         step = np.hypot(*np.diff(xz, axis=0).T)
         half = bridge["width"] / 2 + bridge["margin"]
@@ -8420,6 +8552,7 @@ def settle_bridges(ctx: Ctx, new: Heightmap, delta: Heightmap, water_level: floa
                 for k in range(len(y) - 2, -1, -1):
                     cap[k] = min(cap[k], cap[k + 1] + climb[k])
                 after[1:-1] = np.maximum(np.minimum(after, cap), ground)[1:-1]
+            after = np.maximum(after, dry)
         bridge["pts"] = [round(float(v), 2) for trio in zip(xz[:, 0], xz[:, 1], after, strict=True) for v in trio]
         decks.append((shapely.LineString(xz), np.concatenate([[0.0], np.cumsum(step)]), y, after, half))
     lines = np.asarray([d[0] for d in decks], dtype=object)
@@ -8475,11 +8608,13 @@ def step_settle(ctx: Ctx) -> None:
 
     El relieve nuevo sale del de antes de los niveles (`heightmap-base.bin`), así que da lo mismo
     correrlo una vez o varias, y sirve para cambiar los niveles cuando haga falta. El `ao` no se
-    toca: guarda cuánto cielo se ve desde el suelo, y suelo y edificios se mueven juntos."""
+    toca (guarda cuánto cielo se ve desde el suelo, y suelo y edificios se mueven juntos), salvo donde
+    un lago hundido subió más que la hondura del río: ahí el hoyo tapaba cielo."""
     # Las cosas están sobre el suelo firme (`solid`): lo que baja con `river` no las arrastra.
     old = load_heightmap(ctx, "solid")
     water_level = float(ctx.terrain_part()["waterLevel"])
-    files, part = leveled_heightmap(ctx, load_heightmap(ctx, "base").data, water_level)
+    bed = load_heightmap(ctx, "base").data
+    files, part = leveled_heightmap(ctx, bed, water_level)
     drawn_same = files["heightmap.bin"] == (ctx.out / "heightmap.bin").read_bytes()
     after = part["heightmap"]
     firm = decode_heightmap(files["heightmap.bin"], after)
@@ -8489,6 +8624,12 @@ def step_settle(ctx: Ctx) -> None:
     new = Heightmap(firm, old.xmin, old.zmin, old.spacing)
     delta = Heightmap(new.data - old.data, old.xmin, old.zmin, old.spacing)
     rows, cols = np.nonzero(delta.data)
+    # Un lago que sube a su nivel no levanta el puente que lo cruza: el tablero ya iba de orilla a orilla.
+    sunk = bed < water_level
+    ashore = Heightmap(np.where(sunk, 0, delta.data), old.xmin, old.zmin, old.spacing)
+    above = float(ctx.cfg["terrain"]["levels"].get("lakes", {}).get("freeboard", 0))
+    lakes = [(k["level"] + above, shapely.union_all(local_polygons_from_rings(k["outline"]))) for k in json.loads(files.get("water.json", "{}")).get("lakes", [])]
+    before_lakes: dict[Path, str] = {}
     if len(rows):
         fr = ctx.frame
         reach = old.spacing
@@ -8499,9 +8640,9 @@ def step_settle(ctx: Ctx) -> None:
         chunks = [(i, j) for i in range(i0, i1 + 1) for j in range(j0, j1 + 1)]
         houses, n_houses = settle_buildings(ctx, new, delta, chunks)
         trees, n_trees = settle_trees(ctx, new, delta, chunks)
-        bridges, n_bridges = settle_bridges(ctx, new, delta, water_level)
+        bridges, n_bridges = settle_bridges(ctx, new, ashore, water_level, lakes)
         if (ctx.out / BRIDGES_BASE).exists():
-            write_file(ctx.out / BRIDGES_BASE, settle_bridges(ctx, new, delta, water_level, BRIDGES_BASE)[0])
+            write_file(ctx.out / BRIDGES_BASE, settle_bridges(ctx, new, ashore, water_level, lakes, BRIDGES_BASE)[0])
         aerial = ctx.manifest().get("aerialways")
         before = []
         for line in aerial["lines"] if aerial else []:
@@ -8516,6 +8657,7 @@ def step_settle(ctx: Ctx) -> None:
                 here = shapely.Point(line["points"][s["point"]][1:3])
                 roofs.append(int(same[np.argmin(shapely.distance(polys[same], here))]) if len(same) else None)
             before.append((line, bounds, roofs, aerial_heights(ctx, line, old, water_level, polys, tops, roofs)))
+        before_lakes = {path: path.read_text() for path in houses}
         for path, content in {**houses, **trees, ctx.out / "bridges.json": bridges}.items():
             write_file(path, content)
         chunk_building_tops.cache_clear()
@@ -8539,6 +8681,11 @@ def step_settle(ctx: Ctx) -> None:
     for name, content in files.items():
         write_file(ctx.out / name, content)
     ctx.save_part("terrain", part)
+    raised = np.argwhere(sunk & (delta.data > float(ctx.cfg["terrain"]["waterDepth"]))) * old.spacing + [old.zmin, old.xmin]
+    if len(raised):
+        reach = max(float(d) for d in ctx.cfg["ao"]["distances"])
+        chunks = {ctx.frame.chunk_of(x + a * reach, z + b * reach) for z, x in raised for a in (-1, 0, 1) for b in (-1, 0, 1)}
+        shade_again(ctx, sorted((int(i), int(j)) for i, j in chunks), before_lakes, old)
     step_skyline(ctx)
 
 

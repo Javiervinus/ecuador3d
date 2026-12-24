@@ -32,9 +32,11 @@ for step in [1.75] * 9 + [2.0, 2.3, 2.6, 2.9, 3.1, 3.2, 3.1, 3.0, 2.9, 2.8, 2.6,
     ON_ARM.append(ON_ARM[-1] + step)
 TIE, LINK = 0.085, 0.022  # radios del tirante y de la cadena de sus puntas
 FLOODS = [4, 11, 17, 23, 28.5, 34, 39.5, 45]  # los reflectores, sobre el tubo
+# Los postes de los datos que caen bajo el arco: en las fotos no hay ninguno entre los dos pies. Su luz queda, que es la de los reflectores.
+POSTS = [(-4781.9, 4803.0), (-4810.1, 4823.3), (-4844.2, 4830.2), (-4806.7, 4830.4), (-4778.3, 4810.2)]
 
 LOOKS = {
-    'blanco': {'color': '#d6d7d2', 'finish': 'pintura'},
+    'blanco': {'color': '#c8c9c4', 'finish': 'pintura'},
     'cadena': {'color': '#8e908e'},
     'reflector': {'color': '#26282a'},
     'lente': {'color': '#cfd6d8', 'glow': {'color': '#fff1d6', 'intensity': 1.6}},
@@ -146,6 +148,7 @@ def main():
         ],
         'origin': list(AT),
         'near': 170,
+        'posts': [list(p) for p in POSTS],
         'wall': 0.3,
         'finishes': {'pintura': {'roughness': 0.5, 'metalness': 0.0}},
         'looks': LOOKS,
