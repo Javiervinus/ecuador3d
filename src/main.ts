@@ -70,6 +70,7 @@ import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
 import { blockSample, buildingCrew, Buildings, housesSample, roofTop, skylineSample } from './world/buildings';
 import { cityBlocks } from './world/cityBlocks';
+import { lightDecks } from './world/deckLight';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Plants } from './world/grounds/plants/plants';
@@ -245,6 +246,17 @@ async function main(): Promise<void> {
   });
   // Barandas, pasarelas, cubiertas y faroles de esas zonas (config/grounds/structures/).
   const structuresJob = heightmapJob.then((hm) => new Structures(hm, manifest.waterLevel));
+  // Lugares icónicos: reemplazan a los edificios de los datos en su huella. Solo necesitan el relieve: con internet lento
+  // se arman mientras bajan las calles; si ya llegaron, más abajo, con los workers trabajando.
+  const buildMonuments = (hm: Heightmap): Monuments => {
+    tunnels.build(game.monuments.signs);
+    return new Monuments(game.monuments, geo, hm, manifest.waterLevel, game.render.fog);
+  };
+  let streetsHere = false;
+  void fitJob.then(() => (streetsHere = true));
+  const earlyMonuments = structuresJob.then(giveWay).then(async () => (streetsHere ? null : buildMonuments(await heightmapJob)));
+  // Si falla, lo dice quien lo espera más abajo.
+  earlyMonuments.catch(() => {});
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
   const own = Monuments.fromBridges(game.monuments);
   const crossings = Monuments.footbridges(game.monuments, geo);
@@ -256,13 +268,14 @@ async function main(): Promise<void> {
   // Los programas del suelo y de las casas son los más largos: se piden con una pieza vacía apenas está la vista
   // general, y la tarjeta los compila mientras llega el resto y se arma la ciudad. Con el respaldo van de a uno, después.
   const samplesJob = overviewJob.then(async () => {
-    const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, await fitJob);
-    if (oneByOne) return { roads, horizon: null };
-    const horizon = skylineSample(game.buildings, manifest, imagery, sky);
-    const samples: THREE.Object3D[] = [groundSample(game.terrain, manifest, imagery, roads, sky), blockSample(game.buildings, manifest, imagery, sky), horizon];
+    const ask = (sample: THREE.Object3D): Promise<void> => askUnseen(renderer, sample, camera, scene);
+    const horizon = oneByOne ? null : skylineSample(game.buildings, manifest, imagery, sky);
+    const asked = horizon ? [ask(horizon), ask(blockSample(game.buildings, manifest, imagery, sky))] : [];
     // Los detalles de cerca de las casas llegan al final, y la entrada los esperaba.
-    if (game.buildings.relief.enabled) samples.push(housesSample(game.buildings, manifest, imagery, sky));
-    await Promise.all(samples.map((sample) => askUnseen(renderer, sample, camera, scene)));
+    if (horizon && game.buildings.relief.enabled) asked.push(ask(housesSample(game.buildings, manifest, imagery, sky)));
+    const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, await fitJob);
+    if (horizon) asked.push(ask(groundSample(game.terrain, manifest, imagery, roads, sky)));
+    await Promise.all(asked);
     return { roads, horizon };
   });
   // Si falla, lo dice quien lo espera más abajo.
@@ -297,7 +310,11 @@ async function main(): Promise<void> {
             cleared: (x, z, height) => clearedByPlaces(x, z) || grounds.taken(x, z) || avenueLights.cleared(game.avenuePoles, x, z) || !!deck?.pierced(x, z, height),
           },
           edges,
-        ),
+        ).then((it) => {
+          // Con los postes ya se sabe cuánto alumbran los tableros: es una cuenta larga, y se hace en un worker.
+          if (it && deck) it.askDecks(() => deck.nightJob(it.data, game.render.lighting.streetLights));
+          return it;
+        }),
       ),
     ),
     fitJob,
@@ -323,6 +340,7 @@ async function main(): Promise<void> {
   );
 
   const { roads, horizon } = await samplesJob;
+  const placed = await earlyMonuments;
   const districts = await districtsJob;
   // Lo de alrededor del punto de partida se pide antes de armar nada: los workers trabajan mientras aquí se hace el resto.
   // No se pone nada antes del próximo turno, así que quien escucha a las calles y a los edificios tiene hasta ahí para apuntarse.
@@ -379,10 +397,8 @@ async function main(): Promise<void> {
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
   water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
   const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
-  tunnels.build(game.monuments.signs);
+  const monuments = placed ?? buildMonuments(heightmap);
   scene.add(terrain.group, water.group, groundScene.group, tunnels.group);
-  // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
-  const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   scene.add(monuments.group);
   water.setBed(heightmap, [
     ...(bridges?.columns ?? []),
@@ -496,7 +512,11 @@ async function main(): Promise<void> {
   if (character) scene.add(character.group);
   if (bridges) {
     scene.add(bridges.group);
-    if (lamps) bridges.bakeNight(lamps.data, game.render.lighting.streetLights);
+    if (lamps) {
+      // El aviso del worker puede estar esperando su turno. Si todavía no termina, la cuenta se hace aquí.
+      await giveWay();
+      bridges.bakeNight(lamps.takeDecks() ?? lightDecks(bridges.nightJob(lamps.data, game.render.lighting.streetLights)));
+    }
     markStill(bridges.group);
     batchStill(bridges.group);
     await giveWay();

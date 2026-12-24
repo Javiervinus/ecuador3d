@@ -1,3 +1,5 @@
+import { type DeckJob, lightDecks } from './deckLight';
+
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
   onmessage: ((event: MessageEvent<LampMessage>) => void) | null;
@@ -86,7 +88,17 @@ export interface LanternSetup extends LampPoints {
   type: 'lanterns';
 }
 
-export type LampMessage = LampSetup | LanternSetup | LampNearRequest | LampRegionRequest;
+/** La luz sobre los tableros de los puentes (world/deckLight.ts). */
+export interface DeckRequest extends DeckJob {
+  type: 'decks';
+}
+
+/** La de cada parte que recibe alguna, en el mismo orden. */
+export interface DeckResult {
+  decks: (ArrayBuffer | null)[];
+}
+
+export type LampMessage = LampSetup | LanternSetup | LampNearRequest | LampRegionRequest | DeckRequest;
 
 export interface LampResult {
   id: number;
@@ -242,6 +254,11 @@ scope.onmessage = (event) => {
   }
   if (msg.type === 'lanterns') {
     lanterns = msg;
+    return;
+  }
+  if (msg.type === 'decks') {
+    const decks = lightDecks(msg).map((lit) => lit && (lit.buffer as ArrayBuffer));
+    scope.postMessage({ decks } satisfies DeckResult, decks.filter((it) => it !== null));
     return;
   }
   if (!lamps) return;
