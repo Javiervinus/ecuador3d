@@ -1,4 +1,5 @@
 import cfg from '../../config/retry.json';
+import { takeAhead } from './ahead';
 
 /**
  * Volver a pedir lo que no llegó. Segundos después de publicar, un archivo del juego puede responder 404, y una
@@ -85,10 +86,13 @@ export async function again<T>(job: () => Promise<T>): Promise<T> {
   return job();
 }
 
-/** `fetch` de un archivo que hace falta para entrar. */
-export const download = (url: string | URL): Promise<Response> =>
-  again(async () => {
+/** `fetch` de un archivo que hace falta para entrar (o el que ya se bajó, ver core/ahead.ts). */
+export async function download(url: string | URL): Promise<Response> {
+  const early = await takeAhead(String(url));
+  if (early) return new Response(early);
+  return again(async () => {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
     return res;
   });
+}

@@ -3,6 +3,7 @@
 import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered } from './ui/bootNotice';
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
+import { fetchAhead } from './core/ahead';
 import { again, download, forgetReloads } from './core/retry';
 import './core/schedulerYield';
 import * as THREE from 'three/webgpu';
@@ -10,12 +11,15 @@ import assets from '../config/assets.json';
 import blocks from '../config/blocks.json';
 import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
+import materialsConfig from '../config/materials.json';
+import peopleConfig from '../config/people.json';
+import vehiclesConfig from '../config/vehicles.json';
 import { Controls } from './core/controls';
 import { currentPosition } from './core/deviceLocation';
 import { FrameBudget } from './core/frameBudget';
 import { GeoFrame } from './core/geo';
 import { NearFirst } from './core/nearFirst';
-import { calm, giveWay, nextFrame } from './core/pace';
+import { calm, giveWay, nextFrame, paced, workHidden } from './core/pace';
 import { Input } from './core/input';
 import { Settings } from './core/settings';
 import type { ModelConfig, WorldManifest } from './core/types';
@@ -41,7 +45,7 @@ import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { batchStill } from './render/stillBatch';
 import { entered as doneEntering, stillCompiling } from './render/shortcuts';
-import { compileUnseen, warmShadowPrograms } from './render/warmup';
+import { askUnseen, compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
@@ -64,7 +68,7 @@ import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
-import { buildingCrew, Buildings, roofTop } from './world/buildings';
+import { blockSample, buildingCrew, Buildings, housesSample, roofTop, skylineSample } from './world/buildings';
 import { cityBlocks } from './world/cityBlocks';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
@@ -90,7 +94,7 @@ import { StreetFit } from './world/streets/fit';
 import { ParkedCars } from './world/parkedCars';
 import { type PedestrianGround, Pedestrians } from './world/pedestrians';
 import { Traffic, type TrafficObstacle } from './world/traffic';
-import { Terrain } from './world/terrain';
+import { groundSample, Terrain } from './world/terrain';
 import { Trees } from './world/trees';
 import { Water } from './world/water';
 import { WaterGlints } from './world/waterGlints';
@@ -146,6 +150,13 @@ async function main(): Promise<void> {
   const app = game.app;
   hud.setWorldName(manifest.name, app.name, app.titleFormat.replace('{world}', manifest.name).replace('{name}', app.name));
   hud.setCredits(game.hud.shortCredits);
+
+  // El relieve y las calles no necesitan la tarjeta gráfica: se abren mientras el navegador la entrega.
+  const reliefJob = Heightmap.load(manifestUrl, manifest.heightmap);
+  // Si falla, lo dice quien lo espera más abajo.
+  reliefJob.catch(() => {});
+  // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
+  const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
 
   stage('renderer');
   const renderer = await createRenderer(container, game.render, game.quality.gpuTimer);
@@ -208,10 +219,13 @@ async function main(): Promise<void> {
   const w = game.loading.weights;
   const loadingLabel = game.loading.label.replace('{world}', manifest.name);
   let progress = 0;
+  const { gate } = game.prewarm;
+  /** Lo que falta hasta la primera imagen; el resto de la barra es de lo cercano (ver `uncover`). */
+  const tell = (share: number, label: string): void => hud.setLoading(share * gate.barBefore, label);
   const step = <T>(weight: number, job: Promise<T>): Promise<T> =>
     job.then((value) => {
       progress += weight;
-      hud.setLoading(progress, loadingLabel);
+      tell(progress, loadingLabel);
       return value;
     });
   hud.setLoading(0, loadingLabel);
@@ -219,10 +233,8 @@ async function main(): Promise<void> {
   // Zonas con su propio suelo, más fino que el relieve (config/grounds/): ahí no va nada de los datos.
   const grounds = loadGrounds();
   const clearedByPlaces = Monuments.clearedTest(game.monuments, geo);
-  // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
-  const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
   let tunnels!: Tunnels;
-  const heightmapJob = Heightmap.load(manifestUrl, manifest.heightmap).then((hm) => {
+  const heightmapJob = reliefJob.then((hm) => {
     hm.sink(grounds.river);
     for (const { file } of grounds.zones) for (const { ring, height, margin } of file.even ?? []) hm.even(ring, height, margin);
     // Los túneles quitan el relieve en sus rampas y bocas: sus zonas van antes de armar nada.
@@ -239,11 +251,29 @@ async function main(): Promise<void> {
   const ownDecks = [...crossings.map((c) => c.at), ...own.decks];
   const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts, own.opens));
   const overviewJob = again(() => imagery.loadOverview(manifestUrl));
+  const districtsJob = loadDistricts(districtsConfig, manifestUrl, manifest);
+  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
+  // Los programas del suelo y de las casas son los más largos: se piden con una pieza vacía apenas está la vista
+  // general, y la tarjeta los compila mientras llega el resto y se arma la ciudad. Con el respaldo van de a uno, después.
+  const samplesJob = overviewJob.then(async () => {
+    const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, await fitJob);
+    if (oneByOne) return { roads, horizon: null };
+    const horizon = skylineSample(game.buildings, manifest, imagery, sky);
+    const samples: THREE.Object3D[] = [groundSample(game.terrain, manifest, imagery, roads, sky), blockSample(game.buildings, manifest, imagery, sky), horizon];
+    // Los detalles de cerca de las casas llegan al final, y la entrada los esperaba.
+    if (game.buildings.relief.enabled) samples.push(housesSample(game.buildings, manifest, imagery, sky));
+    await Promise.all(samples.map((sample) => askUnseen(renderer, sample, camera, scene)));
+    return { roads, horizon };
+  });
+  // Si falla, lo dice quien lo espera más abajo.
+  samplesJob.catch(() => {});
   let enter = (): void => {};
   const entered = new Promise<void>((resolve) => (enter = resolve));
   // El dibujo del suelo se pide con lo primero: después, mientras se arma la ciudad y se compilan los shaders, lo que
   // avisa un worker espera varios segundos su turno, y se entraba con el asfalto liso.
-  void again(() => loadMaterials(renderer, uploads, entered)).catch((err: unknown) => console.error('Materiales:', err));
+  let openMaterials = (): void => {};
+  const bigMaterials = new Promise<void>((resolve) => (openMaterials = resolve));
+  const materials = again(() => loadMaterials(renderer, uploads, bigMaterials)).catch((err: unknown) => console.error('Materiales:', err));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
     step(w.overview, overviewJob),
@@ -278,42 +308,33 @@ async function main(): Promise<void> {
   if (bridges) bridges.others = structures;
   const firstAvatar = await roster.avatar(firstCharacter);
   stage('city');
+  // Lo cercano que no hace falta para la primera imagen se baja mientras se arma la ciudad, en el orden en que se usa.
+  const { traffic: lanes, parking: spots, walks: paths, fit: fitFiles } = manifest;
+  const [atWorld, atPage] = [manifestUrl, document.baseURI].map((base) => (file: string) => new URL(file, base).href);
+  fetchAhead(
+    [
+      ...[fitFiles && `../streets/${fitFiles.rest}`, lanes?.url].flatMap((file) => (file ? [atWorld(file)] : [])),
+      atPage(vehiclesConfig.skin.file),
+      ...(spots ? [atWorld(spots.url)] : []),
+      ...[materialsConfig.files.color, materialsConfig.files.surface].map(atPage),
+      ...(paths ? [atWorld(paths.url), ...[peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].map(atPage)] : []),
+    ],
+    gate.downloads,
+  );
 
-  const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, fit);
-  const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads);
-  const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
-  terrain.buildFar(overview);
-  const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
-  water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
-  const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
-  tunnels.build(game.monuments.signs);
-  scene.add(terrain.group, water.group, groundScene.group, tunnels.group);
-  // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
-  const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
-  scene.add(monuments.group);
-  water.setBed(heightmap, [
-    ...(bridges?.columns ?? []),
-    ...monuments.exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
-    ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
-  ]);
-  const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
+  const { roads, horizon } = await samplesJob;
+  const districts = await districtsJob;
+  // Lo de alrededor del punto de partida se pide antes de armar nada: los workers trabajan mientras aquí se hace el resto.
+  // No se pone nada antes del próximo turno, así que quien escucha a las calles y a los edificios tiene hasta ahí para apuntarse.
+  const exclusions = Monuments.exclusions(game.monuments, geo);
   const flatRing = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
   roads.setDistricts(districts, {
-    circles: monuments.exclusions,
+    circles: exclusions,
     polygons: [...Monuments.clearings(game.monuments, geo), ...grounds.outlines(false)].map(flatRing),
     flush: grounds.outlines(true).map(flatRing),
     spans: bridges?.footings(2) ?? [],
   });
-  heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
-  // Lo de alrededor del punto de partida se pide apenas se puede: los workers lo arman mientras aquí se hace el resto.
-  // No se pone nada antes del próximo turno, así que quien escucha a las calles y a los edificios tiene hasta ahí para apuntarse.
   void roads.ensure(start.x, start.z, game.streaming.prepareRoads);
-  for (const monument of monuments.group.children) batchStill(monument);
-  const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
-  const avenuePoles = new AvenuePoles(game.avenuePoles, game.overheadWires, monuments.material, (x, z) => heightmap.sample(x, z));
-  scene.add(avenueWalls.group, avenuePoles.group);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], game.streaming.uploadBudgetMs);
-  dropSpares();
   const buildings = new Buildings(
     manifestUrl,
     manifest,
@@ -328,7 +349,7 @@ async function main(): Promise<void> {
     crews.buildings,
     {
       zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
-      exclude: monuments.exclusions,
+      exclude: exclusions,
       excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
       seats: grounds.seats,
       quiet: grounds.quiet,
@@ -351,6 +372,29 @@ async function main(): Promise<void> {
     },
     fit && ((x, z, pad) => fit.roadway(x, z, pad)),
   );
+  void buildings.ensure(start.x, start.z, game.streaming.prepareRadius);
+  const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
+  terrain.buildFar(overview);
+  const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
+  water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
+  const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
+  tunnels.build(game.monuments.signs);
+  scene.add(terrain.group, water.group, groundScene.group, tunnels.group);
+  // Lugares icónicos: reemplazan a los edificios de los datos en su huella.
+  const monuments = new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
+  scene.add(monuments.group);
+  water.setBed(heightmap, [
+    ...(bridges?.columns ?? []),
+    ...exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
+    ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
+  ]);
+  heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
+  for (const monument of monuments.group.children) batchStill(monument);
+  const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
+  const avenuePoles = new AvenuePoles(game.avenuePoles, game.overheadWires, monuments.material, (x, z) => heightmap.sample(x, z));
+  scene.add(avenueWalls.group, avenuePoles.group);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], game.streaming.uploadBudgetMs);
+  dropSpares();
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
   roads.onChange((i, j) => {
@@ -361,7 +405,6 @@ async function main(): Promise<void> {
   scene.add(buildings.group);
   buildings.index.onAdd = (records) => water.addBuildings(records);
   buildings.relief.details = !oneByOne;
-  void buildings.ensure(start.x, start.z, game.streaming.prepareRadius);
   // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
@@ -863,34 +906,34 @@ async function main(): Promise<void> {
     follow.yaw = resume.yaw;
     player.facing = resume.yaw;
   }
-  hud.setLoading(progress, 'Cargando los alrededores…');
+  tell(progress, 'Cargando los alrededores…');
   stage('around');
   // Los programas de la ciudad son los más largos: se piden con la primera pieza de cada clase, mientras llega el resto.
   const asked = new Set<unknown>();
-  for (const group of oneByOne ? [terrain.group, buildings.relief.group] : [terrain.group, buildings.group, buildings.relief.group]) {
+  for (const group of oneByOne ? [terrain.group, buildings.relief.group] : [terrain.group, buildings.group, buildings.relief.group, trees.group]) {
+    // El suelo de cerca y el de lejos son programas distintos, y también las copas de cerca, las de lejos y los troncos.
+    const mixed = !oneByOne && (group === terrain.group || group === trees.group);
     const ask = (o: THREE.Object3D): void => {
       const { material } = o as THREE.Mesh;
-      if (asked.has(group) || !material) return;
-      asked.add(group);
+      if (!material || Array.isArray(material)) return;
+      const kind = mixed ? `${material.type}${material.customProgramCacheKey()}` : group;
+      if (asked.has(kind)) return;
+      asked.add(kind);
       void compileUnseen(renderer, o, camera, scene);
     };
     group.children.forEach(ask);
     group.addEventListener('childadded', ({ child }) => ask(child));
   }
-  // El del horizonte es otro igual de largo: se escribe mientras llegan las casas, no al aparecer.
-  const horizon = oneByOne ? null : buildings.skylineSample();
-  if (horizon) void compileUnseen(renderer, horizon, camera, scene);
-  // Los de las casas con volumen también: sus detalles de cerca llegan al final, y la entrada los esperaba.
-  if (!oneByOne && game.buildings.relief.enabled) void compileUnseen(renderer, buildings.reliefSample(), camera, scene);
+  // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
+  if (!oneByOne) for (const it of [bridges, clutter]) if (it) void compileUnseen(renderer, it.group, camera, scene);
   await teleport(start.x, start.z);
 
-  hud.setLoading(progress, 'Preparando la ciudad…');
+  tell(progress, 'Preparando la ciudad…');
   stage('programs');
   const drives = roster.list.some((c) => c.abilities.drive);
   if (resume?.driving && drives) await driving.prewarm(renderer, camera);
   lamps?.update(player.position.x, player.position.z);
   monuments.update(0, daytime.hours, camera);
-  hud.setLoading(1, 'Listo');
 
   // Si ibas manejando, retomas en el carro.
   if (resume?.driving && player.character.abilities.drive) {
@@ -995,13 +1038,38 @@ async function main(): Promise<void> {
   let hudTimer = 0;
   let streamTimer = 0;
   container.focus();
-  // La pantalla de carga se va cuando lo que se ve ya tiene sus programas (o si tardan demasiado).
+  /** Cuadros seguidos con todos los programas de lo que se ve; -1 cuando ya se entró. */
   let covered = 0;
-  const uncover = (): void => {
+  /** Cuándo estuvo lista la primera imagen (ms). */
+  let firstAt = 0;
+  let begin = (): void => {};
+  const first = new Promise<void>((resolve) => (begin = resolve));
+  /** Pasos de lo cercano: los que hay y los que ya terminaron. */
+  const near = { steps: 0, done: 0 };
+  let nearReady = false;
+  /**
+   * La pantalla de carga se va en dos tiempos. Primero, que lo que se ve tenga sus programas (o tarden demasiado).
+   * Desde ahí se hace lo cercano sin que se vea: los programas de lo que aparece al girar, el tráfico, la gente, los
+   * materiales a su tamaño. Se entra cuando está todo, o a los `maxMs` si la red no da: el resto llega ya jugando.
+   */
+  const uncover = (drawn: boolean): void => {
     if (covered < 0) return;
-    covered = stillCompiling() ? 0 : covered + 1;
-    if (covered < game.prewarm.quietFrames && performance.now() - loopStart < game.prewarm.maxWaitMs) return;
+    covered = !drawn || stillCompiling() ? 0 : covered + 1;
+    const now = performance.now();
+    if (!firstAt) {
+      if (covered < game.prewarm.quietFrames && now - loopStart < game.prewarm.maxWaitMs) return;
+      firstAt = now;
+      covered = 0;
+      workHidden(game.frameBudget.coveredMs);
+      begin();
+      return;
+    }
+    const share = Math.min(1, (now - firstAt) / gate.maxMs);
+    hud.setLoading(gate.barBefore + (1 - gate.barBefore) * Math.max(share, near.done / near.steps), gate.label);
+    if (share < 1 && covered < game.prewarm.quietFrames) return;
     covered = -1;
+    workHidden(null);
+    hud.setLoading(1, 'Listo');
     hud.hideLoading();
     forgetReloads();
     stage('play');
@@ -1010,6 +1078,13 @@ async function main(): Promise<void> {
     quality.entered();
     enter();
   };
+  /** Con la primera imagen lista y la pantalla puesta no hace falta dibujar: el tiempo es para lo cercano. */
+  const working = (): boolean => {
+    if (covered < 0 || !firstAt || nearReady || performance.now() - firstAt > gate.maxMs) return false;
+    const { x, z } = camera.position;
+    nearReady = near.done === near.steps && buildings.relief.settled && facades.settled && imagery.settled(x, z, gate.photos);
+    return !nearReady;
+  };
   const loopStart = performance.now();
   // Lo que no está a la vista al entrar se compila ya jugando, para no hacer cola delante de la ciudad.
   const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
@@ -1017,24 +1092,25 @@ async function main(): Promise<void> {
   const laterKinds = new Set<string>(oneByOne ? game.prewarm.later : []);
   const held: THREE.Object3D[] = [];
   const holdBack = (): void => {
-    if (covered < 0 || !laterKinds.size) return;
+    if (firstAt || !laterKinds.size) return;
     scene.traverseVisible((o) => {
       const { material } = o as THREE.Mesh;
       if (material && !Array.isArray(material) && laterKinds.has(material.name || material.type)) held.push(o);
     });
     for (const o of held) o.visible = false;
   };
-  void entered.then(() => {
+  void first.then(() => {
     for (const o of held) o.visible = true;
     buildings.relief.details = true;
   });
   /**
-   * Lo pesado que aparece ya jugando. Con `prewarm.inLine` (celular) va de a uno, también al bajarlo: la
-   * memoria que cada paso ocupa de más mientras se arma no se junta con la de los otros.
+   * Lo pesado que no hace falta para la primera imagen: lo cercano (`soon`) detrás de la pantalla de carga y lo demás
+   * (`later`) ya jugando. Con `prewarm.inLine` (celular) va de a uno: la memoria que cada paso ocupa de más mientras
+   * se arma no se junta con la de los otros.
    */
   const { inLine } = game.prewarm;
-  let line: Promise<void> = entered;
-  const later = <T,>(name: string, load: () => Promise<T | null>, show: (loaded: T) => Promise<void> | void): Promise<void> => {
+  let line: Promise<void> = first;
+  const put = <T,>(name: string, start: Promise<void>, load: () => Promise<T | null>, show: (loaded: T) => Promise<void> | void): Promise<void> => {
     const early = inLine ? null : load();
     early?.catch(() => {});
     const step = async (): Promise<void> => {
@@ -1045,7 +1121,13 @@ async function main(): Promise<void> {
       await nextFrame();
       await show(loaded);
     };
-    return (line = (inLine ? line : entered).then(step).catch((err: unknown) => console.error(`[${name}]`, err)));
+    const before = inLine ? line.then(() => start) : start;
+    return (line = before.then(step).catch((err: unknown) => console.error(`[${name}]`, err)));
+  };
+  const later = <T,>(name: string, load: () => Promise<T | null>, show: (loaded: T) => Promise<void> | void): Promise<void> => put(name, entered, load, show);
+  const soon = <T,>(name: string, load: () => Promise<T | null>, show: (loaded: T) => Promise<void> | void): Promise<void> => {
+    near.steps++;
+    return put(name, first, load, show).then(() => void near.done++);
   };
   /**
    * Lo que ya está puesto y aparece con solo girar: los lugares modelados, las lagunas y lo de las veredas. Va antes que el
@@ -1060,11 +1142,13 @@ async function main(): Promise<void> {
     };
     for (const it of [wires, clutter, character]) await it?.warm(warm);
   };
-  void later('scenery', () => entered.then(() => true), prepareAround);
+  void soon('scenery', () => first.then(() => true), prepareAround);
   /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
   const prepareRest = async (): Promise<void> => {
     const unseen: THREE.Object3D[] = [gliderOf(avatar)];
     for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
+    // De día, la luz de los postes en el suelo y en el río se prepara recién ahora.
+    for (const work of [lamps?.prepareNight(), glints?.prepare()]) if (work) await paced(work, game.streaming.uploadBudgetMs);
     for (const it of [lamps, palms, glints]) if (it) await compile(it.group);
     const carModel = drives ? await driving.prewarm(renderer, camera) : null;
     await compile(avatar.root);
@@ -1086,11 +1170,6 @@ async function main(): Promise<void> {
       places = loaded;
     })
     .catch((err: unknown) => console.error('[places]', err));
-  // El Hemiciclo de La Rotonda, ya hecho.
-  void later('bronzes', () => loadBronzes(uploads), async (loaded) => {
-    await compile(new THREE.Group().add(loaded.near, loaded.far));
-    monuments.setBronzes(loaded);
-  });
   // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo). Todas las
   // carrocerías en una geometría pesan 10 MB: suben por partes.
   const trafficGround = {
@@ -1099,7 +1178,7 @@ async function main(): Promise<void> {
     walled: (x: number, z: number, y: number) => !!world.buildingAt(x, z, y) || world.wallTop(x, z, y) > y,
     tunnels,
   };
-  void later('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit, game.streaming.uploadBudgetMs), async (loaded) => {
+  void soon('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     // Sus calles son las del mapa del HUD.
     mapLayers.setRoads(loaded.roads);
     await nextFrame();
@@ -1107,17 +1186,23 @@ async function main(): Promise<void> {
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
+    loaded.late = covered < 0;
     traffic = loaded;
   }).then(() => {
     trafficTried = true;
   });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
-  void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs), async (loaded) => {
+  void soon('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs), async (loaded) => {
     if (fleetDraw.together) await uploads.tree(loaded.group);
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
     parkedCars = loaded;
+  });
+  void soon('lights', () => first.then(() => true), prepareRest);
+  void soon('materials', () => first.then(() => true), () => {
+    openMaterials();
+    return materials;
   });
   // Peatones por las veredas y senderos (config/people.json).
   let pedestrians: Pedestrians | null = null;
@@ -1135,7 +1220,7 @@ async function main(): Promise<void> {
       yield* monuments.seats;
     },
   };
-  void later('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
+  void soon('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
     await loaded.warm(compile);
     await nextFrame();
@@ -1143,6 +1228,22 @@ async function main(): Promise<void> {
     restHere(loaded.group);
     scene.add(loaded.group);
     pedestrians = loaded;
+  });
+  // El Hemiciclo de La Rotonda, ya hecho. Se espera solo si se entra al lado.
+  const { x: rx, z: rz } = monuments.group.getObjectByName('rotonda')?.position ?? { x: Infinity, z: 0 };
+  void (Math.hypot(rx - start.x, rz - start.z) < gate.bronzes ? soon : later)('bronzes', () => loadBronzes(uploads), async (loaded) => {
+    await compile(new THREE.Group().add(loaded.near, loaded.far));
+    monuments.setBronzes(loaded);
+  });
+  /** Lo de alrededor sube entero, también lo que queda a la espalda: sin esto subía al girar, con la imagen a la vista. */
+  void soon('around', () => first.then(() => true), async () => {
+    const sphere = new THREE.Sphere();
+    const close: THREE.Object3D[] = [];
+    scene.traverseVisible((o) => {
+      const bounds = (o as THREE.Mesh).geometry?.boundingSphere;
+      if (bounds && sphere.copy(bounds).applyMatrix4(o.matrixWorld).distanceToPoint(player.position) < gate.around) close.push(o);
+    });
+    for (const o of close) await uploads.tree(o);
   });
   // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad.
   let aerialways: Aerialways | null = null;
@@ -1153,8 +1254,10 @@ async function main(): Promise<void> {
   });
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco.
   void later('skyline', () => entered.then(() => true), () => buildings.loadSkyline(compile)).then(() => horizon?.dispose());
-  void later('lights', () => entered.then(() => true), prepareRest).then(() => stage('play'));
-  void line.then(() => quality.loaded());
+  void line.then(() => {
+    stage('play');
+    quality.loaded();
+  });
   // Ante qué frena el tráfico: el jugador a pie en el suelo y su carro (manejándolo o estacionado).
   const walker: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.walk };
   const parked: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.car };
@@ -1274,6 +1377,8 @@ async function main(): Promise<void> {
   };
   updateClock();
   if (graphicsLost) return;
+  // Antes del primer cuadro: sin esto las barras finas recién se veían en el segundo, y sus programas se pedían tarde.
+  fitScreen(camera, renderer);
   renderer.setAnimationLoop((timestamp) => {
     if (!limiter.accept(timestamp)) return;
     const began = performance.now();
@@ -1419,10 +1524,12 @@ async function main(): Promise<void> {
     updateRadar(dt);
     mapLayers.pump(game.minimap.tileBudgetMs);
 
-    draw();
+    const unseen = working();
+    if (unseen) buildings.relief.update(camera.position);
+    else draw();
     const worked = performance.now() - began;
     quality.worked(worked);
-    uncover();
+    uncover(!unseen);
     budget.pump(frameSeconds * 1000, worked);
     meter?.frame(frameSeconds * 1000, worked);
     controls.input.endFrame();

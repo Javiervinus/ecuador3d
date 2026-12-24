@@ -478,27 +478,6 @@ export class Buildings {
    * cerca), empezando por los grupos con más edificios altos (el centro). `prepare` compila el
    * material antes de mostrarlo (sin tirones al aparecer).
    */
-  /** Un horizonte vacío: con su programa listo de antes, el de verdad no traba la imagen al llegar. */
-  skylineSample(): THREE.Mesh {
-    const { size, xmin, zmin } = this.manifest.chunks;
-    const material = createBuildingMaterial(this.cfg, this.imagery.overviewSpan(0, 0, 1), { x0: xmin, z0: zmin, size }, this.sky.open, shopTableTexture(null));
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
-    geometry.setAttribute('aFacade', new THREE.BufferAttribute(new Float32Array(12), 4));
-    geometry.setAttribute('aTint', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
-    geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1));
-    const mesh = new StaticBatch(1, 3, 3, material);
-    mesh.addInstance(mesh.addGeometry(geometry));
-    return mesh;
-  }
-
-  /** Una pieza vacía de las casas con volumen y otra de sus detalles de cerca, con los programas de todas las demás. */
-  reliefSample(): THREE.Group {
-    const { size, xmin, zmin } = this.manifest.chunks;
-    const rect = { x0: xmin, z0: zmin, size };
-    return reliefSample(createReliefMaterials(this.cfg, this.imagery.overviewSpan(0, 0, 1), rect, this.sky.open, shopTableTexture(null), reliefTableTexture(new Uint16Array(4 * RELIEF_TABLE.width)), this.riseOf(0, 1)));
-  }
-
   async loadSkyline(prepare?: (mesh: THREE.Mesh) => Promise<unknown>): Promise<void> {
     const info = this.manifest.skyline;
     if (!info) return;
@@ -709,12 +688,8 @@ export class Buildings {
     const step = dt / this.cfg.rise.seconds;
     chunk.grown = chunk.goal > chunk.grown ? Math.min(1, chunk.grown + step) : Math.max(0, chunk.grown - step);
     if (chunk.grown === 0 && chunk.goal === 0) return this.unload(k);
-    const rise = this.riseOf(chunk.ground, chunk.grown);
+    const rise = riseOf(this.cfg, chunk.ground, chunk.grown);
     for (const material of this.relief.materialsOf(k)) (material as unknown as SurfaceMaterial).setData('rise', rise);
-  }
-
-  private riseOf(ground: number, grown: number): THREE.Vector3 {
-    return new THREE.Vector3(ground, smooth(grown), this.cfg.rise.below);
   }
 
   /** Carga ya (sin esperar turno) los chunks alrededor de un punto: para teletransportes. */
@@ -807,7 +782,7 @@ export class Buildings {
       if (r.relief.lanterns.length) this.onLanterns(k, r.relief.lanterns);
       const table = reliefTableTexture(r.relief.table);
       const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
-      const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table, this.riseOf(ground, grown));
+      const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table, riseOf(this.cfg, ground, grown));
       const { url, worker } = r;
       this.relief.add(k, r.relief, materials, table, (cell, level) => this.detail(url, worker, cell, level));
     }
@@ -850,4 +825,38 @@ export class Buildings {
     }
     return out;
   }
+}
+
+const riseOf = (cfg: GameConfig['buildings'], ground: number, grown: number): THREE.Vector3 => new THREE.Vector3(ground, smooth(grown), cfg.rise.below);
+
+/** Un horizonte vacío: con su programa listo de antes, el de verdad no traba la imagen al llegar. */
+export function skylineSample(cfg: GameConfig['buildings'], manifest: WorldManifest, imagery: Imagery, sky: SkyOcclusion): StaticBatch {
+  const { geometry, material } = wallSample(cfg, manifest, imagery, sky);
+  const mesh = new StaticBatch(1, 3, 3, material);
+  mesh.addInstance(mesh.addGeometry(geometry));
+  return mesh;
+}
+
+/** Una cuadra de casas vacía: es otro programa que el horizonte, y el más largo de los que espera la entrada. */
+export function blockSample(cfg: GameConfig['buildings'], manifest: WorldManifest, imagery: Imagery, sky: SkyOcclusion): THREE.Mesh {
+  const { geometry, material } = wallSample(cfg, manifest, imagery, sky);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function wallSample(cfg: GameConfig['buildings'], { chunks }: WorldManifest, imagery: Imagery, sky: SkyOcclusion): { geometry: THREE.BufferGeometry; material: THREE.Material } {
+  const rect = { x0: chunks.xmin, z0: chunks.zmin, size: chunks.size };
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  geometry.setAttribute('aFacade', new THREE.BufferAttribute(new Float32Array(12), 4));
+  geometry.setAttribute('aTint', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
+  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1));
+  return { geometry, material: createBuildingMaterial(cfg, imagery.overviewSpan(0, 0, 1), rect, sky.open, shopTableTexture(null)) };
+}
+
+/** Una pieza vacía de las casas con volumen y otra de sus detalles de cerca, con los programas de todas las demás. */
+export function housesSample(cfg: GameConfig['buildings'], { chunks }: WorldManifest, imagery: Imagery, sky: SkyOcclusion): THREE.Group {
+  const rect = { x0: chunks.xmin, z0: chunks.zmin, size: chunks.size };
+  return reliefSample(createReliefMaterials(cfg, imagery.overviewSpan(0, 0, 1), rect, sky.open, shopTableTexture(null), reliefTableTexture(new Uint16Array(4 * RELIEF_TABLE.width)), riseOf(cfg, 0, 1)));
 }
