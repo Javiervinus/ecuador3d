@@ -3,8 +3,9 @@ import type pavement from '../../config/pavement.json';
 /**
  * Vereda levantada. El worker de calles guarda, por texel, la distancia al borde de la calzada de los
  * carros y cuánto sube el suelo ahí; con eso se arma la malla de cerca (este archivo, en el worker) y se
- * contesta a qué altura se pisa (`riseIn`, en el hilo principal). Las dos cosas parten la celda en los
- * mismos dos triángulos, igual que la malla del terreno: lo que se ve es lo que se pisa.
+ * contesta a qué altura se pisa (`riseIn`, en el hilo principal). El alto parte la celda en los mismos dos
+ * triángulos, igual que la malla del terreno, y el borde es el que pinta el shader: la distancia con filtro
+ * bilineal, que en una esquina es una curva. Lo que se ve es lo que se pisa.
  */
 export type RaiseConfig = (typeof pavement)['raise'];
 
@@ -53,15 +54,27 @@ export interface CurbResult {
 }
 
 const EDGE = CURB_EDGE * 1000;
+/** Lo que se tuerce la distancia dentro de una celda (mm) desde lo que el borde ya no va recto, y en cuántos trechos va entonces. */
+const TWIST = 24;
+const BENDS = 6;
+
+/** Un valor en un punto de la celda que empieza en `a`, con sus dos triángulos. */
+function faceted(values: ArrayLike<number>, side: number, a: number, fx: number, fz: number): number {
+  return fx + fz <= 1
+    ? values[a] + fx * (values[a + 1] - values[a]) + fz * (values[a + side] - values[a])
+    : values[a + side + 1] + (1 - fx) * (values[a + side] - values[a + side + 1]) + (1 - fz) * (values[a + 1] - values[a + side + 1]);
+}
+
+/** El mismo punto, con filtro bilineal: así lee la distancia el shader del suelo. */
+function bilinear(values: ArrayLike<number>, side: number, a: number, fx: number, fz: number): number {
+  const near = values[a] + fx * (values[a + 1] - values[a]);
+  return near + fz * (values[a + side] + fx * (values[a + side + 1] - values[a + side]) - near);
+}
 
 /** Cuánto sube el suelo en un punto de una celda (fx, fz de 0 a 1), en m. */
 export function riseIn({ edge, rise }: RaiseField, side: number, col: number, row: number, fx: number, fz: number): number {
   const a = row * side + col;
-  const at = (values: Int16Array | Uint8Array): number =>
-    fx + fz <= 1
-      ? values[a] + fx * (values[a + 1] - values[a]) + fz * (values[a + side] - values[a])
-      : values[a + side + 1] + (1 - fx) * (values[a + side] - values[a + side + 1]) + (1 - fz) * (values[a + 1] - values[a + side + 1]);
-  return at(edge) < EDGE ? 0 : at(rise) / 1000;
+  return bilinear(edge, side, a, fx, fz) < EDGE ? 0 : faceted(rise, side, a, fx, fz) / 1000;
 }
 
 /** Malla de una baldosa: el piso de la vereda (y lo que sigue hasta volver al nivel del terreno) y la cara del bordillo. */
@@ -132,11 +145,79 @@ export function buildCurbs(req: CurbRequest): CurbResult {
     else index.push(base, base + 2, base + 1, base + 2, base + 3, base + 1);
   };
 
+  // Alto y subida de una sola celda, en el orden que lee `faceted`.
+  const low = [0, 0, 0, 0];
+  const up = [0, 0, 0, 0];
+  /** Una celda donde el borde da la vuelta: va por la curva que pinta el shader. Falso si no lo cruza una sola vez. */
+  const curved = (a: number): boolean => {
+    // En el sentido de los triángulos que miran arriba: (0, 0), (0, 1), (1, 1), (1, 0).
+    const ring = [a, a + side, a + side + 1, a + 1];
+    const corners = [[0, 0], [0, 1], [1, 1], [1, 0]];
+    const inside: number[] = [];
+    let [enter, leave]: ([number, number] | null)[] = [null, null];
+    let start = 0;
+    for (let k = 0; k < 4; k++) {
+      const [p, q] = [ring[k], ring[(k + 1) % 4]];
+      if (edge[p] >= EDGE === edge[q] >= EDGE) continue;
+      const t = (EDGE - edge[p]) / (edge[q] - edge[p]);
+      const [u, v] = [corners[k], corners[(k + 1) % 4]];
+      const cut: [number, number] = [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t];
+      if (edge[q] >= EDGE) {
+        if (enter) return false;
+        [enter, start] = [cut, k + 1];
+      } else leave = cut;
+    }
+    if (!enter || !leave) return false;
+    for (let k = start; edge[ring[k % 4]] >= EDGE && inside.length < 4; k++) inside.push(vertex(ring[k % 4]));
+
+    const [u0, v0] = [a % side, Math.floor(a / side)];
+    [a, a + 1, a + side, a + side + 1].forEach((p, k) => ([low[k], up[k]] = [height(p), rise[p]]));
+    // De la salida a la entrada: la recta entre las dos, corrida hasta el borde.
+    const [ex, ez] = [enter[0] - leave[0], enter[1] - leave[1]];
+    const length = Math.hypot(ex, ez);
+    if (length < 1e-3) return false;
+    const [nx, nz] = [-ez / length, ex / length];
+    const tops: number[] = [];
+    const feet: number[] = [];
+    let raised = false;
+    for (let k = 0; k <= BENDS; k++) {
+      let [fx, fz] = [leave[0] + (ex * k) / BENDS, leave[1] + (ez * k) / BENDS];
+      const twist = edge[a] - edge[a + 1] - edge[a + side] + edge[a + side + 1];
+      const gx = (z: number): number => edge[a + 1] - edge[a] + twist * z;
+      const gz = (x: number): number => edge[a + side] - edge[a] + twist * x;
+      for (let n = 0; k > 0 && k < BENDS && n < 4; n++) {
+        const rate = gx(fz) * nx + gz(fx) * nz;
+        if (Math.abs(rate) < 1) break;
+        const move = (EDGE - bilinear(edge, side, a, fx, fz)) / rate;
+        [fx, fz] = [Math.min(1, Math.max(0, fx + nx * move)), Math.min(1, Math.max(0, fz + nz * move))];
+      }
+      const [x, z] = [req.x + (u0 + fx) * step, req.z + (v0 + fz) * step];
+      const y = faceted(low, 2, 0, fx, fz);
+      const lift = Math.max(0, faceted(up, 2, 0, fx, fz) / 1000);
+      raised ||= lift >= 0.012;
+      tops.push(push(x, y, z, 0, 1, 0));
+      // La cara mira hacia la calzada: contra el gradiente de la distancia.
+      const [tx, tz] = [-gx(fz), -gz(fx)];
+      const l = Math.hypot(tx, tz) || 1;
+      feet.push(push(x, y, z, tx / l, 0, tz / l));
+      push(x, y - lift - 0.04, z, tx / l, 0, tz / l);
+    }
+    // En abanico desde las esquinas de adentro.
+    const [first, last] = [inside[0], inside[inside.length - 1]];
+    const hub = (k: number): number => (inside.length === 3 ? inside[1] : inside.length === 2 && k >= BENDS / 2 ? first : last);
+    for (let k = 0; k < BENDS; k++) index.push(hub(k), tops[k], tops[k + 1]);
+    if (inside.length === 2) index.push(first, last, tops[BENDS / 2]);
+    if (inside.length === 3) index.push(inside[1], last, tops[0], inside[1], tops[BENDS], first);
+    if (raised) for (let k = 0; k < BENDS; k++) index.push(feet[k], feet[k] + 1, feet[k + 1], feet[k] + 1, feet[k + 1] + 1, feet[k + 1]);
+    return true;
+  };
+
   for (let r = 0; r < cells; r++) {
     for (let c = 0; c < cells; c++) {
       const a = r * side + c;
       const [b, d, e] = [a + side, a + 1, a + side + 1];
       if (!rise[a] && !rise[b] && !rise[d] && !rise[e]) continue;
+      if (Math.abs(edge[a] + edge[e] - edge[b] - edge[d]) > TWIST && curved(a)) continue;
       if (rise[a] || rise[b] || rise[d]) triangle(a, b, d);
       if (rise[b] || rise[d] || rise[e]) triangle(d, b, e);
     }
