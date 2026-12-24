@@ -8,7 +8,7 @@ import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
 import { paintVerge, type VergeConfig } from './streets/verge';
-import { type Arm, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
+import { type Arm, cutBy, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
@@ -35,7 +35,7 @@ const scope = self as unknown as WorkerScope;
  *       Lejos de las canchas, ese código en negativo es el borde pintado de un parterre (streets/verge.ts)
  *   T4  marco de la cancha: posición a lo largo y a lo ancho desde su centro, medio largo y medio ancho.
  *       Lejos de las canchas (T3 y ≥ `influence`), de qué es la pieza de suelo (streets/pieces.ts),
- *       distancia con signo al remiendo más cercano y vector desde la tapa más cercana (ver streetWear.ts)
+ *       qué remiendo toca el texel, en un número (streets/patches.ts), y vector desde la tapa más cercana (ver streetWear.ts)
  *
  * La calle "dueña" de un texel es la de mayor prioridad que lo cubre; fuera de las
  * calzadas, la más cercana. Así las marcas y patrones siguen a la vía principal en los cruces.
@@ -235,6 +235,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     }),
   );
   if (wearSetup) paintCorners(arms, wearSetup.config.zebra, req.crossing, lit, moved);
+  if (wearSetup) cutBy(arms).forEach((cuts, k) => looks[k]?.clear(cuts));
 
   /** Cuánto se aparta un sendero en un texel que ya es de una calle: calzada o vereda (negativo = no lo es). Si va a lo largo de ella, cuenta también lo que se le sale por detrás. */
   const onStreet = (p: number, dx: number, dz: number, half: number): number => {
