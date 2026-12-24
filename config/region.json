@@ -470,6 +470,34 @@
       "seed": 3,
       "keepHeightSources": [0, 1]
     },
+    "alleys": {
+      "why": "Calles chicas que tapa la planta de un edificio. Se recorren cada `step` m; hay paso si entre las casas queda un hueco de `alley` m con el centro a `most` m del eje como mucho (lo mismo que `passage` en streets-fit.json). Si no, y la foto muestra la calle, se abre un callejón de `wide` m. offAxis, follow y bend: lo que cuesta alejarse del eje, del hueco vecino y doblar. photo: los pesos salen de comparar 660 callejones con hueco y 1700 franjas de techo en nueve barrios (acierta el 84 % de las calles y el 89 % de los techos en 12 m)",
+      "priorities": [3, 4],
+      "step": 2,
+      "alley": 2.8,
+      "wide": 4.6,
+      "most": 3,
+      "join": 6,
+      "offAxis": 0.15,
+      "follow": 0.4,
+      "bend": 0.5,
+      "photo": { "zoom": 19, "spread": -12.8, "dark": -4.05, "bright": 1.83, "edgeMin": -2.32, "edgeMax": 6.34, "steadyMin": 3.71, "bias": -2.66, "least": 0.5, "share": 0.6 },
+      "minDepth": 2,
+      "minArea": 25,
+      "maxScrap": 0.12,
+      "maxLost": 0.5,
+      "minSplit": 120,
+      "skip": [
+        { "at": [-2.157186, -79.912962], "radius": 22, "why": "la calle pasa por debajo (túnel en OSM)" },
+        { "at": [-2.150794, -79.885830], "radius": 13, "why": "la calle pasa por debajo (cubierta en OSM)" },
+        { "at": [-2.145601, -79.883248], "radius": 12, "why": "la calle pasa por debajo (cubierta en OSM)" },
+        { "at": [-2.146122, -79.884454], "radius": 9, "why": "la calle pasa por debajo (cubierta en OSM)" },
+        { "at": [-2.145550, -79.883220], "radius": 9, "why": "la calle pasa por debajo (cubierta en OSM)" },
+        { "at": [-2.146110, -79.884473], "radius": 7, "why": "la calle pasa por debajo (cubierta en OSM)" },
+        { "at": [-2.120544, -79.866807], "radius": 9, "why": "la calle pasa por debajo (cubierta en OSM)" },
+        { "at": [-2.099556, -79.875249], "radius": 15, "why": "la calle pasa por debajo (túnel en OSM)" }
+      ]
+    },
     "avenues": {
       "minPriority": 5,
       "minWidth": 3,
