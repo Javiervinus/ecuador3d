@@ -229,9 +229,15 @@ async function main(): Promise<void> {
   const own = Monuments.fromBridges(game.monuments);
   const ownDecks = [...Monuments.footbridges(game.monuments), ...own.decks];
   const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts, own.opens));
+  const overviewJob = again(() => imagery.loadOverview(manifestUrl));
+  let enter = (): void => {};
+  const entered = new Promise<void>((resolve) => (enter = resolve));
+  // El dibujo del suelo se pide con lo primero: después, mientras se arma la ciudad y se compilan los shaders, lo que
+  // avisa un worker espera varios segundos su turno, y se entraba con el asfalto liso.
+  void again(() => loadMaterials(renderer, entered)).catch((err: unknown) => console.error('Materiales:', err));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
-    step(w.overview, again(() => imagery.loadOverview(manifestUrl))),
+    step(w.overview, overviewJob),
     step(w.water, Water.load(manifestUrl, manifest, game.water, grounds.river)),
     step(w.avatar, again(() => roster.avatar(firstCharacter))),
     step(w.bridges, bridgesJob),
@@ -281,7 +287,6 @@ async function main(): Promise<void> {
     ...monuments.exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
     ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
   ]);
-  void again(() => loadMaterials(renderer)).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   const flatRing = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
   roads.setDistricts(districts, {
@@ -994,8 +999,6 @@ async function main(): Promise<void> {
   };
   const loopStart = performance.now();
   // Lo que no está a la vista al entrar se compila ya jugando, para no hacer cola delante de la ciudad.
-  let enter = (): void => {};
-  const entered = new Promise<void>((resolve) => (enter = resolve));
   const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
   // Con el respaldo los programas se compilan uno tras otro: primero la calle y las casas, y el resto aparece al entrar.
   const laterKinds = new Set<string>(oneByOne ? game.prewarm.later : []);
