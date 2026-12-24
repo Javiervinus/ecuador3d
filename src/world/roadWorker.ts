@@ -1,5 +1,5 @@
 import { download } from '../core/retry';
-import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
+import { CLUTTER, type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
 import { halves, hypot, Scratch } from './quick';
@@ -7,6 +7,7 @@ import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
+import { busBlocks, busEdge, type BusLane, busLanes, type BusRoad, withBuses } from './streets/busLane';
 import { crossGrids, markGrids } from './streets/grids';
 import { betweenHalves, halfAvenues, type MedianConfig, narrowMedians, shiftAt } from './streets/strips';
 import { straightZebras } from './streets/zebras';
@@ -184,6 +185,8 @@ const DIVIDED = 2;
 const CROSSING_REACH = 30;
 /** A qué distancia (m) del centro de un cruce se mide cuánto miden sus calles. */
 const GRID_LOOK = 9;
+/** Con cuánto (m) gana la avenida al carril del bus que va con ella el suelo que les sigue a los dos. */
+const LENT_TIE = 0.05;
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
@@ -265,6 +268,15 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const beside = Math.abs(gx * dx + gz * dz) < 0.5 * hypot(gx, gz);
     return Math.min(d, walk + (beside ? 2 * half : 0) - d);
   };
+  // El carril de la Metrovía se mide desde su avenida: así llevan entre los dos su raya, sus pasos cebra y sus bloques.
+  const busRoads = roads.map(
+    ([priority, half, left, right, , lanes, oneway, , xz, s, , , parkLeft = 0], n): BusRoad => ({
+      priority, half, lanes, oneway: !!oneway, walks: [left, right], xz, s,
+      left: (at) => (req.fit && tileSection(req.fit, n, at, _section) ? _section[0] + _section[2] : half + parkLeft),
+    }),
+  );
+  const buses: (BusLane | null)[] = wearSetup ? busLanes(busRoads, wearSetup.config.busLane) : [];
+  const past = wearSetup?.config.busLane.past ?? 0;
   // Los senderos van al final: los que van por una vereda o cruzan una calzada no se pintan encima.
   const minPriority = raise?.minPriority ?? 0;
   const order = [...roads.keys()].sort((a, b) => Number(roads[a][0] < minPriority) - Number(roads[b][0] < minPriority));
@@ -287,10 +299,12 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const round = raise && prio >= raise.minPriority ? cornerRadius(raise.corner, prio) : 0;
     // Las líneas van en la calzada de circulación (sin el estacionamiento).
     // De su lado de adentro la avenida manda un poco más allá de su calzada: sus líneas no se cortan donde empieza un retorno, que no lleva marcas.
-    const hold = fresh && edge === nose?.main ? fresh.hold : 0;
+    const bus = buses[n];
+    const nosed = fresh && edge === nose?.main ? fresh.hold : 0;
+    const hold = Math.max(nosed, bus?.most ?? 0);
     const code = laneCount > 0 && (!edge || edge === nose?.main) ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
     const drives = !!raise && prio >= raise.minPriority;
-    const known = 1 + (oneway && swLeft <= 0 ? DIVIDED : 0);
+    const known = 1 + (oneway && (swLeft <= 0 || bus) ? DIVIDED : 0);
     const [first, last] = [s[0], s[s.length - 1]];
     const nearly = reach * reach * (1 - 1e-9);
     for (let k = 0; k + 1 < s.length; k++) {
@@ -376,18 +390,23 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
             for (let c = 0; c < crossingsHere.length; c++) cd = Math.min(cd, Math.abs(at - crossingsHere[c]));
             curbCrossing[p] = cd;
           }
-          const key = sd < (side < 0 ? hold : 0) ? sd - prio * priorityWeight : sd;
+          const busTo = bus && side < 0 && sd > 0 ? busEdge(bus, at) : 0;
+          const held = side < 0 && sd < Math.max(nosed, busTo);
+          // En el carril del bus y en lo que le sigue, esta calle solo pone las medidas: la vereda es de lo que hay ahí.
+          const lent = sd < busTo + past && busTo > 0;
+          // Pasado el carril manda la calle más cercana, y entre los dos la avenida.
+          const key = sd < 0 || held ? sd - prio * priorityWeight : lent ? sd - busTo - LENT_TIE : sd;
           if (key >= ownKey[p]) continue;
           ownKey[p] = key;
-          sidewalk[p] = own;
+          sidewalk[p] = lent ? 0 : own;
           across[p] = side;
           along[p] = at;
           lanes[p] = fitted && code ? Math.sign(code) * (laneCount * laneCodeStride + (m[0] + m[1]) / laneCount) : code;
           tone[p] = look ? roadTone * look.tone : roadTone;
-          if (req.fit && sd > 0.6 && sd < 3.5) seen[p] = tilePiece(req.fit, n, at, lastSide);
+          if (req.fit && !lent && sd > 0.6 && sd < 3.5) seen[p] = tilePiece(req.fit, n, at, lastSide);
           if (look) {
             wear[p] = look.wear;
-            state[p * 4 + 1] = sd > 1 ? look.behind : look.patchAt(at, side);
+            state[p * 4 + 1] = sd > 1 && !lent ? look.behind : look.patchAt(at, side);
             look.coverAt(at, side, state, p * 4 + 2);
           }
           let jd = eventFar;
@@ -442,9 +461,10 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   const medians = wearSetup?.config.median;
   const single = roads.map((road, n) => !!road[6] && road[0] >= minPriority && !looks[n]?.fresh);
   // La que lleva el parterre anotado como vereda de su izquierda también es media avenida: ahí la raya del bordillo es amarilla.
-  const halved = medians ? halfAvenues({ curb, owner, bearing, across }, single, medians, g.side, g.t) : [];
+  const wholes = withBuses(owner, across, buses);
+  const halved = medians ? halfAvenues({ curb, owner: wholes, bearing, across }, single, medians, g.side, g.t) : [];
   if (halved.includes(true)) for (let p = 0; p < count; p++) if (owned[p] && owned[p] < 1 + DIVIDED && halved[owner[p]]) owned[p] += DIVIDED;
-  const median = medians ? narrowMedians({ curb, owner, bearing, across }, single, medians, g.side, g.t) : new Float32Array(count);
+  const median = medians ? narrowMedians({ curb, owner: wholes, bearing, across }, single, medians, g.side, g.t) : new Float32Array(count);
   for (let p = 0; p < count; p++) {
     if (!median[p]) continue;
     across[p] += Math.sign(across[p]) * shiftAt(curb[p], median[p]);
@@ -455,7 +475,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   // El de cualquier ancho sube con su bordillo, como en todas las fotos: su avenida no le sabe ninguna vereda.
   const [slow, fast] = medians?.island.priority ?? [0, 0];
   const divided = roads.map(([prio, , swLeft, , , , oneway], n) => !!oneway && swLeft <= 0 && prio >= slow && prio <= fast && !looks[n]?.fresh);
-  const island = medians ? betweenHalves({ curb, owner, bearing, across }, divided, roads.map(([prio]) => prio < minPriority), medians, g.side, g.t) : new Uint8Array(count);
+  const island = medians ? betweenHalves({ curb, owner: wholes, bearing, across }, divided, roads.map(([prio]) => prio < minPriority), medians, g.side, g.t) : new Uint8Array(count);
 
   if (req.fit) fillPieces(seen, curb, curbWalk, sidewalk, surface, state, median, island, medians, g);
 
@@ -567,7 +587,17 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const touched = seams(owner, bearing, ground, junction, g.side, g.t, reach, known);
     halves(Float32Array.from(touched, (p) => junction[p])).forEach((v, k) => (t2[touched[k] * 4 + 1] = v));
   }
-  return { data: t4.some((v) => v !== 0) ? [t0, t1, t2, t3, t4] : [t0, t1, t2, t3], floor, raise: raiseField(curb, curbWalk, curbCrossing, curbFresh, median, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
+  const spots = sidewalkSpots(roads, arms, looks, surface, ground, g, req);
+  for (const [n, bus] of buses.entries()) {
+    if (!bus || !wearSetup) continue;
+    const { block } = wearSetup.clutter.spots;
+    const clear = (x: number, z: number): boolean => {
+      const p = Math.round((z - g.z0) / g.t + 0.5) * g.side + Math.round((x - g.x0) / g.t + 0.5);
+      return x >= req.x0 && z >= req.z0 && x < req.x0 + req.size && z < req.z0 + req.size && owner[p] === n && curb[p] < 0 && junction[p] > block.corner && crossing[p] > block.crossing;
+    };
+    busBlocks(busRoads[n], bus, looks[n]?.seed ?? n, block, clear, (...at) => spots.push(CLUTTER.indexOf('block'), ...at));
+  }
+  return { data: t4.some((v) => v !== 0) ? [t0, t1, t2, t3, t4] : [t0, t1, t2, t3], floor, raise: raiseField(curb, curbWalk, curbCrossing, curbFresh, median, influence, g, req), spots: new Float32Array(spots) };
 }
 
 /**
@@ -714,9 +744,9 @@ function fillPieces(seen: Int8Array, curb: Float32Array, walk: Float32Array, sid
 }
 
 /** Lo que va en las veredas de este tramo, fuera de cualquier calzada, parque o cancha. */
-function sidewalkSpots(roads: RawRoad[], arms: Arm[], looks: (StreetWear | null)[], surface: Float32Array, ground: Float32Array, g: Grid, req: RoadRequest): Float32Array {
+function sidewalkSpots(roads: RawRoad[], arms: Arm[], looks: (StreetWear | null)[], surface: Float32Array, ground: Float32Array, g: Grid, req: RoadRequest): number[] {
   const out: number[] = [];
-  if (!wearSetup) return new Float32Array(0);
+  if (!wearSetup) return out;
   const free = (x: number, z: number): boolean => {
     if (x < req.x0 || z < req.z0 || x >= req.x0 + req.size || z >= req.z0 + req.size) return false;
     const o = (Math.round((z - g.z0) / g.t + 0.5) * g.side + Math.round((x - g.x0) / g.t + 0.5)) * 4;
@@ -734,7 +764,7 @@ function sidewalkSpots(roads: RawRoad[], arms: Arm[], looks: (StreetWear | null)
     };
     clutterSpots(spot, wearSetup.clutter, wearSetup.find, free, out);
   }
-  return new Float32Array(out);
+  return out;
 }
 
 const smoothstep = (a: number, b: number, x: number): number => {

@@ -389,8 +389,8 @@ async function main(): Promise<void> {
   trees.addFixed(monuments.streetTrees);
   scene.add(trees.group);
   // Lo que se ve en cualquier vereda y los datos no traen: arbolitos, basura, tachos y macetas.
-  const modeled = (x: number, z: number): boolean =>
-    monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false);
+  const bridged = (x: number, z: number): boolean => (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false);
+  const modeled = (x: number, z: number): boolean => monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z) || bridged(x, z);
   const clutter = new StreetClutter({
     trees,
     index: buildings.index,
@@ -400,6 +400,7 @@ async function main(): Promise<void> {
     ground: (x, z) => heightmap.ground(x, z),
     built: (x, z) => buildings.settled(x, z),
     taken: modeled,
+    bridged,
   });
   roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
   scene.add(clutter.group);
