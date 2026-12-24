@@ -1,4 +1,4 @@
-import { Pace } from '../core/pace';
+import { paced } from '../core/pace';
 
 /** Encabezado de una red del pipeline (en el manifest): tramos, nodos, puntos y metros por unidad. */
 export interface GraphInfo {
@@ -13,8 +13,7 @@ export const STEP = 512;
 
 /** La red ya armada, sin pasarse de `budgetMs` por cuadro. */
 export async function indexed<T extends EdgeGraph>(net: T, budgetMs: number): Promise<T> {
-  const pace = new Pace(budgetMs);
-  for (const _ of net.index()) if (pace.spent) await pace.rest();
+  await paced(net.index(), budgetMs);
   return net;
 }
 
@@ -167,4 +166,13 @@ export class EdgeGraph {
   endNode(e: number, back: number): number {
     return back ? this.from[e] : this.to[e];
   }
+}
+
+/** Un punto a `s` m del comienzo de un tramo, y hacia dónde va ahí. */
+export function pointOn(net: EdgeGraph, e: number, s: number): { x: number; z: number; dx: number; dz: number } {
+  let k = net.start[e];
+  while (k + 2 < net.start[e + 1] && net.arc[k + 1] < s) k++;
+  const len = net.arc[k + 1] - net.arc[k] || 1;
+  const [dx, dz] = [(net.x[k + 1] - net.x[k]) / len, (net.z[k + 1] - net.z[k]) / len];
+  return { x: net.x[k] + dx * (s - net.arc[k]), z: net.z[k] + dz * (s - net.arc[k]), dx, dz };
 }

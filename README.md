@@ -177,6 +177,8 @@ Creado por Javier Vinueza.
   2014-2018, provisto bajo COPERNICUS por la Unión Europea y la ESA.
 - Imagen satelital: Esri, Maxar, Earthstar Geographics.
 - Personaje Humano y clips de correr, saltar, nadar y manejar: Universal Base Characters y Universal Animation Library de Quaternius (CC0).
+- Separación y alto de los postes de luz del Parque Samanes: A. D. Beltrán Ramírez y K. M. Burgos Mora,
+  «[Estudio técnico del alumbrado exterior del Parque Samanes](https://www.dspace.espol.edu.ec/bitstream/123456789/67284/1/T-115446%20INGE-2828%20BELTRAN-%20BURGOS.pdf)», ESPOL, 2025.
 - Peatones: Microsoft Rocketbox (© 2020 Microsoft, MIT), convertidos por rocketbox-threejs (MIT).
 - Fotos de las fichas: autores de Wikimedia Commons, con licencias libres (CC BY-SA o CC BY); cada
   ficha muestra el autor y la licencia.

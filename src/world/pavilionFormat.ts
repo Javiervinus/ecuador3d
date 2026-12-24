@@ -15,6 +15,11 @@ export interface PavilionFile {
   sources: string[];
   /** El punto del mundo donde está el lugar (el de su lat/lon en monuments.list, con rumbo 90). */
   origin: Point;
+  /**
+   * Contornos (metros del mundo) donde los edificios de los datos se van: basta con que caiga dentro el
+   * centro del que se reemplaza. Sin él, los quita el suelo propio de la zona (config/grounds/zones → clear).
+   */
+  clear?: Point[][];
   /** Hasta dónde se ve lo chico (m, desde el centro de cada grupo de edificios). */
   near: number;
   /** Grosor de la física de barandas y hojas (m): más que lo que se avanza corriendo en un cuadro. */

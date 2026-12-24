@@ -1,7 +1,7 @@
 import type { GameConfig } from '../core/types';
 import type { Solids } from '../vehicles/solids';
 import type { CurbSide } from './curbSide';
-import type { EdgeGraph } from './graph';
+import { pointOn } from './graph';
 import type { FindDistrict } from './relief/districts';
 import { rand } from './rings';
 import type { LampData } from './streetLamps';
@@ -10,15 +10,6 @@ import type { TrafficNetwork } from './traffic';
 type WiresConfig = GameConfig['overheadWires'];
 /** `secondary`: cables de baja tensión, si no son los de siempre. */
 export type WireDistrict = WiresConfig['districts']['default'] & { secondary?: number };
-
-/** Un punto a `s` m del comienzo de un tramo, y hacia dónde va ahí. */
-export function pointOn(net: EdgeGraph, e: number, s: number): { x: number; z: number; dx: number; dz: number } {
-  let k = net.start[e];
-  while (k + 2 < net.start[e + 1] && net.arc[k + 1] < s) k++;
-  const len = net.arc[k + 1] - net.arc[k] || 1;
-  const [dx, dz] = [(net.x[k + 1] - net.x[k]) / len, (net.z[k + 1] - net.z[k]) / len];
-  return { x: net.x[k] + dx * (s - net.arc[k]), z: net.z[k] + dz * (s - net.arc[k]), dx, dz };
-}
 
 /** Metros desde el eje de una calle hasta salir de la calzada hacia (nx, nz). */
 export function edgeFrom(curb: CurbSide, x: number, z: number, nx: number, nz: number, reach: number): number {
@@ -46,6 +37,8 @@ export interface PostsWorld {
   /** Dónde cabe un poste en la vereda. */
   curb: CurbSide;
   ground: (x: number, z: number) => number;
+  /** Donde no hay postes con cables: los faroles quedan solos. */
+  clear: (x: number, z: number) => boolean;
   /** La red de calles; null si no se pudo cargar. */
   streets: () => TrafficNetwork | null;
 }
@@ -118,7 +111,7 @@ export class UtilityPosts {
     const { lamps } = this;
     const list: Post[] = [];
     for (const k of this.index.get(key) ?? []) {
-      if (lamps.pole[k]) list.push({ x: lamps.x[k], y: lamps.y[k], z: lamps.z[k], h: lamps.h[k], arm: lamps.arm[k], power: true, lamp: true });
+      if (lamps.pole[k] && !this.world.clear(lamps.x[k], lamps.z[k])) list.push({ x: lamps.x[k], y: lamps.y[k], z: lamps.z[k], h: lamps.h[k], arm: lamps.arm[k], power: true, lamp: true });
     }
     this.cells.set(key, list);
     const net = this.world.streets();
@@ -198,7 +191,7 @@ export class UtilityPosts {
       if (this.occupied(x, z, -nx, -nz)) return;
       const spot = this.world.curb.stand(x, z, plant.needs);
       // Junto al bordillo de esta calle, no al de la que cruza.
-      if (!spot || Math.cos(spot.arm) * -nx + Math.sin(spot.arm) * -nz < 0.8) continue;
+      if (!spot || Math.cos(spot.arm) * -nx + Math.sin(spot.arm) * -nz < 0.8 || this.world.clear(spot.x, spot.z)) continue;
       const y = this.world.ground(spot.x, spot.z);
       this.cells.get(`${i},${j}`)!.push({ ...spot, y, h: plant.height, power, lamp: false });
       return;

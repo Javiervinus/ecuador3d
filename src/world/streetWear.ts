@@ -3,6 +3,7 @@ import type { DistrictSetup, FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
 
 type Config = (typeof pavement)['streets'];
+type Fresh = Config['fresh'][number];
 type Look = { wear: number; walkTiles: number; zebra: number; stone?: boolean; paved?: boolean };
 
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */
@@ -25,6 +26,15 @@ const PAVED = WEAR_REACH + 2;
 /** Un remiendo: centro y medio tamaño, a lo largo y a lo ancho de la calle. */
 type Patch = [number, number, number, number];
 
+/** Punto medio, por lo recorrido, de un pedazo de calle: `xz` son pares y `s` la distancia en cada uno. */
+function middle(xz: number[], s: number[]): [number, number] {
+  const half = (s[0] + s[s.length - 1]) / 2;
+  let k = 0;
+  while (k + 2 < s.length && s[k + 1] < half) k++;
+  const t = (half - s[k]) / (s[k + 1] - s[k] || 1);
+  return [lerp(xz[k * 2], xz[k * 2 + 2], t), lerp(xz[k * 2 + 1], xz[k * 2 + 3], t)];
+}
+
 /**
  * Estado de una calle, siempre el mismo para la misma calle: qué tan gastada está, sus remiendos,
  * y las tapas. Se arma con el barrio, la jerarquía
@@ -33,6 +43,10 @@ type Patch = [number, number, number, number];
 export class StreetWear {
   readonly wear: number;
   readonly stone: boolean;
+  /** La avenida recién hecha a la que pertenece, si es de una: su borde lleva bordillo, por angosta que sea la franja de al lado. */
+  readonly fresh: Fresh | null;
+  /** Paso de peatones que corta el parterre de una avenida así: va en adoquín, sin pintura. */
+  readonly paved: boolean;
   readonly tone: number;
   readonly seed: number;
   /** Lo que sigue a la vereda: PAVED si ahí también es vereda (barrios sin retiro ni jardín). */
@@ -42,15 +56,25 @@ export class StreetWear {
   private readonly patches: Patch[] = [];
   private readonly covers: [number, number][] = [];
 
-  constructor(cfg: Config, find: FindDistrict, header: number[], half: number, x: number, z: number, from: number, to: number) {
+  constructor(cfg: Config, find: FindDistrict, header: number[], half: number, xz: number[], s: number[]) {
     const [priority] = header;
+    const from = s[0];
+    const to = s[s.length - 1];
     this.seed = Math.round(header.reduce((sum, v, k) => sum + v * (k * 7 + 3), 0) * 100) % 9973;
     const seed = this.seed;
-    const look = (cfg.districts as Record<string, Look>)[find(x, z, seed).id] ?? { wear: 1, walkTiles: 0, zebra: 0 };
+    const look = (cfg.districts as Record<string, Look>)[find(xz[0], xz[1], seed).id] ?? { wear: 1, walkTiles: 0, zebra: 0 };
     const byClass = cfg.wearByPriority[Math.min(priority, cfg.wearByPriority.length - 1)];
     this.wear = Math.min(1, Math.max(0, byClass * look.wear + cfg.wearSpread * (rand(seed, 1) - 0.5)));
     this.stone = !!look.stone && priority <= cfg.stone.maxPriority;
-    this.tone = this.stone ? cfg.stone.tone : 1;
+    // Por su medio: con el primer punto, una rampa que apenas toca la zona entraba entera y la avenida que entra a ella no.
+    const [x, z] = middle(xz, s);
+    const zone = cfg.fresh.find(({ box }) => x > box[0] && z > box[1] && x < box[2] && z < box[3]);
+    const fresh = zone && priority >= zone.minPriority ? zone : null;
+    this.paved = !!zone && priority <= zone.pathPriority;
+    this.fresh = fresh;
+    if (fresh) this.wear = fresh.wear;
+    // El tono de la calle sale de la foto; uno recién asfaltado es parejo.
+    this.tone = this.stone ? cfg.stone.tone : fresh ? fresh.tone / (header[7] || 1) : 1;
     this.zebra = look.zebra;
     this.behind = look.paved ? PAVED : WEAR_REACH;
 

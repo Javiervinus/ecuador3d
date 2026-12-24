@@ -31,6 +31,8 @@ export interface WiresWorld extends PostsWorld {
   ready: (x: number, z: number) => boolean;
   /** Donde no cruza ningún cable (los suelos propios: un malecón, el pie de un cerro). */
   bare: (x: number, z: number) => boolean;
+  /** Altura del tablero de un puente sobre este punto (-Infinity si no hay). */
+  deck: (x: number, z: number) => number;
 }
 
 interface Cell {
@@ -104,7 +106,7 @@ function turnsOf(sides: number): Float64Array {
 }
 
 /** Lo que se dibuja de una celda: los cables (cintas que miran a la cámara) y los herrajes de los postes. */
-class CellBuilder {
+export class CellBuilder {
   private readonly s = borrow();
 
   constructor(
@@ -317,7 +319,8 @@ const ENDS = [-1, 1];
  * transparente. Así una línea lejana se apaga en vez de titilar. De noche es casi negro contra el cielo y
  * solo lo aclara el farol que tiene cerca.
  */
-function wireMaterial(): THREE.Material {
+export function wireMaterial(): THREE.Material {
+  if (wire) return wire;
   const { attribute, cameraPosition, cameraProjectionMatrix, cross, float, max, modelWorldMatrix, normalize, positionLocal, positionWorld, screenSize, varying, vec3, vec4 } = tsl;
   const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const size: Node = attribute('aSize', 'vec2');
@@ -328,8 +331,9 @@ function wireMaterial(): THREE.Material {
   material.positionNode = positionLocal.add(normalize(cross(attribute('aDirection', 'vec3'), ray)).mul(size.x).mul(width).mul(0.5));
   const lamps = nightShading(nightLight).gyeNightLight(positionWorld, vec3(0, 1, 0), float(0)).mul(nightLight.uNightSurface.z);
   material.colorNode = vec4(attribute('aColor', 'vec3').mul(lighting.uSelfLight.add(lamps)), varying(size.y.div(width)));
-  return material;
+  return (wire = material);
 }
+let wire: THREE.Material | null = null;
 
 /** Poste de hormigón liso de 10 m, con el pie en el origen. */
 function postGeometry(cfg: WiresConfig['post']): THREE.BufferGeometry {
@@ -443,10 +447,10 @@ export class OverheadWires {
     return root;
   }
 
-  /** ¿El tramo pasa por dentro de un edificio, a la altura de los cables? Rozar una fachada no cuenta. */
+  /** ¿El tramo pasa por dentro de un edificio, o a ras de un puente, a la altura de los cables? Rozar una fachada no cuenta. */
   private blocked(a: Post, b: Post): boolean {
     const { buildings } = this.world;
-    const { low, graze } = this.cfg;
+    const { low, top, graze, overDeck } = this.cfg;
     const length = Math.hypot(b.x - a.x, b.z - a.z);
     const [nx, nz] = [(-(b.z - a.z) / length) * graze, ((b.x - a.x) / length) * graze];
     const n = Math.ceil(length / 2);
@@ -454,6 +458,8 @@ export class OverheadWires {
       const [x, z] = [lerp(a.x, b.x, k / n), lerp(a.z, b.z, k / n)];
       if (this.world.bare(x, z)) return true;
       const under = lerp(a.y + a.h * low, b.y + b.h * low, k / n) - 1;
+      const deck = this.world.deck(x, z);
+      if (under < deck + overDeck[1] && lerp(a.y + a.h * top, b.y + b.h * top, k / n) > deck - overDeck[0]) return true;
       const wall = (px: number, pz: number): boolean => (buildings.at(px, pz)?.y1 ?? -Infinity) > under;
       if (wall(x, z) && wall(x + nx, z + nz) && wall(x - nx, z - nz)) return true;
     }

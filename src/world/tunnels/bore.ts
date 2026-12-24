@@ -21,6 +21,8 @@ export interface TunnelInfo {
   floor: number[][];
   profile: (string | number)[][];
   portals: string[];
+  /** Césped en vez de losa sobre cada boca (entrada y salida). */
+  lawn?: boolean[];
   fans: number[];
   mural?: { width: number; sides: (string | number)[][][] };
   /** Pórtico de celosía delante de cada boca. */
@@ -28,6 +30,8 @@ export interface TunnelInfo {
   /** Ladera con plantas en vez de muro a los lados de cada boca (entrada y salida): ancho máximo a izquierda y derecha, y metros de largo. */
   banks?: number[][];
   bands?: { metres: number; rows: number[][]; color: string };
+  /** Postes de alumbrado de las rampas: boca (0 entrada, 1 salida), metros hacia afuera y lado (-1 izquierda, 1 derecha). */
+  lamps?: number[][];
   /** Puertas de galería: metros desde la entrada y lado (-1 izquierda, 1 derecha). */
   doors?: number[][];
 }
@@ -118,6 +122,12 @@ export class Bore {
   private near(x: number, z: number): boolean {
     const b = this.box;
     return x > b[0] && x < b[1] && z > b[2] && z < b[3] && this.line.project(x, z) && Math.abs(this.line.at.side) <= this.wide + this.flare(this.line.at.s) + this.bank(this.line.at.s, this.line.at.side);
+  }
+
+  /** ¿Toca su caja el rectángulo? Afuera de ella no hay nada del túnel. */
+  reaches(x0: number, z0: number, x1: number, z1: number): boolean {
+    const b = this.box;
+    return x1 > b[0] && x0 < b[1] && z1 > b[2] && z0 < b[3];
   }
 
   /** Lo que se abre la rampa a cada lado en `s`. */

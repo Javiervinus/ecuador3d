@@ -178,6 +178,8 @@ class BootGuard {
       if (mode === 'normal') m.late = 0;
     });
     const url = new URL(location.href);
+    // Si ya se jugaba, se retoma donde quedó (player/lastPlace.ts) y no donde decía el link.
+    if (saved && this.enteredAt < Infinity) for (const name of ['lat', 'lon']) url.searchParams.delete(name);
     const profiles = (url.searchParams.get('profile') ?? '').split(',').filter((name) => name && name !== 'light');
     // Sin dónde anotarlo, el modo va en el link.
     if (mode === 'light' && !saved) profiles.push('light');

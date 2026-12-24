@@ -92,13 +92,15 @@ export interface Light {
   arm: number;
   power: number;
   led: boolean;
+  /** Desde qué alto se reparte su luz, si no es el suyo: el mapa de luz mide desde el relieve, no desde una terraza. */
+  spread?: number;
   /** Lo que un reflector alumbra lejos de su torre: solo el suelo, sin punto brillante. */
   aimed?: boolean;
 }
 
 export interface LampStyle {
   /** Alto de la luz sobre el suelo, y su potencia (1 = un poste de la calle). */
-  light: { height: number; power: number; led: boolean; /** Brazo: cuánto sale del poste. */ reach?: number };
+  light: { height: number; power: number; led: boolean; /** Brazo: cuánto sale del poste. */ reach?: number; /** Desde qué alto reparte su luz (m), si su óptica abre más el charco. */ spread?: number };
   /** Diámetro con que estorba el paso. */
   solid: number;
 }
@@ -120,10 +122,18 @@ export interface RoofStyle {
 /** Una fila de faroles o de mobiliario a lo largo de una línea. */
 export interface Run {
   what: string;
+  /** La vía de OSM de donde sale la línea. */
+  way?: number;
   line: Point[];
   every: number;
+  /** Solo de aquí a allá de la línea (m desde su comienzo). */
+  span?: [from: number, to: number];
   /** Corrido hacia la derecha de la línea (m). */
   side?: number;
+  /** Alternadas: una a cada lado. `every` es entre una y la siguiente del otro lado. */
+  alternate?: boolean;
+  /** Las que tropiezan con un árbol, una cancha, un cruce u otro farol: cuánto se corren por la línea (m), o null si no caben. */
+  dodge?: Record<string, number | null>;
   /** Giro sobre la dirección de la línea (grados). */
   turn?: number;
   /** En una fila apretada de faroles, uno de cada tantos alumbra el suelo; todos se ven encendidos. */
@@ -148,6 +158,8 @@ export interface StructuresFile {
   /** Tribunas de estadio, con sus medidas, y las torres de luz de las canchas. */
   stands?: StandSite[];
   floodlights?: FloodlightSite[];
+  /** Lo que los reflectores de esas torres tiran a su cancha: dónde cae, desde qué alto se reparte y su potencia. */
+  beams?: { at: Point; h: number; power: number }[];
   /** Cercas de malla: su línea, con las aberturas ya quitadas. */
   fences?: { style: FenceName; line: Point[] }[];
   /** Conchas acústicas, edificios de techo abovedado y bancas en abanico. */
@@ -335,6 +347,8 @@ export interface PodiumSite {
   lamps?: { what: string; at: Point[] };
   /** Muebles de la terraza, por pieza: x, z y giro (grados). */
   pieces?: Partial<Record<PieceName, [number, number, number][]>>;
+  /** Luz tibia bajo los toldos, sin farol: dónde, a qué alto sobre la terraza y su potencia. */
+  glows?: { at: Point; h: number; power: number }[];
   stairs: { at: Point; turn: number; width: number; rise: number; tread: number }[];
   looks: Record<'floor' | 'walk' | 'slab' | 'edge' | 'wall' | 'base' | 'column' | 'stairs', LookName>;
 }

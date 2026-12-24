@@ -2,11 +2,12 @@ import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import type { GameConfig } from '../core/types';
 import { CockpitFill, CockpitFillNode } from './cockpit';
+import { reportEveryLoss } from './deviceLost';
 import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
 import { installOutput } from './output';
-import { keepShaders, releaseWithGeometry } from './shaderCache';
+import { keepShaders, releaseModules, releaseWithGeometry } from './shaderCache';
 import { installSendOnce } from './sendOnce';
 import { setTextureRenderer } from './textureFiles';
 import { installShortcuts } from './shortcuts';
@@ -28,10 +29,15 @@ export async function createRenderer(
   const renderer = new THREE.WebGPURenderer({
     // Con post-proceso el suavizado va en la imagen del mundo (render/post.ts).
     antialias: !cfg.post.enabled,
+    // Detrás del lienzo no hay nada que ver: el borde de una hoja va recortado con su transparencia y dejaba asomar
+    // el fondo de la página. Con WebGL2 three.js no hace caso; lo resuelve el fondo negro de `#world canvas`.
+    alpha: false,
     powerPreference: 'high-performance',
     trackTimestamp: timestamps,
     forceWebGL,
   });
+  // Sin `alpha` three.js empezaría cada imagen opaca, también las que no van a la pantalla.
+  renderer.setClearAlpha(0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, cfg.maxPixelRatio));
   renderer.setSize(container.clientWidth, container.clientHeight);
   installOutput(renderer, cfg.grading);
@@ -44,8 +50,10 @@ export async function createRenderer(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   await renderer.init();
+  reportEveryLoss(renderer);
   keepShaders(renderer);
   releaseWithGeometry(renderer);
+  if (!cfg.keepShaderModules) releaseModules(renderer);
   installShortcuts(renderer, cfg);
   installSendOnce(renderer);
   setTextureRenderer(renderer);

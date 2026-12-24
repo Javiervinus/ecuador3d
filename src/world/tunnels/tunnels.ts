@@ -5,6 +5,7 @@ import { markStill } from '../../render/observer';
 import type { SignAtlasConfig } from '../../render/signAtlas';
 import { sendOnce } from '../../render/sendOnce';
 import { tunnelMaterial } from '../../render/tunnelMaterial';
+import type { DeckLamps } from '../bridges';
 import { GroundZone } from '../grounds/grounds';
 import type { Heightmap } from '../heightmap';
 import { Bore, type TunnelInfo } from './bore';
@@ -38,6 +39,37 @@ export class Tunnels {
   /** Las zonas donde quitan el relieve (se ponen antes de armar nada). */
   zones(): GroundZone[] {
     return this.bores.map((bore) => new GroundZone(`tunel-${bore.info.id}`, bore.zone(), true));
+  }
+
+  /** Los postes de las rampas, donde los de los datos se van con el relieve, junto a los de los puentes. */
+  lamps(deck: DeckLamps | null): DeckLamps | null {
+    const { height, inset, led } = config.lamps;
+    const posts = this.bores.flatMap((bore) =>
+      (bore.info.lamps ?? []).map(([end, out, side]) => {
+        const s = end ? bore.length + out : -out;
+        const off = side * (config.section.half - inset);
+        const at = bore.line.point(s, off);
+        const road = bore.line.point(s, 0);
+        return { x: at.x, z: at.z, y: bore.floor(s, off), arm: Math.atan2(road.z - at.z, road.x - at.x) };
+      }),
+    );
+    if (!posts.length) return deck;
+    const joined = <T extends Float32Array | Uint8Array>(own: T | undefined, more: ArrayLike<number>): T => {
+      const all = new (more instanceof Uint8Array ? Uint8Array : Float32Array)((own?.length ?? 0) + more.length);
+      if (own) all.set(own);
+      all.set(more, own?.length ?? 0);
+      return all as T;
+    };
+    return {
+      count: (deck?.count ?? 0) + posts.length,
+      x: joined(deck?.x, Float32Array.from(posts, (p) => p.x)),
+      z: joined(deck?.z, Float32Array.from(posts, (p) => p.z)),
+      y: joined(deck?.y, Float32Array.from(posts, (p) => p.y)),
+      h: joined(deck?.h, new Float32Array(posts.length).fill(height)),
+      arm: joined(deck?.arm, Float32Array.from(posts, (p) => p.arm)),
+      flags: joined(deck?.flags, new Uint8Array(posts.length).fill(led)),
+      ground: joined(deck?.ground, new Uint8Array(posts.length).fill(1)),
+    };
   }
 
   build(atlas: SignAtlasConfig): void {
@@ -133,8 +165,8 @@ export class Tunnels {
     return this.bores.length ? Math.min(1, this.depth(x, z, y) / config.light.ambient.metres) : 0;
   }
 
-  /** La red del tráfico con sus calles. */
-  roads(buffer: ArrayBuffer, info: TrafficInfo): { buffer: ArrayBuffer; info: TrafficInfo } {
-    return this.bores.length ? addRoads(buffer, info, this.bores) : { buffer, info };
+  /** La red del tráfico con sus calles, en pasos cortos. */
+  *roads(buffer: ArrayBuffer, info: TrafficInfo): ReturnType<typeof addRoads> {
+    return this.bores.length ? yield* addRoads(buffer, info, this.bores) : { buffer, info };
   }
 }

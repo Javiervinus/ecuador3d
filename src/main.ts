@@ -3,6 +3,7 @@
 import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered } from './ui/bootNotice';
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
+import './core/schedulerYield';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
 import districtsConfig from '../config/districts.json';
@@ -28,8 +29,9 @@ import { markStill, restHere } from './render/observer';
 import { createRenderer } from './render/renderer';
 import { loadMaterials } from './render/materialArray';
 import { Post } from './render/post';
-import { AdaptiveQuality } from './render/quality';
+import { AdaptiveQuality, type Quality } from './render/quality';
 import { fitScreen } from './render/screen';
+import { SteadyQuality } from './render/steadyQuality';
 import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
@@ -50,8 +52,10 @@ import { SearchBox } from './ui/searchBox';
 import { type TouchContext, TouchControls } from './ui/touch';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
+import { fleetDraw } from './vehicles/fleet';
 import { type Pass, Passage } from './vehicles/passage';
 import { newSolid, type Solid, type SolidKind, Solids, Surroundings } from './vehicles/solids';
+import { AvenuePoles, avenueLights } from './world/avenuePoles';
 import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
@@ -167,7 +171,9 @@ async function main(): Promise<void> {
   renderer.info.autoReset = false;
   // Antes de compilar cualquier material: decide en qué imagen se dibuja el mundo.
   const post = game.render.post.enabled ? new Post(renderer, game.render.post, game.render.grading) : null;
-  const quality = new AdaptiveQuality(renderer, post, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
+  const quality: Quality = post
+    ? new AdaptiveQuality(renderer, post, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer)
+    : new SteadyQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer, game);
   const geo = new GeoFrame(manifest);
   const uploads = new Uploads(renderer, game.streaming.uploadBudgetMs);
   const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads);
@@ -206,7 +212,7 @@ async function main(): Promise<void> {
   // Barandas, pasarelas, cubiertas y faroles de esas zonas (config/grounds/structures/).
   const structuresJob = heightmapJob.then((hm) => new Structures(hm, manifest.waterLevel));
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
-  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm));
+  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, Monuments.footbridges(game.monuments)));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
     step(w.overview, imagery.loadOverview(manifestUrl)),
@@ -224,8 +230,11 @@ async function main(): Promise<void> {
           hm,
           game.render.lighting.streetLights,
           game.render.fog,
-          deck?.lamps ?? null,
-          { lanterns: built.lanterns(Monuments.lanterns(game.monuments, geo, hm)), cleared: (x, z) => clearedByPlaces(x, z) || grounds.taken(x, z) },
+          tunnels.lamps(deck?.lamps ?? null),
+          {
+            lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => hm.sample(x, z), built.lanterns(Monuments.lanterns(game.monuments, geo, hm))),
+            cleared: (x, z) => clearedByPlaces(x, z) || grounds.taken(x, z) || avenueLights.cleared(game.avenuePoles, x, z),
+          },
           edges,
         ),
       ),
@@ -266,8 +275,9 @@ async function main(): Promise<void> {
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
   for (const monument of monuments.group.children) batchStill(monument);
   const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
-  scene.add(avenueWalls.group);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen], game.streaming.uploadBudgetMs);
+  const avenuePoles = new AvenuePoles(game.avenuePoles, game.overheadWires, monuments.material, (x, z) => heightmap.sample(x, z));
+  scene.add(avenueWalls.group, avenuePoles.group);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], game.streaming.uploadBudgetMs);
   dropSpares();
   const buildings = new Buildings(
     manifestUrl,
@@ -369,7 +379,9 @@ async function main(): Promise<void> {
           curb: curbSide,
           streets: () => traffic?.net ?? null,
           ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
-          bare: (x, z) => grounds.wireless(x, z) || game.overheadWires.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
+          clear: (x, z) => avenueWalls.wireless(x, z),
+          deck: (x, z) => bridges?.deckAt(x, z, Infinity) ?? -Infinity,
+          bare: (x, z) => grounds.wireless(x, z) || avenueWalls.wireless(x, z) || game.overheadWires.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
         })
       : null;
   if (wires) scene.add(wires.group);
@@ -479,7 +491,7 @@ async function main(): Promise<void> {
   const touch = new TouchControls(game.touch, controls, container, element('touch'));
   const around = new Surroundings(
     game.vehicles.car.crash.solids,
-    () => [trees, lamps, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
+    () => [trees, lamps, avenuePoles, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
     () => [traffic],
   );
   const driving = new Driving(game.vehicles.car, walked, scene, {
@@ -857,13 +869,14 @@ async function main(): Promise<void> {
   };
   lastPlace.saveOnLeave(here);
 
-  window.addEventListener('resize', () => {
+  const fitWindow = (): void => {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    // Cambiar el tamaño borra el canvas: en pausa hay que volver a dibujar la última imagen.
-    needsRender = true;
-  });
+    quality.resize(container.clientWidth, container.clientHeight, () => (needsRender = true));
+  };
+  window.addEventListener('resize', fitWindow);
+  // Giró el teléfono mientras cargaba.
+  if (Math.abs(camera.aspect - container.clientWidth / container.clientHeight) > 0.01) fitWindow();
 
   /** Pose y animación del personaje según lo que está haciendo. */
   const syncAvatar = (dt: number): void => {
@@ -955,6 +968,7 @@ async function main(): Promise<void> {
     hud.hideLoading();
     stage('play');
     doneEntering();
+    quality.entered();
     enter();
   };
   const loopStart = performance.now();
@@ -996,21 +1010,29 @@ async function main(): Promise<void> {
     };
     return (line = (inLine ? line : entered).then(step).catch((err: unknown) => console.error(`[${name}]`, err)));
   };
-  /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
-  const prepareRest = async (): Promise<void> => {
-    const unseen: THREE.Object3D[] = [gliderOf(avatar)];
-    for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
-    for (const it of [lamps, palms, glints, monuments]) if (it) await compile(it.group);
-    const carModel = drives ? await driving.prewarm(renderer, camera) : null;
-    await compile(avatar.root);
-    if (carModel && !driving.active) unseen.push(carModel);
-    await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
+  /**
+   * Lo que ya está puesto y aparece con solo girar: los lugares modelados, las lagunas y lo de las veredas. Va antes que el
+   * tráfico y la gente: sus shaders se escribían al darles la vista, varios de más de 100 ms seguidos.
+   */
+  const prepareAround = async (): Promise<void> => {
+    for (const it of [monuments, groundScene]) await compile(it.group);
     // En el centro casi no hay cables, paraderos ni puestos: sin esto se compilaban al entrar manejando a un barrio.
     const warm = async (group: THREE.Object3D): Promise<void> => {
       await compile(group);
       await warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize);
     };
     for (const it of [wires, clutter, character]) await it?.warm(warm);
+  };
+  void later('scenery', () => entered.then(() => true), prepareAround);
+  /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
+  const prepareRest = async (): Promise<void> => {
+    const unseen: THREE.Object3D[] = [gliderOf(avatar)];
+    for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
+    for (const it of [lamps, palms, glints]) if (it) await compile(it.group);
+    const carModel = drives ? await driving.prewarm(renderer, camera) : null;
+    await compile(avatar.root);
+    if (carModel && !driving.active) unseen.push(carModel);
+    await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   };
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   let places: PlaceGuide | null = null;
@@ -1032,7 +1054,8 @@ async function main(): Promise<void> {
     await compile(new THREE.Group().add(loaded.near, loaded.far));
     monuments.setBronzes(loaded);
   });
-  // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo).
+  // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo). Todas las
+  // carrocerías en una geometría pesan 10 MB: suben por partes.
   const trafficGround = {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
@@ -1043,6 +1066,7 @@ async function main(): Promise<void> {
     // Sus calles son las del mapa del HUD.
     mapLayers.setRoads(loaded.roads);
     await nextFrame();
+    if (fleetDraw.together) await uploads.tree(loaded.group);
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
@@ -1052,6 +1076,7 @@ async function main(): Promise<void> {
   });
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
   void later('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs), async (loaded) => {
+    if (fleetDraw.together) await uploads.tree(loaded.group);
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
@@ -1067,6 +1092,7 @@ async function main(): Promise<void> {
     floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
     solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
+    footbridges: Monuments.footbridges(game.monuments),
     *places() {
       if (character) yield* character.places();
       yield* monuments.seats;
@@ -1091,6 +1117,7 @@ async function main(): Promise<void> {
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco.
   void later('skyline', () => entered.then(() => true), () => buildings.loadSkyline(compile)).then(() => horizon?.dispose());
   void later('lights', () => entered.then(() => true), prepareRest).then(() => stage('play'));
+  void line.then(() => quality.loaded());
   // Ante qué frena el tráfico: el jugador a pie en el suelo y su carro (manejándolo o estacionado).
   const walker: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.walk };
   const parked: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.car };
@@ -1161,10 +1188,14 @@ async function main(): Promise<void> {
     const arc = daytime.dayArc();
     clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
   };
+  const { cityShadow } = env;
+  cityShadow.movers = () => [avatar.root, driving.active ? driving.car!.model.group : null, traffic?.cars, parkedCars?.cars, pedestrians?.group];
+  for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, avenueWalls.group, avenuePoles.group, ...monuments.group.children]) cityShadow.watch(group);
   const draw = (): void => {
     fitScreen(camera, renderer);
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
-    monuments.cull(camera, env.cityShadow.far);
+    monuments.cull(camera, cityShadow.far);
+    cityShadow.farMoving = player.mode === 'glide' || player.mode === 'air' ? 'flyer' : aerialways?.casting ? 'cabins' : 'nothing';
     buildings.relief.update(camera.position);
     renderer.info.reset();
     holdBack();
@@ -1398,6 +1429,7 @@ async function main(): Promise<void> {
         tunnels,
         monuments,
         avenueWalls,
+        avenuePoles,
         nearFirst,
         palms,
         plants,
@@ -1415,6 +1447,7 @@ async function main(): Promise<void> {
         post,
         limiter,
         gpuTimer,
+        fleetDraw,
         avatar: () => avatar,
         screen: () => screen,
         setScreen,
