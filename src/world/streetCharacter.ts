@@ -82,6 +82,8 @@ interface Side {
 
 /** Alto (m) de lo que ocupa lugar. */
 const SOLID_HEIGHT = 2;
+/** Hasta cuánto fuera de su celda puede quedar algo puesto en ella, con su radio (m). */
+const SOLID_REACH = 3;
 
 type District = keyof typeof config.vendors.districts;
 const WHITE = new THREE.Color('#ffffff');
@@ -254,10 +256,23 @@ export class StreetCharacter {
     return Math.floor(x / config.cell) === i && Math.floor(z / config.cell) === j;
   }
 
-  /** ¿Está libre de postes, árboles y de lo ya puesto, en esta celda y en las vecinas? */
+  /** Las celdas ya puestas a menos de `reach` m de un punto: una esquina puede quedar justo en el borde entre dos. */
+  private around(x: number, z: number, reach: number): Cell[] {
+    const { cell } = config;
+    const list: Cell[] = [];
+    for (let j = Math.floor((z - reach) / cell); j <= Math.floor((z + reach) / cell); j++) {
+      for (let i = Math.floor((x - reach) / cell); i <= Math.floor((x + reach) / cell); i++) {
+        const found = this.cells.get(`${i},${j}`);
+        if (found) list.push(found);
+      }
+    }
+    return list;
+  }
+
+  /** ¿Está libre de postes, árboles y de lo ya puesto, también en las celdas vecinas? */
   private open(x: number, z: number, radius: number): boolean {
     const { posts, busy } = this.world;
-    if (busy(x, z, radius + 0.35) || [...this.cells.values()].some((c) => hits(c.solids, x, z, radius + 0.3))) return false;
+    if (busy(x, z, radius + 0.35) || this.around(x, z, radius + SOLID_REACH).some((c) => hits(c.solids, x, z, radius + 0.3))) return false;
     for (const q of posts?.around(x, z, radius + 1) ?? []) if (Math.hypot(q.x - x, q.z - z) < radius + 0.3) return false;
     return true;
   }
@@ -453,8 +468,7 @@ export class StreetCharacter {
     const { radius } = cfg.needs[kind];
     // Junto a un portal (hay tiendas y paso) hay más puestos que frente a una casa.
     if (!anywhere && !this.shops(spot)) return;
-    // Cuentan también los de las celdas vecinas: una esquina puede quedar justo en el borde.
-    if (this.vendors().some((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < cfg.apart)) return;
+    if (this.around(spot.x, spot.z, cfg.apart).some((c) => c.vendors.some((v) => Math.hypot(v.x - spot.x, v.z - spot.z) < cfg.apart))) return;
     for (const u of [-1, 0, 1]) if (!this.open(spot.x + dx * u * (cfg.clear / 2), spot.z + dz * u * (cfg.clear / 2), radius * 0.8)) return;
     const it = this.item(cell, kind, spot, new THREE.Color(cfg.cloth[Math.floor(rand(seed, SALT.cloth) * cfg.cloth.length)]));
     for (const u of [-0.5, 0, 0.5]) cell.solids.push(spot.x + dx * u, spot.z + dz * u, radius * 0.75);
