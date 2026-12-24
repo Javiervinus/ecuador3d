@@ -1267,7 +1267,7 @@
     }
   },
   "overheadWires": {
-    "bare": [[-1240, 2169.4, 46], [10835, 4844, 15], [13235, 3020, 26], [14170, -5202, 26], [-1843, 1561, 24]],
+    "bare": [[-1240, 2169.4, 46], [10835, 4844, 15], [13235, 3020, 26], [14170, -5202, 26], [-1843, 1561, 24], [-1360.5, 2047, 24]],
     "cell": 200, "radius": 260, "segment": 4, "maxSpan": 74, "maxTurn": 0.3, "corner": 40, "minHeight": 7,
     "top": 0.93, "middle": 0.74, "low": 0.62, "secondary": 3, "spread": 0.8, "splice": 0.3, "loose": 8,
     "sag": { "power": 0.012, "loose": [0.01, 0.048], "trunk": [0.018, 0.04] },
@@ -5602,6 +5602,16 @@
         "file": "aerovia-centenario",
         "lat": -2.1891447,
         "lon": -79.8890497,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "paradaCatedral",
+        "type": "pavilion",
+        "file": "parada-catedral",
+        "lat": -2.1936171,
+        "lon": -79.8846909,
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.35

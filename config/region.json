@@ -486,6 +486,7 @@
         { "at": [-2.254826, -79.877809], "do": "cut", "why": "el frente de la manzana pisa la calle" },
         { "at": [-2.099471, -79.934619], "do": "cut", "why": "la esquina pisa la calle" },
         { "at": [-2.279649, -79.881316], "do": "cut", "why": "el frente pisa la avenida" },
+        { "at": [-2.1936171, -79.8846909], "do": "shape", "ring": [[-2.1934576, -79.8846822], [-2.1937684, -79.884742], [-2.1937767, -79.8846996], [-2.1934658, -79.8846398]], "why": "la parada La Catedral con su planta medida en la foto" },
         { "at": [-2.235902, -79.888097], "do": "cut", "drop": true, "why": "la nave llega hasta la acera: lo que pisa es la calle, y la cuña del sur es vereda con carros" },
         { "at": [-2.14773, -79.927496], "do": "cut", "drop": true, "to": "curb", "why": "la casa de techo rojo pisa el pasaje: queda la mitad que está fuera de la calzada" },
         { "at": [-2.255104, -79.901663], "do": "cut", "why": "la planta pisa la calle: en la foto llega hasta la acera" },
@@ -904,6 +905,23 @@
           { "from": [-2.2429227, -79.8913583], "to": [-2.2428847, -79.8913584] },
           { "from": [-2.2441295, -79.8915490], "to": [-2.2441313, -79.8915651] },
           { "from": [-2.2450267, -79.8914611], "to": [-2.2450286, -79.8914862] }
+        ]
+      },
+      {
+        "why": "las dos calzadas y el carril de buses de Boyacá pasaban por encima de la parada La Catedral; en la foto la dejan en medio",
+        "lanes": [{ "at": [-2.1936204, -79.8846434], "class": "primary", "lanes": 2 }, { "at": [-2.1944776, -79.8848298], "class": "primary", "lanes": 2 }],
+        "points": [
+          { "from": [-2.1931359, -79.8846193], "to": [-2.1931329, -79.8846334] },
+          { "from": [-2.1934194, -79.8846774], "to": [-2.1934136, -79.8847051], "add": true },
+          { "from": [-2.1937915, -79.8847536], "to": [-2.1937857, -79.8847813], "add": true },
+          { "from": [-2.1939673, -79.8847896], "to": [-2.1939643, -79.8848037] },
+          { "from": [-2.1931431, -79.8845807], "to": [-2.1931401, -79.8845948] },
+          { "from": [-2.1934252, -79.8846493], "to": [-2.1934163, -79.8846924], "add": true },
+          { "from": [-2.1936298, -79.884699], "to": [-2.1936224, -79.8847346] },
+          { "from": [-2.1938542, -79.8847339], "to": [-2.1938455, -79.8847757] },
+          { "from": [-2.1939736, -79.8847617], "to": [-2.1939707, -79.8847758] },
+          { "from": [-2.1934701, -79.8846107], "to": [-2.1934709, -79.8846067], "add": true },
+          { "from": [-2.1937794, -79.884678], "to": [-2.1937812, -79.8846693], "add": true }
         ]
       },
       {
