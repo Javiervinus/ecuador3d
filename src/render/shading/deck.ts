@@ -204,8 +204,9 @@ export function underside(g: Girders, top: number): Underside {
   /** Metros bajo la losa que vuela: hasta ahí llega su sombra. */
   const hang = float(-1).toVar();
   const ray = positionWorld.sub(cameraPosition).toVar();
+  // Fuera de la rama: three.js la calcula donde se lee por primera vez, y dentro quedaría en cero para el resto del dibujo.
+  const n = normalWorldGeometry.toVar();
   If(side, () => {
-    const n = normalWorldGeometry.toVar();
     normal.assign(n);
     const inward = max(dot(ray.xz, n.xz).negate(), 1e-4).toVar();
     const rise = ray.y.div(inward).toVar();
