@@ -6053,6 +6053,16 @@
         "flood": 0.3
       },
       {
+        "id": "iglesiaSantoDomingo",
+        "type": "pavilion",
+        "file": "santo-domingo",
+        "lat": -2.1825763,
+        "lon": -79.8774834,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
         "id": "mercadoCentral",
         "type": "pavilion",
         "file": "mercado-central",
