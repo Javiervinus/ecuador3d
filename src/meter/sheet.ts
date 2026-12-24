@@ -67,7 +67,7 @@ function headline({ all, trail }: Report): HTMLElement[] {
     bars.append(bar);
   }
   return [
-    node('div', 'ms-big', big(number(all.fps), 'cuadros por segundo'), big(number(all.low), 'o menos, en el 5 % más lento'), big(length(all.longest), `el cuadro más largo, a los ${time(all.longestAt)} de entrar`)),
+    node('div', 'ms-big', big(number(all.fps), 'cuadros por segundo'), big(number(all.low), 'en el 5 % más lento'), big(length(all.longest), `el cuadro más largo, a los ${time(all.longestAt)} de entrar`)),
     node('div', 'ms-pace', bars, node('small', '', `Cuadros por segundo cada ${cfg.trailSeconds} s; arriba, ${game.render.frameCap.maxFps}`)),
   ];
 }
@@ -84,7 +84,7 @@ function died(before: Trace, restarts: number): HTMLElement {
   const doing = meter ? `, ${WAYS[meter.now][1]}` : '';
   const lines = [`El intento anterior se cerró a los ${time(before.seconds)}${doing}, en la etapa «${stages[before.stage] ?? before.stage}»${before.profiles.split(' ').includes('light') ? ', en modo liviano' : ''}.`];
   if (meter) {
-    lines.push(`${number(meter.all.fps)} cuadros por segundo; el 5 % más lento, ${number(meter.all.low)} o menos; el más largo, ${length(meter.all.longest)}.`);
+    lines.push(`${number(meter.all.fps)} cuadros por segundo; el 5 % más lento, a ${number(meter.all.low)}; el más largo, ${length(meter.all.longest)}.`);
     lines.push(`Calidad: ${quality(meter)}. Resolución: ${meter.size.join('×')}. Memoria gráfica: ${memory(meter)}.`);
   } else lines.push('No alcanzó a medir cuadros.', ...(before.memory ? [`Memoria gráfica: ${before.memory}.`] : []));
   if (before.reason) lines.push(`Motivo: ${before.reason}`);

@@ -5,7 +5,7 @@ export type Way = 'walk' | 'drive' | 'fly';
 export interface Stretch {
   seconds: number;
   fps: number;
-  /** A cuántos cuadros por segundo va el 5 % más lento (`slowShare`), o menos. */
+  /** A cuántos cuadros por segundo va, en promedio, el 5 % más lento (`slowShare`). */
   low: number;
   /** El cuadro más largo (ms). */
   longest: number;
@@ -60,19 +60,25 @@ export class Tally {
     this.bins[Math.min(BINS - 1, Math.max(0, Math.floor(Math.log(ms) / GROWTH)))]++;
   }
 
-  /** Lo que duran, como poco, los cuadros más lentos de esa parte del total (ms). */
-  slowest(share: number): number {
-    let left = this.frames * share;
-    for (let i = BINS - 1; i >= 0; i--) {
-      left -= this.bins[i];
-      if (left < 0) return Math.min(this.longest, Math.exp((i + 0.5) * GROWTH));
+  /** Los cuadros más lentos, esa parte del total: cuánto duran en promedio, y como poco (ms). */
+  slowest(share: number): { mean: number; least: number } {
+    const wanted = Math.max(1, this.frames * share);
+    let left = wanted;
+    let sum = 0;
+    let least = 0;
+    for (let i = BINS - 1; i >= 0 && left > 0; i--) {
+      const taken = Math.min(left, this.bins[i]);
+      if (!taken) continue;
+      least = Math.min(this.longest, Math.exp((i + 0.5) * GROWTH));
+      sum += taken * least;
+      left -= taken;
     }
-    return 0;
+    return { mean: sum / wanted, least };
   }
 
   stretch(slowShare: number): Stretch {
     const { frames, ms, longest } = this;
-    return { seconds: ms / 1000, fps: frames ? (frames * 1000) / ms : 0, low: frames ? 1000 / this.slowest(slowShare) : 0, longest };
+    return { seconds: ms / 1000, fps: frames ? (frames * 1000) / ms : 0, low: frames ? 1000 / this.slowest(slowShare).mean : 0, longest };
   }
 }
 

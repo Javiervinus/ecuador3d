@@ -195,7 +195,7 @@ export class Meter {
       again: stopped ? null : () => this.again(),
     });
     // Los cuadros más seguidos de lo jugado dicen lo mismo, si el juego llegó a ir al ritmo de la pantalla.
-    const played = this.all.frames ? this.all.slowest(0.95) : Infinity;
+    const played = this.all.frames ? this.all.slowest(0.95).least : Infinity;
     void screenInterval(cfg.screenFrames).then((ms) => this.sheet?.screen(Math.min(ms, played)));
   }
 
