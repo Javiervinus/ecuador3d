@@ -612,6 +612,15 @@
         { "at": [-2.1576655, -79.8896931], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
         { "at": [-2.1538403, -79.9219980], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
         { "at": [-2.1161919, -79.9063049], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.0953140, -79.9606222], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.1470364, -79.9282273], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.1026459, -79.9609391], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.0990388, -79.9345756], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.1230316, -79.9137371], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.2460700, -79.8921035], "do": "cut", "to": "curb", "minPriority": 4, "why": "el frente pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.2039819, -79.9113190], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.1527946, -79.8284505], "do": "cut", "to": "curb", "why": "el frente pisa la calle: en la foto llega hasta la acera" },
+        { "at": [-2.2583777, -79.8911975], "do": "shape", "ring": [[-2.2583008, -79.891228], [-2.2583351, -79.8911012], [-2.2584708, -79.891191], [-2.2584058, -79.8912909]], "why": "su techo medido en la foto: la planta estaba corrida sobre la avenida y su callejón" },
         { "at": [-2.276976, -79.879616], "do": "shape", "ring": [[-2.2768942, -79.8795859], [-2.2769271, -79.8795334], [-2.2770736, -79.8796268], [-2.277031, -79.8796829]], "why": "su techo medido en la foto: la planta estaba corrida sobre la avenida" },
         { "at": [-2.164111, -79.899432], "do": "remove", "why": "en la foto no hay edificio: es el patio de un predio; su edificio ya está adentro" },
         { "at": [-2.164612, -79.922961], "do": "remove", "why": "en la foto no hay edificio: es el patio de un predio; su edificio ya está adentro" },
@@ -1924,6 +1933,81 @@
   "roads": {
     "moveCarry": 30,
     "moves": [
+      {
+        "why": "la calle de (-9790, -8790) iba por el frente de las casas del oeste: en la foto va hasta 3,5 m más al este, y tiene 5 m entre casa y casa: dos carriles, no tres",
+        "points": [
+          { "from": [-2.0959208, -79.9606504], "to": [-2.0959262, -79.9606243] },
+          { "from": [-2.0957344, -79.9606120], "to": [-2.0957344, -79.9605805], "add": true },
+          { "from": [-2.0956077, -79.9605859], "to": [-2.0956077, -79.9605715], "add": true }
+        ],
+        "lanes": [{ "at": [-2.0953363, -79.9605294], "class": "tertiary", "lanes": 2 }]
+      },
+      {
+        "why": "la calle de (-6204, -3108) pasaba por la punta de las casas del suroeste: en la foto va de 1 a 2,5 m más al noreste",
+        "points": [
+          { "from": [-2.1465446, -79.9287346], "to": [-2.1465382, -79.9287256] },
+          { "from": [-2.1467679, -79.9285654], "to": [-2.1467561, -79.9285528] },
+          { "from": [-2.1468727, -79.9284385], "to": [-2.1468546, -79.9284278] },
+          { "from": [-2.1469368, -79.9282919], "to": [-2.1469196, -79.9282830] },
+          { "from": [-2.1470136, -79.9281471], "to": [-2.1470046, -79.9281426] },
+          { "from": [-2.1471275, -79.9279807], "to": [-2.1471211, -79.9279762] }
+        ]
+      },
+      {
+        "why": "la calle de (-9838, -8002) pasaba por el frente de las casas del este: en la foto va de 1 a 4 m más al oeste",
+        "points": [
+          { "from": [-2.1017970, -79.9608299], "to": [-2.1017970, -79.9608506] },
+          { "from": [-2.1022538, -79.9609240], "to": [-2.1022530, -79.9609618] },
+          { "from": [-2.1030075, -79.9610773], "to": [-2.1030075, -79.9610881] }
+        ]
+      },
+      {
+        "why": "la calle de (-6884, -8400) pasaba por el frente de las casas del norte: en la foto va 2,5 m más al sur",
+        "points": [
+          { "from": [-2.0991036, -79.9347734], "to": [-2.0991145, -79.9347724] },
+          { "from": [-2.0990926, -79.9346556], "to": [-2.0991143, -79.9346556], "add": true },
+          { "from": [-2.0990717, -79.9344335], "to": [-2.0990952, -79.9344335] },
+          { "from": [-2.0990281, -79.9340973], "to": [-2.0990326, -79.9340973] }
+        ]
+      },
+      {
+        "why": "la calle de (-4577, -5757) pasaba por el frente de una casa: en la foto la bordea por el este",
+        "points": [
+          { "from": [-2.1231692, -79.9136841], "to": [-2.1231692, -79.9136751] },
+          { "from": [-2.1230114, -79.9136657], "to": [-2.1230114, -79.9136424], "add": true }
+        ]
+      },
+      {
+        "why": "el callejón de (-2185, 7825) iba por dentro de las casas del oeste: en la foto va 1,5 m más al este, tiene 3,4 m y sale a la avenida por el norte de la última casa",
+        "points": [
+          { "from": [-2.2454868, -79.8922466], "to": [-2.2455547, -79.8922533] },
+          { "from": [-2.2455709, -79.8921333], "to": [-2.2455582, -79.8920838] },
+          { "from": [-2.2456450, -79.8921062], "to": [-2.2456504, -79.8920774] },
+          { "from": [-2.2461000, -79.8920492], "to": [-2.2460991, -79.8920366] }
+        ],
+        "lanes": [{ "at": [-2.2458693, -79.8920782], "class": "residential", "lanes": 1, "width": 3.4 }]
+      },
+      {
+        "why": "la mano oeste de (-4316, 3215) pasaba por el frente de la casa de la esquina: en la foto tiene un solo carril, entre esa casa y el parterre",
+        "points": [
+          { "from": [-2.2038555, -79.9112079], "to": [-2.2038582, -79.9111962] }
+        ],
+        "lanes": [{ "at": [-2.2041685, -79.9112841], "class": "tertiary", "lanes": 1 }]
+      },
+      {
+        "why": "la calle de (4914, -2435) pasaba por el frente de una casa: en la foto la bordea por el este",
+        "points": [
+          { "from": [-2.1527615, -79.8283097], "to": [-2.1527615, -79.8283097], "add": true },
+          { "from": [-2.1528320, -79.8283088], "to": [-2.1528320, -79.8282837] },
+          { "from": [-2.1531405, -79.8283050], "to": [-2.1531386, -79.8282789] }
+        ]
+      },
+      {
+        "why": "el callejón de (-2096, 9210) sale a la avenida 1 m más al oeste: en la foto va entre los dos edificios",
+        "points": [
+          { "from": [-2.2583361, -79.8912757], "to": [-2.2583307, -79.8912838] }
+        ]
+      },
       {
         "why": "calzadas que pasaban por encima del andén de una parada de la Metrovía: OSM las dibuja más juntas de lo que están; en la foto aérea van a los dos lados de la parada (medidas con tools/driving/andenes.py: andén + 0,5 m + media calzada)",
         "points": [
