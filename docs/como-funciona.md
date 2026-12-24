@@ -550,7 +550,7 @@ en `beams`. La tribuna de los datos se quita con un contorno en `clear` de la zo
 Hoy lo usa el estadio Christian Benítez.
 
 **Postes del Parque Samanes**: cada camino es una fila de `runs` con su vía de OSM (`way`, `line`), la separación
-(`every`), el lado (`side`; `alternate`, uno a cada lado) y el alto (`pathPole`, 6 m; `tallPole`, 10 m). La separación, el
+(`every`), el lado (`side`; `alternate`, uno de cada tantos al otro lado) y el alto (`pathPole`, 6 m; `tallPole`, 10 m). La separación, el
 lado y el alto salen de la tesis de Beltrán y Burgos (ESPOL, 2025); el lugar exacto de cada poste es una regla, no un dato.
 `dodge` corre los que tropiezan con un tronco, una cancha, un cruce u otro farol. Al este, `highPole` (12 m) en lugares
 supuestos.
