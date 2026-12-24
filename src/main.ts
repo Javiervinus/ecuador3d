@@ -420,7 +420,9 @@ async function main(): Promise<void> {
     batchStill(bridges.group);
   }
   // Palmeras de los malecones (junto a la baranda de los muelles) y de los retiros de las calles modeladas.
-  const palmList = [...(bridges?.palms ?? []), ...monuments.streetPalms];
+  // Una de muelle que atravesaría el puente que le pasa por encima, no va.
+  const under = ([x, z, y, tall]: number[]): boolean => !!bridges && bridges.deckAt(x, z, y + tall) > y + 1;
+  const palmList = [...(bridges?.palms ?? []).filter((p) => !monuments.cleared(p[0], p[1]) && !under(p)), ...monuments.streetPalms];
   const palms = palmList.length ? new Palms(palmList, game.palms) : null;
   if (palms) scene.add(palms.group);
   // Plantas de las zonas con suelo propio (config/plants.json).
