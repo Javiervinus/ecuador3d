@@ -4292,6 +4292,26 @@
         "clockGlow": { "color": "#fff4dc", "intensity": 1.4 },
         "shopGlow": { "color": "#fff1d6", "intensity": 1.4 },
         "ao": { "door": 0.7, "shutter": 0.8, "arcade": 0.6 },
+      {
+        "id": "pasarelaRiocentro",
+        "type": "footbridge",
+        "file": "pasarela-riocentro",
+        "lat": -2.1426633,
+        "lon": -79.8637004,
+        "headingDeg": 93.677,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "pasarelaUees",
+        "type": "footbridge",
+        "file": "pasarela-uees",
+        "lat": -2.1313574,
+        "lon": -79.8630065,
+        "headingDeg": 94.069,
+        "exclude": 0,
+        "flood": 0.35
+      },
         "colors": {
           "wall": "#efece4",
           "trim": "#2f5fae",

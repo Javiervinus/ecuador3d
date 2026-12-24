@@ -202,7 +202,7 @@ async function main(): Promise<void> {
   // Barandas, pasarelas, cubiertas y faroles de esas zonas (config/grounds/structures/).
   const structuresJob = heightmapJob.then((hm) => new Structures(hm, manifest.waterLevel));
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
-  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm));
+  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, Monuments.footbridges(game.monuments)));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
     step(w.overview, imagery.loadOverview(manifestUrl)),
@@ -1036,6 +1036,7 @@ async function main(): Promise<void> {
       yield* monuments.seats;
     },
   };
+    footbridges: Monuments.footbridges(game.monuments),
   void later('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
     await loaded.warm(compile);
