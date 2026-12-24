@@ -20,7 +20,12 @@
     "covers": { "every": 34, "share": 0.6 },
     "zebra": { "gap": 0.7, "clear": 9, "minPriority": 4, "maxPriority": 8, "minHalf": 2.4, "square": 0.75 }
   },
-  "stopLine": { "gap": 1.1, "width": 0.45 },
+  "stopLine": {
+    "gap": 1.1,
+    "width": 0.45,
+    "solid": 15,
+    "arrow": { "gap": 1.2, "length": 3.6, "halfWidth": 0.16, "head": { "length": 1.4, "halfWidth": 0.5, "barb": 0.25 } }
+  },
   "raise": {
     "height": 0.14,
     "minPriority": 2,

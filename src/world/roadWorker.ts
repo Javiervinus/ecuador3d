@@ -8,7 +8,7 @@ import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
 import { paintVerge, type VergeConfig } from './streets/verge';
-import { type Arm, cutBy, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
+import { type Arm, cutBy, goesOn, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
@@ -173,8 +173,11 @@ export interface WorkerSetup extends WearSetup {
 
 const _section = new Float32Array(6);
 const scratch = new Scratch(3000);
-/** El largo del vector de la posición a lo largo en media avenida: una calzada de una mano, sin vereda a su izquierda (va el parterre). */
+/** Lo que se suma al largo del vector de la posición a lo largo (1): se llega a un cruce del que se puede seguir derecho, y es media avenida (de una mano y sin vereda a su izquierda: va el parterre). */
+const ONWARD = 1;
 const DIVIDED = 2;
+/** Hasta dónde (m) después de un paso cebra puede estar el cruce que lo tiene. */
+const CROSSING_REACH = 30;
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
@@ -191,7 +194,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   const sidewalk = scratch.take(Float32Array, count);
   const across = scratch.take(Float32Array, count);
   const along = scratch.take(Float32Array, count);
-  /** 0 = de ninguna calle; 2 = de una que tiene el parterre a su izquierda. */
+  /** 0 = de ninguna calle; si no, 1 más ONWARD y DIVIDED. */
   const owned = scratch.take(Uint8Array, count);
   const lanes = scratch.take(Float32Array, count);
   const junction = scratch.take(Float32Array, count, eventFar);
@@ -235,9 +238,11 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       boxes: [...road[10]],
       crossings: [...road[11]],
       zebra: looks[k]?.zebra ?? 0,
+      oneway: !!road[6],
     }),
   );
   if (wearSetup) paintCorners(arms, wearSetup.config.zebra, req.crossing, lit, moved);
+  const ends = goesOn(arms, wearSetup?.config.zebra.minPriority ?? 0);
   if (wearSetup) cutBy(arms).forEach((cuts, k) => looks[k]?.clear(cuts));
 
   /** Cuánto se aparta un sendero en un texel que ya es de una calle: calzada o vereda (negativo = no lo es). Si va a lo largo de ella, cuenta también lo que se le sale por detrás. */
@@ -275,7 +280,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const hold = fresh && edge === nose?.main ? fresh.hold : 0;
     const code = laneCount > 0 && (!edge || edge === nose?.main) ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
     const drives = !!raise && prio >= raise.minPriority;
-    const owner = oneway && swLeft <= 0 ? DIVIDED : 1;
+    const owner = 1 + (oneway && swLeft <= 0 ? DIVIDED : 0);
+    const [first, last] = [s[0], s[s.length - 1]];
     const nearly = reach * reach * (1 - 1e-9);
     for (let k = 0; k + 1 < s.length; k++) {
       const ax = xz[k * 2];
@@ -362,7 +368,6 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           const key = sd < (side < 0 ? hold : 0) ? sd - prio * priorityWeight : sd;
           if (key >= ownKey[p]) continue;
           ownKey[p] = key;
-          owned[p] = owner;
           sidewalk[p] = own;
           across[p] = side;
           along[p] = at;
@@ -380,8 +385,16 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           if (fresh && (edge === nose?.turn || side < -fresh.drains * hw)) state[p * 4 + 2] = state[p * 4 + 3] = NO_COVER;
           junction[p] = edge ? eventFar : jd;
           let cd = eventFar;
-          if (!edge || edge === nose?.main) for (let c = 0; c < crossingsHere.length; c++) cd = Math.min(cd, Math.abs(at - crossingsHere[c]));
+          let next = at;
+          if (!edge || edge === nose?.main) {
+            for (let c = 0; c < crossingsHere.length; c++) {
+              const d = Math.abs(at - crossingsHere[c]);
+              if (d < cd) [cd, next] = [d, crossingsHere[c]];
+            }
+          }
           crossing[p] = cd;
+          const onward = at < next ? ends[n][1] || last - next > CROSSING_REACH : at > next && (ends[n][0] || next - first > CROSSING_REACH);
+          owned[p] = owner + (onward ? ONWARD : 0);
         }
       }
     }
@@ -468,7 +481,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     pair[o] = sidewalk[p];
     pair[o + 1] = across[p];
     if (!owned[p]) continue;
-    // Solo importa el ángulo: el largo dice si la calzada es media avenida.
+    // Solo importa el ángulo: el largo lleva lo que se sabe de la calzada.
     pair[o + 2] = Math.sin(along[p] * turn) * owned[p];
     pair[o + 3] = Math.cos(along[p] * turn) * owned[p];
   }
