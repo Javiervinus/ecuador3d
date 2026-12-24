@@ -3884,7 +3884,7 @@
           "base": { "height": 0.05, "width": 0.24, "color": "#8f8c84" },
           "verge": true,
           "post": { "every": 2, "radius": 0.055, "height": 0.56, "sides": 6, "color": "#777873", "cap": "#8b8d89" },
-          "tubes": { "sides": 6, "list": [{ "at": 0.6, "radius": 0.085, "color": "#9a9d9e" }, { "at": 0.45, "radius": 0.085, "color": "#8f9293" }] }
+          "tubes": { "sides": 6, "list": [{ "at": 0.6, "radius": 0.092, "color": "#7d8183" }, { "at": 0.44, "radius": 0.092, "color": "#74787a" }] }
         },
         "parapet": {
           "on": "railing",

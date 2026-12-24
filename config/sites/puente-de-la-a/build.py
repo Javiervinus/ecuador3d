@@ -36,7 +36,7 @@ FLOODS = [4, 11, 17, 23, 28.5, 34, 39.5, 45]  # los reflectores, sobre el tubo
 POSTS = [(-4781.9, 4803.0), (-4810.1, 4823.3), (-4844.2, 4830.2), (-4806.7, 4830.4), (-4778.3, 4810.2)]
 
 LOOKS = {
-    'blanco': {'color': '#d6d7d2', 'finish': 'pintura'},
+    'blanco': {'color': '#c8c9c4', 'finish': 'pintura'},
     'cadena': {'color': '#8e908e'},
     'reflector': {'color': '#26282a'},
     'lente': {'color': '#cfd6d8', 'glow': {'color': '#fff1d6', 'intensity': 1.6}},
