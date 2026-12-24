@@ -28,8 +28,9 @@ import { markStill, restHere } from './render/observer';
 import { createRenderer } from './render/renderer';
 import { loadMaterials } from './render/materialArray';
 import { Post } from './render/post';
-import { AdaptiveQuality } from './render/quality';
+import { AdaptiveQuality, type Quality } from './render/quality';
 import { fitScreen } from './render/screen';
+import { SteadyQuality } from './render/steadyQuality';
 import { TimeOfDay } from './render/timeOfDay';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
@@ -167,7 +168,9 @@ async function main(): Promise<void> {
   renderer.info.autoReset = false;
   // Antes de compilar cualquier material: decide en qué imagen se dibuja el mundo.
   const post = game.render.post.enabled ? new Post(renderer, game.render.post, game.render.grading) : null;
-  const quality = new AdaptiveQuality(renderer, post, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer);
+  const quality: Quality = post
+    ? new AdaptiveQuality(renderer, post, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer)
+    : new SteadyQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer, game);
   const geo = new GeoFrame(manifest);
   const uploads = new Uploads(renderer, game.streaming.uploadBudgetMs);
   const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads);
@@ -857,13 +860,14 @@ async function main(): Promise<void> {
   };
   lastPlace.saveOnLeave(here);
 
-  window.addEventListener('resize', () => {
+  const fitWindow = (): void => {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    // Cambiar el tamaño borra el canvas: en pausa hay que volver a dibujar la última imagen.
-    needsRender = true;
-  });
+    quality.resize(container.clientWidth, container.clientHeight, () => (needsRender = true));
+  };
+  window.addEventListener('resize', fitWindow);
+  // Giró el teléfono mientras cargaba.
+  if (Math.abs(camera.aspect - container.clientWidth / container.clientHeight) > 0.01) fitWindow();
 
   /** Pose y animación del personaje según lo que está haciendo. */
   const syncAvatar = (dt: number): void => {
@@ -955,6 +959,7 @@ async function main(): Promise<void> {
     hud.hideLoading();
     stage('play');
     doneEntering();
+    quality.entered();
     enter();
   };
   const loopStart = performance.now();
