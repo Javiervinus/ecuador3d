@@ -1,6 +1,9 @@
 {
   "step": 5,
   "rays": 2,
+  "avenues": [
+    { "name": "Avenida Samborondón, km 0,3 a 3", "source": "Ancho del parterre medido en la imagen satelital de Esri (2025-05): [z, m]. Lo que sobra hasta la otra calzada es asfalto.", "box": [800, -5500, 1130, -2700], "priority": 9, "reach": 45, "most": 3.2, "slope": 0.06, "kerb": 0.35, "turns": 5, "median": [[-2700, 3.5], [-3780, 3.5], [-3920, 9], [-5500, 9]] }
+  ],
   "minPriority": 3,
   "maxPriority": 9,
   "minFootprint": 12,
@@ -19,5 +22,7 @@
   "parked": { "half": 0.93, "long": 2.4, "over": 0.08, "spare": 0.3, "slide": 3, "body": 0.8 },
   "keepParked": true,
   "maxMissing": 0.2,
+  "join": 12,
+  "legs": { "step": 2.5, "reach": 1.2, "keep": 0.5, "least": 6, "drift": 4, "cover": 0.34, "paths": ["footway", "cycleway", "steps", "path"] },
   "pieces": { "cell": 3, "green": 0.045, "soil": 0.13, "share": { "grass": 0.62, "dirt": 0.55 }, "narrow": 9, "large": 80000, "beyond": 1.6 }
 }

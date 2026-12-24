@@ -28,7 +28,7 @@ const random = (): number => {
 };
 const between = (a: number, b: number): number => a + (b - a) * random();
 
-const { mix, trees, spacing, gap } = config.bank.plants;
+const { mix, fill, trees, spacing, gap } = config.bank.plants;
 const plants: Record<string, number[][]> = {};
 const bores = (config.list as unknown as TunnelInfo[]).filter((it) => it.banks).map((it) => new Bore(it, config as unknown as TunnelConfig, heightmap));
 const zones = bores.map((bore) => new GroundZone(bore.info.id, bore.zone(), true));
@@ -84,11 +84,11 @@ const plant = (px: number, pz: number, y: number, from: readonly (readonly (stri
   for (let k = 0; k < 8; k++) {
     let r = random() * from.reduce((sum, [, share]) => sum + (share as number), 0);
     const [name, , w0, w1, h0 = 0, h1 = 0] = from.find(([, share]) => (r -= share as number) <= 0) ?? from[0];
-    const up = y + (climb * k) / 8;
+    const lift = Math.round((y + (climb * k) / 8 - under(x, z)) * 100);
+    const up = under(x, z) + (Math.abs(lift) > 4 ? lift / 100 : 0);
     const [degrees, width] = [Math.floor(random() * 360), Math.round(between(w0 as number, w1 as number) * 10)];
     if (blocks(name as string, x, z, up, degrees, width)) continue;
     taken.push([x, z, up, room]);
-    const lift = Math.round((up - under(x, z)) * 100);
     (plants[name as string] ??= []).push([x, z, degrees, width, Math.round(between(h0 as number, h1 as number) * 10), ...(Math.abs(lift) > 4 ? [lift] : [])]);
     return;
   }
@@ -104,22 +104,28 @@ for (const bore of bores) {
       const p = line.point(end, side);
       return heightmap.relief(p.x, p.z);
     };
-    // Las laderas; los árboles, arriba y lejos de la calzada.
-    for (let q = face + 0.4; q < bore.info.banks![end ? 1 : 0][2] + ease; q += spacing) {
-      const s = end + d * q;
-      if (s < line.start || s > line.end) break;
-      for (const e of [-1, 1]) {
-        const w = bore.bank(s, e);
-        for (let u = 0.7; u < w + 0.6; u += spacing) {
-          const [cs, cu] = [s + between(-0.4, 0.4), u + between(-0.3, 0.3)];
-          const p = line.point(cs, e * (wide + cu));
-          plant(p.x, p.z, under(p.x, p.z) - 0.1);
-        }
-        if (w > trees.from && random() < trees.share) {
-          const p = line.point(s, e * (wide + w * between(0.75, 1)));
-          plant(p.x, p.z, under(p.x, p.z) - 0.1, trees.mix, trees.room);
-        }
+    // Las laderas: primero los árboles, arriba y lejos de la calzada; después las matas, y hierba en los claros.
+    const reach = bore.info.banks![end ? 1 : 0][2] + ease;
+    const slope = (every: number, visit: (s: number, e: number, w: number) => void): void => {
+      for (let q = face + 0.4; q < reach; q += every) {
+        const s = end + d * q;
+        if (s < line.start || s > line.end) break;
+        for (const e of [-1, 1]) visit(s, e, bore.bank(s, e));
       }
+    };
+    slope(spacing, (s, e, w) => {
+      if (w <= trees.from || random() >= trees.share) return;
+      const p = line.point(s, e * (wide + w * between(0.75, 1)));
+      plant(p.x, p.z, under(p.x, p.z) - 0.1, trees.mix, trees.room);
+    });
+    for (const [every, from, room, lift] of [[spacing, mix, gap, -0.1], [fill.spacing, fill.mix, fill.gap, fill.lift]] as const) {
+      slope(every, (s, e, w) => {
+        // Medido sobre la ladera, un paso en planta es bastante más largo.
+        for (let u = 0.4; u < w + 0.6; u += every / Math.hypot(1, config.bank.slope)) {
+          const p = line.point(s + between(-0.4, 0.4), e * (wide + Math.max(0.3, u + between(-0.3, 0.3))));
+          plant(p.x, p.z, under(p.x, p.z) + lift, from, room);
+        }
+      });
     }
     // La cara empinada a los lados del arco, y la de encima si ahí llega el cerro.
     const near = end + d * 0.001;
