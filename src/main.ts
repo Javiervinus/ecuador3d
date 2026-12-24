@@ -312,7 +312,7 @@ async function main(): Promise<void> {
   const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
   const avenuePoles = new AvenuePoles(game.avenuePoles, game.overheadWires, monuments.material, (x, z) => heightmap.sample(x, z));
   scene.add(avenueWalls.group, avenuePoles.group);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], game.streaming.uploadBudgetMs);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], budget);
   dropSpares();
   const buildings = new Buildings(
     manifestUrl,
@@ -711,6 +711,7 @@ async function main(): Promise<void> {
   // Mapa dibujado de la ciudad (minimapa y mapa grande): el agua ya está; los parques y las
   // calles (la red del tráfico) se suman apenas llegan.
   const mapLayers = new MapLayers(game.map, manifest);
+  const tiles = budget.line('map tiles', 0.5, 3);
   mapLayers.setWater(water.polygons);
   MapLayers.loadParks(manifestUrl, manifest)
     .then((parks) => {
@@ -1007,10 +1008,10 @@ async function main(): Promise<void> {
     stage('play');
     doneEntering();
     budget.covered = false;
-    quality.entered();
     // Lo que ya entró en la vista sin su shader falta en la imagen: casi lo primero.
     const shaders = budget.line('shaders', 0.2, 3);
     writeByTurns(() => shaders.next());
+    quality.entered();
     enter();
   };
   const loopStart = performance.now();
@@ -1420,7 +1421,7 @@ async function main(): Promise<void> {
       updateClock();
     }
     updateRadar(dt);
-    mapLayers.pump(game.minimap.tileBudgetMs);
+    mapLayers.offer(tiles);
 
     draw();
     const worked = performance.now() - began;

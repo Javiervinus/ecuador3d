@@ -3530,7 +3530,6 @@
       "maxFactor": 3.5,
       "rate": 2
     },
-    "tileBudgetMs": 3,
     "places": {
       "fill": "rgba(9, 24, 32, 0.9)",
       "stroke": "#58b7e8",
