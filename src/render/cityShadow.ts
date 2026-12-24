@@ -33,6 +33,9 @@ export interface ReuseFar {
   seconds: { still: number; cabins: number; arrivals: number };
 }
 
+/** ¿Da sombra, o algo de lo que cuelga de él? */
+const casts = (object: THREE.Object3D): boolean => object.castShadow || object.children.some(casts);
+
 /**
  * Sombras del sol en dos cascadas (SunLightShadow de three.js) con los cortes que necesita
  * una ciudad: la cascada cercana cubre solo lo que está a unas decenas de metros de la cámara
@@ -130,10 +133,13 @@ export class CityShadow extends SunLightShadow {
     if (this.behind < 0) this.behind = 0;
   };
 
-  /** Lo que se agregue o se quite de `group` se nota en la cascada lejana. */
+  /** Lo que se agregue o se quite de `group` se nota en la cascada lejana, si da sombra: el detalle de cerca, no. */
   watch(group: THREE.Object3D): void {
-    group.addEventListener('childadded', this.gatherFar);
-    group.addEventListener('childremoved', this.gatherFar);
+    const changed = ({ child }: { child: THREE.Object3D }): void => {
+      if (casts(child)) this.gatherFar();
+    };
+    group.addEventListener('childadded', changed);
+    group.addEventListener('childremoved', changed);
   }
 
   /** Se puede dejar quieta la lejana (volando, no: el ala da sombra a cientos de metros). */
