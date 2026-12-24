@@ -177,8 +177,10 @@ trae de los techos (blanco o azulado) se cambia por el tono del cerro.
 cuánto están las fachadas y angosta lo dibujado hasta que quepa una vereda (1,8 m; mínimo 1 m), sin bajar del
 ancho mínimo de carril de su clase, corriendo la calzada hacia el lado libre y, si no alcanza, quitando el
 estacionamiento. Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
-el bordillo, las líneas, los carriles del tráfico, los peatones y los autos estacionados. **Hay que correrlo de
-nuevo si cambia `public/world`**; si no coincide, el juego avisa en la consola y usa los anchos de los datos.
+el bordillo, las líneas, los carriles del tráfico, los peatones y los autos estacionados. Un tramo largo del
+tráfico o de las veredas puede ir por varias calles: el archivo dice por cuál va en cada trecho (`legs`) y se pasa
+de un ancho al otro en unos metros (`join`). **Hay que correrlo de nuevo si cambia `public/world`**; si no
+coincide, el juego avisa en la consola y usa los anchos de los datos.
 
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
@@ -512,7 +514,7 @@ cada letra en `config/grounds/letters.json`. Con `clad`, un volumen va enchapado
 cuadros de color pegados a su cara.
 Otras formas del mismo archivo: `fences` (cercas de malla), `shells` (concha acústica), `domes` (edificio de techo
 abovedado), `sheds` (naves y casas de techo a dos o cuatro aguas, con linterna, vanos y portal), `podiums` (edificio
-bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
+bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
 
 La **Catedral Metropolitana** es del tipo `cathedral` (`world/cathedral.ts`): pórtico, torres, rosetón, nave y
 cimborrio con sus medidas y colores en `config/sites/catedral-metropolitana.json`, armados con las piezas góticas de

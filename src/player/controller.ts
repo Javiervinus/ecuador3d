@@ -3,6 +3,7 @@ import type { Controls } from '../core/controls';
 import type { GameConfig, Movement } from '../core/types';
 import type { DeckHit } from '../world/bridges';
 import { type BuildingRecord, roofTop } from '../world/buildings';
+import type { Pass } from '../vehicles/passage';
 import type { Character } from './characters';
 
 /** `drive` = sentado en un vehículo: lo mueve el vehículo, no el controlador. */
@@ -16,8 +17,8 @@ export interface WorldQuery {
   curbAt(x: number, z: number, y: number): number;
   /** Tablero de puente más alto bajo (x, z) que no pase de `maxY` (-Infinity si no hay); con `hit`, su material. */
   deckAt(x: number, z: number, maxY: number, hit?: DeckHit): number;
-  /** Tope de barandas, pilas o costados de rampas en (x, z) para alguien a la altura y (-Infinity si no hay). */
-  wallTop(x: number, z: number, y: number): number;
+  /** Tope de barandas, pilas o costados de rampas en (x, z) para alguien a la altura y (-Infinity si no hay), sin lo que `pass` deja atravesar. */
+  wallTop(x: number, z: number, y: number, pass?: Pass | null): number;
   /** Edificio en (x, z); con la altura de los pies, no cuenta el que tiene ahí un portal abierto. */
   buildingAt(x: number, z: number, y?: number): BuildingRecord | null;
   /** Cielo raso del portal bajo el que se está (Infinity al aire libre). */

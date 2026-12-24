@@ -182,7 +182,7 @@ function* group(f: ScatterFile, g: Group, kit: PlaceKit, colors: Record<string, 
     const at = list.map(local);
     const [cx, cz] = [0, 1].map((k) => at.reduce((sum, p) => sum + p[k], 0) / at.length);
     const site = kit.site(cx, cz);
-    if (solid) for (const [k, [x, z]] of at.entries()) site.circle(x, z, solid[0] * list[k][4], ground(x, z) + solid[1] * list[k][4], false, -Infinity);
+    if (solid) for (const [k, [x, z]] of at.entries()) site.post(x, z, solid[0] * list[k][4], ground(x, z) + solid[1] * list[k][4]);
     if (isPlanning()) continue;
     const mesh = new InstancedMesh(geometry, kit.materials.paint, list.length);
     mesh.name = `${kit.root.name}-${'hoop' in shape ? 'hoops' : 'iron' in shape ? 'iron' : shape.figure}`;

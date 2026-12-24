@@ -13,6 +13,8 @@ import { markStill } from '../render/observer';
 import { type SignFace, SignAtlas } from '../render/signAtlas';
 import { batchSteps } from '../render/stillBatch';
 import { shared, tsl } from '../render/tsl';
+import type { Pass } from '../vehicles/passage';
+import type { Solids } from '../vehicles/solids';
 import type { DeckHit } from './bridges';
 import type { BuildingRecord, RoofShape } from './buildings';
 import type { Heightmap } from './heightmap';
@@ -159,6 +161,8 @@ interface Shape {
   /** Desde dónde ocupa (un alero, la bóveda de un pasaje): debajo se pasa. -Infinity = desde el suelo. */
   bottom: number;
   floor: boolean;
+  /** Un poste o un tronco: los ajustes dejan atravesarlo. */
+  prop: boolean;
   /** poly: contorno (x, z del mundo, intercalados); su tope va `top` sobre el terreno (una vereda). */
   outline?: Float32Array;
 }
@@ -638,9 +642,9 @@ export class Monuments {
   }
 
   /** Obstáculo o piso circular en (lx, lz) del marco local; `top` (y `bottom`) en el mundo. */
-  private circle(site: Site, root: THREE.Object3D, lx: number, lz: number, r: number, top: number, floor = false, bottom = -Infinity): void {
+  private circle(site: Site, root: THREE.Object3D, lx: number, lz: number, r: number, top: number, floor = false, bottom = -Infinity, prop = false): void {
     const p = this.world(root, lx, lz);
-    site.shapes.push({ kind: 'circle', x: p.x, z: p.z, a: r, b: 0, angle: 0, cos: 1, sin: 0, halfArc: 0, top, bottom, floor });
+    site.shapes.push({ kind: 'circle', x: p.x, z: p.z, a: r, b: 0, angle: 0, cos: 1, sin: 0, halfArc: 0, top, bottom, floor, prop });
   }
 
   /**
@@ -650,7 +654,7 @@ export class Monuments {
   private ring(site: Site, root: THREE.Object3D, inner: number, outer: number, angle: number, halfArc: number, top: number, floor = false, bottom = -Infinity, cx = 0, cz = 0): void {
     const c = this.world(root, cx, cz);
     const a = angle - root.rotation.y;
-    site.shapes.push({ kind: 'ring', x: c.x, z: c.z, a: outer, b: inner, angle: a, cos: Math.cos(a), sin: Math.sin(a), halfArc, top, bottom, floor });
+    site.shapes.push({ kind: 'ring', x: c.x, z: c.z, a: outer, b: inner, angle: a, cos: Math.cos(a), sin: Math.sin(a), halfArc, top, bottom, floor, prop: false });
   }
 
   /**
@@ -660,7 +664,7 @@ export class Monuments {
   private box(site: Site, root: THREE.Object3D, lx: number, lz: number, halfU: number, halfV: number, top: number, floor = false, bottom = -Infinity, angle = 0): void {
     const p = this.world(root, lx, lz);
     const a = angle - root.rotation.y;
-    site.shapes.push({ kind: 'box', x: p.x, z: p.z, a: halfU, b: halfV, angle: a, cos: Math.cos(a), sin: Math.sin(a), halfArc: 0, top, bottom, floor });
+    site.shapes.push({ kind: 'box', x: p.x, z: p.z, a: halfU, b: halfV, angle: a, cos: Math.cos(a), sin: Math.sin(a), halfArc: 0, top, bottom, floor, prop: false });
   }
 
   /**
@@ -737,7 +741,7 @@ export class Monuments {
     });
     let r = 0;
     for (let k = 0; k < ring.length; k += 2) r = Math.max(r, Math.hypot(ring[k] - cx, ring[k + 1] - cz));
-    site.shapes.push({ kind: 'poly', x: cx, z: cz, a: r, b: 0, angle: 0, cos: 1, sin: 0, halfArc: 0, top: offset, bottom: -Infinity, floor: true, outline: ring });
+    site.shapes.push({ kind: 'poly', x: cx, z: cz, a: r, b: 0, angle: 0, cos: 1, sin: 0, halfArc: 0, top: offset, bottom: -Infinity, floor: true, prop: false, outline: ring });
   }
 
   /** Una columna conmemorativa con su óvalo de césped (world/column.ts). */
@@ -765,6 +769,7 @@ export class Monuments {
       terrain: this.terrainOf(root),
       box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle),
       circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, top, floor, bottom),
+      post: (lx, lz, r, top) => this.circle(site, root, lx, lz, r, top, false, -Infinity, true),
       ground: (outline, offset) => this.floorPoly(site, root, outline, offset),
       near: (object, distance) => lod.items.push({ object, distance, near: true }),
     }).build();
@@ -931,7 +936,7 @@ export class Monuments {
       near: (object, distance) => lod.items.push({ object, distance, near: true }),
       far: (object, distance) => lod.items.push({ object, distance, near: false }),
     };
-    if (!site) return { block: nothing, box: nothing, circle: nothing, ground: nothing, ...seen };
+    if (!site) return { block: nothing, box: nothing, circle: nothing, post: nothing, ground: nothing, ...seen };
     const grow = (x: number, z: number, extent: number): void => {
       site.r = Math.max(site.r, Math.hypot(x - site.x, z - site.z) + extent);
     };
@@ -950,6 +955,11 @@ export class Monuments {
       },
       circle: (lx, lz, r, top, floor, bottom) => {
         this.circle(site, root, lx, lz, r, top, floor, bottom);
+        const w = this.world(root, lx, lz);
+        grow(w.x, w.z, r);
+      },
+      post: (lx, lz, r, top) => {
+        this.circle(site, root, lx, lz, r, top, false, -Infinity, true);
         const w = this.world(root, lx, lz);
         grow(w.x, w.z, r);
       },
@@ -1478,18 +1488,26 @@ export class Monuments {
    * Tope del monumento en (x, z) para alguien (o la cámara) a la altura y (-Infinity si no hay): lo
    * que queda más alto es muro, salvo lo que arranca por encima de su cabeza (aleros, bóvedas).
    */
-  wallTop(x: number, z: number, y: number): number {
+  wallTop(x: number, z: number, y: number, pass: Pass | null = null): number {
     let top = -Infinity;
     for (const site of this.sitesAt(x, z)) {
       if (!Monuments.near(site, x, z, 0)) continue;
       for (const s of Monuments.around(site, x, z)) {
         // Un tope fijo que no cambia la respuesta se descarta antes de la prueba de adentro.
-        if (y + this.cfg.clearance <= s.bottom || (s.kind !== 'poly' && (s.top <= y || s.top <= top)) || !Monuments.inside(s, x, z, 0)) continue;
+        if (y + this.cfg.clearance <= s.bottom || (s.kind !== 'poly' && (s.top <= y || s.top <= top)) || !Monuments.inside(s, x, z, 0) || (pass && s.prop && pass.lets('props', s.x, s.z))) continue;
         const t = this.topOf(s, x, z);
         if (y < t && t > top) top = t;
       }
     }
     return top;
+  }
+
+  /** Los postes y troncos cercanos (ver vehicles/passage.ts). */
+  solidsNear(x: number, z: number, reach: number, out: Solids): void {
+    for (const site of this.sites) {
+      if (!Monuments.near(site, x, z, reach)) continue;
+      for (const s of site.shapes) if (s.prop && Math.abs(s.x - x) < reach && Math.abs(s.z - z) < reach) out.round(s.x, s.z, s.a, s.bottom, s.top);
+    }
   }
 
   /**

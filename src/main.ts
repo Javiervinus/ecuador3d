@@ -13,6 +13,7 @@ import { GeoFrame } from './core/geo';
 import { NearFirst } from './core/nearFirst';
 import { calm, nextFrame } from './core/pace';
 import { Input } from './core/input';
+import { Settings } from './core/settings';
 import type { ModelConfig, WorldManifest } from './core/types';
 import type { Avatar } from './player/avatar';
 import { type CameraSubject, FollowCamera } from './player/camera';
@@ -37,6 +38,7 @@ import { drawInBackground, entered as doneEntering, stillCompiling } from './ren
 import { compileUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
+import { CrashHint } from './ui/crashHint';
 import { Hud } from './ui/hud';
 import { controlSections, legendFor } from './ui/legend';
 import { MapLayers } from './ui/mapLayers';
@@ -48,7 +50,8 @@ import { SearchBox } from './ui/searchBox';
 import { type TouchContext, TouchControls } from './ui/touch';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
-import { Surroundings } from './vehicles/solids';
+import { type Pass, Passage } from './vehicles/passage';
+import { newSolid, type Solid, type SolidKind, Solids, Surroundings } from './vehicles/solids';
 import { AvenuePoles, avenueLights } from './world/avenuePoles';
 import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
@@ -85,6 +88,7 @@ import { WaterGlints } from './world/waterGlints';
 import { PlaceGuide, placeDirectory, searchLandmarks } from './ui/places';
 
 const hud = new Hud(game.hud.altitudeFrom);
+const NOTHING: readonly TrafficObstacle[] = [];
 
 function element(id: string): HTMLElement {
   const node = document.getElementById(id);
@@ -437,14 +441,14 @@ async function main(): Promise<void> {
 
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
-  /** Barandas, muros, monumentos y troncos de la ribera; adentro de un túnel, solo sus paredes. */
-  const wallTop = (x: number, z: number, y: number): number => {
+  /** Barandas, muros, monumentos y troncos de la ribera, menos lo que `pass` deja atravesar; adentro de un túnel, solo sus paredes. */
+  const wallTop = (x: number, z: number, y: number, pass: Pass | null = null): number => {
     if (tunnels.inside(x, z, y)) return tunnels.wallTop(x, z, y);
     return Math.max(
-      bridges ? bridges.wallTop(x, z, y) : -Infinity,
-      monuments.wallTop(x, z, y),
+      bridges ? bridges.wallTop(x, z, y, pass) : -Infinity,
+      monuments.wallTop(x, z, y, pass),
       tunnels.wallTop(x, z, y),
-      plants.wallTop(x, z, y),
+      plants.wallTop(x, z, y, pass),
       avenueWalls.wallTop(x, z, y),
       // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso. Las rampas de los túneles ponen los suyos.
       grounds.taken(x, z) && tunnels.curbAt(x, z, y) === null ? heightmap.ground(x, z) : -Infinity,
@@ -467,21 +471,28 @@ async function main(): Promise<void> {
       if (hit) hit.surface = 'concrete';
       return slab;
     },
-    wallTop: (x, z, y) => Math.max(wallTop(x, z, y), parkedCars && !tunnels.inside(x, z, y) ? parkedCars.topAt(x, z) : -Infinity),
+    wallTop: (x, z, y, pass) => Math.max(wallTop(x, z, y, pass), parkedCars && !tunnels.inside(x, z, y) ? parkedCars.topAt(x, z, pass) : -Infinity),
     waterLevel: manifest.waterLevel,
     clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin),
   };
-  const player = new PlayerController(world, game.player, game.glider, firstCharacter);
+  const settings = new Settings(game.settings);
+  /** Lo que atraviesan con los choques apagados quien va a pie y el carro. */
+  const onFoot = new Passage();
+  const byCar = new Passage();
+  const walked: WorldQuery = { ...world, wallTop: (x, z, y) => world.wallTop(x, z, y, onFoot.now) };
+  const player = new PlayerController(walked, game.player, game.glider, firstCharacter);
   const controls = new Controls(new Input(container), game.controls);
   const touch = new TouchControls(game.touch, controls, container, element('touch'));
-  const driving = new Driving(game.vehicles.car, world, scene, {
+  const around = new Surroundings(
+    game.vehicles.car.crash.solids,
+    () => [trees, lamps, avenuePoles, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
+    () => [traffic],
+  );
+  const driving = new Driving(game.vehicles.car, walked, scene, {
     // Los estacionados van con su forma exacta: no se preguntan otra vez punto por punto.
     world: { ...world, wallTop },
-    around: new Surroundings(
-      game.vehicles.car.crash.solids,
-      () => [trees, lamps, avenuePoles, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
-      () => [traffic],
-    ),
+    around,
+    passage: byCar,
     street: (x, z, reach) => (traffic ? traffic.lanesNear(x, z, reach).filter((p) => !traffic!.busy(p.x, p.z, game.vehicles.car.crash.rescue.apart)) : []),
     rescued: () => {
       follow.snap();
@@ -489,6 +500,30 @@ async function main(): Promise<void> {
     },
     dark: (x, z, y) => tunnels.shade(x, z, y),
   });
+
+  /** El jugador a pie como caja, con lo que mira hacia adelante. */
+  const walkerBox: Solid = { ...newSolid(), halfLength: game.player.probeDistance + game.player.maxStride, halfWidth: game.player.probeDistance + game.player.maxStride };
+  const walkerShape = (): Solid => Object.assign(walkerBox, { x: player.position.x, z: player.position.z });
+  const nearby = new Solids();
+  /** Un ajuste de choques cambió: se nota ya mismo, y lo que alguien tenía encima lo deja salir antes de volver a ser sólido. */
+  const setCollision = (id: string, on: boolean): void => {
+    if (id === 'people') {
+      if (on) pedestrians?.notice(trafficObstacles(0));
+      return;
+    }
+    if (id !== 'cars' && id !== 'props') return;
+    const kind: SolidKind = id;
+    for (const [passage, body] of [[onFoot, walkerShape()], [byCar, driving.car?.shape ?? null]] as const) {
+      if (!on) passage.open(kind);
+      else {
+        if (body) around.all(body.x, body.z, [monuments, structures.walk, plants], nearby);
+        else nearby.clear();
+        passage.close(kind, body ?? walkerBox, nearby);
+      }
+    }
+  };
+  for (const { id } of settings.options()) if (!settings.on(id)) setCollision(id, false);
+  settings.onChange(setCollision);
 
   // Personaje visible: cada modelo lleva su propia ala delta (el trapecio depende de su altura).
   const gliders = new Map<Avatar, THREE.Group>();
@@ -564,7 +599,7 @@ async function main(): Promise<void> {
       roster.remember(next);
       hud.toast(next.name);
       refreshLegend();
-      pauseMenu.setControls(touch.isEnabled ? game.touch.help : controlSections(controls, player.character, canSwitch));
+      pauseMenu.setControls(touch.isEnabled ? game.touch.help : controlSections(controls, player.character, canSwitch, settings));
     } catch (err) {
       console.error(err);
       hud.toast(`No se pudo cargar ${next.name}`);
@@ -727,7 +762,9 @@ async function main(): Promise<void> {
     }),
     daytime.current.id,
   );
-  pauseMenu.setControls(controlSections(controls, player.character, canSwitch));
+  pauseMenu.setControls(controlSections(controls, player.character, canSwitch, settings));
+  const shortcuts = settings.shortcuts();
+  pauseMenu.setSettings(settings, (action) => controls.label(action));
   pauseMenu.setCredits(app.name, app.about, app.source, [...manifest.attributions, ...app.attributions], PhotoFacades.credits(game.facades));
   bigMap.setPlaces(directory.categories, directory.entries);
   // Las teclas que se ven en el minimapa, el reloj, la pausa y el mapa salen de la config.
@@ -1065,18 +1102,22 @@ async function main(): Promise<void> {
   const walker: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.walk };
   const parked: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.car };
   const obstacles: TrafficObstacle[] = [];
-  const trafficObstacles = (): TrafficObstacle[] => {
+  const trafficObstacles = (dt: number): TrafficObstacle[] => {
     obstacles.length = 0;
+    walker.loose = parked.loose = !settings.on('cars');
+    const wait = (o: TrafficObstacle, speed: number): number => (o.still = speed < game.traffic.obstacles.stopped ? (o.still ?? 0) + dt : 0);
     const car = driving.car;
     if (car && car.model.group.visible) {
       parked.x = car.position.x;
       parked.z = car.position.z;
       parked.shape = car.shape;
+      wait(parked, car.speed);
       obstacles.push(parked);
     }
     if (player.mode === 'ground') {
       walker.x = player.position.x;
       walker.z = player.position.z;
+      wait(walker, player.horizontalSpeed);
       obstacles.push(walker);
     }
     return obstacles;
@@ -1101,6 +1142,8 @@ async function main(): Promise<void> {
     return { doing: verb, memory: `${Math.round(total / 1e6)} MB o más, ${programs} programas` };
   };
 
+  const { hint } = game.settings;
+  const crashHint = new CrashHint(hint, settings, () => hud.toast(touch.isEnabled ? hint.touchText : hint.text.replace('{key}', controls.label('settings')), hint.ms));
   const limiter = new FrameLimiter(game.render.frameCap);
   /** Avisos por cada frame dibujado (solo los usa el banco de pruebas en desarrollo). */
   const frameHooks = new Set<(frameMs: number) => void>();
@@ -1173,6 +1216,18 @@ async function main(): Promise<void> {
     }
     if (controls.consume('map')) setScreen(screen === 'map' ? mapBack : 'map');
     if (controls.consume('timeOfDay')) daytime.cycle();
+    if (controls.consume('settings')) {
+      if (screen === 'pause' && pauseMenu.tab === 'settings') setScreen('play');
+      else {
+        setScreen('pause');
+        pauseMenu.open('settings');
+      }
+    }
+    for (const { id, action, on, off } of shortcuts) {
+      if (screen === 'map' || !controls.consume(action)) continue;
+      settings.set(id, !settings.on(id));
+      hud.toast(settings.on(id) ? on : off);
+    }
 
     if (screen !== 'play') {
       // Congelado: nada se mueve ni se redibuja, salvo el time-lapse de la hora (se ve el cielo
@@ -1212,7 +1267,9 @@ async function main(): Promise<void> {
     else {
       player.update(dt, controls, follow.yaw);
       driving.update(dt, controls, player);
+      if (onFoot.now) onFoot.leave(walkerShape(), null);
     }
+    if (driving.active && driving.car) crashHint.update(dt, driving.car.hits);
     driving.updateHeadlights();
     refreshLegend();
     touch.setContext(touchContext(), player.character.abilities);
@@ -1235,8 +1292,8 @@ async function main(): Promise<void> {
       glints.update(worldTime, camera, renderer);
     }
     // Los peatones se detienen ante el jugador y su carro; los carros, además, ante quien cruza.
-    const blockers = trafficObstacles();
-    pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, traffic, blockers);
+    const blockers = trafficObstacles(dt);
+    pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, traffic, settings.on('people') ? blockers : NOTHING);
     pedestrians?.obstacles(blockers);
     traffic?.update(dt, player.position.x, player.position.z, camera, blockers, daytime.hours);
     parkedCars?.update(camera, driving.car?.shape);
@@ -1361,6 +1418,7 @@ async function main(): Promise<void> {
         roster,
         driving,
         controls,
+        settings,
         quality,
         post,
         limiter,

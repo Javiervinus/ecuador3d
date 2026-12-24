@@ -495,7 +495,7 @@ class UrbanizationBuilder {
       group.add(mesh);
       site.near(mesh, style.near);
       const [baseR] = style.pole.base;
-      for (const l of items) site.circle(l.x, l.z, baseR, this.kit.terrain(l.x, l.z) + l.lift + style.pole.height, false, -Infinity);
+      for (const l of items) site.post(l.x, l.z, baseR, this.kit.terrain(l.x, l.z) + l.lift + style.pole.height);
     }
   }
 

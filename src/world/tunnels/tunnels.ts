@@ -133,8 +133,8 @@ export class Tunnels {
     return this.bores.length ? Math.min(1, this.depth(x, z, y) / config.light.ambient.metres) : 0;
   }
 
-  /** La red del tráfico con sus calles. */
-  roads(buffer: ArrayBuffer, info: TrafficInfo): { buffer: ArrayBuffer; info: TrafficInfo } {
-    return this.bores.length ? addRoads(buffer, info, this.bores) : { buffer, info };
+  /** La red del tráfico con sus calles, en pasos cortos. */
+  *roads(buffer: ArrayBuffer, info: TrafficInfo): ReturnType<typeof addRoads> {
+    return this.bores.length ? yield* addRoads(buffer, info, this.bores) : { buffer, info };
   }
 }

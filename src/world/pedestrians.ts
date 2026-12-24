@@ -192,6 +192,8 @@ interface Person extends Figure {
   awayX: number;
   awayZ: number;
   haste: number;
+  /** Tenía encima al jugador o su carro cuando volvió a hacerles caso: no salta, espera a que salgan. */
+  covered: boolean;
   clip: PeopleClip;
   phase: number;
   prev: PeopleClip | null;
@@ -884,6 +886,7 @@ export class Pedestrians {
     p.place = null;
     p.lift = 0;
     p.awayX = p.awayZ = p.haste = 0;
+    p.covered = false;
     p.walk = character.cfg.slow ? this.crowd.clip(p.character, 'stroll') : this.pickClip(p, people.walk);
     p.idle = this.pickClip(p, people.idle);
     p.edge = e;
@@ -1156,6 +1159,22 @@ export class Pedestrians {
     return (this.density[net.kind[e]] + 1) * (1 + this.cfg.walking.straightBias * straight);
   }
 
+  /** Desde ahora la gente vuelve a apartarse; quien tiene encima al jugador o su carro, recién cuando salen. */
+  notice(obstacles: readonly TrafficObstacle[]): void {
+    for (const p of this.people) p.covered = this.under(p, obstacles);
+  }
+
+  /** ¿Tiene encima al jugador o su carro? */
+  private under(p: Person, obstacles: readonly TrafficObstacle[]): boolean {
+    const { personal } = this.cfg.avoid;
+    return obstacles.some(({ x, z, radius, shape }) => {
+      if (!shape) return Math.hypot(p.x - x, p.z - z) < Math.max(personal, radius);
+      const [dx, dz] = [p.x - shape.x, p.z - shape.z];
+      const margin = personal / 2;
+      return Math.abs(dx * shape.dirX + dz * shape.dirZ) < shape.halfLength + margin && Math.abs(dz * shape.dirX - dx * shape.dirZ) < shape.halfWidth + margin;
+    });
+  }
+
   /** Un cuadro de una persona: camina, dobla, espera, cruza, se detiene o conversa. */
   private step(p: Person, dt: number, traffic: PedestrianTraffic | null, obstacles: readonly TrafficObstacle[]): void {
     const cfg = this.cfg;
@@ -1163,6 +1182,10 @@ export class Pedestrians {
     let target = p.speed;
     let face = p.heading;
     this.dt = dt;
+    if (p.covered) {
+      if (this.under(p, obstacles)) obstacles = NOTHING;
+      else p.covered = false;
+    }
     p.x -= p.awayX;
     p.z -= p.awayZ;
 
@@ -1492,6 +1515,7 @@ const SIDES = [-1, 1] as const;
 /** Tope de listas por tramo guardadas (se rehacen si se pasa: tramos que ya no se usan). */
 const MAX_EDGE_LISTS = 4096;
 const NOBODY: readonly Person[] = [];
+const NOTHING: readonly TrafficObstacle[] = [];
 const _bounds: [number, number] = [0, 0];
 
 /** Margen (m) de la esfera con que se descarta a quien no se ve (brazos, pelo). */

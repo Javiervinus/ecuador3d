@@ -218,7 +218,10 @@ export function buildSail(shapes: Shapes, walk: Walkable, site: SailSite, ground
     const foot = site.floor ?? ground(fx, fz);
     const over = high / (y - foot);
     shapes.floor = foot;
-    shapes.beam([fx, foot, fz], [x + ux * lean * over, y + high, z + uz * lean * over], mast.size[0], mast.size[1], mast.look);
+    const top: Vec = [x + ux * lean * over, y + high, z + uz * lean * over];
+    shapes.beam([fx, foot, fz], top, mast.size[0], mast.size[1], mast.look);
+    if (mast.core) shapes.beam([fx, foot + 0.6, fz], [top[0], top[1] - 0.1, top[2]], mast.size[0] + 0.05, mast.size[1] * 0.72, mast.core);
+    for (const c of site.cables ?? []) if (c.from === k) shapes.tube([top[0], top[1] - 0.25, top[2]], [c.to[0], foot + c.y, c.to[1]], 0.02, 'steel');
     walk.post([fx, fz], mast.size[0], foot, 2.5);
   });
 }
