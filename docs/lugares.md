@@ -94,6 +94,9 @@ no se atraviesan.
   el ala de vidrio sobre la entrada de ladrillo, el vestíbulo de embarque con sus mangas y los jardines. Adentro no se entra.
   La calzada del viaducto es el puente 330 de los datos; las dos veredas que llegan a ella son del lugar (`opens` les
   abre la baranda). El lado de la pista solo sale en la aérea: es sencillo. El suelo lo empareja la zona `aeropuerto` de `terrain.levels`.
+- **Corte Provincial de Justicia** (`config/sites/corte-provincial/`), frente a la estación de la Aerovía: el cuerpo blanco de
+  ventanas corridas sobre columnas metálicas, el relieve de hormigón de su terraza, las lamas y la torre de vidrio de 42 m con un quiebrasol
+  por piso. El relieve y el mosaico del lado del parque llevan sus colores y sus masas, no el dibujo de sus autores.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
