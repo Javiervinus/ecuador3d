@@ -154,6 +154,7 @@
   "render": {
     "maxPixelRatio": 2,
     "quickDraw": true,
+    "shareValues": true,
     "programMsPerFrame": 8,
     "keepShaderModules": false,
     "frameCap": {
