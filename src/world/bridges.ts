@@ -88,6 +88,8 @@ export interface DeckLamps {
   flags: Uint8Array;
   /** 1 = tablero a ras del suelo (muelle): el poste alumbra también el suelo, como uno de la calle. */
   ground: Uint8Array;
+  /** 0 = el poste lo dibuja un lugar (config/sites → posts): aquí va solo su luz. */
+  pole: Uint8Array;
 }
 
 /** Lo que `deckAt` deja además de la altura: el material de la calzada (agarre del carro). */
@@ -418,6 +420,7 @@ export class Bridges {
     private readonly cfg: BridgeConfig,
     roads: GameConfig['roads'],
     private readonly heightmap: Heightmap,
+    posts: readonly (readonly number[])[],
   ) {
     this.group.name = 'bridges';
     this.records = data.bridges;
@@ -432,15 +435,17 @@ export class Bridges {
 
     const l = data.lamps;
     const groundFlag = manifest.bridges?.groundFlag ?? 0;
+    const own = l.map((r) => posts.find((p) => Math.hypot(r[0] - p[0], r[1] - p[1]) < 1));
     this.lamps = {
       count: l.length,
-      x: Float32Array.from(l, (r) => r[0]),
-      z: Float32Array.from(l, (r) => r[1]),
+      x: Float32Array.from(l, (r, k) => own[k]?.[2] ?? r[0]),
+      z: Float32Array.from(l, (r, k) => own[k]?.[3] ?? r[1]),
       y: Float32Array.from(l, (r) => r[2]),
       h: Float32Array.from(l, (r) => r[3]),
       arm: Float32Array.from(l, (r) => r[4]),
       flags: Uint8Array.from(l, (r) => r[5]),
       ground: Uint8Array.from(l, (r) => (r[5] & groundFlag ? 1 : 0)),
+      pole: Uint8Array.from(own, (p) => (p ? 0 : 1)),
     };
 
     const channels = roads.drawOrder;
@@ -486,6 +491,8 @@ export class Bridges {
     heightmap: Heightmap,
     /** Un punto (x, z) del eje de cada pasarela que dibuja otro (world/footbridge.ts). */
     modeled: readonly (readonly [number, number])[] = [],
+    /** El pie (x, z) de cada poste de luz que dibuja otro, y si lo pone en otro lado, dónde. */
+    posts: readonly (readonly number[])[] = [],
   ): Promise<Bridges | null> {
     const info = manifest.bridges;
     if (!info) return null;
@@ -494,7 +501,7 @@ export class Bridges {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const file = withoutGrounds((await res.json()) as BridgesFile, heightmap.grounds);
       file.bridges = file.bridges.filter((b) => b.kind !== 'foot' || !modeled.some(([x, z]) => passes(b.pts, x, z)));
-      return new Bridges(file, manifest, cfg, roads, heightmap);
+      return new Bridges(file, manifest, cfg, roads, heightmap, posts);
     } catch (err) {
       console.warn('[bridges] sin puentes:', err);
       return null;

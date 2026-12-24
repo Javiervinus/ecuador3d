@@ -212,7 +212,9 @@ async function main(): Promise<void> {
   // Barandas, pasarelas, cubiertas y faroles de esas zonas (config/grounds/structures/).
   const structuresJob = heightmapJob.then((hm) => new Structures(hm, manifest.waterLevel));
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
-  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, Monuments.footbridges(game.monuments)));
+  const own = Monuments.fromBridges(game.monuments);
+  const ownDecks = [...Monuments.footbridges(game.monuments), ...own.decks];
+  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
     step(w.overview, imagery.loadOverview(manifestUrl)),
@@ -1095,7 +1097,7 @@ async function main(): Promise<void> {
     floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
     solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
-    footbridges: Monuments.footbridges(game.monuments),
+    footbridges: ownDecks,
     *places() {
       if (character) yield* character.places();
       yield* monuments.seats;

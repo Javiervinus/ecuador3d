@@ -149,6 +149,7 @@ function decode(
     data.h[k] = deck.h[d];
     data.arm[k] = deck.arm[d];
     data.elevated[k] = deck.ground[d] ? 0 : 1;
+    data.pole[k] = deck.pole[d];
     paint(k, deck.flags[d]);
   }
   // Linternas: el poste (que no se dibuja) queda donde su luz cae justo en la linterna.

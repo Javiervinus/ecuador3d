@@ -20,6 +20,10 @@ export interface PavilionFile {
    * centro del que se reemplaza. Sin él, los quita el suelo propio de la zona (config/grounds/zones → clear).
    */
   clear?: Point[][];
+  /** Un punto (metros del mundo) sobre el eje de cada puente peatonal de los datos que este lugar dibuja mejor: el de los datos no se arma. */
+  replaces?: Point[];
+  /** El pie (x, z) de cada poste de luz de los puentes que este lugar dibuja a su modo, y si lo corre, su sitio nuevo: la luz sigue siendo la de los datos. */
+  posts?: number[][];
   /** Hasta dónde se ve lo chico (m, desde el centro de cada grupo de edificios). */
   near: number;
   /** Grosor de la física de barandas y hojas (m): más que lo que se avanza corriendo en un cuadro. */

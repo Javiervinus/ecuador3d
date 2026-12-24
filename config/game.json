@@ -5740,6 +5740,16 @@
         "flood": 0.35
       },
       {
+        "id": "puenteArcoSalado",
+        "type": "pavilion",
+        "file": "puente-arco-salado",
+        "lat": -2.1864231,
+        "lon": -79.8981135,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
         "id": "paradaCatedral",
         "type": "pavilion",
         "file": "parada-catedral",
