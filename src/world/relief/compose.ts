@@ -76,6 +76,8 @@ export interface Wall {
 export interface Arcade {
   /** Cielo raso sobre el pie del edificio. */
   height: number;
+  /** Hasta dónde sube el pie pintado de sus columnas, desde su piso. */
+  plinth: number;
   depth: number;
   bay: number;
   column: number;
@@ -147,7 +149,7 @@ const SALT = {
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, lantern: 79, cells: 1000,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, lantern: 79, arcadePaint: 62, arcadePlinth: 63, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -378,6 +380,9 @@ function clearGround(plan: Plan, w: Wall, u: number, v: number, cell: Cell, cfg:
 /** Los remates sin color propio: el del muro, un poco más claro. */
 const lighter = (c: Rgb): Rgb => c.map((v) => Math.min(255, Math.round(v * 1.12 + 6))) as Rgb;
 
+/** Cuánto se distinguen dos colores a la vista (0 a 1, en sRGB). */
+const apart = (a: Rgb, b: Rgb): number => Math.hypot(...a.map((v, k) => srgb(v) - srgb(b[k]))) / 441;
+
 const darker = (c: Rgb): Rgb => c.map((v) => Math.round(v * 0.62)) as Rgb;
 
 /** Decide todo lo que se ve de un edificio. `address` = primer texel libre de la tabla. */
@@ -395,7 +400,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
       const carved = carve(walls, ring, depth, cfg);
       if (carved) {
         arcade = {
-          height: tall, depth, bay: range(district.arcade.bay, SALT.arcadeBay), column: range(a.column, SALT.column), round: r(SALT.round) < a.round, ...carved,
+          height: tall, plinth: snap(Math.min(range(a.plinth, SALT.arcadePlinth), tall * 0.5)), depth, bay: range(district.arcade.bay, SALT.arcadeBay), column: range(a.column, SALT.column), round: r(SALT.round) < a.round, ...carved,
         };
       }
     }
@@ -422,8 +427,10 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     color: subject.color,
     trim,
     sill: lighter(subject.color),
-    // El zócalo suele ir del color de los remates, más oscuro.
-    plinth: r(SALT.plinthMatch) < cfg.plinthMatch ? darker(trim) : tint(district.plinths, SALT.plinth),
+    // El zócalo suele ir del color de los remates, más oscuro; el pie de las columnas de un portal, casi siempre de otro color.
+    plinth: arcade && r(SALT.arcadePaint) < cfg.arcade.paint.share
+      ? tint(cfg.arcade.paint.colors.filter((c) => apart(palette([c.color])[0], subject.color) > cfg.arcade.paint.apart), SALT.plinth)
+      : r(SALT.plinthMatch) < cfg.plinthMatch ? darker(trim) : tint(district.plinths, SALT.plinth),
     pane: PANE[weighted(district.window.kind, r(SALT.pane)) as keyof typeof PANE],
     rail: RAIL[weighted(district.balcony.rail, r(SALT.rail)) as keyof typeof RAIL],
     wear: subject.wear,
@@ -699,7 +706,7 @@ export function packPlan(data: Uint16Array, p: Plan, cfg: ReliefConfig): void {
     const s = a?.inner[index];
     const from = s ? (s.ax - w.ax) * w.tx + (s.az - w.az) * w.tz : 0;
     const to = s ? w.length - (s.bx - w.ax) * w.tx - (s.bz - w.az) * w.tz : 0;
-    const plinthTop = a && street ? cfg.arcade.plinth : p.base > cfg.sink ? 0 : p.skirt;
+    const plinthTop = a && street ? cfg.arcade.floorLift + a.plinth : p.base > cfg.sink ? 0 : p.skirt;
     data.set(
       [
         cm(w.margin) | (p.pane << 8) | (p.rail << 10) | (p.arch && street ? 1 << ARCH_BIT : 0), w.bays | (p.storeys << 8), cm(w.bay), cm(p.storey),

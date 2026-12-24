@@ -738,7 +738,7 @@ function buildArcade(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void {
   m.part = PART.column;
   for (const c of columns(plan, cfg)) {
     m.address = c.wall.address;
-    column(m, c, a.round, y0, a.height, lift + cfg.arcade.plinth, plan.color, base);
+    column(m, c, a.round, y0, a.height, lift + a.plinth, plan.color, base);
   }
 }
 

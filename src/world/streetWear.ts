@@ -5,7 +5,7 @@ import { type Patch, packPatch, PATCH, snapPatch } from './streets/patches';
 
 type Config = (typeof pavement)['streets'];
 type Fresh = Config['fresh'][number];
-type Look = { wear: number; walkTiles: number; zebra: number; stone?: boolean; paved?: boolean };
+type Look = { wear: number; walkTiles: number; zebra: number; grid: number; stone?: boolean; paved?: boolean };
 
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */
 export interface WearSetup {
@@ -51,6 +51,8 @@ export class StreetWear {
   readonly behind: number;
   /** Parte de las esquinas con paso cebra en este barrio. */
   readonly zebra: number;
+  /** Parte de los cruces con semáforo que llevan rombos blancos en este barrio. */
+  readonly grid: number;
   private patches: Patch[] = [];
   private readonly patchSizes: Config['patches'];
   private readonly covers: [number, number][] = [];
@@ -64,7 +66,7 @@ export class StreetWear {
     const to = s[s.length - 1];
     this.seed = Math.round(header.reduce((sum, v, k) => sum + v * (k * 7 + 3), 0) * 100) % 9973;
     const seed = this.seed;
-    const look = (cfg.districts as Record<string, Look>)[find(xz[0], xz[1], seed).id] ?? { wear: 1, walkTiles: 0, zebra: 0 };
+    const look = (cfg.districts as Record<string, Look>)[find(xz[0], xz[1], seed).id] ?? { wear: 1, walkTiles: 0, zebra: 0, grid: 0 };
     const byClass = cfg.wearByPriority[Math.min(priority, cfg.wearByPriority.length - 1)];
     this.wear = Math.min(1, Math.max(0, byClass * look.wear + cfg.wearSpread * (rand(seed, 1) - 0.5)));
     this.stone = !!look.stone && priority <= cfg.stone.maxPriority;
@@ -78,6 +80,7 @@ export class StreetWear {
     // El tono de la calle sale de la foto; uno recién asfaltado es parejo.
     this.tone = this.stone ? cfg.stone.tone : fresh ? fresh.tone / (header[7] || 1) : 1;
     this.zebra = look.zebra;
+    this.grid = look.grid;
     this.behind = look.paved ? PAVED : WEAR_REACH;
 
     // Remiendos: solo donde pasan carros todo el día, no en senderos ni en vías de servicio.
@@ -160,15 +163,17 @@ export interface Arm {
   crossings: number[];
   /** Parte de las esquinas con cebra. */
   zebra: number;
+  /** Parte de los cruces con semáforo que llevan rombos (streets/grids.ts). */
+  grid: number;
   /** De una sola mano, en el sentido de sus puntos. */
   oneway: boolean;
 }
 
 /** El vértice de una calle como lo comparten las demás: las esquinas se juntan a 25 cm. */
-const corner = (x: number, z: number): string => `${Math.round(x * 4)},${Math.round(z * 4)}`;
+export const corner = (x: number, z: number): string => `${Math.round(x * 4)},${Math.round(z * 4)}`;
 
 /** Una calle en un punto que comparte con otras: por dónde va y si termina ahí (un brazo) o sigue de largo (dos). */
-interface Meeting {
+export interface Meeting {
   road: Arm;
   s: number;
   dx: number;
@@ -177,7 +182,7 @@ interface Meeting {
 }
 
 /** Las calles que pasan por cada punto de los datos. */
-function meetings(roads: Arm[]): Map<string, Meeting[]> {
+export function meetings(roads: Arm[]): Map<string, Meeting[]> {
   const nodes = new Map<string, Meeting[]>();
   for (const road of roads) {
     const { xz, s } = road;
