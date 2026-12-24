@@ -65,7 +65,7 @@ Límites de las fuentes:
 | `overpasses` | Lo ya hecho por `bridges`, `roads`, `traffic` y `walks` → cómo se juntan los pasos a desnivel con sus calles; va una vez, sin descargar nada |
 | `moves` | `config/region.json` → `roads.moves` → calles que en la foto pasan por otro lado, o con otro ancho; va después de `overpasses` |
 | `corners` | OSM + `roads` → la nota de cada cruce con semáforo, para que tenga su paso cebra |
-| `avenues` | `config/region.json` → `buildings.avenues` → plantas que pisaban una calle, corregidas una por una con la foto |
+| `avenues` | `config/region.json` → `buildings.avenues` → plantas que pisaban una calle, corregidas una por una con la foto. Antes salen las de `config/absent-buildings.json`: bloques que en la foto aérea no son un edificio, uno por punto (latitud, longitud y m²; solo sale la planta que contiene el punto si no mide más de `slack` veces ese tamaño) |
 | `alleys` | Edificios + `roads` + foto → abre las calles chicas que una planta tapa de lado a lado (`pipeline/alleys.py`) |
 | `roofs` | Foto + forma → techos de teja o losa |
 | `shops` | Negocios de Overture Places + calles → locales con su nombre en las plantas bajas y calles comerciales |
@@ -499,11 +499,22 @@ El paso `bridges` construye en 3D las ~600 vías de OSM marcadas como puente: ~3
 una tiene:
 - su tablero, con un perfil de altura que sube por rampas desde el suelo y respeta el gálibo
   sobre el agua;
-- pilas;
+- el asfalto del tablero, con el mismo desgaste que la calle de donde viene (manchas, aceite, huella de llantas, pintura gastada y tierra al
+  pie del borde) y sus juntas de dilatación, en línea con las de la barrera (`deckSurface`, en `src/render/shading/deck.ts`; cuánto,
+  qué tan oscuro y cada cuánto, en `deck` de `config/pavement.json`);
+- pilas, con los chorreados del agua; un puente concreto puede llevar las suyas (`bridges.piers.own`: cada cuánto, a qué distancia del eje,
+  la viga que las une y el color);
+- en los vehiculares, la losa que vuela y las vigas de abajo con sus diafragmas, sin más triángulos que la caja del tablero: el shader sigue
+  la mirada hacia adentro hasta la pieza que toca (`underside`, en `src/render/shading/deck.ts`; medidas en `bridges.girders`);
 - barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto, en el borde o encima de la barrera, y de un
   solo lado si hace falta (`bridges.railings`, en `config/game.json`; con `edges`, el borde de cada lado,
-  de punta a punta, también donde las dos calzadas de un puente se tocan);
-- postes de luz. Un poste o una palma de la calle de abajo que atravesaría el tablero no se pone (`pierced`, en `world/bridges.ts`).
+  de punta a punta, también donde las dos calzadas de un puente se tocan; con `place`, se abre donde sigue el piso de un lugar, `opens`);
+- en los pasos peatonales que tienen foto, lo que llevan encima (`bridges.canopies`, un modelo por paso, en `world/canopies.ts`): marcos o arcos
+  cada tanto, diagonales, techo de policarbonato que deja pasar la luz, panel del costado y mástiles de luz; solo en lo que va a nivel
+  (con `ramps`, también en lo que sube). El color de su baranda va en `bridges.railings.own`, `metal`, y la columna que queda junto a los
+  carros lleva el pie a franjas (`bridges.piers.feet`);
+- postes de luz de acero, con la punta curva; donde la foto los tiene, cuadrados y con el tubo quebrado (`bridges.bentLamps`; formas en
+  `world/lampPoles.ts`). Un poste o una palma de la calle de abajo que atravesaría el tablero no se pone (`pierced`, en `world/bridges.ts`).
 
 Se caminan, se manejan y el tráfico pasa por encima.
 
@@ -521,9 +532,12 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
   libres, ese pedazo se cierra: se sigue viendo, pero el tráfico no entra (0 carriles);
 - `slides` corre un cruce entero (tableros, calles, tráfico, veredas y postes) que OSM dibuja a un lado de donde está en la
   foto aérea;
+- `raised` son los viaductos que no cruzan ninguna calle del mapa y por eso quedarían a ras: la foto da el alto de su piso en
+  unos puntos del eje (`line`: x, z, y) y entre ellos va recto; con `solid`, el primer y el último
+  tramo van sobre un muro. Son alturas del juego: si cambia el suelo de abajo, hay que corregirlas;
 - `groundStreets` y `steepTips` son puntos del mapa: la calle que se queda en el suelo aunque parezca
   seguir a la rampa, y la punta que baja más empinada porque del otro lado hay una calle de barrio;
-- cada tablero lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
+- cada tablero, también el que está apagado en `switch`, lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
   pilas para que ninguna caiga en un carril. Los postes de la calle que estorban también se corren;
 - la punta de cada rampa baja hasta el piso (`landTip`): un escalón de pocos centímetros ahí hace saltar al carro;
 - cada calle cortada tiene que conservar su salida: si queda sin salida, se une a la calle vecina que va en el

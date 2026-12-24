@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu';
 import { lostLamp } from '../../config/streets-fit.json';
 import { footprint, materialLayer, sampleMaterial } from '../render/materialArray';
 import { InstancedMesh } from '../render/instancing';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { download } from '../core/retry';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { GameConfig, WorldManifest } from '../core/types';
@@ -14,6 +13,7 @@ import { showMissing } from '../ui/bootNotice';
 import type { DeckLamps } from './bridges';
 import type { Solids } from '../vehicles/solids';
 import type { Heightmap } from './heightmap';
+import { POLE, type PoleShape, bentGeometry, mastGeometry, poleGeometry, steelGeometry } from './lampPoles';
 import { nudge, type StreetFit } from './streets/fit';
 import { WallLanterns } from './wallLanterns';
 import type { GroundGrid, LampMessage, LampResult } from './lampWorker';
@@ -52,8 +52,10 @@ export interface LampData {
    * (el tablero la tapa); el puente la guarda en sus vértices.
    */
   elevated: Uint8Array;
-  /** 1 = se dibuja el poste de concreto; 0 = el farol lo dibuja otro (una calle modelada). */
+  /** El poste que se dibuja (lampPoles.ts → `POLE`): ninguno si el farol lo dibuja otro (una calle modelada). */
   pole: Uint8Array;
+  /** Del pie del poste a su luminaria, en planta (m). */
+  reach: Float32Array;
   /** 0 = sin su punto brillante: la luz que un reflector tira lejos de su torre. */
   halo: Uint8Array;
 }
@@ -125,7 +127,8 @@ function decode(
     arm: new Float32Array(count),
     tint: new Float32Array(count * 3),
     elevated: new Uint8Array(count),
-    pole: new Uint8Array(count).fill(1),
+    pole: new Uint8Array(count).fill(POLE.concrete),
+    reach: new Float32Array(count),
     halo: new Uint8Array(count).fill(1),
   };
   const paint = (k: number, flags: number, power = 1): void => {
@@ -168,11 +171,13 @@ function decode(
     data.y[k] = lanterns.y[j];
     data.h[k] = lanterns.h[j];
     data.arm[k] = lanterns.arm[j];
-    data.pole[k] = 0;
+    data.pole[k] = POLE.none;
     if (lanterns.led[j] > 1) data.halo[k] = 0;
     paint(k, lanterns.led[j] % 3 ? info.flags.led : 0, lanterns.power[j]);
   }
   data.spread.set(data.h);
+  const reach: Record<number, number> = { [POLE.bent]: cfg.poles.bent.tip[0], [POLE.mast]: cfg.poles.mast.reach };
+  for (let k = 0; k < count; k++) data.reach[k] = data.h[k] * (reach[data.pole[k]] ?? cfg.armShare);
   lanterns?.spread?.forEach((h, j) => h && (data.spread[street + decks + j] = h));
   return data;
 }
@@ -193,41 +198,13 @@ export function concretePole(p: LightsConfig['poles']): THREE.MeshStandardNodeMa
   return material;
 }
 
-/** Poste de alumbrado de concreto con brazo y luminaria, a la altura de referencia (brazo hacia +x). */
-function poleGeometry(cfg: LightsConfig): { body: THREE.BufferGeometry; lens: THREE.BufferGeometry } {
-  const p = cfg.poles;
-  const H = p.referenceHeight;
-  const reach = cfg.armShare * H;
-  const colored = (g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry => {
-    const geometry = g.index ? g.toNonIndexed() : g;
-    const c = new THREE.Color(hex);
-    const n = geometry.getAttribute('position').count;
-    const colors = new Float32Array(n * 3);
-    for (let k = 0; k < n; k++) colors.set([c.r, c.g, c.b], k * 3);
-    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    geometry.deleteAttribute('uv');
-    return geometry;
-  };
-  const shaftTop = H - p.arm.rise;
-  const shaft = new THREE.CylinderGeometry(p.shaft.topRadius, p.shaft.baseRadius, shaftTop, p.shaft.segments, 1, false);
-  shaft.translate(0, shaftTop / 2, 0);
-  // Brazo: del tope del poste a la luminaria, subiendo un poco.
-  const from = new THREE.Vector3(0, shaftTop, 0);
-  const to = new THREE.Vector3(reach, H + p.head.size[1] / 2, 0);
-  const armLength = from.distanceTo(to);
-  const arm = new THREE.CylinderGeometry(p.arm.radius, p.arm.radius, armLength, p.arm.segments, 1, true);
-  arm.translate(0, armLength / 2, 0);
-  arm.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()));
-  arm.translate(from.x, from.y, from.z);
-  const [hl, hh, hw] = p.head.size;
-  const head = new THREE.BoxGeometry(hl, hh, hw).translate(reach, H + hh / 2, 0);
-  const [ll, lh, lw] = p.lens.size;
-  const lens = new THREE.BoxGeometry(ll, lh, lw).translate(reach, H - lh / 2, 0);
-  lens.deleteAttribute('uv');
-  const body = mergeGeometries([colored(shaft, p.shaft.color), colored(arm, p.arm.color), colored(head, p.head.color)]);
-  if (!body) throw new Error('No se pudo armar el poste de alumbrado');
-  body.computeBoundingSphere();
-  return { body, lens };
+/** Los postes de un tipo: su cuerpo, su luminaria y el color de cada una. */
+interface PoleSet {
+  kind: number;
+  body: THREE.InstancedMesh;
+  lens: THREE.InstancedMesh;
+  tint: THREE.InstancedBufferAttribute;
+  max: number;
 }
 
 /**
@@ -253,9 +230,7 @@ export class StreetLamps {
   private readonly cells = new Map<number, number[]>();
   private readonly cellCols: number;
   private readonly poleCenter = new THREE.Vector2(Infinity, Infinity);
-  private readonly poles: THREE.InstancedMesh;
-  private readonly lenses: THREE.InstancedMesh;
-  private readonly lensTint: THREE.InstancedBufferAttribute;
+  private readonly poles: readonly PoleSet[];
   private readonly halos: Halos;
   private readonly lanterns: WallLanterns;
 
@@ -302,28 +277,37 @@ export class StreetLamps {
     }
 
     const p = cfg.poles;
-    const geometry = poleGeometry(cfg);
-    const bodyMaterial = concretePole(p);
-    this.poles = new InstancedMesh(geometry.body, bodyMaterial, p.maxInstances);
-    this.poles.count = 0;
-    this.poles.castShadow = true;
-    this.poles.receiveShadow = true;
-    this.poles.frustumCulled = false;
-    this.poles.name = 'lamp-poles';
-    this.lensTint = new THREE.InstancedBufferAttribute(new Float32Array(p.maxInstances * 3), 3);
-    geometry.lens.setAttribute('aLampTint', this.lensTint);
+    const concrete = concretePole(p);
+    const steel = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: p.steel.roughness, metalness: p.steel.metalness });
     const lensMaterial = new THREE.MeshStandardNodeMaterial({ color: p.lens.color, roughness: p.roughness });
     lensMaterial.emissiveNode = tsl.attribute('aLampTint', 'vec3').mul(nightLight.uLightsOn).mul(p.lens.glow);
-    this.lenses = new InstancedMesh(geometry.lens, lensMaterial, p.maxInstances);
-    this.lenses.instanceMatrix = this.poles.instanceMatrix;
-    this.lenses.count = 0;
-    this.lenses.frustumCulled = false;
-    this.lenses.name = 'lamp-lenses';
+    const set = (kind: number, shape: PoleShape, material: THREE.Material, max: number, name: string): PoleSet => {
+      const body = new InstancedMesh(shape.body, material, max);
+      body.count = 0;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      body.frustumCulled = false;
+      body.name = `${name}-poles`;
+      const tint = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+      shape.lens.setAttribute('aLampTint', tint);
+      const lens = new InstancedMesh(shape.lens, lensMaterial, max);
+      lens.instanceMatrix = body.instanceMatrix;
+      lens.count = 0;
+      lens.frustumCulled = false;
+      lens.name = `${name}-lenses`;
+      return { kind, body, lens, tint, max };
+    };
+    this.poles = [
+      set(POLE.concrete, poleGeometry(cfg), concrete, p.maxInstances, 'lamp'),
+      set(POLE.steel, steelGeometry(cfg), steel, p.steel.maxInstances, 'deck-lamp'),
+      set(POLE.bent, bentGeometry(cfg), steel, p.steel.maxInstances, 'bent-lamp'),
+      set(POLE.mast, mastGeometry(cfg), steel, p.mast.maxInstances, 'mast-lamp'),
+    ];
 
     // Halos: todas las lámparas en un solo dibujo.
     const positions = new Float32Array(n * 3);
     for (let k = 0; k < n; k++) {
-      const reach = cfg.armShare * lamps.h[k];
+      const reach = lamps.reach[k];
       positions[k * 3] = lamps.x[k] + Math.cos(lamps.arm[k]) * reach;
       positions[k * 3 + 1] = lamps.halo[k] ? lamps.y[k] + lamps.h[k] - cfg.halo.drop : -1000;
       positions[k * 3 + 2] = lamps.z[k] + Math.sin(lamps.arm[k]) * reach;
@@ -334,7 +318,7 @@ export class StreetLamps {
     this.halos.name = 'lamp-halos';
 
     this.lanterns = new WallLanterns(cfg, fog);
-    this.group.add(this.poles, this.lenses, this.halos, this.lanterns.group);
+    this.group.add(...this.poles.flatMap(({ body, lens }) => [body, lens]), this.halos, this.lanterns.group);
   }
 
   /** Los postes (posición, altura, brazo y color). */
@@ -501,14 +485,14 @@ export class StreetLamps {
     const pos = new THREE.Vector3();
     const scale = new THREE.Vector3();
     const [ci, cj] = [Math.floor((x - this.chunks.xmin) / p.radius), Math.floor((z - this.chunks.zmin) / p.radius)];
-    let count = 0;
+    const counts = this.poles.map(() => 0);
     for (let dj = -1; dj <= 1; dj++) {
       for (let di = -1; di <= 1; di++) {
         const list = this.cells.get((cj + dj) * this.cellCols + ci + di);
         if (!list) continue;
         for (const k of list) {
-          if (count >= p.maxInstances) break;
-          if (!l.pole[k]) continue;
+          const at = this.poles.findIndex(({ kind }) => kind === l.pole[k]);
+          if (at < 0 || counts[at] >= this.poles[at].max) continue;
           const dx = l.x[k] - x;
           const dz = l.z[k] - z;
           if (dx * dx + dz * dz > r2) continue;
@@ -516,16 +500,18 @@ export class StreetLamps {
           q.setFromAxisAngle(up, -l.arm[k]);
           const s = l.h[k] / p.referenceHeight;
           m.compose(pos.set(l.x[k], l.y[k], l.z[k]), q, scale.set(s, s, s));
-          this.poles.setMatrixAt(count, m);
-          this.lensTint.setXYZ(count, l.tint[k * 3], l.tint[k * 3 + 1], l.tint[k * 3 + 2]);
-          count++;
+          const { body, tint } = this.poles[at];
+          body.setMatrixAt(counts[at], m);
+          tint.setXYZ(counts[at], l.tint[k * 3], l.tint[k * 3 + 1], l.tint[k * 3 + 2]);
+          counts[at]++;
         }
       }
     }
-    this.poles.count = count;
-    this.lenses.count = count;
-    this.poles.instanceMatrix.needsUpdate = true;
-    this.lensTint.needsUpdate = true;
+    this.poles.forEach(({ body, lens, tint }, at) => {
+      body.count = lens.count = counts[at];
+      body.instanceMatrix.needsUpdate = true;
+      tint.needsUpdate = true;
+    });
     this.poleCenter.set(x, z);
   }
 
@@ -556,11 +542,11 @@ export class StreetLamps {
     this.worker.terminate();
     this.nearTexture.dispose();
     this.regionTexture.dispose();
-    this.poles.geometry.dispose();
-    this.lenses.geometry.dispose();
+    for (const { body, lens } of this.poles) for (const mesh of [body, lens]) {
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    }
     this.halos.geometry.dispose();
-    (this.poles.material as THREE.Material).dispose();
-    (this.lenses.material as THREE.Material).dispose();
     this.halos.material.dispose();
     this.lanterns.dispose();
   }

@@ -327,8 +327,30 @@ class Heights:
             self.need[k] = net.ground[k] + np.minimum(above, 0.05 * from_end)
         river = wet & net.deck
         self.need[river] = np.maximum(self.need[river], net.base[river])
+        # Los estribos macizos de un tablero de `raised`.
+        self.solid = np.zeros(len(net.xy), dtype=bool)
+        for item in oc.get("raised", []):
+            self.raise_deck(item)
         self.tree = shapely.STRtree(net.lines)
         self.y = net.ground.copy()
+
+    def raise_deck(self, item: dict) -> None:
+        """Un viaducto que no cruza nada (`raised`): la foto da el alto de su piso en unos puntos de su eje
+        (`line`: x, z, y), y entre ellos va recto. Las puntas siguen bajando a la calle, y con `solid` el primer y el
+        último tramo van sobre un muro y no sobre pilas."""
+        line = np.asarray(item["line"], dtype=float)
+        spots = shapely.points(line[:, :2])
+        decks = [k for k, p in enumerate(self.net.pieces) if p.kind == "deck"]
+        far = np.asarray([shapely.distance(self.net.lines[k], spots).max() for k in decks])
+        if far.min() > 2:
+            raise ValueError(f"bridges.overpass.raised: ningún tablero pasa por los puntos de {item['name']}")
+        p = self.net.pieces[decks[int(far.argmin())]]
+        at = shapely.line_locate_point(self.net.lines[decks[int(far.argmin())]], spots)
+        order = np.argsort(at)
+        k = p.first + np.flatnonzero((p.s >= at.min()) & (p.s <= at.max()))
+        self.need[k] = np.maximum(self.need[k], np.interp(p.s[k - p.first], at[order], line[order, 2]))
+        if item.get("solid"):
+            self.solid[p.first : p.first + p.count] = (p.s < at[order[1]]) | (p.s > at[order[-2]])
 
     @property
     def lift(self) -> np.ndarray:
@@ -1077,7 +1099,7 @@ def deck_records(bridges: list[dict], streets: Streets, net: Net, h: Heights, ra
 
     def record(head: dict, q: list[int], source: int | None) -> None:
         q = np.asarray(q)
-        part = np.where(net.deck[q] | under[q], SPAN, RAMP)
+        part = np.where((net.deck[q] & ~h.solid[q]) | under[q], SPAN, RAMP)
         rec = {"head": head, "xyz": np.column_stack([net.xy[q], y[q]]), "part": part, "source": source, "rank": 0 if source is not None else 1, "base": source}
         done.update(zip(q.tolist(), q[1:].tolist(), strict=False))
         done.update(zip(q[1:].tolist(), q.tolist(), strict=False))

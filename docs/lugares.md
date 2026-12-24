@@ -36,6 +36,12 @@ no se atraviesan.
 - **Arcos del Puente Estero - El Muerto**. Dos tubos de acero nacen en las esquinas del tablero, se
   inclinan hacia adentro y se tocan en la cumbre, a 22 m de la calzada; cuatro travesaños y un tirante
   cada 12,9 m. Sale de `python3 config/sites/puente-el-muerto/build.py`, con las medidas de cuatro fotos.
+- **Celosías del puente de la Av. Samborondón**, sobre la vía a Durán. A cada lado, 88 m de lamas grises
+  y de color madera que se abren hacia afuera, con techo en la parte del medio y la punta norte en alto.
+  Sale de `python3 config/sites/puente-samborondon/build.py`.
+- **Pasarelas de la Av. Samborondón** (tipo `footbridge`: UEES, Riocentro, centro y norte). Viga de caja gris
+  redondeada, baranda de vidrio y una torre con escalera en cada punta. Eje, giro y largo salen de la aérea; la
+  gente camina por el tablero modelado aunque el mapa lo tenga unos metros al lado (`replaces`).
 - **Palacio Municipal** (Maccaferri, 1924-1929). Ocupa la manzana entera, en su huella de OSM de
   63,6 × 58,5 m:
   - portales en arcada que se caminan, con baldosas, locales y faroles colgados;
@@ -77,6 +83,16 @@ no se atraviesan.
 
   Se sube a la terraza por la rampa o las escaleras, se camina el soportal y bajo la marquesina,
   y el malecón pasa por el lado del río.
+- **Palacio de la Gobernación** (`config/sites/gobernacion/`), hoy también Universidad de las Artes: el portal de
+  arcos se camina por los cuatro lados y el pasaje de techo de vidrio cruza la manzana, del Malecón a Pichincha,
+  por la hoja abierta de la reja (a pie se pasa, en carro no). Del lado de Pichincha solo hay fotos de esquina, y el
+  del Municipio es supuesto: repite el de Aguirre.
+- **Basílica de La Merced** (`config/sites/la-merced/`): la portada de arquivoltas con su gablete y el rosetón, las
+  dos torres con sus agujas y relojes, el costado de cinco tramos sobre Pedro Carbo y, detrás, la casa parroquial.
+  La nave va un 10 % más corta que la real para que quepa en la huella de los datos.
+- **Palacio de Correos** (`config/sites/correos/`): la manzana blanca y celeste al oeste de la Gobernación. Portal por los
+  cuatro lados sobre pilares de mármol café, el par de pilares gigantes con su franja blanca, y las fachadas norte y sur
+  metidas detrás de la terraza y los balcones corridos. El lado oeste repite el este: no sale en ninguna foto.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
