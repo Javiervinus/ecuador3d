@@ -72,7 +72,7 @@ Límites de las fuentes:
 | `skyline` | Los edificios altos de toda la ciudad, en grupos → el horizonte lejano |
 | `trees` | Meta/WRI → árboles con su altura real |
 | `park_trees` | Foto satelital → los árboles de parques y plazas que faltan en ese mapa (lo corre `trees`) |
-| `ao` | Edificios + copas + relieve → cielo visible desde el suelo (oclusión ambiental) |
+| `ao` | Edificios + copas + relieve + tableros de puentes → cielo visible desde el suelo (oclusión ambiental) |
 | `landmarks` | Nominatim → lugares emblemáticos (la lista de LUGARES y el mapa) |
 | `places` | `config/places.json` + límites de OSM → ubicación de cada ficha, fotos de Wikimedia Commons y barrios |
 | `search` | Calles, esquinas y barrios de OSM + negocios de Overture Places validados con OSM → índice del buscador (`search.json`) |
