@@ -1029,13 +1029,19 @@
       "switch": {
         "gap": 0.5,
         "reach": 30,
+        "edges": [
+          { "name": "Puente 5 de Junio", "at": [[-2908.9, 1248.1], [-2892.3, 1237.7]], "edges": ["none", "railing"], "why": "Baranda de tubos del lado del Estero (foto de kaart_2, abril de 2023, Mapillary, CC BY-SA 4.0)" },
+          { "name": "Puente 5 de Junio, parterre", "at": [[-2894.9, 1247.8], [-2901.9, 1239.3]], "edges": ["none", "none"], "why": "En la foto el parterre no tiene muro" }
+        ],
         "on": [
           { "name": "Aurora Estrada y Ayala", "at": [[-3221.3, 5179.9]] },
           { "name": "Autopista Narcisa de Jesús", "at": [[-1141.9, -3781.9], [-1126.3, -3776.9], [-5229.7, -11090.4]] },
           { "name": "Avenida 25 de Julio", "at": [[-2899.8, 5276.5], [-2798.7, 6133.0], [-2782.7, 6122.0]] },
+          { "name": "Avenida 5 de Junio", "at": [[-3032.8, 1144.5]] },
+          { "name": "Avenida Barcelona", "at": [[-4412.8, 1516.9]] },
           { "name": "Avenida Benjamín Rosales", "at": [[-735.9, -2180.2]] },
-          { "name": "Avenida Camilo Ponce Enríquez", "at": [[-6726.6, -4969.4], [-7032.1, -8347.5]] },
-          { "name": "Avenida Carlos Luis Plaza Dañin", "at": [[-3236.3, -744.2]] },
+          { "name": "Avenida Camilo Ponce Enríquez", "at": [[-6726.6, -4969.4], [-7032.1, -8347.5], [-7041.1, -8317.6]] },
+          { "name": "Avenida Carlos Luis Plaza Dañin", "at": [[-3241.5, -737.0], [-3236.3, -744.2]] },
           { "name": "Avenida Francisco de Orellana", "at": [[-2515.0, -2266.1]] },
           { "name": "Avenida Juan Tanca Marengo", "at": [[-7291.9, -3919.6]] },
           { "name": "Avenida Portete de Tarqui", "at": [[-7117.5, 2305.7]] },
@@ -1062,7 +1068,7 @@
           { "name": "Rodolfo Baquerizo Nazur", "at": [[-2513.0, -3361.9]] },
           { "name": "Tablero sin nombre", "at": [[74.3, -10655.3]] },
           { "name": "Tablero sin nombre junto a Aurora Estrada y Ayala", "at": [[-3244.0, 5185.6], [-3322.0, 5165.6]] },
-          { "name": "Vía Perimetral", "at": [[-9254.9, 1369.7], [-9250.5, 1393.4], [-7380.6, 6544.9], [-8428.6, -2061.2]] },
+          { "name": "Vía Perimetral", "at": [[-9254.9, 1369.7], [-9250.5, 1393.4], [-8468.2, -6111.2], [-8484.4, -6093.0], [-7380.6, 6544.9], [-8428.6, -2061.2]] },
           { "name": "Vía a Daule", "at": [[-6113.6, -1481.7]] }
         ],
         "off": [
@@ -1104,8 +1110,6 @@
           { "name": "Puente Unidad Nacional - Rafael Mendoza Avilés", "at": [[2014.1, -1755.2]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Puente Unidad Nacional - Carlos Pérez Peraso", "at": [[-67.7, -2382.2]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Puente de la 17", "at": [[-4425.6, 1640.7]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Avenida Barcelona", "at": [[-4412.8, 1516.9]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Avenida 5 de Junio", "at": [[-3032.8, 1144.5]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Avenida Kennedy", "at": [[-2731.3, 549.9]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Primer Puente Perimetral", "at": [[-4454.2, 7096.1]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Eloy Alfaro Delgado", "at": [[-1160.1, 2746.2]], "why": "Mide bien; falta verlo en pantalla." },
@@ -1116,12 +1120,9 @@
           { "name": "Avenida Francisco de Orellana", "at": [[-3038.9, -3085.1]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Avenida Carlos Luis Plaza Dañin", "at": [[-2914.5, -487.4]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Autopista Narcisa de Jesús", "at": [[-5248.4, -11109.8]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Avenida Camilo Ponce Enríquez", "at": [[-7041.1, -8317.6]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Avenida 25 de Julio", "at": [[-2436.4, 9168.4]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Vía Perimetral", "at": [[-7399.8, -10275.9]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Avenida 25 de Julio", "at": [[-2447.8, 9156.0]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Vía Perimetral", "at": [[-8468.2, -6111.2]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Vía Perimetral", "at": [[-8484.4, -6093.0]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Vía Perimetral", "at": [[-8286.2, 6302.4]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Vía Perimetral", "at": [[-8314.7, 6276.1]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Avenida José Rodríguez Bonín", "at": [[-8272.2, 1213.6]], "why": "Mide bien; falta verlo en pantalla." },
@@ -1148,7 +1149,6 @@
           { "name": "Avenida Kennedy", "at": [[-3457.4, 221.3]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Ilanes", "at": [[-4885.1, -927.0]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Paso peatonal junto a Primer Puente Perimetral", "at": [[-4490.2, 7079.2]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Avenida Carlos Luis Plaza Dañin", "at": [[-3241.5, -737.0]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Víctor Hugo Sicouret P.", "at": [[-3396.7, -1945.4]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Higueras", "at": [[-4878.3, -914.1]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Víctor Hugo Sicouret P.", "at": [[-3390.7, -1931.9]], "why": "Mide bien; falta verlo en pantalla." },
@@ -1160,7 +1160,6 @@
           { "name": "Avenida Doctor Jorge Pérez Concha", "at": [[-4991.8, -1292.1]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Calle I", "at": [[-8753.5, -6885.6]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Paso peatonal", "at": [[-3444.6, 645.4]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Paso peatonal junto a Luís Cordero Crespo", "at": [[-2129.9, 283.7]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Tablero sin nombre", "at": [[-8739.2, -4430.2]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Tablero sin nombre", "at": [[6281.9, -2498.4]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Paso peatonal", "at": [[-8315.3, -4450.6]], "why": "Mide bien; falta verlo en pantalla." },
@@ -1174,7 +1173,6 @@
           { "name": "Paso peatonal", "at": [[-8169.4, -2861.2]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Tablero sin nombre", "at": [[83.1, -10803.1]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Paso peatonal junto a Avenida Kennedy", "at": [[-3459.4, 250.7]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Paso peatonal junto a José Julián Coronel", "at": [[-1506.5, 945.7]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Calle 6", "at": [[-8617.7, -7718.9]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Paso peatonal junto a Avenida Kennedy", "at": [[-2435.8, 639.7]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Tablero sin nombre", "at": [[-13376.5, -5621.8]], "why": "Mide bien; falta verlo en pantalla." },
@@ -1183,7 +1181,9 @@
           { "name": "Paso peatonal junto a Puente Unidad Nacional - Rafael Mendoza Avilés", "at": [[3049.4, -1013.0]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Paso peatonal junto a Autopista Narcisa de Jesús", "at": [[-2846.3, -10157.9]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Paso peatonal", "at": [[-10244.4, -8381.8]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Paso peatonal", "at": [[-6125.2, -9553.4]], "why": "Mide bien; falta verlo en pantalla." }
+          { "name": "Paso peatonal", "at": [[-6125.2, -9553.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a José Julián Coronel", "at": [[-1506.5, 945.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a Luís Cordero Crespo", "at": [[-2129.9, 283.7]], "why": "Mide bien; falta verlo en pantalla." }
         ]
       },
       "grade": 0.07,
