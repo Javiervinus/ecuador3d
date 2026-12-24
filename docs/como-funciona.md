@@ -506,11 +506,15 @@ una tiene:
   la mirada hacia adentro hasta la pieza que toca (`underside`, en `src/render/shading/deck.ts`; medidas en `bridges.girders`);
 - barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto, en el borde o encima de la barrera, y de un
   solo lado si hace falta (`bridges.railings`, en `config/game.json`; con `edges`, el borde de cada lado,
-  de punta a punta, también donde las dos calzadas de un puente se tocan; con `place`, se abre donde sigue el piso de un lugar, `opens`);
+  de punta a punta, también donde las dos calzadas de un puente se tocan; con `place`, se abre donde sigue el piso de un lugar, `opens`;
+  con `post.bent`, el poste es una lámina que se quiebra, y `out` corre cada tubo hacia afuera);
 - en los pasos peatonales que tienen foto, lo que llevan encima (`bridges.canopies`, un modelo por paso, en `world/canopies.ts`): marcos o arcos
   cada tanto, diagonales, techo de policarbonato que deja pasar la luz, panel del costado y mástiles de luz; solo en lo que va a nivel
   (con `ramps`, también en lo que sube). El color de su baranda va en `bridges.railings.own`, `metal`, y la columna que queda junto a los
   carros lleva el pie a franjas (`bridges.piers.feet`);
+- letreros verdes de tránsito (`config/boards.json`, armados en `world/overheadBoards.ts`), colgados del costado del tablero (`hung`) o en un
+  pórtico de celosía sobre la calle (`gantries`). El costado y el alto los da el tablero más cercano a `at`, así que siguen al mapa. Cada
+  texto, flecha y color está leído en una foto de kaart_2 en Mapillary (abril de 2023, CC BY-SA 4.0);
 - postes de luz de acero, con la punta curva; donde la foto los tiene, cuadrados y con el tubo quebrado (`bridges.bentLamps`; formas en
   `world/lampPoles.ts`). Un poste o una palma de la calle de abajo que atravesaría el tablero no se pone (`pierced`, en `world/bridges.ts`).
 

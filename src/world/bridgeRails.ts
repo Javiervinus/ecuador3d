@@ -52,6 +52,34 @@ function profile(sides: number, r: number): { at: [number, number]; n: [number, 
   });
 }
 
+/** Un poste de lámina que se quiebra: su eje (`path`: cuánto hacia afuera y a qué alto) y su sección (`size`: a lo ancho y a lo largo del puente). */
+function bentPost(
+  { path, size: [deep, thick] }: { path: number[][]; size: number[] },
+  put: (at: [number, number], v: number, n: readonly number[], c: THREE.Color) => void,
+  idx: number[],
+  count: () => number,
+  side: THREE.Color,
+  top: THREE.Color,
+): void {
+  const face = (corners: [number, number, number][], n: readonly number[], c: THREE.Color): void => {
+    const k = count();
+    for (const [u, v, w] of corners) put([u, w], v, n, c);
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  };
+  const [d, w] = [deep / 2, thick / 2];
+  for (let k = 0; k + 1 < path.length; k++) {
+    const [[u0, v0], [u1, v1]] = [path[k], path[k + 1]];
+    const long = Math.hypot(u1 - u0, v1 - v0);
+    const n = [(v1 - v0) / long, (u0 - u1) / long, 0];
+    face([[u0 + d, v0, w], [u0 + d, v0, -w], [u1 + d, v1, -w], [u1 + d, v1, w]], n, side);
+    face([[u0 - d, v0, -w], [u0 - d, v0, w], [u1 - d, v1, w], [u1 - d, v1, -w]], n.map((c) => -c), side);
+    face([[u0 - d, v0, w], [u0 + d, v0, w], [u1 + d, v1, w], [u1 - d, v1, w]], [0, 0, 1], side);
+    face([[u0 + d, v0, -w], [u0 - d, v0, -w], [u1 - d, v1, -w], [u1 + d, v1, -w]], [0, 0, -1], side);
+  }
+  const [u, v] = path[path.length - 1];
+  face([[u - d, v, w], [u + d, v, w], [u + d, v, -w], [u - d, v, -w]], [0, 1, 0], top);
+}
+
 /** Un poste con su tapa, de pie en el origen: `x` hacia afuera del puente, `z` a lo largo. Se dibuja repetido (`placePosts`). */
 export function postGeometry({ base, post }: RailModel): THREE.BufferGeometry {
   const [pos, nor, col, uv, idx] = [[], [], [], [], []] as number[][];
@@ -62,7 +90,8 @@ export function postGeometry({ base, post }: RailModel): THREE.BufferGeometry {
     uv.push(u + w, base.height + v);
   };
   const [side, top] = [new THREE.Color(post.color), new THREE.Color(post.cap)];
-  const bar = profile(post.sides, post.radius);
+  if ('bent' in post) bentPost(post.bent, put, idx, () => pos.length / 3, side, top);
+  const bar = 'bent' in post ? [] : profile(post.sides, post.radius);
   for (const pair of bar) {
     const k = pos.length / 3;
     // El pie se hunde: el tablero sube o baja a lo ancho del poste.
@@ -116,7 +145,10 @@ export function thin(line: readonly RailPoint[], gap = 9, off = 0.012): RailPoin
 
 /** Los tubos, a lo largo de toda la línea. */
 function tubes(mesh: Sink, line: readonly RailPoint[], { base, tubes: { sides, list } }: RailModel): void {
-  for (const { at, radius, color, finish } of list) {
+  for (const tube of list) {
+    const { at, radius, color, finish } = tube;
+    // Cuánto más afuera que la línea va este tubo.
+    const out = 'out' in tube ? tube.out : 0;
     const deck = finishOf(finish);
     const paint = new THREE.Color(color);
     const bar = profile(sides, radius);
@@ -124,7 +156,7 @@ function tubes(mesh: Sink, line: readonly RailPoint[], { base, tubes: { sides, l
     const [ring, step] = sides === 4 ? [bar.flat(), 2] : [[...bar.map(([p]) => p), bar[sides - 1][1]], 1];
     let last: number[] | null = null;
     for (const p of line) {
-      const row = ring.map(({ at: [c, v], n }) => mesh.vertex(p.x + p.nx * c, p.y + at + v, p.z + p.nz * c, p.nx * n[0], n[1], p.nz * n[0], paint, p.s, base.height + at + v, deck));
+      const row = ring.map(({ at: [c, v], n }) => mesh.vertex(p.x + p.nx * (c + out), p.y + at + v, p.z + p.nz * (c + out), p.nx * n[0], n[1], p.nz * n[0], paint, p.s, base.height + at + v, deck));
       if (last) for (let i = 0; i + 1 < row.length; i += step) mesh.quad(last[i], last[i + 1], row[i + 1], row[i]);
       last = row;
     }
