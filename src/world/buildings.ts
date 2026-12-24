@@ -253,6 +253,9 @@ interface SkylineGroup {
 /** Terreno (m) que se le manda al worker más allá del tramo: hasta ahí se asoma una huella que cruza su borde. */
 const TERRAIN_MARGIN = 120;
 
+/** Los workers de los edificios: se abren con la página, como los de las calles (ver `roadCrew`). */
+export const buildingCrew = (count: number): SteadyWorker[] => Array.from({ length: count }, () => new SteadyWorker(buildingWorker, startFailed));
+
 /**
  * Edificios por chunk alrededor del jugador. La geometría se arma en workers y
  * aquí solo se crean los meshes (con un tope por frame para no trabar).
@@ -277,7 +280,6 @@ export class Buildings {
   private readonly requests = new Map<number, Promise<Built | null>>();
   private readonly ready: { key: number; result: Built }[] = [];
   private readonly wanted = new Set<number>();
-  private readonly workers: SteadyWorker[];
   private readonly pending = new Map<number, (r: BuildResult | BuildError | DetailResult) => void>();
   /** Edificios con volumen. */
   readonly relief: ReliefView;
@@ -298,6 +300,7 @@ export class Buildings {
     collisionCell: number,
     private readonly heightmap: Heightmap,
     private readonly uploads: Uploads,
+    private readonly workers: readonly SteadyWorker[],
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
     placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'quiet' | 'portales' | 'measured' | 'relief' | 'districts'> = {
       zones: [],
@@ -355,16 +358,14 @@ export class Buildings {
         filler: kindIndex.get(shops.scarce.filler) ?? 0,
       },
     };
-    this.workers = Array.from({ length: stream.workers }, () => {
-      const worker = new SteadyWorker(buildingWorker, startFailed);
+    for (const worker of workers) {
       worker.onmessage = (e: MessageEvent<BuildResult | BuildError | DetailResult>) => {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
       const setup: SetupRequest = { setup: this.style, grid: { size, xmin, zmin } };
       worker.post(() => [setup]);
-      return worker;
-    });
+    }
     imagery.onChange((i, j, image) => {
       const chunk = this.loaded.get(this.key(i, j));
       if (!chunk) return;

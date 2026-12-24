@@ -33,6 +33,12 @@ export const SURFACE = { sidewalk: 'sidewalk', park: 'park', pitch: 'pitch', off
 /** En el orden de `FloorField.kind`, después de las calzadas. */
 const BESIDE = [SURFACE.sidewalk, SURFACE.pitch, SURFACE.park, SURFACE.offroad];
 
+/**
+ * Los workers de las calles. Se abren con la página, no con las calles: arrancar uno pide turnos del hilo principal,
+ * que al armar la ciudad casi no los da.
+ */
+export const roadCrew = (count: number): SteadyWorker[] => Array.from({ length: count }, () => new SteadyWorker(roadWorker, startFailed));
+
 type Listener = (i: number, j: number, layer: RoadLayer | null) => void;
 
 /**
@@ -53,7 +59,6 @@ export class Roads {
   private readonly listeners = new Set<Listener>();
   private readonly pending = new Map<number, (r: RoadResult | RoadError) => void>();
   private readonly curbs = new Map<number, (r: CurbResult) => void>();
-  private readonly workers: SteadyWorker[] = [];
   private readonly channelOf: number[];
   private nextId = 0;
   private nextWorker = 0;
@@ -64,6 +69,7 @@ export class Roads {
     private readonly cfg: GameConfig['roads'],
     private readonly stream: GameConfig['streaming'],
     private readonly uploads: Uploads,
+    private readonly workers: readonly SteadyWorker[],
     /** Dónde termina cada calzada (null: lo que digan los datos). */
     private readonly fit: StreetFit | null = null,
   ) {
@@ -76,9 +82,7 @@ export class Roads {
     });
     const cells = Math.round(manifest.chunks.size / cfg.raster.texel);
     this.shading = createRoadShading(cfg, cells, cells + 2);
-    if (!info) return;
-    for (let w = 0; w < stream.roadWorkers; w++) {
-      const worker = new SteadyWorker(roadWorker, startFailed);
+    for (const worker of workers) {
       worker.onmessage = (e: MessageEvent<RoadResult | RoadError | CurbResult>) => {
         if ('positions' in e.data) {
           this.curbs.get(e.data.id)?.(e.data);
@@ -88,7 +92,6 @@ export class Roads {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
-      this.workers.push(worker);
     }
   }
 
