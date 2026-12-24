@@ -169,7 +169,8 @@
     "keepShaderModules": false,
     "phoneCard": { "enabled": true },
     "freshViews": { "seconds": 20, "perPass": 4, "only": "AppleWebKit/605" },
-    "plainBuffers": { "only": "AppleWebKit/605" },
+    "plainBuffers": { "only": "AppleWebKit/605", "flushMegabytes": 8 },
+    "firstDraws": { "perFrame": 1, "only": "AppleWebKit/605" },
     "solidFirst": { "enabled": false },
     "frameCap": {
       "maxFps": 60,
@@ -869,6 +870,7 @@
       "bronzes": 300,
       "around": 250,
       "barBefore": 0.75,
+      "drawEveryMs": 300,
       "label": "Poniendo lo que está cerca…"
     },
     "calm": {

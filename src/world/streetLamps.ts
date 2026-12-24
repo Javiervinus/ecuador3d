@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { lostLamp } from '../../config/streets-fit.json';
 import { footprint, materialLayer, sampleMaterial } from '../render/materialArray';
+import { halfFloats } from '../render/halfFloats';
 import { InstancedMesh } from '../render/instancing';
 import { atOnce } from '../core/pace';
 import { contentOf } from '../core/packed';
@@ -13,12 +14,13 @@ import { sendTextureOnce } from '../render/sendOnce';
 import { tsl } from '../render/tsl';
 import { showMissing } from '../ui/bootNotice';
 import type { DeckLamps } from './bridges';
+import type { DeckJob, DeckLit } from './deckLight';
 import type { Solids } from '../vehicles/solids';
 import type { Heightmap } from './heightmap';
 import { POLE, type PoleShape, bentGeometry, mastGeometry, poleGeometry, steelGeometry } from './lampPoles';
 import { nudge, type StreetFit } from './streets/fit';
 import { WallLanterns } from './wallLanterns';
-import type { GroundGrid, LampMessage, LampResult } from './lampWorker';
+import type { DeckResult, GroundGrid, LampMessage, LampResult } from './lampWorker';
 import lampWorker from './lampWorker?worker&url';
 
 type LightsConfig = GameConfig['render']['lighting']['streetLights'];
@@ -222,6 +224,9 @@ export class StreetLamps {
   private readonly worker: SteadyWorker;
   private readonly nearTexture: THREE.DataTexture;
   private readonly regionTexture: THREE.DataTexture;
+  /** La luz sobre los puentes, cuando el worker la termina, mientras haga falta. */
+  private decks: DeckLit | null = null;
+  private wantsDecks = false;
   private nextId = 1;
   private regionId = 0;
   private readonly regionSize = new THREE.Vector2();
@@ -247,7 +252,7 @@ export class StreetLamps {
     const n = lamps.count;
 
     this.worker = new SteadyWorker(lampWorker, showMissing);
-    this.worker.onmessage = (event: MessageEvent<LampResult>) => this.receive(event.data);
+    this.worker.onmessage = (event: MessageEvent<LampResult | DeckResult>) => this.receive(event.data);
     this.worker.onerror = (event) => console.error('[lamps] worker', event.message);
     this.worker.post(() => this.setup());
 
@@ -461,7 +466,25 @@ export class StreetLamps {
     });
   }
 
-  private receive(result: LampResult): void {
+  /** Pide la luz de los postes sobre los puentes (world/deckLight.ts); la entrega `takeDecks`. */
+  askDecks(job: () => DeckJob): void {
+    this.wantsDecks = true;
+    this.worker.post(() => [{ type: 'decks', ...job() } satisfies LampMessage]);
+  }
+
+  /** La luz sobre los puentes si ya está, una sola vez: la que llegue después no se guarda. */
+  takeDecks(): DeckLit | null {
+    const { decks } = this;
+    this.decks = null;
+    this.wantsDecks = false;
+    return decks;
+  }
+
+  private receive(result: LampResult | DeckResult): void {
+    if ('decks' in result) {
+      if (this.wantsDecks) this.decks = result.decks.map((lit) => lit && halfFloats(lit));
+      return;
+    }
     if (result.id === this.regionId) {
       this.regionTexture.image = { data: result.data, width: this.regionSize.x, height: this.regionSize.y };
       this.regionTexture.needsUpdate = true;

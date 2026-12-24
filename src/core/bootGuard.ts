@@ -21,6 +21,11 @@ export interface Trace {
   doing?: string;
   memory?: string;
   browser?: string;
+  /**
+   * Al volver, si es la misma pestaña: el sistema mató la página y el navegador la abrió solo. En otra, quizá la cerró
+   * la persona, que en un iPhone tampoco avisa.
+   */
+  sameTab?: boolean;
   /** Lo que llevaba medido, si se abrió con `?medir` (meter/meter.ts). */
   meter?: Report;
 }
@@ -65,7 +70,7 @@ function tabId(): string {
   }
 }
 
-const trace = ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser, meter }: Trace): Trace => ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser, meter });
+const trace = ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser, meter }: Trace, sameTab: boolean): Trace => ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser, meter, sameTab });
 
 /** «Safari 26.1», si el navegador lo dice. */
 export const browser = (): string => /(CriOS|FxiOS|Chrome|Firefox|Version)\/([\d.]+)/.exec(navigator.userAgent)?.slice(1).join(' ').replace('Version', 'Safari') ?? '';
@@ -122,7 +127,7 @@ class BootGuard {
           continue;
         }
         delete m.open[tab];
-        previous = m.last = trace(attempt);
+        previous = m.last = trace(attempt, tab === this.tab);
         if (!attempt.settled) this.countDeath(m);
         else {
           m.late++;

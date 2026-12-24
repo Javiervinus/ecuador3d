@@ -147,6 +147,11 @@ export async function allCompiled(): Promise<void> {
   await Promise.all(compiling);
 }
 
+/** Lo mismo, si alguien está mirando: con la pantalla de carga puesta la que espera es ella (`stillCompiling`), y aquí se sigue. */
+export async function compiledInSight(): Promise<void> {
+  if (!entering) await allCompiled();
+}
+
 /** Si algo que hace falta para entrar todavía espera su programa. */
 export const stillCompiling = (): boolean => missing.size > 0;
 
@@ -154,6 +159,12 @@ export const stillCompiling = (): boolean => missing.size > 0;
 export function entered(): void {
   entering = false;
 }
+
+/** Si lo que se dibuja ahora puede salir sin lo que todavía no está listo. */
+export const inTheBackground = (): boolean => inBackground;
+
+/** Si todavía está puesta la pantalla de carga. */
+export const isEntering = (): boolean => entering;
 
 /** Cuántas veces un dibujo dejó un shader para el cuadro siguiente (`mayBuild`). */
 let putOff = 0;
