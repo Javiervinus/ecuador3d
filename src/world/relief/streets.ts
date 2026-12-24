@@ -1,3 +1,4 @@
+import { download } from '../../core/retry';
 import type { WorldManifest } from '../../core/types';
 import { hypot } from '../quick';
 import { edgeDistance, insideRing } from '../rings';
@@ -511,10 +512,7 @@ function cached<T>(url: string, read: (res: Response) => Promise<T>): Promise<T>
   files.delete(url);
   const job =
     known ??
-    fetch(url).then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
-      return read(res);
-    });
+    download(url).then(read);
   files.set(url, job);
   // Un fallo no se recuerda: la próxima vez se vuelve a pedir.
   job.catch(() => files.delete(url));
