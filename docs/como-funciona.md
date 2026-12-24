@@ -499,7 +499,8 @@ una tiene:
   sobre el agua;
 - pilas;
 - barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto, en el borde o encima de la barrera, y de un
-  solo lado si hace falta (`bridges.railings`, en `config/game.json`);
+  solo lado si hace falta (`bridges.railings`, en `config/game.json`; con `edges`, el borde de cada lado,
+  de punta a punta, también donde las dos calzadas de un puente se tocan);
 - postes de luz. Un poste o una palma de la calle de abajo que atravesaría el tablero no se pone (`pierced`, en `world/bridges.ts`).
 
 Se caminan, se manejan y el tráfico pasa por encima.
