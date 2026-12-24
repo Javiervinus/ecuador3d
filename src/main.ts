@@ -1189,7 +1189,7 @@ async function main(): Promise<void> {
   };
   const { cityShadow } = env;
   cityShadow.movers = () => [avatar.root, driving.active ? driving.car!.model.group : null, traffic?.cars, parkedCars?.cars, pedestrians?.group];
-  for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, ...monuments.group.children]) cityShadow.watch(group);
+  for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, avenueWalls.group, avenuePoles.group, ...monuments.group.children]) cityShadow.watch(group);
   const draw = (): void => {
     fitScreen(camera, renderer);
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
