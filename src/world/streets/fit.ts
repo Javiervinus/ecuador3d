@@ -62,6 +62,8 @@ export interface FitColumns {
   driveWay: Int32Array;
   driveFrom: Int32Array;
   driveTo: Int32Array;
+  /** Tramos de traffic.bin con más carriles de los que entran en su calzada (ver `fitLanes`): tramo · 8 + los que entran por sentido. */
+  lanes?: Int32Array;
   /** Cuánto se corre cada auto estacionado, poste y árbol de los datos: x, z en `cfg.nudge` m (GONE = no va). */
   parking: Int8Array;
   lamps: Int8Array;
@@ -312,6 +314,11 @@ export class StreetFit {
       for (let p = 0; p < PARTS; p++) out[p] += (_seam[p] - out[p]) * share;
     }
     return true;
+  }
+
+  /** Deja en cada tramo del tráfico los carriles que entran en su calzada: `ways` son los de ida y los de vuelta. */
+  fitLanes(ways: readonly Uint8Array[]): void {
+    for (const v of this.columns.lanes ?? []) for (const way of ways) way[v >> 3] = Math.min(way[v >> 3], v & 7);
   }
 
   /** Medidas de un trecho en `u` (de 0 a `LEG`, a lo largo de su tramo), con los lados del tramo. */

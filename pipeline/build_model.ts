@@ -8,7 +8,7 @@
  * spec = { body, attachments[], animations: { path, clips[], translationBones[] }, dropAttributes[],
  *          textureSize, textureFormat, textureQuality, lods[], output }
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, rename } from 'node:fs/promises';
 import { type Document, NodeIO, type Node, type Scene, type Skin } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import {
@@ -163,7 +163,10 @@ async function main(): Promise<void> {
       quality: spec.textureQuality,
     }),
   );
-  await io.write(spec.output, doc);
+  // Con un renombre: el modelo puede ser el mismo archivo (un enlace duro) que el de otra copia del proyecto.
+  const part = spec.output.replace(/\.glb$/, '.part.glb');
+  await io.write(part, doc);
+  await rename(part, spec.output);
   const clips = root.listAnimations().map((a) => a.getName());
   console.log(`[model] ${spec.output}: ${root.listMeshes().length} mallas, ${clips.length} animaciones (${clips.join(', ')})`);
 }
