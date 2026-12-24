@@ -24,7 +24,8 @@ const share = (plot: number, salt: number): number => (((plot + 1) * 0.618034 + 
 /**
  * Los muros de los conjuntos a lo largo de la avenida Samborondón, con la fila de árboles de adentro
  * (config/avenues/samborondon.json, de pipeline/build_avenue_walls.py). Cada tramo del mundo se arma al
- * acercarse y es una sola malla: paño, remate y pilares. Los árboles van con los del tramo (world/trees.ts).
+ * acercarse y es una sola malla: paño, remate y pilares. Los árboles, también los del parterre, van con los del
+ * tramo (world/trees.ts).
  */
 export class AvenueWalls {
   readonly group = new THREE.Group();
@@ -33,6 +34,8 @@ export class AvenueWalls {
   /** Los lados de muro (ax, az, bx, bz, alto) de cada cuadro; se reparten la primera vez que alguien anda cerca. */
   private sides: Map<number, number[]> | null = null;
   private readonly box = new THREE.Box2();
+  /** El medio de la avenida (x, z de sur a norte) y hasta dónde llega a cada lado, si no lleva cables de barrio. */
+  private readonly axis: readonly number[][];
 
   constructor(
     private readonly cfg: GameConfig['avenueWalls'],
@@ -41,6 +44,7 @@ export class AvenueWalls {
   ) {
     this.group.name = 'avenue-walls';
     this.tiles = cfg.enabled ? avenue.tiles : [];
+    this.axis = cfg.wires ? [] : avenue.axis;
     for (const { walls } of this.tiles) for (const line of walls) for (let k = 1; k < line.length; k += 2) this.box.expandByPoint(_at.set(line[k], line[k + 1]));
     this.box.expandByScalar(1);
     this.unseen = this.tiles.map((tile) => this.task(tile));
@@ -70,6 +74,16 @@ export class AvenueWalls {
     if (!height) return -Infinity;
     const top = this.ground(x, z) + height;
     return y < top ? top : -Infinity;
+  }
+
+  /** ¿Está (x, z) sobre la avenida, donde no hay cables de barrio ni la cruza ninguno? */
+  wireless(x: number, z: number): boolean {
+    const { axis } = this;
+    if (!axis.length || z > axis[0][1] || z < axis[axis.length - 1][1]) return false;
+    const k = Math.max(1, axis.findIndex((p) => p[1] <= z));
+    const [[x0, z0, w0], [x1, z1, w1]] = [axis[k - 1], axis[k]];
+    const t = (z - z0) / (z1 - z0 || 1);
+    return Math.abs(x - x0 - (x1 - x0) * t) < w0 + (w1 - w0) * t;
   }
 
   private heightAt(x: number, z: number): number {

@@ -11,6 +11,7 @@ import { encodeFit, type FitColumns, GONE, nudge, StreetFit } from '../src/world
 import { EdgeGraph, indexedNow } from '../src/world/graph';
 import { findPieces } from './fit_streets_pieces';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
+import { GROUND, NARROW } from '../src/world/streets/pieces';
 import { fitSection, narrowest, type Section, type StreetClass } from '../src/world/streets/rule';
 
 /** La cuenta de pipeline/fit_streets.ts (se arma con vite para usar el mismo código del juego). */
@@ -334,6 +335,70 @@ for (const way of ways) {
     }
   });
   way.changed = way.sections.some((s) => [0, 1].some((side) => way.full.travel[side] - s.travel[side] > 0.04 || way.full.park[side] - s.park[side] > 0.04 || Math.abs(s.walk[side] - way.full.walk[side]) > 0.04));
+}
+// Una avenida con el ancho de su parterre medido: lo que sobra hasta la otra calzada es asfalto, del lado de adentro.
+// El parterre lleva bordillo en todo su contorno, también junto a los retornos, y es de césped.
+const planted = new Set<Way>();
+for (const avenue of cfg.avenues) {
+  const [x0, z0, x1, z1] = avenue.box;
+  const own = ways.filter((w) => w.oneway && w.priority === avenue.priority && w.s.length > 1 && w.xz.some((v, k) => k % 2 === 0 && v > x0 && v < x1 && w.xz[k + 1] > z0 && w.xz[k + 1] < z1));
+  const wide = (z: number): number => {
+    const m = avenue.median;
+    const k = m.findIndex(([to]) => to <= z);
+    if (k <= 0) return m[k < 0 ? m.length - 1 : 0][1];
+    return m[k - 1][1] + ((m[k][1] - m[k - 1][1]) * (z - m[k - 1][0])) / (m[k][0] - m[k - 1][0]);
+  };
+  /** Metros hasta el eje de la calzada de vuelta, y su medio ancho, mirando a la izquierda (se circula por la derecha). */
+  const across = (x: number, z: number, dx: number, dz: number): [number, number] | null => {
+    let best: [number, number] | null = null;
+    for (const w of own) {
+      for (let k = 0; k + 1 < w.s.length; k++) {
+        const [ax, az] = [w.xz[k * 2] - x, w.xz[k * 2 + 1] - z];
+        const [ex, ez] = [w.xz[k * 2 + 2] - w.xz[k * 2], w.xz[k * 2 + 3] - w.xz[k * 2 + 1]];
+        if (ex * dx + ez * dz > 0) continue;
+        const [ox, oz] = outward(0, dx, dz);
+        const det = ox * ez - oz * ex;
+        if (Math.abs(det) < 1e-6) continue;
+        const [far, u] = [(ax * ez - az * ex) / det, (ax * oz - az * ox) / det];
+        if (u >= -0.01 && u <= 1.01 && far > 0 && far < (best?.[0] ?? avenue.reach)) best = [far, w.sections[0].travel[0]];
+      }
+    }
+    return best;
+  };
+  // Aquí no se angosta por un estorbo suelto: el borde y su línea van seguidos.
+  for (const way of own) {
+    way.sections.forEach((s, k) => {
+      const [x, z] = at(way, Math.min(way.s[way.s.length - 1], Math.max(way.s[0], k * step)));
+      if (x < x0 || x > x1 || z < z0 || z > z1) return;
+      s.walk[1] = Math.max(0, s.walk[1] - way.full.travel[1] + s.travel[1]);
+      s.travel = [...way.full.travel];
+    });
+  }
+  const strips = own.map((way) =>
+    way.sections.map((s, k) => {
+      const [x, z, dx, dz] = at(way, Math.min(way.s[way.s.length - 1], Math.max(way.s[0], k * step)));
+      const hit = x > x0 && x < x1 && z > z0 && z < z1 ? across(x, z, dx, dz) : null;
+      return hit ? Math.min(avenue.most, Math.max(0, (hit[0] - hit[1] - s.travel[0] - wide(z)) / 2)) : 0;
+    }),
+  );
+  own.forEach((way, n) => {
+    const v = strips[n];
+    for (let k = 1; k < v.length; k++) v[k] = Math.min(v[k], v[k - 1] + avenue.slope * step);
+    for (let k = v.length - 2; k >= 0; k--) v[k] = Math.min(v[k], v[k + 1] + avenue.slope * step);
+    way.sections.forEach((s, k) => {
+      s.park[0] += v[k];
+      const [x, z] = at(way, Math.min(way.s[way.s.length - 1], Math.max(way.s[0], k * step)));
+      if (x > x0 && x < x1 && z > z0 && z < z1) s.walk[0] = avenue.kerb;
+    });
+    way.changed = true;
+    planted.add(way);
+  });
+  for (const way of ways) {
+    if (way.priority !== avenue.turns || way.xz.some((v, k) => (k % 2 ? v < z0 || v > z1 : v < x0 || v > x1))) continue;
+    for (const s of way.sections) s.walk = [avenue.kerb, avenue.kerb];
+    way.changed = true;
+  }
+  say(`${avenue.name}: ${own.length} vías, franja de adentro de hasta ${Math.max(...strips.flat()).toFixed(1)} m`);
 }
 say('calzadas ajustadas');
 
@@ -720,7 +785,7 @@ function nearestLane(x: number, z: number): { way: Way; side: number; s: number;
         const [ox, oz] = outward(side, dx, dz);
         fit.section(w, d, edge);
         const off = edge[side] + edge[2 + side] + cfg.pieces.beyond;
-        const code = pieces.at(px + ox * off, pz + oz * off);
+        const code = side === 0 && planted.has(way) ? NARROW | GROUND.grass : pieces.at(px + ox * off, pz + oz * off);
         if (code < 0 || code === last) continue;
         ats.push(cm(d));
         codes.push(code * 2 + side);
