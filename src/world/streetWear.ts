@@ -1,6 +1,7 @@
 import type pavement from '../../config/pavement.json';
 import type { DistrictSetup, FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
+import { type Patch, packPatch, PATCH, snapPatch } from './streets/patches';
 
 type Config = (typeof pavement)['streets'];
 type Fresh = Config['fresh'][number];
@@ -12,7 +13,7 @@ export interface WearSetup {
   districts: DistrictSetup;
 }
 
-/** Hasta dónde se guarda la distancia al borde de un parche o de un cambio de acabado (m). */
+/** Valor de `patchAt` donde no hay remiendo. */
 export const WEAR_REACH = 3;
 /**
  * Hasta dónde (m, a lo largo) se guarda el vector a una tapa, y el que va donde no hay ninguna: bien lejos a
@@ -22,9 +23,6 @@ const COVER_REACH = 2.4;
 export const NO_COVER = 64;
 /** Valor de `patchAt` fuera de la calzada donde la vereda llega hasta las fachadas (el shader corta en WEAR_REACH + 1). */
 const PAVED = WEAR_REACH + 2;
-
-/** Un remiendo: centro y medio tamaño, a lo largo y a lo ancho de la calle. */
-type Patch = [number, number, number, number];
 
 /** Punto medio, por lo recorrido, de un pedazo de calle: `xz` son pares y `s` la distancia en cada uno. */
 function middle(xz: number[], s: number[]): [number, number] {
@@ -54,6 +52,7 @@ export class StreetWear {
   /** Parte de las esquinas con paso cebra en este barrio. */
   readonly zebra: number;
   private readonly patches: Patch[] = [];
+  private readonly patchSizes: Config['patches'];
   private readonly covers: [number, number][] = [];
 
   constructor(cfg: Config, find: FindDistrict, header: number[], half: number, xz: number[], s: number[]) {
@@ -80,12 +79,13 @@ export class StreetWear {
 
     // Remiendos: solo donde pasan carros todo el día, no en senderos ni en vías de servicio.
     const p = cfg.patches;
+    this.patchSizes = p;
     for (let c = Math.floor(from / p.every); c <= Math.floor(to / p.every); c++) {
       if (this.stone || priority < p.minPriority || rand(seed + c, 2) > p.share * this.wear * 1.4) continue;
       const hl = lerp(p.halfLength[0], p.halfLength[1], rand(seed + c, 3));
       const hw = Math.min(half, lerp(p.halfWidth[0], p.halfWidth[1], rand(seed + c, 4)));
       const at = (c + 0.5 + (rand(seed + c, 5) - 0.5) * 0.4) * p.every;
-      this.patches.push([at, (half - hw) * (rand(seed + c, 6) * 2 - 1), hl, hw]);
+      this.patches.push(snapPatch([at, (half - hw) * (rand(seed + c, 6) * 2 - 1), hl, hw], p));
     }
     const m = cfg.covers;
     if (half > 2) {
@@ -97,11 +97,17 @@ export class StreetWear {
     }
   }
 
-  /** Distancia con signo al borde del remiendo más cercano (negativa adentro). */
+  /** Qué remiendo toca este punto, en un número (streets/patches.ts); WEAR_REACH si ninguno llega. */
   patchAt(along: number, across: number): number {
-    let d = WEAR_REACH;
-    for (const [at, side, hl, hw] of this.patches) d = Math.min(d, Math.max(Math.abs(along - at) - hl, Math.abs(across - side) - hw));
-    return d;
+    let best: number = PATCH.margin;
+    let code = WEAR_REACH;
+    for (const [at, side, hl, hw] of this.patches) {
+      const d = Math.max(Math.abs(along - at) - hl, Math.abs(across - side) - hw);
+      if (d >= best) continue;
+      best = d;
+      code = packPatch(at, side, hl, hw, this.patchSizes);
+    }
+    return code;
   }
 
   /**
