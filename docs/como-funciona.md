@@ -597,6 +597,12 @@ piezas en metros: muros con vanos, losas, barandas, escaleras, techos, chapas ca
 `candidate`. Las letras salen de `pipeline/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
 `pipeline/build_olmedo.ts` (`config/sites/figures/`).
 
+**Las paradas de la Metrovía del parterre** (`config/sites/paradas-metrovia.json`, tipo `stops` en `monuments.list`)
+son un solo modelo repetido: el archivo trae las medidas del modelo y, por parada, el sitio, el giro, el largo y el
+ancho del techo, y los bloques de los datos que reemplaza. `world/busStops.ts` arma con eso el pabellón de cada una:
+los marcos, las puertas y las linternas se reparten según el largo. Donde la calle tiene pendiente, `ramp` da el
+largo de la rampa y el alto del suelo en su punta, para que ni quede en el aire ni se entierre.
+
 ## Horizonte lejano
 
 El paso `skyline` agrupa los edificios de más de 9 m de toda la ciudad (~30 mil) en 44 grupos, que
