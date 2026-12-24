@@ -100,6 +100,7 @@ from scipy.spatial import cKDTree
 from shapely.ops import substring
 
 import alleys
+import knots
 import overpass_switch
 import overpasses
 
@@ -4802,6 +4803,42 @@ def drop_segments(rows: list[list], gone: list[tuple[np.ndarray, np.ndarray]]) -
     return out
 
 
+def split_knots(ctx: Ctx) -> None:
+    """Separa los cruces de roads.moves → `apart` en las calles dibujadas, el tráfico y las veredas."""
+    fr, rc = ctx.frame, ctx.cfg["roads"]
+
+    def local(p: list[float]) -> np.ndarray:
+        return np.array(fr.lonlat_to_local(p[1], p[0]), float)
+
+    listed = [
+        knots.Knot(local(q["at"]), local(q["to"]), np.array([local(p) for p in q["with"]]), bool(q.get("cross")))
+        for move in rc["moves"]
+        for q in move.get("apart", [])
+    ]
+    tiles: dict[tuple[int, int], dict | None] = {}
+
+    def load(key: tuple[int, int]) -> dict | None:
+        if key not in tiles:
+            path = ctx.out / "roads" / f"{key[0]}_{key[1]}.json"
+            tiles[key] = json.loads(path.read_text()) if path.exists() else None
+        return tiles[key]
+
+    grid = knots.Grid(
+        load, fr.chunk_origin, fr.chunk_of, float(fr.chunk), float(rc["chunkMargin"]), float(rc["eventMargin"]), int(rc["decimals"]), rc["junctions"]
+    )
+    count, touched = knots.split_rows(grid, listed)
+    for i, j in touched:
+        write_file(ctx.out / "roads" / f"{i}_{j}.json", json.dumps(tiles[(i, j)], separators=(",", ":")))
+    for name in ("traffic", "walks"):
+        part = ctx.manifest()[name]
+        raw = (ctx.out / part["url"]).read_bytes()
+        out = knots.split_net(raw, part, listed, ctx.cfg["walks"] if name == "walks" else None)
+        if out != raw:
+            write_file(ctx.out / part["url"], out)
+            ctx.save_part(name, {name: part})
+    log(f"Cruces mal juntados: {count} de {len(listed)} separados")
+
+
 def step_moves(ctx: Ctx) -> None:
     """Corre a su sitio las calles que OSM dibuja sobre un edificio que sí está donde dice la foto (config
     roads.moves): cada vértice de `points` pasa de `from` a `to` ([lat, lon]) en todas las calles que lo comparten,
@@ -4812,10 +4849,14 @@ def step_moves(ctx: Ctx) -> None:
     la foto no están. Cambia lo que guarda ejes: las calles, el tráfico y las veredas; los postes y los autos estacionados de esas calles se corren
     con ellas, menos los de un tramo que estaba en otra parte (más de `moveCarry` m): esos los quita `npm run streets`.
 
+    `apart` separa un cruce que en OSM quedó juntado con otro lejano (ver knots.py): las calles que llegan a `at` desde los
+    puntos de `with` se unen en `to`; con `cross`, también con la calle que pasa por ahí. Se hace antes que lo demás.
+
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Después va `npm run streets`."""
     fr = ctx.frame
     classes = ctx.cfg["roads"]["classes"]
     carry = float(ctx.cfg["roads"]["moveCarry"])
+    split_knots(ctx)
     local = [
         (np.array(fr.lonlat_to_local(p["from"][1], p["from"][0]), float), np.array(fr.lonlat_to_local(p["to"][1], p["to"][0]), float))
         for move in ctx.cfg["roads"]["moves"]
@@ -4877,7 +4918,7 @@ def step_moves(ctx: Ctx) -> None:
     dec = int(ctx.cfg["roads"]["decimals"])
     lines: list[tuple[np.ndarray, np.ndarray, float]] = []  # eje de antes, cuánto se corre y hasta dónde llega la vereda
     count = 0
-    chunks = {fr.chunk_of(float(x) + dx, float(z) + dz) for x, z in [*old, *(at for at, *_ in lanes), *(at for at, _ in bare)] for dx in (-fr.chunk, 0, fr.chunk) for dz in (-fr.chunk, 0, fr.chunk)}
+    chunks = {fr.chunk_of(float(x) + dx, float(z) + dz) for x, z in [*old, *(p for ends in gone for p in ends), *(at for at, *_ in lanes), *(at for at, _ in bare)] for dx in (-fr.chunk, 0, fr.chunk) for dz in (-fr.chunk, 0, fr.chunk)}
     paths = [ctx.out / "roads" / f"{i}_{j}.json" for i, j in sorted(chunks)]
     tiles = {path: json.loads(path.read_text()) for path in paths if path.exists()}
     for data in tiles.values():
