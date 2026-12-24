@@ -49,6 +49,7 @@ import { type TouchContext, TouchControls } from './ui/touch';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
 import { Surroundings } from './vehicles/solids';
+import { AvenuePoles, avenueLights } from './world/avenuePoles';
 import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
@@ -221,7 +222,10 @@ async function main(): Promise<void> {
           game.render.lighting.streetLights,
           game.render.fog,
           deck?.lamps ?? null,
-          { lanterns: built.lanterns(Monuments.lanterns(game.monuments, geo, hm)), cleared: (x, z) => clearedByPlaces(x, z) || grounds.taken(x, z) },
+          {
+            lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => hm.sample(x, z), built.lanterns(Monuments.lanterns(game.monuments, geo, hm))),
+            cleared: (x, z) => clearedByPlaces(x, z) || grounds.taken(x, z) || avenueLights.cleared(game.avenuePoles, x, z),
+          },
           edges,
         ),
       ),
@@ -262,8 +266,9 @@ async function main(): Promise<void> {
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
   for (const monument of monuments.group.children) batchStill(monument);
   const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
-  scene.add(avenueWalls.group);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen], game.streaming.uploadBudgetMs);
+  const avenuePoles = new AvenuePoles(game.avenuePoles, game.overheadWires, monuments.material, (x, z) => heightmap.sample(x, z));
+  scene.add(avenueWalls.group, avenuePoles.group);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], game.streaming.uploadBudgetMs);
   dropSpares();
   const buildings = new Buildings(
     manifestUrl,
@@ -474,7 +479,7 @@ async function main(): Promise<void> {
     world: { ...world, wallTop },
     around: new Surroundings(
       game.vehicles.car.crash.solids,
-      () => [trees, lamps, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
+      () => [trees, lamps, avenuePoles, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
       () => [traffic],
     ),
     street: (x, z, reach) => (traffic ? traffic.lanesNear(x, z, reach).filter((p) => !traffic!.busy(p.x, p.z, game.vehicles.car.crash.rescue.apart)) : []),
@@ -1031,12 +1036,12 @@ async function main(): Promise<void> {
     floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
     solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
+    footbridges: Monuments.footbridges(game.monuments),
     *places() {
       if (character) yield* character.places();
       yield* monuments.seats;
     },
   };
-    footbridges: Monuments.footbridges(game.monuments),
   void later('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
     await loaded.warm(compile);
@@ -1343,6 +1348,7 @@ async function main(): Promise<void> {
         tunnels,
         monuments,
         avenueWalls,
+        avenuePoles,
         nearFirst,
         palms,
         plants,
