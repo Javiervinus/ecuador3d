@@ -5672,6 +5672,7 @@ def step_alleys(ctx: Ctx) -> None:
             seen.add(key)
             rows.append(alleys.Row(f"{path.stem}#{k}", np.reshape(row[8], (-1, 2)).astype(float)))
     log(f"Callejones: {len(shapes)} edificios, {len(rows)} calles chicas")
+    rows = alleys.chains(rows)
     zoom = int(ac["photo"]["zoom"])
     simplify = float(ctx.cfg["buildings"]["simplifyTolerance"])
     dirty = np.zeros((fr.nx, fr.nz), dtype=bool)

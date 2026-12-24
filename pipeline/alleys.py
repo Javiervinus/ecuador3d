@@ -57,6 +57,48 @@ def along(xz: np.ndarray, s: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return p, d / np.maximum(np.hypot(d[:, 0], d[:, 1]), 1e-6)[:, None]
 
 
+def chains(rows: list[Row]) -> list[Row]:
+    """Las calles seguidas, en una sola: el pedazo corto entre un callejón y la esquina va con el callejón, que solo no se
+    reconoce en la foto. Cada tramo sigue por el que sale más derecho de su misma punta (menos de unos 25°)."""
+
+    def way_out(xz: np.ndarray) -> np.ndarray:
+        """Hacia dónde entra la calle desde su primer punto."""
+        p, _ = along(xz, np.array([min(6.0, arc(xz)[-1])]))
+        d = p[0] - xz[0]
+        return d / max(math.hypot(*d), 1e-6)
+
+    ends = defaultdict(list)
+    for k, row in enumerate(rows):
+        for back in (False, True):
+            ends[tuple(np.round(row.xz[-1 if back else 0], 1).tolist())].append((k, back))
+    used: set[int] = set()
+    out = []
+    for k in sorted(range(len(rows)), key=lambda k: (-round(arc(rows[k].xz)[-1], 1), rows[k].key)):
+        if k in used:
+            continue
+        used.add(k)
+        line, keys = rows[k].xz, [rows[k].key]
+        for flip in (False, True):
+            line = line[::-1] if flip else line
+            while True:
+                heading = -way_out(line[::-1])
+                best, top = None, 0.9
+                for n, back in ends[tuple(np.round(line[-1], 1).tolist())]:
+                    if n in used:
+                        continue
+                    piece = rows[n].xz[::-1] if back else rows[n].xz
+                    straight = float(heading @ way_out(piece))
+                    if straight > top:
+                        best, top = (n, piece), straight
+                if best is None:
+                    break
+                used.add(best[0])
+                keys.append(rows[best[0]].key)
+                line = np.concatenate([line, best[1][1:]])
+        out.append(Row("+".join(keys), line))
+    return out
+
+
 def occupied(tree: shapely.STRtree, p: np.ndarray, d: np.ndarray) -> np.ndarray:
     """Por muestra y por posición a lo ancho: si ahí hay casa."""
     x = p[:, 0, None] - d[:, 1, None] * ACROSS
