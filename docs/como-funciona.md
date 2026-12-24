@@ -496,6 +496,11 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
 - cada calle cortada tiene que conservar su salida: si queda sin salida, se une a la calle vecina que va en el
   mismo sentido (`join`: hasta `reach` m, con un giro de `maxAngleDeg` como mucho) o, si no hay ninguna, ese pedazo se cierra;
 - un borde se abre solo donde del otro lado hay piso a menos de `openFloor` m: nunca al vacío;
+- la baranda que queda metida bajo otro tablero hasta `openFloor` m más alto también se abre: si no, asoma como un murito
+  en medio del carril donde dos tableros se juntan;
+- donde una rampa se une a otro tablero, el valle entre los dos se rellena para que el carro no baje y vuelva a subir;
+- el paso peatonal que termina en medio de una calle que ahora sube se recorta (`walkways.trim`: hasta esos metros) o se
+  corre a la vereda (`walkways.max`);
 - cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
   por otro tablero), el mismo para el dibujo y para el choque.
 

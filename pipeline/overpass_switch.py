@@ -169,6 +169,6 @@ def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log:
     split = {n: fit.split[n] for z in on for n in z.nodes}
     cuts = {e: fit.cuts[e] for z in on for e in z.cuts}
     joins = [j for j in fit.joins if j.edge in cuts]
-    log(f"Interruptor: {len(on)} de {len(zones)} puentes prendidos ({', '.join(z.name for z in on) or 'ninguno'}) · {len(changed)} tableros y rampas cambian")
+    log(f"Interruptor: {len(on)} de {len(zones)} puentes prendidos ({', '.join(sorted({z.name for z in on})) or 'ninguno'}) · {len(changed)} tableros y rampas cambian")
     posts = partial(clear_posts, records=fit.records, changed=changed, net=fit.net, free=free, reach=float(oc["postReach"]), around=float(oc["postNear"]))
     return {**data, "bridges": bridges, "lamps": lamps}, moves, split, cuts, joins, posts, zones

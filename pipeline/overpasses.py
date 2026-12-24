@@ -498,7 +498,7 @@ class Heights:
         """Entre dos cruces cercanos (a menos de `reach` m) el tablero va parejo: no baja para volver a subir.
         Dos tableros seguidos con un pedazo de calle en alto entre ellos cuentan como uno."""
         lines = [np.arange(p.first, p.first + p.count) for p in self.net.pieces if p.kind == "deck" and p.count >= 3]
-        for k in [*lines, *self.joined_decks()]:
+        for k in [*lines, *self.joined_decks(), *self.ramp_lines()]:
             y, s = self.y[k], arc_of(self.net.xy[k])
             near = np.abs(s[:, None] - s[None, :]) <= reach
             before = np.where(near & (s[None, :] <= s[:, None]), y[None, :], -np.inf).max(axis=1)
@@ -538,6 +538,19 @@ class Heights:
                 if s.ref > i:
                     mine = range(p.first + p.count - 1, p.first - 1, -1) if way > 0 else range(p.first, p.first + p.count)
                     out.append(np.asarray([*mine, *path, *(range(j, s.first + s.count) if d > 0 else range(j, s.first - 1, -1))]))
+        return out
+
+    def ramp_lines(self) -> list[np.ndarray]:
+        """Cada tablero con la calle en alto que sigue de frente en una punta: la rampa tampoco baja para volver a subir."""
+        ramps, net = Ramps(self), self.net
+        out = []
+        for here in net.deck_piece.values():
+            p = net.pieces[here]
+            for tip, way in ((p.first, 1), (p.first + p.count - 1, -1)):
+                path = ramps.down_from(tip, -ramps.heading(tip, way), set(), self.lift)
+                if len(path) > 2:
+                    mine = range(p.first + p.count - 1, p.first - 1, -1) if way > 0 else range(p.first, p.first + p.count)
+                    out.append(np.asarray([*mine, *path]))
         return out
 
     def clear_along(self, margin: float) -> None:
@@ -1214,6 +1227,12 @@ def open_edges(records: list[dict], surfaces: Surfaces, ground: Callable, oc: di
         for inset in oc["openBand"]:
             i, _ = hits(side * (half + inset), surfaces.lanes, drop)
             bits[i] |= bit
+    # La baranda que queda metida debajo de otro tablero un poco más alto asomaba en esa calzada como un murito.
+    for side, bit in ((-1, OPEN_LEFT), (1, OPEN_RIGHT)):
+        edge = side * (half - 0.2)
+        i, other, y = surfaces.at(surfaces.decks, st[:, 0] + st[:, 3] * edge, st[:, 1] + st[:, 4] * edge)
+        up = y - st[i, 2]
+        bits[i[(other >= 0) & (other != own[i]) & (up >= oc["openHeight"]) & (up < oc["openFloor"])]] |= bit
     # Dónde hay piso justo afuera del borde, a menos de `openFloor` m de altura: más allá del vacío no se abre.
     floor = np.zeros(len(st), dtype=np.int64)
     for side, bit in ((-1, OPEN_LEFT), (1, OPEN_RIGHT)):
@@ -1693,6 +1712,35 @@ def raise_walkways(records: list[dict], net: Net, h: Heights, ground: Callable, 
     return len(raised)
 
 
+def trim_walkways(records: list[dict], net: Net, h: Heights, wc: dict) -> int:
+    """La punta de un paso peatonal que queda enterrada en medio de una calle que ahora sube: el paso
+    empieza donde sale de la calzada. Dice cuántas se recortaron."""
+    flat = np.flatnonzero(~net.deck)
+    flat = flat[h.lift[flat] > h.oc["lift"]]
+    if not len(flat):
+        return 0
+    tree = cKDTree(net.xy[flat])
+    count = 0
+    for rec in records:
+        if not rec.get("walk"):
+            continue
+        for end in (1, -1):
+            p = rec["xyz"][::end]
+            s = arc_of(p)
+            cut = 0
+            while cut < len(p) and s[cut] <= wc["trim"]:
+                gap, near = tree.query(p[cut, :2])
+                q = flat[near]
+                if gap >= net.half[q] or not -wc["clearance"] < p[cut, 2] - h.y[q] < h.oc["openFloor"]:
+                    break
+                cut += 1
+            if cut and s[-1] - s[min(cut, len(p) - 1)] > wc["trim"]:
+                keep = slice(cut, None) if end == 1 else slice(None, len(p) - cut)
+                rec["xyz"], rec["part"] = rec["xyz"][keep], rec["part"][keep]
+                count += 1
+    return count
+
+
 def move_walkways(records: list[dict], net: Net, h: Heights, wc: dict) -> list[Move]:
     """Escaleras y rampas de pasos peatonales que caen en un carril: se corren de lado hasta dejarlo libre."""
     lift = h.lift
@@ -1858,11 +1906,14 @@ def clear_posts(xz: np.ndarray, tall: np.ndarray, records: list[dict], changed: 
         j = j[~(top[j] > tall[i] + 0.5)]
         if not len(j) or not taken(xz[i : i + 1], j, -0.15)[0]:
             continue
-        spots = xz[i] + ring
-        spots = spots[~taken(spots, j, 0.4)]
-        spots = spots[free(spots[:, 0], spots[:, 1])] if len(spots) else spots
-        if len(spots):
-            out[i] = spots[0]
+        ring_at = xz[i] + ring
+        ring_at = ring_at[free(ring_at[:, 0], ring_at[:, 1])]
+        # Lejos del carril si se puede; si el separador es angosto, más cerca.
+        for gap in (1.2, 0.8, 0.4):
+            spots = ring_at[~taken(ring_at, j, gap)] if len(ring_at) else ring_at
+            if len(spots):
+                out[i] = spots[0]
+                break
     return out
 
 
@@ -1981,6 +2032,8 @@ def fit_overpasses(data: dict, streets: Streets, ground: Callable, wet: Callable
     records += carry_walkways(bridges, records, ground, float(bc["attach"]["slack"]) + float(bc["sample"]) / 2)
     up = raise_walkways(records, net, h, ground, bc, oc["walkways"])
     log(f"  {up} pasos peatonales suben a librar su calle")
+    short = trim_walkways(records, net, h, oc["walkways"])
+    log(f"  {short} pasos peatonales empiezan al borde de la calle que sube")
     moves += move_walkways(records, net, h, oc["walkways"])
     records += [{"head": {k: v for k, v in b.items() if k not in ("pts", "part")}, "xyz": points_of(b), "part": np.asarray(b["part"]), "source": None, "rank": 3, "walk": True, "base": i} for i, b in enumerate(bridges) if b["kind"] == "quay"]
     land_tips(records, ground, oc["lapNear"], oc["landTip"])
