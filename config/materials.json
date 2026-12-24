@@ -2,7 +2,7 @@
   "size": 1024,
   "anisotropy": 8,
   "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/{id}/{id}_{map}_1k.jpg",
-  "files": { "color": "textures/material-color.ktx2", "surface": "textures/material-surface.ktx2" },
+  "files": { "first": "textures/material-color-512.ktx2", "color": "textures/material-color.ktx2", "surface": "textures/material-surface.ktx2" },
   "layers": [
     { "name": "asphalt", "id": "asphalt_04", "metres": 4, "plain": true, "mean": [0.2403, 0.2245, 0.2126] },
     { "name": "asphaltWorn", "id": "road_damaged", "metres": 2.2, "plain": true, "mean": [0.0684, 0.0409, 0.027] },
