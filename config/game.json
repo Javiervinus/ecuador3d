@@ -5570,8 +5570,8 @@
         "id": "peajeBoliche",
         "type": "pavilion",
         "file": "peaje-boliche",
-        "lat": -2.2022315,
-        "lon": -79.7534646,
+        "lat": -2.2022324,
+        "lon": -79.7534682,
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.2
@@ -5580,8 +5580,8 @@
         "id": "peajeYaguachi",
         "type": "pavilion",
         "file": "peaje-yaguachi",
-        "lat": -2.1278609,
-        "lon": -79.745145,
+        "lat": -2.1278573,
+        "lon": -79.7451226,
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.2
@@ -5590,8 +5590,8 @@
         "id": "peajeTambo",
         "type": "pavilion",
         "file": "peaje-tambo",
-        "lat": -2.2187459,
-        "lon": -79.7750489,
+        "lat": -2.2187486,
+        "lon": -79.7750336,
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.2
