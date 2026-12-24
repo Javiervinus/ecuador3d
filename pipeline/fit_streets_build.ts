@@ -11,6 +11,7 @@ import { encodeFit, type FitColumns, GONE, LEG, StreetFit } from '../src/world/s
 import { EdgeGraph, type GraphInfo, indexedNow } from '../src/world/graph';
 import { fitParked, LaneNet, type Pose } from './fit_streets_parked';
 import { findPieces } from './fit_streets_pieces';
+import { findRamps } from './fit_streets_ramps';
 import { type Arm, paintCorners, StreetWear } from '../src/world/streetWear';
 import { GROUND, NARROW } from '../src/world/streets/pieces';
 import { clearWalls, fitSection, keptSides, narrowest, type Section, type StreetClass } from '../src/world/streets/rule';
@@ -190,10 +191,13 @@ const at = (way: Way, s: number): [number, number, number, number] => {
   const t = Math.min(1, Math.max(0, (s - way.s[k]) / ((way.s[k + 1] - way.s[k]) || 1)));
   return [ax + (bx - ax) * t, az + (bz - az) * t, (bx - ax) / l, (bz - az) / l];
 };
+/** Una pared más cerca del eje que esto es un error de los datos. */
+const SMALL = 1.5;
 const inScope = (way: Way): boolean => way.priority >= cfg.minPriority && way.priority <= cfg.maxPriority && way.s.length > 1;
 /** A la izquierda del dibujo queda (dz, −dx): x = este, z = sur. */
 const outward = (side: number, dx: number, dz: number): [number, number] => (side === 0 ? [dz, -dx] : [-dz, dx]);
 
+const rampAt = await findRamps('http://world/', manifest);
 for (const [id, way] of ways.entries()) {
   if (!inScope(way)) continue;
   const count = Math.floor(way.s[way.s.length - 1] / step) + 2;
@@ -211,6 +215,12 @@ for (const [id, way] of ways.entries()) {
           const [x, z, dx, dz] = at(way, s);
           const [ox, oz] = outward(side, dx, dz);
           const d = wallAt(x, z, ox, oz, reach);
+          // El muro de un puente pegado a la calzada cuenta como pared, aunque la suya sea la próxima calzada.
+          const ramp = Math.max(SMALL, rampAt(x, z, ox, oz, reach) + cfg.ramp.spare);
+          if (ramp < Math.min(d, curb + cfg.sidewalk.target)) {
+            front[side] = Math.min(front[side], ramp);
+            continue;
+          }
           // Otra calzada antes de la pared: es un parterre o una esquina.
           let cut = Infinity;
           for (let r = curb * 0.6; r < Math.min(d, curb + 5); r += 0.25) {
@@ -235,8 +245,7 @@ for (const [id, way] of ways.entries()) {
 say('fachadas medidas');
 
 const copy = (s: Section): Section => ({ travel: [...s.travel], park: [...s.park], walk: [...s.walk] });
-const SMALL = 1.5;
-/** La pared de cada lado; una que tapa el eje es un error de los datos. */
+/** La pared de cada lado, sin las que tapan el eje. */
 const wallsOf = (way: Way): [number, number][] => way.front.map((front) => front.map((d) => (d < SMALL ? Infinity : d)) as [number, number]);
 for (const way of ways) {
   if (!inScope(way)) continue;
