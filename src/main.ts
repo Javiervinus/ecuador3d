@@ -3,6 +3,7 @@
 import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered } from './ui/bootNotice';
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
+import './core/schedulerYield';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
 import districtsConfig from '../config/districts.json';
