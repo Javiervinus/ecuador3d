@@ -193,10 +193,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   for (const road of roads) deepest = Math.max(deepest, road[1] + Math.max(road[12] ?? 0, road[13] ?? 0));
   const priorityWeight = 2 * (deepest + influence);
 
-  const looks = roads.map((road) => {
-    const s = road[9];
-    return wearSetup && new StreetWear(wearSetup.config, wearSetup.find, road.slice(0, 8) as number[], road[1], road[8][0], road[8][1], s[0], s[s.length - 1]);
-  });
+  const looks = roads.map((road) => wearSetup && new StreetWear(wearSetup.config, wearSetup.find, road.slice(0, 8) as number[], road[1], road[8], road[9]));
   const arms = roads.map(
     (road, k): Arm => ({
       priority: road[0],
