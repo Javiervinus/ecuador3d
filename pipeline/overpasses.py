@@ -1687,7 +1687,7 @@ def follow_stairs(records: list[dict], stairs: list[np.ndarray], streets: Street
     """El paso peatonal al que en OSM le llega una escalera (`stairs`, ejes en planta) baja por ella: se le quita la
     bajada recta que le puso el paso `bridges`, que caía en la calle, y queda anotado el camino de la suya. La pone
     `lay_stairs`, cuando el paso ya está a su altura. No se sigue la que terminaría a más de `inside` m dentro de una
-    calzada, si la recta pisa menos."""
+    calzada y no alcanza a bajar antes de entrar en ella, si la recta pisa menos."""
     ground = [e for e in range(len(streets.points)) if not streets.bridge[e]]
     lines = shapely.linestrings(np.concatenate([streets.points[e] for e in ground]), indices=np.repeat(np.arange(len(ground)), [len(streets.points[e]) for e in ground]))
     roads, half = shapely.STRtree(lines), streets.half[ground]
@@ -1695,6 +1695,14 @@ def follow_stairs(records: list[dict], stairs: list[np.ndarray], streets: Street
     def inside(xz: np.ndarray) -> float:
         foot = shapely.Point(xz)
         return max((half[k] - lines[k].distance(foot) for k in roads.query(foot, predicate="dwithin", distance=float(half.max()))), default=-math.inf)
+
+    def stops(path: np.ndarray, before: np.ndarray, reach: float, rise: float) -> bool:
+        """¿Alcanza a bajar antes de la calzada donde termina? Es lo que `lay_stairs` le va a recortar."""
+        s = arc_of(path)
+        at = np.arange(0, s[-1], 0.5)
+        free = [a for a, *xz in zip(at, np.interp(at, s, path[:, 0]), np.interp(at, s, path[:, 1]), strict=True) if inside(np.array(xz)) <= -reach]
+        run = float(sloped(np.array(free[-1:] or [0.0]), landings(path, before, reach, sc))[0])
+        return run > 1 and rise / run < sc["steepest"]
 
     tips = np.array([(*line[end], k, end) for k, line in enumerate(stairs) for end in (0, -1)]).reshape(-1, 4)
     tree = cKDTree(tips[:, :2]) if len(tips) else None
@@ -1718,11 +1726,14 @@ def follow_stairs(records: list[dict], stairs: list[np.ndarray], streets: Street
                 here = path[-1][-1]
             if not path:
                 continue
-            if (now := inside(here)) > sc["inside"] and now > inside(rec["xyz"][tip, :2]):
+            p = rec["xyz"][::way]
+            way_down = np.vstack([p[cut, :2], np.vstack(path)[1:]])
+            reach = rec["head"]["width"] / 2 + rec["head"]["margin"]
+            if (now := inside(here)) > sc["inside"] and now > inside(p[0, :2]) and not stops(way_down, p[cut, :2] - p[cut + 1, :2], reach, float(p[cut, 2] - p[0, 2])):
                 continue
             keep = slice(cut, None) if tip == 0 else slice(None, len(rec["part"]) - cut)
             rec["xyz"], rec["part"] = rec["xyz"][keep], rec["part"][keep]
-            rec.setdefault("stairs", {})[tip] = np.vstack([rec["xyz"][tip, :2], np.vstack(path)[1:]])
+            rec.setdefault("stairs", {})[tip] = way_down
             rec.setdefault("landed", set()).add(tip)
             count += 1
     return count

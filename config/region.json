@@ -519,10 +519,10 @@
       "keepHeightSources": [0, 1]
     },
     "alleys": {
-      "why": "Calles chicas que tapa la planta de un edificio. Se recorren cada `step` m; hay paso si entre las casas queda un hueco de `alley` m con el centro a `most` m del eje como mucho (lo mismo que `passage` en streets-fit.json). Si no, y la foto muestra la calle, se abre un callejón de `wide` m. offAxis, follow y bend: lo que cuesta alejarse del eje, del hueco vecino y doblar. photo: los pesos salen de comparar 660 callejones con hueco y 1700 franjas de techo en nueve barrios (acierta el 84 % de las calles y el 89 % de los techos en 12 m)",
+      "why": "Calles chicas que tapa la planta de un edificio. Se recorren cada `step` m; hay paso si entre las casas queda un hueco de `alley` m, lo que piden dos autos que se cruzan, con el centro a `most` m del eje como mucho. Si no, y la foto muestra la calle, se abre un callejón de `wide` m. offAxis, follow y bend: lo que cuesta alejarse del eje, del hueco vecino y doblar. photo: los pesos salen de comparar 660 callejones con hueco y 1700 franjas de techo en nueve barrios (acierta el 84 % de las calles y el 89 % de los techos en 12 m)",
       "priorities": [3, 4],
       "step": 2,
-      "alley": 2.8,
+      "alley": 4.2,
       "wide": 4.6,
       "most": 3,
       "join": 6,
@@ -1453,7 +1453,8 @@
           { "name": "Luís Cordero Crespo", "at": [[-2156.1, 81.1], [-1868.2, 644.4]] },
           { "name": "Marcelo Marino Suarez Montesdeoca", "at": [[-5860.0, 6996.2]] },
           { "name": "Manuel Galecio Ligero", "at": [[-1782.8, 1117.7]] },
-          { "name": "Paso peatonal", "at": [[-10393.5, 1194.9], [-8382.9, -7285.6], [-8413.5, 734.1], [-3444.6, 645.4], [-7654.2, -11231.8], [-8165.7, -2860.7], [-6793.8, 6708.1], [-8311.3, -4451.0], [-2966.2, -11684.9], [-4248.2, -11972.5], [-6134.9, -10615.3], [-1069.5, -4762.9], [-6904.6, -10507.0], [-3286.8, 10470.4], [146.4, -6996.9], [-6371.3, -2071.0], [-2118.3, -2072.9], [-834.9, -1024.9], [-6888.5, -968.2], [-864.6, -1615.0], [-12654.3, -7544.6], [-10244.4, -8381.8], [-9978.4, -8109.7], [-6125.2, -9553.4]] },
+          { "name": "Escalera de un paso peatonal", "at": [[-6742.0, -2901.4], [-5167.1, -571.2], [-6692.3, -2919.3], [-5148.0, -577.2], [-6645.6, 1177.3], [-6715.4, -2911.9], [-6698.1, 1157.6], [-2925.3, 5434.0], [-6538.0, -2511.7], [-2858.6, 5425.7], [-2821.1, 5666.4], [-5665.6, -1160.0], [-6588.7, -2497.1], [-2890.6, 5677.7], [-5140.2, -592.3], [-5677.4, -1146.1]] },
+          { "name": "Paso peatonal", "at": [[-10393.5, 1194.9], [-8382.9, -7285.6], [-8413.5, 734.1], [-3444.6, 645.4], [-7654.2, -11231.8], [-8165.7, -2860.7], [-6793.8, 6708.1], [-8311.3, -4451.0], [-2966.2, -11684.9], [-4248.2, -11972.5], [-6134.9, -10615.3], [-1069.5, -4762.9], [-6904.6, -10507.0], [-3286.8, 10470.4], [146.4, -6996.9], [-6371.3, -2071.0], [-2118.3, -2072.9], [-834.9, -1024.9], [-6888.5, -968.2], [-864.6, -1615.0], [-12654.3, -7544.6], [-10244.4, -8381.8], [-9978.4, -8109.7], [-6125.2, -9553.4], [-973.4, 4750.0], [-3430.4, 379.3], [-5918.9, 1595.0], [-923.9, -3753.8], [-1786.1, -1806.8], [-8374.4, -6832.5], [-8386.3, -8764.6], [-1107.6, -5150.2], [-8469.7, -4938.6], [-1760.3, 1190.9], [1712.2, 2175.6], [976.6, -3575.6], [1056.5, -4825.3], [-7513.6, -9169.8], [-2168.0, -809.3], [-1084.6, -4005.7], [-2026.8, -2142.5], [530.6, 6005.4], [-5442.3, -9879.2], [-9087.4, -9173.5]] },
           { "name": "Paso peatonal junto a Autopista Narcisa de Jesús", "at": [[-2721.0, -10006.1], [-2846.3, -10157.9]] },
           { "name": "Paso peatonal junto a Avenida Carlos Luis Plaza Dañin", "at": [[-3077.0, -619.1], [-2696.4, -404.0]] },
           { "name": "Paso peatonal junto a Avenida Isla Mocolí", "at": [[-65.1, -7834.3]] },
@@ -1489,6 +1490,9 @@
           { "name": "Víctor Hugo Sicouret P.", "at": [[-3396.7, -1945.4], [-3390.7, -1931.9]] }
         ],
         "off": [
+          { "name": "Paso peatonal", "at": [[-7862.8, 198.6]], "why": "El pie de la escalera entra al carril y el carro choca en (-7875, 206)." },
+          { "name": "Paso peatonal", "at": [[-2021.6, -1351.0]], "why": "A pie se cae 5 m en (-2076, -1380); antes no." },
+          { "name": "Paso peatonal", "at": [[-5307.1, 7180.9]], "why": "La escalera nueva deja un salto de 2 m; la de antes baja mejor." },
           { "name": "Paso peatonal", "at": [[-450.1, -2876.0]], "why": "Su bajada en zigzag sube y vuelve a bajar, y a pie se cae 1,15 m en (-456, -2869); el de antes baja parejo." },
           { "name": "Puente Guayaquil - Daule", "at": [[-4503.8, -13474.8]], "why": "La medida no cambia: antes y ahora 4 marcas de nivel." },
           { "name": "Avenida Principal de la ESPOL", "at": [[-8342.2, -3241.1]], "why": "La calle sigue cayendo 1,7 m del tablero en 53 m, igual que antes." },
