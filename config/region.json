@@ -470,6 +470,23 @@
       "seed": 3,
       "keepHeightSources": [0, 1]
     },
+    "avenues": {
+      "minPriority": 5,
+      "minWidth": 3,
+      "minArea": 25,
+      "list": [
+        { "at": [-2.102394, -79.917569], "do": "cut", "why": "fábrica: la planta se sale unos 6 m sobre la calzada" },
+        { "at": [-2.086085, -79.977778], "do": "remove", "why": "en la foto es un terreno con casitas sueltas, no un edificio" },
+        { "at": [-2.176815, -79.943362], "do": "remove", "why": "paso peatonal macizo: ya está en los puentes" },
+        { "at": [-2.24667, -79.892501], "do": "cut", "why": "la manzana entera pisa la calle de atrás" },
+        { "at": [-2.246733, -79.894081], "do": "cut", "why": "la manzana entera pisa la calle de atrás" },
+        { "at": [-2.142144, -79.933344], "do": "cut", "why": "el frente pisa el ramal" },
+        { "at": [-2.254826, -79.877809], "do": "cut", "why": "el frente de la manzana pisa la calle" },
+        { "at": [-2.099471, -79.934619], "do": "cut", "why": "la esquina pisa la calle" },
+        { "at": [-2.279649, -79.881316], "do": "cut", "why": "el frente pisa la avenida" },
+        { "at": [-2.243116, -79.89152], "do": "cut", "why": "el frente pisa la calle" }
+      ]
+    },
     "stadiums": {
       "select": [
         "way[\"leisure\"=\"stadium\"]",
@@ -831,6 +848,19 @@
     }
   },
   "roads": {
+    "moves": [
+      {
+        "why": "la calle pasaba 8 m encima de tres edificios; en la foto aérea la calzada va por delante de ellos",
+        "points": [
+          { "from": [-2.1406928, -79.9259396], "to": [-2.1406686, -79.9259275] },
+          { "from": [-2.1408167, -79.9258559], "to": [-2.1407924, -79.9258438] },
+          { "from": [-2.1408573, -79.9257921], "to": [-2.1407927, -79.9257597] },
+          { "from": [-2.1409350, -79.9256436], "to": [-2.1408704, -79.9256113] },
+          { "from": [-2.1409793, -79.9255510], "to": [-2.1409146, -79.9255187] },
+          { "from": [-2.1410154, -79.9254422], "to": [-2.1409507, -79.9254099] }
+        ]
+      }
+    ],
     "overpass": {
       "endpoints": [
         "https://overpass-api.de/api/interpreter",

@@ -24,8 +24,10 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
   aerial     teleféricos de OSM (la Aerovía) -> torres con su altura, estaciones y bocas del cable
   traffic    calles de OSM -> red de tramos entre cruces para el tráfico (sentido, carriles, velocidad)
   walks      calles y senderos de OSM -> red peatonal (veredas a cada lado, senderos, cruces)
+  moves      calles que OSM dibuja sobre un edificio bien puesto -> corridas a su sitio (config roads.moves)
   roofs      color de la foto + forma -> techos de teja (dos o cuatro aguas) o losa plana
   shops      negocios de Overture (los del buscador) + calles -> locales con su letrero en las plantas bajas
+  avenues    correcciones una por una de edificios que pisan una avenida (config buildings.avenues.list)
   skyline    edificios altos de toda la ciudad, en grupos -> el horizonte lejano
   trees      altura de copas (Meta/WRI) -> árboles con su altura real y el color de la foto
   ao         edificios + copas + relieve -> cielo visible desde el suelo (oclusión ambiental)
@@ -47,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import io
 import itertools
 import json
 import math
@@ -98,8 +101,10 @@ STEPS = (
     "aerial",
     "traffic",
     "walks",
+    "moves",
     "roofs",
     "shops",
+    "avenues",
     "skyline",
     "trees",
     "ao",
@@ -4103,6 +4108,99 @@ def step_traffic(ctx: Ctx) -> None:
     )
 
 
+def step_moves(ctx: Ctx) -> None:
+    """Corre a su sitio las calles que OSM dibuja sobre un edificio que sí está donde dice la foto (config
+    roads.moves): cada vértice de `points` pasa de `from` a `to` ([lat, lon]) en todas las calles que lo comparten,
+    así los cruces siguen unidos. Cambia lo que guarda ejes: las calles, el tráfico y las veredas; los postes y los
+    autos estacionados de esas calles se corren con ellas.
+
+    Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Después va `npm run streets`."""
+    fr = ctx.frame
+    local = [
+        (np.array(fr.lonlat_to_local(p["from"][1], p["from"][0]), float), np.array(fr.lonlat_to_local(p["to"][1], p["to"][0]), float))
+        for move in ctx.cfg["roads"]["moves"]
+        for p in move["points"]
+    ]
+    old, new = (np.array([m[k] for m in local]).reshape(-1, 2) for k in (0, 1))
+    manifest = json.loads((ctx.out / "manifest.json").read_text())
+
+    def moved(pts: np.ndarray, snap: float) -> np.ndarray:
+        """Cuánto se corre cada punto: lo de su vértice, si es uno de los de la lista."""
+        d = np.hypot(*(pts[:, None] - old[None]).transpose(2, 0, 1))
+        k = d.argmin(axis=1)
+        return np.where((d.min(axis=1) < snap)[:, None], new[k] - old[k], 0.0)
+
+    dec = int(ctx.cfg["roads"]["decimals"])
+    lines: list[tuple[np.ndarray, np.ndarray, float]] = []  # eje de antes, cuánto se corre y hasta dónde llega la vereda
+    count = 0
+    chunks = {fr.chunk_of(float(x) + dx, float(z) + dz) for x, z in old for dx in (-fr.chunk, 0, fr.chunk) for dz in (-fr.chunk, 0, fr.chunk)}
+    for i, j in sorted(chunks):
+        path = ctx.out / "roads" / f"{i}_{j}.json"
+        data = json.loads(path.read_text()) if path.exists() else {"r": []}
+        for row in data["r"]:
+            pts = np.reshape(row[8], (-1, 2)).astype(float)
+            shift = moved(pts, 0.3)
+            lines.append((pts, shift, row[1] + max(row[2] + row[12], row[3] + row[13])))
+            if not shift.any():
+                continue
+            after = pts + shift
+            was = np.asarray(row[9], dtype=float)
+            arc = was[0] + np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(after, axis=0).T))])
+            row[8] = np.round(after, dec).ravel().tolist()
+            row[9] = np.round(arc, dec).tolist()
+            row[10] = [round(float(np.interp(v, was, arc) + max(0.0, v - was[-1]) + min(0.0, v - was[0])), dec) if k % 2 == 0 else v for k, v in enumerate(row[10])]
+            row[11] = [round(float(np.interp(v, was, arc)), dec) for v in row[11]]
+            count += 1
+        if data["r"]:
+            write_file(path, json.dumps(data, separators=(",", ":")))
+    for name in ("traffic", "walks"):
+        part = manifest[name]
+        raw = bytearray((ctx.out / part["url"]).read_bytes())
+        at = 4 * (3 * part["edges"] + 1)
+        pts = np.frombuffer(raw, dtype="<i2", count=part["points"] * 2, offset=at).reshape(-1, 2) * float(part["unit"])
+        shift = moved(pts, 0.45)
+        out = np.round((np.where(shift.any(axis=1)[:, None], old[np.hypot(*(pts[:, None] - old[None]).transpose(2, 0, 1)).argmin(axis=1)], pts) + shift) / float(part["unit"])).astype("<i2")
+        raw[at : at + out.nbytes] = out.tobytes()
+        write_file(ctx.out / part["url"], bytes(raw))
+
+    if count:
+        axes = shapely.STRtree([shapely.linestrings(p) for p, _, _ in lines])
+
+        def carried(pts: np.ndarray) -> np.ndarray:
+            """Lo que se corre un poste o un auto: lo mismo que el eje de su calle a su altura."""
+            out = np.zeros_like(pts)
+            near = np.flatnonzero(np.hypot(*(pts[:, None] - old[None]).transpose(2, 0, 1)).min(axis=1) < fr.chunk / 2)
+            for k in near:
+                here = shapely.Point(pts[k])
+                gaps = [(axes.geometries[r].distance(here) - lines[r][2], r) for r in axes.query(here.buffer(30))]
+                if not gaps or min(gaps)[0] > 1.5:
+                    continue
+                axis, shift, _ = lines[min(gaps)[1]]
+                arc = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(axis, axis=0).T))])
+                s = axes.geometries[min(gaps)[1]].project(here)
+                out[k] = [np.interp(s, arc, shift[:, 0]), np.interp(s, arc, shift[:, 1])]
+            return out
+
+        lamps = np.frombuffer(bytearray((ctx.out / "lamps.bin").read_bytes()), dtype=LAMP_DTYPE)
+        unit = float(manifest["lamps"]["unit"])
+        by = carried(np.column_stack([lamps["x"], lamps["z"]]) * unit)
+        lamps["x"], lamps["z"] = lamps["x"] + np.round(by[:, 0] / unit).astype(np.int16), lamps["z"] + np.round(by[:, 1] / unit).astype(np.int16)
+        write_file(ctx.out / "lamps.bin", lamps.tobytes())
+        cars = np.frombuffer(bytearray((ctx.out / "parking.bin").read_bytes()), dtype=PARKING_DTYPE)
+        step = np.iinfo(np.uint16).max
+        for i, j, first, n in manifest["parking"]["chunks"]:
+            if (i, j) not in chunks:
+                continue
+            some = cars[first : first + n]
+            x0, z0 = fr.chunk_origin(i, j)
+            by = carried(np.column_stack([x0 + some["x"] / step * fr.chunk, z0 + some["z"] / step * fr.chunk]))
+            for key, d in (("x", by[:, 0]), ("z", by[:, 1])):
+                some[key] = np.clip(some[key].astype(float) + np.round(d / fr.chunk * step), 0, step)
+        write_file(ctx.out / "parking.bin", cars.tobytes())
+    ctx.save_part("moves", {})
+    log(f"Calles corridas: {len(local)} vértices, {count} tramos dibujados")
+
+
 def step_roofs(ctx: Ctx) -> None:
     """Techos de teja (a dos o cuatro aguas) donde la foto muestra teja sobre una casa; losa en el resto.
 
@@ -4784,6 +4882,155 @@ def ao_chunk(args: tuple) -> tuple[int, int, bool]:
         Path(out) / "ao" / f"{i}_{j}.webp", lossless=True, method=int(ac["webpEffort"]), quality=100
     )
     return i, j, True
+
+
+def step_avenues(ctx: Ctx) -> None:
+    """Corrige, uno por uno, los edificios que pisan una avenida y ya se vieron en la foto aérea (config
+    buildings.avenues.list): `cut` le quita a la planta lo que pisa las calles de clase `minPriority` o más, hasta
+    el borde de afuera de su vereda, y `remove` saca un bloque que en la foto no es un edificio. `at` es un punto
+    [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
+
+    Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Rehace el horizonte y la
+    oclusión de alrededor; después va `npm run streets`, que mira los edificios."""
+    ac = ctx.cfg["buildings"]["avenues"]
+    fr = ctx.frame
+    folder = ctx.out / "buildings"
+    side = 0.5 * float(ac["minWidth"])
+    grid = 10.0**-RING_DECIMALS
+
+    def corridor(row: list) -> object:
+        # En el marco local z crece al sur: la izquierda de la calle es el lado negativo de shapely.
+        line = shapely.linestrings(np.reshape(row[8], (-1, 2)))
+        left, right = row[1] + row[2] + row[12], row[1] + row[3] + row[13]
+        return shapely.union_all(
+            [shapely.buffer(line, row[1], cap_style="flat")]
+            + [shapely.buffer(line, d, cap_style="flat", join_style="mitre", single_sided=True) for d in (-left, right)]
+        )
+
+    dirty = np.zeros((fr.nx, fr.nz), dtype=bool)
+    reach = max(float(d) for d in ctx.cfg["ao"]["distances"])
+    before = {}
+    for fix in ac["list"]:
+        x, z = fr.lonlat_to_local(fix["at"][1], fix["at"][0])
+        here = shapely.Point(float(x), float(z))
+        ci, cj = fr.chunk_of(float(x), float(z))
+        # El edificio va en el chunk de su punto interior: puede ser el de al lado.
+        found = []
+        for i, j in itertools.product(range(ci - 1, ci + 2), range(cj - 1, cj + 2)):
+            path = folder / f"{i}_{j}.json"
+            for b, item in enumerate(json.loads(path.read_text())["b"] if path.exists() else []):
+                shell, *holes = (np.reshape(r, (-1, 2)) for r in item[3:])
+                poly = shapely.make_valid(shapely.Polygon(shell, holes))
+                if poly.contains(here):
+                    found.append((path, b, poly))
+        if not found and fix["do"] == "remove":
+            continue
+        if len(found) != 1:
+            raise SystemExit(f"buildings.avenues: en {fix['at']} hay {len(found)} edificios, no uno")
+        path, b, poly = found[0]
+        data = json.loads(path.read_text())
+        item = data["b"][b]
+        kept = None
+        if fix["do"] == "cut":
+            i, j = (int(v) for v in path.stem.split("_"))
+            rows = {}
+            for near in itertools.product(range(i - 1, i + 2), range(j - 1, j + 2)):
+                street = ctx.out / "roads" / f"{near[0]}_{near[1]}.json"
+                for row in json.loads(street.read_text())["r"] if street.exists() else []:
+                    lane = shapely.buffer(shapely.linestrings(np.reshape(row[8], (-1, 2))), row[1], cap_style="flat")
+                    if row[0] >= ac["minPriority"] and shapely.area(shapely.intersection(lane, poly)) > 1:
+                        rows[json.dumps(row[8])] = row
+            if not rows:
+                continue
+            rest = shapely.difference(poly, shapely.union_all([corridor(row) for row in rows.values()]))
+            body = shapely.buffer(shapely.buffer(rest, -side, join_style="mitre"), side, join_style="mitre")
+            body = shapely.simplify(shapely.intersection(body, rest), ctx.cfg["buildings"]["simplifyTolerance"])
+            parts = polygon_parts(np.asarray([shapely.make_valid(shapely.set_precision(body, grid))], dtype=object))
+            parts = sorted((p for p in parts if p.area >= ac["minArea"]), key=lambda p: -p.area)
+            if len(parts) != 1 or not parts[0].contains(here):
+                raise SystemExit(f"buildings.avenues: {fix['at']} queda en {len(parts)} pedazos: hay que mirarlo a mano")
+            kept = parts[0]
+        elif fix["do"] != "remove":
+            raise SystemExit(f"buildings.avenues: no existe «{fix['do']}»")
+        x0, z0, x1, z1 = poly.bounds
+        i0, j0 = fr.chunk_of(x0 - reach, z0 - reach)
+        i1, j1 = fr.chunk_of(x1 + reach, z1 + reach)
+        dirty[max(i0, 0) : i1 + 1, max(j0, 0) : j1 + 1] = True
+        before.setdefault(path, path.read_text())
+        if kept is not None:
+            data["b"][b] = [*item[:3], *polygon_rings(kept)]
+            # Una teja se arma sobre la planta entera: el recortado queda con losa. Su local se corre al muro nuevo.
+            data["r"] = [r for r in data.get("r", []) if r[0] != b]
+            wall = shapely.get_exterior_ring(kept)
+            for entry in data.get("s", []):
+                if entry[0] == b:
+                    for f in range(SHOP_FIELDS, len(entry), SHOP_NAMED_FIELDS):
+                        sign = wall.interpolate(wall.project(shapely.Point(entry[f : f + 2])))
+                        entry[f : f + 2] = [round(float(sign.x), 1), round(float(sign.y), 1)]
+        else:
+            del data["b"][b]
+            for key in ("r", "s"):
+                if key in data:
+                    data[key] = [[e[0] - (e[0] > b), *e[1:]] for e in data[key] if e[0] != b]
+            if "g" in data:
+                data["g"] = [k - (k > b) for k in data["g"] if k != b]
+        write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+        log(f"  {'recortado' if kept is not None else 'quitado'} {path.stem}#{b}: {poly.area:.0f} -> {kept.area if kept is not None else 0:.0f} m² · {fix['why']}")
+    ctx.save_part("avenues", {})
+    if not before:
+        log("Avenidas: nada por corregir")
+        return
+    shade_again(ctx, [(int(i), int(j)) for i, j in np.argwhere(dirty)], before)
+    step_skyline(ctx)
+
+
+def shade_again(ctx: Ctx, chunks: list[tuple[int, int]], before: dict[Path, str]) -> None:
+    """Oclusión ambiental de `chunks` después de cambiar edificios de un mundo ya hecho, sin el mosaico de copas:
+    el cielo que tapan edificios y relieve se calcula de nuevo, y el que tapan además las copas cambia lo mismo.
+    `before`: lo que decían los chunks de edificios que cambiaron."""
+    fr, ac = ctx.frame, ctx.cfg["ao"]
+    res, unit = float(ac["resolution"]), float(ac["heightUnit"])
+    distances = [float(d) for d in ac["distances"]]
+    hm = load_heightmap(ctx)
+    n, pad = round(fr.chunk / res), math.ceil(max(distances) / res)
+    size, quantum = n + 2 * pad, float(ac["svfStep"])
+
+    def scan(i: int, j: int, texts: dict[Path, str]) -> tuple[np.ndarray, np.ndarray]:
+        x0, z0 = fr.chunk_origin(i, j)
+        wx0, wz0 = x0 - pad * res, z0 - pad * res
+        gx, gz = np.meshgrid(wx0 + (np.arange(size) + 0.5) * res, wz0 + (np.arange(size) + 0.5) * res)
+        dem = hm.sample(gx.ravel(), gz.ravel()).reshape(size, size).astype(np.float32)
+        shapes = []
+        for near in itertools.product(range(i - 1, i + 2), range(j - 1, j + 2)):
+            path = ctx.out / "buildings" / f"{near[0]}_{near[1]}.json"
+            for b in json.loads(texts.get(path) or path.read_text())["b"] if path.exists() else []:
+                shell, *holes = [np.reshape(r, (-1, 2)) for r in b[3:]]
+                if len(shell) >= 3:
+                    shapes.append((shapely.Polygon(shell, [h for h in holes if len(h) >= 3]), float(b[1])))
+        shapes.sort(key=lambda s: s[1])
+        top = dem
+        if shapes:
+            top = np.maximum(dem, rasterize(shapes, out_shape=(size, size), transform=Affine(res, 0, wx0, 0, res, wz0), fill=-1e9, dtype="float32"))
+        return horizon_scan(top, dem[pad : pad + n, pad : pad + n], pad, res, int(ac["directions"]), distances)
+
+    done = 0
+    for i, j in chunks:
+        path = ctx.out / "ao" / f"{i}_{j}.webp"
+        if not path.exists():
+            continue
+        old = np.asarray(Image.open(path).convert("RGB"), dtype=np.float32)
+        (svf0, h0), (svf1, h1) = scan(i, j, before), scan(i, j, {})
+        moved = (np.abs(svf1 - svf0) > 1e-4) | (np.abs(h1 - h0) > 1e-3)
+        if not moved.any():
+            continue
+        sky = np.round(svf1 * 255 / quantum) * quantum
+        leafy = np.minimum(np.round((old[..., 1] + (svf1 - svf0) * 255) / quantum) * quantum, sky)
+        new = np.stack([sky, leafy, np.round(h1 / unit)], axis=-1)
+        out = np.where(moved[..., None], np.clip(new, 0, 255), old).astype(np.uint8)
+        blob = io.BytesIO()
+        Image.fromarray(out, "RGB").save(blob, "WEBP", lossless=True, method=int(ac["webpEffort"]), quality=100)
+        done += write_file(path, blob.getvalue())
+    log(f"Oclusión ambiental: {done} chunks de nuevo")
 
 
 def step_skyline(ctx: Ctx) -> None:
@@ -7458,8 +7705,10 @@ RUNNERS = {
     "aerial": step_aerial,
     "traffic": step_traffic,
     "walks": step_walks,
+    "moves": step_moves,
     "roofs": step_roofs,
     "shops": step_shops,
+    "avenues": step_avenues,
     "skyline": step_skyline,
     "trees": step_trees,
     "park_trees": step_park_trees,
