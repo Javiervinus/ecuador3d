@@ -504,8 +504,16 @@ edificios de la ciudad van sin tiendas ni letreros de barrio.
 zona, con sus medidas en metros: la primera fila de punta a punta (`front`), los bloques de gradería, los
 volúmenes laterales (`solids`), las bocas (`doors`), los paños de la fachada (`panels`) y el techo con sus
 marcos y mástiles (`roof`). Los colores y las secciones comunes están en `config/grounds/stands.json`, y las
-torres de luz van en `floodlights` (con `light`, encendidas de noche). La tribuna de los datos se quita con un contorno en `clear` de la zona.
+torres de luz van en `floodlights` (con `light`, encendidas de noche); lo que tiran a su cancha,
+en `beams`. La tribuna de los datos se quita con un contorno en `clear` de la zona.
 Hoy lo usa el estadio Christian Benítez.
+
+**Postes del Parque Samanes**: cada camino es una fila de `runs` con su vía de OSM (`way`, `line`), la separación
+(`every`), el lado (`side`; `alternate`, uno a cada lado) y el alto (`pathPole`, 6 m; `tallPole`, 10 m). La separación, el
+lado y el alto salen de la tesis de Beltrán y Burgos (ESPOL, 2025); el lugar exacto de cada poste es una regla, no un dato.
+`dodge` corre los que tropiezan con un tronco, una cancha, un cruce u otro farol. Al este, `highPole` (12 m) en lugares
+supuestos.
+
 **Estadios enteros** (`world/grounds/structures/stadium.ts`): el Monumental, el George Capwell, el Modelo y el
 Pablo Sandiford, y también la plaza de toros de Durán, salen del mismo armador, cada uno con sus medidas en `config/grounds/structures/estadio-*.json` → `stadiums`. Todo se da en el marco
 de la cancha (`at`, `turn`, metros y alturas sobre ella): graderías entre dos líneas (`tiers`), pisos de palcos o de
@@ -519,7 +527,7 @@ cada letra en `config/grounds/letters.json`. Con `clad`, un volumen va enchapado
 cuadros de color pegados a su cara.
 Otras formas del mismo archivo: `fences` (cercas de malla), `shells` (concha acústica), `domes` (edificio de techo
 abovedado), `sheds` (naves y casas de techo a dos o cuatro aguas, con linterna, vanos y portal), `podiums` (edificio
-bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
+bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio: las mesas chocan desde el inicio, pero se arman a `draw.tables.reach` m; `glows` son luces cálidas de noche), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
 
 **Las piletas de la entrada a La Puntilla** (las dos rotondas bajo el paso elevado) las escribe `pipeline/plan_puntilla.py` en
 `config/grounds/zones/entrada-puntilla.json`. Los datos traen toda agua al nivel del río: el paso `terrain` baja el relieve
