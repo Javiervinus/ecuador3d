@@ -1435,7 +1435,20 @@
         "round": 0.2,
         "setback": 0.12,
         "fascia": 0.32,
-        "plinth": 1.15,
+        "plinth": [1.25, 1.75],
+        "paint": {
+          "share": 0.78,
+          "apart": 0.18,
+          "colors": [
+            { "color": "#96303f", "weight": 2 },
+            { "color": "#4a2c2a", "weight": 3 },
+            { "color": "#2f9a9c", "weight": 2 },
+            { "color": "#1f6a70", "weight": 2 },
+            { "color": "#3f6a5a", "weight": 2 },
+            { "color": "#2a2f55", "weight": 2 },
+            { "color": "#b0724f", "weight": 1 }
+          ]
+        },
         "floorLift": 0.1
       },
       "ground": {

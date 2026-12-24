@@ -347,6 +347,10 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       const ends = vec2(shopStart.add(inset.x), shopStart.add(long).sub(inset.y));
       const night = vec3(0).toVar();
       bare.assign(0);
+      // El pie pintado de las columnas sigue en los muros entre un local y otro.
+      If(has(flags, FLAG.arcade), () => {
+        c.assign(mix(plinth, c, step(float(h3.w).mul(0.01), h)));
+      });
       gyeShop(us, h, top, ends, width, bay, hdr.w, fw, seed, float(0), dirTS, rooms, farRoom, nightOn, camDist, c, glow, night, glass);
       // De día, desde afuera, un local se ve más oscuro que la calle.
       glow.mulAssign(mix(cfg.shops.day, 1, nightLight.uLightsOn));
