@@ -6045,7 +6045,7 @@ def aerial_light(ctx: Ctx, x: np.ndarray, z: np.ndarray, zoom: int) -> np.ndarra
 def step_alleys(ctx: Ctx) -> None:
     """Abre las calles chicas que la planta de un edificio tapa de lado a lado (ver alleys.py): donde no queda hueco
     para pasar y la foto aérea muestra la calle, la planta se recorta hasta el bordillo. Ningún edificio medido se borra; el
-    que junta casas de los dos lados queda en dos. Las manchas de `presence_fill` (`alleys.guessed`) pierden además lo que pisan
+    que junta casas de los dos lados queda en dos. Las sendas de `buildings.alleys.open` (medidas a mano) se abren siempre. Las manchas de `presence_fill` (`alleys.guessed`) pierden además lo que pisan
     de toda calle de clase `guess.minPriority` o más, y la que se queda sin casa se va. No mira gradas de estadio, los lugares de
     `buildings.alleys.skip` ni, entre las manchas, lo que `buildings.avenues.list` ya dejó con su planta.
 
@@ -6130,15 +6130,16 @@ def step_alleys(ctx: Ctx) -> None:
                     entry[f : f + 2] = [round(float(sign.x), 1), round(float(sign.y), 1)]
         shapes[k] = shape_of(data["b"][b])
 
-    def trim(k: int, lane: object) -> str | None:
-        """Le quita la calzada a la planta `k`; por qué no, si se deja, o nada si ya no la pisaba."""
-        got = alleys.cut(shapes[k], lane, ac, simplify, 10.0**-RING_DECIMALS, polygon_parts, guess[k])
+    def trim(k: int, lane: object, rule: dict | None = None) -> str | None:
+        """Le quita la calzada a la planta `k`; por qué no, si se deja, o nada si ya no la pisaba. Con `rule` (una senda medida
+        a mano), queda lo que quede."""
+        got = alleys.cut(shapes[k], lane, rule or ac, simplify, 10.0**-RING_DECIMALS, polygon_parts, guess[k] or rule is not None)
         if isinstance(got, str):
             return got
         # Recortar de nuevo lo ya recortado: lo que asoma a la calle es lo que da la tolerancia del contorno.
-        if len(got) == 1 and shapely.area(shapely.symmetric_difference(got[0], shapes[k])) < 0.5:
+        if rule is None and len(got) == 1 and shapely.area(shapely.symmetric_difference(got[0], shapes[k])) < 0.5:
             return "ya estaba"
-        report.left[("manchas recortadas" if got else "manchas quitadas") if guess[k] else "recortes"] += 1
+        report.left["por una senda medida" if rule else ("manchas recortadas" if got else "manchas quitadas") if guess[k] else "recortes"] += 1
         report.left["partidos en dos o más"] += len(got) > 1
         replace(k, got)
         return None
@@ -6180,6 +6181,16 @@ def step_alleys(ctx: Ctx) -> None:
     def beside(shut: list, done: list) -> list:
         near = lines.query(done, predicate="dwithin", distance=2 * alleys.REACH)[1]
         return list({r.key: r for r in [*shut, *(rows[i] for i in np.unique(near))]}.values())
+
+    # Las sendas medidas a mano, siempre: la planta que las pisa está mal, la haya medido alguien o no.
+    hand = {**ac, "minArea": ac["open"]["minArea"]}
+    paths = [shapely.buffer(shapely.linestrings([fr.lonlat_to_local(q[1], q[0]) for q in w["line"]]), 0.5 * float(w["wide"])) for w in ac["open"]["paths"]]
+    if paths:
+        paths = shapely.union_all(paths)
+        # Lo que asoma menos que la tolerancia del contorno ya está recortado; una esquina, por chica que sea, no: ahí se traba quien sube.
+        for k in shapely.STRtree(shapes).query(shapely.buffer(paths, -simplify), predicate="intersects").tolist():
+            if where[k][1] >= 0 and shapely.area(shapely.intersection(shapes[k], shapely.buffer(paths, -simplify))) >= 0.02:
+                trim(k, paths, hand)
 
     shut = open_up(rows, report)
     # Las manchas pierden además lo que pisan de una calle que ya tiene paso: ahí la calle existe, y la mancha no se midió. Donde la

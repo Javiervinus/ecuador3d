@@ -195,6 +195,11 @@ juntaba dos filas queda en dos. Ningún edificio se borra, y se deja como está 
 de 2 m de fondo o perdería más de la mitad. Los letreros se corren al muro nuevo. Repetirlo no cambia nada; después va
 `npm run streets`.
 
+Las sendas y escaleras no entran en esa regla: miden 2 o 3 m y la foto casi no las distingue. Las que importan se miden
+a mano en la foto aérea y van en `buildings.alleys.open` (`line`, el eje; `wide`, de pared a pared): ahí se abre siempre,
+y a la planta que las pisa le queda lo que quede. Su eje se corre al mismo sitio en `roads.moves`. Hoy, la escalinata
+Diego Noboa y los callejones del cerro Santa Ana, para que se pueda subir a pie hasta el Faro.
+
 **Dónde termina cada calzada** (`npm run streets` → `public/streets/fit.bin`; reglas en
 `config/streets-fit.json`). Los anchos por clase a veces llegan hasta la pared: el script mide cada 5 m a
 cuánto están las fachadas y angosta lo dibujado hasta que quepa una vereda (1,8 m; mínimo 1 m), sin bajar del
