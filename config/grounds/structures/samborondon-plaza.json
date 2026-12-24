@@ -1,0 +1,9 @@
+{
+  "note": "Lo escribe pipeline/plan_verge.py: jardinera baja con cerca negra entre la grava y el seto, del lado este del parterre (Mapillary, kaart_2, 2023-04-14, CC BY-SA 4.0: 3400260546914138, 986217702325808 y 1131004801628136). En la imagen de 2025-05 ese lado estaba en obras. Las alturas de planter-fence cuentan desde la calzada: el parterre sube 0,14 m.",
+  "bridges": {}, "openings": [], "roofs": [], "runs": [], "spots": [],
+  "rails": [
+    {"id": "jardinera-0-0", "type": "planter-fence", "line": [[1009.56, -4041], [1010.96, -4041.0], [1011.66, -4050.4], [1012.4, -4059.8], [1013.01, -4069.2], [1013.49, -4078.6], [1014.04, -4088.0], [1014.66, -4097.4], [1015.54, -4106.8], [1016.51, -4116.2], [1015.21, -4117.4]]},
+    {"id": "jardinera-0-1", "type": "planter-fence", "line": [[1015.34, -4118.8], [1016.84, -4120.0], [1017.51, -4130.0], [1018.1, -4140.0], [1016.7, -4140]]},
+    {"id": "jardinera-1-0", "type": "planter-fence", "line": [[1048.65, -4691], [1050.05, -4691.0], [1050.87, -4701.0], [1051.76, -4711.0], [1052.53, -4721.0], [1053.17, -4731.0], [1053.89, -4741.0], [1054.59, -4751.0], [1055.34, -4761.0], [1056.06, -4771.0], [1056.74, -4781.0], [1057.59, -4791.0], [1058.7, -4801.0], [1059.69, -4811.0], [1058.29, -4811]]}
+  ]
+}
