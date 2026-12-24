@@ -1,5 +1,5 @@
 import cfg from '../../config/retry.json';
-import { arrives, outdated, reopen, wait } from './retry';
+import { arrives, outdated, reopen, tellWaiting, wait } from './retry';
 
 /** Un mensaje y lo que se entrega con él en vez de copiarse. */
 export type Parcel = readonly [message: unknown, transfer?: Transferable[]];
@@ -70,6 +70,7 @@ export class SteadyWorker {
       await wait(cfg.waitSeconds[this.tries++]);
       if (this.closed) return;
       if (await arrives(this.url)) return this.open();
+      tellWaiting();
       if (!(await outdated())) continue;
       // Se publicó otra versión: ese archivo ya no existe. Entrando, se abre la nueva; a quien ya juega se le ofrece.
       if (!document.querySelector('.loading.done') && reopen()) return;
