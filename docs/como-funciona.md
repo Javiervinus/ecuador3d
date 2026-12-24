@@ -772,7 +772,9 @@ edificios se abren con la página, y lo de alrededor del punto de partida se les
 relieve y los barrios, mientras el hilo principal arma el resto:
 
 - **Edificios**: un radio que crece con la altura, con un tope de edificios en memoria. La
-  geometría se arma en web workers (`src/world/buildingWorker.ts`).
+  geometría se arma en web workers (`src/world/buildingWorker.ts`), sube por turnos y se pone cuando
+  ya está entera en la tarjeta. Al llegar el volumen de una celda, de las casas lisas de su tramo se
+  vuelven a subir solo las que tapa.
 - **Terreno**: mallas detalladas cerca y una malla general lejos, recortada en el shader donde ya
   hay detalle.
 - **Imagen satelital**: solo se descargan los tiles de lo que se visita, dentro de la zona. En
