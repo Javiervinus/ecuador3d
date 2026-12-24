@@ -35,6 +35,8 @@ export interface LampData {
   y: Float32Array;
   /** Altura de la luz sobre el suelo. */
   h: Float32Array;
+  /** Desde qué altura reparte su luz: la suya, o una mayor si su óptica abre más el charco que la de un poste. */
+  spread: Float32Array;
   /** Dirección del brazo hacia la calle (rad, desde +x hacia +z). */
   arm: Float32Array;
   /** Color de la luminaria con luminancia 1 (sodio o LED); 0 = apagada. */
@@ -63,7 +65,9 @@ export interface LanternLights {
   h: Float32Array;
   arm: Float32Array;
   power: Float32Array;
-  /** 0 = sodio, 1 = LED, 2 = LED sin punto brillante. */
+  /** Desde qué altura reparte su luz, si no es la suya (0 = la suya). */
+  spread?: Float32Array;
+  /** 0 = sodio, 1 = LED; 2 = LED y 3 = sodio, sin punto brillante. */
   led: Uint8Array;
 }
 
@@ -110,6 +114,7 @@ function decode(
     z: new Float32Array(count),
     y: new Float32Array(count),
     h: new Float32Array(count),
+    spread: new Float32Array(count),
     arm: new Float32Array(count),
     tint: new Float32Array(count * 3),
     elevated: new Uint8Array(count),
@@ -157,8 +162,10 @@ function decode(
     data.arm[k] = lanterns.arm[j];
     data.pole[k] = 0;
     if (lanterns.led[j] > 1) data.halo[k] = 0;
-    paint(k, lanterns.led[j] ? info.flags.led : 0, lanterns.power[j]);
+    paint(k, lanterns.led[j] % 3 ? info.flags.led : 0, lanterns.power[j]);
   }
+  data.spread.set(data.h);
+  lanterns?.spread?.forEach((h, j) => h && (data.spread[street + decks + j] = h));
   return data;
 }
 
@@ -256,9 +263,14 @@ export class StreetLamps {
 
     // Luz de cada poste para el worker: I = luz bajo la lámpara · h² (E = I / h² justo debajo).
     const color = new Float32Array(n * 3);
+    const [footX, footZ] = [lamps.x.slice(), lamps.z.slice()];
     for (let k = 0; k < n; k++) {
       // Los de los puentes no alumbran el suelo (el tablero los tapa): quedan en negro.
-      const intensity = lamps.elevated[k] ? 0 : cfg.underLamp * lamps.h[k] * lamps.h[k];
+      const intensity = lamps.elevated[k] ? 0 : cfg.underLamp * lamps.spread[k] * lamps.spread[k];
+      // El brazo se mide en alturas: con otra, el pie se corre para que la luz caiga en el mismo lugar.
+      const shift = cfg.armShare * (lamps.h[k] - lamps.spread[k]);
+      footX[k] += Math.cos(lamps.arm[k]) * shift;
+      footZ[k] += Math.sin(lamps.arm[k]) * shift;
       for (let c = 0; c < 3; c++) color[k * 3 + c] = lamps.tint[k * 3 + c] * intensity;
     }
     this.worker = new Worker(new URL('./lampWorker.ts', import.meta.url), { type: 'module' });
@@ -266,10 +278,10 @@ export class StreetLamps {
     this.worker.onerror = (event) => console.error('[lamps] worker', event.message);
     const setup: LampMessage = {
       type: 'setup',
-      x: lamps.x.slice(),
-      z: lamps.z.slice(),
+      x: footX,
+      z: footZ,
       y: lamps.y.slice(),
-      h: lamps.h.slice(),
+      h: lamps.spread.slice(),
       arm: lamps.arm.slice(),
       color,
       armShare: cfg.armShare,

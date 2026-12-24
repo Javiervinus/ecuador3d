@@ -207,8 +207,7 @@ export function buildTunnel(bore: Bore): THREE.BufferGeometry {
     const portal = info.portals[s > length / 2 ? 1 : 0];
     return portal === 'arch' ? colors.white : portal === 'arrows' ? colors.sky : colors.concrete;
   };
-  /** Sobre un arco crece el césped de la ladera; la losa a la vista es la de las bocas rectas. */
-  const lawn = (s: number): boolean => info.portals[s > length / 2 ? 1 : 0] === 'arch' && !info.banks;
+  const lawn = (s: number): boolean => !!info.lawn?.[s > length / 2 ? 1 : 0];
   for (let k = 0; k + 1 < rows.length; k++) {
     const [a, b] = [rows[k], rows[k + 1]];
     if (a >= bore.from - 0.01 && b <= bore.to + 0.01) continue;

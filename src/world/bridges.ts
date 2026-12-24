@@ -24,6 +24,11 @@ type Style = (typeof STYLES)[number];
 
 /** Parte de cada punto del eje (contrato con pipeline/build_world.py → step_bridges). */
 const PART = { span: 0, ramp: 1, stairs: 2 } as const;
+/**
+ * Banderas de `open`, por tramo (contrato con pipeline/overpasses.py): lado sin borde, porque ahí
+ * entra otra calzada, y tramo que otro tablero cubre entero (ni se dibuja ni se pisa).
+ */
+const OPEN = { left: 1, right: 2, covered: 4 } as const;
 
 /** Un puente de public/world/bridges.json. */
 interface BridgeRecord {
@@ -52,6 +57,15 @@ interface BridgeRecord {
    * tipo en los dos. Los muelles llevan baranda solo del lado del agua.
    */
   edges?: string[];
+  /** Banderas OPEN del tramo que empieza en cada punto; sin él, todo el borde va cerrado. */
+  open?: number[];
+  /** Calzadas que pasan por debajo (medio ancho, x0, z0, x1, z1): ahí no va ninguna pila. */
+  under?: number[][];
+  /**
+   * Lo puso el paso `overpasses` (está prendido en `bridges.overpass.switch` de config/region.json). Un puente
+   * apagado no lo lleva, y se dibuja y se choca igual que antes de ese paso.
+   */
+  fitted?: number;
 }
 
 interface BridgesFile {
@@ -96,6 +110,8 @@ interface Rows {
   slope: Float64Array;
   /** Parte del tramo que empieza en cada fila. */
   part: Uint8Array;
+  /** Banderas OPEN del tramo que empieza en cada fila. */
+  open: Uint8Array;
 }
 
 /** Atributo `aDeck` de lo que no es calzada (concreto, pilas…): canal -1 = color por vértice. */
@@ -227,6 +243,10 @@ interface Segment {
   half: number;
   bridge: number;
   part: number;
+  open: number;
+  fitted: boolean;
+  /** Lo que la rampa puede estar más alta que quien la toca sin ser muro: el carro que sube por ella la tiene delante, más alta. */
+  rise: number;
 }
 
 /** Columna de una pila: centro, radio, alto (fondo del tablero), pie y dirección del puente. */
@@ -295,6 +315,7 @@ function resample(b: BridgeRecord, step: number): Rows {
   const ys: number[] = [];
   const zs: number[] = [];
   const parts: number[] = [];
+  const open: number[] = [];
   for (let i = 0; i + 1 < n0; i++) {
     const [x0, z0, y0, x1, z1, y1] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2], p[i * 3 + 3], p[i * 3 + 4], p[i * 3 + 5]];
     const m = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / step));
@@ -305,12 +326,14 @@ function resample(b: BridgeRecord, step: number): Rows {
       zs.push(z0 + (z1 - z0) * t);
       ys.push(y0 + (y1 - y0) * t);
       parts.push(part);
+      open.push(b.open?.[i] ?? 0);
     }
   }
   xs.push(p[(n0 - 1) * 3]);
   zs.push(p[(n0 - 1) * 3 + 1]);
   ys.push(p[(n0 - 1) * 3 + 2]);
   parts.push(parts[parts.length - 1] ?? b.part[n0 - 1]);
+  open.push(0);
   const n = xs.length;
   const rows: Rows = {
     n,
@@ -323,6 +346,7 @@ function resample(b: BridgeRecord, step: number): Rows {
     miter: new Float64Array(n),
     slope: new Float64Array(n),
     part: Uint8Array.from(parts),
+    open: Uint8Array.from(open),
   };
   for (let i = 1; i < n; i++) rows.s[i] = rows.s[i - 1] + Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]);
   for (let i = 0; i < n; i++) {
@@ -378,9 +402,10 @@ export class Bridges {
   private readonly meshes: THREE.Mesh[] = [];
   /**
    * Resultado de `onSegment` (sin crear objetos en cada consulta de la física): altura del
-   * tablero, distancia al eje y de qué lado cae (+1 derecha, -1 izquierda).
+   * tablero, distancia al eje, de qué lado cae (+1 derecha, -1 izquierda) y si cae dentro del
+   * largo del tramo (y no en su holgura).
    */
-  private readonly probe = { y: 0, lateral: 0, side: 1 };
+  private readonly probe = { y: 0, lateral: 0, side: 1, within: true };
   /** Otros pisos y barandas que responden junto con los puentes (world/grounds/structures/). */
   others: Pick<Bridges, 'deckAt' | 'wallTop'> | null = null;
 
@@ -495,8 +520,12 @@ export class Bridges {
     return known;
   }
 
-  /** Borde del lado `side` (-1 izquierda, +1 derecha) de un puente: el suyo o el de su tipo. */
-  private edgeOf(b: BridgeRecord, side: number): Style {
+  /**
+   * Borde del lado `side` (-1 izquierda, +1 derecha) de un tramo con las banderas `open`: el del
+   * puente o el de su tipo, y nada donde entra otra calzada. Lo usan el dibujo y el choque.
+   */
+  private edgeOf(b: BridgeRecord, side: number, open: number): Style {
+    if (open & (side < 0 ? OPEN.left : OPEN.right)) return 'none';
     if (!b.edges) return this.styleOf(b.kind);
     const style = b.edges[side < 0 ? 0 : 1];
     const known = STYLES.find((s) => s === style);
@@ -516,7 +545,6 @@ export class Bridges {
     const colors = cfg.colors;
     const concrete = new THREE.Color(colors.concrete);
     const under = concrete.clone().multiplyScalar(cfg.underShade);
-    const barrierColor = new THREE.Color(colors.barrier);
     const wallColor = new THREE.Color(colors.rampWall);
     const W = b.width / 2 + b.margin;
     const laneCode = b.lanes * (b.oneway ? -1 : 1);
@@ -553,64 +581,21 @@ export class Bridges {
           const n = [(-rows.tx[i] * s) / nl, 1 / nl, (-rows.tz[i] * s) / nl];
           row.push(g.solid.vertex(x + sx * o * m, y, zz + sz * o * m, n[0], n[1], n[2], WHITE, o, rows.s[i], deckCode));
         }
-        if (prevTop) g.solid.strip(prevTop, row);
+        if (prevTop && !(rows.open[i - 1] & OPEN.covered)) g.solid.strip(prevTop, row);
         prevTop = row;
       }
 
       // Bordes: barrera o bordillo con baranda (o nada), y la cara exterior hasta abajo del
       // tablero (tramos en el aire) o hasta el suelo (rampas macizas, muelles).
       for (const side of [-1, 1]) {
-        const style = this.edgeOf(b, side);
-        const edge = style === 'barrier' ? cfg.barrier.height : style === 'railing' ? cfg.curb.height : 0;
-        let prev: number[] | null = null;
-        let prevRail: number[] | null = null;
-        for (let i = a; i <= z; i++) {
-          const { x, y, zz, sx, sz, m } = this.frame(rows, i);
-          const at = (o: number): [number, number] => [x + sx * o * side * m, zz + sz * o * side * m];
-          const nx = sx * side;
-          const nz = sz * side;
-          const bottom =
-            part === PART.ramp ? this.heightmap.sample(...at(W)) - cfg.rampWall.footing : y - b.deck;
-          const faceColor = part === PART.ramp ? wallColor : style === 'barrier' ? barrierColor : concrete;
-          const row: number[] = [];
-          const [ox, oz] = at(W);
-          // Cara exterior (de arriba hacia abajo).
-          row.push(g.solid.vertex(ox, y + edge, oz, nx, 0, nz, faceColor));
-          row.push(g.solid.vertex(ox, bottom, oz, nx, 0, nz, faceColor));
-          if (style !== 'none') {
-            // Cara superior e interior del borde.
-            const inTop = style === 'barrier' ? cfg.barrier.top : cfg.curb.width;
-            const inBase = style === 'barrier' ? cfg.barrier.base : cfg.curb.width;
-            const [tx0, tz0] = at(W);
-            const [tx1, tz1] = at(W - inTop);
-            const [bx1, bz1] = at(W - inBase);
-            row.push(g.solid.vertex(tx0, y + edge, tz0, 0, 1, 0, barrierColor));
-            row.push(g.solid.vertex(tx1, y + edge, tz1, 0, 1, 0, barrierColor));
-            // Normal de la cara interior: hacia la calzada y algo hacia arriba si está inclinada.
-            const dh = inBase - inTop;
-            const nl = Math.hypot(edge, dh);
-            const inx = (-nx * edge) / nl;
-            const inz = (-nz * edge) / nl;
-            const iny = dh / nl;
-            row.push(g.solid.vertex(tx1, y + edge, tz1, inx, iny, inz, barrierColor));
-            row.push(g.solid.vertex(bx1, y, bz1, inx, iny, inz, barrierColor));
-          }
-          if (prev) {
-            g.solid.quad(prev[0], prev[1], row[1], row[0]);
-            if (style !== 'none') {
-              g.solid.quad(prev[2], prev[3], row[3], row[2]);
-              g.solid.quad(prev[4], prev[5], row[5], row[4]);
-            }
-          }
-          prev = row;
-
-          if (style === 'railing') {
-            const [rx, rz] = at(W - cfg.curb.width / 2);
-            const r0 = g.rail.vertex(rx, y + edge, rz, -nx, 0, -nz, concrete, rows.s[i], 0);
-            const r1 = g.rail.vertex(rx, y + edge + cfg.railing.height, rz, -nx, 0, -nz, concrete, rows.s[i], cfg.railing.height);
-            if (prevRail) g.rail.quad(prevRail[0], prevRail[1], r1, r0);
-            prevRail = [r0, r1];
-          }
+        for (let from = a; from < z; ) {
+          // Tramos seguidos con el mismo borde.
+          let to = from + 1;
+          const covered = (rows.open[from] & OPEN.covered) > 0;
+          const style = this.edgeOf(b, side, rows.open[from]);
+          while (to < z && this.edgeOf(b, side, rows.open[to]) === style && (rows.open[to] & OPEN.covered) > 0 === covered) to++;
+          if (!covered) this.buildEdge(b, rows, from, to, side, style, part, W, g);
+          from = to;
         }
       }
 
@@ -624,7 +609,7 @@ export class Bridges {
             g.solid.vertex(x - sx * W * m, yb, zz - sz * W * m, 0, -1, 0, under),
             g.solid.vertex(x + sx * W * m, yb, zz + sz * W * m, 0, -1, 0, under),
           ];
-          if (prev) g.solid.quad(prev[0], prev[1], row[1], row[0]);
+          if (prev && !(rows.open[i - 1] & OPEN.covered)) g.solid.quad(prev[0], prev[1], row[1], row[0]);
           prev = row;
         }
         this.buildPiers(b, rows, a, z, W, g);
@@ -637,6 +622,7 @@ export class Bridges {
         [z, 1, z < rows.n - 1 ? rows.part[z] : -1],
       ];
       for (const [i, dir, neighbor] of ends) {
+        if (rows.open[dir < 0 ? i : i - 1] & OPEN.covered) continue;
         const { x, y, zz, sx, sz, m } = this.frame(rows, i);
         let bottom: number;
         if (part === PART.span && (neighbor === -1 || neighbor === PART.stairs)) bottom = y - b.deck;
@@ -656,6 +642,79 @@ export class Bridges {
       }
 
       if (b.covered) this.buildRoof(rows, a, z, W, g);
+    }
+  }
+
+  /**
+   * Borde del lado `side` entre las filas a..z: la cara exterior y, si lo lleva, la barrera o el
+   * bordillo con baranda. Donde se corta (entra otra calzada) la punta va tapada.
+   */
+  private buildEdge(b: BridgeRecord, rows: Rows, a: number, z: number, side: number, style: Style, part: number, W: number, g: Group): void {
+    const cfg = this.cfg;
+    const concrete = new THREE.Color(cfg.colors.concrete);
+    const barrierColor = new THREE.Color(cfg.colors.barrier);
+    const faceColor = part === PART.ramp ? new THREE.Color(cfg.colors.rampWall) : style === 'barrier' ? barrierColor : concrete;
+    const edge = style === 'barrier' ? cfg.barrier.height : style === 'railing' ? cfg.curb.height : 0;
+    // Ancho del borde arriba y al pie.
+    const inTop = style === 'barrier' ? cfg.barrier.top : cfg.curb.width;
+    const inBase = style === 'barrier' ? cfg.barrier.base : cfg.curb.width;
+    const cut = (open: number): boolean => (open & OPEN.covered) > 0 || this.edgeOf(b, side, open) !== style;
+    let prev: number[] | null = null;
+    let prevRail: number[] | null = null;
+    for (let i = a; i <= z; i++) {
+      const { x, y, zz, sx, sz, m } = this.frame(rows, i);
+      const at = (o: number): [number, number] => [x + sx * o * side * m, zz + sz * o * side * m];
+      const nx = sx * side;
+      const nz = sz * side;
+      const bottom = part === PART.ramp ? this.heightmap.sample(...at(W)) - cfg.rampWall.footing : y - b.deck;
+      const row: number[] = [];
+      const [ox, oz] = at(W);
+      // Cara exterior (de arriba hacia abajo).
+      row.push(g.solid.vertex(ox, y + edge, oz, nx, 0, nz, faceColor));
+      row.push(g.solid.vertex(ox, bottom, oz, nx, 0, nz, faceColor));
+      if (style !== 'none') {
+        // Cara superior e interior del borde.
+        const [tx1, tz1] = at(W - inTop);
+        const [bx1, bz1] = at(W - inBase);
+        row.push(g.solid.vertex(ox, y + edge, oz, 0, 1, 0, barrierColor));
+        row.push(g.solid.vertex(tx1, y + edge, tz1, 0, 1, 0, barrierColor));
+        // Normal de la cara interior: hacia la calzada y algo hacia arriba si está inclinada.
+        const dh = inBase - inTop;
+        const nl = Math.hypot(edge, dh);
+        const inx = (-nx * edge) / nl;
+        const inz = (-nz * edge) / nl;
+        const iny = dh / nl;
+        row.push(g.solid.vertex(tx1, y + edge, tz1, inx, iny, inz, barrierColor));
+        row.push(g.solid.vertex(bx1, y, bz1, inx, iny, inz, barrierColor));
+        // Punta: donde el borde se corta a mitad del tablero.
+        const dir = i === a ? -1 : 1;
+        const beyond = dir < 0 ? a - 1 : z;
+        if ((i === a || i === z) && beyond >= 0 && beyond < rows.n - 1 && cut(rows.open[beyond])) {
+          const tip = [
+            [ox, y + edge, oz],
+            [tx1, y + edge, tz1],
+            [bx1, y, bz1],
+            [ox, y, oz],
+          ].map(([vx, vy, vz]) => g.solid.vertex(vx, vy, vz, rows.tx[i] * dir, 0, rows.tz[i] * dir, barrierColor));
+          g.solid.quad(tip[0], tip[1], tip[2], tip[3]);
+        }
+      }
+      if (prev) {
+        g.solid.quad(prev[0], prev[1], row[1], row[0]);
+        if (style !== 'none') {
+          g.solid.quad(prev[2], prev[3], row[3], row[2]);
+          g.solid.quad(prev[4], prev[5], row[5], row[4]);
+        }
+      }
+      prev = row;
+
+      if (style === 'railing') {
+        const [rx, rz] = at(W - cfg.curb.width / 2);
+        const r0 = g.rail.vertex(rx, y + edge, rz, -nx, 0, -nz, concrete, rows.s[i], 0);
+        const r1 = g.rail.vertex(rx, y + edge + cfg.railing.height, rz, -nx, 0, -nz, concrete, rows.s[i], cfg.railing.height);
+        if (prevRail) g.rail.quad(prevRail[0], prevRail[1], r1, r0);
+        prevRail = [r0, r1];
+      }
     }
   }
 
@@ -683,7 +742,8 @@ export class Bridges {
    * Pilas bajo un vano: columnas con viga cabezal (vehiculares) o un poste (peatonales), más
    * gruesas cuanto más alto el tablero. Frente a las pilas de un puente paralelo ya armado (la
    * otra calzada) van a la misma altura del cauce, como en un puente real; en el resto, a
-   * `spacing` m. Los pasos colgados de otro tablero (ciclovías, veredas) no llevan.
+   * `spacing` m. Los pasos colgados de otro tablero (ciclovías, veredas) no llevan. Ninguna
+   * columna cae en una calzada de abajo (`pierSpots`).
    */
   private buildPiers(b: BridgeRecord, rows: Rows, a: number, z: number, W: number, g: Group): void {
     if (b.attached) return;
@@ -730,7 +790,8 @@ export class Bridges {
     const color = new THREE.Color(this.cfg.colors.pier);
     const withCap = this.styleOf(b.kind) === 'barrier';
     const columns = withCap ? Math.max(1, Math.round((2 * W) / p.columnSpacing)) : 1;
-    for (const at of all) {
+    for (const wanted of all) {
+      const { at, offsets } = this.pierSpots(b, rows, a, z, W, wanted, columns, column / 2, spacing);
       const r = this.rowAt(rows, a, z, at);
       const bottom = r.y - b.deck;
       // Sobre el agua la pila baja hasta el fondo (el relieve bajo el río).
@@ -741,19 +802,80 @@ export class Bridges {
       const radius = Math.max(column, (bottom - ground) * p.perMeter) / 2;
       const base = ground - p.buried;
       const capBottom = withCap ? bottom - p.cap.height : bottom;
-      for (let c = 0; c < columns; c++) {
-        const o = columns === 1 ? 0 : -W + ((2 * W) * (c + 0.5)) / columns;
+      for (const o of offsets) {
         const cx = r.x + r.sx * o;
         const cz = r.zz + r.sz * o;
         this.prism(g.solid, cx, cz, radius, base, capBottom, p.sides, color);
         this.addPier({ x: cx, z: cz, r: radius, top: bottom, base, dx: r.tx, dz: r.tz });
       }
-      if (withCap) {
-        const halfAcross = Math.max(W - p.cap.overhang, radius);
+      if (withCap && offsets.length) {
+        // La viga llega hasta la columna que quedó afuera del tablero.
+        const inner = Math.max(W - p.cap.overhang, radius);
+        const from = Math.min(-inner, ...offsets.map((o) => o - radius));
+        const to = Math.max(inner, ...offsets.map((o) => o + radius));
+        const mid = (from + to) / 2;
         const halfAlong = radius + p.cap.overhang;
-        this.box(g.solid, r.x, r.zz, r.tx, r.tz, halfAlong, halfAcross, capBottom, bottom, color);
+        this.box(g.solid, r.x + r.sx * mid, r.zz + r.sz * mid, r.tx, r.tz, halfAlong, (to - from) / 2, capBottom, bottom, color);
       }
     }
+  }
+
+  /**
+   * Dónde van las columnas de una pila para que ninguna quede en una calzada de abajo: la pila se
+   * corre a lo largo del tablero hasta el sitio libre más cercano; si no hay, las columnas se corren a
+   * lo ancho (hasta afuera del tablero, como un pórtico) y la que no cabe en ningún lado no se pone.
+   */
+  private pierSpots(
+    b: BridgeRecord,
+    rows: Rows,
+    a: number,
+    z: number,
+    W: number,
+    wanted: number,
+    columns: number,
+    radius: number,
+    spacing: number,
+  ): { at: number; offsets: number[] } {
+    const { gap, step, along, outside } = this.cfg.piers.clear;
+    const even: number[] = [];
+    for (let c = 0; c < columns; c++) even.push(columns === 1 ? 0 : -W + ((2 * W) * (c + 0.5)) / columns);
+    const under = b.under;
+    if (!under?.length) return { at: wanted, offsets: even };
+    const taken = (at: number, o: number): boolean => {
+      const r = this.rowAt(rows, a, z, at);
+      const x = r.x + r.sx * o;
+      const zz = r.zz + r.sz * o;
+      return under.some(([half, x0, z0, x1, z1]) => {
+        const dx = x1 - x0;
+        const dz = z1 - z0;
+        const t = Math.min(Math.max(((x - x0) * dx + (zz - z0) * dz) / Math.max(dx * dx + dz * dz, 1e-6), 0), 1);
+        return Math.hypot(x - x0 - dx * t, zz - z0 - dz * t) < half + radius + gap;
+      });
+    };
+    const reach = spacing * along;
+    let best = { at: wanted, offsets: [] as number[] };
+    for (let d = 0; d <= reach; d += step) {
+      for (const at of d ? [wanted - d, wanted + d] : [wanted]) {
+        if (at < rows.s[a] || at > rows.s[z]) continue;
+        const offsets = even.filter((o) => !taken(at, o));
+        if (offsets.length === columns) return { at, offsets };
+        if (offsets.length > best.offsets.length) best = { at, offsets };
+      }
+    }
+    if (this.styleOf(b.kind) !== 'barrier') return best;
+    // Pórtico: cada columna, en el sitio libre más cercano a lo ancho.
+    const offsets: number[] = [];
+    for (const o of even) {
+      for (let d = 0; d <= W + outside; d += step / 2) {
+        const at = [o - d, o + d].find(
+          (v) => Math.abs(v) <= W + outside && !offsets.some((u) => Math.abs(u - v) < radius * 4) && !taken(wanted, v),
+        );
+        if (at === undefined) continue;
+        offsets.push(at);
+        break;
+      }
+    }
+    return offsets.length > best.offsets.length ? { at: wanted, offsets } : best;
   }
 
   /** Pilas ya armadas cerca de las filas a..z (a menos de `reach` m de su recuadro). */
@@ -960,6 +1082,11 @@ export class Bridges {
     const n = p.length / 3;
     const half = b.width / 2 + b.margin;
     const c = this.cfg.index.cell;
+    const steep = (i: number): number => {
+      if (i < 0 || i + 1 >= n) return 0;
+      const run = Math.hypot(p[i * 3 + 3] - p[i * 3], p[i * 3 + 4] - p[i * 3 + 1]);
+      return run > 0.1 ? Math.abs(p[i * 3 + 5] - p[i * 3 + 2]) / run : 0;
+    };
     for (let i = 0; i + 1 < n; i++) {
       const seg: Segment = {
         ax: p[i * 3],
@@ -971,7 +1098,12 @@ export class Bridges {
         half,
         bridge,
         part: segPart(b.part[i], b.part[i + 1]),
+        open: b.open?.[i] ?? 0,
+        fitted: b.fitted === 1,
+        rise: 0,
       };
+      if (seg.fitted) seg.rise = Math.max(this.cfg.walls.rampStep, Math.max(steep(i - 1), steep(i), steep(i + 1)) * this.cfg.walls.nose);
+      if (seg.open & OPEN.covered) continue;
       const id = this.segments.push(seg) - 1;
       const pad = half + this.cfg.index.slack;
       const i0 = Math.floor((Math.min(seg.ax, seg.bx) - pad - this.x0) / c);
@@ -1016,6 +1148,7 @@ export class Bridges {
     this.probe.y = s.ay + (s.by - s.ay) * tc;
     this.probe.lateral = Math.abs(signed);
     this.probe.side = signed < 0 ? -1 : 1;
+    this.probe.within = t === tc;
     return true;
   }
 
@@ -1028,11 +1161,30 @@ export class Bridges {
     const list = this.cells.get(this.cellKey(x, z));
     if (!list) return best;
     let bridge = -1;
+    // Los tramos de un puente van seguidos en la lista. La holgura de un tramo solo llena el hueco de una
+    // curva: donde ya hay otro tramo del mismo puente haría un escalón, y un carro salta con 3 cm.
+    let group = -1;
+    let onAxis = false;
+    let before = best;
+    let beforeBridge = bridge;
     for (const id of list) {
       const s = this.segments[id];
       if (!this.onSegment(s, x, z) || this.probe.lateral > s.half) continue;
-      const y = this.probe.y;
-      if (y <= maxY && y > best) {
+      const { y, within } = this.probe;
+      if (y > maxY) continue;
+      if (s.fitted && s.bridge !== group) {
+        group = s.bridge;
+        onAxis = false;
+        before = best;
+        beforeBridge = bridge;
+      }
+      if (s.fitted && onAxis && !within) continue;
+      if (s.fitted && within && !onAxis) {
+        onAxis = true;
+        best = before;
+        bridge = beforeBridge;
+      }
+      if (y > best) {
         best = y;
         bridge = s.bridge;
       }
@@ -1060,14 +1212,17 @@ export class Bridges {
         const deck = this.probe.y;
         const lateral = this.probe.lateral;
         if (lateral > s.half + cfg.index.slack) continue;
-        const style = this.edgeOf(this.records[s.bridge], this.probe.side);
+        const style = this.edgeOf(this.records[s.bridge], this.probe.side, s.open);
         const edge = style === 'barrier' ? cfg.barrier.height : cfg.curb.height + cfg.railing.height;
         // Baranda: en la franja del borde, para quien está sobre ese tablero (del lado que la lleva).
         if (style !== 'none' && lateral >= s.half - cfg.walls.band && y >= deck - cfg.walls.stand && y < deck + edge) {
           top = Math.max(top, deck + edge);
         }
-        // Rampa maciza: desde abajo es un muro.
-        if (s.part === PART.ramp && lateral <= s.half && y < deck) top = Math.max(top, deck);
+        // Rampa maciza: desde abajo es un muro. No la de al lado o la de adelante, apenas más altas para
+        // quien va subiendo por ella.
+        // Donde el borde está abierto a otra calzada, su franja de margen no estorba al carril de al lado.
+        const solid = s.fitted && style === 'none' && y > deck - cfg.walls.openStep ? s.half - this.records[s.bridge].margin : s.half;
+        if (s.part === PART.ramp && lateral <= solid && y < deck - s.rise) top = Math.max(top, deck);
       }
     }
     const piers = this.pierCells.get(this.cellKey(x, z));
@@ -1209,7 +1364,7 @@ function withoutGrounds(data: BridgesFile, grounds: Grounds | null): BridgesFile
       if (!open[k]) continue;
       let end = k;
       while (open[end + 1]) end++;
-      if (end - k >= 2) out.push({ ...b, pts: pts.slice(k * 3, (end + 1) * 3), part: part.slice(k, end + 1) });
+      if (end - k >= 2) out.push({ ...b, pts: pts.slice(k * 3, (end + 1) * 3), part: part.slice(k, end + 1), open: b.open?.slice(k, end + 1) });
       k = end;
     }
     return out;

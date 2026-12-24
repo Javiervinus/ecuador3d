@@ -470,6 +470,22 @@
       "seed": 3,
       "keepHeightSources": [0, 1]
     },
+    "avenues": {
+      "minPriority": 5,
+      "minWidth": 3,
+      "minArea": 25,
+      "list": [
+        { "at": [-2.102394, -79.917569], "do": "cut", "why": "fábrica: la planta se sale unos 6 m sobre la calzada" },
+        { "at": [-2.086085, -79.977778], "do": "remove", "why": "en la foto es un terreno con casitas sueltas, no un edificio" },
+        { "at": [-2.176815, -79.943362], "do": "remove", "why": "paso peatonal macizo: ya está en los puentes" },
+        { "at": [-2.24667, -79.892501], "do": "cut", "why": "la manzana entera pisa la calle de atrás" },
+        { "at": [-2.246733, -79.894081], "do": "cut", "why": "la manzana entera pisa la calle de atrás" },
+        { "at": [-2.142144, -79.933344], "do": "cut", "why": "el frente pisa el ramal" },
+        { "at": [-2.254826, -79.877809], "do": "cut", "why": "el frente de la manzana pisa la calle" },
+        { "at": [-2.099471, -79.934619], "do": "cut", "why": "la esquina pisa la calle" },
+        { "at": [-2.279649, -79.881316], "do": "cut", "why": "el frente pisa la avenida" }
+      ]
+    },
     "stadiums": {
       "select": [
         "way[\"leisure\"=\"stadium\"]",
@@ -742,6 +758,391 @@
       "maxTurnDeg": 35,
       "tolerance": 0.5
     },
+    "overpass": {
+      "switch": {
+        "gap": 0.5,
+        "reach": 30,
+        "on": [
+          { "name": "Aurora Estrada y Ayala", "at": [[-3221.3, 5179.9]] },
+          { "name": "Autopista Narcisa de Jesús", "at": [[-1141.9, -3781.9], [-1126.3, -3776.9], [-5229.7, -11090.4]] },
+          { "name": "Avenida 25 de Julio", "at": [[-2899.8, 5276.5], [-2798.7, 6133.0], [-2782.7, 6122.0]] },
+          { "name": "Avenida Benjamín Rosales", "at": [[-735.9, -2180.2]] },
+          { "name": "Avenida Camilo Ponce Enríquez", "at": [[-6726.6, -4969.4], [-7032.1, -8347.5]] },
+          { "name": "Avenida Carlos Luis Plaza Dañin", "at": [[-3236.3, -744.2]] },
+          { "name": "Avenida Francisco de Orellana", "at": [[-2515.0, -2266.1]] },
+          { "name": "Avenida Juan Tanca Marengo", "at": [[-7291.9, -3919.6]] },
+          { "name": "Avenida Portete de Tarqui", "at": [[-7117.5, 2305.7]] },
+          { "name": "Avenida Presidente Carlos Julio Arosemena Tola", "at": [[-4692.1, -148.0], [-5415.9, -843.6]] },
+          { "name": "Avenida Pío Jaramillo Alvarado", "at": [[-2698.1, 7127.4]] },
+          { "name": "Avenida Quito", "at": [[-2515.7, 3676.1]] },
+          { "name": "Avenida Samborondón", "at": [[969.4, -2692.0], [782.5, -2434.8]] },
+          { "name": "Avenida de las Américas", "at": [[-1382.2, -3279.4], [-2230.6, 698.3], [-2152.2, -412.6], [-2139.3, -400.5]] },
+          { "name": "Benjamín Carrión Mora", "at": [[-4323.7, -3079.5]] },
+          { "name": "Chile", "at": [[-1276.2, 2734.5]] },
+          { "name": "Chimborazo", "at": [[-1346.8, 2635.4]] },
+          { "name": "José Julián Coronel", "at": [[-1745.9, 957.9], [-1735.2, 988.5]] },
+          { "name": "José de Antepara", "at": [[-2670.5, 3600.6]] },
+          { "name": "Luís Cordero Crespo", "at": [[-2156.1, 81.1], [-1868.2, 644.4]] },
+          { "name": "Marcelo Marino Suarez Montesdeoca", "at": [[-5860.0, 6996.2]] },
+          { "name": "Paso peatonal", "at": [[-10393.5, 1194.9]] },
+          { "name": "Pedro Menéndez Gilbert", "at": [[-784.8, -282.6]] },
+          { "name": "Presidente Juan de Dios Martínez Mera", "at": [[-4483.2, -293.1]] },
+          { "name": "Puente 5 de Junio", "at": [[-2892.3, 1237.7]] },
+          { "name": "Puente Guasamda", "at": [[-389.6, -5413.4]] },
+          { "name": "Puente Unidad Nacional - Carlos Pérez Peraso", "at": [[-54.8, -2355.7]] },
+          { "name": "Puente Unidad Nacional - Rafael Mendoza Avilés", "at": [[2040.9, -1767.4]] },
+          { "name": "Puente del Velero", "at": [[-3210.0, 1534.9]] },
+          { "name": "Rodolfo Baquerizo Nazur", "at": [[-2513.0, -3361.9]] },
+          { "name": "Tablero sin nombre", "at": [[74.3, -10655.3]] },
+          { "name": "Tablero sin nombre junto a Aurora Estrada y Ayala", "at": [[-3244.0, 5185.6], [-3322.0, 5165.6]] },
+          { "name": "Vía Perimetral", "at": [[-9254.9, 1369.7], [-9250.5, 1393.4], [-7380.6, 6544.9], [-8428.6, -2061.2]] },
+          { "name": "Vía a Daule", "at": [[-6113.6, -1481.7]] }
+        ],
+        "off": [
+          { "name": "Puente Guayaquil - Daule", "at": [[-4503.8, -13474.8]], "why": "La medida no cambia: antes y ahora 4 marcas de nivel." },
+          { "name": "Tablero sin nombre", "at": [[-6268.5, -3854.8]], "why": "Sigue un muro de 23 m atravesado en el carril de la rampa (antes 13): la calle de abajo queda dentro de la rampa." },
+          { "name": "Avenida Principal de la ESPOL", "at": [[-8342.2, -3241.1]], "why": "La calle sigue cayendo 1,7 m del tablero en 53 m, igual que antes." },
+          { "name": "Tablero sin nombre", "at": [[-568.1, -8309.3]], "why": "Sigue con cambios bruscos de pendiente, casi igual que antes." },
+          { "name": "Tablero sin nombre", "at": [[-412.0, -7978.2]], "why": "Escalón de 0,36 m al entrar y un salto; casi igual que antes." },
+          { "name": "Paso peatonal junto a Callejón 2A", "at": [[-1497.8, -2590.9]], "why": "El paso peatonal baja a 2,7 m sobre la calle y a pie no se cruza." },
+          { "name": "Tablero sin nombre", "at": [[-403.6, -8262.9]], "why": "Escalón de 0,34 m al entrar; casi igual que antes." },
+          { "name": "Tablero sin nombre", "at": [[-539.8, -8204.3]], "why": "Escalón de 0,33 m al entrar y la misma pendiente brusca que antes." },
+          { "name": "Tablero sin nombre", "at": [[-1057.7, 12948.0]], "why": "La medida no cambia: antes y ahora los mismos saltos." },
+          { "name": "Tablero sin nombre", "at": [[-546.7, -7921.8]], "why": "Un tramo no calza por 0,5 m en la esquina." },
+          { "name": "Tablero sin nombre", "at": [[-14029.5, 1281.3]], "why": "Sale peor: muro en el carril y 9 m sin altura para pasar." },
+          { "name": "Tablero sin nombre", "at": [[1367.1, 11399.9]], "why": "Siguen 8 escalones de 0,31 m, igual que antes." },
+          { "name": "Paso peatonal", "at": [[-2962.2, -11687.9]], "why": "El pie del paso peatonal sigue en el carril." },
+          { "name": "Paso peatonal", "at": [[-8385.8, 738.7]], "why": "El pie del paso peatonal sigue en el carril y el carro se traba." },
+          { "name": "Paso peatonal", "at": [[-6906.6, -10510.9]], "why": "El pie del paso peatonal sigue en el carril y el carro se traba." },
+          { "name": "Paso peatonal", "at": [[-6134.9, -10620.1]], "why": "El pie del paso peatonal queda más bajo que antes." },
+          { "name": "Paso peatonal", "at": [[-6792.3, 6703.7]], "why": "El pie del paso peatonal sigue en el carril y el carro se traba." },
+          { "name": "Paso peatonal junto a Marcelo Marino Suarez Montesdeoca", "at": [[-6374.9, 6843.9]], "why": "El pie del paso peatonal sigue en el carril y el carro se traba." },
+          { "name": "Paso peatonal junto a Loja", "at": [[-1094.9, 949.7]], "why": "El Carmen está cerrado: no se cambia." },
+          { "name": "Paso peatonal", "at": [[-3961.6, 5301.4]], "why": "Escalones de 0,41 m y un muro donde se juntan las calles." },
+          { "name": "Tablero sin nombre junto a Aurora Estrada y Ayala", "at": [[-3239.0, 5169.6]], "why": "Una calle se quedaría sin salida." },
+          { "name": "Tablero sin nombre junto a Avenida Francisco de Orellana", "at": [[-2419.3, -2100.7]], "why": "El carro se traba una vez en el tablero, en (-2120, -2104)." },
+          { "name": "Vía Perimetral", "at": [[-7395.9, -10256.1]], "why": "El carro salta entre 0,6 y 1,1 m en un punto, (-7518, -10025); antes también." },
+          { "name": "SigSig", "at": [[-6872.8, 4608.6]], "why": "El carro salta en dos puntos, (-7004, 4471) y (-6636, 4851)." },
+          { "name": "Vía Perimetral", "at": [[-8389.4, -2113.8]], "why": "Quedan 3 m de muro en el carril y el carro se traba, en (-8435, -1967)." },
+          { "name": "Tablero sin nombre", "at": [[-2429.8, 8428.4]], "why": "El carro roza una vez la baranda, en (-2480, 8353)." },
+          { "name": "Puente Estero - El Muerto", "at": [[-4712.9, 6336.8]], "why": "El carro se sale del carril en (-4602, 6246)." },
+          { "name": "Vía Perimetral", "at": [[-7384.7, 6526.9]], "why": "El carro se sale del carril en (-7455, 6541)." },
+          { "name": "Manuel Galecio Ligero", "at": [[-1782.8, 1117.7]], "why": "El carro se traba al entrar, en (-1624, 1153)." },
+          { "name": "El Pangui", "at": [[-3798.9, 6551.7]], "why": "El carro salta en (-3742, 6555) y se traba junto a un edificio." },
+          { "name": "Tablero sin nombre", "at": [[55.4, -12787.5]], "why": "El carro queda en otro nivel en 12 recorridos, igual que antes." },
+          { "name": "Avenida Raúl Clemente Huerta", "at": [[474.4, 9797.7]], "why": "El carro salta 0,6 m en (1144, 11028), igual que antes." },
+          { "name": "Ignacio Robles Santisteva", "at": [[-3640.9, -3113.3]], "why": "El carro se traba en (-3655, -3121), igual que antes." },
+          { "name": "Calle 115", "at": [[6375.4, -1043.3]], "why": "El carro se sale del carril en (6364, -1040)." },
+          { "name": "Paso peatonal", "at": [[-9978.4, -8109.7]], "why": "El carro se traba al entrar, en (-9978, -8119)." },
+          { "name": "Puente Unidad Nacional - Rafael Mendoza Avilés", "at": [[2014.1, -1755.2]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Puente Unidad Nacional - Carlos Pérez Peraso", "at": [[-67.7, -2382.2]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Puente de la 17", "at": [[-4425.6, 1640.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Barcelona", "at": [[-4412.8, 1516.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida 5 de Junio", "at": [[-3032.8, 1144.5]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Kennedy", "at": [[-2731.3, 549.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Primer Puente Perimetral", "at": [[-4454.2, 7096.1]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Eloy Alfaro Delgado", "at": [[-1160.1, 2746.2]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Francisco de Orellana", "at": [[-3721.2, -4047.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Francisco de Orellana", "at": [[-3730.6, -4029.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Primer Puente Perimetral", "at": [[-4447.8, 7081.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Francisco de Orellana", "at": [[-3026.4, -3101.2]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Francisco de Orellana", "at": [[-3038.9, -3085.1]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Carlos Luis Plaza Dañin", "at": [[-2914.5, -487.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Autopista Narcisa de Jesús", "at": [[-5248.4, -11109.8]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Camilo Ponce Enríquez", "at": [[-7041.1, -8317.6]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida 25 de Julio", "at": [[-2436.4, 9168.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Vía Perimetral", "at": [[-7399.8, -10275.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida 25 de Julio", "at": [[-2447.8, 9156.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Vía Perimetral", "at": [[-8468.2, -6111.2]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Vía Perimetral", "at": [[-8484.4, -6093.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Vía Perimetral", "at": [[-8286.2, 6302.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Vía Perimetral", "at": [[-8314.7, 6276.1]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida José Rodríguez Bonín", "at": [[-8272.2, 1213.6]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Camilo Ponce Enríquez", "at": [[-6528.3, -5815.6]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Juan Tanca Marengo", "at": [[-2171.2, -1190.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Camilo Ponce Enríquez", "at": [[-6536.4, -5804.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Vía Perimetral", "at": [[-8381.1, -7939.5]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Vía Perimetral", "at": [[-8367.2, -7946.8]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Puente de la A", "at": [[-4806.1, 4817.6]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Autopista Narcisa de Jesús", "at": [[-5234.3, -11101.8]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Vía San Jacinto de Yaguachi - Durán", "at": [[6883.2, 1113.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Vía San Jacinto de Yaguachi - Durán", "at": [[6897.0, 1117.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Viaducto Flavio Alfaro", "at": [[-8205.8, -3847.5]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Presidente José Maria Velasco Ibarra", "at": [[-4108.7, 359.8]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Viaducto Flavio Alfaro", "at": [[-8185.0, -3841.5]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[-3845.5, -12144.6]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[-3858.4, -12164.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Puente de la 17", "at": [[-4435.8, 1642.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[218.1, -10509.5]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "BUS", "at": [[-947.3, -3440.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[-1692.0, -2001.5]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Kennedy", "at": [[-3456.1, 240.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "6 Paseo 51D SE", "at": [[-887.0, 8000.1]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Kennedy", "at": [[-3457.4, 221.3]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Ilanes", "at": [[-4885.1, -927.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a Primer Puente Perimetral", "at": [[-4490.2, 7079.2]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Carlos Luis Plaza Dañin", "at": [[-3241.5, -737.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Víctor Hugo Sicouret P.", "at": [[-3396.7, -1945.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Higueras", "at": [[-4878.3, -914.1]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Víctor Hugo Sicouret P.", "at": [[-3390.7, -1931.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[27.0, -10819.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[-10826.9, -9012.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Doctor Alfonso Alvear Ordonez", "at": [[-5167.3, -1378.5]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Alemania - Calle 22 N-O", "at": [[-13822.6, -5385.8]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre junto a Puente 5 de Junio", "at": [[-2733.0, 1117.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Doctor Jorge Pérez Concha", "at": [[-4991.8, -1292.1]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Calle I", "at": [[-8753.5, -6885.6]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal", "at": [[-3444.6, 645.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a Luís Cordero Crespo", "at": [[-2129.9, 283.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[-8739.2, -4430.2]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[6281.9, -2498.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal", "at": [[-8315.3, -4450.6]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal", "at": [[-8354.5, -7285.6]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal", "at": [[-454.1, -2876.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Alemania - Calle 22 N-O", "at": [[-13812.8, -5377.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[-8747.0, -4441.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal", "at": [[-12654.3, -7544.6]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[-10005.1, -8201.1]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Avenida Antonio Neumane", "at": [[6329.5, -1573.8]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal", "at": [[-8169.4, -2861.2]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[83.1, -10803.1]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a Avenida Kennedy", "at": [[-3459.4, 250.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a José Julián Coronel", "at": [[-1506.5, 945.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Calle 6", "at": [[-8617.7, -7718.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a Avenida Kennedy", "at": [[-2435.8, 639.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[-13376.5, -5621.8]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a Avenida Carlos Luis Plaza Dañin", "at": [[-2696.3, -409.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Tablero sin nombre", "at": [[-13371.1, -5612.5]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a Puente Unidad Nacional - Rafael Mendoza Avilés", "at": [[3049.4, -1013.0]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a Autopista Narcisa de Jesús", "at": [[-2846.3, -10157.9]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal", "at": [[-10244.4, -8381.8]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal", "at": [[-6125.2, -9553.4]], "why": "Mide bien; falta verlo en pantalla." }
+        ]
+      },
+      "grade": 0.07,
+      "maxGrade": 0.09,
+      "gradeSteps": 5,
+      "clearance": 4.8,
+      "step": 3,
+      "reach": 250,
+      "footReach": 60,
+      "lift": 0.12,
+      "solidMax": 3,
+      "crossingPad": 1,
+      "crossingMinSine": 0.35,
+      "mergeMax": 45,
+      "mergeLink": 90,
+      "level": 120,
+      "joinGap": 60,
+      "joinOver": 1.5,
+      "mergeDrop": 1,
+      "mergeReach": 250,
+      "mergeSpare": 0.9,
+      "mergeSlope": 0.04,
+      "openHeight": 0.5,
+      "walkOpenHeight": 1,
+      "openStep": 0.5,
+      "openBand": [
+        -0.6,
+        -0.25,
+        0.1,
+        0.45
+      ],
+      "openNear": 25,
+      "openSpare": 5,
+      "openFloor": 0.6,
+      "ownStreet": 8,
+      "minEdge": 2,
+      "cornerDeg": 25,
+      "cornerMax": 3,
+      "cornerReach": 300,
+      "cornerLocal": 1,
+      "underAt": 15,
+      "steepGrade": 0.15,
+      "steepSpare": 0.9,
+      "steepTips": [
+        [
+          -9097,
+          1230
+        ]
+      ],
+      "groundStreets": [
+        [
+          -2474,
+          8380
+        ],
+        [
+          -2627,
+          3472
+        ]
+      ],
+      "majorClasses": [
+        "motorway",
+        "trunk"
+      ],
+      "localClasses": [
+        "residential",
+        "living_street",
+        "unclassified",
+        "road",
+        "service",
+        "track"
+      ],
+      "tuck": 0.03,
+      "keep": [
+        [
+          599.91,
+          -10871.24
+        ],
+        [
+          -416.14,
+          -8262.18
+        ],
+        [
+          -1178.83,
+          974.64
+        ],
+        [
+          -1004.49,
+          983.39
+        ],
+        [
+          -1090.92,
+          952.59
+        ],
+        [
+          3871.31,
+          -10927.68
+        ],
+        [
+          1592.21,
+          -8420.06
+        ],
+        [
+          -796.89,
+          -8225.47
+        ],
+        [
+          -532.2,
+          -8196.98
+        ],
+        [
+          -572.8,
+          -8299.1
+        ],
+        [
+          -843.83,
+          -8154.83
+        ],
+        [
+          222.95,
+          -8883.36
+        ],
+        [
+          18.89,
+          -11000.56
+        ],
+        [
+          -297.99,
+          -8254.69
+        ],
+        [
+          -621.16,
+          -8536.74
+        ],
+        [
+          -440.45,
+          -8602.59
+        ],
+        [
+          -743.42,
+          -8496.56
+        ],
+        [
+          -430.29,
+          -8335.4
+        ],
+        [
+          -440.49,
+          -8326.53
+        ],
+        [
+          -1078.11,
+          947.17
+        ],
+        [
+          493.66,
+          -10843.57
+        ],
+        [
+          -1106.95,
+          946.98
+        ],
+        [
+          595.23,
+          -10882.84
+        ],
+        [
+          129.25,
+          -10815.91
+        ],
+        [
+          84.48,
+          -10948.22
+        ],
+        [
+          -14004.31,
+          1310.42
+        ]
+      ],
+      "round": {
+        "turns": 16,
+        "give": 0.2,
+        "up": 0.35,
+        "down": 0.6,
+        "beside": 0.6,
+        "flat": 0.015
+      },
+      "bareUnder": 0.8,
+      "lapNear": 0.6,
+      "landTip": 0.35,
+      "lap": 0.2,
+      "pierHeadroom": 2,
+      "postReach": 15,
+      "postNear": 30,
+      "shift": {
+        "gap": 1,
+        "max": [
+          4.5,
+          4.5,
+          7.5
+        ],
+        "taper": 8,
+        "taperEnd": 4,
+        "maxAngleDeg": 20,
+        "wall": 2.5,
+        "under": 5.1,
+        "closeUnder": 4.5,
+        "stub": 12,
+        "cutSpare": 20,
+        "lane": 1.2,
+        "beside": 9
+      },
+      "join": {
+        "reach": 45,
+        "back": 60,
+        "min": 8,
+        "maxAngleDeg": 50
+      },
+      "walkways": {
+        "gap": 0.5,
+        "buried": 1.5,
+        "trim": 12,
+        "max": 6,
+        "taper": 2,
+        "clearance": 4.5
+      }
+    },
     "stairs": {
       "kinds": [
         "foot",
@@ -831,6 +1232,33 @@
     }
   },
   "roads": {
+    "moveCarry": 30,
+    "moves": [
+      {
+        "why": "la calle pasaba 8 m encima de tres edificios; en la foto aérea la calzada va por delante de ellos",
+        "points": [
+          { "from": [-2.1406928, -79.9259396], "to": [-2.1406686, -79.9259275] },
+          { "from": [-2.1408167, -79.9258559], "to": [-2.1407924, -79.9258438] },
+          { "from": [-2.1408573, -79.9257921], "to": [-2.1407927, -79.9257597] },
+          { "from": [-2.1409350, -79.9256436], "to": [-2.1408704, -79.9256113] },
+          { "from": [-2.1409793, -79.9255510], "to": [-2.1409146, -79.9255187] },
+          { "from": [-2.1410154, -79.9254422], "to": [-2.1409507, -79.9254099] }
+        ]
+      },
+      {
+        "why": "la avenida iba sobre el frente de dos casas y la calle que sale de ella sobre su costado; en la foto aérea la calzada pasa unos 4 m más al norte y la otra unos 3 m más al oeste",
+        "points": [
+          { "from": [-2.2430327, -79.8920812], "to": [-2.2430146, -79.8920812] },
+          { "from": [-2.2430063, -79.8919104], "to": [-2.2429792, -79.8919104] },
+          { "from": [-2.2429881, -79.8917656], "to": [-2.2429537, -79.8917657] },
+          { "from": [-2.2429690, -79.8916622], "to": [-2.2429374, -79.8916910] },
+          { "from": [-2.2429318, -79.8914195], "to": [-2.2428929, -79.8914195] },
+          { "from": [-2.2429227, -79.8913583], "to": [-2.2428847, -79.8913584] },
+          { "from": [-2.2441295, -79.8915490], "to": [-2.2441313, -79.8915651] },
+          { "from": [-2.2450267, -79.8914611], "to": [-2.2450286, -79.8914862] }
+        ]
+      }
+    ],
     "overpass": {
       "endpoints": [
         "https://overpass-api.de/api/interpreter",
@@ -1169,7 +1597,10 @@
         "traffic_signals",
         "uncontrolled"
       ],
-      "untagged": false
+      "untagged": false,
+      "none": [
+        { "at": [-2.2022324, -79.7534682], "radius": 45, "why": "el peaje Boliche: las diez vías de sus casetas pintaban cada una su paso, en pedazos" }
+      ]
     },
     "junctions": {
       "minPriority": 6,

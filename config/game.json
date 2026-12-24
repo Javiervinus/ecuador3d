@@ -65,7 +65,6 @@
         "water": { "bedEvery": 2 },
         "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
-          "startLevel": 2,
           "levels": [
             { "pixelRatio": 2, "shadowMapSize": 1024, "post": "low" },
             { "pixelRatio": 1.75, "shadowMapSize": 1024, "post": "low" },
@@ -156,6 +155,7 @@
     "maxPixelRatio": 2,
     "quickDraw": true,
     "programMsPerFrame": 8,
+    "keepShaderModules": false,
     "frameCap": {
       "maxFps": 60,
       "refreshSamples": 31,
@@ -284,7 +284,18 @@
       "biasTexels": 1.5,
       "normalBias": 0.06,
       "radius": 1.5,
-      "shadowNear": 1
+      "shadowNear": 1,
+      "radiusStep": 0.02,
+      "reuseFar": {
+        "enabled": true,
+        "margin": 0.1,
+        "coarser": 1.15,
+        "sunDegrees": 0.05,
+        "seconds": {
+          "still": 1,
+          "cabins": 0.1
+        }
+      }
     },
     "lighting": {
       "sky": {
@@ -843,6 +854,26 @@
     "vsyncTolerance": 1.03,
     "probeWindows": 8,
     "settleWindows": 3,
+    "steady": {
+      "changes": 1,
+      "settleSeconds": 2,
+      "measureSeconds": 12,
+      "lowShare": 0.25,
+      "rhythmShare": 0.1,
+      "cappedAbove": 1.4,
+      "reach": 1.1,
+      "guessShare": 0.9,
+      "stretch": 0.15,
+      "resizeMs": 250,
+      "yield": {
+        "above": 1.15,
+        "seconds": 6,
+        "steps": [
+          { "render.shadow.far": 0.65, "trees.near.radius": 0.75, "traffic.maxVehicles": 0.7, "pedestrians.maxPeople": 0.7 },
+          { "render.shadow.far": 0.4, "trees.near.radius": 0.5, "traffic.maxVehicles": 0.5, "pedestrians.maxPeople": 0.5, "parking.radius": 0.7, "streaming.buildingRadius": 0.8 }
+        ]
+      }
+    },
     "levels": [
       { "pixelRatio": 2, "shadowMapSize": 4096, "post": "high" },
       { "pixelRatio": 1.75, "shadowMapSize": 4096, "post": "high" },
@@ -1309,7 +1340,7 @@
     "sag": { "power": 0.012, "loose": [0.01, 0.048], "trunk": [0.018, 0.04] },
     "width": { "power": 0.014, "secondary": 0.022, "loose": [0.012, 0.034], "trunk": [0.045, 0.085], "drop": 0.02 },
     "colors": { "power": ["#5c5f61"], "cable": ["#0d0d0f", "#111214", "#17181a", "#2a2b2d"] },
-    "post": { "reference": 10, "radius": [0.15, 0.09], "max": 900, "color": "#a19d94" }, "graze": 0.9,
+    "post": { "reference": 10, "radius": [0.15, 0.09], "max": 900, "color": "#a19d94" }, "graze": 0.9, "overDeck": [1, 4],
     "plant": {
       "classes": ["secondary", "tertiary", "residential", "unclassified", "road", "living_street"],
       "spacing": 33, "corner": 5, "minLength": 22, "height": 9.5, "apart": 21, "near": 6, "reach": 14, "shifts": [0, 4, -4, 8, -8, 12],
@@ -3802,6 +3833,7 @@
         "height": 0.9,
         "overhang": 0.35
       },
+      "clear": { "gap": 0.4, "step": 1, "along": 0.45, "outside": 6 },
       "sides": 6,
       "buried": 1,
       "perMeter": 0.1,
@@ -3832,7 +3864,10 @@
     },
     "walls": {
       "band": 0.35,
-      "stand": 1.5
+      "stand": 1.5,
+      "rampStep": 0.3,
+      "nose": 3,
+      "openStep": 0.6
     },
     "lampShadowDepth": 0.25
   },
@@ -5621,6 +5656,46 @@
           "dome": 40,
           "condor": 8
         }
+      },
+      {
+        "id": "peajeBoliche",
+        "type": "pavilion",
+        "file": "peaje-boliche",
+        "lat": -2.2022324,
+        "lon": -79.7534682,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.2
+      },
+      {
+        "id": "peajeYaguachi",
+        "type": "pavilion",
+        "file": "peaje-yaguachi",
+        "lat": -2.1278573,
+        "lon": -79.7451226,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.2
+      },
+      {
+        "id": "peajeTambo",
+        "type": "pavilion",
+        "file": "peaje-tambo",
+        "lat": -2.2187486,
+        "lon": -79.7750336,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.2
+      },
+      {
+        "id": "aeroviaCentenario",
+        "type": "pavilion",
+        "file": "aerovia-centenario",
+        "lat": -2.1891447,
+        "lon": -79.8890497,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
       }
     ]
   },

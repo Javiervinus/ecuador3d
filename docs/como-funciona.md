@@ -62,6 +62,7 @@ Límites de las fuentes:
 | `aerial` | Teleféricos de OSM (la Aerovía) → torres con su altura, estaciones y cable |
 | `traffic` | OSM → red de tramos entre cruces para el tráfico (sentido, carriles, velocidad, puentes) |
 | `walks` | OSM + `roads` + muelles → red peatonal (veredas a cada lado, senderos, paseos junto al agua) |
+| `overpasses` | Lo ya hecho por `bridges`, `roads`, `traffic` y `walks` → cómo se juntan los pasos a desnivel con sus calles; va una vez, sin descargar nada |
 | `roofs` | Foto + forma → techos de teja o losa |
 | `shops` | Negocios de Overture Places + calles → locales con su nombre en las plantas bajas y calles comerciales |
 | `skyline` | Los edificios altos de toda la ciudad, en grupos → el horizonte lejano |
@@ -208,7 +209,8 @@ modelados (tienen su propia vereda) ni al pie de los puentes.
   de la cámara; los árboles se dibujan con los demás. Los sumideros los pinta el shader, junto a las tapas.
 - **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan;
   `world/overheadWires.ts` tiende entre ellos los mazos, los cruces de esquina y las acometidas, con la densidad
-  de cada barrio (`config/game.json` → `overheadWires`). Es una estimación hecha con fotos.
+  de cada barrio (`config/game.json` → `overheadWires`). Es una estimación hecha con fotos. Ningún tramo cruza un
+  tablero a menos de `overDeck` (m por debajo y por encima de su calzada): ahí la línea se corta.
 - **Paradas, puestos y letreros.** Los datos cargados no los traen: `world/streetCharacter.ts` los pone por regla
   desde la red de calles (`config/character.json`), pegados al bordillo y dejando paso. Son supuestos, con textos
   inventados; `character.places()` dice dónde va la gente.
@@ -485,6 +487,45 @@ una tiene:
 
 Se caminan, se manejan y el tráfico pasa por encima.
 
+El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos con la red de calles:
+- la rampa baja al 7 % (9 % como tope) y termina antes de la primera esquina si le alcanza;
+- con ella suben solo los ramales y las avenidas que de verdad desembocan en el puente. Una calle de
+  barrio sube 1 m como máximo por este paso (las que ya subían más con el puente de antes no suben más
+  que entonces); si necesita más, termina antes de la rampa y deja de tocarla. Mientras
+  va a menos de `bareUnder` m no lleva muros, para que se pueda doblar en la esquina;
+- los quiebres de pendiente se redondean (`round`) sin perder el gálibo ni pasar la pendiente tope;
+- `keep` son los tableros que ni entran a la cuenta: con un punto suyo en la lista, el tablero se queda como
+  lo dejó el paso `bridges`, con sus rampas (donde la única bajada levantaría más una calle de barrio, y
+  junto a la boca de un túnel);
+- la calle que corre pegada a la rampa se aparta; si no cabe y le quedan menos de `shift.closeUnder` m
+  libres, ese pedazo se cierra: se sigue viendo, pero el tráfico no entra (0 carriles);
+- `groundStreets` y `steepTips` son puntos del mapa: la calle que se queda en el suelo aunque parezca
+  seguir a la rampa, y la punta que baja más empinada porque del otro lado hay una calle de barrio;
+- cada tablero lleva en `under` las calzadas que le pasan por debajo, y `src/world/bridges.ts` corre sus
+  pilas para que ninguna caiga en un carril. Los postes de la calle que estorban también se corren;
+- la punta de cada rampa baja hasta el piso (`landTip`): un escalón de pocos centímetros ahí hace saltar al carro;
+- cada calle cortada tiene que conservar su salida: si queda sin salida, se une a la calle vecina que va en el
+  mismo sentido (`join`: hasta `reach` m, con un giro de `maxAngleDeg` como mucho) o, si no hay ninguna, ese pedazo se cierra;
+- un borde se abre solo donde del otro lado hay piso a menos de `openFloor` m: nunca al vacío;
+- la baranda que queda metida bajo otro tablero hasta `openFloor` m más alto también se abre: si no, asoma como un murito
+  en medio del carril donde dos tableros se juntan;
+- donde una rampa se une a otro tablero, el valle entre los dos se rellena para que el carro no baje y vuelva a subir;
+- el paso peatonal que termina en medio de una calle que ahora sube se recorta (`walkways.trim`: hasta esos metros) o se
+  corre a la vereda (`walkways.max`);
+- cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
+  por otro tablero), el mismo para el dibujo y para el choque.
+
+**Interruptor por puente** (`bridges.overpass.switch` en `config/region.json`). El paso calcula la ciudad entera y
+parte lo que cambió en zonas que no se tocan (más de `gap` m entre una y otra): tableros, rampas, calles que se
+corren, cortes, esquinas separadas, postes, carros estacionados y pasos peatonales de un mismo lugar. Solo entran las
+zonas que tienen un punto en `on`; las de `off` (con su motivo en `why`) y las que no están en ninguna lista salen
+igual que antes del paso, byte por byte. Lo que entra lleva `fitted` en `bridges.json`, y las reglas nuevas del choque valen
+solo para eso. La cuenta queda guardada en la caché, así que prender o apagar uno tarda segundos; hay que partir de
+`roads`, `traffic`, `walks`, `lamps` y `parking` sin tocar. `overpass-zones.json`, en la caché, dice qué trae cada zona.
+
+Las medidas están en `config/region.json` → `bridges.overpass`. Al terminar hay que correr `npm run streets`:
+las calles y los carros estacionados que se movieron cambian el ajuste de las calzadas.
+
 Los **malecones** (Malecón 2000, Puerto Santa Ana, Malecón del Salado, Jardines del Malecón,
 Malecón Eloy Alfaro y Malecón del Guasmo) salen del borde real del agua junto a los paseos de
 OSM. Cada uno es un muelle a la altura de la orilla, con baranda del lado del río, postes LED y
@@ -506,8 +547,16 @@ edificios de la ciudad van sin tiendas ni letreros de barrio.
 zona, con sus medidas en metros: la primera fila de punta a punta (`front`), los bloques de gradería, los
 volúmenes laterales (`solids`), las bocas (`doors`), los paños de la fachada (`panels`) y el techo con sus
 marcos y mástiles (`roof`). Los colores y las secciones comunes están en `config/grounds/stands.json`, y las
-torres de luz van en `floodlights` (con `light`, encendidas de noche). La tribuna de los datos se quita con un contorno en `clear` de la zona.
+torres de luz van en `floodlights` (con `light`, encendidas de noche); lo que tiran a su cancha,
+en `beams`. La tribuna de los datos se quita con un contorno en `clear` de la zona.
 Hoy lo usa el estadio Christian Benítez.
+
+**Postes del Parque Samanes**: cada camino es una fila de `runs` con su vía de OSM (`way`, `line`), la separación
+(`every`), el lado (`side`; `alternate`, uno a cada lado) y el alto (`pathPole`, 6 m; `tallPole`, 10 m). La separación, el
+lado y el alto salen de la tesis de Beltrán y Burgos (ESPOL, 2025); el lugar exacto de cada poste es una regla, no un dato.
+`dodge` corre los que tropiezan con un tronco, una cancha, un cruce u otro farol. Al este, `highPole` (12 m) en lugares
+supuestos.
+
 **Estadios enteros** (`world/grounds/structures/stadium.ts`): el Monumental, el George Capwell, el Modelo y el
 Pablo Sandiford, y también la plaza de toros de Durán, salen del mismo armador, cada uno con sus medidas en `config/grounds/structures/estadio-*.json` → `stadiums`. Todo se da en el marco
 de la cancha (`at`, `turn`, metros y alturas sobre ella): graderías entre dos líneas (`tiers`), pisos de palcos o de
@@ -521,7 +570,7 @@ cada letra en `config/grounds/letters.json`. Con `clad`, un volumen va enchapado
 cuadros de color pegados a su cara.
 Otras formas del mismo archivo: `fences` (cercas de malla), `shells` (concha acústica), `domes` (edificio de techo
 abovedado), `sheds` (naves y casas de techo a dos o cuatro aguas, con linterna, vanos y portal), `podiums` (edificio
-bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
+bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio: las mesas chocan desde el inicio, pero se arman a `draw.tables.reach` m; `glows` son luces cálidas de noche), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
 
 **Las piletas de la entrada a La Puntilla** (las dos rotondas bajo el paso elevado) las escribe `pipeline/plan_puntilla.py` en
 `config/grounds/zones/entrada-puntilla.json`. Los datos traen toda agua al nivel del río: el paso `terrain` baja el relieve
@@ -701,9 +750,22 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   por escalones y, al final, el mapa de sombras. Cuando sobra margen, la sube. Usa el tiempo real
   de GPU (marcas de tiempo de WebGPU o WebGL2) para distinguir si el límite es la GPU o el
   procesador, y predice si el escalón siguiente cabe antes de subir.
+- **Sin efectos de imagen** (celulares y modo liviano) la resolución es la del lienzo, y Safari pierde
+  memoria cada vez que cambia de tamaño lo que dibuja una página con WebGPU. Ahí manda `quality.steady`:
+  arranca en la resolución más alta, mide los primeros segundos y, si la GPU no da abasto, salta una
+  sola vez al escalón que cabe (`changes`). Lo que falte después lo ceden de a poco las sombras
+  lejanas, los árboles con hojas, los carros y la gente (`yield`). Girar el teléfono cambia el lienzo
+  una sola vez.
+- **Si se pierde la tarjeta gráfica**, el juego se detiene con un aviso y se puede volver a entrar en
+  el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
+  `render/deviceLost.ts` la avisa igual.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.
+- **La sombra lejana se dibuja solo cuando cambia** (`render.shadow.reuseFar`): va en la mitad derecha del
+  mapa de sombras, un poco más grande de lo que se ve, y se queda hasta que la vista se sale de ella, el sol
+  se mueve, entra o sale un edificio, o pasa un segundo. Lo que se mueve cerca (carros, gente, el jugador)
+  solo da sombra en la cercana. Volando se dibuja en todos los cuadros.
 - **Ajuste de color dentro del tone mapping** (`render.grading`), sin una pasada extra de
   pantalla completa.
 - **Imagen satelital recortada a cada parte**: ~47 % menos memoria de video que con tiles

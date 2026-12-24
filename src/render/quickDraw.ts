@@ -119,6 +119,10 @@ class MaterialState {
   }
 }
 
+let missed = 0;
+/** Cuántos dibujos se han saltado porque faltaba su programa: si cambia, lo que se acaba de dibujar quedó incompleto. */
+export const missedDraws = (): number => missed;
+
 /** Las caras que dan sombra, según las que se ven (como three.js). */
 const CASTING_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 
@@ -241,6 +245,7 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDra
     // Todavía sin shader y ya no alcanza el cuadro para escribirlo.
     if (!mayBuild(renderObject)) {
       into?.delete(object);
+      missed++;
       return;
     }
     if (this._currentRenderBundle !== null) {
@@ -261,6 +266,7 @@ export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDra
     pipelines.updateForRender(renderObject);
     if (!pipelines.isReady(renderObject)) {
       into?.delete(object);
+      missed++;
       return;
     }
     backend.draw(renderObject, info);
