@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Course } from '../core/course';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
 import { InstancedMesh } from '../render/instancing';
@@ -68,8 +69,8 @@ export class Trees {
   private readonly firsts = new Map<number, number>();
   private readonly loaded = new Map<number, TreeChunk>();
   private readonly loading = new Set<number>();
-  /** Último foco de la carga. */
-  private readonly focus = { x: 0, z: 0 };
+  /** Último foco de la carga, y hacia dónde iba. */
+  private readonly focus: { x: number; z: number; course: Course | null } = { x: 0, z: 0, course: null };
   private readonly canopyGeo: THREE.BufferGeometry;
   private readonly trunkGeo: THREE.BufferGeometry;
   private readonly canopyMat: CrownMaterial;
@@ -228,14 +229,25 @@ export class Trees {
     );
   }
 
-  update(focusX: number, focusZ: number): void {
+  /** ¿Ya se puede soltar ese tramo? */
+  private past(k: number): boolean {
+    return this.away(k) > this.stream.treeRadius + this.stream.treeHysteresis;
+  }
+
+  /** Metros que cuentan hasta un tramo, desde el último foco. */
+  private away(k: number): number {
+    const { x, z, course } = this.focus;
+    const { chunks } = this.manifest;
+    return course?.toTile(chunks, k % chunks.nx, Math.floor(k / chunks.nx), x, z, this.stream.treeRadius) ?? 0;
+  }
+
+  update(focusX: number, focusZ: number, course: Course): void {
     const info = this.manifest.trees;
     if (!info) return;
-    this.focus.x = focusX;
-    this.focus.z = focusZ;
+    Object.assign(this.focus, { x: focusX, z: focusZ, course });
     const r = this.stream.treeRadius;
     for (const [k, chunk] of this.loaded) {
-      if (this.distance(k, focusX, focusZ) > r + this.stream.treeHysteresis) {
+      if (this.past(k)) {
         this.group.remove(chunk.canopy, chunk.trunks);
         this.discard(chunk);
         this.loaded.delete(k);
@@ -244,7 +256,7 @@ export class Trees {
     }
     const wanted = [...this.counts.keys()]
       .filter((k) => !this.loaded.has(k) && !this.loading.has(k))
-      .map((k) => ({ k, d: this.distance(k, focusX, focusZ) }))
+      .map((k) => ({ k, d: this.away(k) }))
       .filter((c) => c.d <= r)
       .sort((a, b) => a.d - b.d);
     for (const { k } of wanted.slice(0, this.stream.treesPerUpdate)) void this.load(k);
@@ -290,11 +302,11 @@ export class Trees {
         all.set(more, data.length);
         data = all;
       }
-      const far = (): boolean => this.distance(k, this.focus.x, this.focus.z) > this.stream.treeRadius + this.stream.treeHysteresis;
-      if (far()) return;
-      const chunk = await this.uploads.run(() => this.chunk(data, info.stride, this.occupied));
-      await Promise.all([this.uploads.tree(chunk.canopy), this.uploads.tree(chunk.trunks)]);
-      if (far()) {
+      if (this.past(k)) return;
+      const line = this.uploads.line('trees', this.focus.course?.seconds(this.away(k)) ?? 0);
+      const chunk = await this.uploads.run(() => this.chunk(data, info.stride, this.occupied), line);
+      await Promise.all([this.uploads.tree(chunk.canopy, line), this.uploads.tree(chunk.trunks, line)]);
+      if (this.past(k)) {
         this.discard(chunk);
         return;
       }

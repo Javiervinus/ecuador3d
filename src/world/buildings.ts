@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Course } from '../core/course';
 import type { FrameBudget, Line, Steps } from '../core/frameBudget';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { SteadyWorker } from '../core/steadyWorker';
@@ -289,7 +290,7 @@ export class Buildings {
     roadway: RoadwayTest | null = null,
   ) {
     this.group.name = 'buildings';
-    this.relief = new ReliefView(cfg.relief, shadow, uploads, budget, stream.approach, (x, z) => heightmap.ground(x, z), roadway);
+    this.relief = new ReliefView(cfg.relief, shadow, uploads, budget, (x, z) => heightmap.ground(x, z), roadway);
     this.group.add(this.relief.group);
     const { size, nx, xmin, zmin } = manifest.chunks;
     this.index = new BuildingIndex(xmin, zmin, nx * size, collisionCell);
@@ -601,17 +602,19 @@ export class Buildings {
     for (const part of this.skylineParts.get(k) ?? []) part.mesh.setVisibleAt(part.instance, this.skylineShown(k, part.tall));
   }
 
-  /** Decide qué chunks deben estar cargados (distancia + tope total de edificios). */
-  update(focusX: number, focusZ: number, altitude: number): void {
+  /** Decide qué chunks deben estar cargados (lo que falta para llegar + tope total de edificios). */
+  update(focusX: number, focusZ: number, altitude: number, course: Course): void {
     this.focus.x = focusX;
     this.focus.z = focusZ;
     for (const k of this.skylineParts.keys()) this.refreshSkyline(k);
     this.keepSkyline();
     const s = this.stream;
     const radius = Math.min(s.buildingRadiusMax, s.buildingRadius + Math.max(0, altitude) * s.buildingRadiusPerMeterAltitude);
+    const { chunks } = this.manifest;
+    const away = (k: number): number => course.toTile(chunks, k % chunks.nx, Math.floor(k / chunks.nx), focusX, focusZ, radius);
     const candidates: { k: number; d: number }[] = [];
     for (const k of this.counts.keys()) {
-      const d = this.distance(k, focusX, focusZ);
+      const d = away(k);
       if (d <= radius + s.buildingHysteresis) candidates.push({ k, d });
     }
     candidates.sort((a, b) => a.d - b.d);
@@ -633,20 +636,16 @@ export class Buildings {
     }
     for (const k of this.wanted) {
       if (this.loaded.has(k)) continue;
+      const due = course.seconds(away(k));
       const arrival = this.arrivals.get(k);
       if (arrival) {
-        arrival.line.due = this.dueOf(k);
+        arrival.line.due = due;
         continue;
       }
       // Los que esperan su turno para subir también ocupan memoria.
       if (this.requests.size >= s.workers * 2 || this.arrivals.size >= s.workers * 4) break;
-      void this.load(k, this.dueOf(k));
+      void this.load(k, due);
     }
-  }
-
-  /** En cuántos segundos hace falta un tramo. */
-  private dueOf(k: number): number {
-    return this.distance(k, this.focus.x, this.focus.z) / this.stream.approach;
   }
 
   /** Trae un tramo y lo pone; si ya viene en camino, es ese mismo. */

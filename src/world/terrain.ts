@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import pavement from '../../config/pavement.json';
+import type { Course } from '../core/course';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { createFarTerrainMaterial, createTerrainMaterial, setPhoto, setRoadLayer, setSkyMap } from '../render/materials';
+import { createFarTerrainMaterial, createTerrainMaterial, setPhoto, setRoadLayer, setSkyMap, showRoads, softenPhoto } from '../render/materials';
 import { markStill } from '../render/observer';
 import { sendOnce } from '../render/sendOnce';
 import type { Uploads } from '../render/uploads';
@@ -12,10 +13,14 @@ import type { RoadLayer, Roads } from './roads';
 import type { SkyOcclusion } from './skyOcclusion';
 
 interface NearChunk {
+  at: [number, number];
   mesh: THREE.Mesh;
   material: THREE.MeshStandardMaterial;
   /** Veredas levantadas de cerca, por baldosa (null: pedida o sin veredas). */
   curbs: Map<number, THREE.Mesh | null>;
+  /** Lo recién llegado: desde qué detalle se ve la foto (m por píxel; 0: entera) y cuánto se ven las calles (0…1). */
+  soft: number;
+  shown: number;
 }
 
 const RAISE = pavement.raise;
@@ -31,6 +36,8 @@ export class Terrain {
   /** null: pedido, todavía sin armar. */
   private readonly near = new Map<number, NearChunk | null>();
   private readonly mask: THREE.DataTexture;
+  /** Los chunks con algo que todavía está apareciendo. */
+  private readonly entering = new Set<NearChunk>();
   /** Lo que es igual en todos los chunks detallados. */
   private grid: { uvs: Float32Array; index: Uint32Array } | null = null;
 
@@ -50,12 +57,15 @@ export class Terrain {
     this.mask.magFilter = THREE.NearestFilter;
     this.mask.minFilter = THREE.NearestFilter;
     this.mask.needsUpdate = true;
-    imagery.onChange((i, j, image) => this.setImage(i, j, image));
+    imagery.onChange((i, j, image, soft) => this.setImage(i, j, image, soft));
     roads.onChange((i, j, layer) => {
       const chunk = this.near.get(this.key(i, j));
       if (!chunk) return;
       this.dropCurbs(chunk);
       setRoadLayer(chunk.material, layer);
+      if (!layer) return;
+      chunk.shown = 0;
+      this.enter(chunk);
     });
     sky.onChange((i, j, texture) => {
       const chunk = this.near.get(this.key(i, j));
@@ -106,16 +116,20 @@ export class Terrain {
     this.group.add(mesh);
   }
 
-  /** Crea/descarta chunks detallados según la distancia al foco. */
-  update(focusX: number, focusZ: number): void {
-    const { nx } = this.manifest.chunks;
-    const drop = this.stream.terrainRadius + this.stream.terrainHysteresis;
+  /** Crea/descarta chunks detallados según lo que falta para llegar a ellos. */
+  update(focusX: number, focusZ: number, course: Course): void {
+    const { chunks } = this.manifest;
+    const { nx } = chunks;
+    const { terrainRadius: radius, terrainHysteresis } = this.stream;
     let maskDirty = false;
     for (const [k, chunk] of this.near) {
       const i = k % nx;
       const j = Math.floor(k / nx);
-      if (this.distance(i, j, focusX, focusZ) > drop) {
-        if (chunk) this.dropCurbs(chunk);
+      if (course.toTile(chunks, i, j, focusX, focusZ, radius) > radius + terrainHysteresis) {
+        if (chunk) {
+          this.dropCurbs(chunk);
+          this.entering.delete(chunk);
+        }
         chunk?.mesh.removeFromParent();
         chunk?.mesh.geometry.dispose();
         chunk?.material.dispose();
@@ -125,7 +139,8 @@ export class Terrain {
       }
     }
     if (maskDirty) this.mask.needsUpdate = true;
-    for (const w of this.missing(focusX, focusZ, this.stream.terrainRadius).slice(0, this.stream.terrainMeshesPerUpdate)) void this.addChunk(w.i, w.j);
+    const metres = (i: number, j: number): number => course.toTile(chunks, i, j, focusX, focusZ, radius);
+    for (const w of this.missing(focusX, focusZ, radius, course.span(radius), metres).slice(0, this.stream.terrainMeshesPerUpdate)) void this.addChunk(w.i, w.j, course.seconds(w.d));
   }
 
   private dropCurbs(chunk: NearChunk): void {
@@ -136,25 +151,25 @@ export class Terrain {
     chunk.curbs.clear();
   }
 
-  /** Cada cuadro: pide las veredas levantadas que faltan alrededor de la cámara y suelta las lejanas. */
-  updateCurbs(x: number, z: number, altitude: number): void {
+  /** Cada cuadro: pide las veredas levantadas que faltan alrededor de la cámara y por delante, y suelta las lejanas. */
+  updateCurbs(x: number, z: number, altitude: number, course: Course): void {
     const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
     const tiles = Math.round(size / RAISE.tile);
     // Desde lo alto el escalón no se ve.
     const reach = Math.sqrt(Math.max(0, RAISE.radius ** 2 - altitude ** 2));
-    const keep = reach + RAISE.hysteresis;
+    const far = course.span(reach) + RAISE.hysteresis;
     let next: { chunk: NearChunk; layer: RoadLayer; i: number; j: number; tile: number; d: number } | null = null;
-    for (let j = Math.max(0, Math.floor((z - keep - zmin) / size)); j <= Math.min(nz - 1, Math.floor((z + keep - zmin) / size)); j++) {
-      for (let i = Math.max(0, Math.floor((x - keep - xmin) / size)); i <= Math.min(nx - 1, Math.floor((x + keep - xmin) / size)); i++) {
+    for (let j = Math.max(0, Math.floor((z - far - zmin) / size)); j <= Math.min(nz - 1, Math.floor((z + far - zmin) / size)); j++) {
+      for (let i = Math.max(0, Math.floor((x - far - xmin) / size)); i <= Math.min(nx - 1, Math.floor((x + far - xmin) / size)); i++) {
         const chunk = this.near.get(this.key(i, j));
         const layer = this.roads.current(i, j);
         if (!chunk || !layer) continue;
         for (let tile = 0; tile < tiles * tiles; tile++) {
           const tx = xmin + i * size + (tile % tiles) * RAISE.tile;
           const tz = zmin + j * size + Math.floor(tile / tiles) * RAISE.tile;
-          const d = Math.hypot(Math.max(tx - x, 0, x - tx - RAISE.tile), Math.max(tz - z, 0, z - tz - RAISE.tile));
           const known = chunk.curbs.has(tile);
-          if (known && d > keep) {
+          const d = course.metres(tx, tz, tx + RAISE.tile, tz + RAISE.tile, x, z, reach);
+          if (known && d > reach + RAISE.hysteresis) {
             const mesh = chunk.curbs.get(tile);
             mesh?.removeFromParent();
             mesh?.geometry.dispose();
@@ -219,7 +234,7 @@ export class Terrain {
 
   /** Pone los chunks a menos de `radius` m de un punto, sin soltar los demás: para teletransportes. */
   async ensure(x: number, z: number, radius: number): Promise<void> {
-    await Promise.all(this.missing(x, z, radius).map((w) => this.addChunk(w.i, w.j)));
+    await Promise.all(this.missing(x, z, radius).map((w) => this.addChunk(w.i, w.j, 0)));
   }
 
   private distance(i: number, j: number, x: number, z: number): number {
@@ -230,8 +245,17 @@ export class Terrain {
     );
   }
 
-  /** Los chunks sin detalle a menos de `r` m de un punto, del más cercano al más lejano. */
-  private missing(focusX: number, focusZ: number, r: number): { i: number; j: number; d: number }[] {
+  /**
+   * Los chunks sin detalle a menos de `radius` m de un punto, del más cercano al más lejano. `metres` dice a cuánto
+   * está cada uno, y `r`, hasta dónde hay que buscarlos.
+   */
+  private missing(
+    focusX: number,
+    focusZ: number,
+    radius: number,
+    r = radius,
+    metres = (i: number, j: number) => this.distance(i, j, focusX, focusZ),
+  ): { i: number; j: number; d: number }[] {
     const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
     const wanted: { i: number; j: number; d: number }[] = [];
     const i0 = Math.max(0, Math.floor((focusX - r - xmin) / size));
@@ -240,27 +264,53 @@ export class Terrain {
     const j1 = Math.min(nz - 1, Math.floor((focusZ + r - zmin) / size));
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
-        const d = this.distance(i, j, focusX, focusZ);
-        if (d <= r && !this.near.has(this.key(i, j))) wanted.push({ i, j, d });
+        if (this.near.has(this.key(i, j))) continue;
+        const d = metres(i, j);
+        if (d <= radius) wanted.push({ i, j, d });
       }
     }
     return wanted.sort((a, b) => a.d - b.d);
   }
 
-  private setImage(i: number, j: number, image: ChunkImage): void {
+  private setImage(i: number, j: number, image: ChunkImage, soft: number): void {
     const chunk = this.near.get(this.key(i, j));
     if (!chunk) return;
     setPhoto(chunk.material, image);
+    chunk.soft = Math.max(chunk.soft, soft);
+    this.enter(chunk);
+  }
+
+  private enter(chunk: NearChunk): void {
+    this.entering.add(chunk);
+    softenPhoto(chunk.material, chunk.soft);
+    if (chunk.shown < 1) showRoads(chunk.material, chunk.shown);
+  }
+
+  /** Cada cuadro: las fotos recién llegadas se aclaran y las calles aparecen, en vez de cambiar de golpe. */
+  fade(dt: number): void {
+    const { photoHalfSeconds, roadSeconds } = this.cfg.fade;
+    const finest = this.imagery.finestTexel;
+    for (const chunk of this.entering) {
+      const soft = chunk.soft * 2 ** (-dt / photoHalfSeconds);
+      chunk.soft = soft > finest ? soft : 0;
+      if (chunk.shown < 1) {
+        chunk.shown = Math.min(1, chunk.shown + dt / roadSeconds);
+        if (this.roads.current(...chunk.at)) showRoads(chunk.material, chunk.shown);
+      }
+      softenPhoto(chunk.material, chunk.soft);
+      if (!chunk.soft && chunk.shown === 1) this.entering.delete(chunk);
+    }
   }
 
   /** Arma el chunk y, cuando ya está en la GPU, lo pone en lugar de la malla general. */
-  private async addChunk(i: number, j: number): Promise<void> {
+  private async addChunk(i: number, j: number, due: number): Promise<void> {
     const k = this.key(i, j);
     this.near.set(k, null);
-    const chunk = await this.uploads.run(() => (this.near.has(k) ? this.build(i, j) : null));
+    const line = this.uploads.line('terrain', due);
+    const chunk = await this.uploads.run(() => (this.near.has(k) ? this.build(i, j) : null), line);
     if (!chunk) return;
     this.near.set(k, chunk);
-    await this.uploads.tree(chunk.mesh);
+    await this.uploads.tree(chunk.mesh, line);
     if (this.near.get(k) !== chunk) return;
     this.group.add(chunk.mesh);
     this.mask.image.data![k] = 255;
@@ -318,7 +368,7 @@ export class Terrain {
     mesh.receiveShadow = true;
     mesh.name = `terrain-${i}-${j}`;
     markStill(mesh);
-    return { mesh, material, curbs: new Map() };
+    return { at: [i, j], mesh, material, curbs: new Map(), soft: 0, shown: 1 };
   }
 
   get nearCount(): number {

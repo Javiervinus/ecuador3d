@@ -15,12 +15,14 @@ import materialsConfig from '../config/materials.json';
 import peopleConfig from '../config/people.json';
 import vehiclesConfig from '../config/vehicles.json';
 import { Controls } from './core/controls';
+import { Course } from './core/course';
 import { currentPosition } from './core/deviceLocation';
 import { FrameBudget } from './core/frameBudget';
 import { GeoFrame } from './core/geo';
 import { NearFirst } from './core/nearFirst';
 import { calm, giveWay, nextFrame, paced, workHidden } from './core/pace';
 import { Input } from './core/input';
+import { Rounds } from './core/rounds';
 import { Settings } from './core/settings';
 import type { ModelConfig, WorldManifest } from './core/types';
 import type { Avatar } from './player/avatar';
@@ -738,6 +740,7 @@ async function main(): Promise<void> {
   const marker = new DestinationMarker(game.destinationMarker);
   scene.add(marker.group);
 
+  const course = new Course(game.streaming);
   /** Viajes en camino: mientras tanto no se carga ni se suelta nada alrededor del jugador, que borraría lo del destino. */
   let traveling = 0;
   /** Carga lo de alrededor de un punto antes de llegar (para caer en el techo correcto). */
@@ -752,11 +755,12 @@ async function main(): Promise<void> {
     } finally {
       traveling--;
     }
-    terrain.update(x, z);
-    imagery.update(x, z, 0);
-    trees.update(x, z);
-    roads.update(x, z, 0);
-    sky.update(x, z);
+    course.stop();
+    terrain.update(x, z, course);
+    imagery.update(x, z, 0, course);
+    trees.update(x, z, course);
+    roads.update(x, z, 0, course);
+    sky.update(x, z, course);
   };
   const teleport = async (x: number, z: number, label?: string): Promise<void> => {
     await prepare(x, z);
@@ -1056,7 +1060,21 @@ async function main(): Promise<void> {
   const timer = new THREE.Timer();
   timer.connect(document);
   let hudTimer = 0;
-  let streamTimer = 0;
+  const { position: at } = player;
+  const above = ({ x, y, z }: THREE.Vector3): number => y - heightmap.sample(x, z);
+  /** Qué hace falta cargar de cada cosa, según dónde está el jugador y hacia dónde va. */
+  const streaming = new Rounds(
+    [
+      () => buildings.update(at.x, at.z, above(at), course),
+      () => facades.update(at.x, at.z, course),
+      () => terrain.update(at.x, at.z, course),
+      () => trees.update(at.x, at.z, course),
+      () => roads.update(at.x, at.z, above(at), course),
+      () => sky.update(at.x, at.z, course),
+      () => imagery.update(camera.position.x, camera.position.z, above(camera.position), course),
+    ],
+    game.streaming.updateIntervalSeconds,
+  );
   container.focus();
   /** Cuadros seguidos con todos los programas de lo que se ve; -1 cuando ya se entró. */
   let covered = 0;
@@ -1407,7 +1425,7 @@ async function main(): Promise<void> {
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
     monuments.cull(camera, cityShadow.far);
     cityShadow.farMoving = player.mode === 'glide' || player.mode === 'air' ? 'flyer' : aerialways?.casting ? 'cabins' : 'nothing';
-    buildings.relief.update(camera.position);
+    buildings.relief.update(camera.position, course);
     renderer.info.reset();
     holdBack();
   };
@@ -1522,7 +1540,7 @@ async function main(): Promise<void> {
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
     wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
-    if (!traveling) nearFirst.pump(cam.x, cam.z);
+    if (!traveling) nearFirst.pump(cam.x, cam.z, course);
     monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
     structures.update(camera);
@@ -1548,21 +1566,13 @@ async function main(): Promise<void> {
     groundScene.water.time.value = worldTime;
     marker.update(worldTime);
 
-    // Carga por partes alrededor del jugador (a intervalos) y armado de meshes (tope por frame).
-    streamTimer -= dt;
-    if (streamTimer <= 0 && !traveling) {
-      streamTimer = game.streaming.updateIntervalSeconds;
-      const p = player.position;
-      const altitude = p.y - heightmap.sample(p.x, p.z);
-      buildings.update(p.x, p.z, altitude);
-      facades.update(p.x, p.z);
-      terrain.update(p.x, p.z);
-      trees.update(p.x, p.z);
-      roads.update(p.x, p.z, altitude);
-      sky.update(p.x, p.z);
-      imagery.update(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
+    // Carga por partes alrededor del jugador y por delante, y armado de meshes (tope por frame).
+    if (!traveling) {
+      course.advance(dt, player.velocity.x, player.velocity.z);
+      streaming.tick(dt);
+      terrain.updateCurbs(cam.x, cam.z, above(cam), course);
     }
-    if (!traveling) terrain.updateCurbs(camera.position.x, camera.position.z, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
+    terrain.fade(dt);
     buildings.pump(dt);
 
     lastPlace.tick(dt, here);
@@ -1590,7 +1600,7 @@ async function main(): Promise<void> {
 
     const hidden = working();
     if (hidden) {
-      buildings.relief.update(camera.position);
+      buildings.relief.update(camera.position, course);
       debut();
     } else draw();
     const worked = performance.now() - began;

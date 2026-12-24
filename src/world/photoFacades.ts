@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Course } from '../core/course';
 import type { GeoFrame } from '../core/geo';
 import type { GameConfig } from '../core/types';
 import { createPhotoFacadeMaterial } from '../render/photoFacade';
@@ -153,14 +154,15 @@ export class PhotoFacades {
   }
 
   /** Decide qué zonas cargar o soltar según el jugador, y rehace las mallas si cambiaron los edificios. */
-  update(x: number, z: number): void {
+  update(x: number, z: number, course: Course): void {
+    const { radius, hysteresis } = this.cfg;
     for (const zone of this.zones) {
-      const d = Math.hypot(x - zone.center.x, z - zone.center.z) - zone.radius;
-      if (d > this.cfg.radius + this.cfg.hysteresis) {
+      const d = course.toCircle(zone.center.x, zone.center.z, zone.radius, x, z, radius);
+      if (d > radius + hysteresis) {
         this.unload(zone);
         zone.failed = false;
       } else if (zone.mesh) void this.refresh(zone, zone.mesh);
-      else if (d <= this.cfg.radius && !zone.failed) zone.loading ??= this.load(zone).finally(() => (zone.loading = null));
+      else if (d <= radius && !zone.failed) zone.loading ??= this.load(zone).finally(() => (zone.loading = null));
     }
   }
 

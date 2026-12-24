@@ -790,12 +790,22 @@ relieve y los barrios, mientras el hilo principal arma el resto:
 - **Horizonte lejano y tráfico**: se cargan después, con sus shaders compilados antes de
   mostrarse.
 
+Qué se pide, en qué orden y qué se suelta sale de una sola cuenta (`src/core/course.ts`): los metros que
+faltan, pero un metro del camino que lleva el jugador vale la mitad y lo que quedó atrás cuenta como más
+lejos. Quieto es la distancia de siempre; corriendo, en carro o planeando, el mismo radio alcanza más por
+delante y menos por detrás, sin ocupar más memoria. Cada sistema revisa lo suyo en un cuadro distinto
+(`src/core/rounds.ts`). A gran velocidad la foto del suelo que viene se pide de una vez con el detalle que
+tendrá al pasar, y los detalles de cerca de las casas (rejas, barandas) se piden más cerca o no se piden:
+al frenar crecen desde el muro. Las fotos y las calles recién llegadas entran con un fundido corto
+(`terrain.fade`).
+
 Lo que llega sube a la GPU de a poco, con un tope de tiempo por cuadro (`streaming.uploadBudgetMs`), y
 se muestra cuando está completo; mientras tanto se ve la capa lejana. Al viajar lejos, el suelo y los
 edificios del destino se preparan antes de mover al jugador. Los lugares modelados suben en los ratos
 libres (`streaming.uploadAhead`, apagado en celulares para no gastar memoria).
 
-Radios, topes y niveles de zoom en `config/game.json` → `streaming` e `imagery`.
+Radios, topes y niveles de zoom en `config/game.json` → `streaming` (`ahead`: cuánto se mira por delante)
+e `imagery`.
 
 ## Rendimiento
 
@@ -826,6 +836,10 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   y ahí se traba. Detrás de la pantalla de carga, una pieza de cada clase que se preparó sin verse sale en un cuadro
   del juego, con sus sombras (`drawUnseen`). En los navegadores con motor de Safari se piden de a uno y se estrena uno
   por cuadro, también jugando (`render.firstDraws`).
+- **Rodeos para Safari** (`only` dice en qué navegador; en los demás no cambian nada). Hasta la 27.3 guarda un número
+  por pasada en cada vista de textura y no lo borra: `render/freshViews.ts` las renueva cada `seconds`. Y detiene la
+  página cada vez que three.js llena un búfer nuevo: `render/plainBuffers.ts` lo escribe sin esa espera. La cabecera
+  `Cross-Origin-Opener-Policy` (`public/_headers`) le hace abrir cada visita sin la memoria de la anterior.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.
