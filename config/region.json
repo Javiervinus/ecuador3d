@@ -1212,7 +1212,10 @@
         "traffic_signals",
         "uncontrolled"
       ],
-      "untagged": false
+      "untagged": false,
+      "none": [
+        { "at": [-2.2022324, -79.7534682], "radius": 45, "why": "el peaje Boliche: las diez vías de sus casetas pintaban cada una su paso, en pedazos" }
+      ]
     },
     "junctions": {
       "minPriority": 6,

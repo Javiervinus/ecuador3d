@@ -4111,8 +4111,10 @@ def step_traffic(ctx: Ctx) -> None:
 def step_moves(ctx: Ctx) -> None:
     """Corre a su sitio las calles que OSM dibuja sobre un edificio que sí está donde dice la foto (config
     roads.moves): cada vértice de `points` pasa de `from` a `to` ([lat, lon]) en todas las calles que lo comparten,
-    así los cruces siguen unidos; con `only` (clases de vía), solo en esas, y las demás se quedan donde están. Cambia lo
-    que guarda ejes: las calles, el tráfico y las veredas; los postes y los autos estacionados de esas calles se corren
+    así los cruces siguen unidos; con `only` (clases de vía), solo en esas, y las demás se quedan donde están. Con `add`,
+    el vértice todavía no existe: se pone en la calle que pasa por `from`. `lanes` deja con tantos carriles (y su ancho)
+    la calle que pasa por cada punto de su lista. De paso quita los pasos peatonales de roads.crossings.none, que en
+    la foto no están. Cambia lo que guarda ejes: las calles, el tráfico y las veredas; los postes y los autos estacionados de esas calles se corren
     con ellas, menos los de un tramo que estaba en otra parte (más de `moveCarry` m): esos los quita `npm run streets`.
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Después va `npm run streets`."""
@@ -4127,6 +4129,13 @@ def step_moves(ctx: Ctx) -> None:
     # Qué clases de vía mueve cada vértice: todas, o las de su lista.
     only = [move.get("only") for move in ctx.cfg["roads"]["moves"] for _ in move["points"]]
     old, new = (np.array([m[k] for m in local]).reshape(-1, 2) for k in (0, 1))
+    extra = np.flatnonzero([bool(p.get("add")) for move in ctx.cfg["roads"]["moves"] for p in move["points"]])
+    lanes = [
+        (np.array(fr.lonlat_to_local(q["at"][1], q["at"][0]), float), int(q["lanes"]), q["class"])
+        for move in ctx.cfg["roads"]["moves"]
+        for q in move.get("lanes", [])
+    ]
+    bare = [(np.array(fr.lonlat_to_local(q["at"][1], q["at"][0]), float), float(q["radius"])) for q in ctx.cfg["roads"]["crossings"].get("none", [])]
     manifest = json.loads((ctx.out / "manifest.json").read_text())
 
     def moved(pts: np.ndarray, snap: float, allowed: np.ndarray) -> np.ndarray:
@@ -4134,19 +4143,48 @@ def step_moves(ctx: Ctx) -> None:
         d = np.where(allowed, np.hypot(*(pts[:, None] - old[None]).transpose(2, 0, 1)), np.inf)
         return np.where(d.min(axis=1) < snap, d.argmin(axis=1), -1)
 
+    def missing(pts: np.ndarray, may: np.ndarray, snap: float) -> list[tuple[int, int]]:
+        """Los vértices de `extra` que le faltan a una calle: (antes de cuál de los suyos va, cuál es)."""
+        out = []
+        for v in extra[may[extra]]:
+            if min(np.hypot(*(pts - q[v]).T).min() for q in (old, new)) < snap:
+                continue
+            a, d = pts[:-1], np.diff(pts, axis=0)
+            t = ((old[v] - a) * d).sum(axis=1) / np.maximum((d * d).sum(axis=1), 1e-9)
+            gap = np.where((t > 0) & (t < 1), np.hypot(*(a + d * t[:, None] - old[v]).T), np.inf)
+            if gap.min() < 0.6:
+                out.append((int(gap.argmin()) + 1 + float(t[gap.argmin()]) * 1e-3, int(v)))
+        return sorted(out)
+
+    def nearest(pts: np.ndarray, name: str) -> int:
+        """Los carriles que le tocan a una calle según `lanes`, o 0."""
+        line = shapely.linestrings(pts)
+        return next((n for at, n, c in lanes if c == name and line.distance(shapely.Point(at)) < 1.0), 0)
+
     dec = int(ctx.cfg["roads"]["decimals"])
     lines: list[tuple[np.ndarray, np.ndarray, float]] = []  # eje de antes, cuánto se corre y hasta dónde llega la vereda
     count = 0
-    chunks = {fr.chunk_of(float(x) + dx, float(z) + dz) for x, z in old for dx in (-fr.chunk, 0, fr.chunk) for dz in (-fr.chunk, 0, fr.chunk)}
+    chunks = {fr.chunk_of(float(x) + dx, float(z) + dz) for x, z in [*old, *(at for at, _ in bare)] for dx in (-fr.chunk, 0, fr.chunk) for dz in (-fr.chunk, 0, fr.chunk)}
     for i, j in sorted(chunks):
         path = ctx.out / "roads" / f"{i}_{j}.json"
         data = json.loads(path.read_text()) if path.exists() else {"r": []}
         for row in data["r"]:
             pts = np.reshape(row[8], (-1, 2)).astype(float)
             may = np.array([w is None or row[0] in {classes[c]["priority"] for c in w} for w in only])
+            named = next((c for _, _, c in lanes if classes[c]["priority"] == row[0]), None)
+            if named and (n := nearest(pts, named)) and n != row[5]:
+                row[1], row[5] = round(0.5 * n * float(ctx.cfg["roads"]["laneWidth"]), 2), n
+            for before, v in reversed(missing(pts, may, 0.3)):
+                at = int(before)
+                arc = np.hypot(*(old[v] - pts[at - 1])) + row[9][at - 1]
+                pts = np.insert(pts, at, old[v], axis=0)
+                row[8], row[9] = pts.ravel().tolist(), [*row[9][:at], round(float(arc), dec), *row[9][at:]]
             k = moved(pts, 0.3, np.tile(may, (len(pts), 1)))
             shift = np.where((k >= 0)[:, None], new[k] - old[k], 0.0)
             lines.append((pts, shift, row[1] + max(row[2] + row[12], row[3] + row[13])))
+            if row[11] and bare:
+                spots = np.column_stack([np.interp(row[11], row[9], pts[:, k]) for k in (0, 1)])
+                row[11] = [v for v, spot in zip(row[11], spots) if all(np.hypot(*(spot - at)) > reach for at, reach in bare)]
             if not shift.any():
                 continue
             after = pts + shift
@@ -4170,6 +4208,24 @@ def step_moves(ctx: Ctx) -> None:
         start = np.frombuffer(raw, dtype="<u4", count=edges + 1, offset=8 * edges).astype(int)
         kinds = np.frombuffer(raw, dtype=np.uint8, count=edges, offset=at + 4 * part["points"] + kind_at * edges)
         may = np.array([[w is None or c in w for w in only] for c in part["classes"]])[kinds]
+        near = np.unique(np.searchsorted(start, np.flatnonzero((np.hypot(*(pts[:, None] - old[None]).transpose(2, 0, 1)) < fr.chunk).any(axis=1)), side="right") - 1) if len(extra) or lanes else []
+        grown: dict[int, list[tuple[float, int]]] = {}
+        for e in near:
+            piece = pts[start[e] : start[e + 1]]
+            if len(piece) < 2:
+                continue
+            grown |= {e: m} if (m := missing(piece, may[e], 0.45)) else {}
+            if name == "traffic" and (n := nearest(piece, part["classes"][kinds[e]])):
+                column = at + 4 * part["points"] + e
+                raw[column] = n
+        if grown:
+            tail = bytes(raw[at + 4 * part["points"] :])
+            for e in sorted(grown, reverse=True):
+                for before, v in reversed(grown[e]):
+                    pts = np.insert(pts, start[e] + int(before), old[v], axis=0)
+                    start[e + 1 :] += 1
+            part["points"] = len(pts)
+            raw = bytearray(ends.astype("<u4").tobytes() + start.astype("<u4").tobytes() + np.round(pts / float(part["unit"])).astype("<i2").tobytes() + tail)
         k = moved(pts, 0.45, np.repeat(may, np.diff(start), axis=0))
         out = np.round(np.where((k >= 0)[:, None], new[k], pts) / float(part["unit"])).astype("<i2")
         raw[at : at + out.nbytes] = out.tobytes()
@@ -4184,7 +4240,7 @@ def step_moves(ctx: Ctx) -> None:
                 detached += 1
         raw[: ends.nbytes] = ends.astype("<u4").tobytes()
         write_file(ctx.out / part["url"], bytes(raw))
-        if detached:
+        if detached or grown:
             saved = ctx.parts / f"{name}.json"
             ctx.save_part(name, {**(json.loads(saved.read_text()) if saved.exists() else {}), name: part})
 
@@ -4913,8 +4969,8 @@ def ao_chunk(args: tuple) -> tuple[int, int, bool]:
 def step_avenues(ctx: Ctx) -> None:
     """Corrige, uno por uno, los edificios que pisan una avenida y ya se vieron en la foto aérea (config
     buildings.avenues.list): `cut` le quita a la planta lo que pisa las calles de clase `minPriority` o más, hasta
-    el borde de afuera de su vereda, y `remove` saca un bloque que en la foto no es un edificio. `at` es un punto
-    [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
+    el borde de afuera de su vereda, `shape` le pone la planta medida en la foto (`ring`, [lat, lon]) y `remove` saca
+    un bloque que en la foto no es un edificio. `at` es un punto [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Rehace el horizonte y la
     oclusión de alrededor; después va `npm run streets`, que mira los edificios."""
@@ -4933,6 +4989,7 @@ def step_avenues(ctx: Ctx) -> None:
             + [shapely.buffer(line, d, cap_style="flat", join_style="mitre", single_sided=True) for d in (-left, right)]
         )
 
+    done = {"cut": "recortado", "shape": "con su planta", "remove": "quitado"}
     dirty = np.zeros((fr.nx, fr.nz), dtype=bool)
     reach = max(float(d) for d in ctx.cfg["ao"]["distances"])
     before = {}
@@ -4976,6 +5033,11 @@ def step_avenues(ctx: Ctx) -> None:
             if len(parts) != 1 or not parts[0].contains(here):
                 raise SystemExit(f"buildings.avenues: {fix['at']} queda en {len(parts)} pedazos: hay que mirarlo a mano")
             kept = parts[0]
+        elif fix["do"] == "shape":
+            ring = np.column_stack(fr.lonlat_to_local(*np.array(fix["ring"], dtype=float)[:, ::-1].T))
+            kept = shapely.set_precision(shapely.Polygon(ring), grid)
+            if shapely.area(shapely.symmetric_difference(kept, poly)) < 0.5:
+                continue
         elif fix["do"] != "remove":
             raise SystemExit(f"buildings.avenues: no existe «{fix['do']}»")
         x0, z0, x1, z1 = poly.bounds
@@ -5001,7 +5063,7 @@ def step_avenues(ctx: Ctx) -> None:
             if "g" in data:
                 data["g"] = [k - (k > b) for k in data["g"] if k != b]
         write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-        log(f"  {'recortado' if kept is not None else 'quitado'} {path.stem}#{b}: {poly.area:.0f} -> {kept.area if kept is not None else 0:.0f} m² · {fix['why']}")
+        log(f"  {done[fix['do']]} {path.stem}#{b}: {poly.area:.0f} -> {kept.area if kept is not None else 0:.0f} m² · {fix['why']}")
     ctx.save_part("avenues", {})
     if not before:
         log("Avenidas: nada por corregir")
