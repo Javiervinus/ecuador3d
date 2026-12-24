@@ -5689,9 +5689,10 @@ def step_alleys(ctx: Ctx) -> None:
         data = tiles[path]
         item = data["b"][b]
         data["b"][b] = [*item[:3], *polygon_rings(parts[0])]
-        for part in parts[1:]:
+        for n, part in enumerate(parts[1:], 1):
             where.append((path, len(data["b"])))
-            data["b"].append([*item[:3], *polygon_rings(part)])
+            # Con otra semilla: que las casas de los dos lados no salgan iguales.
+            data["b"].append([*item[:2], (item[2] + 40503 * n) % 65536, *polygon_rings(part)])
             shapes.append(shape_of(data["b"][-1]))
         # Como en `avenues`: el recortado queda con losa, y su letrero se corre al muro nuevo.
         data["r"] = [r for r in data.get("r", []) if r[0] != b]
