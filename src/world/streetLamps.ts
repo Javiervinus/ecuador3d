@@ -7,6 +7,7 @@ import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Halos } from '../render/halos';
 import { nightLight } from '../render/nightLight';
+import { sendTextureOnce } from '../render/sendOnce';
 import { tsl } from '../render/tsl';
 import { showMissing } from '../ui/bootNotice';
 import type { DeckLamps } from './bridges';
@@ -363,6 +364,7 @@ export class StreetLamps {
     t.wrapT = THREE.ClampToEdgeWrapping;
     t.generateMipmaps = false;
     t.needsUpdate = true;
+    sendTextureOnce(t);
     return t;
   }
 

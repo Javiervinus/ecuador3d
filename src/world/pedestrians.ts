@@ -200,6 +200,9 @@ interface Person extends Figure {
   prev: PeopleClip | null;
   prevPhase: number;
   fade: number;
+  /** Si salió en la última imagen, y cuánto tiempo (s) lleva sin andar. */
+  seen: boolean;
+  owed: number;
 }
 
 /** Punto de un tramo: posición en el eje, dirección del dibujo y normal hacia su derecha (suavizada en los vértices). */
@@ -266,6 +269,7 @@ export class Pedestrians {
   private hourFactor = 1;
   private readonly crossers: TrafficObstacle[] = [];
   private crossing = 0;
+  private turn = 0;
   /** Quienes están en cada tramo (para esquivarse), armado en cada cuadro. */
   private readonly byEdge = new Map<number, Person[]>();
   /** Duración del cuadro en curso (s). */
@@ -369,7 +373,14 @@ export class Pedestrians {
 
     this.crossing = 0;
     this.sortEdges();
-    for (const p of this.people) this.step(p, dt, traffic, obstacles);
+    // A quien no se ve (y no está cruzando, que lo miran los carros) le toca uno de cada `unseenEvery` cuadros, con lo que lleva sin andar.
+    this.turn++;
+    this.people.forEach((p, i) => {
+      p.owed += dt;
+      if (!p.seen && p.mode !== HOP && (this.turn + i) % cfg.unseenEvery) return;
+      this.step(p, p.owed, traffic, obstacles);
+      p.owed = 0;
+    });
     this.draw(camera);
   }
 
@@ -884,6 +895,8 @@ export class Pedestrians {
     p.place = null;
     p.lift = 0;
     p.awayX = p.awayZ = p.haste = 0;
+    p.seen = true;
+    p.owed = 0;
     p.covered = false;
     p.walk = character.cfg.slow ? this.crowd.clip(p.character, 'stroll') : this.pickClip(p, people.walk);
     p.idle = this.pickClip(p, people.idle);
@@ -1491,7 +1504,8 @@ export class Pedestrians {
       const tall = crowd.characters[p.character].data.height * p.scale;
       _sphere.center.set(p.x, p.y + tall / 2, p.z);
       _sphere.radius = tall / 2 + SPHERE_MARGIN;
-      if (!this.frustum.intersectsSphere(_sphere)) continue;
+      p.seen = this.frustum.intersectsSphere(_sphere);
+      if (!p.seen) continue;
       const distance = _sphere.center.distanceTo(camera.position);
       const at = p.phase * p.clip.frames;
       const frame = Math.min(Math.floor(at), p.clip.frames - 1);
