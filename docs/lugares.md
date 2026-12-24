@@ -116,6 +116,10 @@ no se atraviesan.
 - **Iglesia de Santo Domingo y casa del convento** (`config/sites/santo-domingo/`), en la Plaza Colón, al pie de Las Peñas: la portada con sus dos
   linternas de cúpula rosada y el rosetón, el atrio en alto al que se sube por dos escalinatas, el muro de azulejos «Santiago de Guayaquil», la casa de
   dos pisos con sus ventanas dobles y la pileta. Adentro no se entra; el alto de la nave es estimado.
+- **Mall del Sur** (`config/sites/mall-del-sur/`), sobre la 25 de Julio: la pared curva de ladrillo con sus juntas inclinadas y las dos franjas rosadas,
+  los locales con sus letreros y toldos, el cubo del cine, las dos entradas de marco rosado y el cilindro de vidrio de la esquina. Adentro no se entra;
+  las naves de atrás son estimadas. En el juego la vereda tiene 4 m y no 8: los toldos vuelan menos. El suelo lo empareja la zona `mallDelSur` de
+  `terrain.levels`: el relieve de los datos traía ahí un cerro de 7 m que también levantaba la avenida.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
