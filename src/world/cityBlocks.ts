@@ -30,12 +30,15 @@ export interface CityBlocks {
    */
   jagged: Omit<(typeof config)['jagged'], 'whole'>;
   homes: LotStyle;
+  /** Un punto adentro de los galpones que miden menos que uno: en la foto aérea son un solo techo de zinc. */
+  sheds: { x: number; z: number }[];
 }
 
-export function cityBlocks({ downtown, homes, whole, jagged }: typeof config, geo: GeoFrame): CityBlocks {
+export function cityBlocks({ downtown, homes, whole, jagged, sheds }: typeof config, geo: GeoFrame): CityBlocks {
   const style = ({ front, deep, minArea, step }: LotStyle): LotStyle => ({ front, deep, minArea, step });
   const at = (list: number[][], lots: LotStyle | null): CityBlocks['places'] => list.map(([lat, lon]) => ({ ...geo.toLocal(lat, lon), lots }));
-  return { places: [...at(downtown.at, style(downtown)), ...at(homes.at, style(homes)), ...at([...whole.at, ...jagged.whole], null)], jagged, homes: style(homes) };
+  const places = [...at(downtown.at, style(downtown)), ...at(homes.at, style(homes)), ...at([...whole.at, ...jagged.whole], null)];
+  return { places, jagged, homes: style(homes), sheds: at(sheds.at, null) };
 }
 
 /** Suelo, alto, azar, contorno y patios: como llega cada edificio del tramo. */
