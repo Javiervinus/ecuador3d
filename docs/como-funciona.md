@@ -801,7 +801,8 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
   `render/deviceLost.ts` la avisa igual.
 - **Rodeo para Safari** (`only` dice en qué navegador; en los demás no cambia nada): detiene la página cada vez que
-  three.js llena un búfer nuevo, y `render/plainBuffers.ts` lo escribe sin esa espera.
+  three.js llena un búfer nuevo, y `render/plainBuffers.ts` lo escribe sin esa espera y lo
+  envía cada `flushMegabytes`.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.
