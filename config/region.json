@@ -791,8 +791,6 @@
           { "name": "Luís Cordero Crespo", "at": [[-2156.1, 81.1], [-1868.2, 644.4]] },
           { "name": "Marcelo Marino Suarez Montesdeoca", "at": [[-5860.0, 6996.2]] },
           { "name": "Paso peatonal", "at": [[-10393.5, 1194.9]] },
-          { "name": "Paso peatonal junto a José Julián Coronel", "at": [[-1506.5, 945.7]] },
-          { "name": "Paso peatonal junto a Luís Cordero Crespo", "at": [[-2129.9, 283.7]] },
           { "name": "Pedro Menéndez Gilbert", "at": [[-784.8, -282.6]] },
           { "name": "Presidente Juan de Dios Martínez Mera", "at": [[-4483.2, -293.1]] },
           { "name": "Puente 5 de Junio", "at": [[-2892.3, 1237.7]] },
@@ -916,7 +914,9 @@
           { "name": "Paso peatonal junto a Puente Unidad Nacional - Rafael Mendoza Avilés", "at": [[3049.4, -1013.0]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Paso peatonal junto a Autopista Narcisa de Jesús", "at": [[-2846.3, -10157.9]], "why": "Mide bien; falta verlo en pantalla." },
           { "name": "Paso peatonal", "at": [[-10244.4, -8381.8]], "why": "Mide bien; falta verlo en pantalla." },
-          { "name": "Paso peatonal", "at": [[-6125.2, -9553.4]], "why": "Mide bien; falta verlo en pantalla." }
+          { "name": "Paso peatonal", "at": [[-6125.2, -9553.4]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a José Julián Coronel", "at": [[-1506.5, 945.7]], "why": "Mide bien; falta verlo en pantalla." },
+          { "name": "Paso peatonal junto a Luís Cordero Crespo", "at": [[-2129.9, 283.7]], "why": "Mide bien; falta verlo en pantalla." }
         ]
       },
       "grade": 0.07,
