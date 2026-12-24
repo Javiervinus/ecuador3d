@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { nextFrame } from '../core/pace';
 import { drawKnownQuickly } from './quickDraw';
 import type { Node } from './tsl';
 
@@ -118,6 +119,19 @@ export function drawInBackground(draw: () => void): void {
   }
 }
 
+/** Cuántas veces un dibujo dejó un shader para el cuadro siguiente (`mayBuild`). */
+let putOff = 0;
+
+/** Como `drawInBackground`, una vez por cuadro hasta que no quede ningún shader por escribir. */
+export async function drawUntilWritten(draw: () => void): Promise<void> {
+  for (;;) {
+    const before = putOff;
+    drawInBackground(draw);
+    if (putOff === before) return;
+    await nextFrame();
+  }
+}
+
 /**
  * Escribir el shader de algo nuevo toma de 20 a 400 ms: al girar hacia un lugar nuevo se juntaban varios en
  * un cuadro. Ya jugando, cada cuadro escribe los que alcanza en `budgetMs` y el resto queda para el siguiente.
@@ -142,7 +156,9 @@ function mayBuild(nodes: Node, budgetMs: number): (renderObject: Node) => boolea
       frame = frameId;
       used = 0;
     }
-    return used < budgetMs || renderObject._nodeBuilderState !== null || nodes.nodeBuilderCache.has(renderObject.initialCacheKey);
+    const may = used < budgetMs || renderObject._nodeBuilderState !== null || nodes.nodeBuilderCache.has(renderObject.initialCacheKey);
+    if (!may) putOff++;
+    return may;
   };
 }
 
