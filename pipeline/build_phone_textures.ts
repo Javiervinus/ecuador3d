@@ -1,7 +1,8 @@
 /**
  * Versiones para celular de los arreglos de texturas (.ktx2): los mismos, sin su nivel más grande. No se
- * vuelve a comprimir nada, así que cada nivel es idéntico al de la versión entera. Y los personajes del
- * jugador, con sus imágenes a la mitad.
+ * vuelve a comprimir nada, así que cada nivel es idéntico al de la versión entera. Del color de los materiales
+ * sale otra con un nivel menos todavía, que es la que se espera para entrar. Y los personajes del jugador, con
+ * sus imágenes a la mitad.
  *
  *   npm run textures:phone      (después de `npm run materials`, `people` o `vehicles`)
  *
@@ -41,15 +42,17 @@ for (const file of [materials.files!.color, materials.files!.surface!, people.fi
   const bytes = await readFile(`${ROOT}public/${file}`);
   const texture = read(bytes);
   if (texture.globalData) texture.globalData = sharedData(bytes, texture);
-  texture.levels.shift();
-  texture.levelCount--;
-  texture.pixelWidth >>= 1;
-  texture.pixelHeight >>= 1;
-  // En basis-lz cada imagen (nivel por nivel, y en cada uno capa por capa) dice dónde están sus datos.
-  texture.globalData?.imageDescs.splice(0, Math.max(1, texture.layerCount));
-  const out = file.replace('.ktx2', `-${texture.pixelWidth}.ktx2`);
-  await writeFile(`${ROOT}public/${out}`, write(texture));
-  console.log(out, ((await stat(`${ROOT}public/${out}`)).size / 1e6).toFixed(2), 'MB');
+  for (let cuts = file === materials.files!.color ? 2 : 1; cuts > 0; cuts--) {
+    texture.levels.shift();
+    texture.levelCount--;
+    texture.pixelWidth >>= 1;
+    texture.pixelHeight >>= 1;
+    // En basis-lz cada imagen (nivel por nivel, y en cada uno capa por capa) dice dónde están sus datos.
+    texture.globalData?.imageDescs.splice(0, Math.max(1, texture.layerCount));
+    const out = file.replace('.ktx2', `-${texture.pixelWidth}.ktx2`);
+    await writeFile(`${ROOT}public/${out}`, write(texture));
+    console.log(out, ((await stat(`${ROOT}public/${out}`)).size / 1e6).toFixed(2), 'MB');
+  }
 }
 
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);

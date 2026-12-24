@@ -4,6 +4,7 @@ import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import config from '../../../config/pavement.json';
 import { look as vergeLook } from '../../../config/avenues/samborondon-verge.json';
 import { PATCH, PATCH_CODE } from '../../world/streets/patches';
+import { GRID_AT, GRID_CODE, GRID_STRIDE } from '../../world/streets/grids';
 import { VERGE } from '../../world/streets/verge';
 import { materialLayer, sampleMaterial } from '../materialArray';
 import { type Finish, finishLayer, finishLook, linear, pick, type Skin } from './pavement';
@@ -261,6 +262,9 @@ export const roadShading = once((roads: RoadShading) => {
         // «cerca de una tapa» y «sin tapa» (64) pasaba por cero y dejaba una fila de puntos negros.
         const inCell = fract(cell).sub(0.5).mul(metre).toVar();
         const coverAt = mix(vec2(8.0), here.zw.add(vec2(dot(inCell, vec2(normal.y, normal.x.negate())), dot(inCell, normal))), known).toVar();
+        // En un cruce con rombos, ese lugar dice dónde cae el texel dentro de él (world/streets/grids.ts): ahí no van tapas.
+        const latticed = known.greaterThan(0.5).and(here.z.greaterThan(GRID_AT / 2)).and(here.z.lessThan(GRID_AT * 4)).toVar();
+        coverAt.assign(select(latticed, vec2(64.0), coverAt));
         const big = gyeRoadNoise(local.div(9.0)).toVar();
         const mid = gyeRoadNoise(local.div(2.3).add(31.0)).toVar();
         const small = gyeRoadNoise(local.div(0.42).add(7.0)).toVar();
@@ -353,10 +357,12 @@ export const roadShading = once((roads: RoadShading) => {
         const halt = uRoadCross.x.mul(0.5).add(stopLine.gap).toVar();
         const arriving = float(0.0).toVar();
         If(lanes.greaterThan(0.5).and(framed).and(t2.z.lessThan(halt.add(stopLine.solid))).and(codeChange.lessThan(uRoadMarkMisc2.y)), () => {
-          const ahead = read(uRoad2, ruv.add(vec2(normal.y, normal.x.negate()).mul(texel))).y;
-          // Hacia adelante se acerca la intersección: llega quien va en el sentido del eje.
-          const coming = step(ahead, t2.y).toVar();
-          const lane = select(code.lessThan(0.0), coming, select(coming.greaterThan(0.5), step(0.15, across), step(across, -0.15)));
+          const ahead = read(uRoad2, ruv.add(vec2(normal.y, normal.x.negate()).mul(texel))).toVar();
+          // Hacia adelante se acerca la intersección: llega quien va en el sentido del eje. Y el paso cebra también tiene que
+          // quedar adelante: entre él y la intersección no se para nadie.
+          const coming = step(ahead.y, t2.y).toVar();
+          const crossing = step(ahead.z, t2.z).toVar();
+          const lane = select(code.lessThan(0.0), coming.mul(crossing), select(coming.greaterThan(0.5), step(0.15, across).mul(crossing), step(across, -0.15).mul(crossing.oneMinus())));
           const beyond = t2.y.sub(t2.z).toVar();
           arriving.assign(lane.mul(smoothstep(0.0, 0.3, beyond)).mul(step(beyond, 17.0)).mul(step(abs(across), lanes.mul(laneW).mul(0.5))).mul(frame));
         });
@@ -364,6 +370,23 @@ export const roadShading = once((roads: RoadShading) => {
         const halfW = lanes.mul(laneW).mul(0.5).toVar();
         const white = float(0.0).toVar();
         const yellow = float(0.0).toVar();
+        // La raya del borde de la calzada (`from` = su distancia al eje) termina entera en la boca de otra calle: el cambio de
+        // calle se mira media celda hacia el bordillo, y corta si ahí todavía hay calzada; donde empieza justo bajo la raya,
+        // quedaba un hilo de puntos. `joined`: más allá de la raya sigue la calzada, dos medias avenidas que se tocan.
+        const joined = float(0.0).toVar();
+        const edgeLine = (from: Node, lh: Node): Node => {
+          const line = gyeBand(from, lh, aa).toVar();
+          If(line.greaterThan(0.0), () => {
+            const out = ruv.add(normal.mul(sign(across)).mul(texel).mul(0.5)).toVar();
+            const own = read(uRoad2, out).x.toVar();
+            const change = abs(read(uRoad2, out.add(vec2(texel, 0))).x.sub(own)).add(abs(read(uRoad2, out.add(vec2(0, texel))).x.sub(own)));
+            const beside = read(uRoad0, out).toVar();
+            const kerbed = step(0.0, min(min(beside.x, beside.y), min(beside.z, beside.w))).toVar();
+            joined.assign(sub(1.0, kerbed).mul(step(abs(across).add(0.3), abs(read(uRoad1, out).y))));
+            line.mulAssign(max(step(change, uRoadMarkMisc2.y), kerbed));
+          });
+          return line;
+        };
         If(lanes.greaterThan(0.5).and(codeChange.lessThan(uRoadMarkMisc2.y)).and(abs(across).lessThan(halfW)), () => {
           const lh = uRoadMark.x.mul(0.5).toVar();
           const dash = smoothstep(aa.negate(), aa, along).mul(sub(1.0, smoothstep(uRoadMark.z.sub(aa), uRoadMark.z.add(aa), along))).toVar();
@@ -378,7 +401,7 @@ export const roadShading = once((roads: RoadShading) => {
               white.assign(gyeBand(ad.sub(k.mul(laneW)), lh, aa).mul(parting));
             });
             If(lanes.greaterThanEqual(uRoadMarkRules.y), () => {
-              white.assign(max(white, gyeBand(ad.sub(halfW.sub(uRoadMark.w)), lh, aa)));
+              white.assign(max(white, edgeLine(ad.sub(halfW.sub(uRoadMark.w)), lh)));
             });
           }).Else(() => {
             const k = floor(across.add(halfW).div(laneW).add(0.5)).toVar();
@@ -386,16 +409,35 @@ export const roadShading = once((roads: RoadShading) => {
               white.assign(gyeBand(across.add(halfW).sub(k.mul(laneW)), lh, aa).mul(parting));
             });
             If(lanes.greaterThanEqual(uRoadMarkRules.z), () => {
-              // Junto al parterre, a la izquierda de quien va, la raya del borde es amarilla.
-              const edge = gyeBand(ad.sub(halfW.sub(uRoadMark.w)), lh, aa).toVar();
-              yellow.assign(edge.mul(divided).mul(step(across, 0.0)));
-              white.assign(max(white, edge.sub(yellow)));
+              // A la izquierda de quien va, la del medio de la avenida, amarilla; la que bordea un parterre se pinta más abajo.
+              const edge = edgeLine(ad.sub(halfW.sub(uRoadMark.w)), lh).toVar();
+              const middle = edge.mul(divided).mul(step(across, 0.0)).toVar();
+              yellow.assign(middle.mul(joined));
+              white.assign(max(white, edge.sub(middle)));
             });
           });
           // Toda raya acaba en la línea de pare: ni la cruza ni se mete en el paso cebra.
           const open = smoothstep(0.0, uRoadMarkMisc.z, t2.y).mul(smoothstep(aa.negate(), aa, t2.z.sub(halt))).mul(frame).toVar();
           white.mulAssign(open);
           yellow.mulAssign(open);
+        });
+        // La raya amarilla del parterre sigue su bordillo, si de verdad lo hay al lado. Va con los datos del texel, sin mezclar:
+        // en uno angosto, la mezcla ya trae los de la otra calzada.
+        const edgeAt = (at: Node): Node => {
+          const s = read(uRoad0, at).toVar();
+          return min(min(s.x, s.y), min(s.z, s.w));
+        };
+        const inner = gyeBand(min(min(t0.x, t0.y), min(t0.z, t0.w)).add(uRoadMark.w), uRoadMark.x.mul(0.5), aa).toVar();
+        If(inner.greaterThan(0.0), () => {
+          const at = ivec2(cell.add(1.0));
+          const own = uRoad1.load(at).toVar();
+          const lined = step(own.y, 0.0).mul(step(2.3, length(own.zw))).mul(step(uRoad2.load(at).x, uRoadMarkRules.z.mul(uRoadMarkMisc.y).negate())).toVar();
+          If(lined.greaterThan(0.0), () => {
+            const [dx, dz] = [vec2(texel.mul(0.75), 0.0), vec2(0.0, texel.mul(0.75))];
+            const beside = max(max(edgeAt(ruv.add(dx)), edgeAt(ruv.sub(dx))), max(edgeAt(ruv.add(dz)), edgeAt(ruv.sub(dz))));
+            const open = smoothstep(0.0, uRoadMarkMisc.z, t2.y).mul(smoothstep(aa.negate(), aa, t2.z.sub(halt)));
+            yellow.assign(max(yellow, inner.mul(step(0.05, beside)).mul(open)));
+          });
         });
         // Paso cebra: franjas paralelas a la calle alrededor de cada cruce.
         const zebraBand = sub(1.0, smoothstep(uRoadCross.x.mul(0.5).sub(aa), uRoadCross.x.mul(0.5).add(aa), t2.z)).toVar();
@@ -416,14 +458,27 @@ export const roadShading = once((roads: RoadShading) => {
             white.assign(max(white, sub(1.0, smoothstep(aa.negate(), aa, min(max(side, barb), shaft))).mul(arriving)));
           });
         });
+        // Rombos de «no bloquear»: un borde y dos familias de diagonales que se encuentran en él.
+        If(latticed, () => {
+          const { cell: size, width } = config.streets.grid;
+          const cells = here.y.sub(GRID_CODE);
+          const [n, m] = [mod(cells, GRID_STRIDE), floor(cells.div(GRID_STRIDE))];
+          const fromEdge = (u: Node, v: Node): Node => min(min(u, n.sub(u)), min(v, m.sub(v))).mul(size);
+          const [u, v] = [t4.z.sub(GRID_AT).toVar(), t4.w];
+          const inside = fromEdge(u, v).toVar();
+          const line = (e: Node): Node => abs(fract(e.add(0.5)).sub(0.5)).mul(size / Math.SQRT2);
+          const cross = gyeBand(min(line(u.add(v)), line(u.sub(v))), float(width / 2), aa).mul(step(0.0, inside));
+          // Más allá del texel que toca el borde, el lugar se mezcla con el de lo que hay afuera: ahí no se pinta.
+          white.assign(max(white, max(cross, gyeBand(inside, float(width / 2), aa)).mul(step(fromEdge(here.z.sub(GRID_AT), here.w).negate(), 1.0))));
+        });
         // Al pie del bordillo pintado de una franja de grava, su línea.
         yellow.assign(max(yellow, painted.mul(bedded).mul(gyeBand(sdMin.add(vergeLook.paint.line.at), float(vergeLook.paint.line.width / 2), aa))));
-        // La pintura se va primero donde pisan las llantas y a manchas.
-        const worn = clamp(small.mul(0.55).add(mid.mul(0.45)).add(speck.sub(0.5).mul(0.5)).add(tyre.mul(0.22)), 0.0, 1.0).toVar();
-        const lost = smoothstep(sub(1.0, mul(W.paint, wear)), sub(1.25, mul(W.paint, wear)), worn).toVar();
-        const paint = markable.mul(sub(1.0, lost.mul(0.9))).mul(sub(1.0, inPatch)).mul(sub(1.0, crack.mul(0.7))).toVar();
-        road.assign(mix(road, uRoadWhite.mul(0.78), clamp(white, 0.0, 1.0).mul(paint)));
-        road.assign(mix(road, uRoadYellow.mul(0.8), clamp(yellow, 0.0, 1.0).mul(paint)));
+        // La pintura se va primero donde pisan las llantas y a manchas. La amarilla va por el medio o junto al parterre: no las pisa.
+        const blotch = small.mul(0.55).add(mid.mul(0.45)).add(speck.sub(0.5).mul(0.5)).toVar();
+        const left = (worn: Node): Node => sub(1.0, smoothstep(sub(1.0, mul(W.paint, wear)), sub(1.25, mul(W.paint, wear)), clamp(worn, 0.0, 1.0)).mul(0.9));
+        const paint = markable.mul(sub(1.0, inPatch)).mul(sub(1.0, crack.mul(0.7))).toVar();
+        road.assign(mix(road, uRoadWhite.mul(0.78), clamp(white, 0.0, 1.0).mul(paint).mul(left(blotch.add(tyre.mul(0.22))))));
+        road.assign(mix(road, uRoadYellow.mul(0.8), clamp(yellow, 0.0, 1.0).mul(paint).mul(left(blotch))));
 
         // Tierra y maleza contra el bordillo.
         const gutter = hasWalk.mul(smoothstep(float(W.dirt.width), 0.0, sdMin.negate())).toVar();

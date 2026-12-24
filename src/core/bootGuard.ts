@@ -1,4 +1,5 @@
 import game from '../../config/game.json';
+import type { Report } from '../meter/counts';
 
 const cfg = game.bootGuard;
 
@@ -20,6 +21,8 @@ export interface Trace {
   doing?: string;
   memory?: string;
   browser?: string;
+  /** Lo que llevaba medido, si se abrió con `?medir` (meter/meter.ts). */
+  meter?: Report;
 }
 
 interface Attempt extends Trace {
@@ -62,10 +65,10 @@ function tabId(): string {
   }
 }
 
-const trace = ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser }: Trace): Trace => ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser });
+const trace = ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser, meter }: Trace): Trace => ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser, meter });
 
 /** «Safari 26.1», si el navegador lo dice. */
-const browser = (): string => /(CriOS|FxiOS|Chrome|Firefox|Version)\/([\d.]+)/.exec(navigator.userAgent)?.slice(1).join(' ').replace('Version', 'Safari') ?? '';
+export const browser = (): string => /(CriOS|FxiOS|Chrome|Firefox|Version)\/([\d.]+)/.exec(navigator.userAgent)?.slice(1).join(' ').replace('Version', 'Safari') ?? '';
 
 /**
  * Vigila el arranque. Safari en iPhone cierra la página si pasa su límite de memoria y la vuelve a abrir
@@ -90,7 +93,7 @@ class BootGuard {
   /** Con qué se dibuja. */
   renderer = '';
   /** Lo que se anota con cada señal de vida: qué hace el jugador y cuánto ocupa la tarjeta gráfica. */
-  describe: () => Pick<Trace, 'doing' | 'memory'> = () => ({});
+  describe: () => Pick<Trace, 'doing' | 'memory' | 'meter'> = () => ({});
 
   private readonly enabled = new URLSearchParams(location.search).get('guard') !== 'off';
   private readonly tab = tabId();

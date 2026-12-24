@@ -109,7 +109,7 @@
         "map": { "maxPixelRatio": 1.5, "spareTiles": 12 }
       },
       "files": {
-        "materials": { "files": { "color": "textures/material-color-512.ktx2", "surface": "textures/material-surface-512.ktx2" } },
+        "materials": { "files": { "first": "textures/material-color-256.ktx2", "color": "textures/material-color-512.ktx2", "surface": "textures/material-surface-512.ktx2" } },
         "people": { "files": { "color": "people/people-color-256.ktx2" } },
         "assets": { "characters": {"man": {"publicUrl": "people/player-man-512.glb"}, "woman": {"publicUrl": "people/player-woman-512.glb"}} },
         "vehicles": { "skin": { "file": "vehicles/skins-512.ktx2" } }
@@ -159,6 +159,8 @@
     "shareValues": true,
     "programMsPerFrame": 8,
     "keepShaderModules": false,
+    "phoneCard": { "enabled": true },
+    "solidFirst": { "enabled": false },
     "frameCap": {
       "maxFps": 60,
       "refreshSamples": 31,
@@ -745,7 +747,7 @@
       "junctionFade": 1.5,
       "wear": 0.35,
       "wearScale": 1.3,
-      "stableTolerance": 0.05,
+      "stableTolerance": 0.08,
       "doubleCenterMinLanes": 4,
       "edgeLinesMinLanes": 4,
       "edgeLinesMinLanesOneway": 2,
@@ -1438,7 +1440,20 @@
         "round": 0.2,
         "setback": 0.12,
         "fascia": 0.32,
-        "plinth": 1.15,
+        "plinth": [1.25, 1.75],
+        "paint": {
+          "share": 0.78,
+          "apart": 0.18,
+          "colors": [
+            { "color": "#96303f", "weight": 2 },
+            { "color": "#4a2c2a", "weight": 3 },
+            { "color": "#2f9a9c", "weight": 2 },
+            { "color": "#1f6a70", "weight": 2 },
+            { "color": "#3f6a5a", "weight": 2 },
+            { "color": "#2a2f55", "weight": 2 },
+            { "color": "#b0724f", "weight": 1 }
+          ]
+        },
         "floorLift": 0.1
       },
       "ground": {
@@ -6205,6 +6220,46 @@
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.4
+      },
+      {
+        "id": "corteProvincial",
+        "type": "pavilion",
+        "file": "corte-provincial",
+        "lat": -2.1895408,
+        "lon": -79.8887090,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.25
+      },
+      {
+        "id": "bibliotecaMunicipal",
+        "type": "pavilion",
+        "file": "biblioteca",
+        "lat": -2.1954382,
+        "lon": -79.8825385,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.3
+      },
+      {
+        "id": "iglesiaSantoDomingo",
+        "type": "pavilion",
+        "file": "santo-domingo",
+        "lat": -2.1825763,
+        "lon": -79.8774834,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
+        "id": "mercadoCentral",
+        "type": "pavilion",
+        "file": "mercado-central",
+        "lat": -2.1938352,
+        "lon": -79.8878019,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.25
       },
       {
         "id": "paradaCatedral",

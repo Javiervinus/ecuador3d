@@ -28,8 +28,8 @@ FLOORS = ((6.2, 8.1), (10.4, 12.3), (14.5, 16.4))  # las ventanas de las alas, p
 
 LOOKS = {
     'blanco': {'color': '#d8d6d2', 'pattern': 'stucco'},
-    'celeste': {'color': '#3f93d6', 'pattern': 'stucco'},
-    'marmol': {'color': '#ab8a62', 'pattern': 'slabs', 'scale': [4.2, 3.0]},
+    'celeste': {'color': '#4f95c3', 'pattern': 'stucco'},
+    'marmol': {'color': '#9d8874', 'pattern': 'slabs', 'scale': [4.2, 3.0]},
     'franja': {'color': '#74492f', 'pattern': 'stucco'},
     'fondo': {'color': '#cfcdc6', 'pattern': 'stucco'},
     'cielo': {'color': '#c6c5c0', 'pattern': 'stucco', 'ao': 0.8},

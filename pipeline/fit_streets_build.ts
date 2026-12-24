@@ -623,10 +623,13 @@ const kept = [...slot.keys()];
 const marks = new Map<Way, [number, number][]>();
 for (const [c, [i, j]] of roadChunks.entries()) {
   const { r, c: lit, m: moved } = JSON.parse(await readFile(new URL(`roads/${i}_${j}.json`, world), 'utf8')) as { r: Row[]; c?: number[]; m?: number[] };
-  const arms = r.map((row): Arm => ({
-    priority: row[0], oneway: !!row[6], half: row[1] + Math.max(row[12] ?? 0, row[13] ?? 0), xz: row[8], s: row[9], boxes: [...row[10]], crossings: [...row[11]],
-    zebra: new StreetWear(pavement.streets, find, row.slice(0, 8) as number[], row[1], row[8], row[9]).zebra,
-  }));
+  const arms = r.map((row): Arm => {
+    const { zebra, grid } = new StreetWear(pavement.streets, find, row.slice(0, 8) as number[], row[1], row[8], row[9]);
+    return {
+      priority: row[0], oneway: !!row[6], half: row[1] + Math.max(row[12] ?? 0, row[13] ?? 0), xz: row[8], s: row[9], boxes: [...row[10]], crossings: [...row[11]],
+      zebra, grid,
+    };
+  });
   paintCorners(arms, pavement.streets.zebra, game.roads.crosswalk.length, lit, moved);
   const [x0, z0] = [xmin + i * size, zmin + j * size];
   arms.forEach((arm, n) => {

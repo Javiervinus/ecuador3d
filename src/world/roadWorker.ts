@@ -7,6 +7,8 @@ import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
+import { crossGrids, markGrids } from './streets/grids';
+import { betweenHalves, halfAvenues, type MedianConfig, narrowMedians, shiftAt } from './streets/strips';
 import { seams } from './streets/seams';
 import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, cutBy, goesOn, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
@@ -179,6 +181,8 @@ const ONWARD = 1;
 const DIVIDED = 2;
 /** Hasta dónde (m) después de un paso cebra puede estar el cruce que lo tiene. */
 const CROSSING_REACH = 30;
+/** A qué distancia (m) del centro de un cruce se mide cuánto miden sus calles. */
+const GRID_LOOK = 9;
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
@@ -242,6 +246,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       boxes: [...road[10]],
       crossings: [...road[11]],
       zebra: looks[k]?.zebra ?? 0,
+      grid: looks[k]?.grid ?? 0,
       oneway: !!road[6],
     }),
   );
@@ -416,8 +421,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     curb[p] = Math.min(curb[p], d);
     let top = 0;
     for (let c = 1; c < 4; c++) if (surface[p * 4 + c] < surface[p * 4 + top]) top = c;
-    // Entre dos calles de distinto material, junto al borde van las dos: el shader lee cada material por su lado.
-    for (let c = 0; c < 4; c++) if (c === top || (d > -g.t && surface[p * 4 + c] < influence)) surface[p * 4 + c] = Math.min(surface[p * 4 + c], d);
+    // Entre dos calles de distinto material, junto al borde van las dos, la otra por debajo: el shader lee cada material por su lado.
+    for (let c = top; c < 4; c++) if (c === top || (d > -g.t && surface[p * 4 + c] < influence)) surface[p * 4 + c] = Math.min(surface[p * 4 + c], d);
   });
   if (nose) {
     const { r, main, turn } = nose;
@@ -429,7 +434,26 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     }
   }
 
-  if (req.fit) fillPieces(seen, curb, curbWalk, sidewalk, surface, state, g);
+  // Un parterre angosto se ensancha hasta donde la textura lo dibuja entero; su raya amarilla se corre con él.
+  const medians = wearSetup?.config.median;
+  const single = roads.map((road, n) => !!road[6] && road[0] >= minPriority && !looks[n]?.fresh);
+  // La que lleva el parterre anotado como vereda de su izquierda también es media avenida: ahí la raya del bordillo es amarilla.
+  const halved = medians ? halfAvenues({ curb, owner, bearing, across }, single, medians, g.side, g.t) : [];
+  if (halved.includes(true)) for (let p = 0; p < count; p++) if (owned[p] && owned[p] < 1 + DIVIDED && halved[owner[p]]) owned[p] += DIVIDED;
+  const median = medians ? narrowMedians({ curb, owner, bearing, across }, single, medians, g.side, g.t) : new Float32Array(count);
+  for (let p = 0; p < count; p++) {
+    if (!median[p]) continue;
+    across[p] += Math.sign(across[p]) * shiftAt(curb[p], median[p]);
+    for (let o = p * 4; o < p * 4 + 4; o++) if (surface[o] < influence) surface[o] += median[p];
+    curb[p] += median[p];
+  }
+
+  // El de cualquier ancho sube con su bordillo, como en todas las fotos: su avenida no le sabe ninguna vereda.
+  const [slow, fast] = medians?.island.priority ?? [0, 0];
+  const divided = roads.map(([prio, , swLeft, , , , oneway], n) => !!oneway && swLeft <= 0 && prio >= slow && prio <= fast && !looks[n]?.fresh);
+  const island = medians ? betweenHalves({ curb, owner, bearing, across }, divided, medians, g.side, g.t) : new Uint8Array(count);
+
+  if (req.fit) fillPieces(seen, curb, curbWalk, sidewalk, surface, state, median, island, medians, g);
 
   for (const [mat, ...rings] of areas) {
     fillArea(rings, req.channelOf[mat], surface, influence, g);
@@ -474,6 +498,20 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
         frame[p * 4 + 3] = hw;
       }
     }
+  }
+
+  if (wearSetup) {
+    // En el cruce mismo el ajuste no manda: el ancho de cada calle se mira antes y después de él.
+    const sides = (road: Arm, at: number): [number, number] => {
+      const n = arms.indexOf(road);
+      const found = [at - GRID_LOOK, at + GRID_LOOK].filter((q) => req.fit && q > road.s[0] && q < road.s[road.s.length - 1] && tileSection(req.fit, n, q, _section)).map((q) => {
+        tileSection(req.fit!, n, q, _section);
+        return [_section[0] + _section[2], _section[1] + _section[3]];
+      });
+      if (!found.length) return [road.half, road.half];
+      return [0, 1].map((k) => found.reduce((sum, w) => sum + w[k], 0) / found.length) as [number, number];
+    };
+    markGrids(crossGrids(arms, wearSetup.config.grid, lit ?? [], sides, req.crossing), state, curb, g);
   }
 
   if (wearSetup) paintVerge(wearSetup.verge, ground, 2, (p) => ground[p * 4 + 1] >= influence, [g.x0, g.z0], g.t, g.side);
@@ -525,16 +563,18 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const touched = seams(owner, bearing, ground, junction, g.side, g.t, reach, known);
     halves(Float32Array.from(touched, (p) => junction[p])).forEach((v, k) => (t2[touched[k] * 4 + 1] = v));
   }
-  return { data: t4.some((v) => v !== 0) ? [t0, t1, t2, t3, t4] : [t0, t1, t2, t3], floor, raise: raiseField(curb, curbWalk, curbCrossing, curbFresh, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
+  return { data: t4.some((v) => v !== 0) ? [t0, t1, t2, t3, t4] : [t0, t1, t2, t3], floor, raise: raiseField(curb, curbWalk, curbCrossing, curbFresh, median, influence, g, req), spots: sidewalkSpots(roads, arms, looks, surface, ground, g, req) };
 }
 
 /**
- * Entre dos calzadas (m, de lado a lado): lo más angosto que `any` se cierra con asfalto (a la resolución de
+ * Entre dos calzadas (m, de lado a lado): lo más angosto que `any` se cierra (a la resolución de
  * las texturas saldría festoneado), y una franja sin vereda ni pasto, si no llega a `bare`.
  */
 const SLIVER = { any: 1.6, bare: 5 };
+/** Lo hondo que queda un texel cerrado (m): lo bastante para que al mezclarse con los de al lado no asome el suelo. */
+const CLOSED = 1;
 
-/** La mayor distancia al borde a `reach` texeles o menos de `p` (deja de buscar al llegar a `enough`): lo ancho que es el lugar. */
+/** La mayor distancia al borde (o lo que se le dé) a `reach` texeles o menos de `p` (deja de buscar al llegar a `enough`): lo ancho que es el lugar. */
 function widthAt(curb: Float32Array, p: number, reach: number, side: number, enough: number): number {
   const count = curb.length;
   let most = curb[p];
@@ -548,22 +588,56 @@ function widthAt(curb: Float32Array, p: number, reach: number, side: number, eno
   return most;
 }
 
+/** Cierra un texel entre dos calzadas con lo que tenga a `near` o menos: si son de distinto material, el primero en dibujarse queda hasta su borde y el otro lo llena. */
+function closeOver(surface: Float32Array, curb: Float32Array, p: number, near: number): void {
+  const at = p * 4;
+  const reach = Math.max(near, Math.min(surface[at], surface[at + 1], surface[at + 2], surface[at + 3]));
+  let first = -1;
+  let filled = false;
+  for (let o = at; o < at + 4; o++) {
+    if (surface[o] > reach) continue;
+    if (first < 0) first = o;
+    else {
+      surface[o] = -CLOSED;
+      filled = true;
+    }
+  }
+  if (!filled) surface[first] = -CLOSED;
+  curb[p] = -CLOSED;
+}
+
+/**
+ * Junto al borde de una calzada, la de otro material que empieza a `near` o menos sigue por debajo, sin pasar de ese borde:
+ * al mezclarse un texel de cada una asomaba una rendija de suelo en medio de la calle.
+ */
+function underlay(surface: Float32Array, curb: Float32Array, near: number, g: Grid): void {
+  for (let p = 0; p < curb.length; p++) {
+    if (curb[p] > 0 || curb[p] < -1.5 * g.t) continue;
+    let on = false;
+    for (let o = p * 4; o < p * 4 + 4; o++) {
+      if (on && surface[o] > 0 && surface[o] < near) surface[o] = curb[p];
+      on ||= surface[o] <= 0;
+    }
+  }
+}
+
 /**
  * Cada pieza de suelo entre calzadas, de un solo material: las calles de alrededor traen su código (`seen`)
  * y aquí se reparte a toda la pieza, también un par de texeles hacia la calzada para que el filtrado del
  * borde lea lo mismo.
  */
-function fillPieces(seen: Int8Array, curb: Float32Array, walk: Float32Array, sidewalk: Float32Array, surface: Float32Array, state: Float32Array, g: Grid): void {
+function fillPieces(seen: Int8Array, curb: Float32Array, walk: Float32Array, sidewalk: Float32Array, surface: Float32Array, state: Float32Array, median: Float32Array, island: Uint8Array, medians: MedianConfig | undefined, g: Grid): void {
   const { side } = g;
   const count = seen.length;
   const code = new Int8Array(count).fill(-1);
   const done = new Uint8Array(count);
   const stack = new Int32Array(count);
   const votes = new Int32Array(32);
+  const near = SLIVER.bare / 2 + g.t;
   for (let seed = 0; seed < count; seed++) {
     if (done[seed] || curb[seed] <= 0) continue;
     votes.fill(0);
-    let [read, size, wide, walked] = [0, 0, 0, 0];
+    let [read, size, wide, walked, kept, between] = [0, 0, 0, 0, 0, 0];
     stack[size++] = seed;
     done[seed] = 1;
     while (read < size) {
@@ -571,6 +645,8 @@ function fillPieces(seen: Int8Array, curb: Float32Array, walk: Float32Array, sid
       if (seen[p] >= 0) votes[seen[p]]++;
       wide = Math.max(wide, curb[p]);
       walked = Math.max(walked, walk[p]);
+      if (median[p]) kept++;
+      between += island[p];
       const i = p % side;
       if (i > 0 && !done[p - 1] && curb[p - 1] > 0) done[(stack[size++] = p - 1)] = 1;
       if (i < side - 1 && !done[p + 1] && curb[p + 1] > 0) done[(stack[size++] = p + 1)] = 1;
@@ -579,14 +655,12 @@ function fillPieces(seen: Int8Array, curb: Float32Array, walk: Float32Array, sid
     }
     let best = -1;
     for (let c = 0; c < votes.length; c++) if (votes[c] > (best < 0 ? 0 : votes[best])) best = c;
-    if (wide < SLIVER.any / 2 || (wide < SLIVER.bare / 2 && walked < 0.3 && (best < 0 || groundOf(best) !== GROUND.grass))) {
-      for (let k = 0; k < size; k++) {
-        const p = stack[k];
-        surface[p * 4] = Math.min(surface[p * 4], -0.3);
-        curb[p] = -0.3;
-      }
+    if (!kept && (wide < SLIVER.any / 2 || (wide < SLIVER.bare / 2 && walked < 0.3 && (best < 0 || groundOf(best) !== GROUND.grass)))) {
+      for (let k = 0; k < size; k++) closeOver(surface, curb, stack[k], near);
       continue;
     }
+    // Las puntas junto a un retorno no tienen enfrente la otra calzada, pero son del mismo parterre.
+    if (medians && between >= medians.island.share * size) for (let k = 0; k < size; k++) island[stack[k]] = 1;
     const known = best < 0 ? (wide < 4 ? NARROW | GROUND.cement : GROUND.photo) : best;
     const paved = groundOf(known) === GROUND.cement && !(known & NARROW);
     // En un barrio sin retiros la vereda sigue por toda la pieza, no solo hasta donde llega su calle.
@@ -605,19 +679,34 @@ function fillPieces(seen: Int8Array, curb: Float32Array, walk: Float32Array, sid
   }
   // La punta de un parterre que se va cerrando: se corta donde ya no llega al ancho.
   for (let p = 0; p < count; p++) {
-    if (curb[p] <= 0 || curb[p] >= SLIVER.any / 2 || widthAt(curb, p, 3, side, SLIVER.any / 2) >= SLIVER.any / 2) continue;
-    surface[p * 4] = Math.min(surface[p * 4], -0.3);
-    curb[p] = -0.3;
+    if (median[p] || curb[p] <= 0 || curb[p] >= SLIVER.any / 2 || widthAt(curb, p, 3, side, SLIVER.any / 2) >= SLIVER.any / 2) continue;
+    closeOver(surface, curb, p, near);
   }
+  underlay(surface, curb, near, g);
   for (let ring = 0; ring < 2; ring++) {
     const from = code.slice();
+    const isle = island.slice();
     for (let p = 0; p < count; p++) {
       if (from[p] >= 0) continue;
       const i = p % side;
       code[p] = Math.max(i > 0 ? from[p - 1] : -1, i < side - 1 ? from[p + 1] : -1, p >= side ? from[p - side] : -1, p < count - side ? from[p + side] : -1);
+      if (curb[p] <= 0) island[p] = Math.max(i > 0 ? isle[p - 1] : 0, i < side - 1 ? isle[p + 1] : 0, p >= side ? isle[p - side] : 0, p < count - side ? isle[p + side] : 0);
     }
   }
-  for (let p = 0; p < count; p++) if (code[p] >= 0) state[p * 4] = pieceValue(code[p]);
+  const paths = sidewalk.slice();
+  for (let p = 0; p < count; p++) {
+    if (code[p] < 0) continue;
+    state[p * 4] = pieceValue(code[p]);
+    if (medians && island[p] && !median[p]) {
+      sidewalk[p] = Math.max(paths[p], medians.island.curb);
+      walk[p] = 1;
+    }
+    if (!median[p] || !medians) continue;
+    // Con vereda de cualquiera de sus lados, el que se ensanchó va entero de cemento. El que ya tenía su ancho la conserva donde está.
+    const walked = median[p] > 0.01 && widthAt(paths, p, 2, side, 0.6) >= 0.6;
+    sidewalk[p] = walked ? medians.walk[GROUND.cement] : Math.max(medians.walk[groundOf(code[p])], median[p] > 0.01 ? 0 : paths[p]);
+    walk[p] = 1;
+  }
 }
 
 /** Lo que va en las veredas de este tramo, fuera de cualquier calzada, parque o cancha. */
@@ -653,7 +742,7 @@ const smoothstep = (a: number, b: number, x: number): number => {
 const FLUSH = 3.7;
 
 /** Cuánto sube el suelo en cada texel: la vereda y la manzana detrás, con rebaje en los cruces peatonales. */
-function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Array, fresh: Uint8Array, influence: number, g: Grid, req: RoadRequest): RaiseField {
+function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Array, fresh: Uint8Array, median: Float32Array, influence: number, g: Grid, req: RoadRequest): RaiseField {
   const count = curb.length;
   const edge = new Int16Array(count);
   const rise = new Uint8Array(count);
@@ -690,7 +779,7 @@ function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Arr
     }
   }
   // Un parterre más angosto que un par de texeles saldría hecho pedazos: se queda al ras. Lo ancho que es cada
-  // lugar es la mayor distancia al borde que hay cerca. El de una avenida recién hecha sube entero, por angosto que sea.
+  // lugar es la mayor distancia al borde que hay cerca. El de una avenida recién hecha sube entero, por angosto que sea, y también el que se ensanchó (`median`).
   const { side } = g;
   const { ramp } = cfg;
   for (let p = 0; p < count; p++) {
@@ -698,7 +787,8 @@ function raiseField(curb: Float32Array, walk: Float32Array, crossing: Float32Arr
     // Los demás no suben, sea lo ancho que sea.
     if (walk[p] <= cfg.walk[0] || d >= influence - 0.05 || away[p] <= 0) continue;
     const [low, high] = fresh[p] ? cfg.thin : cfg.wide;
-    const up = smoothstep(low, high, d >= high ? d : widthAt(curb, p, 2, side, high)) * smoothstep(cfg.walk[0], cfg.walk[1], walk[p]) * (1 - smoothstep(influence - cfg.back, influence - 0.05, d)) * smoothstep(0, 1.8, away[p]);
+    const thick = median[p] ? 1 : smoothstep(low, high, d >= high ? d : widthAt(curb, p, 2, side, high));
+    const up = thick * smoothstep(cfg.walk[0], cfg.walk[1], walk[p]) * (1 - smoothstep(influence - cfg.back, influence - 0.05, d)) * smoothstep(0, 1.8, away[p]);
     if (up <= 0) continue;
     const flush = Math.max(smoothstep(ramp.from, ramp.to, crossing[p]), smoothstep(0.1, ramp.depth, d));
     rise[p] = Math.round(cfg.height * 1000 * up * (ramp.share + (1 - ramp.share) * flush));

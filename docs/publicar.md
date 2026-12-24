@@ -36,6 +36,12 @@ npx wrangler deploy -c server/cloudflare/redirect.wrangler.jsonc --name guayaqui
   desarrollo pasan por un proxy con caché (`server/tileProxy.ts`).
 - **Caché**: `public/_headers` deja un año en caché los archivos de `/assets`, que llevan un hash
   en el nombre.
+- **Peso**: `npm run build` reescribe en `dist/` los archivos grandes del mapa (`server/packWorld.ts`), sin
+  perder ni un dato: el relieve, los postes, los estacionados y las redes de gente y tráfico salen como
+  `*.packed` (cada número como diferencia con el de la fila anterior, y gzip: `src/core/packed.ts`), y las
+  calles en dos partes, la de entrar y la de ya jugando. Los nombres los pone el manifest publicado. Hace
+  falta porque Cloudflare comprime el texto, no los archivos binarios. `public/` queda como estaba: el
+  pipeline y el juego en desarrollo leen siempre los archivos de ahí.
 - **Si un archivo no llega** (justo después de publicar, la red puede responder 404 un rato), la
   página espera, pregunta otra vez y sigue sola: el programa principal, sus partes, los workers y los
   datos sin los que no se entra. Con una versión vieja abierta, se recarga para tomar la nueva. Al

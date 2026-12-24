@@ -340,7 +340,7 @@ export function tube(pen: Pen, path: readonly THREE.Vector3[], r: number, sides:
       position.push(at.x, at.y, at.z);
       if (k === 0) continue;
       const [i, i1] = [(k - 1) * sides + j, (k - 1) * sides + ((j + 1) % sides)];
-      index.push(i, i1, i + sides, i1, i1 + sides, i + sides);
+      index.push(i, i + sides, i1, i1, i + sides, i1 + sides);
     }
   }
   const g = new THREE.BufferGeometry();

@@ -299,7 +299,7 @@ class FarTerrainMaterial extends SurfaceMaterial {
   ) {
     super(
       { color: new THREE.Color(cfg.litShare, cfg.litShare, cfg.litShare), roughness: cfg.roughness, metalness: 0 },
-      { photo: overview, photoMatrix: new THREE.Matrix3() },
+      { photo: overview, photoMatrix: new THREE.Matrix3(), cuts: true },
     );
   }
 

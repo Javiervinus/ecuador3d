@@ -14,7 +14,8 @@ export interface QualityLevel {
 
 /** Lo que le pide el juego a la calidad: esta clase con post-proceso, `SteadyQuality` sin él. */
 export interface Quality {
-  readonly current: QualityLevel & { index: number; levels: number };
+  /** `yielding`: qué paso de `quality.steady.yield` se está cediendo. */
+  readonly current: QualityLevel & { index: number; levels: number; yielding?: number };
   /** Va a un escalón y se queda (solo para revisar). */
   hold(level: number): void;
   /** La pantalla cambió de tamaño; `changed` avisa cada vez que hay que volver a dibujar. */
@@ -57,7 +58,7 @@ export const trimmedMean = (values: number[], trim: number): number => {
  *   no cuentan).
  * - Con el tiempo real de GPU distingue si el cuello es la GPU (bajar resolución sirve) o el
  *   procesador (no sirve: no toca nada), y predice si el escalón de arriba cabe antes de subir.
- * - Sin medidor de GPU (Safari, Firefox) se guía por lo que tarda el procesador en armar el cuadro: si él
+ * - Sin medidor de GPU (Firefox, Safari antes de la versión 26) se guía por lo que tarda el procesador en armar el cuadro: si él
  *   solo ya lo llena, bajar no sirve. Y si dos escalones menos no lo aceleran (el teléfono en ahorro de batería
  *   va a 30 pase lo que pase), devuelve la nitidez y espera `patienceWindows` antes de volver a probar.
  * - También sin medidor, sube "a prueba" tras un rato estable.

@@ -49,6 +49,8 @@ export interface StopsFile {
     /** Rampa: largo, ancho, alto del pasamanos y cuánto se despeja a cada lado. */
     ramp: { length: number; width: number; rail: number; clear: number };
     lamps: { every: number; power: number };
+    /** El torniquete en la entrada de cada rampa: a cuánto de la punta del andén y [largo, alto, ancho]. A pie se pasa por los lados; un carro no cabe. */
+    gate: { inset: number; size: Vec3 };
   };
   stops: Stop[];
 }
@@ -131,6 +133,7 @@ function parts(f: StopsFile, s: Stop): Part[] {
     const grade = (k * (tip + 0.05 - deck)) / length;
     const flat = deck - grade * a;
     out.push({ is: 'slab', ring: [{ rect: [Math.min(a, b), -half, Math.max(a, b), half] }], y: [flat - 0.2, flat], slope: [grade, 0], top: 'anden', side: 'zocalo', bottom: 'zocalo', floor: true });
+    out.push({ is: 'box', at: [k * (deckL - m.gate.inset), deck, 0], size: m.gate.size, look: 'marco' });
     for (const e of [-1, 1]) {
       out.push(rail([[b, tip + 0.05, e * half], [a, deck, e * half]]));
       out.push(rail([[k * from, deck, e * half], [k * from, deck, e * z]]));

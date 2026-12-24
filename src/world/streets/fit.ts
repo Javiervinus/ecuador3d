@@ -1,5 +1,6 @@
 import pavement from '../../../config/pavement.json';
 import cfg from '../../../config/streets-fit.json';
+import { gunzip } from '../../core/packed';
 import { download } from '../../core/retry';
 import type { WorldManifest } from '../../core/types';
 import { hypot } from '../quick';
@@ -70,24 +71,55 @@ export interface FitColumns {
   trees: Int8Array;
 }
 
+/** Las que solo hacen falta ya jugando: publicadas, viajan en otro archivo (server/packWorld.ts). */
+export const LATER = ['walkFirst', 'walkAt', 'walkWay', 'walkFrom', 'walkTo', 'driveFirst', 'driveAt', 'driveWay', 'driveFrom', 'driveTo', 'lanes', 'parking'] as const satisfies (keyof FitColumns)[];
+
 const TYPES = { Uint8Array, Int8Array, Int32Array } as const;
 type Column = Uint8Array | Int8Array | Int32Array;
 
-/** Los enteros van como diferencias, byte por byte: así gzip los deja en la cuarta parte. */
-export function encodeFit(columns: FitColumns): Uint8Array<ArrayBuffer> {
-  const head: [string, keyof typeof TYPES, number][] = [];
+/** Cuánto cambia `s` de un punto del eje al siguiente según sus posiciones (cm): lo que los separa, y de vuelta a 0 en el primero de cada vía. */
+function* strides({ start, x, z }: Pick<FitColumns, 'start' | 'x' | 'z'>): Generator<number, void> {
+  for (let way = 0; way + 1 < start.length; way++) {
+    let s = 0;
+    for (let k = start[way] + 1; k < start[way + 1]; k++) {
+      const [dx, dz] = [x[k] - x[k - 1], z[k] - z[k - 1]];
+      // La raíz da lo mismo en cualquier motor; Math.hypot no lo asegura.
+      const d = Math.round(Math.sqrt(dx * dx + dz * dz));
+      s += d;
+      yield d;
+    }
+    yield -s;
+  }
+}
+
+/** Suma (`sign` = 1) o resta la muestra anterior. */
+function chain(samples: Uint8Array, sign: 1 | -1): Uint8Array {
+  const out = samples.slice();
+  const from = sign > 0 ? out : samples;
+  for (let k = 1; k < out.length; k++) out[k] += sign * from[k - 1];
+  return out;
+}
+
+/**
+ * Los enteros van como diferencias, byte por byte: así gzip los deja en la cuarta parte. `tight`: para el viaje (server/packWorld.ts),
+ * también las muestras como diferencias, y de `s` solo lo que no sale de sus puntos.
+ */
+export function encodeFit(columns: FitColumns, tight = false): Uint8Array<ArrayBuffer> {
+  const head: [string, keyof typeof TYPES, number, tight?: boolean][] = [];
   const parts: Uint8Array[] = [];
   for (const [name, data] of Object.entries(columns) as [string, Column][]) {
     const type = data.constructor.name as keyof typeof TYPES;
-    head.push([name, type, data.length]);
+    const own = tight && (name === 'samples' || name === 's');
+    head.push(own ? [name, type, data.length, true] : [name, type, data.length]);
     if (!(data instanceof Int32Array)) {
-      parts.push(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+      parts.push(own ? chain(data as Uint8Array, -1) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
       continue;
     }
     const out = new Uint8Array(data.length * 4);
+    const known = own ? strides(columns) : null;
     let last = 0;
     data.forEach((v, k) => {
-      const d = v - last;
+      const d = v - last - ((k && known?.next().value) || 0);
       last = v;
       const zig = ((d << 1) ^ (d >> 31)) >>> 0;
       for (let b = 0; b < 4; b++) out[k + b * data.length] = (zig >>> (b * 8)) & 255;
@@ -108,22 +140,25 @@ export function encodeFit(columns: FitColumns): Uint8Array<ArrayBuffer> {
 
 export function decodeFit(buffer: ArrayBuffer): FitColumns {
   const length = new DataView(buffer).getUint32(0, true);
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length))) as [string, keyof typeof TYPES, number][];
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, length))) as [string, keyof typeof TYPES, number, tight?: boolean][];
   const out: Record<string, Column> = {};
   let at = 4 + length;
-  for (const [name, type, n] of head) {
+  // Las columnas de las que salen otras van antes que ellas.
+  const known = out as unknown as FitColumns;
+  for (const [name, type, n, tight] of head) {
     if (type !== 'Int32Array') {
       // Copiada: el archivo entero se suelta.
-      out[name] = new TYPES[type](buffer, at, n).slice();
+      out[name] = tight ? chain(new Uint8Array(buffer, at, n), 1) : new TYPES[type](buffer, at, n).slice();
       at += n;
       continue;
     }
     const bytes = new Uint8Array(buffer, at, n * 4);
     const data = new Int32Array(n);
+    const along = tight ? strides(known) : null;
     let last = 0;
     for (let k = 0; k < n; k++) {
       const zig = bytes[k] | (bytes[k + n] << 8) | (bytes[k + 2 * n] << 16) | (bytes[k + 3 * n] << 24);
-      last += (zig >>> 1) ^ -(zig & 1);
+      last += ((zig >>> 1) ^ -(zig & 1)) + ((k && along?.next().value) || 0);
       data[k] = last;
     }
     out[name] = data;
@@ -258,10 +293,16 @@ export class StreetFit {
   private roads: SegmentGrid | null = null;
   private yards: { rings: number[][]; x0: number; x1: number; z0: number; z1: number }[] | null = null;
 
-  private readonly legs: Record<'walk' | 'drive', Legs>;
+  private legs: Record<'walk' | 'drive', Legs> | null = null;
+  private rest: Promise<void> | null = null;
 
-  constructor(readonly columns: FitColumns) {
-    const c = columns;
+  /** `load`: baja las columnas de `LATER` si no vienen con las demás. */
+  constructor(readonly columns: FitColumns, private readonly load?: () => Promise<FitColumns>) {
+    if (columns.walkFirst) this.link();
+  }
+
+  private link(): void {
+    const c = this.columns;
     this.legs = {
       walk: { first: c.walkFirst, at: c.walkAt, way: c.walkWay, from: c.walkFrom, to: c.walkTo },
       drive: { first: c.driveFirst, at: c.driveAt, way: c.driveWay, from: c.driveFrom, to: c.driveTo },
@@ -269,14 +310,36 @@ export class StreetFit {
   }
 
   static async load(baseUrl: string, manifest: WorldManifest): Promise<StreetFit> {
-    const res = await download(new URL('../streets/fit.bin', baseUrl));
-    const c = decodeFit(await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-    if (!c.walkFirst) throw new Error('streets/fit.bin es de un formato anterior');
-    // Si public/world se rehízo, las columnas ya no van con sus datos.
     const { roads, walks, traffic, parking, lamps, trees } = manifest;
-    const pairs = [[c.rowStart.length - 1, roads?.chunks.length], [c.walkFirst.length - 1, walks?.edges], [c.driveFirst.length - 1, traffic?.edges], [c.parking.length / 2, parking?.count], [c.lamps.length / 2, lamps?.count], [c.trees.length / 2, trees?.count]];
-    if (pairs.some(([own, data]) => own !== (data ?? 0))) throw new Error('streets/fit.bin es de otros datos');
-    return new StreetFit(c);
+    const read = async (file: string): Promise<FitColumns> => decodeFit(await gunzip(await download(new URL(`../streets/${file}`, baseUrl))));
+    // Si public/world se rehízo, las columnas ya no van con sus datos.
+    const same = (pairs: [Column | undefined, own: (n: number) => number, number | undefined][]): void => {
+      if (pairs.some(([own, count, data]) => !own || count(own.length) !== (data ?? 0))) throw new Error('streets/fit.bin es de otros datos o de un formato anterior');
+    };
+    const [rows, spots] = [(n: number): number => n - 1, (n: number): number => n / 2];
+    const early = (c: FitColumns): void => same([[c.rowStart, rows, roads?.chunks.length], [c.lamps, spots, lamps?.count], [c.trees, spots, trees?.count]]);
+    const late = (c: FitColumns): FitColumns => {
+      same([[c.walkFirst, rows, walks?.edges], [c.driveFirst, rows, traffic?.edges], [c.parking, spots, parking?.count]]);
+      return c;
+    };
+    const { fit } = manifest;
+    const c = await read(fit?.first ?? 'fit.bin');
+    early(c);
+    return new StreetFit(fit ? c : late(c), fit ? async () => late(await read(fit.rest)) : undefined);
+  }
+
+  /** Con las columnas de `LATER` ya puestas: lo esperan el tráfico, la gente y los estacionados, que se arman ya jugando. */
+  async whole(): Promise<void> {
+    if (this.legs) return;
+    this.rest ??= this.load!().then((c) => {
+      Object.assign(this.columns, c);
+      this.link();
+    });
+    // Si no llegó, el siguiente que lo necesite lo vuelve a pedir.
+    await this.rest.catch((err: unknown) => {
+      this.rest = null;
+      throw err;
+    });
   }
 
   /** Medidas de una vía en `s` (ver SECTION). */
@@ -292,7 +355,8 @@ export class StreetFit {
    * de su propio dibujo; falso si no es de una calle de carros.
    */
   edge(net: 'walk' | 'drive', e: number, f: number, out: Float32Array): boolean {
-    const legs = this.legs[net];
+    const legs = this.legs?.[net];
+    if (!legs) return false;
     const { first, at, way, from, to } = legs;
     // Los tramos que se sumaron al cargar (los túneles) no están en el archivo.
     if (e + 1 >= first.length) return false;
