@@ -6272,6 +6272,16 @@
         "flood": 0
       },
       {
+        "id": "parqueSeminarioNorte",
+        "type": "pavilion",
+        "file": "parque-seminario-norte",
+        "lat": -2.1942446,
+        "lon": -79.8830990,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
         "id": "cruceSanMarino",
         "type": "pavilion",
         "file": "cruce-san-marino",
