@@ -495,7 +495,9 @@
         { "at": [-2.145550, -79.883220], "radius": 9, "why": "la calle pasa por debajo (cubierta en OSM)" },
         { "at": [-2.146110, -79.884473], "radius": 7, "why": "la calle pasa por debajo (cubierta en OSM)" },
         { "at": [-2.120544, -79.866807], "radius": 9, "why": "la calle pasa por debajo (cubierta en OSM)" },
-        { "at": [-2.099556, -79.875249], "radius": 15, "why": "la calle pasa por debajo (túnel en OSM)" }
+        { "at": [-2.099556, -79.875249], "radius": 15, "why": "la calle pasa por debajo (túnel en OSM)" },
+        { "at": [-2.198179, -79.900607], "radius": 75, "why": "en la foto son las alas techadas de un colegio, no una calle" },
+        { "at": [-2.096048, -79.866074], "radius": 45, "why": "en la foto es la losa de un estacionamiento, no una calle" }
       ]
     },
     "avenues": {
