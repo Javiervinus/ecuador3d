@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import letterMetrics from '../../config/letters.json';
 import { SHOP_TABLE, packShopMix } from '../world/buildingFormat';
+import { sendTextureOnce } from './sendOnce';
 import { type ShopKit, shopKit } from './shopKit';
 
 type FacadeConfig = GameConfig['buildings']['facade'];
@@ -129,7 +130,14 @@ export function shopTableTexture(data: Uint16Array | null | undefined): THREE.Da
   texture.minFilter = THREE.NearestFilter;
   texture.generateMipmaps = false;
   texture.needsUpdate = true;
+  sendTextureOnce(texture);
   return texture;
+}
+
+/** Lo que ocupa una tabla de locales en la tarjeta (bytes): su copia se suelta al subirla. */
+export function shopTableBytes(texture: THREE.Texture): number {
+  const { width, height } = texture.image as { width: number; height: number };
+  return width * height * 16;
 }
 
 /** ¿Es la tabla vacía compartida? (esa no se libera con el chunk). */

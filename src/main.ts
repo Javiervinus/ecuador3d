@@ -1159,7 +1159,7 @@ async function main(): Promise<void> {
   };
 
   // De estos nada cambia de lugar una vez puesto: lo que se mueve va en los datos de sus piezas repetidas.
-  for (const it of [buildings, trees, clutter, wires, character, lamps, palms, terrain]) if (it) restHere(it.group);
+  for (const it of [buildings, trees, clutter, wires, character, lamps, palms, terrain, structures, groundScene, tunnels, avenueWalls, avenuePoles, bridges, plants]) if (it) restHere(it.group);
 
   // Desde aquí, un lugar nuevo sube antes de mostrarse; durante la carga, eso solo haría esperar más.
   monuments.upload = (root) => uploads.tree(root);
@@ -1462,6 +1462,7 @@ async function main(): Promise<void> {
         post,
         limiter,
         gpuTimer,
+        renderCfg: game.render,
         fleetDraw,
         avatar: () => avatar,
         screen: () => screen,

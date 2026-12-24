@@ -145,6 +145,7 @@ export class Environment {
     this.shadow.radius = sh.radius;
     this.shadow.fade = sh.fade;
     this.shadow.radiusStep = sh.radiusStep;
+    this.shadow.nearSlack = sh.nearSlack;
     this.shadow.reuse = sh.reuseFar;
     this.shadow.camera.near = sh.shadowNear;
     // Los postes y los faros, como una luz más (ver render/nightLight.ts).
