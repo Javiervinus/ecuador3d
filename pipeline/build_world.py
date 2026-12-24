@@ -4647,6 +4647,7 @@ def step_moves(ctx: Ctx) -> None:
         for row in data["r"]:
             spotted |= seen(np.reshape(row[8], (-1, 2)).astype(float), mine[row[0]], 0.3)
     still, done = settled(*spotted)
+    fresh = ~np.isin(entry, list(done))  # lo ya corrido no gana vértices: otra calle puede pasar ahora por donde estaba
     for path, data in tiles.items():
         drawn, trail = [row[8] for row in data["r"]], []
         for row in data["r"]:
@@ -4661,7 +4662,7 @@ def step_moves(ctx: Ctx) -> None:
                 for side, width in enumerate(spec.get(key, [])):
                     if width is not None:
                         row[first + side] = float(width)
-            for before, v in reversed(missing(pts, may, 0.3)):
+            for before, v in reversed(missing(pts, may & fresh, 0.3)):
                 at = int(before)
                 arc = np.hypot(*(old[v] - pts[at - 1])) + row[9][at - 1]
                 pts = np.insert(pts, at, old[v], axis=0)
