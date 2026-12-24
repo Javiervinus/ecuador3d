@@ -1308,12 +1308,6 @@ async function main(): Promise<void> {
     scene.add(loaded.group);
     pedestrians = loaded;
   });
-  // El Hemiciclo de La Rotonda, ya hecho. Se espera solo si se entra al lado.
-  const { x: rx, z: rz } = monuments.group.getObjectByName('rotonda')?.position ?? { x: Infinity, z: 0 };
-  void (Math.hypot(rx - start.x, rz - start.z) < gate.bronzes ? soon : later)('bronzes', () => loadBronzes(uploads), async (loaded) => {
-    await compile(new THREE.Group().add(loaded.near, loaded.far));
-    monuments.setBronzes(loaded);
-  });
   /** Lo de alrededor sube entero, también lo que queda a la espalda: sin esto subía al girar, con la imagen a la vista. */
   void soon('behind', () => first.then(() => true), async () => {
     const sphere = new THREE.Sphere();
@@ -1323,6 +1317,13 @@ async function main(): Promise<void> {
       if (bounds && sphere.copy(bounds).applyMatrix4(o.matrixWorld).distanceToPoint(player.position) < gate.around) close.push(o);
     });
     for (const o of close) await uploads.tree(o);
+  });
+  // El Hemiciclo de La Rotonda, ya hecho. Se espera solo si se entra al lado. Al final de lo cercano: en fila (`inLine`),
+  // lo que viene detrás de algo que espera a entrar también esperaría.
+  const { x: rx, z: rz } = monuments.group.getObjectByName('rotonda')?.position ?? { x: Infinity, z: 0 };
+  void (Math.hypot(rx - start.x, rz - start.z) < gate.bronzes ? soon : later)('bronzes', () => loadBronzes(uploads), async (loaded) => {
+    await compile(new THREE.Group().add(loaded.near, loaded.far));
+    monuments.setBronzes(loaded);
   });
   // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad.
   let aerialways: Aerialways | null = null;
