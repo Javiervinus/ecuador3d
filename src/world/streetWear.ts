@@ -78,9 +78,10 @@ export class StreetWear {
     this.zebra = look.zebra;
     this.behind = look.paved ? PAVED : WEAR_REACH;
 
+    // Remiendos: solo donde pasan carros todo el día, no en senderos ni en vías de servicio.
     const p = cfg.patches;
     for (let c = Math.floor(from / p.every); c <= Math.floor(to / p.every); c++) {
-      if (this.stone || rand(seed + c, 2) > p.share * this.wear * 1.4) continue;
+      if (this.stone || priority < p.minPriority || rand(seed + c, 2) > p.share * this.wear * 1.4) continue;
       const hl = lerp(p.halfLength[0], p.halfLength[1], rand(seed + c, 3));
       const hw = Math.min(half, lerp(p.halfWidth[0], p.halfWidth[1], rand(seed + c, 4)));
       const at = (c + 0.5 + (rand(seed + c, 5) - 0.5) * 0.4) * p.every;

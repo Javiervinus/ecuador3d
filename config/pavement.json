@@ -16,7 +16,7 @@
       "gated": { "wear": 0.5, "walkTiles": 0.1, "zebra": 0.4 }
     },
     "stone": { "maxPriority": 4, "tone": 0.6 },
-    "patches": { "every": 13, "share": 0.4, "halfLength": [0.9, 3.2], "halfWidth": [0.8, 1.7] },
+    "patches": { "minPriority": 3, "every": 13, "share": 0.4, "halfLength": [0.9, 3.2], "halfWidth": [0.8, 1.7] },
     "covers": { "every": 34, "share": 0.6 },
     "zebra": { "gap": 0.7, "clear": 9, "minPriority": 4, "maxPriority": 8, "minHalf": 2.4, "square": 0.75 }
   },
