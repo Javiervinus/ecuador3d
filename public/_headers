@@ -1,3 +1,7 @@
+# Cada visita, en su propio proceso: sin esto Safari abre la página con la memoria de la anterior todavía puesta.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+
 # Cloudflare: los archivos de /assets llevan un hash en el nombre (vite build), así que no cambian nunca.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
