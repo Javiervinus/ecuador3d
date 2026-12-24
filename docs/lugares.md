@@ -97,6 +97,9 @@ no se atraviesan.
 - **Corte Provincial de Justicia** (`config/sites/corte-provincial/`), frente a la estación de la Aerovía: el cuerpo blanco de
   ventanas corridas sobre columnas metálicas, el relieve de hormigón de su terraza, las lamas y la torre de vidrio de 42 m con un quiebrasol
   por piso. El relieve y el mosaico del lado del parque llevan sus colores y sus masas, no el dibujo de sus autores.
+- **Biblioteca y Museo Municipal** (`config/sites/biblioteca/`): el pórtico de cuatro pilares de la 10 de Agosto con su escalinata, sus rampas y
+  el vestíbulo, que se camina por la reja abierta del medio; las alas de ventanas hundidas entre machones; y a la espalda, los dos cubos del museo con
+  sus murales y el portón de la calle Sucre. Los murales llevan los colores y las masas del mosaico, no el dibujo de su autor. Adentro no se entra.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
