@@ -49,6 +49,11 @@ function programOf(material: THREE.Material): string {
  * Basta una pieza de cada clase: mismo shader y mismos datos por vértice.
  */
 export function compileUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
+  return askUnseen(renderer, root, camera, scene).then(allCompiled);
+}
+
+/** Lo mismo, hasta que quedan pedidos: la tarjeta gráfica los compila mientras aquí se sigue con otra cosa. */
+export function askUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object3D, camera: THREE.Camera, scene: THREE.Scene): Promise<void> {
   const saved: { o: THREE.Object3D; visible: boolean; frustumCulled: boolean; layers: number }[] = [];
   const kinds = new Set<string>();
   root.traverse((o) => {
@@ -69,7 +74,7 @@ export function compileUnseen(renderer: THREE.WebGPURenderer, root: THREE.Object
     o.frustumCulled = frustumCulled;
     o.layers.mask = layers;
   }
-  return done.then(allCompiled);
+  return done;
 }
 
 /**

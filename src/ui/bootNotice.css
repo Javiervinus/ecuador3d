@@ -123,3 +123,8 @@ body.touch .boot-trace {
     bottom: 104px;
   }
 }
+/* Mientras carga va arriba: abajo o al medio tapaba la barra. */
+body .loading:not(.done) ~ .boot-trace {
+  top: calc(12px + env(safe-area-inset-top));
+  bottom: auto;
+}
