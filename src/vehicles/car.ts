@@ -292,7 +292,7 @@ export class Car {
     this.pass = null;
     const reach = Math.max(this.world.terrainAt(x, z, y), y) + this.P.stepHeight;
     const ground = this.groundUnder(x, z, reach);
-    if (this.world.waterLevel - ground > this.P.wadeDepth) return false;
+    if (this.waterAt(x, z) - ground > this.P.wadeDepth) return false;
     const p = this.scratch;
     const h = [0, 0, 0, 0];
     for (let k = 0; k < 4; k++) {
@@ -408,7 +408,7 @@ export class Car {
    */
   private sampleGround(h: number): void {
     const p = this.scratch;
-    const floatLevel = this.world.waterLevel - this.P.floatDepth;
+    const floatLevel = this.waterAt(this.position.x, this.position.z) - this.P.floatDepth;
     const climb = h > 0 ? 1 - Math.exp(-h / this.P.curbSeconds) : 1;
     this.curbStep = 0;
     const blend = h > 0 ? 1 - Math.exp((-this.speed * h) / this.P.relaxationLength) : 1;
@@ -435,8 +435,12 @@ export class Car {
     this.terrainPitch = Math.atan2((fl + fr - rl - rr) / 2, this.wheelbase);
     this.terrainRoll = Math.atan2((fr + rr - fl - rl) / 2, this.cfg.body.track);
     this.depth =
-      this.world.waterLevel - this.groundUnder(this.position.x, this.position.z, this.position.y + this.P.stepHeight);
+      this.waterAt(this.position.x, this.position.z) - this.groundUnder(this.position.x, this.position.z, this.position.y + this.P.stepHeight);
     if (this.depth > this.P.stallDepth) this.stalled = true;
+  }
+
+  private waterAt(x: number, z: number): number {
+    return this.world.waterAt?.(x, z) ?? this.world.waterLevel;
   }
 
   private groundLevel(): number {
