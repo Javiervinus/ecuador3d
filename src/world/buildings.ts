@@ -216,6 +216,9 @@ interface SkylineGroup {
   material: THREE.Material;
 }
 
+/** Edificios (o cercas) que pasan al índice de choques en cada turno. */
+const RECORDS_PER_TURN = 200;
+
 /** Terreno (m) que se le manda al worker más allá del tramo: hasta ahí se asoma una huella que cruza su borde. */
 const TERRAIN_MARGIN = 120;
 
@@ -757,7 +760,7 @@ export class Buildings {
     this.shadow.limitFar(mesh, r.farShadowCount);
     mesh.name = `buildings-${i}-${j}`;
     yield;
-    const records = this.recordsOf(k, r);
+    const records = yield* this.recordsOf(k, r);
     // El décimo más bajo, no el mínimo: una casa suelta en una hondonada no baja a las demás.
     const feet = records.map((b) => b.y0).sort((a, b) => a - b);
     const ground = feet[Math.floor(feet.length / 10)] ?? 0;
@@ -772,10 +775,12 @@ export class Buildings {
     return { mesh, material, shops, records, ground, relief, image, sky };
   }
 
-  private recordsOf(k: number, r: Built): BuildingRecord[] {
+  /** Lo que un tramo pone en el índice de choques. */
+  private *recordsOf(k: number, r: Built): Generator<void, BuildingRecord[]> {
     const count = r.meta.length / META_STRIDE;
     const records: BuildingRecord[] = new Array(count);
     for (let b = 0; b < count; b++) {
+      if (b % RECORDS_PER_TURN === RECORDS_PER_TURN - 1) yield;
       const rings: Float32Array[] = [];
       for (let ring = r.buildingRings[b]; ring < r.buildingRings[b + 1]; ring++) {
         rings.push(r.ringCoords.subarray(r.ringStarts[ring], r.ringStarts[ring + 1]));
@@ -808,8 +813,14 @@ export class Buildings {
     }
     for (const arcade of r.relief?.arcades ?? []) records[arcade.building].arcade = arcade;
     for (const { ring, top } of r.relief?.blocks ?? []) {
-      const [xs, zs] = [0, 1].map((o) => ring.filter((_, q) => q % 2 === o));
-      const [minX, maxX, minZ, maxZ] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      if (records.length % RECORDS_PER_TURN === RECORDS_PER_TURN - 1) yield;
+      let [minX, maxX, minZ, maxZ] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (let q = 0; q < ring.length; q += 2) {
+        minX = Math.min(minX, ring[q]);
+        maxX = Math.max(maxX, ring[q]);
+        minZ = Math.min(minZ, ring[q + 1]);
+        maxZ = Math.max(maxZ, ring[q + 1]);
+      }
       const ground = this.heightmap.ground((minX + maxX) / 2, (minZ + maxZ) / 2);
       records.push({ y0: ground - 1, y1: ground + top, minX, maxX, minZ, maxZ, rings: [Float32Array.from(ring)], chunk: k, roof: null });
     }
