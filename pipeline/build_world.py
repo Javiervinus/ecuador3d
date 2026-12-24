@@ -4411,15 +4411,26 @@ def step_moves(ctx: Ctx) -> None:
     ]
     # Qué clases de vía mueve cada vértice: todas, o las de su lista.
     only = [move.get("only") for move in ctx.cfg["roads"]["moves"] for _ in move["points"]]
+    entry = np.array([m for m, move in enumerate(ctx.cfg["roads"]["moves"]) for _ in move["points"]], dtype=int)
     old, new = (np.array([m[k] for m in local]).reshape(-1, 2) for k in (0, 1))
     extra = np.flatnonzero([bool(p.get("add")) for move in ctx.cfg["roads"]["moves"] for p in move["points"]])
     lanes = [
-        (np.array(fr.lonlat_to_local(q["at"][1], q["at"][0]), float), int(q["lanes"]), q["class"], q)
-        for move in ctx.cfg["roads"]["moves"]
+        (np.array(fr.lonlat_to_local(q["at"][1], q["at"][0]), float), int(q["lanes"]), q["class"], q, m)
+        for m, move in enumerate(ctx.cfg["roads"]["moves"])
         for q in move.get("lanes", [])
     ]
     bare = [(np.array(fr.lonlat_to_local(q["at"][1], q["at"][0]), float), float(q["radius"])) for q in ctx.cfg["roads"]["crossings"].get("none", [])]
     manifest = json.loads((ctx.out / "manifest.json").read_text())
+
+    def seen(pts: np.ndarray, allowed: np.ndarray, snap: float) -> np.ndarray:
+        """Qué vértices de la lista están en su lugar de antes y cuáles en el nuevo (2 × vértice)."""
+        return np.array([(allowed & (np.hypot(*(pts[:, None] - q[None]).transpose(2, 0, 1)) < snap)).any(axis=0) for q in (old, new)])
+
+    def settled(here: np.ndarray, there: np.ndarray) -> tuple[np.ndarray, set[int]]:
+        """Lo que ya se corrió en una pasada anterior: vértices que no se tocan y entradas de `moves`. Una calzada puede
+        llegar a donde estaba la otra, y ahí un vértice parece sin correr: lo dicen los demás de su entrada."""
+        done = {int(m) for m in np.unique(entry) if (there & ~here & (entry == m)).sum() > (here & ~there & (entry == m)).sum()}
+        return np.isin(entry, list(done)) & here & there, done
 
     def moved(pts: np.ndarray, snap: float, allowed: np.ndarray) -> np.ndarray:
         """Cuál de los vértices de la lista es cada punto (-1 = ninguno), si su clase de vía lo mueve (punto × vértice)."""
@@ -4439,23 +4450,29 @@ def step_moves(ctx: Ctx) -> None:
                 out.append((int(gap.argmin()) + 1 + float(t[gap.argmin()]) * 1e-3, int(v)))
         return sorted(out)
 
-    def nearest(pts: np.ndarray, name: str) -> tuple[int, dict]:
-        """Los carriles que le tocan a una calle según `lanes` (o 0), y esa entrada."""
+    def nearest(pts: np.ndarray, name: str, done: set[int]) -> tuple[int, dict]:
+        """Los carriles que le tocan a una calle según `lanes` (o 0), y esa entrada: sus puntos valen antes de correrla."""
         line = shapely.linestrings(pts)
-        return next(((n, q) for at, n, c, q in lanes if c == name and line.distance(shapely.Point(at)) < 1.0), (0, {}))
+        return next(((n, q) for at, n, c, q, m in lanes if c == name and m not in done and line.distance(shapely.Point(at)) < 1.0), (0, {}))
 
     dec = int(ctx.cfg["roads"]["decimals"])
     lines: list[tuple[np.ndarray, np.ndarray, float]] = []  # eje de antes, cuánto se corre y hasta dónde llega la vereda
     count = 0
-    chunks = {fr.chunk_of(float(x) + dx, float(z) + dz) for x, z in [*old, *(at for at, _ in bare)] for dx in (-fr.chunk, 0, fr.chunk) for dz in (-fr.chunk, 0, fr.chunk)}
-    for i, j in sorted(chunks):
-        path = ctx.out / "roads" / f"{i}_{j}.json"
-        data = json.loads(path.read_text()) if path.exists() else {"r": []}
+    chunks = {fr.chunk_of(float(x) + dx, float(z) + dz) for x, z in [*old, *(at for at, *_ in lanes), *(at for at, _ in bare)] for dx in (-fr.chunk, 0, fr.chunk) for dz in (-fr.chunk, 0, fr.chunk)}
+    paths = [ctx.out / "roads" / f"{i}_{j}.json" for i, j in sorted(chunks)]
+    tiles = {path: json.loads(path.read_text()) for path in paths if path.exists()}
+    mine = {p: np.array([w is None or p in {classes[c]["priority"] for c in w} for w in only]) for p in {row[0] for data in tiles.values() for row in data["r"]}}
+    spotted = np.zeros((2, len(old)), dtype=bool)
+    for data in tiles.values():
+        for row in data["r"]:
+            spotted |= seen(np.reshape(row[8], (-1, 2)).astype(float), mine[row[0]], 0.3)
+    still, done = settled(*spotted)
+    for path, data in tiles.items():
         for row in data["r"]:
             pts = np.reshape(row[8], (-1, 2)).astype(float)
-            may = np.array([w is None or row[0] in {classes[c]["priority"] for c in w} for w in only])
-            named = next((c for _, _, c, _ in lanes if classes[c]["priority"] == row[0]), None)
-            n, spec = nearest(pts, named) if named else (0, {})
+            may = mine[row[0]]
+            named = next((c for _, _, c, _, _ in lanes if classes[c]["priority"] == row[0]), None)
+            n, spec = nearest(pts, named, done) if named else (0, {})
             if n and n != row[5]:
                 row[1], row[5] = round(0.5 * n * float(ctx.cfg["roads"]["laneWidth"]), 2), n
             for key, first in (("walk", 2), ("park", 12)):
@@ -4467,7 +4484,7 @@ def step_moves(ctx: Ctx) -> None:
                 arc = np.hypot(*(old[v] - pts[at - 1])) + row[9][at - 1]
                 pts = np.insert(pts, at, old[v], axis=0)
                 row[8], row[9] = pts.ravel().tolist(), [*row[9][:at], round(float(arc), dec), *row[9][at:]]
-            k = moved(pts, 0.3, np.tile(may, (len(pts), 1)))
+            k = moved(pts, 0.3, np.tile(may & ~still, (len(pts), 1)))
             shift = np.where((k >= 0)[:, None], new[k] - old[k], 0.0)
             lines.append((pts, shift, row[1] + max(row[2] + row[12], row[3] + row[13])))
             if row[11] and bare:
@@ -4497,15 +4514,16 @@ def step_moves(ctx: Ctx) -> None:
         kinds = np.frombuffer(raw, dtype=np.uint8, count=edges, offset=at + 4 * part["points"] + kind_at * edges)
         may = np.array([[w is None or c in w for w in only] for c in part["classes"]])[kinds]
         # Cerca de un vértice que se corre o de una calle con otros carriles (aunque ella no se corra).
-        spots = np.concatenate([old, np.reshape([at for at, _, _, _ in lanes], (-1, 2))])
+        spots = np.concatenate([old, np.reshape([at for at, *_ in lanes], (-1, 2))])
         near = np.unique(np.searchsorted(start, np.flatnonzero((np.hypot(*(pts[:, None] - spots[None]).transpose(2, 0, 1)) < fr.chunk).any(axis=1)), side="right") - 1) if len(extra) or lanes else []
+        still, done = settled(*seen(pts, np.repeat(may, np.diff(start), axis=0), 0.45))
         grown: dict[int, list[tuple[float, int]]] = {}
         for e in near:
             piece = pts[start[e] : start[e + 1]]
             if len(piece) < 2:
                 continue
             grown |= {e: m} if (m := missing(piece, may[e], 0.45)) else {}
-            if name == "traffic" and (n := nearest(piece, part["classes"][kinds[e]])[0]):
+            if name == "traffic" and (n := nearest(piece, part["classes"][kinds[e]], done)[0]):
                 column = at + 4 * part["points"] + e
                 raw[column] = n
         if grown:
@@ -4516,7 +4534,7 @@ def step_moves(ctx: Ctx) -> None:
                     start[e + 1 :] += 1
             part["points"] = len(pts)
             raw = bytearray(ends.astype("<u4").tobytes() + start.astype("<u4").tobytes() + np.round(pts / float(part["unit"])).astype("<i2").tobytes() + tail)
-        k = moved(pts, 0.45, np.repeat(may, np.diff(start), axis=0))
+        k = moved(pts, 0.45, np.repeat(may & ~still, np.diff(start), axis=0))
         out = np.round(np.where((k >= 0)[:, None], new[k], pts) / float(part["unit"])).astype("<i2")
         raw[at : at + out.nbytes] = out.tobytes()
         # Si solo se fue una parte de las calles de un cruce, las que se quedan ya no lo comparten.
