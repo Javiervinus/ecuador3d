@@ -1215,6 +1215,13 @@ export class Bridges {
     return best;
   }
 
+  /** ¿Atraviesa un tablero algo de `tall` m plantado en (x, z)? Un poste o una palma de la calle de abajo, con el pie en `y` o en el suelo. */
+  pierced(x: number, z: number, tall: number, y?: number): boolean {
+    if (!this.others && !this.cells.has(this.cellKey(x, z))) return false;
+    const foot = y ?? this.heightmap.sample(x, z);
+    return this.deckAt(x, z, foot + tall) > foot + 0.2;
+  }
+
   /**
    * Tope del obstáculo de puente en (x, z) para alguien a la altura y (-Infinity si no hay):
    * las barandas del tablero donde está parado, los costados de una rampa maciza (desde abajo)

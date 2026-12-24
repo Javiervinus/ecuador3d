@@ -235,7 +235,7 @@ async function main(): Promise<void> {
           tunnels.lamps(deck?.lamps ?? null),
           {
             lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => hm.sample(x, z), built.lanterns(Monuments.lanterns(game.monuments, geo, hm))),
-            cleared: (x, z) => clearedByPlaces(x, z) || grounds.taken(x, z) || avenueLights.cleared(game.avenuePoles, x, z),
+            cleared: (x, z, height) => clearedByPlaces(x, z) || grounds.taken(x, z) || avenueLights.cleared(game.avenuePoles, x, z) || !!deck?.pierced(x, z, height),
           },
           edges,
         ),
@@ -421,8 +421,7 @@ async function main(): Promise<void> {
   }
   // Palmeras de los malecones (junto a la baranda de los muelles) y de los retiros de las calles modeladas.
   // Una de muelle que atravesaría el puente que le pasa por encima, no va.
-  const under = ([x, z, y, tall]: number[]): boolean => !!bridges && bridges.deckAt(x, z, y + tall) > y + 1;
-  const palmList = [...(bridges?.palms ?? []).filter((p) => !monuments.cleared(p[0], p[1]) && !under(p)), ...monuments.streetPalms];
+  const palmList = [...(bridges?.palms ?? []).filter((p) => !monuments.cleared(p[0], p[1]) && !bridges?.pierced(p[0], p[1], p[3], p[2])), ...monuments.streetPalms];
   const palms = palmList.length ? new Palms(palmList, game.palms) : null;
   if (palms) scene.add(palms.group);
   // Plantas de las zonas con suelo propio (config/plants.json).

@@ -71,10 +71,10 @@ export interface LanternLights {
   led: Uint8Array;
 }
 
-/** Lo que las calles modeladas cambian del alumbrado: sus linternas, y dónde ya no van los postes de los datos. */
+/** Lo que las calles modeladas cambian del alumbrado: sus linternas, y dónde ya no va un poste de los datos de ese alto. */
 export interface ModeledLamps {
   lanterns: LanternLights;
-  cleared(x: number, z: number): boolean;
+  cleared(x: number, z: number, height: number): boolean;
 }
 
 function decode(
@@ -97,9 +97,10 @@ function decode(
     foot.z = view.getInt16(k * info.stride + FIELD.z, true) * info.unit;
     return !fit || nudge(fit.columns.lamps, k, foot);
   };
-  // Los postes de los datos, menos los que caen donde una calle modelada pone sus faroles.
+  const tall = (k: number): number => view.getUint8(k * info.stride + FIELD.h) * info.heightUnit;
+  // Los postes de los datos, menos los que caen donde una calle modelada pone sus faroles o bajo un puente que atravesarían.
   const kept: number[] = [];
-  for (let k = 0; k < info.count; k++) if (place(k) && !modeled?.cleared(foot.x, foot.z)) kept.push(k);
+  for (let k = 0; k < info.count; k++) if (place(k) && !modeled?.cleared(foot.x, foot.z, tall(k))) kept.push(k);
   const street = kept.length;
   const decks = deck?.count ?? 0;
   const lanterns = modeled?.lanterns;
@@ -135,7 +136,7 @@ function decode(
     data.x[k] = x;
     data.z[k] = z;
     data.y[k] = heightmap.sample(x, z);
-    data.h[k] = view.getUint8(o + FIELD.h) * info.heightUnit;
+    data.h[k] = tall(kept[k]);
     data.arm[k] = (view.getUint8(o + FIELD.arm) / ARM_STEPS) * Math.PI * 2;
     paint(k, view.getUint8(o + FIELD.flags));
   }
