@@ -495,11 +495,22 @@ El paso `bridges` construye en 3D las ~600 vías de OSM marcadas como puente: ~3
 una tiene:
 - su tablero, con un perfil de altura que sube por rampas desde el suelo y respeta el gálibo
   sobre el agua;
-- pilas;
+- el asfalto del tablero, con el mismo desgaste que la calle de donde viene (manchas, aceite, huella de llantas, pintura gastada y tierra al
+  pie del borde) y sus juntas de dilatación, en línea con las de la barrera (`deckSurface`, en `src/render/shading/deck.ts`; cuánto,
+  qué tan oscuro y cada cuánto, en `deck` de `config/pavement.json`);
+- pilas, con los chorreados del agua; un puente concreto puede llevar las suyas (`bridges.piers.own`: cada cuánto, a qué distancia del eje,
+  la viga que las une y el color);
+- en los vehiculares, la losa que vuela y las vigas de abajo con sus diafragmas, sin más triángulos que la caja del tablero: el shader sigue
+  la mirada hacia adentro hasta la pieza que toca (`underside`, en `src/render/shading/deck.ts`; medidas en `bridges.girders`);
 - barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto, en el borde o encima de la barrera, y de un
   solo lado si hace falta (`bridges.railings`, en `config/game.json`; con `edges`, el borde de cada lado,
-  de punta a punta, también donde las dos calzadas de un puente se tocan);
-- postes de luz. Un poste o una palma de la calle de abajo que atravesaría el tablero no se pone (`pierced`, en `world/bridges.ts`).
+  de punta a punta, también donde las dos calzadas de un puente se tocan; con `place`, se abre donde sigue el piso de un lugar, `opens`);
+- en los pasos peatonales que tienen foto, lo que llevan encima (`bridges.canopies`, un modelo por paso, en `world/canopies.ts`): marcos o arcos
+  cada tanto, diagonales, techo de policarbonato que deja pasar la luz, panel del costado y mástiles de luz; solo en lo que va a nivel
+  (con `ramps`, también en lo que sube). El color de su baranda va en `bridges.railings.own`, `metal`, y la columna que queda junto a los
+  carros lleva el pie a franjas (`bridges.piers.feet`);
+- postes de luz de acero, con la punta curva; donde la foto los tiene, cuadrados y con el tubo quebrado (`bridges.bentLamps`; formas en
+  `world/lampPoles.ts`). Un poste o una palma de la calle de abajo que atravesaría el tablero no se pone (`pierced`, en `world/bridges.ts`).
 
 Se caminan, se manejan y el tráfico pasa por encima.
 
