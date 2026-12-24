@@ -788,12 +788,22 @@ relieve y los barrios, mientras el hilo principal arma el resto:
 - **Horizonte lejano y tráfico**: se cargan después, con sus shaders compilados antes de
   mostrarse.
 
+Qué se pide, en qué orden y qué se suelta sale de una sola cuenta (`src/core/course.ts`): los metros que
+faltan, pero un metro del camino que lleva el jugador vale la mitad y lo que quedó atrás cuenta como más
+lejos. Quieto es la distancia de siempre; corriendo, en carro o planeando, el mismo radio alcanza más por
+delante y menos por detrás, sin ocupar más memoria. Cada sistema revisa lo suyo en un cuadro distinto
+(`src/core/rounds.ts`). A gran velocidad la foto del suelo que viene se pide de una vez con el detalle que
+tendrá al pasar, y los detalles de cerca de las casas (rejas, barandas) se piden más cerca o no se piden:
+al frenar crecen desde el muro. Las fotos y las calles recién llegadas entran con un fundido corto
+(`terrain.fade`).
+
 Lo que llega sube a la GPU de a poco, con un tope de tiempo por cuadro (`streaming.uploadBudgetMs`), y
 se muestra cuando está completo; mientras tanto se ve la capa lejana. Al viajar lejos, el suelo y los
 edificios del destino se preparan antes de mover al jugador. Los lugares modelados suben en los ratos
 libres (`streaming.uploadAhead`, apagado en celulares para no gastar memoria).
 
-Radios, topes y niveles de zoom en `config/game.json` → `streaming` e `imagery`.
+Radios, topes y niveles de zoom en `config/game.json` → `streaming` (`ahead`: cuánto se mira por delante)
+e `imagery`.
 
 ## Rendimiento
 

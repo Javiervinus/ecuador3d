@@ -1,3 +1,4 @@
+import type { Course } from './course';
 import { giveWay } from './pace';
 
 /** Cuánto sigue `around` sin dejar pasar a los demás (ms). */
@@ -71,11 +72,11 @@ export class NearFirst {
     }
   }
 
-  /** Sigue con lo más cercano que haga falta desde (x, z), sin pasarse del tiempo de un cuadro. */
-  pump(x: number, z: number): void {
+  /** Sigue con lo que antes haga falta desde (x, z), sin pasarse del tiempo de un cuadro. */
+  pump(x: number, z: number, course: Course): void {
     if (this.held) return;
     if (!this.current) {
-      const next = this.nearest(x, z);
+      const next = this.nearest(x, z, course);
       if (!next) return;
       this.waiting.delete(next);
       this.current = { task: next, steps: stepsOf(next) };
@@ -93,11 +94,11 @@ export class NearFirst {
     }
   }
 
-  private nearest(x: number, z: number): Task | null {
+  private nearest(x: number, z: number, course: Course): Task | null {
     let best: Task | null = null;
     let least = Infinity;
     for (const task of this.waiting) {
-      const d = NearFirst.away(task, x, z);
+      const d = course.toCircle(task.x, task.z, task.radius, x, z, task.reach);
       if (d < task.reach && d < least) [best, least] = [task, d];
     }
     return best;

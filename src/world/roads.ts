@@ -3,6 +3,7 @@ import { DataUtils } from 'three/webgpu';
 import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
 import verge from '../../config/avenues/samborondon-verge.json';
+import type { Course } from '../core/course';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
@@ -219,23 +220,28 @@ export class Roads {
     );
   }
 
-  /** Decide qué chunks deben tener calles y pide a los workers los que faltan (los más cercanos primero). */
-  update(focusX: number, focusZ: number, altitude: number): void {
+  /** Decide qué chunks deben tener calles y pide a los workers los que faltan (los que antes hagan falta primero). */
+  update(focusX: number, focusZ: number, altitude: number, course: Course): void {
     if (!this.enabled) return;
-    const s = this.stream;
+    const { roadRadius, roadHysteresis } = this.stream;
+    const { chunks } = this.manifest;
     // Desde lo alto ya no se distinguen (`fade`): esas no ocupan memoria.
     const { end } = this.cfg.fade;
-    const seen = (d: number, slack: number): boolean => d <= s.roadRadius + slack && Math.hypot(d, Math.max(altitude, 0)) <= end + slack;
+    const seen = (d: number, slack: number): boolean => d <= roadRadius + slack && Math.hypot(d, Math.max(altitude, 0)) <= end + slack;
     this.wanted.clear();
+    const away = new Map<number, number>();
     for (const k of this.available.keys()) {
-      const d = this.distance(k, focusX, focusZ);
-      const keep = this.loaded.has(k) || this.requested.has(k);
-      if (seen(d, keep ? s.roadHysteresis : 0)) this.wanted.add(k);
+      const [i, j] = [k % chunks.nx, Math.floor(k / chunks.nx)];
+      const d = course.toTile(chunks, i, j, focusX, focusZ, roadRadius);
+      const has = this.loaded.has(k) || this.requested.has(k);
+      if (!seen(d, has ? roadHysteresis : 0)) continue;
+      this.wanted.add(k);
+      away.set(k, d);
     }
     for (const k of [...this.loaded.keys()]) if (!this.wanted.has(k)) this.unload(k);
     const todo = [...this.wanted]
       .filter((k) => !this.loaded.has(k) && !this.requested.has(k) && !this.failed.has(k))
-      .sort((a, b) => this.distance(a, focusX, focusZ) - this.distance(b, focusX, focusZ));
+      .sort((a, b) => away.get(a)! - away.get(b)!);
     for (const k of todo) {
       if (this.requested.size >= this.workers.length * 2) break;
       this.request(k);

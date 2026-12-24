@@ -103,6 +103,7 @@
           "reach": 1700,
           "blur": 1.5,
           "maxMegabytes": 64,
+          "spareMegabytes": 8,
           "tileCacheSize": 48,
           "overview": { "file": "textures/overview.ktx2", "size": 2048 }
         },
@@ -676,7 +677,8 @@
     "roadHysteresis": 200,
     "roadWorkers": 2,
     "uploadBudgetMs": 4,
-    "uploadAhead": true
+    "uploadAhead": true,
+    "ahead": { "seconds": 8, "reach": 1, "weight": 0.5, "behind": 0.6, "turnSeconds": 0.6, "stopSeconds": 4 }
   },
   "roads": {
     "raster": {
@@ -792,6 +794,7 @@
     }
   },
   "terrain": {
+    "fade": { "photoHalfSeconds": 0.2, "roadSeconds": 0.5 },
     "selfLight": 0.55,
     "litShare": 0.5,
     "roughness": 1,
@@ -1380,7 +1383,7 @@
       "plinthMatch": 0.85,
       "depth": 0.16,
       "materials": { "strength": 0.85, "relief": 0.9, "rust": 0.35, "peeling": 0.45 },
-      "near": { "cell": 62.5, "radius": 130, "hysteresis": 25, "morph": [55, 105], "inFlight": 4 },
+      "near": { "cell": 62.5, "radius": 130, "hysteresis": 25, "morph": [55, 105], "speeds": [6, 30], "inFlight": 4 },
       "flatRoof": { "slab": "#b9b4aa", "photo": 0.7, "stain": 0.24, "patch": 0.08, "reach": [90, 260] },
       "shops": { "day": 0.75 },
       "bounce": {
@@ -3789,6 +3792,9 @@
     "blur": 1,
     "hysteresis": 0.12,
     "maxMegabytes": 192,
+    "spareMegabytes": 48,
+    "skipSeconds": 8,
+    "motionSeconds": 0.002,
     "overview": { "file": null, "size": 4096 },
     "concurrency": 4,
     "retrySeconds": 5,

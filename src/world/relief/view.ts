@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import type { Course } from '../../core/course';
 import type { GameConfig } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
 import type { ReliefMaterials } from '../../render/materials';
@@ -156,7 +157,6 @@ export class ReliefView {
     private readonly roadway: RoadwayTest | null,
   ) {
     this.group.name = 'relief';
-    reliefView.uMorph.value.set(cfg.near.morph[0], cfg.near.morph[1]);
     reliefView.uFarMorph.value.set(cfg.far.morph[0], cfg.far.morph[1], cfg.far.flat);
   }
 
@@ -195,9 +195,17 @@ export class ReliefView {
     mesh.geometry.dispose();
   }
 
-  /** Cada cuadro: desde dónde se mira, y qué celdas entran o salen (las más cercanas primero). */
-  update(eye: THREE.Vector3): void {
+  /**
+   * Cada cuadro: desde dónde se mira, y qué celdas entran o salen (las que antes hagan falta primero). A más
+   * velocidad, los detalles se piden más cerca o no se piden: pasarían antes de poder mirarlos. Al frenar crecen desde
+   * el muro, que mientras tanto los lleva pintados.
+   */
+  update(eye: THREE.Vector3, course: Course): void {
     reliefView.uEye.value.copy(eye);
+    const [slow, fast] = this.cfg.near.speeds;
+    const share = Math.min(1, Math.max(0, (fast - course.speed) / (fast - slow)));
+    const [full, flat] = this.cfg.near.morph;
+    reliefView.uMorph.value.set(full * share, Math.max(0.01, flat * share));
     let next: { key: number; chunk: ReliefChunk; level: Level } | null = null;
     let found: Cell | null = null;
     let nearest = Infinity;
@@ -207,6 +215,7 @@ export class ReliefView {
       for (const level of LEVELS) {
         if (level === 'near' && !this.details) continue;
         const { radius, hysteresis } = level === 'near' ? this.cfg.near : this.cfg.far;
+        const reach = level === 'near' ? radius * share : radius;
         const up = Math.max(0, eye.y - ground - this.cfg.house.maxHeight);
         for (const state of chunk.lists[level]) {
           const dx = Math.max(0, Math.abs(eye.x - state.x) - state.half);
@@ -217,11 +226,14 @@ export class ReliefView {
             this.drop(state.mesh);
             state.mesh = null;
             state.asked = false;
-          } else if (d <= radius && !state.asked && d < nearest) {
+          } else if (d < reach && !state.asked) {
+            const { x, z, half } = state;
+            const away = course.metres(x - half, z - half, x + half, z + half, eye.x, eye.z, reach);
+            if (away >= nearest) continue;
             if (!next) next = { key, chunk, level };
             else [next.key, next.chunk, next.level] = [key, chunk, level];
             found = state;
-            nearest = d;
+            nearest = away;
           }
         }
       }
