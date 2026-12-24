@@ -800,6 +800,8 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
 - **Si se pierde la tarjeta gráfica**, el juego se detiene con un aviso y se puede volver a entrar en
   el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
   `render/deviceLost.ts` la avisa igual.
+- **Rodeo para Safari** (`only` dice en qué navegador; en los demás no cambia nada): detiene la página cada vez que
+  three.js llena un búfer nuevo, y `render/plainBuffers.ts` lo escribe sin esa espera.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.

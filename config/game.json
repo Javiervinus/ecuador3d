@@ -160,6 +160,7 @@
     "programMsPerFrame": 8,
     "keepShaderModules": false,
     "phoneCard": { "enabled": true },
+    "plainBuffers": { "only": "AppleWebKit/605" },
     "solidFirst": { "enabled": false },
     "frameCap": {
       "maxFps": 60,
