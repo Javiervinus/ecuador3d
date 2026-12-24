@@ -53,7 +53,11 @@
       "parked": "carros estacionados",
       "aerialways": "Aerovía",
       "people": "gente",
-      "wires": "cables"
+      "wires": "cables",
+      "scenery": "lugares cercanos",
+      "materials": "texturas del suelo",
+      "behind": "lo que queda a la espalda",
+      "bronzes": "estatuas"
     }
   },
   "profiles": {

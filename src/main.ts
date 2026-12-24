@@ -1234,7 +1234,7 @@ async function main(): Promise<void> {
     monuments.setBronzes(loaded);
   });
   /** Lo de alrededor sube entero, también lo que queda a la espalda: sin esto subía al girar, con la imagen a la vista. */
-  void soon('around', () => first.then(() => true), async () => {
+  void soon('behind', () => first.then(() => true), async () => {
     const sphere = new THREE.Sphere();
     const close: THREE.Object3D[] = [];
     scene.traverseVisible((o) => {
