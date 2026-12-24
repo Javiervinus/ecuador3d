@@ -5731,6 +5731,16 @@
         "flood": 0.2
       },
       {
+        "id": "puenteDeLaA",
+        "type": "pavilion",
+        "file": "puente-de-la-a",
+        "lat": -2.2186458,
+        "lon": -79.9156577,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
         "id": "aeroviaCentenario",
         "type": "pavilion",
         "file": "aerovia-centenario",
