@@ -25,8 +25,9 @@ export function refreshAll(): void {
 export class SharedObserver extends THREE.NodeMaterialObserver {
   private readonly textures: TexturesInUse = { shared: new Set(), own: new Set() };
   private readonly seen = new WeakMap<object, string>();
-  private readonly stamps = new WeakMap<THREE.Material, { renderId: number; stamp: string }>();
+  private readonly stamps = new WeakMap<THREE.Material, { renderId: number; stamp: string; shared: string; revision: unknown; own: number[] }>();
   private sharedStamp = '';
+  private readonly sharedSeen: number[] = [];
   private sharedRender = -1;
 
   constructor(
@@ -94,26 +95,50 @@ export class SharedObserver extends THREE.NodeMaterialObserver {
     return first && rest === THREE.RenderObjectRefreshType.NONE ? THREE.RenderObjectRefreshType.SHARED : rest;
   }
 
-  /** El estado de lo que lee el material; se arma una vez por pasada. */
+  /** El estado de lo que lee el material; se revisa una vez por pasada, y solo se escribe otro si algo cambió. */
   stampOf(material: THREE.Material, renderId: number): string {
     if (this.sharedRender !== renderId) {
       this.sharedRender = renderId;
-      let shared = `${epoch}`;
-      for (const { value } of this.textures.shared) shared += `,${value.id}:${value.version}`;
-      this.sharedStamp = shared;
+      if (this.sharedChanged()) {
+        this.sharedStamp = `${epoch}`;
+        for (const { value } of this.textures.shared) this.sharedStamp += `,${value.id}:${value.version}`;
+      }
     }
     let known = this.stamps.get(material);
     if (known?.renderId === renderId) return known.stamp;
-    let stamp = `${this.sharedStamp}|${material.userData.revision}`;
+    if (!known) this.stamps.set(material, (known = { renderId, stamp: '', shared: '', revision: undefined, own: [] }));
+    known.renderId = renderId;
+    const { revision } = material.userData;
+    let changed = known.shared !== this.sharedStamp || known.revision !== revision || known.stamp === '';
+    let k = 0;
     for (const name of this.textures.own) {
       const texture = material.userData[name] as THREE.Texture | null | undefined;
-      if (texture) stamp += `,${texture.id}:${texture.version}`;
+      const [id, version] = texture ? [texture.id, texture.version] : [-1, -1];
+      if (known.own[k] !== id || known.own[k + 1] !== version) changed = true;
+      known.own[k++] = id;
+      known.own[k++] = version;
     }
-    if (!known) this.stamps.set(material, (known = { renderId, stamp }));
-    known.renderId = renderId;
-    // La misma cadena mientras no cambie: compararla no cuesta.
-    if (known.stamp !== stamp) known.stamp = stamp;
+    if (!changed) return known.stamp;
+    known.shared = this.sharedStamp;
+    known.revision = revision;
+    known.stamp = `${this.sharedStamp}|${revision}|${known.own.join()}`;
     return known.stamp;
+  }
+
+  /** Si cambió alguna de las texturas comunes desde la última pasada. */
+  private sharedChanged(): boolean {
+    const { shared } = this.textures;
+    const { sharedSeen: seen } = this;
+    let changed = seen[0] !== epoch || seen.length !== shared.size * 2 + 1;
+    seen.length = shared.size * 2 + 1;
+    seen[0] = epoch;
+    let k = 1;
+    for (const { value } of shared) {
+      if (seen[k] !== value.id || seen[k + 1] !== value.version) changed = true;
+      seen[k++] = value.id;
+      seen[k++] = value.version;
+    }
+    return changed;
   }
 }
 

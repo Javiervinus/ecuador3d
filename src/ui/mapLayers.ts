@@ -25,13 +25,17 @@ interface Box {
   z1: number;
 }
 
-/** Polígono (agua, parque): anillos [x, z, …]; los huecos restan (par-impar). */
-interface Shape extends Box {
-  rings: Float32Array[];
+/** Polígonos (agua, parque), cada uno con sus anillos [x, z, …]; los huecos restan (par-impar). */
+interface Shapes {
+  rings: Float32Array[][];
+  grid: Grid;
 }
 
-interface Line extends Box {
-  points: Float32Array;
+/** Calles de un estilo: `edges` dice cuáles de la red; sus puntos se leen de ella, sin copiarlos. */
+interface Lines {
+  net: RoadNetwork;
+  edges: Uint32Array;
+  grid: Grid;
 }
 
 /** Vista de un mapa: centro (m del marco local), metros por píxel CSS y giro en pantalla (rad). */
@@ -70,27 +74,29 @@ export function toView(x: number, z: number, width: number, height: number, view
   return out;
 }
 
-/** Índice por celdas de `cell` m: qué elementos toca cada una (para dibujar solo lo de una baldosa). */
-class Grid<T extends Box> {
+/** Índice por celdas de `cell` m: qué elementos toca cada una (para dibujar solo lo de una baldosa). De cada elemento guarda su caja: x0, z0, x1, z1. */
+class Grid {
   private readonly cells = new Map<number, number[]>();
   private readonly stamp: Uint32Array;
   private tick = 0;
 
   constructor(
-    private readonly items: T[],
+    private readonly boxes: Float32Array,
     private readonly cell: number,
   ) {
-    this.stamp = new Uint32Array(items.length);
-    items.forEach((it, k) => {
-      for (let i = Math.floor(it.x0 / cell); i <= Math.floor(it.x1 / cell); i++) {
-        for (let j = Math.floor(it.z0 / cell); j <= Math.floor(it.z1 / cell); j++) {
+    const count = boxes.length / 4;
+    this.stamp = new Uint32Array(count);
+    for (let k = 0; k < count; k++) {
+      const [x0, z0, x1, z1] = [boxes[k * 4], boxes[k * 4 + 1], boxes[k * 4 + 2], boxes[k * 4 + 3]];
+      for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) {
+        for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) {
           const key = Grid.key(i, j);
           const list = this.cells.get(key);
           if (list) list.push(k);
           else this.cells.set(key, [k]);
         }
       }
-    });
+    }
   }
 
   private static key(i: number, j: number): number {
@@ -98,9 +104,10 @@ class Grid<T extends Box> {
     return (i + 32768) * 65536 + (j + 32768);
   }
 
-  /** Cada elemento cuya caja toca la caja pedida, una sola vez. */
-  each(x0: number, z0: number, x1: number, z1: number, fn: (item: T) => void): void {
+  /** Cada elemento (su número) cuya caja toca la caja pedida, una sola vez. */
+  each(x0: number, z0: number, x1: number, z1: number, fn: (k: number) => void): void {
     const tick = ++this.tick;
+    const { boxes } = this;
     const c = this.cell;
     for (let i = Math.floor(x0 / c); i <= Math.floor(x1 / c); i++) {
       for (let j = Math.floor(z0 / c); j <= Math.floor(z1 / c); j++) {
@@ -109,9 +116,8 @@ class Grid<T extends Box> {
         for (const k of list) {
           if (this.stamp[k] === tick) continue;
           this.stamp[k] = tick;
-          const it = this.items[k];
-          if (it.x1 < x0 || it.x0 > x1 || it.z1 < z0 || it.z0 > z1) continue;
-          fn(it);
+          if (boxes[k * 4 + 2] < x0 || boxes[k * 4] > x1 || boxes[k * 4 + 3] < z0 || boxes[k * 4 + 1] > z1) continue;
+          fn(k);
         }
       }
     }
@@ -155,10 +161,10 @@ export interface ViewShape {
  * - Cada capa se indexa por celdas de `cell` m, así una baldosa solo recorre lo suyo.
  */
 export class MapLayers {
-  private water: Grid<Shape> | null = null;
-  private parks: Grid<Shape> | null = null;
-  private roads: Grid<Line>[] = [];
-  private bridges: Grid<Line>[] = [];
+  private water: Shapes | null = null;
+  private parks: Shapes | null = null;
+  private roads: Lines[] = [];
+  private bridges: Lines[] = [];
   private readonly aerovia: Float32Array[];
   private readonly styles: RoadStyle[];
   /** Baldosas armadas, de la usada hace más tiempo a la más reciente. */
@@ -215,22 +221,15 @@ export class MapLayers {
   setRoads(net: RoadNetwork): void {
     const groupOf = new Map<string, number>();
     this.styles.forEach((style, g) => style.classes.forEach((name) => groupOf.set(name, g)));
-    const roads: Line[][] = this.styles.map(() => []);
-    const bridges: Line[][] = this.styles.map(() => []);
+    const roads: number[][] = this.styles.map(() => []);
+    const bridges: number[][] = this.styles.map(() => []);
     for (let e = 0; e < net.edges; e++) {
       const g = groupOf.get(net.info.classes[net.kind[e]]);
-      const a = net.start[e];
-      const b = net.start[e + 1];
-      if (g === undefined || b - a < 2) continue;
-      const points = new Float32Array((b - a) * 2);
-      for (let k = a; k < b; k++) {
-        points[(k - a) * 2] = net.x[k];
-        points[(k - a) * 2 + 1] = net.z[k];
-      }
-      (net.flags[e] & net.info.flags.bridge ? bridges : roads)[g].push({ points, ...boxOf([points]) });
+      if (g === undefined || net.start[e + 1] - net.start[e] < 2) continue;
+      (net.flags[e] & net.info.flags.bridge ? bridges : roads)[g].push(e);
     }
-    this.roads = roads.map((lines) => new Grid(lines, this.cfg.cell));
-    this.bridges = bridges.map((lines) => new Grid(lines, this.cfg.cell));
+    this.roads = roads.map((edges) => this.lines(net, edges));
+    this.bridges = bridges.map((edges) => this.lines(net, edges));
     this.clear();
   }
 
@@ -440,13 +439,27 @@ export class MapLayers {
     return tile;
   }
 
-  private shapes(polygons: number[][][]): Grid<Shape> {
-    const items: Shape[] = [];
-    for (const poly of polygons) {
-      const rings = poly.filter((ring) => ring.length >= 6).map((ring) => Float32Array.from(ring));
-      if (rings.length) items.push({ rings, ...boxOf(rings) });
-    }
-    return new Grid(items, this.cfg.cell);
+  private shapes(polygons: number[][][]): Shapes {
+    const rings = polygons.map((poly) => poly.filter((ring) => ring.length >= 6).map((ring) => Float32Array.from(ring))).filter((poly) => poly.length > 0);
+    const boxes = rings.flatMap((poly) => {
+      const { x0, z0, x1, z1 } = boxOf(poly);
+      return [x0, z0, x1, z1];
+    });
+    return { rings, grid: new Grid(Float32Array.from(boxes), this.cfg.cell) };
+  }
+
+  private lines(net: RoadNetwork, edges: number[]): Lines {
+    const boxes = new Float32Array(edges.length * 4);
+    edges.forEach((e, k) => {
+      boxes.set([Infinity, Infinity, -Infinity, -Infinity], k * 4);
+      for (let p = net.start[e]; p < net.start[e + 1]; p++) {
+        boxes[k * 4] = Math.min(boxes[k * 4], net.x[p]);
+        boxes[k * 4 + 1] = Math.min(boxes[k * 4 + 1], net.z[p]);
+        boxes[k * 4 + 2] = Math.max(boxes[k * 4 + 2], net.x[p]);
+        boxes[k * 4 + 3] = Math.max(boxes[k * 4 + 3], net.z[p]);
+      }
+    });
+    return { net, edges: Uint32Array.from(edges), grid: new Grid(boxes, this.cfg.cell) };
   }
 
   private render(level: number, tx: number, ty: number): HTMLCanvasElement {
@@ -505,13 +518,13 @@ export class MapLayers {
     return canvas;
   }
 
-  private fill(ctx: CanvasRenderingContext2D, grid: Grid<Shape> | null, color: string, box: Box): void {
-    if (!grid) return;
+  private fill(ctx: CanvasRenderingContext2D, shapes: Shapes | null, color: string, box: Box): void {
+    if (!shapes) return;
     ctx.fillStyle = color;
     // Uno por uno: juntos en un solo trazo, los que se solapan se restarían (par-impar).
-    grid.each(box.x0, box.z0, box.x1, box.z1, (shape) => {
+    shapes.grid.each(box.x0, box.z0, box.x1, box.z1, (k) => {
       ctx.beginPath();
-      for (const ring of shape.rings) {
+      for (const ring of shapes.rings[k]) {
         ctx.moveTo(ring[0], ring[1]);
         for (let i = 2; i < ring.length; i += 2) ctx.lineTo(ring[i], ring[i + 1]);
         ctx.closePath();
@@ -520,15 +533,17 @@ export class MapLayers {
     });
   }
 
-  private stroke(ctx: CanvasRenderingContext2D, grid: Grid<Line> | undefined, box: Box, color: string, width: number): void {
-    if (!grid) return;
+  private stroke(ctx: CanvasRenderingContext2D, lines: Lines | undefined, box: Box, color: string, width: number): void {
+    if (!lines) return;
+    const { net, edges, grid } = lines;
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.beginPath();
-    grid.each(box.x0, box.z0, box.x1, box.z1, (line) => {
-      const p = line.points;
-      ctx.moveTo(p[0], p[1]);
-      for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+    grid.each(box.x0, box.z0, box.x1, box.z1, (k) => {
+      const first = net.start[edges[k]];
+      const end = net.start[edges[k] + 1];
+      ctx.moveTo(net.x[first], net.z[first]);
+      for (let p = first + 1; p < end; p++) ctx.lineTo(net.x[p], net.z[p]);
     });
     ctx.stroke();
   }
