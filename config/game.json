@@ -91,7 +91,9 @@
           "skylineMidRadius": 3000,
           "skylineAhead": 700,
           "treeRadius": 800,
-          "roadRadius": 500
+          "roadRadius": 500,
+          "spareRoads": 1,
+          "atOnce": { "megabytes": 56 }
         },
         "trees": {
           "visibleRadius": 900,
@@ -696,7 +698,9 @@
     "terrainMeshesPerUpdate": 8,
     "roadRadius": 700,
     "roadHysteresis": 200,
+    "spareRoads": 2,
     "roadWorkers": 2,
+    "atOnce": { "megabytes": 240, "road": 40, "photo": 6, "sky": 2, "trees": 1 },
     "uploadBudgetMs": 4,
     "uploadAhead": true,
     "ahead": { "seconds": 8, "reach": 1, "weight": 0.5, "behind": 0.6, "turnSeconds": 0.6, "stopSeconds": 4 }

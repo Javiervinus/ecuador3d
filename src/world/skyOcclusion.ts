@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Course } from '../core/course';
+import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { lighting } from '../render/lightingUniforms';
 import type { Uploads } from '../render/uploads';
@@ -32,6 +33,7 @@ export class SkyOcclusion {
     private readonly manifest: WorldManifest,
     private readonly cfg: SkyConfig,
     private readonly uploads: Uploads,
+    private readonly flight: InFlight,
   ) {
     this.open = new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1);
     // Con el mismo filtro que las de los chunks: el shader depende de él y se compila con cualquiera de las dos.
@@ -107,7 +109,10 @@ export class SkyOcclusion {
     if (!info) return;
     const k = this.key(i, j);
     this.loading.add(k);
+    const leave = await this.flight.enter('sky', () => this.dueOf(i, j));
     try {
+      // Esperando su turno pudo quedar atrás.
+      if (this.past(i, j)) return;
       const url = new URL(info.url.replace('{i}', String(i)).replace('{j}', String(j)), this.baseUrl).href;
       const bitmap = await this.loader.loadAsync(url);
       if (this.past(i, j)) {
@@ -130,6 +135,7 @@ export class SkyOcclusion {
       console.warn('[ao] chunk', i, j, err);
       this.available.delete(k);
     } finally {
+      leave();
       this.loading.delete(k);
     }
   }
