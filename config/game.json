@@ -5808,6 +5808,16 @@
         "flood": 0.4
       },
       {
+        "id": "laMerced",
+        "type": "pavilion",
+        "file": "la-merced",
+        "lat": -2.1901277,
+        "lon": -79.8808326,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.4
+      },
+      {
         "id": "paradaCatedral",
         "type": "pavilion",
         "file": "parada-catedral",

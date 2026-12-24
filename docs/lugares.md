@@ -74,6 +74,9 @@ no se atraviesan.
   arcos se camina por los cuatro lados y el pasaje de techo de vidrio cruza la manzana, del Malecón a Pichincha,
   por la hoja abierta de la reja (a pie se pasa, en carro no). Del lado de Pichincha solo hay fotos de esquina, y el
   del Municipio es supuesto: repite el de Aguirre.
+- **Basílica de La Merced** (`config/sites/la-merced/`): la portada de arquivoltas con su gablete y el rosetón, las
+  dos torres con sus agujas y relojes, el costado de cinco tramos sobre Pedro Carbo y, detrás, la casa parroquial.
+  La nave va un 10 % más corta que la real para que quepa en la huella de los datos.
 - **Accesos de la Aerovía** en el centro (`config/sites/aerovia-accesos/`): las pasarelas de lamas, sus escaleras y
   la torre del ascensor, que se suben a pie.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
