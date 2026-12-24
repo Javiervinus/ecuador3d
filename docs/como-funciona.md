@@ -699,6 +699,15 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   por escalones y, al final, el mapa de sombras. Cuando sobra margen, la sube. Usa el tiempo real
   de GPU (marcas de tiempo de WebGPU o WebGL2) para distinguir si el límite es la GPU o el
   procesador, y predice si el escalón siguiente cabe antes de subir.
+- **Sin efectos de imagen** (celulares y modo liviano) la resolución es la del lienzo, y Safari pierde
+  memoria cada vez que cambia de tamaño lo que dibuja una página con WebGPU. Ahí manda `quality.steady`:
+  arranca en la resolución más alta, mide los primeros segundos y, si la GPU no da abasto, salta una
+  sola vez al escalón que cabe (`changes`). Lo que falte después lo ceden de a poco las sombras
+  lejanas, los árboles con hojas, los carros y la gente (`yield`). Girar el teléfono cambia el lienzo
+  una sola vez.
+- **Si se pierde la tarjeta gráfica**, el juego se detiene con un aviso y se puede volver a entrar en
+  el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
+  `render/deviceLost.ts` la avisa igual.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.

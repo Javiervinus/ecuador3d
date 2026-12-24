@@ -65,7 +65,6 @@
         "water": { "bedEvery": 2 },
         "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
-          "startLevel": 2,
           "levels": [
             { "pixelRatio": 2, "shadowMapSize": 1024, "post": "low" },
             { "pixelRatio": 1.75, "shadowMapSize": 1024, "post": "low" },
@@ -843,6 +842,26 @@
     "vsyncTolerance": 1.03,
     "probeWindows": 8,
     "settleWindows": 3,
+    "steady": {
+      "changes": 1,
+      "settleSeconds": 2,
+      "measureSeconds": 12,
+      "lowShare": 0.25,
+      "rhythmShare": 0.1,
+      "cappedAbove": 1.4,
+      "reach": 1.1,
+      "guessShare": 0.9,
+      "stretch": 0.15,
+      "resizeMs": 250,
+      "yield": {
+        "above": 1.15,
+        "seconds": 6,
+        "steps": [
+          { "render.shadow.far": 0.65, "trees.near.radius": 0.75, "traffic.maxVehicles": 0.7, "pedestrians.maxPeople": 0.7 },
+          { "render.shadow.far": 0.4, "trees.near.radius": 0.5, "traffic.maxVehicles": 0.5, "pedestrians.maxPeople": 0.5, "parking.radius": 0.7, "streaming.buildingRadius": 0.8 }
+        ]
+      }
+    },
     "levels": [
       { "pixelRatio": 2, "shadowMapSize": 4096, "post": "high" },
       { "pixelRatio": 1.75, "shadowMapSize": 4096, "post": "high" },
