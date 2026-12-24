@@ -658,6 +658,7 @@
     "leastMs": 2,
     "marginMs": 3,
     "megabytes": 8,
+    "msPerMegabyte": 1,
     "longTimes": 1.5,
     "restFrames": 2,
     "coveredMs": 40
