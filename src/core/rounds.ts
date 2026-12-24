@@ -5,6 +5,7 @@
 export class Rounds {
   private next = 0;
   private due = 0;
+  private started = false;
 
   constructor(
     private readonly jobs: readonly (() => void)[],
@@ -12,8 +13,13 @@ export class Rounds {
     private readonly everySeconds: number,
   ) {}
 
-  /** Una vez por cuadro. Si los cuadros son largos, la vuelta tarda más: nunca van dos juntos. */
+  /** Una vez por cuadro. Si los cuadros son largos, la vuelta tarda más: nunca van dos juntos, menos la primera vez, detrás de la pantalla de carga. */
   tick(dt: number): void {
+    if (!this.started) {
+      this.started = true;
+      for (const job of this.jobs) job();
+      return;
+    }
     this.due = Math.min(1, this.due + (dt * this.jobs.length) / this.everySeconds);
     if (this.due < 1) return;
     this.due = 0;

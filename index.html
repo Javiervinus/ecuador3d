@@ -10,10 +10,21 @@
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Con `print` la página no espera a que baje: el juego arranca antes y las letras entran cuando llegan. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,400;1,9..144,600&family=JetBrains+Mono:wght@500;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
     />
+    <!-- Lo primero que pide el juego baja a la vez que su código, y no después de leerlo. -->
+    <link rel="preload" as="fetch" crossorigin href="world/manifest.json" vite-ignore />
+    <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/heightmap.bin" vite-ignore />
+    <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="streets/fit.bin" vite-ignore />
+    <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/water.json" vite-ignore />
+    <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/bridges.json" vite-ignore />
+    <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/lamps.bin" vite-ignore />
+    <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/zones.json" vite-ignore />
   </head>
   <body>
     <!-- Íconos del HUD (se usan con <use href="#…">). -->

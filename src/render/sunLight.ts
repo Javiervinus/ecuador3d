@@ -93,8 +93,8 @@ class CityShadowNode extends SunShadowNode {
       for (const o of hidden) o.visible = false;
       const missed = missedDraws();
       renderer.render(scene, shadow.getCamera(i));
-      // Le faltó algo que todavía se compila: no sirve para quedarse.
-      if (i > 0 && missed !== missedDraws()) shadow.redrawFar();
+      // Le faltó algo que todavía se compila: se vuelve a dibujar, pero no en cada cuadro hasta que esté.
+      if (i > 0 && missed !== missedDraws()) shadow.gatherFar();
       for (const o of hidden) o.visible = true;
     };
     if (shadow.farKept) {

@@ -1,92 +1,66 @@
 import * as THREE from 'three/webgpu';
+import type { FrameBudget, Line, Steps } from '../core/frameBudget';
 import type { Node } from './tsl';
 
 /** Los tipos de búfer de three.js (AttributeType), que no los publica. */
 const VERTEX = 1;
 const INDEX = 2;
 
-/**
- * Lo que traba la imagen si se hace de una vez (armar mallas, subir texturas y geometría), repartido
- * entre cuadros: cada uno avanza lo que alcanza en `budgetMs`, en el orden en que se pidió. Lo que se
- * pide antes del primer cuadro (la pantalla de carga) se hace en el momento.
- */
+/** Lo que una textura pasa a la tarjeta gráfica. */
+function weight({ image, mipmaps }: THREE.Texture): number {
+  const levels = (mipmaps as { data?: ArrayBufferView }[] | undefined)?.filter((m) => m.data);
+  if (levels?.length) return levels.reduce((sum, m) => sum + m.data!.byteLength, 0);
+  const { data, width = 0, height = 0 } = (image ?? {}) as { data?: ArrayBufferView; width?: number; height?: number };
+  return data?.byteLength ?? width * height * 4;
+}
+
+/** Lo que se sube a la tarjeta gráfica, y lo que se arma para subirlo, por turnos (core/frameBudget.ts). */
 export class Uploads {
-  private readonly jobs: (() => void)[] = [];
-  /** Lo que puede esperar: avanza cuando no queda nada en `jobs`. */
-  private readonly spare: (() => void)[] = [];
-  private playing = false;
+  private readonly jobs: Line;
+  /** Lo que puede esperar: avanza cuando no queda nada más. */
+  private readonly spare: Line;
 
   constructor(
     private readonly renderer: THREE.WebGPURenderer,
-    private readonly budgetMs: number,
-  ) {}
-
-  /** Una vez por cuadro. */
-  pump(): void {
-    this.playing = true;
-    const start = performance.now();
-    do (this.jobs.shift() ?? this.spare.shift())?.();
-    while ((this.jobs.length || this.spare.length) && performance.now() - start < this.budgetMs);
+    budget: FrameBudget,
+  ) {
+    this.jobs = budget.line('uploads', 1);
+    this.spare = budget.line('spare uploads', Infinity);
   }
 
   /** Hace `job` cuando le toque su turno. */
-  run<T>(job: () => T, lane = this.jobs): Promise<T> {
-    if (!this.playing && lane === this.jobs) return new Promise((resolve) => resolve(job()));
-    return new Promise((resolve, reject) => {
-      lane.push(() => {
-        try {
-          resolve(job());
-        } catch (err) {
-          reject(err);
-        }
-      });
-    });
+  run<T>(job: () => T): Promise<T> {
+    return this.jobs.run(job);
   }
 
-  /**
-   * Un trabajo por pasos: cada cuadro avanza los que caben en su tiempo y sigue en el próximo, antes que lo
-   * que se pidió después. Un `yield` por paso; `run` haría uno solo por cuadro.
-   */
-  steps<T>(job: Generator<void, T>, lane = this.jobs): Promise<T> {
-    return new Promise((resolve, reject) => {
-      const advance = (): void => {
-        try {
-          const { done, value } = job.next();
-          if (done) resolve(value);
-          else if (this.playing) lane.unshift(advance);
-          else advance();
-        } catch (err) {
-          reject(err);
-        }
-      };
-      if (this.playing) lane.push(advance);
-      else advance();
-    });
+  /** Un trabajo por pasos, antes que lo que se pida después. */
+  steps<T>(job: Steps<T>): Promise<T> {
+    return this.jobs.steps(job);
   }
 
-  /** Sube las texturas; termina cuando están todas. */
-  async textures(list: Iterable<THREE.Texture>): Promise<void> {
-    await Promise.all(Array.from(list, (texture) => this.texture(texture, this.jobs)));
+  /** Sube las texturas en los turnos de `line`; termina cuando están todas. */
+  async textures(list: Iterable<THREE.Texture>, line = this.jobs): Promise<void> {
+    await Promise.all(Array.from(list, (texture) => this.texture(texture, line)));
   }
 
-  private texture(texture: THREE.Texture, lane: (() => void)[]): Promise<void> {
+  private texture(texture: THREE.Texture, line: Line): Promise<void> {
     let gone = false;
     const release = (): void => {
       gone = true;
     };
     texture.addEventListener('dispose', release);
-    return this.run(() => {
+    return line.run(() => {
       texture.removeEventListener('dispose', release);
       if (!gone) this.renderer.initTexture(texture);
-    }, lane);
+    }, weight(texture));
   }
 
   /**
    * Sube la geometría y las texturas propias de lo que cuelga de `root`, a la vista o no: si no, cada
    * pieza las sube la primera vez que entra en el cuadro, y al llegar o girar entran decenas juntas.
    */
-  tree(root: THREE.Object3D): Promise<void> {
-    return this.climb(root, this.jobs);
+  tree(root: THREE.Object3D, line = this.jobs): Promise<void> {
+    return this.climb(root, line);
   }
 
   /** Lo mismo, sin apuro. */
@@ -94,19 +68,19 @@ export class Uploads {
     return this.climb(root, this.spare);
   }
 
-  private async climb(root: THREE.Object3D, lane: (() => void)[]): Promise<void> {
+  private async climb(root: THREE.Object3D, line: Line): Promise<void> {
     const jobs: Promise<void>[] = [];
     root.traverse((o) => {
       const { geometry, material } = o as Partial<THREE.Mesh>;
-      if (geometry) jobs.push(...this.geometry(geometry, lane));
+      if (geometry) jobs.push(...this.geometry(geometry, line));
       for (const m of material ? [material].flat() : []) {
-        for (const value of Object.values(m.userData)) if (value instanceof THREE.Texture) jobs.push(this.texture(value, lane));
+        for (const value of Object.values(m.userData)) if (value instanceof THREE.Texture) jobs.push(this.texture(value, line));
       }
     });
     await Promise.all(jobs);
   }
 
-  private geometry(geometry: THREE.BufferGeometry, lane: (() => void)[]): Promise<void>[] {
+  private geometry(geometry: THREE.BufferGeometry, line: Line): Promise<void>[] {
     const { _attributes: attributes } = this.renderer as Node;
     const buffers = [...Object.values(geometry.attributes), ...(geometry.index ? [geometry.index] : [])].filter((b) => !attributes.has(b));
     if (!buffers.length) return [];
@@ -119,9 +93,9 @@ export class Uploads {
     };
     geometry.addEventListener('dispose', release);
     return buffers.map((buffer) =>
-      this.run(() => {
+      line.run(() => {
         if (!gone) attributes.update(buffer, buffer === geometry.index ? INDEX : VERTEX);
-      }, lane),
+      }, buffer.array.byteLength),
     );
   }
 }

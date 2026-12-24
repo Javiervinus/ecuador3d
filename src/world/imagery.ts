@@ -312,6 +312,16 @@ export class Imagery {
     }
   }
 
+  /** ¿Ya está puesta la foto que le toca a cada chunk a menos de `within` m? La que falló no se espera. */
+  settled(x: number, z: number, within: number): boolean {
+    const { nx } = this.manifest.chunks;
+    for (const [k, zoom] of this.plan) {
+      if (this.streamed.get(k)?.zoom === zoom || this.retryAt.has(k)) continue;
+      if (this.distance(k % nx, Math.floor(k / nx), x, z) < within) return false;
+    }
+    return true;
+  }
+
   private bytesOf(zoom: number): number {
     return this.levels.find((level) => level.zoom === zoom)!.bytes;
   }
@@ -350,6 +360,13 @@ export class Imagery {
     } finally {
       this.loading.delete(k);
     }
+  }
+
+  private distance(i: number, j: number, x: number, z: number): number {
+    const { size, xmin, zmin } = this.manifest.chunks;
+    const dx = Math.max(xmin + i * size - x, 0, x - (xmin + (i + 1) * size));
+    const dz = Math.max(zmin + j * size - z, 0, z - (zmin + (j + 1) * size));
+    return Math.hypot(dx, dz);
   }
 
   /** Pide al worker la imagen del rectángulo. */

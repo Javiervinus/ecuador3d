@@ -1,6 +1,6 @@
 import type { GameConfig } from './types';
 
-type AheadConfig = GameConfig['streaming']['ahead'];
+type StreamConfig = Pick<GameConfig['streaming'], 'ahead' | 'approach'>;
 
 /** Cuadrícula de tramos del mundo (manifest → chunks). */
 export interface Tiles {
@@ -28,7 +28,11 @@ export class Course {
   private vx = 0;
   private vz = 0;
 
-  constructor(private readonly cfg: AheadConfig) {}
+  private readonly cfg: StreamConfig['ahead'];
+
+  constructor(private readonly stream: StreamConfig) {
+    this.cfg = stream.ahead;
+  }
 
   /** Cada cuadro, con la velocidad de ahora. Un giro se sigue enseguida; una frenada, de a poco: suele ser un momento. */
   advance(dt: number, vx: number, vz: number): void {
@@ -100,8 +104,8 @@ export class Course {
     return Math.max(0, this.metres(cx, cz, cx, cz, x, z, reach + radius) - radius);
   }
 
-  /** En cuántos segundos hace falta lo que queda a tantos `metres` (los que da esta clase). */
+  /** En cuántos segundos hace falta lo que queda a tantos `metres` (los que da esta clase). Despacio se cuenta como si se fuera a `approach`. */
   seconds(metres: number): number {
-    return metres / Math.max(1, this.speed);
+    return metres / Math.max(this.stream.approach, this.speed * this.cfg.weight);
   }
 }

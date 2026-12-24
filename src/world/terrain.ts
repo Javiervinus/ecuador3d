@@ -375,6 +375,19 @@ export class Terrain {
   }
 }
 
+/** Un pedazo vacío del suelo de cerca, con el programa de todos los demás. */
+export function groundSample(cfg: GameConfig['terrain'], { chunks }: WorldManifest, imagery: Imagery, roads: Roads, sky: SkyOcclusion): THREE.Mesh {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(9), 3));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2));
+  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1));
+  const rect = { x0: chunks.xmin, z0: chunks.zmin, size: chunks.size };
+  const mesh = new THREE.Mesh(geometry, createTerrainMaterial(cfg, imagery.overviewSpan(0, 0, 1), rect, roads.enabled ? roads.shading : null, sky.open));
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
 /** Índices de una grilla (filas hacia el sur, columnas hacia el este) con caras hacia arriba. */
 function gridIndex(cols: number, rows: number): Uint32Array {
   const index = new Uint32Array((cols - 1) * (rows - 1) * 6);

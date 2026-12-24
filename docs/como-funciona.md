@@ -772,7 +772,9 @@ edificios se abren con la página, y lo de alrededor del punto de partida se les
 relieve y los barrios, mientras el hilo principal arma el resto:
 
 - **Edificios**: un radio que crece con la altura, con un tope de edificios en memoria. La
-  geometría se arma en web workers (`src/world/buildingWorker.ts`).
+  geometría se arma en web workers (`src/world/buildingWorker.ts`), sube por turnos y se pone cuando
+  ya está entera en la tarjeta. Al llegar el volumen de una celda, de las casas lisas de su tramo se
+  vuelven a subir solo las que tapa.
 - **Terreno**: mallas detalladas cerca y una malla general lejos, recortada en el shader donde ya
   hay detalle.
 - **Imagen satelital**: solo se descargan los tiles de lo que se visita, dentro de la zona. En
@@ -825,12 +827,18 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
 - **Si se pierde la tarjeta gráfica**, el juego se detiene con un aviso y se puede volver a entrar en
   el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
   `render/deviceLost.ts` la avisa igual.
+- **Se entra con lo cercano completo** (`prewarm.gate`): la primera imagen es solo la mitad de la pantalla de
+  carga. Desde ahí, sin dibujar y sin tope por cuadro, se hacen de a uno los programas de alrededor, el tráfico,
+  los estacionados, las luces, los materiales a su tamaño y la gente, y se esperan el detalle de las casas, las
+  fachadas con foto y las fotos aéreas de cerca. Sus archivos se bajan mientras se arma la ciudad
+  (`core/ahead.ts`). Si la red no alcanza, se entra a los `maxMs` y lo que falta llega de a poco.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
   conservan aunque la carga por partes libere sus materiales.
 - **La sombra lejana se dibuja solo cuando cambia** (`render.shadow.reuseFar`): va en la mitad derecha del
   mapa de sombras, un poco más grande de lo que se ve, y se queda hasta que la vista se sale de ella, el sol
-  se mueve, entra o sale un edificio, o pasa un segundo. Lo que se mueve cerca (carros, gente, el jugador)
+  se mueve o pasa un segundo. Lo que entra o sale de la ciudad se junta medio segundo (`arrivals`) y se
+  dibuja una sola vez, no una por pieza. Lo que se mueve cerca (carros, gente, el jugador)
   solo da sombra en la cercana. Volando se dibuja en todos los cuadros.
 - **Ajuste de color dentro del tone mapping** (`render.grading`), sin una pasada extra de
   pantalla completa.

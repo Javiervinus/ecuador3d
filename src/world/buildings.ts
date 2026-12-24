@@ -1,12 +1,13 @@
 import * as THREE from 'three/webgpu';
+import type { Course } from '../core/course';
+import type { FrameBudget, Line, Steps } from '../core/frameBudget';
 import type { GameConfig, WorldManifest } from '../core/types';
-import { Pace } from '../core/pace';
 import { SteadyWorker } from '../core/steadyWorker';
 import { measure } from '../render/bounds';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableBytes, shopTableTexture, signLetters } from '../render/facade';
 import { StaticBatch } from '../render/instancing';
-import { createBuildingMaterial, createReliefMaterials, setRoofImage, setSkyMap } from '../render/materials';
+import { createBuildingMaterial, createReliefMaterials, type PhotoImage, setRoofImage, setSkyMap } from '../render/materials';
 import { sendOnce } from '../render/sendOnce';
 import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
@@ -14,15 +15,16 @@ import type { Uploads } from '../render/uploads';
 import { startFailed } from '../ui/bootNotice';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { Heightmap, HeightPatch } from './heightmap';
-import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
+import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest, SkylineResult } from './buildingWorker';
 import buildingWorker from './buildingWorker?worker&url';
 import type { Imagery } from './imagery';
 import { RELIEF_TABLE } from './relief/format';
 import type { RoadwayTest } from './relief/awnings';
-import { ReliefView, reliefSample } from './relief/view';
+import { type ReliefChunk, ReliefView, reliefSample } from './relief/view';
 import type { StreetSources } from './relief/streets';
 import { insideRing } from './rings';
 import type { SkyOcclusion } from './skyOcclusion';
+import type { SkylinePart } from './skylineParts';
 
 /** Techo inclinado: centro, dirección de la cumbrera, medio ancho/largo, pendiente y altura del borde. */
 export interface RoofShape {
@@ -188,53 +190,17 @@ interface LoadedChunk {
 /** Lo que armó un worker, y cuál fue. */
 type Built = BuildResult & { url: string; worker: SteadyWorker };
 
-/** Los edificios de un chunk dentro de un grupo del horizonte lejano. */
-interface SkylinePart {
-  positions: Float32Array;
-  facade: Float32Array;
-  tint: Uint8Array;
-  index: Uint32Array;
-}
-
-/**
- * Separa la geometría de un grupo del horizonte según el "c" de cada vértice (2·chunk + nivel
- * de su edificio): cada chunk y nivel queda con sus propios vértices, renumerados.
- */
-function splitByChunk(r: BuildResult, chunkOf: Uint16Array): Map<number, SkylinePart> {
-  const vertices = chunkOf.length;
-  const local = new Uint32Array(vertices);
-  const counts = new Map<number, { vertices: number; indices: number }>();
-  for (let v = 0; v < vertices; v++) {
-    let c = counts.get(chunkOf[v]);
-    if (!c) counts.set(chunkOf[v], (c = { vertices: 0, indices: 0 }));
-    local[v] = c.vertices++;
-  }
-  for (let t = 0; t < r.index.length; t += 3) counts.get(chunkOf[r.index[t]])!.indices += 3;
-  const parts = new Map<number, SkylinePart & { filled: number }>();
-  for (const [chunk, c] of counts) {
-    parts.set(chunk, {
-      positions: new Float32Array(c.vertices * 3),
-      facade: new Float32Array(c.vertices * 4),
-      tint: new Uint8Array(c.vertices * 4),
-      index: new Uint32Array(c.indices),
-      filled: 0,
-    });
-  }
-  const { positions, facade, tint } = r;
-  for (let v = 0; v < vertices; v++) {
-    const p = parts.get(chunkOf[v])!;
-    const l = local[v];
-    for (let k = 0; k < 3; k++) p.positions[l * 3 + k] = positions[v * 3 + k];
-    for (let k = 0; k < 4; k++) {
-      p.facade[l * 4 + k] = facade[v * 4 + k];
-      p.tint[l * 4 + k] = tint[v * 4 + k];
-    }
-  }
-  for (let t = 0; t < r.index.length; t += 3) {
-    const p = parts.get(chunkOf[r.index[t]])!;
-    for (let k = 0; k < 3; k++) p.index[p.filled++] = local[r.index[t + k]];
-  }
-  return parts;
+/** Un tramo armado que todavía no está en la escena. */
+interface MadeChunk {
+  mesh: THREE.Mesh;
+  material: THREE.MeshStandardMaterial;
+  shops: THREE.DataTexture;
+  records: BuildingRecord[];
+  ground: number;
+  relief: ReliefChunk | null;
+  /** La foto y el cielo que había al armarlo. */
+  image: PhotoImage;
+  sky: THREE.Texture;
 }
 
 /** Los medianos de un cuadro de `streaming.skylineCell` tramos de un grupo del horizonte. */
@@ -258,8 +224,8 @@ const TERRAIN_MARGIN = 120;
 export const buildingCrew = (count: number): SteadyWorker[] => Array.from({ length: count }, () => new SteadyWorker(buildingWorker, startFailed));
 
 /**
- * Edificios por chunk alrededor del jugador. La geometría se arma en workers y
- * aquí solo se crean los meshes (con un tope por frame para no trabar).
+ * Edificios por chunk alrededor del jugador. La geometría se arma en workers; aquí se hacen los
+ * meshes y se suben por turnos (core/frameBudget.ts), y se ponen cuando ya están enteros en la tarjeta.
  * Más allá, el horizonte lejano: los edificios altos de toda la ciudad (paso `skyline`), con
  * el mismo material (no se nota el cambio al acercarse). Cada grupo es un BatchedMesh con un
  * trozo por chunk: se apaga el trozo donde ya están los de cerca y la GPU no lo procesa.
@@ -279,9 +245,10 @@ export class Buildings {
   private readonly counts = new Map<number, number>();
   private readonly loaded = new Map<number, LoadedChunk>();
   private readonly requests = new Map<number, Promise<Built | null>>();
-  private readonly ready: { key: number; result: Built }[] = [];
+  /** Los que se están pidiendo, armando o subiendo; `whole`: se ponen ya crecidos, estén donde estén. */
+  private readonly arrivals = new Map<number, { line: Line; done: Promise<void>; whole: boolean }>();
   private readonly wanted = new Set<number>();
-  private readonly pending = new Map<number, (r: BuildResult | BuildError | DetailResult) => void>();
+  private readonly pending = new Map<number, (r: BuildResult | SkylineResult | BuildError | DetailResult) => void>();
   /** Edificios con volumen. */
   readonly relief: ReliefView;
   /** Llegaron (o se fueron, con una lista vacía) los faroles de las fachadas de un tramo. */
@@ -301,6 +268,7 @@ export class Buildings {
     collisionCell: number,
     private readonly heightmap: Heightmap,
     private readonly uploads: Uploads,
+    private readonly budget: FrameBudget,
     private readonly workers: readonly SteadyWorker[],
     /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
     placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'quiet' | 'blocks' | 'portales' | 'measured' | 'relief' | 'districts'> = {
@@ -319,7 +287,7 @@ export class Buildings {
     roadway: RoadwayTest | null = null,
   ) {
     this.group.name = 'buildings';
-    this.relief = new ReliefView(cfg.relief, shadow, (x, z) => heightmap.ground(x, z), roadway);
+    this.relief = new ReliefView(cfg.relief, shadow, uploads, budget, (x, z) => heightmap.ground(x, z), roadway);
     this.group.add(this.relief.group);
     const { size, nx, xmin, zmin } = manifest.chunks;
     this.index = new BuildingIndex(xmin, zmin, nx * size, collisionCell);
@@ -364,7 +332,7 @@ export class Buildings {
       },
     };
     for (const worker of workers) {
-      worker.onmessage = (e: MessageEvent<BuildResult | BuildError | DetailResult>) => {
+      worker.onmessage = (e: MessageEvent<BuildResult | SkylineResult | BuildError | DetailResult>) => {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
@@ -439,15 +407,15 @@ export class Buildings {
     };
   }
 
-  /** Arma en un worker el archivo de edificios `template` ({i}, {j} → i, j). */
-  private work(template: string, i: number, j: number, beside?: string[], streets?: StreetSources, terrain?: HeightPatch): Promise<Built | null> {
-    const url = this.fileOf(template, i, j);
+  /** Arma en un worker los edificios del tramo (i, j). */
+  private work(i: number, j: number, beside?: string[], streets?: StreetSources, terrain?: HeightPatch): Promise<Built | null> {
+    const url = this.fileOf(this.manifest.buildings.url, i, j);
     const worker = this.workers[this.nextWorker++ % this.workers.length];
     return this.ask({ id: this.nextId++, url, beside, streets, terrain }, worker).then((r) => (r && 'meta' in r ? { ...r, url, worker } : null));
   }
 
   /** Manda un pedido a un worker y espera su respuesta (null si falló). */
-  private ask(message: BuildRequest | DetailRequest, worker: SteadyWorker): Promise<BuildResult | DetailResult | null> {
+  private ask(message: BuildRequest | DetailRequest, worker: SteadyWorker): Promise<BuildResult | SkylineResult | DetailResult | null> {
     return new Promise((resolve) => {
       this.pending.set(message.id, (r) => {
         if (!r.ok) console.warn('[buildings]', message.url, r.error);
@@ -468,7 +436,7 @@ export class Buildings {
     const { nx, size, xmin, zmin } = this.manifest.chunks;
     const [i, j] = [k % nx, Math.floor(k / nx)];
     const terrain = this.style.relief ? this.heightmap.patch(xmin + i * size, zmin + j * size, size, TERRAIN_MARGIN) : undefined;
-    const job = this.work(this.manifest.buildings.url, i, j, this.beside(i, j), this.streets(i, j), terrain).finally(() => this.requests.delete(k));
+    const job = this.work(i, j, this.beside(i, j), this.streets(i, j), terrain).finally(() => this.requests.delete(k));
     this.requests.set(k, job);
     return job;
   }
@@ -478,27 +446,6 @@ export class Buildings {
    * cerca), empezando por los grupos con más edificios altos (el centro). `prepare` compila el
    * material antes de mostrarlo (sin tirones al aparecer).
    */
-  /** Un horizonte vacío: con su programa listo de antes, el de verdad no traba la imagen al llegar. */
-  skylineSample(): THREE.Mesh {
-    const { size, xmin, zmin } = this.manifest.chunks;
-    const material = createBuildingMaterial(this.cfg, this.imagery.overviewSpan(0, 0, 1), { x0: xmin, z0: zmin, size }, this.sky.open, shopTableTexture(null));
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
-    geometry.setAttribute('aFacade', new THREE.BufferAttribute(new Float32Array(12), 4));
-    geometry.setAttribute('aTint', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
-    geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1));
-    const mesh = new StaticBatch(1, 3, 3, material);
-    mesh.addInstance(mesh.addGeometry(geometry));
-    return mesh;
-  }
-
-  /** Una pieza vacía de las casas con volumen y otra de sus detalles de cerca, con los programas de todas las demás. */
-  reliefSample(): THREE.Group {
-    const { size, xmin, zmin } = this.manifest.chunks;
-    const rect = { x0: xmin, z0: zmin, size };
-    return reliefSample(createReliefMaterials(this.cfg, this.imagery.overviewSpan(0, 0, 1), rect, this.sky.open, shopTableTexture(null), reliefTableTexture(new Uint16Array(4 * RELIEF_TABLE.width)), this.riseOf(0, 1)));
-  }
-
   async loadSkyline(prepare?: (mesh: THREE.Mesh) => Promise<unknown>): Promise<void> {
     const info = this.manifest.skyline;
     if (!info) return;
@@ -506,12 +453,10 @@ export class Buildings {
     this.skylineBusy = true;
     const { size, xmin, zmin } = this.manifest.chunks;
     const span = info.group;
-    const pace = new Pace(this.stream.uploadBudgetMs);
     for (const [gi, gj] of [...info.groups].sort((a, b) => b[2] - a[2])) {
-      const r = await this.work(info.url, gi, gj);
-      if (!r?.chunk) continue;
-      if (pace.spent) await pace.rest();
-      const parts = splitByChunk(r, r.chunk);
+      const r = await this.skylineGroup(gi, gj);
+      if (!r) continue;
+      const { parts } = r;
       const i0 = gi * span;
       const j0 = gj * span;
       const material = createBuildingMaterial(
@@ -522,58 +467,71 @@ export class Buildings {
         shopTableTexture(r.shops),
       );
       if (!this.stream.skylineAhead) {
-        await this.addSkyline(`skyline-${gi}-${gj}`, material, parts, pace);
+        await this.addSkyline(`skyline-${gi}-${gj}`, material, parts);
         continue;
       }
       const group = { gi, gj, material };
-      const cells = this.cellsOf(group, parts.keys());
+      const cells = this.cellsOf(group, parts.map(({ code }) => code));
       this.skylineCells.push(...cells);
-      await this.addSkyline(`skyline-${gi}-${gj}`, material, new Map([...parts].filter(([code]) => code & 1)), pace);
-      await this.fillCells(cells, parts, pace);
+      await this.addSkyline(`skyline-${gi}-${gj}`, material, parts.filter(({ code }) => code & 1));
+      await this.fillCells(cells, parts);
     }
     this.skylineBusy = false;
   }
 
-  /** Una malla del horizonte con un trozo por tramo y nivel. */
-  private async addSkyline(name: string, material: THREE.Material, parts: Map<number, SkylinePart>, pace: Pace): Promise<THREE.BatchedMesh | null> {
-    if (!parts.size) return null;
+  private async skylineGroup(gi: number, gj: number): Promise<SkylineResult | null> {
+    const worker = this.workers[this.nextWorker++ % this.workers.length];
+    const r = await this.ask({ id: this.nextId++, url: this.fileOf(this.manifest.skyline!.url, gi, gj) }, worker);
+    return r && 'parts' in r ? r : null;
+  }
+
+  /** Una malla del horizonte con un trozo por tramo y nivel: se arma y sube por turnos, y se pone entera. */
+  private async addSkyline(name: string, material: THREE.Material, parts: readonly SkylinePart[]): Promise<THREE.BatchedMesh | null> {
+    if (!parts.length) return null;
+    const line = this.budget.line('skyline', this.stream.skylineSeconds, 2);
+    const { mesh, pieces } = await line.steps(this.joinSkyline(name, material, parts));
+    await this.uploads.tree(mesh, line);
+    await line.run(() => this.prepareSkyline?.(mesh));
+    await line.run(() => {
+      for (const { chunk, instance, tall } of pieces) {
+        mesh.setVisibleAt(instance, this.skylineShown(chunk, tall));
+        const list = this.skylineParts.get(chunk);
+        if (list) list.push({ mesh, instance, tall });
+        else this.skylineParts.set(chunk, [{ mesh, instance, tall }]);
+      }
+      this.skyline.add(mesh);
+    });
+    return mesh;
+  }
+
+  private *joinSkyline(name: string, material: THREE.Material, parts: readonly SkylinePart[]): Steps<{ mesh: StaticBatch; pieces: { chunk: number; instance: number; tall: boolean }[] }> {
     let vertices = 0;
     let indices = 0;
-    for (const p of parts.values()) {
+    for (const p of parts) {
       vertices += p.positions.length / 3;
       indices += p.index.length;
     }
-    const mesh = new StaticBatch(parts.size, vertices, indices, material);
+    const mesh = new StaticBatch(parts.length, vertices, indices, material);
     // Lejos de la sombra del sol: ni la proyecta ni la recibe.
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.name = name;
     const pieces: { chunk: number; instance: number; tall: boolean }[] = [];
-    for (const [code, p] of parts) {
-      if (pace.spent) await pace.rest();
-      // "c" = 2·chunk + nivel (1: los altos, que se ven desde toda la ciudad).
-      const chunk = code >> 1;
-      const tall = (code & 1) === 1;
+    for (const { code, positions, facade, tint, index } of parts) {
+      yield;
       const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(p.positions, 3));
-      geometry.setAttribute('aFacade', new THREE.BufferAttribute(p.facade, 4));
-      geometry.setAttribute('aTint', new THREE.BufferAttribute(p.tint, 4, true));
-      geometry.setIndex(new THREE.BufferAttribute(p.index, 1));
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('aFacade', new THREE.BufferAttribute(facade, 4));
+      geometry.setAttribute('aTint', new THREE.BufferAttribute(tint, 4, true));
+      geometry.setIndex(new THREE.BufferAttribute(index, 1));
       const id = mesh.addGeometry(geometry);
       // three.js la calcula con los vértices la primera vez que la pide.
       mesh.getBoundingSphereAt(id, new THREE.Sphere());
-      pieces.push({ chunk, instance: mesh.addInstance(id), tall });
+      pieces.push({ chunk: code >> 1, instance: mesh.addInstance(id), tall: (code & 1) === 1 });
     }
+    yield;
     sendOnce(mesh.geometry);
-    if (this.prepareSkyline) await this.prepareSkyline(mesh);
-    for (const { chunk, instance, tall } of pieces) {
-      mesh.setVisibleAt(instance, this.skylineShown(chunk, tall));
-      const list = this.skylineParts.get(chunk);
-      if (list) list.push({ mesh, instance, tall });
-      else this.skylineParts.set(chunk, [{ mesh, instance, tall }]);
-    }
-    this.skyline.add(mesh);
-    return mesh;
+    return { mesh, pieces };
   }
 
   /** Los cuadros de un grupo que tienen medianos. */
@@ -598,12 +556,12 @@ export class Buildings {
     return cell.chunks.some((k) => this.distance(k, this.focus.x, this.focus.z) <= reach);
   }
 
-  private async fillCells(cells: SkylineCell[], parts: Map<number, SkylinePart>, pace: Pace): Promise<void> {
+  private async fillCells(cells: SkylineCell[], parts: readonly SkylinePart[]): Promise<void> {
     for (const cell of cells) {
       if (cell.mesh || !this.cellNear(cell)) continue;
       const { gi, gj, material } = cell.group;
-      const own = new Map(cell.chunks.map((k) => [k * 2, parts.get(k * 2)!]));
-      cell.mesh = await this.addSkyline(`skyline-${gi}-${gj}-mid`, material, own, pace);
+      const own = new Set(cell.chunks.map((k) => k * 2));
+      cell.mesh = await this.addSkyline(`skyline-${gi}-${gj}-mid`, material, parts.filter(({ code }) => own.has(code)));
     }
   }
 
@@ -623,8 +581,8 @@ export class Buildings {
     if (!missing) return;
     this.skylineBusy = true;
     const { group } = missing;
-    void this.work(this.manifest.skyline!.url, group.gi, group.gj)
-      .then((r) => r?.chunk && this.fillCells(this.skylineCells.filter((cell) => cell.group === group), splitByChunk(r, r.chunk), new Pace(this.stream.uploadBudgetMs)))
+    void this.skylineGroup(group.gi, group.gj)
+      .then((r) => r && this.fillCells(this.skylineCells.filter((cell) => cell.group === group), r.parts))
       .finally(() => (this.skylineBusy = false));
   }
 
@@ -641,17 +599,19 @@ export class Buildings {
     for (const part of this.skylineParts.get(k) ?? []) part.mesh.setVisibleAt(part.instance, this.skylineShown(k, part.tall));
   }
 
-  /** Decide qué chunks deben estar cargados (distancia + tope total de edificios). */
-  update(focusX: number, focusZ: number, altitude: number): void {
+  /** Decide qué chunks deben estar cargados (lo que falta para llegar + tope total de edificios). */
+  update(focusX: number, focusZ: number, altitude: number, course: Course): void {
     this.focus.x = focusX;
     this.focus.z = focusZ;
     for (const k of this.skylineParts.keys()) this.refreshSkyline(k);
     this.keepSkyline();
     const s = this.stream;
     const radius = Math.min(s.buildingRadiusMax, s.buildingRadius + Math.max(0, altitude) * s.buildingRadiusPerMeterAltitude);
+    const { chunks } = this.manifest;
+    const away = (k: number): number => course.toTile(chunks, k % chunks.nx, Math.floor(k / chunks.nx), focusX, focusZ, radius);
     const candidates: { k: number; d: number }[] = [];
     for (const k of this.counts.keys()) {
-      const d = this.distance(k, focusX, focusZ);
+      const d = away(k);
       if (d <= radius + s.buildingHysteresis) candidates.push({ k, d });
     }
     candidates.sort((a, b) => a.d - b.d);
@@ -672,32 +632,55 @@ export class Buildings {
       else this.unload(k);
     }
     for (const k of this.wanted) {
-      if (this.loaded.has(k) || this.requests.has(k)) continue;
-      if (this.requests.size >= s.workers * 2) break;
-      void this.request(k).then((result) => {
-        if (!result) return;
-        if (this.wanted.has(k) && !this.loaded.has(k)) this.ready.push({ key: k, result });
-        else this.discard(k, result);
-      });
+      if (this.loaded.has(k)) continue;
+      const due = course.seconds(away(k));
+      const arrival = this.arrivals.get(k);
+      if (arrival) {
+        arrival.line.due = due;
+        continue;
+      }
+      // Los que esperan su turno para subir también ocupan memoria.
+      if (this.requests.size >= s.workers * 2 || this.arrivals.size >= s.workers * 4) break;
+      void this.load(k, due);
     }
   }
 
-  /** Convierte en meshes los chunks que ya armaron los workers (tope por frame). */
+  /** Trae un tramo y lo pone; si ya viene en camino, es ese mismo. */
+  private load(k: number, due: number, whole = false): Promise<void> {
+    const known = this.arrivals.get(k);
+    if (known) {
+      known.line.due = Math.min(known.line.due, due);
+      known.whole ||= whole;
+      return known.done;
+    }
+    const line = this.budget.line('buildings', due, 3);
+    const done = this.arrive(k, line).finally(() => this.arrivals.delete(k));
+    this.arrivals.set(k, { line, done, whole });
+    return done;
+  }
+
+  /** Un worker arma el tramo; aquí se arma lo que falta y se sube por turnos, y solo entonces se pone. */
+  private async arrive(k: number, line: Line): Promise<void> {
+    const built = await this.request(k);
+    if (!built) return;
+    let made: MadeChunk | null = null;
+    if (this.wanted.has(k)) made = await line.steps(this.make(k, built));
+    if (made && this.wanted.has(k)) {
+      const { mesh, relief } = made;
+      await Promise.all([this.uploads.tree(mesh, line), relief && this.uploads.tree(relief.shell, line)]);
+    }
+    await line.run(() => {
+      if (made && this.wanted.has(k)) return this.show(k, built, made);
+      // Ya no hace falta: el worker que lo armó también lo olvida.
+      if (made) this.drop(made);
+      const forget: ForgetRequest = { forget: built.url };
+      built.worker.post(() => [forget]);
+    });
+  }
+
+  /** Cada cuadro: las casas que suben o se hunden. */
   pump(dt: number): void {
     for (const [k, chunk] of this.loaded) if (chunk.grown !== chunk.goal) this.grow(k, chunk, dt);
-    for (let n = 0; n < this.stream.maxMeshesPerFrame && this.ready.length; n++) {
-      const { key, result } = this.ready.shift()!;
-      if (this.wanted.has(key) && !this.loaded.has(key)) this.install(key, result, this.isFar(key) ? 0 : 1);
-      else this.discard(key, result);
-    }
-  }
-
-  /** Un tramo que llegó cuando ya no hacía falta: el worker que lo armó también lo olvida. */
-  private discard(k: number, { url, worker }: Built): void {
-    // Si ya está puesto, es este mismo pedido, y sus detalles salen de esa memoria.
-    if (this.loaded.has(k) || this.requests.has(k)) return;
-    const forget: ForgetRequest = { forget: url };
-    worker.post(() => [forget]);
   }
 
   private isFar(k: number): boolean {
@@ -709,31 +692,25 @@ export class Buildings {
     const step = dt / this.cfg.rise.seconds;
     chunk.grown = chunk.goal > chunk.grown ? Math.min(1, chunk.grown + step) : Math.max(0, chunk.grown - step);
     if (chunk.grown === 0 && chunk.goal === 0) return this.unload(k);
-    const rise = this.riseOf(chunk.ground, chunk.grown);
+    const rise = riseOf(this.cfg, chunk.ground, chunk.grown);
     for (const material of this.relief.materialsOf(k)) (material as unknown as SurfaceMaterial).setData('rise', rise);
   }
 
-  private riseOf(ground: number, grown: number): THREE.Vector3 {
-    return new THREE.Vector3(ground, smooth(grown), this.cfg.rise.below);
-  }
-
-  /** Carga ya (sin esperar turno) los chunks alrededor de un punto: para teletransportes. */
+  /** Carga los chunks alrededor de un punto antes que todo lo demás: para teletransportes. */
   async ensure(x: number, z: number, radius: number): Promise<void> {
     const keys = [...this.counts.keys()].filter((k) => this.distance(k, x, z) <= radius);
     await Promise.all(
       keys.map(async (k) => {
         this.wanted.add(k);
-        if (this.loaded.has(k)) return;
-        const result = await this.request(k);
-        // De a uno por turno: cinco tramos juntos traban la imagen.
-        if (result) await this.uploads.run(() => {
-          if (!this.loaded.has(k)) this.install(k, result, 1);
-        });
+        if (!this.loaded.has(k)) await this.load(k, 0, true);
+        // El que venía en camino se pudo soltar justo antes de este pedido.
+        if (!this.loaded.has(k)) await this.load(k, 0, true);
       }),
     );
   }
 
-  private install(k: number, r: Built, grown: number): void {
+  /** Arma, un paso por turno, lo que un tramo pone en la escena. */
+  private *make(k: number, r: Built): Steps<MadeChunk> {
     const { size, nx, xmin, zmin } = this.manifest.chunks;
     const i = k % nx;
     const j = Math.floor(k / nx);
@@ -743,21 +720,33 @@ export class Buildings {
     geometry.setAttribute('aTint', new THREE.BufferAttribute(r.tint, 4, true));
     geometry.setIndex(new THREE.BufferAttribute(r.index, 1));
     measure(geometry);
+    yield;
     const shops = shopTableTexture(r.shops);
-    const material = createBuildingMaterial(
-      this.cfg,
-      this.imagery.current(i, j),
-      { x0: xmin + i * size, z0: zmin + j * size, size },
-      this.sky.current(i, j),
-      shops,
-    );
+    const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
+    const [image, sky] = [this.imagery.current(i, j), this.sky.current(i, j)];
+    const material = createBuildingMaterial(this.cfg, image, rect, sky, shops);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.shadow.limitFar(mesh, r.farShadowCount);
     mesh.name = `buildings-${i}-${j}`;
-    this.group.add(mesh);
+    yield;
+    const records = this.recordsOf(k, r);
+    // El décimo más bajo, no el mínimo: una casa suelta en una hondonada no baja a las demás.
+    const feet = records.map((b) => b.y0).sort((a, b) => a - b);
+    const ground = feet[Math.floor(feet.length / 10)] ?? 0;
+    let relief: ReliefChunk | null = null;
+    if (r.relief) {
+      yield;
+      const table = reliefTableTexture(r.relief.table);
+      const materials = createReliefMaterials(this.cfg, image, rect, sky, shops, table, riseOf(this.cfg, ground, 1));
+      const { url, worker } = r;
+      relief = this.relief.make(r.relief, materials, table, (cell, level) => this.detail(url, worker, cell, level));
+    }
+    return { mesh, material, shops, records, ground, relief, image, sky };
+  }
 
+  private recordsOf(k: number, r: Built): BuildingRecord[] {
     const count = r.meta.length / META_STRIDE;
     const records: BuildingRecord[] = new Array(count);
     for (let b = 0; b < count; b++) {
@@ -798,18 +787,28 @@ export class Buildings {
       const ground = this.heightmap.ground((minX + maxX) / 2, (minZ + maxZ) / 2);
       records.push({ y0: ground - 1, y1: ground + top, minX, maxX, minZ, maxZ, rings: [Float32Array.from(ring)], chunk: k, roof: null });
     }
+    return records;
+  }
+
+  /** Pone en la escena un tramo que ya está entero en la tarjeta. */
+  private show(k: number, r: Built, made: MadeChunk): void {
+    const { nx } = this.manifest.chunks;
+    const [i, j] = [k % nx, Math.floor(k / nx)];
+    const { mesh, material, shops, records, ground, relief } = made;
+    const grown = this.isFar(k) && !this.arrivals.get(k)?.whole ? 0 : 1;
     this.index.addChunk(k, records);
-    // El décimo más bajo, no el mínimo: una casa suelta en una hondonada no baja a las demás.
-    const feet = records.map((b) => b.y0).sort((a, b) => a - b);
-    const ground = feet[Math.floor(feet.length / 10)] ?? 0;
-    this.loaded.set(k, { mesh, material, shops, count, shopStats: r.shopStats, url: r.url, worker: r.worker, ground, grown, goal: 1 });
-    if (r.relief) {
-      if (r.relief.lanterns.length) this.onLanterns(k, r.relief.lanterns);
-      const table = reliefTableTexture(r.relief.table);
-      const rect = { x0: xmin + i * size, z0: zmin + j * size, size };
-      const materials = createReliefMaterials(this.cfg, this.imagery.current(i, j), rect, this.sky.current(i, j), shops, table, this.riseOf(ground, grown));
-      const { url, worker } = r;
-      this.relief.add(k, r.relief, materials, table, (cell, level) => this.detail(url, worker, cell, level));
+    this.group.add(mesh);
+    this.loaded.set(k, { mesh, material, shops, count: r.meta.length / META_STRIDE, shopStats: r.shopStats, url: r.url, worker: r.worker, ground, grown, goal: 1 });
+    if (relief) {
+      if (r.relief!.lanterns.length) this.onLanterns(k, r.relief!.lanterns);
+      this.relief.add(k, relief);
+      for (const m of this.relief.materialsOf(k)) (m as unknown as SurfaceMaterial).setData('rise', riseOf(this.cfg, ground, grown));
+    }
+    // Mientras subía pudo cambiar la foto de sus techos, o el cielo que ve.
+    const [image, sky] = [this.imagery.current(i, j), this.sky.current(i, j)];
+    for (const m of [material, ...this.relief.materialsOf(k)]) {
+      if (image.texture !== made.image.texture) setRoofImage(m, image);
+      if (sky !== made.sky) setSkyMap(m, sky);
     }
     this.refreshSkyline(k);
   }
@@ -817,10 +816,7 @@ export class Buildings {
   private unload(k: number): void {
     const chunk = this.loaded.get(k);
     if (!chunk) return;
-    this.group.remove(chunk.mesh);
-    chunk.mesh.geometry.dispose();
-    chunk.material.dispose();
-    if (!isSharedShopTable(chunk.shops)) chunk.shops.dispose();
+    this.drop(chunk);
     this.relief.remove(k);
     this.onLanterns(k, []);
     const forget: ForgetRequest = { forget: chunk.url };
@@ -830,10 +826,18 @@ export class Buildings {
     this.refreshSkyline(k);
   }
 
+  private drop({ mesh, material, shops, relief }: Pick<MadeChunk, 'mesh' | 'material' | 'shops'> & { relief?: ReliefChunk | null }): void {
+    this.group.remove(mesh);
+    mesh.geometry.dispose();
+    material.dispose();
+    if (!isSharedShopTable(shops)) shops.dispose();
+    relief?.dispose();
+  }
+
   get stats(): { chunks: number; buildings: number; queued: number } {
     let buildings = 0;
     for (const c of this.loaded.values()) buildings += c.count;
-    return { chunks: this.loaded.size, buildings, queued: this.requests.size + this.ready.length };
+    return { chunks: this.loaded.size, buildings, queued: this.arrivals.size };
   }
 
   /**
@@ -850,4 +854,38 @@ export class Buildings {
     }
     return out;
   }
+}
+
+const riseOf = (cfg: GameConfig['buildings'], ground: number, grown: number): THREE.Vector3 => new THREE.Vector3(ground, smooth(grown), cfg.rise.below);
+
+/** Un horizonte vacío: con su programa listo de antes, el de verdad no traba la imagen al llegar. */
+export function skylineSample(cfg: GameConfig['buildings'], manifest: WorldManifest, imagery: Imagery, sky: SkyOcclusion): StaticBatch {
+  const { geometry, material } = wallSample(cfg, manifest, imagery, sky);
+  const mesh = new StaticBatch(1, 3, 3, material);
+  mesh.addInstance(mesh.addGeometry(geometry));
+  return mesh;
+}
+
+/** Una cuadra de casas vacía: es otro programa que el horizonte, y el más largo de los que espera la entrada. */
+export function blockSample(cfg: GameConfig['buildings'], manifest: WorldManifest, imagery: Imagery, sky: SkyOcclusion): THREE.Mesh {
+  const { geometry, material } = wallSample(cfg, manifest, imagery, sky);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function wallSample(cfg: GameConfig['buildings'], { chunks }: WorldManifest, imagery: Imagery, sky: SkyOcclusion): { geometry: THREE.BufferGeometry; material: THREE.Material } {
+  const rect = { x0: chunks.xmin, z0: chunks.zmin, size: chunks.size };
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  geometry.setAttribute('aFacade', new THREE.BufferAttribute(new Float32Array(12), 4));
+  geometry.setAttribute('aTint', new THREE.BufferAttribute(new Uint8Array(12), 4, true));
+  geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(3), 1));
+  return { geometry, material: createBuildingMaterial(cfg, imagery.overviewSpan(0, 0, 1), rect, sky.open, shopTableTexture(null)) };
+}
+
+/** Una pieza vacía de las casas con volumen y otra de sus detalles de cerca, con los programas de todas las demás. */
+export function housesSample(cfg: GameConfig['buildings'], { chunks }: WorldManifest, imagery: Imagery, sky: SkyOcclusion): THREE.Group {
+  const rect = { x0: chunks.xmin, z0: chunks.zmin, size: chunks.size };
+  return reliefSample(createReliefMaterials(cfg, imagery.overviewSpan(0, 0, 1), rect, sky.open, shopTableTexture(null), reliefTableTexture(new Uint16Array(4 * RELIEF_TABLE.width)), riseOf(cfg, 0, 1)));
 }
