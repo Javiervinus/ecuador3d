@@ -549,26 +549,75 @@ export class Traffic {
     const net = this.net;
     const found: Signal[] = [];
     const missed: number[] = [];
+    const into = new Map<number, number[]>();
     for (const e of this.candidates) {
       for (const back of [0, 1]) {
-        if (!net.lanes(e, back) || net.length[e] < this.cfg.signals.shortest) continue;
-        const lights = this.lightsAt(net.endNode(e, back));
-        if (!lights || (net.flags[e] & net.info.flags.bridge) !== 0) continue;
-        if (!this.plantSignal(e, back, lights, found, false)) missed.push(e * 2 + back);
+        if (!net.lanes(e, back)) continue;
+        const node = net.endNode(e, back);
+        const list = into.get(node);
+        if (list) list.push(e * 2 + back);
+        else into.set(node, [e * 2 + back]);
       }
     }
-    // Junto a donde sube la vereda puede quedar otra calle, sin sitio: un cruce sin ningún poste se busca desde el carril.
-    for (const code of missed) this.plantSignal(code >> 1, code & 1, this.lightsAt(net.endNode(code >> 1, code & 1))!, found, true);
+    for (const e of this.candidates) {
+      for (const back of [0, 1]) {
+        if (!net.lanes(e, back)) continue;
+        const lights = this.lightsAt(net.endNode(e, back));
+        if (!lights || (net.flags[e] & net.info.flags.bridge) !== 0) continue;
+        if (this.beforeCrossing(e * 2 + back, into, 0) && !this.plantSignal(lights, found, false)) missed.push(e * 2 + back);
+      }
+    }
+    // Junto a donde sube la vereda puede quedar otra calle, sin sitio: un cruce sin ningún poste se busca desde el carril, y si no más atrás.
+    for (const further of this.cfg.signals.further) {
+      for (const code of missed) {
+        if (further) {
+          this.pointAt(code >> 1, code & 1, 0, net.length[code >> 1], _p);
+          if (found.some((o) => Math.hypot(o.x - _p.x, o.z - _p.z) < this.cfg.signals.apart)) continue;
+        }
+        if (this.beforeCrossing(code, into, further)) this.plantSignal(this.lightsAt(net.endNode(code >> 1, code & 1))!, found, true);
+      }
+    }
     const { x, y } = this.center;
     found.sort((a, b) => Math.hypot(a.x - x, a.z - y) - Math.hypot(b.x - x, b.z - y));
     this.signals.place(found);
   }
 
-  /** El poste de un acceso; falso si a su derecha no hay dónde. Con `alone`, solo si no hay otro cerca, y junto al carril. */
-  private plantSignal(e: number, back: number, lights: Lights, found: Signal[], alone: boolean): boolean {
-    const { reach, radius, stand, place, apart } = this.cfg.signals;
-    const L = this.net.length[e];
-    this.pointAt(e, back, 0, L - Math.min(this.acrossOf(e * 2 + back, this.net.endNode(e, back)) + stand, L * 0.45), _p);
+  /**
+   * Dónde va el poste de un acceso (queda en `_p`): antes de la calle que cruza, y `further` m más atrás. Si el último tramo es más corto
+   * que eso, en el que viene derecho hacia él. Falso si entre los dos hay otro cruce con semáforo (las dos calzadas de una avenida): ya tiene el suyo.
+   */
+  private beforeCrossing(code: number, into: Map<number, number[]>, further: number): boolean {
+    const net = this.net;
+    const { shortest, stand } = this.cfg.signals;
+    let L = net.length[code >> 1];
+    let left = this.acrossOf(code, net.endNode(code >> 1, code & 1)) + stand + further;
+    if (L >= shortest) {
+      if (!further) left = Math.min(left, L * 0.45);
+    } else if (this.lightsAt(net.endNode(code >> 1, 1 - (code & 1)))) return false;
+    for (let hop = 0; left >= L; hop++) {
+      const node = net.endNode(code >> 1, 1 - (code & 1));
+      if (hop === 4 || this.lightsAt(node)) return false;
+      this.pointAt(code >> 1, code & 1, 0, 0, _a);
+      let straight = 0.8;
+      let next = -1;
+      for (const c of into.get(node) ?? []) {
+        if (c >> 1 === code >> 1) continue;
+        this.pointAt(c >> 1, c & 1, 0, net.length[c >> 1], _b);
+        const dot = _a.dx * _b.dx + _a.dz * _b.dz;
+        if (dot > straight) [straight, next] = [dot, c];
+      }
+      if (next < 0 || (net.flags[next >> 1] & net.info.flags.bridge) !== 0) return false;
+      left -= L;
+      code = next;
+      L = net.length[code >> 1];
+    }
+    this.pointAt(code >> 1, code & 1, 0, L - left, _p);
+    return true;
+  }
+
+  /** El poste de un acceso, a la derecha de `_p`; falso si ahí no hay dónde. Con `alone`, solo si no hay otro cerca, y junto al carril. */
+  private plantSignal(lights: Lights, found: Signal[], alone: boolean): boolean {
+    const { reach, radius, place, apart } = this.cfg.signals;
     if (Math.hypot(_p.x - this.center.x, _p.z - this.center.y) > radius - (alone ? apart : 0)) return true;
     // Desde el carril de la derecha hacia afuera, hasta donde sube la vereda.
     let out = _p.lane / 2;

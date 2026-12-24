@@ -650,7 +650,8 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
   persona o un carro en la calle.
 - **Cruces**: turnos de acceso, como un semáforo adaptativo. Donde se cortan dos calles principales
   hay además rojo y verde fijos (`traffic.junction.lights`), con filas de espera: los tiempos y los
-  lugares son un supuesto, y los postes del semáforo no se dibujan.
+  lugares son un supuesto. Cada poste va a la derecha del que llega, antes de la calle que cruza; si ahí no
+  hay sitio y el cruce se queda sin ninguno, se busca más atrás (`traffic.signals.further`).
 - **Manejo**: cada quien deja su propia distancia (`care`), frena de a poco (`jerk`) y va un poco
   corrido dentro de su carril (`drift`).
 - **Flujo por calle**: no hay aforos abiertos de toda la ciudad, así que se estima como en los
