@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Pace } from '../core/pace';
+import { contentOf } from '../core/packed';
 import { download } from '../core/retry';
 import type { Heightmap } from './heightmap';
 import { nudge, type StreetFit } from './streets/fit';
@@ -330,7 +331,8 @@ export class ParkedCars {
   ): Promise<ParkedCars | null> {
     const info = manifest.parking;
     if (!info) return null;
-    const buffer = await (await download(new URL(info.url, baseUrl))).arrayBuffer();
+    await fit?.whole();
+    const buffer = await contentOf(await download(new URL(info.url, baseUrl)), info.packed);
     await prepareVehicles(Object.keys(cfg.kinds));
     const cars = new ParkedCars(buffer, info, cfg, traffic, manifest.chunks, heightmap, extra, fit);
     await cars.untangle(Object.keys(cfg.kinds), new Pace(budgetMs));

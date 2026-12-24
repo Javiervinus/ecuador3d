@@ -208,6 +208,8 @@ export interface WorldManifest {
   chunks: { size: number; nx: number; nz: number; xmin: number; zmin: number };
   heightmap: {
     url: string;
+    /** Publicado, viaja reescrito para pesar menos (src/core/packed.ts). */
+    packed?: true;
     /** 16 bits, diferencias a lo largo de cada fila y gzip (ver el paso `terrain`). */
     format: 'u16-rowdelta-gzip';
     /** Metros por unidad y altura del 0: altura = offset + valor · scale. */
@@ -219,6 +221,8 @@ export interface WorldManifest {
     xmin: number;
     zmin: number;
   };
+  /** Publicado, `streets/fit.bin` va en dos archivos de su carpeta: lo que hace falta para entrar, y lo demás. */
+  fit?: { first: string; rest: string };
   waterLevel: number;
   water: { url: string; polygons: number };
   buildings: {
@@ -271,6 +275,7 @@ export interface WorldManifest {
    */
   lamps?: {
     url: string;
+    packed?: true;
     count: number;
     stride: number;
     unit: number;
@@ -301,6 +306,7 @@ export interface WorldManifest {
    */
   traffic?: {
     url: string;
+    packed?: true;
     edges: number;
     nodes: number;
     points: number;
@@ -314,10 +320,11 @@ export interface WorldManifest {
    * agrupados por chunk (`chunks` = i, j, primero, cuántos): x y z dentro del chunk (uint16, el
    * chunk entero en 65535 pasos), rumbo (uint8, vuelta completa) y semilla (uint8).
    */
-  parking?: { url: string; count: number; stride: number; chunks: [number, number, number, number][] };
+  parking?: { url: string; packed?: true; count: number; stride: number; chunks: [number, number, number, number][] };
   /** Red peatonal (paso `walks`): veredas y senderos entre cruces, con el estacionamiento a cada lado. */
   walks?: {
     url: string;
+    packed?: true;
     edges: number;
     nodes: number;
     points: number;
