@@ -387,6 +387,18 @@ function clearLanes(way: Way, lanes: number): void {
     const r = range[k];
     if (r && inside[k - dir]) centres[k] = within(within(centres[k], centres[k - dir] - ease, centres[k - dir] + ease), r[0], r[1]);
   }
+  // Donde el hueco de una muestra queda lejos del de la siguiente nadie dobla tan de golpe: la que más se corrió se queda como estaba.
+  const old = way.sections.map((s) => (s.travel[1] - s.travel[0]) / 2);
+  for (let more = true; more; ) {
+    more = false;
+    for (let k = 1; k < range.length; k++) {
+      if ((!range[k] && !range[k - 1]) || Math.abs(centres[k] - centres[k - 1]) <= cfg.passage.swerve) continue;
+      more = true;
+      const moved = (q: number): number => (range[q] ? Math.abs(centres[q] - old[q]) : -1);
+      const q = moved(k) > moved(k - 1) ? k : k - 1;
+      [range[q], centres[q]] = [null, old[q]];
+    }
+  }
   way.sections.forEach((s, k) => {
     if (range[k]) s.travel = [widths[k] / 2 - centres[k], widths[k] / 2 + centres[k]];
   });

@@ -192,7 +192,7 @@ ancho mínimo de carril de su clase, corriendo la calzada hacia el lado libre y,
 estacionamiento. En las calles chicas, si las casas tapan el eje, la calzada va por el hueco libre de al lado
 (`passage`), a la misma distancia de las dos paredes si no sobra lugar. La esquina que asoma entre dos medidas también
 cuenta: ahí se mira el hueco cada medio metro (`every`), y la calzada se corre lo justo para que el medio de cada carril quede
-a 1,1 m de la pared (`body`). Si no hay hueco y la calle cruza una casa, el tráfico no pasa por ahí (`closed`). Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
+a 1,1 m de la pared (`body`); entre dos medidas nunca se corre más de `swerve`. Si no hay hueco y la calle cruza una casa, el tráfico no pasa por ahí (`closed`). Los edificios no se mueven. De ese archivo leen todos (`src/world/streets/fit.ts`): el suelo,
 el bordillo, las líneas, los carriles del tráfico, los peatones y los autos estacionados. Un tramo largo del
 tráfico o de las veredas puede ir por varias calles: el archivo dice por cuál va en cada trecho (`legs`) y se pasa
 de un ancho al otro en unos metros (`join`). **Hay que correrlo de nuevo si cambia `public/world`**; si no
