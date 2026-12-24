@@ -75,7 +75,11 @@ no se atraviesan.
 - **Puentes del Estero Salado**, cada uno con sus medidas sacadas de fotos con fecha (el `build.py` de cada
   carpeta de `config/sites/` escribe su archivo y dice de cuáles):
   - el **puente peatonal del arco**, junto al 5 de Junio (`puente-arco-salado/`): tablero curvo de tablas
-    colgado de un arco inclinado, sus patas en trípode, las escaleras amarillas y las dos explanadas.
+    colgado de un arco inclinado, sus patas en trípode, las escaleras amarillas y las dos explanadas;
+  - el **Puente del Velero** (`puente-velero/`): dos mástiles en el parterre, las dos arcadas grises con dientes
+    y las velas de tirantes; la baranda de tubos sobre la barrera es de `bridges.railings`;
+  - la **plaza redonda** al pie del Velero (`plaza-velero/`): cubierta en abanico colgada de ocho pares de
+    tubos, tarima con costillas de madera, portón y el paseo junto al agua.
 
 ## Centros comerciales
 

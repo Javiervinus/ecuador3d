@@ -5774,6 +5774,26 @@
         "flood": 0.35
       },
       {
+        "id": "puenteVelero",
+        "type": "pavilion",
+        "file": "puente-velero",
+        "lat": -2.189046,
+        "lon": -79.901193,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
+        "id": "plazaVelero",
+        "type": "pavilion",
+        "file": "plaza-velero",
+        "lat": -2.1895045,
+        "lon": -79.9010725,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.35
+      },
+      {
         "id": "paradaCatedral",
         "type": "pavilion",
         "file": "parada-catedral",
