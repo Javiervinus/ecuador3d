@@ -13,6 +13,7 @@ import { tsl } from '../render/tsl';
 import type { Pass } from '../vehicles/passage';
 import { type RailModel, type RailPoint, buildRail, painted, postGeometry, railHeight, railOn } from './bridgeRails';
 import { type CanopyModel, type Rib, buildCanopy, ribGeometry } from './canopies';
+import { type DeckJob, type DeckLit, deckLights } from './deckLight';
 import type { Grounds } from './grounds/grounds';
 import type { Heightmap } from './heightmap';
 import { insideRing } from './rings';
@@ -234,7 +235,7 @@ class MeshData {
       g.setAttribute('color', new THREE.BufferAttribute(bytes(this.col.done()), 3, true));
       g.setAttribute('aDeck', new THREE.BufferAttribute(halfFloats(this.deck.done()), 4));
     }
-    // Luz de los postes sobre el tablero (ver `bakeNight`); en cero hasta que cargan los postes.
+    // Luz de los postes sobre el tablero (ver `nightJob`); en cero hasta que cargan los postes.
     g.setAttribute('aLamp', new THREE.BufferAttribute(halfFloats(this.count * 4), 4));
     const index = this.idx.done();
     g.setIndex(new THREE.BufferAttribute(this.count > 65535 ? index : Uint16Array.from(index), 1));
@@ -1485,114 +1486,33 @@ export class Bridges {
   }
 
   /**
-   * Luz de los postes sobre los tableros, por vértice (sus mapas de luz son los del suelo:
-   * ahí no se dibujan). Misma distribución que los charcos del suelo (world/lampWorker.ts):
-   * E = I·cos^k(θ)·(n·l) / r², estirada a lo largo de la calle, con I = luz bajo el poste · h².
+   * Lo que hace falta para la luz de los postes sobre los tableros, por vértice (sus mapas de luz son los del suelo: ahí no
+   * se dibujan). La cuenta es larga y la hace un worker mientras se arma la ciudad (world/deckLight.ts).
    */
-  bakeNight(lamps: LampData, light: LightsConfig): void {
-    // Qué postes alcanzan cada cuadro de pocos metros, con sus cuentas hechas una vez.
-    const grid = new Map<number, DeckLight[]>();
-    const cellOf = (v: number): number => Math.floor(v / LAMP_CELL);
-    const keyOf = (i: number, j: number): number => i * 65536 + j;
-    for (let k = 0; k < lamps.count; k++) {
-      if (!lamps.elevated[k]) continue;
-      const h = lamps.h[k];
-      const [cos, sin] = [Math.cos(lamps.arm[k]), Math.sin(lamps.arm[k])];
-      const [x, z] = [lamps.x[k] + cos * lamps.reach[k], lamps.z[k] + sin * lamps.reach[k]];
-      const [r, g, b] = lamps.tint.subarray(k * 3, k * 3 + 3);
-      const across = h * light.reach;
-      const along = across * light.stretch;
-      const lamp: DeckLight = { x, z, cos, sin, top: lamps.y[k] + h, low: lamps.y[k] - this.cfg.lampShadowDepth, limit2: across * across, power: light.underLamp * h * h, r, g, b };
-      const [rx, rz] = [Math.hypot(across * cos, along * sin), Math.hypot(across * sin, along * cos)];
-      for (let i = cellOf(x - rx); i <= cellOf(x + rx); i++) {
-        for (let j = cellOf(z - rz); j <= cellOf(z + rz); j++) {
-          const key = keyOf(i, j);
-          const list = grid.get(key);
-          if (list) list.push(lamp);
-          else grid.set(key, [lamp]);
-        }
-      }
-    }
-    if (grid.size === 0) return;
-    /** Los del cuadro de ahora. Los vértices seguidos caen casi siempre en el mismo. */
-    let near: DeckLight[] = [];
-    let last = NaN;
-    const inv = 1 / (light.stretch * light.stretch);
-    /** Anota en `out`, desde `at`, lo que recibe un punto con su normal, y dice si recibe algo. */
-    const lightAt = (out: Float32Array, at: number, px: number, py: number, pz: number, nx: number, ny: number, nz: number): boolean => {
-      const key = keyOf(cellOf(px), cellOf(pz));
-      if (key !== last) {
-        last = key;
-        near = grid.get(key) ?? [];
-      }
-      // Lo que mira derecho hacia abajo no ve ningún poste.
-      if (ny < 0 && nx === 0 && nz === 0) return false;
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      for (const lamp of near) {
-        const dx = px - lamp.x;
-        const dz = pz - lamp.z;
-        const across = dx * lamp.cos + dz * lamp.sin;
-        const along = dz * lamp.cos - dx * lamp.sin;
-        const d2 = across * across + along * along * inv;
-        if (d2 > lamp.limit2) continue;
-        const above = lamp.top - py;
-        // Lo que queda bajo el tablero (su canto, la panza, las pilas) no ve el poste.
-        if (above < light.minHeight || py < lamp.low) continue;
-        // Coseno con la normal hacia la luz (con las distancias estiradas, como en el suelo).
-        const toward = -dx * nx + above * ny - dz * nz;
-        if (toward <= 0) continue;
-        const q = d2 + above * above;
-        const rq = Math.sqrt(q);
-        const e = (lamp.power * Math.pow(above / rq, light.falloff) * (toward / rq)) / q;
-        r += lamp.r * e;
-        g += lamp.g * e;
-        b += lamp.b * e;
-      }
-      if (r + g + b === 0) return false;
-      out[at] = r;
-      out[at + 1] = g;
-      out[at + 2] = b;
-      return true;
-    };
-    for (const mesh of this.meshes) {
-      const [pos, nor, out] = ['position', 'normal', 'aLamp'].map((name) => mesh.geometry.getAttribute(name) as THREE.BufferAttribute);
-      const [p, n, lit] = [pos.array, nor.array, out.array as Float32Array];
-      let any = false;
-      // Las normales van en 8 bits (ver `geometry`).
-      for (let v = 0, k = 0; v < pos.count; v++, k += 3) {
-        any = lightAt(lit, v * 4, p[k], p[k + 1], p[k + 2], Math.max(n[k] / 127, -1), Math.max(n[k + 1] / 127, -1), Math.max(n[k + 2] / 127, -1)) || any;
-      }
-      if (any) out.needsUpdate = true;
-    }
+  nightJob(lamps: LampData, light: LightsConfig): DeckJob {
+    const parts: DeckJob['parts'] = this.meshes.map(({ geometry }) => ({
+      positions: geometry.getAttribute('position').array as Float32Array,
+      normals: geometry.getAttribute('normal').array as Int8Array,
+    }));
     // Un poste de baranda, entero: lo que recibe en su pie, de cara al cielo.
-    for (const mesh of this.posts) {
-      const m = mesh.instanceMatrix.array;
-      const out = mesh.geometry.getAttribute('aLamp') as THREE.BufferAttribute;
-      let any = false;
-      for (let k = 0; k < mesh.count; k++) any = lightAt(out.array as Float32Array, k * 4, m[k * 16 + 12], m[k * 16 + 13], m[k * 16 + 14], 0, 1, 0) || any;
-      if (any) out.needsUpdate = true;
+    for (const { instanceMatrix, count } of this.posts) {
+      const positions = new Float32Array(count * 3);
+      for (let k = 0; k < count; k++) for (let a = 0; a < 3; a++) positions[k * 3 + a] = instanceMatrix.array[k * 16 + 12 + a];
+      parts.push({ positions, normals: null });
     }
+    return { parts, lights: deckLights(lamps, light, this.cfg.lampShadowDepth), spread: { stretch: light.stretch, minHeight: light.minHeight, falloff: light.falloff } };
   }
-}
 
-/** Cuadro en que se buscan los postes que alcanzan un punto del tablero (m). */
-const LAMP_CELL = 8;
-
-/** Un poste que alumbra su tablero: dónde está su luz, hacia dónde mira, entre qué alturas y hasta dónde (al cuadrado) llega, y su color. */
-interface DeckLight {
-  x: number;
-  z: number;
-  cos: number;
-  sin: number;
-  top: number;
-  low: number;
-  limit2: number;
-  power: number;
-  r: number;
-  g: number;
-  b: number;
+  /** Pone la luz de los postes que salió de `nightJob`. */
+  bakeNight(lit: DeckLit): void {
+    [...this.meshes, ...this.posts].forEach(({ geometry }, k) => {
+      const found = lit[k];
+      if (!found) return;
+      const out = geometry.getAttribute('aLamp') as THREE.BufferAttribute;
+      out.array = found;
+      out.needsUpdate = true;
+    });
+  }
 }
 
 /** Alto libre que tiene que dejar un puente sobre la rampa de un túnel (m). */

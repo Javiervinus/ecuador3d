@@ -65,6 +65,7 @@ import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
 import { blockSample, buildingCrew, Buildings, housesSample, roofTop, skylineSample } from './world/buildings';
 import { cityBlocks } from './world/cityBlocks';
+import { lightDecks } from './world/deckLight';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Plants } from './world/grounds/plants/plants';
@@ -298,7 +299,11 @@ async function main(): Promise<void> {
             cleared: (x, z, height) => clearedByPlaces(x, z) || grounds.taken(x, z) || avenueLights.cleared(game.avenuePoles, x, z) || !!deck?.pierced(x, z, height),
           },
           edges,
-        ),
+        ).then((it) => {
+          // Con los postes ya se sabe cuánto alumbran los tableros: es una cuenta larga, y se hace en un worker.
+          if (it && deck) it.askDecks(() => deck.nightJob(it.data, game.render.lighting.streetLights));
+          return it;
+        }),
       ),
     ),
     fitJob,
@@ -484,7 +489,11 @@ async function main(): Promise<void> {
   if (character) scene.add(character.group);
   if (bridges) {
     scene.add(bridges.group);
-    if (lamps) bridges.bakeNight(lamps.data, game.render.lighting.streetLights);
+    if (lamps) {
+      // El aviso del worker puede estar esperando su turno. Si todavía no termina, la cuenta se hace aquí.
+      await giveWay();
+      bridges.bakeNight(lamps.takeDecks() ?? lightDecks(bridges.nightJob(lamps.data, game.render.lighting.streetLights)));
+    }
     markStill(bridges.group);
     batchStill(bridges.group);
     await giveWay();
