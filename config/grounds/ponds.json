@@ -1,8 +1,10 @@
 {
-  "note": "Agua quieta de las lagunas (turbia, casi opaca) y de las piletas (azulejo celeste). mirror: cuánto refleja del cielo; ripple: fuerza de las ondas del río que le llega.",
+  "note": "Agua quieta de las lagunas (turbia, casi opaca) y de las piletas (azulejo celeste, o pintadas de turquesa claro: `fountain`). floors: qué agua lleva cada fondo; los demás, laguna. mirror: cuánto refleja del cielo; ripple: fuerza de las ondas del río que le llega.",
   "ripple": 0.45,
   "kinds": {
     "pond": { "color": "#2c3a1c", "roughness": 0.07, "mirror": [0.36, 0.44, 0.34] },
-    "pool": { "color": "#1f5f74", "roughness": 0.06, "mirror": [0.7, 0.75, 0.8] }
-  }
+    "pool": { "color": "#1f5f74", "roughness": 0.06, "mirror": [0.7, 0.75, 0.8] },
+    "fountain": { "color": "#5fb5ad", "roughness": 0.06, "mirror": [0.5, 0.55, 0.55] }
+  },
+  "floors": { "poolTiles": "pool", "poolPaint": "fountain" }
 }
