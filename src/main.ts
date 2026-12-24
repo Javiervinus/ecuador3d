@@ -3,6 +3,7 @@
 import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered } from './ui/bootNotice';
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
+import { again, download, forgetReloads } from './core/retry';
 import './core/schedulerYield';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
@@ -100,10 +101,9 @@ function element(id: string): HTMLElement {
 }
 
 async function loadManifest(url: string): Promise<WorldManifest> {
-  const res = await fetch(url);
-  if (!res.ok) {
+  const res = await download(url).catch(() => {
     throw new Error('No hay datos del mundo. Corre "npm run data" para generarlos desde config/region.json.');
-  }
+  });
   return (await res.json()) as WorldManifest;
 }
 
@@ -215,9 +215,9 @@ async function main(): Promise<void> {
   const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, Monuments.footbridges(game.monuments)));
   const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
     step(w.heightmap, heightmapJob),
-    step(w.overview, imagery.loadOverview(manifestUrl)),
+    step(w.overview, again(() => imagery.loadOverview(manifestUrl))),
     step(w.water, Water.load(manifestUrl, manifest, game.water, grounds.river)),
-    step(w.avatar, roster.avatar(firstCharacter)),
+    step(w.avatar, again(() => roster.avatar(firstCharacter))),
     step(w.bridges, bridgesJob),
     // Alumbrado público (necesita el relieve para el pie de cada poste, y los de los puentes). Las
     // calles modeladas ponen sus faroles en lugar de los postes de los datos.
@@ -265,7 +265,7 @@ async function main(): Promise<void> {
     ...monuments.exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
     ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
   ]);
-  void loadMaterials(renderer).catch((err: unknown) => console.error('Materiales:', err));
+  void again(() => loadMaterials(renderer)).catch((err: unknown) => console.error('Materiales:', err));
   const districts = await loadDistricts(districtsConfig, manifestUrl, manifest);
   const flatRing = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
   roads.setDistricts(districts, {
@@ -968,6 +968,7 @@ async function main(): Promise<void> {
     if (covered < game.prewarm.quietFrames && performance.now() - loopStart < game.prewarm.maxWaitMs) return;
     covered = -1;
     hud.hideLoading();
+    forgetReloads();
     stage('play');
     doneEntering();
     quality.entered();

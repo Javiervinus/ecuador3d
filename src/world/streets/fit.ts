@@ -1,5 +1,6 @@
 import pavement from '../../../config/pavement.json';
 import cfg from '../../../config/streets-fit.json';
+import { download } from '../../core/retry';
 import type { WorldManifest } from '../../core/types';
 import { edgeDistance, insideRing } from '../rings';
 import { cornerRadius, Corners } from './corners';
@@ -241,9 +242,8 @@ export class StreetFit {
   }
 
   static async load(baseUrl: string, manifest: WorldManifest): Promise<StreetFit> {
-    const res = await fetch(new URL('../streets/fit.bin', baseUrl));
-    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} streets/fit.bin`);
-    const c = decodeFit(await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const res = await download(new URL('../streets/fit.bin', baseUrl));
+    const c = decodeFit(await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     if (!c.walkFirst) throw new Error('streets/fit.bin es de un formato anterior');
     // Si public/world se rehízo, las columnas ya no van con sus datos.
     const { roads, walks, traffic, parking, lamps, trees } = manifest;

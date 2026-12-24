@@ -100,6 +100,12 @@
   font: 500 20px/1 var(--sans);
   pointer-events: auto;
 }
+.boot-trace .bt-again {
+  width: auto;
+  padding: 0 10px;
+  color: var(--celeste);
+  font: 700 12px/1.2 var(--sans);
+}
 body.paused .boot-trace {
   visibility: hidden;
 }

@@ -10,6 +10,7 @@ export default {
   fetch(request: Request): Promise<Response> | Response {
     const { pathname } = new URL(request.url);
     if (pathname === `/${game.mapLinks.resolverPath}`) return resolveMapLink(request);
-    return new Response('No encontrado', { status: 404 });
+    // Recién publicado, un archivo del juego puede tardar unos segundos en aparecer: que nadie guarde este 404.
+    return new Response('No encontrado', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   },
 };

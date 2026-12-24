@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { download } from '../core/retry';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { measure } from '../render/bounds';
 import { halfFloats } from '../render/halfFloats';
@@ -484,8 +485,7 @@ export class Bridges {
     const info = manifest.bridges;
     if (!info) return null;
     try {
-      const res = await fetch(new URL(info.url, baseUrl));
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const res = await download(new URL(info.url, baseUrl));
       const file = withoutGrounds((await res.json()) as BridgesFile, heightmap.grounds);
       file.bridges = file.bridges.filter((b) => b.kind !== 'foot' || !modeled.some(([x, z]) => passes(b.pts, x, z)));
       return new Bridges(file, manifest, cfg, roads, heightmap);

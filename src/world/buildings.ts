@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { Pace } from '../core/pace';
+import { SteadyWorker } from '../core/steadyWorker';
 import { measure } from '../render/bounds';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableTexture, signLetters } from '../render/facade';
@@ -10,9 +11,11 @@ import { sendOnce } from '../render/sendOnce';
 import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
 import type { Uploads } from '../render/uploads';
+import { startFailed } from '../ui/bootNotice';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { Heightmap, HeightPatch } from './heightmap';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest } from './buildingWorker';
+import buildingWorker from './buildingWorker?worker&url';
 import type { Imagery } from './imagery';
 import { RELIEF_TABLE } from './relief/format';
 import { ReliefView, reliefSample } from './relief/view';
@@ -174,7 +177,7 @@ interface LoadedChunk {
   shopStats: BuildResult['shopStats'];
   /** El archivo del tramo y el worker que lo armó (recuerda sus edificios con volumen). */
   url: string;
-  worker: Worker;
+  worker: SteadyWorker;
   /** Altura de su suelo, cuánto subieron sus casas (0…1) y hacia dónde van: 0 = se está yendo. */
   ground: number;
   grown: number;
@@ -182,7 +185,7 @@ interface LoadedChunk {
 }
 
 /** Lo que armó un worker, y cuál fue. */
-type Built = BuildResult & { url: string; worker: Worker };
+type Built = BuildResult & { url: string; worker: SteadyWorker };
 
 /** Los edificios de un chunk dentro de un grupo del horizonte lejano. */
 interface SkylinePart {
@@ -274,7 +277,7 @@ export class Buildings {
   private readonly requests = new Map<number, Promise<Built | null>>();
   private readonly ready: { key: number; result: Built }[] = [];
   private readonly wanted = new Set<number>();
-  private readonly workers: Worker[];
+  private readonly workers: SteadyWorker[];
   private readonly pending = new Map<number, (r: BuildResult | BuildError | DetailResult) => void>();
   /** Edificios con volumen. */
   readonly relief: ReliefView;
@@ -353,13 +356,13 @@ export class Buildings {
       },
     };
     this.workers = Array.from({ length: stream.workers }, () => {
-      const worker = new Worker(new URL('./buildingWorker.ts', import.meta.url), { type: 'module' });
+      const worker = new SteadyWorker(buildingWorker, startFailed);
       worker.onmessage = (e: MessageEvent<BuildResult | BuildError | DetailResult>) => {
         this.pending.get(e.data.id)?.(e.data);
         this.pending.delete(e.data.id);
       };
       const setup: SetupRequest = { setup: this.style, grid: { size, xmin, zmin } };
-      worker.postMessage(setup);
+      worker.post(() => [setup]);
       return worker;
     });
     imagery.onChange((i, j, image) => {
@@ -436,17 +439,17 @@ export class Buildings {
   }
 
   /** Manda un pedido a un worker y espera su respuesta (null si falló). */
-  private ask(message: BuildRequest | DetailRequest, worker: Worker): Promise<BuildResult | DetailResult | null> {
+  private ask(message: BuildRequest | DetailRequest, worker: SteadyWorker): Promise<BuildResult | DetailResult | null> {
     return new Promise((resolve) => {
       this.pending.set(message.id, (r) => {
         if (!r.ok) console.warn('[buildings]', message.url, r.error);
         resolve(r.ok ? r : null);
       });
-      worker.postMessage(message);
+      worker.post(() => [message]);
     });
   }
 
-  private async detail(url: string, worker: Worker, cell: string, level: DetailRequest['level']): Promise<DetailResult | null> {
+  private async detail(url: string, worker: SteadyWorker, cell: string, level: DetailRequest['level']): Promise<DetailResult | null> {
     const r = await this.ask({ id: this.nextId++, url, cell, level }, worker);
     return r && 'detail' in r ? r : null;
   }
@@ -686,7 +689,7 @@ export class Buildings {
     // Si ya está puesto, es este mismo pedido, y sus detalles salen de esa memoria.
     if (this.loaded.has(k) || this.requests.has(k)) return;
     const forget: ForgetRequest = { forget: url };
-    worker.postMessage(forget);
+    worker.post(() => [forget]);
   }
 
   private isFar(k: number): boolean {
@@ -813,7 +816,7 @@ export class Buildings {
     this.relief.remove(k);
     this.onLanterns(k, []);
     const forget: ForgetRequest = { forget: chunk.url };
-    chunk.worker.postMessage(forget);
+    chunk.worker.post(() => [forget]);
     this.index.removeChunk(k);
     this.loaded.delete(k);
     this.refreshSkyline(k);
