@@ -25,8 +25,12 @@ export interface ReuseFar {
   /** Cuántas veces más ancha de lo que hace falta puede quedar (al bajar del cielo sobra casi toda). */
   coarser: number;
   sunDegrees: number;
-  /** Segundos que dura si nada avisó de un cambio, y con cabinas de la Aerovía dando sombra. */
-  seconds: { still: number; cabins: number };
+  /**
+   * Segundos que dura si nada avisó de un cambio, y con cabinas de la Aerovía dando sombra. `arrivals`: lo que
+   * espera desde que llega (o se va) la primera pieza de la ciudad, para dibujar una sola vez todas las que
+   * vienen detrás; 0 la dibuja con cada una.
+   */
+  seconds: { still: number; cabins: number; arrivals: number };
 }
 
 /**
@@ -65,7 +69,7 @@ export class CityShadow extends SunLightShadow {
    */
   nearSlack = 0;
 
-  reuse: ReuseFar = { enabled: false, margin: 0, coarser: 1, sunDegrees: 0, seconds: { still: 0, cabins: 0 } };
+  reuse: ReuseFar = { enabled: false, margin: 0, coarser: 1, sunDegrees: 0, seconds: { still: 0, cabins: 0, arrivals: 0 } };
   /**
    * Lo que se mueve cerca de la cámara. Sus sombras caben en la cascada cercana: en una lejana que se queda
    * quieta saldrían congeladas.
@@ -79,6 +83,8 @@ export class CityShadow extends SunLightShadow {
   farDraws = 0;
   private stale = true;
   private age = 0;
+  /** Segundos desde el primer cambio de la ciudad que la lejana todavía no muestra; −1 si no hay ninguno. */
+  private behind = -1;
   private readonly drawnDirection = new THREE.Vector3();
   private readonly steps = Array.from({ length: CASCADES }, () => 0);
 
@@ -111,15 +117,23 @@ export class CityShadow extends SunLightShadow {
     };
   }
 
-  /** La lejana ya no sirve: cambió la ciudad, o el mapa. */
+  /** La lejana ya no sirve: cambió el mapa donde se dibuja. */
   readonly redrawFar = (): void => {
     this.stale = true;
   };
 
+  /**
+   * A la lejana le falta (o le sobra) algo de la ciudad. Al entrar y al correr llegan piezas en casi cada cuadro:
+   * se juntan las de `reuse.seconds.arrivals` y se dibuja una vez. Es sombra de más de `split` metros.
+   */
+  readonly gatherFar = (): void => {
+    if (this.behind < 0) this.behind = 0;
+  };
+
   /** Lo que se agregue o se quite de `group` se nota en la cascada lejana. */
   watch(group: THREE.Object3D): void {
-    group.addEventListener('childadded', this.redrawFar);
-    group.addEventListener('childremoved', this.redrawFar);
+    group.addEventListener('childadded', this.gatherFar);
+    group.addEventListener('childremoved', this.gatherFar);
   }
 
   /** Se puede dejar quieta la lejana (volando, no: el ala da sombra a cientos de metros). */
@@ -130,6 +144,7 @@ export class CityShadow extends SunLightShadow {
   /** Avanza el reloj de la cascada lejana (segundos de juego: en pausa no vence). */
   tick(dt: number): void {
     this.age += dt;
+    if (this.behind >= 0) this.behind += dt;
   }
 
   /** El escalón para `radius`; se queda en el de antes mientras alcance, para no ir y venir entre dos. */
@@ -144,7 +159,7 @@ export class CityShadow extends SunLightShadow {
   /** ¿La lejana dibujada sirve para el tramo `_slice` (marco de la luz) de radio `radius`? */
   private keeps(radius: number, far: number, camera: THREE.OrthographicCamera): boolean {
     const { margin, coarser, sunDegrees, seconds } = this.reuse;
-    if (this.stale || !this.reusing || this.age >= (this.farMoving === 'cabins' ? seconds.cabins : seconds.still)) return false;
+    if (this.stale || this.behind >= seconds.arrivals || !this.reusing || this.age >= (this.farMoving === 'cabins' ? seconds.cabins : seconds.still)) return false;
     if (camera.right > radius * (1 + margin) * coarser) return false;
     if (_direction.dot(this.drawnDirection) < Math.cos(THREE.MathUtils.degToRad(sunDegrees))) return false;
     _toDrawn.multiplyMatrices(camera.matrixWorldInverse, _orientation);
@@ -230,6 +245,7 @@ export class CityShadow extends SunLightShadow {
         if (this.farKept) continue;
         this.stale = false;
         this.age = 0;
+        this.behind = -1;
         this.farDraws++;
         this.drawnDirection.copy(_direction);
         if (this.reusing) slack = radius * this.reuse.margin;

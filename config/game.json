@@ -299,7 +299,8 @@
         "sunDegrees": 0.05,
         "seconds": {
           "still": 1,
-          "cabins": 0.1
+          "cabins": 0.1,
+          "arrivals": 0.5
         }
       }
     },
