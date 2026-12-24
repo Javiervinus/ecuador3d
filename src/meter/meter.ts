@@ -64,6 +64,8 @@ export class Meter {
   private shown = false;
   private sheet: Sheet | null = null;
   private comparison: Comparison | null = null;
+  /** Deja el cambio que se compara y la calidad como estaban. */
+  private restore = (): void => {};
   private readonly button = document.createElement('button');
   private readonly label = document.createElement('b');
 
@@ -108,7 +110,7 @@ export class Meter {
     (this.trail[Math.floor(at / cfg.trailSeconds)] ??= new Tally()).add(ms, at);
     this.cpu += cpu;
     if (this.comparison?.frame(ms, cpu, host.camera.matrixWorld.elements)) {
-      host.config.quality.adaptive = true;
+      this.restore();
       return this.open();
     }
     if (Math.floor(at) === this.second) return;
@@ -159,23 +161,28 @@ export class Meter {
   private compare(): void {
     const change = this.switch!;
     const names: Record<string, string> = cfg.compare.names;
+    const { quality } = this.host.config;
+    const { adaptive } = quality;
+    const { enabled } = change;
+    this.restore = () => {
+      change.enabled = enabled;
+      quality.adaptive = adaptive;
+    };
     // Nada más puede cambiar mientras se compara: la calidad se queda como está.
-    this.host.config.quality.adaptive = false;
+    quality.adaptive = false;
     this.comparison = new Comparison(names[this.host.what] ?? this.host.what, (on) => (change.enabled = on), cfg.compare);
     this.refresh();
-  }
-
-  /** Se abrió la hoja a medio comparar: no hay resultado, y todo vuelve a como estaba. */
-  private stopComparing(): void {
-    this.comparison = null;
-    this.switch!.enabled = this.host.config.quality.adaptive = true;
   }
 
   /** Abre la hoja y detiene el juego. `stopped`: ya no hay juego que detener ni que seguir. */
   private open(stopped = false): void {
     if (this.sheet) return;
     this.shown = true;
-    if (this.comparison && !this.comparison.done) this.stopComparing();
+    // Se abrió a medio comparar: no hay resultado.
+    if (this.comparison && !this.comparison.done) {
+      this.comparison = null;
+      this.restore();
+    }
     const now = this.report();
     if (!stopped) this.host.pause(true);
     this.sheet = showSheet({

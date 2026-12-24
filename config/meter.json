@@ -9,6 +9,6 @@
     "skipSeconds": 3,
     "rounds": 2,
     "still": { "turn": 0.02, "metres": 0.5 },
-    "names": { "phoneCard": "ahorro de gráfica", "behindBuildings": "no dibujar lo tapado" }
+    "names": { "phoneCard": "ahorro de gráfica", "solidFirst": "lo macizo primero", "behindBuildings": "no dibujar lo tapado" }
   }
 }

@@ -144,10 +144,7 @@ export class Comparison {
     this.start ??= Array.from(view);
     if (this.start.some((v, i) => Math.abs(v - view[i]) > (i < 12 ? still.turn : still.metres))) this.moved = true;
     this.at += ms / 1000;
-    if (this.done) {
-      this.turn(true);
-      return true;
-    }
+    if (this.done) return true;
     const part = Math.floor(this.at / seconds);
     if (part !== this.part) {
       this.part = part;
