@@ -1558,6 +1558,7 @@
       "toe": { "reach": 12, "height": 1, "edge": 6 },
       "ownStreet": 8,
       "minEdge": 2,
+      "gate": { "width": 3.5, "near": 0.9, "reach": 40, "skip": ["Puente 5 de Junio"] },
       "cornerDeg": 25,
       "cornerMax": 3,
       "cornerReach": 300,
@@ -1763,6 +1764,7 @@
         "max": 6,
         "taper": 2,
         "clearance": 4.5,
+        "hold": 80,
         "inside": 1.5,
         "level": 0.6,
         "beside": 20

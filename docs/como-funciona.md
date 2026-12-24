@@ -498,7 +498,7 @@ una tiene:
 - su tablero, con un perfil de altura que sube por rampas desde el suelo y respeta el gálibo
   sobre el agua;
 - el asfalto del tablero, con el mismo desgaste que la calle de donde viene (manchas, aceite, huella de llantas, pintura gastada y tierra al
-  pie del borde) y sus juntas de dilatación, en línea con las de la barrera (`deckSurface`, en `src/render/shading/deck.ts`; cuánto,
+  pie del borde), la raya amarilla a la izquierda en los de un solo sentido y sus juntas de dilatación, en línea con las de la barrera (`deckSurface`, en `src/render/shading/deck.ts`; cuánto,
   qué tan oscuro y cada cuánto, en `deck` de `config/pavement.json`);
 - pilas, con los chorreados del agua; un puente concreto puede llevar las suyas (`bridges.piers.own`: cada cuánto, a qué distancia del eje,
   la viga que las une y el color);
@@ -546,14 +546,18 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
 - donde una rampa se une a otro tablero, el valle entre los dos se rellena para que el carro no baje y vuelva a subir;
 - el paso peatonal que termina en medio de una calle que ahora sube se recorta (`walkways.trim`: hasta esos metros) o se
   corre a la vereda (`walkways.max`);
+- entre dos calzadas seguidas (`walkways.hold`: hasta esos metros) el piso del paso peatonal va recto: no baja a la plaza
+  del medio para volver a subir;
 - la vereda que corre junto a un tablero queda por fuera de su muro (`walkways.inside`, `level`, `beside`), no encima;
+- donde empieza esa vereda, el borde de la calzada se abre para entrar a pie (`gate`: ancho del paso, a cuánto del borde pasa el eje y
+  hasta dónde se busca desde la punta); sin eso quedaba cerrada por las dos puntas. `gate.skip` son los puentes con baranda propia;
 - `ground` son los puentes de OSM que en la foto son una calle de barrio a nivel: el tablero se quita y la calle se dibuja
   como la que pasa por `like` (o queda la del suelo, si OSM también la trae);
 - los carros estacionados que quedarían dentro de una rampa o bajo un tablero donde no caben se quitan (`parked`);
 - la punta de los muros de una rampa lleva franjas amarillas y negras gastadas: son pintura del juego, no del mapa
   (`config/game.json` → `bridges.paint`; `paintedTips` en `src/world/bridges.ts` y `edgePaint` en `src/render/shading/deck.ts`);
 - cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
-  por otro tablero), el mismo para el dibujo y para el choque.
+  por otro tablero, 8 = entrada a pie), el mismo para el dibujo y para el choque.
 
 **Interruptor por puente** (`bridges.overpass.switch` en `config/region.json`). El paso calcula la ciudad entera y
 parte lo que cambió en zonas que no se tocan (más de `gap` m entre una y otra): tableros, rampas, calles que se

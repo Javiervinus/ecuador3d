@@ -32,9 +32,9 @@ type Style = (typeof STYLES)[number];
 const PART = { span: 0, ramp: 1, stairs: 2 } as const;
 /**
  * Banderas de `open`, por tramo (contrato con pipeline/overpasses.py): lado sin borde, porque ahí
- * entra otra calzada, y tramo que otro tablero cubre entero (ni se dibuja ni se pisa).
+ * entra otra calzada, tramo que otro tablero cubre entero (ni se dibuja ni se pisa) y entrada a pie a la vereda de al lado.
  */
-const OPEN = { left: 1, right: 2, covered: 4 } as const;
+const OPEN = { left: 1, right: 2, covered: 4, gate: 8 } as const;
 
 /** Un puente de public/world/bridges.json. */
 interface BridgeRecord {
@@ -493,8 +493,8 @@ export class Bridges {
         this.rails.set(b, rail);
         if (edges) b.edges = edges;
         if (wall) this.walls.set(b, wall);
-        // De punta a punta, también donde las dos calzadas se tocan.
-        if (shut) b.open = b.open?.map((v) => v & ~(OPEN.left | OPEN.right));
+        // De punta a punta, también donde las dos calzadas se tocan; la entrada a pie se queda.
+        if (shut) b.open = b.open?.map((v) => (v & OPEN.gate ? v : v & ~(OPEN.left | OPEN.right)));
       }
     }
     for (const { model, at, ramps } of cfg.canopies.own) {
