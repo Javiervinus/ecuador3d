@@ -349,7 +349,7 @@ structures = {
     "spots": [{"what": "pathPole", "at": [-4560.9, round(N - 0.62, 2)], "turn": 270}],
     "blocks": [{k: v for k, v in b.items() if v or k != "tiles"} for b in blocks],
     "tracks": tracks,
-    "cars": [[-4573.6, -5073.25, 180, 12]],
+    "cars": [[-4573.6, -5073.25, 180, 90]],
 }
 
 
