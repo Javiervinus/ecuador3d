@@ -139,10 +139,12 @@ parte:
 - **Canchas**: cada una guarda su rectángulo orientado, y el shader pinta las líneas
   reglamentarias escaladas a su tamaño: fútbol, básquet, vóley y ecuavóley, tenis, o solo el
   contorno y la media cancha. El césped lleva franjas de corte. La superficie sale de la foto
-  (`grounds.pitchPhoto`): césped, césped sintético, o piso pintado azul o turquesa; si la foto no lo dice, de
+  (`grounds.pitchPhoto`): césped, césped sintético verde o azul (azul oscuro en una cancha de fútbol grande), o piso
+  pintado azul o turquesa; si la foto no lo dice, de
   `surface` de OSM, salvo el césped donde la foto es clara y casi no tiene verde al sol: ese piso es duro. El paso
   `pitch_surfaces` la vuelve a decidir sin rehacer las calles, y `uv run pipeline/checks/check_pitches.py` prueba la
   regla. Un piso duro sale del color de su foto, y de cerca no pasa de `hardBrightest` para que se lean sus líneas.
+  En básquet, vóley y tenis lo verde de la foto nunca es pasto.
   Entre dos canchas pegadas, el worker marca los texeles donde se juntan (`streets/courtSeams.ts`) y ahí el shader lee
   cada cancha por separado, sin mezclar; a menos de 1 m una de otra, el piso sigue entre las dos.
 - **Pisos de un parque**: `floors` en `pipeline/plans/planting/<parque>.json` (explanadas, paseos y ancho de los

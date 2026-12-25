@@ -2,7 +2,7 @@ side: 402
 textura.0: 646416 valores 4456f276ff45
 textura.1: 646416 valores 2de3d7a4361d
 textura.2: 646416 valores aa90a27a48bf
-textura.3: 646416 valores c2c56fc9f74d
+textura.3: 646416 valores cdd147de585f
 textura.4: 646416 valores f99ce8f7eeaf
 floor.kind: 161604 valores 85630c92058f
 floor.edge: 161604 valores 628491fff00d

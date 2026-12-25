@@ -226,6 +226,7 @@
       },
       "lawn": { "color": "#4c6230", "light": 0.115 },
       "turf": { "color": "#36582b", "below": 0.062 },
+      "blueTurf": "#26406a",
       "blue": ["#8797a1", "#60788a"],
       "teal": ["#889c95", "#647e76"],
       "stripeWidth": 5.5,

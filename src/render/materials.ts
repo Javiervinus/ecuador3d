@@ -121,6 +121,7 @@ function roadLayoutValues(cfg: GameConfig['roads'], cells: number, side: number)
     },
     uPitchLawn: { value: colorAnd(pitches.lawn.color, pitches.lawn.light) },
     uPitchTurf: { value: colorAnd(pitches.turf.color, pitches.turf.below) },
+    uPitchBlueTurf: { value: color(pitches.blueTurf) },
     uPitchBlue: { value: pitches.blue.map(color) },
     uPitchTeal: { value: pitches.teal.map(color) },
     uPitchBrightest: { value: pitches.hardBrightest },

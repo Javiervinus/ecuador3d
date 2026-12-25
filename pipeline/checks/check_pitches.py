@@ -27,6 +27,7 @@ SHADE, TREE, LEAF = (38, 42, 36), (30, 44, 28), (96, 122, 70)
 ORANGE, PALE, CEMENT, EARTH = (214, 140, 118), (206, 200, 190), (148, 144, 136), (170, 134, 92)
 WORN_TURF, DRY, LAWN = (72, 76, 68), (112, 104, 78), (92, 116, 66)
 BLUE, TEAL = (96, 130, 178), (92, 140, 128)
+DEEP_BLUE, BLUE_SHADE = (24, 48, 84), (38, 42, 48)
 
 
 def surface(tagged: str, *parts: tuple[tuple[int, int, int], int], sport: str = "soccer", half: float = 15) -> str:
@@ -53,6 +54,14 @@ class PitchRule(unittest.TestCase):
     def test_worn_turf_is_dark_and_stays(self):
         self.assertEqual(surface("turf", (WORN_TURF, 95), (LAWN, 5), half=40), "turf")
         self.assertEqual(surface("turf", (SHADE, 45), (CEMENT, 55)), "turf")
+
+    def test_deep_blue_is_turf_only_when_large(self):
+        self.assertEqual(surface("grass", (DEEP_BLUE, 85), (PALE, 15), half=45), "blueTurf")
+        self.assertEqual(surface("turf", (DEEP_BLUE, 56), (CEMENT, 44), half=50), "blueTurf")
+        self.assertEqual(surface("photo", (DEEP_BLUE, 100), sport="tennis", half=34), "blue")
+        self.assertEqual(surface("turf", (DEEP_BLUE, 80), (ORANGE, 20), sport="basketball"), "blue")
+        self.assertEqual(surface("grass", (DEEP_BLUE, 80), (ORANGE, 20)), "blue")
+        self.assertEqual(surface("turf", (BLUE_SHADE, 100), half=45), "turf")
 
     def test_dry_grass_stays(self):
         self.assertEqual(surface("grass", (DRY, 75), (LAWN, 25), half=40), "grass")
