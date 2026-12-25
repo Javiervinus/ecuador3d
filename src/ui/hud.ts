@@ -1,4 +1,5 @@
 import type { Mode } from '../player/controller';
+import { element as el } from './element';
 import type { ZoneInfo } from './places';
 
 const MODE_LABEL: Record<Mode, string> = {
@@ -34,12 +35,6 @@ export interface Legend {
   wasd: [string, string, string, string];
   items: LegendItem[];
   hint: string;
-}
-
-function el<T extends HTMLElement>(id: string): T {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Falta #${id} en index.html`);
-  return node as T;
 }
 
 export interface HudStatus {

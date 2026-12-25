@@ -132,6 +132,7 @@ El mapa del código está en [docs/arquitectura.md](docs/arquitectura.md).
 ```
 config/          región, parámetros de la app, modelos, fichas y lugares modelados (calles, sitios, casas)
 pipeline/        generación de los datos del mundo (public/world/)
+src/app/         lo que une las piezas al jugar: suelo y choques, personaje, viajes, pantallas
 src/world/       terreno, edificios, calles, agua, árboles, puentes, íconos, tráfico y peatones
 src/player/      personaje, controlador, cámara y ala delta
 src/vehicles/    carro del jugador y modelos del tráfico
