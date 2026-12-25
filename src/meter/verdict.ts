@@ -23,7 +23,8 @@ function steady(slow: LegResult[]): string {
 }
 
 /** Va bien casi siempre y a ratos se traba: qué pasa mucho más en esos cuadros que en todos. */
-function hitches({ late, coincidences }: RouteResult['moving']): string {
+function hitches({ frames, late, coincidences }: RouteResult['moving']): string {
+  if (late < frames * limits.fewShare) return 'Va casi fluido: solo algún cuadro suelto llega tarde.';
   const stands = coincidences.filter(({ unit, late: inLate, all }) => unit === '%' && inLate >= limits.lateShare && inLate >= all * limits.timesMore);
   if (late >= limits.leastLate) {
     if (stands.some(({ loads }) => loads)) return 'Se traba al cargar cosas nuevas.';

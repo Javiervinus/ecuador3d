@@ -24,7 +24,7 @@
     "lateMs": 25,
     "bigUploadKB": 256,
     "goal": { "fps": 55, "low": 45, "longest": 50 },
-    "verdict": { "busyShare": 0.75, "restShare": 0.4, "capped": [28, 31], "leastLate": 5, "lateShare": 50, "timesMore": 2 },
+    "verdict": { "busyShare": 0.75, "restShare": 0.4, "capped": [28, 31], "fewShare": 0.005, "leastLate": 5, "lateShare": 50, "timesMore": 2 },
     "storageKey": "gye3d.route",
     "keep": 6,
     "legs": [
