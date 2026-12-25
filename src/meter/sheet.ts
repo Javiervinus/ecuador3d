@@ -45,8 +45,10 @@ function node(tag: string, className: string, ...children: (Node | string)[]): H
   return el;
 }
 
-/** El archivo principal del juego: su nombre cambia con cada versión publicada. */
+/** La versión publicada (server/gameVersion.ts) o, si no la dice, el archivo principal del juego: su nombre cambia con cada una. */
 function version(): string {
+  const named = document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content;
+  if (named) return named;
   const main = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src ?? '';
   return /index-([\w-]+)\.js/.exec(main)?.[1] ?? 'en desarrollo';
 }

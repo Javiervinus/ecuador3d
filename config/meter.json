@@ -14,7 +14,7 @@
   "route": {
     "link": "ruta",
     "points": [[-6813.5, 2450.5], [-6730, 2471], [-6687, 2482], [-6638.5, 2494], [-6552, 2516], [-6459.5, 2539.5], [-6368.5, 2562.5]],
-    "settleSeconds": 10,
+    "settleSeconds": 15,
     "legSeconds": 15,
     "skipSeconds": 1,
     "ahead": { "look": 25, "step": 4 },
