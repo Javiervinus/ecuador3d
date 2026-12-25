@@ -50,9 +50,10 @@ export function buildRoof(shapes: Shapes, walk: Walkable, roof: StructuresFile['
   const rise = (t: number): number => {
     const v = (t / W) * 2;
     if (style.shape === 'vault') return style.rise * (1 - v * v);
+    if (style.shape === 'gable') return style.rise * (1 - Math.abs(v));
     return style.shape === 'awning' ? (style.rise * (v + 1)) / 2 : 0;
   };
-  const cuts = style.shape === 'vault' ? kit.draw.vault : 1;
+  const cuts = style.shape === 'vault' ? kit.draw.vault : style.shape === 'gable' ? 2 : 1;
   const T = style.thickness;
   if (style.shape !== 'pergola') {
     for (let k = 0; k < cuts; k++) {
@@ -60,7 +61,7 @@ export function buildRoof(shapes: Shapes, walk: Walkable, roof: StructuresFile['
       const [y0, y1] = [eave + rise(t0), eave + rise(t1)];
       const under = [spot(-L / 2, t0, y0), spot(L / 2, t0, y0), spot(L / 2, t1, y1), spot(-L / 2, t1, y1)];
       const metres: Point[] = [[0, t0], [L, t0], [L, t1], [0, t1]];
-      shapes.face(under, [0, -1, 0], style.look, metres);
+      shapes.face(under, [0, -1, 0], style.under ?? style.look, metres);
       shapes.face(under.map((p): Vec => [p[0], p[1] + T, p[2]]), [0, 1, 0], style.look, metres);
       for (const e of [-1, 1]) shapes.face([spot((L / 2) * e, t0, y0), spot((L / 2) * e, t1, y1), spot((L / 2) * e, t1, y1 + T), spot((L / 2) * e, t0, y0 + T)], [u[0] * e, 0, u[1] * e], style.look);
     }
@@ -90,7 +91,13 @@ export function buildRoof(shapes: Shapes, walk: Walkable, roof: StructuresFile['
     const [l, w] = [L - e * 2, W - e * 2];
     const turn = Math.atan2(u[1], u[0]);
     shapes.box(spot(0, 0, roof.base - 0.1), [l, roof.height + 0.1, w], turn, look);
-    shapes.box(spot(0, 0, roof.base + from), [l * 0.8, to - from, w + 0.06], turn, shutter);
+    const { every, goods } = style.body;
+    const bays = every ? Math.max(1, Math.round(l / every)) : 1;
+    for (let k = 0; k < bays; k++) {
+      const s = -l / 2 + (l * (k + 0.5)) / bays;
+      shapes.box(spot(s, 0, roof.base + from), [(l / bays) * (every ? 0.88 : 0.8), to - from, w + 0.06], turn, shutter);
+      if (goods && scatter(at[0] + s, at[1]) < goods.share) hang(shapes, goods, (x, y) => spot(s + x, w / 2, roof.base + y), (l / bays) * 0.9, to, [-u[1], 0, u[0]]);
+    }
     shapes.box(spot(0, 0, roof.base + from), [l + 0.06, to - from, w * 0.8], turn, shutter);
     const [a, b] = [spot(-l / 2 + w / 2, 0, 0), spot(l / 2 - w / 2, 0, 0)];
     walk.wall([a[0], a[2]], [b[0], b[2]], [roof.base, roof.base], roof.height, w / 2 + 0.1);
@@ -102,6 +109,31 @@ export function buildRoof(shapes: Shapes, walk: Walkable, roof: StructuresFile['
     // Angosta: una sola fila de postes al centro.
     if (W < kit.draw.narrow) post(s, 0, eave + rise(0) - 0.02);
     else for (const e of [-1, 1]) post(s, (W / 2 - inset) * e, eave + rise((W / 2 - inset) * e) - rib.height);
+  }
+}
+
+/** Un número entre 0 y 1 para un lugar, siempre el mismo. */
+const scatter = (a: number, b: number): number => {
+  const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** La mercadería que cuelga delante de un puesto: paños de color sin marca ni letra, en filas algo desparejas. */
+function hang(shapes: Shapes, { grid: [columns, rows], looks }: NonNullable<NonNullable<RoofStyle['body']>['goods']>, spot: (x: number, y: number) => Vec, width: number, top: number, out: Vec): void {
+  for (let i = 0; i < columns; i++) {
+    for (let j = 0; j < rows; j++) {
+      const at = spot(0, 0);
+      const chance = (n: number): number => scatter(at[0] + i * 1.7 + n * 5.3, at[2] + j * 2.9);
+      const [w, h] = [(width / columns) * (0.78 + chance(1) * 0.3), (top / rows) * (0.74 + chance(2) * 0.3)];
+      const x = ((i + 0.5) / columns - 0.5) * width;
+      const y = 0.15 + ((j + 1) / rows) * top;
+      const lift = 0.05 + chance(3) * 0.16;
+      const corner = (dx: number, dy: number): Vec => {
+        const p = spot(x + (dx * w) / 2, y - dy * h);
+        return [p[0] + out[0] * lift, p[1], p[2] + out[2] * lift];
+      };
+      shapes.face([corner(-1, 1), corner(1, 1), corner(1, 0), corner(-1, 0)], out, looks[Math.floor(chance(4) * looks.length)]);
+    }
   }
 }
 

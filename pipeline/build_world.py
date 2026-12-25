@@ -45,6 +45,7 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
 Aparte, solo si se pide:
   settle     cambia los niveles del suelo (terrain.levels) de un mundo ya hecho y vuelve a apoyar
              edificios, horizonte, árboles, puentes y teleféricos, sin descargar nada
+  deck_shade pone la sombra de cielo de los puentes en la oclusión ya hecha, sin rehacer la de las copas
 
 Uso:
   uv run pipeline/build_world.py                 # todo
@@ -6047,7 +6048,7 @@ def aerial_light(ctx: Ctx, x: np.ndarray, z: np.ndarray, zoom: int) -> np.ndarra
 def step_alleys(ctx: Ctx) -> None:
     """Abre las calles chicas que la planta de un edificio tapa de lado a lado (ver alleys.py): donde no queda hueco
     para pasar y la foto aérea muestra la calle, la planta se recorta hasta el bordillo. Ningún edificio medido se borra; el
-    que junta casas de los dos lados queda en dos. Las manchas de `presence_fill` (`alleys.guessed`) pierden además lo que pisan
+    que junta casas de los dos lados queda en dos. Las sendas de `buildings.alleys.open` (medidas a mano) se abren siempre. Las manchas de `presence_fill` (`alleys.guessed`) pierden además lo que pisan
     de toda calle de clase `guess.minPriority` o más, y la que se queda sin casa se va. No mira gradas de estadio, los lugares de
     `buildings.alleys.skip` ni, entre las manchas, lo que `buildings.avenues.list` ya dejó con su planta.
 
@@ -6132,15 +6133,16 @@ def step_alleys(ctx: Ctx) -> None:
                     entry[f : f + 2] = [round(float(sign.x), 1), round(float(sign.y), 1)]
         shapes[k] = shape_of(data["b"][b])
 
-    def trim(k: int, lane: object) -> str | None:
-        """Le quita la calzada a la planta `k`; por qué no, si se deja, o nada si ya no la pisaba."""
-        got = alleys.cut(shapes[k], lane, ac, simplify, 10.0**-RING_DECIMALS, polygon_parts, guess[k])
+    def trim(k: int, lane: object, rule: dict | None = None) -> str | None:
+        """Le quita la calzada a la planta `k`; por qué no, si se deja, o nada si ya no la pisaba. Con `rule` (una senda medida
+        a mano), queda lo que quede."""
+        got = alleys.cut(shapes[k], lane, rule or ac, simplify, 10.0**-RING_DECIMALS, polygon_parts, guess[k] or rule is not None)
         if isinstance(got, str):
             return got
         # Recortar de nuevo lo ya recortado: lo que asoma a la calle es lo que da la tolerancia del contorno.
-        if len(got) == 1 and shapely.area(shapely.symmetric_difference(got[0], shapes[k])) < 0.5:
+        if rule is None and len(got) == 1 and shapely.area(shapely.symmetric_difference(got[0], shapes[k])) < 0.5:
             return "ya estaba"
-        report.left[("manchas recortadas" if got else "manchas quitadas") if guess[k] else "recortes"] += 1
+        report.left["por una senda medida" if rule else ("manchas recortadas" if got else "manchas quitadas") if guess[k] else "recortes"] += 1
         report.left["partidos en dos o más"] += len(got) > 1
         replace(k, got)
         return None
@@ -6182,6 +6184,16 @@ def step_alleys(ctx: Ctx) -> None:
     def beside(shut: list, done: list) -> list:
         near = lines.query(done, predicate="dwithin", distance=2 * alleys.REACH)[1]
         return list({r.key: r for r in [*shut, *(rows[i] for i in np.unique(near))]}.values())
+
+    # Las sendas medidas a mano, siempre: la planta que las pisa está mal, la haya medido alguien o no.
+    hand = {**ac, "minArea": ac["open"]["minArea"]}
+    paths = [shapely.buffer(shapely.linestrings([fr.lonlat_to_local(q[1], q[0]) for q in w["line"]]), 0.5 * float(w["wide"])) for w in ac["open"]["paths"]]
+    if paths:
+        paths = shapely.union_all(paths)
+        # Lo que asoma menos que la tolerancia del contorno ya está recortado; una esquina, por chica que sea, no: ahí se traba quien sube.
+        for k in shapely.STRtree(shapes).query(shapely.buffer(paths, -simplify), predicate="intersects").tolist():
+            if where[k][1] >= 0 and shapely.area(shapely.intersection(shapes[k], shapely.buffer(paths, -simplify))) >= 0.02:
+                trim(k, paths, hand)
 
     shut = open_up(rows, report)
     # Las manchas pierden además lo que pisan de una calle que ya tiene paso: ahí la calle existe, y la mancha no se midió. Donde la
@@ -6395,6 +6407,48 @@ def step_ao(ctx: Ctx) -> None:
             }
         },
     )
+
+
+def step_deck_shade(ctx: Ctx) -> None:
+    """La sombra de cielo de los tableros (`deck_shade`) sobre la oclusión de un mundo ya hecho, sin rehacerla.
+
+    `ao` entero vuelve a leer las copas del satélite, y el juego ya no tiene todos esos árboles (zonas despejadas,
+    parques sembrados a mano): devuelve su sombra al suelo sin el árbol. Aquí la de las copas no se toca. Una vez
+    por mundo: queda anotado en el manifest (`ao.decks`), y `overpasses` siempre sale de un mapa sin tableros."""
+    fr, ac = ctx.frame, ctx.cfg["ao"]
+    info = ctx.manifest()["ao"]
+    if info.get("decks"):
+        log("Sombra de los tableros: ya está en este mundo")
+        return
+    decks, ground = open_decks(ctx.out), load_heightmap(ctx)
+    res, quantum = float(ac["resolution"]), float(ac["svfStep"])
+    n = round(fr.chunk / res)
+    index, touched = {tuple(c) for c in info["chunks"]}, 0
+    near = set()
+    for pts, _, half, _ in decks:
+        side = half + float(ac["decks"]["reach"])
+        for a, b in zip(pts[:-1, :2], pts[1:, :2]):
+            i0, j0 = fr.chunk_of(*(np.minimum(a, b) - side))
+            i1, j1 = fr.chunk_of(*(np.maximum(a, b) + side))
+            near |= set(itertools.product(range(max(i0, 0), min(i1, fr.nx - 1) + 1), range(max(j0, 0), min(j1, fr.nz - 1) + 1)))
+    for i, j in sorted(near):
+        x0, z0 = fr.chunk_origin(i, j)
+        gx, gz = np.meshgrid(x0 + (np.arange(n) + 0.5) * res, z0 + (np.arange(n) + 0.5) * res)
+        shade = deck_shade(decks, gx, gz, ground.sample(gx.ravel(), gz.ravel()).reshape(n, n), **ac["decks"])
+        path = ctx.out / "ao" / f"{i}_{j}.webp"
+        old = np.asarray(Image.open(path).convert("RGB")) if (i, j) in index else np.full((n, n, 3), (255, 255, 0), np.uint8)
+        done = old.copy()
+        dark = np.round(old[..., :2] * (1 - shade[..., None]) / quantum) * quantum
+        done[..., :2] = np.minimum(old[..., :2], dark)
+        if (done == old).all() or ((i, j) not in index and done[..., 1].min() > 255 * float(ac["skipAbove"])):
+            continue
+        blob = io.BytesIO()
+        Image.fromarray(done, "RGB").save(blob, "WEBP", lossless=True, method=int(ac["webpEffort"]), quality=100)
+        write_file(path, blob.getvalue())
+        index.add((i, j))
+        touched += 1
+    ctx.save_part("ao", {"ao": {**info, "decks": True, "chunks": sorted(map(list, index))}})
+    log(f"Sombra de los tableros: {touched} chunks")
 
 
 def network_points(ctx: Ctx, name: str, step: float) -> np.ndarray:
@@ -8995,6 +9049,7 @@ RUNNERS = {
     "search": step_search,
     "assets": step_assets,
     "settle": step_settle,
+    "deck_shade": step_deck_shade,
     "seat": step_seat,
 }
 

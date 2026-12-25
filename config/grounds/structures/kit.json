@@ -186,7 +186,8 @@
     "chairCoral": { "color": "#c97a6e", "finish": "paint" },
     "kioskRed": { "color": "#a3222a", "finish": "paint" },
     "mastBrown": { "color": "#6b3a22", "finish": "paint" },
-    "brickWalk": { "color": "#7a6156", "finish": "slab" }
+    "brickWalk": { "color": "#7a6156", "finish": "slab" },
+    "marketCanvas": { "color": "#c9bba2", "finish": "canvas" }
   },
   "rails": {
     "steel-lattice-x": {
@@ -343,7 +344,9 @@
     "kiosk": { "shape": "flat", "look": "darkMetal", "frame": "black", "body": { "inset": 1, "look": "creamPaint", "shutter": "greyPaint", "from": 1.02, "to": 2.3 }, "thickness": 0.14, "rise": 0, "rib": { "every": 1.3, "width": 0.05, "height": 0.08 } },
     "redUmbrella": { "shape": "round", "look": "redCanvas", "frame": "whiteMetal", "post": { "r": 0.11, "every": 5, "look": "whiteMetal", "inset": 0 }, "thickness": 0.02, "rise": 1.3, "rib": { "every": 1, "width": 0.04, "height": 0.06 } },
     "slab": { "shape": "flat", "look": "whiteMetal", "frame": "greyPaint", "post": { "r": 0.1, "every": 6, "look": "greyPaint", "inset": 0.8 }, "thickness": 0.16, "rise": 0, "rib": { "every": 3, "width": 0.1, "height": 0.16 } },
-    "restStation": { "shape": "awning", "look": "bluePane", "frame": "navy", "post": { "r": 0.055, "every": 2.6, "look": "navy", "inset": 0.3 }, "thickness": 0.03, "rise": 0.3, "rib": { "every": 1.3, "width": 0.05, "height": 0.09 } }
+    "restStation": { "shape": "awning", "look": "bluePane", "frame": "navy", "post": { "r": 0.055, "every": 2.6, "look": "navy", "inset": 0.3 }, "thickness": 0.03, "rise": 0.3, "rib": { "every": 1.3, "width": 0.05, "height": 0.09 } },
+    "marketStalls": { "shape": "awning", "look": "shedRoof", "under": "darkMetal", "frame": "greyPaint", "post": { "r": 0.05, "every": 3, "look": "greyPost", "inset": 0.12 }, "body": { "inset": 0.55, "look": "greyPaint", "shutter": "greyPost", "from": 0.08, "to": 2.2, "every": 3, "goods": { "share": 0.8, "grid": [7, 5], "looks": ["tilePink", "tileCrimson", "navy", "benchSky", "tilePurple", "chairYellow", "letterWhite", "tileTeal", "letterBlack", "tilePink"] } }, "thickness": 0.05, "rise": 0.4, "rib": { "every": 3, "width": 0.05, "height": 0.09 } },
+    "marketCanopy": { "shape": "gable", "look": "marketCanvas", "frame": "darkMetal", "post": { "r": 0.055, "every": 5.6, "look": "darkMetal", "inset": 0.35 }, "thickness": 0.02, "rise": 1.6, "rib": { "every": 6, "width": 0.06, "height": 0.07 } }
   },
   "fences": {
     "courtMesh": { "height": 4, "post": { "every": 3, "r": 0.04 }, "bars": [0.08, 2, 3.95], "bar": 0.022, "look": "black", "mesh": [0.06, 3.95] },
