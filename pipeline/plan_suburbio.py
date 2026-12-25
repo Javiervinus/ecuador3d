@@ -200,14 +200,27 @@ street_blocks("calle-barrotes-losa", -25.1, -7.1, [(-27.7, -22.7, 2.42, 2.54, -7
 street_blocks("calle-muro-alto", -6.8, -7.9, [
     (-8.0, -4.7, 0, 2.05, -7.98, -7.82, "coralWall"), (-9.2, -9.0, 0, 2.1, -8.0, -7.8, "coralWall"), (-9.0, -8.0, 0, 2.0, -7.93, -7.87, "greyPost"), (-9.0, -8.0, 2.0, 2.1, -8.0, -7.8, "coralWall"),
 ])
-STEPS = 11
+# Las franjas del poste de cemento, una funda de ocho caras. Va donde el juego pone ese poste.
+POLE, FLAT = 0.175, 0.0725
+for half in (0, 45):
+    blocks.append({"id": f"calle-poste-{half}", "at": STREET(-43.11, -5.59), "turn": STREET.turn + half, "boxes": [
+        {"box": [-w, w, round(y0 + RAISE, 2) if y0 else 0, round(y1 + RAISE, 2), -d, d], "look": look}
+        for w, d in ((POLE, FLAT), (FLAT, POLE)) for y0, y1, look in ((0, 0.65, "curbGreen"), (0.65, 1.65, "curbRed"), (1.65, 2.15, "whiteSheet"))
+    ]})
+# La escalera: huellas sueltas entre dos zancas rectas y un pasamanos corrido a cada lado. Lo inclinado va en trocitos que se pisan.
+STEPS, RUN, STEP_UP = 11, 0.27, 0.24
+
+
+def sloped(t: float, drop: tuple[float, float], width: float) -> list[tuple]:
+    """Una pieza que sube con la escalera: de `drop[0]` a `drop[1]` m sobre la línea de las huellas."""
+    n = STEPS * 4
+    return [(round(-15.6 + RUN * STEPS * k / n, 3), round(-15.6 + RUN * STEPS * (k + 1) / n + 0.02, 3), max(0.02, STEP_UP * STEPS * k / n + drop[0]), STEP_UP * STEPS * (k + 1) / n + drop[1], t, t + width, "black") for k in range(n)]
+
+
 street_blocks("calle-escalera", -14.0, -7.6, [
-    box for k in range(STEPS) for box in (
-        (-15.6 + 0.27 * k, -15.3 + 0.27 * k, 0.24 * (k + 1) - 0.05, 0.24 * (k + 1), -8.1, -7.25, "black"),
-        *((-15.6 + 0.27 * k, -15.33 + 0.27 * k, max(0.02, 0.24 * k - 0.12), 0.24 * (k + 1) + 0.06, t, t + 0.05, "black") for t in (-8.15, -7.25)),
-        *((-15.5 + 0.27 * k, -15.47 + 0.27 * k, 0.24 * (k + 1), 0.24 * (k + 1) + 0.9, t, t + 0.03, "black") for t in (-8.14, -7.23) if k % 2 == 0),
-        *((-15.6 + 0.27 * k, -15.33 + 0.27 * k, 0.24 * (k + 1) + 0.78, 0.24 * (k + 1) + 0.9, t, t + 0.04, "black") for t in (-8.14, -7.23)),
-    )
+    (-15.6 + RUN * k, -15.3 + RUN * k, STEP_UP * (k + 1) - 0.05, STEP_UP * (k + 1), -8.1, -7.25, "black") for k in range(STEPS)
+] + [box for t in (-8.15, -7.25) for box in sloped(t, (-0.06, 0.06), 0.05)] + [box for t in (-8.14, -7.24) for box in sloped(t, (0.88, 0.9), 0.035)] + [
+    (-15.5 + RUN * k, -15.47 + RUN * k, STEP_UP * (k + 0.5), STEP_UP * (k + 0.5) + 0.88, t, t + 0.03, "black") for k in range(0, STEPS, 2) for t in (-8.14, -7.24)
 ] + [(-12.65, -11.3, 2.58, 2.68, -8.4, -7.2, "black"), (-12.65, -11.3, 3.55, 3.6, -7.24, -7.2, "black"), *((s, s + 0.03, 2.68, 3.55, -7.24, -7.2, "black") for s in (-12.6, -12.2, -11.75, -11.33))])
 street_blocks("calle-carreta", -17.4, 3.4, [
     (-18.5, -16.3, 0.62, 0.7, 2.9, 3.8, "greyPost"), (-18.6, -16.2, 0.95, 1.03, 2.72, 2.95, "flagBlue"), (-18.6, -17.6, 0.7, 0.95, 3.1, 3.7, "boxDark"),
