@@ -7,6 +7,7 @@ import json
 import math
 import pickle
 from collections import defaultdict
+from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from shapely.ops import substring
 
 import overpass_switch
 import overpasses
-from world.base import Ctx, load_heightmap, local_polygons_from_rings, log, write_file
+from world.base import Ctx, Heightmap, load_heightmap, local_polygons_from_rings, log, write_file
 from world.bridges import BRIDGES_BASE
 from world.lamps import LAMP_DTYPE, LAMP_GROUND
 from world.networks import TRAFFIC_BRIDGE, read_network, save_network, shift_network
@@ -246,6 +247,133 @@ def keep_corner_draw(data: dict, moved: list[tuple[tuple[float, float], tuple[fl
         data["m"] = [v for (x, z), (x0, z0) in sorted(first.items()) for v in (x, z, x0, z0)]
 
 
+def move_drawn(paths: list[Path], moves: list[overpasses.Move], index: shapely.STRtree, step: float, dec: int) -> int:
+    """Corre las calles dibujadas de los ejes que se mueven. Devuelve cuántos cuadros cambiaron."""
+    changed = 0
+    for path in paths:
+        content = json.loads(path.read_text())
+        before, spots = [r[8] for r in content["r"]], []
+        for r in content["r"]:
+            moved = overpasses.apply_moves(np.reshape(r[8], (-1, 2)), moves, index, step, np.asarray(r[9]))
+            if moved is not None:
+                was = dict(zip(r[9], zip(r[8][::2], r[8][1::2], strict=True), strict=True))
+                r[8], r[9] = np.round(moved[0], dec).ravel().tolist(), np.round(moved[1], dec).tolist()
+                spots += [(was[s], spot) for s, *spot in zip(r[9], r[8][::2], r[8][1::2], strict=True) if s in was]
+        if spots:
+            keep_corner_draw(content, [(a, tuple(b)) for a, b in spots], before)
+            changed += write_file(path, json.dumps(content, separators=(",", ":")))
+    return changed
+
+
+def move_posts(ctx: Ctx, manifest: dict, hm: Heightmap, moves: list[overpasses.Move], reach: float, clear_posts: Callable) -> None:
+    """Corre los postes con su calle, y saca los que quedarían en una calzada o en un tablero."""
+    lamps = np.frombuffer((ctx.out / "lamps.bin").read_bytes(), LAMP_DTYPE).copy()
+    unit = float(manifest["lamps"]["unit"])
+    was = np.column_stack([lamps["x"], lamps["z"]]) * unit
+    feet = was + shift_beside(was, moves, reach)
+    spots = clear_posts(feet, hm.sample(*feet.T) + lamps["h"] * float(manifest["lamps"]["heightUnit"]))
+    for k, axis in enumerate(("x", "z")):
+        lamps[axis] = np.round(spots[:, k] / unit).astype(np.int16)
+    write_file(ctx.out / "lamps.bin", lamps.tobytes())
+    log(f"  {int((spots != feet).any(axis=1).sum())} postes de la calle salen de una calzada o de un tablero")
+
+
+def move_cars(ctx: Ctx, manifest: dict, hm: Heightmap, moves: list[overpasses.Move], reach: float, parkable: Callable) -> dict:
+    """Corre los autos estacionados con su calle, y quita los que ya no caben. Devuelve la parte del manifest."""
+    fr = ctx.frame
+    cars = np.frombuffer((ctx.out / "parking.bin").read_bytes(), PARKING_DTYPE).copy()
+    full = np.iinfo(np.uint16).max
+    corner = np.zeros((len(cars), 2))
+    for i, j, a, c in manifest["parking"]["chunks"]:
+        corner[a : a + c] = fr.chunk_origin(i, j)
+    spots = np.column_stack([cars["x"], cars["z"]]) / full * fr.chunk + corner
+    shift = shift_beside(spots, moves, reach)
+    for k, axis in enumerate(("x", "z")):
+        cars[axis] = np.clip(np.round((spots[:, k] + shift[:, k] - corner[:, k]) / fr.chunk * full), 0, full)
+    # El que quedaría metido en una rampa o bajo un tablero donde no cabe, sobra.
+    stays = parkable(spots + shift, hm.sample(*(spots + shift).T))
+    write_file(ctx.out / "parking.bin", cars[stays].tobytes())
+    chunks, first = [], 0
+    for i, j, a, c in manifest["parking"]["chunks"]:
+        count = int(stays[a : a + c].sum())
+        if count:
+            chunks.append([i, j, first, count])
+        first += count
+    log(f"  {int((~stays).sum())} autos estacionados sobran: quedaban metidos en una rampa o bajo un tablero")
+    return {**manifest["parking"], "count": first, "chunks": chunks}
+
+
+def cut_streets(
+    ctx: Ctx, part: dict, cuts: dict[int, tuple[float, float]], joins: list[overpasses.Join], edges: list[np.ndarray], paths: list[Path], dec: int
+) -> dict:
+    """Recorta en la red de tráfico las calles que topan con una rampa, y les da su salida nueva (`joins`). `edges`: los ejes
+    ya corridos. Devuelve la parte del manifest."""
+    # El recorte va en metros del eje ya corrido. Cada punta cortada queda en un nodo propio: nadie
+    # cruza de una a otra a través del muro.
+    first, last, starts, points, rest = read_network(ctx, part)
+    ends = np.stack([first, last]).astype("<u4")
+    lines = np.split(points, starts[1:-1])
+    free_node = part["nodes"]
+    shut = [e for e, (a, b) in cuts.items() if b <= a]
+    for e, (a, b) in sorted(cuts.items()):
+        arc = overpasses.arc_of(lines[e])
+        whole = b <= a
+        for tip, cut in enumerate((a > 0 or whole, b < arc[-1] - 1 or whole)):
+            if cut:
+                ends[tip, e] = free_node
+                free_node += 1
+        if not whole:
+            at = np.concatenate([[a], arc[(arc > a + 0.5) & (arc < b - 0.5)], [min(b, arc[-1])]])
+            lines[e] = np.column_stack([np.interp(at, arc, lines[e][:, j]) for j in (0, 1)])
+    raw = (ctx.out / part["url"]).read_bytes()
+    # La que se cierra entera se queda sin carriles: nadie entra ni aparece en ella.
+    rows = np.frombuffer(raw, "u1", offset=len(raw) - len(rest)).reshape(-1, part["edges"]).copy()
+    rows[:2, shut] = 0
+    for join in joins:
+        # La vía a la que sale se parte ahí: el nodo nuevo es el de las tres.
+        axis = shapely.LineString(lines[join.into])
+        where = axis.project(shapely.Point(join.at))
+        before, after = (shapely.get_coordinates(substring(axis, *part_)) for part_ in ((0, where), (where, axis.length)))
+        tail = shapely.LineString(edges[join.edge])
+        drawn_exit(paths, substring(tail, join.keep, tail.length), before[-1], dec)
+        lines[join.edge] = np.vstack([lines[join.edge], before[-1:]])
+        lines[join.into] = before
+        lines.append(after)
+        ends = np.column_stack([ends, [free_node, ends[1, join.into]]]).astype("<u4")
+        ends[1, [join.edge, join.into]] = free_node
+        rows = np.column_stack([rows, rows[:, join.into]])
+        free_node += 1
+    part = {**part, "edges": len(lines), "nodes": free_node}
+    return save_network(ctx, part, lines, ends, rows.tobytes())
+
+
+def drawn_streets(ctx: Ctx, manifest: dict, oc: dict) -> overpasses.Streets:
+    """La red de tráfico, con el ancho y el material con que se dibuja cada calle."""
+    part = manifest["traffic"]
+    first, last, starts, points, rest = read_network(ctx, part)
+    n = part["edges"]
+    lanes = np.frombuffer(rest, "u1", n).astype(np.int64) + np.frombuffer(rest, "u1", n, n)
+    flags = np.frombuffer(rest, "u1", n, 4 * n)
+    edges = np.split(points, starts[1:-1])
+    drawn = [r for path in sorted((ctx.out / "roads").glob("*.json")) for r in json.loads(path.read_text())["r"]]
+    tree = shapely.STRtree([shapely.LineString(np.reshape(r[8], (-1, 2))) for r in drawn])
+    middle = np.asarray([shapely.line_interpolate_point(shapely.LineString(p), 0.5, normalized=True) for p in edges], dtype=object)
+    at, near = tree.query_nearest(middle, max_distance=1.0, all_matches=False)
+    half = lanes * float(part["laneWidth"]) / 2
+    look = [{"width": round(2 * w, 2), "lanes": 0, "oneway": True, "surface": "asphalt"} for w in half.tolist()]
+    materials = manifest["roads"]["materials"]
+    for e, k in zip(at.tolist(), near.tolist(), strict=True):
+        r = drawn[k]
+        half[e] = max(half[e], r[1])
+        look[e] = {"width": round(2 * float(half[e]), 2), "lanes": r[5], "oneway": bool(r[6]), "surface": materials[r[4]]}
+    ranks = [
+        overpasses.LINK if c.endswith("_link") or c in oc["majorClasses"] else overpasses.LOCAL if c in oc["localClasses"] else overpasses.AVENUE
+        for c in part["classes"]
+    ]
+    rank = np.asarray(ranks)[np.frombuffer(rest, "u1", n, 3 * n)]
+    return overpasses.Streets(edges, first, last, (flags & TRAFFIC_BRIDGE) > 0, half, look, rank, np.stack([np.frombuffer(rest, "u1", n, k * n) for k in (0, 1)]))
+
+
 def step_overpasses(ctx: Ctx) -> None:
     """Junta los puentes con las calles de alrededor (ver pipeline/overpasses.py): alturas de las
     rampas y de las calles que entran a ellas, bordes abiertos y calles de servicio que se corren a un
@@ -270,32 +398,10 @@ def step_overpasses(ctx: Ctx) -> None:
     if spots := bc["overpass"].get("ground"):
         data = ground_decks(ctx, manifest, data, spots)
 
-    # La red de tráfico, con el ancho y el material con que se dibuja cada calle.
-    part = manifest["traffic"]
-    first, last, starts, points, rest = read_network(ctx, part)
-    n = part["edges"]
-    lanes = np.frombuffer(rest, "u1", n).astype(np.int64) + np.frombuffer(rest, "u1", n, n)
-    flags = np.frombuffer(rest, "u1", n, 4 * n)
-    edges = np.split(points, starts[1:-1])
+    part, oc = manifest["traffic"], bc["overpass"]
     chunk_paths = sorted((ctx.out / "roads").glob("*.json"))
-    drawn = [r for path in chunk_paths for r in json.loads(path.read_text())["r"]]
-    tree = shapely.STRtree([shapely.LineString(np.reshape(r[8], (-1, 2))) for r in drawn])
-    middle = np.asarray([shapely.line_interpolate_point(shapely.LineString(p), 0.5, normalized=True) for p in edges], dtype=object)
-    at, near = tree.query_nearest(middle, max_distance=1.0, all_matches=False)
-    half = lanes * float(part["laneWidth"]) / 2
-    look = [{"width": round(2 * w, 2), "lanes": 0, "oneway": True, "surface": "asphalt"} for w in half.tolist()]
-    materials = manifest["roads"]["materials"]
-    for e, k in zip(at.tolist(), near.tolist(), strict=True):
-        r = drawn[k]
-        half[e] = max(half[e], r[1])
-        look[e] = {"width": round(2 * float(half[e]), 2), "lanes": r[5], "oneway": bool(r[6]), "surface": materials[r[4]]}
-    oc = bc["overpass"]
-    ranks = [
-        overpasses.LINK if c.endswith("_link") or c in oc["majorClasses"] else overpasses.LOCAL if c in oc["localClasses"] else overpasses.AVENUE
-        for c in part["classes"]
-    ]
-    rank = np.asarray(ranks)[np.frombuffer(rest, "u1", n, 3 * n)]
-    streets = overpasses.Streets(edges, first, last, (flags & TRAFFIC_BRIDGE) > 0, half, look, rank, np.stack([np.frombuffer(rest, "u1", n, k * n) for k in (0, 1)]))
+    streets = drawn_streets(ctx, manifest, oc)
+    edges = streets.points
 
     # Las escaleras del suelo: por ellas bajan los pasos peatonales.
     _, _, cut_at, spots, columns = read_network(ctx, manifest["walks"])
@@ -346,10 +452,10 @@ def step_overpasses(ctx: Ctx) -> None:
     dec = int(ctx.cfg["roads"].get("decimals", 1))
     if split:
         # Las vías que ya no se tocan dejan de compartir el nodo: nadie dobla de una a la otra.
-        ends = np.stack([first, last]).astype("<u4")
+        ends = np.stack([streets.start, streets.end]).astype("<u4")
         for k, (node, over) in enumerate(sorted(split.items())):
-            here = np.isin(np.arange(n), [e for e in over if e >= 0])
-            ends[(ends == node) & (here | ((flags & TRAFFIC_BRIDGE) > 0) & any(e < 0 for e in over))] = part["nodes"] + k
+            here = np.isin(np.arange(part["edges"]), [e for e in over if e >= 0])
+            ends[(ends == node) & (here | streets.bridge & any(e < 0 for e in over))] = part["nodes"] + k
         raw = (ctx.out / part["url"]).read_bytes()
         write_file(ctx.out / part["url"], ends.tobytes() + raw[ends.nbytes :])
         part = {**part, "nodes": part["nodes"] + len(split)}
@@ -365,89 +471,14 @@ def step_overpasses(ctx: Ctx) -> None:
         # Banderas: la última columna de walks.bin.
         on_deck = (np.frombuffer(read_network(ctx, walks)[4], "u1")[-walks["edges"] :] & WALK_BRIDGE) > 0
         parts["walks"] = shift_network(ctx, walks, moves, step, on_deck)
-        changed = 0
-        for path in chunk_paths:
-            content = json.loads(path.read_text())
-            before, spots = [r[8] for r in content["r"]], []
-            for r in content["r"]:
-                moved = overpasses.apply_moves(np.reshape(r[8], (-1, 2)), moves, index, step, np.asarray(r[9]))
-                if moved is not None:
-                    was = dict(zip(r[9], zip(r[8][::2], r[8][1::2], strict=True), strict=True))
-                    r[8], r[9] = np.round(moved[0], dec).ravel().tolist(), np.round(moved[1], dec).tolist()
-                    spots += [(was[s], spot) for s, *spot in zip(r[9], r[8][::2], r[8][1::2], strict=True) if s in was]
-            if spots:
-                keep_corner_draw(content, [(a, tuple(b)) for a, b in spots], before)
-                changed += write_file(path, json.dumps(content, separators=(",", ":")))
+        changed = move_drawn(chunk_paths, moves, index, step, dec)
         streets_moved = [m for m in moves if not m.walk]
         reach = float(bc["overpass"]["shift"]["beside"])
-        lamps = np.frombuffer((ctx.out / "lamps.bin").read_bytes(), LAMP_DTYPE).copy()
-        unit = float(manifest["lamps"]["unit"])
-        was = np.column_stack([lamps["x"], lamps["z"]]) * unit
-        feet = was + shift_beside(was, streets_moved, reach)
-        spots = clear_posts(feet, hm.sample(*feet.T) + lamps["h"] * float(manifest["lamps"]["heightUnit"]))
-        for k, axis in enumerate(("x", "z")):
-            lamps[axis] = np.round(spots[:, k] / unit).astype(np.int16)
-        write_file(ctx.out / "lamps.bin", lamps.tobytes())
-        log(f"  {int((spots != feet).any(axis=1).sum())} postes de la calle salen de una calzada o de un tablero")
-        cars = np.frombuffer((ctx.out / "parking.bin").read_bytes(), PARKING_DTYPE).copy()
-        full = np.iinfo(np.uint16).max
-        corner = np.zeros((len(cars), 2))
-        for i, j, a, c in manifest["parking"]["chunks"]:
-            corner[a : a + c] = fr.chunk_origin(i, j)
-        spots = np.column_stack([cars["x"], cars["z"]]) / full * fr.chunk + corner
-        shift = shift_beside(spots, streets_moved, reach)
-        for k, axis in enumerate(("x", "z")):
-            cars[axis] = np.clip(np.round((spots[:, k] + shift[:, k] - corner[:, k]) / fr.chunk * full), 0, full)
-        # El que quedaría metido en una rampa o bajo un tablero donde no cabe, sobra.
-        stays = parkable(spots + shift, hm.sample(*(spots + shift).T))
-        write_file(ctx.out / "parking.bin", cars[stays].tobytes())
-        chunks, first = [], 0
-        for i, j, a, c in manifest["parking"]["chunks"]:
-            count = int(stays[a : a + c].sum())
-            if count:
-                chunks.append([i, j, first, count])
-            first += count
-        parts["parking"] = {**manifest["parking"], "count": first, "chunks": chunks}
-        log(f"  {int((~stays).sum())} autos estacionados sobran: quedaban metidos en una rampa o bajo un tablero")
+        move_posts(ctx, manifest, hm, streets_moved, reach, clear_posts)
+        parts["parking"] = move_cars(ctx, manifest, hm, streets_moved, reach, parkable)
         log(f"  {len(moves)} ejes corridos ({sum(m.walk for m in moves)} de pasos peatonales) · {changed} chunks de calles")
     if cuts:
-        # El recorte va en metros del eje ya corrido. Cada punta cortada queda en un nodo propio: nadie
-        # cruza de una a otra a través del muro.
-        first, last, starts, points, _ = read_network(ctx, part)
-        ends = np.stack([first, last]).astype("<u4")
-        lines = np.split(points, starts[1:-1])
-        free_node = part["nodes"]
-        shut = [e for e, (a, b) in cuts.items() if b <= a]
-        for e, (a, b) in sorted(cuts.items()):
-            arc = overpasses.arc_of(lines[e])
-            whole = b <= a
-            for tip, cut in enumerate((a > 0 or whole, b < arc[-1] - 1 or whole)):
-                if cut:
-                    ends[tip, e] = free_node
-                    free_node += 1
-            if not whole:
-                at = np.concatenate([[a], arc[(arc > a + 0.5) & (arc < b - 0.5)], [min(b, arc[-1])]])
-                lines[e] = np.column_stack([np.interp(at, arc, lines[e][:, j]) for j in (0, 1)])
-        raw = (ctx.out / part["url"]).read_bytes()
-        # La que se cierra entera se queda sin carriles: nadie entra ni aparece en ella.
-        rows = np.frombuffer(raw, "u1", offset=len(raw) - len(rest)).reshape(-1, n).copy()
-        rows[:2, shut] = 0
-        for join in joins:
-            # La vía a la que sale se parte ahí: el nodo nuevo es el de las tres.
-            axis = shapely.LineString(lines[join.into])
-            where = axis.project(shapely.Point(join.at))
-            before, after = (shapely.get_coordinates(substring(axis, *part_)) for part_ in ((0, where), (where, axis.length)))
-            tail = shapely.LineString(edges[join.edge])
-            drawn_exit(chunk_paths, substring(tail, join.keep, tail.length), before[-1], dec)
-            lines[join.edge] = np.vstack([lines[join.edge], before[-1:]])
-            lines[join.into] = before
-            lines.append(after)
-            ends = np.column_stack([ends, [free_node, ends[1, join.into]]]).astype("<u4")
-            ends[1, [join.edge, join.into]] = free_node
-            rows = np.column_stack([rows, rows[:, join.into]])
-            free_node += 1
-        part = {**part, "edges": len(lines), "nodes": free_node}
-        parts["traffic"] = save_network(ctx, part, lines, ends, rows.tobytes())
+        part = parts["traffic"] = cut_streets(ctx, part, cuts, joins, edges, chunk_paths, dec)
     cap_deck_lanes(ctx, parts.get("traffic", part), fitted["bridges"])
     parts["traffic"] = {**parts.get("traffic", part), "fitted": True}
     ctx.save_part("overpasses", parts)
