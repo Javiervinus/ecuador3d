@@ -58,8 +58,9 @@ export function openTrips({ scene, camera, tools, city, solid, playing, hud, pin
     patience: game.streaming.arrivalSeconds,
     longest: game.streaming.longestTripSeconds,
     budget: tools.budget,
-    landing: new Landing(player, follow, driving, hud, inStreet, game.arrival),
+    landing: new Landing(player, follow, driving, inStreet, game.arrival),
     hud,
+    carNoticeMs: game.arrival.carNoticeMs,
     pin: (x, z) => {
       marker.show(x, solid.ground.topAt(x, z), z);
       pinned(x, z);

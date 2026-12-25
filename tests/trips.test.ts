@@ -27,7 +27,7 @@ async function frame(ms = 16): Promise<void> {
 }
 
 /** Los viajes con todo de mentira: lo que pasó, en orden, y cómo hacer que siga. */
-function open(longest = 30) {
+function open(longest = 30, carLeft = false) {
   const log: string[] = [];
   const waits: { x: number; arrive(): void; fail(): void }[] = [];
   const state = { whole: false };
@@ -40,8 +40,9 @@ function open(longest = 30) {
     patience: 1.5,
     longest,
     budget: { during: (job: Promise<unknown>) => job } as never,
-    landing: { at: (x: number) => log.push(`llegar a ${x}`) } as never,
-    hud: { toast: (text: string) => log.push(text) } as never,
+    landing: { at: (x: number) => (log.push(`llegar a ${x}`), carLeft) } as never,
+    hud: { toast: (text: string, ms?: number) => log.push(ms ? `${text} (${ms} ms)` : text) } as never,
+    carNoticeMs: 5000,
     pin: (x) => log.push(`marcar ${x}`),
   });
   return { trips, log, waits, state };
@@ -64,6 +65,24 @@ test('se suelta lo de aquí antes de pedir lo de allá, y se abre con todo puest
   await frame();
   await trip;
   expect(log.slice(3)).toEqual(['abrir', '→ Faro', 'marcar 5']);
+});
+
+test.each([
+  ['cabe, con nombre', false, 'Faro', ['→ Faro']],
+  ['cabe, sin nombre', false, undefined, []],
+  ['no cabe, con nombre', true, 'Faro', ['→ Faro. El carro no cabe ahí: llegaste a pie (5000 ms)']],
+  ['no cabe, sin nombre', true, undefined, ['El carro no cabe ahí: llegaste a pie (5000 ms)']],
+])('el carro %s: a lo más un aviso, después de abrir', async (_, carLeft, label, notices) => {
+  const { trips, log, waits, state } = open(30, carLeft);
+  state.whole = true;
+  const trip = trips.teleport(5, 0, label);
+  await settle();
+  waits[0].arrive();
+  await settle();
+  await frame();
+  await frame();
+  await trip;
+  expect(log.slice(log.indexOf('llegar a 5') + 1)).toEqual(['abrir', ...notices]);
 });
 
 test('con la red lenta se abre igual, contando desde que están las calles y las casas', async () => {

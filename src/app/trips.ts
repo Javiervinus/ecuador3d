@@ -22,9 +22,13 @@ interface Parts {
   budget: FrameBudget;
   landing: Landing;
   hud: Hud;
+  /** Cuánto se queda el aviso de que el carro no cupo (ms): es largo y se lee recién llegado. */
+  carNoticeMs: number;
   /** Deja la marca en el destino. */
   pin(x: number, z: number): void;
 }
+
+const CAR_LEFT = 'El carro no cabe ahí: llegaste a pie';
 
 /** Los viajes: se carga el destino, se llega y, si se buscó un punto, queda marcado. */
 export class Trips {
@@ -48,8 +52,9 @@ export class Trips {
    * los dos sitios a la vez sube el pico de memoria. Dice si se llegó: `false` si mientras tanto se pidió otro.
    */
   async teleport(x: number, z: number, label?: string, street = false): Promise<boolean> {
-    const { curtain, leave, bring, longest, budget, landing, hud } = this.parts;
+    const { curtain, leave, bring, longest, budget, landing } = this.parts;
     const trip = ++this.last;
+    let carLeft = false;
     await curtain.close(label);
     if (trip !== this.last) return false;
     this.heading = { x, z };
@@ -57,7 +62,7 @@ export class Trips {
       leave();
       await budget.during(Promise.race([bring(x, z), wait(longest)]));
       if (trip !== this.last) return false;
-      landing.at(x, z, street);
+      carLeft = landing.at(x, z, street);
       this.heading = null;
       await budget.during(this.arrive());
       if (trip !== this.last) return false;
@@ -67,13 +72,21 @@ export class Trips {
         curtain.open();
       }
     }
-    if (label) hud.toast(`→ ${label}`);
+    this.tell(label, carLeft);
     return true;
   }
 
   /** Teletransporte a un destino buscado, dejando la marca en el punto exacto. */
   async goTo(x: number, z: number, label: string, street = false): Promise<void> {
     if (await this.teleport(x, z, label, street)) this.parts.pin(x, z);
+  }
+
+  /** Un solo aviso, con el telón ya abierto: detrás de él nadie lo lee. */
+  private tell(label: string | undefined, carLeft: boolean): void {
+    const { hud, carNoticeMs } = this.parts;
+    const place = label && `→ ${label}`;
+    if (carLeft) hud.toast([place, CAR_LEFT].filter(Boolean).join('. '), carNoticeMs);
+    else if (place) hud.toast(place);
   }
 
   /** Ya allá, detrás del telón: espera lo que se ve. */
