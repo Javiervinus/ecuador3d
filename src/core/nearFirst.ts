@@ -36,11 +36,15 @@ export class NearFirst {
   private readonly shown: Task[] = [];
   private readonly line: Line;
 
-  /** `keep`: cuántos metros más allá de donde se arma se queda lo armado, para no quitar y poner al ir y volver. */
+  /**
+   * `keep`: cuántos metros más allá de donde se arma se queda lo armado, para no quitar y poner al ir y volver. `most`:
+   * cuántas partes se quedan aunque queden lejos: ocupan poco, y armar otra vez un lugar toma hasta dos segundos.
+   */
   constructor(
     tasks: Iterable<Task>,
     budget: FrameBudget,
     private readonly keep: number,
+    private readonly most: number,
   ) {
     this.waiting = new Set(tasks);
     this.line = budget.line('places', 1, 2);
@@ -58,10 +62,10 @@ export class NearFirst {
     if (task.clear) this.shown.push(task);
   }
 
-  /** Quita lo que quedó lejos: mira una parte por cuadro. */
+  /** Quita lo que quedó lejos y ya no cabe: mira una parte por cuadro. */
   private tidy(x: number, z: number, course: Course): void {
-    const task = this.shown.shift();
-    if (!task) return;
+    if (this.shown.length <= this.most) return;
+    const task = this.shown.shift()!;
     const away = Math.min(NearFirst.away(task, x, z), course.toCircle(task.x, task.z, task.radius, x, z, task.reach));
     if (away < task.reach + this.keep) this.shown.push(task);
     else {
