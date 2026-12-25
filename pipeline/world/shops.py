@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from pathlib import Path
 
 import numpy as np
 import shapely
@@ -220,6 +221,118 @@ def shop_places(ctx: Ctx, text: SearchText, glyphs: set[str]) -> list[dict]:
     return out
 
 
+def drawn_streets(ctx: Ctx, ways_path: Path) -> tuple[np.ndarray, list[dict]]:
+    """Los ejes de las calles que dibujó `roads`, y la vía de OSM de cada uno."""
+    ids = set(np.load(ways_path)["ids"].tolist())
+    ways = [el for el in fetch_osm_roads(ctx)["elements"] if el["type"] == "way" and el["id"] in ids]
+    lines = []
+    for el in ways:
+        lon = np.fromiter((p["lon"] for p in el["geometry"]), np.float64)
+        lat = np.fromiter((p["lat"] for p in el["geometry"]), np.float64)
+        lines.append(shapely.linestrings(np.column_stack(ctx.frame.lonlat_to_local(lon, lat))))
+    return np.asarray(lines, dtype=object), ways
+
+
+def shop_owners(xy: np.ndarray, polys: np.ndarray, tree: shapely.STRtree, front: float) -> np.ndarray:
+    """El edificio de cada negocio (-1 = ninguno): el que lo contiene (el de muro más
+    cercano si son varios) o, si cae afuera, el que tiene su muro a menos de `front` m."""
+    pts = shapely.points(xy)
+    owner = np.full(len(xy), -1, dtype=np.int64)
+    hit_p, hit_b = tree.query(pts, predicate="within")
+    if len(hit_p):
+        wall = shapely.distance(pts[hit_p], shapely.get_exterior_ring(polys[hit_b]))
+        order = np.lexsort([wall, hit_p])
+        first = np.unique(hit_p[order], return_index=True)[1]
+        owner[hit_p[order][first]] = hit_b[order][first]
+    rest = np.flatnonzero(owner < 0)
+    if len(rest):
+        near = tree.query_nearest(pts[rest], max_distance=front, all_matches=False)
+        owner[rest[near[0]]] = near[1]
+    return owner
+
+
+def commercial_buildings(ctx: Ctx, text: SearchText, polys: np.ndarray, is_biz: np.ndarray, lines: np.ndarray, ways: list[dict]) -> np.ndarray:
+    """Qué edificios están en una zona o en una calle comercial (ver step_shops). `is_biz`: los que tienen negocios;
+    `lines` y `ways`: las calles que dibuja `roads`, y de qué vía de OSM es cada una."""
+    # Zonas comerciales: cuántos de los edificios de alrededor tienen negocios.
+    reps = shapely.get_coordinates(shapely.point_on_surface(polys))
+    rules, biz = ctx.cfg["shops"]["commercial"], np.flatnonzero(is_biz)
+    zc = rules["zone"]
+    radius = float(zc["radius"])
+    around = cKDTree(reps).query_ball_point(reps, radius, return_length=True)
+    busy = cKDTree(reps[biz]).query_ball_point(reps, radius, return_length=True) if len(biz) else np.zeros(len(polys))
+    commercial = (busy >= zc["minBuildings"]) & (busy >= zc["minShare"] * around)
+
+    # Calles comerciales: edificios con negocios sobre la misma calle (las que dibuja `roads`), cerca.
+    stc = rules["street"]
+    street = np.asarray(
+        [text.street_key(el["tags"]["name"]) if el.get("tags", {}).get("name") else f"#{el['id']}" for el in ways],
+        dtype=object,
+    )
+    b_idx, road = shapely.STRtree(lines).query_nearest(
+        polys, max_distance=float(stc["roadMeters"]), all_matches=False
+    )
+    on_road = shapely.get_coordinates(shapely.get_point(shapely.shortest_line(lines[road], polys[b_idx]), 0))
+    key_of = street[road]
+    for key in np.unique(key_of[is_biz[b_idx]]):
+        same = key_of == key
+        count = cKDTree(on_road[same & is_biz[b_idx]]).query_ball_point(
+            on_road[same], float(stc["length"]), return_length=True
+        )
+        count -= is_biz[b_idx[same]]
+        commercial[b_idx[same][count >= stc["minBuildings"]]] = True
+    return commercial
+
+
+def shop_fronts(fc: dict, xy: np.ndarray, named: dict[int, list[int]], polys: np.ndarray, tree: shapely.STRtree, lines: np.ndarray) -> np.ndarray:
+    """Dónde va el letrero de cada negocio (`named`: los de cada edificio) en la fachada del suyo."""
+    # El punto más cercano al negocio del muro de su edificio que da a
+    # una calle (a menos de `facade.roadMeters` de una) sin estar pegado a otro edificio (medianera,
+    # a menos de `facade.partyWallMeters`); si no hay, el del muro libre y, si tampoco, el del muro.
+    # Si no, los negocios ubicados en el medio de una cuadra quedan en una medianera escondida.
+    party = float(fc["partyWallMeters"])
+    reach = float(fc["roadMeters"])
+    road_tree = shapely.STRtree(lines)
+    front = xy.copy()
+    for b, members in named.items():
+        poly = polys[b]
+        ring = shapely.get_exterior_ring(poly)
+        near = tree.query(poly, predicate="dwithin", distance=party)
+        near = near[near != b]
+        free = ring
+        if len(near):
+            # Redondeados al guardarse, algunos anillos quedan inválidos: se validan antes de unirlos.
+            free = shapely.difference(ring, shapely.buffer(shapely.union_all(shapely.make_valid(polys[near])), party))
+        roads = road_tree.query(poly, predicate="dwithin", distance=reach)
+        side = None
+        if len(roads):
+            side = shapely.intersection(free, shapely.buffer(shapely.union_all(lines[roads]), reach))
+        target = next((g for g in (side, free) if g is not None and not shapely.is_empty(g)), ring)
+        line = shapely.shortest_line(target, shapely.points(xy[members]))
+        front[members] = shapely.get_coordinates(shapely.get_point(line, 0))
+    return front
+
+
+def read_buildings(files: list[Path]) -> tuple[list[dict], np.ndarray, list[tuple[int, int]]]:
+    """Los chunks de edificios sin sus locales, y las plantas de todos (sin las filas de gradería de los estadios) con su
+    chunk y su puesto en él."""
+    chunks: list[dict] = []
+    polys, owners = [], []
+    for c, path in enumerate(files):
+        data = json.loads(path.read_text())
+        data.pop("s", None)
+        data.pop("sn", None)
+        chunks.append(data)
+        stands = set(data.get("g", []))
+        for k, b in enumerate(data["b"]):
+            shell, *holes = (np.asarray(r, dtype=np.float64).reshape(-1, 2) for r in b[3:])
+            if k in stands or len(shell) < 3:
+                continue
+            polys.append(shapely.Polygon(shell, [h for h in holes if len(h) >= 3]))
+            owners.append((c, k))
+    return chunks, np.asarray(polys, dtype=object), owners
+
+
 def step_shops(ctx: Ctx) -> None:
     """Locales comerciales reales en las plantas bajas: listas "s" y "sn" de cada chunk de edificios.
 
@@ -251,40 +364,13 @@ def step_shops(ctx: Ctx) -> None:
     glyphs = set(game["buildings"]["facade"]["shops"]["lettering"]["letters"])
     places = shop_places(ctx, text, glyphs)
 
-    # Edificios de todos los chunks (sin las filas de gradería de los estadios).
     files = sorted(folder.glob("*.json"))
-    chunks: list[dict] = []
-    polys, owners = [], []
-    for c, path in enumerate(files):
-        data = json.loads(path.read_text())
-        data.pop("s", None)
-        data.pop("sn", None)
-        chunks.append(data)
-        stands = set(data.get("g", []))
-        for k, b in enumerate(data["b"]):
-            shell, *holes = (np.asarray(r, dtype=np.float64).reshape(-1, 2) for r in b[3:])
-            if k in stands or len(shell) < 3:
-                continue
-            polys.append(shapely.Polygon(shell, [h for h in holes if len(h) >= 3]))
-            owners.append((c, k))
-    polys_arr = np.asarray(polys, dtype=object)
+    chunks, polys_arr, owners = read_buildings(files)
     n = len(polys_arr)
     tree = shapely.STRtree(polys_arr)
 
-    # Negocio → edificio: el que lo contiene (el de muro más cercano si son varios) o el más cercano.
     xy = np.asarray([(p["x"], p["z"]) for p in places], dtype=np.float64).reshape(-1, 2)
-    pts = shapely.points(xy)
-    owner = np.full(len(places), -1, dtype=np.int64)
-    hit_p, hit_b = tree.query(pts, predicate="within")
-    if len(hit_p):
-        wall = shapely.distance(pts[hit_p], shapely.get_exterior_ring(polys_arr[hit_b]))
-        order = np.lexsort([wall, hit_p])
-        first = np.unique(hit_p[order], return_index=True)[1]
-        owner[hit_p[order][first]] = hit_b[order][first]
-    rest = np.flatnonzero(owner < 0)
-    if len(rest):
-        near = tree.query_nearest(pts[rest], max_distance=float(sc["frontMeters"]), all_matches=False)
-        owner[rest[near[0]]] = near[1]
+    owner = shop_owners(xy, polys_arr, tree, float(sc["frontMeters"]))
     placed = np.flatnonzero(owner >= 0)
     named: dict[int, list[int]] = defaultdict(list)
     for p in sorted(placed, key=lambda p: -places[p]["priority"]):
@@ -293,66 +379,11 @@ def step_shops(ctx: Ctx) -> None:
     is_biz = np.zeros(n, dtype=bool)
     is_biz[biz] = True
 
-    # Zonas comerciales: cuántos de los edificios de alrededor tienen negocios.
+    lines_arr, ways = drawn_streets(ctx, ways_path)
     reps = shapely.get_coordinates(shapely.point_on_surface(polys_arr))
-    zc = sc["commercial"]["zone"]
-    radius = float(zc["radius"])
-    around = cKDTree(reps).query_ball_point(reps, radius, return_length=True)
-    busy = cKDTree(reps[biz]).query_ball_point(reps, radius, return_length=True) if len(biz) else np.zeros(n)
-    commercial = (busy >= zc["minBuildings"]) & (busy >= zc["minShare"] * around)
+    commercial = commercial_buildings(ctx, text, polys_arr, is_biz, lines_arr, ways)
 
-    # Calles comerciales: edificios con negocios sobre la misma calle (las que dibuja `roads`), cerca.
-    stc = sc["commercial"]["street"]
-    ids = set(np.load(ways_path)["ids"].tolist())
-    ways = [el for el in fetch_osm_roads(ctx)["elements"] if el["type"] == "way" and el["id"] in ids]
-    lines = []
-    for el in ways:
-        lon = np.fromiter((p["lon"] for p in el["geometry"]), np.float64)
-        lat = np.fromiter((p["lat"] for p in el["geometry"]), np.float64)
-        lines.append(shapely.linestrings(np.column_stack(ctx.frame.lonlat_to_local(lon, lat))))
-    lines_arr = np.asarray(lines, dtype=object)
-    street = np.asarray(
-        [text.street_key(el["tags"]["name"]) if el.get("tags", {}).get("name") else f"#{el['id']}" for el in ways],
-        dtype=object,
-    )
-    b_idx, road = shapely.STRtree(lines_arr).query_nearest(
-        polys_arr, max_distance=float(stc["roadMeters"]), all_matches=False
-    )
-    on_road = shapely.get_coordinates(shapely.get_point(shapely.shortest_line(lines_arr[road], polys_arr[b_idx]), 0))
-    key_of = street[road]
-    for key in np.unique(key_of[is_biz[b_idx]]):
-        same = key_of == key
-        count = cKDTree(on_road[same & is_biz[b_idx]]).query_ball_point(
-            on_road[same], float(stc["length"]), return_length=True
-        )
-        count -= is_biz[b_idx[same]]
-        commercial[b_idx[same][count >= stc["minBuildings"]]] = True
-
-    # Cada letrero en la fachada: el punto más cercano al negocio del muro de su edificio que da a
-    # una calle (a menos de `facade.roadMeters` de una) sin estar pegado a otro edificio (medianera,
-    # a menos de `facade.partyWallMeters`); si no hay, el del muro libre y, si tampoco, el del muro.
-    # Si no, los negocios ubicados en el medio de una cuadra quedan en una medianera escondida.
-    fc = sc["facade"]
-    party = float(fc["partyWallMeters"])
-    reach = float(fc["roadMeters"])
-    road_tree = shapely.STRtree(lines_arr)
-    front = xy.copy()
-    for b, members in named.items():
-        poly = polys_arr[b]
-        ring = shapely.get_exterior_ring(poly)
-        near = tree.query(poly, predicate="dwithin", distance=party)
-        near = near[near != b]
-        free = ring
-        if len(near):
-            # Redondeados al guardarse, algunos anillos quedan inválidos: se validan antes de unirlos.
-            free = shapely.difference(ring, shapely.buffer(shapely.union_all(shapely.make_valid(polys_arr[near])), party))
-        roads = road_tree.query(poly, predicate="dwithin", distance=reach)
-        side = None
-        if len(roads):
-            side = shapely.intersection(free, shapely.buffer(shapely.union_all(lines_arr[roads]), reach))
-        target = next((g for g in (side, free) if g is not None and not shapely.is_empty(g)), ring)
-        line = shapely.shortest_line(target, shapely.points(xy[members]))
-        front[members] = shapely.get_coordinates(shapely.get_point(line, 0))
+    front = shop_fronts(sc["facade"], xy, named, polys_arr, tree, lines_arr)
 
     # Los dos tipos de negocio más comunes alrededor de cada edificio con locales.
     kinds = len(sc["kinds"])
