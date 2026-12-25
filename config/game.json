@@ -6284,6 +6284,16 @@
         "flood": 0
       },
       {
+        "id": "mallDelSur",
+        "type": "pavilion",
+        "file": "mall-del-sur",
+        "lat": -2.2291582,
+        "lon": -79.8980742,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
         "id": "mercadoCentral",
         "type": "pavilion",
         "file": "mercado-central",

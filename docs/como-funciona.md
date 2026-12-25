@@ -664,7 +664,8 @@ escribe su archivo). Lo que no se pudo confirmar con una foto dice por qué en
 son un solo modelo repetido: el archivo trae las medidas del modelo y, por parada, el sitio, el giro, el largo y el
 ancho del techo, y los bloques de los datos que reemplaza. `world/busStops.ts` arma con eso el pabellón de cada una:
 los marcos, las puertas y las linternas se reparten según el largo. Donde la calle tiene pendiente, `ramp` da el
-largo de la rampa y el alto del suelo en su punta, para que ni quede en el aire ni se entierre.
+largo de la rampa y el alto del suelo en su punta, para que ni quede en el aire ni se entierre. La rampa sale por
+la punta de atrás del giro; con `ramps: 2`, por las dos. `awning` (−1 atrás, 1 adelante) pone sobre ella el toldo azul.
 
 ## Horizonte lejano
 
