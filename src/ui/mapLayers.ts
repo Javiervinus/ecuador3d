@@ -1,3 +1,4 @@
+import type { Line } from '../core/frameBudget';
 import type { GameConfig, RoadNetwork, WorldManifest } from '../core/types';
 
 type MapConfig = GameConfig['map'];
@@ -155,7 +156,7 @@ export interface ViewShape {
  *   sueltan nunca, por grande que sea la pantalla (si se soltaran, se volverían a armar en cada
  *   cuadro y el mapa titilaría). Aparte, se guardan hasta `spareTiles` de las últimas que
  *   dejaron de verse, para volver atrás sin rearmarlas.
- * - Las que faltan se piden al dibujar y se arman con `pump`, las del centro primero, dentro de
+ * - Las que faltan se piden al dibujar y se arman con `pump` u `offer`, las del centro primero, dentro de
  *   un tiempo por cuadro; mientras tanto se ve lo que haya de los niveles vecinos (al acercar,
  *   la de arriba estirada; al alejar, las de abajo achicadas).
  * - Cada capa se indexa por celdas de `cell` m, así una baldosa solo recorre lo suyo.
@@ -173,6 +174,8 @@ export class MapLayers {
   private readonly shown = new Map<string, Set<string>>();
   /** Baldosas que las vistas pidieron en este cuadro y todavía no existen. */
   private readonly wanted = new Map<string, Wanted>();
+  /** La que se arma en el próximo turno (ver `offer`). */
+  private next: [key: string, want: Wanted] | null = null;
   private readonly dpr: number;
   /** Caja (m) de la baldosa que se está completando con las de otros niveles. */
   private readonly hole: Box = { x0: 0, z0: 0, x1: 0, z1: 0 };
@@ -320,27 +323,49 @@ export class MapLayers {
   }
 
   /**
-   * Arma las baldosas pedidas en este cuadro durante `budgetMs` (al menos una si falta alguna):
-   * primero los huecos que se ven vacíos, después los tapados por otro nivel (en cada grupo, las
-   * del centro de su vista primero) y al final la base. Olvida el resto: si una vista las sigue
-   * necesitando, las vuelve a pedir en el próximo. Devuelve si quedaron pendientes.
+   * Arma las baldosas pedidas en este cuadro durante `budgetMs` (al menos una si falta alguna).
+   * Olvida el resto: si una vista las sigue necesitando, las vuelve a pedir en el próximo.
+   * Devuelve si quedaron pendientes.
    */
   pump(budgetMs: number): boolean {
     if (!this.wanted.size) return false;
     const start = performance.now();
-    const queue = [...this.wanted].sort((a, b) => a[1].rank - b[1].rank || a[1].distance - b[1].distance);
-    this.wanted.clear();
+    const queue = this.pending();
     let built = 0;
-    for (const [key, want] of queue) {
+    for (const want of queue) {
       if (built > 0 && performance.now() - start >= budgetMs) break;
-      const [level, tx, ty] = key.split(':').map(Number);
-      this.tiles.set(key, this.render(level, tx, ty));
-      // Ya es de la vista que la pidió (la muestra en su próximo dibujo): no se suelta antes.
-      this.shown.get(want.owner)?.add(key);
+      this.build(want);
       built++;
     }
     this.trim();
     return built < queue.length;
+  }
+
+  /** Lo mismo ya jugando, de a una por turno de `line`: la más urgente de las que se pidieron en el último cuadro. */
+  offer(line: Line): void {
+    // Un cuadro en que ninguna vista se dibujó no pide nada: sigue valiendo lo del anterior.
+    if (this.wanted.size) this.next = this.pending()[0];
+    if (!this.next || line.length) return;
+    void line.run(() => {
+      if (!this.next) return;
+      this.build(this.next);
+      this.next = null;
+      this.trim();
+    });
+  }
+
+  /** Lo pedido, en orden: los huecos que se ven vacíos, los tapados por otro nivel (en cada grupo, las del centro de su vista primero) y la base. */
+  private pending(): [key: string, want: Wanted][] {
+    const queue = [...this.wanted].sort((a, b) => a[1].rank - b[1].rank || a[1].distance - b[1].distance);
+    this.wanted.clear();
+    return queue;
+  }
+
+  private build([key, want]: [key: string, want: Wanted]): void {
+    const [level, tx, ty] = key.split(':').map(Number);
+    this.tiles.set(key, this.render(level, tx, ty));
+    // Ya es de la vista que la pidió (la muestra en su próximo dibujo): no se suelta antes.
+    this.shown.get(want.owner)?.add(key);
   }
 
   /** Suelta las baldosas que ninguna vista muestra, las usadas hace más tiempo, hasta dejar `spareTiles`. */

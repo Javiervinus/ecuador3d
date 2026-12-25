@@ -10,6 +10,7 @@
   "minPriority": 3,
   "maxPriority": 9,
   "minFootprint": 12,
+  "glued": 0.3,
   "reach": 6,
   "ramp": { "why": "La rampa de un puente es una pared para la calle de al lado: `from`, desde qué alto; `clear`, hasta qué alto libre; `spare`, m de vereda que se le perdona frente a una casa", "from": 0.4, "clear": 4.5, "spare": 0.9 },
   "sidewalk": { "target": 1.8, "min": 1, "max": 4.5 },

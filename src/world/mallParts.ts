@@ -1077,6 +1077,10 @@ function rectOn(piece: Piece, c: Chain, r: Rect, o: number, l: Look, on: boolean
 
 /** Semilla de encendido de noche: cada paño se enciende o no, siempre igual. */
 let serial = 0;
+/** Al empezar un lugar: si se quita y se vuelve a armar, prende las mismas ventanas. */
+export const startLights = (): void => {
+  serial = 0;
+};
 function litNow(l: Look, seed: number): boolean {
   return l.lit > 0 && rand(seed + serial++, 7) < l.lit;
 }

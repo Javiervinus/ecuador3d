@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/materials.json';
-import { sendTextureOnce } from './sendOnce';
-import { loadTextures } from './textureFiles';
-import { type Node, sharedTexture, tsl } from './tsl';
+import { isEntering } from './shortcuts';
+import { loadTextures, sendLayers, splits } from './textureFiles';
+import { type Node, shared, sharedTexture, tsl } from './tsl';
+import type { Uploads } from './uploads';
 
 /**
  * Materiales con relieve (asfalto, enlucido, bloque, teja…): dos arreglos de texturas comunes a todo lo
@@ -39,32 +40,83 @@ function prepare(texture: THREE.Texture): THREE.Texture {
   return texture;
 }
 
+/** El relieve mientras no baja: plano, de aspereza media y sin huecos oscuros. */
+const FLAT = [128, 128, 200, 255];
+
 const uColor = sharedTexture(placeholder(({ mean }) => {
   const [r, g, b] = new THREE.Color(mean[0], mean[1], mean[2]).convertLinearToSRGB().toArray();
   return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), 128];
 }, THREE.SRGBColorSpace));
-const uSurface = sharedTexture(placeholder(() => [128, 128, 200, 255], THREE.NoColorSpace));
+const uSurface = sharedTexture(placeholder(() => FLAT, THREE.NoColorSpace));
+
+/** Cuántas veces más grueso se lee el color: al llegar uno del doble de ancho, en 2 se ve igual que el de antes. */
+const uCoarse = shared(1);
+/** Lo mismo con el relieve. */
+const uCoarseSurface = shared(1);
+/** Cuánto se nota el relieve: 0 mientras no baja. */
+const uRelief = shared(0);
+
+/** Lo que llega con el juego andando entra de a poco; detrás de la pantalla de carga, de una vez. `step` recibe cuánto va, de 0 a 1. */
+function fadeIn(step: (share: number) => void): void {
+  if (isEntering()) return step(1);
+  const start = performance.now();
+  const advance = (): void => {
+    const share = Math.min(1, (performance.now() - start) / 1000 / config.fadeSeconds);
+    step(share);
+    if (share < 1) requestAnimationFrame(advance);
+  };
+  advance();
+}
 
 /** El color ya está a su tamaño: si hay que volver a pedir algo, el de media resolución no lo reemplaza. */
 let sharp = false;
 
+/** Lo que falta traer después de la primera imagen, en orden: el color entero, el relieve (a la mitad, si se publicó partido) y el relieve entero. */
+export type MaterialStep = 'color' | 'surface' | 'fine';
+
 /**
  * Baja los arreglos y los pone en todos los materiales. Primero el color a media resolución, que pesa la octava
  * parte que los dos grandes: al entrar, el suelo ya tiene dibujo. No se destruye al llegar el grande: lo que está
- * fuera de vista todavía lo tiene en la mano. Los grandes esperan a `entered`, para no competir con la entrada.
+ * fuera de vista todavía lo tiene en la mano. Cada paso espera su turno (`turns`) y avisa al terminar (`done`).
+ * Cada arreglo sube por partes, se pone recién cuando está entero en la tarjeta y se afina de a poco.
  */
-export async function loadMaterials(renderer: THREE.WebGPURenderer, entered: Promise<void>): Promise<void> {
-  const put = (target: { value: THREE.Texture }, file: string): Promise<void> =>
-    loadTextures(file, (texture) => {
-      prepare(texture);
-      sendTextureOnce(texture);
-      renderer.initTexture(texture);
-      target.value = texture;
-    });
+export async function loadMaterials(renderer: THREE.WebGPURenderer, uploads: Uploads, turns: Record<MaterialStep, Promise<void>>, done: (step: MaterialStep) => void): Promise<void> {
+  const put = (target: { value: THREE.Texture }, file: string, arrive: (wider: number) => void, half = false): Promise<void> =>
+    loadTextures(
+      file,
+      async (texture) => {
+        prepare(texture);
+        await sendLayers(renderer, uploads, texture, config.layersPerUpload);
+        const wider = texture.image.width / (target.value.image as { width: number }).width;
+        target.value = texture;
+        arrive(wider);
+      },
+      { half },
+    );
+  const putColor = (file: string, half = false): Promise<void> => put(uColor, file, (wider) => fadeIn((share) => (uCoarse.value = wider ** (1 - share))), half);
+  // El primero sale de un relieve plano; el entero, de su mitad.
+  const putSurface = (file: string, half = false): Promise<void> =>
+    put(uSurface, file, (wider) => fadeIn(uRelief.value < 1 ? (share) => (uRelief.value = share) : (share) => (uCoarseSurface.value = wider ** (1 - share))), half);
   const { first, color, surface } = config.files;
-  if (!sharp) await put(uColor, first).catch((err: unknown) => console.warn('Materiales a media resolución:', err));
-  await entered;
-  await Promise.all([put(uColor, color).then(() => (sharp = true)), put(uSurface, surface)]);
+  // Publicado, el grande viaja en dos partes y la primera es él mismo a la mitad: así nada se baja dos veces.
+  const small = (): Promise<void> => (splits(color) ? putColor(color, true) : putColor(first));
+  if (!sharp) await small().catch((err: unknown) => console.warn('Materiales a media resolución:', err));
+  const colors = async (): Promise<void> => {
+    await turns.color;
+    if (!sharp) await putColor(color);
+    sharp = true;
+    done('color');
+  };
+  const reliefs = async (): Promise<void> => {
+    await turns.surface;
+    if (uRelief.value < 1) await putSurface(surface, splits(surface));
+    done('surface');
+    if (!splits(surface)) return;
+    await turns.fine;
+    await putSurface(surface);
+    done('fine');
+  };
+  await Promise.all([colors(), reliefs()]);
 }
 
 export interface MaterialSample {
@@ -109,8 +161,11 @@ export function sampleMaterial(layer: number | Node, metres: Node, { dx, dy }: {
   const about = info.element(id).toVar();
   const scale = abs(about.w).toVar();
   const uv = metres.mul(scale).toVar();
-  const [gx, gy] = [dx.mul(scale).toVar(), dy.mul(scale).toVar()];
-  const read = (map: Node, at: Node): Node => map.sample(at).depth(id).grad(gx, gy);
+  const step = scale.mul(uCoarse).toVar();
+  const [gx, gy] = [dx.mul(step).toVar(), dy.mul(step).toVar()];
+  const finer = scale.mul(uCoarseSurface).toVar();
+  const [sx, sy] = [dx.mul(finer).toVar(), dy.mul(finer).toVar()];
+  const read = (map: Node, at: Node): Node => map.sample(at).depth(id).grad(...(map === uSurface ? [sx, sy] : [gx, gy]));
   const color = vec4(read(uColor, uv)).toVar();
   const surface = vec4(read(uSurface, uv)).toVar();
   const mixed = (): void => {
@@ -124,13 +179,15 @@ export function sampleMaterial(layer: number | Node, metres: Node, { dx, dy }: {
   };
   if (spread === true) mixed();
   else if (spread === undefined) If(about.w.lessThan(0), mixed);
+  // Sin asignar: hay materiales que la llaman fuera de un `Fn`, y ahí three.js no asigna.
+  const settled = mix(vec4(...FLAT.map((v) => v / 255)), surface, uRelief).toVar();
   return {
     tint: color.rgb.div(about.rgb),
     albedo: color.rgb,
     height: color.a,
-    slope: surface.xy.mul(2).sub(1),
-    roughness: surface.z,
-    occlusion: surface.w,
+    slope: settled.xy.mul(2).sub(1),
+    roughness: settled.z,
+    occlusion: settled.w,
   };
 }
 

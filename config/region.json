@@ -554,9 +554,10 @@
       "maxLost": 0.5,
       "minSplit": 120,
       "guess": {
-        "why": "Las manchas de `fill`: plantas que nadie midió, dibujadas con la trama de 4 m de Open Buildings donde no había huella (en la ciudad, 24 050 de 572 242). share: la parte de sus esquinas que cae en metros enteros. minPriority: las calles que además les ganan aunque ya haya paso (de colectora para arriba; en una calle de barrio la mancha dice mejor que el eje dónde está la pared). beyond: m que quedan libres más allá de ese bordillo",
+        "why": "Las manchas de `fill`: plantas que nadie midió, dibujadas con la trama de 4 m de Open Buildings donde no había huella (en la ciudad, 24 050 de 572 242). share: la parte de sus esquinas que cae en metros enteros. minPriority: las calles que además les ganan aunque ya haya paso (de colectora para arriba; en una calle de barrio la mancha dice mejor que el eje dónde está la pared). beyond: m que quedan libres más allá de ese bordillo. narrow: el pedazo de mancha que en ninguna parte llega a este ancho, una tira, no se queda",
         "share": 0.5,
         "minPriority": 5,
+        "narrow": 3.8,
         "beyond": 1
       },
       "open": {
@@ -1279,6 +1280,9 @@
         { "at": [-2.2719036, -79.8752757], "do": "cut", "minPriority": 3, "to": "curb", "drop": true, "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
         { "at": [-2.2759548, -79.8737522], "do": "cut", "minPriority": 3, "to": "curb", "drop": true, "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
         { "at": [-2.261303, -79.8759855], "do": "cut", "minPriority": 3, "to": "curb", "drop": true, "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.1824231, -79.9819305], "do": "remove", "why": "en la foto no hay edificio: es la calle y el muro de un patio" },
+        { "at": [-2.1326038, -79.9202286], "do": "shape", "ring": [[-2.1327821, -79.9202824], [-2.1328191, -79.9201888], [-2.1327078, -79.9201449], [-2.1326888, -79.9201916], [-2.1325242, -79.920127], [-2.1324528, -79.9203069], [-2.1325587, -79.9203671], [-2.1327035, -79.9204272], [-2.132764, -79.9202743]], "why": "la esquina tapaba la vereda: el costado va por donde está la pared en la foto, hasta 1,9 m más al este" },
+        { "at": [-2.1330414, -79.9511406], "do": "shape", "ring": [[-2.1329904, -79.9512248], [-2.1329746, -79.9511471], [-2.1330938, -79.9511207], [-2.13311, -79.9511997]], "why": "la planta estaba corrida 5 m y tapaba la senda: va el techo medido en la foto" },
         { "at": [-2.259442, -79.9025254], "do": "remove", "why": "casi toda la planta cae en la calle, y la casa de atrás ya tiene la suya" },
         { "at": [-2.245327, -79.9217013], "do": "remove", "why": "casi toda la planta cae en la calle, y la casa de atrás ya tiene la suya" },
         { "at": [-2.2637, -79.8824217], "do": "cut", "minPriority": 3, "to": "curb", "drop": true, "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
@@ -1294,7 +1298,34 @@
         { "at": [-2.2294153, -79.9094026], "do": "cut", "minPriority": 3, "to": "curb", "drop": true, "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
         { "at": [-2.2679725, -79.8807052], "do": "remove", "why": "casi toda la planta cae en la calle, y la casa de atrás ya tiene la suya" },
         { "at": [-2.2677167, -79.8900025], "do": "cut", "minPriority": 3, "to": "curb", "drop": true, "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
-        { "at": [-2.2647113, -79.8784308], "do": "shape", "ring": [[-2.2646958, -79.8784525], [-2.2646887, -79.8784097], [-2.2647512, -79.8784096], [-2.2647513, -79.8784477]], "why": "la planta caía en la calle: va el techo de la casa, medido en la foto desde el bordillo" }
+        { "at": [-2.2647113, -79.8784308], "do": "shape", "ring": [[-2.2646958, -79.8784525], [-2.2646887, -79.8784097], [-2.2647512, -79.8784096], [-2.2647513, -79.8784477]], "why": "la planta caía en la calle: va el techo de la casa, medido en la foto desde el bordillo" },
+        { "at": [-2.2619744, -79.8806561], "do": "shape", "ring": [[-2.2618968, -79.8807054], [-2.2618794, -79.8806069], [-2.2620519, -79.8806065], [-2.2620520, -79.8807054]], "why": "el frente pisaba el callejón: va hasta el techo que se ve en la foto" },
+        { "at": [-2.1644957, -79.8329902], "do": "cut", "minPriority": 4, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.1646316, -79.8329702], "do": "cut", "minPriority": 4, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.0893714, -79.9013926], "do": "cut", "minPriority": 4, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.0894302, -79.9015841], "do": "cut", "minPriority": 4, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.2570298, -79.8882085], "do": "cut", "minPriority": 4, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.2456406, -79.9159640], "do": "cut", "minPriority": 4, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.1804003, -79.8553267], "do": "cut", "minPriority": 4, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.2772826, -79.8771113], "do": "cut", "minPriority": 4, "to": "curb", "drop": true, "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.1244608, -79.9322106], "do": "cut", "minPriority": 4, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.2755696, -79.8932331], "do": "shape", "ring": [[-2.2755932, -79.8932568], [-2.2755818, -79.8932533], [-2.2755250, -79.8932148], [-2.2755412, -79.8931841], [-2.2755573, -79.8931849], [-2.2755574, -79.8932212], [-2.2755932, -79.8932211]], "why": "la esquina caía en el cruce: va hasta el techo que se ve en la foto" },
+        { "at": [-2.2502008, -79.8785425], "do": "cut", "minPriority": 4, "to": "curb", "drop": true, "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.0989200, -79.9035329], "do": "cut", "minPriority": 4, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.1170517, -79.9172517], "do": "cut", "minPriority": 3, "to": "curb", "why": "en la foto el techo empieza después de la vereda: la parte de la calle no está" },
+        { "at": [-2.1936957, -79.8893556], "do": "shape", "ring": [[-2.1934431, -79.8890592], [-2.1933583, -79.8893461], [-2.1934388, -79.8893703], [-2.1934027, -79.8894917], [-2.1939483, -79.8896513], [-2.1940511, -79.8892386]], "why": "la pared oeste pisaba la acera y la calzada: en la foto sigue la línea de fachada de su cuadra; la esquina sureste entraba 2 m en la calle" },
+        { "at": [-2.2750717, -79.8789637], "do": "shape", "ring": [[-2.2751484, -79.8790049], [-2.2751846, -79.8789599], [-2.2752569, -79.8789328], [-2.2752569, -79.8789059], [-2.2752207, -79.8789059], [-2.2752206, -79.8788178], [-2.2751664, -79.8788070], [-2.2751483, -79.8788610], [-2.2751302, -79.8788790], [-2.2751031, -79.8788700], [-2.2750401, -79.8788075], [-2.2749176, -79.8789858], [-2.2751215, -79.8791218], [-2.2751485, -79.8791218]], "also": [[[-2.2749221, -79.8787712], [-2.2749300, -79.8788563], [-2.2750365, -79.8787012], [-2.2750035, -79.8786903], [-2.2749491, -79.8786274], [-2.2748949, -79.8786184], [-2.2748949, -79.8786903], [-2.2748587, -79.8786904], [-2.2748588, -79.8787623], [-2.2748950, -79.8787623], [-2.2748950, -79.8787803]]], "why": "una sola planta tapaba el cruce: quedan sus pedazos entre bordillos" },
+        { "at": [-2.1840249, -79.8548053], "do": "shape", "ring": [[-2.1840787, -79.8548355], [-2.1840805, -79.8547788], [-2.1839710, -79.8547756], [-2.1839693, -79.8548314]], "why": "el frente pisaba el callejón: en la foto el techo empieza 1,1 m más atrás" },
+        { "at": [-2.1402131, -79.9409089], "do": "shape", "ring": [[-2.1401965, -79.9409175], [-2.1401953, -79.9409052], [-2.1402297, -79.9408988], [-2.1402309, -79.9409140]], "why": "la pieza salía más que el borde del techo de la casa: va lo que se ve en la foto" },
+        { "at": [-2.1025622, -79.9294568], "do": "remove", "why": "pieza de más junto a una casa que ya tiene su planta: en la foto es vereda y calle" },
+        { "at": [-2.1562128, -79.9164543], "do": "remove", "why": "casi toda la planta cae en la calle, y la casa de atrás ya tiene la suya" },
+        { "at": [-2.0987967, -79.8641378], "do": "remove", "why": "es parte de un techo sobre las dos calzadas de una entrada, no un edificio: lo dibuja config/sites/techo-de-entrada-2.json, con el paso por debajo" },
+        { "at": [-2.0987926, -79.8640439], "do": "remove", "why": "es parte de un techo sobre las dos calzadas de una entrada, no un edificio: lo dibuja config/sites/techo-de-entrada-2.json, con el paso por debajo" },
+        { "at": [-2.0987939, -79.8640024], "do": "shape", "ring": [[-2.0987508, -79.8640078], [-2.0987536, -79.8639756], [-2.0988473, -79.8639837], [-2.0988445, -79.8640159]], "height": 3.4, "why": "la caseta entre las dos calzadas de la entrada: va donde está en la foto, bajo su techo" },
+        { "at": [-2.2847464, -79.8831530], "do": "shape", "ring": [[-2.2846675, -79.8831677], [-2.2846645, -79.8830958], [-2.2847666, -79.8830928], [-2.2847666, -79.8831590]], "why": "la planta estaba corrida hacia la calle: va el techo de la casa, medido en la foto" },
+        { "at": [-2.123904, -79.934134], "do": "shape", "ring": [[-2.1238855, -79.9341388], [-2.1238755, -79.9340812], [-2.1238754, -79.9340381], [-2.1239424, -79.9340263], [-2.1239605, -79.9341288]], "why": "la planta estaba corrida 5 m hacia la calle: va el techo de la casa, medido en la foto" },
+        { "at": [-2.1493038, -79.9260517], "do": "shape", "ring": [[-2.1493332, -79.9259849], [-2.1492641, -79.9260289], [-2.1493153, -79.9260925], [-2.1493775, -79.9260523]], "why": "la planta salía 4 m a la calle: el frente va donde empieza el techo en la foto" },
+        { "at": [-2.2458375, -79.9158583], "do": "shape", "ring": [[-2.2457607, -79.9159034], [-2.2457607, -79.9159393], [-2.2459054, -79.9159392], [-2.2459054, -79.9159032], [-2.2459235, -79.9159032], [-2.2458963, -79.9158763], [-2.2458963, -79.9158403], [-2.2457786, -79.9157145], [-2.2457334, -79.915722], [-2.2457399, -79.9158982]], "why": "el frente pisaba el callejón: en la foto el techo empieza 1,5 m más atrás" }
       ]
     },
     "stadiums": {
@@ -2834,6 +2865,53 @@
           {"from": [-2.1821556, -79.875792], "to": [-2.1821716, -79.875796], "add": true},
           {"from": [-2.182741, -79.8756511], "to": [-2.1827621, -79.8756463], "add": true}
         ]
+      },
+      {
+        "why": "la calle de (-9665, -6383) iba pegada a la casa del oeste: en la foto pasa 2 m más al este",
+        "points": [
+          { "from": [-2.1173754, -79.9594243], "to": [-2.1173754, -79.9594063], "add": true },
+          { "from": [-2.1172895, -79.9594329], "to": [-2.1172895, -79.9594149], "add": true }
+        ]
+      },
+      {
+        "why": "la calle de (-5974, -2841) pisaba la esquina de una casa: en la foto el asfalto va 2 m más al sureste",
+        "points": [
+          { "from": [-2.1492874, -79.9261415], "to": [-2.1493014, -79.9261300], "add": true },
+          { "from": [-2.1494225, -79.9263054], "to": [-2.1494365, -79.9262940], "add": true }
+        ]
+      },
+      {
+        "why": "la calle de (-4891, -2079) pasaba por el frente de las casas del este: en la foto va de 2 a 3,5 m más al suroeste",
+        "points": [
+          { "from": [-2.1559117, -79.9166287], "to": [-2.1559162, -79.9166363], "add": true },
+          { "from": [-2.1560184, -79.916566], "to": [-2.1560238, -79.9165751], "add": true },
+          { "from": [-2.1561682, -79.916478], "to": [-2.1561766, -79.9164923], "add": true },
+          { "from": [-2.1562282, -79.9164428], "to": [-2.1562436, -79.9164706] },
+          { "from": [-2.1563346, -79.9163801], "to": [-2.1563521, -79.9164094], "add": true },
+          { "from": [-2.15644, -79.916318], "to": [-2.1564569, -79.9163464], "add": true }
+        ]
+      },
+      {
+        "why": "la calle de (1901, 602) iba pegada a las casas del oeste: en la foto va 2 m más al este",
+        "points": [
+          { "from": [-2.180121, -79.8553953], "to": [-2.1801218, -79.8553788], "add": true },
+          { "from": [-2.1804646, -79.8554119], "to": [-2.1804655, -79.8553939], "add": true },
+          { "from": [-2.1806096, -79.8554189], "to": [-2.1806103, -79.8554055], "add": true },
+          { "from": [-2.1807904, -79.8554276], "to": [-2.1807912, -79.8554125], "add": true }
+        ]
+      },
+      {
+        "why": "la calle de (-910, 9601) iba por el frente de las casas del sur: en la foto va de 2 a 2,6 m más al norte",
+        "points": [
+          { "from": [-2.2618919, -79.8806713], "to": [-2.261871, -79.8806741], "add": true },
+          { "from": [-2.2618828, -79.8806038], "to": [-2.261861, -79.8806067], "add": true },
+          { "from": [-2.261872, -79.8805237], "to": [-2.2618564, -79.8805258], "add": true }
+        ]
+      },
+      {
+        "why": "una cuadra de calle en (6841, -1428) dibujada por encima de las casas: en la foto aérea la tapan dos techos, y las cuatro calles de alrededor siguen",
+        "points": [],
+        "gone": [{ "from": [-2.1620621, -79.8113408], "to": [-2.1620372, -79.8106422] }]
       }
     ],
     "overpass": {

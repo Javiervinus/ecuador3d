@@ -53,6 +53,8 @@ export interface Fence {
   depth: number;
   /** Muro del color de la casa, y números de 0 a 1 para elegir los demás colores. */
   own: boolean;
+  /** Muro sin pintar: de bloque a la vista o enlucido de cemento. */
+  finish: 'plaster' | 'block' | 'cement';
   paint: number;
   metal: number;
   /** Dibujo de la reja. */
@@ -81,7 +83,7 @@ export interface FenceInput {
 export type FenceReason = 'blocked' | 'share' | 'size' | 'noStreet' | 'far' | 'flush' | 'neighbour' | 'narrow' | 'street' | 'crossing';
 
 /** Azar de cada decisión (los de compose.ts terminan en 1000 y más, y no pasan de 100 antes). */
-const SALT = { share: 201, kind: 202, height: 203, setback: 204, low: 205, own: 206, paint: 207, metal: 208, car: 209, carWidth: 210, gateWidth: 211, gateAt: 212, solid: 213, sides: 214, order: 215, iron: 216 } as const;
+const SALT = { share: 201, kind: 202, height: 203, setback: 204, low: 205, own: 206, paint: 207, metal: 208, car: 209, carWidth: 210, gateWidth: 211, gateAt: 212, solid: 213, sides: 214, order: 215, iron: 216, finish: 217 } as const;
 
 type Point = [number, number];
 
@@ -441,6 +443,7 @@ function furnish(input: FenceInput, points: Point[], frontRun: number, f: Frame,
     thickness: cfg.thickness,
     depth,
     own: r(SALT.own) < cfg.own,
+    finish: front.finish ? weighted(front.finish, r(SALT.finish)) : 'plaster',
     paint: r(SALT.paint),
     metal: r(SALT.metal),
     iron: weighted(input.iron, r(SALT.iron)),
@@ -500,7 +503,8 @@ const ON_GROUND = -1;
  */
 export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceConfig, iron: ReliefConfig['iron'], barred: boolean, own: Rgb | null = null): void {
   const choose = (list: string[], v: number): Rgb => palette(list)[Math.min(list.length - 1, Math.floor(v * list.length))];
-  const wall = fence.own ? house : choose(cfg.colors.walls, fence.paint);
+  const raw = fence.finish !== 'plaster';
+  const wall = raw ? palette([cfg.colors[fence.finish as 'block' | 'cement']])[0] : fence.own ? house : choose(cfg.colors.walls, fence.paint);
   const metal = own ?? choose(cfg.colors.metal, fence.metal);
   const shade = (c: Rgb, k: number): Rgb => c.map((v) => Math.min(255, Math.round(v * k))) as Rgb;
   const half = fence.thickness / 2;
@@ -509,11 +513,11 @@ export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceCo
   const vertex = (x: number, z: number, u: number, v: number, w: number, sky: number): Vertex => ({ p: [x, foot, z], move: [0, v + cfg.sink, 0], u, v, w, sky });
 
   /** Caja a lo largo de un lado, de u0 a u1 y del suelo a `top`, con las puntas que se vean. */
-  const box = (r: FenceRun, u0: number, u1: number, top: number, reach: number, color: Rgb, ends: boolean, low = -cfg.sink): void => {
+  const box = (r: FenceRun, u0: number, u1: number, top: number, reach: number, color: Rgb, ends: boolean, low = -cfg.sink, part: number = PART.solid): void => {
     if (barred) return;
     const [dx, dz] = [(r.bx - r.ax) / r.length, (r.bz - r.az) / r.length];
     const at = (u: number, d: number, v: number): Vertex => vertex(r.ax + dx * u - dz * d, r.az + dz * u + dx * d, u, v, ON_GROUND, v < 0 ? 0.6 : 1);
-    m.part = PART.solid;
+    m.part = part;
     m.color = color;
     for (const s of [1, -1]) m.face([at(u0, reach * s, low), at(u1, reach * s, low), at(u1, reach * s, top), at(u0, reach * s, top)], [-dz * s, 0, dx * s]);
     m.color = shade(color, 1.06);
@@ -576,7 +580,7 @@ export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceCo
       const n = Math.max(1, Math.round((u1 - u0) / cfg.piece));
       for (let k = 0; k < n; k++) {
         const [a, b] = [lerp(u0, u1, k / n), lerp(u0, u1, (k + 1) / n)];
-        box(r, a, b, solid, half, wall, false);
+        box(r, a, b, solid, half, wall, false, undefined, fence.finish === 'block' ? PART.block : PART.solid);
         if (r.kind === 'wall') {
           // Albardilla que bota el agua y machones que parten el muro en paños.
           const { height, reach, width, light } = cfg.coping;
@@ -623,7 +627,7 @@ export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceCo
 export function layFences(g: { positions: Float32Array; facade: Float32Array; tint: Uint8Array }, sink: number, groundAt: (x: number, z: number) => number): void {
   for (let k = 0; k < g.tint.length / 4; k++) {
     const part = g.tint[k * 4 + 3];
-    if (part !== PART.bars && !(part >= PART.ironGround && part < PART.patch) && !(part === PART.solid && g.facade[k * 4 + 2] === ON_GROUND)) continue;
+    if (part !== PART.bars && !(part >= PART.ironGround && part < PART.patch) && !((part === PART.solid || part === PART.block) && g.facade[k * 4 + 2] === ON_GROUND)) continue;
     g.positions[k * 3 + 1] = groundAt(g.positions[k * 3], g.positions[k * 3 + 2]) - sink;
   }
 }

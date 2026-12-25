@@ -32,6 +32,7 @@ import {
   pointAt,
   polyBoxes,
   signFace,
+  startLights,
 } from './mallParts';
 import {
   type MallBridge,
@@ -485,6 +486,7 @@ function clearOf(f: MallFile): number[][][] {
  * lo de alrededor va al pedazo más cercano.
  */
 function* build(f: MallFile, kit: PlaceKit): Generator<void> {
+  startLights();
   const ctx: Ctx = { kit, skins: new Skins(f.skins, f.lights, f.finishes), detail: f.detail, ground: f.ground };
   const pieces: Piece[] = [];
   const volumes = new Map<string, { v: MallVolume; o: Outline; ground: number; piece: Piece }>();

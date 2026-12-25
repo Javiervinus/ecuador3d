@@ -1,4 +1,5 @@
 import alborada from '../../../config/fronts/alborada.json';
+import colinas from '../../../config/fronts/colinas.json';
 import suburbio from '../../../config/fronts/suburbio.json';
 import { download } from '../../core/retry';
 import type { DistrictsConfig, WorldManifest } from '../../core/types';
@@ -66,6 +67,14 @@ export interface DistrictStyle {
   /** Azoteas: parte con un techo de zinc sobre postes, y parte a medio construir (columnas en espera). */
   terrace: number;
   unfinished: number;
+  /**
+   * Barrio de ladera: las casas entran a la altura de su calle, y de las que están cuesta arriba (`from`: cuánto sube
+   * su terreno, m) una parte queda sobre un muro de contención con gradas. `extra`: lo que el muro sube sobre el terreno
+   * de atrás; `height`: entre qué alturas queda; `stone`: parte de piedra a la vista (el resto, hormigón).
+   */
+  raised?: { share: number; from: number; extra: Range; height: Range; stone: number };
+  /** Pisos a medio hacer: parte de las casas de dos pisos con el de arriba sin terminar y parte de las de uno con otro encima, y peso de cada estado. */
+  half?: { upper: number; added: number; walls: number; frame: number; columns: number };
   /** Parte de las calles comerciales con locales sin nombre en toda la planta baja (los negocios con nombre siempre están). */
   shops?: number;
   /** Fuera de una calle comercial de los datos: parte de las casas al ras de la vereda con locales sin nombre abajo. */
@@ -74,8 +83,10 @@ export interface DistrictStyle {
   shopHeight?: number;
   /** Planta baja sin negocios en los datos: parte con garaje. */
   garage: number;
+  /** Planta baja sin negocios en los datos: parte cerrada con cortinas metálicas, una por crujía y sin letrero. */
+  shutters?: number;
   /** Frente del lote: muro, reja, muro con reja o abierto (jardín o parqueo) si la casa está retirada; el resto, al ras. */
-  front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range; /** Portones: parte con entrada de carro y parte de plancha maciza, si no son los generales. */ gate?: { cars: number; solid: number } };
+  front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range; /** Portones: parte con entrada de carro y parte de plancha maciza, si no son los generales. */ gate?: { cars: number; solid: number }; /** De qué es el muro, si no va siempre enlucido y pintado. */ finish?: Weighted<'plaster' | 'block' | 'cement'> };
   /**
    * Porche enrejado de una casa que llega a la vereda: muro bajo (`low`, m) con reja hasta el dintel y, detrás, el cuarto
    * abierto (`depth`, m). `share`: parte de las crujías que lo llevan, fuera de la puerta y el garaje; las demás, ventana.
@@ -212,7 +223,7 @@ function boxOf(rings: number[][]): District['bbox'] {
 }
 
 /** Las casas de cada barrio que se reconocen: su archivo dice el estilo que siguen y qué cambia cada una. */
-const FRONTS: { style: string; houses: { ring: number[]; set: object }[] }[] = [suburbio, alborada];
+const FRONTS: { style: string; houses: { ring: number[]; set: object }[] }[] = [suburbio, alborada, colinas];
 
 /** Las entradas de la config, con el tipo que un JSON no puede dar. */
 export const districtAreas = (config: DistrictsConfig): DistrictArea[] => config.areas as DistrictArea[];

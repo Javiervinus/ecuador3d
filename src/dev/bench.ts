@@ -28,7 +28,7 @@ export interface BenchContext {
   buildings: Buildings;
   heightmap: Heightmap;
   geo: GeoFrame;
-  teleport: (x: number, z: number) => Promise<void>;
+  teleport: (x: number, z: number) => Promise<unknown>;
 }
 
 type Scenario = (typeof bench.scenarios)[number] & Partial<{ orbitRate: number; altitude: number; headingDeg: number; speedIndex: number; searchRadius: number }>;

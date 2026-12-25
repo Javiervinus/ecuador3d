@@ -19,12 +19,14 @@ import { type Rgb, type Vec3, edgeDistance, inPolygon, insideRing, lerp, palette
 import pavement from '../../config/pavement.json';
 import { Heightmap, type HeightPatch } from './heightmap';
 import { type ReliefGeometry, ReliefMesh, buildDetail, buildShell, buildVolume, columns } from './relief/build';
+import { flightBlocks, halfStoreyOf, liftOf } from './relief/hillside';
 import { type Fence, type FenceBlock, FenceLines, buildFence, fenceBlocks, layFence } from './relief/fences';
 import { type Bounds, type StreetSources, type Streets, loadStreets } from './relief/streets';
 import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, lanternLight, packPlan, wallsOf } from './relief/compose';
 import { type DistrictSetup, type DistrictStyle, type FindDistrict, districtFinder, weighted } from './relief/districts';
-import { RELIEF_TABLE } from './relief/format';
+import { RELIEF_TABLE, SHELL_STRIDE } from './relief/format';
 import { type PitchedFrame, type RoofPlan, frameAt, pitchedFrame, pitchedWalls } from './relief/roofs';
+import { type SkylinePart, splitByChunk } from './skylineParts';
 
 /** Lo mínimo del ámbito de un worker (el proyecto compila con la lib DOM, no WebWorker). */
 interface WorkerScope {
@@ -147,9 +149,9 @@ export interface ArcadeShape {
 
 /** Lo que un tramo trae de sus edificios con volumen. */
 export interface ReliefResult {
-  /** Los edificios lisos, del más alto al más bajo. */
+  /** Los edificios lisos: primero los que dan sombra de lejos, y los de cada celda seguidos. */
   shell: ReliefGeometry;
-  /** Por edificio de `shell`: primer índice, su celda en `far` y si proyecta sombra de lejos (SHELL_STRIDE valores), con centinela final. */
+  /** Por tanda de `shell`: primer índice, su celda en `far` y si da sombra de lejos (SHELL_STRIDE valores), con centinela final. */
   shells: Uint32Array;
   table: Uint16Array;
   /** Celdas ("i,j") de relief.far.cell y de relief.near.cell metros que tienen edificios. */
@@ -182,13 +184,19 @@ export interface BuildResult {
    * índices son los de al menos `farShadowMinHeight` m (los que hacen sombra de lejos).
    */
   farShadowCount: number;
-  /** Solo en el horizonte lejano: el "c" del edificio de cada vértice (2·chunk + nivel, ver el paso `skyline`). */
-  chunk?: Uint16Array;
   /** Tabla de locales (RGBA16UI de SHOP_TABLE.width texels de ancho) o null si no hay locales. */
   shops: Uint16Array | null;
   /** Edificios con locales, con letrero y los que se quedaron sin lugar en la tabla (para el banco). */
   shopStats: { records: number; named: number; dropped: number };
   relief: ReliefResult | null;
+}
+
+/** Un grupo del horizonte lejano, ya separado por tramo y nivel. */
+export interface SkylineResult {
+  id: number;
+  ok: true;
+  parts: SkylinePart[];
+  shops: Uint16Array | null;
 }
 
 export interface DetailResult {
@@ -908,7 +916,7 @@ function build(
   beside: Footprint[] = [],
   streets: Streets | null = null,
   terrain: Heightmap | null = null,
-): Omit<BuildResult, 'id' | 'ok'> & { memory: Remembered | null } {
+): Omit<BuildResult, 'id' | 'ok'> & { memory: Remembered | null; chunk?: Uint16Array } {
   // De lejos (los grupos del horizonte) no hay volumen que se note.
   const relief = chunks === undefined ? style.relief : null;
   const measured = data.map((b) => measuredFor(b[3], style));
@@ -1064,11 +1072,20 @@ function build(
       const open = walls.filter((w) => w.side === 'street');
       for (const w of open.length ? open : walls) segments.push({ ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, u0: w.perimeter, u1: w.perimeter + w.length });
       spans = record ? fill() : [];
-      const top = roofFor(seed, y0, height, ring, walls, frame, district.style, relief);
+      const curb = curbOf(walls, streets, relief.cfg);
+      const { raised, half: rough } = district.style;
+      const low = !frame && height <= relief.cfg.house.maxHeight;
+      const lift = raised && terrain && low && !portal && !record ? liftOf({ walls, ring, y0, curb, seed }, raised, terrain, streets, relief.cfg) : null;
+      // El alto de los datos se cuenta desde el medio de la casa: de lo que sube su piso, solo una parte alza el techo.
+      const { grow, storey } = relief.cfg.footing.raised;
+      const above = lift ? Math.max(height - lift.floor * (1 - grow), relief.cfg.sink + storey) : height;
+      const half = rough && low && !portal ? halfStoreyOf(seed, above, area, rough, relief.cfg) : null;
+      const tallness = (lift?.floor ?? 0) + above - (half?.taken ? half.height : 0);
+      const top: ReturnType<typeof roofFor> = half ? { roof: { kind: 'parapet' }, height: tallness } : roofFor(seed, y0, tallness, ring, walls, frame, district.style, relief, lift?.floor);
       const subject: Subject = {
-        seed, y0, height: top.height, ring, own: raw[b][3], color, wear: district.wear, roof: top.roof, district: district.style,
+        seed, y0, height: top.height, lift, half, ring, own: raw[b][3], color, wear: district.wear, roof: top.roof, district: district.style,
         portal: portal ? (own?.portal ?? 0) : null, shops: record, fullShops: full, shopSpans: spans,
-        terrain, curb: curbOf(walls, streets, relief.cfg),
+        terrain, curb,
       };
       const { plan, address } = compose(subject, walls, around!, relief, texels);
       if (address * 4 > wallTable.length) {
@@ -1088,11 +1105,12 @@ function build(
       const fence =
         streets && plan.house
           ? layFence({
-              seed, y0, ring, own: subject.own, walls: plan.walls, front: district.style.front, iron: district.style.dressing.fence, blocked: !!plan.arcade || record > 0 || plan.jut > 0,
+              seed, y0, ring, own: subject.own, walls: plan.walls, front: district.style.front, iron: district.style.dressing.fence, blocked: !!plan.arcade || record > 0 || plan.jut > 0 || !!lift?.wall,
               around: around!, streets, cfg: relief.cfg.fences, laid,
             })
           : null;
       if (fence) blocks.push(...fenceBlocks(fence, relief.cfg.fences));
+      if (lift?.wall) blocks.push(...flightBlocks(plan, relief.cfg, (x, z) => terrain!.sample(x, z) + (streets?.at(x, z) === 'sidewalk' ? pavement.raise.height : 0)));
       subjects.push({ subject, address: texels, far, near, tall, fence });
       texels = address;
       if (plan.arcade) {
@@ -1178,8 +1196,7 @@ function build(
     shopStats: { records: table.size, named: table.named, dropped: table.dropped },
     relief: relief && subjects.length
       ? {
-          shell: shell.finish(),
-          shells: new Uint32Array([...shells, shell.indices, 0, 0]),
+          ...byCell(shell.finish(), shells),
           table: wallTable.slice(0, Math.ceil(texels / RELIEF_TABLE.width) * RELIEF_TABLE.width * 4),
           far: [...farCells.keys()],
           near: [...nearCells],
@@ -1190,6 +1207,26 @@ function build(
       : null,
     memory: around && subjects.length ? { subjects, around } : null,
   };
+}
+
+/**
+ * Pone seguidos los índices de los edificios lisos de una misma celda, los altos primero: al llegar o irse su volumen
+ * se apagan o se prenden de una vez, sin volver a escribir los demás. `shells`: por edificio, primer índice, celda y si es alto.
+ */
+function byCell(shell: ReliefGeometry, shells: readonly number[]): Pick<ReliefResult, 'shell' | 'shells'> {
+  const index = new Uint32Array(shell.index.length);
+  const runs: number[] = [];
+  let filled = 0;
+  const each = Array.from({ length: shells.length / SHELL_STRIDE }, (_, k) => {
+    const [from, cell, tall, to = shell.index.length] = shells.slice(k * SHELL_STRIDE, (k + 1) * SHELL_STRIDE + 1);
+    return { from, to, cell, tall };
+  });
+  for (const { from, to, cell, tall } of each.sort((a, b) => b.tall - a.tall || a.cell - b.cell)) {
+    if (runs.at(-2) !== cell || runs.at(-1) !== tall) runs.push(filled, cell, tall);
+    index.set(shell.index.subarray(from, to), filled);
+    filled += to - from;
+  }
+  return { shell: { ...shell, index }, shells: new Uint32Array([...runs, filled, 0, 0]) };
 }
 
 /** Lo que el worker recuerda de un tramo para armar sus piezas cuando alguien se acerca. */
@@ -1243,6 +1280,8 @@ function roofFor(
   frame: PitchedFrame | null,
   district: DistrictStyle,
   { cfg }: ReliefSetup,
+  /** Cuánto subió su piso (casas de ladera). */
+  lift = 0,
 ): { roof: RoofPlan; height: number; collision?: Collision } {
   const tone = (list: string[]): Rgb => palette(list)[Math.floor(rand(seed, ROOF_SALT.color) * list.length)];
   if (frame) {
@@ -1253,7 +1292,7 @@ function roofFor(
   }
   const kind = weighted(district.roof, rand(seed, ROOF_SALT.kind));
   const s = cfg.shed;
-  if (kind === 'zinc' && height <= cfg.house.maxHeight && ring.length / 2 <= s.maxSides && Math.abs(signedArea(ring)) <= s.maxArea) {
+  if (kind === 'zinc' && height - lift <= cfg.house.maxHeight && ring.length / 2 <= s.maxSides && Math.abs(signedArea(ring)) <= s.maxArea) {
     const longest = (list: Wall[]): Wall | null => list.reduce<Wall | null>((a, w) => (!a || w.length > a.length ? w : a), null);
     const front = longest(walls.filter((w) => w.side === 'street')) ?? longest(walls)!;
     // El agua cae a la calle, o hacia el fondo detrás de un frente más alto.
@@ -1268,7 +1307,7 @@ function roofFor(
     }
     const depth = hi - lo;
     const rise = Math.min(depth * lerp(s.slope[0], s.slope[1], rand(seed, ROOF_SALT.slope)), s.maxRise);
-    const low = Math.max(height - rise, Math.min(height, cfg.sink + s.minWall));
+    const low = Math.max(height - rise, Math.min(height, cfg.sink + lift + (lift ? cfg.footing.raised.storey : s.minWall)));
     const slope = rise / depth;
     const [x, z] = [ring[foot], ring[foot + 1]];
     const overhang = lerp(s.overhang[0], s.overhang[1], rand(seed, ROOF_SALT.overhang));
@@ -1392,7 +1431,13 @@ scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | Detai
     if (message.beside) remember(url, footprints(data.b), grid);
     const beside = message.beside ? await footprintsBeside(data.b, message.beside, grid) : [];
     const streets = message.streets ? await loadStreets(message.streets, around(data.b, STREET_MARGIN)) : null;
-    const { memory, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside, streets, message.terrain ? new Heightmap(message.terrain.grid, message.terrain.data) : null);
+    const { memory, chunk, ...built } = build(data.b, data.r ?? [], style, data.c, data.g, data.s, data.sn, beside, streets, message.terrain ? new Heightmap(message.terrain.grid, message.terrain.data) : null);
+    if (chunk) {
+      const { shops } = built;
+      const parts = splitByChunk(built, chunk);
+      scope.postMessage({ id, ok: true, parts, shops } satisfies SkylineResult, [...parts.flatMap((p) => [p.positions.buffer, p.facade.buffer, p.tint.buffer, p.index.buffer]), ...(shops ? [shops.buffer] : [])]);
+      return;
+    }
     if (memory) remembered.set(url, memory);
     const result: BuildResult = { id, ok: true, ...built };
     const transfer: Transferable[] = [
@@ -1405,7 +1450,6 @@ scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | Detai
       result.ringStarts.buffer,
       result.buildingRings.buffer,
     ];
-    if (result.chunk) transfer.push(result.chunk.buffer);
     if (result.shops) transfer.push(result.shops.buffer);
     if (result.relief) transfer.push(...buffersOf(result.relief.shell), result.relief.shells.buffer, result.relief.table.buffer);
     scope.postMessage(result, transfer);

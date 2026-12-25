@@ -8,18 +8,21 @@ import type { Node } from './tsl';
 /**
  * Atajos sobre three.js 0.186.1: el mismo trabajo con menos procesador. Reemplazan métodos privados
  * del renderer (no se toca node_modules), así que hay que revisarlos al cambiar de versión:
+ * - `Node._getChildren`, con los dos backends;
  * - `NodeManager.updateForRender` y `_createNodeBuilderState`, `Backend.updateBinding` y `createRenderPipeline`, con los dos backends;
  * - `WebGPUBackend.createAttribute` y `_draw` (render/runs.ts);
  * - `NodeManager.updateForRender`, `Bindings.updateSharedForRender` y `NodeUniformsGroup.update` (render/sharedValues.ts);
  * - `Renderer._renderObjects`, `_renderObjectDirect` y `_projectObject`, con los dos (render/quickDraw.ts);
- * - `Bindings.deleteForRender`, con los dos;
+ * - `Bindings.deleteForRender` y `Renderer._renderScene`, con los dos;
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */
 export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean; quickCull: boolean; calmEvery: number; shareValues: boolean; programMsPerFrame: number }): void {
   const { _nodes: nodes, _bindings: bindings, backend } = renderer as unknown as Node;
+  listChildrenQuickly();
   updateSharedNodesOnce(nodes);
   forgetBuilders(nodes);
   freeOnlyWhatWasUsed(bindings);
+  recoverFromFailedDraws(renderer);
   compileTogether(backend);
   if (backend.isWebGLBackend) {
     sendUniformsAtOnce(backend);
@@ -31,6 +34,30 @@ export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDra
   skipSameBuffers(backend);
   shareValues(renderer as Node, cfg);
   drawKnownQuickly(renderer, cfg, mayBuild(renderer, cfg.programMsPerFrame));
+}
+
+/**
+ * Al armar un shader, three.js revisa todas las propiedades de cada nodo para hallar sus hijos, y por cada una mira
+ * antes el nombre y la lista de ignorados. Aquí lo que no es un objeto se descarta de una vez: los mismos hijos, en el
+ * mismo orden, en la mitad del tiempo.
+ */
+function listChildrenQuickly(): void {
+  const isNode = (value: Node): boolean => !!value && value.isNode === true;
+  (THREE.Node.prototype as Node)._getChildren = function (this: Node, ignores?: Set<unknown>) {
+    const children: Node[] = [];
+    ignores?.add(this);
+    for (const property of Object.getOwnPropertyNames(this)) {
+      const object = this[property];
+      if (!object || (typeof object !== 'object' && typeof object !== 'function')) continue;
+      if (property.startsWith('_') || object === this || ignores?.has(object)) continue;
+      if (Array.isArray(object)) object.forEach((childNode, index) => isNode(childNode) && children.push({ property, index, childNode }));
+      else if (isNode(object)) children.push({ property, childNode: object });
+      else if (Object.getPrototypeOf(object) === Object.prototype) {
+        for (const index in object) if (!index.startsWith('_') && isNode(object[index])) children.push({ property, index, childNode: object[index] });
+      }
+    }
+    return children;
+  };
 }
 
 /**
@@ -87,6 +114,28 @@ function freeOnlyWhatWasUsed(bindings: Node): void {
   };
 }
 
+/**
+ * three.js no deja nada en su lugar si un dibujo falla: cuenta para siempre uno adentro de otro, y como ese número es
+ * parte de la clave de sus programas, los escribe todos de nuevo. Aquí queda como estaba antes, y el error sigue.
+ */
+function recoverFromFailedDraws(renderer: THREE.WebGPURenderer): void {
+  const inner = renderer as Node;
+  const { _renderScene: render } = inner;
+  const kept = ['_callDepth', '_currentRenderContext', '_currentRenderObjectFunction', '_handleObjectFunction', '_renderTarget', '_activeCubeFace', '_activeMipmapLevel'];
+  inner._renderScene = function (...args: unknown[]) {
+    const { nodeFrame } = this._nodes;
+    const { renderId } = nodeFrame;
+    const before = kept.map((name) => this[name]);
+    try {
+      return render.apply(this, args);
+    } catch (error) {
+      kept.forEach((name, i) => (this[name] = before[i]));
+      nodeFrame.renderId = renderId;
+      throw error;
+    }
+  };
+}
+
 /** Programas que la tarjeta gráfica todavía compila. */
 const compiling = new Set<Promise<unknown>>();
 /** De esos, los que hacen falta para entrar: lo que se pidió antes de la primera imagen. */
@@ -121,6 +170,11 @@ export async function allCompiled(): Promise<void> {
   await Promise.all(compiling);
 }
 
+/** Lo mismo, si alguien está mirando: con la pantalla de carga puesta la que espera es ella (`stillCompiling`), y aquí se sigue. */
+export async function compiledInSight(): Promise<void> {
+  if (!entering) await allCompiled();
+}
+
 /** Si algo que hace falta para entrar todavía espera su programa. */
 export const stillCompiling = (): boolean => missing.size > 0;
 
@@ -128,6 +182,12 @@ export const stillCompiling = (): boolean => missing.size > 0;
 export function entered(): void {
   entering = false;
 }
+
+/** Si lo que se dibuja ahora puede salir sin lo que todavía no está listo. */
+export const inTheBackground = (): boolean => inBackground;
+
+/** Si todavía está puesta la pantalla de carga. */
+export const isEntering = (): boolean => entering;
 
 /** Cuántas veces un dibujo dejó un shader para el cuadro siguiente (`mayBuild`). */
 let putOff = 0;

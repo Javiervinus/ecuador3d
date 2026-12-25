@@ -4,6 +4,25 @@ import { arrives, outdated, reopen, tellWaiting, wait } from './retry';
 /** Un mensaje y lo que se entrega con él en vez de copiarse. */
 export type Parcel = readonly [message: unknown, transfer?: Transferable[]];
 
+const codes = new Map<string, Promise<string>>();
+
+/**
+ * El código de un worker, bajado una sola vez para todos los suyos. El navegador pide ese archivo con la prioridad más
+ * baja de todas: con la red llena llegaba detrás del mapa entero, y nadie armaba las casas ni las calles.
+ */
+function codeOf(url: string): Promise<string> {
+  let code = codes.get(url);
+  if (!code) {
+    code = fetch(url, { priority: 'high' }).then(async (res) => {
+      if (!res.ok || res.headers.get('content-type')?.includes('text/html')) throw new Error(`HTTP ${res.status} ${url}`);
+      return URL.createObjectURL(new Blob([await res.blob()], { type: 'text/javascript' }));
+    });
+    codes.set(url, code);
+    code.catch(() => codes.delete(url));
+  }
+  return code;
+}
+
 /**
  * Un worker que se vuelve a pedir si su archivo no llega. El navegador lo avisa después de haberle entregado los
  * primeros mensajes, que se pierden con él: por eso no se le da el mensaje sino cómo armarlo, y se guarda hasta que
@@ -44,7 +63,15 @@ export class SteadyWorker {
   }
 
   private open(): void {
-    const worker = new Worker(this.url, { type: 'module' });
+    // En desarrollo ese código importa otros archivos, y desde la memoria no los encuentra.
+    if (import.meta.env.DEV || !cfg.codeFirst) this.start(this.url);
+    // Si no llegó, lo pide el propio worker, con sus reintentos.
+    else void codeOf(this.url).then((code) => this.start(code), () => this.start(this.url));
+  }
+
+  private start(url: string): void {
+    if (this.closed) return;
+    const worker = new Worker(url, { type: 'module' });
     this.worker = worker;
     worker.onmessage = (event) => {
       this.unanswered = null;

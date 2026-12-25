@@ -27,28 +27,40 @@ const DEEPEST = 0.4;
 
 /** Más de esto no cabe en el código de un texel. */
 const MOST = 15;
+/** Desde qué cerca de una calle del tramo se mira un cruce medido en la foto (m). */
+const NEARBY = 80;
 
 /**
  * Los cruces con semáforo (`lit`: x, z) que llevan rombos: los que se ven en una foto fechada, y de los demás una parte, según
- * el barrio. `unlit`: los que en la foto los llevan aunque el mapa no les ponga semáforo. `crossing` es el ancho de un paso cebra (m).
+ * el barrio. `crossing` es el ancho de un paso cebra (m). Los de `drawn` van tenga o no semáforo el mapa: su esquina, el giro
+ * de un lado (grados) y lo que mide cada uno (m), contado en la foto; también paran antes del paso cebra.
  */
 export function crossGrids(roads: Arm[], cfg: Config, lit: number[], sides: Sides, crossing: number): CrossGrid[] {
-  if (!lit.length && !cfg.unlit.length) return [];
+  const drawn = cfg.drawn.filter(([x, z]) => roads.some(({ xz }) => xz.some((v, k) => k % 2 === 0 && Math.hypot(v - x, xz[k + 1] - z) < NEARBY))).map(([x, z, turn, ...length]): CrossGrid => {
+    const [dx, dz] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+    return { x, z, a: [dx, dz], b: [-dz, dx], length: length as [number, number], cells: [0, 0] };
+  });
+  const finish = (grids: CrossGrid[]): CrossGrid[] => {
+    if (grids.length) for (const zebra of zebras(roads)) for (const g of grids) stopBefore(g, zebra, crossing / 2 + cfg.clear);
+    for (const g of grids) g.cells = cellsOf(g.length, cfg);
+    return grids.filter((g) => Math.min(...g.length) >= cfg.min);
+  };
+  if (!lit.length) return finish(drawn);
   const always = new Set<string>();
   for (let k = 0; k < lit.length; k += 2) always.add(corner(lit[k], lit[k + 1]));
   const seen = (list: number[][], x: number, z: number): boolean => list.some(([a, b]) => Math.hypot(a - x, b - z) < cfg.near);
   const out: (CrossGrid & { own: boolean })[] = [];
   for (const [key, meets] of meetings(roads.filter((road) => road.priority >= cfg.minPriority && road.priority <= cfg.maxPriority && road.half >= cfg.minHalf))) {
-    const [i, j] = key.split(',').map(Number);
-    const [x, z] = [i / 4, j / 4];
-    const shown = seen(cfg.unlit, x, z);
-    if ((!always.has(key) && !shown) || meets.reduce((sum, m) => sum + m.arms, 0) < 3) continue;
+    if (!always.has(key) || meets.reduce((sum, m) => sum + m.arms, 0) < 3) continue;
     // La más ancha manda; a igual ancho, la que va más de este a oeste: el mismo resultado desde cualquier tramo.
     const wider = (a: (typeof meets)[number], b: (typeof meets)[number]): number => b.road.half - a.road.half || Math.abs(b.dx) - Math.abs(a.dx);
     const [main, ...others] = [...meets].sort(wider);
     const cross = others.find((m) => Math.abs(main.dx * m.dz - main.dz * m.dx) > cfg.square);
     if (!cross) continue;
-    const own = shown || seen(cfg.yes, x, z) || (!seen(cfg.no, x, z) && rand(i * 3 + j * 7, 17) <= Math.min(main.road.grid, cross.road.grid));
+    const [i, j] = key.split(',').map(Number);
+    const [x, z] = [i / 4, j / 4];
+    if (drawn.some((g) => place(g, x, z).every((at, k) => at > 0 && at < g.length[k]))) continue;
+    const own = seen(cfg.yes, x, z) || (!seen(cfg.no, x, z) && rand(i * 3 + j * 7, 17) <= Math.min(main.road.grid, cross.road.grid));
     // Entre los bordes de las dos: a lo largo de cada una, lo que mide la otra.
     const sin = main.dx * cross.dz - main.dz * cross.dx;
     const span = (road: Arm, s: number, turn: number): [number, number] => {
@@ -73,10 +85,10 @@ export function crossGrids(roads: Arm[], cfg: Config, lit: number[], sides: Side
   }
   // Una explanada de varias avenidas no lleva rombos.
   const whole = joined(out, cfg.join).filter((g) => Math.max(...g.length) <= cfg.max);
-  if (whole.length) for (const zebra of zebras(roads)) for (const g of whole) stopBefore(g, zebra, crossing / 2 + cfg.clear);
-  for (const g of whole) g.cells = g.length.map((l) => Math.min(MOST, Math.max(2, Math.round(l / cfg.cell)))) as [number, number];
-  return whole.filter((g) => Math.min(...g.length) >= cfg.min);
+  return finish([...whole, ...drawn]);
 }
+
+const cellsOf = (length: number[], cfg: Config): [number, number] => length.map((l) => Math.min(MOST, Math.max(2, Math.round(l / cfg.cell)))) as [number, number];
 
 /** Las dos puntas de un paso cebra, de un borde al otro de su calle, y hacia dónde va ella. */
 interface Zebra {

@@ -2,6 +2,7 @@ import { ShapeUtils, Vector2 } from 'three/webgpu';
 import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect, archRise } from './compose';
 import { AC_AT, FLAG, IRON, OPENING, PART, RAIL, RELIEF_REACH } from './format';
+import { buildHalfStorey, buildRaised, buildRebar } from './hillside';
 import { type IronStyle, ironFields } from './ironwork';
 import { type PitchedFrame, type ShedFrame, frameAt, outset, roofHeight } from './roofs';
 
@@ -374,6 +375,7 @@ export function buildShell(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void 
     crown(b, 0);
   }
   buildRoof(m, plan, setup, 0);
+  buildHalfStorey(m, plan, setup.cfg, true);
 }
 
 /**
@@ -441,6 +443,7 @@ export function buildVolume(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void
 
   buildRoof(m, plan, setup, plan.parapet);
   roofPosts(m, plan, cfg);
+  buildHalfStorey(m, plan, cfg, false);
   if (arcade) buildArcade(m, plan, cfg);
 }
 
@@ -468,6 +471,7 @@ function buildRoof(m: ReliefMesh, plan: Plan, setup: ReliefSetup, drop: number):
       m.cover(edge, flat(height, 0.6), false);
     }
     const slab = height - plan.parapet + (edge ? cfg.eave.slab : 0);
+    if (plan.half) return;
     if (plan.terrace) terraceRoof(m, plan, cfg);
     else if (!stairHouse(m, plan, cfg, slab)) waterTank(m, plan, setup, slab);
     return;
@@ -866,13 +870,15 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
   const { trim } = plan;
   const ripple = plan.roof.kind === 'shed' || (plan.roof.kind === 'pitched' && !plan.roof.tiled);
   if (ripple) buildRipple(m, plan, cfg);
+  buildRaised(m, plan, cfg);
+  buildRebar(m, plan, cfg);
   for (const b of benches(plan, m, cfg)) {
     const w = b.wall;
     if (!detailed(w) || !w.cells.length) continue;
     m.address = w.address;
     const street = w.side === 'street';
     const openings = [...b.openings()];
-    const from = plan.base <= cfg.sink ? 0 : plan.base;
+    const from = plan.base <= cfg.sink || plan.lift ? 0 : plan.base;
     const area: Rect = { u0: 0, u1: w.length, v0: from, v1: plan.height };
     m.part = PART.wall;
     m.color = plan.color;
@@ -914,7 +920,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
           else b.box({ u0: rect.u0 - f.width, u1: rect.u1 + f.width, v0: rect.v1, v1: rect.v1 + f.width }, r, r + f.depth);
         }
       }
-      if (cell.drop > cfg.footing.step.from) steps(b, rect, cell.drop, r, cfg, m);
+      if (cell.drop > cfg.footing.step.from && !(plan.lift?.wall && cell.drop > cfg.footing.maxDrop)) steps(b, rect, cell.drop, r, cfg, m);
       if (cell.guard && cell.kind === OPENING.window) grille(m, b, rect, r, plan, cfg);
       if (cell.guard && cell.kind === OPENING.entrance) doorGate(m, b, rect, r, plan, cfg);
       // El porche: la reja va entre el muro bajo y el dintel, a medio muro.
@@ -1065,7 +1071,7 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
   m.part = PART.solid;
 
   /** El suelo en un tramo del muro: lo que va a la altura de la gente se mide desde ahí. */
-  const level = (u0: number, u1: number): number => Math.max(cfg.sink, plan.foot(w, u0, u1).high);
+  const level = (u0: number, u1: number): number => Math.max(plan.lift ? plan.base : cfg.sink, plan.foot(w, u0, u1).high);
 
   const streetLevel = (): void => {
     const door = openings.find((o) => (o.cell.kind === OPENING.entrance || o.cell.kind === OPENING.door) && o.v <= plan.base + 0.01);

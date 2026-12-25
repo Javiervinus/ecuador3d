@@ -1,6 +1,8 @@
 {
   "size": 1024,
   "anisotropy": 8,
+  "layersPerUpload": 1,
+  "fadeSeconds": 1.5,
   "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/{id}/{id}_{map}_1k.jpg",
   "files": { "first": "textures/material-color-512.ktx2", "color": "textures/material-color.ktx2", "surface": "textures/material-surface.ktx2" },
   "layers": [

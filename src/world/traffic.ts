@@ -319,6 +319,8 @@ export class Traffic {
   private expected = 0;
   private readonly center = new THREE.Vector2(Infinity, Infinity);
   private filled = false;
+  /** Llega con la imagen ya a la vista: nadie aparece delante del jugador, van entrando desde donde no se ve. */
+  late = false;
   private readonly density: Float32Array;
   /** Multiplicador de la densidad según el tráfico estimado del tramo (índice 0-255, ver `flow`). */
   private readonly flowFactor: Float32Array;
@@ -497,9 +499,11 @@ export class Traffic {
     }
     // Aparecer a los que faltan (todos de una vez al llegar a un lugar nuevo).
     const target = Math.min(cfg.maxVehicles, Math.round(this.expected * hourlyShare(cfg.hourly, hours)));
-    const tries = this.filled ? cfg.spawnPerFrame : target;
-    for (let t = 0; t < tries && this.vehicles.length < target; t++) this.spawn(camera, !this.filled, obstacles);
+    const atOnce = !this.filled && !this.late;
+    const tries = atOnce ? target : cfg.spawnPerFrame;
+    for (let t = 0; t < tries && this.vehicles.length < target; t++) this.spawn(camera, atOnce, obstacles);
     this.filled = true;
+    this.late = false;
 
     this.clock += dt;
     fleetClock.value = this.clock % 1000;

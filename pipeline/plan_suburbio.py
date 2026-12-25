@@ -156,6 +156,8 @@ paint("piso-este", "plazaRed", 150.1, 157.4, 11.6, 30.6)
 paint("piso-esquina", "plazaRed", 49.6, 63.0, 11.4, 23.5)
 paint("sendero", "plazaRed", 63.1, 82.0, 19.4, 24.0)
 
+# En las fotos, la acera noroeste entre los dos cruces no tiene postes ni cables: los de la avenida van por la otra.
+BARE = AVENUE.box(-36.0, 37.0, -17.0, -10.5)
 zone = {
     "heading": round(math.radians(AVENUE.turn), 4),
     "inland": True,
@@ -164,9 +166,10 @@ zone = {
     "rails": [],
     # El mercado de los datos es una caja de dos pisos, y en el parque dos pisos pasaban por casas.
     "clear": [MARKET.box(END[0] - 0.4, END[1] + 0.4, -8.4, 8.0), AVENUE.box(48.0, 81.0, 11.0, 30.0), AVENUE.box(152.0, 200.0, 11.0, 32.0)],
-    "wireless": [MARKET.box(END[0] - 1, END[1] + 1, -11.4, 8.4)],
+    "wireless": [MARKET.box(END[0] - 1, END[1] + 1, -11.4, 8.4), BARE],
     # Los postes de los datos que caen en la calzada: los del parterre son los de aquí.
-    "lampless": [AVENUE.box(-119.0, 158.0, -7.6, 7.6)],
+    "lampless": [AVENUE.box(-119.0, 158.0, -7.6, 7.6), BARE],
+    "poleless": [BARE],
 }
 structures = {
     "note": "Lo escribe pipeline/plan_suburbio.py: ahí está de dónde sale cada medida y qué es supuesto (las fachadas del mercado y lo que se vende).",
@@ -191,7 +194,7 @@ plants = {
     "note": "Lo escribe pipeline/plan_suburbio.py. De la foto aérea y las de la calle: la araucaria, los del parterre y los grandes del parque; su especie, supuesta, menos la araucaria.",
     "plants": {
         "araucaria": [tree(-31.6, -21.0, 4.4, 15.0, 1)],
-        "neem": [tree(s, t, 2.3 + 0.5 * ((k * 5) % 4) / 3, 3.1 + 0.6 * ((k * 3) % 4) / 3, k) for k, (s, t) in enumerate(TREES)],
+        "almendro_joven": [tree(s, t, 3.6 + 1.4 * ((k * 5) % 4) / 3, 4.2 + 0.8 * ((k * 3) % 4) / 3, k) for k, (s, t) in enumerate(TREES)],
         "ficus": [tree(69.5, 15.2, 13.0, 9.5, 3), tree(78.0, 14.6, 10.5, 8.6, 7), tree(157.5, 12.6, 9.0, 7.6, 2), tree(170.0, 18.0, 7.6, 6.6, 9), tree(184.5, 16.4, 8.6, 7.4, 5)],
         "almendro": [tree(53.5, 27.4, 5.4, 6.2, 4), tree(66.0, 27.8, 6.0, 6.6, 11)],
     },
@@ -201,7 +204,7 @@ verge = {
     "source": "Bordillo amarillo del parterre: fotos de Mapillary, kaart_2, 2023-04-12, CC BY-SA 4.0 (786538762642601, 189020853961805, 740629511094706). Lo escribe pipeline/plan_suburbio.py.",
     "paint": [
         {"photos": photos, "ring": [round(v, 1) for p in AVENUE.box(*box) for v in p]}
-        for photos, box in (("786538762642601, 189020853961805", (-119.0, 35.0, -5.6, -2.0)), ("740629511094706, 901170794274666", (55.0, 158.0, -5.6, 2.9)))
+        for photos, box in (("786538762642601, 189020853961805", (-119.0, 39.0, -6.0, -1.6)), ("740629511094706, 901170794274666", (44.0, 158.0, -6.0, 2.9)))
     ],
 }
 

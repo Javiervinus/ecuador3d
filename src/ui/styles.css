@@ -77,6 +77,17 @@ button {
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
+/* En un celular, la interfaz y el mundo comparten el proceso gráfico, y cada vidrio copia y desenfoca lo que tiene
+   detrás en cada cuadro. Ahí van casi lisos: un poco más oscuros, para que se lean igual. */
+html[data-profiles~='mobile'] {
+  --glass: rgba(9, 24, 32, 0.74);
+  --glass-strong: rgba(9, 24, 32, 0.86);
+}
+html[data-profiles~='mobile'] :is(.panel, .place-card, .place-chip, .search-results, .touch-action, .touch-corner-button) {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 kbd {
   display: inline-grid;
   place-items: center;
@@ -1251,9 +1262,10 @@ body.map-open .radar {
 .loading .bar i {
   display: block;
   height: 100%;
-  width: 0;
+  /* Se corre, no se estira: así sigue moviéndose aunque el juego esté ocupado armando la ciudad. */
+  transform: translateX(-100%);
   background: linear-gradient(90deg, #fff, var(--celeste));
-  transition: width 0.2s ease;
+  transition: transform 0.4s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

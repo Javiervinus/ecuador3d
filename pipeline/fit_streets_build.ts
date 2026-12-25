@@ -145,6 +145,20 @@ const settled = (x: number, z: number): boolean => {
   for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) if (Math.hypot(i, j) * cell <= reach && built.has(cellOf(x + i * cell, z + j * cell))) return true;
   return false;
 };
+/** Plantas de menos de `minFootprint` m²: sueltas no cuentan (un kiosco, un carro tomado por techo); a menos de `glued` m de una casa son parte de ella. */
+const small: number[] = [];
+const addWall = (id: number): void => {
+  const ring = footprints[id];
+  for (let k = 0; k < ring.length; k += 2) {
+    const m = (k + 2) % ring.length;
+    walls.segments.push(ring[k], ring[k + 1], ring[m], ring[m + 1], id);
+  }
+};
+const toSegment = (x: number, z: number, ax: number, az: number, bx: number, bz: number): number => {
+  const [vx, vz] = [bx - ax, bz - az];
+  const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+  return Math.hypot(x - ax - vx * t, z - az - vz * t);
+};
 for (const [i, j] of manifest.buildings.chunks) {
   const { b } = JSON.parse(await readFile(new URL(`buildings/${i}_${j}.json`, world), 'utf8')) as { b: [number, number, number, number[]][] };
   for (const [, , , ring] of b) {
@@ -154,13 +168,25 @@ for (const [i, j] of manifest.buildings.chunks) {
       const n = Math.ceil(Math.hypot(dx, dz) / cfg.lonely.cell) || 1;
       for (let t = 0; t < n; t++) built.add(cellOf(ring[k] + (dx * t) / n, ring[k + 1] + (dz * t) / n));
     }
-    if (Math.abs(signedArea(ring)) < cfg.minFootprint) continue;
-    for (let k = 0; k < ring.length; k += 2) {
-      const m = (k + 2) % ring.length;
-      walls.segments.push(ring[k], ring[k + 1], ring[m], ring[m + 1], footprints.length - 1);
-    }
+    if (Math.abs(signedArea(ring)) < cfg.minFootprint) small.push(footprints.length - 1);
+    else addWall(footprints.length - 1);
   }
 }
+walls.build(5);
+small.filter((id) => {
+  const ring = footprints[id];
+  const near = cfg.glued;
+  for (let k = 0; k < ring.length; k += 2) {
+    const [ax, az, bx, bz] = [ring[k], ring[k + 1], ring[(k + 2) % ring.length], ring[(k + 3) % ring.length]];
+    let found = false;
+    walls.each(Math.min(ax, bx) - near, Math.min(az, bz) - near, Math.max(ax, bx) + near, Math.max(az, bz) + near, (o) => {
+      const [cx, cz, dx, dz] = walls.segments.slice(o, o + 4);
+      found ||= Math.min(toSegment(ax, az, cx, cz, dx, dz), toSegment(cx, cz, ax, az, bx, bz), toSegment(dx, dz, ax, az, bx, bz)) < near;
+    });
+    if (found) return true;
+  }
+  return false;
+}).forEach(addWall);
 walls.build(5);
 say(`${walls.segments.length / 5} muros`);
 

@@ -1,6 +1,7 @@
 {
   "storageKey": "gye3d.retry",
   "waitSeconds": [2, 3, 5, 8, 12, 15],
+  "codeFirst": true,
   "dataWaitSeconds": [1, 2, 4],
   "reloads": 3,
   "waiting": "Un archivo del juego no llegó. Se vuelve a pedir…",

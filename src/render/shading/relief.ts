@@ -10,7 +10,7 @@ import { type Node, own, ownShape, ownTexture, shared, tsl } from '../tsl';
 import { facadeShading } from './facades';
 import { gyeSkyAt } from './skyMap';
 
-const FINISH_MATERIAL = { plaster: 'plaster', grooves: 'plaster', tile: 'plaster', block: 'block', brick: 'brick', cement: 'cement', stone: 'cobble', sheet: 'sheet' } as const;
+const FINISH_MATERIAL = { plaster: 'plaster', grooves: 'plaster', tile: 'plaster', block: 'cement', brick: 'brick', cement: 'cement', stone: 'cobble', sheet: 'sheet' } as const;
 
 const {
   Fn, If, Loop, abs, add, attribute, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mul,
@@ -29,7 +29,7 @@ export const reliefView = {
 
 const LAYERS = {
   plaster: materialLayer('plaster'), plasterPeeling: materialLayer('plasterPeeling'), floorTiles: materialLayer('floorTiles'), roofTile: materialLayer('roofTile'),
-  sheet: materialLayer('sheet'), sheetRust: materialLayer('sheetRust'), concrete: materialLayer('concrete'),
+  sheet: materialLayer('sheet'), sheetRust: materialLayer('sheetRust'), concrete: materialLayer('concrete'), block: materialLayer('cement'), cobble: materialLayer('cobble'),
 };
 /** Material de cada acabado de muro (por su número en FINISH). */
 const FINISH_LAYERS = Object.entries(FINISH).map(([name, id]) => [id, materialLayer(FINISH_MATERIAL[name as keyof typeof FINISH])]);
@@ -162,6 +162,16 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     return light;
   });
 
+  /** Bloque liso, a la vista: hiladas trabadas con su junta fina, y cada bloque de su tono. De lejos, su promedio. */
+  const blocksOf = Fn(([u, y, fw]: Node[]) => {
+    const { length: long, height, joint, shade, tone } = cfg.materials.block;
+    const row = floor(y.div(height)).toVar();
+    const along = u.add(row.sub(floor(row.div(2)).mul(2)).mul(long / 2)).toVar();
+    const lines = max(gyeStripes(along, float(long), float(joint), fw.x), gyeStripes(y, float(height), float(joint), fw.y));
+    const seen = sub(1, smoothstep(0.25, 0.7, max(fw.x, fw.y).div(height)));
+    return add(1, gyeFacHash(vec2(floor(along.div(long)), row)).x.sub(0.5).mul(tone).mul(seen)).mul(sub(1, lines.mul(shade)));
+  }, { u: 'float', y: 'float', fw: 'vec2', return: 'float' });
+
   /** Acabado del muro: estrías, cerámica chica, bloque o ladrillo a la vista. De lejos, su promedio. */
   const finishOf = Fn(([base, finish, u, y, fw]: Node[]) => {
     const c = base.toVar();
@@ -175,7 +185,10 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       const tone = mix(1, add(0.82, gyeFacHash(id).x.mul(0.36)), fine(size));
       c.assign(c.mul(tone).mul(sub(1, joint.mul(0.25))));
     }).ElseIf(finish.equal(uint(FINISH.block)).or(finish.equal(uint(FINISH.brick))), () => {
-      c.assign(select(finish.equal(uint(FINISH.brick)), hex(cfg.party.brick), hex(cfg.party.block)));
+      c.assign(hex(cfg.party.brick));
+      If(finish.equal(uint(FINISH.block)), () => {
+        c.assign(hex(cfg.party.block).mul(blocksOf(u, y, fw)));
+      });
       // Vigas y columnas del esqueleto, sin revestir.
       const frame = max(gyeStripes(y, float(3.1), float(0.28), fw.y), gyeStripes(u, float(4.2), float(0.3), fw.x));
       c.assign(mix(c, vec3(0.42, 0.41, 0.38), frame));
@@ -302,6 +315,9 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     }).ElseIf(isPart(part, PART.roof), () => {
       layer.assign(LAYERS.concrete);
       metres.assign(positionWorld.xz);
+    }).ElseIf(isPart(part, PART.block).or(isPart(part, PART.rubble)), () => {
+      layer.assign(select(isPart(part, PART.rubble), LAYERS.cobble, LAYERS.block));
+      metres.assign(select(lying, positionWorld.xz, vec2(u, y)));
     }).Else(() => {
       metres.assign(select(lying, positionWorld.xz, vec2(positionWorld.x.sub(positionWorld.z), positionWorld.y)));
     });
@@ -697,6 +713,9 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
       // Hormigón pintado: algo de mancha para que una losa larga no se vea de plástico.
       const stain = gyeFacNoise(vec2(positionWorld.x.add(positionWorld.z).mul(0.9), y.mul(0.8)));
       c.mulAssign(add(0.9, stain.mul(0.16)));
+      If(isPart(part, PART.block), () => {
+        c.mulAssign(blocksOf(u, y, fw));
+      });
     });
 
     If(shopAt.z.greaterThan(0), () => {

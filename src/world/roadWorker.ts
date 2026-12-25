@@ -1,4 +1,3 @@
-import { download } from '../core/retry';
 import { CLUTTER, type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { HEXED, PITCH_CODE_STRIDE } from './groundFormat';
@@ -7,7 +6,7 @@ import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
-import { busBlocks, busEdge, type BusLane, busLanes, type BusRoad, withBuses } from './streets/busLane';
+import { busBlocks, busEdge, busFits, type BusLane, busLanes, type BusRoad, withBuses } from './streets/busLane';
 import { crossGrids, markGrids } from './streets/grids';
 import { betweenHalves, halfAvenues, type MedianConfig, narrowMedians, shiftAt } from './streets/strips';
 import { straightZebras } from './streets/zebras';
@@ -56,7 +55,8 @@ export interface RoadRaster {
 
 export interface RoadRequest {
   id: number;
-  url: string;
+  /** El archivo del tramo, como llegó. Se copia en vez de entregarse: si hay que repetir el mensaje tiene que seguir allá. */
+  file: ArrayBuffer;
   x0: number;
   z0: number;
   size: number;
@@ -65,10 +65,14 @@ export interface RoadRequest {
   channelOf: number[];
   /** Canal de las calles de piedra (Las Peñas). */
   stoneChannel: number;
+  /** El de las losas de hormigón. */
+  slabChannel: number;
   /** Largo de un paso cebra (m). */
   crossing: number;
   /** Dónde termina de verdad la calzada de cada fila (ver streets/fit.ts); null: la de los datos. */
   fit: TileFit | null;
+  /** Arreglos de tramos que ya se subieron, para escribir los de éste. */
+  spare: ArrayBuffer[];
 }
 
 /** Lo que se pregunta del suelo ya dibujado, por texel (distancias en medio float): las texturas no se guardan. */
@@ -88,7 +92,7 @@ export interface RoadResult {
   /** Lado de las texturas en texels (con el borde). */
   side: number;
   /** La última es la marca de las canchas y el desgaste de los demás suelos: toda en cero no va. */
-  data: Uint16Array[];
+  data: Uint16Array<ArrayBuffer>[];
   floor: FloorField;
   raise: RaiseField;
   /** Lo que va en las veredas (ver clutterSpots.ts). */
@@ -187,12 +191,14 @@ const CROSSING_REACH = 30;
 const GRID_LOOK = 9;
 /** Con cuánto (m) gana la avenida al carril del bus que va con ella el suelo que les sigue a los dos. */
 const LENT_TIE = 0.05;
+/** Donde al bus no le queda su ancho no van sus bloques ni su raya: lo que hay ahí mide como si estuviera a esto (m) del borde de la avenida, por dentro, y el shader no ve calzada más allá. */
+const UNPARTED = 0.2;
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
 let wearSetup: (WorkerSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
 
-function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawns = [], c: lit, m: moved }: ChunkData, req: RoadRequest): { data: Uint16Array[]; floor: FloorField; raise: RaiseField; spots: Float32Array } {
+function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawns = [], c: lit, m: moved }: ChunkData, req: RoadRequest): { data: Uint16Array<ArrayBuffer>[]; floor: FloorField; raise: RaiseField; spots: Float32Array } {
   const { texel, influence, period, laneCodeStride, eventFar } = req.raster;
   const cells = Math.round(req.size / texel);
   const g: Grid = { x0: req.x0, z0: req.z0, t: req.size / cells, side: cells + 2 };
@@ -279,6 +285,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   );
   const buses: (BusLane | null)[] = wearSetup ? busLanes(busRoads, wearSetup.config.busLane) : [];
   const past = wearSetup?.config.busLane.past ?? 0;
+  const busRoom = wearSetup?.clutter.spots.block.room ?? 0;
   // Los senderos van al final: los que van por una vereda o cruzan una calzada no se pintan encima.
   const minPriority = raise?.minPriority ?? 0;
   const order = [...roads.keys()].sort((a, b) => Number(roads[a][0] < minPriority) - Number(roads[b][0] < minPriority));
@@ -297,7 +304,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const fresh = look?.fresh;
     if (fresh) nose ??= { r: fresh.corner, main: scratch.take(Float32Array, count, influence), turn: scratch.take(Float32Array, count, influence) };
     const edge = fresh && nose ? (prio >= fresh.mainPriority ? nose.main : nose.turn) : null;
-    const channel = (look?.stone && prio > 1) || look?.paved ? req.stoneChannel : req.channelOf[mat];
+    const channel = (look?.stone && prio > 1) || look?.paved ? req.stoneChannel : look?.slabs ? req.slabChannel : req.channelOf[mat];
     // Con adoquín a los lados, la calzada va primero (se dibuja encima) y él llena hasta el bordillo.
     const pavers = look?.pavers && channel < req.stoneChannel ? look.pavers : null;
     const inner = pavers?.asphalt ? 0 : channel;
@@ -410,7 +417,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           if (key >= ownKey[p]) continue;
           ownKey[p] = key;
           sidewalk[p] = lent ? 0 : own;
-          across[p] = side;
+          across[p] = lent && !busFits(bus!, at, busRoom) ? UNPARTED - (fitted ? (m[0] + m[1]) / 2 : hw) : side;
           along[p] = at;
           lanes[p] = fitted && code ? Math.sign(code) * (laneCount * laneCodeStride + (m[0] + m[1]) / laneCount) : code;
           tone[p] = look ? roadTone * look.tone : roadTone;
@@ -553,9 +560,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
 
   // El adoquín hexagonal se avisa en el último canal (tierra), con una distancia que ahí no puede haber.
   for (let p = 0; p < count; p++) if (hexed[p] && surface[p * 4 + 3] >= influence) surface[p * 4 + 3] = influence + HEXED;
-  const t0 = halves(surface);
-  const t3 = halves(ground);
-  const t4 = halves(frame);
+  const t0 = halves(surface, req.spare);
+  const t3 = halves(ground, req.spare);
+  const t4 = halves(frame, req.spare);
   const pair = scratch.take(Float32Array, count * 4);
   const turn = (2 * Math.PI) / period;
   for (let p = 0; p < count; p++) {
@@ -567,7 +574,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     pair[o + 2] = Math.sin(along[p] * turn) * owned[p];
     pair[o + 3] = Math.cos(along[p] * turn) * owned[p];
   }
-  const t1 = halves(pair);
+  const t1 = halves(pair, req.spare);
   for (let p = 0; p < count; p++) {
     const o = p * 4;
     pair[o] = lanes[p];
@@ -575,7 +582,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     pair[o + 2] = crossing[p];
     pair[o + 3] = tone[p];
   }
-  const t2 = halves(pair);
+  const t2 = halves(pair, req.spare);
   const floor: FloorField = { kind: new Uint8Array(count), edge: new Uint16Array(count), walk: new Uint16Array(count), crossing: new Uint16Array(count), junction: new Uint16Array(count) };
   for (let p = 0; p < count; p++) {
     const o = p * 4;
@@ -942,7 +949,7 @@ scope.onmessage = async (event: MessageEvent<RoadRequest | WorkerSetup | CurbReq
   }
   const req = event.data;
   try {
-    const data = (await (await download(req.url)).json()) as ChunkData;
+    const data = JSON.parse(new TextDecoder().decode(req.file)) as ChunkData;
     const { data: textures, floor, raise, spots } = rasterize(data, req);
     const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures, floor, raise, spots };
     scope.postMessage(

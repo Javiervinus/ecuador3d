@@ -35,6 +35,9 @@ export const PART = {
   bars: 14,
   /** Reja de una ventana. */
   guard: 15,
+  /** Bloque de cemento y piedra a la vista, en piezas sueltas (muros de contención, pisos a medio hacer): u y v en metros. */
+  block: 16,
+  rubble: 17,
   /** Desde aquí, un motivo de reja o de celosía (IRON): u y dato van en casillas del dibujo. */
   iron: 20,
   /** Lo mismo, con el pie en el terreno (cercas). */
@@ -121,5 +124,5 @@ export const CORNER = { shift: 10, step: 0.1 } as const;
 /** aRelief: cuánto se corre el vértice cuando el relieve está completo, en metros / RELIEF_REACH; w = cielo que ve. */
 export const RELIEF_REACH = 8;
 
-/** Valores por edificio liso en ReliefResult.shells. */
+/** Valores por tanda de edificios lisos en ReliefResult.shells. */
 export const SHELL_STRIDE = 3;

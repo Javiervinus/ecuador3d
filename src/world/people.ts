@@ -5,7 +5,7 @@ import { download } from '../core/retry';
 import { InstancedMesh } from '../render/instancing';
 import { DATA_WIDTH_BITS, PEOPLE_ATTRIBUTES, type PeopleAttribute, PeopleMaterial } from '../render/shading/people';
 import { sendTextureOnce } from '../render/sendOnce';
-import { loadTextures } from '../render/textureFiles';
+import { loadTextures, sendLayers } from '../render/textureFiles';
 import type { Uploads } from '../render/uploads';
 import { createContactMaterial } from '../vehicles/fleetMaterial';
 
@@ -97,17 +97,7 @@ async function sendColors(renderer: THREE.WebGPURenderer, uploads: Uploads, colo
   color.anisotropy = anisotropy;
   color.minFilter = THREE.LinearMipmapLinearFilter;
   color.magFilter = THREE.LinearFilter;
-  const { depth } = color.image;
-  // Sin un formato comprimido que sirva llegan como RGBA, y así three.js solo las sube enteras.
-  const step = (color.format as number) === THREE.RGBAFormat ? depth : layersPerUpload;
-  for (let layer = 0; layer < depth; layer += step) {
-    await uploads.run(() => {
-      if (step < depth) for (let k = layer; k < Math.min(depth, layer + step); k++) color.addLayerUpdate(k);
-      if (layer + step >= depth) sendTextureOnce(color);
-      color.needsUpdate = true;
-      renderer.initTexture(color);
-    });
-  }
+  await sendLayers(renderer, uploads, color, layersPerUpload);
   return color;
 }
 

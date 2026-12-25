@@ -2,7 +2,9 @@ import * as THREE from 'three/webgpu';
 import twins from '../../config/avenues/twin-lamps.json';
 import { lostLamp } from '../../config/streets-fit.json';
 import { footprint, materialLayer, sampleMaterial } from '../render/materialArray';
+import { halfFloats } from '../render/halfFloats';
 import { InstancedMesh } from '../render/instancing';
+import { atOnce } from '../core/pace';
 import { contentOf } from '../core/packed';
 import { download } from '../core/retry';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
@@ -13,12 +15,13 @@ import { sendTextureOnce } from '../render/sendOnce';
 import { tsl } from '../render/tsl';
 import { showMissing } from '../ui/bootNotice';
 import type { DeckLamps } from './bridges';
+import type { DeckJob, DeckLit } from './deckLight';
 import type { Solids } from '../vehicles/solids';
 import type { Heightmap } from './heightmap';
 import { POLE, type PoleShape, bentGeometry, hungGeometry, mastGeometry, poleGeometry, steelGeometry, twinGeometry } from './lampPoles';
 import { nudge, type StreetFit } from './streets/fit';
 import { WallLanterns } from './wallLanterns';
-import type { GroundGrid, LampMessage, LampResult } from './lampWorker';
+import type { DeckResult, GroundGrid, LampMessage, LampResult } from './lampWorker';
 import lampWorker from './lampWorker?worker&url';
 
 type LightsConfig = GameConfig['render']['lighting']['streetLights'];
@@ -279,6 +282,9 @@ export class StreetLamps {
   private readonly worker: SteadyWorker;
   private readonly nearTexture: THREE.DataTexture;
   private readonly regionTexture: THREE.DataTexture;
+  /** La luz sobre los puentes, cuando el worker la termina, mientras haga falta. */
+  private decks: DeckLit | null = null;
+  private wantsDecks = false;
   private nextId = 1;
   private regionId = 0;
   private readonly regionSize = new THREE.Vector2();
@@ -304,7 +310,7 @@ export class StreetLamps {
     const n = lamps.count;
 
     this.worker = new SteadyWorker(lampWorker, showMissing);
-    this.worker.onmessage = (event: MessageEvent<LampResult>) => this.receive(event.data);
+    this.worker.onmessage = (event: MessageEvent<LampResult | DeckResult>) => this.receive(event.data);
     this.worker.onerror = (event) => console.error('[lamps] worker', event.message);
     this.worker.post(() => this.setup());
 
@@ -323,7 +329,8 @@ export class StreetLamps {
     nightLight.uNightSurface.value.x = s.wallOffset;
     nightLight.uNightSurface.value.y = s.wallFactor;
     nightLight.uNightFade.value.set(s.roofFade[0], s.roofFade[1], s.wallFade[0], s.wallFade[1]);
-    this.requestRegion();
+    // De día no se ve: se pide ya jugando (prepareNight).
+    if (nightLight.uLightsOn.value > 0) this.requestRegion();
 
     // Índice de postes por celda (para los postes en 3D cercanos).
     const cell = cfg.poles.radius;
@@ -458,7 +465,7 @@ export class StreetLamps {
   }
 
   /** Mapa grueso de toda la ciudad (una sola vez): suelo en el centro de cada texel. */
-  private requestRegion(): void {
+  private requestRegion(ready?: Float32Array<ArrayBuffer>): void {
     const { size, nx, nz, xmin, zmin } = this.chunks;
     const width = nx * size;
     const depth = nz * size;
@@ -466,14 +473,32 @@ export class StreetLamps {
     const texelsZ = this.regionSize.y;
     const id = (this.regionId = this.nextId++);
     this.worker.post(() => {
-      const ground = new Float32Array(texelsX * texelsZ);
-      for (let j = 0; j < texelsZ; j++) {
-        const z = zmin + ((j + 0.5) * depth) / texelsZ;
-        for (let i = 0; i < texelsX; i++) ground[j * texelsX + i] = this.heightmap.sample(xmin + ((i + 0.5) * width) / texelsX, z);
-      }
+      const ground = ready ?? atOnce(this.regionGround());
+      // Se va con el mensaje: si hay que repetirlo, se arma otra vez.
+      ready = undefined;
       return [{ type: 'region', id, x0: xmin, z0: zmin, width, depth, texelsX, texelsZ, ground } satisfies LampMessage, [ground.buffer]];
     });
     nightLight.uNightRegionRect.value.set(xmin, zmin, width, depth);
+  }
+
+  private *regionGround(): Generator<void, Float32Array<ArrayBuffer>> {
+    const { size, nx, nz, xmin, zmin } = this.chunks;
+    const { x: texelsX, y: texelsZ } = this.regionSize;
+    const ground = new Float32Array(texelsX * texelsZ);
+    for (let j = 0; j < texelsZ; j++) {
+      const z = zmin + ((j + 0.5) * nz * size) / texelsZ;
+      for (let i = 0; i < texelsX; i++) ground[j * texelsX + i] = this.heightmap.sample(xmin + ((i + 0.5) * nx * size) / texelsX, z);
+      yield;
+    }
+    return ground;
+  }
+
+  /** El mapa grueso, si todavía no se pidió: el suelo se mide de a pedazos. */
+  *prepareNight(): Generator<void, void> {
+    if (this.regionId) return;
+    const ground = yield* this.regionGround();
+    // Anocheció mientras tanto.
+    if (!this.regionId) this.requestRegion(ground);
   }
 
   /** Suelo de un cuadrado (con un margen) en los puntos de la grilla del mapa de alturas; en las zonas con suelo propio, el suyo. */
@@ -502,7 +527,26 @@ export class StreetLamps {
     });
   }
 
-  private receive(result: LampResult): void {
+  /** Pide la luz de los postes sobre los puentes (world/deckLight.ts); la entrega `takeDecks`. */
+  askDecks(job: DeckJob): void {
+    this.wantsDecks = true;
+    // Se toma ahora: cuando el worker arranque, los tableros ya se juntaron en otras mallas.
+    this.worker.post(() => [{ type: 'decks', ...job } satisfies LampMessage]);
+  }
+
+  /** La luz sobre los puentes si ya está, una sola vez: la que llegue después no se guarda. */
+  takeDecks(): DeckLit | null {
+    const { decks } = this;
+    this.decks = null;
+    this.wantsDecks = false;
+    return decks;
+  }
+
+  private receive(result: LampResult | DeckResult): void {
+    if ('decks' in result) {
+      if (this.wantsDecks) this.decks = result.decks.map((lit) => lit && halfFloats(lit));
+      return;
+    }
     if (result.id === this.regionId) {
       this.regionTexture.image = { data: result.data, width: this.regionSize.x, height: this.regionSize.y };
       this.regionTexture.needsUpdate = true;
@@ -605,6 +649,7 @@ export class StreetLamps {
   update(focusX: number, focusZ: number): void {
     const on = nightLight.uLightsOn.value > 0;
     const near = this.cfg.near;
+    if (on && !this.regionId) this.requestRegion();
     if (on && this.nearPending === 0 && Math.hypot(focusX - this.nearAsked.x, focusZ - this.nearAsked.y) > near.recenter) {
       this.requestNear(focusX, focusZ);
     }

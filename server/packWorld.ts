@@ -3,7 +3,9 @@ import { dirname, join, resolve } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import game from '../config/game.json';
+import materials from '../config/materials.json';
 import { pack } from '../src/core/packed';
+import { halfOf, restOf, splitKtx2 } from '../src/core/splitTexture';
 import type { WorldManifest } from '../src/core/types';
 import { decodeFit, encodeFit, type FitColumns, LATER } from '../src/world/streets/fit';
 
@@ -12,6 +14,11 @@ function replace(path: string, data: string): void {
   writeFileSync(`${path}.new`, data);
   renameSync(`${path}.new`, path);
 }
+
+/** Las que se ven primero a la mitad de tamaño: la vista general y los materiales (color y relieve), en todos los perfiles. */
+const { mobile } = game.profiles;
+const [phone, desk] = [mobile.files.materials.files, materials.files];
+const SPLIT = [mobile.overrides.imagery.overview.file, phone.color, phone.surface, desk.color, desk.surface];
 
 const gzip = (data: Uint8Array): Uint8Array => gzipSync(data, { level: 9 });
 
@@ -59,6 +66,18 @@ export function packFolder(dir: string): void {
     html = html.replace('/fit.bin"', `/${manifest.fit.first}"`);
     rmSync(fit);
     done.push(`fit ${mb(raw)} → ${mb(first)} MB y, ya jugando, ${mb(rest)}`);
+  }
+  if (!manifest.split) {
+    manifest.split = [];
+    for (const file of SPLIT) {
+      const parts = existsSync(join(dir, file)) && splitKtx2(readFileSync(join(dir, file)));
+      if (!parts) continue;
+      writeFileSync(join(dir, halfOf(file)), parts.half);
+      writeFileSync(join(dir, restOf(file)), parts.rest);
+      html = html.replace(`"${file}"`, `"${halfOf(file)}"`);
+      manifest.split.push(file);
+      done.push(`${file} ${mb(parts.half)} + ${mb(parts.rest)} MB`);
+    }
   }
   replace(path, JSON.stringify(manifest));
   replace(page, html);

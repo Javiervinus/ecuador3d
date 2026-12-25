@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { download } from '../core/retry';
 import type { AvatarState, ModelConfig } from '../core/types';
 import { applyOutfit } from './outfit';
 
@@ -84,7 +85,8 @@ export class Avatar {
   }
 
   static async load(url: string, cfg: ModelConfig, height: number): Promise<Avatar> {
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const file = await (await download(url)).arrayBuffer();
+    const gltf = await new GLTFLoader().parseAsync(file, url.slice(0, url.lastIndexOf('/') + 1));
     return new Avatar(gltf.scene, gltf.animations, cfg, height);
   }
 
