@@ -125,6 +125,14 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
   highPole(seat) {
     parkLamp(seat, 12, 1.9);
   },
+  /** Tubo de luz que cuelga de dos cables bajo el toldo de un mercado, atravesado a su rumbo. */
+  marketTube(seat) {
+    const { shapes } = seat;
+    const along = seat.turn + Math.PI / 2;
+    shapes.box(put(seat, 0, 0, 3.93), [1.3, 0.06, 0.15], along, 'greyPaint', true);
+    shapes.box(put(seat, 0, 0, 3.89), [1.2, 0.04, 0.07], along, 'lampGlass', true);
+    for (const t of [-0.55, 0.55]) shapes.tube(put(seat, 0, t, 3.98), put(seat, 0, t, 5.66), 0.008, 'black');
+  },
   /** Gran Vía del Parque Samanes: poste alto verde casi negro sobre un dado, con un brazo curvo hacia el paseo. */
   avenue(seat) {
     const { shapes } = seat;
@@ -494,7 +502,8 @@ export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec
   if (isLamp(name)) {
     LAMP[name](seat);
     const { light, solid } = LAMPS[name];
-    walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height, true);
+    // El que cuelga no tiene poste: se pasa por debajo.
+    if (solid) walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height, true);
     const [x, , z] = put(seat, light.reach ?? 0, 0, 0);
     return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led, spread: light.spread };
   }
