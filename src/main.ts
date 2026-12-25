@@ -28,21 +28,12 @@ import { Roster } from './player/characters';
 import { LastPlace } from './player/lastPlace';
 import { PlayerController, type WorldQuery } from './player/controller';
 import { cardMegabytes } from './render/cardMemory';
-import { Environment } from './render/environment';
 import { debutsAreSlow } from './render/firstDraws';
 import { setSplitTextures } from './render/textureFiles';
 import { FrameLimiter } from './render/frameLimiter';
-import { GpuTimer, timesTheCard } from './render/gpuTimer';
 import { lighting } from './render/lightingUniforms';
 import { markStill, restHere } from './render/observer';
-import { Post } from './render/post';
-import { Picture } from './render/picture';
-import { Programs } from './render/programs';
-import { AdaptiveQuality, type Quality } from './render/quality';
 import { fitScreen } from './render/screen';
-import { SteadyQuality } from './render/steadyQuality';
-import { TimeOfDay } from './render/timeOfDay';
-import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { sendOnce } from './render/sendOnce';
 import { batchStill } from './render/stillBatch';
@@ -111,6 +102,7 @@ import { MaterialTurns } from './app/boot/materialTurns';
 import { bringTextures, prepareAround, prepareRest, uploadAround } from './app/boot/nearby';
 import { rehearse } from './app/boot/rehearsal';
 import { carve, type Land } from './app/boot/relief';
+import { openStage } from './app/boot/stage';
 import { startPoint } from './app/boot/startPoint';
 import { carGround, walkGround } from './app/boot/streetGround';
 import { Subject } from './app/cameraSubject';
@@ -180,29 +172,7 @@ async function main(): Promise<void> {
   const { renderer, oneByOne } = card;
   showPrevious();
   stage('world');
-  const scene = new THREE.Scene();
-  // Con ella encendida, three.js recalcula en cada cuadro el lugar de todo lo que hay adentro, aunque nada se mueva.
-  scene.matrixAutoUpdate = false;
-  const camera = new THREE.PerspectiveCamera(
-    game.render.fov,
-    container.clientWidth / container.clientHeight,
-    game.render.near,
-    game.render.far,
-  );
-  const programs = new Programs(renderer, scene, camera, game.prewarm.shadowMapSize);
-  // Hora del día (mañana, mediodía, tarde, noche): el sol y la luna reales sobre la ciudad.
-  const daytime = new TimeOfDay(game.render.timeOfDay, manifest.origin.lat, manifest.origin.lon);
-  const env = new Environment(scene, renderer, game.render, manifest.origin, daytime.celestial, daytime.instant);
-  const gpuTimer = timesTheCard(game.quality.gpuTimer) ? new GpuTimer(renderer) : null;
-  const cockpit = new Cockpit(game.render.cockpit, scene, env.sun.shadow);
-  // El frame puede tener dos pasadas (mundo y cabina): las estadísticas se reinician por frame.
-  renderer.info.autoReset = false;
-  // Antes de compilar cualquier material: decide en qué imagen se dibuja el mundo.
-  const post = game.render.post.enabled ? new Post(renderer, game.render.post, game.render.grading) : null;
-  const quality: Quality = post
-    ? new AdaptiveQuality(renderer, post, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer)
-    : new SteadyQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer, game);
-  const picture = new Picture({ renderer, scene, camera, cockpit, post, gpuTimer });
+  const { scene, camera, programs, daytime, env, cockpit, gpuTimer, post, quality, picture } = openStage(renderer, manifest, container);
   const geo = new GeoFrame(manifest);
   const budget = new FrameBudget(game.frameBudget, 1000 / game.render.frameCap.maxFps);
   const uploads = new Uploads(renderer, budget);
