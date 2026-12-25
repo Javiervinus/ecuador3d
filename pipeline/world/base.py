@@ -146,7 +146,7 @@ class Ctx:
     cache: Path
     lost: list[Lost] = field(default_factory=list)
 
-    def skip(self, rule: str, at: list[float], found: str, item: dict | None = None) -> None:
+    def skip(self, rule: str, at: list[float] | str, found: str, item: dict | None = None) -> None:
         """Salta una corrección atada a un punto donde ya no está lo que corregía: OSM y Overture cambian a diario, y
         una que se perdió no para el armado. La lista sale al final, y la corrida termina con código 1."""
         item = item or {}

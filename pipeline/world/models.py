@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import urllib.error
 import urllib.parse
 import zlib
 from pathlib import Path
@@ -66,11 +67,17 @@ def build_model(ctx: Ctx, name: str, asset: dict) -> None:
 def step_assets(ctx: Ctx) -> None:
     part = {}
     for name, asset in ctx.assets.items():
-        if "build" in asset:
-            build_model(ctx, name, asset)
-        elif "sourceUrl" in asset:  # los de public/people los arma `npm run people`
-            cached_download(ctx, asset["sourceUrl"], ROOT / asset["output"])
+        try:
+            if "build" in asset:
+                build_model(ctx, name, asset)
+            elif "sourceUrl" in asset:  # los de public/people los arma `npm run people`
+                cached_download(ctx, asset["sourceUrl"], ROOT / asset["output"])
+        except urllib.error.HTTPError as error:
+            ctx.skip("personajes", name, f"su origen ya no lo entrega ({error.code}): {error.url}", {"file": "config/assets.json"})
         part[name] = {"url": asset["publicUrl"], "credit": asset["credit"]}
-        size = (ROOT / asset["output"]).stat().st_size / 1e6
-        log(f"Asset '{name}' listo ({size:.1f} MB)")
+        file = ROOT / "public" / asset["publicUrl"]
+        if file.exists():
+            log(f"Asset '{name}' listo ({file.stat().st_size / 1e6:.1f} MB)")
+        else:
+            log(f"Asset '{name}': falta {file.relative_to(ROOT)}" + ("" if "output" in asset else "; lo arma `npm run people`"))
     ctx.save_part("assets", {"assets": part})
