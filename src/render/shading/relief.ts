@@ -325,6 +325,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     const material = sampleMaterial(layer, metres, at);
     // La foto de la baldosa trae manchas de colores: en el piso del portal queda solo su claro y oscuro.
     const grain = mix(material.tint, vec3(dot(material.tint, vec3(0.3, 0.59, 0.11))), select(isPart(part, PART.floor), 0.85, 0)).toVar();
+    // El color de un techo es el de la foto satelital: de la chapa y la teja, solo el claro y oscuro, y sin que las vetas limpias deslumbren.
+    grain.assign(select(isPart(part, PART.zinc).or(isPart(part, PART.tile)), vec3(min(material.shade, cfg.sheet.brightest)), grain));
     const slope = material.slope.toVar();
     const rough = material.roughness.toVar();
     const crevice = material.occlusion.toVar();

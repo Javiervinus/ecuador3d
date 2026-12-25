@@ -1712,6 +1712,7 @@
         "course": 0.33,
         "pan": 0.24,
         "zincColors": ["#a9a59c", "#9b8f84", "#8f7a6a", "#b3b2ac", "#7f6a5c"],
+        "brightest": 1.6,
         "tileColors": ["#a5583f", "#97503b", "#b06a4a", "#8a4a3a"]
       }
     },
