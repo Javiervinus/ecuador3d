@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu';
 import type { GeoFrame } from '../../core/geo';
 import type { GameConfig } from '../../core/types';
 import type { SignFace } from '../../render/signAtlas';
-import type { VictoryColumn } from '../column';
 import { type Crossing, FOOTBRIDGE, type FootbridgeFile } from '../footbridge';
 import type { Heightmap } from '../heightmap';
 import { medianLights } from '../medians';
@@ -67,7 +66,7 @@ export function clearings(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: 
         : type
           ? type.clear(fileOf(m as Place, type))
           : 'clear' in m
-            ? (m as VictoryColumn | Park).clear
+            ? (m as Park).clear
             : [];
     const at = geo.toLocal(m.lat, m.lon);
     const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);

@@ -24,7 +24,6 @@ import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
 import type { Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import type { Bronzes } from './bronzes';
-import { ColumnBuilder, type VictoryColumn } from './column';
 import { type Park, ParkBuilder } from './park';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
 import { type MonumentConfig, fileOf, placesOf, typeOf } from './places/list';
@@ -233,9 +232,6 @@ export class Monuments {
         case 'lighthouse':
           this.lighthouse(root, site, m as Lighthouse);
           break;
-        case 'column':
-          this.column(root, site, m as VictoryColumn);
-          break;
         case 'park':
           this.park(root, site, m as Park);
           break;
@@ -320,22 +316,6 @@ export class Monuments {
     mesh.receiveShadow = true;
     parent.add(mesh);
     return mesh;
-  }
-
-  /** Una columna conmemorativa con su óvalo de césped (world/column.ts). */
-  private column(root: THREE.Group, site: Site, col: VictoryColumn): void {
-    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
-    new ColumnBuilder(col, {
-      root,
-      materials: { stone: this.material, rails: createMonumentMaterial(this.cfg, { ...col.rails, cutout: true }) },
-      terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom }),
-      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom }),
-      ring: (cx, cz, inner, outer, top, floor) => this.physics.ring(site, frameOf(root), { x: cx, z: cz, inner, outer, angle: 0, halfArc: Math.PI }, { top, floor }),
-      block: (outline, y0, top) => this.physics.record(frameOf(root), outline, y0, top),
-      near: (object, distance) => lod.items.push({ object, distance, near: true }),
-    }).build();
-    this.lod.push(lod);
   }
 
   /** Un parque con sus paseos, reja, portadas, faroles y mástiles (world/park.ts). */

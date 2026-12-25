@@ -2,7 +2,7 @@ import type { GameConfig } from '../../core/types';
 import type { StopsFile } from '../busStops';
 import { CATHEDRAL } from '../cathedral';
 import { CHURCH } from '../church';
-import type { VictoryColumn } from '../column';
+import { COLUMN } from '../column';
 import type { FerrisWheel } from '../ferrisWheel';
 import { FOOTBRIDGE } from '../footbridge';
 import type { Hemicycle } from '../hemicycle';
@@ -21,10 +21,10 @@ import { URBANIZATION } from '../urbanization';
 
 type MonumentsConfig = GameConfig['monuments'];
 
-export type MonumentConfig = FerrisWheel | Hemicycle | Lighthouse | Street | VictoryColumn | Park | Place;
+export type MonumentConfig = FerrisWheel | Hemicycle | Lighthouse | Street | Park | Place;
 
 /** Los tipos de lugar con su archivo en config/sites/ (world/placeKit.ts). */
-const PLACE_TYPES: Record<string, PlaceType<unknown>> = { palace: PALACE, church: CHURCH, mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL, scatter: SCATTER, footbridge: FOOTBRIDGE };
+const PLACE_TYPES: Record<string, PlaceType<unknown>> = { palace: PALACE, column: COLUMN, church: CHURCH, mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL, scatter: SCATTER, footbridge: FOOTBRIDGE };
 
 /** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
 export function typeOf(m: MonumentConfig): PlaceType<unknown> | undefined {
