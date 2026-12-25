@@ -823,7 +823,7 @@ parar para no pisar la calzada de las otras calles del cruce.
   suma y arma `public/people/`: 6,7 MB, que se descargan después de empezar y suben de a poco. También
   arma los personajes Vecino y Vecina (4,8 MB, uno solo al empezar) con dos de esas personas.
 
-Configuración: el comportamiento en `config/game.json` → `pedestrians`; las personas, en `config/people.json`.
+Configuración: el comportamiento en `config/pedestrians.json`; las personas, en `config/people.json`.
 
 ## Carga por partes
 

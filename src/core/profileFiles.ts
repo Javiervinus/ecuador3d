@@ -5,6 +5,7 @@ import game from '../../config/game.json';
 import materials from '../../config/materials.json';
 import overheadWiresConfig from '../../config/overhead-wires.json';
 import pavement from '../../config/pavement.json';
+import pedestriansConfig from '../../config/pedestrians.json';
 import people from '../../config/people.json';
 import renderConfig from '../../config/render.json';
 import trafficConfig from '../../config/traffic.json';
@@ -37,6 +38,7 @@ export const CONFIG = {
   traffic: trafficConfig,
   water: waterConfig,
   trees: treesConfig,
+  pedestrians: pedestriansConfig,
 };
 
 function isObject(value: unknown): value is Json {

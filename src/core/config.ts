@@ -9,6 +9,7 @@ import carConfig from '../../config/car.json';
 import waterConfig from '../../config/water.json';
 import treesConfig from '../../config/trees.json';
 import aerialwaysConfig from '../../config/aerialways.json';
+import pedestriansConfig from '../../config/pedestrians.json';
 import type { GameConfig } from './types';
 
 /** La config entera, para quien la recibe completa. Quien usa un tema abre su archivo. */
@@ -24,4 +25,5 @@ export const config: GameConfig = {
   water: waterConfig,
   trees: treesConfig,
   aerialways: aerialwaysConfig,
+  pedestrians: pedestriansConfig,
 };

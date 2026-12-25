@@ -87,13 +87,13 @@
       },
       "imagery": { "maxMegabytes": 24, "tileCacheSize": 16 },
       "facades": { "radius": 200 },
-      "parking": { "radius": 200, "maxVisible": 900, "maxMiddle": 200 },
-      "pedestrians": { "radius": 110, "maxPeople": 90 }
+      "parking": { "radius": 200, "maxVisible": 900, "maxMiddle": 200 }
     },
     "files": {
       "render": { "maxPixelRatio": 1.25 },
       "overhead-wires": { "radius": 160 },
-      "traffic": { "radius": 260, "maxVehicles": 90 }
+      "traffic": { "radius": 260, "maxVehicles": 90 },
+      "pedestrians": { "radius": 110, "maxPeople": 90 }
     }
   }
 }

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import buildingsConfig from '../config/buildings.json';
 import game from '../config/game.json';
+import pedestriansConfig from '../config/pedestrians.json';
 import { GeoFrame } from '../src/core/geo';
 import type { WorldManifest } from '../src/core/types';
 import { EdgeGraph, indexedNow } from '../src/world/graph';
@@ -122,7 +123,7 @@ class Net extends EdgeGraph {
   readonly columns = Array.from({ length: 11 }, () => this.column());
 }
 const walks = await readFile(new URL(info.url, world));
-const net = indexedNow(new Net(walks.buffer.slice(walks.byteOffset, walks.byteOffset + walks.byteLength) as ArrayBuffer, info, game.pedestrians.cell), 'walks');
+const net = indexedNow(new Net(walks.buffer.slice(walks.byteOffset, walks.byteOffset + walks.byteLength) as ArrayBuffer, info, pedestriansConfig.cell), 'walks');
 const metres = (c: number, e: number): number => net.columns[c][e] * info.widthUnit;
 
 /** Punto a `s` m del comienzo de un tramo, corrido `offset` m a la derecha (con la normal suavizada del juego). */
@@ -155,8 +156,8 @@ for (let e = 0; e < net.edges; e++) {
 
 const lanes = (e: number): { side: number; lo: number; hi: number }[] => {
   const [h, left, right, parkLeft, parkRight] = [0, 1, 2, 3, 4].map((c) => metres(c, e));
-  const margin = game.pedestrians.avoid.edgeMargin;
-  if (left + right === 0) return [{ side: 0, lo: -h * game.pedestrians.walking.pathLane, hi: h * game.pedestrians.walking.pathLane }];
+  const margin = pedestriansConfig.avoid.edgeMargin;
+  if (left + right === 0) return [{ side: 0, lo: -h * pedestriansConfig.walking.pathLane, hi: h * pedestriansConfig.walking.pathLane }];
   const out: { side: number; lo: number; hi: number }[] = [];
   if (left > 0) out.push({ side: -1, lo: -(h + parkLeft + margin * left), hi: -(h + parkLeft + (1 - margin) * left) });
   if (right > 0) out.push({ side: 1, lo: h + parkRight + margin * right, hi: h + parkRight + (1 - margin) * right });
