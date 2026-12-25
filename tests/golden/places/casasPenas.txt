@@ -4,6 +4,7 @@ casasPenas-batch: 14100 vértices, 6986 triángulos, 1 copias, forma 3a6cf236199
 casasPenas-batch: 2704 vértices, 1352 triángulos, 1 copias, forma 18ef5bfc4ff1, acabado 2fa9422641fe
 casasPenas-batch: 152 vértices, 76 triángulos, 1 copias, forma e5cc4fb39b75, acabado b61180d4516f
 se arma: a 1999.40 m de su borde, con 61.52 m de radio
+ocupa: a 65.125 m de (-215.725, 9.549, 810.780)
 casasPenas-edificios-cerca-muros: a menos de 420 m de (-215.7, 811.0)
 casasPenas-edificios-cerca-vidrio-glass: a menos de 420 m de (-215.7, 811.0)
 casasPenas-edificios-cerca-vidrio-open: a menos de 420 m de (-215.7, 811.0)

@@ -21,7 +21,8 @@ import {
   sweep,
   wall,
 } from './classical';
-import { Batch, type Glow, type MonumentBase, PATTERN, type Surface, colorsOf, glowOf, patternOf } from './monumentParts';
+import { Batch, type Glow, PATTERN, type Surface, colorsOf, glowOf, patternOf } from './monumentParts';
+import { type PlaceKit, type PlaceType, complete, needIn } from './placeKit';
 import { pave } from './street';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -57,14 +58,14 @@ export interface ChurchWing {
 }
 
 /**
- * Una iglesia del centro (config/game.json → monuments.list, tipo `church`): fachada de dos
+ * Una iglesia del centro (config/sites/, tipo `church`): fachada de dos
  * cuerpos con dos torres de campanario rematadas en cúpulas, nave, crucero con su cúpula,
  * ábside, el costado que da a la calle (con locales, ventanales apuntados, pretil calado,
  * pináculos y un hastial) y las alas del convento; delante, su plaza con una pila y una estatua.
  * Marco local: origen en el centro de la fachada a nivel de la plaza, x hacia adentro de la nave
  * (la fachada mira a −x) y z a la derecha de quien entra. Largos en m.
  */
-export interface Church extends MonumentBase {
+export interface ChurchFile {
   /** Polígonos (marco local) donde no quedan edificios ni árboles de los datos. */
   clear: number[][][];
   /** Puntos (marco local) donde se mide el suelo (la base es su mediana) y cuánto bajan los muros bajo ella. */
@@ -211,25 +212,6 @@ export interface Church extends MonumentBase {
   };
 }
 
-/** Lo que la iglesia necesita de Monuments (world/monuments.ts) para armarse y entrar en la física. */
-export interface ChurchKit {
-  root: THREE.Group;
-  materials: { stone: THREE.Material; glass: THREE.Material; water: THREE.Material };
-  /** Altura del suelo del mundo bajo un punto del marco local. */
-  terrain(x: number, z: number): number;
-  /** Rectángulo (largo en el ángulo `angle` = atan2(z, x) local) y círculo de la física; alturas del mundo. */
-  box(x: number, z: number, halfU: number, halfV: number, angle: number, top: number, floor: boolean, bottom: number): void;
-  circle(x: number, z: number, r: number, top: number, floor: boolean, bottom: number): void;
-  /** Anillo (la pila): radios, alto; alturas del mundo. */
-  ring(cx: number, cz: number, inner: number, outer: number, top: number, floor: boolean): void;
-  /** Macizo que se trepa (planta local) del pie `y0` al techo `top` (alturas del mundo). */
-  block(outline: THREE.Vector3[], y0: number, top: number): void;
-  /** Piso a `offset` sobre el terreno dentro del polígono (la plaza). */
-  ground(outline: THREE.Vector3[], offset: number): void;
-  /** Detalle que solo se ve a menos de `distance` m. */
-  near(o: THREE.Object3D, distance: number): void;
-}
-
 /** Una cara de muro: origen, a lo largo (de izquierda a derecha vista desde afuera) y hacia afuera. */
 export class Face {
   private readonly basis: THREE.Matrix4;
@@ -276,8 +258,8 @@ export function loop(x0: number, x1: number, z0: number, z1: number, y: number):
  * Arma la iglesia en `kit.root`: los macizos y lo grande en una malla (con sombra), el detalle
  * chico (modillones, balaustres, pináculos, marcos) solo de cerca, los vidrios y el agua aparte.
  */
-export class ChurchBuilder {
-  private readonly col: ReturnType<typeof colorsOf<keyof Church['colors']>>;
+class ChurchBuilder {
+  private readonly col: ReturnType<typeof colorsOf<keyof ChurchFile['colors']>>;
   private readonly stone = new Batch();
   private readonly detail = new Batch();
   private readonly glass = new Batch();
@@ -288,8 +270,8 @@ export class ChurchBuilder {
   private base = 0;
 
   constructor(
-    private readonly c: Church,
-    private readonly kit: ChurchKit,
+    private readonly c: ChurchFile,
+    private readonly kit: PlaceKit,
   ) {
     this.col = colorsOf(c.colors);
     this.glow = glowOf(c.glow);
@@ -302,7 +284,7 @@ export class ChurchBuilder {
     const heights = c.ground.samples.map(([x, z]) => this.kit.terrain(x, z)).sort((a, b) => a - b);
     this.base = heights[Math.floor(heights.length / 2)] + c.plaza.lift;
     const top = this.base + c.tower.bodies.reduce((h, b) => h + b.height, c.front.levels[4]);
-    for (const b of [this.stone, this.detail, this.glass, this.paving, this.water]) b.flood.splice(0, 3, c.flood, this.base, top - this.base);
+    for (const b of [this.stone, this.detail, this.glass, this.paving, this.water]) b.flood.splice(0, 3, this.kit.flood, this.base, top - this.base);
     this.plaza();
     this.front();
     for (const side of [-1, 1]) this.tower(side);
@@ -318,7 +300,7 @@ export class ChurchBuilder {
     const add = (batch: Batch, material: THREE.Material, name: string, shadow: boolean): THREE.Mesh | null => {
       if (batch.empty) return null;
       const mesh = new THREE.Mesh(batch.build(), material);
-      mesh.name = `${this.c.id}-${name}`;
+      mesh.name = `${this.kit.root.name}-${name}`;
       mesh.castShadow = shadow;
       mesh.receiveShadow = true;
       k.root.add(mesh);
@@ -326,8 +308,8 @@ export class ChurchBuilder {
     };
     add(this.stone, k.materials.stone, 'stone', true);
     add(this.paving, k.materials.stone, 'plaza', false);
-    add(this.glass, k.materials.glass, 'glass', false);
-    add(this.water, k.materials.water, 'water', false);
+    add(this.glass, k.finish(this.c.glass), 'glass', false);
+    add(this.water, k.finish(this.c.water), 'water', false);
     const near = add(this.detail, k.materials.stone, 'detail', false);
     if (near) k.near(near, this.c.detail.near);
   }
@@ -529,7 +511,7 @@ export class ChurchBuilder {
           rect: () => rectHole(mid - ow / 2, oy, mid + ow / 2, otop),
           clock: () => roundHole(mid, oy, ow),
         };
-        if (!holes[body.opening]) throw new Error(`Vano de torre desconocido en ${c.id}: ${body.opening}`);
+        if (!holes[body.opening]) throw new Error(`Vano de torre desconocido en ${this.kit.root.name}: ${body.opening}`);
         const hole = holes[body.opening]();
         this.put(wall(0, w, 0, h, t, [], [hole], curve), f.m(0, 0, 0), this.col.wall, this.stucco);
         if (body.opening === 'clock') {
@@ -693,7 +675,7 @@ export class ChurchBuilder {
       this.pane(face, s0, s1, drop, doorTop, -t + inset, this.col.shutter, { pattern: PATTERN.shutter, ao: c.ao.shutter }, this.stone, [0, 0, s1 - s0, doorTop - drop]);
       this.pane(face, s0, s1, plinth, drop, -t + inset, this.col.glass, { glow: glowOf(c.shopGlow) }, this.glass);
       this.pane(face, s0, s1, doorTop, shopTop - signGap, pd, signs[k % signs.length], {}, this.stone);
-      if (kind !== 'lancet' && kind !== 'rect') throw new Error(`Vano desconocido en el costado de ${c.id}: ${kind}`);
+      if (kind !== 'lancet' && kind !== 'rect') throw new Error(`Vano desconocido en el costado de ${this.kit.root.name}: ${kind}`);
       if (kind === 'lancet') {
         const wide = k === gableBay ? gableW : lw;
         const r = Math.max(wide * sharp, wide / 2);
@@ -893,7 +875,7 @@ export class ChurchBuilder {
       const h = F.heights[k % F.heights.length];
       this.put(new THREE.CylinderGeometry(spray, jt, h, c.detail.sides / 2, 1, true), new THREE.Matrix4().makeTranslation(fx + Math.cos(a) * jr, surface + h / 2, fz + Math.sin(a) * jr), this.col.jet, {}, this.water);
     }
-    this.kit.ring(fx, fz, inner, F.radius, y + rimH, true);
+    this.kit.ring(fx, fz, inner, F.radius, 0, Math.PI, y + rimH, true, -Infinity);
     // Pedestal escalonado con su dado, cornisa y plinto, y la estatua encima.
     const [D, S] = [P.pedestal, P.statue];
     if (D && S) {
@@ -923,3 +905,26 @@ export class ChurchBuilder {
     post.dispose();
   }
 }
+
+/** Todo lo que trae el archivo. */
+const PARTS = ['clear', 'ground', 'detail', 'glass', 'water', 'pane', 'glow', 'clockGlow', 'shopGlow', 'ao', 'colors', 'signs', 'thickness', 'stucco', 'profiles', 'front', 'tower', 'nave', 'transept', 'apse', 'crossing', 'flank', 'wings', 'plaza'] as const;
+
+function check(f: ChurchFile, where: string): void {
+  complete(f, PARTS, where);
+  const need = needIn(where);
+  need(f.clear.length > 0 && f.clear.every((ring) => ring.length > 2), '"clear" trae polígonos');
+  need(f.ground.samples.length > 0 && f.ground.step > 0, 'faltan los puntos del terreno o "ground.step"');
+  need(f.transept.x[0] < f.transept.x[1] && f.apse.x[0] < f.apse.x[1], 'el crucero y el ábside van de menor a mayor');
+}
+
+export const CHURCH: PlaceType<ChurchFile> = {
+  check,
+  signs: () => [],
+  lights: () => [],
+  clear: (f) => f.clear,
+  landmark: true,
+  *build(f, kit) {
+    new ChurchBuilder(f, kit).build();
+    yield;
+  },
+};

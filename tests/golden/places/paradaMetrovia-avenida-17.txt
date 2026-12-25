@@ -3,4 +3,5 @@ paradaMetrovia-avenida-17-calado: 32 vértices, 16 triángulos, 1 copias, forma 
 paradaMetrovia-avenida-17-cerca: 7108 vértices, 3604 triángulos, 1 copias, forma efe915c67df5, acabado 14cb1159da1d
 paradaMetrovia-avenida-17-vidrio: 288 vértices, 144 triángulos, 1 copias, forma 880b12df5a2b, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 29.90 m de radio
+ocupa: a 25.017 m de (-1829.132, 5.189, 4623.970)
 paradaMetrovia-avenida-17-cerca: a menos de 140 m de (-1828.6, 4619.1)

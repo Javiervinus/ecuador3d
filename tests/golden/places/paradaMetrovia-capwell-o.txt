@@ -3,4 +3,5 @@ paradaMetrovia-capwell-o-calado: 48 vértices, 24 triángulos, 1 copias, forma 1
 paradaMetrovia-capwell-o-cerca: 9028 vértices, 4564 triángulos, 1 copias, forma 8aa0a1f7d81e, acabado 14cb1159da1d
 paradaMetrovia-capwell-o-vidrio: 480 vértices, 240 triángulos, 1 copias, forma 3353d274ca0f, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 35.90 m de radio
+ocupa: a 31.541 m de (-2495.968, 4.944, 3343.248)
 paradaMetrovia-capwell-o-cerca: a menos de 140 m de (-2496.7, 3347.6)

@@ -4,12 +4,13 @@ import type { Batch, MonumentBase } from './monumentParts';
 import type { Finish } from '../render/monumentMaterial';
 import type { LotKit } from './streetLots';
 import { type StopsFile, stopFile } from './busStops';
+import type { FootingSamples } from './places/footing';
+import type { Live } from './places/live';
 
 /**
- * Un lugar modelado con su archivo aparte (tipos `mall`, `tower`, `urbanization` y `house`): en
- * config/game.json → monuments.list va solo dónde está su marco local (lat/lon del origen y rumbo
- * del eje x), cuánto lo alumbran los reflectores y el nombre de su archivo en config/sites/, que
- * trae todo lo demás.
+ * Un lugar modelado: en config/game.json → monuments.list va solo su tipo, dónde está su marco local
+ * (lat/lon del origen y rumbo del eje x), cuánto lo alumbran los reflectores y el nombre de su archivo
+ * (en config/sites/ o, si es una calle, en config/streets/), que trae todo lo demás.
  */
 export interface Place extends MonumentBase {
   file: string;
@@ -48,6 +49,8 @@ export interface PlaceSite {
   box(x: number, z: number, halfU: number, halfV: number, angle: number, top: number, floor: boolean, bottom: number): void;
   /** Obstáculo o piso redondo de radio `r`. */
   circle(x: number, z: number, r: number, top: number, floor: boolean, bottom: number): void;
+  /** Sector de anillo con centro (cx, cz): radios, hacia dónde mira y su medio arco (rad, marco local). */
+  ring(cx: number, cz: number, inner: number, outer: number, angle: number, halfArc: number, top: number, floor: boolean, bottom: number): void;
   /** Un poste, un tronco o un macetero: los ajustes dejan atravesarlo. */
   post(x: number, z: number, r: number, top: number): void;
   /** Piso a `offset` sobre el terreno dentro del polígono (una vereda, una plaza). */
@@ -58,7 +61,7 @@ export interface PlaceSite {
   far(o: THREE.Object3D, distance: number): void;
 }
 
-/** Lo que un lugar de config/sites/ necesita de Monuments (world/monuments.ts) para armarse. */
+/** Lo que un lugar necesita de Monuments (world/monuments.ts) para armarse. */
 export interface PlaceKit extends PlaceSite {
   root: THREE.Group;
   /**
@@ -74,6 +77,8 @@ export interface PlaceKit extends PlaceSite {
   flood: number;
   /** Altura del suelo en un punto del marco local. */
   terrain(x: number, z: number): number;
+  /** El suelo más alto y el más bajo a menos de `radius` m del origen. */
+  footing(radius: number, samples: FootingSamples): { top: number; bottom: number };
   /**
    * Un pedazo del lugar con su propia física y su propio LOD, con centro (x, z): una celda de
    * casas, un volumen de un mall, una hilera de parqueo. Así una consulta de la física no recorre
@@ -92,6 +97,8 @@ export interface PlaceKit extends PlaceSite {
    * asientan en el terreno: no sirve para los pisos de un parqueo en altura.
    */
   car(x: number, z: number, angle: number, lift: number): void;
+  /** Para lo que se mueve o se prende en cada cuadro. Solo en los `landmark`: se junta mientras se abre el juego. */
+  live: Live;
   /** Agujas que marcan la hora del juego sobre unas esferas iguales (cada una mira hacia el +z de su matriz): [ancho, largo] de cada una. */
   clock(faces: readonly THREE.Matrix4[], hands: { hour: number[]; minute: number[]; thickness: number; color: string }): void;
   /** Dónde está un letrero en el atlas de letreros (lo tiene que declarar `PlaceType.signs`). */
@@ -111,10 +118,12 @@ export interface PlaceKit extends PlaceSite {
  * Una luz de un lugar para el alumbrado de la ciudad (world/streetLamps.ts): dónde está el pie
  * (marco local), cuánto sobre el terreno, a qué altura sobre el pie va la luminaria, hacia dónde
  * sale el brazo (atan2(z, x) local), su potencia (1 = un poste de la calle) y si es LED o sodio.
+ * `foot`: dónde se mide el terreno, si el poste no está justo debajo de la luz.
  */
 export interface PlaceLight {
   x: number;
   z: number;
+  foot?: readonly [number, number];
   lift: number;
   h: number;
   out: number;
@@ -123,11 +132,13 @@ export interface PlaceLight {
 }
 
 /**
- * Un tipo de lugar con archivo en config/sites/. Lo que se pide antes de armar (los letreros para
+ * Un tipo de lugar. Lo que se pide antes de armar (los letreros para
  * el atlas, las luces para el alumbrado y los despejes para los datos) sale de funciones puras de
  * su archivo; `build` arma el lugar.
  */
 export interface PlaceType<F> {
+  /** En qué carpeta de config/ están sus archivos (si no dice, `sites`). */
+  folder?: PlaceFolder;
   /** Falla al cargar si el archivo trae algo que no cierra (los JSON no se revisan al compilar). */
   check(f: F, where: string): void;
   /** Los letreros del lugar (para el atlas compartido, render/signAtlas.ts). */
@@ -136,6 +147,8 @@ export interface PlaceType<F> {
   lights(f: F): PlaceLight[];
   /** Polígonos (marco local) donde no quedan edificios, árboles ni postes de los datos. */
   clear(f: F): number[][][];
+  /** Se ve desde toda la ciudad: se arma entero al abrir y no se quita. */
+  landmark?: true;
   /** Baja lo que solo hace falta para dibujarlo, si hay algo; se espera antes de armarlo por segunda vez. */
   load?(f: F): Promise<unknown> | null;
   /**
@@ -146,16 +159,32 @@ export interface PlaceType<F> {
   build(f: F, kit: PlaceKit): Generator<void>;
 }
 
-const FILES = import.meta.glob('../../config/sites/*.json', { eager: true, import: 'default' });
+/** Para `check`: deja pasar lo que cumple y, si no, falla diciendo en qué archivo y qué le falta. */
+export const needIn =
+  (where: string) =>
+  (ok: boolean, what: string): void => {
+    if (!ok) throw new Error(`${where}: ${what}`);
+  };
+
+/** Para `check`: falla si al archivo le falta alguna de sus partes, y dice cuál. */
+export function complete<F extends object>(f: F, parts: readonly (keyof F & string)[], where: string): void {
+  const missing = parts.filter((part) => f[part] === undefined);
+  if (missing.length) throw new Error(`${where}: falta ${missing.join(', ')}`);
+}
+
+/** Las carpetas de config/ con archivos de lugares. */
+export type PlaceFolder = 'sites' | 'streets';
+
+const FILES = import.meta.glob(['../../config/sites/*.json', '../../config/streets/*.json'], { eager: true, import: 'default' });
 
 /** Las paradas ya armadas de sus archivos (world/busStops.ts). */
 const STOPS = new Map<string, unknown>();
 
-/** El archivo de config/sites/ de un lugar (por nombre, sin extensión); `paradas#una`, el de una sola parada. */
-export function siteFile<F>(name: string): F {
+/** El archivo de un lugar (por nombre, sin extensión); `paradas#una`, el de una sola parada. */
+export function placeFile<F>(name: string, folder: PlaceFolder = 'sites'): F {
   const [file, stop] = name.split('#');
-  const key = Object.keys(FILES).find((k) => k.endsWith(`/${file}.json`));
-  if (!key) throw new Error(`No existe config/sites/${file}.json (monuments.list → file)`);
+  const key = `../../config/${folder}/${file}.json`;
+  if (!Object.hasOwn(FILES, key)) throw new Error(`No existe config/${folder}/${file}.json (monuments.list → file)`);
   if (stop === undefined) return FILES[key] as F;
   if (!STOPS.has(name)) STOPS.set(name, stopFile(FILES[key] as StopsFile, stop));
   return STOPS.get(name) as F;

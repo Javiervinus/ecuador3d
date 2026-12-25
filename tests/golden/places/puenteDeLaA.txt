@@ -2,4 +2,5 @@ puenteDeLaA-pintura: 4972 vértices, 6384 triángulos, 1 copias, forma dd2af476a
 puenteDeLaA-cerca: 2304 vértices, 1152 triángulos, 1 copias, forma 8ceae22ecec7, acabado 14cb1159da1d
 puenteDeLaA: 96 vértices, 48 triángulos, 1 copias, forma 0b23fb6b1869, acabado f1f878544895
 se arma: a 1500.00 m de su borde, con 50.20 m de radio
+ocupa: a 59.211 m de (-4804.480, 8.360, 4820.430)
 puenteDeLaA-cerca: a menos de 170 m de (-4804.5, 4820.4)

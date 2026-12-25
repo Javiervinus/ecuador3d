@@ -2,4 +2,5 @@ puenteElMuerto-pintura: 1408 vértices, 2656 triángulos, 1 copias, forma 0af2c6
 puenteElMuerto: 720 vértices, 672 triángulos, 1 copias, forma 7a40ef6582c0, acabado f1f878544895
 puenteElMuerto-cerca: 312 vértices, 312 triángulos, 1 copias, forma 9222035130eb, acabado 14cb1159da1d
 se arma: a 1500.00 m de su borde, con 86.25 m de radio
+ocupa: a 95.910 m de (-4721.320, 11.100, 6343.990)
 puenteElMuerto-cerca: a menos de 170 m de (-4721.3, 6344.0)

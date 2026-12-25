@@ -4,4 +4,5 @@ iglesiaSanFrancisco-glass: 456 vértices, 228 triángulos, 1 copias, forma e59cc
 iglesiaSanFrancisco-water: 274 vértices, 240 triángulos, 1 copias, forma 2709795381b3, acabado 79943ca37917
 iglesiaSanFrancisco-detail: 38461 vértices, 16116 triángulos, 1 copias, forma 799a41e090a8, acabado 14cb1159da1d
 se arma: desde el inicio
+ocupa: a 80.288 m de (-1035.550, 21.520, 1895.154)
 iglesiaSanFrancisco-detail: a menos de 260 m de (-1029.1, 1885.8)

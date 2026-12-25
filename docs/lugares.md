@@ -2,10 +2,9 @@
 
 Los lugares que la gente reconoce se construyen uno por uno. Usan piezas procedurales (no hay
 modelos externos) y van en su posición y a su escala. Cada uno es una entrada de
-`config/game.json` → `monuments`. Los íconos del centro llevan ahí mismo sus formas, colores y
-luces. Las calles, los centros comerciales, las torres y las urbanizaciones llevan ahí solo dónde
-están y el nombre de su archivo, que vive en `config/streets/` o en `config/sites/`. Se pisan y
-no se atraviesan.
+`config/game.json` → `monuments.list`, con su tipo, dónde está y el nombre de su archivo; sus formas,
+colores y luces van en ese archivo, en `config/sites/` o, si es una calle, en `config/streets/`. Se
+pisan y no se atraviesan.
 
 ## Contenido
 
