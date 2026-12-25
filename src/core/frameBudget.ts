@@ -127,22 +127,25 @@ export class FrameBudget {
 
   private async go(): Promise<void> {
     this.going = true;
-    for (let line = this.first(); line; line = this.first()) {
-      const { who, megabytes } = line;
-      const { frames, worked } = this;
-      const start = performance.now();
-      this.turns++;
-      this.sent += megabytes;
-      // Lo que sigue en una función async corre antes que esto.
-      if (line.go()) await giveWay();
-      // Si en medio pasó un cuadro, lo suyo no es de este turno, y lo gastado fue antes de empezar a contar el nuevo.
-      const ms = Math.max(0, performance.now() - start - (this.worked - worked));
-      if (this.frames === frames) this.used += ms;
-      this.spent.set(who, (this.spent.get(who) ?? 0) + ms);
-      this.learn(who, ms, megabytes);
-      if (!line.length) this.waiting.delete(line);
+    try {
+      for (let line = this.first(); line; line = this.first()) {
+        const { who, megabytes } = line;
+        const { frames, worked } = this;
+        const start = performance.now();
+        this.turns++;
+        this.sent += megabytes;
+        // Lo que sigue en una función async corre antes que esto.
+        if (line.go()) await giveWay();
+        // Si en medio pasó un cuadro, lo suyo no es de este turno, y lo gastado fue antes de empezar a contar el nuevo.
+        const ms = Math.max(0, performance.now() - start - (this.worked - worked));
+        if (this.frames === frames) this.used += ms;
+        this.spent.set(who, (this.spent.get(who) ?? 0) + ms);
+        this.learn(who, ms, megabytes);
+        if (!line.length) this.waiting.delete(line);
+      }
+    } finally {
+      this.going = false;
     }
-    this.going = false;
   }
 
   private learn(who: string, ms: number, megabytes: number): void {
