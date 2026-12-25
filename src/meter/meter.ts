@@ -2,6 +2,7 @@ import type * as THREE from 'three/webgpu';
 import cfg from '../../config/meter.json';
 import { bootGuard, type Trace } from '../core/bootGuard';
 import type { GameConfig } from '../core/types';
+import { cardMegabytes } from '../render/cardMemory';
 import type { GpuTimer } from '../render/gpuTimer';
 import type { Quality } from '../render/quality';
 import { Comparison, Tally, type Report, type Stretch, type Way } from './counts';
@@ -178,7 +179,7 @@ export class Meter {
       size: [domElement.width, domElement.height],
       gpu: gpu.count ? gpu.ms / gpu.count : null,
       cpu: all.frames ? this.cpu / all.frames : 0,
-      megabytes: Math.round(info.memory.total / 1e6),
+      megabytes: cardMegabytes(host.renderer),
       programs: info.memory.programs,
       entered: this.entered,
     };

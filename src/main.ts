@@ -34,6 +34,7 @@ import { Roster } from './player/characters';
 import { LastPlace, type Place } from './player/lastPlace';
 import { PlayerController, type WorldQuery } from './player/controller';
 import { createGlider } from './player/glider';
+import { cardMegabytes } from './render/cardMemory';
 import { Environment } from './render/environment';
 import { debutsAreSlow, heldDraws } from './render/firstDraws';
 import { firstPart, lastPart, setSplitTextures, splits } from './render/textureFiles';
@@ -1571,10 +1572,10 @@ async function main(): Promise<void> {
   bootGuard.describe = () => {
     const { x, y, z } = player.position;
     const altitude = Math.round(y - heightmap.sample(x, z));
-    const { total, programs } = renderer.info.memory;
+    const { programs } = renderer.info.memory;
     const verb = driving.active ? 'manejando' : player.mode === 'glide' ? `volando a ${altitude} m` : 'a pie';
     const doing = covered < 0 ? verb : entryStep();
-    return { doing, memory: `${Math.round(total / 1e6)} MB o más, ${programs} programas`, card: cardLog.describe(), meter: meter?.report() };
+    return { doing, memory: `${cardMegabytes(renderer)} MB o más, ${programs} programas`, card: cardLog.describe(), meter: meter?.report() };
   };
 
   const { hint } = game.settings;

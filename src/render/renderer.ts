@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import type { GameConfig } from '../core/types';
 import { dropCanvasSamples } from './canvasSamples';
+import { countCardMemory } from './cardMemory';
 import { CockpitFill, CockpitFillNode } from './cockpit';
 import { reportEveryLoss } from './deviceLost';
 import { drawSolidFirst } from './drawOrder';
@@ -60,6 +61,7 @@ export async function createRenderer(
   renderer.shadowMap.type = THREE.PCFShadowMap;
   await renderer.init();
   reportEveryLoss(renderer);
+  countCardMemory(renderer);
   keepShaders(renderer);
   releaseWithGeometry(renderer);
   if (!cfg.keepShaderModules) releaseModules(renderer);
