@@ -11,6 +11,8 @@ salen de la foto aérea de Esri (solo para medir); las formas, de fotos de Mapil
 su planta, sus dos naves, el color del techo y los toldos de la calle son de ella; sus fachadas y lo que se vende, supuesto.
 El parterre va donde lo deja config/map/suburbio.json: sin ese cambio en el mapa, sus árboles y postes caen en la calzada.
 
+La calle del mercado: estimado (Street View, octubre de 2024; solo mirado).
+
   uv run pipeline/plan_suburbio.py [public/world]
 """
 
@@ -156,6 +158,76 @@ paint("piso-este", "plazaRed", 150.1, 157.4, 11.6, 30.6)
 paint("piso-esquina", "plazaRed", 49.6, 63.0, 11.4, 23.5)
 paint("sendero", "plazaRed", 63.1, 82.0, 19.4, 24.0)
 
+# ---------------------------------------------------------------- la calle del mercado
+# Estimado (Street View, octubre de 2024; solo mirado); las plantas, de la foto aérea. `s` al noreste desde la avenida, `t` al
+# sureste desde el eje: el bordillo sureste cae en 1.9 y el noroeste en -5.2.
+STREET = Frame((-6887.6, 4236.4), -45.0)
+
+
+def street_line(*points: tuple[float, float]) -> list[list[float]]:
+    return [STREET(s, t) for s, t in points]
+
+
+def street_base(s: float, t: float) -> float:
+    return round(ground(*STREET(s, t)) + RAISE, 2)
+
+
+def street_blocks(name: str, s: float, t: float, boxes: list[tuple]) -> None:
+    """Cajas (de s0 a s1, de y0 a y1 sobre la vereda, de t0 a t1, material) alrededor de un punto de la calle."""
+    blocks.append({"id": name, "at": STREET(s, t), "turn": STREET.turn, "boxes": [
+        {"box": [round(v, 3) for v in (s0 - s, s1 - s, y0 + RAISE if y0 else 0, y1 + RAISE, t0 - t, t1 - t)], "look": look} for s0, s1, y0, y1, t0, t1, look in boxes
+    ]})
+
+
+rails += [
+    # Vereda sureste: la cerca de la casa baja, que dobla la esquina, y el portón del solar de al lado.
+    {"id": "calle-cerca-beige", "type": "garden-wall-white-bars", "line": street_line((-67.4, 12.6), (-67.4, 3.0), (-52.3, 3.0))},
+    {"id": "calle-porton", "type": "white-gate", "line": street_line((-51.9, 3.0), (-49.1, 3.0))},
+    {"id": "calle-cerca-corta", "type": "garden-wall-white-bars", "line": street_line((-48.8, 3.0), (-48.8, 4.1))},
+    # Vereda noroeste: el jardín, el cerramiento de barrotes y el muro coral con su reja.
+    {"id": "calle-jardin", "type": "garden-fence-dark", "line": street_line((-36.3, -9.2), (-36.3, -7.9), (-27.7, -7.9))},
+    {"id": "calle-barrotes", "type": "porch-cage", "line": street_line((-27.5, -7.6), (-27.5, -6.6), (-22.8, -6.6), (-22.8, -7.4))},
+    {"id": "calle-muro-coral", "type": "yard-wall-bars", "line": street_line((-4.6, -7.9), (1.5, -7.9))},
+]
+fences = [{"style": "porchMesh", "line": street_line((-22.6, -9.0), (-22.6, -6.2), (-17.1, -6.2), (-17.1, -9.0))}]
+roofs += [
+    # Suben hacia la casa y hacia la calle: el lado largo va primero, y el techo sube a su derecha.
+    {"id": "calle-cubierta-oxidada", "style": "rustLean", "polygon": street_line((-16.9, -5.95), (-22.8, -5.95), (-22.8, -9.15), (-16.9, -9.15)), "base": street_base(-20, -7), "height": 1.86},
+    {"id": "calle-cubierta-alta", "style": "streetLean", "polygon": street_line((-16.8, -9.7), (-10.4, -9.7), (-10.4, -6.6), (-16.8, -6.6)), "base": street_base(-14, -8), "height": 5.62},
+]
+street_blocks("calle-porton-plancha", -50.5, 3.0, [(-51.9, -49.1, 0.08, 0.56, 2.97, 3.03, "oxideRed")] + [(-52.0, -48.7, 0, 2.2, 6.4, 6.46, "whiteSheet")])
+street_blocks("calle-barrotes-losa", -25.1, -7.1, [(-27.7, -22.7, 2.42, 2.54, -7.7, -6.3, "darkMetal")])
+street_blocks("calle-muro-alto", -6.8, -7.9, [
+    (-8.0, -4.7, 0, 2.05, -7.98, -7.82, "coralWall"), (-9.2, -9.0, 0, 2.1, -8.0, -7.8, "coralWall"), (-9.0, -8.0, 0, 2.0, -7.93, -7.87, "greyPost"), (-9.0, -8.0, 2.0, 2.1, -8.0, -7.8, "coralWall"),
+])
+STEPS = 11
+street_blocks("calle-escalera", -14.0, -7.6, [
+    box for k in range(STEPS) for box in (
+        (-15.6 + 0.27 * k, -15.3 + 0.27 * k, 0.24 * (k + 1) - 0.05, 0.24 * (k + 1), -8.1, -7.25, "black"),
+        *((-15.6 + 0.27 * k, -15.33 + 0.27 * k, max(0.02, 0.24 * k - 0.12), 0.24 * (k + 1) + 0.06, t, t + 0.05, "black") for t in (-8.15, -7.25)),
+        *((-15.5 + 0.27 * k, -15.47 + 0.27 * k, 0.24 * (k + 1), 0.24 * (k + 1) + 0.9, t, t + 0.03, "black") for t in (-8.14, -7.23) if k % 2 == 0),
+        *((-15.6 + 0.27 * k, -15.33 + 0.27 * k, 0.24 * (k + 1) + 0.78, 0.24 * (k + 1) + 0.9, t, t + 0.04, "black") for t in (-8.14, -7.23)),
+    )
+] + [(-12.65, -11.3, 2.58, 2.68, -8.4, -7.2, "black"), (-12.65, -11.3, 3.55, 3.6, -7.24, -7.2, "black"), *((s, s + 0.03, 2.68, 3.55, -7.24, -7.2, "black") for s in (-12.6, -12.2, -11.75, -11.33))])
+street_blocks("calle-carreta", -17.4, 3.4, [
+    (-18.5, -16.3, 0.62, 0.7, 2.9, 3.8, "greyPost"), (-18.6, -16.2, 0.95, 1.03, 2.72, 2.95, "flagBlue"), (-18.6, -17.6, 0.7, 0.95, 3.1, 3.7, "boxDark"),
+    *((s, s + 0.04, 0.3, 2.0, t, t + 0.04, "darkMetal") for s in (-18.5, -16.34) for t in (2.92, 3.76)),
+    (-18.8, -16.0, 2.0, 2.05, 2.6, 4.0, "slatGrey"), (-18.8, -18.77, 1.55, 2.0, 2.7, 3.9, "redCanvas"), (-17.0, -16.0, 1.6, 2.0, 2.6, 2.63, "redCanvas"),
+    *((s, s + 0.56, 0.04, 0.6, t, t + 0.05, "boxDark") for s in (-18.0, -17.2) for t in (2.88, 3.78)),
+])
+
+# Lo que queda de la pintura roja y verde del bordillo: dónde empieza cada resto, su largo y su color.
+EDGE = Frame((-6887.6, 4236.4), -43.13)  # sigue a la calle, que se abre un poco hacia la avenida
+for side, t, face, marks in (
+    ("se", 2.87, -1, [(-1.4, 0.7, "r"), (-2.5, 0.8, "r"), (-3.4, 0.7, "g"), (-4.4, 0.9, "g"), (-5.6, 0.9, "r"), (-6.7, 0.9, "g"), (-8.1, 1.1, "g"), (-9.4, 0.7, "r"), (-10.9, 0.9, "g")]),
+    ("no", -4.13, 1, [(-1.9, 1.3, "r"), (-4.3, 1.6, "r"), (-6.4, 1.0, "g"), (-8.8, 1.7, "r"), (-15.9, 0.8, "r"), (-17.2, 0.6, "r"), (-23.5, 0.9, "g"), (-27.1, 1.0, "r"), (-41.0, 0.9, "r"), (-42.6, 1.4, "g")]),
+):
+    for k, (s, long, tint) in enumerate(marks):
+        lo, hi = sorted((t + face * 0.006, t - face * 0.16))
+        blocks.append({"id": f"calle-bordillo-{side}-{k}", "at": EDGE(s, t), "turn": EDGE.turn, "boxes": [
+            {"box": [round(-long / 2, 2), round(long / 2, 2), 0, round(RAISE + 0.005, 3), round(lo - t, 3), round(hi - t, 3)], "look": "curbRed" if tint == "r" else "curbGreen"}
+        ]})
+
 # En las fotos, la acera noroeste entre los dos cruces no tiene postes ni cables: los de la avenida van por la otra.
 BARE = AVENUE.box(-36.0, 37.0, -17.0, -10.5)
 zone = {
@@ -182,6 +254,7 @@ structures = {
     "sheds": sheds,
     "blocks": blocks,
     "tracks": tracks,
+    "fences": fences,
 }
 
 
@@ -196,6 +269,9 @@ plants = {
         "araucaria": [tree(-31.6, -21.0, 4.4, 15.0, 1)],
         "almendro_joven": [tree(s, t, 3.6 + 1.4 * ((k * 5) % 4) / 3, 4.2 + 0.8 * ((k * 3) % 4) / 3, k) for k, (s, t) in enumerate(TREES)],
         "ficus": [tree(69.5, 15.2, 13.0, 9.5, 3), tree(78.0, 14.6, 10.5, 8.6, 7), tree(157.5, 12.6, 9.0, 7.6, 2), tree(170.0, 18.0, 7.6, 6.6, 9), tree(184.5, 16.4, 8.6, 7.4, 5)],
+        # El jardín y las matas del portón de la calle del mercado; su especie, supuesta.
+        "matorral": [tree(s, t, w, h, k, STREET) for k, (s, t, w, h) in enumerate([(-35.0, -8.9, 1.5, 1.7), (-33.2, -9.3, 1.9, 2.2), (-31.2, -8.8, 1.6, 1.9), (-29.4, -9.2, 1.7, 2.1), (-51.2, 4.4, 1.3, 1.5), (-50.0, 4.9, 1.4, 1.7)])],
+        "hoja_ancha": [tree(s, t, w, h, k + 2, STREET) for k, (s, t, w, h) in enumerate([(-34.2, -8.6, 1.1, 1.0), (-30.2, -8.5, 1.1, 1.1), (-18.0, -6.8, 0.8, 1.0)])],
         "almendro": [tree(53.5, 27.4, 5.4, 6.2, 4), tree(66.0, 27.8, 6.0, 6.6, 11)],
     },
 }

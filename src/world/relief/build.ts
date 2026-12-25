@@ -1,6 +1,7 @@
 import { ShapeUtils, Vector2 } from 'three/webgpu';
 import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect, archRise } from './compose';
+import type { Face } from './districts';
 import { AC_AT, FLAG, IRON, OPENING, PART, RAIL, RELIEF_REACH } from './format';
 import { buildHalfStorey, buildRaised, buildRebar } from './hillside';
 import { type IronStyle, ironFields } from './ironwork';
@@ -374,9 +375,69 @@ export function buildShell(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void 
     m.part = PART.wall;
     crown(b, 0);
   }
+  buildPieces(m, plan, setup.cfg, 0.05);
   buildRoof(m, plan, setup, 0);
   buildHalfStorey(m, plan, setup.cfg, true);
 }
+
+/** Lo pegado a una fachada medida: cajas y paños pintados que rodean los vanos, desde la cara del muro (`skin`). */
+function buildPieces(m: ReliefMesh, plan: Plan, cfg: ReliefConfig, skin: number): void {
+  if (!plan.faces.size) return;
+  for (const b of benches(plan, m, cfg)) {
+    const face = plan.faces.get(b.wall);
+    if (face) hang(m, b, face, plan, cfg, skin);
+  }
+}
+
+function hang(m: ReliefMesh, b: Bench, { pieces = [] }: Face, plan: Plan, cfg: ReliefConfig, skin: number): void {
+  m.address = b.wall.address;
+  m.part = PART.solid;
+  const holes = [...b.openings()].map((o) => o.rect);
+  for (const { kind = 'box', u, v, d = [0, 0.05], color } of pieces) {
+    if (kind !== 'box' && kind !== 'paint') continue;
+    b.back = lowered(plan, v[1]);
+    m.color = palette([color])[0];
+    const q: Rect = { u0: u[0], u1: Math.min(u[1], b.wall.length), v0: cfg.sink + v[0], v1: cfg.sink + v[1] };
+    if (kind === 'box') {
+      b.box(q, d[0] ? skin + d[0] : 0, skin + d[1], ALL | FACES.back);
+      continue;
+    }
+    const near = holes.filter((h) => h.u1 > q.u0 && h.u0 < q.u1 && h.v1 > q.v0 && h.v0 < q.v1);
+    const cuts = [...new Set([q.u0, q.u1, ...near.flatMap((h) => [h.u0, h.u1])])].filter((c) => c >= q.u0 && c <= q.u1).sort((a, c) => a - c);
+    for (let k = 1; k < cuts.length; k++) {
+      const [u0, u1] = [cuts[k - 1], cuts[k]];
+      let from = q.v0;
+      for (const h of near.filter((o) => o.u0 < u1 - 1e-3 && o.u1 > u0 + 1e-3).sort((a, c) => a.v0 - c.v0)) {
+        b.sheet({ u0, u1, v0: from, v1: h.v0 }, skin + 0.012);
+        from = Math.max(from, h.v1);
+      }
+      b.sheet({ u0, u1, v0: from, v1: q.v1 }, skin + 0.012);
+    }
+  }
+  b.back = 0;
+}
+
+/** Lo calado de una fachada medida: rejas, remiendos y chorreados. Su dibujo solo existe de cerca. */
+function pierced(m: ReliefMesh, b: Bench, plan: Plan, r: number, cfg: ReliefConfig): void {
+  for (const { kind, u, v, d = [0, 0.05], color, iron } of plan.faces.get(b.wall)?.pieces ?? []) {
+    if (kind !== 'iron' && kind !== 'patch' && kind !== 'drip') continue;
+    b.back = lowered(plan, v[1]);
+    const tone = palette([color])[0];
+    const q: Rect = { u0: u[0], u1: Math.min(u[1], b.wall.length), v0: cfg.sink + v[0], v1: cfg.sink + v[1] };
+    if (kind === 'iron') ironwork(m, b, q, r + d[1], iron ?? plan.iron, tone, cfg);
+    else {
+      const at = (end: boolean, top: boolean): Vertex => ({ ...b.at(end ? q.u1 : q.u0, top ? q.v1 : q.v0, r + d[1]), u: end ? 1 : 0, w: top ? 1 : 0 });
+      m.color = tone;
+      m.part = PART[kind];
+      b.quad([at(false, false), at(true, false), at(true, true), at(false, true)], b.out);
+      m.part = PART.solid;
+    }
+  }
+  b.back = 0;
+}
+
+/** Cuánto se retira algo que llega hasta `top` m sobre la vereda: lo de la planta baja, lo que vuela el piso de arriba. */
+const lowered = (plan: Plan, top: number): number => (top < plan.storey - 0.01 ? plan.jut : 0);
 
 /**
  * Lo que cambia la silueta o da sombra propia: portal, balcones, losas y cornisas anchas, antepecho y
@@ -441,6 +502,7 @@ export function buildVolume(m: ReliefMesh, plan: Plan, setup: ReliefSetup): void
     for (const o of b.openings()) balcony(m, b, o, plan, cfg, trim);
   });
 
+  buildPieces(m, plan, cfg, cfg.depth);
   buildRoof(m, plan, setup, plan.parapet);
   roofPosts(m, plan, cfg);
   buildHalfStorey(m, plan, cfg, false);
@@ -964,6 +1026,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
       b.box({ u0: 0, u1: w.length, v0: plan.height - c.height, v1: plan.height + 0.01 }, 0, r + c.depth);
     }
     if (plan.lantern?.wall === w) lantern(m, b, plan.lantern, cfg);
+    pierced(m, b, plan, r, cfg);
     if (street) fittings(m, b, openings, from, cfg);
   }
 }
@@ -1041,6 +1104,7 @@ function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u
     const at = acRect(cell, cfg);
     taken.push({ u0: u + at.x, u1: u + at.x + cfg.ac.width, v0: v + at.y, v1: v + at.y + cfg.ac.height });
   }
+  for (const { u, v } of plan.faces.get(w)?.pieces ?? []) taken.push({ u0: u[0], u1: u[1], v0: cfg.sink + v[0], v1: cfg.sink + v[1] });
   if (plan.fin) for (let i = 0; i <= w.bays; i++) taken.push({ u0: w.margin + i * w.bay - cfg.fin / 2, u1: w.margin + i * w.bay + cfg.fin / 2, v0: from, v1: plan.height });
   const hung = plan.lantern;
   if (hung?.wall === w) taken.push({ u0: hung.u - 0.15, u1: hung.u + 0.15, v0: hung.v - 0.25, v1: hung.v + 0.4 });

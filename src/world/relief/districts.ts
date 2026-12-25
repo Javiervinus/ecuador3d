@@ -3,7 +3,7 @@ import colinas from '../../../config/fronts/colinas.json';
 import suburbio from '../../../config/fronts/suburbio.json';
 import { download } from '../../core/retry';
 import type { DistrictsConfig, WorldManifest } from '../../core/types';
-import type { SKIRT } from './format';
+import type { AC_AT, OPENING, SKIRT } from './format';
 import type { IronStyle } from './ironwork';
 import { type Rgb, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
 
@@ -21,15 +21,42 @@ export interface WeightedColor {
   family?: string;
 }
 
-/** Un vano puesto a mano: `at` = su centro, en metros desde la punta izquierda del muro visto desde la calle; `y` = metros sobre la vereda (en un piso de arriba, sobre ese piso). */
-export interface FrontOpening {
-  kind: 'window' | 'entrance' | 'garage' | 'vent';
-  at: number;
-  y: number;
-  width: number;
-  height: number;
-  floor?: number;
-  bars?: boolean;
+/** Un vano medido en una foto: de dónde a dónde va, desde la punta izquierda del muro visto de frente y desde el piso de su planta (m). */
+export interface FaceOpening {
+  kind: keyof typeof OPENING;
+  u: Range;
+  v: Range;
+  guard?: boolean;
+  ac?: keyof typeof AC_AT;
+  /** Balcón que sale (m) o que se hunde (negativo), si lleva baranda en vez de pretil, y su ancho si no es el de la crujía. */
+  balcony?: number;
+  rail?: boolean;
+  span?: number;
+}
+
+/** Algo pegado a la fachada: una caja que sale de `d[0]` a `d[1]` m, un paño pintado que deja libres los vanos, una reja plana o una mancha de borde irregular. Las alturas, desde la vereda. */
+export interface FacePiece {
+  kind?: 'box' | 'paint' | 'iron' | 'patch' | 'drip';
+  u: Range;
+  v: Range;
+  d?: Range;
+  color: string;
+  iron?: IronStyle;
+}
+
+/** Un muro de una casa que se reconoce, vano por vano. Los que no se midieron quedan como los de un patio. */
+export interface Face {
+  /** Hacia dónde mira (grados, 0 = este, 90 = sur). */
+  turn: number;
+  /** Crujías iguales en que se parte el muro: cada vano cabe entero en una. Si falta, se buscan las que corren menos los vanos. */
+  bays?: number;
+  /** Los vanos de cada planta, de abajo hacia arriba. */
+  rows: FaceOpening[][];
+  /** Alto del zócalo (puede ser toda la planta baja), del antepecho del techo y cuánto vuela el piso de arriba (m). */
+  skirt?: number;
+  parapet?: number;
+  jut?: number;
+  pieces?: FacePiece[];
 }
 
 export interface DistrictStyle {
@@ -124,8 +151,8 @@ export interface DistrictStyle {
     /** Farol de hierro colgado del muro, que alumbra la calle. */
     lantern?: number;
   };
-  /** Una casa que se reconoce (config/fronts): los vanos de cada muro, por hacia dónde mira. El muro que no está sigue la regla de su barrio. */
-  openings?: Partial<Record<'n' | 'e' | 's' | 'w', FrontOpening[]>>;
+  /** Solo en una casa de config/fronts/: sus muros medidos, primero el de la puerta, en vez de lo que toca al azar. */
+  faces?: Face[];
   /** Peso de cada estilo de edificio de varios pisos (config/game.json → buildings.relief.styles). */
   blocks: Weighted;
 }
@@ -236,7 +263,7 @@ function boxOf(rings: number[][]): District['bbox'] {
 }
 
 /** Las casas de cada barrio que se reconocen: su archivo dice el estilo que siguen y qué cambia cada una. */
-const FRONTS: { style: string; houses: { ring: number[]; set: object }[] }[] = [suburbio, alborada, colinas];
+const FRONTS: { style: string; /** Lo que cambia de toda casa con `faces`. */ measured?: object; houses: { ring: number[]; set: object }[] }[] = [suburbio, alborada, colinas];
 
 /** Las entradas de la config, con el tipo que un JSON no puede dar. */
 export const districtAreas = (config: DistrictsConfig): DistrictArea[] => config.areas as DistrictArea[];
@@ -262,7 +289,7 @@ export function districtSetup(config: DistrictsConfig, zones: Zone[]): DistrictS
   const styles = config.styles as unknown as Record<string, DistrictStyle>;
   const size = new Map(areas.map((a) => [a, area(a.rings)]));
   areas.sort((a, b) => (size.get(a) ?? 0) - (size.get(b) ?? 0));
-  const fronts = FRONTS.flatMap(({ style, houses }) => houses.map(({ ring, set }): Front => ({ ring, style: over(styles[style], set) })));
+  const fronts = FRONTS.flatMap(({ style, measured = {}, houses }) => houses.map(({ ring, set }): Front => ({ ring, style: over(over(styles[style], 'faces' in set ? measured : {}), set) })));
   return { styles, areas, fronts, fallback, blend, reach, wall, paint };
 }
 
@@ -395,6 +422,7 @@ export function districtFinder(setup: DistrictSetup): FindDistrict {
       walls: sunned(style.walls, paint.walls, paint),
       trims: sunned(style.trims, paint.trims, paint),
       plinths: sunned(style.plinths, paint.trims, paint),
+      faces: style.faces?.map((f) => ({ ...f, pieces: f.pieces?.map((p) => ({ ...p, color: sunned([{ color: p.color, weight: 1 }], paint.walls, paint)[0].color })) })),
     };
   };
   const paints = new Map(Object.entries(setup.styles).map(([id, style]) => [id, paintOf(aged(style))]));
