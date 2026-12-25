@@ -18,7 +18,6 @@ import peopleConfig from '../config/people.json';
 import vehiclesConfig from '../config/vehicles.json';
 import { Controls } from './core/controls';
 import { Course } from './core/course';
-import { currentPosition } from './core/deviceLocation';
 import { FrameBudget } from './core/frameBudget';
 import { GeoFrame } from './core/geo';
 import { InFlight } from './core/inFlight';
@@ -28,12 +27,10 @@ import { Input } from './core/input';
 import { Rounds } from './core/rounds';
 import { Settings } from './core/settings';
 import type { ModelConfig, WorldManifest } from './core/types';
-import type { Avatar } from './player/avatar';
-import { type CameraSubject, FollowCamera } from './player/camera';
+import { FollowCamera } from './player/camera';
 import { Roster } from './player/characters';
-import { LastPlace, type Place } from './player/lastPlace';
+import { LastPlace } from './player/lastPlace';
 import { PlayerController, type WorldQuery } from './player/controller';
-import { createGlider } from './player/glider';
 import { cardMegabytes } from './render/cardMemory';
 import { Environment } from './render/environment';
 import { debutsAreSlow, heldDraws } from './render/firstDraws';
@@ -61,27 +58,24 @@ import { askUnseen, compileUnseen, drawUnseen, forgetUnseen, stillUnseen, warmSh
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
+import { element } from './ui/element';
 import { Hud } from './ui/hud';
-import { controlSections, legendFor } from './ui/legend';
 import { MapLayers } from './ui/mapLayers';
 import { Minimap } from './ui/minimap';
-import { PauseMenu, type TimeCard } from './ui/pauseMenu';
-import { PlaceSearch, type Origin } from './ui/placeSearch';
-import { Search } from './ui/search';
-import { SearchBox } from './ui/searchBox';
-import { type TouchContext, TouchControls } from './ui/touch';
+import { PauseMenu } from './ui/pauseMenu';
+import { TouchControls } from './ui/touch';
+// Trae los estilos de la búsqueda, que van antes que los generales.
+import { openFinder } from './app/finder';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
 import { fleetDraw, shapeVehicles } from './vehicles/fleet';
-import { type Pass, Passage } from './vehicles/passage';
-import { newSolid, type Solid, type SolidKind, Solids, Surroundings } from './vehicles/solids';
-import { streetArrival } from './world/arrival';
+import { Surroundings } from './vehicles/solids';
 import { AvenuePoles, avenueLights } from './world/avenuePoles';
 import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
-import { blockSample, buildingCrew, Buildings, housesSample, roofTop, skylineSample } from './world/buildings';
+import { blockSample, buildingCrew, Buildings, housesSample, skylineSample } from './world/buildings';
 import { cityBlocks } from './world/cityBlocks';
 import { lightDecks } from './world/deckLight';
 import { hangBoards } from './world/overheadBoards';
@@ -114,43 +108,32 @@ import { Trees } from './world/trees';
 import { Water } from './world/water';
 import { WaterGlints } from './world/waterGlints';
 import { WetStreets } from './world/wetStreets';
-import { PlaceGuide, placeDirectory, searchLandmarks } from './ui/places';
+import { PlaceGuide, placeDirectory } from './ui/places';
+import { bringAround, settleAround } from './app/around';
+import { Subject } from './app/cameraSubject';
+import { CharacterSwitch } from './app/characterSwitch';
+import { Collisions } from './app/collisions';
+import { Figure } from './app/figure';
+import { cityGround } from './app/ground';
+import { KeyHints } from './app/keyHints';
+import { Landing } from './app/landing';
+import { ControlsPage, fillPause, labelKeys } from './app/pauseContent';
+import { ScreenKeys } from './app/screenKeys';
+import { type Screen, Screens } from './app/screens';
+import { Sharing } from './app/sharing';
+import { TrafficObstacles } from './app/trafficObstacles';
+import { Trips } from './app/trips';
+import { cityWalls } from './app/walls';
+import { Whereabouts } from './app/whereabouts';
 
 const hud = new Hud(game.hud.altitudeFrom);
 const NOTHING: readonly TrafficObstacle[] = [];
-
-function element(id: string): HTMLElement {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Falta #${id} en index.html`);
-  return node;
-}
 
 async function loadManifest(url: string): Promise<WorldManifest> {
   const res = await download(url).catch(() => {
     throw new Error('No hay datos del mundo. Corre "npm run data" para generarlos desde config/region.json.');
   });
   return (await res.json()) as WorldManifest;
-}
-
-/**
- * Buscador local con autocompletado (índice del paso `search`): su worker arranca la primera vez
- * que se enfoca la caja, ordena por cercanía al jugador y cada resultado lleva ahí con `goTo`.
- * Lo que escribes y confirmas sin elegir sigue por `Search`, que también le pregunta primero.
- */
-function setupPlaceSearch(
-  manifestUrl: string,
-  manifest: WorldManifest,
-  search: Search,
-  origin: Origin,
-  goTo: (x: number, z: number, label: string) => Promise<void>,
-): void {
-  const url = manifest.search ? new URL(manifest.search.url, manifestUrl).href : null;
-  // Destacados: los lugares con ficha y los del panel (ver searchLandmarks en ui/places.ts).
-  const places = new PlaceSearch(url, searchLandmarks(manifest), game.search, origin);
-  search.useLocal(places);
-  const pick = (result: { x: number; z: number; name: string }): Promise<void> => goTo(result.x, result.z, result.name);
-  new SearchBox(game.search, game.mapLinks, game.locale, places, pick, (message) => hud.toast(message));
-  if (import.meta.env.DEV) Object.assign(window, { __gyeSearch: places });
 }
 
 /** El link con el que se abrió la página. */
@@ -673,46 +656,12 @@ async function main(): Promise<void> {
   outerGround.receiveShadow = true;
   scene.add(outerGround);
 
-  /** Barandas, muros, monumentos y troncos de la ribera, menos lo que `pass` deja atravesar; adentro de un túnel, solo sus paredes. */
-  const wallTop = (x: number, z: number, y: number, pass: Pass | null = null): number => {
-    if (tunnels.inside(x, z, y)) return tunnels.wallTop(x, z, y);
-    return Math.max(
-      bridges ? bridges.wallTop(x, z, y, pass) : -Infinity,
-      monuments.wallTop(x, z, y, pass),
-      tunnels.wallTop(x, z, y),
-      plants.wallTop(x, z, y, pass),
-      avenueWalls.wallTop(x, z, y),
-      // Los muros de las zonas con suelo propio: su piso de arriba no se alcanza de un paso. Las rampas de los túneles ponen los suyos.
-      grounds.taken(x, z) && tunnels.curbAt(x, z, y) === null ? heightmap.ground(x, z) : -Infinity,
-    );
-  };
-  const world: WorldQuery = {
-    terrainAt: (x, z, y) => {
-      // Donde hay un túnel hay dos suelos: el de adentro, para quien va a su altura, y el de arriba.
-      const floor = y === undefined ? NaN : tunnels.standAt(x, z, y);
-      return Number.isNaN(floor) ? heightmap.ground(x, z) : floor;
-    },
-    curbAt: (x, z, y) => tunnels.curbAt(x, z, y) ?? heightmap.rise(x, z),
-    buildingAt: (x, z, y) => (y !== undefined && tunnels.inside(x, z, y) ? null : buildings.index.at(x, z, y)),
-    ceilingAt: (x, z, y) => Math.min(tunnels.ceilingAt(x, z, y), buildings.index.ceilingAt(x, z, y)),
-    surfaceAt: (x, z, y) => (y !== undefined && tunnels.inside(x, z, y) ? 'concrete' : roads.surfaceAt(x, z)),
-    deckAt: (x, z, maxY, hit) => {
-      const other = monuments.deckAt(x, z, maxY, bridges ? bridges.deckAt(x, z, maxY, hit) : -Infinity, hit);
-      const slab = tunnels.deckAt(x, z, maxY);
-      if (slab <= other) return other;
-      if (hit) hit.surface = 'concrete';
-      return slab;
-    },
-    wallTop: (x, z, y, pass) => Math.max(wallTop(x, z, y, pass), parkedCars && !tunnels.inside(x, z, y) ? parkedCars.topAt(x, z, pass) : -Infinity),
-    waterLevel: manifest.waterLevel,
-    waterAt: (x, z) => water.levelAt(x, z),
-    clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin),
-  };
+  const ground = cityGround({ tunnels, heightmap, buildings, roads, monuments, bridges, water });
+  const walls = cityWalls({ tunnels, bridges, monuments, plants, avenueWalls, grounds, heightmap, parked: () => parkedCars });
+  const world: WorldQuery = { ...ground, wallTop: walls.all, waterLevel: manifest.waterLevel, clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin) };
   const settings = new Settings(game.settings);
-  /** Lo que atraviesan con los choques apagados quien va a pie y el carro. */
-  const onFoot = new Passage();
-  const byCar = new Passage();
-  const walked: WorldQuery = { ...world, wallTop: (x, z, y) => world.wallTop(x, z, y, onFoot.now) };
+  const collisions = new Collisions(game.player);
+  const walked: WorldQuery = { ...world, wallTop: (x, z, y) => world.wallTop(x, z, y, collisions.onFoot.now) };
   const player = new PlayerController(walked, game.player, game.glider, firstCharacter);
   const controls = new Controls(new Input(container), game.controls);
   const touch = new TouchControls(game.touch, controls, container, element('touch'));
@@ -723,9 +672,9 @@ async function main(): Promise<void> {
   );
   const driving = new Driving(game.vehicles.car, walked, scene, {
     // Los estacionados van con su forma exacta: no se preguntan otra vez punto por punto.
-    world: { ...world, wallTop },
+    world: { ...world, wallTop: walls.built },
     around,
-    passage: byCar,
+    passage: collisions.byCar,
     street: (x, z, reach) => (traffic ? traffic.lanesNear(x, z, reach).filter((p) => !traffic!.busy(p.x, p.z, game.vehicles.car.crash.rescue.apart)) : []),
     rescued: () => {
       follow.snap();
@@ -734,29 +683,8 @@ async function main(): Promise<void> {
     dark: (x, z, y) => tunnels.shade(x, z, y),
   });
 
-  /** El jugador a pie como caja, con lo que mira hacia adelante. */
-  const walkerBox: Solid = { ...newSolid(), halfLength: game.player.probeDistance + game.player.maxStride, halfWidth: game.player.probeDistance + game.player.maxStride };
-  const walkerShape = (): Solid => Object.assign(walkerBox, { x: player.position.x, z: player.position.z });
-  const nearby = new Solids();
-  /** Un ajuste de choques cambió: se nota ya mismo, y lo que alguien tenía encima lo deja salir antes de volver a ser sólido. */
-  const setCollision = (id: string, on: boolean): void => {
-    if (id === 'people') {
-      if (on) pedestrians?.notice(trafficObstacles(0));
-      return;
-    }
-    if (id !== 'cars' && id !== 'props') return;
-    const kind: SolidKind = id;
-    for (const [passage, body] of [[onFoot, walkerShape()], [byCar, driving.car?.shape ?? null]] as const) {
-      if (!on) passage.open(kind);
-      else {
-        if (body) around.all(body.x, body.z, [monuments, structures.walk, plants], nearby);
-        else nearby.clear();
-        passage.close(kind, body ?? walkerBox, nearby);
-      }
-    }
-  };
-  for (const { id } of settings.options()) if (!settings.on(id)) setCollision(id, false);
-  settings.onChange(setCollision);
+  const obstacles = new TrafficObstacles(player, driving, settings, game.traffic.obstacles);
+  collisions.follow({ settings, player, driving, around, more: [monuments, structures.walk, plants], notice: () => pedestrians?.notice(obstacles.now(0)) });
   const wetStreets = new WetStreets(lamps, buildings.index, trees, game.render.lighting.streetLights);
   const rain = (): void => {
     lighting.uWet.value = settings.on('rain') ? 1 : 0;
@@ -764,38 +692,8 @@ async function main(): Promise<void> {
   rain();
   settings.onChange(rain);
 
-  // Personaje visible: cada modelo lleva su propia ala delta (el trapecio depende de su altura).
-  const gliders = new Map<Avatar, THREE.Group>();
-  let avatar = firstAvatar;
-  const gliderOf = (a: Avatar): THREE.Group => {
-    let g = gliders.get(a);
-    if (!g) {
-      g = createGlider(game.glider, a.height);
-      g.visible = false;
-      a.root.add(g);
-      gliders.set(a, g);
-    }
-    return g;
-  };
-  scene.add(avatar.root);
-
-  /** Qué botones táctiles corresponden a lo que está haciendo el jugador. */
-  const touchContext = (): TouchContext => {
-    if (driving.active) return 'drive';
-    if (player.mode === 'glide') return 'glide';
-    if (player.mode === 'climb') return 'climb';
-    return 'walk';
-  };
-
-  let legendKey = '';
-  const refreshLegend = (): void => {
-    const key = `${player.character.id}:${driving.active}`;
-    if (key === legendKey) return;
-    legendKey = key;
-    hud.setLegend(legendFor(controls, player.character, driving.active ? driving.car : null, canSwitch));
-  };
-  refreshLegend();
-  hud.setSpeedKeys(controls.label('speedDown'), controls.label('speedUp'));
+  const figure = new Figure(firstAvatar, scene, player, driving, game.glider);
+  const hints = new KeyHints(hud, controls, touch, player, driving, canSwitch);
   /** En pausa el mundo no se redibuja: algo cambió a la vista (la hora, la ventana) y hay que mostrarlo. */
   let needsRender = false;
   daytime.onChange((preset) => {
@@ -810,106 +708,43 @@ async function main(): Promise<void> {
     needsRender = true;
   });
 
-  let switching = false;
-  const switchCharacter = async (): Promise<void> => {
-    if (switching || !canSwitch) return;
-    if (driving.active) {
-      hud.toast('Bájate del carro para cambiar de personaje');
-      return;
-    }
-    switching = true;
-    const next = roster.after(player.character);
-    const slow = window.setTimeout(() => hud.toast(`Cargando ${next.name}…`), 150);
-    try {
-      const nextAvatar = await roster.avatar(next);
-      // Con sus shaders listos (también los de sombra) antes de aparecer.
-      gliderOf(nextAvatar);
-      if (nextAvatar !== avatar && !nextAvatar.root.parent) {
-        await uploads.textures(nextAvatar.textures());
-        await uploads.tree(nextAvatar.root);
-        await compileUnseen(renderer, nextAvatar.root, camera, scene);
-        await warmShadowPrograms(renderer, camera, [nextAvatar.root], game.prewarm.shadowMapSize);
-      }
-      if (driving.active) return;
-      avatar.root.removeFromParent();
-      avatar = nextAvatar;
-      scene.add(avatar.root);
-      player.setCharacter(next);
-      roster.remember(next);
-      hud.toast(next.name);
-      refreshLegend();
-      pauseMenu.setControls(touch.isEnabled ? game.touch.help : controlSections(controls, player.character, canSwitch, settings));
-    } catch (err) {
-      console.error(err);
-      hud.toast(`No se pudo cargar ${next.name}`);
-    } finally {
-      window.clearTimeout(slow);
-      switching = false;
-    }
-  };
+  const characters = new CharacterSwitch({
+    roster,
+    figure,
+    player,
+    driving,
+    hud,
+    prepare: async (avatar) => {
+      await uploads.textures(avatar.textures());
+      await uploads.tree(avatar.root);
+      await compileUnseen(renderer, avatar.root, camera, scene);
+      await warmShadowPrograms(renderer, camera, [avatar.root], game.prewarm.shadowMapSize);
+    },
+    changed: () => {
+      hints.legend();
+      controlsPage.write();
+    },
+  });
 
-  /** Superficie visible en (x, z): techo, terreno o agua, lo que esté más alto. */
-  const surfaceAt = (x: number, z: number, y = Infinity): number => {
-    const floor = tunnels.floorAt(x, z, y);
-    if (!Number.isNaN(floor)) return floor;
-    const b = buildings.index.at(x, z, y);
-    return Math.max(heightmap.ground(x, z), tunnels.deckAt(x, z, y), water.levelAt(x, z), b ? roofTop(b, x, z) : -Infinity);
-  };
-  const follow = new FollowCamera(camera, game.camera, surfaceAt, (x, z, y) => {
-    const b = tunnels.inside(x, z, y) ? null : buildings.index.at(x, z, y);
-    return Math.max(b ? roofTop(b, x, z) : -Infinity, monuments.wallTop(x, z, y), tunnels.wallTop(x, z, y));
-  }, (at, target) => tunnels.keepClear(at, target));
+  const follow = new FollowCamera(camera, game.camera, ground.topAt, ground.screenAt, (at, target) => tunnels.keepClear(at, target));
   const marker = new DestinationMarker(game.destinationMarker);
   scene.add(marker.group);
 
   const course = new Course(game.streaming);
-  /** Viajes en camino: mientras tanto no se carga ni se suelta nada alrededor del jugador, que borraría lo del destino. */
-  let traveling = 0;
-  /** El último viaje pedido: uno anterior que termina después no mueve al jugador ni suelta lo del nuevo. */
-  let lastTrip = 0;
-  /** Carga lo de alrededor de un punto antes de llegar (para caer en el techo correcto). Dice si nadie pidió otro mientras tanto. */
-  const prepare = async (x: number, z: number): Promise<boolean> => {
-    const trip = ++lastTrip;
-    traveling++;
-    try {
-      // Primero las calles de donde se llega: sin ellas el suelo se ve liso y sin bordillos.
-      const streets = roads.ensure(x, z, game.streaming.prepareRoads);
-      const { prepareRadius } = game.streaming;
-      const here = [streets, buildings.ensure(x, z, prepareRadius), terrain.ensure(x, z, prepareRadius), nearFirst.around(x, z, prepareRadius)];
-      await budget.during(Promise.all(here).then(() => wires?.arrive(x, z)));
-    } finally {
-      traveling--;
-    }
-    if (trip !== lastTrip) return false;
-    course.stop();
-    terrain.update(x, z, course);
-    imagery.update(x, z, 0, course);
-    trees.update(x, z, course);
-    roads.update(x, z, 0, course);
-    sky.update(x, z, course);
-    return true;
-  };
   const roadway = new Set<string>(game.roads.drawOrder);
   const inStreet = { built: (x: number, z: number) => !!world.buildingAt(x, z), street: (x: number, z: number) => roadway.has(roads.surfaceAt(x, z) ?? '') };
-  /** `street`: se llega a la calle y no al techo, con la cámara donde hay espacio (ver world/arrival.ts). */
-  const teleport = async (toX: number, toZ: number, label?: string, street = false): Promise<boolean> => {
-    if (!(await prepare(toX, toZ))) return false;
-    const spot = street ? streetArrival(toX, toZ, follow.yaw, game.arrival, inStreet) : null;
-    const { x, z } = spot ?? { x: toX, z: toZ };
-    if (spot) {
-      follow.yaw = spot.yaw;
-      player.facing = spot.yaw;
-    }
-    if (driving.active && !driving.relocate(player, x, z, follow.yaw)) {
-      player.teleport(x, z);
-      hud.toast('El carro no cabe ahí: llegaste a pie');
-    } else if (!driving.active) {
-      player.teleport(x, z);
-    }
-    follow.snap();
-    if (label) hud.toast(`→ ${label}`);
-    return true;
-  };
+  const trips = new Trips({
+    bring: bringAround({ roads, buildings, terrain, places: nearFirst, wires }, game.streaming),
+    settle: settleAround({ terrain, imagery, trees, roads, sky }, course),
+    budget,
+    landing: new Landing(player, follow, driving, hud, inStreet, game.arrival),
+    hud,
+    pin: (x, z) => {
+      marker.show(x, ground.topAt(x, z), z);
+      minimap.setDestination({ x, z });
+      bigMap.setDestination({ x, z });
+    },
+  });
 
   // Mapa dibujado de la ciudad (minimapa y mapa grande): el agua ya está; los parques y las
   // calles (la red del tráfico) se suman apenas llegan.
@@ -922,34 +757,18 @@ async function main(): Promise<void> {
     })
     .catch((err: unknown) => console.error('[map]', err));
   const directory = placeDirectory(manifest, manifestUrl);
-  const minimap = new Minimap(element('radar'), mapLayers, game.minimap, () => setScreen('map'));
+  const minimap = new Minimap(element('radar'), mapLayers, game.minimap, () => screens.set('map'));
   minimap.setPlaces(directory.entries);
 
-  const search = new Search(manifest, geo, game.mapLinks, game.locale);
-  /** Teletransporte a un destino buscado, dejando el pin en el punto exacto. */
-  const goTo = async (x: number, z: number, label: string, street = false): Promise<void> => {
-    if (!(await teleport(x, z, label, street))) return;
-    marker.show(x, surfaceAt(x, z), z);
-    minimap.setDestination({ x, z });
-    bigMap.setDestination({ x, z });
-  };
   /** Ir a un lugar desde la pausa o el mapa grande: se vuelve al juego y se viaja. */
   const travel = (x: number, z: number, label: string): void => {
-    setScreen('play');
-    void goTo(x, z, label);
+    screens.set('play');
+    void trips.goTo(x, z, label);
   };
 
-  // Pausa (Esc o P; también cuando el navegador suelta el mouse con Esc) y mapa grande (M): el
-  // mundo se congela y deja de dibujarse (la GPU descansa) hasta volver al juego.
-  type Screen = 'play' | 'pause' | 'map';
-  let screen: Screen = 'play';
-  /** A dónde vuelve el mapa grande al cerrarse (se abre jugando o desde la pausa). */
-  let mapBack: Screen = 'play';
-  /** Cuándo el navegador soltó el mouse: si además llega la tecla Esc, no es para seguir. */
-  let lockLostAt = -Infinity;
   const pauseMenu = new PauseMenu(element('pause'), element('pause-menu'), {
-    resume: () => setScreen('play'),
-    openMap: () => setScreen('map'),
+    resume: () => screens.set('play'),
+    openMap: () => screens.set('map'),
     goTo: (entry) => travel(entry.ax, entry.az, entry.name),
     selectTime: (id) => daytime.select(id),
     toast: (message) => hud.toast(message),
@@ -958,110 +777,23 @@ async function main(): Promise<void> {
   const bigMap = new BigMap(element('bigmap'), mapLayers, game.map, game.minimap, {
     goTo: (entry) => travel(entry.ax, entry.az, entry.name),
     teleport: (x, z) => {
-      setScreen('play');
-      void teleport(x, z, 'Teletransporte');
+      screens.set('play');
+      void trips.teleport(x, z, 'Teletransporte');
     },
-    close: () => setScreen(mapBack),
+    close: () => screens.closeMap(),
     toLatLon: (x, z) => geo.toLatLon(x, z),
   });
-  const mapPlayer = (): { x: number; z: number; facing: number; cameraYaw: number } => ({
-    x: player.position.x,
-    z: player.position.z,
-    facing: player.facing,
-    cameraYaw: follow.yaw,
-  });
-  /** Dónde estás, para la pestaña Compartir (y el link que abre el juego ahí). */
-  let zoneName = manifest.name;
-  const shareInfo = (): Parameters<PauseMenu['setShare']>[0] => {
-    const ll = geo.toLatLon(player.position.x, player.position.z);
-    const url = new URL(window.location.href);
-    url.searchParams.set('lat', ll.lat.toFixed(6));
-    url.searchParams.set('lon', ll.lon.toFixed(6));
-    // El medidor es de quien mide, no de quien recibe el link.
-    url.searchParams.delete('medir');
-    const maps = game.hud.mapsUrl.replace('{lat}', ll.lat.toFixed(6)).replace('{lon}', ll.lon.toFixed(6));
-    return { place: zoneName, lat: ll.lat, lon: ll.lon, link: url.toString(), mapsUrl: maps };
-  };
-  const setScreen = (next: Screen): void => {
-    if (next === screen) return;
-    if (next === 'map') mapBack = screen;
-    screen = next;
-    document.body.classList.toggle('paused', next !== 'play');
-    document.body.classList.toggle('map-open', next === 'map');
-    pauseMenu.show(next === 'pause');
-    if (next === 'pause') {
-      pauseMenu.refresh(player.position.x, player.position.z);
-      pauseMenu.setShare(shareInfo());
-    }
-    if (next === 'map') bigMap.show(mapPlayer());
-    else if (bigMap.isOpen) bigMap.hide();
-    // Con el menú o el mapa, el mouse queda libre para usarlos (y se sueltan los controles táctiles).
-    if (next !== 'play') controls.input.release();
-    touch.setActive(next === 'play');
-  };
-  controls.input.onLockLost(() => {
-    if (screen !== 'play') return;
-    lockLostAt = performance.now();
-    setScreen('pause');
-  });
-  // Un clic en la ciudad (el velo de la pausa lo deja pasar) sigue el juego y vuelve a capturar el mouse.
-  container.addEventListener('pointerdown', () => {
-    if (screen === 'pause') setScreen('play');
-  });
+  const where = new Whereabouts(player, driving, follow);
+  const sharing = new Sharing(geo, game.hud.mapsUrl, manifest.name);
+  const screens = new Screens({ pauseMenu, bigMap, controls, touch, at: where, sharing }, container, game.hud.lockGraceMs);
   const clock = new Clock(element('clock'), () => daytime.cycle());
-  const cards: Record<string, Omit<TimeCard, 'id' | 'label' | 'time'>> = game.hud.timeCards;
-  pauseMenu.setWorldName(manifest.name, app.subtitle);
-  pauseMenu.setPlaces(directory.categories, directory.entries);
-  pauseMenu.setTimes(
-    daytime.presets.map((preset) => {
-      const card = cards[preset.id];
-      if (!card) throw new Error(`config/game.json → hud.timeCards no tiene la hora "${preset.id}"`);
-      return { id: preset.id, label: preset.label, time: preset.time, ...card };
-    }),
-    daytime.current.id,
-  );
-  pauseMenu.setControls(controlSections(controls, player.character, canSwitch, settings));
-  const shortcuts = settings.shortcuts();
-  pauseMenu.setSettings(settings, (action) => controls.label(action));
-  pauseMenu.setCredits(app.name, app.about, app.source, [...manifest.attributions, ...app.attributions], PhotoFacades.credits(game.facades));
+  fillPause(pauseMenu, manifest, directory, daytime, settings, controls);
+  const controlsPage = new ControlsPage(pauseMenu, controls, touch, player, settings, canSwitch);
   bigMap.setPlaces(directory.categories, directory.entries);
-  // Las teclas que se ven en el minimapa, el reloj, la pausa y el mapa salen de la config.
-  for (const [id, action] of [
-    ['map-key', 'map'],
-    ['pause-map-key', 'map'],
-    ['bigmap-key', 'map'],
-    ['clock-key', 'timeOfDay'],
-    ['pause-keys', 'pause'],
-  ] as const) {
-    element(id).textContent = controls.label(action);
-  }
-  touch.onEnable(() => {
-    element('pause-hint').textContent = game.touch.pauseHint;
-    pauseMenu.setControls(game.touch.help);
-    if (matchMedia('(orientation: portrait)').matches) hud.toast(game.touch.portraitHint, game.touch.portraitHintMs);
-  });
-
-  hud.onSearch(async (query) => {
-    const hit = await search.resolve(query);
-    await goTo(hit.x, hit.z, hit.label, true);
-    setScreen('play');
-  });
-  setupPlaceSearch(manifestUrl, manifest, search, () => player.position, (x, z, label) => {
-    setScreen('play');
-    return goTo(x, z, label);
-  });
-  const locateMs = game.geolocation.timeoutMs + game.geolocation.fallbackTimeoutMs;
-  hud.onLocate(
-    async () => {
-      const { coords } = await currentPosition(game.geolocation, () =>
-        hud.toast('Acepta el permiso de ubicación que te pide el navegador', locateMs),
-      );
-      const hit = search.fromDevice(coords.latitude, coords.longitude, coords.accuracy);
-      await goTo(hit.x, hit.z, hit.label);
-    },
-    locateMs,
-    game.geolocation.errorToastMs,
-  );
+  labelKeys(controls);
+  controlsPage.followTouch(hud);
+  const screenKeys = new ScreenKeys(controls, screens, pauseMenu, daytime, settings, hud);
+  const search = openFinder({ manifest, manifestUrl, geo, hud, player, trips, screens });
 
   if (resume) {
     follow.yaw = resume.yaw;
@@ -1088,7 +820,7 @@ async function main(): Promise<void> {
   // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
   if (!oneByOne) for (const it of [bridges, clutter]) if (it) void compileUnseen(renderer, it.group, camera, scene);
   await placesHere;
-  await teleport(start.x, start.z, undefined, !!linked);
+  await trips.teleport(start.x, start.z, undefined, !!linked);
 
   tell(progress, 'Preparando la ciudad…');
   stage('programs');
@@ -1099,17 +831,12 @@ async function main(): Promise<void> {
 
   // Si ibas manejando, retomas en el carro.
   if (resume?.driving && player.character.abilities.drive) {
-    const message = driving.board(player, avatar, follow.yaw, true);
+    const message = driving.board(player, figure.avatar, follow.yaw, true);
     if (message) hud.toast(message);
     follow.snap();
-    refreshLegend();
+    hints.legend();
   }
-  const here = (): Place => {
-    const car = driving.active ? driving.car : null;
-    const p = car ? car.position : player.position;
-    return { x: p.x, z: p.z, yaw: car ? car.heading : follow.yaw, driving: car !== null };
-  };
-  lastPlace.saveOnLeave(here);
+  lastPlace.saveOnLeave(() => where.place());
 
   const fitWindow = (): void => {
     camera.aspect = container.clientWidth / container.clientHeight;
@@ -1120,81 +847,7 @@ async function main(): Promise<void> {
   // Giró el teléfono mientras cargaba.
   if (Math.abs(camera.aspect - container.clientWidth / container.clientHeight) > 0.01) fitWindow();
 
-  /** Pose y animación del personaje según lo que está haciendo. */
-  const syncAvatar = (dt: number): void => {
-    const glider = gliderOf(avatar);
-    const gliding = player.mode === 'glide';
-    if (player.mode !== 'drive') {
-      avatar.root.position.copy(player.position);
-      avatar.root.rotation.y = player.facing;
-    }
-    glider.visible = gliding;
-    glider.rotation.set(gliding ? -player.glide.pitch * 0.5 : 0, 0, gliding ? -player.glide.bank : 0);
-    const speed = player.horizontalSpeed;
-    if (player.mode === 'drive') avatar.play('drive');
-    else if (gliding) avatar.play('glide');
-    else if (player.mode === 'climb') avatar.play('climb', Math.abs(player.velocity.y));
-    else if (player.mode === 'swim') avatar.play(speed > 0.3 ? 'swim' : 'swimIdle', speed);
-    else if (player.mode === 'air') avatar.play('jump');
-    else if (speed < 0.3) avatar.play('idle');
-    else avatar.play(speed > avatar.cfg.runThreshold ? 'run' : 'walk', speed);
-    // Postura del estado (acostado bajo el ala, de cara al muro al trepar…) y alabeo al planear.
-    avatar.setLean(-avatar.posePitch(avatar.state ?? 'idle'), gliding ? -player.glide.bank : 0);
-    avatar.update(dt);
-    // En primera persona a pie no se ve el cuerpo; manejando sí (manos al volante), sin la cabeza.
-    const body = driving.active && avatar.hasHead;
-    avatar.root.visible = !follow.firstPerson || body;
-    avatar.setHeadHidden(follow.firstPerson && body);
-  };
-
-  const subject: CameraSubject = {
-    position: new THREE.Vector3(),
-    targetHeight: 0,
-    eye: new THREE.Vector3(),
-    minDistance: 0,
-    alignHeading: null,
-    alignRate: 0,
-    lead: new THREE.Vector3(),
-    cabin: null,
-  };
-  const carCam = game.vehicles.car.camera;
-  const cabin = {
-    orientation: new THREE.Quaternion(),
-    restPitch: THREE.MathUtils.degToRad(carCam.cabinPitchDeg),
-    maxLook: THREE.MathUtils.degToRad(carCam.cabinLookDeg),
-  };
-  /** A quién sigue la cámara: el carro si manejas, si no el personaje. */
-  const updateSubject = (): CameraSubject => {
-    const view = driving.view();
-    const cam = game.camera;
-    if (view) {
-      const car = game.vehicles.car.camera;
-      subject.position.copy(view.position);
-      subject.eye.copy(view.eye);
-      subject.targetHeight = car.targetHeight;
-      subject.minDistance = car.distance;
-      subject.alignHeading = view.heading;
-      subject.alignRate = car.alignRate;
-      // Sin adelanto la cámara quedaría v / followLerp metros atrás (5 m a 180 km/h); se deja una parte.
-      subject.lead.copy(view.velocity).multiplyScalar((1 - car.lagShare) / cam.followLerp);
-      subject.lead.y = 0;
-      cabin.orientation.copy(view.cabin);
-      subject.cabin = cabin;
-      return subject;
-    }
-    const p = player.position;
-    const gliding = player.mode === 'glide';
-    subject.position.copy(p);
-    subject.eye.set(p.x, p.y + player.height * game.player.eyeShare, p.z);
-    subject.targetHeight = player.height * game.player.cameraTargetShare;
-    subject.minDistance = gliding ? cam.gliderDistance : cam.minDistance;
-    subject.alignHeading = gliding ? player.glide.heading : null;
-    subject.alignRate = cam.autoAlignRate;
-    subject.lead.set(0, 0, 0);
-    subject.cabin = null;
-    return subject;
-  };
-
+  const subject = new Subject(player, driving, game.player, game.camera, game.vehicles.car.camera);
   const timer = new THREE.Timer();
   timer.connect(document);
   let hudTimer = 0;
@@ -1386,26 +1039,26 @@ async function main(): Promise<void> {
   });
   /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
   const prepareRest = async (): Promise<void> => {
-    const unseen: THREE.Object3D[] = [gliderOf(avatar)];
+    const unseen: THREE.Object3D[] = [figure.gliderOf(figure.avatar)];
     for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
     // De día, la luz de los postes en el suelo y en el río se prepara recién ahora.
     for (const work of [lamps?.prepareNight(), glints?.prepare()]) if (work) await paced(work, game.streaming.uploadBudgetMs);
     for (const it of [lamps, palms, glints]) if (it) await compile(it.group);
     const carModel = drives ? await driving.prewarm(renderer, camera) : null;
-    await compile(avatar.root);
+    await compile(figure.avatar.root);
     if (carModel && !driving.active) unseen.push(carModel);
     await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   };
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   let places: PlaceGuide | null = null;
-  PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void goTo(x, z, label))
+  PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void trips.goTo(x, z, label))
     .then((loaded) => {
       loaded.start();
       touch.onEnable(() => loaded.setCompact(true));
       // El barrio arriba a la izquierda (y en Compartir), y los nombres de zonas en el mapa grande.
       loaded.onZone((zone) => {
         hud.setLocation(zone);
-        zoneName = zone ? [zone.name, ...zone.above].join(' · ') : manifest.name;
+        sharing.place = zone ? [zone.name, ...zone.above].join(' · ') : manifest.name;
       });
       bigMap.setZones(loaded.zoneLabels());
       places = loaded;
@@ -1506,37 +1159,12 @@ async function main(): Promise<void> {
     stage('play');
     quality.loaded();
   });
-  // Ante qué frena el tráfico: el jugador a pie en el suelo y su carro (manejándolo o estacionado).
-  const walker: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.walk };
-  const parked: TrafficObstacle = { x: 0, z: 0, radius: game.traffic.obstacles.car };
-  const obstacles: TrafficObstacle[] = [];
-  const trafficObstacles = (dt: number): TrafficObstacle[] => {
-    obstacles.length = 0;
-    walker.loose = parked.loose = !settings.on('cars');
-    const wait = (o: TrafficObstacle, speed: number): number => (o.still = speed < game.traffic.obstacles.stopped ? (o.still ?? 0) + dt : 0);
-    const car = driving.car;
-    if (car && car.model.group.visible) {
-      parked.x = car.position.x;
-      parked.z = car.position.z;
-      parked.shape = car.shape;
-      wait(parked, car.speed);
-      obstacles.push(parked);
-    }
-    if (player.mode === 'ground') {
-      walker.x = player.position.x;
-      walker.z = player.position.z;
-      wait(walker, player.horizontalSpeed);
-      obstacles.push(walker);
-    }
-    return obstacles;
-  };
-
   // De estos nada cambia de lugar una vez puesto: lo que se mueve va en los datos de sus piezas repetidas.
   for (const it of [buildings, trees, clutter, wires, character, lamps, palms, terrain, structures, groundScene, tunnels, avenueWalls, avenuePoles, bridges, plants]) if (it) restHere(it.group);
 
   // Desde aquí, un lugar nuevo sube antes de mostrarse; durante la carga, eso solo haría esperar más.
   // En un viaje alguien espera por ese lugar: va antes que lo que se carga alrededor.
-  monuments.upload = (root) => uploads.tree(root, traveling ? uploads.line('uploads', 0) : undefined);
+  monuments.upload = (root) => uploads.tree(root, trips.underway ? uploads.line('uploads', 0) : undefined);
   // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
   if (game.streaming.uploadAhead) {
     for (const child of scene.children) void uploads.treeLater(child);
@@ -1554,7 +1182,7 @@ async function main(): Promise<void> {
       camera,
       entered,
       way: () => (driving.active ? 'drive' : player.mode === 'glide' ? 'fly' : 'walk'),
-      pause: (on) => setScreen(on ? 'pause' : 'play'),
+      pause: (on) => screens.set(on ? 'pause' : 'play'),
       hour: () => daytime.current.label,
       farDraws: () => env.cityShadow.farDraws,
       walker: {
@@ -1563,9 +1191,9 @@ async function main(): Promise<void> {
         look: (yaw) => (follow.yaw = yaw),
         speed: (pace) => player.character.movement[pace === 'run' ? 'runSpeed' : 'walkSpeed'],
         arrive: (x, z) => {
-          if (driving.active) driving.toggle(player, avatar, follow.yaw, controls.label('character'));
+          if (driving.active) driving.toggle(player, figure.avatar, follow.yaw, controls.label('character'));
           player.setCharacter(player.character);
-          return teleport(x, z);
+          return trips.teleport(x, z);
         },
       },
     });
@@ -1585,27 +1213,12 @@ async function main(): Promise<void> {
   const frameHooks = new Set<(frameMs: number) => void>();
   /** Tiempo del mundo (s): corre solo jugando (en pausa el agua y el marcador quedan quietos). */
   let worldTime = 0;
-  /** Velocidad que se muestra (m/s): la del carro, la del vuelo o la del paso. */
-  const shownSpeed = (): number => {
-    const car = driving.active ? driving.car : null;
-    if (car) return car.speed;
-    return player.mode === 'glide' ? player.velocity.length() : player.horizontalSpeed;
-  };
-  const radarSubject = { x: 0, z: 0, facing: 0, cameraYaw: 0, speed: 0 };
-  const updateRadar = (dt: number): void => {
-    radarSubject.x = player.position.x;
-    radarSubject.z = player.position.z;
-    radarSubject.facing = player.facing;
-    radarSubject.cameraYaw = follow.yaw;
-    radarSubject.speed = shownSpeed();
-    minimap.update(dt, radarSubject);
-  };
   const updateClock = (): void => {
     const arc = daytime.dayArc();
     clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
   };
   const { cityShadow } = env;
-  cityShadow.movers = () => [avatar.root, driving.active ? driving.car!.model.group : null, traffic?.cars, parkedCars?.cars, pedestrians?.group];
+  cityShadow.movers = () => [figure.avatar.root, driving.active ? driving.car!.model.group : null, traffic?.cars, parkedCars?.cars, pedestrians?.group];
   for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, avenueWalls.group, avenuePoles.group, ...monuments.group.children]) cityShadow.watch(group);
   const beforeDraw = (): void => {
     fitScreen(camera, renderer);
@@ -1647,27 +1260,9 @@ async function main(): Promise<void> {
     timer.update(timestamp);
     const frameSeconds = timer.getDelta();
 
-    // Pausa, mapa y hora funcionan en cualquier pantalla. Si el navegador acaba de soltar el
-    // mouse con Esc (y ya pausó), esa misma Esc no cuenta para seguir.
-    if (controls.consume('pause') && performance.now() - lockLostAt > game.hud.lockGraceMs) {
-      setScreen(screen === 'map' ? mapBack : screen === 'play' ? 'pause' : 'play');
-    }
-    if (controls.consume('map')) setScreen(screen === 'map' ? mapBack : 'map');
-    if (controls.consume('timeOfDay')) daytime.cycle();
-    if (controls.consume('settings')) {
-      if (screen === 'pause' && pauseMenu.tab === 'settings') setScreen('play');
-      else {
-        setScreen('pause');
-        pauseMenu.open('settings');
-      }
-    }
-    for (const { id, action, on, off } of shortcuts) {
-      if (screen === 'map' || !controls.consume(action)) continue;
-      settings.set(id, !settings.on(id));
-      hud.toast(settings.on(id) ? on : off);
-    }
+    screenKeys.update();
 
-    if (screen !== 'play') {
+    if (screens.now !== 'play') {
       // Congelado: nada se mueve ni se redibuja, salvo el time-lapse de la hora (se ve el cielo
       // cambiar) o si la ventana cambió de tamaño. Los mapas sí (son 2D y livianos).
       if (daytime.update(frameSeconds)) {
@@ -1680,7 +1275,7 @@ async function main(): Promise<void> {
         redrawFrozen();
       }
       updateClock();
-      if (screen !== 'map') updateRadar(0);
+      if (screens.now !== 'map') minimap.update(0, where.onRadar());
       bigMap.update();
       mapLayers.pump(game.map.big.tileBudgetMs);
       budget.pump(frameSeconds * 1000, performance.now() - began);
@@ -1692,36 +1287,35 @@ async function main(): Promise<void> {
     const dt = Math.min(frameSeconds, 0.05);
     worldTime += dt;
 
-    if (controls.consume('character')) void switchCharacter();
+    if (controls.consume('character')) void characters.next();
     if (daytime.update(frameSeconds)) {
       env.apply(daytime.celestial, daytime.instant);
       env.blend(daytime.blend);
       updateClock();
     }
     if (controls.consume('vehicle')) {
-      const message = driving.toggle(player, avatar, follow.yaw, controls.label('character'));
+      const message = driving.toggle(player, figure.avatar, follow.yaw, controls.label('character'));
       if (message) hud.toast(message);
     }
     if (driving.active) driving.update(dt, controls, player);
     else {
       player.update(dt, controls, follow.yaw);
       driving.update(dt, controls, player);
-      if (onFoot.now) onFoot.leave(walkerShape(), null);
+      collisions.leave();
     }
     if (driving.active && driving.car) crashHint.update(dt, driving.car.hits);
     driving.updateHeadlights();
-    refreshLegend();
-    touch.setContext(touchContext(), player.character.abilities);
-    syncAvatar(dt);
+    hints.update();
+    figure.sync(dt, follow.firstPerson);
 
-    follow.update(dt, controls, updateSubject());
+    follow.update(dt, controls, subject.now());
     const cam = camera.position;
     env.indoors = tunnels.shade(cam.x, cam.z, cam.y);
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
     wetStreets.update(dt, camera);
     wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
-    if (!traveling) nearFirst.pump(cam.x, cam.z, course);
+    if (!trips.underway) nearFirst.pump(cam.x, cam.z, course);
     monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
     structures.update(camera);
@@ -1732,7 +1326,7 @@ async function main(): Promise<void> {
       glints.update(worldTime, camera, renderer);
     }
     // Los peatones se detienen ante el jugador y su carro; los carros, además, ante quien cruza.
-    const blockers = trafficObstacles(dt);
+    const blockers = obstacles.now(dt);
     pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, traffic, settings.on('people') ? blockers : NOTHING);
     pedestrians?.obstacles(blockers);
     traffic?.update(dt, player.position.x, player.position.z, camera, blockers, daytime.hours);
@@ -1748,7 +1342,7 @@ async function main(): Promise<void> {
     marker.update(worldTime);
 
     // Carga por partes alrededor del jugador y por delante, y armado de meshes (tope por frame).
-    if (!traveling) {
+    if (!trips.underway) {
       course.advance(dt, player.velocity.x, player.velocity.z);
       streaming.tick(dt);
       terrain.updateCurbs(cam.x, cam.z, above(cam), course);
@@ -1756,7 +1350,7 @@ async function main(): Promise<void> {
     terrain.fade(dt);
     buildings.pump(dt);
 
-    lastPlace.tick(dt, here);
+    lastPlace.tick(dt, () => where.place());
     hudTimer -= dt;
     if (hudTimer <= 0) {
       hudTimer = game.hudRefreshSeconds;
@@ -1769,14 +1363,14 @@ async function main(): Promise<void> {
       else if (car?.escActive) detail = 'CONTROL DE ESTABILIDAD';
       hud.setStatus({
         mode: player.mode,
-        speed: shownSpeed(),
+        speed: where.speed(),
         speedMultiplier: car ? (car.canBoost ? car.boost : null) : player.canBoost ? player.speedMultiplier : null,
         modeDetail: detail,
         heightAboveGround: Math.max(0, p.y - Math.max(ground, water.levelAt(p.x, p.z))),
       });
       updateClock();
     }
-    updateRadar(dt);
+    minimap.update(dt, where.onRadar());
     mapLayers.offer(tiles);
 
     const hidden = working();
@@ -1794,86 +1388,67 @@ async function main(): Promise<void> {
   });
 
   if (import.meta.env.DEV) {
-    // Acceso para depurar desde la consola del navegador; el banco de pruebas se carga aparte
-    // (import dinámico) para que no entre al build de producción.
-    const { createBench } = await import('./dev/bench');
-    const { createShots } = await import('./dev/shots');
-    const onFrame = (hook: (frameMs: number) => void): (() => void) => {
-      frameHooks.add(hook);
-      return () => frameHooks.delete(hook);
-    };
-    const bench = createBench({ renderer, gpuTimer, onFrame, player, follow, driving, roads, buildings, heightmap, geo, teleport });
-    const shots = createShots({
-      follow,
+    // Se ve desde la consola como `__gye: { bench, shots, …todo esto }`.
+    const { openConsole } = await import('./app/devtools');
+    const reach = {
+      geo,
       player,
+      follow,
+      imagery,
+      uploads,
+      terrain,
+      buildings,
+      facades,
+      trees,
+      clutter,
+      roads,
+      heightmap,
+      teleport: (x: number, z: number, label?: string, street?: boolean) => trips.teleport(x, z, label, street),
+      goTo: (x: number, z: number, label: string, street?: boolean) => trips.goTo(x, z, label, street),
+      marker,
+      search,
+      renderer,
+      scene,
       daytime,
-      teleport,
-      lamps: lamps?.data ?? null,
-      armShare: game.render.lighting.streetLights.armShare,
-      container,
-    });
-    Object.assign(window, {
-      __gye: {
-        bench,
-        shots,
-        geo,
-        player,
-        follow,
-        imagery,
-        uploads,
-        terrain,
-        buildings,
-        facades,
-        trees,
-        clutter,
-        roads,
-        heightmap,
-        teleport,
-        goTo,
-        marker,
-        search,
-        renderer,
-        scene,
-        daytime,
-        env,
-        lamps,
-        wires,
-        character,
-        bridges,
-        structures,
-        tunnels,
-        monuments,
-        avenueWalls,
-        avenuePoles,
-        nearFirst,
-        palms,
-        plants,
-        glints,
-        traffic: () => traffic,
-        pedestrians: () => pedestrians,
-        parkedCars: () => parkedCars,
-        aerialways: () => aerialways,
-        sky,
-        roster,
-        driving,
-        controls,
-        settings,
-        quality,
-        post,
-        limiter,
-        budget,
-        gpuTimer,
-        renderCfg: game.render,
-        fleetDraw,
-        avatar: () => avatar,
-        screen: () => screen,
-        setScreen,
-        mapLayers,
-        minimap,
-        bigMap,
-        pauseMenu,
-      },
-    });
+      env,
+      lamps,
+      wires,
+      character,
+      bridges,
+      structures,
+      tunnels,
+      monuments,
+      avenueWalls,
+      avenuePoles,
+      nearFirst,
+      palms,
+      plants,
+      glints,
+      traffic: () => traffic,
+      pedestrians: () => pedestrians,
+      parkedCars: () => parkedCars,
+      aerialways: () => aerialways,
+      sky,
+      roster,
+      driving,
+      controls,
+      settings,
+      quality,
+      post,
+      limiter,
+      budget,
+      gpuTimer,
+      renderCfg: game.render,
+      fleetDraw,
+      avatar: () => figure.avatar,
+      screen: () => screens.now,
+      setScreen: (next: Screen) => screens.set(next),
+      mapLayers,
+      minimap,
+      bigMap,
+      pauseMenu,
+    };
+    openConsole(reach, frameHooks, container);
   }
 }
 
