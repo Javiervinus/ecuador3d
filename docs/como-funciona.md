@@ -917,6 +917,10 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   se mueve o pasa un segundo. Lo que entra o sale de la ciudad se junta medio segundo (`arrivals`) y se
   dibuja una sola vez, no una por pieza. Lo que se mueve cerca (carros, gente, el jugador)
   solo da sombra en la cercana. Volando se dibuja en todos los cuadros.
+- **Lo que tapa se dibuja antes** (`render/drawOrder.ts`): la gráfica no pinta un punto si ya sabe que algo más
+  cercano lo tapa. Primero van las fachadas, con sus piezas de cerca antes que el muro liso que queda detrás, y al
+  último el cielo. Solo en las tarjetas de `config/draw-order.json`, donde se midió que gana (NVIDIA); en la de Apple
+  ese orden pierde y queda el de siempre, de cerca a lejos.
 - **Ajuste de color dentro del tone mapping** (`render.grading`), sin una pasada extra de
   pantalla completa.
 - **Imagen satelital recortada a cada parte**: ~47 % menos memoria de video que con tiles

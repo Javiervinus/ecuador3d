@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
+import { TURN } from './drawOrder';
 import { bakeCloudNoise, cloudShading, cloudUniforms } from './shading/clouds';
 import { nightSkyShading } from './shading/nightSky';
 import { type Node, shared, tsl } from './tsl';
@@ -119,6 +120,7 @@ export class SkyDome {
     this.material.name = 'GyeSky';
     this.material.side = THREE.BackSide;
     this.material.depthWrite = false;
+    this.material.userData.turn = TURN.sky;
     this.material.fog = false;
     // Siempre al fondo (z = w).
     const position = modelViewProjection;

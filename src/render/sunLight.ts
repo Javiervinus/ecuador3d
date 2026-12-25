@@ -5,6 +5,7 @@ import { CityShadow } from './cityShadow';
 import { inOnePass } from './onePass';
 import { missedDraws } from './quickDraw';
 import { drawAtOnce } from './shortcuts';
+import type { Surface } from './surfaceMaterial';
 import { type Node, tsl } from './tsl';
 
 /**
@@ -43,6 +44,22 @@ class CityShadowNode extends SunShadowNode {
     const target = (super.setupRenderTarget as Node).call(this, shadow, builder);
     target.shadowMap.texture.format = THREE.RedFormat;
     return target;
+  }
+
+  /**
+   * Una cara que le da la espalda al sol ya está a oscuras: ahí no se lee el mapa (lo mismo hace Filament en
+   * `surface_light_directional.fs`). Las hojas sí lo leen: dejan pasar la luz que les llega por detrás.
+   */
+  setupShadowFilter(builder: Node, inputs: Node): Node {
+    const read = (): Node => (SunShadowNode.prototype as Node).setupShadowFilter.call(this, builder, inputs);
+    const { surface } = builder.context as { surface?: Surface };
+    if (!surface || surface.direct) return read();
+    const { If, cameraViewMatrix, float, lightPosition, normalView } = tsl;
+    const lit = float(0).toVar();
+    If(normalView.dot(cameraViewMatrix.transformDirection(lightPosition((this as Node).light))).greaterThan(0), () => {
+      lit.assign(read());
+    });
+    return lit;
   }
 
   renderShadow(frame: Node): void {
