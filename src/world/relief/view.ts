@@ -321,7 +321,10 @@ export class ReliefView {
       if (!r || !current()) return;
       const mesh = await line.steps(this.build(r, level === 'near' ? chunk.materials.near : chunk.materials.volume, state, level));
       if (current()) await this.uploads.tree(mesh, line);
-      if (current()) await line.run(() => this.prepare?.(mesh));
+      // Compilar toma varios cuadros: si el tramo se va mientras tanto, sus tablas ya no están y falla, sin que importe.
+      if (current()) await line.run(() => (current() ? this.prepare?.(mesh) : undefined)).catch((reason: unknown) => {
+        if (current()) throw reason;
+      });
       await line.run(() => {
         if (!current()) return mesh.geometry.dispose();
         // Mientras subía pudo llegar la vereda.
