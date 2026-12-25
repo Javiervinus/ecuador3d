@@ -535,6 +535,74 @@ def presence_fill(
     return fill[ok], np.asarray(out_h)[ok]
 
 
+def footprint_heights(
+    bc: dict, fr: Frame, polys: np.ndarray, centers: tuple[np.ndarray, np.ndarray], raster: np.ndarray, res: float, told: np.ndarray, floors: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """El alto de cada huella y de dónde sale: el que dice Overture (0, `told`), sus pisos (1, `floors`), el que midió Open
+    Buildings (2, `raster`) o el de siempre (3)."""
+    n, (rx, rz) = len(polys), centers
+    id_grid = rasterize(
+        [(p, k + 1) for k, p in enumerate(polys)],
+        out_shape=raster.shape,
+        transform=Affine(res, 0, fr.xmin, 0, res, fr.zmin),
+        fill=0,
+        dtype="int32",
+    )
+    ob_h = per_polygon_percentile(id_grid, raster, n, float(bc["heightPercentile"]))[1:]
+    # Huellas muy chicas que no cubren ningún píxel: se usa el píxel del centro.
+    missing = ~np.isfinite(ob_h)
+    if missing.any():
+        c = np.clip(((rx[missing] - fr.xmin) / res).astype(int), 0, raster.shape[1] - 1)
+        r = np.clip(((rz[missing] - fr.zmin) / res).astype(int), 0, raster.shape[0] - 1)
+        ob_h[missing] = raster[r, c]
+
+    h_floors = floors * float(bc["floorHeight"])
+    height = np.where(
+        np.isfinite(told) & (told > 0),
+        told,
+        np.where(
+            np.isfinite(h_floors) & (h_floors > 0),
+            h_floors,
+            np.where(np.isfinite(ob_h) & (ob_h > 0), ob_h, float(bc["defaultHeight"])),
+        ),
+    )
+    source = np.where(
+        np.isfinite(told) & (told > 0),
+        0,
+        np.where(np.isfinite(h_floors) & (h_floors > 0), 1, np.where(np.isfinite(ob_h) & (ob_h > 0), 2, 3)),
+    )
+    return height, source
+
+
+def add_stands(ctx: Ctx, chunks: dict[tuple[int, int], list], stand_rows: list[tuple]) -> tuple[int, dict[tuple[int, int], list[int]]]:
+    """Suma a sus chunks las filas de gradería. Devuelve cuántas son, y cuáles de cada chunk son filas."""
+    bc, fr = ctx.cfg["buildings"], ctx.frame
+    # Filas de gradería: van con su propia base y techo; "g" lista sus índices en el chunk. Las
+    # vecinas se pisan un poco (cada escalón monta sobre el anterior): la más alta se queda con eso,
+    # como entre edificios, para que no queden paredes repetidas en el borde del estadio.
+    if stand_rows:
+        row_polys, row_of, _, _ = resolve_overlaps(
+            bc["overlaps"],
+            np.asarray([part for part, _, _ in stand_rows], dtype=object),
+            np.asarray([y1 for _, _, y1 in stand_rows]),
+            0.0,
+        )
+        stand_rows = [(row_polys[k], *stand_rows[r][1:], r) for k, r in enumerate(row_of)]
+    stand_index: dict[tuple[int, int], list[int]] = defaultdict(list)
+    sink = float(bc["baseSink"])
+    for part, y0, y1, r in stand_rows:
+        rep = part.representative_point()
+        key = (
+            min(max(int((rep.x - fr.xmin) // fr.chunk), 0), fr.nx - 1),
+            min(max(int((rep.y - fr.zmin) // fr.chunk), 0), fr.nz - 1),
+        )
+        items = chunks.setdefault(key, [])
+        stand_index[key].append(len(items))
+        seed = zlib.crc32(f"stand:{r}".encode()) & 0xFFFF
+        items.append([round(y0 - sink, 2), round(y1, 2), seed, *polygon_rings(part)])
+    return len(stand_rows), stand_index
+
+
 def step_buildings(ctx: Ctx) -> None:
     bc = ctx.cfg["buildings"]
     fr = ctx.frame
@@ -585,41 +653,10 @@ def step_buildings(ctx: Ctx) -> None:
     log(f"Edificios: {n} huellas (de {n_src} en Overture)")
 
     heights_raster = rasters["height"]
-    id_grid = rasterize(
-        [(p, k + 1) for k, p in enumerate(polys)],
-        out_shape=heights_raster.shape,
-        transform=Affine(res, 0, fr.xmin, 0, res, fr.zmin),
-        fill=0,
-        dtype="int32",
-    )
-    ob_h = per_polygon_percentile(id_grid, heights_raster, n, float(bc["heightPercentile"]))[1:]
-    # Huellas muy chicas que no cubren ningún píxel: se usa el píxel del centro.
-    missing = ~np.isfinite(ob_h)
-    if missing.any():
-        c = np.clip(((rx[missing] - fr.xmin) / res).astype(int), 0, heights_raster.shape[1] - 1)
-        r = np.clip(((rz[missing] - fr.zmin) / res).astype(int), 0, heights_raster.shape[0] - 1)
-        ob_h[missing] = heights_raster[r, c]
-
-    h_ov = ov_height[src_idx]
-    h_floors = ov_floors[src_idx] * float(bc["floorHeight"])
-    height = np.where(
-        np.isfinite(h_ov) & (h_ov > 0),
-        h_ov,
-        np.where(
-            np.isfinite(h_floors) & (h_floors > 0),
-            h_floors,
-            np.where(np.isfinite(ob_h) & (ob_h > 0), ob_h, float(bc["defaultHeight"])),
-        ),
-    )
-    source = np.where(
-        np.isfinite(h_ov) & (h_ov > 0),
-        0,
-        np.where(np.isfinite(h_floors) & (h_floors > 0), 1, np.where(np.isfinite(ob_h) & (ob_h > 0), 2, 3)),
-    )
+    height, source = footprint_heights(bc, fr, polys, (rx, rz), heights_raster, res, ov_height[src_idx], ov_floors[src_idx])
     seeds = np.asarray([zlib.crc32(str(ids[s]).encode()) & 0xFFFF for s in src_idx], dtype=np.int64)
 
     fill, fill_h = presence_fill(bc["fill"], fr, polys, rasters, res, float(bc["heightPercentile"]))
-    del id_grid
     if len(fill):
         freps = shapely.point_on_surface(fill)
         fx, fz = shapely.get_x(freps), shapely.get_y(freps)
@@ -673,29 +710,7 @@ def step_buildings(ctx: Ctx) -> None:
         chunks.setdefault((int(ci[k]), int(cj[k])), []).append(
             [float(y0s[k]), float(y1s[k]), int(seeds[k]), *polygon_rings(poly)]
         )
-    # Filas de gradería: van con su propia base y techo; "g" lista sus índices en el chunk. Las
-    # vecinas se pisan un poco (cada escalón monta sobre el anterior): la más alta se queda con eso,
-    # como entre edificios, para que no queden paredes repetidas en el borde del estadio.
-    if stand_rows:
-        row_polys, row_of, _, _ = resolve_overlaps(
-            bc["overlaps"],
-            np.asarray([part for part, _, _ in stand_rows], dtype=object),
-            np.asarray([y1 for _, _, y1 in stand_rows]),
-            0.0,
-        )
-        stand_rows = [(row_polys[k], *stand_rows[r][1:], r) for k, r in enumerate(row_of)]
-    stand_index: dict[tuple[int, int], list[int]] = defaultdict(list)
-    sink = float(bc["baseSink"])
-    for part, y0, y1, r in stand_rows:
-        rep = part.representative_point()
-        key = (
-            min(max(int((rep.x - fr.xmin) // fr.chunk), 0), fr.nx - 1),
-            min(max(int((rep.y - fr.zmin) // fr.chunk), 0), fr.nz - 1),
-        )
-        items = chunks.setdefault(key, [])
-        stand_index[key].append(len(items))
-        seed = zlib.crc32(f"stand:{r}".encode()) & 0xFFFF
-        items.append([round(y0 - sink, 2), round(y1, 2), seed, *polygon_rings(part)])
+    stands, stand_index = add_stands(ctx, chunks, stand_rows)
 
     out_dir = ctx.out / "buildings"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -716,7 +731,7 @@ def step_buildings(ctx: Ctx) -> None:
         {
             "buildings": {
                 "url": "buildings/{i}_{j}.json",
-                "count": n + len(stand_rows),
+                "count": n + stands,
                 "chunks": index,
                 "heightSources": counts,
             }
