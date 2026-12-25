@@ -1,0 +1,16 @@
+duranCity · duranCity-muro-bromelia-oeste-0-bromeliaCerco-fence: 20 vértices, 10 triángulos, 72 copias, forma 7d3232ac8fd6, acabado 905a8b30e18f
+duranCity · duranCity-muro-bromelia-oeste-1-bromeliaCerco-fence: 20 vértices, 10 triángulos, 37 copias, forma 8731346b9c6c, acabado 905a8b30e18f
+duranCity · duranCity-veredas-m1_1-postes-interna: 163 vértices, 136 triángulos, 15 copias, forma 437c9970df70, acabado 49e54c96d224
+duranCity · duranCity-veredas-0_1-postes-interna: 163 vértices, 136 triángulos, 26 copias, forma 4b40111deddf, acabado 49e54c96d224
+duranCity · duranCity-veredas-m2_m1-postes-interna: 163 vértices, 136 triángulos, 1 copias, forma 91296e16ebd6, acabado 49e54c96d224
+duranCity · duranCity-veredas-m2_m2-postes-interna: 163 vértices, 136 triángulos, 16 copias, forma 1152a38ecfc9, acabado 49e54c96d224
+duranCity · duranCity-veredas-0_m2-postes-interna: 163 vértices, 136 triángulos, 12 copias, forma 3b2e280555b8, acabado 49e54c96d224
+duranCity · duranCity-veredas-m1_m2-postes-interna: 163 vértices, 136 triángulos, 32 copias, forma 41d4e77900b3, acabado 49e54c96d224
+duranCity · duranCity-veredas-1_0-postes-interna: 163 vértices, 136 triángulos, 30 copias, forma cff2d442c70c, acabado 49e54c96d224
+duranCity · duranCity-veredas-2_0-postes-interna: 163 vértices, 136 triángulos, 14 copias, forma 3c6fc9dff827, acabado 49e54c96d224
+duranCity · duranCity-veredas-2_1-postes-interna: 163 vértices, 136 triángulos, 16 copias, forma 3f7f4d046d1a, acabado 49e54c96d224
+duranCity · duranCity-veredas-1_1-postes-interna: 163 vértices, 136 triángulos, 33 copias, forma beec30633d91, acabado 49e54c96d224
+duranCity · duranCity-casas-lejos-muros: 16 vértices, 8 triángulos, 1364 copias, forma 526918f952a1, acabado 14cb1159da1d
+duranCity · duranCity-casas-lejos-obra: 16 vértices, 8 triángulos, 111 copias, forma 7a2e9e5290a4, acabado 14cb1159da1d
+duranCity · duranCity-casas-lejos-hastiales: 6 vértices, 2 triángulos, 1364 copias, forma 16a748b0450b, acabado 14cb1159da1d
+duranCity · duranCity-casas-lejos-techos: 16 vértices, 8 triángulos, 1364 copias, forma c70c57b1c7bd, acabado 14cb1159da1d

@@ -1,3 +1,28 @@
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 2 copias, forma 66ca561596cc, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 4 copias, forma 105ae8310390, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 5 copias, forma 93bdbd951dd5, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 4 copias, forma 192f20affeee, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 1 copias, forma 974c71289223, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 2 copias, forma 79526124a6d2, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 1 copias, forma f9b9611ef6f0, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 1 copias, forma 608ca1e31e63, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 1 copias, forma 06aab0acd19e, acabado f1f878544895
+parqueSeminarioDetalle-raices-ceibo: 1953 vértices, 3599 triángulos, 1 copias, forma 40bd23a51d40, acabado f1f878544895
+parqueSeminarioDetalle-raices-ceibo: 1953 vértices, 3599 triángulos, 1 copias, forma bbc018d9d61b, acabado f1f878544895
+parqueSeminarioDetalle-raices-ceibo: 1953 vértices, 3599 triángulos, 2 copias, forma 7f1e46d3f425, acabado f1f878544895
+parqueSeminarioDetalle-raices-ceibo: 1953 vértices, 3599 triángulos, 1 copias, forma dce25c9dead5, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 1 copias, forma 24bbb880d7bf, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 8 copias, forma 68afb88730b9, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 4 copias, forma 707d824e501c, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 13 copias, forma 17cd5843a8f0, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 2 copias, forma dbb10dd4f6fb, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 2 copias, forma ab16e4ba4228, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 2 copias, forma 254bb89c4466, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 1 copias, forma 73c6e1b053ca, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 1 copias, forma 75938624d59c, acabado f1f878544895
+parqueSeminarioDetalle-iguana: 1504 vértices, 1496 triángulos, 4 copias, forma 6d0fddc75dad, acabado f1f878544895
+parqueSeminarioDetalle-tortuga: 404 vértices, 800 triángulos, 8 copias, forma 52a66f127817, acabado 14cb1159da1d
+parqueSeminarioDetalle-tortuga: 404 vértices, 800 triángulos, 3 copias, forma 43ad94447321, acabado 14cb1159da1d
 parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 166 copias, forma 57eca8ccee02, acabado 14cb1159da1d
 parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 424 copias, forma de7a99feb859, acabado 14cb1159da1d
 parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 483 copias, forma 696cc170165f, acabado 14cb1159da1d
@@ -24,6 +49,32 @@ parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 99 copias, forma ad
 parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 79 copias, forma 299f97ebf202, acabado 14cb1159da1d
 parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 111 copias, forma 0ad5a51c4288, acabado 14cb1159da1d
 parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 81 copias, forma 676cd1a6715c, acabado 14cb1159da1d
+se arma: a 1500.00 m de su borde, con 38.87 m de radio
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1217.9, 2198.8), cuando ya se ven las plantas
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1214.5, 2143.8), cuando ya se ven las plantas
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1185.3, 2198.1), cuando ya se ven las plantas
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1163.2, 2153.2), cuando ya se ven las plantas
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1172.6, 2152.7), cuando ya se ven las plantas
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1158.7, 2173.9), cuando ya se ven las plantas
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1166.8, 2210.7), cuando ya se ven las plantas
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1173.1, 2173.8), cuando ya se ven las plantas
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1227.1, 2200.8), cuando ya se ven las plantas
+parqueSeminarioDetalle-raices-ceibo: a menos de 130 m de (-1218.4, 2199.6)
+parqueSeminarioDetalle-raices-ceibo: a menos de 130 m de (-1210.4, 2145.9)
+parqueSeminarioDetalle-raices-ceibo: a menos de 130 m de (-1182.6, 2196.4)
+parqueSeminarioDetalle-raices-ceibo: a menos de 130 m de (-1159.2, 2155.5)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1161.3, 2150.8)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1211.3, 2178.3)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1181.1, 2197.2)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1185.4, 2170.2)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1210.2, 2149.0)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1225.3, 2168.9)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1164.7, 2173.7)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1158.1, 2192.6)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1187.9, 2151.3)
+parqueSeminarioDetalle-iguana: a menos de 45 m de (-1211.9, 2195.0)
+parqueSeminarioDetalle-tortuga: a menos de 32 m de (-1216.0, 2189.5)
+parqueSeminarioDetalle-tortuga: a menos de 32 m de (-1215.2, 2182.8)
 parqueSeminarioDetalle-hoops: a menos de 42 m de (-1228.0, 2194.1)
 parqueSeminarioDetalle-hoops: a menos de 42 m de (-1207.1, 2195.7)
 parqueSeminarioDetalle-hoops: a menos de 42 m de (-1209.0, 2172.7)

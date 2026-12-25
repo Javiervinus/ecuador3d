@@ -1,4 +1,5 @@
 iglesiaSantoDomingo: 24787 vértices, 16648 triángulos, 1 copias, forma 00734733d1b8, acabado f1f878544895
 iglesiaSantoDomingo-cerca: 9194 vértices, 5420 triángulos, 1 copias, forma dffefe25a234, acabado 14cb1159da1d
 iglesiaSantoDomingo-vidrio: 254 vértices, 154 triángulos, 1 copias, forma f680aa6a2e6e, acabado 27b6cb3e2062
+se arma: a 1500.00 m de su borde, con 55.78 m de radio
 iglesiaSantoDomingo-cerca: a menos de 150 m de (-556.0, 836.0)

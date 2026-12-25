@@ -3,4 +3,5 @@ palacioCristal-calado: 528 vértices, 264 triángulos, 1 copias, forma f5286e3c7
 palacioCristal-cerca: 20288 vértices, 33184 triángulos, 1 copias, forma 74a39bfebd5e, acabado 14cb1159da1d
 palacioCristal-claro: 16 vértices, 8 triángulos, 1 copias, forma 552df1d033d4, acabado 8f62aa3fed2b
 palacioCristal-vidrio: 192 vértices, 96 triángulos, 1 copias, forma f666ce6e08bf, acabado 826e25394dab
+se arma: a 1500.00 m de su borde, con 112.48 m de radio
 palacioCristal-cerca: a menos de 95 m de (-1164.3, 3033.9)

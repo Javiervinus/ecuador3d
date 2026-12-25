@@ -1,1 +1,2 @@
 techoDeEntrada: 216 vértices, 108 triángulos, 1 copias, forma 86fa41bab0bb, acabado f1f878544895
+se arma: a 1500.00 m de su borde, con 10.42 m de radio

@@ -19,6 +19,7 @@ mallDelSol-batch: 704 vértices, 352 triángulos, 1 copias, forma 52910cc0e81c, 
 mallDelSol-batch: 7038 vértices, 3988 triángulos, 1 copias, forma 735eeee09615, acabado 14cb1159da1d
 mallDelSol-batch: 4922 vértices, 5744 triángulos, 1 copias, forma b7ac7563ffd4, acabado 8889f68b71e0
 mallDelSol-batch: 9710 vértices, 7732 triángulos, 1 copias, forma 434d0b01fea0, acabado 78b7c849a95b
+se arma: a 2313.87 m de su borde, con 272.78 m de radio
 mallDelSol-ala-oeste-rails-near: a menos de 280 m de (-2418.0, -2178.4)
 mallDelSol-sw-parqueo-cars: a menos de 280 m de (-2317.6, -2127.7)
 mallDelSol-sw-parqueo-stone-near: a menos de 280 m de (-2317.6, -2127.7)

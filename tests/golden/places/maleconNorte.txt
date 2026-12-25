@@ -2,4 +2,5 @@ maleconNorte-azul: 288 vértices, 144 triángulos, 1 copias, forma 7e505a92edc7,
 maleconNorte: 18100 vértices, 10578 triángulos, 1 copias, forma 9990fda5f320, acabado f1f878544895
 maleconNorte-cerca: 1120 vértices, 1230 triángulos, 1 copias, forma 0ec62df6f262, acabado 14cb1159da1d
 maleconNorte-vidrio: 72 vértices, 36 triángulos, 1 copias, forma 70af0b239cd0, acabado 03991a3b4cd7
+se arma: a 1500.00 m de su borde, con 73.38 m de radio
 maleconNorte-cerca: a menos de 80 m de (-443.0, 1235.3)

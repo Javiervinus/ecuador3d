@@ -1,0 +1,2 @@
+busto, busto: 1346 vértices, 2600 triángulos, 1 copias, forma 309f8d2088b0, acabado b8ff4633b181
+jaramillo, ashton: 4862 vértices, 9554 triángulos, 1 copias, forma a4cc211995c9, acabado b8ff4633b181

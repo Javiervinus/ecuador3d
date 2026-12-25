@@ -1,4 +1,5 @@
 maleconGalerias: 19025 vértices, 10631 triángulos, 1 copias, forma 7fbb3040c367, acabado f1f878544895
 maleconGalerias-cerca: 5781 vértices, 3288 triángulos, 1 copias, forma 9943a945ddd6, acabado 14cb1159da1d
 maleconGalerias-vidrio: 340 vértices, 170 triángulos, 1 copias, forma c26a878992b1, acabado 03991a3b4cd7
+se arma: a 1500.00 m de su borde, con 178.13 m de radio
 maleconGalerias-cerca: a menos de 110 m de (-917.4, 2566.0)

@@ -11,7 +11,7 @@ type Fog = ConstructorParameters<typeof Monuments>[4];
 type Outline = Monuments['records'][number];
 
 /** Un suelo ondulado cualquiera: así lo que sale no depende del mapa, que no está en git. */
-const ground = {
+export const ground = {
   sample: (x: number, z: number) => 3 + Math.sin(x * 0.01) + Math.cos(z * 0.01),
   raw: () => 3,
   grounds: undefined,
@@ -45,10 +45,12 @@ function nearest(sites: readonly { x: number; z: number }[], { minX, maxX, minZ,
   return away.indexOf(Math.min(...away));
 }
 
+/** Los pedazos de la física. Son privados a propósito: nadie más los necesita, y todas las pruebas los piden aquí. */
+export const sitesOf = (monuments: Monuments): Monuments['sites'] => monuments['sites'];
+
 /** Una línea por pedazo de la física: dónde está, con qué se choca o se pisa y los contornos que le tocan. */
 export function physicsOf({ id, monuments }: Built): string[] {
-  // Privada a propósito: nadie más la necesita. Se miran las piezas, no solo su contorno.
-  const sites = monuments['sites'];
+  const sites = sitesOf(monuments);
   const outlines = sites.map((): Outline[] => []);
   for (const outline of monuments.records) outlines[nearest(sites, outline)].push(outline);
   return sites.map((s, i) => {
@@ -60,12 +62,12 @@ export function physicsOf({ id, monuments }: Built): string[] {
 
 /** Todas las piezas y todos los contornos, uno por uno y en su orden. */
 export const solidsOf = ({ monuments }: Built): { pieces: string[]; outlines: string[] } => ({
-  pieces: monuments['sites'].flatMap((s) => s.shapes.map((shape) => exact([s.x, s.z, s.r, shape]))),
+  pieces: sitesOf(monuments).flatMap((s) => s.shapes.map((shape) => exact([s.x, s.z, s.r, shape]))),
   outlines: monuments.records.map(exact),
 });
 
-/** Los LED de las ruedas que se reflejan en el agua, con el giro del principio. */
-function reflections(monuments: Monuments): number[][] {
+/** Los LED de las ruedas que se reflejan en el agua, con el giro de ahora. */
+export function reflections(monuments: Monuments): number[][] {
   const count = monuments.reflectedCount;
   const [positions, colors, powers] = [new Float32Array(count * 3), new Float32Array(count * 3), new Float32Array(count)];
   monuments.reflectedLights(positions, colors, powers);
@@ -98,15 +100,20 @@ export function givesOf({ id, config, monuments }: Built): string {
   return `${id}: ${given.join(', ') || 'nada'}`;
 }
 
-/** Desde dónde se ve cada pieza de un lugar ya armado que solo se ve de cerca o solo de lejos. */
-export function distancesOf({ monuments }: Built, root: Monuments['group']['children'][number]): string {
+type Root = Monuments['group']['children'][number];
+
+/** Desde dónde se arma un lugar y desde dónde se ve cada pieza suya que solo se ve de cerca o solo de lejos. */
+export function distancesOf({ monuments }: Built, root: Root): string {
+  const task = monuments.unseen.find((t) => t.x === root.position.x && t.z === root.position.z);
+  const arrival = task ? `a ${task.reach.toFixed(2)} m de su borde, con ${task.radius.toFixed(2)} m de radio` : 'desde el inicio';
   const lines = monuments['lod']
-    .filter((group) => group.root === root)
+    // Los que se arman desde el inicio no dicen de quién son: aquí hay un solo lugar.
+    .filter((group) => (group.root ?? root) === root)
     .flatMap(({ x, z, items }) =>
-      items.map(({ object, distance, near }) => {
+      items.map(({ object, distance, near, perched }) => {
         const at = `${x.toFixed(1)}, ${z.toFixed(1)}`;
-        return `${object.name || object.type}: a ${near ? 'menos' : 'más'} de ${distance} m de (${at})\n`;
+        return `${object.name || object.type}: a ${near ? 'menos' : 'más'} de ${distance} m de (${at})${perched ? ', cuando ya se ven las plantas' : ''}\n`;
       }),
     );
-  return lines.join('');
+  return `se arma: ${arrival}\n${lines.join('')}`;
 }

@@ -1,0 +1,6 @@
+0 puntos
+pisos d75171398898
+muros d41d8cd98f00
+muros sin un poste d41d8cd98f00
+ocupado d41d8cd98f00
+postes d41d8cd98f00
