@@ -862,8 +862,10 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   a poco: las texturas grandes, a la mitad de tamaño primero, y al final la gente, que es lo que más pesa.
 - **La red y el procesador trabajan a la vez**: todo lo de la entrada baja en una sola fila, en el orden en que se usa y
   de a `prewarm.gate.downloads` (`core/ahead.ts`), en un worker (`core/downloads.ts`), que lleva la fila entera: con
-  el hilo principal ocupado, Chrome deja de recibir lo que él pidió y nadie pide lo que sigue. Primero el código y el relieve, y al final las calles, que es lo que más
-  pesa. Mientras llegan se arma casi toda la ciudad y se piden sus programas; en Safari, además, se estrenan (`rehearse`,
+  el hilo principal ocupado, Chrome deja de recibir lo que él pidió y nadie pide lo que sigue. Cada archivo baja una vez: Safari
+  repite lo que adelanta un `<link rel="preload">` y lo que dos workers piden a la vez, así que el relieve lo pide un guion de
+  index.html y lo recoge el juego, y las veredas, los puentes y los postes se prestan a los workers de las casas (`lendAhead`).
+  Primero el código y el relieve, y al final las calles, que es lo que más pesa. Mientras llegan se arma casi toda la ciudad y se piden sus programas; en Safari, además, se estrenan (`rehearse`,
   en `main.ts`).
 - **Ningún programa se estrena jugando**: pedirlo no basta, porque Safari 27.2 lo termina de armar en su primer dibujo
   y ahí se traba. Detrás de la pantalla de carga, una pieza de cada clase que se preparó sin verse sale en un cuadro

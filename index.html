@@ -17,9 +17,16 @@
       media="print"
       onload="this.media = 'all'"
     />
-    <!-- Primero el código. Detrás el relieve, que es lo que más trabajo da; lo demás lo pide el juego, en orden (src/main.ts). -->
-    <link rel="preload" as="fetch" crossorigin href="world/manifest.json" vite-ignore />
-    <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="world/heightmap.bin" vite-ignore />
+    <!-- Primero el código. Detrás el relieve, que es lo que más trabajo da; lo demás lo pide el juego, en orden (src/main.ts).
+         Con <link rel="preload"> Safari los bajaba dos veces: aquí se piden una sola, y los recoge src/core/ahead.ts. -->
+    <script>
+      var early = {};
+      [["world/manifest.json", "high"], ["world/heightmap.bin", "low"]].forEach(function (it) {
+        early[new URL(it[0], document.baseURI).href] = fetch(it[0], { priority: it[1] })
+          .then(function (res) { return res.ok ? res.blob() : null; })
+          .catch(function () { return null; });
+      });
+    </script>
   </head>
   <body>
     <!-- Íconos del HUD (se usan con <use href="#…">). -->
