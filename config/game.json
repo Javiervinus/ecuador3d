@@ -230,6 +230,7 @@
       "teal": ["#889c95", "#647e76"],
       "stripeWidth": 5.5,
       "stripeShade": 0.09,
+      "hardBrightest": 0.32,
       "hardGrain": 0.1,
       "hardGrainScale": 0.3,
       "wear": 0.3,

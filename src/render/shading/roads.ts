@@ -35,7 +35,7 @@ export const roadShading = once((roads: RoadShading) => {
   const { k, gyeRoadHash, gyeRoadNoise, gyeBand, gyeJoint, gyeFine, gyeRoadSurface } = roadSurface(roads.surface);
   const { uRoadColor, uRoadMark, uRoadMarkMisc, uRoadMarkMisc2, uRoadMarkRules, uRoadWalk, uRoadWhite, uRoadYellow } = k;
   const { drawOrder } = roads;
-  const { uParkColor, uParkFade, uParkMix, uParkTile, uPitchBlue, uPitchLawn, uPitchLineColor, uPitchLineW, uPitchScales, uPitchSurface, uPitchTeal, uPitchTurf, uRoadCross, uRoadFade, uRoadFeather, uRoadGrid } = bake(roads.layout);
+  const { uParkColor, uParkFade, uParkMix, uParkTile, uPitchBlue, uPitchBrightest, uPitchLawn, uPitchLineColor, uPitchLineW, uPitchScales, uPitchSurface, uPitchTeal, uPitchTurf, uRoadCross, uRoadFade, uRoadFeather, uRoadGrid } = bake(roads.layout);
 
   const gyeLine = Fn(([d, w, aa]: Node[]) => {
     return gyeBand(d, w.mul(0.5), aa);
@@ -142,8 +142,10 @@ export const roadShading = once((roads: RoadShading) => {
           surf.mulAssign(add(1.0, stripe.sub(0.5).mul(2.0).mul(uPitchSurface.y)));
           gyeCover.assign(mix(gyeCover, 1.0, pitch));
         }).Else(() => {
-          // El piso pintado o de tierra: su color es el de la foto, también de cerca.
-          surf.assign(mix(gyeGround, gyeTone, gyeNear));
+          // El piso pintado o de tierra: su color es el de la foto, también de cerca. Ahí uno muy claro se quema al sol y
+          // se come las líneas: baja de luz sin cambiar de tono.
+          const calm = min(1.0, uPitchBrightest.div(max(light, 0.001)));
+          surf.assign(mix(gyeGround, gyeTone.mul(calm), gyeNear));
           // Las pintadas van en dos tonos: más claro dentro del triple.
           const [blue, teal] = [gyeIs(kind, GYE_SURFACE_BLUE), gyeIs(kind, GYE_SURFACE_TEAL)];
           If(blue.or(teal), () => {
