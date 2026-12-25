@@ -1,7 +1,8 @@
 import { bake, type Node, tsl } from '../tsl';
+import { repeat } from '../unroll';
 import type { PatternValues } from '../surfacePatterns';
 
-const { Fn, If, Loop, abs, add, clamp, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, length, max, min, mix, mod, mul, normalize, select, sign, sin, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
+const { Fn, If, abs, add, clamp, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, int, length, max, min, mix, mod, mul, normalize, select, sign, sin, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
 
 /**
  * Cuánto llenan de un píxel de lado `aa` (m) unos hilos de ancho `width` cada `period`, a `g` del más
@@ -146,8 +147,8 @@ export function patternShading(values: PatternValues, uSigns: Node, vGyeFoot: No
       // unos sobre otros; lo demás es hueco (con GYE_CUTOUT).
       const k0 = floor(d.x.div(uHoops.y)).toVar();
       const hit = float(0.0).toVar();
-      Loop({ start: int(-1), end: 2, condition: '<=' }, ({ i }: Node) => {
-        const r = length(vec2(d.x.sub(k0.add(float(i)).mul(uHoops.y)), d.y)).toVar();
+      repeat(4, (k) => {
+        const r = length(vec2(d.x.sub(k0.add(k - 1).mul(uHoops.y)), d.y)).toVar();
         hit.assign(max(hit, sub(1.0, step(uHoops.z.mul(0.5), abs(r.sub(uHoops.x))))));
       });
       gyeMask.assign(hit.mul(step(0.0, d.y)));
@@ -188,18 +189,16 @@ export function patternShading(values: PatternValues, uSigns: Node, vGyeFoot: No
       const f1 = float(8.0).toVar();
       const f2 = float(8.0).toVar();
       const id = ip.toVar();
-      Loop({ start: int(-1), end: 1, name: 'j', condition: '<=' }, ({ j }: Node) => {
-        Loop({ start: int(-1), end: 1, condition: '<=' }, ({ i }: Node) => {
-          const g = vec2(float(i), float(j)).toVar();
-          const o = vec2(gyeHash3(vec3(ip.add(g), 15.0)), gyeHash3(vec3(ip.add(g), 16.0))).mul(0.8).add(0.1).toVar();
-          const dd = length(g.add(o).sub(fp)).toVar();
-          If(dd.lessThan(f1), () => {
-            f2.assign(f1);
-            f1.assign(dd);
-            id.assign(ip.add(g));
-          }).ElseIf(dd.lessThan(f2), () => {
-            f2.assign(dd);
-          });
+      repeat(9, (k) => {
+        const g = vec2((k % 3) - 1, Math.floor(k / 3) - 1);
+        const o = vec2(gyeHash3(vec3(ip.add(g), 15.0)), gyeHash3(vec3(ip.add(g), 16.0))).mul(0.8).add(0.1).toVar();
+        const dd = length(g.add(o).sub(fp)).toVar();
+        If(dd.lessThan(f1), () => {
+          f2.assign(f1);
+          f1.assign(dd);
+          id.assign(ip.add(g));
+        }).ElseIf(dd.lessThan(f2), () => {
+          f2.assign(dd);
         });
       });
       // Distancia (m, aproximada) al borde de la piedra.

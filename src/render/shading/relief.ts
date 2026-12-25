@@ -7,13 +7,14 @@ import { bumped, footprint, materialLayer, sampleMaterial } from '../materialArr
 import type { BuildingValues } from '../materials';
 import { nightLight } from '../nightLight';
 import { type Node, own, ownShape, ownTexture, shared, tsl } from '../tsl';
+import { repeat } from '../unroll';
 import { facadeShading } from './facades';
 import { gyeSkyAt } from './skyMap';
 
 const FINISH_MATERIAL = { plaster: 'plaster', grooves: 'plaster', tile: 'plaster', block: 'cement', brick: 'brick', cement: 'cement', stone: 'cobble', sheet: 'sheet' } as const;
 
 const {
-  Fn, If, Loop, abs, add, attribute, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mul,
+  Fn, If, abs, add, attribute, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mul,
   normalWorldGeometry, normalize, positionLocal, positionView, positionWorld, property, select, smoothstep, sqrt, step, sub, uint, uvec4, varying, vec2, vec3, vec4,
 } = tsl;
 
@@ -153,8 +154,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     const bay = floor(p.x.div(spacing)).toVar();
     const side = select(p.x.lessThan(bay.add(0.5).mul(spacing)), -1, 1).toVar();
     const light = float(0).toVar();
-    Loop({ start: 0, end: 2, name: 'k' }, ({ k }: Node) => {
-      const b = bay.add(float(k).mul(side)).toVar();
+    repeat(2, (k) => {
+      const b = bay.add(side.mul(k)).toVar();
       const l = vec3(b.add(0.5).mul(spacing), ceiling, depth.mul(0.5)).sub(p).toVar();
       const d2 = max(dot(l, l), 0.25).toVar();
       light.addAssign(gyePortalLamp(b, seed).mul(portalLight.x).mul(max(l.y, 0)).mul(max(dot(n, l), 0)).div(d2.mul(d2)));

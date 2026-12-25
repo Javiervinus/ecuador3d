@@ -2264,6 +2264,7 @@
         "lettering": {
           "letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789Ñ&'-.",
           "atlas": "signs/letters.png",
+          "longest": 20,
           "capPixels": 64,
           "spread": 9,
           "columns": 8,

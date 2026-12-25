@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
 import { type Node, shared, sharedTexture, tsl } from '../tsl';
+import { repeat } from '../unroll';
 
 const { Fn, Loop, cameraPosition, clamp, dot, exp, float, floor, fract, int, length, log2, max, min, mix, mod, pow, smoothstep, sqrt, uv, vec2, vec3, vec4 } = tsl;
 
@@ -138,8 +139,8 @@ export function cloudShading(u: ReturnType<typeof cloudUniforms>, cfg: CloudConf
     const through = float(1).toVar();
     const light = float(0).toVar();
     const lift = float(0).toVar();
-    Loop(low.steps, ({ i }: Node) => {
-      const h = float(i).add(0.5).div(low.steps).toVar();
+    repeat(low.steps, (k) => {
+      const h = float((k + 0.5) / low.steps);
       const p = eye.add(drift).add(ground.mul(h.mul(thickness).add(low.base)));
       // Base plana y cima redonda: solo las masas densas llegan arriba.
       const body = read(p, low.tile, footprint).r.sub(threshold).sub(detail.mul(h.mul(0.7).add(0.3))).sub(h.mul(h).mul(low.dome)).toVar();

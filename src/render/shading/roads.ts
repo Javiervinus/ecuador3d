@@ -1,6 +1,7 @@
 import type { RoadShading } from '../materials';
 import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../world/groundFormat';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
+import { repeat } from '../unroll';
 import config from '../../../config/pavement.json';
 import { look as vergeLook } from '../../../config/avenues/samborondon-verge.json';
 import { PATCH, PATCH_CODE } from '../../world/streets/patches';
@@ -10,7 +11,7 @@ import { materialLayer, sampleMaterial } from '../materialArray';
 import { type Finish, finishLayer, finishLook, linear, pick, type Skin } from './pavement';
 import { GYE_ROAD_EPS, roadSurface } from './roadSurface';
 
-const { Fn, If, Loop, PI, abs, add, atan, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mod, mul, positionWorld, select, sign, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
+const { Fn, If, PI, abs, add, atan, clamp, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mod, mul, positionWorld, select, sign, smoothstep, sqrt, step, sub, vec2, vec3, vec4 } = tsl;
 
 const GYE_PITCH_STRIDE = float(PITCH_CODE_STRIDE);
 const GYE_SPORT_SOCCER = float(PITCH_SPORT.soccer);
@@ -280,17 +281,17 @@ export const roadShading = once((roads: RoadShading) => {
         const most = float(0.0).toVar();
         const inset = hasWalk.mul(CURB_INSET).toVar();
         // El adoquín va de borde recto; lo demás se deshace un poco contra el suelo.
-        const paving = float(drawOrder.indexOf('paving'));
+        const paving = drawOrder.indexOf('paving');
         const ragged = small.sub(0.5).mul(soft).mul(0.9).toVar();
-        Loop({ start: 0, end: 4, name: 'k' }, ({ k }: Node) => {
-          const loose = select(float(k).equal(paving), float(0.0), float(1.0));
-          const cov = sub(1.0, smoothstep(aa.negate().sub(soft.mul(0.25).mul(loose)), aa, select(face, float(1.0), t0.element(k).sub(inset).add(ragged.mul(loose))))).mul(sub(1.0, covered)).toVar();
+        repeat(drawOrder.length, (c) => {
+          const loose = c === paving ? 0 : 1;
+          const cov = sub(1.0, smoothstep(aa.negate().sub(soft.mul(0.25).mul(loose)), aa, select(face, float(1.0), t0.element(int(c)).sub(inset).add(ragged.mul(loose))))).mul(sub(1.0, covered)).toVar();
           If(cov.greaterThan(0.0), () => {
-            surf.addAssign(cov.mul(gyeRoadSurface(k, along, across, frame, t2.w, aa)));
-            markable.addAssign(cov.mul(pick(float(k), drawOrder.map((_, c) => float(roads.surface.uRoadMarkable.value[c])))));
+            surf.addAssign(cov.mul(gyeRoadSurface(int(c), along, across, frame, t2.w, aa)));
+            markable.addAssign(cov.mul(roads.surface.uRoadMarkable.value[c]));
             If(cov.greaterThan(most), () => {
               most.assign(cov);
-              channel.assign(float(k));
+              channel.assign(c);
             });
           });
           covered.addAssign(cov);

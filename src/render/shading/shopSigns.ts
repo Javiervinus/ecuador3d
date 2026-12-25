@@ -1,6 +1,7 @@
 import { type Node, tsl } from '../tsl';
+import { repeat } from '../unroll';
 
-const { Break, Fn, If, Loop, abs, clamp, dot, float, fract, int, length, log2, max, min, mix, select, sin, smoothstep, step, sub, vec2, vec3, vec4 } = tsl;
+const { Fn, If, abs, clamp, dot, float, fract, int, length, log2, max, min, mix, select, sin, smoothstep, step, sub, vec2, vec3, vec4 } = tsl;
 
 /** Tipos de letrero, en el orden de config → shops.signs.types. */
 const TYPE = { board: 0, box: 1, lona: 2, wall: 3, awning: 4 } as const;
@@ -25,7 +26,10 @@ interface Tools {
   gyeSpan: Node;
   gyeRect: Node;
   gyeStripes: Node;
-  glyphAt: (named: Node, start: Node, row: Node, index: Node) => Node;
+  /** Letras del nombre más largo que puede haber y cuántas trae cada lectura; `lettersAt` da las de la lectura `group`. */
+  longest: number;
+  perTexel: number;
+  lettersAt: (named: Node, start: Node, row: Node, group: number) => (k: number) => Node;
   advanceOf: (glyph: Node, painted: Node) => Node;
 }
 
@@ -40,14 +44,23 @@ export function shopSigns(t: Tools) {
   const gyeInk = Fn(([p, letters, painted, named, start, row, pixel]: Node[]) => {
     const cursor = float(0).toVar();
     const glyph = int(-1).toVar();
-    Loop({ start: int(0), end: int(letters), type: 'int', condition: '<', name: 'letter' }, ({ letter }: Node) => {
-      const g = int(t.glyphAt(named, start, row, letter)).toVar();
-      const next = cursor.add(t.advanceOf(g, painted)).toVar();
-      If(p.x.lessThan(next), () => {
-        glyph.assign(g);
-        Break();
+    // Una lectura trae varias letras; lo que sigue a la letra encontrada no se lee.
+    repeat(Math.ceil(t.longest / t.perTexel), (group) => {
+      const before = group * t.perTexel;
+      If(glyph.lessThan(0).and(int(letters).greaterThan(int(before))), () => {
+        const letterAt = t.lettersAt(named, start, row, group);
+        repeat(Math.min(t.perTexel, t.longest - before), (k) => {
+          If(glyph.lessThan(0).and(int(letters).greaterThan(int(before + k))), () => {
+            const g = int(letterAt(k)).toVar();
+            const next = cursor.add(t.advanceOf(g, painted)).toVar();
+            If(p.x.lessThan(next), () => {
+              glyph.assign(g);
+            }).Else(() => {
+              cursor.assign(next);
+            });
+          });
+        });
       });
-      cursor.assign(next);
     });
     const res = float(-1).toVar();
     If(glyph.greaterThanEqual(0), () => {

@@ -6,8 +6,9 @@ import { shopSigns } from './shopSigns';
 import { shopInterior } from './shops';
 import { gyeSkyAt } from './skyMap';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
+import { repeat } from '../unroll';
 
-const { Fn, If, Loop, abs, add, attribute, cameraPosition, cameraViewMatrix, clamp, cos, cross, dFdx, dFdy, div, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mod, mul, normalize, positionView, positionWorld, property, select, sin, smoothstep, sqrt, step, sub, uint, uvec4, varying, vec2, vec3, vec4 } = tsl;
+const { Fn, If, abs, add, attribute, cameraPosition, cameraViewMatrix, clamp, cos, cross, dFdx, dFdy, div, dot, exp, float, floor, fract, fwidth, int, ivec2, length, max, min, mix, mod, mul, normalize, positionView, positionWorld, property, select, sin, smoothstep, sqrt, step, sub, uint, uvec4, varying, vec2, vec3, vec4 } = tsl;
 
 const GYE_SEED_SPAN = float(SEED_SPAN);
 const GYE_SHOP_RECORDS = float(SHOP_RECORDS);
@@ -17,7 +18,6 @@ const GYE_SHOP_FULL = uint(SHOP_TABLE.full);
 const GYE_SHOP_KIND_BITS = uint(SHOP_TABLE.kindBits);
 const GYE_SHOP_KIND_MASK = uint((1 << SHOP_TABLE.kindBits) - 1);
 const GYE_SHOP_SHARE_STEPS = float(SHOP_TABLE.shareSteps);
-const GYE_SHOP_GLYPHS = int(SHOP_TABLE.glyphs);
 const GYE_BAY_NONE = uint(SHOP_TABLE.bay.none);
 const GYE_BAY_GENERIC = uint(SHOP_TABLE.bay.generic);
 const GYE_BAY_NAMED = uint(SHOP_TABLE.bay.named);
@@ -174,26 +174,24 @@ export const facadeShading = once((building: BuildingValues) => {
     return res;
   });
 
-  // Letra 'li' de un letrero: de un negocio (tabla del chunk, desde el texel 'start') o de una
-  // palabra genérica (fila 'row' de uFacText).
-  const gyeShopGlyph = Fn(([named, start, row, li]: Node[]) => {
-    const res = uint(0).toVar();
-    If(named.not(), () => {
-      res.assign(uFacText.load(ivec2(add(1, li), row)).r);
-    }).Else(() => {
-      const t = gyeShopTexel(start.add(uint(li.div(GYE_SHOP_GLYPHS)))).toVar();
-      const pair = li.mod(GYE_SHOP_GLYPHS).div(2).toVar();
-      const two = select(pair.equal(0), t.x, select(pair.equal(1), t.y, select(pair.equal(2), t.z, t.w))).toVar();
-      res.assign(select(li.mod(2).equal(0), two.bitAnd(255), two.shiftRight(8)));
+  // Las letras de un texel (el número 'group') de un letrero: de un negocio (tabla del chunk, desde el texel
+  // 'start') o de una palabra genérica (fila 'row' de uFacText).
+  const lettersAt = (named: Node, start: Node, row: Node, group: number): ((k: number) => Node) => {
+    const t = uvec4(0).toVar();
+    If(named, () => {
+      t.assign(gyeShopTexel(start.add(uint(group))));
     });
-    return res;
-  });
+    return (k) => {
+      const two = [t.x, t.y, t.z, t.w][k >> 1];
+      return select(named, k % 2 ? two.shiftRight(8) : two.bitAnd(255), uFacText.load(ivec2(int(1 + group * SHOP_TABLE.glyphs + k), row)).r);
+    };
+  };
 
   const { gyeSign } = shopSigns({
     atlas: uSignAtlas, layout: counts.letters, ink: uSignInk, types: uSignTypes, glow: uSignGlow, text: uSignText, extras: uSignExtras,
     onDark: (n) => kitColor(counts.colorsAt.inkDark, n), onLight: (n) => kitColor(counts.colorsAt.inkLight, n), inks: { dark: counts.inkDark, light: counts.inkLight },
     gyeSpan, gyeRect, gyeStripes,
-    glyphAt: (named, start, row, index) => gyeShopGlyph(named, start, row, index),
+    perTexel: SHOP_TABLE.glyphs, longest: counts.longestSign, lettersAt,
     advanceOf: (glyph, painted) => {
       const both = uFacText.load(ivec2(glyph, 0)).r;
       return float(select(painted, both.shiftRight(8), both.bitAnd(255))).div(counts.letters.unit);
@@ -487,8 +485,8 @@ export const facadeShading = once((building: BuildingValues) => {
           const nrm = select(t.equal(tb), vec3(0.0, 0.0, -1.0), select(t.equal(tf), vec3(0.0, 1.0, 0.0), vec3(0.0, -1.0, 0.0))).toVar();
           const side = select(hitP.x.lessThan(lampBay.add(0.5).mul(bay)), -1.0, 1.0).toVar();
           const light = select(t.equal(tc), uFacPortalLight.y.mul(gyePortalLamp(lampBay, bseed)), 0.0).toVar();
-          Loop({ start: 0, end: 2, name: 'k' }, ({ k }: Node) => {
-            const b = lampBay.add(float(k).mul(side)).toVar();
+          repeat(2, (k) => {
+            const b = lampBay.add(side.mul(k)).toVar();
             const l = vec3(b.add(0.5).mul(bay), ceilH, depth.mul(0.5)).sub(hitP).toVar();
             const d2 = max(dot(l, l), 0.25).toVar();
             light.addAssign(gyePortalLamp(b, bseed).mul(uFacPortalLight.x).mul(max(l.y, 0.0)).mul(max(dot(nrm, l), 0.0)).div(d2.mul(d2)));

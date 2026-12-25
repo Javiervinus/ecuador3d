@@ -3,9 +3,10 @@ import config from '../../../config/pavement.json';
 import { lighting } from '../lightingUniforms';
 import { nightLight } from '../nightLight';
 import { type Node, tsl } from '../tsl';
+import { repeatUpTo } from '../unroll';
 import { lampAt, lampTint, wallAt, wallsAround, wetLight } from '../wetLight';
 
-const { Fn, If, Loop, atan, cameraPosition, dot, exp, float, inverseSqrt, length, luminance, max, min, mix, normalize, normalWorldGeometry, positionWorld, smoothstep, step, vec2, vec3 } = tsl;
+const { Fn, If, atan, cameraPosition, dot, exp, float, int, inverseSqrt, length, luminance, max, min, mix, normalize, normalWorldGeometry, positionWorld, smoothstep, step, vec2, vec3 } = tsl;
 export const { film } = config.rain;
 const { puddle, lamps, horizon } = config.rain;
 
@@ -21,6 +22,20 @@ export const soak = (color: Node, roughness: Node, share: number, open?: Node): 
   const wet = rained(share, open).toVar();
   return { color: color.mul(soakShade(wet, 0)), roughness: soakRoughness(roughness, wet, 0) };
 };
+
+/** El destello de un farol en el suelo mojado, visto desde un punto. Función del shader: se llama una vez por farol y se escribe una sola vez. */
+const lampGlint = Fn(([lamp, tint, at, toEye, ahead, lean, slope, scale]: Node[]) => {
+  const toLamp = lamp.xyz.sub(at).toVar();
+  const far2 = dot(toLamp, toLamp).toVar();
+  // La cara del agua que devuelve esa luz a la cámara: qué tan inclinada, a lo largo y a lo ancho.
+  const half = normalize(toLamp.mul(inverseSqrt(far2)).add(toEye)).toVar();
+  const rise = max(half.y, 0.2).toVar();
+  const tilt = half.xz.div(rise).sub(lean).toVar();
+  const miss = vec2(dot(tilt, ahead), tilt.x.mul(ahead.y).sub(tilt.y.mul(ahead.x))).div(slope).toVar();
+  const light = lamp.w.mul(scale).mul(exp(dot(miss, miss).mul(-0.5))).div(rise.pow(4).mul(far2));
+  const fresnel = dot(half, toEye).oneMinus().pow(5).mul(0.98).add(0.02);
+  return tint.mul(min(light, puddle.brightest)).mul(fresnel).mul(step(0, toLamp.y));
+}, { lamp: 'vec4', tint: 'vec3', at: 'vec3', toEye: 'vec3', ahead: 'vec2', lean: 'vec2', slope: 'vec2', scale: 'float', return: 'vec3' });
 
 /**
  * Los faroles reflejados en el suelo mojado, sin dibujar nada otra vez: el destello de cada uno, con la
@@ -42,18 +57,8 @@ export const lampReflection = (normal: Node, wet: Node, pool: Node): Node =>
       const lean = up.xz.div(up.y).toVar();
       const slope = mix(vec2(film.slope[0], film.slope[1]), vec2(puddle.slope[0], puddle.slope[1]), pool).toVar();
       const scale = float(1 / (8 * Math.PI)).div(slope.x.mul(slope.y).mul(max(dot(up, toEye), lamps.lowest))).toVar();
-      Loop(wetLight.uLamps, ({ i }: Node) => {
-        const lamp = lampAt(i).toVar();
-        const toLamp = lamp.xyz.sub(positionWorld).toVar();
-        const far2 = dot(toLamp, toLamp).toVar();
-        // La cara del agua que devuelve esa luz a la cámara: qué tan inclinada, a lo largo y a lo ancho.
-        const half = normalize(toLamp.mul(inverseSqrt(far2)).add(toEye)).toVar();
-        const rise = max(half.y, 0.2).toVar();
-        const tilt = half.xz.div(rise).sub(lean).toVar();
-        const miss = vec2(dot(tilt, ahead), tilt.x.mul(ahead.y).sub(tilt.y.mul(ahead.x))).div(slope).toVar();
-        const light = lamp.w.mul(scale).mul(exp(dot(miss, miss).mul(-0.5))).div(rise.pow(4).mul(far2));
-        const fresnel = dot(half, toEye).oneMinus().pow(5).mul(0.98).add(0.02);
-        out.addAssign(lampTint(i).mul(min(light, puddle.brightest)).mul(fresnel).mul(step(0, toLamp.y)));
+      repeatUpTo(lamps.most, wetLight.uLamps, (k) => {
+        out.addAssign(lampGlint(lampAt(int(k)), lampTint(int(k)), positionWorld, toEye, ahead, lean, slope, scale));
       });
       out.mulAssign(water);
       // Donde se juntan muchas franjas (una avenida entera de frente), la suma no blanquea el suelo.

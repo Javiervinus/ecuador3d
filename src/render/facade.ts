@@ -46,6 +46,8 @@ function signText(shops: ShopConfig): { texture: THREE.DataTexture; rows: number
   const words = shops.kinds.flatMap((kind) => kind.words);
   const empty = shops.kinds.find((kind) => kind.words.length === 0);
   if (empty) throw new Error(`shops.kinds["${empty.id}"].words en config/game.json no tiene palabras`);
+  const long = words.find((word) => [...word].length > shops.lettering.longest);
+  if (long) throw new Error(`La palabra "${long}" de shops.kinds pasa de shops.lettering.longest letras`);
   const width = Math.max(letters.length, 1 + Math.max(...words.map((w) => [...w].length)));
   const data = new Uint32Array(width * (1 + words.length));
   letters.forEach((_, i) => (data[i] = advances[0][i] | (advances[1][i] << 8)));
@@ -168,6 +170,8 @@ export interface FacadeCounts {
   inkLight: number;
   /** Medidas del atlas de letras (px). */
   letters: { cell: number[]; pad: number; base: number; rows: number; columns: number; cap: number; spread: number; unit: number };
+  /** Letras del letrero más largo. */
+  longestSign: number;
 }
 
 /** Valores del kit de fachadas (config/game.json → buildings.facade); el dibujo está en shading/facades.ts. */
@@ -214,6 +218,7 @@ export function facadeValues(cfg: FacadeConfig) {
     inkLight: s.signs.onLight.length,
     colorsAt: kit,
     letters: { ...letterMetrics, columns: s.lettering.columns, cap: s.lettering.capPixels, spread: s.lettering.spread, unit: LETTER_UNIT },
+    longestSign: s.lettering.longest,
   };
   /** Tipos de los locales genéricos de un edificio sin tabla (empacados como en la cabecera). */
   const shopFallback = packShopMix(fallback[0], fallback[1] ?? fallback[0], s.fallback.share);
