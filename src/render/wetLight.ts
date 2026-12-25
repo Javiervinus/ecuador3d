@@ -46,3 +46,18 @@ export const wallAt = (turn: Node): Node => {
   const second = tsl.select(first.lessThan(horizon.bearings - 1.5), first.add(1), 0);
   return tsl.mix(wall(first), wall(second.toVar()), at.sub(first));
 };
+
+/**
+ * Las fachadas alrededor de un rumbo y cuánto pesa cada una (juntas, 1), para lo que dispersa el reflejo: del peso
+ * entero en su rumbo a nada a `horizon.wide` rumbos, así que ninguna entra ni sale de golpe.
+ */
+export const wallsAround = (turn: Node): { wall: Node; weight: Node }[] => {
+  const { bearings, wide } = horizon;
+  const at = tsl.fract(turn).mul(bearings).toVar();
+  const first = tsl.floor(at).toVar();
+  return Array.from({ length: wide * 2 }, (_, k) => {
+    const near = first.add(k - wide + 1).toVar();
+    const bearing = near.sub(tsl.floor(near.div(bearings)).mul(bearings)).toVar();
+    return { wall: wall(bearing).toVar(), weight: near.sub(at).abs().div(wide).oneMinus().div(wide) };
+  });
+};

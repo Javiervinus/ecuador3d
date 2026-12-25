@@ -3,7 +3,7 @@ import config from '../../../config/pavement.json';
 import { lighting } from '../lightingUniforms';
 import { nightLight } from '../nightLight';
 import { type Node, tsl } from '../tsl';
-import { lampAt, lampTint, wallAt, wetLight } from '../wetLight';
+import { lampAt, lampTint, wallAt, wallsAround, wetLight } from '../wetLight';
 
 const { Fn, If, Loop, atan, cameraPosition, dot, exp, float, inverseSqrt, length, luminance, max, min, mix, normalize, normalWorldGeometry, positionWorld, smoothstep, step, vec2, vec3 } = tsl;
 export const { film } = config.rain;
@@ -69,19 +69,22 @@ const facade = new THREE.Color(horizon.tint);
 /**
  * Cuánto cambia el cielo que refleja el suelo mojado por las fachadas que lo tapan: el reflejo sigue el mismo
  * rumbo de la vista, así que basta saber, por rumbo, qué tan alta es la que se levanta detrás. Con forma en
- * los charcos; en la capa fina, que dispersa, apenas una sombra.
+ * los charcos; en la capa fina, que dispersa, apenas una sombra sin bordes, juntando los rumbos de al lado.
  */
 export const facadeReflection = (wet: Node, pool: Node): Node =>
   Fn(() => {
     const seen = float(0).toVar();
-    const water = max(wet.min(1).mul(horizon.film), pool).toVar();
-    If(water.greaterThan(0.01), () => {
+    const thin = wet.min(1).mul(horizon.film).toVar();
+    If(max(thin, pool).greaterThan(0.01), () => {
       const view = positionWorld.sub(cameraPosition).toVar();
       const flat = max(length(view.xz), 0.5).toVar();
-      const wall = wallAt(atan(view.z, view.x).div(2 * Math.PI).add(1)).toVar();
-      const height = max(wall.x.sub(positionWorld.y).div(max(wall.y.sub(flat), 2)), horizon.low);
-      const soft = mix(horizon.soft[0], horizon.soft[1], pool).toVar();
-      seen.assign(smoothstep(soft.negate(), soft, height.add(view.y.div(flat))).mul(water));
+      const turn = atan(view.z, view.x).div(2 * Math.PI).add(1).toVar();
+      /** Cuánto de lo que se refleja aquí es esa fachada, con el borde de `soft` de alto. */
+      const covers = (wall: Node, soft: number): Node =>
+        smoothstep(-soft, soft, max(wall.x.sub(positionWorld.y).div(max(wall.y.sub(flat), 2)), horizon.low).add(view.y.div(flat)));
+      const spread = float(0).toVar();
+      for (const { wall, weight } of wallsAround(turn)) spread.addAssign(covers(wall, horizon.soft[0]).mul(weight));
+      seen.assign(mix(spread.mul(thin), covers(wallAt(turn).toVar(), horizon.soft[1]), pool));
     });
     return mix(vec3(1), vec3(facade.r, facade.g, facade.b), seen);
   })();

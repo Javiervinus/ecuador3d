@@ -81,7 +81,7 @@
       "on": { "asphalt": 1, "concrete": 1, "paving": 0, "unpaved": 1 }
     },
     "lamps": { "most": 32, "reach": 140, "recenter": 10, "step": 2.5, "checks": 8, "fade": 4, "calm": 0.6, "lowest": 0.05 },
-    "horizon": { "bearings": 256, "sweep": 16, "first": 3, "growth": 1.12, "reach": 400, "low": 0.03, "soft": [0.12, 0.025], "film": 0.7, "tint": "#aaa69c", "trees": { "reach": 120, "recenter": 2 } }
+    "horizon": { "bearings": 256, "sweep": 16, "first": 3, "growth": 1.12, "reach": 400, "low": 0.03, "soft": [0.12, 0.025], "film": 0.7, "wide": 3, "tint": "#aaa69c", "trees": { "reach": 120, "recenter": 2 } }
   },
   "wear": {
     "patchShade": 0.62,
