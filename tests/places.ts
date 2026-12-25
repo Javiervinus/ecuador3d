@@ -3,6 +3,7 @@ import game from '../config/game.json';
 import { GeoFrame } from '../src/core/geo';
 import type { Heightmap } from '../src/world/heightmap';
 import { Monuments } from '../src/world/monuments';
+import type { Site } from '../src/world/places/physics';
 import city from './city.json';
 import { exact } from './fingerprint';
 
@@ -46,7 +47,7 @@ function nearest(sites: readonly { x: number; z: number }[], { minX, maxX, minZ,
 }
 
 /** Los pedazos de la física. Son privados a propósito: nadie más los necesita, y todas las pruebas los piden aquí. */
-export const sitesOf = (monuments: Monuments): Monuments['sites'] => monuments['sites'];
+export const sitesOf = (monuments: Monuments): readonly Site[] => monuments['physics'].sites;
 
 /** Una línea por pedazo de la física: dónde está, con qué se choca o se pisa y los contornos que le tocan. */
 export function physicsOf({ id, monuments }: Built): string[] {

@@ -17,20 +17,20 @@ import { shared, tsl } from '../render/tsl';
 import type { Pass } from '../vehicles/passage';
 import type { Solids } from '../vehicles/solids';
 import type { DeckHit } from './bridges';
-import type { BuildingRecord, RoofShape } from './buildings';
+import type { BuildingRecord } from './buildings';
 import type { Heightmap } from './heightmap';
 import { NO_GLOW, Parts, colorsOf, dropSpares, glowOf, place, plan, strut } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
 import { type Palace, PalaceBuilder } from './palace';
-import type { LocalRoof, Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
+import type { Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import { type Church, ChurchBuilder } from './church';
 import type { Bronzes } from './bronzes';
 import { ColumnBuilder, type VictoryColumn } from './column';
 import { type Park, ParkBuilder } from './park';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
 import { type MonumentConfig, fileOf, placesOf, typeOf } from './places/list';
-import { inPolygon } from './places/shapes';
+import { type Frame, MONUMENT_CHUNK, PlacesPhysics, type Site, toWorld } from './places/physics';
 import { clearedTest, clearings, exclusions, footbridges, fromBridges, lanterns, signFaces } from './places/city';
 import type { FerrisWheel } from './ferrisWheel';
 import type { Lighthouse } from './lighthouse';
@@ -42,13 +42,10 @@ const TAU = Math.PI * 2;
 const nothing = (): void => {};
 /** Deja en la lista solo lo que cumple. */
 const keepOnly = <T>(list: T[], stays: (item: T) => boolean): void => void list.splice(0, list.length, ...list.filter(stays));
+const frameOf = ({ position, rotation }: THREE.Object3D): Frame => ({ x: position.x, z: position.z, turn: rotation.y });
 const sphereOf = (o: THREE.Object3D): THREE.Sphere => new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());
 
-/**
- * Clave de los macizos de los monumentos en el índice de edificios (world/buildings.ts →
- * BuildingIndex): los chunks de datos van de 0 en adelante, así nunca se descargan con ellos.
- */
-export const MONUMENT_CHUNK = -1;
+export { MONUMENT_CHUNK };
 
 /** Lo que se ve de cerca o de lejos según la distancia (en planta) de la cámara a un centro. */
 interface LodGroup {
@@ -58,50 +55,6 @@ interface LodGroup {
   root?: THREE.Object3D;
   items: { object: THREE.Object3D; distance: number; near: boolean; perched?: boolean }[];
 }
-
-/** Pieza del mundo físico: obstáculo, o piso donde se puede estar (su tope). */
-interface Shape {
-  kind: 'circle' | 'ring' | 'box' | 'poly';
-  x: number;
-  z: number;
-  /** circle: radio; ring: radio exterior; box: medio largo (a lo largo de `angle`). */
-  a: number;
-  /** ring: radio interior; box: medio ancho. */
-  b: number;
-  /** ring: centro del sector; box: dirección del largo (rad, atan2(z, x) en el mundo). */
-  angle: number;
-  /** Coseno y seno de `angle`, calculados al crear la pieza (la física prueba las cajas en cada consulta). */
-  cos: number;
-  sin: number;
-  /** ring: medio ancho del sector (rad). */
-  halfArc: number;
-  top: number;
-  /** Desde dónde ocupa (un alero, la bóveda de un pasaje): debajo se pasa. -Infinity = desde el suelo. */
-  bottom: number;
-  floor: boolean;
-  /** Un poste o un tronco: los ajustes dejan atravesarlo. */
-  prop: boolean;
-  /** poly: contorno (x, z del mundo, intercalados); su tope va `top` sobre el terreno (una vereda). */
-  outline?: Float32Array;
-}
-
-/** Un monumento para la física: sus piezas y el círculo que las contiene (descarte rápido). */
-interface Site {
-  x: number;
-  z: number;
-  r: number;
-  shapes: Shape[];
-  /** Las piezas que tocan cada cuadro de `CELL` m, y cuántas había al repartirlas. */
-  cells?: Map<number, Shape[]>;
-  shared?: number;
-}
-
-/** Lado de los cuadros en que se reparten las piezas de un monumento (m): en cada consulta se prueban unas pocas. */
-const CELL = 12;
-/** Y el de los cuadros en que se reparten los monumentos (m). */
-const SITE_CELL = 100;
-const NO_SHAPES: readonly Shape[] = [];
-const cellKey = (i: number, j: number): number => (i + 32768) * 65536 + (j + 32768);
 
 interface Wheel {
   rotor: THREE.Group;
@@ -215,8 +168,7 @@ export class Monuments {
   static readonly fromBridges = fromBridges;
   static readonly lanterns = lanterns;
   readonly group = new THREE.Group();
-  private readonly sites: Site[] = [];
-  private readonly siteCells = new Map<number, Site[]>();
+  private readonly physics: PlacesPhysics;
   /** La esfera que envuelve a cada monumento entero (ver `cull`). */
   private readonly extents: { root: THREE.Object3D; sphere: THREE.Sphere }[] = [];
   private readonly wheels: Wheel[] = [];
@@ -230,8 +182,6 @@ export class Monuments {
   /** Píxeles por metro a 1 m de la cámara (tamaño de los LED en pantalla). */
   readonly material: THREE.MeshStandardMaterial;
   private readonly list: readonly MonumentConfig[];
-  /** Macizos de los monumentos que entran como edificios (se trepan y se caminan encima). */
-  readonly records: BuildingRecord[] = [];
   /** Lo que se ve de las calles y los lugares que se arman al acercarse: hasta entonces solo está su física. */
   readonly unseen: Task[] = [];
   /** Piezas que solo se ven de cerca o solo de lejos, por monumento (distancia a su centro). */
@@ -261,6 +211,7 @@ export class Monuments {
     private readonly fog: FogConfig,
   ) {
     this.group.name = 'monuments';
+    this.physics = new PlacesPhysics(cfg, heightmap);
     this.signAtlas = new SignAtlas(signFaces(cfg), cfg.signs);
     this.material = createMonumentMaterial(cfg, {}, this.signAtlas.texture);
     this.cleared = clearedTest(cfg, geo);
@@ -273,7 +224,7 @@ export class Monuments {
       root.position.set(at.x, 0, at.z);
       // El eje x local apunta al rumbo: (sen θ, −cos θ) en (x = este, z = sur).
       root.rotation.y = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
-      const site: Site = { x: at.x, z: at.z, r: 0, shapes: [] };
+      const site = this.physics.site(at.x, at.z);
       switch (m.type) {
         case 'ferrisWheel':
           this.ferrisWheel(root, site, m as FerrisWheel);
@@ -305,11 +256,7 @@ export class Monuments {
           this.place(root, site, m as Place, type);
         }
       }
-      for (const s of site.shapes) {
-        const extent = s.kind === 'box' ? Math.hypot(s.a, s.b) : s.a;
-        site.r = Math.max(site.r, Math.hypot(s.x - site.x, s.z - site.z) + extent);
-      }
-      this.sites.push(site);
+      this.physics.add(site);
       this.group.add(root);
     }
     this.group.updateMatrixWorld(true);
@@ -383,58 +330,25 @@ export class Monuments {
     return mesh;
   }
 
-  /** Punto del marco local del monumento en el mundo (x, z). */
-  private world(root: THREE.Object3D, lx: number, lz: number): { x: number; z: number } {
-    const c = Math.cos(root.rotation.y);
-    const s = Math.sin(root.rotation.y);
-    return { x: root.position.x + lx * c + lz * s, z: root.position.z - lx * s + lz * c };
-  }
-
-  /** Obstáculo o piso circular en (lx, lz) del marco local; `top` (y `bottom`) en el mundo. */
-  private circle(site: Site, root: THREE.Object3D, lx: number, lz: number, r: number, top: number, floor = false, bottom = -Infinity, prop = false): void {
-    const p = this.world(root, lx, lz);
-    site.shapes.push({ kind: 'circle', x: p.x, z: p.z, a: r, b: 0, angle: 0, cos: 1, sin: 0, halfArc: 0, top, bottom, floor, prop });
-  }
-
-  /**
-   * Sector de anillo (ángulos en el marco local, atan2(z, x)), centrado en el monumento o en
-   * (cx, cz) del marco local.
-   */
-  private ring(site: Site, root: THREE.Object3D, inner: number, outer: number, angle: number, halfArc: number, top: number, floor = false, bottom = -Infinity, cx = 0, cz = 0): void {
-    const c = this.world(root, cx, cz);
-    const a = angle - root.rotation.y;
-    site.shapes.push({ kind: 'ring', x: c.x, z: c.z, a: outer, b: inner, angle: a, cos: Math.cos(a), sin: Math.sin(a), halfArc, top, bottom, floor, prop: false });
-  }
-
-  /**
-   * Rectángulo de medio largo `halfU` y medio ancho `halfV`, centrado en (lx, lz), con el largo en
-   * el ángulo `angle` del marco local (0 = eje x).
-   */
-  private box(site: Site, root: THREE.Object3D, lx: number, lz: number, halfU: number, halfV: number, top: number, floor = false, bottom = -Infinity, angle = 0): void {
-    const p = this.world(root, lx, lz);
-    const a = angle - root.rotation.y;
-    site.shapes.push({ kind: 'box', x: p.x, z: p.z, a: halfU, b: halfV, angle: a, cos: Math.cos(a), sin: Math.sin(a), halfArc: 0, top, bottom, floor, prop: false });
-  }
-
   /**
    * El Palacio Municipal (world/palace.ts): se arma con sus propios vidrios y la bóveda del pasaje;
    * sus macizos entran como edificios y el detalle fino se esconde de lejos.
    */
   private palace(root: THREE.Group, site: Site, p: Palace): void {
     const finish = (f: { roughness: number; metalness: number; opacity?: number }) => createMonumentMaterial(this.cfg, f);
-    const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
+    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
     const y = (v: number): number => root.position.y + v;
     new PalaceBuilder(p, {
       root,
       materials: { stone: this.material, glass: finish(p.glass), vault: finish(p.vault) },
       terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, y(top), floor, y(bottom), angle),
-      circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, y(top), floor, y(bottom)),
-      ring: (cx, cz, inner, outer, angle, halfArc, top, floor, bottom) => this.ring(site, root, inner, outer, angle, halfArc, y(top), floor, y(bottom), cx, cz),
+      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top: y(top), floor, bottom: y(bottom) }),
+      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top: y(top), floor, bottom: y(bottom) }),
+      ring: (cx, cz, inner, outer, angle, halfArc, top, floor, bottom) => this.physics.ring(site, frameOf(root), { x: cx, z: cz, inner, outer, angle, halfArc }, { top: y(top), floor, bottom: y(bottom) }),
       block: (outline, top) => {
         const ring = new Float32Array(outline.length * 2);
         outline.forEach((q, k) => {
-          const w = this.world(root, q.x, q.z);
+          const w = toWorld(frameOf(root), q.x, q.z);
           ring[k * 2] = w.x;
           ring[k * 2 + 1] = w.z;
         });
@@ -448,7 +362,7 @@ export class Monuments {
           minZ = Math.min(minZ, ring[k + 1]);
           maxZ = Math.max(maxZ, ring[k + 1]);
         }
-        this.records.push({ y0: root.position.y, y1: y(top), rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: null });
+        this.physics.records.push({ y0: root.position.y, y1: y(top), rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: null });
       },
       near: (object, distance) => lod.items.push({ object, distance, near: true }),
       far: (object, distance) => lod.items.push({ object, distance, near: false }),
@@ -461,49 +375,32 @@ export class Monuments {
    */
   private church(root: THREE.Group, site: Site, ch: Church): void {
     const finish = (f: { roughness: number; metalness: number; opacity?: number }) => createMonumentMaterial(this.cfg, f);
-    const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
+    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
     new ChurchBuilder(ch, {
       root,
       materials: { stone: this.material, glass: finish(ch.glass), water: finish(ch.water) },
       terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle),
-      circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, top, floor, bottom),
-      ring: (cx, cz, inner, outer, top, floor) => this.ring(site, root, inner, outer, 0, Math.PI, top, floor, -Infinity, cx, cz),
-      block: (outline, y0, top) => this.record(root, outline, y0, top),
-      ground: (outline, offset) => this.floorPoly(site, root, outline, offset),
+      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom }),
+      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom }),
+      ring: (cx, cz, inner, outer, top, floor) => this.physics.ring(site, frameOf(root), { x: cx, z: cz, inner, outer, angle: 0, halfArc: Math.PI }, { top, floor }),
+      block: (outline, y0, top) => this.physics.record(frameOf(root), outline, y0, top),
+      ground: (outline, offset) => this.physics.floorPoly(site, frameOf(root), outline, offset),
       near: (object, distance) => lod.items.push({ object, distance, near: true }),
     }).build();
     this.lod.push(lod);
   }
 
-  /** Piso a `offset` sobre el terreno dentro de un polígono del marco local (una plaza, un paseo). */
-  private floorPoly(site: Site, root: THREE.Object3D, outline: THREE.Vector3[], offset: number): void {
-    const ring = new Float32Array(outline.length * 2);
-    let cx = 0;
-    let cz = 0;
-    outline.forEach((q, k) => {
-      const w = this.world(root, q.x, q.z);
-      ring[k * 2] = w.x;
-      ring[k * 2 + 1] = w.z;
-      cx += w.x / outline.length;
-      cz += w.z / outline.length;
-    });
-    let r = 0;
-    for (let k = 0; k < ring.length; k += 2) r = Math.max(r, Math.hypot(ring[k] - cx, ring[k + 1] - cz));
-    site.shapes.push({ kind: 'poly', x: cx, z: cz, a: r, b: 0, angle: 0, cos: 1, sin: 0, halfArc: 0, top: offset, bottom: -Infinity, floor: true, prop: false, outline: ring });
-  }
-
   /** Una columna conmemorativa con su óvalo de césped (world/column.ts). */
   private column(root: THREE.Group, site: Site, col: VictoryColumn): void {
-    const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
+    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
     new ColumnBuilder(col, {
       root,
       materials: { stone: this.material, rails: createMonumentMaterial(this.cfg, { ...col.rails, cutout: true }) },
       terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle),
-      circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, top, floor, bottom),
-      ring: (cx, cz, inner, outer, top, floor) => this.ring(site, root, inner, outer, 0, Math.PI, top, floor, -Infinity, cx, cz),
-      block: (outline, y0, top) => this.record(root, outline, y0, top),
+      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom }),
+      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom }),
+      ring: (cx, cz, inner, outer, top, floor) => this.physics.ring(site, frameOf(root), { x: cx, z: cz, inner, outer, angle: 0, halfArc: Math.PI }, { top, floor }),
+      block: (outline, y0, top) => this.physics.record(frameOf(root), outline, y0, top),
       near: (object, distance) => lod.items.push({ object, distance, near: true }),
     }).build();
     this.lod.push(lod);
@@ -511,53 +408,24 @@ export class Monuments {
 
   /** Un parque con sus paseos, reja, portadas, faroles y mástiles (world/park.ts). */
   private park(root: THREE.Group, site: Site, p: Park): void {
-    const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
+    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
     new ParkBuilder(p, {
       root,
       materials: { stone: this.material, rails: createMonumentMaterial(this.cfg, { ...p.rails, cutout: true }) },
       terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle),
-      circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, top, floor, bottom),
-      post: (lx, lz, r, top) => this.circle(site, root, lx, lz, r, top, false, -Infinity, true),
-      ground: (outline, offset) => this.floorPoly(site, root, outline, offset),
+      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom }),
+      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom }),
+      post: (lx, lz, r, top) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, prop: true }),
+      ground: (outline, offset) => this.physics.floorPoly(site, frameOf(root), outline, offset),
       near: (object, distance) => lod.items.push({ object, distance, near: true }),
     }).build();
     this.lod.push(lod);
   }
 
-  /** Macizo de un monumento como edificio (planta local): se trepa y se camina encima (por sus aguas, si trae techo inclinado). */
-  private record(root: THREE.Object3D, outline: THREE.Vector3[], y0: number, y1: number, roof?: LocalRoof, open?: number): void {
-    const ring = new Float32Array(outline.length * 2);
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minZ = Infinity;
-    let maxZ = -Infinity;
-    outline.forEach((q, k) => {
-      const w = this.world(root, q.x, q.z);
-      ring[k * 2] = w.x;
-      ring[k * 2 + 1] = w.z;
-      minX = Math.min(minX, w.x);
-      maxX = Math.max(maxX, w.x);
-      minZ = Math.min(minZ, w.z);
-      maxZ = Math.max(maxZ, w.z);
-    });
-    this.records.push({ y0, y1, rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: roof ? this.roofShape(root, roof) : null, open });
-  }
-
-  /** Un techo inclinado del marco local de un monumento, en el mundo (world/buildings.ts → roofTop). */
-  private roofShape(root: THREE.Object3D, r: LocalRoof): RoofShape {
-    const c = this.world(root, r.x, r.z);
-    const cr = Math.cos(root.rotation.y);
-    const sr = Math.sin(root.rotation.y);
-    const ux = Math.cos(r.angle);
-    const uz = Math.sin(r.angle);
-    return { hip: r.hip, cx: c.x, cz: c.z, ax: ux * cr + uz * sr, az: -ux * sr + uz * cr, halfWidth: r.halfWidth, halfLength: r.halfLength, slope: r.slope, edge: r.edge };
-  }
-
   /** Altura del suelo en un punto del marco local de un monumento. */
   private terrainOf(root: THREE.Object3D): (lx: number, lz: number) => number {
     return (lx, lz) => {
-      const w = this.world(root, lx, lz);
+      const w = toWorld(frameOf(root), lx, lz);
       return this.heightmap.sample(w.x, w.z);
     };
   }
@@ -571,23 +439,23 @@ export class Monuments {
     if (!solid) return { tree: nothing, seat: nothing, palm: nothing, car: nothing, ...signs };
     return {
       tree: (lx, lz, y, height, radius, color) => {
-        const w = this.world(root, lx, lz);
+        const w = toWorld(frameOf(root), lx, lz);
         const photo = color.clone().convertLinearToSRGB();
         this.treeData.push(w.x, y, w.z, height, radius, photo.r, photo.g, photo.b);
       },
       seat: (lx, lz, face, seat) => {
-        const w = this.world(root, lx, lz);
+        const w = toWorld(frameOf(root), lx, lz);
         const [x, z] = [w.x, w.z];
-        const ahead = this.world(root, lx + Math.cos(face), lz + Math.sin(face));
+        const ahead = toWorld(frameOf(root), lx + Math.cos(face), lz + Math.sin(face));
         this.seats.push({ kind: 'seat', x, z, face: Math.atan2(ahead.z - z, ahead.x - x), seat });
       },
       palm: (lx, lz, y, height) => {
-        const w = this.world(root, lx, lz);
+        const w = toWorld(frameOf(root), lx, lz);
         this.palmData.push([w.x, w.z, y, height, this.palmData.length]);
       },
       // El rumbo local pasa al mundo restando el giro del marco (como el brazo de un farol).
       car: (lx, lz, angle, lift) => {
-        const w = this.world(root, lx, lz);
+        const w = toWorld(frameOf(root), lx, lz);
         this.spots.push({ x: w.x, z: w.z, heading: angle - root.rotation.y, seed: this.spots.length % 256, lift });
       },
       ...signs,
@@ -602,7 +470,7 @@ export class Monuments {
   private place(root: THREE.Group, site: Site, p: Place, type: PlaceType<unknown>): void {
     const file = fileOf(p, type);
     const build = (solid: boolean): Generator<void> => {
-      const lod: LodGroup = { ...this.world(root, 0, 0), root, items: [] };
+      const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), root, items: [] };
       this.lod.push(lod);
       const kit: PlaceKit = {
         ...this.placeSite(root, solid ? site : null, lod),
@@ -626,14 +494,14 @@ export class Monuments {
    * acercarse por lo que se ve (core/nearFirst.ts). `solid`: esta vez cuenta la física. `load`: lo que se baja para verlo.
    */
   private onArrival(root: THREE.Group, build: (solid: boolean) => Generator<void>, load?: Task['load']): void {
-    const [sites, records, lods, clocks] = [this.sites.length, this.records.length, this.lod.length, this.clocks.length];
+    const [sites, records, lods, clocks] = [this.physics.sites.length, this.physics.records.length, this.lod.length, this.clocks.length];
     plan(build(true));
     root.clear();
     this.lod.length = lods;
     this.clocks.length = clocks;
     const { x, z } = root.position;
-    const radius = Math.max(0, ...this.sites.slice(sites).map((s) => Math.hypot(s.x - x, s.z - z) + s.r));
-    const height = Math.max(0, ...this.records.slice(records).map((r) => r.y1 - r.y0));
+    const radius = Math.max(0, ...this.physics.sites.slice(sites).map((s) => Math.hypot(s.x - x, s.z - z) + s.r));
+    const height = Math.max(0, ...this.physics.records.slice(records).map((r) => r.y1 - r.y0));
     const { base, perMeter } = this.cfg.reach;
     this.unseen.push({ x, z, radius, reach: base + height * perMeter, load, steps: () => this.reveal(root, build(false)), clear: () => this.unveil(root) });
   }
@@ -681,9 +549,9 @@ export class Monuments {
    * calle, una celda de casas, un volumen de un mall.
    */
   private subSite(root: THREE.Object3D, lx: number, lz: number, solid: boolean): PlaceSite {
-    const c = this.world(root, lx, lz);
-    const site: Site = { x: c.x, z: c.z, r: 0, shapes: [] };
-    if (solid) this.sites.push(site);
+    const c = toWorld(frameOf(root), lx, lz);
+    const site = this.physics.site(c.x, c.z);
+    if (solid) this.physics.add(site);
     const lod: LodGroup = { x: c.x, z: c.z, root, items: [] };
     this.lod.push(lod);
     return this.placeSite(root, solid ? site : null, lod);
@@ -701,29 +569,29 @@ export class Monuments {
     };
     return {
       block: (outline, y0, top, roof, open) => {
-        this.record(root, outline, y0, top, roof, open);
+        this.physics.record(frameOf(root), outline, y0, top, roof, open);
         for (const q of outline) {
-          const w = this.world(root, q.x, q.z);
+          const w = toWorld(frameOf(root), q.x, q.z);
           grow(w.x, w.z, 0);
         }
       },
       box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => {
-        this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle);
-        const w = this.world(root, lx, lz);
+        this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom });
+        const w = toWorld(frameOf(root), lx, lz);
         grow(w.x, w.z, Math.hypot(halfU, halfV));
       },
       circle: (lx, lz, r, top, floor, bottom) => {
-        this.circle(site, root, lx, lz, r, top, floor, bottom);
-        const w = this.world(root, lx, lz);
+        this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom });
+        const w = toWorld(frameOf(root), lx, lz);
         grow(w.x, w.z, r);
       },
       post: (lx, lz, r, top) => {
-        this.circle(site, root, lx, lz, r, top, false, -Infinity, true);
-        const w = this.world(root, lx, lz);
+        this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, prop: true });
+        const w = toWorld(frameOf(root), lx, lz);
         grow(w.x, w.z, r);
       },
       ground: (outline, offset) => {
-        this.floorPoly(site, root, outline, offset);
+        this.physics.floorPoly(site, frameOf(root), outline, offset);
         const s = site.shapes[site.shapes.length - 1];
         grow(s.x, s.z, s.a);
       },
@@ -775,7 +643,7 @@ export class Monuments {
     const parts = new Parts(w.flood, base, w.hub + R);
     const depth = Math.max(base - g.bottom, w.deck.thickness);
     parts.add(new THREE.BoxGeometry(w.deck.length, depth, w.deck.width), col.deck, place(0, -depth / 2, 0));
-    this.box(site, root, 0, 0, w.deck.length / 2, w.deck.width / 2, base, true);
+    this.physics.box(site, frameOf(root), { x: 0, z: 0, halfU: w.deck.length / 2, halfV: w.deck.width / 2 }, { top: base, floor: true });
 
     // Patas en A a cada lado, del piso a las puntas del eje, abiertas hacia afuera.
     const axleEnd = half + w.spokes.hubOffset + w.axle.overhang;
@@ -786,7 +654,7 @@ export class Monuments {
       for (const foot of feet) {
         const leg = strut(foot, head, legs.radius, D.sides);
         parts.add(leg.geometry, col.structure, leg.matrix);
-        this.circle(site, root, foot.x, foot.z, legs.radius, base + w.hub);
+        this.physics.circle(site, frameOf(root), { x: foot.x, z: foot.z, r: legs.radius }, { top: base + w.hub });
       }
       const [a, b] = feet.map((f) => f.clone().lerp(head, legs.brace.at));
       const brace = strut(a, b, legs.brace.radius, D.sides);
@@ -1025,9 +893,9 @@ export class Monuments {
     buildHemicycle(h, {
       base: root.position.y,
       terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.box(site, root, lx, lz, halfU, halfV, top, floor, bottom, angle),
-      circle: (lx, lz, r, top, floor, bottom) => this.circle(site, root, lx, lz, r, top, floor, bottom),
-      ring: (inner, outer, angle, halfArc, top, floor, bottom) => this.ring(site, root, inner, outer, angle, halfArc, top, floor, bottom),
+      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom }),
+      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom }),
+      ring: (inner, outer, angle, halfArc, top, floor, bottom) => this.physics.ring(site, frameOf(root), { inner, outer, angle, halfArc }, { top, floor, bottom }),
       tree: this.cityKit(root).tree,
     });
     this.rotonda = root;
@@ -1036,7 +904,7 @@ export class Monuments {
   /** Pone el hemiciclo, ya compilado, en su lugar. */
   setBronzes({ near, far, distance }: Bronzes): void {
     const root = this.rotonda!;
-    const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
+    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
     for (const group of [near, far]) {
       root.add(group);
       lod.items.push({ object: group, distance, near: group === near });
@@ -1094,7 +962,7 @@ export class Monuments {
     parts.add(new THREE.ConeGeometry(Ln.radius * f.cap.overhang, f.cap.height, segments), col.cap, place(0, roof + f.cap.height / 2, 0));
     parts.add(new THREE.SphereGeometry(f.cap.ball, D.thin * 2, D.thin), col.cap, place(0, roof + f.cap.height, 0));
     this.mesh(parts.merge(), root);
-    this.circle(site, root, 0, 0, r0, base + top);
+    this.physics.circle(site, frameOf(root), { x: 0, z: 0, r: r0 }, { top: base + top });
 
     // Haces del faro: giran de noche (aditivos, sin sombra), todos en un solo dibujo.
     const beams = new THREE.Mesh(beamGeometry(f.beam), beamMaterial(f.beam, this.fog));
@@ -1142,131 +1010,28 @@ export class Monuments {
     }
   }
 
-  /** ¿Cae (x, z) en el círculo de un pedazo, con un margen (m)? (sin raíz: se prueba en cada consulta por cada pedazo). */
-  private static near(site: Site, x: number, z: number, margin: number): boolean {
-    const dx = x - site.x;
-    const dz = z - site.z;
-    const r = site.r + margin;
-    return dx * dx + dz * dz <= r * r;
+  /** Macizos de los lugares que entran como edificios (world/places/physics.ts). */
+  get records(): BuildingRecord[] {
+    return this.physics.records;
   }
 
-  /** Los monumentos cuyo círculo puede contener (x, z): son cientos y esto se pregunta miles de veces por cuadro. */
-  private sitesAt(x: number, z: number): readonly Site[] {
-    const key = cellKey(Math.floor(x / SITE_CELL), Math.floor(z / SITE_CELL));
-    let list = this.siteCells.get(key);
-    if (!list) {
-      const [x0, z0] = [Math.floor(x / SITE_CELL) * SITE_CELL, Math.floor(z / SITE_CELL) * SITE_CELL];
-      list = this.sites.filter((s) => Math.hypot(Math.max(x0 - s.x, 0, s.x - x0 - SITE_CELL), Math.max(z0 - s.z, 0, s.z - z0 - SITE_CELL)) <= s.r);
-      this.siteCells.set(key, list);
-    }
-    return list;
+  /** El piso más alto de un lugar que no pase de `maxY`, o `best` (world/places/physics.ts). */
+  deckAt(x: number, z: number, maxY: number, best?: number, hit?: DeckHit): number {
+    return this.physics.deckAt(x, z, maxY, best, hit);
   }
 
-  /** Las piezas del monumento que pueden contener (x, z). */
-  private static around(site: Site, x: number, z: number): readonly Shape[] {
-    if (site.shared !== site.shapes.length) {
-      const cells = (site.cells = new Map<number, Shape[]>());
-      site.shared = site.shapes.length;
-      for (const s of site.shapes) {
-        const box = s.kind === 'box';
-        const u = box ? Math.abs(s.cos) * s.a + Math.abs(s.sin) * s.b : s.a;
-        const v = box ? Math.abs(s.sin) * s.a + Math.abs(s.cos) * s.b : s.a;
-        for (let i = Math.floor((s.x - u) / CELL); i <= Math.floor((s.x + u) / CELL); i++) {
-          for (let j = Math.floor((s.z - v) / CELL); j <= Math.floor((s.z + v) / CELL); j++) {
-            const list = cells.get(cellKey(i, j));
-            if (list) list.push(s);
-            else cells.set(cellKey(i, j), [s]);
-          }
-        }
-      }
-    }
-    return site.cells!.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NO_SHAPES;
+  /** Lo que corta el paso a la altura `y` (world/places/physics.ts). */
+  wallTop(x: number, z: number, y: number, pass?: Pass | null): number {
+    return this.physics.wallTop(x, z, y, pass);
   }
 
-  private static inside(s: Shape, x: number, z: number, margin: number): boolean {
-    const dx = x - s.x;
-    const dz = z - s.z;
-    switch (s.kind) {
-      case 'circle':
-        return dx * dx + dz * dz <= (s.a + margin) * (s.a + margin);
-      case 'ring': {
-        const d = Math.hypot(dx, dz);
-        if (d > s.a + margin || d < s.b - margin) return false;
-        // Ángulo del punto desde el centro del sector, ya entre −π y π (el punto girado −angle).
-        const t = Math.atan2(dz * s.cos - dx * s.sin, dx * s.cos + dz * s.sin);
-        return Math.abs(t) <= s.halfArc + margin / Math.max(d, 1);
-      }
-      case 'box':
-        return Math.abs(dx * s.cos + dz * s.sin) <= s.a + margin && Math.abs(dz * s.cos - dx * s.sin) <= s.b + margin;
-      case 'poly':
-        return dx * dx + dz * dz <= (s.a + margin) * (s.a + margin) && !!s.outline && inPolygon(s.outline, x, z);
-    }
-  }
-
-  /** Tope de una pieza en (x, z): el suyo, o sobre el terreno (las veredas). */
-  private topOf(s: Shape, x: number, z: number): number {
-    return s.kind === 'poly' ? this.heightmap.sample(x, z) + s.top : s.top;
-  }
-
-  /**
-   * Piso de monumento más alto en (x, z) que no pase de `maxY` (la plataforma de La Perla, las
-   * gradas de la Rotonda), o `best` si lo encontrado antes (un puente) está más alto. Si gana,
-   * lo anota en `hit`.
-   */
-  deckAt(x: number, z: number, maxY: number, best = -Infinity, hit?: DeckHit): number {
-    let y = -Infinity;
-    for (const site of this.sitesAt(x, z)) {
-      if (!Monuments.near(site, x, z, 0)) continue;
-      for (const s of Monuments.around(site, x, z)) {
-        // Un tope fijo que no cambia la respuesta se descarta antes de la prueba de adentro.
-        if (!s.floor || (s.kind !== 'poly' && (s.top > maxY || s.top <= y)) || !Monuments.inside(s, x, z, 0)) continue;
-        const top = this.topOf(s, x, z);
-        if (top <= maxY && top > y) y = top;
-      }
-    }
-    if (y <= best) return best;
-    if (hit) {
-      hit.y = y;
-      hit.surface = this.cfg.surface;
-    }
-    return y;
-  }
-
-  /**
-   * Tope del monumento en (x, z) para alguien (o la cámara) a la altura y (-Infinity si no hay): lo
-   * que queda más alto es muro, salvo lo que arranca por encima de su cabeza (aleros, bóvedas).
-   */
-  wallTop(x: number, z: number, y: number, pass: Pass | null = null): number {
-    let top = -Infinity;
-    for (const site of this.sitesAt(x, z)) {
-      if (!Monuments.near(site, x, z, 0)) continue;
-      for (const s of Monuments.around(site, x, z)) {
-        // Un tope fijo que no cambia la respuesta se descarta antes de la prueba de adentro.
-        if (y + this.cfg.clearance <= s.bottom || (s.kind !== 'poly' && (s.top <= y || s.top <= top)) || !Monuments.inside(s, x, z, 0) || (pass && s.prop && pass.lets('props', s.x, s.z))) continue;
-        const t = this.topOf(s, x, z);
-        if (y < t && t > top) top = t;
-      }
-    }
-    return top;
-  }
-
-  /** Los postes y troncos cercanos (ver vehicles/passage.ts). */
+  /** Los postes y troncos cercanos. */
   solidsNear(x: number, z: number, reach: number, out: Solids): void {
-    for (const site of this.sites) {
-      if (!Monuments.near(site, x, z, reach)) continue;
-      for (const s of site.shapes) if (s.prop && Math.abs(s.x - x) < reach && Math.abs(s.z - z) < reach) out.round(s.x, s.z, s.a, s.bottom, s.top);
-    }
+    this.physics.solidsNear(x, z, reach, out);
   }
 
-  /**
-   * ¿Hay parte de un monumento en (x, z), con un margen (m)? (para no plantar árboles adentro). Los
-   * pisos que siguen el terreno (veredas, plazas) no cuentan: un árbol crece en ellos.
-   */
-  occupied(x: number, z: number, margin = 0): boolean {
-    for (const site of margin ? this.sites : this.sitesAt(x, z)) {
-      if (!Monuments.near(site, x, z, margin)) continue;
-      for (const s of margin ? site.shapes : Monuments.around(site, x, z)) if (s.kind !== 'poly' && Monuments.inside(s, x, z, margin)) return true;
-    }
-    return false;
+  /** ¿Hay parte de un lugar en (x, z), con un margen (m)? */
+  occupied(x: number, z: number, margin?: number): boolean {
+    return this.physics.occupied(x, z, margin);
   }
 }
