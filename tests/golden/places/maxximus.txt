@@ -1,3 +1,9 @@
-maxximus-edificios-cerca-chico: 1964 vértices, 982 triángulos, 1 copias, 660167df8ad9
-maxximus-batch: 17552 vértices, 11612 triángulos, 1 copias, f34621188321
-maxximus-batch: 256 vértices, 128 triángulos, 1 copias, 74be8438a518
+maxximus-edificios-cerca-chico: 1964 vértices, 982 triángulos, 1 copias, forma 660167df8ad9, acabado 14cb1159da1d
+maxximus-batch: 17552 vértices, 11612 triángulos, 1 copias, forma f34621188321, acabado f1f878544895
+maxximus-batch: 256 vértices, 128 triángulos, 1 copias, forma 74be8438a518, acabado 264eb5611318
+maxximus-edificios-cerca-muros: a menos de 700 m de (-410.4, 408.7)
+maxximus-edificios-cerca-chico: a menos de 260 m de (-410.4, 408.7)
+maxximus-edificios-cerca-calado: a menos de 700 m de (-410.4, 408.7)
+maxximus-edificios-lejos-muros: a más de 700 m de (-410.4, 408.7)
+maxximus-edificios-lejos-calado: a más de 700 m de (-410.4, 408.7)
+maxximus-edificios-bronces: a menos de 190 m de (-410.4, 408.7)

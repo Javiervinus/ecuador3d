@@ -1,3 +1,4 @@
-mercadoCentral: 65212 vértices, 43260 triángulos, 1 copias, 33549d8468d9
-mercadoCentral-cerca: 126864 vértices, 72496 triángulos, 1 copias, 8f1f565cd652
-mercadoCentral-metal: 3590 vértices, 2122 triángulos, 1 copias, 5151a0cb41db
+mercadoCentral: 65212 vértices, 43260 triángulos, 1 copias, forma 33549d8468d9, acabado f1f878544895
+mercadoCentral-cerca: 126864 vértices, 72496 triángulos, 1 copias, forma 8f1f565cd652, acabado 14cb1159da1d
+mercadoCentral-metal: 3590 vértices, 2122 triángulos, 1 copias, forma 5151a0cb41db, acabado b8db95ed0832
+mercadoCentral-cerca: a menos de 150 m de (-1704.5, 2079.8)

@@ -1,4 +1,5 @@
-paradaMetrovia-15_21-265: 3636 vértices, 2008 triángulos, 1 copias, 0c8541da101d
-paradaMetrovia-15_21-265-calado: 40 vértices, 20 triángulos, 1 copias, 7bde979cf7b8
-paradaMetrovia-15_21-265-cerca: 9604 vértices, 4852 triángulos, 1 copias, 3e2f1869a6b3
-paradaMetrovia-15_21-265-vidrio: 384 vértices, 192 triángulos, 1 copias, 01455329ea86
+paradaMetrovia-15_21-265: 3636 vértices, 2008 triángulos, 1 copias, forma 0c8541da101d, acabado f1f878544895
+paradaMetrovia-15_21-265-calado: 40 vértices, 20 triángulos, 1 copias, forma 7bde979cf7b8, acabado 3afdae81c4ea
+paradaMetrovia-15_21-265-cerca: 9604 vértices, 4852 triángulos, 1 copias, forma 3e2f1869a6b3, acabado 14cb1159da1d
+paradaMetrovia-15_21-265-vidrio: 384 vértices, 192 triángulos, 1 copias, forma 01455329ea86, acabado 9d26e51a2adb
+paradaMetrovia-15_21-265-cerca: a menos de 140 m de (-6257.8, -1811.0)

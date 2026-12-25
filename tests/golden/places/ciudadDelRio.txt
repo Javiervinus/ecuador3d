@@ -1,4 +1,11 @@
-ciudadDelRio-edificios-cerca-chico: 8252 vértices, 4286 triángulos, 1 copias, 861907a9ea33
-ciudadDelRio-batch: 31298 vértices, 19724 triángulos, 1 copias, 995bb3f14d4c
-ciudadDelRio-batch: 12536 vértices, 7408 triángulos, 1 copias, ffa6e970bee4
-ciudadDelRio-batch: 1024 vértices, 544 triángulos, 1 copias, 91ffd8632f31
+ciudadDelRio-edificios-cerca-chico: 8252 vértices, 4286 triángulos, 1 copias, forma 861907a9ea33, acabado 14cb1159da1d
+ciudadDelRio-batch: 31298 vértices, 19724 triángulos, 1 copias, forma 995bb3f14d4c, acabado f1f878544895
+ciudadDelRio-batch: 12536 vértices, 7408 triángulos, 1 copias, forma ffa6e970bee4, acabado 2fa9422641fe
+ciudadDelRio-batch: 1024 vértices, 544 triángulos, 1 copias, forma 91ffd8632f31, acabado b61180d4516f
+ciudadDelRio-edificios-cerca-muros: a menos de 620 m de (-365.5, 503.7)
+ciudadDelRio-edificios-cerca-vidrio-glass: a menos de 620 m de (-365.5, 503.7)
+ciudadDelRio-edificios-cerca-vidrio-open: a menos de 620 m de (-365.5, 503.7)
+ciudadDelRio-edificios-cerca-chico: a menos de 230 m de (-365.5, 503.7)
+ciudadDelRio-edificios-lejos-muros: a más de 620 m de (-365.5, 503.7)
+ciudadDelRio-edificios-lejos-vidrio-glass: a más de 620 m de (-365.5, 503.7)
+ciudadDelRio-edificios-lejos-vidrio-open: a más de 620 m de (-365.5, 503.7)

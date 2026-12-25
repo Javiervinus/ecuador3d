@@ -1,1 +1,1 @@
-techoDeEntrada2: 432 vértices, 216 triángulos, 1 copias, d21333ecbb0e
+techoDeEntrada2: 432 vértices, 216 triángulos, 1 copias, forma d21333ecbb0e, acabado f1f878544895

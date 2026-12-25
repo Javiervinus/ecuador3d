@@ -1,3 +1,4 @@
-maleconCivica: 20092 vértices, 11546 triángulos, 1 copias, 185baf3b003d
-maleconCivica-cerca: 5276 vértices, 4366 triángulos, 1 copias, c206252af6f8
-maleconCivica-vidrio: 384 vértices, 224 triángulos, 1 copias, 12764c4b7556
+maleconCivica: 20092 vértices, 11546 triángulos, 1 copias, forma 185baf3b003d, acabado f1f878544895
+maleconCivica-cerca: 5276 vértices, 4366 triángulos, 1 copias, forma c206252af6f8, acabado 14cb1159da1d
+maleconCivica-vidrio: 384 vértices, 224 triángulos, 1 copias, forma 12764c4b7556, acabado 03991a3b4cd7
+maleconCivica-cerca: a menos de 90 m de (-813.9, 2128.4)

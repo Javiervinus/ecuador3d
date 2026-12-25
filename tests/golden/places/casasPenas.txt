@@ -1,5 +1,13 @@
-casasPenas-edificios-cerca-chico: 7392 vértices, 3696 triángulos, 1 copias, 2fe16e275aa9
-casasPenas-edificios-cerca-chico-calado: 168 vértices, 84 triángulos, 1 copias, 5f53294a67c0
-casasPenas-batch: 14100 vértices, 6986 triángulos, 1 copias, 3a6cf2361998
-casasPenas-batch: 2704 vértices, 1352 triángulos, 1 copias, 18ef5bfc4ff1
-casasPenas-batch: 152 vértices, 76 triángulos, 1 copias, e5cc4fb39b75
+casasPenas-edificios-cerca-chico: 7392 vértices, 3696 triángulos, 1 copias, forma 2fe16e275aa9, acabado 14cb1159da1d
+casasPenas-edificios-cerca-chico-calado: 168 vértices, 84 triángulos, 1 copias, forma 5f53294a67c0, acabado 264eb5611318
+casasPenas-batch: 14100 vértices, 6986 triángulos, 1 copias, forma 3a6cf2361998, acabado f1f878544895
+casasPenas-batch: 2704 vértices, 1352 triángulos, 1 copias, forma 18ef5bfc4ff1, acabado 2fa9422641fe
+casasPenas-batch: 152 vértices, 76 triángulos, 1 copias, forma e5cc4fb39b75, acabado b61180d4516f
+casasPenas-edificios-cerca-muros: a menos de 420 m de (-215.7, 811.0)
+casasPenas-edificios-cerca-vidrio-glass: a menos de 420 m de (-215.7, 811.0)
+casasPenas-edificios-cerca-vidrio-open: a menos de 420 m de (-215.7, 811.0)
+casasPenas-edificios-cerca-chico: a menos de 170 m de (-215.7, 811.0)
+casasPenas-edificios-cerca-chico-calado: a menos de 170 m de (-215.7, 811.0)
+casasPenas-edificios-lejos-muros: a más de 420 m de (-215.7, 811.0)
+casasPenas-edificios-lejos-vidrio-glass: a más de 420 m de (-215.7, 811.0)
+casasPenas-edificios-lejos-vidrio-open: a más de 420 m de (-215.7, 811.0)

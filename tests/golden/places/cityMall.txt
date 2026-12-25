@@ -1,20 +1,50 @@
-cityMall-caja-equipment-0: 24 vértices, 12 triángulos, 16 copias, 4b853ca28d31
-cityMall-caja-equipment-1: 24 vértices, 12 triángulos, 6 copias, b9cdeb1f5bd9
-cityMall-caja-equipment-2: 24 vértices, 12 triángulos, 8 copias, f6e86a5a0082
-cityMall-frente-equipment-3: 24 vértices, 12 triángulos, 22 copias, 8b4c62a2d08b
-cityMall-frente-equipment-4: 24 vértices, 12 triángulos, 5 copias, 09befefa0a05
-cityMall-lamps-0: 266 vértices, 228 triángulos, 7 copias, 3fb26a15cd1c
-cityMall-terraza-clear: 8 vértices, 4 triángulos, 1 copias, 6784d567decf
-cityMall-remate-ne-clear: 72 vértices, 36 triángulos, 1 copias, a6883afc0045
-cityMall-cines-equipment-5: 24 vértices, 12 triángulos, 34 copias, 8c4cf309f764
-cityMall-caja-nne-equipment-9: 24 vértices, 12 triángulos, 4 copias, 572e9323d695
-cityMall-bloque-b-equipment-7: 24 vértices, 12 triángulos, 6 copias, bffacfc8dbc3
-cityMall-anexo-norte-equipment-6: 24 vértices, 12 triángulos, 11 copias, ada969dab792
-cityMall-enlace-centro-equipment-8: 24 vértices, 12 triángulos, 5 copias, 0f40ef6cb517
-cityMall-batch: 33797 vértices, 13881 triángulos, 1 copias, 046c84d4906f
-cityMall-batch: 12996 vértices, 6350 triángulos, 1 copias, bbdfe4d38b8e
-cityMall-batch: 4168 vértices, 2382 triángulos, 1 copias, 469fd3f74721
-cityMall-batch: 6108 vértices, 4872 triángulos, 1 copias, 248aab3698e6
-cityMall-batch: 3090 vértices, 2364 triángulos, 1 copias, 6cbea19c4401
-cityMall-batch: 512 vértices, 256 triángulos, 1 copias, bbba8e2c9958
-cityMall-batch: 144 vértices, 72 triángulos, 1 copias, 61d4ebd28994
+cityMall-caja-equipment-0: 24 vértices, 12 triángulos, 16 copias, forma 4b853ca28d31, acabado 14cb1159da1d
+cityMall-caja-equipment-1: 24 vértices, 12 triángulos, 6 copias, forma b9cdeb1f5bd9, acabado 14cb1159da1d
+cityMall-caja-equipment-2: 24 vértices, 12 triángulos, 8 copias, forma f6e86a5a0082, acabado 14cb1159da1d
+cityMall-frente-equipment-3: 24 vértices, 12 triángulos, 22 copias, forma 8b4c62a2d08b, acabado 14cb1159da1d
+cityMall-frente-equipment-4: 24 vértices, 12 triángulos, 5 copias, forma 09befefa0a05, acabado 14cb1159da1d
+cityMall-lamps-0: 266 vértices, 228 triángulos, 7 copias, forma 3fb26a15cd1c, acabado f1f878544895
+cityMall-terraza-clear: 8 vértices, 4 triángulos, 1 copias, forma 6784d567decf, acabado 57a65da1071d
+cityMall-remate-ne-clear: 72 vértices, 36 triángulos, 1 copias, forma a6883afc0045, acabado 57a65da1071d
+cityMall-cines-equipment-5: 24 vértices, 12 triángulos, 34 copias, forma 8c4cf309f764, acabado 14cb1159da1d
+cityMall-caja-nne-equipment-9: 24 vértices, 12 triángulos, 4 copias, forma 572e9323d695, acabado 14cb1159da1d
+cityMall-bloque-b-equipment-7: 24 vértices, 12 triángulos, 6 copias, forma bffacfc8dbc3, acabado 14cb1159da1d
+cityMall-anexo-norte-equipment-6: 24 vértices, 12 triángulos, 11 copias, forma ada969dab792, acabado 14cb1159da1d
+cityMall-enlace-centro-equipment-8: 24 vértices, 12 triángulos, 5 copias, forma 0f40ef6cb517, acabado 14cb1159da1d
+cityMall-batch: 33797 vértices, 13881 triángulos, 1 copias, forma 046c84d4906f, acabado f1f878544895
+cityMall-batch: 12996 vértices, 6350 triángulos, 1 copias, forma bbdfe4d38b8e, acabado 8889f68b71e0
+cityMall-batch: 4168 vértices, 2382 triángulos, 1 copias, forma 469fd3f74721, acabado 69099dd1de25
+cityMall-batch: 6108 vértices, 4872 triángulos, 1 copias, forma 248aab3698e6, acabado 78b7c849a95b
+cityMall-batch: 3090 vértices, 2364 triángulos, 1 copias, forma 6cbea19c4401, acabado 14cb1159da1d
+cityMall-batch: 512 vértices, 256 triángulos, 1 copias, forma bbba8e2c9958, acabado 2dbbf66e05f6
+cityMall-batch: 144 vértices, 72 triángulos, 1 copias, forma 61d4ebd28994, acabado aa654546097c
+cityMall-caja-equipment-0: a menos de 280 m de (-4147.2, -3756.6)
+cityMall-caja-equipment-1: a menos de 280 m de (-4147.2, -3756.6)
+cityMall-caja-equipment-2: a menos de 280 m de (-4147.2, -3756.6)
+cityMall-caja-metal-near: a menos de 280 m de (-4147.2, -3756.6)
+cityMall-caja-stone-near: a menos de 280 m de (-4147.2, -3756.6)
+cityMall-podio-oeste-rails-near: a menos de 280 m de (-4198.9, -3722.0)
+cityMall-esquina-sso-rails-near: a menos de 280 m de (-4115.4, -3678.5)
+cityMall-frente-equipment-3: a menos de 280 m de (-4065.3, -3719.1)
+cityMall-frente-equipment-4: a menos de 280 m de (-4065.3, -3719.1)
+cityMall-lamps-0: a menos de 600 m de (-4065.3, -3719.1)
+cityMall-frente-stone-near: a menos de 280 m de (-4065.3, -3719.1)
+cityMall-frente-metal-near: a menos de 280 m de (-4065.3, -3719.1)
+cityMall-frente-rails-near: a menos de 280 m de (-4065.3, -3719.1)
+cityMall-kywi-metal-near: a menos de 280 m de (-4076.1, -3691.2)
+cityMall-caja-led-pb-stone-near: a menos de 280 m de (-4057.6, -3778.9)
+cityMall-caja-led-rails-near: a menos de 280 m de (-4055.1, -3777.8)
+cityMall-galeria-stone-near: a menos de 280 m de (-4054.6, -3818.6)
+cityMall-galeria-metal-near: a menos de 280 m de (-4054.6, -3818.6)
+cityMall-cines-equipment-5: a menos de 280 m de (-4114.8, -3857.2)
+cityMall-cines-metal-near: a menos de 280 m de (-4114.8, -3857.2)
+cityMall-cines-stone-near: a menos de 280 m de (-4114.8, -3857.2)
+cityMall-voladizo-fp-rails-near: a menos de 280 m de (-4090.1, -3880.3)
+cityMall-caja-nne-equipment-9: a menos de 280 m de (-4119.1, -3887.9)
+cityMall-caja-nne-stone-near: a menos de 280 m de (-4119.1, -3887.9)
+cityMall-bloque-b-equipment-7: a menos de 280 m de (-4116.2, -3818.1)
+cityMall-bloque-b-stone-near: a menos de 280 m de (-4116.2, -3818.1)
+cityMall-anexo-norte-equipment-6: a menos de 280 m de (-4116.0, -3852.9)
+cityMall-anexo-norte-stone-near: a menos de 280 m de (-4116.0, -3852.9)
+cityMall-enlace-centro-equipment-8: a menos de 280 m de (-4078.1, -3789.8)
+cityMall-enlace-centro-stone-near: a menos de 280 m de (-4078.1, -3789.8)

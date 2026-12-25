@@ -1,6 +1,9 @@
-parqueSeminario: 1880 vértices, 1304 triángulos, 1 copias, 245a5a9e2c66
-parqueSeminario-pintura: 5079 vértices, 3304 triángulos, 1 copias, ad8bfa8e9114
-parqueSeminario-pintura-cerca: 1722 vértices, 2562 triángulos, 1 copias, 93fae7dec5c7
-parqueSeminario-cerca: 10137 vértices, 9447 triángulos, 1 copias, 1a58c11ba4cd
-parqueSeminario-bronce: 120 vértices, 60 triángulos, 1 copias, 14797313cb31
-parqueSeminario-bronce-cerca: 24 vértices, 12 triángulos, 1 copias, bbcb789c4055
+parqueSeminario: 1880 vértices, 1304 triángulos, 1 copias, forma 245a5a9e2c66, acabado f1f878544895
+parqueSeminario-pintura: 5079 vértices, 3304 triángulos, 1 copias, forma ad8bfa8e9114, acabado abaef179c5a5
+parqueSeminario-pintura-cerca: 1722 vértices, 2562 triángulos, 1 copias, forma 93fae7dec5c7, acabado aaad7afffb7d
+parqueSeminario-cerca: 10137 vértices, 9447 triángulos, 1 copias, forma 1a58c11ba4cd, acabado 14cb1159da1d
+parqueSeminario-bronce: 120 vértices, 60 triángulos, 1 copias, forma 14797313cb31, acabado b440ac3b6abe
+parqueSeminario-bronce-cerca: 24 vértices, 12 triángulos, 1 copias, forma bbcb789c4055, acabado 0b1cd42f2a1f
+parqueSeminario-pintura-cerca: a menos de 70 m de (-1179.9, 2174.0)
+parqueSeminario-cerca: a menos de 70 m de (-1179.9, 2174.0)
+parqueSeminario-bronce-cerca: a menos de 70 m de (-1179.9, 2174.0)

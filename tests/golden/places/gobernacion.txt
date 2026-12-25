@@ -1,4 +1,5 @@
-gobernacion: 111112 vértices, 59260 triángulos, 1 copias, d9729113cb8f
-gobernacion-vidrio: 864 vértices, 460 triángulos, 1 copias, 84a2de06704b
-gobernacion-cerca: 46049 vértices, 25737 triángulos, 1 copias, 339fdd4e893d
-gobernacion-techoVidrio: 48 vértices, 24 triángulos, 1 copias, b03679cf258d
+gobernacion: 111112 vértices, 59260 triángulos, 1 copias, forma d9729113cb8f, acabado f1f878544895
+gobernacion-vidrio: 864 vértices, 460 triángulos, 1 copias, forma 84a2de06704b, acabado 27b6cb3e2062
+gobernacion-cerca: 46049 vértices, 25737 triángulos, 1 copias, forma 339fdd4e893d, acabado 14cb1159da1d
+gobernacion-techoVidrio: 48 vértices, 24 triángulos, 1 copias, forma b03679cf258d, acabado 4286f913f938
+gobernacion-cerca: a menos de 170 m de (-913.2, 2151.6)

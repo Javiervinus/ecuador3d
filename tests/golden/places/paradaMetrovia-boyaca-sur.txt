@@ -1,4 +1,5 @@
-paradaMetrovia-boyaca-sur: 2920 vértices, 1604 triángulos, 1 copias, 8c7ec7250ecf
-paradaMetrovia-boyaca-sur-calado: 32 vértices, 16 triángulos, 1 copias, 28420fa55a78
-paradaMetrovia-boyaca-sur-cerca: 6820 vértices, 3460 triángulos, 1 copias, c1eaa355b28b
-paradaMetrovia-boyaca-sur-vidrio: 288 vértices, 144 triángulos, 1 copias, dcc33d66a470
+paradaMetrovia-boyaca-sur: 2920 vértices, 1604 triángulos, 1 copias, forma 8c7ec7250ecf, acabado f1f878544895
+paradaMetrovia-boyaca-sur-calado: 32 vértices, 16 triángulos, 1 copias, forma 28420fa55a78, acabado 3afdae81c4ea
+paradaMetrovia-boyaca-sur-cerca: 6820 vértices, 3460 triángulos, 1 copias, forma c1eaa355b28b, acabado 14cb1159da1d
+paradaMetrovia-boyaca-sur-vidrio: 288 vértices, 144 triángulos, 1 copias, forma dcc33d66a470, acabado 9d26e51a2adb
+paradaMetrovia-boyaca-sur-cerca: a menos de 140 m de (-1513.6, 2291.2)

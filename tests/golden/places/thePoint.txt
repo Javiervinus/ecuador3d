@@ -1,7 +1,13 @@
-thePoint-corona-baranda-railGlass: 320 vértices, 160 triángulos, 1 copias, bf8738fd9710
-thePoint-calle-barandas: 160 vértices, 80 triángulos, 1 copias, cca8e3e48d4e
-thePoint-anexo-vidrio: 224 vértices, 112 triángulos, 1 copias, c0a13ad579de
-thePoint-batch: 49733 vértices, 53163 triángulos, 1 copias, d15548db8379
-thePoint-batch: 11152 vértices, 5576 triángulos, 1 copias, 72214c514329
-thePoint-batch: 220 vértices, 110 triángulos, 1 copias, f8a762d91b33
-thePoint-batch: 984 vértices, 492 triángulos, 1 copias, 202e7859b3b2
+thePoint-corona-baranda-railGlass: 320 vértices, 160 triángulos, 1 copias, forma bf8738fd9710, acabado 973cd0d22446
+thePoint-calle-barandas: 160 vértices, 80 triángulos, 1 copias, forma cca8e3e48d4e, acabado 264eb5611318
+thePoint-anexo-vidrio: 224 vértices, 112 triángulos, 1 copias, forma c0a13ad579de, acabado c61432f5d640
+thePoint-batch: 49733 vértices, 53163 triángulos, 1 copias, forma d15548db8379, acabado f1f878544895
+thePoint-batch: 11152 vértices, 5576 triángulos, 1 copias, forma 72214c514329, acabado 2fa9422641fe
+thePoint-batch: 220 vértices, 110 triángulos, 1 copias, forma f8a762d91b33, acabado 14cb1159da1d
+thePoint-batch: 984 vértices, 492 triángulos, 1 copias, forma 202e7859b3b2, acabado f792b749959c
+thePoint-fuste-focos: a menos de 250 m de (-413.9, 365.6)
+thePoint-corona-baranda-railGlass: a menos de 900 m de (-413.9, 365.6)
+thePoint-corona-maquinas: a menos de 900 m de (-413.9, 365.6)
+thePoint-calle-detalle: a menos de 250 m de (-413.9, 379.9)
+thePoint-calle-barandas: a menos de 250 m de (-413.9, 379.9)
+thePoint-anexo-detalle: a menos de 250 m de (-430.4, 359.4)

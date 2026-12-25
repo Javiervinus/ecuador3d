@@ -1,3 +1,4 @@
-aeropuerto: 14661 vértices, 9023 triángulos, 1 copias, e2fd6d1c4fc6
-aeropuerto-vidrio: 104 vértices, 52 triángulos, 1 copias, ab8cb30c2574
-aeropuerto-cerca: 6818 vértices, 3662 triángulos, 1 copias, eddd110d947c
+aeropuerto: 14661 vértices, 9023 triángulos, 1 copias, forma e2fd6d1c4fc6, acabado f1f878544895
+aeropuerto-vidrio: 104 vértices, 52 triángulos, 1 copias, forma ab8cb30c2574, acabado afc93b1f5e61
+aeropuerto-cerca: 6818 vértices, 3662 triángulos, 1 copias, forma eddd110d947c, acabado 14cb1159da1d
+aeropuerto-cerca: a menos de 280 m de (-1330.0, -2960.0)

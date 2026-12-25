@@ -39,10 +39,21 @@ function listsOf(mesh: THREE.InstancedMesh): string[] {
     });
   if (index) lists.push(`index:${digest(index.array as ArrayBufferView)}`);
   if (mesh.instanceMatrix) lists.push(`copies:${mesh.count}:${digest(mesh.instanceMatrix.array as ArrayBufferView)}`);
+  if (mesh.instanceColor) lists.push(`tints:${digest(mesh.instanceColor.array as ArrayBufferView)}`);
   return lists;
 }
 
-/** Una línea por malla: qué es, cuánto tiene y el resumen de sus números y de dónde está puesta. */
+/** Con qué se pinta y cómo entra al cuadro. No mira los nodos del material: eso lo ven las fotos. */
+function finishOf(mesh: THREE.Mesh): string {
+  const { castShadow, receiveShadow, frustumCulled, renderOrder, visible, layers } = mesh;
+  const materials = [mesh.material].flat().map((m) => {
+    const { type, side, transparent, opacity, depthWrite, depthTest, alphaTest, polygonOffset, color, roughness, metalness } = m as THREE.MeshStandardMaterial;
+    return [type, side, transparent, opacity, depthWrite, depthTest, alphaTest, polygonOffset, color, roughness, metalness];
+  });
+  return digest(JSON.stringify([castShadow, receiveShadow, frustumCulled, renderOrder, visible, layers.mask, materials]));
+}
+
+/** Una línea por malla: qué es, cuánto tiene, el resumen de sus números y de dónde está puesta, y el de su acabado. */
 export function fingerprint(root: THREE.Object3D): string {
   root.updateMatrixWorld(true);
   const lines: string[] = [];
@@ -52,8 +63,8 @@ export function fingerprint(root: THREE.Object3D): string {
     const { attributes, index } = mesh.geometry;
     const vertices = attributes.position?.count ?? 0;
     const triangles = (index?.count ?? 0) / 3;
-    const sum = digest(listsOf(mesh).join(), new Float64Array(object.matrixWorld.elements));
-    lines.push(`${object.name || object.type}: ${vertices} vértices, ${triangles} triángulos, ${mesh.count ?? 1} copias, ${sum}`);
+    const shape = digest(listsOf(mesh).join(), new Float64Array(object.matrixWorld.elements));
+    lines.push(`${object.name || object.type}: ${vertices} vértices, ${triangles} triángulos, ${mesh.count ?? 1} copias, forma ${shape}, acabado ${finishOf(mesh)}`);
   });
   return `${lines.join('\n')}\n`;
 }

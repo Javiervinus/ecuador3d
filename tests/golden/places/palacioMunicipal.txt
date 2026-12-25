@@ -1,18 +1,18 @@
-palace-stone-0: 25345 vértices, 21820 triángulos, 1 copias, 95cf635766cb
-palace-stone-1: 27079 vértices, 23178 triángulos, 1 copias, 5ee666e55b9e
-palace-stone-2: 26686 vértices, 22782 triángulos, 1 copias, 91db9ee813f1
-palace-stone-3: 26748 vértices, 22992 triángulos, 1 copias, c024dcba9dfd
-palace-stone-4: 45547 vértices, 31516 triángulos, 1 copias, 3eebbfcefdda
-palace-glass: 1176 vértices, 732 triángulos, 1 copias, 7ebfadff8cf0
-palace-vault: 611 vértices, 1008 triángulos, 1 copias, 2ef81e8d3a03
-palace-columns-shaft: 318 vértices, 544 triángulos, 40 copias, 631a94ceb6bb
-palace-columns-capital: 828 vértices, 1040 triángulos, 40 copias, cffadee03e29
-palace-columns-capital-far: 152 vértices, 144 triángulos, 40 copias, 1a4068f7ff12
-palace-big-columns-shaft: 318 vértices, 544 triángulos, 16 copias, 4375ef09cf76
-palace-big-columns-capital: 828 vértices, 1040 triángulos, 16 copias, ad5c02731abc
-palace-big-columns-capital-far: 152 vértices, 144 triángulos, 16 copias, eb254c422a5a
-palace-balusters: 83 vértices, 84 triángulos, 970 copias, 6a4e92d76fed
-palace-balusters-far: 8 vértices, 8 triángulos, 970 copias, dfb9cca3fb25
-palace-urns: 191 vértices, 380 triángulos, 44 copias, 57861297213e
-palace-modillions: 54 vértices, 32 triángulos, 393 copias, 7d6e93fde2a9
-palace-dentils: 24 vértices, 12 triángulos, 1015 copias, af9e1c831d7f
+palace-stone-0: 25345 vértices, 21820 triángulos, 1 copias, forma 95cf635766cb, acabado f1f878544895
+palace-stone-1: 27079 vértices, 23178 triángulos, 1 copias, forma 5ee666e55b9e, acabado f1f878544895
+palace-stone-2: 26686 vértices, 22782 triángulos, 1 copias, forma 91db9ee813f1, acabado f1f878544895
+palace-stone-3: 26748 vértices, 22992 triángulos, 1 copias, forma c024dcba9dfd, acabado f1f878544895
+palace-stone-4: 45547 vértices, 31516 triángulos, 1 copias, forma 3eebbfcefdda, acabado f1f878544895
+palace-glass: 1176 vértices, 732 triángulos, 1 copias, forma 7ebfadff8cf0, acabado b50e5c00a491
+palace-vault: 611 vértices, 1008 triángulos, 1 copias, forma 2ef81e8d3a03, acabado dab1ee157798
+palace-columns-shaft: 318 vértices, 544 triángulos, 40 copias, forma 631a94ceb6bb, acabado f1f878544895
+palace-columns-capital: 828 vértices, 1040 triángulos, 40 copias, forma cffadee03e29, acabado 14cb1159da1d
+palace-columns-capital-far: 152 vértices, 144 triángulos, 40 copias, forma 1a4068f7ff12, acabado 14cb1159da1d
+palace-big-columns-shaft: 318 vértices, 544 triángulos, 16 copias, forma 4375ef09cf76, acabado f1f878544895
+palace-big-columns-capital: 828 vértices, 1040 triángulos, 16 copias, forma ad5c02731abc, acabado 14cb1159da1d
+palace-big-columns-capital-far: 152 vértices, 144 triángulos, 16 copias, forma eb254c422a5a, acabado 14cb1159da1d
+palace-balusters: 83 vértices, 84 triángulos, 970 copias, forma 6a4e92d76fed, acabado 14cb1159da1d
+palace-balusters-far: 8 vértices, 8 triángulos, 970 copias, forma dfb9cca3fb25, acabado 14cb1159da1d
+palace-urns: 191 vértices, 380 triángulos, 44 copias, forma 57861297213e, acabado 14cb1159da1d
+palace-modillions: 54 vértices, 32 triángulos, 393 copias, forma 7d6e93fde2a9, acabado 14cb1159da1d
+palace-dentils: 24 vértices, 12 triángulos, 1015 copias, forma af9e1c831d7f, acabado 14cb1159da1d

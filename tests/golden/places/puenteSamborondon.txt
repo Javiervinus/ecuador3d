@@ -1,1 +1,1 @@
-puenteSamborondon-pintura: 16092 vértices, 8808 triángulos, 1 copias, 11af2cc7f0fa
+puenteSamborondon-pintura: 16092 vértices, 8808 triángulos, 1 copias, forma 11af2cc7f0fa, acabado 1c37075cbcc1

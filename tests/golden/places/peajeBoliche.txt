@@ -1,3 +1,4 @@
-peajeBoliche: 14952 vértices, 7688 triángulos, 1 copias, 67aa938a54e7
-peajeBoliche-cerca: 2184 vértices, 1092 triángulos, 1 copias, caa22d469854
-peajeBoliche-vidrio: 24 vértices, 12 triángulos, 1 copias, a34b4592b11a
+peajeBoliche: 14952 vértices, 7688 triángulos, 1 copias, forma 67aa938a54e7, acabado f1f878544895
+peajeBoliche-cerca: 2184 vértices, 1092 triángulos, 1 copias, forma caa22d469854, acabado 14cb1159da1d
+peajeBoliche-vidrio: 24 vértices, 12 triángulos, 1 copias, forma a34b4592b11a, acabado 826e25394dab
+peajeBoliche-cerca: a menos de 260 m de (13235.0, 3020.0)
