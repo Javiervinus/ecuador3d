@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import shapely
 
-from world.base import RING_DECIMALS, ROOT, Ctx, load_heightmap, log, polygon_parts, polygon_rings, write_file
+from world.base import RING_DECIMALS, ROOT, Ctx, Frame, load_heightmap, log, polygon_parts, polygon_rings, write_file
 from world.lanes import shade_again
 from world.shops import SHOP_FIELDS, SHOP_NAMED_FIELDS
 from world.skyline import step_skyline
@@ -69,6 +69,72 @@ def absent_buildings(ctx: Ctx, source: str, before: dict[Path, str], touch: Call
     log(f"  {total} plantas que no son un edificio, fuera: {area:.0f} m²")
 
 
+def corridor(row: list) -> shapely.Geometry:
+    """Lo que ocupa una calle de borde a borde, con sus veredas y lo de estacionar."""
+    # En el marco local z crece al sur: la izquierda de la calle es el lado negativo de shapely.
+    line = shapely.linestrings(np.reshape(row[8], (-1, 2)))
+    left, right = row[1] + row[2] + row[12], row[1] + row[3] + row[13]
+    return shapely.union_all(
+        [shapely.buffer(line, row[1], cap_style="flat")]
+        + [shapely.buffer(line, d, cap_style="flat", join_style="mitre", single_sided=True) for d in (-left, right)]
+    )
+
+
+def already(plan: shapely.Geometry, poly: shapely.Geometry) -> bool:
+    """La planta `plan` ya es ese edificio, aunque el redondeo o un callejón le hayan quitado algo."""
+    return shapely.area(shapely.intersection(plan, poly)) > 0.8 * shapely.area(shapely.union(plan, poly))
+
+
+def buildings_at(folder: Path, fr: Frame, here: shapely.Point, plans: list[shapely.Geometry]) -> tuple[list[tuple[Path, int, shapely.Geometry]], list[shapely.Geometry]]:
+    """Los edificios que tienen adentro el punto de una corrección (archivo, puesto y planta), o el que ya quedó con la
+    planta que ella le pone (`plans`). Con `plans`, también las plantas de todos los de alrededor."""
+    ci, cj = fr.chunk_of(here.x, here.y)
+    # El edificio va en el chunk de su punto interior: puede ser el de al lado.
+    found, own, around = [], [], []
+    for i, j in itertools.product(range(ci - 1, ci + 2), range(cj - 1, cj + 2)):
+        path = folder / f"{i}_{j}.json"
+        for b, item in enumerate(json.loads(path.read_text())["b"] if path.exists() else []):
+            shell, *holes = (np.reshape(r, (-1, 2)) for r in item[3:])
+            poly = shapely.make_valid(shapely.Polygon(shell, holes))
+            if poly.contains(here):
+                found.append((path, b, poly))
+            if plans:
+                around.append(poly)
+                if already(plans[0], poly):
+                    own.append((path, b, poly))
+    # Su planta ya está en el mapa: es esa, aunque el punto caiga en otra de las que dejó o en el patio.
+    return (own if len(own) == 1 else found), around
+
+
+def cut_plan(ctx: Ctx, fix: dict, path: Path, poly: shapely.Geometry, here: shapely.Point) -> shapely.Geometry | None:
+    """La planta `poly` sin lo que pisa las calles de alrededor, o None si no pisa ninguna."""
+    ac = ctx.cfg["buildings"]["avenues"]
+    side, grid = 0.5 * float(ac["minWidth"]), 10.0**-RING_DECIMALS
+    i, j = (int(v) for v in path.stem.split("_"))
+    floor = fix.get("minPriority", ac["minPriority"])
+    rows = {}
+    for near in itertools.product(range(i - 1, i + 2), range(j - 1, j + 2)):
+        street = ctx.out / "roads" / f"{near[0]}_{near[1]}.json"
+        for row in json.loads(street.read_text())["r"] if street.exists() else []:
+            lane = shapely.buffer(shapely.linestrings(np.reshape(row[8], (-1, 2))), row[1], cap_style="flat")
+            if row[0] >= floor and shapely.area(shapely.intersection(lane, poly)) > 1:
+                rows[json.dumps(row[8])] = row
+    if not rows:
+        return None
+    curb = fix.get("to") == "curb"
+    rest = shapely.difference(poly, shapely.union_all([corridor([*row[:2], 0, 0, *row[4:12], 0, 0] if curb else row) for row in rows.values()]))
+    body = shapely.buffer(shapely.buffer(rest, -side, join_style="mitre"), side, join_style="mitre")
+    body = shapely.simplify(shapely.intersection(body, rest), ctx.cfg["buildings"]["simplifyTolerance"])
+    parts = polygon_parts(np.asarray([shapely.make_valid(shapely.set_precision(body, grid))], dtype=object))
+    parts = sorted((p for p in parts if p.area >= ac["minArea"]), key=lambda p: -p.area)
+    if fix.get("drop"):
+        parts = [p for p in parts if p.contains(here)]
+    if len(parts) != 1 or not parts[0].contains(here):
+        ctx.skip("buildings.avenues", fix["at"], f"recortado queda en {len(parts)} pedazos", fix)
+        return None
+    return parts[0]
+
+
 def step_avenues(ctx: Ctx) -> None:
     """Corrige, uno por uno, los edificios que pisan una avenida y ya se vieron en la foto aérea (config
     buildings.avenues.list): `cut` le quita a la planta lo que pisa las calles de clase `minPriority` o más (la suya
@@ -83,17 +149,7 @@ def step_avenues(ctx: Ctx) -> None:
     ac = ctx.cfg["buildings"]["avenues"]
     fr = ctx.frame
     folder = ctx.out / "buildings"
-    side = 0.5 * float(ac["minWidth"])
     grid = 10.0**-RING_DECIMALS
-
-    def corridor(row: list) -> object:
-        # En el marco local z crece al sur: la izquierda de la calle es el lado negativo de shapely.
-        line = shapely.linestrings(np.reshape(row[8], (-1, 2)))
-        left, right = row[1] + row[2] + row[12], row[1] + row[3] + row[13]
-        return shapely.union_all(
-            [shapely.buffer(line, row[1], cap_style="flat")]
-            + [shapely.buffer(line, d, cap_style="flat", join_style="mitre", single_sided=True) for d in (-left, right)]
-        )
 
     ground = load_heightmap(ctx, "solid")
     sink, tolerance = float(ctx.cfg["buildings"]["baseSink"]), float(ctx.cfg["buildings"]["seatTolerance"])
@@ -128,10 +184,6 @@ def step_avenues(ctx: Ctx) -> None:
         i1, j1 = fr.chunk_of(x1 + reach, z1 + reach)
         dirty[max(i0, 0) : i1 + 1, max(j0, 0) : j1 + 1] = True
 
-    def already(plan: shapely.Geometry, poly: shapely.Geometry) -> bool:
-        """La planta `plan` ya es ese edificio, aunque el redondeo o un callejón le hayan quitado algo."""
-        return shapely.area(shapely.intersection(plan, poly)) > 0.8 * shapely.area(shapely.union(plan, poly))
-
     def laid(fix: dict) -> list[shapely.Geometry]:
         """Las plantas que deja una corrección: la suya y las de al lado."""
         rings = (fix["ring"], *fix.get("also", [])) if "ring" in fix else ()
@@ -142,23 +194,8 @@ def step_avenues(ctx: Ctx) -> None:
     for fix in ac["list"]:
         x, z = fr.lonlat_to_local(fix["at"][1], fix["at"][0])
         here = shapely.Point(float(x), float(z))
-        ci, cj = fr.chunk_of(float(x), float(z))
-        # El edificio va en el chunk de su punto interior: puede ser el de al lado.
-        found, own, around = [], [], []
         plans = laid(fix)
-        for i, j in itertools.product(range(ci - 1, ci + 2), range(cj - 1, cj + 2)):
-            path = folder / f"{i}_{j}.json"
-            for b, item in enumerate(json.loads(path.read_text())["b"] if path.exists() else []):
-                shell, *holes = (np.reshape(r, (-1, 2)) for r in item[3:])
-                poly = shapely.make_valid(shapely.Polygon(shell, holes))
-                if poly.contains(here):
-                    found.append((path, b, poly))
-                if plans:
-                    around.append(poly)
-                    if already(plans[0], poly):
-                        own.append((path, b, poly))
-        # Su planta ya está en el mapa: es esa, aunque el punto caiga en otra de las que dejó o en el patio.
-        found = own if len(own) == 1 else found
+        found, around = buildings_at(folder, fr, here, plans)
         # Lo que se quitó en otra pasada: ya no hay nada, o está la planta nueva que ocupó su sitio.
         if fix["do"] == "remove" and (not found or any(already(plan, found[0][2]) for plan in new)):
             continue
@@ -170,29 +207,9 @@ def step_avenues(ctx: Ctx) -> None:
         item = data["b"][b]
         kept = None
         if fix["do"] == "cut":
-            i, j = (int(v) for v in path.stem.split("_"))
-            floor = fix.get("minPriority", ac["minPriority"])
-            rows = {}
-            for near in itertools.product(range(i - 1, i + 2), range(j - 1, j + 2)):
-                street = ctx.out / "roads" / f"{near[0]}_{near[1]}.json"
-                for row in json.loads(street.read_text())["r"] if street.exists() else []:
-                    lane = shapely.buffer(shapely.linestrings(np.reshape(row[8], (-1, 2))), row[1], cap_style="flat")
-                    if row[0] >= floor and shapely.area(shapely.intersection(lane, poly)) > 1:
-                        rows[json.dumps(row[8])] = row
-            if not rows:
+            kept = cut_plan(ctx, fix, path, poly, here)
+            if kept is None:
                 continue
-            curb = fix.get("to") == "curb"
-            rest = shapely.difference(poly, shapely.union_all([corridor([*row[:2], 0, 0, *row[4:12], 0, 0] if curb else row) for row in rows.values()]))
-            body = shapely.buffer(shapely.buffer(rest, -side, join_style="mitre"), side, join_style="mitre")
-            body = shapely.simplify(shapely.intersection(body, rest), ctx.cfg["buildings"]["simplifyTolerance"])
-            parts = polygon_parts(np.asarray([shapely.make_valid(shapely.set_precision(body, grid))], dtype=object))
-            parts = sorted((p for p in parts if p.area >= ac["minArea"]), key=lambda p: -p.area)
-            if fix.get("drop"):
-                parts = [p for p in parts if p.contains(here)]
-            if len(parts) != 1 or not parts[0].contains(here):
-                ctx.skip("buildings.avenues", fix["at"], f"recortado queda en {len(parts)} pedazos", fix)
-                continue
-            kept = parts[0]
             # Recortar de nuevo lo ya recortado no quita nada: solo mueve el contorno dentro de su tolerancia.
             if shapely.area(kept) > shapely.area(poly) - 0.5:
                 continue
