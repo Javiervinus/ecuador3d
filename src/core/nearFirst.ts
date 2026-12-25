@@ -70,24 +70,42 @@ export class NearFirst {
     }
   }
 
-  /** Arma todo lo que queda a menos de `within` m (o, sin él, lo que ya haría falta), dejando pasar a los demás cada tanto. */
+  /**
+   * Arma todo lo que queda a menos de `within` m (o, sin él, lo que ya haría falta), dejando pasar a los demás cada tanto.
+   * Mientras una parte espera algo de afuera (sus archivos, subir a la tarjeta) sigue otra, pero nunca se arman dos a la vez.
+   */
   async around(x: number, z: number, within?: number): Promise<void> {
     const near = [...this.waiting].filter((task) => NearFirst.away(task, x, z) < (within ?? task.reach));
     for (const task of near) this.waiting.delete(task);
     // Lo que hay que bajar se pide todo de una vez.
     for (const task of near) void task.load?.();
-    const all = near.map((task) => this.stepsOf(task));
+    const ready = near.map((task) => this.stepsOf(task));
     if (this.current && NearFirst.away(this.current.task, x, z) < (within ?? this.current.task.reach)) {
       const { current } = this;
-      all.unshift(current.steps);
+      ready.unshift(current.steps);
       current.taken = true;
       this.current = null;
       await current.held?.catch(() => {});
     }
+    const outside = new Set<Promise<void>>();
     let until = performance.now() + SLICE;
-    for (const steps of all) {
+    while (ready.length || outside.size) {
+      const steps = ready.shift();
+      if (!steps) {
+        await Promise.race(outside);
+        continue;
+      }
       for (let step = steps.next(); !step.done; step = steps.next()) {
-        if (step.value) await step.value;
+        if (step.value) {
+          // Si algo no llegó, esa parte sigue sin ello, igual que por turnos.
+          const again = (): void => {
+            outside.delete(back);
+            ready.push(steps);
+          };
+          const back: Promise<void> = step.value.then(again, again);
+          outside.add(back);
+          break;
+        }
         if (performance.now() < until) continue;
         await giveWay();
         until = performance.now() + SLICE;

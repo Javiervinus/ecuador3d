@@ -78,8 +78,8 @@ export class Roads {
    */
   private readonly spare: { textures: THREE.DataTexture[]; buffers: ArrayBuffer[] } = { textures: [], buffers: [] };
   private nextId = 0;
-  /** En cuántos segundos hace falta un tramo, visto desde el último foco. */
-  private dueOf: (k: number) => number = () => 0;
+  /** En cuántos segundos se llega a un tramo desde el último foco. */
+  private reach: (k: number) => number = () => 0;
   /** Cuántos pedidos le faltan contestar a cada worker. */
   private readonly owed: number[];
 
@@ -254,7 +254,7 @@ export class Roads {
     const seen = (d: number, slack: number): boolean => d <= roadRadius + slack && Math.hypot(d, Math.max(altitude, 0)) <= end + slack;
     this.wanted.clear();
     const away = new Map<number, number>();
-    this.dueOf = (k) => course.seconds(course.toTile(chunks, k % chunks.nx, Math.floor(k / chunks.nx), focusX, focusZ, roadRadius));
+    this.reach = (k) => course.seconds(course.toTile(chunks, k % chunks.nx, Math.floor(k / chunks.nx), focusX, focusZ, roadRadius));
     for (const k of this.available.keys()) {
       const [i, j] = [k % chunks.nx, Math.floor(k / chunks.nx)];
       const d = course.toTile(chunks, i, j, focusX, focusZ, roadRadius);
@@ -300,6 +300,11 @@ export class Roads {
     this.requested.delete(k);
     for (const resolve of this.waiting.get(k) ?? []) resolve();
     this.waiting.delete(k);
+  }
+
+  /** En cuántos segundos hace falta un tramo: ya, si un viaje espera por él, por lejos que quede de aquí. */
+  private dueOf(k: number): number {
+    return this.waiting.has(k) ? 0 : this.reach(k);
   }
 
   private async request(k: number, urgent = false): Promise<void> {

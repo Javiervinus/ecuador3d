@@ -855,8 +855,8 @@ async function main(): Promise<void> {
       // Primero las calles de donde se llega: sin ellas el suelo se ve liso y sin bordillos.
       const streets = roads.ensure(x, z, game.streaming.prepareRoads);
       const { prepareRadius } = game.streaming;
-      await Promise.all([streets, buildings.ensure(x, z, prepareRadius), terrain.ensure(x, z, prepareRadius), nearFirst.around(x, z, prepareRadius)]);
-      await wires?.arrive(x, z);
+      const here = [streets, buildings.ensure(x, z, prepareRadius), terrain.ensure(x, z, prepareRadius), nearFirst.around(x, z, prepareRadius)];
+      await budget.during(Promise.all(here).then(() => wires?.arrive(x, z)));
     } finally {
       traveling--;
     }
@@ -1491,7 +1491,8 @@ async function main(): Promise<void> {
   for (const it of [buildings, trees, clutter, wires, character, lamps, palms, terrain, structures, groundScene, tunnels, avenueWalls, avenuePoles, bridges, plants]) if (it) restHere(it.group);
 
   // Desde aquí, un lugar nuevo sube antes de mostrarse; durante la carga, eso solo haría esperar más.
-  monuments.upload = (root) => uploads.tree(root);
+  // En un viaje alguien espera por ese lugar: va antes que lo que se carga alrededor.
+  monuments.upload = (root) => uploads.tree(root, traveling ? uploads.line('uploads', 0) : undefined);
   // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
   if (game.streaming.uploadAhead) {
     for (const child of scene.children) void uploads.treeLater(child);
