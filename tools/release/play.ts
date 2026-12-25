@@ -46,6 +46,11 @@ const STEPS: Record<string, string> = {
       note();
     }`,
   manejar: `
+    // El tráfico va al azar y puede ocupar el sitio donde aparece el carro.
+    const traffic = g.traffic(), most = traffic.cfg.maxVehicles;
+    traffic.cfg.maxVehicles = 0;
+    traffic.clear();
+    ending(() => (traffic.cfg.maxVehicles = most));
     for (const [x, z] of [[-687.4, 357.81], [-692.6, 362.19]]) {
       if (g.driving.active) break;
       await stand(x, z, 0.7);
@@ -101,13 +106,14 @@ const STEPS: Record<string, string> = {
 
 /** Lo que comparten todos los pasos. Las respuestas del mundo alrededor se resumen: si un muro falta, cambian. */
 const SETUP = `
-  const g = window.__gye, t = window.__test, notes = [], problems = [];
+  const g = window.__gye, t = window.__test, notes = [], problems = [], undos = [];
   const round = (v) => (typeof v === 'number' ? +v.toFixed(3) : v);
   const say = (...v) => notes.push(v.map(round).join(' '));
   const where = () => (g.driving.active ? g.driving.car.position : g.player.position).toArray();
   const away = (from) => Math.hypot(where()[0] - from[0], where()[2] - from[2]);
   const note = () => say(g.player.mode, ...where(), ...g.follow.camera.position.toArray(), g.driving.active ? g.driving.car.speed : g.player.facing);
   const every = (n, tell) => { let k = 0; return () => k++ % n === 0 && tell(); };
+  const ending = (undo) => void undos.push(undo);
   const need = (ok, what) => void (ok || problems.push(what));
   const onGround = () => { const [x, y, z] = where(); return Math.abs(y - g.player.groundAt(x, z, y + 1)) < 0.3; };
   const look = (x, z) => {
@@ -140,6 +146,7 @@ interface Told {
 const run = (tab: Tab, body: string): Promise<Told> =>
   tab.ask(`(async () => { ${SETUP}
     try { await (async () => { ${body} })(); } catch (err) { problems.push(String(err.stack ?? err).slice(0, 300)); }
+    for (const undo of undos) undo();
     t.giveClockBack();
     return { notes, problems };
   })()`);
