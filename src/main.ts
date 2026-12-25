@@ -101,7 +101,7 @@ import { StreetClutter } from './world/streetClutter';
 import { StreetLamps, concretePole } from './world/streetLamps';
 import { StreetFit } from './world/streets/fit';
 import { ParkedCars } from './world/parkedCars';
-import { type PedestrianGround, Pedestrians } from './world/pedestrians';
+import { Pedestrians } from './world/pedestrians';
 import { Traffic } from './world/traffic';
 import { groundSample, Terrain } from './world/terrain';
 import { Trees } from './world/trees';
@@ -110,10 +110,12 @@ import { WaterGlints } from './world/waterGlints';
 import { WetStreets } from './world/wetStreets';
 import { PlaceGuide, placeDirectory } from './ui/places';
 import { bringAround, settleAround } from './app/around';
+import { Arrivals } from './app/boot/arrivals';
 import { EntryGate } from './app/boot/entryGate';
 import { Errands } from './app/boot/errands';
 import { HeldBack } from './app/boot/heldBack';
 import { MaterialTurns } from './app/boot/materialTurns';
+import { carGround, walkGround } from './app/boot/streetGround';
 import { Subject } from './app/cameraSubject';
 import { CharacterSwitch } from './app/characterSwitch';
 import { Collisions } from './app/collisions';
@@ -955,51 +957,30 @@ async function main(): Promise<void> {
       late.guide = loaded;
     })
     .catch((err: unknown) => console.error('[places]', err));
-  // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo). Todas las
-  // carrocerías en una geometría pesan 10 MB: suben por partes.
-  const trafficGround = {
-    heightmap,
-    deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
-    walled: (x: number, z: number, y: number) => !!city.buildingAt(x, z, y) || city.wallTop(x, z, y) > y,
-    tunnels,
-  };
-  // Sus calles son las del mapa del HUD, que no espera a los carros ni a la fila: salía vacío varios segundos.
-  const streetsOf = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, game.traffic, trafficGround, game.streaming.uploadBudgetMs);
+  const cars = carGround({ heightmap, bridges, tunnels, city });
+  // Las calles de los carros son las del mapa del HUD, que no espera a que lleguen ni a la fila: salía vacío varios segundos.
+  const streetsOf = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, game.traffic, cars, game.streaming.uploadBudgetMs);
   const streets = inLine ? entry.first.given.then(streetsOf) : streetsOf();
   streets.then((net) => net && mapLayers.setRoads(net)).catch((err: unknown) => console.error('[streets]', err));
-  void errands.soon('traffic', () => Traffic.load(streets, game.traffic, trafficGround, game.render.fog, fit, game.streaming.uploadBudgetMs), async (loaded) => {
-    if (fleetDraw.together) await uploads.tree(loaded.group);
-    await programs.compile(loaded.group);
-    restHere(loaded.group);
-    scene.add(loaded.group);
-    loaded.late = entry.playing;
-    late.traffic = loaded;
-  }).then(() => {
+  const arrivals = new Arrivals({ errands, programs, uploads, scene, late });
+  void arrivals.traffic(() => Traffic.load(streets, game.traffic, cars, game.render.fog, fit, game.streaming.uploadBudgetMs), () => entry.playing).then(() => {
     trafficTried = true;
   });
-  // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
-  void errands.soon('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs), async (loaded) => {
-    if (fleetDraw.together) await uploads.tree(loaded.group);
-    await programs.compile(loaded.group);
-    restHere(loaded.group);
-    scene.add(loaded.group);
-    late.parkedCars = loaded;
-  });
+  void arrivals.parked(() => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs));
   void errands.soon('lights', () => entry.first.given.then(() => true), prepareRest);
-  // Peatones por las veredas y senderos (config/people.json).
-  const portalFloor = game.buildings.relief.sink + game.buildings.relief.arcade.floorLift;
-  const walkable: PedestrianGround = {
-    ...trafficGround,
-    // El de los portales y el de las veredas y plazas de los lugares modelados.
-    floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
-    solid: (x, z, y) => !!buildings.index.at(x, z, y) || (late.parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
-    roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
-    footbridges: [...crossings, ...own.decks.map((at): Crossing => ({ at, shift: [0, 0] }))],
-    *places() {
-      if (character) yield* character.places();
-      yield* monuments.seats;
+  const walkable = walkGround(
+    {
+      cars,
+      monuments,
+      buildings,
+      clutter,
+      character,
+      late,
+      roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
+      footbridges: [...crossings, ...own.decks.map((at): Crossing => ({ at, shift: [0, 0] }))],
     },
-  };
+    game.buildings.relief.sink + game.buildings.relief.arcade.floorLift,
+  );
   /** Lo de alrededor sube entero, también lo que queda a la espalda: sin esto subía al girar, con la imagen a la vista. */
   void errands.soon('behind', () => entry.first.given.then(() => true), async () => {
     const sphere = new THREE.Sphere();
@@ -1016,15 +997,7 @@ async function main(): Promise<void> {
     }
   });
   // Al final: lo suyo es lo que más pesa de lo cercano, y con internet lento se entra sin esperarlo (`gate.maxMs`).
-  void errands.soon('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
-    // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
-    await loaded.warm((group) => programs.compile(group));
-    await nextFrame();
-    await loaded.warm((group) => programs.shadows([group]));
-    restHere(loaded.group);
-    scene.add(loaded.group);
-    late.pedestrians = loaded;
-  });
+  void arrivals.people(() => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs));
   // El Hemiciclo de La Rotonda, ya hecho. Se espera solo si se entra al lado. Al final de lo cercano: en fila (`inLine`),
   // lo que viene detrás de algo que espera a entrar también esperaría.
   const { x: rx, z: rz } = monuments.group.getObjectByName('rotonda')?.position ?? { x: Infinity, z: 0 };
@@ -1037,11 +1010,7 @@ async function main(): Promise<void> {
     terrain.setFarPhoto(whole);
     water.setPhoto(whole, wholeMap);
   });
-  void errands.later('aerialways', cableway, async (loaded) => {
-    await programs.compile(loaded.group);
-    scene.add(loaded.group);
-    late.aerialways = loaded;
-  });
+  void arrivals.aerialways(cableway);
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco.
   void errands.later('skyline', () => entry.entered.given.then(() => true), () => buildings.loadSkyline((group) => programs.compile(group))).then(() => horizon?.dispose());
   void errands.last.then(() => {
