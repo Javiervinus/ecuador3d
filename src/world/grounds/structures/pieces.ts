@@ -29,13 +29,19 @@ function parkLamp(seat: Seat, height: number, reach: number): void {
   skirt(seat);
   shapes.tube(put(seat, 0, 0, 0.5), put(seat, 0, 0, height * 0.45), 0.095, 'greenPaint');
   shapes.tube(put(seat, 0, 0, height * 0.45), put(seat, 0, 0, height - 0.6), 0.062, 'greenPaint', 0.05);
+  lampArm(seat, height, reach, 'greenPaint');
+}
+
+/** Un brazo curvo con su LED en la punta, a `height` m. */
+function lampArm(seat: Seat, height: number, reach: number, look: LookName): void {
+  const { shapes } = seat;
   let last = put(seat, 0, 0, height - 0.62);
   for (let k = 1; k <= 4; k++) {
     const next = put(seat, reach * (k / 4), 0, height - 0.62 + 0.6 * Math.sin((k / 4) * Math.PI * 0.5));
-    shapes.tube(last, next, 0.035, 'greenPaint');
+    shapes.tube(last, next, 0.035, look);
     last = next;
   }
-  shapes.box(put(seat, reach + 0.25, 0, height - 0.03), [0.62, 0.08, 0.24], seat.turn, 'greenPaint', true);
+  shapes.box(put(seat, reach + 0.25, 0, height - 0.03), [0.62, 0.08, 0.24], seat.turn, look, true);
   shapes.box(put(seat, reach + 0.27, 0, height - 0.045), [0.5, 0.015, 0.19], seat.turn, 'lampGlass', true);
 }
 
@@ -116,6 +122,10 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
   /** Ciclovía y senderos secundarios del Parque Samanes. */
   pathPole(seat) {
     parkLamp(seat, 6, 1.3);
+  },
+  /** Solo el brazo: el poste de cemento que lo lleva ya está puesto (o es de la casa). */
+  streetArm(seat) {
+    lampArm(seat, 6, 1.3, 'greyPaint');
   },
   /** Caminos peatonales y parqueos del Parque Samanes. */
   tallPole(seat) {
