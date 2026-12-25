@@ -1328,7 +1328,7 @@ function buildCell({ id, url, cell, level }: DetailRequest, relief: ReliefSetup)
     const { plan } = compose(subject, wallsOf(subject.ring, subject.own, known!.around, relief), known!.around, relief, address);
     if (level === 'near') buildDetail(mesh, plan, relief.cfg);
     else buildVolume(mesh, plan, relief);
-    if (fence) buildFence(mesh, fence, plan.color, relief.cfg.fences, relief.cfg.iron, level === 'near');
+    if (fence) buildFence(mesh, fence, plan.color, relief.cfg.fences, relief.cfg.iron, level === 'near', subject.district.metals ? plan.metal : null);
     if (tall) farShadowCount = mesh.indices;
   }
   return { id, ok: true, detail: mesh.finish(), farShadowCount };

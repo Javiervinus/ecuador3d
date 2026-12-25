@@ -99,6 +99,7 @@
     "damp": { "from": 0.87, "scale": 5.3, "shade": 0.55 },
     "paint": 0.85
   },
+  "pavers": { "size": 0.25, "joint": 0.014, "shade": 0.5, "tone": 0.26, "tint": "#f4f1ea" },
   "deck": {
     "age": 0.65,
     "tone": 0.8,
