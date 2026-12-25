@@ -1,33 +1,30 @@
 import * as THREE from 'three/webgpu';
 import type { StandingPlace } from './pedestrians';
 import { InstancedMesh } from '../render/instancing';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { GeoFrame } from '../core/geo';
 import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
-import { Halos } from '../render/halos';
-import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../render/monumentMaterial';
+import { type Finish, createMonumentMaterial } from '../render/monumentMaterial';
 import { nightLight } from '../render/nightLight';
 import { discard } from '../render/discard';
 import { markStill } from '../render/observer';
 import { SignAtlas } from '../render/signAtlas';
 import { batchSteps } from '../render/stillBatch';
-import { shared, tsl } from '../render/tsl';
 import type { Pass } from '../vehicles/passage';
 import type { Solids } from '../vehicles/solids';
 import type { DeckHit } from './bridges';
 import type { BuildingRecord } from './buildings';
 import type { Heightmap } from './heightmap';
-import { NO_GLOW, Parts, colorsOf, dropSpares, glowOf, place, plan, strut } from './monumentParts';
+import { Parts, dropSpares, plan } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
 import type { Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import type { Bronzes } from './bronzes';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
 import { type MonumentConfig, fileOf, placesOf, typeOf } from './places/list';
+import { footing } from './places/footing';
 import { LiveParts } from './places/live';
 import { type Frame, MONUMENT_CHUNK, PlacesPhysics, type Site, toWorld } from './places/physics';
 import { clearedTest, clearings, exclusions, footbridges, fromBridges, lanterns, signFaces } from './places/city';
-import type { FerrisWheel } from './ferrisWheel';
 
 type MonumentsConfig = GameConfig['monuments'];
 type FogConfig = GameConfig['render']['fog'];
@@ -50,20 +47,6 @@ interface LodGroup {
   items: { object: THREE.Object3D; distance: number; near: boolean; perched?: boolean }[];
 }
 
-interface Wheel {
-  rotor: THREE.Group;
-  cabins: THREE.InstancedMesh;
-  radius: number;
-  hub: number;
-  hang: number;
-  speed: number;
-  angle: number;
-  /** Sus LED: la config, el radio del aro donde van y los colores de la paleta. */
-  lights: FerrisWheel['lights'];
-  rim: number;
-  palette: THREE.Color[];
-}
-
 interface Clock {
   hands: THREE.InstancedMesh;
   faces: readonly THREE.Matrix4[];
@@ -80,8 +63,6 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _frustum = new THREE.Frustum();
-const _v = new THREE.Vector3();
-const _c = new THREE.Color();
 
 /**
  * Lugares icónicos en 3D (config/game.json → monuments), armados con primitivas a sus medidas
@@ -109,14 +90,11 @@ export class Monuments {
   private readonly physics: PlacesPhysics;
   /** La esfera que envuelve a cada monumento entero (ver `cull`). */
   private readonly extents: { root: THREE.Object3D; sphere: THREE.Sphere }[] = [];
-  private readonly wheels: Wheel[] = [];
   private readonly clocks: Clock[] = [];
-  private readonly leds: Halos[] = [];
   /** Lo que se mueve en los lugares que se ven desde toda la ciudad. */
   private readonly live: LiveParts;
   /** Cómo sube a la tarjeta lo que se acaba de armar, de a poco (render/uploads.ts). */
   upload: ((root: THREE.Object3D) => Promise<unknown>) | null = null;
-  private readonly time = shared(0);
   /** Píxeles por metro a 1 m de la cámara (tamaño de los LED en pantalla). */
   readonly material: THREE.MeshStandardMaterial;
   private readonly list: readonly MonumentConfig[];
@@ -145,10 +123,10 @@ export class Monuments {
     private readonly cfg: MonumentsConfig,
     geo: GeoFrame,
     private readonly heightmap: Heightmap,
-    private readonly waterLevel: number,
-    private readonly fog: FogConfig,
+    waterLevel: number,
+    fog: FogConfig,
   ) {
-    this.live = new LiveParts(fog);
+    this.live = new LiveParts(fog, waterLevel, (leds) => createMonumentMaterial(cfg, {}, null, leds));
     this.group.name = 'monuments';
     this.physics = new PlacesPhysics(cfg, heightmap);
     this.signAtlas = new SignAtlas(signFaces(cfg), cfg.signs);
@@ -165,9 +143,6 @@ export class Monuments {
       root.rotation.y = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
       const site = this.physics.site(at.x, at.z);
       switch (m.type) {
-        case 'ferrisWheel':
-          this.ferrisWheel(root, site, m as FerrisWheel);
-          break;
         case 'street':
           this.street(root, m as Street);
           break;
@@ -192,7 +167,7 @@ export class Monuments {
   /** Solo giran las ruedas y los haces: a las demás piezas no hace falta repasarlas en cada cuadro. */
   private settle(): void {
     const { group } = this;
-    const turning = [...this.wheels.map((w) => w.rotor), ...this.live.moving];
+    const turning = this.live.moving;
     markStill(group);
     for (const part of turning) part.traverse((o) => Object.assign(o, { static: false, matrixAutoUpdate: true }));
     const updateAll = group.updateMatrixWorld.bind(group);
@@ -224,31 +199,6 @@ export class Monuments {
       seed: Uint8Array.from(this.spots, (p) => p.seed),
       lift: Float32Array.from(this.spots, (p) => p.lift),
     };
-  }
-
-  /** Suelo bajo un círculo de radio `radius`: el más alto (donde se asienta) y el más bajo (hasta donde baja). */
-  private ground(root: THREE.Object3D, radius: number): { top: number; bottom: number } {
-    const { rings, angles } = this.cfg.ground;
-    let top = this.heightmap.sample(root.position.x, root.position.z);
-    let bottom = top;
-    for (let i = 1; i <= rings; i++) {
-      const r = (radius * i) / rings;
-      for (let k = 0; k < angles; k++) {
-        const a = (k / angles) * TAU;
-        const h = this.heightmap.sample(root.position.x + r * Math.cos(a), root.position.z + r * Math.sin(a));
-        top = Math.max(top, h);
-        bottom = Math.min(bottom, h);
-      }
-    }
-    return { top, bottom };
-  }
-
-  private mesh(geometry: THREE.BufferGeometry, parent: THREE.Object3D, material = this.material): THREE.Mesh {
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
-    return mesh;
   }
 
   /** Altura del suelo en un punto del marco local de un monumento. */
@@ -309,6 +259,7 @@ export class Monuments {
         finish: (f) => this.finish(f),
         flood: p.flood,
         terrain: this.terrainOf(root),
+        footing: (radius, samples) => footing(this.heightmap, root.position, radius, samples),
         site: (lx, lz) => this.subSite(root, lx, lz, solid),
         live: this.live,
         clock: (faces, h) => this.clock(root, faces, h.hour, h.minute, h.thickness, new THREE.Color(h.color), p.flood),
@@ -467,229 +418,17 @@ export class Monuments {
     );
   }
 
-  private ferrisWheel(root: THREE.Group, site: Site, w: FerrisWheel): void {
-    const D = this.cfg.detail;
-    const col = colorsOf(w.colors);
-    const half = w.width / 2;
-    const R = w.radius;
-    // La plataforma, sobre el muelle: apenas más alta que su piso y nunca bajo el agua.
-    const g = this.ground(root, Math.hypot(w.deck.length, w.deck.width) / 2);
-    const base = Math.max(g.top + w.deck.step, this.waterLevel + w.deck.freeboard);
-    root.position.y = base;
-    const parts = new Parts(w.flood, base, w.hub + R);
-    const depth = Math.max(base - g.bottom, w.deck.thickness);
-    parts.add(new THREE.BoxGeometry(w.deck.length, depth, w.deck.width), col.deck, place(0, -depth / 2, 0));
-    this.physics.box(site, frameOf(root), { x: 0, z: 0, halfU: w.deck.length / 2, halfV: w.deck.width / 2 }, { top: base, floor: true });
-
-    // Patas en A a cada lado, del piso a las puntas del eje, abiertas hacia afuera.
-    const axleEnd = half + w.spokes.hubOffset + w.axle.overhang;
-    const legs = w.legs;
-    for (const side of [-1, 1]) {
-      const head = new THREE.Vector3(0, w.hub, side * axleEnd);
-      const feet = [-1, 1].map((along) => new THREE.Vector3((along * legs.spread) / 2, 0, side * (axleEnd + legs.depth)));
-      for (const foot of feet) {
-        const leg = strut(foot, head, legs.radius, D.sides);
-        parts.add(leg.geometry, col.structure, leg.matrix);
-        this.physics.circle(site, frameOf(root), { x: foot.x, z: foot.z, r: legs.radius }, { top: base + w.hub });
-      }
-      const [a, b] = feet.map((f) => f.clone().lerp(head, legs.brace.at));
-      const brace = strut(a, b, legs.brace.radius, D.sides);
-      parts.add(brace.geometry, col.structure, brace.matrix);
-    }
-    parts.add(new THREE.CylinderGeometry(w.axle.radius, w.axle.radius, axleEnd * 2, D.sides), col.hub, place(0, w.hub, 0, Math.PI / 2));
-    this.mesh(parts.merge(), root);
-
-    // Lo que gira: aros con su celosía, cubos, rayos tensados y los travesaños de las cabinas.
-    // Los aros y los rayos llevan los LED: de noche se tiñen de su color.
-    const rotor = new THREE.Group();
-    rotor.position.set(0, w.hub, 0);
-    root.add(rotor);
-    const rp = new Parts(w.flood, base, w.hub + R);
-    const inner = R * w.rim.inner;
-    const L = w.lights;
-    const leds: Leds = {
-      colors: L.palette.length,
-      palette: tsl.uniformArray(
-        L.palette.map((c) => new THREE.Color(c)),
-        'color',
-      ).setGroup(tsl.renderGroup),
-      chase: new THREE.Vector4(L.waves, L.speed, L.radial, L.spill),
-      time: this.time,
-      hub: new THREE.Vector2(w.hubDisc.radius, inner),
-    };
-    const twist = THREE.MathUtils.degToRad(w.spokes.twistDeg);
-    const step = TAU / w.truss.count;
-    for (const side of [-1, 1]) {
-      const z = side * half;
-      rp.add(new THREE.TorusGeometry(R, w.rim.tube, D.rimSides, D.rimSegments), col.structure, place(0, 0, z), NO_GLOW, 1);
-      rp.add(new THREE.TorusGeometry(inner, w.rim.innerTube, D.rimSides, D.rimSegments), col.structure, place(0, 0, z), NO_GLOW, 1);
-      for (let k = 0; k < w.truss.count; k++) {
-        const a = k * step;
-        const o0 = new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, z);
-        const i0 = new THREE.Vector3(Math.cos(a + step / 2) * inner, Math.sin(a + step / 2) * inner, z);
-        const o1 = new THREE.Vector3(Math.cos(a + step) * R, Math.sin(a + step) * R, z);
-        for (const [p, q] of [
-          [o0, i0],
-          [i0, o1],
-        ]) {
-          const s = strut(p, q, w.truss.radius, D.thin);
-          rp.add(s.geometry, col.structure, s.matrix);
-        }
-      }
-      const hz = side * (half + w.spokes.hubOffset);
-      rp.add(new THREE.CylinderGeometry(w.hubDisc.radius, w.hubDisc.radius, w.hubDisc.thickness, D.sides), col.hub, place(0, 0, hz, Math.PI / 2));
-      for (let k = 0; k < w.spokes.count; k++) {
-        const a = (k / w.spokes.count) * TAU;
-        // Rayos tangentes, alternados: se cruzan como en una rueda de bicicleta.
-        const t = a + (k % 2 === 0 ? twist : -twist);
-        const s = strut(
-          new THREE.Vector3(Math.cos(a) * w.hubDisc.radius, Math.sin(a) * w.hubDisc.radius, hz),
-          new THREE.Vector3(Math.cos(t) * inner, Math.sin(t) * inner, z),
-          w.spokes.radius,
-          D.thin,
-        );
-        rp.add(s.geometry, col.structure, s.matrix, NO_GLOW, 1);
-      }
-    }
-    for (let k = 0; k < w.cabins.count; k++) {
-      const a = (k / w.cabins.count) * TAU;
-      const s = strut(new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, -half), new THREE.Vector3(Math.cos(a) * R, Math.sin(a) * R, half), w.crossbar, D.thin);
-      rp.add(s.geometry, col.structure, s.matrix);
-    }
-    this.mesh(rp.merge(), rotor, createMonumentMaterial(this.cfg, {}, null, leds));
-    rotor.add(this.wheelLights(w, half, inner, leds));
-
-    // Cabinas: cuelgan derechas de su travesaño (se reubican al girar).
-    const [cw, ch, cd] = w.cabins.size;
-    const [g0, g1] = w.cabins.glass;
-    const [hangerRadius, hangerLength] = w.cabins.hanger;
-    const band = (g1 - g0) * ch;
-    const lip = w.cabins.lip * 2;
-    const cabin = new Parts(w.flood, base, w.hub + R);
-    cabin.add(new RoundedBoxGeometry(cw, ch, cd, D.rounded, w.cabins.corner), col.cabin, new THREE.Matrix4());
-    cabin.add(
-      new RoundedBoxGeometry(cw + lip, band, cd + lip, D.rounded, Math.min(w.cabins.corner, band / 2)),
-      col.glass,
-      place(0, -ch / 2 + ((g0 + g1) / 2) * ch, 0),
-      glowOf(w.lights.cabinGlow),
-    );
-    const hanger = strut(new THREE.Vector3(0, ch / 2, 0), new THREE.Vector3(0, ch / 2 + hangerLength, 0), hangerRadius, D.thin);
-    cabin.add(hanger.geometry, col.structure, hanger.matrix);
-    const cabins = new InstancedMesh(cabin.merge(), this.material, w.cabins.count);
-    cabins.castShadow = true;
-    cabins.receiveShadow = true;
-    root.add(cabins);
-    const wheel: Wheel = {
-      rotor,
-      cabins,
-      radius: R,
-      hub: w.hub,
-      hang: hangerLength + ch / 2,
-      speed: (w.rpm * TAU) / 60,
-      angle: 0,
-      lights: w.lights,
-      rim: w.radius + w.rim.tube,
-      palette: w.lights.palette.map((c) => new THREE.Color(c)),
-    };
-    this.placeCabins(wheel);
-    // Las cabinas recorren la rueda entera: la esfera de todas las posiciones vale para siempre.
-    cabins.computeBoundingSphere();
-    this.wheels.push(wheel);
-  }
-
-  /** Cabinas en su lugar según el giro de la rueda. */
-  private placeCabins(w: Wheel): void {
-    const n = w.cabins.count;
-    for (let k = 0; k < n; k++) {
-      const a = w.angle + (k / n) * TAU;
-      w.cabins.setMatrixAt(k, _m.makeTranslation(Math.cos(a) * w.radius, w.hub + Math.sin(a) * w.radius - w.hang, 0));
-    }
-    w.cabins.instanceMatrix.needsUpdate = true;
-  }
-
-  /**
-   * Las luces LED de la rueda (más de 1400 en la real): en el borde de los aros y a lo largo de
-   * los rayos. Puntos que de cerca miden lo que un LED y de lejos no bajan de un mínimo en
-   * pantalla (entonces se atenúan): la rueda se ve como un anillo de luz desde toda la ciudad.
-   */
-  private wheelLights(w: FerrisWheel, half: number, inner: number, leds: Leds): Halos {
-    const L = w.lights;
-    const positions: number[] = [];
-    const phases: number[] = [];
-    const rim = w.radius + w.rim.tube;
-    // Fase = vuelta (0…1) + adelanto por la distancia al cubo: la misma que tiñe la estructura.
-    for (const side of [-1, 1]) {
-      const z = side * half;
-      for (let k = 0; k < L.rim; k++) {
-        const a = (k / L.rim) * TAU;
-        positions.push(Math.cos(a) * rim, Math.sin(a) * rim, z);
-        phases.push(k / L.rim + L.radial);
-      }
-      const hz = side * (half + w.spokes.hubOffset);
-      for (let k = 0; k < w.spokes.count; k++) {
-        const a = (k / w.spokes.count) * TAU;
-        for (let i = 1; i <= L.spoke; i++) {
-          const t = i / (L.spoke + 1);
-          const r = w.hubDisc.radius + (inner - w.hubDisc.radius) * t;
-          positions.push(Math.cos(a) * r, Math.sin(a) * r, hz + (z - hz) * t);
-          phases.push(k / w.spokes.count + L.radial * t);
-        }
-      }
-    }
-    const phase = new THREE.InstancedBufferAttribute(new Float32Array(phases), 1);
-    const points = new Halos(
-      {
-        center: new THREE.InstancedBufferAttribute(new Float32Array(positions), 3),
-        tint: (geometry) => {
-          geometry.setAttribute('aPhase', phase);
-          return ledColor(leds)(tsl.attribute('aPhase', 'float'));
-        },
-      },
-      { ...L, brightness: L.intensity, maxDistance: Infinity },
-      this.fog,
-    );
-    points.name = 'wheel-lights';
-    points.visible = false;
-    this.leds.push(points);
-    return points;
-  }
-
-  /** Cuántos LED de las ruedas se reflejan en el agua (ver reflectedLights). */
+  /** Cuántas luces de los lugares se reflejan en el agua. */
   get reflectedCount(): number {
-    return this.wheels.reduce((sum, w) => sum + w.lights.reflect.count, 0);
+    return this.live.reflectedCount;
   }
 
   /**
-   * LED de las ruedas que se reflejan en el agua (world/waterGlints.ts): `reflect.count` por
-   * rueda, repartidos por el aro en su plano medio, con su posición en el mundo (según el giro
-   * de ahora), el color que muestran en este momento (el mismo cálculo que ledGLSL) y su
-   * intensidad. Devuelve cuántos escribió.
+   * Las luces que se reflejan en el agua (world/waterGlints.ts): dónde están en el mundo, el color que muestran en este
+   * momento y su intensidad. Devuelve cuántas escribió.
    */
   reflectedLights(positions: Float32Array, colors: Float32Array, powers: Float32Array): number {
-    let n = 0;
-    for (const w of this.wheels) {
-      const L = w.lights;
-      w.rotor.updateWorldMatrix(true, false);
-      for (let k = 0; k < L.reflect.count; k++) {
-        const a = (k / L.reflect.count) * TAU;
-        _v.set(Math.cos(a) * w.rim, Math.sin(a) * w.rim, 0).applyMatrix4(w.rotor.matrixWorld);
-        positions[n * 3] = _v.x;
-        positions[n * 3 + 1] = _v.y;
-        positions[n * 3 + 2] = _v.z;
-        // La fase de los LED del aro (ver wheelLights) y el color de la persecución.
-        const phase = k / L.reflect.count + L.radial;
-        const t = phase * L.waves - this.time.value * L.speed;
-        const at = (t - Math.floor(t)) * w.palette.length;
-        const i = Math.floor(at);
-        _c.copy(w.palette[i]).lerp(w.palette[(i + 1) % w.palette.length], THREE.MathUtils.smoothstep(at - i, 0, 1));
-        colors[n * 3] = _c.r;
-        colors[n * 3 + 1] = _c.g;
-        colors[n * 3 + 2] = _c.b;
-        powers[n] = L.reflect.power;
-        n++;
-      }
-    }
-    return n;
+    return this.live.reflected({ positions, colors, powers });
   }
 
   /** Agujas en instancias (dos por esfera) sobre las esferas de un lugar: marcan la hora del juego. */
@@ -738,15 +477,7 @@ export class Monuments {
 
   /** Cada frame: ruedas y cabinas, luces, haces y relojes (a la hora `hours` del juego). */
   update(dt: number, hours: number, camera: THREE.PerspectiveCamera): void {
-    this.time.value += dt;
-    const on = nightLight.uLightsOn.value > 0;
-    for (const w of this.wheels) {
-      w.angle = (w.angle + w.speed * dt) % TAU;
-      w.rotor.rotation.z = w.angle;
-      this.placeCabins(w);
-    }
-    this.live.advance(dt, on);
-    for (const led of this.leds) led.visible = on;
+    this.live.advance(dt, nightLight.uLightsOn.value > 0);
     for (const c of this.clocks) if (c.shown !== hours) this.setClock(c, hours);
     for (const l of this.lod) {
       if (!l.items.length) continue;

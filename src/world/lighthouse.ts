@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { type BeamConfig, beamGeometry, beamMaterial } from '../render/beamMaterial';
 import { type Glow, Parts, colorsOf, glowOf, place, strut } from './monumentParts';
 import { type PlaceKit, type PlaceType, complete, needIn } from './placeKit';
-import { type FootingSamples, footing } from './places/footing';
+import type { FootingSamples } from './places/footing';
 
 const TAU = Math.PI * 2;
 /** Sin giro ni desplazamiento. */
@@ -100,7 +100,7 @@ class LighthouseBuilder {
     this.segments = f.detail.sides * 2;
     this.floor = f.height + f.gallery.height;
     const [r0] = f.radius;
-    const { top: base, bottom } = footing(kit, r0, f.ground);
+    const { top: base, bottom } = kit.footing(r0, f.ground);
     kit.root.position.y = base;
     this.sink = base - bottom;
     const top = f.height + f.gallery.height + f.lantern.height + f.cap.height;

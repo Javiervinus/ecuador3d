@@ -4,6 +4,7 @@ import type { Batch, MonumentBase } from './monumentParts';
 import type { Finish } from '../render/monumentMaterial';
 import type { LotKit } from './streetLots';
 import { type StopsFile, stopFile } from './busStops';
+import type { FootingSamples } from './places/footing';
 import type { Live } from './places/live';
 
 /**
@@ -77,6 +78,8 @@ export interface PlaceKit extends PlaceSite {
   flood: number;
   /** Altura del suelo en un punto del marco local. */
   terrain(x: number, z: number): number;
+  /** El suelo más alto y el más bajo a menos de `radius` m del origen. */
+  footing(radius: number, samples: FootingSamples): { top: number; bottom: number };
   /**
    * Un pedazo del lugar con su propia física y su propio LOD, con centro (x, z): una celda de
    * casas, un volumen de un mall, una hilera de parqueo. Así una consulta de la física no recorre
