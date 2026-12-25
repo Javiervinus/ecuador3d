@@ -4,11 +4,11 @@
 # ///
 """Colinas de la Alborada: un pasaje de cemento sin salida, de pared a pared, con el talud de tierra al fondo.
 
-Escribe config/grounds/{zones,structures,plants}/colinas.json. Las plantas salen de la foto aérea de Esri (solo para
+Escribe config/districts/colinas/{ground,structures,plants}.json. Las plantas salen de la foto aérea de Esri (solo para
 medir) y los altos, materiales y colores son estimados mirando Street View (junio de 2022, y noviembre de 2024 la calle del oeste; la tierra, los árboles y lo
 que está a medio hacer pueden haber cambiado). La imagen de la gruta es genérica: una figura propia, sin nombre. No se
 ve en ninguna foto la espalda de la casa a medio construir ni lo que hay sobre el talud: ahí todo es supuesto.
-Las casas van con config/map/colinas.json y config/fronts/colinas.json.
+Las casas van con config/districts/colinas/map.json y config/districts/colinas/fronts.json.
 
   uv run pipeline/plans/plan_colinas.py [public/world]
 """
@@ -145,7 +145,7 @@ for x in (CLOSE[0], -4576.6, GATE[0], GATE[1], CLOSE[1]):
 
 # ---------------------------------------------------------------- la casa a medio construir: dos pisos de bloque sobre la planta baja
 W, E, N, S = -4567.4, -4558.3, -5069.4, -5051.0
-BASE = 25.72  # la losa sobre la planta baja: el alto de config/map/colinas.json
+BASE = 25.72  # la losa sobre la planta baja: el alto de config/districts/colinas/map.json
 FLOOR = 2.8
 shell = Site("obra", (W + E) / 2, N + 2)
 POSTS = [E - 0.12, -4560.7, -4564.0, -4565.5, W + 0.12]
@@ -384,6 +384,6 @@ def write(path: str, data: dict) -> None:
     print(path, (ROOT / path).stat().st_size, "bytes")
 
 
-write("config/grounds/zones/colinas.json", zone)
-write("config/grounds/structures/colinas.json", structures)
-write("config/grounds/plants/colinas.json", plants)
+write("config/districts/colinas/ground.json", zone)
+write("config/districts/colinas/structures.json", structures)
+write("config/districts/colinas/plants.json", plants)

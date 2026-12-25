@@ -200,13 +200,14 @@ def main() -> None:
     paths = json.loads((ROOT / "config" / "footpaths.json").read_text())
     cfg["roads"]["moves"] += paths["moves"]
     cfg["buildings"]["alleys"]["footpaths"] = paths
-    # config/map/*.json: lo que se corrige en un barrio, un archivo por barrio. Se suma a las listas de region.json, después de ellas.
-    for extra in sorted((ROOT / "config" / "map").glob("*.json")):
+    # config/districts/<barrio>/map.json: lo que se corrige en un barrio. Se suma a las listas de region.json, después de ellas.
+    for extra in sorted((ROOT / "config" / "districts").glob("*/map.json")):
+        name = str(extra.relative_to(ROOT))
         more = json.loads(extra.read_text())
         if unknown := set(more) - {"why", "buildings", "moves", "levels"}:
-            sys.exit(f"{extra.name}: no existe {sorted(unknown)}")
+            sys.exit(f"{name}: no existe {sorted(unknown)}")
         # Cada una sabe de qué archivo salió: si no encuentra su lugar, se dice dónde está escrita.
-        here = {"file": f"config/map/{extra.name}"}
+        here = {"file": name}
         cfg["buildings"]["avenues"]["list"] += [{**fix, **here} for fix in more.get("buildings", [])]
         cfg["roads"]["moves"] += [{**move, **here} for move in more.get("moves", [])]
         cfg["terrain"]["levels"]["zones"] += more.get("levels", [])

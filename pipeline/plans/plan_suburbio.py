@@ -4,12 +4,12 @@
 # ///
 """El Suburbio, barrio Abel Gilbert: el mercado municipal, la avenida entre sus dos cruces y el parque de la esquina.
 
-Escribe config/grounds/{zones,structures,plants}/suburbio.json y config/avenues/suburbio-verge.json. Las medidas en planta
+Escribe config/districts/suburbio/{ground,structures,plants,verge}.json. Las medidas en planta
 salen de la foto aérea de Esri (solo para medir); las formas, de fotos de Mapillary (kaart_2, 12 abr 2023, CC BY-SA 4.0:
 190792306697021, 1931487390522156, 229296703023475, 740629511094706, 786538762642601, 189020853961805, 682867546931532,
 772037677727205, 749758056634607, 784846056230976, 901170794274666 y 3453080088342300). Del mercado solo hay foto aérea:
 su planta, sus dos naves, el color del techo y los toldos de la calle son de ella; sus fachadas y lo que se vende, supuesto.
-El parterre va donde lo deja config/map/suburbio.json: sin ese cambio en el mapa, sus árboles y postes caen en la calzada.
+El parterre va donde lo deja config/districts/suburbio/map.json: sin ese cambio en el mapa, sus árboles y postes caen en la calzada.
 
 La calle del mercado: estimado (Street View, octubre de 2024; solo mirado).
 
@@ -311,7 +311,7 @@ def write(path: str, data: dict) -> None:
     print(path, (ROOT / path).stat().st_size, "bytes")
 
 
-write("config/grounds/zones/suburbio.json", zone)
-write("config/grounds/structures/suburbio.json", structures)
-write("config/grounds/plants/suburbio.json", plants)
-write("config/avenues/suburbio-verge.json", verge)
+write("config/districts/suburbio/ground.json", zone)
+write("config/districts/suburbio/structures.json", structures)
+write("config/districts/suburbio/plants.json", plants)
+write("config/districts/suburbio/verge.json", verge)

@@ -1,6 +1,6 @@
 import sharp from 'sharp';
-import pavement from '../../config/pavement.json';
 import cfg from '../../config/streets-fit.json';
+import { streetLooks } from '../../src/world/districtFiles';
 import type { FindDistrict } from '../../src/world/relief/districts';
 import { rand } from '../../src/world/rings';
 import { GROUND, NARROW, TILED } from '../../src/world/streets/pieces';
@@ -103,7 +103,7 @@ export async function findPieces({ x0, z0, width, depth, roads, footprints, over
     }
     const [i, j] = [Math.round(sumI / area), Math.round(sumJ / area)];
     const [x, z] = [x0 + i * cell, z0 + j * cell];
-    const district = (pavement.streets.districts as Record<string, { walkTiles: number; paved?: boolean }>)[find(x, z, i * 7 + j).id];
+    const district = streetLooks[find(x, z, i * 7 + j).id];
     const open = votes[1] + votes[2] + votes[3] || 1;
     // Ancho medio de una franja: dos veces su área entre su contorno.
     const thin = ((2 * area) / rim) * cell < narrow;

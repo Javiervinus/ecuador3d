@@ -4,13 +4,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import character from '../config/character.json';
-import districts from '../config/districts.json';
 import game from '../config/game.json';
-import overheadWires from '../config/overhead-wires.json';
 import { Plants } from '../src/world/grounds/plants/plants';
+import { districts, fronts, posters, vendors, wires } from '../src/world/districtFiles';
 import { loadGrounds } from '../src/world/grounds/scene';
-import { type DistrictArea, districtSetup, type Zone } from '../src/world/relief/districts';
+import { districtSetup, type Zone } from '../src/world/relief/districts';
 import type { WorkerSetup } from '../src/world/roadWorker';
 import { Roads } from '../src/world/roads';
 import { digest, exact } from './fingerprint';
@@ -21,14 +19,14 @@ const each = (title: string, values: object): string[] => Object.entries(values)
 
 /** Un cuadrado por cada zona que nombra la config: el mapa de verdad no está en git. Todos de distinto tamaño, y el orden sale de ahí. */
 function zones(): Zone[] {
-  const named = (districts.areas as DistrictArea[]).flatMap((area) => area.zones ?? []).map((ref) => (typeof ref === 'string' ? { name: ref } : ref));
+  const named = districts.areas.flatMap((area) => area.zones ?? []).map((ref) => (typeof ref === 'string' ? { name: ref } : ref));
   return named.map(({ name, kind = 'barrio', at: [x, z] = [0, 0] }: { name: string; kind?: string; at?: [number, number] }) => {
     const half = 100 + (parseInt(digest(name, kind, `${x}`), 16) % 1e6) / 1e3;
     return { name, kind, bbox: [x - half, z - half, x + half, z + half], rings: [[x - half, z - half, x + half, z - half, x + half, z + half, x - half, z + half]] };
   });
 }
 
-const setup = districtSetup(districts as unknown as Parameters<typeof districtSetup>[0], zones());
+const setup = districtSetup(districts, fronts, zones());
 
 test('las casas', () =>
   golden('houses', [
@@ -50,9 +48,9 @@ test('las calles y las veredas', () => {
   return golden('streets', [
     ...each('calles', looks),
     ...each('veredas', shares),
-    ...each('cables', overheadWires.districts),
-    ...each('vendedores', character.vendors.districts),
-    ...each('afiches', character.posters.districts),
+    ...each('cables', wires),
+    ...each('vendedores', vendors),
+    ...each('afiches', posters),
     ...each('parterre', { beds: verge.beds, paint: verge.paint }),
     ...each('de toda la ciudad', { streets, clutter: sidewalks, raise }),
   ]);

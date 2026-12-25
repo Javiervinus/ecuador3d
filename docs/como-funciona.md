@@ -260,13 +260,13 @@ con `heightmap.ground(x, z)`; `heightmap.sample` es el terreno sin veredas. No s
 modelados (tienen su propia vereda) ni al pie de los puentes.
 
 - **Lo que hay en la vereda.** Los datos no traen basura, tachos, macetas ni arbolitos: el worker de calles
-  propone los sitios según el barrio (`config/clutter.json`) y `world/streetClutter.ts` descarta lo que cae en
+  propone los sitios según el barrio (`clutter` en su `style.json`) y `world/streetClutter.ts` descarta lo que cae en
   un edificio, un poste, un lugar modelado o al lado de un árbol real. Son cinco mallas instanciadas alrededor
   de la cámara; los árboles se dibujan con los demás. Los sumideros los pinta el shader, junto a las tapas.
 - **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan. En
   un parterre con postes de dos brazos no pone ninguno: la línea va por la otra vereda.
   `world/overheadWires.ts` tiende entre ellos los mazos, los cruces de esquina y las acometidas, con la densidad
-  de cada barrio (`config/overhead-wires.json`). Es una estimación hecha con fotos. Ningún tramo cruza un
+  de cada barrio (`wires` en su `style.json`; donde falta, `config/overhead-wires.json`). Es una estimación hecha con fotos. Ningún tramo cruza un
   tablero a menos de `overDeck` (m por debajo y por encima de su calzada): ahí la línea se corta.
 - **Paradas, puestos y letreros.** Los datos cargados no los traen: `world/streetCharacter.ts` los pone por regla
   desde la red de calles (`config/character.json`), pegados al bordillo y dejando paso. Son supuestos, con textos
@@ -423,9 +423,9 @@ aires, rejas, pretil, casa de la escalera y tanque.
   fachadas de enfrente al sol se suma aparte, según cuánto de ellos ve cada parte (`relief.bounce.street`).
   De noche no cambia nada.
 
-**Estilos por barrio.** `config/districts.json` dice cómo se construye en cada barrio: alto de piso,
-colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lote. Lo usa
-`src/world/relief/districts.ts`.
+**Estilos por barrio.** `config/districts/<barrio>/style.json` dice cómo se construye en cada barrio: alto de piso,
+colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lote. `config/districts.json` tiene lo
+que vale para todos. Los junta `src/world/districtFiles.ts` y los usa `src/world/relief/districts.ts`.
 
 - **De dónde salen.** De 484 edificios contados a mano en fotos de Mapillary de siete barrios: Centro,
   Urdesa, Alborada, Suburbio, Guasmo, Las Peñas y Sauces. Los rangos van del 10 % más bajo al 10 % más
@@ -446,7 +446,7 @@ colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lot
 - **Color.** Cada edificio saca el suyo según los pesos y lo varía un poco en claridad y calidez; el
   desgaste lo acerca al polvo (`wall`).
 
-**Casas que se reconocen.** `config/fronts/<barrio>.json` cambia una casa por su planta (`ring`): encima del estilo de su
+**Casas que se reconocen.** `config/districts/<barrio>/fronts.json` cambia una casa por su planta (`ring`): encima del estilo de su
 barrio, lo que se vio en una foto (`source` dice cuál y de qué fecha; lo que no se ve se dice que es supuesto).
 
 - **Muros medidos** (`faces`): cada muro por hacia dónde mira (`turn`), con sus vanos planta por planta en metros

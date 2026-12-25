@@ -3,8 +3,10 @@ import { type Rgb, type Vec3, insideRing, lerp, palette, rand, signedArea } from
 import { IRON, OPENING, PART, type ReliefConfig } from '../../formats/relief';
 import type { ReliefMesh } from './build';
 import type { Surroundings, Wall } from './compose';
-import { type DistrictStyle, weighted } from './districts';
-import { type IronStyle, ironFields } from './ironwork';
+import type { DistrictStyle } from '../../formats/districts';
+import { weighted } from './districts';
+import type { IronStyle } from '../../formats/relief';
+import { ironFields } from './ironwork';
 import type { Streets } from './streets';
 
 /**

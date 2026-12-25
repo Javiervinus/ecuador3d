@@ -3,13 +3,13 @@
 # requires-python = ">=3.11"
 # dependencies = ["shapely>=2"]
 # ///
-"""Planta las zonas con suelo propio: config/grounds/plants/<zona>.json.
+"""Planta las zonas con suelo propio: config/grounds/plants/<zona>.json, o config/districts/<barrio>/plants.json.
 
     uv run pipeline/plans/plant_grounds.py malecon [plano.json]
 
-Lee los niveles de config/grounds/zones/<zona>.json (o de un plano con `levels`), lo que va en cada uno de
-pipeline/plans/planting/<zona>.json y el tamaño de cada especie de pipeline/plans/planting/species.json. Los árboles que
-vio el satélite (public/world/trees) conservan su lugar, su alto y su copa, y aquí reciben especie; los demás
+Lee los niveles de config/grounds/zones/<zona>.json o config/districts/<barrio>/ground.json (o de un plano con
+`levels`), lo que va en cada uno de pipeline/plans/planting/<zona>.json y el tamaño de cada especie de
+pipeline/plans/planting/species.json. Los árboles que vio el satélite (public/world/trees) conservan su lugar, su alto y su copa, y aquí reciben especie; los demás
 se reparten con una semilla fija. Nada cae en escaleras, agua, edificios, puentes ni bajo sus tableros.
 
 Cada planta: x, z, giro (grados), ancho (dm) y alto (dm; 0 = el que le toca por su ancho).
@@ -32,7 +32,9 @@ TREES = {"ceibo", "saman", "ficus", "almendro", "neem", "guayacan", "flamboyan",
 WIDE = {"ceibo", "saman", "ficus", "almendro", "neem", "guayacan", "flamboyan"}
 
 zone = sys.argv[1]
-source = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / f"config/grounds/zones/{zone}.json"
+district = ROOT / "config/districts" / zone
+own = district / "ground.json" if district.exists() else ROOT / f"config/grounds/zones/{zone}.json"
+source = Path(sys.argv[2]) if len(sys.argv) > 2 else own
 file = json.loads(source.read_text())
 rules = json.loads((ROOT / f"pipeline/plans/planting/{zone}.json").read_text())
 sizes = json.loads((ROOT / "pipeline/plans/planting/species.json").read_text())
@@ -375,7 +377,7 @@ for species in list(plants):
     if species in TREES or species in rules["pits"]:
         plants[species] = [p for p in plants[species] if (p[0], p[1]) not in hidden]
 
-out = ROOT / f"config/grounds/plants/{zone}.json"
+out = district / "plants.json" if district.exists() else ROOT / f"config/grounds/plants/{zone}.json"
 out.parent.mkdir(exist_ok=True)
 rows = ",\n".join(f"    {json.dumps(s)}: {json.dumps(sorted(list_), separators=(',', ':'))}" for s, list_ in sorted(plants.items()))
 out.write_text('{\n  "plants": {\n' + rows + "\n  }\n}\n")

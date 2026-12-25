@@ -1,11 +1,11 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
-import districtsConfig from '../../config/districts.json';
 import game from '../../config/game.json';
 import treesConfig from '../../config/trees.json';
 import pavement from '../../config/pavement.json';
 import cfg from '../../config/streets-fit.json';
 import type { WorldManifest } from '../../src/core/types';
+import { districts as districtsConfig, fronts, streetLooks } from '../../src/world/districtFiles';
 import { districtFinder, loadDistricts } from '../../src/world/relief/districts';
 import { insideRing, signedArea } from '../../src/world/rings';
 import { encodeFit, type FitColumns, GONE, laneOffset, LEG, type SpotRules, StreetFit } from '../../src/world/streets/fit';
@@ -751,7 +751,7 @@ say('calzadas ajustadas');
 
 // ---------------------------------------------------------------- informe
 
-const districts = await loadDistricts(districtsConfig as never, 'http://world/manifest.json', manifest);
+const districts = await loadDistricts(districtsConfig, fronts, 'http://world/manifest.json', manifest);
 const find = districtFinder(districts);
 interface Tally { fronts: number; before: number; after: number; runsBefore: number; runsAfter: number; narrow: number; parks: number }
 const tally = new Map<string, Tally>();
@@ -811,7 +811,7 @@ const marks = new Map<Way, [number, number][]>();
 for (const [c, [i, j]] of roadChunks.entries()) {
   const { r, c: lit, m: moved } = JSON.parse(await readFile(new URL(`roads/${i}_${j}.json`, world), 'utf8')) as { r: Row[]; c?: number[]; m?: number[] };
   const arms = r.map((row): Arm => {
-    const { zebra, grid } = new StreetWear(pavement.streets, find, row.slice(0, 8) as number[], row[1], row[8], row[9]);
+    const { zebra, grid } = new StreetWear({ ...pavement.streets, districts: streetLooks }, find, row.slice(0, 8) as number[], row[1], row[8], row[9]);
     return {
       priority: row[0], oneway: !!row[6], half: row[1] + Math.max(row[12] ?? 0, row[13] ?? 0), xz: row[8], s: row[9], boxes: [...row[10]], crossings: [...row[11]],
       zebra, grid,

@@ -1,0 +1,154 @@
+{
+  "areas": [
+    { "name": "Urdesa Central y Norte", "basis": "measured", "zones": ["Urdesa Central", "Urdesa Norte"] },
+    {
+      "name": "Resto de Urdesa y Lomas de Urdesa",
+      "basis": "assumed",
+      "why": "Es parte de Urdesa; las fotos no llegaron hasta ahí.",
+      "zones": ["Urdesa"]
+    },
+    {
+      "name": "Miraflores, El Paraíso y Bellavista",
+      "basis": "assumed",
+      "why": "Ciudadelas vecinas de villas con retiro, parecidas a Urdesa.",
+      "zones": ["Miraflores", "Paraíso", "Bellavista"]
+    },
+    {
+      "name": "Kennedy (Vieja, Nueva y Norte)",
+      "basis": "assumed",
+      "why": "Villas de lote grande con retiro y cerramiento, como Urdesa.",
+      "zones": ["Kennedy"]
+    },
+    {
+      "name": "Urdenor, Urbanor y Ciudad Colón",
+      "basis": "assumed",
+      "why": "Villas de 2 pisos en lotes medianos, al lado de Urdesa Norte.",
+      "zones": ["Urdenor 1", "Urdenor 2", "Urbanor", "Ciudad Colón"]
+    },
+    {
+      "name": "Los Ceibos, Ceibos Norte y San Eduardo",
+      "basis": "assumed",
+      "why": "Villas de lote amplio con muro y retiro; Urdesa es lo medido más parecido.",
+      "zones": ["Ceibos Norte", { "name": "Tarqui", "kind": "parroquia" }, "San Eduardo"]
+    },
+    {
+      "name": "Barrio Centenario",
+      "basis": "assumed",
+      "why": "Barrio residencial de villas con jardín y cerramiento.",
+      "zones": ["Barrio Centenario"]
+    }
+  ],
+  "streets": { "wear": 0.9, "walkTiles": 0.12, "zebra": 0.35, "grid": 0.1 },
+  "clutter": { "tree": 0.5, "bags": 0.22, "bin": 0.2, "pot": 0.3 },
+  "wires": { "share": 1, "plant": 1, "facing": 0.85, "corner": 0.85, "trunk": [1, 3], "bundle": [14, 24], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
+  "vendors": 0.16,
+  "posters": 0.26,
+  "style": {
+    "name": "Urdesa",
+    "rows": 0.3, "storey": [2.9, 3.2],
+    "walls": [
+      { "color": "#ededea", "weight": 0.208, "family": "blanco" },
+      { "color": "#d8d8d6", "weight": 0.104, "family": "blanco" },
+      { "color": "#f3f2ee", "weight": 0.104, "family": "blanco" },
+      { "color": "#e4dfc4", "weight": 0.13, "family": "crema o beige" },
+      { "color": "#b3a892", "weight": 0.065, "family": "crema o beige" },
+      { "color": "#e5e2d6", "weight": 0.065, "family": "crema o beige" },
+      { "color": "#ddbe84", "weight": 0.052, "family": "amarillo u ocre" },
+      { "color": "#d3a64e", "weight": 0.026, "family": "amarillo u ocre" },
+      { "color": "#e8ce8c", "weight": 0.026, "family": "amarillo u ocre" },
+      { "color": "#c49a80", "weight": 0.046, "family": "melocotón o naranja" },
+      { "color": "#c77b52", "weight": 0.023, "family": "melocotón o naranja" },
+      { "color": "#d9b9a0", "weight": 0.023, "family": "melocotón o naranja" },
+      { "color": "#8a8b8c", "weight": 0.039, "family": "gris" },
+      { "color": "#6f6e6a", "weight": 0.02, "family": "gris" },
+      { "color": "#a9abad", "weight": 0.02, "family": "gris" },
+      { "color": "#9e8f7a", "weight": 0.02, "family": "marrón" },
+      { "color": "#8a8266", "weight": 0.007, "family": "marrón" },
+      { "color": "#2f7fb8", "weight": 0.013, "family": "azul" },
+      { "color": "#c493a0", "weight": 0.013, "family": "rosado o salmón" }
+    ],
+    "trims": [
+      { "color": "#c98f74", "weight": 0.102 },
+      { "color": "#c4763c", "weight": 0.051 },
+      { "color": "#e0a07c", "weight": 0.051 },
+      { "color": "#efede4", "weight": 0.093 },
+      { "color": "#d9d9d6", "weight": 0.046 },
+      { "color": "#efefef", "weight": 0.046 },
+      { "color": "#9a4438", "weight": 0.074 },
+      { "color": "#8e3a2a", "weight": 0.037 },
+      { "color": "#a97f6e", "weight": 0.037 },
+      { "color": "#7c7066", "weight": 0.047 },
+      { "color": "#5c646b", "weight": 0.023 },
+      { "color": "#aeb2b8", "weight": 0.023 },
+      { "color": "#6fa07a", "weight": 0.047 },
+      { "color": "#3f7a62", "weight": 0.023 },
+      { "color": "#a9ac90", "weight": 0.023 },
+      { "color": "#5a5550", "weight": 0.037 },
+      { "color": "#2a2a2c", "weight": 0.019 },
+      { "color": "#5a5a5c", "weight": 0.019 },
+      { "color": "#c29b5e", "weight": 0.042 },
+      { "color": "#e5ae2c", "weight": 0.014 },
+      { "color": "#dcc9a0", "weight": 0.028 },
+      { "color": "#bfa888", "weight": 0.014 },
+      { "color": "#d8cdb8", "weight": 0.014 },
+      { "color": "#1fa3a8", "weight": 0.028 },
+      { "color": "#3fa58f", "weight": 0.009 },
+      { "color": "#cfa596", "weight": 0.028 },
+      { "color": "#c08a7e", "weight": 0.009 },
+      { "color": "#6b4a3a", "weight": 0.019 }
+    ],
+    "trimmed": 0.701,
+    "plinth": 0.065,
+    "plinths": [
+      { "color": "#8e3a2a", "weight": 0.148 },
+      { "color": "#5c646b", "weight": 0.093 },
+      { "color": "#3f7a62", "weight": 0.093 },
+      { "color": "#2a2a2c", "weight": 0.074 },
+      { "color": "#6b4a3a", "weight": 0.019 }
+    ],
+    "wear": [0.09, 0.71],
+    "finish": { "plaster": 0.909, "brick": 0.013, "stone": 0.078 },
+    "side": { "plaster": 0.938, "block": 0.062 },
+    "roof": { "parapet": 0.33, "eave": 0.27, "zinc": 0.267, "tile": 0.133 },
+    "balcony": {
+      "none": 0.753,
+      "out": 0.156,
+      "sunk": 0.091,
+      "share": [0.4, 0.9],
+      "rail": { "solid": 0.263, "bars": 0.579, "balusters": 0.105, "glass": 0.053 }
+    },
+    "window": {
+      "width": [1.3, 3],
+      "height": [0.8, 1.5],
+      "share": [0.22, 0.6],
+      "kind": { "sliding": 0.722, "fixed": 0.185, "louvre": 0.074, "wood": 0.019 }
+    },
+    "guards": { "probability": 0.377, "where": { "ground": 0.05, "all": 0.6, "upper": 0.35 }, "share": [0.5, 1] },
+    "eyebrow": 0.052,
+    "ledge": 0.156,
+    "ac": 0.336,
+    "awning": 0.13,
+    "arcade": { "probability": 0.057, "minHeight": 6, "height": [2.76, 3.56], "bay": [3.26, 4.38] },
+    "overhang": 0,
+    "terrace": 0.04, "unfinished": 0,
+    "garage": 0.076,
+    "front": { "wall": 0.416, "fence": 0.195, "both": 0.065, "open": 0.221, "height": [2, 2.9], "setback": [2, 6], "gate": { "cars": 0.8, "solid": 0.92 } },
+    "dressing": {
+      "iron": { "bars": 0.35, "lattice": 0.08, "rings": 0.12, "girdle": 0.08, "arches": 0.15, "scrolls": 0.16, "medallion": 0.14, "grid": 0.05 },
+      "fence": { "bars": 0.5, "rings": 0.15, "arches": 0.2, "medallion": 0.15 },
+      "skirt": { "paint": 0.35, "tile": 0.2, "stone": 0.45 },
+      "arch": 0.2,
+      "meters": 0.6,
+      "pipe": 0.45,
+      "spouts": 0.25,
+      "celosia": 0.15,
+      "vent": 0.25,
+      "number": 0.75,
+      "patch": 0.25,
+      "wire": 0.25,
+      "lamp": 0.5
+    },
+    "blocks": { "balcones": 0.2, "cintas": 0.2, "marcos": 0.3, "reticula": 0.12, "sencilla": 0.18 },
+    "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Suburbio: alto del portal (3), columnas del portal (3). Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
+  }
+}

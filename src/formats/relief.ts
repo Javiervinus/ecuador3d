@@ -9,6 +9,9 @@ import type { GameConfig } from '../core/types';
 
 export type ReliefConfig = GameConfig['buildings']['relief'];
 
+/** Dibujo de una reja: qué motivo lleva y cómo se reparte (config/buildings.json → relief.iron.styles). */
+export type IronStyle = keyof ReliefConfig['iron']['styles'];
+
 /** Qué es la superficie de un vértice (canal alfa de aTint). */
 export const PART = {
   /** Muro: lo pinta la tabla (vanos, bandas, pilastras). */

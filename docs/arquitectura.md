@@ -136,7 +136,7 @@ Lo que más se usa del `PlaceKit`:
 |---|---|
 | Un lugar de un tipo que ya existe | Su archivo en `config/` y un renglón en `config/monuments.json` → `list` |
 | Un tipo de lugar | Un archivo en `src/world/` con su `PlaceType`, y su nombre en `PLACE_TYPES` (`places/list.ts`) |
-| Un barrio con su estilo de casas | `config/districts.json`; se comprueba con `npm run check:districts` |
+| Un barrio con su estilo de casas | Una carpeta en `config/districts/`; se comprueba con `npm run check:districts` |
 | Un dibujo de material | `src/render/shading/`, y se usa desde `surface()` del material |
 | Algo que cambia en cada cuadro | Una fila en `src/app/play/systems.ts`, en su grupo |
 | Un paso de la entrada | Un archivo en `src/app/boot/`, y su llamada donde le toca |

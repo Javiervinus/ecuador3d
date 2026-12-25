@@ -2,9 +2,10 @@ import { ShapeUtils, Vector2 } from 'three/webgpu';
 import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { AC_AT, FLAG, IRON, ONE_SIDED, OPENING, PART, RAIL, RELIEF_REACH, type ReliefConfig } from '../../formats/relief';
 import { type Cell, type Plan, type ReliefSetup, type Wall, acRect, archRise } from './compose';
-import type { Face } from './districts';
+import type { Face } from '../../formats/districts';
 import { buildHalfStorey, buildRaised, buildRebar } from './hillside';
-import { type IronStyle, ironFields } from './ironwork';
+import type { IronStyle } from '../../formats/relief';
+import { ironFields } from './ironwork';
 import { type PitchedFrame, type ShedFrame, frameAt, outset, roofHeight } from './roofs';
 
 /** Geometría con volumen lista para la GPU (atributos en formats/relief.ts). */
@@ -1124,7 +1125,7 @@ const DIGITS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 /**
  * Lo que la gente le va colgando a su casa: bajante de agua, medidores de luz con su tubo y su cable, desagües,
  * bloque calado, número, remiendos, antena de televisión y ropa secándose en el balcón. Las partes son
- * supuestas (config/districts.json → dressing); nada tapa un vano, un local ni otra pieza.
+ * supuestas (style.json de cada barrio → dressing); nada tapa un vano, un local ni otra pieza.
  */
 function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u: number; v: number }[], from: number, cfg: ReliefConfig): void {
   const { plan, wall: w } = b;

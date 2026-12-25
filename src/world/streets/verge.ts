@@ -1,13 +1,16 @@
-import type file from '../../../config/avenues/samborondon-verge.json';
+import type { VergeFile } from '../../formats/districts';
 import { VERGE } from '../../formats/streets';
 
 /**
- * El borde de un parterre (config/avenues/<avenida>-verge.json): dónde el bordillo va pintado y dónde, detrás de él,
- * hay una franja de grava roja con medias lunas blancas. El worker de calles lo guarda por texel en el canal del código
+ * El borde de un parterre (config/avenues/<avenida>-verge.json y config/districts/<barrio>/verge.json): dónde el
+ * bordillo va pintado y dónde, detrás de él, hay una franja de grava roja con medias lunas blancas. Cómo se ven está en
+ * config/pavement.json → verge: los colores se ajustaron en el juego contra la foto de Mapillary 3400260546914138,
+ * comparando los dos con su asfalto; `line` es la línea amarilla de la calzada, a cuántos metros del bordillo va y su
+ * ancho (la misma foto, 986217702325808 y 1131004801628136). El worker de calles lo guarda por texel en el canal del código
  * de las canchas, en negativo y solo lejos de ellas, y el shader (render/shading/roads.ts) lo dibuja con la distancia
  * al borde de la calzada: así sigue el bordillo del juego y no el de la imagen satelital.
  */
-export type VergeConfig = typeof file;
+export type VergeConfig = Required<VergeFile>;
 
 /** ¿Está (x, z) dentro del anillo [x, z, x, z…]? */
 function inside(ring: readonly number[], x: number, z: number): boolean {

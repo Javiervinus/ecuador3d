@@ -1,5 +1,7 @@
 import type { GameConfig } from '../core/types';
 import type { Solids } from '../vehicles/solids';
+import type { WireShares } from '../formats/districts';
+import { wires } from './districtFiles';
 import type { CurbSide } from './curbSide';
 import { pointOn } from './graph';
 import { POLE } from './lampPoles';
@@ -9,8 +11,6 @@ import type { LampData } from './streetLamps';
 import type { TrafficNetwork } from './traffic';
 
 type WiresConfig = GameConfig['overheadWires'];
-/** `secondary`: cables de baja tensión, si no son los de siempre. */
-export type WireDistrict = WiresConfig['districts']['default'] & { secondary?: number };
 
 /** Metros desde el eje de una calle hasta salir de la calzada hacia (nx, nz). */
 export function edgeFrom(curb: CurbSide, x: number, z: number, nx: number, nz: number, reach: number): number {
@@ -82,9 +82,8 @@ export class UtilityPosts {
     return `${Math.floor(x / this.cfg.cell)},${Math.floor(z / this.cfg.cell)}`;
   }
 
-  about(x: number, z: number): WireDistrict {
-    const { districts } = this.cfg;
-    return districts[this.world.district(x, z, 1).id as keyof typeof districts] ?? districts.default;
+  about(x: number, z: number): WireShares {
+    return wires[this.world.district(x, z, 1).id] ?? wires.default;
   }
 
   /** Los postes de una celda. */

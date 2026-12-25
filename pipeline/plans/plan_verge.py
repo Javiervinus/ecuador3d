@@ -8,7 +8,7 @@ el seto que la cierra, la jardinera con cerca y las palmas del medio.
 
 Cada tramo se da por las `z` donde empieza y termina y el lado del parterre; el anillo va del medio del parterre (la
 línea de los postes de luz) hasta pasado su bordillo, y el shader lo recorta con el bordillo del juego. El seto va a
-`depth` m de ese mismo bordillo (pipeline/plans/planting/avenida-samborondon-curbs.json).
+`verge.depth` m (config/pavement.json) de ese mismo bordillo (pipeline/plans/planting/avenida-samborondon-curbs.json).
 """
 import json
 import math
@@ -60,12 +60,6 @@ def strip(side, a, b):
 x0, x1, z0, z1 = PLAZA
 file = {
     'source': 'Grava roja con medias lunas blancas: imagen satelital de Esri (Maxar, 2025-05) y Mapillary, kaart_2, 2023-04-14, CC BY-SA 4.0. Bordillo amarillo: las mismas fotos (sus números, en cada tramo); la imagen satelital no llega a mostrar si sigue pintado. Lo escribe pipeline/plans/plan_verge.py.',
-    'look': {
-        # Colores ajustados en el juego contra la foto 3400260546914138, comparando los dos con su asfalto.
-        'depth': 3.3, 'red': '#5f3b30', 'white': '#a29a8e', 'grain': {'size': 0.055, 'contrast': 0.7},
-        # `line`: la línea amarilla de la calzada, a cuántos metros del bordillo va y su ancho (fotos 3400260546914138, 986217702325808 y 1131004801628136).
-        'paint': {'color': '#c9921c', 'chips': 0.7, 'line': {'at': 0.17, 'width': 0.1}},
-    },
     'beds': [{'ring': strip(s, a, b), 'white': {'centre': c, 'period': p, 'depth': d}} for s, a, b, c, p, d in BEDS],
     'paint': [{'photos': photos, 'ring': strip(s, a, b)} for s, a, b, photos in PAINT]
     + [{'photos': '3513325445623618, 973923163781221, 634497848563261', 'ring': [x0, z0, x1, z0, x1, z1, x0, z1]}],
@@ -80,7 +74,8 @@ print(len(file['beds']), 'franjas,', len(file['paint']), 'tramos amarillos')
 CURBS = json.loads((ROOT / 'pipeline/plans/planting/avenida-samborondon-curbs.json').read_text())
 AVENUE = ROOT / 'config/avenues/samborondon.json'
 avenue = json.loads(AVENUE.read_text())
-RAISE = round(json.loads((ROOT / 'config/pavement.json').read_text())['raise']['height'] * 100)
+PAVEMENT = json.loads((ROOT / 'config/pavement.json').read_text())
+RAISE, DEPTH = round(PAVEMENT['raise']['height'] * 100), PAVEMENT['verge']['depth']
 seed = random.Random('parterre samborondon')
 
 # Palmas reales del parterre: `z` de cada sombra en la imagen satelital de Esri (2025-05, ±1 m); -4734 y -4744, por la foto 773479344191235.
@@ -105,7 +100,7 @@ def curb(side, z):
 
 def hedge(bed):
     """A cuántos metros del bordillo va el seto de una franja, hacia adentro."""
-    return file['look']['depth'] + (INSIDE if bed in FENCED else HEDGE['behind'])
+    return DEPTH + (INSIDE if bed in FENCED else HEDGE['behind'])
 
 
 # En las fotos ningún árbol sale de la grava: los que cayeron ahí pasan a la línea del seto.
@@ -165,7 +160,7 @@ for bed in BEDS:
 
 
 def edge(z, more=0.0):
-    return [round(curb('e', z) - file['look']['depth'] - WALL - more, 2), round(z, 2)]
+    return [round(curb('e', z) - DEPTH - WALL - more, 2), round(z, 2)]
 
 
 def run(a, b):

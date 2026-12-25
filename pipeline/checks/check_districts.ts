@@ -1,5 +1,5 @@
 /**
- * Revisa los estilos por barrio (config/districts.json) con todos los edificios de public/world:
+ * Revisa los estilos por barrio (config/districts/) con todos los edificios de public/world:
  *
  *   npm run check:districts -- [medidas.json]
  *
@@ -9,7 +9,8 @@
  */
 import { readFile, readdir } from 'node:fs/promises';
 import { runnerImport } from 'vite';
-import type { DistrictStyle, Zone } from '../../src/world/relief/districts';
+import type { DistrictStyle } from '../../src/formats/districts';
+import type { Zone } from '../../src/world/relief/districts';
 
 type Districts = typeof import('../../src/world/relief/districts');
 
@@ -34,11 +35,12 @@ const { module: districts } = await runnerImport<Districts>(new URL('src/world/r
   configFile: false,
   logLevel: 'error',
 });
-const config = await json<Parameters<Districts['districtSetup']>[0]>(new URL('config/districts.json', ROOT));
+const { module: files } = await runnerImport<typeof import('../../src/world/districtFiles')>(new URL('src/world/districtFiles.ts', ROOT).pathname, { configFile: false, logLevel: 'error' });
+const { districts: config, fronts } = files;
 const buildingsConfig = await json<typeof import('../../config/buildings.json')>(new URL('config/buildings.json', ROOT));
 const { zones } = await json<{ zones: Zone[] }>(new URL('zones.json', WORLD));
-const entries = districts.districtAreas(config);
-const setup = districts.districtSetup(config, zones);
+const entries = config.areas;
+const setup = districts.districtSetup(config, fronts, zones);
 
 checkZones();
 for (const [id, style] of Object.entries(setup.styles)) checkStyle(id, style);
@@ -93,6 +95,19 @@ const total = buildings.length;
 console.log(`${total} edificios · ${micros.toFixed(2)} µs cada uno · ${percent(moved, total).trim()} toma el estilo del barrio vecino\n`);
 console.log('Por estilo');
 for (const [id, n] of ranked(styles)) console.log(`  ${id.padEnd(10)} ${String(n).padStart(7)} ${percent(n, total)}`);
+/** Lo que un barrio puede traer y no trae no falla: se dice qué vale ahí. */
+const optional: [table: object, instead: string][] = [
+  [files.streetLooks, 'calles sin baldosas, cebras ni rombos'],
+  [files.clutterShares, 'nada puesto en sus veredas'],
+  [files.wires, 'los cables de toda la ciudad'],
+  [files.vendors, 'los vendedores de toda la ciudad'],
+  [files.posters, 'los afiches de toda la ciudad'],
+];
+console.log('\nLo que un barrio no dice');
+for (const id of Object.keys(config.styles)) {
+  const instead = optional.flatMap(([table, text]) => (id in table ? [] : [text]));
+  if (instead.length) console.log(`  ${id}: ${instead.join(', ')}`);
+}
 console.log('\nPor base');
 for (const [id, n] of ranked(bases)) console.log(`  ${id.padEnd(10)} ${String(n).padStart(7)} ${percent(n, total)}`);
 const without = [...lost.values()].reduce((sum, n) => sum + n, 0);
@@ -104,7 +119,7 @@ console.log('\n| Barrio | Estilo | Base | Por qué | Edificios |\n|---|---|---|-
 for (const e of [...entries].sort((a, b) => b.basis.localeCompare(a.basis) || (places.get(b.name) ?? 0) - (places.get(a.name) ?? 0))) {
   const n = places.get(e.name) ?? 0;
   expect(n > 0, `ningún edificio en "${e.name}"`);
-  const style = (config.styles as Record<string, { name: string }>)[e.style].name;
+  const style = config.styles[e.style].name;
   console.log(`| ${e.name} | ${style} | ${e.basis === 'measured' ? 'medido' : 'supuesto'} | ${e.why ?? 'Contado en fotos de la calle.'} | ${n.toLocaleString('es-EC')} |`);
 }
 
@@ -112,7 +127,7 @@ interface Measures {
   zonas: Record<string, { color_principal: { familias: { familia: string; prob: number }[] } }>;
 }
 const measures = process.argv[2] ? await json<Measures>(process.argv[2]) : null;
-console.log(`\nColores: medido → obtenido (puntos; ${measures ? process.argv[2] : 'config/districts.json'})`);
+console.log(`\nColores: medido → obtenido (puntos; ${measures ? process.argv[2] : 'config/districts/'})`);
 for (const [id, counts] of tones) {
   const { walls } = setup.styles[id];
   const sample = [...counts.values()].reduce((sum, n) => sum + n, 0);

@@ -2,8 +2,6 @@ import * as THREE from 'three/webgpu';
 import { DataUtils } from 'three/webgpu';
 import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
-import verge from '../../config/avenues/samborondon-verge.json';
-import suburbioVerge from '../../config/avenues/suburbio-verge.json';
 import type { Course } from '../core/course';
 import { download } from '../core/retry';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
@@ -15,6 +13,7 @@ import type { Uploads } from '../render/uploads';
 import { startFailed } from '../core/failures';
 import { type CurbRequest, type CurbResult, type FlatAreas, type RaiseField, riseIn } from './curb';
 import type { StreetFit } from './streets/fit';
+import { clutterShares, streetLooks, verge } from './districtFiles';
 import type { DistrictSetup } from './relief/districts';
 import type { FloorField, RoadError, RoadRequest, RoadResult, WorkerSetup } from './roadWorker';
 import roadWorker from './roadWorker?worker&url';
@@ -121,7 +120,14 @@ export class Roads {
 
   /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
   setDistricts(districts: DistrictSetup, flat: FlatAreas): void {
-    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter, verge: { ...verge, paint: [...verge.paint, ...suburbioVerge.paint] } };
+    const setup: WorkerSetup = {
+      config: { ...pavement.streets, districts: streetLooks },
+      districts,
+      raise: pavement.raise,
+      flat,
+      clutter: { ...clutter, districts: clutterShares },
+      verge,
+    };
     for (const worker of this.workers) worker.post(() => [setup]);
   }
 

@@ -25,7 +25,8 @@ import { flightBlocks, halfStoreyOf, liftOf } from './relief/hillside';
 import { type Fence, type FenceBlock, FenceLines, buildFence, fenceBlocks, layFence } from './relief/fences';
 import { type Bounds, type StreetSources, type Streets, loadStreets } from './relief/streets';
 import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, lanternLight, packPlan, wallsOf } from './relief/compose';
-import { type DistrictSetup, type DistrictStyle, type FindDistrict, districtFinder, weighted } from './relief/districts';
+import type { DistrictStyle } from '../formats/districts';
+import { type DistrictSetup, type FindDistrict, districtFinder, weighted } from './relief/districts';
 import { type PitchedFrame, type RoofPlan, frameAt, pitchedFrame, pitchedWalls } from './relief/roofs';
 import { type SkylinePart, splitByChunk } from './skylineParts';
 

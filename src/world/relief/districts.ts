@@ -1,163 +1,7 @@
-import alborada from '../../../config/fronts/alborada.json';
-import colinas from '../../../config/fronts/colinas.json';
-import suburbio from '../../../config/fronts/suburbio.json';
 import { download } from '../../core/retry';
-import type { DistrictsConfig, WorldManifest } from '../../core/types';
-import type { AC_AT, OPENING, SKIRT } from '../../formats/relief';
-import type { IronStyle } from './ironwork';
+import type { WorldManifest } from '../../core/types';
+import type { CityRules, DistrictsConfig, DistrictStyle, FrontsFile, Weighted, WeightedColor, ZoneRef } from '../../formats/districts';
 import { type Rgb, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
-
-/**
- * Cómo se construye en cada barrio: partes de los edificios (0 a 1) y medidas en metros, contadas en
- * fotos de la calle (config/districts.json). Un rango es [bajo, alto]; una lista con pesos, qué tan
- * seguido sale cada opción.
- */
-export type Range = [number, number];
-export type Weighted<T extends string = string> = Partial<Record<T, number>>;
-export interface WeightedColor {
-  color: string;
-  weight: number;
-  /** Familia con que se contó en las fotos ("crema o beige"). */
-  family?: string;
-}
-
-/** Un vano medido en una foto: de dónde a dónde va, desde la punta izquierda del muro visto de frente y desde el piso de su planta (m). */
-export interface FaceOpening {
-  kind: keyof typeof OPENING;
-  u: Range;
-  v: Range;
-  guard?: boolean;
-  ac?: keyof typeof AC_AT;
-  /** Balcón que sale (m) o que se hunde (negativo), si lleva baranda en vez de pretil, y su ancho si no es el de la crujía. */
-  balcony?: number;
-  rail?: boolean;
-  span?: number;
-}
-
-/** Algo pegado a la fachada: una caja que sale de `d[0]` a `d[1]` m, un paño pintado que deja libres los vanos, una reja plana o una mancha de borde irregular. Las alturas, desde la vereda. */
-export interface FacePiece {
-  kind?: 'box' | 'paint' | 'iron' | 'patch' | 'drip';
-  u: Range;
-  v: Range;
-  d?: Range;
-  color: string;
-  iron?: IronStyle;
-}
-
-/** Un muro de una casa que se reconoce, vano por vano. Los que no se midieron quedan como los de un patio. */
-export interface Face {
-  /** Hacia dónde mira (grados, 0 = este, 90 = sur). */
-  turn: number;
-  /** Crujías iguales en que se parte el muro: cada vano cabe entero en una. Si falta, se buscan las que corren menos los vanos. */
-  bays?: number;
-  /** Los vanos de cada planta, de abajo hacia arriba. */
-  rows: FaceOpening[][];
-  /** Alto del zócalo (puede ser toda la planta baja), del antepecho del techo y cuánto vuela el piso de arriba (m). */
-  skirt?: number;
-  parapet?: number;
-  jut?: number;
-  pieces?: FacePiece[];
-}
-
-export interface DistrictStyle {
-  /** Alto de un piso. */
-  storey: Range;
-  /** Parte de las huellas anchas y bajas que son varias casas pegadas (los datos las traen como una sola). */
-  rows: number;
-  /** Colores de los muros, de los remates (y qué parte los lleva) y del zócalo pintado. */
-  walls: WeightedColor[];
-  trims: WeightedColor[];
-  trimmed: number;
-  plinth: number;
-  plinths: WeightedColor[];
-  /** Parte de los zócalos que va del color de los remates, si no es la general (`buildings.relief.plinthMatch`). */
-  plinthMatch?: number;
-  /** Qué tan gastada está la pintura: 0 = recién pintada, 1 = muy gastada. */
-  wear: Range;
-  /** Acabado de la fachada y de los costados a la vista (claves de FINISH). */
-  finish: Weighted;
-  side: Weighted;
-  /** Remate de una casa: antepecho, losa con alero, zinc a la vista o teja. */
-  roof: Weighted<'parapet' | 'eave' | 'zinc' | 'tile'>;
-  balcony: { none: number; out: number; sunk: number; share: Range; rail: Weighted<'solid' | 'bars' | 'balusters' | 'glass'> };
-  window: {
-    width: Range;
-    height: Range;
-    /** Parte del ancho de la fachada que son ventanas. */
-    share: Range;
-    kind: Weighted<'sliding' | 'fixed' | 'louvre' | 'wood'>;
-  };
-  /** Rejas: qué parte de los edificios las lleva, en qué pisos y en qué parte de las ventanas de esos pisos. */
-  guards: { probability: number; where: Weighted<'ground' | 'all' | 'upper'>; share: Range };
-  /** Casas con marco de otro color en las ventanas y pilastras entre crujías. */
-  frame?: number;
-  pilaster?: number;
-  /** Pintura de este barrio, si no es la general (ver DistrictSetup.paint). */
-  paint?: DistrictSetup['paint'];
-  /** Alerito sobre cada ventana, losa corrida, aires por ventana y toldos. */
-  eyebrow: number;
-  ledge: number;
-  ac: number;
-  awning: number;
-  /** Portal con columnas y vuelo sin columnas, para los edificios de al menos `minHeight` m. */
-  arcade: { probability: number; minHeight: number; height: Range; bay: Range };
-  overhang: number;
-  /** Azoteas: parte con un techo de zinc sobre postes, y parte a medio construir (columnas en espera). */
-  terrace: number;
-  unfinished: number;
-  /**
-   * Barrio de ladera: las casas entran a la altura de su calle, y de las que están cuesta arriba (`from`: cuánto sube
-   * su terreno, m) una parte queda sobre un muro de contención con gradas. `extra`: lo que el muro sube sobre el terreno
-   * de atrás; `height`: entre qué alturas queda; `stone`: parte de piedra a la vista (el resto, hormigón).
-   */
-  raised?: { share: number; from: number; extra: Range; height: Range; stone: number };
-  /** Pisos a medio hacer: parte de las casas de dos pisos con el de arriba sin terminar y parte de las de uno con otro encima, y peso de cada estado. */
-  half?: { upper: number; added: number; walls: number; frame: number; columns: number };
-  /** Parte de las calles comerciales con locales sin nombre en toda la planta baja (los negocios con nombre siempre están). */
-  shops?: number;
-  /** `false`: sin los negocios con letrero que traen los datos (la casa se vio, y ahí no hay ninguno). */
-  named?: boolean;
-  /** Fuera de una calle comercial de los datos: parte de las casas al ras de la vereda con locales sin nombre abajo. */
-  stores?: number;
-  /** Metros de la planta baja con locales de lado a lado, si no son los generales (`ground.shop`): en una casa baja, más quitan el piso de arriba. */
-  shopHeight?: number;
-  /** Planta baja sin negocios en los datos: parte con garaje. */
-  garage: number;
-  /** Planta baja sin negocios en los datos: parte cerrada con cortinas metálicas, una por crujía y sin letrero. */
-  shutters?: number;
-  /** Frente del lote: muro, reja, muro con reja o abierto (jardín o parqueo) si la casa está retirada; el resto, al ras. */
-  front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range; /** Portones: parte con entrada de carro y parte de plancha maciza, si no son los generales. */ gate?: { cars: number; solid: number }; /** De qué es el muro, si no va siempre enlucido y pintado. */ finish?: Weighted<'plaster' | 'block' | 'cement'> };
-  /**
-   * Porche enrejado de una casa que llega a la vereda: muro bajo (`low`, m) con reja hasta el dintel y, detrás, el cuarto
-   * abierto (`depth`, m). `share`: parte de las crujías que lo llevan, fuera de la puerta y el garaje; las demás, ventana.
-   * El muro bajo es el zócalo de la casa (`plinth`, `dressing.skirt`). Una casa retirada no lo usa: para ella está `front.both`.
-   */
-  porch?: { probability: number; share: Range; low: Range; depth: Range; bay: Range };
-  /** Color de las rejas de ventanas, puertas, porches y cercas, si no es el de toda la ciudad. */
-  metals?: WeightedColor[];
-  /** Lo que viste los muros de una casa: dibujo de sus rejas y cercas, material del zócalo, y parte de las casas que lleva cada cosa. */
-  dressing: {
-    iron: Weighted<IronStyle>;
-    fence: Weighted<IronStyle>;
-    skirt: Weighted<keyof typeof SKIRT>;
-    arch: number;
-    meters: number;
-    pipe: number;
-    spouts: number;
-    celosia: number;
-    vent: number;
-    number: number;
-    patch: number;
-    wire: number;
-    lamp: number;
-    /** Farol de hierro colgado del muro, que alumbra la calle. */
-    lantern?: number;
-  };
-  /** Solo en una casa de config/fronts/: sus muros medidos, primero el de la puerta, en vez de lo que toca al azar. */
-  faces?: Face[];
-  /** Peso de cada estilo de edificio de varios pisos (config/buildings.json → relief.styles). */
-  blocks: Weighted;
-}
 
 /** Un barrio en el marco local, con el estilo que le toca. */
 export interface District {
@@ -166,38 +10,25 @@ export interface District {
   style: string;
   rings: number[][];
   bbox: [number, number, number, number];
-  /** Zona de fondo: también cubre ríos y campo, y no toma edificios de las demás al mezclar los límites. */
+  /** Ver DistrictArea.background. */
   background: boolean;
-  /** Zona medida de pocas cuadras: sus edificios no toman el estilo de la vecina al mezclar los límites (los de afuera sí pueden tomar el suyo). */
+  /** Ver DistrictArea.firm. */
   firm: boolean;
 }
 
-/** Una casa que se reconoce (config/fronts/<barrio>.json): dónde está y qué cambia del estilo de su barrio. */
+/** Una casa que se reconoce (config/districts/<barrio>/fronts.json): dónde está y qué cambia del estilo de su barrio. */
 export interface Front {
   ring: number[];
   style: DistrictStyle;
 }
 
 /** Lo que recibe el worker. */
-export interface DistrictSetup {
+export interface DistrictSetup extends CityRules {
   /** Casas con su propia fachada, medida en fotos de la calle. */
   fronts: Front[];
   styles: Record<string, DistrictStyle>;
   /** De la zona más chica a la más grande. */
   areas: District[];
-  /** Estilo donde no llega ninguna zona, si no hay una cerca. */
-  fallback: string;
-  /** Cuánto puede correrse (m) el punto con que un edificio busca su barrio: así el límite no es una raya. */
-  blend: number;
-  /** Hasta dónde (m) se busca la zona más cercana cuando ninguna contiene el punto. */
-  reach: number;
-  /** Variación de cada edificio sobre su color y cuánto lo lleva hacia `dust` el desgaste completo. */
-  wall: { lightness: number; warmth: number; fade: number; dust: string };
-  /**
-   * Pintura asoleada: parte de la viveza que queda en muros, remates y zócalos, y cuánto se aclaran hacia `veil`.
-   * El color medido en una foto ya trae sombra y contraste; puesto tal cual sale más oscuro y más vivo que en la calle.
-   */
-  paint: { walls: number; trims: number; lift: number; veil: string };
 }
 
 export interface DistrictPick {
@@ -224,24 +55,6 @@ export interface Zone {
   rings: number[][];
 }
 
-/** Zona de una entrada: por su nombre y, si hay varias que se llaman igual, su tipo o un punto [x, z] (la más chica que lo contiene). */
-type ZoneRef = string | { name: string; kind?: string; at?: [number, number] };
-
-/** Una entrada de `areas` en config/districts.json: qué zonas usan qué estilo y si se midió ahí o se supuso. */
-export interface DistrictArea {
-  name: string;
-  style: string;
-  basis: 'measured' | 'assumed';
-  why?: string;
-  /** Ver District.background. */
-  background?: boolean;
-  /** Ver District.firm. */
-  firm?: boolean;
-  zones?: ZoneRef[];
-  /** Límites hechos a mano donde OSM no tiene, en el marco de zones.json, con su fuente. */
-  polygons?: { ring: number[]; source: string }[];
-}
-
 /** Azar de cada decisión de un edificio (sin repetir los de compose.ts, salvo el desgaste: es el mismo). */
 const SALT = { wear: 56, angle: 901, distance: 902, color: 903, lightness: 904, warmth: 905 } as const;
 
@@ -264,12 +77,6 @@ function boxOf(rings: number[][]): District['bbox'] {
   return box;
 }
 
-/** Las casas de cada barrio que se reconocen: su archivo dice el estilo que siguen y qué cambia cada una. */
-const FRONTS: { style: string; /** Lo que cambia de toda casa con `faces`. */ measured?: object; houses: { ring: number[]; set: object }[] }[] = [suburbio, alborada, colinas];
-
-/** Las entradas de la config, con el tipo que un JSON no puede dar. */
-export const districtAreas = (config: DistrictsConfig): DistrictArea[] => config.areas as DistrictArea[];
-
 /** Las zonas a las que se refiere una entrada: una parroquia y un barrio con el mismo nombre valen los dos. */
 export function zonesOf(ref: ZoneRef, zones: Zone[]): Zone[] {
   const { name, kind, at } = typeof ref === 'string' ? { name: ref, kind: undefined, at: undefined } : ref;
@@ -278,32 +85,31 @@ export function zonesOf(ref: ZoneRef, zones: Zone[]): Zone[] {
 }
 
 /**
- * Lo que recibe el worker, armado en el hilo principal con config/districts.json y las zonas de
- * zones.json. Una zona que no está en los datos se salta: otra ciudad usa solo `fallback`.
+ * Lo que recibe el worker, armado en el hilo principal con lo de cada barrio (world/districtFiles.ts) y las zonas
+ * de zones.json. Una zona que no está en los datos se salta: otra ciudad usa solo `fallback`.
  */
-export function districtSetup(config: DistrictsConfig, zones: Zone[]): DistrictSetup {
-  const areas = districtAreas(config).flatMap(({ name, style, background = false, firm = false, zones: refs = [], polygons = [] }) =>
+export function districtSetup(config: DistrictsConfig, fronts: readonly FrontsFile[], zones: Zone[]): DistrictSetup {
+  const areas = config.areas.flatMap(({ name, style, background = false, firm = false, zones: refs = [], polygons = [] }) =>
     [...refs.flatMap((ref) => zonesOf(ref, zones).map((z) => z.rings)), ...polygons.map((p) => [p.ring])].map(
       (rings): District => ({ name, style, rings, bbox: boxOf(rings), background, firm }),
     ),
   );
-  const { blend, reach, fallback, wall, paint } = config;
-  const styles = config.styles as unknown as Record<string, DistrictStyle>;
+  const { blend, reach, fallback, wall, paint, styles } = config;
   const size = new Map(areas.map((a) => [a, area(a.rings)]));
   areas.sort((a, b) => (size.get(a) ?? 0) - (size.get(b) ?? 0));
-  const fronts = FRONTS.flatMap(({ style, measured = {}, houses }) => houses.map(({ ring, set }): Front => ({ ring, style: over(over(styles[style], 'faces' in set ? measured : {}), set) })));
-  return { styles, areas, fronts, fallback, blend, reach, wall, paint };
+  const known = fronts.flatMap(({ style, measured = {}, houses }) => houses.map(({ ring, set }): Front => ({ ring, style: over(over(styles[style], 'faces' in set ? measured : {}), set) })));
+  return { styles, areas, fronts: known, fallback, blend, reach, wall, paint };
 }
 
 /** Baja las zonas del mundo (paso `places`) y arma los barrios; sin ellas, toda la ciudad usa `fallback`. */
-export async function loadDistricts(config: DistrictsConfig, manifestUrl: string, manifest: WorldManifest): Promise<DistrictSetup> {
-  if (!manifest.places) return districtSetup(config, []);
+export async function loadDistricts(config: DistrictsConfig, fronts: readonly FrontsFile[], manifestUrl: string, manifest: WorldManifest): Promise<DistrictSetup> {
+  if (!manifest.places) return districtSetup(config, fronts, []);
   try {
     const res = await download(new URL(manifest.places.zones, manifestUrl));
-    return districtSetup(config, ((await res.json()) as { zones: Zone[] }).zones);
+    return districtSetup(config, fronts, ((await res.json()) as { zones: Zone[] }).zones);
   } catch (err) {
     console.warn('[districts] sin límites de barrios:', manifest.places.zones, err);
-    return districtSetup(config, []);
+    return districtSetup(config, fronts, []);
   }
 }
 
@@ -446,7 +252,7 @@ export function districtFinder(setup: DistrictSetup): FindDistrict {
     const id = at < 0 ? setup.fallback : areas[at].style;
     const front = fronts.find(({ ring, box }) => x > box[0] && z > box[1] && x < box[2] && z < box[3] && insideRing(ring, x, z));
     const paint = front?.paint ?? paints.get(id);
-    if (!paint) throw new Error(`config/districts.json: no existe el estilo "${id}"`);
+    if (!paint) throw new Error(`config/districts/: no existe el estilo "${id}"`);
 
     const tone = drawn(paint.sums, rand(seed, SALT.color));
     const wear = lerp(paint.style.wear[0], paint.style.wear[1], rand(seed, SALT.wear));

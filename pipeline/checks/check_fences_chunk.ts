@@ -7,7 +7,7 @@ import type { WorldManifest } from '../../src/core/types';
 import { EdgeGraph, indexedNow } from '../../src/world/graph';
 import { ReliefMesh } from '../../src/world/relief/build';
 import { type Footprint, Surroundings, type Wall } from '../../src/world/relief/compose';
-import type { DistrictStyle } from '../../src/world/relief/districts';
+import type { DistrictStyle } from '../../src/formats/districts';
 import { type FenceBlock, FenceLines, buildFence, fenceBlocks, layFence } from '../../src/world/relief/fences';
 import { type StreetSources, loadStreets } from '../../src/world/relief/streets';
 import { insideRing, signedArea } from '../../src/world/rings';

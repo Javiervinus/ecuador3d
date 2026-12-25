@@ -2,9 +2,10 @@ import type { GameConfig } from '../../core/types';
 import type { Heightmap } from '../heightmap';
 import { type Rgb, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE, SKIRT, type ReliefConfig } from '../../formats/relief';
-import { type DistrictStyle, type Face, type FaceOpening, type WeightedColor, weighted } from './districts';
+import type { DistrictStyle, Face, FaceOpening, WeightedColor } from '../../formats/districts';
+import { weighted } from './districts';
 import type { HalfStorey, Lift } from './hillside';
-import type { IronStyle } from './ironwork';
+import type { IronStyle } from '../../formats/relief';
 import type { RoofPlan } from './roofs';
 
 type StyleConfig = ReliefConfig['styles'][number];

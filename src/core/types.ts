@@ -1,4 +1,3 @@
-import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
 import type pedestriansConfig from '../../config/pedestrians.json';
 import type aerialwaysConfig from '../../config/aerialways.json';
@@ -26,9 +25,6 @@ export type GameConfig = typeof gameConfig & {
   aerialways: typeof aerialwaysConfig;
   pedestrians: typeof pedestriansConfig;
 };
-
-/** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */
-export type DistrictsConfig = typeof districtsConfig;
 
 /**
  * Silueta de algo que hay en un local (config/buildings.json → facade.shops.interiors.shapes): medio ancho de abajo

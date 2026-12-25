@@ -3,7 +3,7 @@ import { type Rgb, type Vec3, lerp, palette, rand } from '../rings';
 import { OPENING, PART, type ReliefConfig } from '../../formats/relief';
 import type { ReliefMesh } from './build';
 import type { Plan, Wall } from './compose';
-import type { DistrictStyle } from './districts';
+import type { DistrictStyle } from '../../formats/districts';
 import type { FenceBlock } from './fences';
 import type { Streets } from './streets';
 

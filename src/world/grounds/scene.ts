@@ -11,11 +11,12 @@ import { buildTile, tilesOf } from './build';
 import type { Floor } from './floor';
 import type { GroundZoneFile } from './format';
 import { GroundZone, Grounds } from './grounds';
+import { zoneFiles } from './zoneFiles';
 
-const FILES = import.meta.glob<GroundZoneFile>('../../../config/grounds/zones/*.json', { eager: true, import: 'default' });
+const FILES = import.meta.glob<GroundZoneFile>(['../../../config/grounds/zones/*.json', '../../../config/districts/*/ground.json'], { eager: true, import: 'default' });
 
-/** Los suelos propios de config/grounds/zones/. */
-export const loadGrounds = (): Grounds => new Grounds(Object.entries(FILES).map(([path, file]) => new GroundZone(path.replace(/^.*\/|\.json$/g, ''), file)));
+/** Los suelos propios de los parques (config/grounds/zones/) y de los barrios. */
+export const loadGrounds = (): Grounds => new Grounds(zoneFiles(FILES).map(([name, file]) => new GroundZone(name, file)));
 
 /** Hasta dónde baja un muro de afuera: en la línea entre dos triángulos del relieve, hasta el más bajo de los dos. */
 const deepest = (heightmap: Heightmap, x: number, z: number): number => Math.min(...[-0.1, 0.1].flatMap((d) => [heightmap.shore(x + d, z), heightmap.shore(x, z + d)]));

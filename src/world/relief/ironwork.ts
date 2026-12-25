@@ -1,7 +1,5 @@
-import { IRON, type ReliefConfig } from '../../formats/relief';
+import { IRON, type IronStyle, type ReliefConfig } from '../../formats/relief';
 
-/** Dibujo de una reja: qué motivo lleva y cómo se reparte (config/buildings.json → relief.iron.styles). */
-export type IronStyle = keyof ReliefConfig['iron']['styles'];
 export type Motif = keyof typeof IRON;
 
 /**

@@ -12,7 +12,8 @@ import { type BuildingIndex, roofTop } from './buildings';
 import type { CityShadow } from '../render/cityShadow';
 import { type Rgb, lerp, palette, rand } from './rings';
 import type { LampData } from './streetLamps';
-import { type Post, type PostsWorld, UtilityPosts, type WireDistrict as District } from './utilityPosts';
+import type { WireShares as District } from '../formats/districts';
+import { type Post, type PostsWorld, UtilityPosts } from './utilityPosts';
 
 type WiresConfig = GameConfig['overheadWires'];
 type Point = [number, number, number];

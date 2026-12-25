@@ -3,7 +3,6 @@ import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../form
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import { repeat } from '../unroll';
 import config from '../../../config/pavement.json';
-import { look as vergeLook } from '../../../config/avenues/samborondon-verge.json';
 import { GRID_AT, GRID_CODE, GRID_STRIDE, PATCH, PATCH_CODE, VERGE } from '../../formats/streets';
 import { materialLayer, sampleMaterial } from '../materialArray';
 import { type Finish, finishLayer, finishLook, linear, pick, type Skin } from './pavement';
@@ -221,7 +220,7 @@ export const roadShading = once((roads: RoadShading) => {
       const verge = known.mul(t3.z.negate()).toVar();
       const bedded = step(float((VERGE.paint + VERGE.bed) / 2), verge).toVar();
       const painted = max(step(float(VERGE.paint / 2), verge).sub(bedded), step(float((VERGE.bed + VERGE.both) / 2 + 1), verge)).toVar();
-      const bedW = bedded.mul(vergeLook.depth).toVar();
+      const bedW = bedded.mul(config.verge.depth).toVar();
       If(sdMin.lessThan(max(max(walkW, bedW), 0.0).add(aa).add(uRoadFeather)).or(paved.greaterThan(0.0)).and(aa.greaterThan(0.0)), () => {
         const t2 = read(uRoad2).toVar();
         // Gradientes en metros de mundo, medidos entre texeles: dentro de una misma calle |∇(distancia al eje)| = 1 y
@@ -491,7 +490,7 @@ export const roadShading = once((roads: RoadShading) => {
           white.assign(max(white, max(cross, gyeBand(inside, float(width / 2), aa)).mul(step(fromEdge(here.z.sub(GRID_AT), here.w).negate(), 1.0))));
         });
         // Al pie del bordillo pintado de una franja de grava, su línea.
-        yellow.assign(max(yellow, painted.mul(bedded).mul(gyeBand(sdMin.add(vergeLook.paint.line.at), float(vergeLook.paint.line.width / 2), aa))));
+        yellow.assign(max(yellow, painted.mul(bedded).mul(gyeBand(sdMin.add(config.verge.paint.line.at), float(config.verge.paint.line.width / 2), aa))));
         // La pintura se va primero donde pisan las llantas y a manchas. La amarilla va por el medio o junto al parterre: no las pisa.
         const blotch = small.mul(0.55).add(mid.mul(0.45)).add(speck.sub(0.5).mul(0.5)).toVar();
         const left = (worn: Node): Node => sub(1.0, smoothstep(sub(1.0, mul(W.paint, wear)), sub(1.25, mul(W.paint, wear)), clamp(worn, 0.0, 1.0)).mul(0.9));
@@ -565,7 +564,7 @@ export const roadShading = once((roads: RoadShading) => {
         const edge = sub(1.0, smoothstep(curbW.sub(aa), curbW.add(aa), sdMin)).toVar();
         const chip = smoothstep(0.55, 0.8, small.mul(0.7).add(speck.mul(0.3))).mul(sidewalk.curb.chips).toVar();
         const curb = linear(sidewalk.curb.color).mul(add(0.92, mid.sub(0.5).mul(0.3))).mul(sub(1.0, chip)).mul(sub(1.0, gyeJoint(along, float(1.0), float(0.015), aa).mul(frame).mul(gyeFine(float(1.0), aa)).mul(0.4))).toVar();
-        curb.assign(mix(curb, linear(vergeLook.paint.color).mul(add(0.85, mid.mul(0.3))), painted.mul(sub(1.0, chip.mul(vergeLook.paint.chips)))));
+        curb.assign(mix(curb, linear(config.verge.paint.color).mul(add(0.85, mid.mul(0.3))), painted.mul(sub(1.0, chip.mul(config.verge.paint.chips)))));
         walk.assign(mix(walk, curb, edge));
 
         // Grava del parterre: roja, con medias lunas blancas contra el bordillo.
@@ -574,11 +573,11 @@ export const roadShading = once((roads: RoadShading) => {
         If(bedA.greaterThan(0.0), () => {
           const moon = verge.sub(select(painted.greaterThan(0.5), float(VERGE.both), float(VERGE.bed))).toVar();
           // Entre dos tramos el código se mezcla y da medias lunas imposibles: ahí, roja.
-          const pale = step(0.05, moon).mul(step(moon, float(vergeLook.depth))).mul(sub(1.0, smoothstep(aa.negate().sub(0.06), aa.add(0.06), sdMin.sub(moon).add(rough)))).toVar();
-          const { grain } = vergeLook;
+          const pale = step(0.05, moon).mul(step(moon, float(config.verge.depth))).mul(sub(1.0, smoothstep(aa.negate().sub(0.06), aa.add(0.06), sdMin.sub(moon).add(rough)))).toVar();
+          const { grain } = config.verge;
           const stones = mix(0.5, gyeRoadNoise(local.div(grain.size)), gyeFine(float(grain.size), aa)).toVar();
           const chunk = mix(0.5, gyeRoadNoise(local.div(grain.size * 2.7).add(17.0)), gyeFine(float(grain.size * 2.7), aa)).toVar();
-          const gravel = mix(linear(vergeLook.red), linear(vergeLook.white), pale).mul(add(1 - grain.contrast, stones.mul(0.65).add(chunk.mul(0.35)).mul(2 * grain.contrast))).mul(add(0.88, big.mul(0.24)));
+          const gravel = mix(linear(config.verge.red), linear(config.verge.white), pale).mul(add(1 - grain.contrast, stones.mul(0.65).add(chunk.mul(0.35)).mul(2 * grain.contrast))).mul(add(0.88, big.mul(0.24)));
           walk.assign(mix(walk, gravel, bedA));
         });
 
