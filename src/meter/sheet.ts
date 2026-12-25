@@ -5,8 +5,9 @@ import { browser, type Trace } from '../core/bootGuard';
 import type { Report, Stretch, Way } from '../core/meterReport';
 import type { Compared } from './counts';
 import type { PastRun } from './past';
-import type { Coincidence, RouteResult } from './route';
+import type { Coincidence, LegResult, RouteResult, Sharpness } from './route';
 import type { SampleCost } from './samples';
+import { nextVariant, variantAt } from './variants';
 import { verdict } from './verdict';
 
 export interface Sheet {
@@ -103,6 +104,21 @@ function died(before: Trace, restarts: number): HTMLElement {
   return node('section', 'ms-died', node('h2', '', restarts > 1 ? `La página se reinició ${restarts} veces` : 'La página se reinició'), ...lines.map((text) => node('p', '', text)));
 }
 
+const sharpness = ({ pixelRatio, yielding }: Sharpness): string => `×${number(pixelRatio, pixelRatio % 1 ? 2 : 0)}${yielding ? ` −${yielding}` : ''}`;
+
+/** En qué tramos cedió o devolvió calidad: eso también se nota al caminar. */
+function changes(legs: LegResult[]): string {
+  const moved = legs.filter(({ quality: q }) => q.changes);
+  if (!moved.length) return 'La calidad no cambió en ningún tramo.';
+  return `La calidad cambió: ${moved.map(({ name, quality: q }) => `${name.toLowerCase()}, de ${sharpness(q.from)} a ${sharpness(q.to)}, ${q.changes} ${q.changes > 1 ? 'veces' : 'vez'}`).join('; ')}.`;
+}
+
+/** Cuál de las pruebas seguidas es esta. */
+function which(): string {
+  const at = variantAt(new URLSearchParams(location.search));
+  return at < 0 ? 'Medido' : `Prueba ${at + 1} de ${cfg.route.variants.length}`;
+}
+
 /** La prueba que camina sola: un renglón por tramo, si pasa la meta, y qué coincide con los cuadros que llegan tarde. */
 function route({ legs, stuck, moving, variant, past }: NonNullable<Content['walked']>): HTMLElement[] {
   const { goal, lateMs } = cfg.route;
@@ -126,9 +142,10 @@ function route({ legs, stuck, moving, variant, past }: NonNullable<Content['walk
     node(
       'section',
       'ms-compared ms-route',
-      node('h2', '', `Medido: ${variant}`),
+      node('h2', '', `${which()}: ${variant}`),
       table('ms-table', ['', 'Por s', '5 % lento', 'Más largo', 'Proces.', ...(card ? ['Tarjeta'] : []), 'Nitidez'], rows),
       node('p', '', failed.length ? `No pasa la meta: ${failed.map(({ name }) => name.toLowerCase()).join('; ')}.` : 'Pasa la meta en movimiento.'),
+      node('p', '', changes(legs)),
       ...(stuck.length ? [node('p', '', `Algo detuvo al personaje (${stuck.join('; ').toLowerCase()}): ese tramo no vale, repite la prueba.`)] : []),
       node('small', '', `Meta: ${goal.fps} por segundo, ${goal.low} en el 5 % más lento, ninguno de más de ${goal.longest} ms. Tiempos en ms por cuadro${card ? '; «Tarjeta»: hasta que avisa que lo terminó, para comparar tramos' : ''}. «−1»: pasos de calidad que cedió.`),
     ),
@@ -190,6 +207,7 @@ function comparison({ name, on, off, gain, moved }: Compared): HTMLElement {
  */
 export function showSheet({ now, light, renderer, before, compared, walked, close, again }: Content): Sheet {
   const pace = node('dd', '', 'midiendo…');
+  const conclusion = node('p', 'ms-verdict', 'midiendo…');
   let smoothing = walked && again ? samples() : null;
   const facts: [string, string | HTMLElement][] = [];
   if (now) {
@@ -229,8 +247,10 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
     el.addEventListener('click', () => leave(run));
     return el;
   };
-  const buttons = node('div', 'ms-buttons', button('ms-main', again ? 'Seguir jugando' : 'Cerrar', close));
-  if (again) buttons.append(button('', 'Medir de nuevo', again));
+  const buttons = node('div', 'ms-buttons', button(walked ? '' : 'ms-main', again ? 'Seguir jugando' : 'Cerrar', close));
+  if (again) buttons.append(button('', walked ? 'Repetir esta' : 'Medir de nuevo', again));
+  const next = walked && nextVariant(location.href);
+  if (next) buttons.append(button('ms-main', 'Siguiente prueba', () => location.assign(next.href)));
 
   sheet.append(
     node(
@@ -239,11 +259,11 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
       node('header', '', node('h1', '', walked ? 'Prueba de caminar' : 'Medida del juego'), node('span', '', now ? `${when} · ${time(now.all.seconds)} de juego` : when)),
       ...(light ? [node('p', 'ms-light', 'Modo liviano: estos números no se comparan con los del modo normal.')] : []),
       ...(now && !walked ? headline(now) : []),
-      ...(walked ? [node('p', 'ms-verdict', verdict(walked)), ...route(walked)] : compared ? [comparison(compared)] : now ? [ways(now)] : []),
+      ...(walked ? [conclusion, ...route(walked)] : compared ? [comparison(compared)] : now ? [ways(now)] : []),
       ...(smoothing ? [smoothing] : []),
       ...(before ? [died(before, now ? now.restarts : (before.meter?.restarts ?? 0) + 1)] : []),
       list,
-      node('footer', '', node('p', '', 'Haz una captura de esta pantalla. No se envía nada.'), buttons),
+      node('footer', '', node('p', '', `Haz una captura de esta pantalla. No se envía nada.${next ? ` Sigue: ${next.name}.` : ''}`), buttons),
     ),
   );
   // Las teclas del juego no le quitan Espacio ni Enter a los botones.
@@ -271,6 +291,7 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
       const rate = SCREENS.find((hz) => Math.abs(measured / hz - 1) < 0.08) ?? Math.round(measured);
       if (interval >= cfg.cappedAboveMs) pace.textContent = `limitada a ${rate} por segundo (ahorro de batería o calor)`;
       else pace.textContent = `${rate} por segundo, sin límite de 30`;
+      if (walked) conclusion.textContent = verdict(walked, interval);
       fit();
     },
     samples(costs) {

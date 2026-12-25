@@ -27,6 +27,12 @@ interface Leg {
   goal?: boolean;
 }
 
+/** Con qué se dibuja: la nitidez, y qué paso cede la calidad. */
+export interface Sharpness {
+  pixelRatio: number;
+  yielding: number;
+}
+
 export interface LegResult extends Stretch {
   name: string;
   /** Por cuadro (ms): lo que tomó el procesador, y lo que tardó la tarjeta en terminar después (`null`: no se sabe). */
@@ -35,6 +41,8 @@ export interface LegResult extends Stretch {
   /** Con qué nitidez se dibujaba al final del tramo, y el paso más hondo que cedió la calidad. */
   pixelRatio: number;
   yielded: number;
+  /** Con qué empezó y con qué terminó, y cuántas veces cambió en el camino. */
+  quality: { from: Sharpness; to: Sharpness; changes: number };
   /** `null`: no se compara con la meta. */
   passes: boolean | null;
 }
@@ -140,6 +148,7 @@ export class RouteTest {
   private cpu = 0;
   private card: number[] = [];
   private yielded = 0;
+  private quality: LegResult['quality'] | null = null;
   /** Los dos cuadros anteriores: lo que duró uno es lo que tardó en venir el siguiente. */
   private last: Glance | null = null;
   private beforeLast: Glance | null = null;
@@ -180,6 +189,7 @@ export class RouteTest {
     this.time += ms / 1000;
     this.inLeg += ms / 1000;
     const { last, beforeLast } = this;
+    if (leg) this.follow(glance);
     if (leg && last && beforeLast && this.inLeg > route.skipSeconds) {
       this.tally.add(ms, this.inLeg);
       this.cpu += last.cpu;
@@ -200,11 +210,20 @@ export class RouteTest {
       }
       this.inLeg = this.expected = this.cpu = this.yielded = 0;
       this.card = [];
+      this.quality = null;
       this.tally = new Tally();
       this.from = this.where;
     }
     this.steer(ms / 1000);
     return null;
+  }
+
+  /** Con qué calidad se dibuja este cuadro del tramo. */
+  private follow({ pixelRatio, yielding }: Glance): void {
+    const now = { pixelRatio, yielding };
+    const quality = (this.quality ??= { from: now, to: now, changes: 0 });
+    if (quality.to.pixelRatio !== pixelRatio || quality.to.yielding !== yielding) quality.changes++;
+    quality.to = now;
   }
 
   /** Suelta las teclas: se terminó o alguien la paró. */
@@ -253,7 +272,7 @@ export class RouteTest {
     this.expected += walker.speed(leg.pace) * dt;
   }
 
-  private finish({ name, pace, goal }: Leg, { pixelRatio }: Glance): void {
+  private finish({ name, pace, goal }: Leg, { pixelRatio, yielding }: Glance): void {
     const { tally, card, result, expected } = this;
     const stretch = tally.stretch(cfg.slowShare);
     const { fps, low, longest } = route.goal;
@@ -264,6 +283,7 @@ export class RouteTest {
       card: card.length ? card.sort((a, b) => a - b)[card.length >> 1] : null,
       pixelRatio,
       yielded: this.yielded,
+      quality: this.quality ?? { from: { pixelRatio, yielding }, to: { pixelRatio, yielding }, changes: 0 },
       passes: goal ? stretch.fps >= fps && stretch.low >= low && stretch.longest <= longest : null,
     });
     if (pace && Math.abs(this.where - this.from) < expected * route.stuckShare) result.stuck.push(name);
