@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { SHOP_TABLE } from '../../world/buildingFormat';
 import type { ReliefConfig } from '../../world/relief/compose';
-import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, IRON, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE, SKIRT } from '../../world/relief/format';
+import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, IRON, ONE_SIDED, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE, SKIRT } from '../../world/relief/format';
 import { lighting } from '../lightingUniforms';
 import { bumped, footprint, materialLayer, sampleMaterial } from '../materialArray';
 import type { BuildingValues } from '../materials';
@@ -39,7 +39,8 @@ const aRelief = attribute('aRelief', 'vec4');
 const vFacade = attribute('aFacade', 'vec4');
 const vAddress = varying(attribute('aFacade', 'vec4').w).setInterpolation('flat', 'either');
 const vTint = attribute('aTint', 'vec4');
-const vSky = varying(aRelief.w);
+const oneSided = vTint.w.greaterThan((ONE_SIDED - 0.5) / 255);
+const vSky = varying(select(oneSided, 1, aRelief.w));
 
 const uTable = ownTexture('reliefTable', emptyTable());
 const uRoofMap = ownTexture('roofMap');
@@ -87,14 +88,21 @@ const sunk = (y: Node): Node => {
  * Dónde va cada vértice: el relieve crece al acercarse. Un muro con foto se recoge en un punto cuando la
  * foto está puesta. La misma cuenta sirve para el mapa de sombras (el ojo es el del jugador, no el del sol).
  */
-const grown = (amount: Node): Node =>
+const grown = (amount: Node, near: boolean): Node =>
   Fn(() => {
     const part = floor(vTint.w.mul(255).add(0.5));
     const moved = positionLocal.add(aRelief.xyz.mul(RELIEF_REACH).mul(amount)).toVar();
     moved.y.subAssign(sunk(moved.y));
+    if (near) {
+      // Lo que solo se ve por delante, visto por detrás, se aplasta sobre una línea de su mismo plano: no se pinta, y
+      // si dos esquinas no se ponen de acuerdo, ese plano está de canto y tampoco se nota.
+      const angle = aRelief.w.mul(Math.PI);
+      const ahead = cameraPosition.x.sub(moved.x).mul(tsl.cos(angle)).add(cameraPosition.z.sub(moved.z).mul(tsl.sin(angle)));
+      moved.y.assign(select(oneSided.and(ahead.lessThan(0)), 0, moved.y));
+    }
     return moved.mul(select(isPart(part, PART.photo).and(reliefView.uPhotos.greaterThan(0.5)), 0, 1));
   })();
-export const reliefPosition = { volume: grown(farness), near: grown(nearness) };
+export const reliefPosition = { volume: grown(farness, false), near: grown(nearness, true) };
 
 /** Lo que el dibujo de una pieza le deja al material. */
 export interface ReliefSurface {
@@ -240,7 +248,8 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
   });
 
   return () => {
-    const part = floor(vTint.w.mul(255).add(0.5)).toVar();
+    const code = floor(vTint.w.mul(255).add(0.5)).toVar();
+    const part = code.sub(step(ONE_SIDED - 0.5, code).mul(ONE_SIDED)).toVar();
     const u = vFacade.x.toVar();
     const y = vFacade.y.toVar();
     const data = vFacade.z.toVar();
