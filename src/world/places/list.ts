@@ -12,35 +12,34 @@ import { MALL } from '../mall';
 import { PALACE } from '../palace';
 import { PARK } from '../park';
 import { PAVILION } from '../pavilion';
-import { type Place, type PlaceType, siteFile } from '../placeKit';
+import { type Place, type PlaceType, placeFile } from '../placeKit';
 import { QUARTER } from '../quarter';
 import { SCATTER } from '../scatter';
-import type { Street } from '../street';
+import { STREET } from '../street';
 import { TOWER } from '../tower';
 import { URBANIZATION } from '../urbanization';
 
 type MonumentsConfig = GameConfig['monuments'];
 
-export type MonumentConfig = Street | Place;
+/** Los tipos de lugar (world/placeKit.ts), por el nombre que llevan en config/game.json → monuments.list. */
+const PLACE_TYPES: Record<string, PlaceType<unknown>> = { palace: PALACE, park: PARK, column: COLUMN, church: CHURCH, hemicycle: HEMICYCLE, lighthouse: LIGHTHOUSE, ferrisWheel: FERRIS_WHEEL, mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL, scatter: SCATTER, footbridge: FOOTBRIDGE, street: STREET };
 
-/** Los tipos de lugar con su archivo en config/sites/ (world/placeKit.ts). */
-const PLACE_TYPES: Record<string, PlaceType<unknown>> = { palace: PALACE, park: PARK, column: COLUMN, church: CHURCH, hemicycle: HEMICYCLE, lighthouse: LIGHTHOUSE, ferrisWheel: FERRIS_WHEEL, mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL, scatter: SCATTER, footbridge: FOOTBRIDGE };
-
-/** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
-export function typeOf(m: MonumentConfig): PlaceType<unknown> | undefined {
-  return Object.hasOwn(PLACE_TYPES, m.type) ? PLACE_TYPES[m.type] : undefined;
+/** El tipo de un lugar. */
+export function typeOf({ id, type }: Place): PlaceType<unknown> {
+  if (!Object.hasOwn(PLACE_TYPES, type)) throw new Error(`Lugar de tipo desconocido en config/game.json → monuments.list (${id}): ${type}`);
+  return PLACE_TYPES[type];
 }
 
 /** Las listas ya desplegadas (una por config). */
-const LISTS = new WeakMap<object, readonly MonumentConfig[]>();
+const LISTS = new WeakMap<object, readonly Place[]>();
 
 /** La lista de lugares: un archivo de paradas (tipo `stops`, world/busStops.ts) vale por un pabellón en cada una. */
-export function placesOf(cfg: MonumentsConfig): readonly MonumentConfig[] {
+export function placesOf(cfg: MonumentsConfig): readonly Place[] {
   let list = LISTS.get(cfg);
   if (!list) {
-    list = (cfg.list as readonly MonumentConfig[]).flatMap((m) =>
+    list = (cfg.list as readonly Place[]).flatMap((m) =>
       m.type === 'stops'
-        ? siteFile<StopsFile>((m as Place).file).stops.map((s): Place => ({ ...(m as Place), id: `${m.id}-${s.id}`, type: 'pavilion', file: `${(m as Place).file}#${s.id}`, lat: s.lat, lon: s.lon }))
+        ? placeFile<StopsFile>(m.file).stops.map((s) => ({ ...m, id: `${m.id}-${s.id}`, type: 'pavilion', file: `${m.file}#${s.id}`, lat: s.lat, lon: s.lon }))
         : [m],
     );
     LISTS.set(cfg, list);
@@ -48,15 +47,18 @@ export function placesOf(cfg: MonumentsConfig): readonly MonumentConfig[] {
   return list;
 }
 
-/** Archivos de config/sites/ ya revisados (se revisan una vez, al pedirlos por primera vez). */
-const CHECKED = new Set<string>();
+/** Qué archivo es el de un lugar, para los errores. */
+export const whereOf = (p: Place, { folder = 'sites' }: PlaceType<unknown>): string => `config/${folder}/${p.file}.json (${p.id})`;
 
-/** El archivo de un lugar de config/sites/, revisado por su tipo. */
-export function fileOf(p: Place, type: PlaceType<unknown>): unknown {
-  const f = siteFile<unknown>(p.file);
-  if (!CHECKED.has(p.file)) {
-    type.check(f, `config/sites/${p.file}.json (${p.id})`);
-    CHECKED.add(p.file);
+/** Los archivos ya revisados (se revisan una vez, al pedirlos por primera vez). */
+const CHECKED = new Set<unknown>();
+
+/** El archivo de un lugar, revisado por su tipo. */
+export function fileOf(p: Place, type = typeOf(p)): unknown {
+  const f = placeFile<unknown>(p.file, type.folder);
+  if (!CHECKED.has(f)) {
+    type.check(f, whereOf(p, type));
+    CHECKED.add(f);
   }
   return f;
 }

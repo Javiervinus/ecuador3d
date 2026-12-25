@@ -17,10 +17,10 @@ import type { BuildingRecord } from './buildings';
 import type { Heightmap } from './heightmap';
 import { Parts, dropSpares, plan } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
-import type { Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
+import type { Place, PlaceKit, PlaceSite } from './placeKit';
 import type { Bronzes } from './bronzes';
-import { type Street, StreetBuilder, lotKit, streetFile } from './street';
-import { type MonumentConfig, fileOf, placesOf, typeOf } from './places/list';
+import { lotKit } from './street';
+import { fileOf, placesOf, typeOf, whereOf } from './places/list';
 import { footing } from './places/footing';
 import { LiveParts } from './places/live';
 import { type Frame, MONUMENT_CHUNK, PlacesPhysics, type Site, toWorld } from './places/physics';
@@ -65,19 +65,14 @@ const _m = new THREE.Matrix4();
 const _frustum = new THREE.Frustum();
 
 /**
- * Lugares icónicos en 3D (config/game.json → monuments), armados con primitivas a sus medidas
- * reales:
- * - La Perla, la noria de 57 m del Malecón 2000 sobre su plataforma en el río: una vuelta cada
- *   ~12 min con sus 36 cabinas siempre derechas, y de noche ondas de colores en sus LED;
- * - el Faro del cerro Santa Ana, con sus franjas celestes y blancas en espiral y los haces que
- *   giran de noche;
- * - con su propio builder: el Palacio Municipal (world/palace.ts), la avenida 9 de Octubre con sus
- *   fachadas y su mobiliario (world/street.ts), la iglesia de San Francisco y su plaza
- *   (world/church.ts), la Columna de los Próceres (world/column.ts), el Parque Centenario
- *   (world/park.ts) y el Hemiciclo de La Rotonda (world/hemicycle.ts).
- * Donde un monumento ocupa la huella de un edificio de los datos, ese edificio no se dibuja
- * (`exclusions`, o los polígonos `clear` de las calles y lugares modelados); sus pisos y
- * obstáculos entran en la física (`deckAt`, `wallTop`).
+ * Los lugares modelados en 3D (config/game.json → monuments.list): sus monumentos, calles, centros
+ * comerciales, casas. Qué sabe hacer cada tipo está en su archivo (`PlaceType`, world/placeKit.ts) y
+ * todos, en world/places/list.ts; aquí se arma cada uno en su sitio y se decide qué se ve de cerca y
+ * qué de lejos. Los que se ven desde toda la ciudad se arman enteros al abrir; de los demás, su física,
+ * y lo que se ve al acercarse.
+ *
+ * Lo que los lugares le piden a la ciudad antes de armarse (despejes, luces, letreros) está en
+ * world/places/city.ts, y por dónde se camina y se choca, en world/places/physics.ts.
  */
 export class Monuments {
   static readonly exclusions = exclusions;
@@ -95,9 +90,8 @@ export class Monuments {
   private readonly live: LiveParts;
   /** Cómo sube a la tarjeta lo que se acaba de armar, de a poco (render/uploads.ts). */
   upload: ((root: THREE.Object3D) => Promise<unknown>) | null = null;
-  /** Píxeles por metro a 1 m de la cámara (tamaño de los LED en pantalla). */
+  /** El material de los monumentos (render/monumentMaterial.ts): uno para todos. */
   readonly material: THREE.MeshStandardMaterial;
-  private readonly list: readonly MonumentConfig[];
   /** Lo que se ve de las calles y los lugares que se arman al acercarse: hasta entonces solo está su física. */
   readonly unseen: Task[] = [];
   /** Piezas que solo se ven de cerca o solo de lejos, por monumento (distancia a su centro). */
@@ -116,7 +110,7 @@ export class Monuments {
   private readonly spots: { x: number; z: number; heading: number; seed: number; lift: number }[] = [];
   /** Los letreros de las calles modeladas y de los lugares, en un atlas (render/signAtlas.ts). */
   private readonly signAtlas: SignAtlas;
-  /** Materiales con otro acabado de los lugares de config/sites/ (ver `finish`). */
+  /** Los materiales con otro acabado (ver `finish`). */
   private readonly finishes = new Map<string, THREE.MeshStandardMaterial>();
 
   constructor(
@@ -132,9 +126,7 @@ export class Monuments {
     this.signAtlas = new SignAtlas(signFaces(cfg), cfg.signs);
     this.material = createMonumentMaterial(cfg, {}, this.signAtlas.texture);
     this.cleared = clearedTest(cfg, geo);
-    // Asignarla a los tipos de arriba valida la config al compilar.
-    this.list = placesOf(cfg);
-    for (const m of this.list) {
+    for (const m of placesOf(cfg)) {
       const at = geo.toLocal(m.lat, m.lon);
       const root = new THREE.Group();
       root.name = m.id;
@@ -142,16 +134,7 @@ export class Monuments {
       // El eje x local apunta al rumbo: (sen θ, −cos θ) en (x = este, z = sur).
       root.rotation.y = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
       const site = this.physics.site(at.x, at.z);
-      switch (m.type) {
-        case 'street':
-          this.street(root, m as Street);
-          break;
-        default: {
-          const type = typeOf(m);
-          if (!type) throw new Error(`Monumento de tipo desconocido en config/game.json → monuments: ${m.type}`);
-          this.place(root, site, m as Place, type);
-        }
-      }
+      this.place(root, site, m);
       this.physics.add(site);
       this.group.add(root);
     }
@@ -210,7 +193,7 @@ export class Monuments {
   }
 
   /**
-   * Lo que una calle o un lugar le pasa a la ciudad desde su marco local: sus árboles, palmeras y
+   * Lo que un lugar le pasa a la ciudad desde su marco local: sus árboles, palmeras y
    * autos estacionados van a los de la ciudad (si esta vez cuentan), y sus letreros salen del atlas compartido.
    */
   private cityKit(root: THREE.Object3D, solid = true): Pick<PlaceKit, 'tree' | 'seat' | 'palm' | 'car' | 'signRect' | 'signOffset'> {
@@ -242,11 +225,12 @@ export class Monuments {
   }
 
   /**
-   * Un lugar de config/sites/ (world/placeKit.ts: tipos mall, tower y urbanization). El lugar
+   * Arma un lugar con su tipo (world/placeKit.ts). El lugar
    * entero es un pedazo de la física y del LOD (centro en su origen) y puede partirse en más con
    * `site`; sus árboles, palmeras y autos van a los de la ciudad, como los de las calles.
    */
-  private place(root: THREE.Group, site: Site, p: Place, type: PlaceType<unknown>): void {
+  private place(root: THREE.Group, site: Site, p: Place): void {
+    const type = typeOf(p);
     const file = fileOf(p, type);
     const build = (solid: boolean): Generator<void> => {
       const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), root, items: [] };
@@ -263,7 +247,7 @@ export class Monuments {
         site: (lx, lz) => this.subSite(root, lx, lz, solid),
         live: this.live,
         clock: (faces, h) => this.clock(root, faces, h.hour, h.minute, h.thickness, new THREE.Color(h.color), p.flood),
-        lotKit: (ps, batches, ground) => lotKit(kit, batches, ps, ground, `config/sites/${p.file}.json (${p.id})`),
+        lotKit: (ps, batches, ground) => lotKit(kit, batches, ps, ground, whereOf(p, type)),
       };
       return type.build(file, kit);
     };
@@ -339,7 +323,7 @@ export class Monuments {
     return this.placeSite(root, solid ? site : null, lod);
   }
 
-  /** Un pedazo de una calle o un lugar para la física y el LOD: sus piezas van a `site` (si esta vez cuentan) y su círculo crece con ellas. */
+  /** Un pedazo de un lugar para la física y el LOD: sus piezas van a `site` (si esta vez cuentan) y su círculo crece con ellas. */
   private placeSite(root: THREE.Object3D, site: Site | null, lod: LodGroup): PlaceSite {
     const seen: Pick<PlaceSite, 'near' | 'far'> = {
       near: (object, distance, perched) => lod.items.push({ object, distance, near: true, perched }),
@@ -395,27 +379,6 @@ export class Monuments {
       this.finishes.set(key, m);
     }
     return m;
-  }
-
-  /**
-   * Una calle modelada (world/street.ts): cada cuadra es su propio lugar de la física y del LOD
-   * (así una consulta no recorre la calle entera), con sus macizos como edificios y sus veredas
-   * como pisos que siguen el terreno.
-   */
-  private street(root: THREE.Group, st: Street): void {
-    const file = streetFile(st.file);
-    const finish = (f: Finish): THREE.MeshStandardMaterial => createMonumentMaterial(this.cfg, f);
-    const look = this.cfg.street;
-    const materials = { stone: this.material, glass: finish(look.glass), rails: finish({ ...look.rails, cutout: true }) };
-    this.onArrival(root, (solid) =>
-      new StreetBuilder(file, {
-        ...this.cityKit(root, solid),
-        root,
-        materials,
-        terrain: this.terrainOf(root),
-        site: (lx, lz) => this.subSite(root, lx, lz, solid),
-      }).build(),
-    );
   }
 
   /** Cuántas luces de los lugares se reflejan en el agua. */

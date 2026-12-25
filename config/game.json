@@ -4613,16 +4613,6 @@
     "wind": {
       "headingDeg": 45
     },
-    "street": {
-      "glass": {
-        "roughness": 0.08,
-        "metalness": 0.25
-      },
-      "rails": {
-        "roughness": 0.6,
-        "metalness": 0.3
-      }
-    },
     "list": [
       {
         "id": "nueveDeOctubre",

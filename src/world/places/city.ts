@@ -2,16 +2,12 @@ import * as THREE from 'three/webgpu';
 import type { GeoFrame } from '../../core/geo';
 import type { GameConfig } from '../../core/types';
 import type { SignFace } from '../../render/signAtlas';
-import { type Crossing, FOOTBRIDGE, type FootbridgeFile } from '../footbridge';
+import type { Crossing, FootbridgeFile } from '../footbridge';
 import type { Heightmap } from '../heightmap';
-import { medianLights } from '../medians';
-import { PAVILION } from '../pavilion';
 import type { PavilionFile, Point } from '../pavilionFormat';
-import type { Place, PlaceType } from '../placeKit';
-import { type Street, streetFile } from '../street';
-import { lampLights, layoutFurniture } from '../streetFurniture';
+import type { Place } from '../placeKit';
 import type { LanternLights } from '../streetLamps';
-import { type MonumentConfig, fileOf, placesOf, typeOf } from './list';
+import { fileOf, placesOf, typeOf } from './list';
 import { inPolygon } from './shapes';
 
 type MonumentsConfig = GameConfig['monuments'];
@@ -34,13 +30,9 @@ interface ClearSet {
   maxZ: number;
 }
 
-/** Los letreros de los edificios de todas las calles modeladas y de los lugares de config/sites/ (para armar el atlas). */
+/** Los letreros de todos los lugares, con los de los edificios de las calles (para armar el atlas). */
 export function signFaces(cfg: MonumentsConfig): SignFace[] {
-  return placesOf(cfg).flatMap((m) => {
-    if (m.type === 'street') return streetFile((m as Street).file).blocks.flatMap((b) => b.buildings.flatMap((bd) => bd.signs ?? []));
-    const type = typeOf(m);
-    return type ? type.signs(fileOf(m as Place, type)) : [];
-  });
+  return placesOf(cfg).flatMap((m) => typeOf(m).signs(fileOf(m)));
 }
 
 /** Círculos (marco local) donde los monumentos reemplazan a los edificios de los datos. */
@@ -52,24 +44,16 @@ export function exclusions(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z:
 
 /**
  * Polígonos (marco local del mundo) donde las calles y los lugares modelados reemplazan a los
- * edificios, árboles y postes de los datos (config/streets → clear y el `clear` de cada ícono que
- * lo trae). No hace falta armar los monumentos para saberlo: el alumbrado lo pide antes.
+ * edificios, árboles y postes de los datos (el `clear` del archivo de cada uno). No hace falta armar los monumentos para saberlo: el alumbrado lo pide antes.
  */
 export function clearings(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number }[][] {
   const out: { x: number; z: number }[][] = [];
   for (const m of placesOf(cfg)) {
-    const type = typeOf(m);
-    const polys =
-      m.type === 'street'
-        ? streetFile((m as Street).file).clear
-        : type
-          ? type.clear(fileOf(m as Place, type))
-          : [];
     const at = geo.toLocal(m.lat, m.lon);
     const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
     const c = Math.cos(r);
     const s = Math.sin(r);
-    for (const poly of polys) out.push(poly.map(([lx, lz]) => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c })));
+    for (const poly of typeOf(m).clear(fileOf(m))) out.push(poly.map(([lx, lz]) => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c })));
   }
   return out;
 }
@@ -82,7 +66,7 @@ export function footbridges(cfg: MonumentsConfig, geo: GeoFrame): Crossing[] {
   return placesOf(cfg)
     .filter((m) => m.type === 'footbridge')
     .map((m) => {
-      const { replaces } = fileOf(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile;
+      const { replaces } = fileOf(m) as FootbridgeFile;
       const at = geo.toLocal(m.lat, m.lon);
       const h = THREE.MathUtils.degToRad(m.headingDeg ?? 0);
       const off = (at.x - replaces[0]) * Math.cos(h) + (at.z - replaces[1]) * Math.sin(h);
@@ -92,49 +76,26 @@ export function footbridges(cfg: MonumentsConfig, geo: GeoFrame): Crossing[] {
 
 /** Lo que los lugares dibujan en vez de los puentes de los datos: un punto de cada puente peatonal (`replaces`), el pie de cada poste de luz (`posts`) y dónde quedan sin borde (`opens`). */
 export function fromBridges(cfg: MonumentsConfig): { decks: Point[]; posts: number[][]; opens: Point[][] } {
-  const files = (cfg.list as readonly MonumentConfig[]).filter((m) => m.type === 'pavilion').map((m) => fileOf(m as Place, PAVILION as PlaceType<unknown>) as PavilionFile);
+  const files = (cfg.list as readonly Place[]).filter((m) => m.type === 'pavilion').map((m) => fileOf(m) as PavilionFile);
   return { decks: files.flatMap((f) => f.replaces ?? []), posts: files.flatMap((f) => f.posts ?? []), opens: files.flatMap((f) => f.opens ?? []) };
 }
 
 /**
- * Linternas de los faroles de las calles modeladas (config/streets → furniture), para el
- * alumbrado: como el despeje, se pide antes de armar los monumentos.
+ * Las luces de los lugares para el alumbrado, con los faroles de las calles: como el despeje, se piden
+ * antes de armar los monumentos.
  */
 export function lanterns(cfg: MonumentsConfig, geo: GeoFrame, heightmap: Heightmap): LanternLights {
   const lights: { x: number; z: number; y: number; h: number; arm: number; power: number; led: boolean }[] = [];
   for (const m of placesOf(cfg)) {
-    const type = typeOf(m);
-    if (m.type !== 'street' && !type) continue;
     const at = geo.toLocal(m.lat, m.lon);
     const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
     const c = Math.cos(r);
     const s = Math.sin(r);
     const world = (lx: number, lz: number): { x: number; z: number } => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c });
-    if (type) {
-      // Las luces de un lugar de config/sites/: el pie sobre el terreno y el brazo hacia su lado.
-      for (const l of type.lights(fileOf(m as Place, type))) {
-        const w = world(l.x, l.z);
-        lights.push({ x: w.x, z: w.z, y: heightmap.sample(w.x, w.z) + l.lift, h: l.h, arm: l.out - r, power: l.power, led: l.led });
-      }
-      continue;
-    }
-    const file = streetFile((m as Street).file);
-    const M = file.median;
-    if (M && file.medians) {
-      // Los postes de dos brazos del parterre: una luz por luminaria, hacia su calzada.
-      for (const l of medianLights(M, file.medians)) {
-        const w = world(l.x, l.z);
-        lights.push({ x: w.x, z: w.z, y: heightmap.sample(w.x, w.z) + M.height, h: l.h, arm: l.out - r, power: M.lamps.light.power, led: M.lamps.light.led });
-      }
-    }
-    const F = file.furniture;
-    for (const lamp of layoutFurniture(F, file.blocks).lamps) {
-      const foot = world(lamp.x, lamp.z);
-      const y = heightmap.sample(foot.x, foot.z) + file.sidewalks.height;
-      for (const l of lampLights(F, lamp)) {
-        const w = world(l.x, l.z);
-        lights.push({ x: w.x, z: w.z, y, h: l.h, arm: l.out - r, power: F.light.power, led: F.light.led });
-      }
+    for (const l of typeOf(m).lights(fileOf(m))) {
+      const w = world(l.x, l.z);
+      const foot = l.foot ? world(...l.foot) : w;
+      lights.push({ x: w.x, z: w.z, y: heightmap.sample(foot.x, foot.z) + l.lift, h: l.h, arm: l.out - r, power: l.power, led: l.led });
     }
   }
   return {
