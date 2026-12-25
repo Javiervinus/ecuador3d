@@ -2771,6 +2771,11 @@
           { "from": [-2.1492874, -79.9261415], "to": [-2.1493014, -79.9261300], "add": true },
           { "from": [-2.1494225, -79.9263054], "to": [-2.1494365, -79.9262940], "add": true }
         ]
+      },
+      {
+        "why": "una cuadra de calle en (6841, -1428) dibujada por encima de las casas: en la foto aérea la tapan dos techos, y las cuatro calles de alrededor siguen",
+        "points": [],
+        "gone": [{ "from": [-2.1620621, -79.8113408], "to": [-2.1620372, -79.8106422] }]
       }
     ],
     "overpass": {
