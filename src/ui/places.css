@@ -2,6 +2,13 @@
 :root {
   --place-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
   --place-card-width: 352px;
+  --place-card-above: 84px;
+  --place-card-below: 166px;
+}
+/* Con pantalla táctil no se dibujan las teclas: la ficha va al centro. */
+body.touch {
+  --place-card-above: 125px;
+  --place-card-below: 125px;
 }
 
 /* Título de zona: al entrar a un barrio, arriba y al centro, sin panel (sobre el mundo). */
@@ -221,14 +228,17 @@
   opacity: 1;
 }
 
-/* Ficha del lugar: a la izquierda, a media altura, sin tapar el centro de la vista. */
+/*
+ * Ficha del lugar: a la izquierda, sin tapar el centro de la vista, a media altura del espacio que
+ * queda entre el nombre del lugar (arriba) y las teclas (abajo).
+ */
 .place-card {
   position: fixed;
   left: 18px;
-  top: 50%;
+  top: calc(50% + (var(--place-card-above) - var(--place-card-below)) / 2);
   z-index: 6;
   width: var(--place-card-width);
-  max-height: calc(100vh - 250px);
+  max-height: calc(100vh - var(--place-card-above) - var(--place-card-below));
   overflow: hidden auto;
   border-radius: 14px;
   border: 1px solid var(--line);
