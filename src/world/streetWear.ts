@@ -5,8 +5,8 @@ import { type Patch, packPatch, PATCH, snapPatch } from './streets/patches';
 
 type Config = (typeof pavement)['streets'];
 type Fresh = Config['fresh'][number];
-/** Calles con sus carriles de estacionamiento en adoquín hexagonal: de qué clase a qué clase, y si la calzada es de asfalto aunque el dato diga otra cosa. */
-type Pavers = { priority: number[]; asphalt?: boolean };
+/** Calles con sus carriles de estacionamiento en adoquín hexagonal: de qué clase a qué clase, si la calzada es de asfalto aunque el dato diga otra cosa y si va sin líneas de carril. */
+type Pavers = { priority: number[]; asphalt?: boolean; plain?: boolean };
 type Look = { wear: number; walkTiles: number; zebra: number; grid: number; stone?: boolean; paved?: boolean; pavers?: Pavers };
 
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */

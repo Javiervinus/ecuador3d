@@ -10,7 +10,7 @@
       "penas": { "wear": 0.6, "walkTiles": 0.75, "zebra": 0, "grid": 0, "stone": true },
       "urdesa": { "wear": 0.9, "walkTiles": 0.12, "zebra": 0.35, "grid": 0.1 },
       "alborada": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.35, "grid": 0.1 },
-      "alborada-v": { "wear": 1, "walkTiles": 0.05, "zebra": 0.35, "grid": 0.1, "pavers": { "priority": [6, 6], "asphalt": true } },
+      "alborada-v": { "wear": 1, "walkTiles": 0.05, "zebra": 0.35, "grid": 0.1, "pavers": { "priority": [6, 6], "asphalt": true, "plain": true } },
       "sauces": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.25, "grid": 0.1 },
       "suburbio": { "wear": 1.1, "walkTiles": 0.25, "zebra": 0.45, "grid": 0.1, "paved": true },
       "abel-gilbert": { "wear": 1.1, "walkTiles": 0.25, "zebra": 0.45, "grid": 0.1, "paved": true },
