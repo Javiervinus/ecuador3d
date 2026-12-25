@@ -45,13 +45,6 @@ interface Renderer {
   setOutputRenderTarget: (target: Target | null) => void;
   readRenderTargetPixelsAsync: (target: Target, x: number, y: number, width: number, height: number) => Promise<Uint8Array>;
 }
-/** Hasta 97e4f2a cada rueda y cada haz llevaban su cuenta. Se quita cuando ya no se compare con una versión así. */
-interface OldMonuments {
-  live?: undefined;
-  wheels: { angle: number; speed: number }[];
-  beams: { mesh: { rotation: Point }; speed: number }[];
-  time: Clock;
-}
 interface Game {
   scene: Thing;
   quality: { cfg: { adaptive: boolean; startLevel: number }; hold?: (level: number) => void };
@@ -60,7 +53,7 @@ interface Game {
   follow: { yaw: number; camera: Thing; snap: () => void };
   driving: { active: boolean; car: Car | null };
   avatar: () => { root: Thing };
-  monuments: { live: { seconds: number } } | OldMonuments;
+  monuments: { live: { seconds: number } };
   nearFirst: { most: number; current: object | null; waiting: Set<{ x: number; z: number; radius: number; reach: number }> };
   env: { sky: { uniforms: { time: Clock } }; cube: object; cityShadow: { steps: number[]; redrawFar: () => void } };
   sky: { loading: { size: number }; loaded: { size: number } };
@@ -158,15 +151,6 @@ function hide(thing: Thing | undefined): void {
 /** La hora en que quedan detenidos los relojes (s). */
 const SECOND = 100;
 
-function stopOld({ wheels, beams, time }: OldMonuments): void {
-  freeze(time, 'value', SECOND);
-  for (const wheel of wheels) Object.assign(wheel, { angle: (wheel.speed * SECOND) % (Math.PI * 2), speed: 0 });
-  for (const beam of beams) {
-    beam.mesh.rotation.y = beam.speed * SECOND;
-    beam.speed = 0;
-  }
-}
-
 /** Detiene todo lo que se mueve solo y la calidad que se ajusta sola: dos fotos del mismo lugar tienen que ser iguales. */
 function holdStill(): void {
   const g = page.__gye;
@@ -177,8 +161,7 @@ function holdStill(): void {
   freeze(g.renderer._nodes.nodeFrame, 'time', SECOND);
   for (const time of [g.plants?.view.time, g.palms?.time, g.glints?.time, g.env.sky.uniforms.time]) freeze(time, 'value', SECOND);
   freeze(g.aerialways(), 'clock', SECOND);
-  if (g.monuments.live) freeze(g.monuments.live, 'seconds', SECOND);
-  else stopOld(g.monuments);
+  freeze(g.monuments.live, 'seconds', SECOND);
   // Que de lejos no quede armado lo de antes: cuáles se quedan depende de en qué orden llegaron.
   g.nearFirst.most = 0;
   g.scene.traverse((o) => {

@@ -23,8 +23,8 @@ import { lotKit } from './street';
 import { fileOf, placesOf, typeOf, whereOf } from './places/list';
 import { footing } from './places/footing';
 import { LiveParts } from './places/live';
-import { type Frame, MONUMENT_CHUNK, PlacesPhysics, type Site, toWorld } from './places/physics';
-import { clearedTest, clearings, exclusions, footbridges, fromBridges, lanterns, signFaces } from './places/city';
+import { type Frame, PlacesPhysics, type Site, toWorld } from './places/physics';
+import { clearedTest, signFaces } from './places/city';
 
 type MonumentsConfig = GameConfig['monuments'];
 type FogConfig = GameConfig['render']['fog'];
@@ -35,8 +35,6 @@ const nothing = (): void => {};
 const keepOnly = <T>(list: T[], stays: (item: T) => boolean): void => void list.splice(0, list.length, ...list.filter(stays));
 const frameOf = ({ position, rotation }: THREE.Object3D): Frame => ({ x: position.x, z: position.z, turn: rotation.y });
 const sphereOf = (o: THREE.Object3D): THREE.Sphere => new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());
-
-export { MONUMENT_CHUNK };
 
 /** Lo que se ve de cerca o de lejos según la distancia (en planta) de la cámara a un centro. */
 interface LodGroup {
@@ -75,12 +73,6 @@ const _frustum = new THREE.Frustum();
  * world/places/city.ts, y por dónde se camina y se choca, en world/places/physics.ts.
  */
 export class Monuments {
-  static readonly exclusions = exclusions;
-  static readonly clearings = clearings;
-  static readonly clearedTest = clearedTest;
-  static readonly footbridges = footbridges;
-  static readonly fromBridges = fromBridges;
-  static readonly lanterns = lanterns;
   readonly group = new THREE.Group();
   private readonly physics: PlacesPhysics;
   /** La esfera que envuelve a cada monumento entero (ver `cull`). */
