@@ -5,7 +5,8 @@ import { type Patch, packPatch, PATCH, snapPatch } from './streets/patches';
 
 type Config = (typeof pavement)['streets'];
 type Fresh = Config['fresh'][number];
-type Look = { wear: number; walkTiles: number; zebra: number; grid: number; stone?: boolean; paved?: boolean };
+/** `earth`: parte de las calles de barrio con la vereda de tierra y hierba seca, sin cemento. */
+type Look = { wear: number; walkTiles: number; zebra: number; grid: number; stone?: boolean; paved?: boolean; earth?: number };
 
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */
 export interface WearSetup {
@@ -45,6 +46,8 @@ export class StreetWear {
   readonly fresh: Fresh | null;
   /** Paso de peatones que corta el parterre de una avenida así: va en adoquín, sin pintura. */
   readonly paved: boolean;
+  /** Sus veredas son de tierra. */
+  readonly earth: boolean;
   readonly tone: number;
   readonly seed: number;
   /** Lo que sigue a la vereda: PAVED si ahí también es vereda (barrios sin retiro ni jardín). */
@@ -77,6 +80,7 @@ export class StreetWear {
     this.paved = !!zone && priority <= zone.pathPriority;
     this.fresh = fresh;
     if (fresh) this.wear = fresh.wear;
+    this.earth = !fresh && priority <= cfg.earth.maxPriority && rand(seed, 17) < (look.earth ?? 0);
     // El tono de la calle sale de la foto; uno recién asfaltado es parejo.
     this.tone = this.stone ? cfg.stone.tone : fresh ? fresh.tone / (header[7] || 1) : 1;
     this.zebra = look.zebra;

@@ -10,5 +10,8 @@ export const PITCH_SPORT = { other: 0, soccer: 1, basketball: 2, volleyball: 3, 
 /** Superficie de la cancha; `photo` = sin etiqueta, la decide el color de la foto. `blue` y `teal`: pisos pintados. */
 export const PITCH_SURFACE = { photo: 0, grass: 1, turf: 2, hard: 3, earth: 4, sand: 5, blue: 6, teal: 7 } as const;
 
+/** Lo que se suma al desgaste (0 a 1) de una calle cuyas veredas son de tierra, con la hierba que crece sola. */
+export const EARTH_WALK = 2;
+
 /** Código de cancha en la textura: deporte · PITCH_CODE_STRIDE + superficie. */
 export const PITCH_CODE_STRIDE = 8;
