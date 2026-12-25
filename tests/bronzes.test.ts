@@ -30,8 +30,10 @@ test('las estatuas de Puerto Santa Ana', async () => {
   await expect(lines.join('')).toMatchFileSnapshot('golden/bronzes.txt');
 });
 
+const rotonda = (await eachPlace()).find(({ id }) => id === 'rotonda')!;
+
 test('el Hemiciclo queda en su lugar, el de cerca y el de lejos', async () => {
-  const place = eachPlace().find(({ id }) => id === 'rotonda')!;
+  const place = rotonda;
   const [near, far] = ['cerca', 'lejos'].map((name) => {
     const group = new THREE.Group();
     group.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardNodeMaterial()));

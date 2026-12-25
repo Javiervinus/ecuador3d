@@ -49,6 +49,7 @@ export const walkGround = ({ cars, monuments, buildings, clutter, character, lat
     !!buildings.index.at(x, z, y) || (late.parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
   roadway,
   footbridges,
+  settled: (x, z) => monuments.settled(x, z, 0),
   *places() {
     if (character) yield* character.places();
     yield* seats;

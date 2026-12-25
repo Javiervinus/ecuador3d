@@ -39,6 +39,7 @@ export function standPlaces({ scene, budget, land, water, structures, ...build }
   const ground = (x: number, z: number): number => heightmap.sample(x, z);
   const groundScene = new GroundScene(heightmap, game.water, water.maps, terrainRadius + terrainHysteresis);
   const monuments = build.monuments();
+  monuments.work = budget.line('standing', 1, 2);
   scene.add(groundScene.group, tunnels.group, monuments.group);
   for (const monument of monuments.group.children) batchStill(monument);
   const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, ground);

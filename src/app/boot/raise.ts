@@ -7,7 +7,6 @@ import type { Buildings } from '../../world/buildings';
 import type { Grounds } from '../../world/grounds/grounds';
 import type { Structures } from '../../world/grounds/structures/scene';
 import type { Monuments } from '../../world/monuments';
-import { MONUMENT_CHUNK } from '../../world/places/physics';
 import type { PhotoFacades } from '../../world/photoFacades';
 import type { DistrictSetup } from '../../world/relief/districts';
 import type { Roads } from '../../world/roads';
@@ -93,8 +92,10 @@ export function raiseCity(start: { x: number; z: number }, { arrived, tools, sta
   });
   scene.add(buildings.group);
   buildings.index.onAdd = (records) => water.addBuildings(records);
-  // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
-  buildings.index.addChunk(MONUMENT_CHUNK, places.monuments.records);
+  // Los macizos de los lugares (el Palacio Municipal) se trepan y se caminan como edificios: los que ya están, y los que lleguen.
+  const { monuments } = places;
+  buildings.index.keep(monuments.records);
+  monuments.onBlocks = (records) => buildings.index.keep(records);
   const facades = openFacades(tools, renderer, buildings, programs);
   scene.add(facades.group);
   buildings.relief.prepare = (mesh) => programs.compile(mesh);

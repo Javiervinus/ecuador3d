@@ -88,6 +88,8 @@ export class Trees {
 
   /** Los que se suman a los datos de un tramo al cargarlo (world/avenueWalls.ts). */
   more: ((i: number, j: number) => Float32Array | null) | null = null;
+  /** Lo que tiene que estar antes de plantar un tramo: su centro y la mitad de su lado (`Monuments.stand`). */
+  before: ((x: number, z: number, half: number) => Promise<void>) | null = null;
 
   /** Árboles de vereda por tramo (world/streetClutter.ts). */
   private readonly street = new Map<number, TreeChunk>();
@@ -287,6 +289,12 @@ export class Trees {
     return data.subarray(0, kept);
   }
 
+  /** Lo construido en un tramo. */
+  private async ground(k: number): Promise<void> {
+    const { nx, size, xmin, zmin } = this.manifest.chunks;
+    await this.before?.(xmin + ((k % nx) + 0.5) * size, zmin + (Math.floor(k / nx) + 0.5) * size, size / 2);
+  }
+
   private async load(k: number): Promise<void> {
     const info = this.manifest.trees;
     if (!info) return;
@@ -298,7 +306,7 @@ export class Trees {
       if (this.past(k)) return;
       const { nx } = this.manifest.chunks;
       const url = new URL(info.url.replace('{i}', String(k % nx)).replace('{j}', String(Math.floor(k / nx))), this.baseUrl);
-      const res = await fetch(url);
+      const [res] = await Promise.all([fetch(url), this.ground(k)]);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       let data = this.settle(new Float32Array(await res.arrayBuffer()), info.stride, this.firsts.get(k) ?? 0, this.counts.get(k) ?? 0);
       const more = this.more?.(k % nx, Math.floor(k / nx));

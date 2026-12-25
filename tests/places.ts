@@ -5,7 +5,7 @@ import type { Heightmap } from '../src/world/heightmap';
 import { Monuments } from '../src/world/monuments';
 import * as asks from '../src/world/places/city';
 import * as gifts from '../src/world/places/gifts';
-import { placesOf } from '../src/world/places/list';
+import { fileOf, placesOf } from '../src/world/places/list';
 import type { Site } from '../src/world/places/physics';
 import { summarize } from '../src/world/places/summarize';
 import type { PlaceSummary } from '../src/world/places/summary';
@@ -13,7 +13,7 @@ import city from './city.json';
 import { exact } from './fingerprint';
 
 type Config = typeof game.monuments;
-type Fog = ConstructorParameters<typeof Monuments>[5];
+type Fog = ConstructorParameters<typeof Monuments>[0]['fog'];
 type Outline = Monuments['records'][number];
 
 /** Un suelo ondulado cualquiera: así lo que sale no depende del mapa, que no está en git. */
@@ -32,19 +32,29 @@ export interface Built {
   monuments: Monuments;
 }
 
-const build = (id: string, list: Config['list']): Built => {
+/** Los lugares de `list` tal como se abre el juego: de pie solo los que se ven desde toda la ciudad. */
+export function open(id: string, list: Config['list']): Built {
   const places = placesOf({ ...game.monuments, list }).map((place) => summarize(place, geo, ground));
-  return { id, places, monuments: new Monuments(game.monuments, places, geo, ground, city.waterLevel, game.render.fog as Fog) };
-};
+  const fog = game.render.fog as Fog;
+  const monuments = new Monuments({ cfg: game.monuments, places, fileOf: async (place) => fileOf(place), geo, heightmap: ground, waterLevel: city.waterLevel, fog });
+  return { id, places, monuments };
+}
+
+/** Los mismos, ya todos de pie: uno detrás de otro, en el orden de la lista. */
+async function build(id: string, list: Config['list']): Promise<Built> {
+  const built = open(id, list);
+  for (const arriving of built.monuments['arriving']) await arriving.stand();
+  return built;
+}
 
 /**
  * Cada lugar armado solo, sin los demás: así su huella es suya, y sumar, quitar o cambiar de orden otro no la mueve.
  * Juntos comparten la hoja donde van pintados los letreros, y el sitio de cada uno depende de cuántos haya.
  */
-export const eachPlace = (): Built[] => game.monuments.list.map((place) => build(place.id, [place]));
+export const eachPlace = (): Promise<Built[]> => Promise.all(game.monuments.list.map((place) => build(place.id, [place])));
 
 /** Todos en la misma ciudad, como los arma el juego. */
-export const wholeCity = (): Built => build('ciudad', game.monuments.list);
+export const wholeCity = (): Promise<Built> => build('ciudad', game.monuments.list);
 
 /** A qué pedazo del lugar le toca un contorno: al del centro más cercano. */
 function nearest(sites: readonly { x: number; z: number }[], { minX, maxX, minZ, maxZ }: Outline): number {

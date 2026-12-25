@@ -97,6 +97,11 @@ export class BuildingIndex {
   onAdd: ((records: BuildingRecord[]) => void) | null = null;
 
   addChunk(chunk: number, records: BuildingRecord[]): void {
+    this.chunkCells.set(chunk, this.keep(records));
+  }
+
+  /** Suma edificios que no se van con ningún tramo (los lugares modelados). Dice en qué celdas quedaron. */
+  keep(records: BuildingRecord[]): number[] {
     this.onAdd?.(records);
     const touched = new Set<number>();
     for (const record of records) {
@@ -114,7 +119,7 @@ export class BuildingIndex {
         }
       }
     }
-    this.chunkCells.set(chunk, [...touched]);
+    return [...touched];
   }
 
   removeChunk(chunk: number): void {

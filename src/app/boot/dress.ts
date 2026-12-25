@@ -55,8 +55,8 @@ export async function dressCity({ city, tools, stage, districts, lamps, fit, edg
     return it;
   };
   const taken = new Taken(city);
-  const trees = put(plantTrees({ supply: tools, shadow, taken, fit, avenueWalls, geo, heightmap }));
-  const clutter = put(scatterClutter({ manifest, shadow, heightmap, buildings, trees, lamps, taken }));
+  const trees = put(plantTrees({ supply: tools, shadow, taken, fit, avenueWalls, monuments, geo, heightmap }));
+  const clutter = put(scatterClutter({ manifest, shadow, heightmap, buildings, monuments, trees, lamps, taken }));
   roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
   if (lamps) {
     put(lamps);
@@ -67,7 +67,7 @@ export async function dressCity({ city, tools, stage, districts, lamps, fit, edg
   await giveWay();
   const curb = new CurbSide(roads, buildings.index, taken.modeled, game.roads.crosswalk.length / 2 + 0.6, fit);
   const sidewalk: Sidewalk = { curb, buildings, district: districtFinder(districts), heightmap, late, shadow, uploads };
-  const wires = lamps && put(hangWires(sidewalk, { lamps, roads, bridges, taken }));
+  const wires = lamps && put(hangWires(sidewalk, { lamps, roads, bridges, monuments, taken }));
   const character = wires && put(dressCorners(sidewalk, { manifest, wires, clutter, trees }));
   if (bridges) await putBridges(scene, bridges, lamps, heightmap);
   const palms = plantPalms(bridges, monuments, geo, heightmap);

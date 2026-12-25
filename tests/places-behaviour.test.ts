@@ -59,7 +59,7 @@ function answersOf({ monuments }: Built): string {
   return `${probes.length} puntos\npisos ${exact(floors)}\nmuros ${sum(walls)}\nmuros sin un poste ${sum(passing)}\nocupado ${sum(taken)}\npostes ${sum(solid)}\n`;
 }
 
-const places = eachPlace().map((place) => ({ id: place.id, place }));
+const places = (await eachPlace()).map((place) => ({ id: place.id, place }));
 
 test.each(places)('lo que contesta la física: $id', async ({ id, place }) => {
   await expect(answersOf(place)).toMatchFileSnapshot(`golden/answers/${id}.txt`);

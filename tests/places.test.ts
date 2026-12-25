@@ -14,7 +14,7 @@ import { distancesOf, eachPlace, givesOf, physicsOf, solidsOf, wholeCity } from 
 // Vitest la sube antes de los imports.
 vi.mock(import('../src/world/figures'), async (original) => (await import('./figures')).strict(await original()));
 
-const places = eachPlace();
+const places = await eachPlace();
 const roots = places.flatMap((place) => place.monuments.group.children.map((root) => ({ place, root, name: root.name })));
 
 test('física', async () => {
@@ -30,11 +30,12 @@ test('ningún lugar está dos veces', () => {
   expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
 });
 
-test('juntos dejan las mismas piezas y contornos que por separado', () => {
-  const together = solidsOf(wholeCity());
+test('juntos dejan las mismas piezas y contornos que por separado', async () => {
+  const together = solidsOf(await wholeCity());
   const apart = places.map(solidsOf);
-  expect(together.pieces).toEqual(apart.flatMap(({ pieces }) => pieces));
-  expect(together.outlines).toEqual(apart.flatMap(({ outlines }) => outlines));
+  // Sin mirar el orden: los que se ven desde toda la ciudad están antes que los que llegan.
+  expect([...together.pieces].sort()).toEqual(apart.flatMap(({ pieces }) => pieces).sort());
+  expect([...together.outlines].sort()).toEqual(apart.flatMap(({ outlines }) => outlines).sort());
 });
 
 const ready = roots.filter(({ root }) => root.children.length);

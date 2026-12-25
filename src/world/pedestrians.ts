@@ -22,6 +22,8 @@ const WALKABLE = 0.9;
 const PROBE = 0.5;
 /** A cuánto de un corte se da la vuelta (m). */
 const TURN = 0.8;
+/** Ningún trozo. */
+const NOWHERE: readonly [number, number] = [0, 0];
 /** Más alto que cualquier tablero (m). */
 const HIGH = 1000;
 
@@ -229,6 +231,8 @@ export interface PedestrianGround {
   roadway: (x: number, z: number) => boolean;
   /** Las pasarelas modeladas (world/footbridge.ts): el alto de su tablero lo da `floorAt`. */
   footbridges: readonly Crossing[];
+  /** ¿Ya llegó lo modelado que hay en ese punto? */
+  settled: (x: number, z: number) => boolean;
   /** Los sitios cargados donde siempre hay alguien (o casi). */
   places: () => Iterable<StandingPlace>;
 }
@@ -599,8 +603,17 @@ export class Pedestrians {
    */
   private stretch(e: number): readonly [number, number] {
     let found = this.stretches.get(e);
+    // Por una pasarela que todavía no llega no va nadie: sin su tablero no se sabe por dónde.
+    if (!found && !this.decked(e)) return NOWHERE;
     if (!found) this.stretches.set(e, (found = this.longestFree(e)));
     return found;
+  }
+
+  /** ¿Se sabe ya cómo es el tablero de ese tramo? */
+  private decked(e: number): boolean {
+    const { net, ground } = this;
+    const at = net.flags[e] & net.info.flags.bridge ? this.footbridge(e)?.at : undefined;
+    return !at || ground.settled(at[0], at[1]);
   }
 
   private longestFree(e: number): readonly [number, number] {
@@ -638,7 +651,7 @@ export class Pedestrians {
     // Lejos de lo que lo corta: ahí se da la vuelta.
     if (best0 > 0) best0 += TURN;
     if (best1 < L - 1e-6) best1 -= TURN;
-    return best1 - best0 > TURN * 4 ? [best0, best1] : [0, 0];
+    return best1 - best0 > TURN * 4 ? [best0, best1] : NOWHERE;
   }
 
   /**
@@ -650,7 +663,7 @@ export class Pedestrians {
     const { bridge, steps } = net.info.flags;
     if (net.flags[e] & steps) {
       const ends = [net.from[e], net.to[e]].flatMap((n) => [...net.outEdge.subarray(net.outStart[n], net.outStart[n + 1])]);
-      return ends.some((out) => net.flags[out >> 1] & bridge && this.footbridge(out >> 1)) ? [0, 0] : null;
+      return ends.some((out) => net.flags[out >> 1] & bridge && this.footbridge(out >> 1)) ? NOWHERE : null;
     }
     const at = net.flags[e] & bridge ? this.footbridge(e) : undefined;
     if (!at) return null;

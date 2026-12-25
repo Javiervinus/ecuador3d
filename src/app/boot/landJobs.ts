@@ -11,6 +11,7 @@ import { Structures } from '../../world/grounds/structures/scene';
 import type { Heightmap } from '../../world/heightmap';
 import { Monuments } from '../../world/monuments';
 import { clearedTest, footbridges, fromBridges, lanterns } from '../../world/places/city';
+import { fileOf } from '../../world/places/list';
 import { StreetLamps } from '../../world/streetLamps';
 import type { StreetFit } from '../../world/streets/fit';
 import { carve, type Land } from './relief';
@@ -58,8 +59,9 @@ export class LandJobs {
    * se arman mientras bajan las calles (`early`); si ya llegaron, después, con los workers trabajando.
    */
   build({ heightmap, tunnels }: Land): Monuments {
+    const { geo, manifest } = this.parts;
     tunnels.build(game.monuments.signs);
-    return new Monuments(game.monuments, places, this.parts.geo, heightmap, this.parts.manifest.waterLevel, game.render.fog);
+    return new Monuments({ cfg: game.monuments, places, fileOf: async (place) => fileOf(place), geo, heightmap, waterLevel: manifest.waterLevel, fog: game.render.fog });
   }
 
   /**

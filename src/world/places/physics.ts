@@ -6,10 +6,7 @@ import type { BuildingRecord } from '../buildings';
 import type { Heightmap } from '../heightmap';
 import { type Shape, inside } from './shapes';
 
-/**
- * Clave de los macizos de los monumentos en el índice de edificios (world/buildings.ts →
- * BuildingIndex): los chunks de datos van de 0 en adelante, así nunca se descargan con ellos.
- */
+/** El tramo de los macizos de los monumentos en el índice de edificios: ninguno, que no se van (world/buildings.ts → BuildingIndex.keep). */
 export const MONUMENT_CHUNK = -1;
 
 /** Un monumento para la física: sus piezas y el círculo que las contiene (descarte rápido). */
@@ -52,6 +49,12 @@ function near(site: Site, x: number, z: number, margin: number): boolean {
   return dx * dx + dz * dz <= r * r;
 }
 
+/** ¿Llega el círculo de un pedazo al cuadro (i, j) del mapa? */
+function reaches({ x, z, r }: Site, i: number, j: number): boolean {
+  const [x0, z0] = [i * SITE_CELL, j * SITE_CELL];
+  return Math.hypot(Math.max(x0 - x, 0, x - x0 - SITE_CELL), Math.max(z0 - z, 0, z - z0 - SITE_CELL)) <= r;
+}
+
 /** Las piezas del monumento que pueden contener (x, z). */
 function around(site: Site, x: number, z: number): readonly Shape[] {
   if (site.shared !== site.shapes.length) {
@@ -84,10 +87,7 @@ export class PlacesPhysics {
   readonly sites: Site[] = [];
   /** Macizos de los lugares que entran como edificios (se trepan y se caminan encima). */
   readonly records: BuildingRecord[] = [];
-  /**
-   * Los pedazos de cada cuadro del mapa, repartidos la primera vez que se pregunta por él. No se vacía: vale mientras
-   * todos los pedazos se agreguen antes de la primera consulta, como hace el constructor de `Monuments`.
-   */
+  /** Los pedazos de cada cuadro del mapa, repartidos la primera vez que se pregunta por él; los que llegan después se suman. */
   private readonly siteCells = new Map<number, Site[]>();
 
   constructor(
@@ -95,10 +95,11 @@ export class PlacesPhysics {
     private readonly heightmap: Heightmap,
   ) {}
 
-  /** Suma lo sólido de un lugar. */
+  /** Suma lo sólido de un lugar, ya entero: también a los cuadros por los que ya se preguntó. */
   add({ sites, records }: Solid): void {
     this.sites.push(...sites);
     this.records.push(...records);
+    for (const [key, list] of this.siteCells) list.push(...sites.filter((site) => reaches(site, Math.floor(key / 65536) - 32768, (key % 65536) - 32768)));
   }
 
   /** Los monumentos cuyo círculo puede contener (x, z): son cientos y esto se pregunta miles de veces por cuadro. */
@@ -106,8 +107,7 @@ export class PlacesPhysics {
     const key = cellKey(Math.floor(x / SITE_CELL), Math.floor(z / SITE_CELL));
     let list = this.siteCells.get(key);
     if (!list) {
-      const [x0, z0] = [Math.floor(x / SITE_CELL) * SITE_CELL, Math.floor(z / SITE_CELL) * SITE_CELL];
-      list = this.sites.filter((s) => Math.hypot(Math.max(x0 - s.x, 0, s.x - x0 - SITE_CELL), Math.max(z0 - s.z, 0, s.z - z0 - SITE_CELL)) <= s.r);
+      list = this.sites.filter((site) => reaches(site, Math.floor(x / SITE_CELL), Math.floor(z / SITE_CELL)));
       this.siteCells.set(key, list);
     }
     return list;

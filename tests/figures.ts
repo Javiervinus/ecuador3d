@@ -34,5 +34,5 @@ export const strict = (original: Figures): Figures => ({
 export async function arriveAt(task: Monuments['unseen'][number]): Promise<void> {
   asked.clear();
   await task.load?.();
-  for (const _ of task.steps());
+  for (const step of task.steps()) await step;
 }

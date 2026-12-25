@@ -6,6 +6,7 @@ import type { Bridges } from '../../world/bridges';
 import type { Buildings } from '../../world/buildings';
 import type { CurbSide } from '../../world/curbSide';
 import type { Heightmap } from '../../world/heightmap';
+import type { Monuments } from '../../world/monuments';
 import { OverheadWires } from '../../world/overheadWires';
 import type { FindDistrict } from '../../world/relief/districts';
 import type { Roads } from '../../world/roads';
@@ -33,13 +34,14 @@ interface ClutterParts {
   shadow: CityShadow;
   heightmap: Heightmap;
   buildings: Buildings;
+  monuments: Monuments;
   trees: Trees;
   lamps: StreetLamps | null;
   taken: Taken;
 }
 
 /** Lo que se ve en cualquier vereda y los datos no traen: arbolitos, basura, tachos y macetas. */
-export const scatterClutter = ({ manifest, shadow, heightmap, buildings, trees, lamps, taken }: ClutterParts): StreetClutter =>
+export const scatterClutter = ({ manifest, shadow, heightmap, buildings, monuments, trees, lamps, taken }: ClutterParts): StreetClutter =>
   new StreetClutter({
     trees,
     index: buildings.index,
@@ -47,7 +49,7 @@ export const scatterClutter = ({ manifest, shadow, heightmap, buildings, trees, 
     shadow,
     lamps: lamps?.data ?? null,
     ground: (x, z) => heightmap.ground(x, z),
-    built: (x, z) => buildings.settled(x, z),
+    built: (x, z) => buildings.settled(x, z) && monuments.settled(x, z, manifest.chunks.size / 2),
     taken: taken.modeled,
     bridged: taken.bridged,
   });
@@ -56,12 +58,14 @@ interface WireParts {
   lamps: StreetLamps;
   roads: Roads;
   bridges: Bridges | null;
+  monuments: Monuments;
   taken: Taken;
 }
 
 /** Los postes de la calle, y los cables que van de uno a otro y a las casas. */
-export const hangWires = ({ curb, buildings, district, heightmap, late, shadow, uploads }: Sidewalk, { lamps, roads, bridges, taken }: WireParts): OverheadWires =>
-  new OverheadWires(lamps.data, game.overheadWires, {
+export const hangWires = ({ curb, buildings, district, heightmap, late, shadow, uploads }: Sidewalk, { lamps, roads, bridges, monuments, taken }: WireParts): OverheadWires => {
+  const { cell, maxSpan } = game.overheadWires;
+  return new OverheadWires(lamps.data, game.overheadWires, {
     buildings: buildings.index,
     district,
     uploads,
@@ -70,11 +74,12 @@ export const hangWires = ({ curb, buildings, district, heightmap, late, shadow, 
     ground: (x, z) => heightmap.ground(x, z),
     curb,
     streets: () => late.traffic?.net ?? null,
-    ready: (x, z) => late.streetsTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
+    ready: (x, z) => late.streetsTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null && monuments.settled(x, z, (cell / 2 + maxSpan) / 2),
     clear: taken.poleless,
     deck: (x, z) => bridges?.deckAt(x, z, Infinity) ?? -Infinity,
     bare: taken.wireless,
   });
+};
 
 interface CharacterParts {
   manifest: WorldManifest;

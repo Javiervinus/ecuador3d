@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { InstancedMesh } from '../render/instancing';
 import type { GeoFrame } from '../core/geo';
+import type { Line } from '../core/frameBudget';
 import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
 import { type Finish, createMonumentMaterial } from '../render/monumentMaterial';
@@ -14,11 +15,12 @@ import type { Solids } from '../vehicles/solids';
 import type { DeckHit } from './bridges';
 import type { BuildingRecord } from './buildings';
 import type { Heightmap } from './heightmap';
-import { Parts, dropSpares, planned } from './monumentParts';
+import { Parts, dropSpares } from './monumentParts';
 import type { Place, PlaceKit, PlaceSite } from './placeKit';
 import type { Bronzes } from './bronzes';
 import { lotKit } from './street';
-import { fileOf, placeFrame, typeOf, whereOf } from './places/list';
+import { type ArrivalNeeds, ArrivingPlace, type FileOf } from './places/arriving';
+import { placeFrame, typeOf, whereOf } from './places/list';
 import { footing } from './places/footing';
 import { LiveParts } from './places/live';
 import { type Frame, PlacesPhysics, toWorld } from './places/physics';
@@ -33,12 +35,33 @@ const TAU = Math.PI * 2;
 const nothing = (): void => {};
 /** La vuelta de lo que se ve: la física ya está. */
 const NOT_SOLID: SolidSite = { block: nothing, box: nothing, circle: nothing, ring: nothing, post: nothing, ground: nothing };
-/** Lo que le da a la ciudad ya lo puso ella (world/places/gifts.ts). */
+/** Lo que le da a la ciudad ya lo pone ella (world/places/gifts.ts). */
 const GIVEN: Pick<PlaceKit, 'tree' | 'seat' | 'palm' | 'car'> = { tree: nothing, seat: nothing, palm: nothing, car: nothing };
 /** Deja en la lista solo lo que cumple. */
 const keepOnly = <T>(list: T[], stays: (item: T) => boolean): void => void list.splice(0, list.length, ...list.filter(stays));
 const frameOf = ({ position, rotation }: THREE.Object3D): Frame => ({ x: position.x, z: position.z, turn: rotation.y });
+/** Sin cuadros que cuidar: de una vez. */
+const AT_ONCE: Pick<Line, 'steps'> = {
+  async steps(job) {
+    let step = job.next();
+    for (; !step.done; step = job.next()) await step.value;
+    return step.value;
+  },
+};
 const sphereOf = (o: THREE.Object3D): THREE.Sphere => new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());
+
+/** De qué se arman los lugares. */
+interface Needs {
+  cfg: MonumentsConfig;
+  /** Lo que se sabe de cada uno sin su archivo. */
+  places: readonly PlaceSummary[];
+  /** Quién trae los archivos. */
+  fileOf: FileOf;
+  geo: GeoFrame;
+  heightmap: Heightmap;
+  waterLevel: number;
+  fog: FogConfig;
+}
 
 /** Lo que se ve de cerca o de lejos según la distancia (en planta) de la cámara a un centro. */
 interface LodGroup {
@@ -70,8 +93,8 @@ const _frustum = new THREE.Frustum();
  * Los lugares modelados en 3D (config/game.json → monuments.list): sus monumentos, calles, centros
  * comerciales, casas. Qué sabe hacer cada tipo está en su archivo (`PlaceType`, world/placeKit.ts) y
  * todos, en world/places/list.ts; aquí se arma cada uno en su sitio y se decide qué se ve de cerca y
- * qué de lejos. Los que se ven desde toda la ciudad se arman enteros al abrir; de los demás, su física,
- * y lo que se ve al acercarse.
+ * qué de lejos. Los que se ven desde toda la ciudad se arman enteros al abrir; los demás llegan al
+ * acercarse (world/places/arriving.ts): primero su física y después lo que se ve.
  *
  * Lo que los lugares le piden a la ciudad antes de armarse (despejes, luces, letreros) está en
  * world/places/city.ts, y por dónde se camina y se choca, en world/places/physics.ts.
@@ -88,8 +111,13 @@ export class Monuments {
   upload: ((root: THREE.Object3D) => Promise<unknown>) | null = null;
   /** El material de los monumentos (render/monumentMaterial.ts): uno para todos. */
   readonly material: THREE.MeshStandardMaterial;
-  /** Lo que se ve de las calles y los lugares que se arman al acercarse: hasta entonces solo está su física. */
+  /** Cómo se reparte entre los cuadros la física de los que llegan. */
+  work = AT_ONCE;
+  /** Llegaron macizos que se trepan y se caminan como edificios. */
+  onBlocks: ((records: BuildingRecord[]) => void) | null = null;
+  /** Las calles y los lugares que llegan al acercarse. */
   readonly unseen: Task[] = [];
+  private readonly arriving: ArrivingPlace[] = [];
   /** Piezas que solo se ven de cerca o solo de lejos, por monumento (distancia a su centro). */
   private readonly lod: LodGroup[] = [];
   /** Ya se ven las plantas: puede verse lo que va encima de ellas. */
@@ -101,28 +129,28 @@ export class Monuments {
   /** Los materiales con otro acabado (ver `finish`). */
   private readonly finishes = new Map<string, THREE.MeshStandardMaterial>();
 
-  constructor(
-    private readonly cfg: MonumentsConfig,
-    /** Lo que se sabe de cada uno sin su archivo. */
-    places: readonly PlaceSummary[],
-    geo: GeoFrame,
-    private readonly heightmap: Heightmap,
-    waterLevel: number,
-    fog: FogConfig,
-  ) {
+  private readonly cfg: MonumentsConfig;
+  private readonly heightmap: Heightmap;
+
+  constructor({ cfg, places, fileOf, geo, heightmap, waterLevel, fog }: Needs) {
+    this.cfg = cfg;
+    this.heightmap = heightmap;
     this.live = new LiveParts(fog, waterLevel, (leds) => createMonumentMaterial(cfg, {}, null, leds));
     this.group.name = 'monuments';
     this.physics = new PlacesPhysics(cfg, heightmap);
     this.signAtlas = new SignAtlas(signFaces(places), cfg.signs);
     this.material = createMonumentMaterial(cfg, {}, this.signAtlas.texture);
     this.cleared = clearedTest(places, geo);
-    for (const { place } of places) {
-      const { x, z, turn } = placeFrame(place, geo);
+    const needs: ArrivalNeeds = { fileOf, terrain: heightmap, work: () => this.work, stood: (solids) => this.stood(solids) };
+    for (const summary of places) {
+      const { place, file } = summary;
+      const frame = placeFrame(place, geo);
       const root = new THREE.Group();
       root.name = place.id;
-      root.position.set(x, 0, z);
-      root.rotation.y = turn;
-      this.place(root, place);
+      root.position.set(frame.x, 0, frame.z);
+      root.rotation.y = frame.turn;
+      if (file) this.landmark(root, place, file);
+      else this.expect(new ArrivingPlace(summary, frame, needs), root);
       this.group.add(root);
     }
     this.group.updateMatrixWorld(true);
@@ -156,54 +184,77 @@ export class Monuments {
   }
 
   /**
-   * Arma un lugar con su tipo (world/placeKit.ts). El lugar entero es un pedazo de la física y del LOD (centro en su
-   * origen) y puede partirse en más con `site`.
+   * Lo que recibe un lugar para armarse (world/placeKit.ts). El lugar entero es un pedazo de la física (`solids`) y del LOD
+   * (centro en su origen) y puede partirse en más con `site`.
    */
-  private place(root: THREE.Group, p: Place): void {
-    const type = typeOf(p);
-    const file = fileOf(p, type);
-    const solids = new PlaceSolids(frameOf(root));
-    const build = (solid: boolean): Generator<void> => {
-      const kit: PlaceKit = {
-        ...(solid ? solids.whole : NOT_SOLID),
-        ...this.seen(root, 0, 0),
-        ...GIVEN,
-        signRect: (sign) => this.signAtlas.rect(sign),
-        signOffset: this.cfg.signs.offset,
-        root,
-        materials: { stone: this.material, paint: this.finish({ paint: true }) },
-        finish: (f) => this.finish(f),
-        flood: p.flood,
-        terrain: this.terrainOf(root),
-        footing: (radius, samples) => footing(this.heightmap, root.position, radius, samples),
-        site: (lx, lz) => ({ ...(solid ? solids.part(lx, lz) : NOT_SOLID), ...this.seen(root, lx, lz) }),
-        live: this.live,
-        clock: (faces, h) => this.clock(root, faces, h.hour, h.minute, h.thickness, new THREE.Color(h.color), p.flood),
-        lotKit: (ps, batches, ground) => lotKit(kit, batches, ps, ground, whereOf(p, type)),
-      };
-      return type.build(file, kit);
+  private kit(root: THREE.Group, place: Place, solids: PlaceSolids | null): PlaceKit {
+    const kit: PlaceKit = {
+      ...(solids?.whole ?? NOT_SOLID),
+      ...this.seen(root, 0, 0),
+      ...GIVEN,
+      signRect: (sign) => this.signAtlas.rect(sign),
+      signOffset: this.cfg.signs.offset,
+      root,
+      materials: { stone: this.material, paint: this.finish({ paint: true }) },
+      finish: (f) => this.finish(f),
+      flood: place.flood,
+      terrain: this.terrainOf(root),
+      footing: (radius, samples) => footing(this.heightmap, root.position, radius, samples),
+      site: (lx, lz) => ({ ...(solids?.part(lx, lz) ?? NOT_SOLID), ...this.seen(root, lx, lz) }),
+      live: this.live,
+      clock: (faces, h) => this.clock(root, faces, h.hour, h.minute, h.thickness, new THREE.Color(h.color), place.flood),
+      lotKit: (site, batches, ground) => lotKit(kit, batches, site, ground, whereOf(place, typeOf(place))),
     };
-    if (type.landmark) for (const _ of build(true));
-    else this.onArrival(root, solids, build, () => type.load?.(file) ?? null);
+    return kit;
+  }
+
+  /** Uno que se ve desde toda la ciudad: entero desde el inicio. */
+  private landmark(root: THREE.Group, place: Place, file: unknown): void {
+    const solids = new PlaceSolids(frameOf(root));
+    for (const _ of typeOf(place).build(file, this.kit(root, place, solids)));
     this.physics.add(solids);
   }
 
-  /**
-   * Un lugar que se arma dos veces: ahora por su física y lo que le pasa a la ciudad, sin dibujar nada, y al
-   * acercarse por lo que se ve (core/nearFirst.ts). `solid`: esta vez cuenta la física. `load`: lo que se baja para verlo.
-   */
-  private onArrival(root: THREE.Group, solids: PlaceSolids, build: (solid: boolean) => Generator<void>, load?: Task['load']): void {
-    const [lods, clocks] = [this.lod.length, this.clocks.length];
-    for (const _ of planned(build(true)));
-    root.clear();
-    this.lod.length = lods;
-    this.clocks.length = clocks;
-    const { x, z } = root.position;
-    // El lugar entero no cuenta: si se partió, su círculo solo tiene lo que quedó afuera de los pedazos.
-    const radius = Math.max(0, ...solids.sites.slice(0, -1).map((s) => Math.hypot(s.x - x, s.z - z) + s.r));
-    const height = Math.max(0, ...solids.records.map((r) => r.y1 - r.y0));
+  /** Uno que llega al acercarse (core/nearFirst.ts): se baja su archivo, se pone de pie y se arma lo que se ve. */
+  private expect(arriving: ArrivingPlace, root: THREE.Group): void {
+    const { place, radius, height } = arriving.summary;
     const { base, perMeter } = this.cfg.reach;
-    this.unseen.push({ x, z, radius, reach: base + height * perMeter, load, steps: () => this.reveal(root, build(false)), clear: () => this.unveil(root) });
+    const { x, z } = root.position;
+    this.arriving.push(arriving);
+    this.unseen.push({
+      x,
+      z,
+      radius,
+      reach: base + height * perMeter,
+      load: () => arriving.keep().then((file) => typeOf(place).load?.(file)),
+      steps: () => this.arrive(arriving, root),
+      clear: () => this.unveil(root),
+    });
+  }
+
+  private *arrive(arriving: ArrivingPlace, root: THREE.Group): Steps {
+    const { place } = arriving.summary;
+    let file: unknown;
+    yield arriving.keep().then((it) => (file = it));
+    if (!arriving.standing) yield arriving.stand();
+    yield* this.reveal(root, typeOf(place).build(file, this.kit(root, place, null)));
+    arriving.release();
+  }
+
+  /** Un lugar ya está de pie: desde ahora se pisa y se choca con él. */
+  private stood(solids: PlaceSolids): void {
+    this.physics.add(solids);
+    this.onBlocks?.(solids.records);
+  }
+
+  /** ¿Están de pie todos los lugares que tocan el cuadrado de medio lado `half` con centro (x, z)? Hasta entonces, ahí no se reparte nada. */
+  settled(x: number, z: number, half: number): boolean {
+    return this.arriving.every((it) => it.standing || !it.touches(x, z, half));
+  }
+
+  /** Pone de pie los lugares que tocan ese cuadrado, y termina cuando están. */
+  async stand(x: number, z: number, half: number): Promise<void> {
+    await Promise.all(this.arriving.filter((it) => !it.standing && it.touches(x, z, half)).map((it) => it.stand()));
   }
 
   private *reveal(root: THREE.Group, steps: Generator<void>): Steps {
@@ -217,18 +268,13 @@ export class Monuments {
     this.showIn(root, sphere);
   }
 
-  /** Quita lo que se ve de un lugar que quedó lejos: queda como antes de llegar, solo con su física. */
+  /** Quita lo que se ve de un lugar que quedó lejos: queda solo su física. */
   private unveil(root: THREE.Group): void {
     root.visible = false;
     keepOnly(this.lod, (l) => l.root !== root);
     keepOnly(this.clocks, (c) => c.hands.parent !== root);
     keepOnly(this.extents, (e) => e.root !== root);
     discard(root);
-  }
-
-  /** Lo nuevo de un monumento queda quieto en su lugar, y su círculo de la vista lo incluye. */
-  private arrive(root: THREE.Object3D): void {
-    this.showIn(root, this.still(root));
   }
 
   /** Deja quieto lo que cuelga de `root` y dice cuánto ocupa. */
@@ -322,7 +368,7 @@ export class Monuments {
       lod.items.push({ object: group, distance, near: group === near });
     }
     this.lod.push(lod);
-    this.arrive(root);
+    this.showIn(root, this.still(root));
   }
 
   /** Cada frame: ruedas y cabinas, luces, haces y relojes (a la hora `hours` del juego). */
