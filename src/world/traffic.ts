@@ -250,6 +250,8 @@ interface Lights {
 
 /** Dos semáforos de la misma calle más cerca que esto (m) son el mismo: calles de dos calzadas partidas en nodos. */
 const SAME_SIGNAL = 9;
+/** A cuánto (m) de un cruce de la lista `shown` están sus nodos: una avenida de dos calzadas tiene varios. */
+const SHOWN = 16;
 
 /** Punto sobre un tramo: posición, dirección de avance (x, z) y si va sobre un puente. */
 interface LanePoint {
@@ -624,7 +626,7 @@ export class Traffic {
 
   /** El poste de un acceso, a la derecha de `_p`; falso si ahí no hay dónde. Con `alone`, solo si no hay otro cerca, y junto al carril. */
   private plantSignal(lights: Lights, found: Signal[], alone: boolean): boolean {
-    const { reach, radius, place, apart } = this.cfg.signals;
+    const { reach, radius, place, apart, hooks } = this.cfg.signals;
     if (Math.hypot(_p.x - this.center.x, _p.z - this.center.y) > radius - (alone ? apart : 0)) return true;
     // Desde el carril de la derecha hacia afuera, hasta donde sube la vereda.
     let out = _p.lane / 2;
@@ -645,7 +647,7 @@ export class Traffic {
     if (alone && found.some((o) => Math.hypot(o.x - x, o.z - z) < apart)) return false;
     if (found.some((o) => o.dx * _p.dx + o.dz * _p.dz > 0.7 && Math.hypot(o.x - x, o.z - z) < SAME_SIGNAL)) return true;
     const main = Math.abs(_p.dx * lights.dx + _p.dz * lights.dz) >= 0.7;
-    found.push({ x, y: this.ground.heightmap.ground(x, z), z, dx: _p.dx, dz: _p.dz, reach: Math.min(reach, out + _p.lane * 0.5), light: () => this.lightOf(lights, main) });
+    found.push({ x, y: this.ground.heightmap.ground(x, z), z, dx: _p.dx, dz: _p.dz, reach: Math.min(reach, out + _p.lane * 0.5), hook: hooks.some(([a, b, r]) => Math.hypot(a - x, b - z) < r), light: () => this.lightOf(lights, main) });
     return true;
   }
 
@@ -713,7 +715,7 @@ export class Traffic {
     }
     const v = this.pool[kind].pop() ?? this.blank();
     v.kind = kind;
-    const colors = this.kinds[kind].paint;
+    const colors = this.zones.paint(kind, this.center.x, this.center.y) ?? this.kinds[kind].paint;
     v.color.set(colors[Math.floor(Math.random() * colors.length)]);
     v.edge = e;
     v.back = back;
@@ -1172,10 +1174,16 @@ export class Traffic {
     const known = this.lights.get(node);
     if (known !== undefined) return known;
     const net = this.net;
-    const { classes, block } = this.cfg.junction.lights;
+    const { classes, block, shown, also } = this.cfg.junction.lights;
     let main = -1;
     let found: Lights | null = null;
-    const major = (e: number): boolean => classes.includes(net.info.classes[net.kind[e]]) && !(net.flags[e] & net.info.flags.roundabout);
+    this.pointAt(net.outEdge[net.outStart[node]] >> 1, net.outEdge[net.outStart[node]] & 1, 0, 0, _a);
+    const [x, z] = [_a.x, _a.z];
+    const seen = shown.some((p) => Math.hypot(p[0] - x, p[1] - z) < SHOWN);
+    const major = (e: number): boolean => {
+      const name = net.info.classes[net.kind[e]];
+      return (classes.includes(name) || (seen && also.includes(name))) && !(net.flags[e] & net.info.flags.roundabout);
+    };
     for (let k = net.outStart[node]; k < net.outStart[node + 1]; k++) {
       const code = net.outEdge[k];
       // Las clases van de la más a la menos importante.

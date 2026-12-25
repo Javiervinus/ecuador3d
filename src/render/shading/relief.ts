@@ -29,7 +29,7 @@ export const reliefView = {
 
 const LAYERS = {
   plaster: materialLayer('plaster'), plasterPeeling: materialLayer('plasterPeeling'), floorTiles: materialLayer('floorTiles'), roofTile: materialLayer('roofTile'),
-  sheet: materialLayer('sheet'), sheetRust: materialLayer('sheetRust'), concrete: materialLayer('concrete'),
+  sheet: materialLayer('sheet'), sheetRust: materialLayer('sheetRust'), concrete: materialLayer('concrete'), block: materialLayer('block'), cobble: materialLayer('cobble'),
 };
 /** Material de cada acabado de muro (por su número en FINISH). */
 const FINISH_LAYERS = Object.entries(FINISH).map(([name, id]) => [id, materialLayer(FINISH_MATERIAL[name as keyof typeof FINISH])]);
@@ -302,6 +302,9 @@ export function reliefShading(building: BuildingValues, cfg: ReliefConfig, smoot
     }).ElseIf(isPart(part, PART.roof), () => {
       layer.assign(LAYERS.concrete);
       metres.assign(positionWorld.xz);
+    }).ElseIf(isPart(part, PART.block).or(isPart(part, PART.rubble)), () => {
+      layer.assign(select(isPart(part, PART.rubble), LAYERS.cobble, LAYERS.block));
+      metres.assign(select(lying, positionWorld.xz, vec2(u, y)));
     }).Else(() => {
       metres.assign(select(lying, positionWorld.xz, vec2(positionWorld.x.sub(positionWorld.z), positionWorld.y)));
     });

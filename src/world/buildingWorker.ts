@@ -19,6 +19,7 @@ import { type Rgb, type Vec3, edgeDistance, inPolygon, insideRing, lerp, palette
 import pavement from '../../config/pavement.json';
 import { Heightmap, type HeightPatch } from './heightmap';
 import { type ReliefGeometry, ReliefMesh, buildDetail, buildShell, buildVolume, columns } from './relief/build';
+import { flightBlocks, halfStoreyOf, liftOf } from './relief/hillside';
 import { type Fence, type FenceBlock, FenceLines, buildFence, fenceBlocks, layFence } from './relief/fences';
 import { type Bounds, type StreetSources, type Streets, loadStreets } from './relief/streets';
 import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, lanternLight, packPlan, wallsOf } from './relief/compose';
@@ -1047,7 +1048,7 @@ function build(
     const entry = quiet ? undefined : shopOf.get(b);
     const named = entry ? (entry.length - SHOP_FIELDS) / SHOP_NAMED_FIELDS : 0;
     const street = !roof && (kind === BUILDING_STYLE.low || kind === BUILDING_STYLE.high);
-    const full = street && !quiet && (entry ? entry[1] === 1 : portal) && rand(seed, SHOP_SHARE_SALT) < (district?.style.shops ?? 1);
+    const full = street && !quiet && rand(seed, SHOP_SHARE_SALT) < ((entry ? entry[1] === 1 : portal) ? (district?.style.shops ?? 1) : (district?.style.stores ?? 0));
     const record = kind !== BUILDING_STYLE.industrial && !stand && (full || named > 0) ? table.reserve() : 0;
     m.seed = facadeSeed(record, rand(seed, 7));
     const segments: WallSegment[] = [];
@@ -1071,11 +1072,20 @@ function build(
       const open = walls.filter((w) => w.side === 'street');
       for (const w of open.length ? open : walls) segments.push({ ax: w.ax, az: w.az, bx: w.bx, bz: w.bz, u0: w.perimeter, u1: w.perimeter + w.length });
       spans = record ? fill() : [];
-      const top = roofFor(seed, y0, height, ring, walls, frame, district.style, relief);
+      const curb = curbOf(walls, streets, relief.cfg);
+      const { raised, half: rough } = district.style;
+      const low = !frame && height <= relief.cfg.house.maxHeight;
+      const lift = raised && terrain && low && !portal && !record ? liftOf({ walls, ring, y0, curb, seed }, raised, terrain, streets, relief.cfg) : null;
+      // El alto de los datos se cuenta desde el medio de la casa: de lo que sube su piso, solo una parte alza el techo.
+      const { grow, storey } = relief.cfg.footing.raised;
+      const above = lift ? Math.max(height - lift.floor * (1 - grow), relief.cfg.sink + storey) : height;
+      const half = rough && low && !portal ? halfStoreyOf(seed, above, area, rough, relief.cfg) : null;
+      const tallness = (lift?.floor ?? 0) + above - (half?.taken ? half.height : 0);
+      const top: ReturnType<typeof roofFor> = half ? { roof: { kind: 'parapet' }, height: tallness } : roofFor(seed, y0, tallness, ring, walls, frame, district.style, relief, lift?.floor);
       const subject: Subject = {
-        seed, y0, height: top.height, ring, own: raw[b][3], color, wear: district.wear, roof: top.roof, district: district.style,
+        seed, y0, height: top.height, lift, half, ring, own: raw[b][3], color, wear: district.wear, roof: top.roof, district: district.style,
         portal: portal ? (own?.portal ?? 0) : null, shops: record, fullShops: full, shopSpans: spans,
-        terrain, curb: curbOf(walls, streets, relief.cfg),
+        terrain, curb,
       };
       const { plan, address } = compose(subject, walls, around!, relief, texels);
       if (address * 4 > wallTable.length) {
@@ -1095,11 +1105,12 @@ function build(
       const fence =
         streets && plan.house
           ? layFence({
-              seed, y0, ring, own: subject.own, walls: plan.walls, front: district.style.front, iron: district.style.dressing.fence, blocked: !!plan.arcade || record > 0 || plan.jut > 0,
+              seed, y0, ring, own: subject.own, walls: plan.walls, front: district.style.front, iron: district.style.dressing.fence, blocked: !!plan.arcade || record > 0 || plan.jut > 0 || !!lift?.wall,
               around: around!, streets, cfg: relief.cfg.fences, laid,
             })
           : null;
       if (fence) blocks.push(...fenceBlocks(fence, relief.cfg.fences));
+      if (lift?.wall) blocks.push(...flightBlocks(plan, relief.cfg, (x, z) => terrain!.sample(x, z) + (streets?.at(x, z) === 'sidewalk' ? pavement.raise.height : 0)));
       subjects.push({ subject, address: texels, far, near, tall, fence });
       texels = address;
       if (plan.arcade) {
@@ -1269,6 +1280,8 @@ function roofFor(
   frame: PitchedFrame | null,
   district: DistrictStyle,
   { cfg }: ReliefSetup,
+  /** Cuánto subió su piso (casas de ladera). */
+  lift = 0,
 ): { roof: RoofPlan; height: number; collision?: Collision } {
   const tone = (list: string[]): Rgb => palette(list)[Math.floor(rand(seed, ROOF_SALT.color) * list.length)];
   if (frame) {
@@ -1279,7 +1292,7 @@ function roofFor(
   }
   const kind = weighted(district.roof, rand(seed, ROOF_SALT.kind));
   const s = cfg.shed;
-  if (kind === 'zinc' && height <= cfg.house.maxHeight && ring.length / 2 <= s.maxSides && Math.abs(signedArea(ring)) <= s.maxArea) {
+  if (kind === 'zinc' && height - lift <= cfg.house.maxHeight && ring.length / 2 <= s.maxSides && Math.abs(signedArea(ring)) <= s.maxArea) {
     const longest = (list: Wall[]): Wall | null => list.reduce<Wall | null>((a, w) => (!a || w.length > a.length ? w : a), null);
     const front = longest(walls.filter((w) => w.side === 'street')) ?? longest(walls)!;
     // El agua cae a la calle, o hacia el fondo detrás de un frente más alto.
@@ -1294,7 +1307,7 @@ function roofFor(
     }
     const depth = hi - lo;
     const rise = Math.min(depth * lerp(s.slope[0], s.slope[1], rand(seed, ROOF_SALT.slope)), s.maxRise);
-    const low = Math.max(height - rise, Math.min(height, cfg.sink + s.minWall));
+    const low = Math.max(height - rise, Math.min(height, cfg.sink + lift + (lift ? cfg.footing.raised.storey : s.minWall)));
     const slope = rise / depth;
     const [x, z] = [ring[foot], ring[foot + 1]];
     const overhang = lerp(s.overhang[0], s.overhang[1], rand(seed, ROOF_SALT.overhang));

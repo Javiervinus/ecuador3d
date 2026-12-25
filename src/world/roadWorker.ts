@@ -309,7 +309,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const bus = buses[n];
     const nosed = fresh && edge === nose?.main ? fresh.hold : 0;
     const hold = Math.max(nosed, bus?.most ?? 0);
-    const code = laneCount > 0 && (!edge || edge === nose?.main) ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
+    const code = laneCount > 0 && !pavers?.plain && (!edge || edge === nose?.main) ? (oneway ? -1 : 1) * (laneCount * laneCodeStride + (2 * hw) / laneCount) : 0;
     const drives = !!raise && prio >= raise.minPriority;
     const known = 1 + (oneway && (swLeft <= 0 || bus) ? DIVIDED : 0);
     const [first, last] = [s[0], s[s.length - 1]];

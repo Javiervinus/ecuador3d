@@ -1,0 +1,15 @@
+{
+  "note": "La peatonal con portón de reja de la calle principal (Mapillary, kaart_2, 13 abr 2023, CC BY-SA 4.0): ancho y alto del portón, a ojo de la foto; el piso, supuesto.",
+  "bridges": {},
+  "rails": [
+    {"id": "porton-fijo", "type": "alley-gate", "line": [[-2636.36, -4482.28], [-2635.31, -4483.03]]},
+    {"id": "porton-hoja", "type": "alley-gate", "line": [[-2633.88, -4484.05], [-2634.98, -4484.99]]}
+  ],
+  "openings": [],
+  "roofs": [],
+  "runs": [],
+  "spots": [],
+  "tracks": [
+    {"id": "peatonal", "width": 2.9, "look": "greySlab", "line": [[-2634.98, -4482.83], [-2636.51, -4484.98], [-2638.04, -4487.13], [-2639.58, -4489.27], [-2641.11, -4491.42], [-2642.64, -4493.57], [-2644.17, -4495.72], [-2645.71, -4497.86], [-2647.24, -4500.01]]}
+  ]
+}

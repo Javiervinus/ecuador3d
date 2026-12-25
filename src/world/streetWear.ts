@@ -5,8 +5,8 @@ import { type Patch, packPatch, PATCH, snapPatch } from './streets/patches';
 
 type Config = (typeof pavement)['streets'];
 type Fresh = Config['fresh'][number];
-/** Calles con sus carriles de estacionamiento en adoquín hexagonal: de qué clase a qué clase, y si la calzada es de asfalto aunque el dato diga otra cosa. */
-type Pavers = { priority: [number, number]; asphalt?: boolean };
+/** Calles con sus carriles de estacionamiento en adoquín hexagonal: de qué clase a qué clase, si la calzada es de asfalto aunque el dato diga otra cosa y si va sin líneas de carril. */
+type Pavers = { priority: number[]; asphalt?: boolean; plain?: boolean };
 type Look = { wear: number; walkTiles: number; zebra: number; grid: number; stone?: boolean; paved?: boolean; pavers?: Pavers };
 
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */
@@ -259,8 +259,8 @@ export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number,
   const added: [Arm, number, number][] = [];
   for (const [key, meets] of nodes) {
     if (meets.length < 2 || meets.reduce((sum, m) => sum + m.arms, 0) < 3) continue;
-    if (!always.has(key)) {
-      const [i, j] = (first.get(key) ?? key).split(',').map(Number);
+    const [i, j] = (first.get(key) ?? key).split(',').map(Number);
+    if (!always.has(key) && !cfg.shown.some(([x, z]) => Math.hypot(i / 4 - x, j / 4 - z) < 20)) {
       const share = Math.min(...meets.map((m) => m.road.zebra));
       if (rand(i * 3 + j * 7, 13) > share) continue;
     }
