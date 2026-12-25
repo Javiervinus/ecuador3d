@@ -107,6 +107,18 @@ export class FrameBudget {
 
   add(line: Line): void {
     this.waiting.add(line);
+    this.resume();
+  }
+
+  /**
+   * Debajo de la pantalla de carga, lo que llega con el cuadro ya repartido usa lo que le queda, sin esperar al siguiente:
+   * lo que pide de a una cosa (subir pieza por pieza) avanzaba una por cuadro, con el hilo quieto.
+   */
+  resume(): void {
+    if (!this.covered || !this.started || this.going) return;
+    this.going = true;
+    // En otro paso: quien pide termina primero de pedir.
+    queueMicrotask(() => void this.go());
   }
 
   private roomIn(intervalMs: number, workedMs: number): number {
@@ -266,7 +278,10 @@ export class Line {
     if (out === 'done' || out === 'away') this.jobs.shift();
     else if (out !== 'more') {
       this.held = true;
-      const free = (): void => void (this.held = false);
+      const free = (): void => {
+        this.held = false;
+        this.budget.resume();
+      };
       out.then(free, (reason: unknown) => {
         console.error(`[${this.who}]`, reason);
         free();
