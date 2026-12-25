@@ -30,13 +30,15 @@ export const geo = new GeoFrame(city as ConstructorParameters<typeof GeoFrame>[0
 export interface Built {
   id: string;
   /** Lo que el índice sabe de él, sobre este suelo. */
-  places: PlaceSummary[];
+  places: readonly PlaceSummary[];
   monuments: Monuments;
 }
 
-/** Los lugares de `list` tal como se abre el juego: de pie solo los que se ven desde toda la ciudad. */
-export async function open(id: string, list: Config['list']): Promise<Built> {
-  const places = await Promise.all((await placesOf({ ...monumentsConfig, list })).map((place) => summarize(place, geo, ground)));
+const summaries = async (list: Config['list']): Promise<PlaceSummary[]> => Promise.all((await placesOf({ ...monumentsConfig, list })).map((place) => summarize(place, geo, ground)));
+
+/** Los lugares de `list` tal como se abre el juego: de pie solo los que se ven desde toda la ciudad. `known`: lo que se sabe de ellos, si no se calcula aquí. */
+export async function open(id: string, list: Config['list'], known?: readonly PlaceSummary[]): Promise<Built> {
+  const places = known ?? (await summaries(list));
   const fog = renderConfig.fog as Fog;
   const monuments = new Monuments({ cfg: monumentsConfig, places, fileOf: (place) => fileOf(place, fromRepo), geo, heightmap: ground, waterLevel: city.waterLevel, fog });
   return { id, places, monuments };
