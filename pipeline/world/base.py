@@ -128,7 +128,7 @@ class Lost:
     """Una corrección de config que no encontró su lugar en los datos de hoy."""
 
     rule: str  # en qué lista está: `buildings.avenues`, `bridges.overpass.ground`…
-    at: list[float]  # su punto o su nombre, tal como está escrito en config
+    at: list[float] | str  # su punto o su nombre, tal como está escrito en config
     found: str
     why: str
     file: str
