@@ -81,7 +81,6 @@
         },
         "frameBudget": { "mostMs": 5, "megabytes": 1, "turns": 8, "trip": { "mostMs": 8, "megabytes": 6, "turns": 40 } },
         "streaming": {
-          "placesKept": 0,
           "uploadBudgetMs": 2,
           "terrainRadius": 1600,
           "buildingRadius": 900,

@@ -3,9 +3,9 @@
 import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered } from './ui/bootNotice';
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
-import { fetchAhead } from './core/ahead';
+import { fetchAhead, lendAhead } from './core/ahead';
 import { downloadAside } from './core/downloads';
-import { again, download, forgetReloads, wait } from './core/retry';
+import { again, download, forgetReloads, insist, wait } from './core/retry';
 import { writeByTurns } from './core/schedulerYield';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
@@ -184,14 +184,15 @@ async function main(): Promise<void> {
     [
       [manifest.places?.zones, manifest.water?.url, manifest.bridges?.url, manifest.lamps?.url].flatMap(atWorld),
       [overviewFile ? firstPart(overviewFile) : undefined, firstCharacter.modelConfig.publicUrl, splits(wholeColor) ? firstPart(wholeColor) : smallColor].flatMap(atPage),
-      atWorld(`../streets/${fitFiles?.first ?? 'fit.bin'}`),
+      // Las casas con relieve miran por dónde se camina.
+      [paths?.url, `../streets/${fitFiles?.first ?? 'fit.bin'}`].flatMap(atWorld),
       [
         ...[fitFiles && `../streets/${fitFiles.rest}`, lanes?.url].flatMap(atWorld),
         ...atPage(vehiclesConfig.skin.file),
         ...atWorld(spots?.url),
         ...atPage(lastPart(wholeColor)),
         ...[firstPart(surface), splits(surface) ? lastPart(surface) : undefined].flatMap(atPage),
-        ...(paths ? [...atWorld(paths.url), ...[peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].flatMap(atPage)] : []),
+        ...(paths ? [peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].flatMap(atPage) : []),
         ...atPage(overviewFile && splits(overviewFile) ? lastPart(overviewFile) : undefined),
       ],
     ],
@@ -255,6 +256,7 @@ async function main(): Promise<void> {
   const start = linked ?? resume ?? manifest.spawn ?? { x: 0, z: 0 };
   // Los que arman la ciudad se abren ya: cuando haya qué pedirles, están listos.
   const crews = { roads: manifest.roads ? roadCrew(game.streaming.roadWorkers) : [], buildings: buildingCrew(game.streaming.workers) };
+  lendAhead([paths?.url, manifest.bridges?.url, manifest.lamps?.url].flatMap(atWorld), crews.buildings, async (url) => (await insist(url)).blob());
   const canSwitch = roster.list.length > 1;
 
   // Lo único que se carga completo al inicio: relieve, vista general, agua y el personaje elegido
@@ -1432,7 +1434,12 @@ async function main(): Promise<void> {
       const bounds = (o as THREE.Mesh).geometry?.boundingSphere;
       if (bounds && sphere.copy(bounds).applyMatrix4(o.matrixWorld).distanceToPoint(player.position) < gate.around) close.push(o);
     });
-    for (const o of close) await uploads.tree(o);
+    for (const o of close) {
+      // Con un viaje de por medio, lo que quedó atrás ya se soltó.
+      let top = o;
+      while (top.parent) top = top.parent;
+      if (top === scene) await uploads.tree(o);
+    }
   });
   // Al final: lo suyo es lo que más pesa de lo cercano, y con internet lento se entra sin esperarlo (`gate.maxMs`).
   void soon('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {

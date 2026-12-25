@@ -127,22 +127,25 @@ export class FrameBudget {
 
   private async go(): Promise<void> {
     this.going = true;
-    for (let line = this.first(); line && this.fits(line); line = this.first()) {
-      const { who, megabytes } = line;
-      const { frames, worked } = this;
-      const start = performance.now();
-      this.turns++;
-      this.sent += megabytes;
-      // Lo que sigue en una función async corre antes que esto.
-      if (line.go()) await giveWay();
-      // Si en medio pasó un cuadro, lo suyo no es de este turno, y lo gastado fue antes de empezar a contar el nuevo.
-      const ms = Math.max(0, performance.now() - start - (this.worked - worked));
-      if (this.frames === frames) this.used += ms;
-      this.spent.set(who, (this.spent.get(who) ?? 0) + ms);
-      this.learn(who, ms, megabytes);
-      if (!line.length) this.waiting.delete(line);
+    try {
+      for (let line = this.first(); line; line = this.first()) {
+        const { who, megabytes } = line;
+        const { frames, worked } = this;
+        const start = performance.now();
+        this.turns++;
+        this.sent += megabytes;
+        // Lo que sigue en una función async corre antes que esto.
+        if (line.go()) await giveWay();
+        // Si en medio pasó un cuadro, lo suyo no es de este turno, y lo gastado fue antes de empezar a contar el nuevo.
+        const ms = Math.max(0, performance.now() - start - (this.worked - worked));
+        if (this.frames === frames) this.used += ms;
+        this.spent.set(who, (this.spent.get(who) ?? 0) + ms);
+        this.learn(who, ms, megabytes);
+        if (!line.length) this.waiting.delete(line);
+      }
+    } finally {
+      this.going = false;
     }
-    this.going = false;
   }
 
   private learn(who: string, ms: number, megabytes: number): void {
@@ -151,16 +154,18 @@ export class FrameBudget {
     else cost.perMegabyte = learnt(cost.perMegabyte, Math.max(0, ms - cost.each) / megabytes);
   }
 
-  /** La que antes hace falta. */
+  /**
+   * La que antes hace falta de las que caben en lo que queda del cuadro: una grande que ya no entra no detiene a las
+   * chicas de atrás. La grande va al abrir el siguiente, que ahí caben todas.
+   */
   private first(): Line | null {
+    if (!this.room) return null;
     let best: Line | null = null;
-    for (const line of this.waiting) if (!line.held && (!best || line.by < best.by)) best = line;
+    for (const line of this.waiting) if (!line.held && (!best || line.by < best.by) && this.fits(line)) best = line;
     return best;
   }
 
-  /** Lo que no cabe en ningún cuadro va solo en uno. */
   private fits(line: Line): boolean {
-    if (!this.room) return false;
     if (!this.turns) return true;
     const { each, perMegabyte } = this.costs.get(line.who)!;
     if (this.used + each + perMegabyte * line.megabytes > this.room) return false;

@@ -19,6 +19,8 @@ export class Uploads {
   private readonly jobs: Line;
   /** Lo que puede esperar: avanza cuando no queda nada más. */
   private readonly spare: Line;
+  /** Las texturas que ya esperan su turno, y en qué fila. */
+  private readonly asked = new Map<THREE.Texture, { version: number; line: Line; done: Promise<void> }>();
 
   constructor(
     private readonly renderer: THREE.WebGPURenderer,
@@ -49,15 +51,29 @@ export class Uploads {
   }
 
   private texture(texture: THREE.Texture, line: Line): Promise<void> {
+    const { version } = texture;
+    const { _textures: textures } = this.renderer as Node;
+    // Muchas mallas comparten la misma (el atlas de letreros): cada una la pediría entera, y se llevaría el cuadro sin mandar nada.
+    if (textures.has(texture) && textures.get(texture).version === version) return Promise.resolve();
+    const known = this.asked.get(texture);
+    if (known && known.version === version && known.line.due <= line.due) return known.done;
+    const asked = { version, line, done: Promise.resolve() };
     let gone = false;
+    const forget = (): void => {
+      if (this.asked.get(texture) === asked) this.asked.delete(texture);
+    };
     const release = (): void => {
       gone = true;
+      forget();
     };
     texture.addEventListener('dispose', release);
-    return line.run(() => {
+    this.asked.set(texture, asked);
+    asked.done = line.run(() => {
       texture.removeEventListener('dispose', release);
+      forget();
       if (!gone) this.renderer.initTexture(texture);
     }, weight(texture));
+    return asked.done;
   }
 
   /**

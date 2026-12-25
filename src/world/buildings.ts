@@ -7,7 +7,7 @@ import { measure } from '../render/bounds';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableBytes, shopTableTexture, signLetters } from '../render/facade';
 import { StaticBatch } from '../render/instancing';
-import { createBuildingMaterial, createReliefMaterials, type PhotoImage, setRoofImage, setSkyMap } from '../render/materials';
+import { createBuildingMaterial, createReliefMaterials, forgetReliefMaps, type PhotoImage, setRoofImage, setSkyMap } from '../render/materials';
 import { sendOnce } from '../render/sendOnce';
 import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
@@ -847,6 +847,7 @@ export class Buildings {
     const chunk = this.loaded.get(k);
     if (!chunk) return;
     this.drop(chunk);
+    for (const m of this.relief.materialsOf(k)) forgetReliefMaps(m, this.imagery.overviewSpan(0, 0, 1), this.sky.open, shopTableTexture(null), noReliefTable());
     this.relief.remove(k);
     this.onLanterns(k, []);
     const forget: ForgetRequest = { forget: chunk.url };
@@ -886,6 +887,10 @@ export class Buildings {
   }
 }
 
+let emptyTable: THREE.Texture | null = null;
+/** La tabla de un tramo sin casas con volumen. */
+const noReliefTable = (): THREE.Texture => (emptyTable ??= reliefTableTexture(new Uint16Array(4 * RELIEF_TABLE.width)));
+
 const riseOf = (cfg: GameConfig['buildings'], ground: number, grown: number): THREE.Vector3 => new THREE.Vector3(ground, smooth(grown), cfg.rise.below);
 
 /** Un horizonte vacío: con su programa listo de antes, el de verdad no traba la imagen al llegar. */
@@ -917,5 +922,5 @@ function wallSample(cfg: GameConfig['buildings'], { chunks }: WorldManifest, ima
 /** Una pieza vacía de las casas con volumen y otra de sus detalles de cerca, con los programas de todas las demás. */
 export function housesSample(cfg: GameConfig['buildings'], { chunks }: WorldManifest, imagery: Imagery, sky: SkyOcclusion): THREE.Group {
   const rect = { x0: chunks.xmin, z0: chunks.zmin, size: chunks.size };
-  return reliefSample(createReliefMaterials(cfg, imagery.overviewSpan(0, 0, 1), rect, sky.open, shopTableTexture(null), reliefTableTexture(new Uint16Array(4 * RELIEF_TABLE.width)), riseOf(cfg, 0, 1)));
+  return reliefSample(createReliefMaterials(cfg, imagery.overviewSpan(0, 0, 1), rect, sky.open, shopTableTexture(null), noReliefTable(), riseOf(cfg, 0, 1)));
 }
