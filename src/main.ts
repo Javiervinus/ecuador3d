@@ -16,6 +16,7 @@ import game from '../config/game.json';
 import materialsConfig from '../config/materials.json';
 import peopleConfig from '../config/people.json';
 import vehiclesConfig from '../config/vehicles.json';
+import { Around } from './app/around';
 import { Subject } from './app/cameraSubject';
 import { CharacterSwitch } from './app/characterSwitch';
 import { Collisions } from './app/collisions';
@@ -23,6 +24,7 @@ import { Figure } from './app/figure';
 import { cityGround } from './app/ground';
 import { KeyHints } from './app/keyHints';
 import { TrafficObstacles } from './app/trafficObstacles';
+import { Trips } from './app/trips';
 import { cityWalls } from './app/walls';
 import { Controls } from './core/controls';
 import { Course } from './core/course';
@@ -80,7 +82,6 @@ import './ui/styles.css';
 import { Driving } from './vehicles/driving';
 import { fleetDraw, shapeVehicles } from './vehicles/fleet';
 import { Surroundings } from './vehicles/solids';
-import { streetArrival } from './world/arrival';
 import { AvenuePoles, avenueLights } from './world/avenuePoles';
 import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
@@ -753,53 +754,25 @@ async function main(): Promise<void> {
   scene.add(marker.group);
 
   const course = new Course(game.streaming);
-  /** Viajes en camino: mientras tanto no se carga ni se suelta nada alrededor del jugador, que borraría lo del destino. */
-  let traveling = 0;
-  /** El último viaje pedido: uno anterior que termina después no mueve al jugador ni suelta lo del nuevo. */
-  let lastTrip = 0;
-  /** Carga lo de alrededor de un punto antes de llegar (para caer en el techo correcto). Dice si nadie pidió otro mientras tanto. */
-  const prepare = async (x: number, z: number): Promise<boolean> => {
-    const trip = ++lastTrip;
-    traveling++;
-    try {
-      // Primero las calles de donde se llega: sin ellas el suelo se ve liso y sin bordillos.
-      const streets = roads.ensure(x, z, game.streaming.prepareRoads);
-      const { prepareRadius } = game.streaming;
-      const here = [streets, buildings.ensure(x, z, prepareRadius), terrain.ensure(x, z, prepareRadius), nearFirst.around(x, z, prepareRadius)];
-      await budget.during(Promise.all(here).then(() => wires?.arrive(x, z)));
-    } finally {
-      traveling--;
-    }
-    if (trip !== lastTrip) return false;
-    course.stop();
-    terrain.update(x, z, course);
-    imagery.update(x, z, 0, course);
-    trees.update(x, z, course);
-    roads.update(x, z, 0, course);
-    sky.update(x, z, course);
-    return true;
-  };
   const roadway = new Set<string>(game.roads.drawOrder);
-  const inStreet = { built: (x: number, z: number) => !!world.buildingAt(x, z), street: (x: number, z: number) => roadway.has(roads.surfaceAt(x, z) ?? '') };
-  /** `street`: se llega a la calle y no al techo, con la cámara donde hay espacio (ver world/arrival.ts). */
-  const teleport = async (toX: number, toZ: number, label?: string, street = false): Promise<boolean> => {
-    if (!(await prepare(toX, toZ))) return false;
-    const spot = street ? streetArrival(toX, toZ, follow.yaw, game.arrival, inStreet) : null;
-    const { x, z } = spot ?? { x: toX, z: toZ };
-    if (spot) {
-      follow.yaw = spot.yaw;
-      player.facing = spot.yaw;
-    }
-    if (driving.active && !driving.relocate(player, x, z, follow.yaw)) {
-      player.teleport(x, z);
-      hud.toast('El carro no cabe ahí: llegaste a pie');
-    } else if (!driving.active) {
-      player.teleport(x, z);
-    }
-    follow.snap();
-    if (label) hud.toast(`→ ${label}`);
-    return true;
-  };
+  const trips = new Trips(
+    {
+      around: new Around({ roads, buildings, terrain, places: nearFirst, wires, imagery, trees, sky }, game.streaming),
+      budget,
+      course,
+      player,
+      follow,
+      driving,
+      hud,
+      ground: { built: (x, z) => !!world.buildingAt(x, z), street: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? '') },
+    },
+    game.arrival,
+    (x, z) => {
+      marker.show(x, ground.topAt(x, z), z);
+      minimap.setDestination({ x, z });
+      bigMap.setDestination({ x, z });
+    },
+  );
 
   // Mapa dibujado de la ciudad (minimapa y mapa grande): el agua ya está; los parques y las
   // calles (la red del tráfico) se suman apenas llegan.
@@ -816,17 +789,10 @@ async function main(): Promise<void> {
   minimap.setPlaces(directory.entries);
 
   const search = new Search(manifest, geo, game.mapLinks, game.locale);
-  /** Teletransporte a un destino buscado, dejando el pin en el punto exacto. */
-  const goTo = async (x: number, z: number, label: string, street = false): Promise<void> => {
-    if (!(await teleport(x, z, label, street))) return;
-    marker.show(x, ground.topAt(x, z), z);
-    minimap.setDestination({ x, z });
-    bigMap.setDestination({ x, z });
-  };
   /** Ir a un lugar desde la pausa o el mapa grande: se vuelve al juego y se viaja. */
   const travel = (x: number, z: number, label: string): void => {
     setScreen('play');
-    void goTo(x, z, label);
+    void trips.goTo(x, z, label);
   };
 
   // Pausa (Esc o P; también cuando el navegador suelta el mouse con Esc) y mapa grande (M): el
@@ -849,7 +815,7 @@ async function main(): Promise<void> {
     goTo: (entry) => travel(entry.ax, entry.az, entry.name),
     teleport: (x, z) => {
       setScreen('play');
-      void teleport(x, z, 'Teletransporte');
+      void trips.teleport(x, z, 'Teletransporte');
     },
     close: () => setScreen(mapBack),
     toLatLon: (x, z) => geo.toLatLon(x, z),
@@ -933,12 +899,12 @@ async function main(): Promise<void> {
 
   hud.onSearch(async (query) => {
     const hit = await search.resolve(query);
-    await goTo(hit.x, hit.z, hit.label, true);
+    await trips.goTo(hit.x, hit.z, hit.label, true);
     setScreen('play');
   });
   setupPlaceSearch(manifestUrl, manifest, search, () => player.position, (x, z, label) => {
     setScreen('play');
-    return goTo(x, z, label);
+    return trips.goTo(x, z, label);
   });
   const locateMs = game.geolocation.timeoutMs + game.geolocation.fallbackTimeoutMs;
   hud.onLocate(
@@ -947,7 +913,7 @@ async function main(): Promise<void> {
         hud.toast('Acepta el permiso de ubicación que te pide el navegador', locateMs),
       );
       const hit = search.fromDevice(coords.latitude, coords.longitude, coords.accuracy);
-      await goTo(hit.x, hit.z, hit.label);
+      await trips.goTo(hit.x, hit.z, hit.label);
     },
     locateMs,
     game.geolocation.errorToastMs,
@@ -978,7 +944,7 @@ async function main(): Promise<void> {
   // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
   if (!oneByOne) for (const it of [bridges, clutter]) if (it) void compileUnseen(renderer, it.group, camera, scene);
   await placesHere;
-  await teleport(start.x, start.z, undefined, !!linked);
+  await trips.teleport(start.x, start.z, undefined, !!linked);
 
   tell(progress, 'Preparando la ciudad…');
   stage('programs');
@@ -1214,7 +1180,7 @@ async function main(): Promise<void> {
   };
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   let places: PlaceGuide | null = null;
-  PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void goTo(x, z, label))
+  PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void trips.goTo(x, z, label))
     .then((loaded) => {
       loaded.start();
       touch.onEnable(() => loaded.setCompact(true));
@@ -1327,7 +1293,7 @@ async function main(): Promise<void> {
 
   // Desde aquí, un lugar nuevo sube antes de mostrarse; durante la carga, eso solo haría esperar más.
   // En un viaje alguien espera por ese lugar: va antes que lo que se carga alrededor.
-  monuments.upload = (root) => uploads.tree(root, traveling ? uploads.line('uploads', 0) : undefined);
+  monuments.upload = (root) => uploads.tree(root, trips.underway ? uploads.line('uploads', 0) : undefined);
   // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
   if (game.streaming.uploadAhead) {
     for (const child of scene.children) void uploads.treeLater(child);
@@ -1356,7 +1322,7 @@ async function main(): Promise<void> {
         arrive: (x, z) => {
           if (driving.active) driving.toggle(player, figure.avatar, follow.yaw, controls.label('character'));
           player.setCharacter(player.character);
-          return teleport(x, z);
+          return trips.teleport(x, z);
         },
       },
     });
@@ -1511,7 +1477,7 @@ async function main(): Promise<void> {
     lamps?.update(player.position.x, player.position.z);
     wetStreets.update(dt, camera);
     wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
-    if (!traveling) nearFirst.pump(cam.x, cam.z, course);
+    if (!trips.underway) nearFirst.pump(cam.x, cam.z, course);
     monuments.update(dt, daytime.hours, camera);
     palms?.update(dt, camera);
     structures.update(camera);
@@ -1538,7 +1504,7 @@ async function main(): Promise<void> {
     marker.update(worldTime);
 
     // Carga por partes alrededor del jugador y por delante, y armado de meshes (tope por frame).
-    if (!traveling) {
+    if (!trips.underway) {
       course.advance(dt, player.velocity.x, player.velocity.z);
       streaming.tick(dt);
       terrain.updateCurbs(cam.x, cam.z, above(cam), course);
@@ -1599,8 +1565,8 @@ async function main(): Promise<void> {
       clutter,
       roads,
       heightmap,
-      teleport,
-      goTo,
+      teleport: (x: number, z: number, label?: string, street?: boolean) => trips.teleport(x, z, label, street),
+      goTo: (x: number, z: number, label: string, street?: boolean) => trips.goTo(x, z, label, street),
       marker,
       search,
       renderer,
