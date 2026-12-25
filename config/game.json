@@ -167,7 +167,7 @@
     "shareValues": true,
     "programMsPerFrame": 8,
     "keepShaderModules": false,
-    "phoneCard": { "enabled": true },
+    "phoneCard": { "enabled": true, "memoryless": { "avoidIn": { "from": "27.1", "before": "28" } } },
     "freshViews": { "seconds": 20, "perPass": 4, "only": "AppleWebKit/605" },
     "plainBuffers": { "only": "AppleWebKit/605", "flushMegabytes": 8 },
     "firstDraws": { "perFrame": 1, "waitSeconds": 5, "only": "AppleWebKit/605" },

@@ -8,6 +8,7 @@ import { drawSolidFirst } from './drawOrder';
 import { installFirstDraws } from './firstDraws';
 import { installFreshViews } from './freshViews';
 import { installInstancing } from './instancing';
+import { avoidMemoryless } from './memoryless';
 import { NightLight, NightLightNode } from './nightLight';
 import { installObserver } from './observer';
 import { installOnePass } from './onePass';
@@ -31,6 +32,7 @@ export async function createRenderer(
   cfg: GameConfig['render'],
   timestamps: boolean,
 ): Promise<THREE.WebGPURenderer> {
+  avoidMemoryless(cfg.phoneCard.memoryless);
   const forceWebGL = new URLSearchParams(location.search).get('renderer') === 'webgl2';
   const renderer = new THREE.WebGPURenderer({
     // Con post-proceso el suavizado va en la imagen del mundo (render/post.ts).

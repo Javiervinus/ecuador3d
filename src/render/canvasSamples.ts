@@ -28,7 +28,7 @@ export function drawToCanvas(...passes: (() => void)[]): void {
  * (a una imagen propia se le puede decir que no, `storeMultisampledColorBuffer`; a la pantalla, no). Aquí:
  * - Solo se guardan si falta una pasada que dibuja encima (la cabina).
  * - Si el cuadro es de una sola pasada y el navegador lo permite (`TRANSIENT_ATTACHMENT`), ni siquiera se les aparta
- *   sitio en la memoria del aparato.
+ *   sitio en la memoria del aparato. En los Safari que fallan con eso, no se pide (memoryless.ts).
  *
  * `render.phoneCard.enabled` se puede apagar jugando, para comparar (con onePass.ts): entonces se guardan, como en three.js.
  */
