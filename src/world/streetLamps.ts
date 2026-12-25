@@ -326,7 +326,8 @@ export class StreetLamps {
     for (let k = 0; k < n; k++) {
       const reach = lamps.reach[k];
       positions[k * 3] = lamps.x[k] + Math.cos(lamps.arm[k]) * reach;
-      positions[k * 3 + 1] = lamps.halo[k] ? lamps.y[k] + lamps.h[k] - cfg.halo.drop : -1000;
+      const drop = lamps.pole[k] === POLE.hung ? p.hung.bracket + p.hung.size[1] : cfg.halo.drop;
+      positions[k * 3 + 1] = lamps.halo[k] ? lamps.y[k] + lamps.h[k] - drop : -1000;
       positions[k * 3 + 2] = lamps.z[k] + Math.sin(lamps.arm[k]) * reach;
     }
     const center = new THREE.InstancedBufferAttribute(positions, 3);
@@ -515,8 +516,10 @@ export class StreetLamps {
           if (dx * dx + dz * dz > r2) continue;
           // El brazo de la geometría apunta a +x: girar -arm alrededor de y lo lleva a (cos, sin).
           q.setFromAxisAngle(up, -l.arm[k]);
-          const s = l.h[k] / p.referenceHeight;
-          m.compose(pos.set(l.x[k], l.y[k], l.z[k]), q, scale.set(s, s, s));
+          // El reflector va a su tamaño y cuelga de su luz; los postes crecen con su alto.
+          const hung = l.pole[k] === POLE.hung;
+          const s = hung ? 1 : l.h[k] / p.referenceHeight;
+          m.compose(pos.set(l.x[k], l.y[k] + (hung ? l.h[k] : 0), l.z[k]), q, scale.set(s, s, s));
           const { body, tint } = this.poles[at];
           body.setMatrixAt(counts[at], m);
           tint.setXYZ(counts[at], l.tint[k * 3], l.tint[k * 3 + 1], l.tint[k * 3 + 2]);

@@ -80,15 +80,18 @@ export function bentGeometry(cfg: LightsConfig): PoleShape {
   return withHead([colored(post, bent.color), ...pipes], p, bent.tip[0] * H);
 }
 
-/** Reflector colgado del tablero, inclinado hacia el eje del puente: su tope queda a la altura de la luz. */
+/** Reflector colgado del tablero por un soporte, inclinado hacia el eje del puente. A su tamaño, con el tope en el cero. */
 export function hungGeometry(cfg: LightsConfig): PoleShape {
-  const p = cfg.poles;
-  const { size, tilt, color } = p.hung;
+  const { size, bracket, lens: share, tilt, color } = cfg.poles.hung;
   const [long, high, wide] = size;
-  const place = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateZ(THREE.MathUtils.degToRad(tilt)).translate(0, p.referenceHeight - high, 0);
-  const lens = place(new THREE.BoxGeometry(long * 0.8, high * 0.2, wide * 0.8).translate(0, -high / 2, 0));
+  const place = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateZ(THREE.MathUtils.degToRad(tilt)).translate(0, -bracket - high / 2, 0);
+  const lens = place(new THREE.BoxGeometry(long * share, high * 0.15, wide * share).translate(0, -high / 2, 0));
   lens.deleteAttribute('uv');
-  const body = colored(place(new THREE.BoxGeometry(long, high, wide)), color);
+  const body = mergeGeometries([
+    colored(place(new THREE.BoxGeometry(long, high, wide)), color),
+    colored(new THREE.BoxGeometry(0.05, bracket, wide * 0.5).translate(0, -bracket / 2, 0), color),
+  ]);
+  if (!body) throw new Error('No se pudo armar el reflector');
   body.computeBoundingSphere();
   return { body, lens };
 }
