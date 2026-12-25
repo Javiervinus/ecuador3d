@@ -10,7 +10,7 @@ import type { StreetFit } from '../../world/streets/fit';
 import { groundSample } from '../../world/terrain';
 import type { Supply } from './supply';
 
-interface Longest {
+export interface Longest {
   roads: Roads;
   /** La pieza vacía del horizonte: se suelta cuando ya está el de verdad. */
   horizon: StaticBatch | null;

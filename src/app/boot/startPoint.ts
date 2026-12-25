@@ -1,7 +1,7 @@
 import type { GeoFrame } from '../../core/geo';
 import type { LastPlace, Place } from '../../player/lastPlace';
 
-interface Start {
+export interface Start {
   x: number;
   z: number;
   /** Donde quedaste la última vez, si se empieza ahí. */
