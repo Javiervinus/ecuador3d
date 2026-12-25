@@ -15,3 +15,9 @@ export const EARTH_WALK = 2;
 
 /** Código de cancha en la textura: deporte · PITCH_CODE_STRIDE + superficie. */
 export const PITCH_CODE_STRIDE = 8;
+
+/**
+ * Cuánto pasa de `roads.raster.influence` (m) la distancia del último canal de T0 donde el adoquín es hexagonal (el
+ * estacionamiento de una calle con `pavers`, ver streetWear.ts): ahí no hay tierra cerca, y ese número no sale de otra forma.
+ */
+export const HEXED = 2;

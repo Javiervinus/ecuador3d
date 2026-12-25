@@ -923,6 +923,8 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
       if (cell.drop > cfg.footing.step.from && !(plan.lift?.wall && cell.drop > cfg.footing.maxDrop)) steps(b, rect, cell.drop, r, cfg, m);
       if (cell.guard && cell.kind === OPENING.window) grille(m, b, rect, r, plan, cfg);
       if (cell.guard && cell.kind === OPENING.entrance) doorGate(m, b, rect, r, plan, cfg);
+      // El porche: la reja va entre el muro bajo y el dintel, a medio muro.
+      if (cell.guard && cell.kind === OPENING.loggia) ironwork(m, b, rect, r / 2, plan.iron, plan.metal, cfg);
       m.part = PART.solid;
       m.color = trim;
       if (street && plan.eyebrow && !rise && (cell.kind === OPENING.window || cell.kind === OPENING.door)) {
@@ -1432,12 +1434,6 @@ function hood(b: Bench, rect: Rect, rise: number, width: number, d0: number, d1:
   }
 }
 
-/** El color de las rejas de un edificio: todas iguales. */
-const metalOf = (plan: Plan, cfg: ReliefConfig): Rgb => {
-  const colors = palette(cfg.guards.colors);
-  return colors[Math.floor(rand(plan.seed, 66) * colors.length)];
-};
-
 /** Un paño de reja plano a `d` del muro: su dibujo por franjas, el marco y un travesaño entre franjas. */
 function ironwork(m: ReliefMesh, b: Bench, { u0, u1, v0, v1 }: Rect, d: number, style: IronStyle, color: Rgb, cfg: ReliefConfig): void {
   const iron = cfg.iron;
@@ -1467,7 +1463,7 @@ function grille(m: ReliefMesh, b: Bench, rect: Rect, d0: number, plan: Plan, cfg
   const box = { u0: rect.u0 - g.margin, u1: rect.u1 + g.margin, v0: rect.v0 - g.margin, v1: rect.v1 + g.margin };
   const { u0, u1, v0, v1 } = box;
   const d1 = d0 + g.depth;
-  const color = metalOf(plan, cfg);
+  const color = plan.metal;
   ironwork(m, b, box, d1, plan.iron, color, cfg);
   m.part = PART.guard;
   m.color = color;
@@ -1480,7 +1476,7 @@ function grille(m: ReliefMesh, b: Bench, rect: Rect, d0: number, plan: Plan, cfg
 function doorGate(m: ReliefMesh, b: Bench, rect: Rect, r: number, plan: Plan, cfg: ReliefConfig): void {
   const g = cfg.gate;
   const d = r - g.inset;
-  const color = metalOf(plan, cfg);
+  const color = plan.metal;
   const split = lerp(rect.v0, rect.v1, lerp(g.sheet[0], g.sheet[1], rand(plan.seed, 78)));
   m.part = PART.solid;
   m.color = scale(color, 0.9);

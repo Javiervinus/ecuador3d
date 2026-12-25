@@ -4,6 +4,9 @@
   "avenues": [
     { "name": "Avenida Samborondón, km 0,3 a 3", "source": "Ancho del parterre medido en la imagen satelital de Esri (2025-05): [z, m]. Lo que sobra hasta la otra calzada es asfalto. `divider`: el separador entre un carril de retorno y la calzada contraria, en la misma imagen (z -3620 a -3730).", "box": [800, -5500, 1130, -2700], "priority": 9, "reach": 45, "most": 3.2, "slope": 0.06, "kerb": 0.35, "turns": 5, "beside": 0.94, "divider": 2.9, "give": 1.8, "median": [[-2700, 3.5], [-3780, 3.5], [-3920, 9], [-5500, 9]] }
   ],
+  "kerbside": [
+    { "name": "Alborada, calle principal de la V etapa", "source": "Fotos de la calle de Mapillary (kaart_2, abril de 2023, CC BY-SA 4.0) y la foto aérea: a cada lado de la calzada, un carril de adoquín de unos 2 m, y la vereda angosta. `park` y `walk`: ancho de ese carril y lo menos que queda de vereda (m); `shift`: cuánto va la calzada a la derecha del eje de los datos.", "box": [-2790, -4548, -2515, -4350], "priority": 6, "park": 2.2, "walk": 1.2, "shift": -0.7 }
+  ],
   "minPriority": 3,
   "maxPriority": 9,
   "minFootprint": 12,

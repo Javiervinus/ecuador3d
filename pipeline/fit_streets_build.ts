@@ -656,6 +656,39 @@ for (const avenue of cfg.avenues) {
   }
   say(`${avenue.name}: ${own.length} vías, franja de adentro de hasta ${Math.max(...strips.flat()).toFixed(1)} m`);
 }
+// Una calle que en las fotos tiene carril de estacionamiento a los lados y en los datos no: la calzada se abre hasta donde
+// dejan las casas, y la vereda cede (nunca menos de `walk`).
+for (const street of cfg.kerbside) {
+  const [x0, z0, x1, z1] = street.box;
+  let metres = 0;
+  for (const way of ways) {
+    if (way.priority !== street.priority || !inScope(way)) continue;
+    const wall = wallsOf(way);
+    const inside = way.sections.map((_, k) => {
+      const [x, z] = at(way, Math.min(way.s[way.s.length - 1], Math.max(way.s[0], k * step)));
+      return x > x0 && x < x1 && z > z0 && z < z1;
+    });
+    if (!inside.includes(true)) continue;
+    // La calzada va al medio de la calle de verdad: el eje de los datos no siempre pasa por ahí.
+    const off = way.sections.map((_, k) => (inside[k] ? street.shift : 0));
+    for (const [k0, dir] of [[1, 1], [off.length - 2, -1]]) for (let k = k0; k >= 0 && k < off.length; k += dir) off[k] = Math.sign(street.shift) * Math.min(Math.abs(off[k]), Math.abs(off[k - dir]) + cfg.slope.travel * step);
+    way.sections.forEach((s, k) => (s.travel = [s.travel[0] - off[k], s.travel[1] + off[k]]));
+    for (const side of [0, 1]) {
+      const v = way.sections.map((s, k) => (inside[k] && !way.median[k][side] ? Math.max(s.park[side], Math.min(street.park, wall[k][side] - s.travel[side] - street.walk)) : s.park[side]));
+      for (let k = 1; k < v.length; k++) v[k] = Math.min(v[k], v[k - 1] + cfg.slope.park * step);
+      for (let k = v.length - 2; k >= 0; k--) v[k] = Math.min(v[k], v[k + 1] + cfg.slope.park * step);
+      way.sections.forEach((s, k) => {
+        const more = v[k] - s.park[side];
+        if (more > 0) metres += step;
+        else if (!off[k]) return;
+        s.park[side] = v[k];
+        s.walk[side] = Math.max(0, Math.min(Math.max(street.walk, s.walk[side] - more), wall[k][side] - s.travel[side] - v[k]));
+      });
+    }
+    way.changed = true;
+  }
+  say(`${street.name}: ${metres} m de estacionamiento`);
+}
 say('calzadas ajustadas');
 
 // ---------------------------------------------------------------- informe

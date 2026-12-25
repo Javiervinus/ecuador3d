@@ -10,6 +10,7 @@
       "penas": { "wear": 0.6, "walkTiles": 0.75, "zebra": 0, "grid": 0, "stone": true },
       "urdesa": { "wear": 0.9, "walkTiles": 0.12, "zebra": 0.35, "grid": 0.1 },
       "alborada": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.35, "grid": 0.1 },
+      "alborada-v": { "wear": 1, "walkTiles": 0.05, "zebra": 0.35, "grid": 0.1, "pavers": { "priority": [6, 6], "asphalt": true, "plain": true } },
       "sauces": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.25, "grid": 0.1 },
       "suburbio": { "wear": 1.1, "walkTiles": 0.25, "zebra": 0.45, "grid": 0.1, "paved": true },
       "colinas": { "wear": 1.05, "walkTiles": 0.04, "zebra": 0.1, "grid": 0, "earth": 0.7 },
@@ -104,6 +105,7 @@
     "damp": { "from": 0.87, "scale": 5.3, "shade": 0.55 },
     "paint": 0.85
   },
+  "pavers": { "size": 0.25, "joint": 0.014, "shade": 0.5, "tone": 0.26, "tint": "#f4f1ea" },
   "deck": {
     "age": 0.65,
     "tone": 0.8,

@@ -499,13 +499,13 @@ const ON_GROUND = -1;
 /**
  * Arma la cerca. Todo nace aplastado bajo el suelo y sube al acercarse: cada vértice está en el pie y su
  * altura entera va en `move`. `house` es el color de los muros de la casa. `barred`: solo las rejas (van con
- * los detalles de cerca, que tienen recorte) o solo lo macizo.
+ * los detalles de cerca, que tienen recorte) o solo lo macizo. `own`: el color de las rejas de la casa, si su barrio tiene los suyos.
  */
-export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceConfig, iron: ReliefConfig['iron'], barred: boolean): void {
+export function buildFence(m: ReliefMesh, fence: Fence, house: Rgb, cfg: FenceConfig, iron: ReliefConfig['iron'], barred: boolean, own: Rgb | null = null): void {
   const choose = (list: string[], v: number): Rgb => palette(list)[Math.min(list.length - 1, Math.floor(v * list.length))];
   const raw = fence.finish !== 'plaster';
   const wall = raw ? palette([cfg.colors[fence.finish as 'block' | 'cement']])[0] : fence.own ? house : choose(cfg.colors.walls, fence.paint);
-  const metal = choose(cfg.colors.metal, fence.metal);
+  const metal = own ?? choose(cfg.colors.metal, fence.metal);
   const shade = (c: Rgb, k: number): Rgb => c.map((v) => Math.min(255, Math.round(v * k))) as Rgb;
   const half = fence.thickness / 2;
   const foot = fence.y0 - cfg.sink;

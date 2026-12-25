@@ -344,6 +344,97 @@
       "blocks": { "balcones": 0.14, "cintas": 0.14, "marcos": 0.34, "reticula": 0.05, "sencilla": 0.33 },
       "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Urdesa: barandas (10), ancho del balcón (10); de Suburbio: alto del portal (2), columnas del portal (2). Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     },
+    "alborada-v": {
+      "name": "Alborada, V etapa",
+      "rows": 0.8, "storey": [2.9, 3.3],
+      "walls": [
+        { "color": "#e3d3b4", "weight": 0.12, "family": "crema o beige" },
+        { "color": "#e6d3a0", "weight": 0.1, "family": "crema o beige" },
+        { "color": "#d9c7a2", "weight": 0.08, "family": "crema o beige" },
+        { "color": "#e8e6df", "weight": 0.1, "family": "blanco" },
+        { "color": "#d3d3cd", "weight": 0.07, "family": "blanco" },
+        { "color": "#cdd3b6", "weight": 0.06, "family": "verde claro" },
+        { "color": "#b5d3b8", "weight": 0.06, "family": "verde claro" },
+        { "color": "#e8953a", "weight": 0.05, "family": "naranja" },
+        { "color": "#c4562a", "weight": 0.05, "family": "naranja" },
+        { "color": "#cf8f97", "weight": 0.05, "family": "rosado" },
+        { "color": "#b0267a", "weight": 0.02, "family": "rosado" },
+        { "color": "#6d7268", "weight": 0.06, "family": "gris" },
+        { "color": "#9c9f98", "weight": 0.05, "family": "gris" },
+        { "color": "#24357f", "weight": 0.03, "family": "azul" },
+        { "color": "#3d5a86", "weight": 0.02, "family": "azul" },
+        { "color": "#27503f", "weight": 0.04, "family": "verde oscuro" },
+        { "color": "#d9b56a", "weight": 0.04, "family": "amarillo u ocre" }
+      ],
+      "trims": [
+        { "color": "#e9e6dc", "weight": 0.2 },
+        { "color": "#5a5a54", "weight": 0.1 },
+        { "color": "#7a2430", "weight": 0.08 },
+        { "color": "#8a4a34", "weight": 0.1 },
+        { "color": "#2f5a3e", "weight": 0.07 },
+        { "color": "#3fae8a", "weight": 0.05 },
+        { "color": "#c8a080", "weight": 0.12 },
+        { "color": "#e0722e", "weight": 0.06 },
+        { "color": "#d3a08c", "weight": 0.07 },
+        { "color": "#24408f", "weight": 0.05 },
+        { "color": "#1e1e20", "weight": 0.1 }
+      ],
+      "trimmed": 0.5,
+      "plinth": 0.45,
+      "plinths": [
+        { "color": "#7a6452", "weight": 0.25 },
+        { "color": "#7a2430", "weight": 0.15 },
+        { "color": "#2f5a3e", "weight": 0.12 },
+        { "color": "#24408f", "weight": 0.1 },
+        { "color": "#5a5a54", "weight": 0.2 },
+        { "color": "#1e1e20", "weight": 0.1 },
+        { "color": "#3fae8a", "weight": 0.08 }
+      ],
+      "metals": [
+        { "color": "#e8e6df", "weight": 0.34 },
+        { "color": "#d9d5c8", "weight": 0.1 },
+        { "color": "#d2b778", "weight": 0.12 },
+        { "color": "#1d1f22", "weight": 0.24 },
+        { "color": "#d79aa2", "weight": 0.05 },
+        { "color": "#3f7f62", "weight": 0.06 },
+        { "color": "#8d8f8c", "weight": 0.09 }
+      ],
+      "wear": [0.2, 0.75],
+      "finish": { "plaster": 0.9, "tile": 0.04, "brick": 0.02, "stone": 0.04 },
+      "side": { "plaster": 0.7, "block": 0.3 },
+      "roof": { "parapet": 0.2, "eave": 0.05, "zinc": 0.67, "tile": 0.08 },
+      "balcony": { "none": 0.86, "out": 0.12, "sunk": 0.02, "share": [0.32, 0.91], "rail": { "solid": 0.2, "bars": 0.45, "balusters": 0.33, "glass": 0.02 } },
+      "window": { "width": [1.2, 2.3], "height": [1.1, 1.6], "share": [0.25, 0.5], "kind": { "sliding": 0.8, "fixed": 0.05, "louvre": 0.15 } },
+      "guards": { "probability": 0.92, "where": { "ground": 0.4, "all": 0.6 }, "share": [0.7, 1] },
+      "pilaster": 0.12,
+      "eyebrow": 0.05,
+      "ledge": 0.03,
+      "ac": 0.3,
+      "awning": 0.06,
+      "arcade": { "probability": 0.01, "minHeight": 5.5, "height": [2.85, 3.67], "bay": [3.15, 4.12] },
+      "overhang": 0.03,
+      "terrace": 0.08, "unfinished": 0.1,
+      "garage": 0.22,
+      "porch": { "probability": 0.45, "share": [0.75, 1], "low": [0.6, 1.0], "depth": [0.9, 1.4], "bay": [2.8, 3.8] },
+      "front": { "wall": 0.06, "fence": 0.08, "both": 0.34, "open": 0.03, "height": [1.6, 2.1], "setback": [2, 4], "gate": { "cars": 0.5, "solid": 0.45 } },
+      "dressing": {
+        "iron": { "bars": 0.3, "lattice": 0.2, "grid": 0.14, "scrolls": 0.1, "medallion": 0.1, "arches": 0.06, "rings": 0.05, "girdle": 0.05 },
+        "fence": { "bars": 0.45, "lattice": 0.2, "rings": 0.1, "arches": 0.1, "girdle": 0.05, "mesh": 0.1 },
+        "skirt": { "paint": 0.3, "tile": 0.2, "stone": 0.3, "brick": 0.2 },
+        "arch": 0.12,
+        "meters": 0.9,
+        "pipe": 0.4,
+        "spouts": 0.3,
+        "celosia": 0.2,
+        "vent": 0.35,
+        "number": 0,
+        "patch": 0.45,
+        "wire": 0.6,
+        "lamp": 0.35
+      },
+      "blocks": { "balcones": 0.14, "cintas": 0.14, "marcos": 0.34, "reticula": 0.05, "sencilla": 0.33 },
+      "notes": "Contado a ojo en unas veinte casas de la calle principal (Mapillary, kaart_2, abril de 2023, CC BY-SA 4.0) y en los techos de la foto aérea: villas de un piso con techo de zinc o fibrocemento, muro bajo con reja al ras de la vereda, zócalos de piedra o ladrillo y rejas blancas, doradas, negras y de color. Los porcentajes son una muestra corta; lo que esas fotos no dejan contar sigue a Alborada."
+    },
     "abel-gilbert": {"name": "Suburbio, Abel Gilbert", "rows": 0.9, "storey": [2.75, 3.35], "walls": [{"color": "#dccfb8", "weight": 0.243, "family": "crema o beige"}, {"color": "#b9af9c", "weight": 0.121, "family": "crema o beige"}, {"color": "#e6ded2", "weight": 0.121, "family": "crema o beige"}, {"color": "#e3bf7a", "weight": 0.075, "family": "amarillo u ocre"}, {"color": "#d9b06a", "weight": 0.038, "family": "amarillo u ocre"}, {"color": "#e6d9a8", "weight": 0.038, "family": "amarillo u ocre"}, {"color": "#b9aba6", "weight": 0.046, "family": "gris"}, {"color": "#8e8678", "weight": 0.023, "family": "gris"}, {"color": "#dad8d2", "weight": 0.023, "family": "gris"}, {"color": "#e8e6e2", "weight": 0.114, "family": "blanco"}, {"color": "#dde0d2", "weight": 0.057, "family": "blanco"}, {"color": "#ecebe4", "weight": 0.057, "family": "blanco"}, {"color": "#b59a78", "weight": 0.118, "family": "melocotón o naranja"}, {"color": "#e0662b", "weight": 0.058, "family": "melocotón o naranja"}, {"color": "#dcc3a4", "weight": 0.058, "family": "melocotón o naranja"}, {"color": "#8ccdb8", "weight": 0.032, "family": "verde claro"}, {"color": "#a4c88c", "weight": 0.016, "family": "verde claro"}, {"color": "#c4e0cc", "weight": 0.016, "family": "verde claro"}, {"color": "#b53a4e", "weight": 0.011, "family": "rojo o ladrillo"}, {"color": "#9a5a5e", "weight": 0.004, "family": "rojo o ladrillo"}, {"color": "#8a4a78", "weight": 0.005, "family": "lila o morado"}, {"color": "#b5839a", "weight": 0.002, "family": "lila o morado"}, {"color": "#2fa6c4", "weight": 0.008, "family": "turquesa"}, {"color": "#3fa7be", "weight": 0.003, "family": "turquesa"}, {"color": "#a7b868", "weight": 0.016, "family": "verde"}, {"color": "#7fa878", "weight": 0.005, "family": "verde"}, {"color": "#4d5053", "weight": 0.006, "family": "gris oscuro o negro"}, {"color": "#474a4d", "weight": 0.002, "family": "gris oscuro o negro"}, {"color": "#b58e80", "weight": 0.016, "family": "rosado o salmón"}, {"color": "#d9b0a6", "weight": 0.005, "family": "rosado o salmón"}, {"color": "#5e4a40", "weight": 0.01, "family": "marrón"}, {"color": "#27357a", "weight": 0.01, "family": "azul"}, {"color": "#b9cad8", "weight": 0.01, "family": "celeste"}], "trims": [{"color": "#9a4a38", "weight": 0.109}, {"color": "#6b2f34", "weight": 0.054}, {"color": "#b86a60", "weight": 0.054}, {"color": "#d9a860", "weight": 0.065}, {"color": "#9a8a5a", "weight": 0.033}, {"color": "#e0cda0", "weight": 0.033}, {"color": "#e9e6dc", "weight": 0.058}, {"color": "#e6dede", "weight": 0.029}, {"color": "#ededea", "weight": 0.029}, {"color": "#c98c70", "weight": 0.051}, {"color": "#b5937a", "weight": 0.025}, {"color": "#d69b7c", "weight": 0.025}, {"color": "#d98a7c", "weight": 0.044}, {"color": "#e0785a", "weight": 0.022}, {"color": "#d9a9a0", "weight": 0.022}, {"color": "#5e93c4", "weight": 0.044}, {"color": "#2a2c50", "weight": 0.022}, {"color": "#5e94ce", "weight": 0.022}, {"color": "#8a5a3c", "weight": 0.036}, {"color": "#7c4a34", "weight": 0.018}, {"color": "#8e7050", "weight": 0.018}, {"color": "#2f9a8c", "weight": 0.036}, {"color": "#1f8a98", "weight": 0.018}, {"color": "#7f9c9a", "weight": 0.018}, {"color": "#a8a8a4", "weight": 0.022}, {"color": "#5a4a44", "weight": 0.011}, {"color": "#cfcabc", "weight": 0.011}, {"color": "#7ac943", "weight": 0.022}, {"color": "#3f5a4c", "weight": 0.007}, {"color": "#5a5a58", "weight": 0.014}, {"color": "#8fa6c4", "weight": 0.014}, {"color": "#d9c4ce", "weight": 0.014}], "trimmed": 0.719, "plinth": 0.281, "plinths": [{"color": "#6b2f34", "weight": 0.217}, {"color": "#2a2c50", "weight": 0.087}, {"color": "#7c4a34", "weight": 0.072}, {"color": "#5a4a44", "weight": 0.043}, {"color": "#3f5a4c", "weight": 0.029}, {"color": "#5a5a58", "weight": 0.014}], "wear": [0.11, 0.76], "finish": {"plaster": 0.907, "cement": 0.01, "tile": 0.01, "block": 0.021, "stone": 0.052}, "side": {"plaster": 0.5, "block": 0.4, "brick": 0.08, "sheet": 0.02}, "roof": {"parapet": 0.44, "eave": 0.04, "zinc": 0.5, "tile": 0.02}, "balcony": {"none": 0.34, "out": 0.56, "sunk": 0.1, "share": [0.4, 0.9], "rail": {"solid": 0.16, "bars": 0.24, "balusters": 0.6}}, "window": {"width": [0.9, 2.4], "height": [0.9, 1.6], "share": [0, 0.45], "kind": {"sliding": 0.921, "fixed": 0.039, "louvre": 0.013, "wood": 0.026}}, "guards": {"probability": 0.597, "where": {"ground": 0.304, "all": 0.196, "upper": 0.5}, "share": [0.35, 1]}, "eyebrow": 0.083, "ledge": 0.2, "ac": 0.153, "awning": 0.094, "arcade": {"probability": 0.04, "minHeight": 5.5, "height": [2.8, 3.7], "bay": [3, 4]}, "overhang": 0.072, "terrace": 0.62, "unfinished": 0.12, "stores": 0.18, "shopHeight": 2.9, "garage": 0.19, "front": {"wall": 0.031, "fence": 0, "both": 0.021, "open": 0, "height": [1.83, 2.83], "setback": [1.67, 3.73]}, "dressing": {"iron": {"bars": 0.42, "lattice": 0.14, "rings": 0.1, "girdle": 0.08, "arches": 0.06, "scrolls": 0.04, "medallion": 0.06, "grid": 0.16}, "fence": {"bars": 0.55, "mesh": 0.25, "grid": 0.1, "rings": 0.1}, "skirt": {"paint": 0.65, "tile": 0.25, "stone": 0.05, "brick": 0.05}, "arch": 0.34, "meters": 0.85, "pipe": 0.35, "spouts": 0.35, "celosia": 0.22, "vent": 0.4, "number": 0.55, "patch": 0.65, "wire": 0.7, "lamp": 0.2}, "blocks": {"balcones": 0.27, "cintas": 0.05, "marcos": 0.2, "reticula": 0.03, "sencilla": 0.45}, "notes": "Parte del Suburbio (medido en Febres Cordero y Batallón). Lo que cambia se contó en 12 fotos de la avenida (kaart_2, 12 abr 2023, CC BY-SA 4.0; unas 25 casas): balcones con balaustres, ventanas en arco, terraza con techo de zinc, costados de bloque a la vista y más crema, blanco y durazno. Casi ninguna lleva portal."},
     "suburbio": {
       "name": "Suburbio",
@@ -990,9 +1081,22 @@
       "name": "Colinas de la Alborada",
       "style": "colinas",
       "basis": "assumed",
+      "firm": true,
       "why": "Ladera de casas hechas por partes: muros de piedra con gradas, bloque a la vista y pisos sin terminar.",
       "zones": ["Colinas de Alborada"],
       "polygons": [{ "ring": [-4790, -5250, -4600, -5250, -4600, -4900, -4790, -4900], "source": "a mano sobre la foto aérea: la misma ladera, al oeste de la calle donde termina la zona de OSM" }]
+    },
+    {
+      "name": "Alborada, cuadras de la V etapa junto a su calle principal",
+      "style": "alborada-v",
+      "basis": "measured",
+      "firm": true,
+      "polygons": [
+        {
+          "ring": [-2895, -4445, -2610, -4650, -2420, -4380, -2705, -4180],
+          "source": "Las cuadras a los dos lados de la calle principal, con la misma trama en la foto aérea; las fotos de la calle solo cubren la principal."
+        }
+      ]
     },
     {
       "name": "Otras etapas y vecinos de Alborada",
