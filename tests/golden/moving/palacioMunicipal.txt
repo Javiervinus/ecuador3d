@@ -1,0 +1,3 @@
+palacioMunicipal · palace-columns-capital-far: 152 vértices, 144 triángulos, 40 copias, forma 1a4068f7ff12, acabado 905a8b30e18f
+palacioMunicipal · palace-big-columns-capital-far: 152 vértices, 144 triángulos, 16 copias, forma eb254c422a5a, acabado 905a8b30e18f
+palacioMunicipal · palace-balusters-far: 8 vértices, 8 triángulos, 970 copias, forma dfb9cca3fb25, acabado 905a8b30e18f

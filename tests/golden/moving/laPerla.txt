@@ -1,0 +1,4 @@
+laPerla · Mesh: 11012 vértices, 14128 triángulos, 1 copias, forma 705e1dec1725, acabado f1f878544895
+laPerla · wheel-lights: 4 vértices, 2 triángulos, 1 copias, forma 78ff8307c63d, acabado 68382a046521
+laPerla · Mesh: 318 vértices, 612 triángulos, 36 copias, forma 260795af5c3d, acabado f1f878544895
+reflejos a7a277496943

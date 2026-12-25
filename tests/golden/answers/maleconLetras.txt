@@ -1,0 +1,6 @@
+1413 puntos
+pisos 70790361451d
+muros 8f1c012fd7e9
+muros sin un poste 8f1c012fd7e9
+ocupado 557b22e6772b
+postes 5aa43cd2e7f8
