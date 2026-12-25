@@ -17,7 +17,7 @@
 Antes de escribir un builder, mirar si el lugar es de una familia que ya está: se extiende con
 config, nunca se copia.
 
-| Tipo | Archivo | Qué arma | Ejemplo en `config/game.json` |
+| Tipo | Archivo | Qué arma | Ejemplo en `config/monuments.json` |
 |---|---|---|---|
 | `palace` | `palace.ts` | Edificio de manzana con portal que se camina, pasaje, pabellones | `palacioMunicipal` |
 | `church` | `church.ts` | Fachada con torres, nave, crucero con cúpula, costado a la calle con locales, convento con arcada, plaza con pila y estatua | `iglesiaSanFrancisco` |
@@ -39,11 +39,11 @@ La interfaz de la config de cada tipo vive junto a su builder, con cada campo co
 
 Todos los tipos comparten una base (`src/world/placeKit.ts`):
 
-- **La entrada en `config/game.json` → `monuments.list` es corta** (`Place`): `id`, `type`,
+- **La entrada en `config/monuments.json` → `list` es corta** (`Place`): `id`, `type`,
   `file`, `lat`/`lon` (el origen del marco local), `headingDeg` (el rumbo del eje x), `exclude` y
   `flood`. Todo lo demás va en `config/sites/<file>.json`, que se carga con `placeFile` (un
   `import.meta.glob`). Un tipo con `folder` guarda los suyos en otra carpeta: las calles, en
-  `config/streets/`. Cada agente es dueño de su archivo: nadie choca en `game.json`.
+  `config/streets/`. Cada agente es dueño de su archivo: nadie choca en `monuments.json`.
 - **Cada tipo es un `PlaceType<F>`**, registrado en `PLACE_TYPES` (`places/list.ts`):
   - `check(f, where)`: los JSON no se validan al compilar. `check` falla al cargar con un mensaje
     claro: claves que faltan, un estilo, acabado o dibujo que no existe, un largo ≤ 0 que dejaría

@@ -11,7 +11,7 @@ datos del mundo (public/world).
   uv run .agents/skills/model-place/scripts/street/build_street.py nueve-de-octubre            # escribe
   uv run .agents/skills/model-place/scripts/street/build_street.py nueve-de-octubre --check    # compara
   uv run .agents/skills/model-place/scripts/street/build_street.py nueve-de-octubre --report   # huellas de OSM por cuadra
-  uv run .agents/skills/model-place/scripts/street/build_street.py nueve-de-octubre --frame    # su entrada de config/game.json
+  uv run .agents/skills/model-place/scripts/street/build_street.py nueve-de-octubre --frame    # su entrada de config/monuments.json
 
 Solo se reescriben `clear`, `blocks` y `medians`: la cabecera del archivo (estilos, faroles, veredas…) se
 edita a mano en el mismo archivo y se conserva. Si el archivo no existe, la cabecera se copia de la
@@ -672,7 +672,7 @@ def report(street: Street) -> None:
     area = Area(street, frame)
     game = streetlib.game_buildings(frame, street.cfg['gameBuildings']['margin'])
     share = street.cfg['candidates']['overlap']
-    print(f'marco: origen {frame.origin}, rumbo {frame.heading}° (config/game.json → la entrada de la calle)')
+    print(f'marco: origen {frame.origin}, rumbo {frame.heading}° (config/monuments.json → la entrada de la calle)')
     for bl in candidates(street, area, game, street.read('transects.json')):
         print(f"\n{bl['id']} {bl['between']}  x {bl['x'][0]}–{bl['x'][1]}  calzada z = {bl['curb'][0]} + {bl['curb'][1]}·x")
         for w in bl['warnings']:
@@ -684,7 +684,7 @@ def report(street: Street) -> None:
 
 
 def entry(street: Street) -> None:
-    """La entrada de la calle en config/game.json → monuments.list (su marco, sacado del eje)."""
+    """La entrada de la calle en config/monuments.json → list (su marco, sacado del eje)."""
     frame = street.frame()
     lat, lon = frame.origin
     print(json.dumps({'id': street.spec.get('id', street.name), 'type': 'street', 'file': street.name, 'lat': lat, 'lon': lon,
@@ -697,7 +697,7 @@ def main() -> None:
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument('--check', action='store_true', help='no escribe: dice si el archivo actual coincide con lo que se armaría')
     mode.add_argument('--report', action='store_true', help='lista las huellas de OSM que dan a la avenida por cuadra')
-    mode.add_argument('--frame', action='store_true', help='imprime la entrada de la calle para config/game.json')
+    mode.add_argument('--frame', action='store_true', help='imprime la entrada de la calle para config/monuments.json')
     args = ap.parse_args()
     street = Street(args.street)
     if args.frame:

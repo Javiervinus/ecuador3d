@@ -1,7 +1,11 @@
 import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
+import type monumentsConfig from '../../config/monuments.json';
 
-export type GameConfig = typeof gameConfig;
+/** La config del juego: lo general (config/game.json) y un archivo por tema. */
+export type GameConfig = typeof gameConfig & {
+  monuments: typeof monumentsConfig;
+};
 
 /** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */
 export type DistrictsConfig = typeof districtsConfig;

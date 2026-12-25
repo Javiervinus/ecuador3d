@@ -23,7 +23,7 @@ export interface SignFace {
   depth?: number;
 }
 
-/** config/game.json → monuments.signs: el atlas donde se dibujan todos los letreros. */
+/** config/monuments.json → signs: el atlas donde se dibujan todos los letreros. */
 export interface SignAtlasConfig {
   /** Ancho y alto máximo del atlas (px): el alto se recorta a las hileras que ocupan los letreros. */
   size: number[];
@@ -88,7 +88,7 @@ export class SignAtlas {
         row = 0;
       }
       if (it.w + 2 * pad > W || y + it.h + pad > maxH) {
-        throw new Error(`Los letreros no entran en el atlas de ${W}×${maxH} (config/game.json → monuments.signs.size)`);
+        throw new Error(`Los letreros no entran en el atlas de ${W}×${maxH} (config/monuments.json → signs.size)`);
       }
       it.x = x;
       it.y = y;

@@ -127,7 +127,7 @@ Lo que más se usa del `PlaceKit`:
 
 | Para agregar | Se toca |
 |---|---|
-| Un lugar de un tipo que ya existe | Su archivo en `config/` y un renglón en `config/game.json` → `monuments.list` |
+| Un lugar de un tipo que ya existe | Su archivo en `config/` y un renglón en `config/monuments.json` → `list` |
 | Un tipo de lugar | Un archivo en `src/world/` con su `PlaceType`, y su nombre en `PLACE_TYPES` (`places/list.ts`) |
 | Un barrio con su estilo de casas | `config/districts.json`; se comprueba con `npm run check:districts` |
 | Un dibujo de material | `src/render/shading/`, y se usa desde `surface()` del material |

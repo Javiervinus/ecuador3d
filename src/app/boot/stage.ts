@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import game from '../../../config/game.json';
+import { config } from '../../core/config';
 import type { WorldManifest } from '../../core/types';
 import { Cockpit } from '../../render/cockpit';
 import { Environment } from '../../render/environment';
@@ -45,7 +46,7 @@ export function openStage(renderer: THREE.WebGPURenderer, { origin }: Pick<World
   const post = game.render.post.enabled ? new Post(renderer, game.render.post, game.render.grading) : null;
   const quality: Quality = post
     ? new AdaptiveQuality(renderer, post, env.sun, game.quality, maxPixelRatio, gpuTimer)
-    : new SteadyQuality(renderer, env.sun, game.quality, maxPixelRatio, gpuTimer, game);
+    : new SteadyQuality(renderer, env.sun, game.quality, maxPixelRatio, gpuTimer, config);
   const picture = new Picture({ renderer, scene, camera, cockpit, post, gpuTimer });
   return { scene, camera, programs, daytime, env, cockpit, gpuTimer, post, quality, picture };
 }

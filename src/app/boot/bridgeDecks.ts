@@ -1,5 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import game from '../../../config/game.json';
+import monumentsConfig from '../../../config/monuments.json';
 import { giveWay } from '../../core/pace';
 import { markStill } from '../../render/observer';
 import { sendOnce } from '../../render/sendOnce';
@@ -20,7 +21,7 @@ export async function putBridges(scene: THREE.Scene, bridges: Bridges, lamps: St
   }
   markStill(bridges.group);
   batchStill(bridges.group);
-  const boards = hangBoards(bridges, game.monuments.signs, heightmap);
+  const boards = hangBoards(bridges, monumentsConfig.signs, heightmap);
   if (boards) {
     sendOnce(boards.geometry);
     markStill(boards);

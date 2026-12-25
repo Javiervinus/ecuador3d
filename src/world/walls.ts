@@ -25,7 +25,7 @@ export interface WallStyle {
   /**
    * Paneles en hiladas horizontales encajados entre pilares: cuántas hiladas hay en el alto y el
    * dibujo de sus juntas (una losa del dibujo por panel: `cell` es cuánto mide una losa del dibujo
-   * en sus unidades, config/game.json → monuments.patterns). Sin él, un paño liso.
+   * en sus unidades, config/monuments.json → patterns). Sin él, un paño liso.
    */
   courses?: { count: number; pattern: string; cell: number[] };
   /**

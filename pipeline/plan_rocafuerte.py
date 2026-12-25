@@ -3,7 +3,7 @@
 
     python3 pipeline/plan_rocafuerte.py
 
-El piso, los bolardos y la taza de la pileta son de la iglesia (config/game.json → iglesiaSanFrancisco). Aquí van los
+El piso, los bolardos y la taza de la pileta son de la iglesia (config/monuments.json → iglesiaSanFrancisco). Aquí van los
 maceteros con sus árboles, las bancas, los faroles LED, la cerámica de la pileta y el monumento. Se dibuja en el marco
 de la iglesia (x hacia adentro de la nave, z a la derecha de quien entra) y sale en metros del mundo.
 """

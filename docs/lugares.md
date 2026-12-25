@@ -2,7 +2,7 @@
 
 Los lugares que la gente reconoce se construyen uno por uno. Usan piezas procedurales (no hay
 modelos externos) y van en su posición y a su escala. Cada uno es una entrada de
-`config/game.json` → `monuments.list`, con su tipo, dónde está y el nombre de su archivo; sus formas,
+`config/monuments.json` → `list`, con su tipo, dónde está y el nombre de su archivo; sus formas,
 colores y luces van en ese archivo, en `config/sites/` o, si es una calle, en `config/streets/`. Se
 pisan y no se atraviesan.
 

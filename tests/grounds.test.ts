@@ -4,6 +4,7 @@
  */
 import { afterEach, expect, test } from 'vitest';
 import game from '../config/game.json';
+import monumentsConfig from '../config/monuments.json';
 import tunnels from '../config/tunnels.json';
 import type { Task } from '../src/core/nearFirst';
 import { type GroundZone, Grounds } from '../src/world/grounds/grounds';
@@ -64,7 +65,7 @@ test.each(tunnels.list.map((info) => ({ id: info.id, info })))('túnel: $id', as
   // Así se elige cuál se abre: en la dirección.
   Object.assign(globalThis, { location: new URL(`http://localhost/?tuneles=${id}`) });
   const built = new Tunnels(hillOver([...info.before, ...info.axis, ...info.after]));
-  built.build(game.monuments.signs);
+  built.build(monumentsConfig.signs);
   const [bore] = built.bores;
   const solid: number[] = [];
   for (let s = -30; s <= bore.length + 30; s += 5) {

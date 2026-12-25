@@ -1,5 +1,6 @@
 /** Los lugares modelados, armados sin pantalla ni mapa, y lo que cada uno deja además de lo que se dibuja. */
 import game from '../config/game.json';
+import monumentsConfig from '../config/monuments.json';
 import { GeoFrame } from '../src/core/geo';
 import type { Heightmap } from '../src/world/heightmap';
 import { Monuments } from '../src/world/monuments';
@@ -8,7 +9,7 @@ import type { Site } from '../src/world/places/physics';
 import city from './city.json';
 import { exact } from './fingerprint';
 
-type Config = typeof game.monuments;
+type Config = typeof monumentsConfig;
 type Fog = ConstructorParameters<typeof Monuments>[4];
 type Outline = Monuments['records'][number];
 
@@ -28,7 +29,7 @@ export interface Built {
 }
 
 const build = (id: string, list: Config['list']): Built => {
-  const config = { ...game.monuments, list };
+  const config = { ...monumentsConfig, list };
   return { id, config, monuments: new Monuments(config, geo, ground, city.waterLevel, game.render.fog as Fog) };
 };
 
@@ -36,10 +37,10 @@ const build = (id: string, list: Config['list']): Built => {
  * Cada lugar armado solo, sin los demás: así su huella es suya, y sumar, quitar o cambiar de orden otro no la mueve.
  * Juntos comparten la hoja donde van pintados los letreros, y el sitio de cada uno depende de cuántos haya.
  */
-export const eachPlace = (): Built[] => game.monuments.list.map((place) => build(place.id, [place]));
+export const eachPlace = (): Built[] => monumentsConfig.list.map((place) => build(place.id, [place]));
 
 /** Todos en la misma ciudad, como los arma el juego. */
-export const wholeCity = (): Built => build('ciudad', game.monuments.list);
+export const wholeCity = (): Built => build('ciudad', monumentsConfig.list);
 
 /** A qué pedazo del lugar le toca un contorno: al del centro más cercano. */
 function nearest(sites: readonly { x: number; z: number }[], { minX, maxX, minZ, maxZ }: Outline): number {

@@ -63,7 +63,7 @@ const _m = new THREE.Matrix4();
 const _frustum = new THREE.Frustum();
 
 /**
- * Los lugares modelados en 3D (config/game.json → monuments.list): sus monumentos, calles, centros
+ * Los lugares modelados en 3D (config/monuments.json → list): sus monumentos, calles, centros
  * comerciales, casas. Qué sabe hacer cada tipo está en su archivo (`PlaceType`, world/placeKit.ts) y
  * todos, en world/places/list.ts; aquí se arma cada uno en su sitio y se decide qué se ve de cerca y
  * qué de lejos. Los que se ven desde toda la ciudad se arman enteros al abrir; de los demás, su física,
@@ -419,7 +419,7 @@ export class Monuments {
 
   /** Pone el hemiciclo, ya compilado, en su lugar. */
   setBronzes({ near, far, distance }: Bronzes): void {
-    // Con el nombre de su lugar en config/game.json → monuments.list.
+    // Con el nombre de su lugar en config/monuments.json → list.
     const root = this.group.getObjectByName('rotonda')!;
     const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
     for (const group of [near, far]) {

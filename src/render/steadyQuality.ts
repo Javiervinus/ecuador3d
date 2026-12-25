@@ -64,7 +64,7 @@ export class SteadyQuality implements Quality {
     private readonly cfg: QualityConfig,
     maxPixelRatio: number,
     private readonly timer: GpuTimer | null,
-    /** config/game.json: de ahí salen los valores que ceden. */
+    /** La config entera (core/config.ts): de ahí salen los valores que ceden. */
     config: object,
   ) {
     const cap = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
