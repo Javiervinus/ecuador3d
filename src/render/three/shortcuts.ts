@@ -196,6 +196,9 @@ export const stillToCompile = (): number => missing.size;
 /** Si algo que hace falta para entrar todavía espera su programa. */
 export const stillCompiling = (): boolean => missing.size > 0;
 
+/** Si la tarjeta compila alguno todavía, haga falta para entrar o no. */
+export const compilingAny = (): boolean => compiling.size > 0;
+
 /** Ya se entró: lo que se pida desde aquí aparece cuando esté listo. */
 export function entered(): void {
   entering = false;
@@ -209,6 +212,7 @@ export const isEntering = (): boolean => entering;
 
 /** Cuántas veces un dibujo dejó un shader para el cuadro siguiente (`mayBuild`). */
 let putOff = 0;
+export const putOffDraws = (): number => putOff;
 
 /** Como `drawInBackground`, una vez por cuadro hasta que no quede ningún shader por escribir. */
 export async function drawUntilWritten(draw: () => void): Promise<void> {

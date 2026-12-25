@@ -14,6 +14,7 @@ export class Input {
   lastLookAt = -Infinity;
   private dragging = false;
   private locked = false;
+  private held = false;
   private readonly lockLost = new Set<() => void>();
 
   constructor(target: HTMLElement) {
@@ -45,6 +46,11 @@ export class Input {
   release(): void {
     this.dragging = false;
     if (document.pointerLockElement === this.target) document.exitPointerLock();
+  }
+
+  /** Mientras algo tapa el juego, lo que se aprieta no le llega; lo que siga apretado al soltarlo, sí. */
+  hold(on: boolean): void {
+    this.held = on;
   }
 
   /** Mientras se escribe en un input del HUD, el juego no recibe teclas. */
@@ -88,11 +94,12 @@ export class Input {
   };
 
   isDown(code: string): boolean {
-    return this.down.has(code) || this.virtual.has(code);
+    return !this.held && (this.down.has(code) || this.virtual.has(code));
   }
 
   /** Cuánto está apretada la tecla, de 0 a 1: el teclado aprieta entera; el joystick, a medias. */
   amount(code: string): number {
+    if (this.held) return 0;
     return Math.max(this.down.has(code) ? 1 : 0, this.virtual.get(code) ?? 0);
   }
 
@@ -126,7 +133,7 @@ export class Input {
   consume(code: string): boolean {
     const had = this.pressed.has(code);
     this.pressed.delete(code);
-    return had;
+    return had && !this.held;
   }
 
   axis(negative: string, positive: string): number {

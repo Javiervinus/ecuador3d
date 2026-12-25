@@ -17,7 +17,7 @@ export function leaveStill(city: City): void {
 /** Desde aquí, un lugar nuevo sube antes de mostrarse; durante la carga, eso solo haría esperar más. */
 export function uploadBeforeSeen(scene: Scene, uploads: Uploads, monuments: Monuments, trips: Trips): void {
   // En un viaje alguien espera por ese lugar: va antes que lo que se carga alrededor.
-  monuments.upload = (root) => uploads.tree(root, trips.underway ? uploads.line('uploads', 0) : undefined);
+  monuments.upload = (root) => uploads.tree(root, trips.heading ? uploads.line('uploads', 0) : undefined);
   if (!game.streaming.uploadAhead) return;
   // Lo que está lejos sube antes de entrar en la vista (y lo que se carga después, al aparecer en la escena).
   for (const child of scene.children) void uploads.treeLater(child);

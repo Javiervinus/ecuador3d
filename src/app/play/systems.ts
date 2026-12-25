@@ -53,7 +53,7 @@ export const skyRows = ({ env, tunnels, lamps, wetStreets, wires }: SkyParts): R
 ];
 
 interface PlaceParts {
-  trips: { readonly underway: number };
+  trips: { readonly heading: object | null };
   nearFirst: NearFirst;
   monuments: Monuments;
   palms: Palms | null;
@@ -69,7 +69,7 @@ export const placeRows = ({ trips, nearFirst, monuments, palms, structures, plan
   {
     name: 'near first',
     update: ({ camera, course }) => {
-      if (!trips.underway) nearFirst.pump(camera.position.x, camera.position.z, course);
+      if (!trips.heading) nearFirst.pump(camera.position.x, camera.position.z, course);
     },
   },
   { name: 'monuments', paused: true, update: ({ dt, hours, camera }) => monuments.update(dt, hours, camera) },
@@ -142,7 +142,7 @@ export const waterRows = ({ water, groundScene, marker }: WaterParts): Row[] => 
 ];
 
 interface LoadParts {
-  trips: { readonly underway: number };
+  trips: { readonly heading: object | null };
   /** Lo que se revisa por turnos: qué hace falta cargar de cada cosa. */
   rounds: Rounds;
   terrain: Terrain;
@@ -156,10 +156,10 @@ export const loadRows = ({ trips, rounds, terrain, buildings, velocity }: LoadPa
   {
     name: 'rounds',
     update: ({ dt, camera, cameraHeight, course }) => {
-      // En un viaje, cargar lo de aquí soltaría lo del destino.
-      if (trips.underway) return;
-      course.advance(dt, velocity.x, velocity.z);
+      if (!trips.heading) course.advance(dt, velocity.x, velocity.z);
       rounds.tick(dt);
+      // Las veredas van por donde está la cámara: las de allá, al llegar.
+      if (trips.heading) return;
       terrain.updateCurbs(camera.position.x, camera.position.z, cameraHeight, course);
     },
   },

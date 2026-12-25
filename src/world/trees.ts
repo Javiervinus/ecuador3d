@@ -352,6 +352,12 @@ export class Trees {
     return !this.counts.has(k) || this.loaded.has(k);
   }
 
+  /** ¿Están puestos los de todos los tramos a menos de `within` m? */
+  settledAround(x: number, z: number, within: number): boolean {
+    for (const k of this.counts.keys()) if (!this.loaded.has(k) && this.distance(k, x, z) < within) return false;
+    return true;
+  }
+
   /** ¿Hay un árbol de los datos a menos de `reach` m, en el tramo (i, j)? */
   hasNear(i: number, j: number, x: number, z: number, reach: number): boolean {
     const chunk = this.loaded.get(j * this.manifest.chunks.nx + i);
