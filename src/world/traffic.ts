@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { GameConfig, RoadNetwork, WorldManifest } from '../core/types';
+import type { GameConfig, WorldManifest } from '../core/types';
 import { nextFrame, paced } from '../core/pace';
 import { contentOf } from '../core/packed';
 import { download } from '../core/retry';
@@ -380,18 +380,10 @@ export class Traffic {
     this.group.add(this.signals.group);
   }
 
-  static async load(
-    baseUrl: string,
-    manifest: WorldManifest,
-    cfg: TrafficConfig,
-    ground: TrafficGround,
-    fog: GameConfig['render']['fog'],
-    fit: StreetFit | null,
-    budgetMs: number,
-  ): Promise<Traffic | null> {
+  /** Las calles, con sus puntos: también las dibuja el mapa del HUD, que no espera a los carros. */
+  static async streets(baseUrl: string, manifest: WorldManifest, cfg: TrafficConfig, ground: TrafficGround, budgetMs: number): Promise<TrafficNetwork | null> {
     const info = manifest.traffic;
     if (!info) return null;
-    await fit?.whole();
     const net = { buffer: await contentOf(await download(new URL(info.url, baseUrl)), info.packed), info };
     const { buffer, info: all } = ground.tunnels ? await paced(ground.tunnels.roads(net.buffer, info), budgetMs) : net;
     const zones = ground.heightmap.grounds?.zones ?? [];
@@ -403,15 +395,25 @@ export class Traffic {
       return false;
     };
     const network = new TrafficNetwork(buffer, all, cfg.cell, closed);
-    fit?.fitLanes([network.forward, network.backward]);
-    const [streets] = await Promise.all([indexed(network, budgetMs), prepareVehicles(running(cfg).map((k) => k.name))]);
-    await nextFrame();
-    return new Traffic(streets, cfg, ground, fog, fit);
+    await paced(network.place(), budgetMs);
+    return network;
   }
 
-  /** Las calles por las que circula (las dibuja el mapa del HUD). */
-  get roads(): RoadNetwork {
-    return this.net;
+  static async load(
+    streets: Promise<TrafficNetwork | null>,
+    cfg: TrafficConfig,
+    ground: TrafficGround,
+    fog: GameConfig['render']['fog'],
+    fit: StreetFit | null,
+    budgetMs: number,
+  ): Promise<Traffic | null> {
+    const network = await streets;
+    if (!network) return null;
+    await fit?.whole();
+    fit?.fitLanes([network.forward, network.backward]);
+    await Promise.all([indexed(network, budgetMs), prepareVehicles(running(cfg).map((k) => k.name))]);
+    await nextFrame();
+    return new Traffic(network, cfg, ground, fog, fit);
   }
 
   /** Los postes de sus semáforos son sólidos para el carro (ver vehicles/solids.ts). */
