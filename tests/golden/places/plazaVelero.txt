@@ -2,5 +2,6 @@ plazaVelero: 7982 vértices, 5376 triángulos, 1 copias, forma 0c5384f1f445, aca
 plazaVelero-cerca: 3418 vértices, 2314 triángulos, 1 copias, forma 174b0a8c8cc3, acabado 14cb1159da1d
 plazaVelero-galvanizado: 1372 vértices, 1152 triángulos, 1 copias, forma 15f90ef45020, acabado 2b1ca016b0ae
 plazaVelero-galvanizado-cerca: 1208 vértices, 1544 triángulos, 1 copias, forma 4743d708d0d3, acabado 2a7f5d70325a
+se arma: a 1500.00 m de su borde, con 79.68 m de radio
 plazaVelero-cerca: a menos de 190 m de (-3180.0, 1600.0)
 plazaVelero-galvanizado-cerca: a menos de 190 m de (-3180.0, 1600.0)

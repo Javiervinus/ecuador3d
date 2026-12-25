@@ -5,6 +5,7 @@ thePoint-batch: 49733 vértices, 53163 triángulos, 1 copias, forma d15548db8379
 thePoint-batch: 11152 vértices, 5576 triángulos, 1 copias, forma 72214c514329, acabado 2fa9422641fe
 thePoint-batch: 220 vértices, 110 triángulos, 1 copias, forma f8a762d91b33, acabado 14cb1159da1d
 thePoint-batch: 984 vértices, 492 triángulos, 1 copias, forma 202e7859b3b2, acabado f792b749959c
+se arma: a 5479.80 m de su borde, con 87.85 m de radio
 thePoint-fuste-focos: a menos de 250 m de (-413.9, 365.6)
 thePoint-corona-baranda-railGlass: a menos de 900 m de (-413.9, 365.6)
 thePoint-corona-maquinas: a menos de 900 m de (-413.9, 365.6)

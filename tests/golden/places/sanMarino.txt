@@ -14,6 +14,7 @@ sanMarino-batch: 2374 vértices, 1192 triángulos, 1 copias, forma c8f53d192207,
 sanMarino-batch: 3370 vértices, 1930 triángulos, 1 copias, forma 797f21f12af4, acabado 14cb1159da1d
 sanMarino-batch: 844 vértices, 422 triángulos, 1 copias, forma b19d1ad63c64, acabado 2dbbf66e05f6
 sanMarino-batch: 6988 vértices, 5248 triángulos, 1 copias, forma 9236b7d7e5c7, acabado 452eb3883fdf
+se arma: a 2541.37 m de su borde, con 159.23 m de radio
 sanMarino-cuerpo-oeste-stone-near: a menos de 280 m de (-2932.1, -574.9)
 sanMarino-reloj-stone-near: a menos de 280 m de (-2958.3, -582.8)
 sanMarino-nave-metal-near: a menos de 280 m de (-2922.4, -581.0)

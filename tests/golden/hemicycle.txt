@@ -1,0 +1,4 @@
+en -750.410, 2.896, 1943.234
+se arma: desde el inicio
+cerca: a menos de 60 m de (-750.4, 1943.2)
+lejos: a más de 60 m de (-750.4, 1943.2)

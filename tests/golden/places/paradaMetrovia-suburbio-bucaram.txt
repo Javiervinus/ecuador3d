@@ -2,4 +2,5 @@ paradaMetrovia-suburbio-bucaram: 2832 vértices, 1544 triángulos, 1 copias, for
 paradaMetrovia-suburbio-bucaram-calado: 32 vértices, 16 triángulos, 1 copias, forma dcac6c081386, acabado 3afdae81c4ea
 paradaMetrovia-suburbio-bucaram-cerca: 5860 vértices, 2980 triángulos, 1 copias, forma a993787120ae, acabado 14cb1159da1d
 paradaMetrovia-suburbio-bucaram-vidrio: 288 vértices, 144 triángulos, 1 copias, forma c0da05d4e9ce, acabado 9d26e51a2adb
+se arma: a 1500.00 m de su borde, con 30.90 m de radio
 paradaMetrovia-suburbio-bucaram-cerca: a menos de 140 m de (-6774.9, 4241.0)

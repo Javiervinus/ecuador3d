@@ -17,6 +17,7 @@ rodolfoBaquerizoNazur-batch: 121482 vértices, 49262 triángulos, 1 copias, form
 rodolfoBaquerizoNazur-batch: 5316 vértices, 3402 triángulos, 1 copias, forma 00ecb16653e9, acabado 9e5f75a7b483
 rodolfoBaquerizoNazur-batch: 73264 vértices, 30392 triángulos, 1 copias, forma 360f1f3441f9, acabado 14cb1159da1d
 rodolfoBaquerizoNazur-batch: 1368 vértices, 684 triángulos, 1 copias, forma 7c81e5423151, acabado 2dbbf66e05f6
+se arma: a 2082.11 m de su borde, con 609.34 m de radio
 street-N7-planters: a menos de 250 m de (-2938.6, -4053.3)
 street-N7-detail: a menos de 300 m de (-2938.6, -4053.3)
 street-N228-planters: a menos de 250 m de (-3018.8, -4153.9)

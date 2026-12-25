@@ -1,6 +1,7 @@
 footbridge-deck: 2184 vértices, 1092 triángulos, 1 copias, forma be7ebae5effe, acabado 14cb1159da1d
 footbridge-glass: 8 vértices, 4 triángulos, 1 copias, forma 4ccdb7376107, acabado d99b7b480725
 pasarelaUees-batch: 12950 vértices, 6456 triángulos, 1 copias, forma 521d7e7c1a61, acabado f1f878544895
+se arma: a 1500.00 m de su borde, con 35.83 m de radio
 footbridge-deck: a menos de 420 m de (1058.3, -4825.2)
 footbridge-west: a menos de 260 m de (1029.3, -4827.3)
 footbridge-east: a menos de 260 m de (1083.7, -4823.4)
