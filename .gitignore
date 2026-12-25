@@ -2,7 +2,9 @@ node_modules/
 dist/
 # Datos generados por `npm run data` (se regeneran desde config/region.json)
 public/world/
-public/models/
+public/models/*
+# El personaje Humano: el sitio de donde se bajaba su cuerpo ya no existe
+!public/models/human.glb
 # La foto satelital de public/world achicada (`npm run overview`)
 public/textures/overview.ktx2
 pipeline/.cache/
