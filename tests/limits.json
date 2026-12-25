@@ -9,7 +9,6 @@
     "pipeline/sculpt.ts": 1,
     "pipeline/unwrap.ts": 1,
     "src/core/mapLinks.ts": 1,
-    "src/main.ts": 2,
     "src/meter/sheet.ts": 1,
     "src/player/controller.ts": 1,
     "src/render/bounds.ts": 1,
@@ -80,7 +79,6 @@
     "pipeline/hemicycle.ts": 1,
     "pipeline/pose.ts": 1,
     "src/dev/bench.ts": 1,
-    "src/main.ts": 2,
     "src/meter/sheet.ts": 1,
     "src/player/controller.ts": 1,
     "src/render/cityShadow.ts": 1,
@@ -270,7 +268,6 @@
     "src/world/streetCharacter.ts": 4
   },
   "eslint(no-unused-vars)": {
-    "src/main.ts": 1,
     "src/render/pavingMaterial.ts": 1,
     "src/render/structureMaterial.ts": 1,
     "src/render/tunnelMaterial.ts": 2,
