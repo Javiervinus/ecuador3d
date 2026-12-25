@@ -13,7 +13,7 @@
     {
       "files": ["src/core/**"],
       "rules": {
-        "no-restricted-imports": ["warn", {
+        "no-restricted-imports": ["error", {
           "patterns": [{
             "group": ["three", "three/*", "**/render/**", "**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
             "message": "core/ no importa a nadie"
@@ -24,7 +24,7 @@
     {
       "files": ["src/formats/**"],
       "rules": {
-        "no-restricted-imports": ["warn", {
+        "no-restricted-imports": ["error", {
           "patterns": [{
             "group": ["three", "three/*", "**/render/**", "**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
             "message": "formats/ solo importa core/"
@@ -35,7 +35,7 @@
     {
       "files": ["src/render/**"],
       "rules": {
-        "no-restricted-imports": ["warn", {
+        "no-restricted-imports": ["error", {
           "patterns": [{
             "group": ["**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
             "message": "render/ solo importa core/ y formats/"
@@ -46,7 +46,7 @@
     {
       "files": ["src/world/**", "src/vehicles/**", "src/player/**"],
       "rules": {
-        "no-restricted-imports": ["warn", {
+        "no-restricted-imports": ["error", {
           "patterns": [{
             "group": ["**/ui/**", "**/meter/**"],
             "message": "el mundo no importa la interfaz ni el medidor"
