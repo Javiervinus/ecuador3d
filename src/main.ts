@@ -1,6 +1,7 @@
 // Primero: con qué se avisa si algo de lo que sigue falla, y la config ajustada al dispositivo (perfiles) antes
 // de que otro módulo la lea.
 import { showBlocked, showReopened, startFailed, startCovered } from './ui/bootNotice';
+import './core/profile';
 import { bootGuard } from './core/bootGuard';
 import game from '../config/game.json';
 import { Turn } from './core/oneCity';
