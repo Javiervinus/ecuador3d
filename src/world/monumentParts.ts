@@ -100,37 +100,83 @@ export interface Surface {
   tone?: number;
 }
 
+/** Mesa de trabajo de `weld`: los números de cada vértice distinto, de cuál salió y en qué casilla quedó. */
+const KEY = 8;
+let keys = new Int32Array(0);
+let from = new Uint32Array(0);
+let table = new Int32Array(0);
+
+/** Lugar en la mesa para una pieza de `count` vértices; devuelve cuántas casillas usa (potencia de 2, menos de la mitad llenas). */
+function weldTable(count: number): number {
+  const slots = 2 ** Math.ceil(Math.log2(Math.max(count, 8) * 2));
+  if (table.length < slots) {
+    table = new Int32Array(slots);
+    from = new Uint32Array(slots / 2);
+    keys = new Int32Array((slots / 2) * KEY);
+  }
+  table.fill(-1, 0, slots);
+  return slots;
+}
+
 /**
  * Une los vértices repetidos (misma posición, normal y, si hace falta, uv; al milímetro) de una
- * geometría sin índice y le pone su índice.
+ * geometría sin índice y le pone su índice. Los compara por sus números, en una mesa que se reusa:
+ * con un texto por vértice, solo esto llenaba la memoria al entrar.
  */
 function weld(g: THREE.BufferGeometry, keepUv: boolean): THREE.BufferGeometry {
   const p = g.getAttribute('position');
   const n = g.getAttribute('normal');
   const uv = keepUv ? g.getAttribute('uv') : undefined;
-  const map = new Map<string, number>();
-  const pos: number[] = [];
-  const nor: number[] = [];
-  const uvs: number[] = [];
+  const slots = weldTable(p.count);
   const index = new Uint32Array(p.count);
+  let count = 0;
   for (let k = 0; k < p.count; k++) {
-    const key = `${Math.round(p.getX(k) * 1000)},${Math.round(p.getY(k) * 1000)},${Math.round(p.getZ(k) * 1000)},${Math.round(n.getX(k) * 100)},${Math.round(n.getY(k) * 100)},${Math.round(n.getZ(k) * 100)}${uv ? `,${Math.round(uv.getX(k) * 1000)},${Math.round(uv.getY(k) * 1000)}` : ''}`;
-    let v = map.get(key);
-    if (v === undefined) {
-      v = pos.length / 3;
-      map.set(key, v);
-      pos.push(p.getX(k), p.getY(k), p.getZ(k));
-      nor.push(n.getX(k), n.getY(k), n.getZ(k));
-      if (uv) uvs.push(uv.getX(k), uv.getY(k));
+    const own = count * KEY;
+    keys[own] = Math.round(p.getX(k) * 1000);
+    keys[own + 1] = Math.round(p.getY(k) * 1000);
+    keys[own + 2] = Math.round(p.getZ(k) * 1000);
+    keys[own + 3] = Math.round(n.getX(k) * 100);
+    keys[own + 4] = Math.round(n.getY(k) * 100);
+    keys[own + 5] = Math.round(n.getZ(k) * 100);
+    keys[own + 6] = uv ? Math.round(uv.getX(k) * 1000) : 0;
+    keys[own + 7] = uv ? Math.round(uv.getY(k) * 1000) : 0;
+    let mix = 0;
+    for (let i = 0; i < KEY; i++) mix = Math.imul(mix ^ keys[own + i], 0x9e3779b1) ^ (mix >>> 15);
+    let slot = (mix ^ (mix >>> 16)) & (slots - 1);
+    let v = table[slot];
+    for (; v >= 0; slot = (slot + 1) & (slots - 1), v = table[slot]) {
+      let i = 0;
+      while (i < KEY && keys[v * KEY + i] === keys[own + i]) i++;
+      if (i === KEY) break;
+    }
+    if (v < 0) {
+      v = count++;
+      table[slot] = v;
+      from[v] = k;
     }
     index[k] = v;
   }
+  const pos = new Float32Array(count * 3);
+  const nor = new Float32Array(count * 3);
+  const uvs = uv && new Float32Array(count * 2);
+  for (let v = 0; v < count; v++) {
+    const k = from[v];
+    pos[v * 3] = p.getX(k);
+    pos[v * 3 + 1] = p.getY(k);
+    pos[v * 3 + 2] = p.getZ(k);
+    nor[v * 3] = n.getX(k);
+    nor[v * 3 + 1] = n.getY(k);
+    nor[v * 3 + 2] = n.getZ(k);
+    if (uv && uvs) {
+      uvs[v * 2] = uv.getX(k);
+      uvs[v * 2 + 1] = uv.getY(k);
+    }
+  }
   g.dispose();
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  if (uv) out.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  const count = pos.length / 3;
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  if (uvs) out.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   out.setIndex(new THREE.BufferAttribute(count > 0xffff ? index : Uint16Array.from(index), 1));
   return out;
 }
@@ -362,12 +408,18 @@ const BOX_FACES: readonly (readonly number[])[] = [
 ];
 
 const FIRST_VERTICES = 128;
+/** Metros por unidad de uv de una pieza que no los dice. */
+const PLAIN: readonly number[] = [1, 1];
+const _corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
 
 /** Búferes de trabajo que un lote ya no usa: los toma el siguiente que crece, en vez de pedir otro. */
 let spares: (Float32Array | Uint32Array)[] = [];
 /** Al terminar de armar los modelos: suelta los búferes de trabajo. */
 export const dropSpares = (): void => {
   spares = [];
+  keys = new Int32Array(0);
+  from = new Uint32Array(0);
+  table = new Int32Array(0);
 };
 const SPARES = 6;
 
@@ -427,7 +479,7 @@ export class Batch {
     const o = this.count * STRIDE;
     const v = this.v;
     const glow = s.glow ?? NO_GLOW;
-    const [su, sv] = s.scale ?? [1, 1];
+    const scale = s.scale ?? PLAIN;
     const ao = s.ao ?? 1;
     v[o] = p.x;
     v[o + 1] = p.y;
@@ -445,8 +497,8 @@ export class Batch {
     v[o + 13] = s.led ?? s.paint ?? 0;
     v[o + 14] = s.pattern ?? PATTERN.none;
     v[o + 15] = s.tone ?? 0;
-    v[o + 16] = u * su;
-    v[o + 17] = w * sv;
+    v[o + 16] = u * scale[0];
+    v[o + 17] = w * scale[1];
     v[o + 18] = this.flood[0];
     v[o + 19] = this.flood[1];
     v[o + 20] = this.flood[2];
@@ -465,13 +517,23 @@ export class Batch {
     _bn.crossVectors(_bp, _bq);
     if (_bn.lengthSq() < 1e-12) return;
     _bn.normalize();
-    const [u0, v0, u1, v1] = uv ?? [0, 0, _bp.length(), _bq.length()];
-    const corners = uv?.length === 8 ? uv : [u0, v0, u1, v0, u1, v1, u0, v1];
     this.reserve(4, 6);
-    const i = this.vertex(a, _bn, color, surface, corners[0], corners[1]);
-    this.vertex(b, _bn, color, surface, corners[2], corners[3]);
-    this.vertex(c, _bn, color, surface, corners[4], corners[5]);
-    this.vertex(d, _bn, color, surface, corners[6], corners[7]);
+    const i = this.count;
+    if (uv?.length === 8) {
+      this.vertex(a, _bn, color, surface, uv[0], uv[1]);
+      this.vertex(b, _bn, color, surface, uv[2], uv[3]);
+      this.vertex(c, _bn, color, surface, uv[4], uv[5]);
+      this.vertex(d, _bn, color, surface, uv[6], uv[7]);
+    } else {
+      const u0 = uv ? uv[0] : 0;
+      const v0 = uv ? uv[1] : 0;
+      const u1 = uv ? uv[2] : _bp.length();
+      const v1 = uv ? uv[3] : _bq.length();
+      this.vertex(a, _bn, color, surface, u0, v0);
+      this.vertex(b, _bn, color, surface, u1, v0);
+      this.vertex(c, _bn, color, surface, u1, v1);
+      this.vertex(d, _bn, color, surface, u0, v1);
+    }
     const { index, indices: at } = this;
     index[at] = index[at + 3] = i;
     index[at + 1] = i + 1;
@@ -511,20 +573,16 @@ export class Batch {
   /** Caja de w × h × d centrada en el origen del marco m (uv de cada cara en metros). */
   box(m: THREE.Matrix4, w: number, h: number, d: number, color: THREE.Color, surface: Surface = {}): void {
     if (planning) return;
-    const half = [w / 2, h / 2, d / 2];
-    const size = [w, h, d];
-    const corner = (f: readonly number[], su: number, sv: number): THREE.Vector3 => {
-      // Centro de la cara + su·eje u + sv·eje v, cada eje escalado a la mitad de la caja.
-      const p = new THREE.Vector3(f[0] * half[0], f[1] * half[1], f[2] * half[2]);
-      p.x += (f[3] * su + f[6] * sv) * half[0];
-      p.y += (f[4] * su + f[7] * sv) * half[1];
-      p.z += (f[5] * su + f[8] * sv) * half[2];
-      return p.applyMatrix4(m);
-    };
     for (const f of BOX_FACES) {
-      const du = Math.abs(f[3]) * size[0] + Math.abs(f[4]) * size[1] + Math.abs(f[5]) * size[2];
-      const dv = Math.abs(f[6]) * size[0] + Math.abs(f[7]) * size[1] + Math.abs(f[8]) * size[2];
-      this.quad(corner(f, -1, -1), corner(f, 1, -1), corner(f, 1, 1), corner(f, -1, 1), color, surface, [0, 0, du, dv]);
+      for (let k = 0; k < 4; k++) {
+        // Centro de la cara + su·eje u + sv·eje v, cada eje escalado a la mitad de la caja.
+        const su = k === 1 || k === 2 ? 1 : -1;
+        const sv = k > 1 ? 1 : -1;
+        _corners[k].set((f[0] + f[3] * su + f[6] * sv) * (w / 2), (f[1] + f[4] * su + f[7] * sv) * (h / 2), (f[2] + f[5] * su + f[8] * sv) * (d / 2)).applyMatrix4(m);
+      }
+      const du = Math.abs(f[3]) * w + Math.abs(f[4]) * h + Math.abs(f[5]) * d;
+      const dv = Math.abs(f[6]) * w + Math.abs(f[7]) * h + Math.abs(f[8]) * d;
+      this.quad(_corners[0], _corners[1], _corners[2], _corners[3], color, surface, [0, 0, du, dv]);
     }
   }
 

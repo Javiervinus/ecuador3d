@@ -144,13 +144,23 @@ class Column<T extends Float32Array | Uint32Array> {
 
   constructor(public data: T) {}
 
-  push(...values: number[]): void {
-    if (this.length + values.length > this.data.length) {
-      const next = new (this.data.constructor as new (n: number) => T)(Math.max(this.data.length * 2, this.length + values.length));
+  /** Lugar para `count` números más, que se escriben en `data` desde donde dice. (Sin `push(...números)`, que crea una lista por llamada.) */
+  room(count: number): number {
+    const at = this.length;
+    this.length += count;
+    if (this.length > this.data.length) {
+      const next = new (this.data.constructor as new (n: number) => T)(Math.max(this.data.length * 2, this.length));
       next.set(this.data);
       this.data = next;
     }
-    for (const v of values) this.data[this.length++] = v;
+    return at;
+  }
+
+  put(x: number, y: number, z: number): void {
+    const at = this.room(3);
+    this.data[at] = x;
+    this.data[at + 1] = y;
+    this.data[at + 2] = z;
   }
 
   done(): T {
@@ -195,11 +205,14 @@ class MeshData {
     v = 0,
     deck: readonly number[] = NOT_DECK,
   ): number {
-    this.pos.push(x, y, z);
-    this.nor.push(nx, ny, nz);
-    this.col.push(c.r, c.g, c.b);
-    this.uv.push(u, v);
-    this.deck.push(deck[0], deck[1], deck[2], deck[3]);
+    this.pos.put(x, y, z);
+    this.nor.put(nx, ny, nz);
+    this.col.put(c.r, c.g, c.b);
+    const uv = this.uv.room(2);
+    this.uv.data[uv] = u;
+    this.uv.data[uv + 1] = v;
+    const own = this.deck.room(4);
+    for (let k = 0; k < 4; k++) this.deck.data[own + k] = deck[k];
     return this.count - 1;
   }
 
@@ -216,10 +229,10 @@ class MeshData {
     const fx = uy * vz - uz * vy;
     const fy = uz * vx - ux * vz;
     const fz = ux * vy - uy * vx;
-    let dot = 0;
-    for (const k of [a, b, c, d]) dot += fx * n[k * 3] + fy * n[k * 3 + 1] + fz * n[k * 3 + 2];
-    if (dot >= 0 !== back) this.idx.push(a, b, c, a, c, d);
-    else this.idx.push(a, c, b, a, d, c);
+    const along = (axis: number): number => n[a * 3 + axis] + n[b * 3 + axis] + n[c * 3 + axis] + n[d * 3 + axis];
+    const outward = fx * along(0) + fy * along(1) + fz * along(2) >= 0;
+    this.idx.put(a, outward !== back ? b : c, outward !== back ? c : b);
+    this.idx.put(a, outward !== back ? c : d, outward !== back ? d : c);
   }
 
   /** Une dos filas de vértices (misma cantidad) con cuadriláteros. */
@@ -625,7 +638,8 @@ export class Bridges {
       if (b.kind !== 'road' && b.kind !== 'foot') continue;
       const out = b.width / 2 + b.margin + gap;
       for (let k = 0; k + 5 < b.pts.length; k += 3) {
-        const [ax, az, ay, bx, bz, by] = b.pts.slice(k, k + 6);
+        const [ax, az, ay] = [b.pts[k], b.pts[k + 1], b.pts[k + 2]];
+        const [bx, bz, by] = [b.pts[k + 3], b.pts[k + 4], b.pts[k + 5]];
         const [dx, dz] = [bx - ax, bz - az];
         const long = Math.hypot(dx, dz) || 1;
         // Hacia afuera, del lado de quien viene. Un tablero que va con él no le muestra ningún costado.
@@ -655,7 +669,8 @@ export class Bridges {
     const out: number[][] = [];
     for (const { pts, width, margin } of this.records) {
       for (let k = 0; k + 5 < pts.length; k += 3) {
-        const [x0, z0, y0, x1, z1, y1] = pts.slice(k, k + 6);
+        const [x0, z0, y0] = [pts[k], pts[k + 1], pts[k + 2]];
+        const [x1, z1, y1] = [pts[k + 3], pts[k + 4], pts[k + 5]];
         if (Math.min(y0 - this.heightmap.sample(x0, z0), y1 - this.heightmap.sample(x1, z1)) < limit) out.push([x0, z0, x1, z1, width / 2 + margin]);
       }
     }
