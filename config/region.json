@@ -1270,6 +1270,9 @@
         { "at": [-2.1402131, -79.9409089], "do": "shape", "ring": [[-2.1401965, -79.9409175], [-2.1401953, -79.9409052], [-2.1402297, -79.9408988], [-2.1402309, -79.9409140]], "why": "la pieza salía más que el borde del techo de la casa: va lo que se ve en la foto" },
         { "at": [-2.1025622, -79.9294568], "do": "remove", "why": "pieza de más junto a una casa que ya tiene su planta: en la foto es vereda y calle" },
         { "at": [-2.1562128, -79.9164543], "do": "remove", "why": "casi toda la planta cae en la calle, y la casa de atrás ya tiene la suya" },
+        { "at": [-2.0987967, -79.8641378], "do": "remove", "why": "es parte de un techo sobre las dos calzadas de una entrada, no un edificio: lo dibuja config/sites/techo-de-entrada-2.json, con el paso por debajo" },
+        { "at": [-2.0987926, -79.8640439], "do": "remove", "why": "es parte de un techo sobre las dos calzadas de una entrada, no un edificio: lo dibuja config/sites/techo-de-entrada-2.json, con el paso por debajo" },
+        { "at": [-2.0987939, -79.8640024], "do": "shape", "ring": [[-2.0987508, -79.8640078], [-2.0987536, -79.8639756], [-2.0988473, -79.8639837], [-2.0988445, -79.8640159]], "height": 3.4, "why": "la caseta entre las dos calzadas de la entrada: va donde está en la foto, bajo su techo" },
         { "at": [-2.2847464, -79.8831530], "do": "shape", "ring": [[-2.2846675, -79.8831677], [-2.2846645, -79.8830958], [-2.2847666, -79.8830928], [-2.2847666, -79.8831590]], "why": "la planta estaba corrida hacia la calle: va el techo de la casa, medido en la foto" }
       ]
     },
