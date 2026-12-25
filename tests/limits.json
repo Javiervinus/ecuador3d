@@ -191,7 +191,7 @@
     "src/world/mallParts.ts": 17,
     "src/world/mallSite.ts": 1,
     "src/world/monumentParts.ts": 2,
-    "src/world/monuments.ts": 3,
+    "src/world/monuments.ts": 1,
     "src/world/palace.ts": 3,
     "src/world/parkedCars.ts": 2,
     "src/world/parking.ts": 1,
@@ -200,6 +200,7 @@
     "src/world/pavilionShapes.ts": 5,
     "src/world/pedestrians.ts": 3,
     "src/world/photoFacades.ts": 1,
+    "src/world/places/solids.ts": 2,
     "src/world/quarterFace.ts": 9,
     "src/world/quarterParts.ts": 2,
     "src/world/relief/build.ts": 8,
@@ -248,11 +249,7 @@
     "src/render/shading/roads.ts": 4,
     "src/render/waterMaterial.ts": 1,
     "src/world/buildings.ts": 1,
-    "src/world/figures.ts": 1,
-    "src/world/grounds/plants/plants.ts": 1,
-    "src/world/imagery.ts": 1,
-    "src/world/roads.ts": 1,
-    "src/world/streetLamps.ts": 1
+    "src/world/roads.ts": 1
   },
   "eslint(no-unsafe-optional-chaining)": {
     "src/render/cardLog.ts": 1
