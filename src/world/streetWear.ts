@@ -1,7 +1,8 @@
 import type pavement from '../../config/pavement.json';
+import { PATCH } from '../formats/streets';
 import type { DistrictSetup, FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
-import { type Patch, packPatch, PATCH, snapPatch } from './streets/patches';
+import { type Patch, packPatch, snapPatch } from './streets/patches';
 
 type Config = (typeof pavement)['streets'];
 type Fresh = Config['fresh'][number];

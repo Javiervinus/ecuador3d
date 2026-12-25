@@ -22,6 +22,17 @@
       }
     },
     {
+      "files": ["src/formats/**"],
+      "rules": {
+        "no-restricted-imports": ["warn", {
+          "patterns": [{
+            "group": ["three", "three/*", "**/render/**", "**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
+            "message": "formats/ solo importa core/"
+          }]
+        }]
+      }
+    },
+    {
       "files": ["src/render/**"],
       "rules": {
         "no-restricted-imports": ["warn", {

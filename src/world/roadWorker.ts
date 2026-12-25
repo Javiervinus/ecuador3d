@@ -1,6 +1,6 @@
+import { HEXED, PITCH_CODE_STRIDE } from '../formats/ground';
 import { CLUTTER, type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
-import { HEXED, PITCH_CODE_STRIDE } from '../formats/ground';
 import { halves, hypot, Scratch } from './quick';
 import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';

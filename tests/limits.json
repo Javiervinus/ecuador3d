@@ -241,9 +241,6 @@
   },
   "eslint(no-restricted-imports)": {
     "src/core/bootGuard.ts": 1,
-    "src/render/shading/relief.ts": 1,
-    "src/render/shading/roads.ts": 3,
-    "src/render/waterMaterial.ts": 1,
     "src/world/buildings.ts": 1,
     "src/world/figures.ts": 1,
     "src/world/grounds/plants/plants.ts": 1,

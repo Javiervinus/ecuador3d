@@ -4,8 +4,8 @@ import { fogTransmittance } from '../render/fog';
 import { Halos } from '../render/halos';
 import { nightLight } from '../render/nightLight';
 import { tsl } from '../render/tsl';
-import type { LampPoints } from './lampWorker';
 import { LANTERN_STRIDE } from '../formats/relief';
+import type { LampPoints } from './lampWorker';
 
 type LightsConfig = GameConfig['render']['lighting']['streetLights'];
 

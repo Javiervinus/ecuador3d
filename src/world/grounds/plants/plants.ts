@@ -13,8 +13,8 @@ import type { Solids } from '../../../vehicles/solids';
 import type { Uploads } from '../../../render/uploads';
 import { showMissing } from '../../../ui/bootNotice';
 import type { Heightmap } from '../../heightmap';
-import { overlay } from './build';
 import { type CellMade, type CellRequest, type FarArrays, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from '../../../formats/plants';
+import { overlay } from './build';
 import plantWorker from './plantWorker?worker&url';
 import { hash } from './random';
 

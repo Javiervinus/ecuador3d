@@ -13,6 +13,7 @@ import {
   SURFACE,
   packShopMix,
 } from '../formats/buildings';
+import { RELIEF_TABLE, SHELL_STRIDE } from '../formats/relief';
 import { type CityBlocks, splitBlocks } from './cityBlocks';
 import { borrow } from '../core/ahead';
 import { download } from '../core/retry';
@@ -25,7 +26,6 @@ import { type Fence, type FenceBlock, FenceLines, buildFence, fenceBlocks, layFe
 import { type Bounds, type StreetSources, type Streets, loadStreets } from './relief/streets';
 import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, lanternLight, packPlan, wallsOf } from './relief/compose';
 import { type DistrictSetup, type DistrictStyle, type FindDistrict, districtFinder, weighted } from './relief/districts';
-import { RELIEF_TABLE, SHELL_STRIDE } from '../formats/relief';
 import { type PitchedFrame, type RoofPlan, frameAt, pitchedFrame, pitchedWalls } from './relief/roofs';
 import { type SkylinePart, splitByChunk } from './skylineParts';
 
