@@ -1,6 +1,7 @@
 import type { Texture } from 'three/webgpu';
 import districtsConfig from '../../../config/districts.json';
 import game from '../../../config/game.json';
+import waterConfig from '../../../config/water.json';
 import { again } from '../../core/retry';
 import { Signal } from '../../core/signal';
 import type { SteadyWorker } from '../../core/steadyWorker';
@@ -56,7 +57,7 @@ export function askCity(first: FirstAsks, { card, stage, tools }: Drawing, bar: 
   const base = Promise.all([
     bar.step(weights.heightmap, onLand.land),
     bar.step(weights.overview, overview),
-    bar.step(weights.water, Water.load(manifestUrl, manifest, game.water, grounds.river)),
+    bar.step(weights.water, Water.load(manifestUrl, manifest, waterConfig, grounds.river)),
     bar.step(weights.avatar, again(() => roster.avatar(character))),
     bar.step(weights.bridges, onLand.bridges),
   ]);

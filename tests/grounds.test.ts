@@ -3,7 +3,7 @@
  * la de los túneles. Cada uno se arma solo, sobre un relieve inventado: así dice cuál cambió.
  */
 import { afterEach, expect, test } from 'vitest';
-import game from '../config/game.json';
+import waterConfig from '../config/water.json';
 import monumentsConfig from '../config/monuments.json';
 import tunnels from '../config/tunnels.json';
 import type { Task } from '../src/core/nearFirst';
@@ -36,7 +36,7 @@ const zones = loadGrounds().zones;
 
 test.each(zones.map((zone) => ({ name: zone.name, zone })))('suelo: $name', async ({ name, zone }) => {
   const relief = reliefFor(zone);
-  const scene = new GroundScene(relief, game.water as ConstructorParameters<typeof GroundScene>[1], {}, 0);
+  const scene = new GroundScene(relief, waterConfig as ConstructorParameters<typeof GroundScene>[1], {}, 0);
   const structures = new Structures(relief, city.waterLevel);
   buildAll([...scene.unseen, ...structures.unseen]);
   const walk = structures.walk as unknown as Record<'decks' | 'barriers', { cells: Map<number, unknown[]> }>;

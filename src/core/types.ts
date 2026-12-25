@@ -1,5 +1,6 @@
 import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
+import type waterConfig from '../../config/water.json';
 import type carConfig from '../../config/car.json';
 import type trafficConfig from '../../config/traffic.json';
 import type overheadWiresConfig from '../../config/overhead-wires.json';
@@ -17,6 +18,7 @@ export type GameConfig = typeof gameConfig & {
   overheadWires: typeof overheadWiresConfig;
   traffic: typeof trafficConfig;
   vehicles: typeof carConfig;
+  water: typeof waterConfig;
 };
 
 /** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */

@@ -1,5 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import game from '../../../config/game.json';
+import waterConfig from '../../../config/water.json';
 import overheadWiresConfig from '../../../config/overhead-wires.json';
 import type { FrameBudget } from '../../core/frameBudget';
 import { NearFirst } from '../../core/nearFirst';
@@ -38,7 +39,7 @@ export function standPlaces({ scene, budget, land, water, structures, ...build }
   const { heightmap, tunnels } = land;
   const { terrainRadius, terrainHysteresis, placesHysteresis, placesKept } = game.streaming;
   const ground = (x: number, z: number): number => heightmap.sample(x, z);
-  const groundScene = new GroundScene(heightmap, game.water, water.maps, terrainRadius + terrainHysteresis);
+  const groundScene = new GroundScene(heightmap, waterConfig, water.maps, terrainRadius + terrainHysteresis);
   const monuments = build.monuments();
   scene.add(groundScene.group, tunnels.group, monuments.group);
   for (const monument of monuments.group.children) batchStill(monument);

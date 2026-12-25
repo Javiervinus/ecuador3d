@@ -9,6 +9,7 @@ import people from '../../config/people.json';
 import renderConfig from '../../config/render.json';
 import trafficConfig from '../../config/traffic.json';
 import vehicles from '../../config/vehicles.json';
+import waterConfig from '../../config/water.json';
 
 type Json = Record<string, unknown>;
 
@@ -33,6 +34,7 @@ export const CONFIG = {
   render: renderConfig,
   'overhead-wires': overheadWiresConfig,
   traffic: trafficConfig,
+  water: waterConfig,
 };
 
 function isObject(value: unknown): value is Json {

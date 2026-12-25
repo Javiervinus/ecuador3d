@@ -724,14 +724,14 @@ detalle.
   nubes, la luna y las estrellas.
 - **Reflejos en el río**: cada luminaria cerca del agua deja una columna de luz sobre las olas,
   estirada hacia quien mira. Usa un modelo físico del destello, con Fresnel, y se rompe en las
-  mismas olas que se ven en el agua. Configuración en `config/game.json` → `water.glints`.
+  mismas olas que se ven en el agua. Configuración en `config/water.json` → `glints`.
 - Faros y luces de freno de los vehículos.
 
 ## Agua
 
 El río es opaco: no hay transparencia, y casi todo sale de texturas que el juego arma al cargar
 (`src/world/waterMaps.ts`), con mipmaps para que nada centellee de lejos. La configuración está en
-`config/game.json` → `water`.
+`config/water.json`.
 
 - **Olas**: cuatro capas de la misma mancha de ondas cortas (`waves.layers`), más fuertes donde
   sopla el viento (`waves.patches`). La inclinación que no cabe en un píxel pasa a rugosidad.
