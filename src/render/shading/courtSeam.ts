@@ -20,7 +20,8 @@ export interface CourtMaps {
  */
 export function courtSeam({ t3: map3, t4: map4, side, metre }: CourtMaps, cell: Node, t3: Node, t4: Node): void {
   const load = (map: Node, at: Node): Node => map.load(tsl.ivec2(at));
-  If(t3.y.lessThan(metre), () => {
+  // Lo marcado está a menos de dos texeles del borde: el interior de la cancha no paga la lectura de abajo.
+  If(t3.y.lessThan(metre).and(t3.y.greaterThan(metre.mul(-2.0))), () => {
     If(fract(load(map3, floor(cell.add(1.0))).z).greaterThan(COURT_SEAM / 2), () => {
       const at = cell.add(0.5).toVar();
       const corner = floor(at).toVar();
@@ -63,9 +64,10 @@ export function courtSeam({ t3: map3, t4: map4, side, metre }: CourtMaps, cell: 
       If(gap.x.lessThan(FAR / 2), () => {
         t4.assign(frame);
         t3.z.assign(floor(load(map3, owner).z));
-        // Entre las dos, el borde es el de sus rectángulos; si casi se tocan, el piso no se corta.
-        If(max(gap.y, gapOther.y).lessThan(0.0), () => {
-          t3.y.assign(select(gap.x.add(gapOther.x).lessThan(COURT_JOINT), metre.negate(), gap.x));
+        // Si casi se tocan, el piso no se corta entre las dos. Si no, el borde es el leído, el de su contorno: el rectángulo
+        // se sale de él unos centímetros, y ahí la línea asomaría como un diente.
+        If(max(gap.y, gapOther.y).lessThan(0.0).and(gap.x.add(gapOther.x).lessThan(COURT_JOINT)), () => {
+          t3.y.assign(metre.negate());
         });
       });
     });

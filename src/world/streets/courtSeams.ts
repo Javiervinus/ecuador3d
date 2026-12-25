@@ -41,7 +41,7 @@ export function joinCourts(courts: readonly Court[], ground: Float32Array, { x0,
           if (toA > COURT_JOINT || endA >= 0) continue;
           const [toB, endB] = outside(b, ...at);
           const p = (j * side + i) * 4 + 1;
-          if (endB < 0 && toA + toB < COURT_JOINT) ground[p] = Math.min(ground[p], Math.max(endA, endB));
+          if (endB < 0 && toA + toB < COURT_JOINT) ground[p] = Math.min(ground[p], Math.max(endA, endB, -t));
         }
       }
     }

@@ -40,7 +40,7 @@ describe('el piso entre dos canchas', () => {
     const middle = across(COURT_JOINT / 2, 0);
     expect(middle.length).toBeGreaterThan(1);
     expect(Math.max(...middle)).toBeLessThan(0);
-    expect(across(COURT_JOINT / 2, 9)[0]).toBeCloseTo(-1, 0);
+    expect(across(COURT_JOINT / 2, 9)[0]).toBeLessThan(0);
     expect(across(COURT_JOINT / 2, 10.5)).toEqual([]);
   });
   test('no sigue si de verdad están separadas', () => {
