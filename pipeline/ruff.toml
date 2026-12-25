@@ -1,0 +1,8 @@
+# Revisión del Python (la corre CI). Los módulos propios se buscan acá y no en `src/world`, que es
+# del juego y se llama igual.
+line-length = 120
+src = ["."]
+
+[lint]
+# F: nombres sin importar o sin definir, e importados que nadie usa.
+select = ["F"]
