@@ -91,10 +91,25 @@ Un lugar es un archivo en `config/sites/` o `config/streets/` con un `type`, y c
 | `signs`, `lights`, `clear` | Letreros, luces y dónde no va nada de los datos |
 | `load` | Baja lo que pesa aparte (figuras esculpidas) |
 | `build` | Lo arma por pasos, con las piezas del `PlaceKit` |
+| `landmark: true` | Se ve desde toda la ciudad: se arma entero al abrir y no se suelta (Palacio, faro, rueda) |
 
 `build` corre dos veces. Al entrar solo cuenta la física, para que nadie atraviese un edificio que todavía no se ve.
-Al acercarse se arma lo que se dibuja, y al alejarse se suelta. Todos
-pasan por aquí, sin excepciones.
+Al acercarse se arma lo que se dibuja, y al alejarse se suelta. Todos los lugares pasan por aquí, sin excepciones.
+
+Lo que más se usa del `PlaceKit`:
+
+| Pieza | Para qué |
+|---|---|
+| `block`, `box`, `circle`, `ring`, `post`, `ground` | La física: qué se choca, qué se trepa y qué se pisa |
+| `near`, `far` | Lo que solo se ve de cerca, o de lejos |
+| `site(x, z)` | Un pedazo con su propia física y sus propias distancias: un lugar grande no se recorre entero |
+| `finish` | El material con otro acabado: vidrio, metal, calado |
+| `footing(radius, samples)` | El suelo más alto y el más bajo alrededor: dónde se asienta y hasta dónde baja su pie |
+| `tree`, `palm`, `seat`, `car` | Lo que la ciudad dibuja junto con lo suyo |
+| `live.each(parts, step)` | Lo que se mueve o se prende en cada cuadro. `step` recibe los segundos que lleva andando el mundo y si hay luces: nunca un reloj propio, así dos partidas en el mismo segundo se ven iguales |
+| `live.reflect(count, write)` | Luces que se reflejan en el río |
+
+`live` es solo para los `landmark`: se junta mientras se abre el juego.
 
 ## Dónde se agrega algo
 
