@@ -31,13 +31,10 @@ import { FrameLimiter } from './render/frameLimiter';
 import { lighting } from './render/lightingUniforms';
 import { restHere } from './render/observer';
 import { fitScreen } from './render/screen';
-import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
 import { element } from './ui/element';
 import { Hud } from './ui/hud';
-import { MapLayers } from './ui/mapLayers';
-import { Minimap } from './ui/minimap';
 import { PauseMenu } from './ui/pauseMenu';
 import { TouchControls } from './ui/touch';
 // Trae los estilos de la búsqueda, que van antes que los generales.
@@ -65,6 +62,7 @@ import { Water } from './world/water';
 import { WetStreets } from './world/wetStreets';
 import { PlaceGuide, placeDirectory } from './ui/places';
 import { bringAround, settleAround } from './app/around';
+import { Boarding } from './app/boarding';
 import { Arrivals } from './app/boot/arrivals';
 import { Card } from './app/boot/card';
 import { housePlan, roadPlan } from './app/boot/cityPlan';
@@ -76,6 +74,7 @@ import { putBridges } from './app/boot/bridgeDecks';
 import { openCrews } from './app/boot/crews';
 import { plantPalms, plantTrees } from './app/boot/greenery';
 import { openFacades, openHouses } from './app/boot/houses';
+import { askAsTheyArrive } from './app/boot/firstPrograms';
 import { LandJobs } from './app/boot/landJobs';
 import { LoadingBar } from './app/boot/loadingBar';
 import { askLongest } from './app/boot/longest';
@@ -97,6 +96,7 @@ import { Figure } from './app/figure';
 import { cityGround } from './app/ground';
 import { KeyHints } from './app/keyHints';
 import { Landing } from './app/landing';
+import { Maps } from './app/maps';
 import { Body } from './app/play/body';
 import { Now } from './app/play/frame';
 import { Hours } from './app/play/hours';
@@ -365,6 +365,7 @@ async function main(): Promise<void> {
   });
 
   const follow = new FollowCamera(camera, game.camera, ground.topAt, ground.screenAt, (at, target) => tunnels.keepClear(at, target));
+  const boarding = new Boarding({ controls, player, driving, figure, follow, hud });
   const marker = new DestinationMarker(game.destinationMarker);
   scene.add(marker.group);
 
@@ -379,25 +380,11 @@ async function main(): Promise<void> {
     hud,
     pin: (x, z) => {
       marker.show(x, ground.topAt(x, z), z);
-      minimap.setDestination({ x, z });
-      bigMap.setDestination({ x, z });
+      maps.pin(x, z);
     },
   });
 
-  // Mapa dibujado de la ciudad (minimapa y mapa grande): el agua ya está; los parques y las
-  // calles (la red del tráfico) se suman apenas llegan.
-  const mapLayers = new MapLayers(game.map, manifest);
-  const tiles = budget.line('map tiles', 0.5, 3);
-  mapLayers.setWater(water.polygons);
-  MapLayers.loadParks(manifestUrl, manifest)
-    .then((parks) => {
-      if (parks) mapLayers.setParks(parks);
-    })
-    .catch((err: unknown) => console.error('[map]', err));
   const directory = placeDirectory(manifest, manifestUrl);
-  const minimap = new Minimap(element('radar'), mapLayers, game.minimap, () => screens.set('map'));
-  minimap.setPlaces(directory.entries);
-
   /** Ir a un lugar desde la pausa o el mapa grande: se vuelve al juego y se viaja. */
   const travel = (x: number, z: number, label: string): void => {
     screens.set('play');
@@ -412,22 +399,24 @@ async function main(): Promise<void> {
     toast: (message) => hud.toast(message),
     leaveLight: activeProfiles.includes('light') ? () => bootGuard.reopen('normal') : null,
   });
-  const bigMap = new BigMap(element('bigmap'), mapLayers, game.map, game.minimap, {
-    goTo: (entry) => travel(entry.ax, entry.az, entry.name),
-    teleport: (x, z) => {
-      screens.set('play');
-      void trips.teleport(x, z, 'Teletransporte');
+  const maps = new Maps(
+    { manifest, manifestUrl, geo, budget, water: water.polygons, directory },
+    {
+      open: () => screens.set('map'),
+      close: () => screens.closeMap(),
+      goTo: (entry) => travel(entry.ax, entry.az, entry.name),
+      teleport: (x, z) => {
+        screens.set('play');
+        void trips.teleport(x, z, 'Teletransporte');
+      },
     },
-    close: () => screens.closeMap(),
-    toLatLon: (x, z) => geo.toLatLon(x, z),
-  });
+  );
   const where = new Whereabouts(player, driving, follow);
   const sharing = new Sharing(geo, game.hud.mapsUrl, manifest.name);
-  const screens = new Screens({ pauseMenu, bigMap, controls, touch, at: where, sharing }, container, game.hud.lockGraceMs);
+  const screens = new Screens({ pauseMenu, bigMap: maps.big, controls, touch, at: where, sharing }, container, game.hud.lockGraceMs);
   const clock = new Clock(element('clock'), () => daytime.cycle());
   fillPause(pauseMenu, manifest, directory, daytime, settings, controls);
   const controlsPage = new ControlsPage(pauseMenu, controls, touch, player, settings, canSwitch);
-  bigMap.setPlaces(directory.categories, directory.entries);
   labelKeys(controls);
   controlsPage.followTouch(hud);
   const screenKeys = new ScreenKeys(controls, screens, pauseMenu, daytime, settings, hud);
@@ -437,22 +426,20 @@ async function main(): Promise<void> {
   if (resume) follow.yaw = player.facing = resume.yaw;
   bar.say('Cargando los alrededores…');
   stage('around');
-  // Los programas de la ciudad son los más largos: se piden con la primera pieza de cada clase, mientras llega el resto.
-  const asked = new Set<unknown>();
-  for (const group of oneByOne ? [terrain.group, buildings.relief.group] : [terrain.group, buildings.group, buildings.relief.group, trees.group]) {
-    // El suelo de cerca y el de lejos son programas distintos, y también las copas de cerca, las de lejos y los troncos.
-    const mixed = !oneByOne && (group === terrain.group || group === trees.group);
-    const ask = (o: THREE.Object3D): void => {
-      const { material } = o as THREE.Mesh;
-      if (!material || Array.isArray(material)) return;
-      const kind = mixed ? `${material.type}${material.customProgramCacheKey()}` : group;
-      if (asked.has(kind)) return;
-      asked.add(kind);
-      void programs.compile(o);
-    };
-    group.children.forEach(ask);
-    group.addEventListener('childadded', ({ child }) => ask(child));
-  }
+  askAsTheyArrive(
+    programs,
+    oneByOne
+      ? [
+          [terrain.group, 'alike'],
+          [buildings.relief.group, 'alike'],
+        ]
+      : [
+          [terrain.group, 'mixed'],
+          [buildings.group, 'alike'],
+          [buildings.relief.group, 'alike'],
+          [trees.group, 'mixed'],
+        ],
+  );
   // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
   if (!oneByOne) for (const it of [bridges, clutter]) if (it) void programs.compile(it.group);
   await placesHere;
@@ -465,11 +452,8 @@ async function main(): Promise<void> {
   lamps?.update(player.position.x, player.position.z);
   monuments.update(0, daytime.hours, camera);
 
-  // Si ibas manejando, retomas en el carro.
   if (resume?.driving && player.character.abilities.drive) {
-    const message = driving.board(player, figure.avatar, follow.yaw, true);
-    if (message) hud.toast(message);
-    follow.snap();
+    boarding.resume();
     hints.legend();
   }
   lastPlace.saveOnLeave(() => where.place());
@@ -560,7 +544,7 @@ async function main(): Promise<void> {
         hud.setLocation(zone);
         sharing.place = zone ? [zone.name, ...zone.above].join(' · ') : manifest.name;
       });
-      bigMap.setZones(loaded.zoneLabels());
+      maps.big.setZones(loaded.zoneLabels());
       late.guide = loaded;
     })
     .catch((err: unknown) => console.error('[places]', err));
@@ -568,7 +552,7 @@ async function main(): Promise<void> {
   // Las calles de los carros son las del mapa del HUD, que no espera a que lleguen ni a la fila: salía vacío varios segundos.
   const streetsOf = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, game.traffic, cars, game.streaming.uploadBudgetMs);
   const streets = inLine ? entry.first.given.then(streetsOf) : streetsOf();
-  streets.then((net) => net && mapLayers.setRoads(net)).catch((err: unknown) => console.error('[streets]', err));
+  streets.then((net) => net && maps.layers.setRoads(net)).catch((err: unknown) => console.error('[streets]', err));
   const arrivals = new Arrivals({ errands, programs, uploads, scene, late });
   void arrivals.traffic(() => Traffic.load(streets, game.traffic, cars, game.render.fog, fit, game.streaming.uploadBudgetMs), () => entry.playing).then(() => {
     late.streetsTried = true;
@@ -644,7 +628,7 @@ async function main(): Promise<void> {
         look: (yaw) => (follow.yaw = yaw),
         speed: (pace) => player.character.movement[pace === 'run' ? 'runSpeed' : 'walkSpeed'],
         arrive: (x, z) => {
-          if (driving.active) driving.toggle(player, figure.avatar, follow.yaw, controls.label('character'));
+          boarding.leave();
           player.setCharacter(player.character);
           return trips.teleport(x, z);
         },
@@ -688,16 +672,12 @@ async function main(): Promise<void> {
     const dt = Math.min(seconds, 0.05);
     if (controls.consume('character')) void characters.next();
     hours.advance(seconds);
-    if (controls.consume('vehicle')) {
-      const message = driving.toggle(player, figure.avatar, follow.yaw, controls.label('character'));
-      if (message) hud.toast(message);
-    }
+    if (controls.consume('vehicle')) boarding.toggle();
     body.update(dt);
     world.update(frame.advance(dt));
     lastPlace.tick(dt, () => where.place());
     status.update(dt);
-    minimap.update(dt, where.onRadar());
-    mapLayers.offer(tiles);
+    maps.update(dt, where.onRadar());
   };
   /**
    * Un cuadro en pausa: nada se mueve ni se redibuja, salvo si cambia la hora (se ve el cielo cambiar) o el tamaño de
@@ -711,9 +691,7 @@ async function main(): Promise<void> {
       draw();
     }
     hours.show();
-    if (screens.now !== 'map') minimap.update(0, where.onRadar());
-    bigMap.update();
-    mapLayers.pump(game.map.big.tileBudgetMs);
+    maps.paused(where.onRadar(), screens.now === 'map');
   };
   hours.show();
   playing = true;
@@ -805,9 +783,9 @@ async function main(): Promise<void> {
       avatar: () => figure.avatar,
       screen: () => screens.now,
       setScreen: (next: Screen) => screens.set(next),
-      mapLayers,
-      minimap,
-      bigMap,
+      mapLayers: maps.layers,
+      minimap: maps.radar,
+      bigMap: maps.big,
       pauseMenu,
     };
     openConsole(reach, frameHooks, container);
