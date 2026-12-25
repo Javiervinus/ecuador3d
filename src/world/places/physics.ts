@@ -2,9 +2,8 @@ import type { GameConfig } from '../../core/types';
 import type { Pass } from '../../vehicles/passage';
 import type { Solids } from '../../vehicles/solids';
 import type { DeckHit } from '../bridges';
-import type { BuildingRecord, RoofShape } from '../buildings';
+import type { BuildingRecord } from '../buildings';
 import type { Heightmap } from '../heightmap';
-import type { LocalRoof } from '../placeKit';
 import { type Shape, inside } from './shapes';
 
 /**
@@ -45,19 +44,6 @@ export function toWorld(f: Frame, lx: number, lz: number): { x: number; z: numbe
   return { x: f.x + lx * c + lz * s, z: f.z - lx * s + lz * c };
 }
 
-/** Un punto en planta: de un contorno se usan solo x, z. */
-type Corner = Readonly<{ x: number; z: number }>;
-
-/** Qué alto ocupa una pieza (m del mundo). */
-export interface Span {
-  top: number;
-  /** También es piso: se puede estar encima. */
-  floor?: boolean;
-  bottom?: number;
-  /** Un poste o un tronco. */
-  prop?: boolean;
-}
-
 /** ¿Cae (x, z) en el círculo de un pedazo, con un margen (m)? (sin raíz: se prueba en cada consulta por cada pedazo). */
 function near(site: Site, x: number, z: number, margin: number): boolean {
   const dx = x - site.x;
@@ -87,14 +73,10 @@ function around(site: Site, x: number, z: number): readonly Shape[] {
   return site.cells!.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NO_SHAPES;
 }
 
-/** Un techo inclinado del marco local de un monumento, en el mundo (world/buildings.ts → roofTop). */
-function roofShape(f: Frame, r: LocalRoof): RoofShape {
-  const c = toWorld(f, r.x, r.z);
-  const cr = Math.cos(f.turn);
-  const sr = Math.sin(f.turn);
-  const ux = Math.cos(r.angle);
-  const uz = Math.sin(r.angle);
-  return { hip: r.hip, cx: c.x, cz: c.z, ax: ux * cr + uz * sr, az: -ux * sr + uz * cr, halfWidth: r.halfWidth, halfLength: r.halfLength, slope: r.slope, edge: r.edge };
+/** Lo sólido de un lugar (world/places/solids.ts). */
+interface Solid {
+  readonly sites: readonly Site[];
+  readonly records: readonly BuildingRecord[];
 }
 
 /** La física de los lugares: qué se pisa, qué choca y qué está ocupado. */
@@ -113,80 +95,10 @@ export class PlacesPhysics {
     private readonly heightmap: Heightmap,
   ) {}
 
-  /** Un pedazo vacío con centro en el mundo. No cuenta hasta que se agrega. */
-  site(x: number, z: number): Site {
-    return { x, z, r: 0, shapes: [] };
-  }
-
-  /** Suma un pedazo, con un círculo que contiene las piezas que ya trae. */
-  add(site: Site): void {
-    for (const s of site.shapes) {
-      const extent = s.kind === 'box' ? Math.hypot(s.a, s.b) : s.a;
-      site.r = Math.max(site.r, Math.hypot(s.x - site.x, s.z - site.z) + extent);
-    }
-    this.sites.push(site);
-  }
-
-  /** Obstáculo o piso circular en (x, z) del marco local. */
-  circle(site: Site, f: Frame, { x, z, r }: { x: number; z: number; r: number }, { top, floor = false, bottom = -Infinity, prop = false }: Span): void {
-    const p = toWorld(f, x, z);
-    site.shapes.push({ kind: 'circle', x: p.x, z: p.z, a: r, b: 0, angle: 0, cos: 1, sin: 0, halfArc: 0, top, bottom, floor, prop });
-  }
-
-  /**
-   * Sector de anillo (ángulos en el marco local, atan2(z, x)), centrado en el lugar o en (x, z) del marco local:
-   * hacia dónde mira y su medio arco.
-   */
-  ring(site: Site, f: Frame, { x = 0, z = 0, inner, outer, angle, halfArc }: { x?: number; z?: number; inner: number; outer: number; angle: number; halfArc: number }, { top, floor = false, bottom = -Infinity }: Span): void {
-    const c = toWorld(f, x, z);
-    const a = angle - f.turn;
-    site.shapes.push({ kind: 'ring', x: c.x, z: c.z, a: outer, b: inner, angle: a, cos: Math.cos(a), sin: Math.sin(a), halfArc, top, bottom, floor, prop: false });
-  }
-
-  /**
-   * Rectángulo de medio largo `halfU` y medio ancho `halfV`, centrado en (x, z), con el largo en
-   * el ángulo `angle` del marco local (0 = eje x).
-   */
-  box(site: Site, f: Frame, { x, z, halfU, halfV, angle = 0 }: { x: number; z: number; halfU: number; halfV: number; angle?: number }, { top, floor = false, bottom = -Infinity }: Span): void {
-    const p = toWorld(f, x, z);
-    const a = angle - f.turn;
-    site.shapes.push({ kind: 'box', x: p.x, z: p.z, a: halfU, b: halfV, angle: a, cos: Math.cos(a), sin: Math.sin(a), halfArc: 0, top, bottom, floor, prop: false });
-  }
-
-  /** Piso a `offset` sobre el terreno dentro de un polígono del marco local (una plaza, un paseo). */
-  floorPoly(site: Site, f: Frame, outline: readonly Corner[], offset: number): void {
-    const ring = new Float32Array(outline.length * 2);
-    let cx = 0;
-    let cz = 0;
-    outline.forEach((q, k) => {
-      const w = toWorld(f, q.x, q.z);
-      ring[k * 2] = w.x;
-      ring[k * 2 + 1] = w.z;
-      cx += w.x / outline.length;
-      cz += w.z / outline.length;
-    });
-    let r = 0;
-    for (let k = 0; k < ring.length; k += 2) r = Math.max(r, Math.hypot(ring[k] - cx, ring[k + 1] - cz));
-    site.shapes.push({ kind: 'poly', x: cx, z: cz, a: r, b: 0, angle: 0, cos: 1, sin: 0, halfArc: 0, top: offset, bottom: -Infinity, floor: true, prop: false, outline: ring });
-  }
-
-  /** Macizo de un monumento como edificio (planta local): se trepa y se camina encima (por sus aguas, si trae techo inclinado). */
-  record(f: Frame, outline: readonly Corner[], y0: number, y1: number, roof?: LocalRoof, open?: number): void {
-    const ring = new Float32Array(outline.length * 2);
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minZ = Infinity;
-    let maxZ = -Infinity;
-    outline.forEach((q, k) => {
-      const w = toWorld(f, q.x, q.z);
-      ring[k * 2] = w.x;
-      ring[k * 2 + 1] = w.z;
-      minX = Math.min(minX, w.x);
-      maxX = Math.max(maxX, w.x);
-      minZ = Math.min(minZ, w.z);
-      maxZ = Math.max(maxZ, w.z);
-    });
-    this.records.push({ y0, y1, rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: roof ? roofShape(f, roof) : null, open });
+  /** Suma lo sólido de un lugar. */
+  add({ sites, records }: Solid): void {
+    this.sites.push(...sites);
+    this.records.push(...records);
   }
 
   /** Los monumentos cuyo círculo puede contener (x, z): son cientos y esto se pregunta miles de veces por cuadro. */

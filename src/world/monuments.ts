@@ -23,7 +23,8 @@ import { lotKit } from './street';
 import { fileOf, placesOf, typeOf, whereOf } from './places/list';
 import { footing } from './places/footing';
 import { LiveParts } from './places/live';
-import { type Frame, PlacesPhysics, type Site, toWorld } from './places/physics';
+import { type Frame, PlacesPhysics, toWorld } from './places/physics';
+import { PlaceSolids, type SolidSite } from './places/solids';
 import { clearedTest, signFaces } from './places/city';
 
 type MonumentsConfig = GameConfig['monuments'];
@@ -31,6 +32,8 @@ type FogConfig = GameConfig['render']['fog'];
 
 const TAU = Math.PI * 2;
 const nothing = (): void => {};
+/** La vuelta de lo que se ve: la física ya está. */
+const NOT_SOLID: SolidSite = { block: nothing, box: nothing, circle: nothing, ring: nothing, post: nothing, ground: nothing };
 /** Deja en la lista solo lo que cumple. */
 const keepOnly = <T>(list: T[], stays: (item: T) => boolean): void => void list.splice(0, list.length, ...list.filter(stays));
 const frameOf = ({ position, rotation }: THREE.Object3D): Frame => ({ x: position.x, z: position.z, turn: rotation.y });
@@ -125,9 +128,7 @@ export class Monuments {
       root.position.set(at.x, 0, at.z);
       // El eje x local apunta al rumbo: (sen θ, −cos θ) en (x = este, z = sur).
       root.rotation.y = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
-      const site = this.physics.site(at.x, at.z);
-      this.place(root, site, m);
-      this.physics.add(site);
+      this.place(root, m);
       this.group.add(root);
     }
     this.group.updateMatrixWorld(true);
@@ -221,14 +222,14 @@ export class Monuments {
    * entero es un pedazo de la física y del LOD (centro en su origen) y puede partirse en más con
    * `site`; sus árboles, palmeras y autos van a los de la ciudad, como los de las calles.
    */
-  private place(root: THREE.Group, site: Site, p: Place): void {
+  private place(root: THREE.Group, p: Place): void {
     const type = typeOf(p);
     const file = fileOf(p, type);
+    const solids = new PlaceSolids(frameOf(root));
     const build = (solid: boolean): Generator<void> => {
-      const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), root, items: [] };
-      this.lod.push(lod);
       const kit: PlaceKit = {
-        ...this.placeSite(root, solid ? site : null, lod),
+        ...(solid ? solids.whole : NOT_SOLID),
+        ...this.seen(root, 0, 0),
         ...this.cityKit(root, solid),
         root,
         materials: { stone: this.material, paint: this.finish({ paint: true }) },
@@ -236,7 +237,7 @@ export class Monuments {
         flood: p.flood,
         terrain: this.terrainOf(root),
         footing: (radius, samples) => footing(this.heightmap, root.position, radius, samples),
-        site: (lx, lz) => this.subSite(root, lx, lz, solid),
+        site: (lx, lz) => ({ ...(solid ? solids.part(lx, lz) : NOT_SOLID), ...this.seen(root, lx, lz) }),
         live: this.live,
         clock: (faces, h) => this.clock(root, faces, h.hour, h.minute, h.thickness, new THREE.Color(h.color), p.flood),
         lotKit: (ps, batches, ground) => lotKit(kit, batches, ps, ground, whereOf(p, type)),
@@ -244,22 +245,24 @@ export class Monuments {
       return type.build(file, kit);
     };
     if (type.landmark) for (const _ of build(true));
-    else this.onArrival(root, build, () => type.load?.(file) ?? null);
+    else this.onArrival(root, solids, build, () => type.load?.(file) ?? null);
+    this.physics.add(solids);
   }
 
   /**
    * Un lugar que se arma dos veces: ahora por su física y lo que le pasa a la ciudad, sin dibujar nada, y al
    * acercarse por lo que se ve (core/nearFirst.ts). `solid`: esta vez cuenta la física. `load`: lo que se baja para verlo.
    */
-  private onArrival(root: THREE.Group, build: (solid: boolean) => Generator<void>, load?: Task['load']): void {
-    const [sites, records, lods, clocks] = [this.physics.sites.length, this.physics.records.length, this.lod.length, this.clocks.length];
+  private onArrival(root: THREE.Group, solids: PlaceSolids, build: (solid: boolean) => Generator<void>, load?: Task['load']): void {
+    const [lods, clocks] = [this.lod.length, this.clocks.length];
     plan(build(true));
     root.clear();
     this.lod.length = lods;
     this.clocks.length = clocks;
     const { x, z } = root.position;
-    const radius = Math.max(0, ...this.physics.sites.slice(sites).map((s) => Math.hypot(s.x - x, s.z - z) + s.r));
-    const height = Math.max(0, ...this.physics.records.slice(records).map((r) => r.y1 - r.y0));
+    // El lugar entero no cuenta: si se partió, su círculo solo tiene lo que quedó afuera de los pedazos.
+    const radius = Math.max(0, ...solids.sites.slice(0, -1).map((s) => Math.hypot(s.x - x, s.z - z) + s.r));
+    const height = Math.max(0, ...solids.records.map((r) => r.y1 - r.y0));
     const { base, perMeter } = this.cfg.reach;
     this.unseen.push({ x, z, radius, reach: base + height * perMeter, load, steps: () => this.reveal(root, build(false)), clear: () => this.unveil(root) });
   }
@@ -303,62 +306,15 @@ export class Monuments {
   }
 
   /**
-   * Un pedazo nuevo de la física y del LOD con centro (lx, lz) del marco local: una cuadra de una
-   * calle, una celda de casas, un volumen de un mall.
+   * Lo que se ve según la distancia a un pedazo con centro (lx, lz) del marco local: una cuadra de una calle, una celda
+   * de casas, un volumen de un mall.
    */
-  private subSite(root: THREE.Object3D, lx: number, lz: number, solid: boolean): PlaceSite {
-    const c = toWorld(frameOf(root), lx, lz);
-    const site = this.physics.site(c.x, c.z);
-    if (solid) this.physics.add(site);
-    const lod: LodGroup = { x: c.x, z: c.z, root, items: [] };
+  private seen(root: THREE.Object3D, lx: number, lz: number): Pick<PlaceSite, 'near' | 'far'> {
+    const lod: LodGroup = { ...toWorld(frameOf(root), lx, lz), root, items: [] };
     this.lod.push(lod);
-    return this.placeSite(root, solid ? site : null, lod);
-  }
-
-  /** Un pedazo de un lugar para la física y el LOD: sus piezas van a `site` (si esta vez cuentan) y su círculo crece con ellas. */
-  private placeSite(root: THREE.Object3D, site: Site | null, lod: LodGroup): PlaceSite {
-    const seen: Pick<PlaceSite, 'near' | 'far'> = {
+    return {
       near: (object, distance, perched) => lod.items.push({ object, distance, near: true, perched }),
       far: (object, distance) => lod.items.push({ object, distance, near: false }),
-    };
-    if (!site) return { block: nothing, box: nothing, circle: nothing, ring: nothing, post: nothing, ground: nothing, ...seen };
-    const grow = (x: number, z: number, extent: number): void => {
-      site.r = Math.max(site.r, Math.hypot(x - site.x, z - site.z) + extent);
-    };
-    return {
-      block: (outline, y0, top, roof, open) => {
-        this.physics.record(frameOf(root), outline, y0, top, roof, open);
-        for (const q of outline) {
-          const w = toWorld(frameOf(root), q.x, q.z);
-          grow(w.x, w.z, 0);
-        }
-      },
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => {
-        this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom });
-        const w = toWorld(frameOf(root), lx, lz);
-        grow(w.x, w.z, Math.hypot(halfU, halfV));
-      },
-      circle: (lx, lz, r, top, floor, bottom) => {
-        this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom });
-        const w = toWorld(frameOf(root), lx, lz);
-        grow(w.x, w.z, r);
-      },
-      ring: (cx, cz, inner, outer, angle, halfArc, top, floor, bottom) => {
-        this.physics.ring(site, frameOf(root), { x: cx, z: cz, inner, outer, angle, halfArc }, { top, floor, bottom });
-        const w = toWorld(frameOf(root), cx, cz);
-        grow(w.x, w.z, outer);
-      },
-      post: (lx, lz, r, top) => {
-        this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, prop: true });
-        const w = toWorld(frameOf(root), lx, lz);
-        grow(w.x, w.z, r);
-      },
-      ground: (outline, offset) => {
-        this.physics.floorPoly(site, frameOf(root), outline, offset);
-        const s = site.shapes[site.shapes.length - 1];
-        grow(s.x, s.z, s.a);
-      },
-      ...seen,
     };
   }
 
