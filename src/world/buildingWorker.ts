@@ -1041,7 +1041,7 @@ function build(
     const entry = quiet ? undefined : shopOf.get(b);
     const named = entry ? (entry.length - SHOP_FIELDS) / SHOP_NAMED_FIELDS : 0;
     const street = !roof && (kind === BUILDING_STYLE.low || kind === BUILDING_STYLE.high);
-    const full = street && !quiet && (entry ? entry[1] === 1 : portal) && rand(seed, SHOP_SHARE_SALT) < (district?.style.shops ?? 1);
+    const full = street && !quiet && rand(seed, SHOP_SHARE_SALT) < ((entry ? entry[1] === 1 : portal) ? (district?.style.shops ?? 1) : (district?.style.stores ?? 0));
     const record = kind !== BUILDING_STYLE.industrial && !stand && (full || named > 0) ? table.reserve() : 0;
     m.seed = facadeSeed(record, rand(seed, 7));
     const segments: WallSegment[] = [];

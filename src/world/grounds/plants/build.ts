@@ -217,7 +217,7 @@ function openness(part: TreePart, clusters: Cluster[]): (p: V) => number {
 function tree(kit: Kit, part: TreePart, rects: Rects, random: Random, detail: number, far: boolean): void {
   const clusters = clustersOf(part, random);
   const open = openness(part, clusters);
-  wood(kit, part, clusters, open, random, far);
+  (part.wood.whorls ? spire : wood)(kit, part, clusters, open, random, far);
   foliage(kit, part, part.leaves, clusters, open, rects, random, detail, false);
   if (part.flowers) foliage(kit, part, part.flowers, clusters, open, rects, random, detail, true);
 }
@@ -249,6 +249,28 @@ function foliage(kit: Kit, part: TreePart, look: TreePart['leaves'], clusters: C
 
 /** Curva suave de `a` a `c` pasando cerca de `b`. */
 const curve = (a: V, b: V, c: V, t: number): V => mix(mix(a, b, t), mix(b, c, t), t);
+
+/** Tronco derecho que se afina hasta la punta, y una rama casi horizontal de él a cada masa de hojas. */
+function spire(kit: Kit, part: TreePart, clusters: Cluster[], open: (p: V) => number, random: Random, far: boolean): void {
+  const { wood: w, stem, crown } = part;
+  const piece: Piece = { paint: paints(w.palette)(random), kind: WOOD, turn: 0, sway: 0, cluster: 0, free: 0 };
+  const top = stem + crown.height;
+  const steps = far ? [-0.02, 0.06, 1] : [-0.02, 0, 0.03, 0.09, 0.3, 0.55, 0.8, 1];
+  tube(
+    kit,
+    steps.map((t) => ({ at: [0, top * t, 0] as V, radius: w.radius * (1 + (w.flare - 1) * (1 - clamp(t / 0.09)) ** 2) * lerp(1, 0.1, clamp(t)), free: w.fork * clamp(t), flutes: 0, open: far ? 0.6 : open([0, top * t, 0]) })),
+    far ? 5 : w.sides,
+    piece,
+  );
+  if (far) return;
+  clusters.forEach(({ c }, k) => {
+    const away = Math.hypot(c[0], c[2]);
+    if (away < 0.2) return;
+    const from: V = [0, c[1] - away * 0.12, 0];
+    const free = clamp(c[1] / top) * w.fork;
+    tube(kit, [0, 0.5, 1].map((t) => ({ at: curve(from, [c[0] * 0.5, c[1] - away * 0.02, c[2] * 0.5], c, t), radius: lerp(0.035, 0.012, t), free, cluster: t === 1 ? Math.min(k + 1, 63) : 0, open: open(curve(from, c, c, t)) })), 3, piece);
+  });
+}
 
 /** Tronco, ramas gruesas que se abren y ramitas hasta cada masa de hojas. */
 function wood(kit: Kit, part: TreePart, clusters: Cluster[], open: (p: V) => number, random: Random, far: boolean): void {
