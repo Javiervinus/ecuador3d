@@ -347,7 +347,7 @@ function postGeometry(cfg: WiresConfig['post']): THREE.BufferGeometry {
 /**
  * Tendido eléctrico y de telefonía de poste a poste (utilityPosts.ts): hacia dónde mira el brazo de cada uno
  * dice por dónde va la calle. En los datos no hay cables: cuántos lleva cada barrio es una estimación hecha
- * con fotos de la calle (config/game.json → overheadWires).
+ * con fotos de la calle (config/overhead-wires.json).
  */
 export class OverheadWires {
   readonly group = new THREE.Group();

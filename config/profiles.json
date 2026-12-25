@@ -86,14 +86,14 @@
         "roadHysteresis": 100
       },
       "imagery": { "maxMegabytes": 24, "tileCacheSize": 16 },
-      "overheadWires": { "radius": 160 },
       "facades": { "radius": 200 },
       "traffic": { "radius": 260, "maxVehicles": 90 },
       "parking": { "radius": 200, "maxVisible": 900, "maxMiddle": 200 },
       "pedestrians": { "radius": 110, "maxPeople": 90 }
     },
     "files": {
-      "render": { "maxPixelRatio": 1.25 }
+      "render": { "maxPixelRatio": 1.25 },
+      "overhead-wires": { "radius": 160 }
     }
   }
 }

@@ -1,4 +1,4 @@
-import game from '../../../config/game.json';
+import overheadWiresConfig from '../../../config/overhead-wires.json';
 import renderConfig from '../../../config/render.json';
 import type { WorldManifest } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
@@ -62,7 +62,7 @@ interface WireParts {
 
 /** Los postes de la calle, y los cables que van de uno a otro y a las casas. */
 export const hangWires = ({ curb, buildings, district, heightmap, late, shadow, uploads }: Sidewalk, { lamps, roads, bridges, taken }: WireParts): OverheadWires =>
-  new OverheadWires(lamps.data, game.overheadWires, {
+  new OverheadWires(lamps.data, overheadWiresConfig, {
     buildings: buildings.index,
     district,
     uploads,
@@ -87,7 +87,7 @@ interface CharacterParts {
 /** Paraderos, puestos con sombrilla, señales y carteles. */
 export function dressCorners({ curb, buildings, district, heightmap, late, shadow, uploads }: Sidewalk, { manifest, wires, clutter, trees }: CharacterParts): StreetCharacter {
   const { size, xmin, zmin } = manifest.chunks;
-  const { cell } = game.overheadWires;
+  const { cell } = overheadWiresConfig;
   return new StreetCharacter({
     curb,
     buildings: buildings.index,

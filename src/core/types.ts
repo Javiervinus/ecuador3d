@@ -1,5 +1,6 @@
 import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
+import type overheadWiresConfig from '../../config/overhead-wires.json';
 import type buildingsConfig from '../../config/buildings.json';
 import type bridgesConfig from '../../config/bridges.json';
 import type renderConfig from '../../config/render.json';
@@ -11,6 +12,7 @@ export type GameConfig = typeof gameConfig & {
   render: typeof renderConfig;
   bridges: typeof bridgesConfig;
   buildings: typeof buildingsConfig;
+  overheadWires: typeof overheadWiresConfig;
 };
 
 /** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */

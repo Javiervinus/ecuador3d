@@ -266,7 +266,7 @@ modelados (tienen su propia vereda) ni al pie de los puentes.
 - **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan. En
   un parterre con postes de dos brazos no pone ninguno: la línea va por la otra vereda.
   `world/overheadWires.ts` tiende entre ellos los mazos, los cruces de esquina y las acometidas, con la densidad
-  de cada barrio (`config/game.json` → `overheadWires`). Es una estimación hecha con fotos. Ningún tramo cruza un
+  de cada barrio (`config/overhead-wires.json`). Es una estimación hecha con fotos. Ningún tramo cruza un
   tablero a menos de `overDeck` (m por debajo y por encima de su calzada): ahí la línea se corta.
 - **Paradas, puestos y letreros.** Los datos cargados no los traen: `world/streetCharacter.ts` los pone por regla
   desde la red de calles (`config/character.json`), pegados al bordillo y dejando paso. Son supuestos, con textos
