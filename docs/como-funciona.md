@@ -888,7 +888,7 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   una sola vez.
 - **Si se pierde la tarjeta gráfica**, el juego se detiene con un aviso y se puede volver a entrar en
   el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
-  `render/deviceLost.ts` la avisa igual.
+  `render/three/deviceLost.ts` la avisa igual.
 - **Se entra con lo cercano completo** (`prewarm.gate`): la primera imagen es solo la mitad de la pantalla de
   carga. Desde ahí, sin dibujar y sin tope por cuadro, se hacen de a uno los programas de alrededor, el tráfico,
   los estacionados, las luces y la gente; por su lado, las texturas grandes. Y se esperan el detalle de las casas, las

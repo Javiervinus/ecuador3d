@@ -98,7 +98,7 @@ export class Glances {
         if (this.on) this.finished(now - Math.max(sent, this.done));
         this.done = now;
       },
-      // Se perdió la tarjeta: lo avisa render/deviceLost.ts.
+      // Se perdió la tarjeta: lo avisa render/three/deviceLost.ts.
       () => {},
     );
     return glance;

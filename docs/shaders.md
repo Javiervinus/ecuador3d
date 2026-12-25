@@ -12,6 +12,8 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
   luz propia y normal en `surface()`. Los dibujos están en `render/shading/`.
 - `render/three/`: los arreglos a three.js por dentro, cada uno en su archivo. Los instala `render/renderer.ts` y
   `tests/three.test.ts` avisa cuando una versión nueva cambia lo que usan.
+  Los materiales y `render/output.ts` también salen en esa prueba y se quedan en `render/`: extienden three.js por donde
+  él lo permite (`setup…`, `contextNode`), no le cambian nada por dentro.
 - `render/three/observer.ts`: qué se revisa por objeto en cada cuadro.
 - `render/three/instancing.ts`: `InstancedMesh` con un shader por material, no uno por malla.
 - `render/warmup.ts`: compila antes de mostrar, también lo escondido.

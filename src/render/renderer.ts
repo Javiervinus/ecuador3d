@@ -4,7 +4,7 @@ import type { GameConfig } from '../core/types';
 import { dropCanvasSamples } from './three/canvasSamples';
 import { countCardMemory } from './three/cardMemory';
 import { CockpitFill, CockpitFillNode } from './cockpit';
-import { reportEveryLoss } from './deviceLost';
+import { reportEveryLoss } from './three/deviceLost';
 import { drawSolidFirst } from './drawOrder';
 import { installFirstDraws } from './three/firstDraws';
 import { forgetGroups } from './three/forgetGroups';

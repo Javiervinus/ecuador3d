@@ -48,7 +48,7 @@ import { SteadyQuality } from './render/steadyQuality';
 import { TimeOfDay } from './render/timeOfDay';
 import { drawToCanvas } from './render/three/canvasSamples';
 import { CardLog } from './render/cardLog';
-import { letGo } from './render/deviceLost';
+import { letGo } from './render/three/deviceLost';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { sendOnce } from './render/three/sendOnce';
