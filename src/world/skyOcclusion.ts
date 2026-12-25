@@ -61,6 +61,18 @@ export class SkyOcclusion {
     return this.loaded.get(this.key(i, j)) ?? this.open;
   }
 
+  /** ¿Están puestas las de todos los chunks a menos de `within` m? La que falló no se espera. */
+  settled(x: number, z: number, within: number): boolean {
+    const { size, nx, xmin, zmin } = this.manifest.chunks;
+    for (const k of this.available) {
+      if (this.loaded.has(k)) continue;
+      const x0 = xmin + (k % nx) * size;
+      const z0 = zmin + Math.floor(k / nx) * size;
+      if (Math.hypot(Math.max(x0 - x, 0, x - x0 - size), Math.max(z0 - z, 0, z - z0 - size)) < within) return false;
+    }
+    return true;
+  }
+
   private emit(i: number, j: number): void {
     const texture = this.current(i, j);
     for (const fn of this.listeners) fn(i, j, texture);

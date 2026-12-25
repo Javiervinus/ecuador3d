@@ -50,7 +50,6 @@ export class Now implements Frame {
   readonly camera: PerspectiveCamera;
   readonly player: Vector3;
   readonly course: Course;
-  private played = 0;
 
   constructor(private readonly sources: Sources) {
     ({ camera: this.camera, player: this.player, course: this.course } = sources);
@@ -58,17 +57,15 @@ export class Now implements Frame {
 
   /** Un cuadro jugando. */
   advance(dt: number): this {
-    this.played += dt;
-    this.time = this.played;
+    this.time += dt;
     this.measure(dt);
     this.blockers = this.sources.blockers(dt);
     this.inTheWay = this.sources.peopleStop() ? this.blockers : NOTHING;
     return this;
   }
 
-  /** Un cuadro en pausa: nada avanza. */
+  /** Un cuadro en pausa: nada avanza, y el mundo sigue en el segundo en que quedó. */
   hold(): this {
-    this.time = 0;
     this.measure(0);
     return this;
   }
