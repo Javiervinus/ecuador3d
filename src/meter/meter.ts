@@ -282,7 +282,7 @@ export class Meter {
     const played = this.all.frames ? this.all.slowest(0.95).least : Infinity;
     void screenInterval(cfg.screenFrames).then(async (ms) => {
       sheet.screen(Math.min(ms, played));
-      if (this.walked && this.sheet === sheet) sheet.samples(stopped ? null : await sampleCosts(this.host.renderer));
+      if (this.walked && this.sheet === sheet) sheet.samples(stopped ? null : await sampleCosts(this.host.renderer).catch(() => null));
     });
   }
 

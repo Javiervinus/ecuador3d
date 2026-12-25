@@ -171,13 +171,14 @@ function route({ legs, stuck, moving, variant, past }: NonNullable<Content['walk
   ];
 }
 
-/** Cuánto cuestan 4 muestras por píxel contra 1. Mientras se mide, los mismos renglones vacíos: la hoja no salta. */
-function samples(costs?: SampleCost[]): HTMLElement {
+/** Cuánto cuestan 4 muestras por píxel contra 1; `null`: no se pudo. Mientras se mide, los mismos renglones vacíos: la hoja no salta. */
+function samples(costs?: SampleCost[] | null): HTMLElement {
+  const waiting = [['Midiendo…', '', '', ''], ['Espera un momento', '', '', '']];
   const rows = costs?.map(({ name, one, four }) => [name, `${number(one, 2)} ms`, `${number(four, 2)} ms`, `×${number(four / one, 1)}`]);
   return node(
     'section',
     'ms-compared ms-route',
-    table('ms-table', ['Suavizar los bordes', '1 muestra', '4 muestras', 'Cuesta'], rows ?? [['Midiendo…', '', '', ''], ['Espera un momento', '', '', '']]),
+    table('ms-table', ['Suavizar los bordes', '1 muestra', '4 muestras', 'Cuesta'], rows ?? (costs === null ? [['No se pudo medir', '', '', '']] : waiting)),
     node('small', '', 'El mismo trabajo, con el juego detenido. ×1: cada píxel se calcula una vez. ×4: se calcula cuatro veces.'),
   );
 }
@@ -295,9 +296,8 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
       fit();
     },
     samples(costs) {
-      const measured = costs && samples(costs);
-      if (measured) smoothing?.replaceWith(measured);
-      else smoothing?.remove();
+      const measured = samples(costs);
+      smoothing?.replaceWith(measured);
       smoothing = measured;
       fit();
     },
