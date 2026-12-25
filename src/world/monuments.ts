@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { GeoFrame } from '../core/geo';
 import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
-import { type BeamConfig, beamGeometry, beamMaterial } from '../render/beamMaterial';
+import { beamGeometry, beamMaterial } from '../render/beamMaterial';
 import { Halos } from '../render/halos';
 import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../render/monumentMaterial';
 import { nightLight } from '../render/nightLight';
@@ -20,29 +20,24 @@ import type { DeckHit } from './bridges';
 import type { BuildingRecord, RoofShape } from './buildings';
 import type { Heightmap } from './heightmap';
 import { medianLights } from './medians';
-import { type Glow, type MonumentBase, NO_GLOW, Parts, colorsOf, dropSpares, glowOf, place, plan, strut } from './monumentParts';
+import { NO_GLOW, Parts, colorsOf, dropSpares, glowOf, place, plan, strut } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
-import { HOUSE } from './house';
 import { type Crossing, FOOTBRIDGE, type FootbridgeFile } from './footbridge';
 import type { PavilionFile, Point } from './pavilionFormat';
-import { MALL } from './mall';
 import { type Palace, PalaceBuilder } from './palace';
-import { CATHEDRAL } from './cathedral';
-import { SCATTER } from './scatter';
 import { PAVILION } from './pavilion';
-import type { StopsFile } from './busStops';
-import { type LocalRoof, type Place, type PlaceKit, type PlaceSite, type PlaceType, siteFile } from './placeKit';
+import type { LocalRoof, Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import { type Church, ChurchBuilder } from './church';
 import type { Bronzes } from './bronzes';
 import { ColumnBuilder, type VictoryColumn } from './column';
 import { type Park, ParkBuilder, parkLights } from './park';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
+import { type MonumentConfig, fileOf, placesOf, typeOf } from './places/list';
+import type { FerrisWheel } from './ferrisWheel';
+import type { Lighthouse } from './lighthouse';
 import { lampLights, layoutFurniture } from './streetFurniture';
 import type { LanternLights } from './streetLamps';
-import { QUARTER } from './quarter';
-import { TOWER } from './tower';
-import { URBANIZATION } from './urbanization';
 
 type MonumentsConfig = GameConfig['monuments'];
 type FogConfig = GameConfig['render']['fog'];
@@ -58,103 +53,6 @@ const sphereOf = (o: THREE.Object3D): THREE.Sphere => new THREE.Box3().setFromOb
  * BuildingIndex): los chunks de datos van de 0 en adelante, así nunca se descargan con ellos.
  */
 export const MONUMENT_CHUNK = -1;
-
-interface FerrisWheel extends MonumentBase {
-  /** Altura del eje y radio de los aros sobre la plataforma (m). */
-  hub: number;
-  radius: number;
-  /** Distancia entre los dos aros. */
-  width: number;
-  rim: { tube: number; inner: number; innerTube: number };
-  truss: { count: number; radius: number };
-  hubDisc: { radius: number; thickness: number };
-  axle: { radius: number; overhang: number };
-  spokes: { count: number; radius: number; twistDeg: number; hubOffset: number };
-  crossbar: number;
-  legs: { spread: number; depth: number; radius: number; brace: { at: number; radius: number } };
-  /** `step`: cuánto sobresale del muelle que la sostiene. */
-  deck: { length: number; width: number; thickness: number; step: number; freeboard: number };
-  rpm: number;
-  cabins: { count: number; size: number[]; corner: number; glass: number[]; lip: number; hanger: number[] };
-  colors: { structure: string; cabin: string; glass: string; deck: string; hub: string };
-  lights: {
-    rim: number;
-    spoke: number;
-    radial: number;
-    size: number;
-    minPixels: number;
-    maxPixels: number;
-    farFalloff: number;
-    core: number;
-    glow: number;
-    depthPull: number;
-    intensity: number;
-    speed: number;
-    waves: number;
-    palette: string[];
-    /** Cuánto tiñen los LED de noche los aros y rayos donde van montados. */
-    spill: number;
-    cabinGlow: Glow;
-    /**
-     * LED del aro que se reflejan en el agua (una muestra pareja, ver reflectedLights) y su
-     * intensidad, en las mismas unidades que la de un poste de alumbrado.
-     */
-    reflect: { count: number; power: number };
-  };
-}
-
-interface Lighthouse extends MonumentBase {
-  height: number;
-  radius: number[];
-  stripes: { count: number; turns: number; across: number; along: number };
-  door: { size: number[]; inset: number };
-  gallery: { radius: number; height: number; rail: number[]; posts: number };
-  lantern: { radius: number; height: number; mullions: number; frame: number };
-  cap: { height: number; overhang: number; ball: number };
-  colors: { a: string; b: string; gallery: string; lantern: string; cap: string; door: string };
-  beam: BeamConfig;
-  lanternGlow: Glow;
-}
-
-type MonumentConfig = FerrisWheel | Hemicycle | Lighthouse | Palace | Street | Church | VictoryColumn | Park | Place;
-
-/** Los tipos de lugar con su archivo en config/sites/ (world/placeKit.ts). */
-const PLACE_TYPES: Record<string, PlaceType<unknown>> = { mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL, scatter: SCATTER, footbridge: FOOTBRIDGE };
-
-/** El tipo de un lugar con archivo en config/sites/, o nada si el monumento no es de esos. */
-function placeType(m: MonumentConfig): PlaceType<unknown> | undefined {
-  return Object.hasOwn(PLACE_TYPES, m.type) ? PLACE_TYPES[m.type] : undefined;
-}
-
-/** Las listas ya desplegadas (una por config). */
-const LISTS = new WeakMap<object, readonly MonumentConfig[]>();
-
-/** La lista de lugares: un archivo de paradas (tipo `stops`, world/busStops.ts) vale por un pabellón en cada una. */
-function listOf(cfg: MonumentsConfig): readonly MonumentConfig[] {
-  let list = LISTS.get(cfg);
-  if (!list) {
-    list = (cfg.list as readonly MonumentConfig[]).flatMap((m) =>
-      m.type === 'stops'
-        ? siteFile<StopsFile>((m as Place).file).stops.map((s): Place => ({ ...(m as Place), id: `${m.id}-${s.id}`, type: 'pavilion', file: `${(m as Place).file}#${s.id}`, lat: s.lat, lon: s.lon }))
-        : [m],
-    );
-    LISTS.set(cfg, list);
-  }
-  return list;
-}
-
-/** Archivos de config/sites/ ya revisados (se revisan una vez, al pedirlos por primera vez). */
-const CHECKED = new Set<string>();
-
-/** El archivo de un lugar de config/sites/, revisado por su tipo. */
-function placeFile(p: Place, type: PlaceType<unknown>): unknown {
-  const f = siteFile<unknown>(p.file);
-  if (!CHECKED.has(p.file)) {
-    type.check(f, `config/sites/${p.file}.json (${p.id})`);
-    CHECKED.add(p.file);
-  }
-  return f;
-}
 
 /** Lo que se ve de cerca o de lejos según la distancia (en planta) de la cámara a un centro. */
 interface LodGroup {
@@ -383,7 +281,7 @@ export class Monuments {
     this.material = createMonumentMaterial(cfg, {}, this.signAtlas.texture);
     this.clearAreas = Monuments.clearAreasOf(cfg, geo);
     // Asignarla a los tipos de arriba valida la config al compilar.
-    this.list = listOf(cfg);
+    this.list = placesOf(cfg);
     for (const m of this.list) {
       const at = geo.toLocal(m.lat, m.lon);
       const root = new THREE.Group();
@@ -418,7 +316,7 @@ export class Monuments {
           this.street(root, m as Street);
           break;
         default: {
-          const type = placeType(m);
+          const type = typeOf(m);
           if (!type) throw new Error(`Monumento de tipo desconocido en config/game.json → monuments: ${m.type}`);
           this.place(root, site, m as Place, type);
         }
@@ -454,16 +352,16 @@ export class Monuments {
 
   /** Los letreros de los edificios de todas las calles modeladas y de los lugares de config/sites/ (para armar el atlas). */
   private static signFaces(cfg: MonumentsConfig): SignFace[] {
-    return listOf(cfg).flatMap((m) => {
+    return placesOf(cfg).flatMap((m) => {
       if (m.type === 'street') return streetFile((m as Street).file).blocks.flatMap((b) => b.buildings.flatMap((bd) => bd.signs ?? []));
-      const type = placeType(m);
-      return type ? type.signs(placeFile(m as Place, type)) : [];
+      const type = typeOf(m);
+      return type ? type.signs(fileOf(m as Place, type)) : [];
     });
   }
 
   /** Círculos (marco local) donde los monumentos reemplazan a los edificios de los datos. */
   static exclusions(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number; radius: number }[] {
-    return listOf(cfg)
+    return placesOf(cfg)
       .filter((m) => m.exclude > 0)
       .map((m) => ({ ...geo.toLocal(m.lat, m.lon), radius: m.exclude }));
   }
@@ -475,13 +373,13 @@ export class Monuments {
    */
   static clearings(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number }[][] {
     const out: { x: number; z: number }[][] = [];
-    for (const m of listOf(cfg)) {
-      const type = placeType(m);
+    for (const m of placesOf(cfg)) {
+      const type = typeOf(m);
       const polys =
         m.type === 'street'
           ? streetFile((m as Street).file).clear
           : type
-            ? type.clear(placeFile(m as Place, type))
+            ? type.clear(fileOf(m as Place, type))
             : 'clear' in m
               ? (m as Church | VictoryColumn | Park).clear
               : [];
@@ -499,10 +397,10 @@ export class Monuments {
    * cuánto hay que correrlo para caer en el de la modelada (la aérea no siempre está donde el mapa).
    */
   static footbridges(cfg: MonumentsConfig, geo: GeoFrame): Crossing[] {
-    return listOf(cfg)
+    return placesOf(cfg)
       .filter((m) => m.type === 'footbridge')
       .map((m) => {
-        const { replaces } = placeFile(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile;
+        const { replaces } = fileOf(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile;
         const at = geo.toLocal(m.lat, m.lon);
         const h = THREE.MathUtils.degToRad(m.headingDeg ?? 0);
         const off = (at.x - replaces[0]) * Math.cos(h) + (at.z - replaces[1]) * Math.sin(h);
@@ -512,7 +410,7 @@ export class Monuments {
 
   /** Lo que los lugares dibujan en vez de los puentes de los datos: un punto de cada puente peatonal (`replaces`), el pie de cada poste de luz (`posts`) y dónde quedan sin borde (`opens`). */
   static fromBridges(cfg: MonumentsConfig): { decks: Point[]; posts: number[][]; opens: Point[][] } {
-    const files = (cfg.list as readonly MonumentConfig[]).filter((m) => m.type === 'pavilion').map((m) => placeFile(m as Place, PAVILION as PlaceType<unknown>) as PavilionFile);
+    const files = (cfg.list as readonly MonumentConfig[]).filter((m) => m.type === 'pavilion').map((m) => fileOf(m as Place, PAVILION as PlaceType<unknown>) as PavilionFile);
     return { decks: files.flatMap((f) => f.replaces ?? []), posts: files.flatMap((f) => f.posts ?? []), opens: files.flatMap((f) => f.opens ?? []) };
   }
 
@@ -522,8 +420,8 @@ export class Monuments {
    */
   static lanterns(cfg: MonumentsConfig, geo: GeoFrame, heightmap: Heightmap): LanternLights {
     const lights: { x: number; z: number; y: number; h: number; arm: number; power: number; led: boolean }[] = [];
-    for (const m of listOf(cfg)) {
-      const type = placeType(m);
+    for (const m of placesOf(cfg)) {
+      const type = typeOf(m);
       if (m.type !== 'street' && m.type !== 'park' && !type) continue;
       const at = geo.toLocal(m.lat, m.lon);
       const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
@@ -532,7 +430,7 @@ export class Monuments {
       const world = (lx: number, lz: number): { x: number; z: number } => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c });
       if (type) {
         // Las luces de un lugar de config/sites/: el pie sobre el terreno y el brazo hacia su lado.
-        for (const l of type.lights(placeFile(m as Place, type))) {
+        for (const l of type.lights(fileOf(m as Place, type))) {
           const w = world(l.x, l.z);
           lights.push({ x: w.x, z: w.z, y: heightmap.sample(w.x, w.z) + l.lift, h: l.h, arm: l.out - r, power: l.power, led: l.led });
         }
@@ -896,7 +794,7 @@ export class Monuments {
    * `site`; sus árboles, palmeras y autos van a los de la ciudad, como los de las calles.
    */
   private place(root: THREE.Group, site: Site, p: Place, type: PlaceType<unknown>): void {
-    const file = placeFile(p, type);
+    const file = fileOf(p, type);
     const build = (solid: boolean): Generator<void> => {
       const lod: LodGroup = { ...this.world(root, 0, 0), root, items: [] };
       this.lod.push(lod);
