@@ -10,5 +10,31 @@
     "rounds": 2,
     "still": { "turn": 0.02, "metres": 0.5 },
     "names": { "phoneCard": "ahorro de gráfica", "solidFirst": "lo macizo primero", "behindBuildings": "no dibujar lo tapado" }
+  },
+  "route": {
+    "link": "ruta",
+    "points": [[-6813.5, 2450.5], [-6730, 2471], [-6687, 2482], [-6638.5, 2494], [-6552, 2516], [-6459.5, 2539.5], [-6368.5, 2562.5]],
+    "settleSeconds": 15,
+    "legSeconds": 15,
+    "skipSeconds": 1,
+    "ahead": { "look": 25, "step": 4 },
+    "swing": { "degrees": 57, "seconds": 2.5 },
+    "stuckShare": 0.6,
+    "lateMs": 25,
+    "bigUploadKB": 256,
+    "goal": { "fps": 55, "low": 45, "longest": 50 },
+    "storageKey": "gye3d.route",
+    "keep": 6,
+    "legs": [
+      { "name": "Quieto", "pace": null, "turn": false },
+      { "name": "Girando", "pace": null, "turn": true },
+      { "name": "Caminando y girando", "pace": "walk", "turn": true, "goal": true },
+      { "name": "Corriendo y girando", "pace": "run", "turn": true, "goal": true },
+      { "name": "Lejos, quieto", "pace": null, "turn": false },
+      { "name": "Lejos, girando", "pace": null, "turn": true },
+      { "name": "De vuelta, corriendo", "pace": "run", "turn": true, "back": true, "goal": true },
+      { "name": "Otra vez, quieto", "pace": null, "turn": false },
+      { "name": "Otra vez, girando", "pace": null, "turn": true }
+    ]
   }
 }
