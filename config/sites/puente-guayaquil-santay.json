@@ -3,6 +3,7 @@
 "generated": "config/sites/puentes-santay/build.py",
 "sources": ["Forma y color de mástiles, velas, piso y baranda: «Puente santay.jpg», Spring Travel, 2014-07-29, CC BY-SA 4.0, y las fotos de la agencia ANDES del 2018-06-21, CC BY-SA 2.0, en Wikimedia Commons", "Dónde va cada estación y cuáles tienen vela: aérea de Esri World Imagery (solo para medir)", "Estimado: lo que hay bajo el tramo que se levanta, el alto de la caseta, y que la cercha siga igual después del segundo tramo"],
 "origin": [-1045.325, 4744.31],
+"clear": [[[-1036.1, 4759.1], [-1019.1, 4760.4], [-1016.9, 4732.5], [-1033.9, 4731.2]]],
 "near": 650,
 "wall": 0.3,
 "finishes": {"pintura": {"roughness": 0.45, "metalness": 0.0}, "lona": {"roughness": 0.85, "metalness": 0.0}},

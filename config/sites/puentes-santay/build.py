@@ -49,6 +49,9 @@ LOOKS = {
     'vidrio': {'color': '#33434b', 'finish': 'pintura'},
 }
 
+# Hasta dónde, a cada lado del eje, se quitan esas casas (m).
+CLEAR = 14.0
+
 BRIDGES = [
     {
         'file': 'puente-guayaquil-santay', 'name': 'El puente de Guayaquil a la isla Santay',
@@ -56,12 +59,14 @@ BRIDGES = [
         'sails': (-1374.5, -1095.0, -1015.0, -698.5), 'bare': (-1302.0, -936.0, -857.0, -777.0),
         # Entre las dos plataformas (`lift`) el tablero se levanta para los barcos: ahí no hay cercha.
         'lift': (-1240.0, -1166.0), 'paint': (-1432.0, -626.0), 'cabin': -1232.5,
+        # Lo que el mapa toma por casas en medio del río son las velas y las sombras del puente.
+        'clear': (-1035.0, -1018.0),
     },
     {
         'file': 'puente-duran-santay', 'name': 'El puente de Durán a la isla Santay',
         'from': (1806.83, 1555.58), 'to': (1746.86, 2164.49), 'along': 1,
         'sails': (1612.0, 1691.0, 1771.0, 1850.7, 2010.0, 2089.5), 'bare': (1929.0,),
-        'paint': (1557.0, 2163.0),
+        'paint': (1557.0, 2163.0), 'clear': (1562.0, 2100.0),
     },
 ]
 SOURCES = {
@@ -85,6 +90,15 @@ bar = lambda path, look, **k: {'is': 'bar', 'path': [p3(q) for q in path], 'look
 def mast(t):
     """El eje del mástil a la parte `t` de su largo: cuánto hacia afuera y a qué alto."""
     return FOOT[0] + (TIP[0] - FOOT[0]) * t, FOOT[1] + (TIP[1] - FOOT[1]) * t
+
+
+def strip(b):
+    """La franja del río junto al tablero (metros del mundo) donde se quitan las casas que inventa el mapa."""
+    (x0, z0), (x1, z1) = b['from'], b['to']
+    long = math.hypot(x1 - x0, z1 - z0)
+    ux, uz = (x1 - x0) / long, (z1 - z0) / long
+    a, c = ([v, z0 + (v - x0) * uz / ux] if b['along'] == 0 else [x0 + (v - z0) * ux / uz, v] for v in b['clear'])
+    return [[round(q[0] - s * uz * CLEAR, 1), round(q[1] + s * ux * CLEAR, 1)] for q, s in ((a, 1), (c, 1), (c, -1), (a, -1))]
 
 
 def station():
@@ -207,6 +221,7 @@ def site(b):
         'generated': 'config/sites/puentes-santay/build.py',
         'sources': SOURCES[b['file']],
         'origin': list(at),
+        'clear': [strip(b)],
         'near': 650,
         'wall': 0.3,
         'finishes': {'pintura': {'roughness': 0.45, 'metalness': 0.0}, 'lona': {'roughness': 0.85, 'metalness': 0.0}},

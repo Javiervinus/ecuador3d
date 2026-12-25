@@ -3,6 +3,7 @@
 "generated": "config/sites/puentes-santay/build.py",
 "sources": ["Dónde va cada estación y cuáles tienen vela: aérea de Esri World Imagery (solo para medir); mástiles y velas miden en ella lo mismo que en el puente gemelo de Guayaquil", "Forma y color: los de su gemelo, por «Puente santay.jpg», Spring Travel, 2014-07-29, CC BY-SA 4.0, y las fotos de la agencia ANDES del 2018-06-21, CC BY-SA 2.0, en Wikimedia Commons", "Estimado: el azul de la cercha y sus columnas (la aérea solo muestra el cordón claro al costado)"],
 "origin": [1776.845, 1860.035],
+"clear": [[[1792.3, 1560.6], [1739.3, 2098.6], [1767.1, 2101.4], [1820.1, 1563.4]]],
 "near": 650,
 "wall": 0.3,
 "finishes": {"pintura": {"roughness": 0.45, "metalness": 0.0}, "lona": {"roughness": 0.85, "metalness": 0.0}},
