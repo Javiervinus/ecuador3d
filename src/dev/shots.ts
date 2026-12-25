@@ -7,7 +7,7 @@ export interface ShotContext {
   follow: FollowCamera;
   player: PlayerController;
   daytime: TimeOfDay;
-  teleport: (x: number, z: number) => Promise<void>;
+  teleport: (x: number, z: number) => Promise<unknown>;
   /** Postes (para ubicarse en una calle iluminada) y largo de su brazo en alturas de poste. */
   lamps: { x: Float32Array; z: Float32Array; h: Float32Array; arm: Float32Array; count: number } | null;
   armShare: number;

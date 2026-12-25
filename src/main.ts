@@ -461,7 +461,7 @@ async function main(): Promise<void> {
   const avenueWalls = new AvenueWalls(game.avenueWalls, monuments.material, (x, z) => heightmap.sample(x, z));
   const avenuePoles = new AvenuePoles(game.avenuePoles, game.overheadWires, monuments.material, (x, z) => heightmap.sample(x, z));
   scene.add(avenueWalls.group, avenuePoles.group);
-  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], budget, game.streaming.placesHysteresis);
+  const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], budget, game.streaming.placesHysteresis, game.streaming.placesKept);
   dropSpares();
   // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
   let parkedCars: ParkedCars | null = null;
@@ -848,8 +848,11 @@ async function main(): Promise<void> {
   const course = new Course(game.streaming);
   /** Viajes en camino: mientras tanto no se carga ni se suelta nada alrededor del jugador, que borraría lo del destino. */
   let traveling = 0;
-  /** Carga lo de alrededor de un punto antes de llegar (para caer en el techo correcto). */
-  const prepare = async (x: number, z: number): Promise<void> => {
+  /** El último viaje pedido: uno anterior que termina después no mueve al jugador ni suelta lo del nuevo. */
+  let lastTrip = 0;
+  /** Carga lo de alrededor de un punto antes de llegar (para caer en el techo correcto). Dice si nadie pidió otro mientras tanto. */
+  const prepare = async (x: number, z: number): Promise<boolean> => {
+    const trip = ++lastTrip;
     traveling++;
     try {
       // Primero las calles de donde se llega: sin ellas el suelo se ve liso y sin bordillos.
@@ -860,15 +863,17 @@ async function main(): Promise<void> {
     } finally {
       traveling--;
     }
+    if (trip !== lastTrip) return false;
     course.stop();
     terrain.update(x, z, course);
     imagery.update(x, z, 0, course);
     trees.update(x, z, course);
     roads.update(x, z, 0, course);
     sky.update(x, z, course);
+    return true;
   };
-  const teleport = async (x: number, z: number, label?: string): Promise<void> => {
-    await prepare(x, z);
+  const teleport = async (x: number, z: number, label?: string): Promise<boolean> => {
+    if (!(await prepare(x, z))) return false;
     if (driving.active && !driving.relocate(player, x, z, follow.yaw)) {
       player.teleport(x, z);
       hud.toast('El carro no cabe ahí: llegaste a pie');
@@ -877,6 +882,7 @@ async function main(): Promise<void> {
     }
     follow.snap();
     if (label) hud.toast(`→ ${label}`);
+    return true;
   };
 
   // Mapa dibujado de la ciudad (minimapa y mapa grande): el agua ya está; los parques y las
@@ -896,7 +902,7 @@ async function main(): Promise<void> {
   const search = new Search(manifest, geo, game.mapLinks, game.locale);
   /** Teletransporte a un destino buscado, dejando el pin en el punto exacto. */
   const goTo = async (x: number, z: number, label: string): Promise<void> => {
-    await teleport(x, z, label);
+    if (!(await teleport(x, z, label))) return;
     marker.show(x, surfaceAt(x, z), z);
     minimap.setDestination({ x, z });
     bigMap.setDestination({ x, z });
