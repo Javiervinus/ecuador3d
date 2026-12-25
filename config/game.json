@@ -6149,6 +6149,16 @@
         "flood": 0
       },
       {
+        "id": "techoDeEntrada2",
+        "type": "pavilion",
+        "file": "techo-de-entrada-2",
+        "lat": -2.0987993,
+        "lon": -79.8640129,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
         "id": "puenteDeLaA",
         "type": "pavilion",
         "file": "puente-de-la-a",
