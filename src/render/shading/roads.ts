@@ -1,5 +1,5 @@
 import type { RoadShading } from '../materials';
-import { PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../world/groundFormat';
+import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../world/groundFormat';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import config from '../../../config/pavement.json';
 import { look as vergeLook } from '../../../config/avenues/samborondon-verge.json';
@@ -300,6 +300,25 @@ export const roadShading = once((roads: RoadShading) => {
         const hard = step(channel, 1.5).toVar();
         road.mulAssign(add(1.0, big.sub(0.5).mul(pick(channel, drawOrder.map((name) => float(surfaces[name].mottle)))).mul(2.0)).mul(add(1.0, mid.sub(0.5).mul(0.16))));
 
+        // El estacionamiento de adoquín hexagonal: piezas de concreto trabadas, alineadas a la calle, cada una de su tono.
+        const hexed = channel.equal(paving).and(t0.w.greaterThan(roads.influence + HEXED / 2)).toVar();
+        If(hexed.and(framed), () => {
+          const { size, joint, shade, tone, tint } = config.pavers;
+          const across1 = Math.round(roads.period / size);
+          const wide = roads.period / across1;
+          const lattice = vec2(1, Math.sqrt(3));
+          const p = vec2(along, across).div(wide).toVar();
+          const [a, b] = [mod(p, lattice).sub(lattice.mul(0.5)).toVar(), mod(p.add(lattice.mul(0.5)), lattice).sub(lattice.mul(0.5)).toVar()];
+          // La pieza que toca: la del centro más cercano de las dos redes.
+          const off = select(dot(a, a).lessThan(dot(b, b)), a, b).toVar();
+          const own = floor(p.sub(off).mul(vec2(2, 2 / Math.sqrt(3))).add(0.5)).toVar();
+          const rim = sub(0.5, max(abs(off.x), abs(off.x).mul(0.5).add(abs(off.y).mul(Math.sqrt(3) / 2)))).mul(wide);
+          const fine = gyeFine(float(wide), aa).toVar();
+          road.mulAssign(linear(tint));
+          road.mulAssign(add(1.0, gyeRoadHash(vec2(mod(own.x, float(across1 * 2)), own.y.add(200))).sub(0.5).mul(tone).mul(fine)));
+          road.mulAssign(sub(1.0, sub(1.0, smoothstep(float(joint / 2).sub(aa), float(joint / 2).add(aa), rim)).mul(shade).mul(fine)));
+        });
+
         // Hormigón: cada losa se vació otro día, y la brea de sus juntas va desigual y a tramos.
         If(abs(channel.sub(drawOrder.indexOf('concrete'))).lessThan(0.5).and(framed), () => {
           const { slabs } = W;
@@ -581,8 +600,8 @@ export const roadShading = once((roads: RoadShading) => {
         If(alpha.greaterThan(0.5), () => {
           const onWalk = walkA.greaterThan(covered).toVar();
           const tile = onWalk.and(tiled.greaterThan(0.5)).and(edge.lessThan(0.5)).and(row.lessThan(0.5)).toVar();
-          skin.layer.assign(select(onWalk, select(tile, int(finishLayer(sidewalk.tiles)), int(finishLayer(sidewalk.cement))), channelLayer(channel)));
-          skin.look.assign(select(onWalk, select(tile, finishLook(sidewalk.tiles), finishLook(sidewalk.cement)), channelLook(channel)));
+          skin.layer.assign(select(onWalk, select(tile, int(finishLayer(sidewalk.tiles)), int(finishLayer(sidewalk.cement))), select(hexed, int(finishLayer(surfaces.concrete)), channelLayer(channel))));
+          skin.look.assign(select(onWalk, select(tile, finishLook(sidewalk.tiles), finishLook(sidewalk.cement)), select(hexed, finishLook(surfaces.concrete), channelLook(channel))));
           skin.at.assign(local);
           If(framed.and(face.not()).and(tile.or(onWalk.not().and(channel.greaterThan(1.5)).and(channel.lessThan(2.5)))), () => {
             skin.at.assign(vec2(along, select(tile, sdMin.sub(curbW).mul(select(across.lessThan(0.0), -1.0, 1.0)), across)));

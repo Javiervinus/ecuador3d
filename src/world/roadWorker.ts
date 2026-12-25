@@ -1,7 +1,7 @@
 import { download } from '../core/retry';
 import { CLUTTER, type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
-import { PITCH_CODE_STRIDE } from './groundFormat';
+import { HEXED, PITCH_CODE_STRIDE } from './groundFormat';
 import { halves, hypot, Scratch } from './quick';
 import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
@@ -223,6 +223,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   const corners = new Corners(count, scratch);
   /** Donde la calle más cercana es una recién hecha. */
   const curbFresh = scratch.take(Uint8Array, count);
+  /** Donde el adoquín de la calle más cercana es el hexagonal de su estacionamiento. */
+  const hexed = scratch.take(Uint8Array, count);
   // En una avenida recién hecha, la distancia a sus calzadas y a sus retornos por separado: de ahí sale la nariz del parterre.
   let nose: { r: number; main: Float32Array; turn: Float32Array } | null = null;
   const state = scratch.take(Float32Array, count * 4);
@@ -296,6 +298,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     if (fresh) nose ??= { r: fresh.corner, main: scratch.take(Float32Array, count, influence), turn: scratch.take(Float32Array, count, influence) };
     const edge = fresh && nose ? (prio >= fresh.mainPriority ? nose.main : nose.turn) : null;
     const channel = (look?.stone && prio > 1) || look?.paved ? req.stoneChannel : req.channelOf[mat];
+    // Con adoquín a los lados, la calzada va primero (se dibuja encima) y él llena hasta el bordillo.
+    const pavers = look?.pavers && channel < req.stoneChannel ? look.pavers : null;
+    const inner = pavers?.asphalt ? 0 : channel;
     const round = raise && prio >= raise.minPriority ? cornerRadius(raise.corner, prio) : 0;
     // Las líneas van en la calzada de circulación (sin el estacionamiento).
     // De su lado de adentro la avenida manda un poco más allá de su calzada: sus líneas no se cortan donde empieza un retorno, que no lleva marcas.
@@ -348,7 +353,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           // Al borde no puede haber menos que esto. Si ya nadie gana nada con esta calle, ni se mide (la mayoría de las veces).
           const low = Math.sqrt(dist2) - far - 1e-5;
           if (
-            low >= ownKey[p] && low >= least && low >= surface[p * 4 + channel] && (!drives || low >= curb[p]) && (!edge || low >= edge[p]) &&
+            low >= ownKey[p] && low >= least && low >= surface[p * 4 + (pavers ? req.stoneChannel : channel)] && (!pavers || low >= surface[p * 4 + inner]) && (!drives || low >= curb[p]) && (!edge || low >= edge[p]) &&
             (low > stripTo || (strip[p] >= most && (!drives || curbStrip[p] >= (fresh ? 1 : most))))
           ) continue;
           // x = este, z = sur: con la vía hacia el este, la izquierda (norte) da distancia negativa.
@@ -374,7 +379,13 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
               continue;
             }
           }
-          if (sd < surface[p * 4 + channel]) surface[p * 4 + channel] = sd;
+          // El adoquín solo llega hasta donde hay estacionamiento de ese lado.
+          const beside = pavers ? (fitted ? m[2 + lastSide] : lastSide ? parkRight : parkLeft) : 0;
+          if (sd + beside < surface[p * 4 + inner]) surface[p * 4 + inner] = sd + beside;
+          if (beside > 0) {
+            if (sd < surface[p * 4 + req.stoneChannel]) surface[p * 4 + req.stoneChannel] = sd;
+            hexed[p] = 1;
+          }
           if (edge && sd < edge[p]) edge[p] = sd;
           // Una franja más angosta que el texel no se leería: la recién hecha se anota también al otro lado.
           if (own > 0 && sd > -g.t * 1.5 && sd <= (fresh ? Math.max(own, g.t * 1.5) : own)) {
@@ -540,6 +551,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
 
   if (wearSetup) paintVerge(wearSetup.verge, ground, 2, (p) => ground[p * 4 + 1] >= influence, [g.x0, g.z0], g.t, g.side);
 
+  // El adoquín hexagonal se avisa en el último canal (tierra), con una distancia que ahí no puede haber.
+  for (let p = 0; p < count; p++) if (hexed[p] && surface[p * 4 + 3] >= influence) surface[p * 4 + 3] = influence + HEXED;
   const t0 = halves(surface);
   const t3 = halves(ground);
   const t4 = halves(frame);

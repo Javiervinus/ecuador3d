@@ -5,7 +5,9 @@ import { type Patch, packPatch, PATCH, snapPatch } from './streets/patches';
 
 type Config = (typeof pavement)['streets'];
 type Fresh = Config['fresh'][number];
-type Look = { wear: number; walkTiles: number; zebra: number; grid: number; stone?: boolean; paved?: boolean };
+/** Calles con sus carriles de estacionamiento en adoquín hexagonal: de qué clase a qué clase, y si la calzada es de asfalto aunque el dato diga otra cosa. */
+type Pavers = { priority: [number, number]; asphalt?: boolean };
+type Look = { wear: number; walkTiles: number; zebra: number; grid: number; stone?: boolean; paved?: boolean; pavers?: Pavers };
 
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */
 export interface WearSetup {
@@ -45,6 +47,8 @@ export class StreetWear {
   readonly fresh: Fresh | null;
   /** Paso de peatones que corta el parterre de una avenida así: va en adoquín, sin pintura. */
   readonly paved: boolean;
+  /** Su estacionamiento va en adoquín hexagonal, y la calzada en el medio. */
+  readonly pavers: Pavers | null;
   readonly tone: number;
   readonly seed: number;
   /** Lo que sigue a la vereda: PAVED si ahí también es vereda (barrios sin retiro ni jardín). */
@@ -76,6 +80,8 @@ export class StreetWear {
     const fresh = zone && priority >= zone.minPriority ? zone : null;
     this.paved = !!zone && priority <= zone.pathPriority;
     this.fresh = fresh;
+    const { pavers } = look;
+    this.pavers = pavers && !fresh && !this.stone && priority >= pavers.priority[0] && priority <= pavers.priority[1] ? pavers : null;
     if (fresh) this.wear = fresh.wear;
     // El tono de la calle sale de la foto; uno recién asfaltado es parejo.
     this.tone = this.stone ? cfg.stone.tone : fresh ? fresh.tone / (header[7] || 1) : 1;
