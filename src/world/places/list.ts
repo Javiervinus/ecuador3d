@@ -1,3 +1,5 @@
+import * as THREE from 'three/webgpu';
+import type { GeoFrame } from '../../core/geo';
 import type { GameConfig } from '../../core/types';
 import type { StopsFile } from '../busStops';
 import { CATHEDRAL } from '../cathedral';
@@ -18,6 +20,7 @@ import { SCATTER } from '../scatter';
 import { STREET } from '../street';
 import { TOWER } from '../tower';
 import { URBANIZATION } from '../urbanization';
+import type { Frame } from './physics';
 
 type MonumentsConfig = GameConfig['monuments'];
 
@@ -45,6 +48,11 @@ export function placesOf(cfg: MonumentsConfig): readonly Place[] {
     LISTS.set(cfg, list);
   }
   return list;
+}
+
+/** El marco de un lugar en el mundo: el eje x local apunta a su rumbo, (sen θ, −cos θ) en (x = este, z = sur). */
+export function placeFrame({ lat, lon, headingDeg = 0 }: Place, geo: GeoFrame): Frame {
+  return { ...geo.toLocal(lat, lon), turn: Math.PI / 2 - THREE.MathUtils.degToRad(headingDeg) };
 }
 
 /** Qué archivo es el de un lugar, para los errores. */

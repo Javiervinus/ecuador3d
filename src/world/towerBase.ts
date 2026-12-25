@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import type { SignFace, SignRect } from '../render/signAtlas';
 import { polyBoxes } from './mallParts';
 import { type Batch, type Glow, PATTERN, type Surface, glowOf, patternOf } from './monumentParts';
-import type { PlaceLight, PlaceSite } from './placeKit';
+import type { PlaceKit, PlaceLight, PlaceSite } from './placeKit';
+import { middle } from './places/footing';
 import { pave } from './street';
 
 const DEG = Math.PI / 180;
@@ -167,18 +168,13 @@ export interface BaseKit {
   detail: Batch;
   rails: Batch;
   site: PlaceSite;
-  palm(x: number, z: number, y: number, height: number): void;
+  palm: PlaceKit['palm'];
   signRect(s: SignFace): SignRect;
   signOffset: number;
 }
 
 const v2 = (ring: readonly (readonly number[])[]): THREE.Vector2[] => ring.map(([x, z]) => new THREE.Vector2(x, z));
 const v3 = (ring: readonly THREE.Vector2[]): THREE.Vector3[] => ring.map((p) => new THREE.Vector3(p.x, 0, p.y));
-
-function median(values: number[]): number {
-  const s = [...values].sort((a, b) => a - b);
-  return s[Math.floor(s.length / 2)];
-}
 
 /** Área con signo en el plano x-z (positiva = antihoraria con x a la derecha y z hacia arriba). */
 function signedArea(ring: readonly THREE.Vector2[]): number {
@@ -403,7 +399,7 @@ export function canopyLights(c: Canopy): PlaceLight[] {
 export function buildCanopy(c: Canopy, kit: BaseKit): void {
   const ring = v2(c.ring);
   const area = signedArea(ring);
-  const floor = median(ring.map((p) => kit.terrain(p.x, p.y)));
+  const floor = middle(kit.terrain, c.ring);
   const y0 = floor + c.soffit;
   const y1 = y0 + c.fascia;
   flat(kit.stone, ring, y0, false, new THREE.Color(c.colors.soffit), { ao: c.ao });
@@ -450,7 +446,7 @@ export function buildCanopy(c: Canopy, kit: BaseKit): void {
 export function buildBed(b: Bed, kit: BaseKit): void {
   const ring = v2(b.ring);
   const area = signedArea(ring);
-  const floor = median(ring.map((p) => kit.terrain(p.x, p.y)));
+  const floor = middle(kit.terrain, b.ring);
   const curbTop = floor + b.curb.height;
   const top = curbTop + b.hedge.height;
   const curb = new THREE.Color(b.curb.color);
@@ -463,7 +459,7 @@ export function buildBed(b: Bed, kit: BaseKit): void {
     footWall(kit, kit.stone, a, q, top, out, hedge, leaves, curbTop);
   });
   flat(kit.stone, ring, top, true, hedge, leaves);
-  for (const [x, z, height] of b.palms) kit.palm(x, z, curbTop, height);
+  for (const [x, z, height] of b.palms) kit.palm(x, z, curbTop, height, b.ring);
   kit.site.block(v3(ring), floor - kit.bury, top);
 }
 

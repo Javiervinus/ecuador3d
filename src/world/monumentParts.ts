@@ -273,13 +273,19 @@ let planning = false;
 /** ¿Se está planeando? Lo que baja un archivo aparte solo hace falta al dibujar. */
 export const isPlanning = (): boolean => planning;
 
-/** Corre el armado de un lugar por lo que dice de su física, sin gastar en lo que se ve. */
-export function plan(steps: Generator<void>): void {
-  planning = true;
-  try {
-    for (const _ of steps);
-  } finally {
-    planning = false;
+/**
+ * El armado de un lugar por lo que dice de su física, sin gastar en lo que se ve. Solo se planea durante cada paso: lo que
+ * otro arme entre dos de ellos sale entero.
+ */
+export function* planned(steps: Generator<void>): Generator<void> {
+  for (;;) {
+    planning = true;
+    try {
+      if (steps.next().done) return;
+    } finally {
+      planning = false;
+    }
+    yield;
   }
 }
 

@@ -358,6 +358,7 @@ export const PAVILION: PlaceType<PavilionFile> = {
   lights,
   // Con el rumbo en 90 (se comprueba al armar), el marco del lugar es el del mundo corrido a su origen.
   clear: (f) => (f.clear ?? []).map((ring) => ring.map(([x, z]): Point => [x - f.origin[0], z - f.origin[1]])),
+  bridges: ({ replaces: decks, posts, opens }) => ({ decks, posts, opens }),
   load: (f) => loadFigures(every<Figure>(f, 'figure').map((p) => p.file)),
   build: (f, kit) => new PavilionBuilder(f, kit).build(),
 };

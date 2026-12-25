@@ -4,7 +4,8 @@ import type { Batch, MonumentBase } from './monumentParts';
 import type { Finish } from '../render/monumentMaterial';
 import type { LotKit } from './streetLots';
 import { type StopsFile, stopFile } from './busStops';
-import type { FootingSamples } from './places/footing';
+import type { Point } from './pavilionFormat';
+import type { FootingSamples, Outline } from './places/footing';
 import type { Live } from './places/live';
 
 /**
@@ -89,8 +90,11 @@ export interface PlaceKit extends PlaceSite {
   tree(x: number, z: number, y: number, height: number, radius: number, color: THREE.Color): void;
   /** Un asiento a `seat` m del piso, mirando hacia `face` (rad, atan2(z, x)). */
   seat(x: number, z: number, face: number, seat: number): void;
-  /** Una palmera (pie a la altura `y` del mundo) para las palmeras de la ciudad. */
-  palm(x: number, z: number, y: number, height: number): void;
+  /**
+   * Una palmera (pie a la altura `y` del mundo) para las palmeras de la ciudad. `on`: si `y` no sale del suelo que tiene
+   * debajo sino del medio de un contorno (`middle`, world/places/footing.ts), cuál.
+   */
+  palm(x: number, z: number, y: number, height: number, on?: Outline): void;
   /**
    * Un auto estacionado a nivel del suelo: centro, hacia dónde mira la trompa (atan2(z, x) local)
    * y cuánto queda sobre el terreno. Va a los autos de la ciudad (world/parkedCars.ts), que lo
@@ -131,6 +135,18 @@ export interface PlaceLight {
   led: boolean;
 }
 
+/** Lo que un lugar dibuja en vez de los puentes de los datos (metros del mundo). */
+export interface OwnBridges {
+  /** Un punto de cada puente peatonal que no se arma. */
+  decks?: readonly Point[];
+  /** El pie de cada poste de luz. */
+  posts?: readonly number[][];
+  /** Dónde quedan sin borde. */
+  opens?: readonly Point[][];
+  /** Un punto del eje de la pasarela que reemplaza entera: por la suya se cruza a pie. */
+  crosses?: Point;
+}
+
 /**
  * Un tipo de lugar. Lo que se pide antes de armar (los letreros para
  * el atlas, las luces para el alumbrado y los despejes para los datos) sale de funciones puras de
@@ -147,6 +163,8 @@ export interface PlaceType<F> {
   lights(f: F): PlaceLight[];
   /** Polígonos (marco local) donde no quedan edificios, árboles ni postes de los datos. */
   clear(f: F): number[][][];
+  /** Lo que dibuja en vez de los puentes de los datos. */
+  bridges?(f: F): OwnBridges;
   /** Se ve desde toda la ciudad: se arma entero al abrir y no se quita. */
   landmark?: true;
   /** Baja lo que solo hace falta para dibujarlo, si hay algo; se espera antes de armarlo por segunda vez. */

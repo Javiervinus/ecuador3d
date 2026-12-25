@@ -19,7 +19,7 @@ export const ground = {
   grounds: undefined,
 } as unknown as Heightmap;
 
-const geo = new GeoFrame(city as ConstructorParameters<typeof GeoFrame>[0]);
+export const geo = new GeoFrame(city as ConstructorParameters<typeof GeoFrame>[0]);
 
 export interface Built {
   id: string;

@@ -368,7 +368,7 @@ class TowerBuilder {
       detail,
       rails,
       site,
-      palm: (x, z, y, height) => this.kit.palm(x, z, y, height),
+      palm: (...palm) => this.kit.palm(...palm),
       signRect: (s) => this.kit.signRect(s),
       signOffset: this.kit.signOffset,
     };

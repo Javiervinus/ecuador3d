@@ -20,10 +20,12 @@ function anything(): unknown {
 class Canvas {
   readonly style = {};
   readonly getContext = anything;
-  constructor(
-    public width = 1,
-    public height = 1,
-  ) {}
+  width: number;
+  height: number;
+  constructor(width = 1, height = 1) {
+    this.width = width;
+    this.height = height;
+  }
   addEventListener(): void {}
 }
 

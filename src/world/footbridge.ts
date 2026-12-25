@@ -438,4 +438,4 @@ function* build(f: FootbridgeFile, kit: PlaceKit): Generator<void> {
   mesh(w.glass, 'glass', kit.finish(f.glass), false);
 }
 
-export const FOOTBRIDGE: PlaceType<FootbridgeFile> = { check, signs: () => [], lights: () => [], clear: (f) => f.clear ?? [], build } as PlaceType<FootbridgeFile>;
+export const FOOTBRIDGE: PlaceType<FootbridgeFile> = { check, signs: () => [], lights: () => [], clear: (f) => f.clear ?? [], bridges: (f) => ({ crosses: f.replaces }), build } as PlaceType<FootbridgeFile>;

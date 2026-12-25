@@ -15,7 +15,7 @@ import type { Solids } from '../vehicles/solids';
 import type { DeckHit } from './bridges';
 import type { BuildingRecord } from './buildings';
 import type { Heightmap } from './heightmap';
-import { Parts, dropSpares, plan } from './monumentParts';
+import { Parts, dropSpares, planned } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
 import type { Place, PlaceKit, PlaceSite } from './placeKit';
 import type { Bronzes } from './bronzes';
@@ -255,7 +255,7 @@ export class Monuments {
    */
   private onArrival(root: THREE.Group, solids: PlaceSolids, build: (solid: boolean) => Generator<void>, load?: Task['load']): void {
     const [lods, clocks] = [this.lod.length, this.clocks.length];
-    plan(build(true));
+    for (const _ of planned(build(true)));
     root.clear();
     this.lod.length = lods;
     this.clocks.length = clocks;
