@@ -35,7 +35,7 @@ npm run dev
 ```
 
 Los pasos del pipeline están descritos en
-[docs/como-funciona.md](docs/como-funciona.md#pipeline-de-datos).
+[docs/datos.md](docs/datos.md#pipeline-de-datos).
 
 ### Reglas
 

@@ -54,4 +54,4 @@ su lugar:
 Los parques y las plazas que no son de un barrio van en `config/grounds/`, y un lugar modelado, en `config/` con su renglón en
 `config/monuments.json` ([arquitectura.md](arquitectura.md#dónde-se-agrega-algo)). Lo de toda la ciudad (`blend`, `fallback`,
 pintura) está en `config/districts.json`, y cómo se usa todo esto, en
-[como-funciona.md](como-funciona.md).
+[edificios.md](edificios.md#fachadas).
