@@ -1,6 +1,6 @@
 import type { CityShadow } from '../../render/cityShadow';
-import type { City } from '../boot/city';
-import type { Playing } from '../boot/openPlayer';
+import type { City } from './city';
+import type { Playing } from './openPlayer';
 
 type Casting = Pick<
   City,

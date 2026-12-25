@@ -9,7 +9,6 @@ import { Actions } from '../play/actions';
 import { Body } from '../play/body';
 import { Hours } from '../play/hours';
 import { Loop } from '../play/loop';
-import { openWorld } from '../play/openWorld';
 import { Status } from '../play/status';
 import { Turns } from '../play/turns';
 import type { View } from '../play/view';
@@ -17,6 +16,7 @@ import type { City } from './city';
 import type { EntryGate } from './entryGate';
 import type { Game } from './openGame';
 import type { Drawing } from './openRenderer';
+import { openWorld } from './openWorld';
 
 interface Parts {
   drawing: Drawing;

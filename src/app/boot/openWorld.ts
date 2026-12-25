@@ -2,14 +2,14 @@ import type { Vector3, WebGPURenderer } from 'three/webgpu';
 import game from '../../../config/game.json';
 import { Rounds } from '../../core/rounds';
 import type { WetStreets } from '../../world/wetStreets';
-import type { City } from '../boot/city';
-import type { Playing } from '../boot/openPlayer';
-import type { Travel } from '../boot/openTrips';
-import type { Stage } from '../boot/stage';
-import type { Tools } from '../boot/tools';
-import { Now } from './frame';
-import { loadRows, placeRows, skyRows, streetRows, waterRows } from './systems';
-import { World } from './world';
+import { Now } from '../play/frame';
+import { loadRows, placeRows, skyRows, streetRows, waterRows } from '../play/systems';
+import { World } from '../play/world';
+import type { City } from './city';
+import type { Playing } from './openPlayer';
+import type { Travel } from './openTrips';
+import type { Stage } from './stage';
+import type { Tools } from './tools';
 
 interface Parts {
   renderer: WebGPURenderer;

@@ -1,8 +1,8 @@
 import game from '../../../config/game.json';
 import type { Course } from '../../core/course';
 import type { Hud } from '../../ui/hud';
-import { castShadows } from '../play/shadows';
 import { View } from '../play/view';
+import { castShadows } from './castShadows';
 import type { City } from './city';
 import { EntryGate } from './entryGate';
 import { HeldBack } from './heldBack';
