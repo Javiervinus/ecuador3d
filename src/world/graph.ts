@@ -48,6 +48,7 @@ export class EdgeGraph {
   private readonly cells = new Map<number, number[]>();
   private readonly points: Int16Array;
   private offset = 0;
+  private placed = false;
 
   constructor(
     private readonly buffer: ArrayBuffer,
@@ -75,16 +76,24 @@ export class EdgeGraph {
     this.degree = new Uint8Array(nodes);
   }
 
-  /** Lo que se calcula de los datos, en pasos cortos (ver `indexed`). */
-  *index(): Generator<void> {
-    const { points, cell } = this;
+  /** Los puntos de los tramos, en metros: con esto ya se pueden dibujar. */
+  *place(): Generator<void> {
+    if (this.placed) return;
+    const { points } = this;
     const { unit, points: P } = this.graph;
-    const E = this.edges;
     for (let k = 0; k < P; k++) {
       this.x[k] = points[k * 2] * unit;
       this.z[k] = points[k * 2 + 1] * unit;
       if (k % STEP === STEP - 1) yield;
     }
+    this.placed = true;
+  }
+
+  /** Lo que se calcula de los datos, en pasos cortos (ver `indexed`). */
+  *index(): Generator<void> {
+    yield* this.place();
+    const { cell } = this;
+    const E = this.edges;
     for (let e = 0; e < E; e++) {
       if (e % STEP === STEP - 1) yield;
       let s = 0;
