@@ -16,14 +16,13 @@ export function digest(...parts: (string | ArrayBufferView)[]): string {
 /** El de cualquier dato: todos los decimales, y también el infinito, que en JSON sería nulo. */
 export const exact = (value: unknown): string => digest(JSON.stringify(value, (_, v: unknown) => (v === Infinity || v === -Infinity ? String(v) : v)));
 
-/** Una línea por dato de un resultado (lo que contesta un worker): su nombre, cuántos valores trae y su resumen. */
+/** Una línea por dato de un resultado (lo que contesta un worker): su nombre y su valor, o cuántos trae y su resumen. */
 export function partsOf(result: object, name = ''): string[] {
   return Object.entries(result).flatMap(([key, value]: [string, unknown]) => {
     const path = name ? `${name}.${key}` : key;
-    const list = Array.isArray(value) || ArrayBuffer.isView(value);
-    if (value && typeof value === 'object' && !list) return partsOf(value, path);
-    const count = list ? `${(value as { length: number }).length} valores ` : '';
-    return [`${path}: ${count}${ArrayBuffer.isView(value) ? digest(value) : exact(value)}`];
+    if (ArrayBuffer.isView(value)) return [`${path}: ${(value as Uint8Array).length} valores ${digest(value)}`];
+    if (Array.isArray(value)) return [`${path}: ${value.length} valores ${exact(value)}`];
+    return value && typeof value === 'object' ? partsOf(value, path) : [`${path}: ${value}`];
   });
 }
 
