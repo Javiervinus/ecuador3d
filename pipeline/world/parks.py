@@ -9,11 +9,31 @@ import shapely
 from scipy.spatial import cKDTree
 
 from world.base import ROOT, Ctx, log, polygon_parts, polygon_rings, write_file
-from world.imagery import load_tile, lonlat_to_px
+from world.imagery import fetch_tiles, load_tile, lonlat_to_px
 from world.osm import osm_area_geometries, overpass_fetch
 
 PITCH_SPORTS = ("other", "soccer", "basketball", "volleyball", "tennis")  # contrato con src/world/groundFormat.ts
 PITCH_SURFACES = ("photo", "grass", "turf", "hard", "earth", "sand", "blue", "teal")
+
+
+def pitch_points(ctx: Ctx, frame) -> tuple[np.ndarray, np.ndarray]:
+    """Los puntos de una cancha donde se mira la foto: uno por metro, sin sus orillas."""
+    inside = ctx.cfg["grounds"]["pitchPhoto"]["inside"]
+    cx, cz, ax, az, half, side = frame[:6]
+    u, v = (np.linspace(-inside, inside, 2 * int(max(6, h)) + 1) * h for h in (half, side))
+    u, v = (m.ravel() for m in np.meshgrid(u, v))
+    return cx + ax * u - az * v, cz + az * u + ax * v
+
+
+def fetch_pitch_photo(ctx: Ctx, frames: list) -> None:
+    """La foto de esas canchas, que nadie más baja entera: el paso de los árboles solo trae la de los parques."""
+    zoom, size = ctx.cfg["grounds"]["pitchPhoto"]["zoom"], ctx.cfg["imagery"]["tileSize"]
+    tiles: set[tuple[int, int]] = set()
+    for frame in frames:
+        px, py = lonlat_to_px(*ctx.frame.local_to_lonlat(*pitch_points(ctx, frame)), zoom, size)
+        tiles |= set(zip((px // size).astype(int).tolist(), (py // size).astype(int).tolist(), strict=True))
+    if failed := fetch_tiles(ctx, zoom, sorted(tiles)):
+        log(f"  Aviso: {failed} tiles z{zoom} no se pudieron descargar (sin foto, vale la etiqueta)")
 
 
 def pitch_surface(ctx: Ctx, sport: int, tagged: int, frame) -> int:
@@ -22,10 +42,13 @@ def pitch_surface(ctx: Ctx, sport: int, tagged: int, frame) -> int:
     Cuenta qué parte de la cancha es azul, turquesa, oscura (césped sintético) o verde; si nada alcanza, vale la etiqueta.
     """
     pc = ctx.cfg["grounds"]["pitchPhoto"]
-    cx, cz, ax, az, half, side = frame[:6]
-    u, v = (np.linspace(-pc["inside"], pc["inside"], 2 * int(max(6, h)) + 1) * h for h in (half, side))
-    u, v = (m.ravel() for m in np.meshgrid(u, v))
-    r, g, b = sample_tiles(ctx, cx + ax * u - az * v, cz + az * u + ax * v, pc["zoom"]).astype(float).T
+    half = frame[4]
+    seen = sample_tiles(ctx, *pitch_points(ctx, frame), pc["zoom"])
+    # Lo que no tiene foto viene en -1, y con esos números parecería una cancha azul.
+    seen = seen[seen[:, 0] >= 0]
+    if not len(seen):
+        return tagged
+    r, g, b = seen.astype(float).T
     light = 0.2126 * r + 0.7152 * g + 0.0722 * b
     if PITCH_SPORTS[sport] == "soccer" or PITCH_SURFACES[tagged] in ("grass", "turf"):
         dark = np.mean(light < pc["dark"])
@@ -45,7 +68,9 @@ def pitch_surface(ctx: Ctx, sport: int, tagged: int, frame) -> int:
 def step_pitch_surfaces(ctx: Ctx) -> None:
     """Vuelve a decidir la superficie de las canchas en los chunks de calles ya hechos."""
     changed = files = 0
-    for path in sorted((ctx.out / "roads").glob("*.json")):
+    chunks = sorted((ctx.out / "roads").glob("*.json"))
+    fetch_pitch_photo(ctx, [pitch[2:8] for path in chunks for pitch in json.loads(path.read_text()).get("f", [])])
+    for path in chunks:
         text = path.read_text()
         content = json.loads(text)
         for pitch in content.get("f", []):
@@ -156,10 +181,11 @@ def ground_features(ctx: Ctx) -> tuple[list, list]:
                 axis = sides[k] / lens[k]
                 center = rect.mean(axis=0)
                 frame = (*center, *axis, lens[k] / 2, lens[1 - k] / 2)
-                pitches.append((sport, pitch_surface(ctx, sport, surface, frame), frame, poly))
+                pitches.append((sport, surface, frame, poly))
         elif any_tag(tags, gc["parks"]):
             parks += polys
-    return parks, pitches
+    fetch_pitch_photo(ctx, [frame for *_, frame, _ in pitches])
+    return parks, [(sport, pitch_surface(ctx, sport, surface, frame), frame, poly) for sport, surface, frame, poly in pitches]
 
 
 def sample_tiles(ctx: Ctx, x: np.ndarray, z: np.ndarray, zoom: int) -> np.ndarray:
