@@ -671,6 +671,7 @@ export class Buildings {
     let sent = false;
     if (this.wanted.has(k)) made = await line.steps(this.make(k, built));
     if (made && this.wanted.has(k)) {
+      this.renew(k, made);
       const { mesh, relief } = made;
       await Promise.all([this.uploads.tree(mesh, line), relief && this.uploads.tree(relief.shell, line)]);
       sent = true;
@@ -812,10 +813,23 @@ export class Buildings {
     return records;
   }
 
-  /** Pone en la escena un tramo que ya está entero en la tarjeta. */
-  private show(k: number, r: Built, made: MadeChunk): void {
+  /** Mientras se armaba o subía pudo cambiar la foto de sus techos, o el cielo que ve: la de antes ya se soltó. */
+  private renew(k: number, made: MadeChunk): void {
     const { nx } = this.manifest.chunks;
     const [i, j] = [k % nx, Math.floor(k / nx)];
+    const { material, relief } = made;
+    const [image, sky] = [this.imagery.current(i, j), this.sky.current(i, j)];
+    for (const m of relief ? [material, relief.materials.volume, relief.materials.near] : [material]) {
+      if (image.texture !== made.image.texture) setRoofImage(m, image);
+      if (sky !== made.sky) setSkyMap(m, sky);
+    }
+    made.image = image;
+    made.sky = sky;
+  }
+
+  /** Pone en la escena un tramo que ya está entero en la tarjeta. */
+  private show(k: number, r: Built, made: MadeChunk): void {
+    this.renew(k, made);
     const { mesh, material, shops, records, ground, relief } = made;
     const grown = this.isFar(k) && !this.arrivals.get(k)?.whole ? 0 : 1;
     this.index.addChunk(k, records);
@@ -825,12 +839,6 @@ export class Buildings {
       if (r.relief!.lanterns.length) this.onLanterns(k, r.relief!.lanterns);
       this.relief.add(k, relief);
       for (const m of this.relief.materialsOf(k)) (m as unknown as SurfaceMaterial).setData('rise', riseOf(this.cfg, ground, grown));
-    }
-    // Mientras subía pudo cambiar la foto de sus techos, o el cielo que ve.
-    const [image, sky] = [this.imagery.current(i, j), this.sky.current(i, j)];
-    for (const m of [material, ...this.relief.materialsOf(k)]) {
-      if (image.texture !== made.image.texture) setRoofImage(m, image);
-      if (sky !== made.sky) setSkyMap(m, sky);
     }
     this.refreshSkyline(k);
   }
