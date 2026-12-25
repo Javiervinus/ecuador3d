@@ -1,3 +1,6 @@
+import alborada from '../../../config/fronts/alborada.json';
+import colinas from '../../../config/fronts/colinas.json';
+import suburbio from '../../../config/fronts/suburbio.json';
 import { download } from '../../core/retry';
 import type { DistrictsConfig, WorldManifest } from '../../core/types';
 import type { SKIRT } from './format';
@@ -29,6 +32,8 @@ export interface DistrictStyle {
   trimmed: number;
   plinth: number;
   plinths: WeightedColor[];
+  /** Parte de los zócalos que va del color de los remates, si no es la general (`buildings.relief.plinthMatch`). */
+  plinthMatch?: number;
   /** Qué tan gastada está la pintura: 0 = recién pintada, 1 = muy gastada. */
   wear: Range;
   /** Acabado de la fachada y de los costados a la vista (claves de FINISH). */
@@ -62,12 +67,32 @@ export interface DistrictStyle {
   /** Azoteas: parte con un techo de zinc sobre postes, y parte a medio construir (columnas en espera). */
   terrace: number;
   unfinished: number;
+  /**
+   * Barrio de ladera: las casas entran a la altura de su calle, y de las que están cuesta arriba (`from`: cuánto sube
+   * su terreno, m) una parte queda sobre un muro de contención con gradas. `extra`: lo que el muro sube sobre el terreno
+   * de atrás; `height`: entre qué alturas queda; `stone`: parte de piedra a la vista (el resto, hormigón).
+   */
+  raised?: { share: number; from: number; extra: Range; height: Range; stone: number };
+  /** Pisos a medio hacer: parte de las casas de dos pisos con el de arriba sin terminar y parte de las de uno con otro encima, y peso de cada estado. */
+  half?: { upper: number; added: number; walls: number; frame: number; columns: number };
   /** Parte de las calles comerciales con locales sin nombre en toda la planta baja (los negocios con nombre siempre están). */
   shops?: number;
+  /** Fuera de una calle comercial de los datos: parte de las casas al ras de la vereda con locales sin nombre abajo. */
+  stores?: number;
+  /** Metros de la planta baja con locales de lado a lado, si no son los generales (`ground.shop`): en una casa baja, más quitan el piso de arriba. */
+  shopHeight?: number;
   /** Planta baja sin negocios en los datos: parte con garaje. */
   garage: number;
   /** Frente del lote: muro, reja, muro con reja o abierto (jardín o parqueo) si la casa está retirada; el resto, al ras. */
-  front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range; /** Portones: parte con entrada de carro y parte de plancha maciza, si no son los generales. */ gate?: { cars: number; solid: number } };
+  front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range; /** Portones: parte con entrada de carro y parte de plancha maciza, si no son los generales. */ gate?: { cars: number; solid: number }; /** De qué es el muro, si no va siempre enlucido y pintado. */ finish?: Weighted<'plaster' | 'block' | 'cement'> };
+  /**
+   * Porche enrejado de una casa que llega a la vereda: muro bajo (`low`, m) con reja hasta el dintel y, detrás, el cuarto
+   * abierto (`depth`, m). `share`: parte de las crujías que lo llevan, fuera de la puerta y el garaje; las demás, ventana.
+   * El muro bajo es el zócalo de la casa (`plinth`, `dressing.skirt`). Una casa retirada no lo usa: para ella está `front.both`.
+   */
+  porch?: { probability: number; share: Range; low: Range; depth: Range; bay: Range };
+  /** Color de las rejas de ventanas, puertas, porches y cercas, si no es el de toda la ciudad. */
+  metals?: WeightedColor[];
   /** Lo que viste los muros de una casa: dibujo de sus rejas y cercas, material del zócalo, y parte de las casas que lleva cada cosa. */
   dressing: {
     iron: Weighted<IronStyle>;
@@ -99,10 +124,20 @@ export interface District {
   bbox: [number, number, number, number];
   /** Zona de fondo: también cubre ríos y campo, y no toma edificios de las demás al mezclar los límites. */
   background: boolean;
+  /** Zona medida de pocas cuadras: sus edificios no toman el estilo de la vecina al mezclar los límites (los de afuera sí pueden tomar el suyo). */
+  firm: boolean;
+}
+
+/** Una casa que se reconoce (config/fronts/<barrio>.json): dónde está y qué cambia del estilo de su barrio. */
+export interface Front {
+  ring: number[];
+  style: DistrictStyle;
 }
 
 /** Lo que recibe el worker. */
 export interface DistrictSetup {
+  /** Casas con su propia fachada, medida en fotos de la calle. */
+  fronts: Front[];
   styles: Record<string, DistrictStyle>;
   /** De la zona más chica a la más grande. */
   areas: District[];
@@ -156,6 +191,8 @@ export interface DistrictArea {
   why?: string;
   /** Ver District.background. */
   background?: boolean;
+  /** Ver District.firm. */
+  firm?: boolean;
   zones?: ZoneRef[];
   /** Límites hechos a mano donde OSM no tiene, en el marco de zones.json, con su fuente. */
   polygons?: { ring: number[]; source: string }[];
@@ -183,6 +220,9 @@ function boxOf(rings: number[][]): District['bbox'] {
   return box;
 }
 
+/** Las casas de cada barrio que se reconocen: su archivo dice el estilo que siguen y qué cambia cada una. */
+const FRONTS: { style: string; houses: { ring: number[]; set: object }[] }[] = [suburbio, alborada, colinas];
+
 /** Las entradas de la config, con el tipo que un JSON no puede dar. */
 export const districtAreas = (config: DistrictsConfig): DistrictArea[] => config.areas as DistrictArea[];
 
@@ -198,16 +238,17 @@ export function zonesOf(ref: ZoneRef, zones: Zone[]): Zone[] {
  * zones.json. Una zona que no está en los datos se salta: otra ciudad usa solo `fallback`.
  */
 export function districtSetup(config: DistrictsConfig, zones: Zone[]): DistrictSetup {
-  const areas = districtAreas(config).flatMap(({ name, style, background = false, zones: refs = [], polygons = [] }) =>
+  const areas = districtAreas(config).flatMap(({ name, style, background = false, firm = false, zones: refs = [], polygons = [] }) =>
     [...refs.flatMap((ref) => zonesOf(ref, zones).map((z) => z.rings)), ...polygons.map((p) => [p.ring])].map(
-      (rings): District => ({ name, style, rings, bbox: boxOf(rings), background }),
+      (rings): District => ({ name, style, rings, bbox: boxOf(rings), background, firm }),
     ),
   );
   const { blend, reach, fallback, wall, paint } = config;
   const styles = config.styles as unknown as Record<string, DistrictStyle>;
   const size = new Map(areas.map((a) => [a, area(a.rings)]));
   areas.sort((a, b) => (size.get(a) ?? 0) - (size.get(b) ?? 0));
-  return { styles, areas, fallback, blend, reach, wall, paint };
+  const fronts = FRONTS.flatMap(({ style, houses }) => houses.map(({ ring, set }): Front => ({ ring, style: over(styles[style], set) })));
+  return { styles, areas, fronts, fallback, blend, reach, wall, paint };
 }
 
 /** Baja las zonas del mundo (paso `places`) y arma los barrios; sin ellas, toda la ciudad usa `fallback`. */
@@ -220,6 +261,17 @@ export async function loadDistricts(config: DistrictsConfig, manifestUrl: string
     console.warn('[districts] sin límites de barrios:', manifest.places.zones, err);
     return districtSetup(config, []);
   }
+}
+
+/** `base` con lo que trae `top` encima; las listas y lo que no es un objeto se cambian enteros, y los pesos (`rail`, `roof`, `side`) también. */
+function over<T extends object>(base: T, top: object): T {
+  const out = { ...base } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(top)) {
+    const old = out[key];
+    const nested = ['balcony', 'window', 'dressing'].includes(key) && value && typeof value === 'object' && old && typeof old === 'object';
+    out[key] = nested ? { ...old, ...value } : value;
+  }
+  return out as T;
 }
 
 /** Pesos acumulados, en el orden de la config. */
@@ -331,7 +383,9 @@ export function districtFinder(setup: DistrictSetup): FindDistrict {
     };
   };
   const paints = new Map(Object.entries(setup.styles).map(([id, style]) => [id, paintOf(aged(style))]));
+  const fronts = setup.fronts.map(({ ring, style }) => ({ ring, box: boxOf([ring]), paint: paintOf(aged(style)) }));
   const areaAt = areaFinder(areas, setup.reach);
+  const firm = areas.flatMap((a, k) => (a.firm ? [k] : []));
   const [dust] = palette([tint.dust]);
 
   return (x, z, seed) => {
@@ -339,8 +393,14 @@ export function districtFinder(setup: DistrictSetup): FindDistrict {
     const shift = blend * Math.sqrt(rand(seed, SALT.distance));
     let at = areaAt(x + shift * Math.cos(angle), z + shift * Math.sin(angle));
     if (at >= 0 && areas[at].background) at = areaAt(x, z);
+    const own = firm.find((k) => {
+      const { bbox, rings } = areas[k];
+      return x > bbox[0] && z > bbox[1] && x < bbox[2] && z < bbox[3] && within(rings, x, z);
+    });
+    if (own !== undefined) at = own;
     const id = at < 0 ? setup.fallback : areas[at].style;
-    const paint = paints.get(id);
+    const front = fronts.find(({ ring, box }) => x > box[0] && z > box[1] && x < box[2] && z < box[3] && insideRing(ring, x, z));
+    const paint = front?.paint ?? paints.get(id);
     if (!paint) throw new Error(`config/districts.json: no existe el estilo "${id}"`);
 
     const tone = drawn(paint.sums, rand(seed, SALT.color));

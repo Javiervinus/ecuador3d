@@ -46,6 +46,8 @@ export interface RoadShading {
   layout: ReturnType<typeof roadLayoutValues>;
   /** Hasta dónde llegan las distancias de las texturas (m). */
   influence: number;
+  /** Cada cuántos metros vuelve a empezar la posición a lo largo de una calle. */
+  period: number;
   /** Material de cada canal de T0. */
   drawOrder: string[];
   /** Textura vacía para los chunks sin calles cargadas. */
@@ -130,7 +132,7 @@ export function createRoadShading(cfg: GameConfig['roads'], cells: number, side:
   empty.magFilter = THREE.LinearFilter;
   empty.minFilter = THREE.LinearFilter;
   empty.needsUpdate = true;
-  return { empty, drawOrder: cfg.drawOrder, influence: cfg.raster.influence, surface: roadSurfaceUniforms(cfg), layout: roadLayoutValues(cfg, cells, side) };
+  return { empty, drawOrder: cfg.drawOrder, influence: cfg.raster.influence, period: cfg.raster.period, surface: roadSurfaceUniforms(cfg), layout: roadLayoutValues(cfg, cells, side) };
 }
 
 /** Texturas por chunk que arma src/world/roadWorker.ts (T0…T4). */

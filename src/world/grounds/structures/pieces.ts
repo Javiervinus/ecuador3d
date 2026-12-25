@@ -125,6 +125,23 @@ const LAMP: Record<LampName, (seat: Seat) => void> = {
   highPole(seat) {
     parkLamp(seat, 12, 1.9);
   },
+  /** Avenida con carril de la Metrovía: poste negro en medio del parterre, con un brazo curvo para cada calzada, como alas de gaviota. */
+  gull(seat) {
+    const { shapes } = seat;
+    up(seat, 0, 0.6, [[0.2, 0], [0.2, 0.05], [0.12, 0.12], [0.1, 0.6]], 8, 'black');
+    shapes.tube(put(seat, 0, 0, 0.5), put(seat, 0, 0, 7.75), 0.085, 'black', 0.055);
+    for (const d of [-1, 1]) {
+      let last = put(seat, 0, 0, 7.6);
+      for (let k = 1; k <= 6; k++) {
+        const t = k / 6;
+        const next = put(seat, 1.55 * t * d, 0, 7.6 + 0.92 * Math.sin(t * Math.PI * 0.62));
+        shapes.tube(last, next, 0.05 - 0.003 * k, 'black');
+        last = next;
+      }
+      shapes.box(put(seat, 1.82 * d, 0, 8.4), [0.62, 0.09, 0.24], seat.turn, 'black', true);
+      shapes.box(put(seat, 1.84 * d, 0, 8.385), [0.44, 0.015, 0.17], seat.turn, 'lampGlass', true);
+    }
+  },
   /** Tubo de luz que cuelga de dos cables bajo el toldo de un mercado, atravesado a su rumbo. */
   marketTube(seat) {
     const { shapes } = seat;
