@@ -26,6 +26,7 @@ LOOKS = {
     'junta': {'color': '#50555c'},
     'crema': {'color': '#cfc7b2', 'pattern': 'stucco'},
     'cremaClaro': {'color': '#d8d2c2', 'pattern': 'stucco'},
+    'fondo': {'color': '#aaa28f', 'pattern': 'stucco', 'ao': 0.85},
     'cielo': {'color': '#c3bcaa', 'pattern': 'stucco', 'ao': 0.75},
     'terraza': {'color': '#75746f', 'pattern': 'stucco'},
     'teja': {'color': '#a3654a', 'pattern': 'corrugated'},
@@ -38,15 +39,15 @@ LOOKS = {
     'marquesinaAbajo': {'color': '#c5bda9', 'ao': 0.85},
     'tira': {'color': '#efe6cf', 'glow': {'color': '#ffe8bf', 'intensity': 1.3}},
     'madera': {'color': '#2f231b'},
-    'interior': {'color': '#5b4326', 'glow': {'color': '#ffc986', 'intensity': 0.35}},
-    'lobby': {'color': '#5e4a30', 'glow': {'color': '#ffd59a', 'intensity': 0.5}},
+    'interior': {'color': '#5b4326', 'glow': {'color': '#ffc986', 'intensity': 0.09}},
+    'lobby': {'color': '#5e4a30', 'glow': {'color': '#ffd59a', 'intensity': 0.13}},
     'verde': {'color': '#4d9a38', 'glow': {'color': '#6fd04e', 'intensity': 0.35}},
     'cafe': {'color': '#4b4239'},
     'portal': {'color': '#c6b983', 'pattern': 'stucco'},
     'concreto': {'color': '#cdccc4', 'pattern': 'stucco'},
     'muroAlto': {'color': '#cbc8bb', 'pattern': 'stucco'},
     'persiana': {'color': '#c2b887', 'pattern': 'bars'},
-    'persianaGris': {'color': '#b5b09f', 'pattern': 'bars'},
+    'persianaGris': {'color': '#c9c09a', 'pattern': 'bars'},
     'persianaRoja': {'color': '#7d3a2a', 'pattern': 'bars'},
     'rojo': {'color': '#a8322f'},
     'azul': {'color': '#2b3044'},
@@ -58,7 +59,7 @@ LOOKS = {
     'bronce': {'color': '#4a3b2a'},
     'foco': {'color': '#f2e8cf', 'glow': {'color': '#ffdca6', 'intensity': 2.0}},
     'aire': {'color': '#b9bab6', 'pattern': 'bars'},
-    'piso': {'color': '#71483a', 'pattern': 'slabs', 'scale': [2.4, 2.4]},
+    'piso': {'color': '#5c4035', 'pattern': 'slabs', 'scale': [2.4, 2.4]},
     'filo': {'color': '#8f8b80', 'pattern': 'stucco'},
     'bolardo': {'color': '#25272a'},
 }
@@ -123,7 +124,7 @@ z = Z_ARCH
 STEP = (HOTEL - ARCH - 0.92) / 4
 PILLARS = [ARCH + 0.46 + STEP * k for k in range(5)]
 rolls = [{'style': 'rolloGris', 'y': 0.65, 'h': 2.7, 'w': 2.7, 'at': [p + STEP / 2 - ARCH for p in PILLARS[:4]]}]
-add(mass(block(ARCH, -25, HOTEL, -0.4), -0.5, 4.4, 'crema', facades=[{'on': 's', 'rows': rolls}]))
+add(mass(block(ARCH, -25, HOTEL, -0.4), -0.5, 4.4, 'fondo', facades=[{'on': 's', 'rows': rolls}]))
 for p in PILLARS:
     add({**box([p, -0.4, z - 0.46], [0.9, 4.2, 0.9], 'cremaClaro'), 'open': False})
     add(box([p, 0.12, z - 0.46], [0.98, 0.5, 0.98], 'piedra', repeat={'count': 4, 'step': [0, 0.54, 0]}))
@@ -216,18 +217,18 @@ for x in (-21.0, -13.6, -9.9, 23.2, 37.9):
 for x, w in ((-31.8, 3.9), (37.4, 0.6)):
     add({**box([x, 0.1, w], [0.55, 1.15, 0.42], 'bolardo', near=True), 'open': False})
 
-# 7. Los faroles negros de fierro, uno por punta y dos en medio, con su luz; y la de la marquesina.
+# 7. Los faroles negros de fierro, uno por punta y uno en medio (los datos ya traen otros), con su luz; y la de la marquesina.
 lamps = []
-for x, w, turn in ((-39.0, 3.75, 90), (-13.85, 4.2, 90), (6.0, 4.05, 90), (38.4, 2.4, 60)):
+for x, w, turn in ((-39.0, 3.75, 90), (-13.85, 4.2, 90), (38.4, 2.4, 60)):
     d = (math.cos(math.radians(turn)), math.sin(math.radians(turn)))
     add({'is': 'turned', 'at': [x, 0.1, w], 'profile': [[0.2, 0], [0.2, 0.12], [0.13, 0.3], [0.11, 1.0], [0.075, 1.1], [0.055, 4.9], [0.0, 5.3]], 'sides': 10, 'look': 'bolardo', 'solid': True})
     add({'is': 'bar', 'path': [[x, 4.6, w], [x + 0.3 * d[0], 5.05, w + 0.3 * d[1]], [x + 0.7 * d[0], 5.0, w + 0.7 * d[1]]], 'r': 0.03, 'sides': 6, 'look': 'bolardo', 'open': True})
     add({'is': 'turned', 'at': [x + 0.7 * d[0], 4.42, w + 0.7 * d[1]], 'profile': [[0.0, 0], [0.13, 0.05], [0.17, 0.24]], 'sides': 10, 'look': 'foco'})
     add({'is': 'turned', 'at': [x + 0.7 * d[0], 4.65, w + 0.7 * d[1]], 'profile': [[0.27, 0], [0.24, 0.08], [0.05, 0.26], [0.0, 0.4]], 'sides': 10, 'look': 'bolardo'})
-    lamps.append((x + 0.7 * d[0], w + 0.7 * d[1], 4.4, 0.45))
-lamps.append((13.1, 2.0, 3.9, 0.35))
+    lamps.append((x + 0.7 * d[0], w + 0.7 * d[1], 4.8, 0.45))
+lamps.append((13.1, 2.0, 4.25, 0.35))
 
-plants = {'neem': [[-28.6, 4.1, 40, 50, 62, 19], [28.4, 2.85, 140, 44, 58, 19], [34.4, 2.85, 250, 46, 60, 19]]}
+plants = {'neem': [[-28.6, 4.1, 40, 56, 72, 19], [28.4, 2.85, 140, 58, 76, 19], [34.4, 2.85, 250, 60, 80, 19]]}
 
 t = math.radians(TURN)
 world = lambda x, z: [AT[0] + x * math.cos(t) - z * math.sin(t), AT[1] + x * math.sin(t) + z * math.cos(t)]
