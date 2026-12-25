@@ -194,6 +194,289 @@ def search_osm_places(ctx: Ctx, text: SearchText) -> list[dict]:
     return places
 
 
+# Cómo se parecen los nombres, de más a menos (gana el nivel más bajo): los tres primeros y
+# `within` con la misma categoría son el mismo lugar; los otros solo corrigen la posición.
+SAME_WORDS, SAME_LOOSE, SAME_OWN, WITHIN, CONTAINS = range(5)
+
+
+class PlaceNames:
+    """Cómo se comparan los nombres de dos lugares (config `osmPlaces.match`)."""
+
+    def __init__(self, ctx: Ctx, text: SearchText) -> None:
+        sc = ctx.cfg["search"]
+        self.text = text
+        self.mc = sc["osmPlaces"]["match"]
+        pc = sc["places"]
+        self.cats = pc["categories"]
+        self.fallback = len(self.cats)
+        self.groups = [c["group"] for c in self.cats] + [pc["fallback"]["group"]]
+        self.weights = [c["weight"] for c in self.cats] + [pc["fallback"]["weight"]]
+        self.stop = set(sc["text"]["stopwords"])
+        self.ignore = {t for w in self.mc["ignoreWords"] for t in self.text.tokens(w)}
+        # Genéricas: las de los nombres y alias de las categorías (no las de `prefixes`: "Tía" y "Supermaxi"
+        # son marcas) y `genericWords`.
+        phrases = [w for c in self.cats for w in [c["label"], *c.get("aliases", [])]]
+        self.generic = {t for w in [*phrases, *self.mc["genericWords"]] for t in self.text.tokens(w)}
+        self.far = {k for k, c in enumerate(self.cats) if c["label"] in set(self.mc["farCategories"])}
+        self.holds = {k for k, c in enumerate(self.cats) if c["label"] in set(self.mc["containers"])}
+
+    def words(self, name: str) -> frozenset[str]:
+        """Las palabras del nombre sin las vacías ni las de `ignoreWords`."""
+        return frozenset(t for t in self.text.tokens(name) if t not in self.stop and t not in self.ignore)
+
+    def full(self, name: str) -> frozenset[str]:
+        """Las palabras del nombre sin las vacías."""
+        return frozenset(t for t in self.text.tokens(name) if t not in self.stop)
+
+    def glued(self, name: str, trim: bool = False) -> str:
+        """Las palabras en orden y juntas ("Entre Ríos" = "EntreRíos"); con `trim`, sin las de categoría
+        del comienzo, que dicen qué es ("CC. Riocentro EntreRios" = "Riocentro Entre Ríos")."""
+        toks = [t for t in self.text.tokens(name) if t not in self.stop and t not in self.ignore]
+        while trim and toks and toks[0] not in self.own(frozenset(toks[:1])):
+            toks.pop(0)
+        return "".join(toks)
+
+    def own(self, ws: frozenset[str]) -> frozenset[str]:
+        """Las palabras que distinguen el nombre: sin las de categoría, las genéricas ni las muy cortas."""
+        return frozenset(t for t in ws if t not in self.generic and len(t) >= self.mc["minWordLength"])
+
+    def vague(self, cat: int) -> bool:
+        """Si la categoría es muy general."""
+        return cat == self.fallback or bool(self.cats[cat].get("generic"))
+
+
+def sites(points: list[tuple[float, float]], near_m: float) -> int:
+    """En cuántos lugares distintos (a más de `near_m` entre sí) están estos puntos."""
+    seen: list[tuple[float, float]] = []
+    for x, z in points:
+        if all(math.hypot(x - a, z - b) > near_m for a, b in seen):
+            seen.append((x, z))
+    return len(seen)
+
+
+class OsmIndex:
+    """Los lugares de OSM, para encontrar cuál es el mismo que uno de Overture. Por las palabras del nombre y los alternativos
+    (con y sin `ignoreWords`), por las propias y la categoría, y por palabra del nombre principal (para los contenidos)."""
+
+    def __init__(self, names: PlaceNames, osm: list[dict], places: list[dict], near_m: float) -> None:
+        self.names, self.osm = names, osm
+        self.by_full: dict[frozenset, set[int]] = defaultdict(set)
+        self.by_words: dict[frozenset, set[int]] = defaultdict(set)
+        self.by_own: dict[tuple[frozenset, int], set[int]] = defaultdict(set)
+        self.by_glued: dict[str, set[int]] = defaultdict(set)
+        self.by_glued_own: dict[tuple[str, int], set[int]] = defaultdict(set)
+        self.by_token: dict[str, list[int]] = defaultdict(list)
+        spots: dict[frozenset, list[tuple[float, float]]] = defaultdict(list)
+        self.osm_words = []
+        for j, q in enumerate(osm):
+            for name in [q["name"], *q["alt"]]:
+                ws = names.words(name)
+                if not names.own(names.full(name)):
+                    continue
+                self.by_full[names.full(name)].add(j)
+                if names.own(ws):
+                    self.by_words[ws].add(j)
+                    self.by_glued[names.glued(name)].add(j)
+                    spots[ws].append((q["x"], q["z"]))
+                if len(names.own(ws)) >= names.mc["minCoreTokens"]:
+                    self.by_own[(names.own(ws), q["cat"])].add(j)
+                    self.by_glued_own[(names.glued(name, trim=True), q["cat"])].add(j)
+            self.osm_words.append(names.words(q["name"]))
+            for t in self.osm_words[-1]:
+                self.by_token[t].append(j)
+        self.osm_sites = {form: sites(points, near_m) for form, points in spots.items()}
+        self.by_rarest: dict[str, list[int]] = defaultdict(list)
+        for j, ws in enumerate(self.osm_words):
+            if names.own(ws):
+                self.by_rarest[min(ws, key=lambda t: (len(self.by_token[t]), t))].append(j)
+        self.ovt_count: dict[frozenset, int] = defaultdict(int)
+        for p in places:
+            self.ovt_count[names.words(p["name"])] += 1
+
+    def radius(self, level: int, form: frozenset, p: dict, q: dict) -> float:
+        """A cuántos metros valen como el mismo lugar `p`, de Overture, y `q`, de OSM, si se parecen en `form`."""
+        names, mc = self.names, self.names.mc
+        if self.osm_sites.get(form, 0) >= 2 or self.ovt_count[form] >= mc["chainCount"]:
+            return mc["chainMeters"]
+        drawn = not isinstance(q["geom"], (shapely.Point, shapely.MultiPoint)) or q["notable"]
+        alike = p["cat"] == q["cat"] or len(names.own(form)) >= mc["minCoreTokens"]
+        if level < WITHIN and drawn and alike and (p["cat"] in names.far or q["cat"] in names.far):
+            return mc["farMeters"]
+        big = names.weights[q["cat"] if level == CONTAINS else p["cat"]] >= mc["importantWeight"]
+        return mc["meters"] if big else mc["smallMeters"]
+
+    def alike(self, p: dict) -> dict[int, int]:
+        """Los de OSM que se llaman parecido a `p`, y cuánto."""
+        names, mc = self.names, self.names.mc
+        ws = names.words(p["name"])
+        mine = names.own(ws)
+        if not names.own(names.full(p["name"])):
+            return {}
+        levels: dict[int, int] = {}
+        loose = [*self.by_words.get(ws, ()), *self.by_glued.get(names.glued(p["name"]), ())] if mine else []
+        core = [*self.by_own.get((mine, p["cat"]), ()), *self.by_glued_own.get((names.glued(p["name"], trim=True), p["cat"]), ())]
+        for level, js in (
+            (SAME_WORDS, self.by_full.get(names.full(p["name"]), ())),
+            (SAME_LOOSE, loose),
+            (SAME_OWN, core if len(mine) >= mc["minCoreTokens"] else ()),
+        ):
+            for j in js:
+                levels.setdefault(j, level)
+        if mine:
+            # Contenidos: el nombre dentro del de OSM (lo busca su palabra más rara), del mismo grupo; o
+            # el de OSM dentro del nombre (lo buscan sus palabras más raras), si tiene otros adentro.
+            rarest = min(ws, key=lambda t: len(self.by_token.get(t, ())))
+            for j in self.by_token.get(rarest, ()):
+                if ws < self.osm_words[j] and names.groups[self.osm[j]["cat"]] == names.groups[p["cat"]]:
+                    levels.setdefault(j, WITHIN)
+            for j in (j for t in ws for j in self.by_rarest.get(t, ())):
+                if self.osm_words[j] < ws and self.osm[j]["cat"] in names.holds:
+                    levels.setdefault(j, CONTAINS)
+        return levels
+
+    def match(self, p: dict) -> tuple[int, int, float] | None:
+        """El de OSM que es el mismo lugar que `p`: cuál, cuánto se parecen los nombres y a cuántos metros está."""
+        names, mc = self.names, self.names.mc
+        ws = names.words(p["name"])
+        spot = shapely.Point(p["x"], p["z"])
+        found = []
+        for j, level in self.alike(p).items():
+            q = self.osm[j]
+            form = self.osm_words[j] if level == CONTAINS else ws
+            if level >= WITHIN and len(names.own(form)) < mc["minCoreTokens"]:
+                continue
+            # Con una sola palabra propia ("Guangala", "Orquídeas") el nombre dice poco: además, del mismo
+            # grupo de categorías (un barrio no es la tienda que se llama como él).
+            if len(names.own(form)) < mc["minCoreTokens"] and names.groups[p["cat"]] != names.groups[q["cat"]]:
+                continue
+            d = float(shapely.distance(spot, q["geom"]))
+            if d <= self.radius(level, form, p, q):
+                found.append((level, d, j))
+        if not found:
+            return None
+        found.sort()
+        level, d, j = found[0]
+        # Varios igual de parecidos y lejos entre sí: el nombre se repite, vale solo si está al lado.
+        rivals = [self.osm[k] for lv, _, k in found[1:] if lv == level]
+        spread = max((math.hypot(self.osm[j]["x"] - r["x"], self.osm[j]["z"] - r["z"]) for r in rivals), default=0.0)
+        if spread > mc["chainMeters"] and d > mc["chainMeters"]:
+            return None
+        if level == WITHIN and p["cat"] != self.osm[j]["cat"]:
+            level = CONTAINS
+        return j, level, d
+
+
+def add_names(text: SearchText, p: dict, extra: list[str]) -> None:
+    """Suma a un lugar los nombres alternativos que no tenía."""
+    names = {text.plain(n) for n in [p["name"], *p["alt"]]}
+    for n in extra:
+        if text.plain(n) not in names:
+            p["alt"].append(n)
+            names.add(text.plain(n))
+
+
+def settle_matches(
+    names: PlaceNames, places: list[dict], osm: list[dict], matched: dict[int, list[tuple[int, int, float]]], notable: float
+) -> tuple[list[dict], set[int], set[int]]:
+    """Lleva cada lugar emparejado a donde dice OSM y junta los repetidos. Devuelve los que se movieron, los de Overture que
+    sobran y los de OSM que ya están. `notable`: cuánto sube el peso de uno notable."""
+    moves: list[dict] = []
+
+    def move(i: int, q: dict, d: float) -> None:
+        p = places[i]
+        if d > names.mc["keepMeters"]:
+            meters = math.hypot(q["x"] - p["x"], q["z"] - p["z"])
+            moves.append({"name": p["name"], "from": (p["x"], p["z"]), "to": (q["x"], q["z"]), "meters": meters})
+            moves[-1]["osm"] = q
+            p["x"], p["z"] = q["x"], q["z"]
+
+    drop: set[int] = set()
+    covered: set[int] = set()
+    for j, hits in matched.items():
+        q = osm[j]
+        for level, i, d in hits:
+            if level == CONTAINS:
+                move(i, q, d)
+        same = [(i, d) for level, i, d in hits if level < CONTAINS]
+        # Varios de Overture con ese nombre y lejos entre sí pueden ser locales distintos: se juntan solo
+        # si uno ya estaba en el de OSM (los demás son copias mal puestas); si ninguno, no se toca nada.
+        pairs = itertools.combinations(same, 2)
+        spread = max(
+            (math.hypot(places[a]["x"] - places[b]["x"], places[a]["z"] - places[b]["z"]) for (a, _), (b, _) in pairs),
+            default=0.0,
+        )
+        if not same or (spread > names.mc["chainMeters"] and all(d > names.mc["keepMeters"] for _, d in same)):
+            continue
+        covered.add(j)
+        rep, d = max(same, key=lambda h: places[h[0]].get("conf", 0.0))
+        p = places[rep]
+        move(rep, q, d)
+        add_names(names.text, p, [*(places[i]["name"] for i, _ in same if i != rep), q["name"], *q["alt"]])
+        drop.update(i for i, _ in same if i != rep)
+        if names.vague(p["cat"]) and not names.vague(q["cat"]):
+            p["cat"] = q["cat"]
+        if q["notable"]:
+            p["rank"] = min(p["rank"] + notable, 1.0)
+    return moves, drop, covered
+
+
+def add_missing(names: PlaceNames, out: list[dict], osm: list[dict], covered: set[int], near_m: float) -> tuple[int, int]:
+    """Suma a `out` los de OSM sin pareja, sin repetir los que ya están (en una grilla de `near_m`). Devuelve cuántos sumó y
+    cuántos ya estaban con otro nombre."""
+    grid: dict[tuple[int, int], list[int]] = defaultdict(list)
+
+    def cell(p: dict) -> tuple[int, int]:
+        return math.floor(p["x"] / near_m), math.floor(p["z"] / near_m)
+
+    def twin(q: dict) -> int | None:
+        """Uno que ya está y es el mismo: mismas palabras; o del mismo grupo de categorías y con las
+        propias de uno en las del otro ("KFC" y "KFC - San Marino"); o, a `twinMeters`, del mismo grupo y
+        compartiendo al menos `twinShare` de las propias ("Hospital del Día Efrén Jurado López" y
+        "Hospital Dr. Efren Jurado Day Lopez") o con todas las palabras de uno en el otro ("Farmacia" y
+        "Farmacia Cruz Azul", "Jardines Plaza" y "Centro comercial Jardines Plaza")."""
+        qw = names.words(q["name"])
+        cx, cz = cell(q)
+        for k in (k for dx in (-1, 0, 1) for dz in (-1, 0, 1) for k in grid[(cx + dx, cz + dz)]):
+            p = out[k]
+            d = math.hypot(p["x"] - q["x"], p["z"] - q["z"])
+            if d >= near_m:
+                continue
+            pw = names.words(p["name"])
+            if pw == qw or (names.own(pw) and names.glued(p["name"]) == names.glued(q["name"])):
+                return k
+            if names.groups[p["cat"]] != names.groups[q["cat"]]:
+                continue
+            if names.own(pw) and names.glued(p["name"], trim=True) == names.glued(q["name"], trim=True):
+                return k
+            a, b = names.own(pw), names.own(qw)
+            if a and b and (a <= b or b <= a):
+                return k
+            if d < names.mc["twinMeters"] and (pw <= qw or qw <= pw or len(a & b) >= names.mc["twinShare"] * len(a | b) > 0):
+                return k
+        return None
+
+    for k, p in enumerate(out):
+        grid[cell(p)].append(k)
+    order = sorted(
+        (j for j in range(len(osm)) if j not in covered),
+        key=lambda j: (not osm[j]["notable"], isinstance(osm[j]["geom"], shapely.Point), -osm[j]["rank"], j),
+    )
+    added = absorbed = 0
+    for j in order:
+        q = osm[j]
+        k = twin(q)
+        if k is not None:
+            add_names(names.text, out[k], [q["name"], *q["alt"]])
+            if q["notable"]:
+                out[k]["rank"] = max(out[k]["rank"], q["rank"])
+            absorbed += 1
+            continue
+        out.append({key: q[key] for key in ("name", "alt", "cat", "rank", "key", "x", "z")})
+        grid[cell(out[-1])].append(len(out) - 1)
+        added += 1
+    return added, absorbed
+
+
 def search_merge_places(
     ctx: Ctx, text: SearchText, places: list[dict], osm: list[dict]
 ) -> tuple[list[dict], list[dict]]:
@@ -236,263 +519,32 @@ def search_merge_places(
 
     Devuelve los lugares y los que se movieron (nombre, desde, hasta, metros y el de OSM)."""
     oc = ctx.cfg["search"]["osmPlaces"]
-    mc = oc["match"]
     pc = ctx.cfg["search"]["places"]
-    cats = pc["categories"]
-    fallback = len(cats)
-    groups = [c["group"] for c in cats] + [pc["fallback"]["group"]]
-    weights = [c["weight"] for c in cats] + [pc["fallback"]["weight"]]
-    stop = set(ctx.cfg["search"]["text"]["stopwords"])
-    ignore = {t for w in mc["ignoreWords"] for t in text.tokens(w)}
-    # Genéricas: las de los nombres y alias de las categorías (no las de `prefixes`: "Tía" y "Supermaxi"
-    # son marcas) y `genericWords`.
-    phrases = [w for c in cats for w in [c["label"], *c.get("aliases", [])]]
-    generic = {t for w in [*phrases, *mc["genericWords"]] for t in text.tokens(w)}
-    far = {k for k, c in enumerate(cats) if c["label"] in set(mc["farCategories"])}
-    holds = {k for k, c in enumerate(cats) if c["label"] in set(mc["containers"])}
     near_m = float(oc["dedupeMeters"])
-    # Cómo se parecen los nombres, de más a menos (gana el nivel más bajo): los tres primeros y
-    # `within` con la misma categoría son el mismo lugar; los otros solo corrigen la posición.
-    same_words, same_loose, same_own, within, contains = range(5)
+    names = PlaceNames(ctx, text)
 
     # Los comienzos de nombre de las categorías con `prefixesWin` mandan sobre lo que digan las
     # etiquetas: una "Metrovía …" o "Parada …" es una parada aunque la marquen como terminal.
-    _, winners = search_category_index(text, [c if c.get("prefixesWin") else {**c, "prefixes": []} for c in cats])
+    _, winners = search_category_index(text, [c if c.get("prefixesWin") else {**c, "prefixes": []} for c in names.cats])
     for p in (*places, *osm):
         named = search_name_category(text.tokens(p["name"]), winners)
         if named is not None:
             p["cat"] = named
 
-    def words(name: str) -> frozenset[str]:
-        """Las palabras del nombre sin las vacías ni las de `ignoreWords`."""
-        return frozenset(t for t in text.tokens(name) if t not in stop and t not in ignore)
-
-    def full(name: str) -> frozenset[str]:
-        return frozenset(t for t in text.tokens(name) if t not in stop)
-
-    def glued(name: str, trim: bool = False) -> str:
-        """Las palabras en orden y juntas ("Entre Ríos" = "EntreRíos"); con `trim`, sin las de categoría
-        del comienzo, que dicen qué es ("CC. Riocentro EntreRios" = "Riocentro Entre Ríos")."""
-        toks = [t for t in text.tokens(name) if t not in stop and t not in ignore]
-        while trim and toks and toks[0] not in own(frozenset(toks[:1])):
-            toks.pop(0)
-        return "".join(toks)
-
-    def own(ws: frozenset[str]) -> frozenset[str]:
-        """Las palabras que distinguen el nombre: sin las de categoría, las genéricas ni las muy cortas."""
-        return frozenset(t for t in ws if t not in generic and len(t) >= mc["minWordLength"])
-
-    def vague(cat: int) -> bool:
-        return cat == fallback or bool(cats[cat].get("generic"))
-
-    def sites(points: list[tuple[float, float]]) -> int:
-        """En cuántos lugares distintos (a más de `dedupeMeters` entre sí) están estos puntos."""
-        seen: list[tuple[float, float]] = []
-        for x, z in points:
-            if all(math.hypot(x - a, z - b) > near_m for a, b in seen):
-                seen.append((x, z))
-        return len(seen)
-
-    # Índices de OSM: por las palabras del nombre y los alternativos (con y sin `ignoreWords`), por
-    # las propias y la categoría, y por palabra del nombre principal (para los contenidos).
-    by_full: dict[frozenset, set[int]] = defaultdict(set)
-    by_words: dict[frozenset, set[int]] = defaultdict(set)
-    by_own: dict[tuple[frozenset, int], set[int]] = defaultdict(set)
-    by_glued: dict[str, set[int]] = defaultdict(set)
-    by_glued_own: dict[tuple[str, int], set[int]] = defaultdict(set)
-    by_token: dict[str, list[int]] = defaultdict(list)
-    spots: dict[frozenset, list[tuple[float, float]]] = defaultdict(list)
-    osm_words = []
-    for j, q in enumerate(osm):
-        for name in [q["name"], *q["alt"]]:
-            ws = words(name)
-            if not own(full(name)):
-                continue
-            by_full[full(name)].add(j)
-            if own(ws):
-                by_words[ws].add(j)
-                by_glued[glued(name)].add(j)
-                spots[ws].append((q["x"], q["z"]))
-            if len(own(ws)) >= mc["minCoreTokens"]:
-                by_own[(own(ws), q["cat"])].add(j)
-                by_glued_own[(glued(name, trim=True), q["cat"])].add(j)
-        osm_words.append(words(q["name"]))
-        for t in osm_words[-1]:
-            by_token[t].append(j)
-    osm_sites = {form: sites(points) for form, points in spots.items()}
-    by_rarest: dict[str, list[int]] = defaultdict(list)
-    for j, ws in enumerate(osm_words):
-        if own(ws):
-            by_rarest[min(ws, key=lambda t: (len(by_token[t]), t))].append(j)
-    ovt_count: dict[frozenset, int] = defaultdict(int)
-    for p in places:
-        ovt_count[words(p["name"])] += 1
-
-    def radius(level: int, form: frozenset, p: dict, q: dict) -> float:
-        if osm_sites.get(form, 0) >= 2 or ovt_count[form] >= mc["chainCount"]:
-            return mc["chainMeters"]
-        drawn = not isinstance(q["geom"], (shapely.Point, shapely.MultiPoint)) or q["notable"]
-        alike = p["cat"] == q["cat"] or len(own(form)) >= mc["minCoreTokens"]
-        if level < within and drawn and alike and (p["cat"] in far or q["cat"] in far):
-            return mc["farMeters"]
-        big = weights[q["cat"] if level == contains else p["cat"]] >= mc["importantWeight"]
-        return mc["meters"] if big else mc["smallMeters"]
-
+    index = OsmIndex(names, osm, places, near_m)
     matched: dict[int, list[tuple[int, int, float]]] = defaultdict(list)
     for i, p in enumerate(places):
-        ws = words(p["name"])
-        mine = own(ws)
-        if not own(full(p["name"])):
-            continue
-        levels: dict[int, int] = {}
-        loose = [*by_words.get(ws, ()), *by_glued.get(glued(p["name"]), ())] if mine else []
-        core = [*by_own.get((mine, p["cat"]), ()), *by_glued_own.get((glued(p["name"], trim=True), p["cat"]), ())]
-        for level, js in (
-            (same_words, by_full.get(full(p["name"]), ())),
-            (same_loose, loose),
-            (same_own, core if len(mine) >= mc["minCoreTokens"] else ()),
-        ):
-            for j in js:
-                levels.setdefault(j, level)
-        if mine:
-            # Contenidos: el nombre dentro del de OSM (lo busca su palabra más rara), del mismo grupo; o
-            # el de OSM dentro del nombre (lo buscan sus palabras más raras), si tiene otros adentro.
-            rarest = min(ws, key=lambda t: len(by_token.get(t, ())))
-            for j in by_token.get(rarest, ()):
-                if ws < osm_words[j] and groups[osm[j]["cat"]] == groups[p["cat"]]:
-                    levels.setdefault(j, within)
-            for j in (j for t in ws for j in by_rarest.get(t, ())):
-                if osm_words[j] < ws and osm[j]["cat"] in holds:
-                    levels.setdefault(j, contains)
-        spot = shapely.Point(p["x"], p["z"])
-        found = []
-        for j, level in levels.items():
-            q = osm[j]
-            form = osm_words[j] if level == contains else ws
-            if level >= within and len(own(form)) < mc["minCoreTokens"]:
-                continue
-            # Con una sola palabra propia ("Guangala", "Orquídeas") el nombre dice poco: además, del mismo
-            # grupo de categorías (un barrio no es la tienda que se llama como él).
-            if len(own(form)) < mc["minCoreTokens"] and groups[p["cat"]] != groups[q["cat"]]:
-                continue
-            d = float(shapely.distance(spot, q["geom"]))
-            if d <= radius(level, form, p, q):
-                found.append((level, d, j))
-        if not found:
-            continue
-        found.sort()
-        level, d, j = found[0]
-        # Varios igual de parecidos y lejos entre sí: el nombre se repite, vale solo si está al lado.
-        rivals = [osm[k] for lv, _, k in found[1:] if lv == level]
-        spread = max((math.hypot(osm[j]["x"] - r["x"], osm[j]["z"] - r["z"]) for r in rivals), default=0.0)
-        if spread > mc["chainMeters"] and d > mc["chainMeters"]:
-            continue
-        if level == within and p["cat"] != osm[j]["cat"]:
-            level = contains
-        matched[j].append((level, i, d))
-
-    moves: list[dict] = []
-
-    def move(i: int, q: dict, d: float) -> None:
-        p = places[i]
-        if d > mc["keepMeters"]:
-            meters = math.hypot(q["x"] - p["x"], q["z"] - p["z"])
-            moves.append({"name": p["name"], "from": (p["x"], p["z"]), "to": (q["x"], q["z"]), "meters": meters})
-            moves[-1]["osm"] = q
-            p["x"], p["z"] = q["x"], q["z"]
-
-    def add_names(p: dict, extra: list[str]) -> None:
-        names = {text.plain(n) for n in [p["name"], *p["alt"]]}
-        for n in extra:
-            if text.plain(n) not in names:
-                p["alt"].append(n)
-                names.add(text.plain(n))
-
-    drop: set[int] = set()
-    covered: set[int] = set()
-    for j, hits in matched.items():
-        q = osm[j]
-        for level, i, d in hits:
-            if level == contains:
-                move(i, q, d)
-        same = [(i, d) for level, i, d in hits if level < contains]
-        # Varios de Overture con ese nombre y lejos entre sí pueden ser locales distintos: se juntan solo
-        # si uno ya estaba en el de OSM (los demás son copias mal puestas); si ninguno, no se toca nada.
-        pairs = itertools.combinations(same, 2)
-        spread = max(
-            (math.hypot(places[a]["x"] - places[b]["x"], places[a]["z"] - places[b]["z"]) for (a, _), (b, _) in pairs),
-            default=0.0,
-        )
-        if not same or (spread > mc["chainMeters"] and all(d > mc["keepMeters"] for _, d in same)):
-            continue
-        covered.add(j)
-        rep, d = max(same, key=lambda h: places[h[0]].get("conf", 0.0))
-        p = places[rep]
-        move(rep, q, d)
-        add_names(p, [*(places[i]["name"] for i, _ in same if i != rep), q["name"], *q["alt"]])
-        drop.update(i for i, _ in same if i != rep)
-        if vague(p["cat"]) and not vague(q["cat"]):
-            p["cat"] = q["cat"]
-        if q["notable"]:
-            p["rank"] = min(p["rank"] + oc["notable"]["weight"], 1.0)
+        found = index.match(p)
+        if found:
+            j, level, d = found
+            matched[j].append((level, i, d))
+    moves, drop, covered = settle_matches(names, places, osm, matched, oc["notable"]["weight"])
     out = [p for i, p in enumerate(places) if i not in drop]
-
-    # Los de OSM sin pareja, sin repetir los que ya están (en una grilla de `dedupeMeters`).
-    grid: dict[tuple[int, int], list[int]] = defaultdict(list)
-
-    def cell(p: dict) -> tuple[int, int]:
-        return math.floor(p["x"] / near_m), math.floor(p["z"] / near_m)
-
-    def twin(q: dict) -> int | None:
-        """Uno que ya está y es el mismo: mismas palabras; o del mismo grupo de categorías y con las
-        propias de uno en las del otro ("KFC" y "KFC - San Marino"); o, a `twinMeters`, del mismo grupo y
-        compartiendo al menos `twinShare` de las propias ("Hospital del Día Efrén Jurado López" y
-        "Hospital Dr. Efren Jurado Day Lopez") o con todas las palabras de uno en el otro ("Farmacia" y
-        "Farmacia Cruz Azul", "Jardines Plaza" y "Centro comercial Jardines Plaza")."""
-        qw = words(q["name"])
-        cx, cz = cell(q)
-        for k in (k for dx in (-1, 0, 1) for dz in (-1, 0, 1) for k in grid[(cx + dx, cz + dz)]):
-            p = out[k]
-            d = math.hypot(p["x"] - q["x"], p["z"] - q["z"])
-            if d >= near_m:
-                continue
-            pw = words(p["name"])
-            if pw == qw or (own(pw) and glued(p["name"]) == glued(q["name"])):
-                return k
-            if groups[p["cat"]] != groups[q["cat"]]:
-                continue
-            if own(pw) and glued(p["name"], trim=True) == glued(q["name"], trim=True):
-                return k
-            a, b = own(pw), own(qw)
-            if a and b and (a <= b or b <= a):
-                return k
-            if d < mc["twinMeters"] and (pw <= qw or qw <= pw or len(a & b) >= mc["twinShare"] * len(a | b) > 0):
-                return k
-        return None
-
-    for k, p in enumerate(out):
-        grid[cell(p)].append(k)
-    order = sorted(
-        (j for j in range(len(osm)) if j not in covered),
-        key=lambda j: (not osm[j]["notable"], isinstance(osm[j]["geom"], shapely.Point), -osm[j]["rank"], j),
-    )
-    added = absorbed = 0
-    for j in order:
-        q = osm[j]
-        k = twin(q)
-        if k is not None:
-            add_names(out[k], [q["name"], *q["alt"]])
-            if q["notable"]:
-                out[k]["rank"] = max(out[k]["rank"], q["rank"])
-            absorbed += 1
-            continue
-        out.append({key: q[key] for key in ("name", "alt", "cat", "rank", "key", "x", "z")})
-        grid[cell(out[-1])].append(len(out) - 1)
-        added += 1
+    added, absorbed = add_missing(names, out, osm, covered, near_m)
 
     aliases = {text.plain(k): v for k, v in pc.get("aliases", {}).items()}
     for p in out:
-        add_names(p, [a for n in [p["name"], *p["alt"]] for a in aliases.get(text.plain(n), [])])
+        add_names(text, p, [a for n in [p["name"], *p["alt"]] for a in aliases.get(text.plain(n), [])])
     far_moves = sum(m["meters"] > oc["reportMeters"] for m in moves)
     log(
         f"  Validados con OSM: {sum(len(h) for h in matched.values())} lugares de Overture · {len(moves)} movidos "
