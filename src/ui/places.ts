@@ -368,7 +368,7 @@ export class PlaceGuide {
     this.places = [];
     for (const entry of entries) {
       const anchor = info.anchors[entry.id];
-      if (!anchor) throw new Error(`config/places.json: "${entry.id}" no está en el manifest (corre el paso places del pipeline)`);
+      if (!anchor) continue; // no se encontró al armar el mapa: el juego sigue sin esa ficha
       const [cx, cz, ax, az] = anchor;
       const pin = element('div', 'place-pin', this.pins);
       pin.innerHTML = `<span class="pin-mark">${STARS}</span>`;

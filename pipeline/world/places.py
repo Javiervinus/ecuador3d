@@ -72,8 +72,8 @@ def arrival_snapper(ctx: Ctx) -> Callable[[float, float], tuple[float, float, st
 
 def step_landmarks(ctx: Ctx) -> None:
     """Lugares del panel: cada uno buscado por nombre en Nominatim (`query`) o, si el nombre es
-    ambiguo, por su elemento de OSM (`osm`, p. ej. "W177730448"). Guarda su centro (cx, cz: el
-    marcador) y el punto al que se llega (x, z): el mismo, salvo que caiga en el agua o dentro de
+    ambiguo, por su elemento de OSM (`osm`, p. ej. "W177730447"), o puesto a mano (`lat`, `lon`)
+    si OSM lo parte o lo cambia de elemento. Guarda su centro (cx, cz: el marcador) y el punto al que se llega (x, z): el mismo, salvo que caiga en el agua o dentro de
     un edificio (el centro de un puente, un museo); entonces, el punto más cercano de la red
     peatonal o, si no hay a menos de `arrival.snap` m, de la de tráfico (las dos pasan por los
     tableros de los puentes)."""
@@ -85,6 +85,10 @@ def step_landmarks(ctx: Ctx) -> None:
     viewbox = f"{b['west']},{b['north']},{b['east']},{b['south']}"
     landmarks, last = [], 0.0
     for lm in ctx.cfg["landmarks"]:
+        if "lat" in lm:
+            x, z = fr.lonlat_to_local(lm["lon"], lm["lat"])
+            landmarks.append({"name": lm["name"], "lat": lm["lat"], "lon": lm["lon"], "x": float(x), "z": float(z)})
+            continue
         if "osm" in lm:
             key = f"osm:{lm['osm']}"
             url = f"{gc['lookupUrl']}?{urllib.parse.urlencode({'osm_ids': lm['osm'], 'format': 'jsonv2'})}"
@@ -102,7 +106,7 @@ def step_landmarks(ctx: Ctx) -> None:
             last = time.time()
         hits = cache[key]
         if not hits:
-            log(f"Aviso: '{lm['name']}' no se encontró dentro del bbox")
+            ctx.skip("landmarks", lm["name"], "Nominatim no lo encuentra en el mapa")
             continue
         lon, lat = float(hits[0]["lon"]), float(hits[0]["lat"])
         x, z = fr.lonlat_to_local(lon, lat)
@@ -119,7 +123,12 @@ def step_landmarks(ctx: Ctx) -> None:
         lm["x"], lm["z"] = round(x, 1), round(z, 1)
     if moved:
         log(f"  Llegada corrida a la red caminable: {', '.join(moved)}")
-    spawn = next((lm for lm in landmarks if lm["name"] == ctx.cfg["spawn"]), landmarks[0] if landmarks else None)
+    spawn = next((lm for lm in landmarks if lm["name"] == ctx.cfg["spawn"]), None)
+    if spawn is None:
+        if all(lm["name"] != ctx.cfg["spawn"] for lm in ctx.cfg["landmarks"]):
+            raise SystemExit(f"config/region.json: se entra por '{ctx.cfg['spawn']}' (spawn), que no está en landmarks")
+        spawn = landmarks[0] if landmarks else None
+        ctx.skip("spawn", ctx.cfg["spawn"], f"Nominatim no lo encuentra en el mapa: se entra por '{spawn['name']}'" if spawn else "no se encontró ningún lugar")
     log(f"Lugares: {len(landmarks)} de {len(ctx.cfg['landmarks'])}")
     ctx.save_part("landmarks", {"landmarks": landmarks, "spawn": spawn})
 
@@ -272,10 +281,10 @@ def place_anchors(ctx: Ctx, places: list[dict]) -> dict[str, list[float]]:
         if "landmark" in a:
             lm = landmarks.get(a["landmark"])
             if lm is None:
-                raise SystemExit(
-                    f"config/places.json: '{place['id']}' usa el lugar '{a['landmark']}', que no está en "
-                    "config/region.json → landmarks (o falta correr el paso landmarks)"
-                )
+                if all(listed["name"] != a["landmark"] for listed in ctx.cfg["landmarks"]):
+                    raise SystemExit(f"config/places.json: '{place['id']}' usa el lugar '{a['landmark']}', que no está en config/region.json → landmarks")
+                ctx.skip("places", place["id"], f"su lugar '{a['landmark']}' no se encontró al armar el mapa", {"file": "config/places.json"})
+                continue
             anchors[place["id"]] = [lm["cx"], lm["cz"], lm["x"], lm["z"]]
             continue
         if "monument" in a:

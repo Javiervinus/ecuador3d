@@ -4160,7 +4160,8 @@
     },
     {
       "name": "Parque Samanes",
-      "osm": "W177730448"
+      "lat": -2.101806,
+      "lon": -79.8989333
     },
     {
       "name": "Estadio Monumental",
