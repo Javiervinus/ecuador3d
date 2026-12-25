@@ -127,7 +127,7 @@ export class FrameBudget {
 
   private async go(): Promise<void> {
     this.going = true;
-    for (let line = this.first(); line && this.fits(line); line = this.first()) {
+    for (let line = this.first(); line; line = this.first()) {
       const { who, megabytes } = line;
       const { frames, worked } = this;
       const start = performance.now();
@@ -151,16 +151,18 @@ export class FrameBudget {
     else cost.perMegabyte = learnt(cost.perMegabyte, Math.max(0, ms - cost.each) / megabytes);
   }
 
-  /** La que antes hace falta. */
+  /**
+   * La que antes hace falta de las que caben en lo que queda del cuadro: una grande que ya no entra no detiene a las
+   * chicas de atrás. La grande va al abrir el siguiente, que ahí caben todas.
+   */
   private first(): Line | null {
+    if (!this.room) return null;
     let best: Line | null = null;
-    for (const line of this.waiting) if (!line.held && (!best || line.by < best.by)) best = line;
+    for (const line of this.waiting) if (!line.held && (!best || line.by < best.by) && this.fits(line)) best = line;
     return best;
   }
 
-  /** Lo que no cabe en ningún cuadro va solo en uno. */
   private fits(line: Line): boolean {
-    if (!this.room) return false;
     if (!this.turns) return true;
     const { each, perMegabyte } = this.costs.get(line.who)!;
     if (this.used + each + perMegabyte * line.megabytes > this.room) return false;
