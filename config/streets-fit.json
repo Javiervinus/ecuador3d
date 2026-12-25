@@ -7,6 +7,9 @@
   "kerbside": [
     { "name": "Alborada, calle principal de la V etapa", "source": "Fotos de la calle de Mapillary (kaart_2, abril de 2023, CC BY-SA 4.0) y la foto aérea: a cada lado de la calzada, un carril de adoquín de unos 2 m, y la vereda angosta. `park` y `walk`: ancho de ese carril y lo menos que queda de vereda (m); `shift`: cuánto va la calzada a la derecha del eje de los datos.", "box": [-2790, -4548, -2515, -4350], "priority": 6, "park": 2.2, "walk": 1.2, "shift": -0.7 }
   ],
+  "stalls": [
+    { "name": "Costado del mercado municipal de Abel Gilbert", "why": "Los toldos y sus puestos ocupan más de media calzada (foto aérea de Esri): por ahí no va el tráfico, pero se puede pasar por el lado libre.", "at": [-6972, 4244.5] }
+  ],
   "minPriority": 3,
   "maxPriority": 9,
   "minFootprint": 12,
