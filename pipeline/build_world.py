@@ -5904,7 +5904,7 @@ def step_avenues(ctx: Ctx) -> None:
     si la entrada la dice: una calle de barrio), hasta
     el borde de afuera de su vereda (con `to: "curb"`, solo hasta el bordillo; con `drop`, sin los pedazos que queden sueltos), `shape` le pone la planta medida en la foto (`ring`, [lat, lon]; `also`, los otros edificios de
     un predio que los datos dan como un solo bloque; `height`, sus metros sobre el suelo cuando el bloque trae los de un
-    lote vacío) y `remove` saca un bloque que en la foto no es un edificio. `at` es un punto [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
+    lote vacío; sin `ring` cambia solo el alto) y `remove` saca un bloque que en la foto no es un edificio. `at` es un punto [lat, lon] adentro de lo que queda. No hay regla para toda la ciudad: lo que no está en la lista no se toca.
     `absent` es el archivo de las plantas que se sacan sin más (ver `absent_buildings`).
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Rehace el horizonte y la
@@ -5933,6 +5933,18 @@ def step_avenues(ctx: Ctx) -> None:
         base = float(np.min(ground.drawn(ring[:, 0], ring[:, 1]))) - sink
         shift = base - item[0] if abs(base - item[0]) > tolerance else 0.0
         return [round(item[0] + shift, 2), round(item[1] + shift, 2)]
+
+    def lift(data: dict, b: int, height: float) -> float:
+        """Deja un edificio con `height` m sobre el suelo, y su cumbrera (altura absoluta) sube o baja con él. Devuelve cuánto cambió."""
+        item = data["b"][b]
+        by = round(item[0] + sink + height - item[1], 2)
+        if abs(by) < 0.05:
+            return 0.0
+        item[1] = round(item[1] + by, 2)
+        for roof in data.get("r", []):
+            if roof[0] == b:
+                roof[4] = round(roof[4] + by, 2)
+        return by
 
     done = {"cut": "recortado", "shape": "con su planta", "remove": "quitado"}
     dirty = np.zeros((fr.nx, fr.nz), dtype=bool)
@@ -5997,8 +6009,14 @@ def step_avenues(ctx: Ctx) -> None:
             kept, *others = (
                 shapely.set_precision(shapely.Polygon(np.column_stack(fr.lonlat_to_local(*np.array(r, dtype=float)[:, ::-1].T))), grid)
                 for r in (fix["ring"], *fix.get("also", []))
-            )
+            ) if "ring" in fix else (poly,)
             if shapely.area(shapely.symmetric_difference(kept, poly)) < 0.5:
+                if "height" not in fix or not lift(data, b, float(fix["height"])):
+                    continue
+                touch(poly)
+                before.setdefault(path, path.read_text())
+                write_file(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+                log(f"  con su alto {path.stem}#{b}: {fix['height']:.1f} m · {fix['why']}")
                 continue
             for n, other in enumerate(others):
                 data["b"].append([*seated(item, other), zlib.crc32(f"{item[2]}:{n}".encode()) & 0xFFFF, *polygon_rings(other)])
@@ -9101,6 +9119,14 @@ def main() -> None:
     paths = json.loads((ROOT / "config" / "footpaths.json").read_text())
     cfg["roads"]["moves"] += paths["moves"]
     cfg["buildings"]["alleys"]["footpaths"] = paths
+    # config/map/*.json: lo que se corrige en un barrio, un archivo por barrio. Se suma a las listas de region.json, después de ellas.
+    for extra in sorted((ROOT / "config" / "map").glob("*.json")):
+        more = json.loads(extra.read_text())
+        if unknown := set(more) - {"why", "buildings", "moves", "levels"}:
+            sys.exit(f"{extra.name}: no existe {sorted(unknown)}")
+        cfg["buildings"]["avenues"]["list"] += more.get("buildings", [])
+        cfg["roads"]["moves"] += more.get("moves", [])
+        cfg["terrain"]["levels"]["zones"] += more.get("levels", [])
     # config/assets.json agrupa los modelos (personajes, multitud…): cada uno queda como "grupo/nombre".
     groups = json.loads(Path(args.assets).read_text())
     assets = {f"{group}/{name}": asset for group, items in groups.items() for name, asset in items.items()}
