@@ -1,5 +1,6 @@
 import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
+import type carConfig from '../../config/car.json';
 import type trafficConfig from '../../config/traffic.json';
 import type overheadWiresConfig from '../../config/overhead-wires.json';
 import type buildingsConfig from '../../config/buildings.json';
@@ -15,6 +16,7 @@ export type GameConfig = typeof gameConfig & {
   buildings: typeof buildingsConfig;
   overheadWires: typeof overheadWiresConfig;
   traffic: typeof trafficConfig;
+  vehicles: typeof carConfig;
 };
 
 /** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */
@@ -98,7 +100,7 @@ export type CharacterConfig = GameConfig['characters']['roster']['human'];
 export type Abilities = CharacterConfig['abilities'];
 export type Movement = CharacterConfig['movement'];
 
-/** Vehículo (config/game.json → vehicles). */
+/** Vehículo (config/car.json). */
 export type VehicleConfig = GameConfig['vehicles']['car'];
 
 /** Estados de animación de un personaje; cada modelo dice qué clip usa en cada uno. */

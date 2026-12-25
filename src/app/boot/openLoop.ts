@@ -1,3 +1,4 @@
+import carConfig from '../../../config/car.json';
 import game from '../../../config/game.json';
 import renderConfig from '../../../config/render.json';
 import type { Meter } from '../../meter/meter';
@@ -43,7 +44,7 @@ export function openLoop({ drawing, city, opened, entry, view, hud, lastPlace, m
   const turns = new Turns({
     hours,
     actions: new Actions(controls, characters, boarding),
-    body: new Body({ ...playing, subject: new Subject(player, driving, game.player, game.camera, game.vehicles.car.camera) }),
+    body: new Body({ ...playing, subject: new Subject(player, driving, game.player, game.camera, carConfig.car.camera) }),
     world: openWorld({ renderer: card.renderer, stage, tools, city, wetStreets, playing, travel }),
     view,
     status: new Status({ hud, player, driving, water: city.water, where: ui.where, hours, crashHint, every: game.hudRefreshSeconds }),

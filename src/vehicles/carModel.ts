@@ -6,7 +6,7 @@ import { InstancedMesh } from '../render/instancing';
 import { Fleet, isPrepared, SIGNAL } from './fleet';
 
 /**
- * Sedán procedural a partir de las medidas de config/game.json → vehicles.car. La carrocería
+ * Sedán procedural a partir de las medidas de config/car.json → car. La carrocería
  * es hueca como un carro de verdad (guardafangos, puertas, piso, vidrios y techo por separado)
  * para que se vea el interior y al conductor; todas las piezas se fusionan por material, así
  * el carro completo son ~8 draw calls y las 4 ruedas van instanciadas.

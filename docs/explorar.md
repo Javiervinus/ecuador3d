@@ -148,7 +148,7 @@ freno y reversa. La física es un modelo dinámico de vehículo:
 - freno de mano que bloquea las ruedas traseras, para derrapar;
 - con teclado, el giro a fondo usa el agarre disponible a cada velocidad.
 
-Medido en un simulador con el mismo código (`config/game.json` → `vehicles.car`):
+Medido en un simulador con el mismo código (`config/car.json` → `car`):
 
 | Prueba | Resultado |
 |---|---|
