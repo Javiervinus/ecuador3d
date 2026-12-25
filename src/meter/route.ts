@@ -44,6 +44,8 @@ export interface Coincidence {
   late: number;
   all: number;
   unit: '%' | 'ms' | 'KB' | '';
+  /** Es de cargar algo que no estaba. */
+  loads?: boolean;
 }
 
 export interface RouteResult {
@@ -58,11 +60,11 @@ const { route } = cfg;
 const LEGS: Leg[] = route.legs as Leg[];
 const MOVES: Action[] = ['forward', 'back', 'left', 'right', 'run'];
 /** Lo que se busca en cada cuadro. */
-const CAUSES: [name: string, happened: (g: Glance) => boolean][] = [
-  ['Sombra lejana rehecha', (g) => g.farShadow],
-  ['Piezas nuevas', (g) => g.pieces > 0],
-  ['Programas nuevos', (g) => g.programs > 0],
-  [`Subidas de más de ${route.bigUploadKB} KB`, (g) => g.uploadedKB > route.bigUploadKB],
+const CAUSES: [name: string, happened: (g: Glance) => boolean, loads: boolean][] = [
+  ['Sombra lejana rehecha', (g) => g.farShadow, false],
+  ['Piezas nuevas', (g) => g.pieces > 0, true],
+  ['Programas nuevos', (g) => g.programs > 0, true],
+  [`Subidas de más de ${route.bigUploadKB} KB`, (g) => g.uploadedKB > route.bigUploadKB, true],
 ];
 const SUMS: [name: string, unit: Coincidence['unit'], value: (g: Glance) => number][] = [
   ['Procesador', 'ms', (g) => g.cpu],
@@ -273,7 +275,7 @@ export class RouteTest {
       frames: all.frames,
       late: late.frames,
       coincidences: [
-        ...CAUSES.map(([name], i) => ({ name, unit: '%' as const, late: share(late.causes[i], late) * 100, all: share(all.causes[i], all) * 100 })),
+        ...CAUSES.map(([name, , loads], i) => ({ name, loads, unit: '%' as const, late: share(late.causes[i], late) * 100, all: share(all.causes[i], all) * 100 })),
         ...SUMS.map(([name, unit], i) => ({ name, unit, late: share(late.sums[i], late), all: share(all.sums[i], all) })),
       ],
     };

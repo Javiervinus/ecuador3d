@@ -90,6 +90,8 @@ sale del dispositivo: sirve para una captura.
 **Para medir en un teléfono** (`src/meter/`, `config/meter.json`): `?medir=1` cuenta los cuadros mientras
 se juega y abre una hoja para sacarle una captura. `?medir=ruta` se empieza con un toque y camina solo,
 siempre por la misma calle y con los mismos giros:
+- arriba, una línea dice qué lo frena: la tarjeta, el procesador o cargar cosas nuevas; si los números no alcanzan,
+  «no es claro» (`src/meter/verdict.ts`, `route.verdict`);
 - separa quieto, girando, caminando y corriendo; quieto y girando en el punto más lejano; de vuelta por
   donde ya pasó; y otra vez al comienzo, con el teléfono caliente;
 - dice en cada tramo con qué nitidez se dibujó y cuánto cedió la calidad, y si en movimiento pasa la meta

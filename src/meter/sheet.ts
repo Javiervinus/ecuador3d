@@ -5,6 +5,7 @@ import type { Compared, Report, Stretch, Way } from './counts';
 import type { PastRun } from './past';
 import type { Coincidence, RouteResult } from './route';
 import type { SampleCost } from './samples';
+import { verdict } from './verdict';
 
 export interface Sheet {
   /** Llegó cada cuánto deja dibujar la pantalla (ms). */
@@ -236,7 +237,7 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
       node('header', '', node('h1', '', walked ? 'Prueba de caminar' : 'Medida del juego'), node('span', '', now ? `${when} · ${time(now.all.seconds)} de juego` : when)),
       ...(light ? [node('p', 'ms-light', 'Modo liviano: estos números no se comparan con los del modo normal.')] : []),
       ...(now && !walked ? headline(now) : []),
-      ...(walked ? route(walked) : compared ? [comparison(compared)] : now ? [ways(now)] : []),
+      ...(walked ? [node('p', 'ms-verdict', verdict(walked)), ...route(walked)] : compared ? [comparison(compared)] : now ? [ways(now)] : []),
       ...(smoothing ? [smoothing] : []),
       ...(before ? [died(before, now ? now.restarts : (before.meter?.restarts ?? 0) + 1)] : []),
       list,
