@@ -143,6 +143,8 @@ parte:
   `surface` de OSM, salvo el césped donde la foto es clara y casi no tiene verde al sol: ese piso es duro. El paso
   `pitch_surfaces` la vuelve a decidir sin rehacer las calles, y `uv run pipeline/checks/check_pitches.py` prueba la
   regla. Un piso duro sale del color de su foto, y de cerca no pasa de `hardBrightest` para que se lean sus líneas.
+  Entre dos canchas pegadas, el worker marca los texeles donde se juntan (`streets/courtSeams.ts`) y ahí el shader lee
+  cada cancha por separado, sin mezclar; a menos de 1 m una de otra, el piso sigue entre las dos.
 - **Pisos de un parque**: `floors` en `pipeline/plans/planting/<parque>.json` (explanadas, paseos y ancho de los
   senderos) y el paso `park_floors`, después de `roads`, los pone en los chunks como un solo piso de adoquín.
   `floors.lawn` es el césped del resto del parque (clave `g` del chunk), seco donde la foto muestra tierra.

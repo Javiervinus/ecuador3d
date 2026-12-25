@@ -13,6 +13,12 @@ export const PITCH_SURFACE = { photo: 0, grass: 1, turf: 2, hard: 3, earth: 4, s
 /** Código de cancha en la textura: deporte · PITCH_CODE_STRIDE + superficie. */
 export const PITCH_CODE_STRIDE = 8;
 
+/** Se suma a ese código donde se juntan dos canchas (world/streets/courtSeams.ts). Mezclado entre texeles, no llega a cambiarlo. */
+export const COURT_SEAM = 0.25;
+
+/** Entre dos canchas a menos de esto (m), el piso sigue de una a otra: es la misma losa, y el hueco no llega a un texel. */
+export const COURT_JOINT = 1;
+
 /**
  * Cuánto pasa de `roads.raster.influence` (m) la distancia del último canal de T0 donde el adoquín es hexagonal (el
  * estacionamiento de una calle con `pavers`, ver streetWear.ts): ahí no hay tierra cerca, y ese número no sale de otra forma.

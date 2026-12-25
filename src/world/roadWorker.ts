@@ -10,6 +10,7 @@ import { busBlocks, busEdge, busFits, type BusLane, busLanes, type BusRoad, with
 import { crossGrids, markGrids } from './streets/grids';
 import { betweenHalves, halfAvenues, type MedianConfig, narrowMedians, shiftAt } from './streets/strips';
 import { straightZebras } from './streets/zebras';
+import { type Court, joinCourts, markCourtSeams } from './streets/courtSeams';
 import { seams } from './streets/seams';
 import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, cutBy, goesOn, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
@@ -35,7 +36,7 @@ const scope = self as unknown as WorkerScope;
  *       distancia a lo largo del eje a la caja de intersección más cercana (negativa
  *       adentro), distancia a lo largo del eje al cruce peatonal más cercano, y tono
  *   T3  distancia con signo al borde de parques y de canchas, y código de la cancha
- *       (deporte · PITCH_CODE_STRIDE + superficie, ver formats/ground.ts), y qué tan gastada está la calle (0 a 1).
+ *       (deporte · PITCH_CODE_STRIDE + superficie, y COURT_SEAM entre dos canchas pegadas; ver formats/ground.ts), y qué tan gastada está la calle (0 a 1).
  *       Lejos de las canchas, ese código en negativo es el borde pintado de un parterre (streets/verge.ts)
  *   T4  marco de la cancha: posición a lo largo y a lo ancho desde su centro, medio largo y medio ancho.
  *       Lejos de las canchas (T3 y ≥ `influence`), de qué es la pieza de suelo (streets/pieces.ts),
@@ -520,7 +521,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     if (!d) continue;
     for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) if (d.sd[j * d.w + i] < 0) state[((j + d.j0) * g.side + i + d.i0) * 4] = PARK_LAWN;
   }
-  for (const [sport, kind, cx, cz, ax, az, hl, hw, ...rings] of pitches) {
+  const court = new Uint16Array(pitches.length > 1 ? count : 0);
+  for (const [n, [sport, kind, cx, cz, ax, az, hl, hw, ...rings]] of pitches.entries()) {
     const d = areaDistance(rings, influence, g);
     if (!d) continue;
     for (let j = 0; j < d.h; j++) {
@@ -532,6 +534,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
         const rx = g.x0 + (i + d.i0 - 0.5) * g.t - cx;
         ground[p * 4 + 1] = sd;
         ground[p * 4 + 2] = sport * PITCH_CODE_STRIDE + kind;
+        court[p] = n + 1;
         // En el borde sigue el estado del suelo: mezclado con el marco, se leería como otro piso.
         if (sd > (PITCH_REACH - 1) * g.t) continue;
         frame[p * 4] = rx * ax + rz * az;
@@ -541,6 +544,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
       }
     }
   }
+  markCourtSeams(court, ground, g.side);
+  joinCourts(pitches.map((pitch) => pitch.slice(2, 8) as unknown as Court), ground, g);
 
   if (wearSetup) {
     // En el cruce mismo el ajuste no manda: el ancho de cada calle se mira antes y después de él.

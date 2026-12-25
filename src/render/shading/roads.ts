@@ -2,6 +2,7 @@ import type { RoadShading } from '../materials';
 import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../formats/ground';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import { repeat } from '../unroll';
+import { courtSeam } from './courtSeam';
 import config from '../../../config/pavement.json';
 import { GRID_AT, GRID_CODE, GRID_STRIDE, PATCH, PATCH_CODE, VERGE } from '../../formats/streets';
 import { materialLayer, sampleMaterial } from '../materialArray';
@@ -103,11 +104,16 @@ export const roadShading = once((roads: RoadShading) => {
 
   /** Lo que las calles saben del suelo en un punto: T3, T4 y la pieza de la que es parte (streets/pieces.ts; −1 = no se sabe). */
   const groundRead = (xz: Node): { t3: Node; t4: Node; piece: Node } => {
-    const at = xz.sub(uRoadRect.xy).div(uRoadRect.z).mul(uRoadGrid.x).add(1.0).div(uRoadGrid.y).toVar();
+    const cell = xz.sub(uRoadRect.xy).div(uRoadRect.z).mul(uRoadGrid.x).toVar();
+    const at = cell.add(1.0).div(uRoadGrid.y).toVar();
     const t3 = uRoad3.sample(at).level(0).toVar();
     const t4 = uRoad4.sample(at).level(0).toVar();
     const known = uRoadOn.greaterThan(0).and(t3.y.greaterThan(float(roads.influence - 0.1)));
-    return { t3, t4, piece: select(known, t4.x, float(-1)).toVar() };
+    const piece = select(known, t4.x, float(-1)).toVar();
+    If(uRoadOn.greaterThan(0), () => {
+      courtSeam({ t3: uRoad3, t4: uRoad4, side: uRoadGrid.y, metre: uRoadRect.z.div(uRoadGrid.x) }, cell, t3, t4);
+    });
+    return { t3, t4, piece };
   };
 
   const groundAreas = Fn(([t3, t4, gyeLocal, gyeAA, gyeDist, gyeGreen, gyeGround, gyeTone, gyeNear, gyeCover]: Node[]) => {
