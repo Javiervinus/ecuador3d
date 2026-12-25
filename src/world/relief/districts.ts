@@ -83,6 +83,8 @@ export interface DistrictStyle {
   shopHeight?: number;
   /** Planta baja sin negocios en los datos: parte con garaje. */
   garage: number;
+  /** Planta baja sin negocios en los datos: parte cerrada con cortinas metálicas, una por crujía y sin letrero. */
+  shutters?: number;
   /** Frente del lote: muro, reja, muro con reja o abierto (jardín o parqueo) si la casa está retirada; el resto, al ras. */
   front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range; /** Portones: parte con entrada de carro y parte de plancha maciza, si no son los generales. */ gate?: { cars: number; solid: number }; /** De qué es el muro, si no va siempre enlucido y pintado. */ finish?: Weighted<'plaster' | 'block' | 'cement'> };
   /**
