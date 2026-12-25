@@ -48,7 +48,7 @@ export const SHOP_NAMED_FIELDS = 4;
  * cm, tipos de los genéricos: A + B·2^kindBits + parte de A (0…shareSteps)·2^(2·kindBits)).
  * Crujía = (código: `none` sin local, `generic` o `named` + tipo, primer texel del letrero, cuántas
  * letras, variante del letrero). Letreros: `glyphs` letras por texel, un byte cada una (la menor,
- * la primera), índices de la fuente de config/game.json → shops.font.
+ * la primera), índices de la fuente de config/buildings.json → facade.shops.font.
  */
 export const SHOP_TABLE = {
   width: 256,

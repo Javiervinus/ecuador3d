@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import buildingsConfig from '../config/buildings.json';
 import game from '../config/game.json';
 import { GeoFrame } from '../src/core/geo';
 import type { WorldManifest } from '../src/core/types';
@@ -17,7 +18,7 @@ globalThis.fetch = async (url) => new Response(await readFile(new URL(String(url
 
 const manifest = JSON.parse(await readFile(new URL('manifest.json', world), 'utf8')) as WorldManifest;
 const geo = new GeoFrame(manifest);
-const cfg = game.buildings.relief.fences;
+const cfg = buildingsConfig.relief.fences;
 const { size, xmin, zmin } = manifest.chunks;
 const has = new Set(manifest.buildings.chunks.map(([i, j]) => `${i},${j}`));
 const hasRoads = new Set(manifest.roads!.chunks.map(([i, j]) => `${i},${j}`));
@@ -65,7 +66,7 @@ function wallsOf(ring: number[], around: Surroundings): Wall[] {
     const [tx, tz] = [(bx - ax) / length, (bz - az) / length];
     const blocked = (d: number): boolean =>
       [0.25, 0.5, 0.75].filter((s) => around.occupied(ax + (bx - ax) * s - tz * d, az + (bz - az) * s + tx * d, ring)).length >= 2;
-    const { party, yard } = game.buildings.relief.sides;
+    const { party, yard } = buildingsConfig.relief.sides;
     const side = blocked(party) ? 'party' : yard.some(blocked) ? 'yard' : 'street';
     walls.push({ ax, az, bx, bz, length, tx, tz, nx: -tz, nz: tx, side, photo: false, perimeter: 0, address: 0, margin: 0, bay: length, bays: 0, cells: [], flags: 0, shut: [false, false] });
   }
@@ -297,7 +298,7 @@ export async function checkChunk(i: number, j: number, real: boolean): Promise<u
   const fences: { b: number; fence: NonNullable<ReturnType<typeof layFence>>; blocks: FenceBlock[] }[] = [];
   for (let b = 0; b < data.b.length; b++) {
     const [y0, y1, seed, ring, ...holes] = data.b[b];
-    if (y1 - y0 >= game.buildings.highRiseThreshold || holes.length || Math.abs(signedArea(ring)) >= game.buildings.industrial.minArea) continue;
+    if (y1 - y0 >= buildingsConfig.highRiseThreshold || holes.length || Math.abs(signedArea(ring)) >= buildingsConfig.industrial.minArea) continue;
     counts.houses++;
     const zone = centres.find((c) => Math.hypot(ring[0] - c.x, ring[1] - c.z) < 900);
     const tally = zone && (areas[zone.name] ??= { houses: 0 });
@@ -310,7 +311,7 @@ export async function checkChunk(i: number, j: number, real: boolean): Promise<u
       if (tally) tally[`no:${reason}`] = (tally[`no:${reason}`] ?? 0) + 1;
     });
     if (!fence) continue;
-    for (const barred of [false, true]) buildFence(mesh, fence, [200, 200, 200], cfg, game.buildings.relief.iron, barred);
+    for (const barred of [false, true]) buildFence(mesh, fence, [200, 200, 200], cfg, buildingsConfig.relief.iron, barred);
     fences.push({ b, fence, blocks: fenceBlocks(fence, cfg) });
     counts.fences++;
     if (tally) {

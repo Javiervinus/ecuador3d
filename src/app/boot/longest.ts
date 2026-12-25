@@ -1,3 +1,4 @@
+import buildingsConfig from '../../../config/buildings.json';
 import game from '../../../config/game.json';
 import type { SteadyWorker } from '../../core/steadyWorker';
 import type { StaticBatch } from '../../render/instancing';
@@ -31,11 +32,11 @@ interface Parts extends Supply {
 export async function askLongest(programs: Programs | null, parts: Parts): Promise<Longest> {
   const { manifest, manifestUrl, uploads, flight, imagery, sky, crew, edges } = parts;
   const asked: Promise<unknown>[] = [];
-  const horizon = programs && skylineSample(game.buildings, manifest, imagery, sky);
+  const horizon = programs && skylineSample(buildingsConfig, manifest, imagery, sky);
   if (programs && horizon) {
-    asked.push(programs.ask(horizon), programs.ask(blockSample(game.buildings, manifest, imagery, sky)));
+    asked.push(programs.ask(horizon), programs.ask(blockSample(buildingsConfig, manifest, imagery, sky)));
     // Los detalles de cerca de las casas llegan al final, y la entrada los esperaba.
-    if (game.buildings.relief.enabled) asked.push(programs.ask(housesSample(game.buildings, manifest, imagery, sky)));
+    if (buildingsConfig.relief.enabled) asked.push(programs.ask(housesSample(buildingsConfig, manifest, imagery, sky)));
   }
   const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crew, flight, edges);
   if (programs) asked.push(programs.ask(groundSample(game.terrain, manifest, imagery, roads, sky)));

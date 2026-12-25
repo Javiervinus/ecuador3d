@@ -1,4 +1,5 @@
 import type { WebGPURenderer } from 'three/webgpu';
+import buildingsConfig from '../../../config/buildings.json';
 import game from '../../../config/game.json';
 import renderConfig from '../../../config/render.json';
 import type { Crossing } from '../../world/footbridge';
@@ -53,7 +54,7 @@ export class StreetLife {
 
   readonly people = (): Promise<Pedestrians | null> => {
     const { renderer, tools, city, solid, fit, footbridges } = this.parts;
-    const { sink, arcade } = game.buildings.relief;
+    const { sink, arcade } = buildingsConfig.relief;
     const ground = walkGround({ ...city, cars: this.cars, roadway: solid.roadway, footbridges }, sink + arcade.floorLift);
     return Pedestrians.load(tools.manifestUrl, tools.manifest, game.pedestrians, ground, renderer, tools.uploads, fit, uploadBudgetMs);
   };

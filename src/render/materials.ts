@@ -347,7 +347,7 @@ export function createFarTerrainMaterial(
   return new FarTerrainMaterial(cfg, overview, mask, chunks) as unknown as THREE.MeshStandardMaterial;
 }
 
-/** Valores de los edificios (config/game.json → buildings): los comparten todos los tramos. */
+/** Valores de los edificios (config/buildings.json): los comparten todos los tramos. */
 const buildingValues = once((cfg: GameConfig['buildings']) => {
   const ind = cfg.industrial;
   const facade = facadeValues(cfg.facade);

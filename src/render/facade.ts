@@ -45,7 +45,7 @@ function signText(shops: ShopConfig): { texture: THREE.DataTexture; rows: number
   }
   const words = shops.kinds.flatMap((kind) => kind.words);
   const empty = shops.kinds.find((kind) => kind.words.length === 0);
-  if (empty) throw new Error(`shops.kinds["${empty.id}"].words en config/game.json no tiene palabras`);
+  if (empty) throw new Error(`config/buildings.json → facade.shops.kinds["${empty.id}"].words no tiene palabras`);
   const long = words.find((word) => [...word].length > shops.lettering.longest);
   if (long) throw new Error(`La palabra "${long}" de shops.kinds pasa de shops.lettering.longest letras`);
   const width = Math.max(letters.length, 1 + Math.max(...words.map((w) => [...w].length)));
@@ -150,7 +150,7 @@ export function isSharedShopTable(texture: THREE.Texture): boolean {
 /** Índice de cada tipo de local de config → shops.kinds (por su id). */
 export function shopKindIndex(shops: ShopConfig): Map<string, number> {
   if (shops.kinds.length >= 1 << SHOP_TABLE.kindBits) {
-    throw new Error(`config/game.json → shops.kinds: a lo más ${(1 << SHOP_TABLE.kindBits) - 1} tipos`);
+    throw new Error(`config/buildings.json → facade.shops.kinds: a lo más ${(1 << SHOP_TABLE.kindBits) - 1} tipos`);
   }
   return new Map(shops.kinds.map((kind, k) => [kind.id, k]));
 }
@@ -174,7 +174,7 @@ export interface FacadeCounts {
   longestSign: number;
 }
 
-/** Valores del kit de fachadas (config/game.json → buildings.facade); el dibujo está en shading/facades.ts. */
+/** Valores del kit de fachadas (config/buildings.json → facade); el dibujo está en shading/facades.ts. */
 export function facadeValues(cfg: FacadeConfig) {
   const w = cfg.windows;
   const r = cfg.rooms;
@@ -195,7 +195,7 @@ export function facadeValues(cfg: FacadeConfig) {
   const signs = s.kinds.flatMap((kind) => palette(kind.signs));
   let firstSign = 0;
   const kindSigns = s.kinds.map((kind, k) => {
-    if (kind.signs.length === 0) throw new Error(`shops.kinds["${kind.id}"].signs en config/game.json está vacío`);
+    if (kind.signs.length === 0) throw new Error(`config/buildings.json → facade.shops.kinds["${kind.id}"].signs está vacío`);
     const v = new THREE.Vector4(firstSign, kind.signs.length, text.rows[k][0], text.rows[k][1]);
     firstSign += kind.signs.length;
     return v;
@@ -204,7 +204,7 @@ export function facadeValues(cfg: FacadeConfig) {
   const shut = (id: string): number => (s.interiors.layouts as Record<string, { shut: number }>)[id]?.shut ?? 0;
   const fallback = s.fallback.kinds.map((id) => {
     const k = kinds.get(id);
-    if (k === undefined) throw new Error(`config/game.json → shops.fallback.kinds: no hay un tipo "${id}"`);
+    if (k === undefined) throw new Error(`config/buildings.json → facade.shops.fallback.kinds: no hay un tipo "${id}"`);
     return k;
   });
   const counts: FacadeCounts = {

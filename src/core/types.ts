@@ -1,5 +1,6 @@
 import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
+import type buildingsConfig from '../../config/buildings.json';
 import type bridgesConfig from '../../config/bridges.json';
 import type renderConfig from '../../config/render.json';
 import type monumentsConfig from '../../config/monuments.json';
@@ -9,13 +10,14 @@ export type GameConfig = typeof gameConfig & {
   monuments: typeof monumentsConfig;
   render: typeof renderConfig;
   bridges: typeof bridgesConfig;
+  buildings: typeof buildingsConfig;
 };
 
 /** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */
 export type DistrictsConfig = typeof districtsConfig;
 
 /**
- * Silueta de algo que hay en un local (config/game.json → shops.interiors.shapes): medio ancho de abajo
+ * Silueta de algo que hay en un local (config/buildings.json → facade.shops.interiors.shapes): medio ancho de abajo
  * hacia arriba (1 = todo el ancho). `accent` es lo que va de otro color (la etiqueta, la pantalla, la
  * cara); los `hole`, el hueco del medio. `sharp` = sin suavizar entre una fila y otra.
  */
@@ -69,7 +71,7 @@ export interface ShopBand {
   chance?: number;
 }
 
-/** Un tipo de local por dentro (config/game.json → shops.interiors.layouts). */
+/** Un tipo de local por dentro (config/buildings.json → facade.shops.interiors.layouts). */
 export interface ShopLayout {
   /** Dos colores de pared: cada local, algo entre los dos. */
   walls: string[];

@@ -35,7 +35,7 @@ const { module: districts } = await runnerImport<Districts>(new URL('src/world/r
   logLevel: 'error',
 });
 const config = await json<Parameters<Districts['districtSetup']>[0]>(new URL('config/districts.json', ROOT));
-const game = await json<typeof import('../config/game.json')>(new URL('config/game.json', ROOT));
+const buildingsConfig = await json<typeof import('../config/buildings.json')>(new URL('config/buildings.json', ROOT));
 const { zones } = await json<{ zones: Zone[] }>(new URL('zones.json', WORLD));
 const entries = districts.districtAreas(config);
 const setup = districts.districtSetup(config, zones);
@@ -43,8 +43,8 @@ const setup = districts.districtSetup(config, zones);
 checkZones();
 for (const [id, style] of Object.entries(setup.styles)) checkStyle(id, style);
 expect(setup.fallback in setup.styles, `el estilo de reserva "${setup.fallback}" no existe`);
-const palette = game.buildings.zones.find((z) => z.name === 'Las Peñas')?.palette ?? [];
-expect(palette.join() === setup.styles.penas.walls.map((w) => w.color).join(), 'los colores de Las Peñas no son los de config/game.json → buildings.zones');
+const palette = buildingsConfig.zones.find((z) => z.name === 'Las Peñas')?.palette ?? [];
+expect(palette.join() === setup.styles.penas.walls.map((w) => w.color).join(), 'los colores de Las Peñas no son los de config/buildings.json → zones');
 
 // Un edificio es [y0, y1, semilla, anillo…]: el worker lo ubica por el promedio de los vértices de su huella.
 const buildings: { x: number; z: number; seed: number }[] = [];
@@ -189,5 +189,5 @@ function checkStyle(id: string, s: DistrictStyle): void {
   share('front', s.front.wall + s.front.fence + s.front.both + s.front.open);
   range('front.height', s.front.height);
   range('front.setback', s.front.setback);
-  weights('blocks', s.blocks, game.buildings.relief.styles.map((b) => b.id));
+  weights('blocks', s.blocks, buildingsConfig.relief.styles.map((b) => b.id));
 }

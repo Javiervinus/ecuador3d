@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["numpy>=2", "scipy>=1.13", "pillow>=10"]
 # ///
-"""Letras de los letreros de los locales (config/game.json → buildings.facade.shops.lettering).
+"""Letras de los letreros de los locales (config/buildings.json → facade.shops.lettering).
 
 Cada letra se guarda como distancia a su borde: así sale nítida a cualquier tamaño. Las dos tipografías
 (libres, licencia OFL) van en los canales rojo y verde de un solo PNG, y sus medidas en
@@ -38,7 +38,7 @@ def distances(font: ImageFont.FreeTypeFont, ch: str, cell: list[int], pad: int, 
 
 
 def main() -> None:
-    shops = json.loads((ROOT / "config/game.json").read_text())["buildings"]["facade"]["shops"]
+    shops = json.loads((ROOT / "config/buildings.json").read_text())["facade"]["shops"]
     cfg = shops["lettering"]
     letters, cap, spread, columns = cfg["letters"], cfg["capPixels"], cfg["spread"], cfg["columns"]
     faces, advances, ink = [], [], []

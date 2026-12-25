@@ -155,7 +155,7 @@ export interface DistrictStyle {
   };
   /** Solo en una casa de config/fronts/: sus muros medidos, primero el de la puerta, en vez de lo que toca al azar. */
   faces?: Face[];
-  /** Peso de cada estilo de edificio de varios pisos (config/game.json → buildings.relief.styles). */
+  /** Peso de cada estilo de edificio de varios pisos (config/buildings.json → relief.styles). */
   blocks: Weighted;
 }
 

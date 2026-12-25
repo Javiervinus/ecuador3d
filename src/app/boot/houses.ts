@@ -1,4 +1,5 @@
 import type * as THREE from 'three/webgpu';
+import buildingsConfig from '../../../config/buildings.json';
 import game from '../../../config/game.json';
 import type { Coming } from '../../core/coming';
 import type { SteadyWorker } from '../../core/steadyWorker';
@@ -31,7 +32,7 @@ export function openHouses({ tools, shadow, heightmap, crew, plan, fit }: Parts)
     imagery,
     sky,
     shadow,
-    game.buildings,
+    buildingsConfig,
     game.streaming,
     game.collision.gridCell,
     heightmap,
@@ -45,7 +46,7 @@ export function openHouses({ tools, shadow, heightmap, crew, plan, fit }: Parts)
 
 /** Fachadas con foto: se bajan al acercarse a su zona. */
 export function openFacades({ geo, uploads }: Pick<Tools, 'geo' | 'uploads'>, renderer: THREE.WebGPURenderer, buildings: Buildings, programs: Programs): PhotoFacades {
-  const { relief } = game.buildings;
+  const { relief } = buildingsConfig;
   return new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), uploads, relief.enabled ? relief.sink : 0, relief.enabled, (mesh) => programs.compile(mesh));
 }
 

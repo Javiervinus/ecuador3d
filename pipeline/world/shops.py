@@ -360,8 +360,7 @@ def step_shops(ctx: Ctx) -> None:
     if not ways_path.exists():
         raise SystemExit(f"Falta {ways_path}: corre antes el paso roads")
     text = SearchText(ctx.cfg["search"]["text"])
-    game = json.loads((ROOT / "config" / "game.json").read_text())
-    glyphs = set(game["buildings"]["facade"]["shops"]["lettering"]["letters"])
+    glyphs = set(json.loads((ROOT / "config" / "buildings.json").read_text())["facade"]["shops"]["lettering"]["letters"])
     places = shop_places(ctx, text, glyphs)
 
     files = sorted(folder.glob("*.json"))

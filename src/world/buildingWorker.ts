@@ -564,7 +564,7 @@ class ShopTable {
     // Letreros: SHOP_TABLE.glyphs letras por texel, dos por canal (la primera en el byte bajo).
     for (const [sign, first] of names) {
       const glyphs = this.glyphs(this.signs[sign]);
-      if (glyphs.length > this.style.longest) console.warn('[buildings] letrero cortado: pasa de shops.lettering.longest (config/game.json)', this.signs[sign]);
+      if (glyphs.length > this.style.longest) console.warn('[buildings] letrero cortado: pasa de facade.shops.lettering.longest (config/buildings.json)', this.signs[sign]);
       glyphs.forEach((g, k) => {
         const channel = (first + Math.floor(k / SHOP_TABLE.glyphs)) * 4 + ((k % SHOP_TABLE.glyphs) >> 1);
         data[channel] |= g << (8 * (k & 1));

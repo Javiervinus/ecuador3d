@@ -4,6 +4,7 @@
  */
 import { beforeAll, expect, test } from 'vitest';
 import districts from '../config/districts.json';
+import buildingsConfig from '../config/buildings.json';
 import game from '../config/game.json';
 import { type BuildResult, type BuildingStyle, type SetupRequest } from '../src/world/buildingWorker';
 import { Buildings } from '../src/world/buildings';
@@ -34,10 +35,10 @@ function setupFrom(placement: Partial<BuildingStyle>): SetupRequest {
   const silent = { onChange() {} };
   const manifest = { chunks: { ...GRID, nx: styles.length, nz: 1 }, buildings: { url: '', chunks: [] }, shops: { kinds: SHOPS } };
   const none = { zones: [], exclude: [], excludeAreas: [], seats: [], quiet: [], blocks: null, measured: [], districts: null };
-  const relief = { cfg: game.buildings.relief, tanks: game.buildings.waterTanks, photos: [] };
-  const { portales } = game.buildings.facade;
+  const relief = { cfg: buildingsConfig.relief, tanks: buildingsConfig.waterTanks, photos: [] };
+  const { portales } = buildingsConfig.facade;
   const args = [
-    'http://localhost/', manifest, silent, silent, null, game.buildings, game.streaming, game.collision.gridCell, terrain, null, null, [worker],
+    'http://localhost/', manifest, silent, silent, null, buildingsConfig, game.streaming, game.collision.gridCell, terrain, null, null, [worker],
     { ...none, relief, portales: { ...portales, polygon: [] }, ...placement },
   ];
   new Buildings(...(args as unknown as Args));

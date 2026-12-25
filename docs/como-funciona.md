@@ -345,7 +345,7 @@ Durán, ~7 % en el Suburbio y ~1 % en el Guasmo.
   casi no tiene azul, salían celestes y amarillas.
 
 Reconocimiento en `config/region.json` → `buildings.roofs`; alero y tanques en
-`config/game.json` → `buildings`. Si se rehace `buildings`, hay que rehacer `roofs`.
+`config/buildings.json`. Si se rehace `buildings`, hay que rehacer `roofs`.
 
 ## Fachadas
 
@@ -387,7 +387,7 @@ semilla propia.
   simulada. De noche cada lámpara alumbra el piso, los locales y el cielo raso.
 - **Torres de vidrio**: muro cortina con parteluces, antepecho en cada losa y oficinas detrás.
 
-Configuración en `config/game.json` → `buildings.facade` (portales en
+Configuración en `config/buildings.json` → `facade` (portales en
 `buildings.facade.portales`; tipos de local en `buildings.facade.shops.kinds`) y en
 `config/region.json` → `shops`.
 
@@ -466,7 +466,7 @@ el contorno de la cancha, la primera a 2,2 m sobre el césped, hasta la altura m
 tribuna. Se dibujan en hormigón con la nariz de cada grada marcada y los **asientos con el color
 real** sacado de la foto. Así se construyen el Monumental, el Capwell, el Modelo Alberto Spencer,
 el Christian Benítez, el Pablo Sandiford y la Plaza de Toros: 46 huellas, 613 filas
-(`config/region.json` → `buildings.stadiums`; `config/game.json` → `buildings.stands`).
+(`config/region.json` → `buildings.stadiums`; `config/buildings.json` → `stands`).
 
 ## Árboles
 

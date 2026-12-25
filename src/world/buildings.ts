@@ -303,7 +303,7 @@ export class Buildings {
     const shops = cfg.facade.shops;
     const kindIndex = shopKindIndex(shops);
     const missing = (manifest.shops?.kinds ?? []).filter((id) => !kindIndex.has(id));
-    if (missing.length) console.warn('[buildings] tipos de local sin aspecto en config/game.json → shops.kinds:', missing);
+    if (missing.length) console.warn('[buildings] tipos de local sin aspecto en config/buildings.json → facade.shops.kinds:', missing);
     const fallback = shops.fallback.kinds.map((id) => kindIndex.get(id) ?? 0);
     this.style = {
       highRiseThreshold: cfg.highRiseThreshold,
