@@ -93,8 +93,8 @@ Un lugar es un archivo en `config/sites/` o `config/streets/` con un `type`, y c
 | `build` | Lo arma por pasos, con las piezas del `PlaceKit` |
 
 `build` corre dos veces. Al entrar solo cuenta la física, para que nadie atraviese un edificio que todavía no se ve.
-Al acercarse se arma lo que se dibuja, y al alejarse se suelta. Ocho tipos viejos (Palacio, iglesia, columna, parque,
-Hemiciclo, faro, rueda y calle) todavía viven dentro de `monuments.ts` y se están pasando a este contrato.
+Al acercarse se arma lo que se dibuja, y al alejarse se suelta. Todos
+pasan por aquí, sin excepciones.
 
 ## Dónde se agrega algo
 
