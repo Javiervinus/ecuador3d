@@ -355,21 +355,36 @@ function benches(plan: Plan, mesh: ReliefMesh, cfg: ReliefConfig): Bench[] {
 const DOWN: Vec3 = [0, -1, 0];
 const UP: Vec3 = [0, 1, 0];
 
-/** Lo que un muro sube por encima del alero hasta un techo inclinado (el hastial). */
-function crown(b: Bench, d: number): void {
+/** Hasta dónde llega lo que va a `d` de un muro sin asomar sobre un techo inclinado, que baja hacia el alero. */
+function roofline(b: Bench, d: number): (u: number) => number {
+  const { plan, wall: w } = b;
+  return (u) => {
+    const along = u + b.shift(u, d);
+    return roofHeight(plan.roof, w.ax + w.tx * along + w.nx * d, w.az + w.tz * along + w.nz * d) - plan.y0 - 0.02;
+  };
+}
+
+/** Alto del paño a `d` del muro: el de la casa, o menos si ahí el techo ya va más abajo. */
+function brim(b: Bench, d: number): number {
+  const top = roofline(b, d);
+  return Math.min(b.plan.height, top(0), top(b.wall.length));
+}
+
+/** Lo que un muro sube desde `foot` hasta un techo inclinado (el hastial). */
+function crown(b: Bench, d: number, foot = b.plan.height): void {
   const { plan, wall: w } = b;
   const { roof } = plan;
   if (roof.kind !== 'pitched' && roof.kind !== 'shed') return;
-  const top = (u: number): number => roofHeight(roof, w.ax + w.tx * u, w.az + w.tz * u) - plan.y0 - 0.02;
+  const top = roofline(b, d);
   const ends = [top(0), top(w.length)];
   const peak = roof.kind === 'pitched' && !roof.frame.hip && Math.abs(w.tx * roof.frame.ax + w.tz * roof.frame.az) < 0.5 ? top(w.length / 2) : -1;
-  if (Math.max(...ends, peak) < plan.height + 0.03) return;
-  const v = (u: number, y: number): Vertex => b.at(u, Math.max(plan.height, y), d, 1, undefined, b.shift(u, d));
-  const corners = [v(0, plan.height), v(w.length, plan.height), v(w.length, ends[1])];
+  if (Math.max(...ends, peak) < foot + 0.03) return;
+  const v = (u: number, y: number): Vertex => b.at(u, Math.max(foot, y), d, 1, undefined, b.shift(u, d));
+  const corners = [v(0, foot), v(w.length, foot), v(w.length, ends[1])];
   if (peak > 0) corners.push(v(w.length / 2, peak));
   corners.push(v(0, ends[0]));
   // El primer triángulo no puede ser una línea: es el que dice hacia dónde mira la cara.
-  if (ends[1] < plan.height + 0.01) corners.splice(2, 1);
+  if (ends[1] < foot + 0.01) corners.splice(2, 1);
   b.quad(corners, b.out);
 }
 
@@ -976,7 +991,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
     const street = w.side === 'street';
     const openings = [...b.openings()];
     const from = plan.base <= cfg.sink || plan.lift ? 0 : plan.base;
-    const area: Rect = { u0: 0, u1: w.length, v0: from, v1: plan.height };
+    const area: Rect = { u0: 0, u1: w.length, v0: from, v1: brim(b, r) };
     m.part = PART.wall;
     m.color = plan.color;
     const facing = lidded(w) && b.turns() ? Math.atan2(w.nz, w.nx) / Math.PI : null;
@@ -996,7 +1011,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
       m.part = PART.wall;
     } else b.panel(area, holes, r);
     m.facing = null;
-    crown(b, r);
+    crown(b, r, area.v1);
     m.part = PART.solid;
     // Canto del paño abajo, y a los lados donde no sigue en otro muro.
     if (from > 0) b.box({ ...area, v1: from }, 0, r, FACES.bottom, 0.8);
@@ -1059,7 +1074,7 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
     if (street && plan.fin) {
       for (let i = 0; i <= w.bays; i++) {
         const mid = Math.min(w.length - cfg.fin / 2, Math.max(cfg.fin / 2, w.margin + i * w.bay));
-        b.box({ u0: mid - cfg.fin / 2, u1: mid + cfg.fin / 2, v0: from, v1: plan.height }, r, r + plan.fin, FACES.front | FACES.left | FACES.right | FACES.bottom, 1, true);
+        b.box({ u0: mid - cfg.fin / 2, u1: mid + cfg.fin / 2, v0: from, v1: brim(b, r + plan.fin) }, r, r + plan.fin, FACES.front | FACES.left | FACES.right | FACES.bottom, 1, true);
       }
     }
     if (plan.parapet && (!plan.cornice || !street)) {

@@ -5,11 +5,13 @@
 import { beforeAll, expect, test } from 'vitest';
 import buildingsConfig from '../config/buildings.json';
 import game from '../config/game.json';
-import { type BuildResult, type BuildingStyle, type SetupRequest } from '../src/world/buildingWorker';
+import { type BuildResult, type BuildingStyle, type DetailResult, type SetupRequest } from '../src/world/buildingWorker';
 import { Buildings } from '../src/world/buildings';
 import type { DistrictsConfig } from '../src/formats/districts';
 import { districts, fronts } from '../src/world/districtFiles';
 import { type DistrictSetup, districtSetup } from '../src/world/relief/districts';
+import { ONE_SIDED, PART, RELIEF_REACH } from '../src/formats/relief';
+import type { ReliefGeometry } from '../src/world/relief/build';
 import { partsOf } from './fingerprint';
 import { reliefOver } from './relief';
 import { GRID, TILE, housesAt, streetsAt } from './town';
@@ -89,6 +91,50 @@ async function everything(message: { url: string }): Promise<string> {
 
 test.each(styles.map((style, k) => ({ style, k })))('casas: $style', async ({ style, k }) => {
   await expect(await everything(request(k))).toMatchFileSnapshot(`golden/houses/${style}.txt`);
+});
+
+/** Los triángulos de esas partes, con el relieve completo. */
+function trianglesOf({ positions, relief, tint, index }: ReliefGeometry, parts: number[]): number[][][] {
+  const at = (k: number): number[] => [0, 1, 2].map((a) => positions[k * 3 + a] + (relief[k * 4 + a] / 0x7fff) * RELIEF_REACH);
+  const out: number[][][] = [];
+  for (let k = 0; k < index.length; k += 3) if (parts.includes(tint[index[k] * 4 + 3] % ONE_SIDED)) out.push([...index.subarray(k, k + 3)].map(at));
+  return out;
+}
+
+/** Altura del plano de un triángulo en (x, z), o nada si cae fuera. */
+function heightIn([a, b, c]: number[][], x: number, z: number): number | null {
+  const whole = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+  const second = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / whole;
+  const third = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / whole;
+  if (!(second >= 0 && third >= 0 && second + third <= 1)) return null;
+  return a[1] + second * (b[1] - a[1]) + third * (c[1] - a[1]);
+}
+
+test.each([
+  ['una sola agua', []],
+  ['dos aguas', [[0, 1, 0, 0.4]]],
+  ['cuatro aguas', [[0, 2, 0, 0.4]]],
+])('ningún muro asoma sobre un techo de %s', async (_, roofs) => {
+  const k = styles.indexOf('suburbio');
+  const [x, z] = [left(k) + 158, 150];
+  const url = at('alone', k);
+  const floor = terrain.sample(x, z) - 0.4;
+  // Chica, para que no se parta en dos casas: el muro de la más alta sí pasa el techo de la otra.
+  const ring = [x, z, x + 8, z, x + 8, z + 7, x, z + 7];
+  let roofed = 0;
+  for (let seed = 1; seed < 40; seed++) {
+    serve({ [url]: { b: [[floor, floor + 5.5, seed * 977, ring]], r: roofs.map((roof) => [...roof, floor + 5.5]) }, [at('streets', k)]: streetsAt(left(k), 0) });
+    const { far, near } = ((await ask({ ...request(k), url })) as BuildResult).relief!;
+    const cellOf = async (cell: string, level: string): Promise<ReliefGeometry> => ((await ask({ url, cell, level })) as DetailResult).detail;
+    const [volume, detail] = [await cellOf(far[0], 'volume'), await cellOf(near[0], 'near')];
+    // El de arriba: la cara de abajo del techo es de otra parte.
+    const roof = trianglesOf(volume, [PART.zinc, PART.tile]);
+    roofed += Number(roof.length > 0);
+    for (const [px, y, pz] of [...trianglesOf(volume, [PART.wall]), ...trianglesOf(detail, [PART.wall])].flat()) {
+      for (const over of roof) expect(y - (heightIn(over, px, pz) ?? y), `semilla ${seed}`).toBeLessThan(1e-3);
+    }
+  }
+  expect(roofed).toBeGreaterThan(5);
 });
 
 test('casas del horizonte', async () => {
