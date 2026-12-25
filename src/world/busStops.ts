@@ -14,6 +14,8 @@ interface Stop {
   ramps?: 0 | 1 | 2;
   /** En una calle con pendiente, la rampa de atrás: su largo y a qué alto queda el suelo en su punta, contra el del centro (m). */
   ramp?: { length: number; tip: number };
+  /** El toldo azul sobre la rampa de atrás (-1) o de adelante (1), donde la foto o la aérea lo muestran. */
+  awning?: -1 | 1;
   /** Los bloques de los datos que reemplaza (contornos en metros del mundo). */
   clear: Point[][];
 }
@@ -51,6 +53,8 @@ export interface StopsFile {
     lamps: { every: number; power: number };
     /** El torniquete en la entrada de cada rampa: a cuánto de la punta del andén y [largo, alto, ancho]. A pie se pasa por los lados; un carro no cabe. */
     gate: { inset: number; size: Vec3 };
+    /** Toldo de la rampa: alto de su borde sobre el andén, cuánto sube, cuánto vuela a cada lado y cada cuánto un par de postes. */
+    awning: { eave: number; rise: number; over: number; every: number };
   };
   stops: Stop[];
 }
@@ -134,6 +138,21 @@ function parts(f: StopsFile, s: Stop): Part[] {
     const flat = deck - grade * a;
     out.push({ is: 'slab', ring: [{ rect: [Math.min(a, b), -half, Math.max(a, b), half] }], y: [flat - 0.2, flat], slope: [grade, 0], top: 'anden', side: 'zocalo', bottom: 'zocalo', floor: true });
     out.push({ is: 'box', at: [k * (deckL - m.gate.inset), deck, 0], size: m.gate.size, look: 'marco' });
+    if (s.awning === k) {
+      const { rise, over, every } = m.awning;
+      const [end, near, wide, y] = [b - k * 0.3, k * l, half + over, deck + m.awning.eave];
+      const [from, long] = [Math.min(end, near), Math.abs(end - near)];
+      out.push({ is: 'roof', rect: [from, -wide, from + long, wide], y, rise, thickness: 0.04, along: 'x', kind: 'gable', top: 'azul', side: 'azul', bottom: 'azul', open: true });
+      out.push({ is: 'plate', at: [end, 0, 0], turn: k * 90, outline: [[-wide, y - 0.3], [wide, y - 0.3], [wide, y], [0, y + rise], [-wide, y]], thickness: 0, face: 'azul', back: 'azul', edge: 'azul', open: true });
+      const legs = Math.max(2, Math.round(long / every) + 1);
+      for (const e of [-1, 1]) {
+        out.push({ is: 'box', at: [from + long / 2, y - 0.3, e * wide], size: [long, 0.32, 0.03], look: 'azul', open: true });
+        for (let n = 0; n < legs; n++) {
+          const x = from + 0.1 + ((long - 0.2) * n) / (legs - 1);
+          out.push({ is: 'bar', path: [[x, Math.min(tip, 0) - 0.1, e * (wide - 0.05)], [x, y, e * (wide - 0.05)]], r: 0.04, sides: 6, look: 'tubo', solid: true });
+        }
+      }
+    }
     for (const e of [-1, 1]) {
       out.push(rail([[b, tip + 0.05, e * half], [a, deck, e * half]]));
       out.push(rail([[k * from, deck, e * half], [k * from, deck, e * z]]));
