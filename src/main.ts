@@ -1,6 +1,6 @@
 // Primero: con qué se avisa si algo de lo que sigue falla, y la config ajustada al dispositivo (perfiles) antes
 // de que otro módulo la lea.
-import { showBlocked, showElsewhere, showGraphicsLost, showPrevious, showReopened, startFailed, startCovered } from './ui/bootNotice';
+import { showBlocked, showPrevious, showReopened, startFailed, startCovered } from './ui/bootNotice';
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
 import { Turn } from './core/oneCity';
@@ -12,9 +12,6 @@ import assets from '../config/assets.json';
 import blocks from '../config/blocks.json';
 import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
-import materialsConfig from '../config/materials.json';
-import peopleConfig from '../config/people.json';
-import vehiclesConfig from '../config/vehicles.json';
 import { Controls } from './core/controls';
 import { Course } from './core/course';
 import { FrameBudget } from './core/frameBudget';
@@ -34,12 +31,11 @@ import { PlayerController, type WorldQuery } from './player/controller';
 import { cardMegabytes } from './render/cardMemory';
 import { Environment } from './render/environment';
 import { debutsAreSlow } from './render/firstDraws';
-import { firstPart, lastPart, setSplitTextures, splits } from './render/textureFiles';
+import { setSplitTextures } from './render/textureFiles';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer, timesTheCard } from './render/gpuTimer';
 import { lighting } from './render/lightingUniforms';
 import { markStill, restHere } from './render/observer';
-import { createRenderer } from './render/renderer';
 import { Post } from './render/post';
 import { Programs } from './render/programs';
 import { AdaptiveQuality, type Quality } from './render/quality';
@@ -47,8 +43,6 @@ import { fitScreen } from './render/screen';
 import { SteadyQuality } from './render/steadyQuality';
 import { TimeOfDay } from './render/timeOfDay';
 import { drawToCanvas } from './render/canvasSamples';
-import { CardLog } from './render/cardLog';
-import { letGo } from './render/deviceLost';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { sendOnce } from './render/sendOnce';
@@ -110,11 +104,15 @@ import { WetStreets } from './world/wetStreets';
 import { PlaceGuide, placeDirectory } from './ui/places';
 import { bringAround, settleAround } from './app/around';
 import { Arrivals } from './app/boot/arrivals';
+import { Card } from './app/boot/card';
+import { entryFiles } from './app/boot/entryFiles';
 import { EntryGate } from './app/boot/entryGate';
 import { Errands } from './app/boot/errands';
 import { HeldBack } from './app/boot/heldBack';
+import { LoadingBar } from './app/boot/loadingBar';
 import { MaterialTurns } from './app/boot/materialTurns';
 import { bringTextures, prepareAround, prepareRest, uploadAround } from './app/boot/nearby';
+import { startPoint } from './app/boot/startPoint';
 import { carGround, walkGround } from './app/boot/streetGround';
 import { Subject } from './app/cameraSubject';
 import { CharacterSwitch } from './app/characterSwitch';
@@ -174,58 +172,13 @@ async function main(): Promise<void> {
   const reliefJob = Heightmap.load(manifestUrl, manifest.heightmap, reliefBytes.give);
   // Si falla, lo dice quien lo espera más abajo.
   reliefJob.catch(() => {});
-  // Todo lo que hace falta para entrar baja por tandas, en el orden en que da trabajo: con el relieve (lo pide index.html) se
-  // arma la ciudad; las calles, que pesan lo que todo eso junto, van al final. Detrás va lo cercano, en el orden en que se
-  // usa: la red no se queda quieta.
-  const { traffic: lanes, parking: spots, walks: paths, fit: fitFiles } = manifest;
-  const { file: overviewFile } = game.imagery.overview;
-  const { first: smallColor, color: wholeColor, surface } = materialsConfig.files;
-  const [atWorld, atPage] = [manifestUrl, document.baseURI].map((base) => (file: string | undefined) => (file ? [new URL(file, base).href] : []));
-  fetchAhead(
-    [
-      [manifest.places?.zones, manifest.water?.url, manifest.bridges?.url, manifest.lamps?.url].flatMap(atWorld),
-      [overviewFile ? firstPart(overviewFile) : undefined, firstCharacter.modelConfig.publicUrl, splits(wholeColor) ? firstPart(wholeColor) : smallColor].flatMap(atPage),
-      // Las casas con relieve miran por dónde se camina.
-      [paths?.url, `../streets/${fitFiles?.first ?? 'fit.bin'}`].flatMap(atWorld),
-      [
-        ...[fitFiles && `../streets/${fitFiles.rest}`, lanes?.url].flatMap(atWorld),
-        ...atPage(vehiclesConfig.skin.file),
-        ...atWorld(spots?.url),
-        ...atPage(lastPart(wholeColor)),
-        ...[firstPart(surface), splits(surface) ? lastPart(surface) : undefined].flatMap(atPage),
-        ...(paths ? [peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].flatMap(atPage) : []),
-        ...atPage(overviewFile && splits(overviewFile) ? lastPart(overviewFile) : undefined),
-      ],
-    ],
-    gate.downloads,
-    Promise.race([reliefBytes.given, reliefJob]),
-    downloadAside,
-  );
+  fetchAhead(entryFiles(manifest, manifestUrl, firstCharacter.modelConfig.publicUrl), gate.downloads, Promise.race([reliefBytes.given, reliefJob]), downloadAside);
   // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
   const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
 
   stage('renderer');
-  await turn.ready;
-  const renderer = await createRenderer(container, game.render, timesTheCard(game.quality.gpuTimer));
-  const oneByOne = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
-  bootGuard.renderer = oneByOne ? 'WebGL2' : 'WebGPU';
-  const cardLog = new CardLog(renderer, game.bootGuard.errorLength);
-  // three.js solo avisa de una pérdida que nadie pidió (no al soltar el renderer).
-  let graphicsLost = false;
-  const markLost = renderer.onDeviceLost;
-  renderer.onDeviceLost = (info) => {
-    markLost.call(renderer, info);
-    if (graphicsLost) return;
-    graphicsLost = true;
-    void renderer.setAnimationLoop(null);
-    showGraphicsLost([info.reason, info.message].filter(Boolean).join(': '));
-  };
-  turn.onGone(() => {
-    graphicsLost = true;
-    void renderer.setAnimationLoop(null);
-    letGo(renderer);
-    showElsewhere();
-  });
+  const card = await Card.open(container, turn);
+  const { renderer, oneByOne } = card;
   showPrevious();
   stage('world');
   const scene = new THREE.Scene();
@@ -255,34 +208,18 @@ async function main(): Promise<void> {
   const uploads = new Uploads(renderer, budget);
   const flight = new InFlight(game.streaming.atOnce);
   const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads, flight);
-  // Punto de partida: ?lat=&lon= en la URL (un link compartido), o donde quedaste la última
-  // vez, o el spawn del manifest, o el centro.
   const lastPlace = new LastPlace(game.resume);
-  const fromUrl =
-    params.has('lat') && params.has('lon') ? geo.toLocal(Number(params.get('lat')), Number(params.get('lon'))) : null;
-  const linked = fromUrl && geo.contains(fromUrl.x, fromUrl.z) ? fromUrl : null;
-  const saved = linked ? null : lastPlace.load();
-  const resume = saved && geo.contains(saved.x, saved.z) ? saved : null;
-  const start = linked ?? resume ?? manifest.spawn ?? { x: 0, z: 0 };
+  const start = startPoint(params, geo, lastPlace, manifest.spawn);
   // Los que arman la ciudad se abren ya: cuando haya qué pedirles, están listos.
   const crews = { roads: manifest.roads ? roadCrew(game.streaming.roadWorkers) : [], buildings: buildingCrew(game.streaming.workers) };
-  lendAhead([paths?.url, manifest.bridges?.url, manifest.lamps?.url].flatMap(atWorld), crews.buildings, async (url) => (await insist(url)).blob());
+  const lent = [manifest.walks, manifest.bridges, manifest.lamps].flatMap((it) => (it?.url ? [new URL(it.url, manifestUrl).href] : []));
+  lendAhead(lent, crews.buildings, async (url) => (await insist(url)).blob());
   const canSwitch = roster.list.length > 1;
 
   // Lo único que se carga completo al inicio: relieve, vista general, agua y el personaje elegido
   // (los demás personajes se descargan la primera vez que se eligen).
   const w = game.loading.weights;
-  const loadingLabel = game.loading.label.replace('{world}', manifest.name);
-  let progress = 0;
-  /** Lo que falta hasta la primera imagen; el resto de la barra es de lo cercano (ver app/boot/entryGate.ts). */
-  const tell = (share: number, label: string): void => hud.setLoading(share * gate.barBefore, label);
-  const step = <T>(weight: number, job: Promise<T>): Promise<T> =>
-    job.then((value) => {
-      progress += weight;
-      tell(progress, loadingLabel);
-      return value;
-    });
-  hud.setLoading(0, loadingLabel);
+  const bar = new LoadingBar(hud, gate.barBefore, game.loading.label.replace('{world}', manifest.name));
   // Zonas con su propio suelo, más fino que el relieve (config/grounds/): ahí no va nada de los datos.
   const grounds = loadGrounds();
   const clearedByPlaces = Monuments.clearedTest(game.monuments, geo);
@@ -341,16 +278,16 @@ async function main(): Promise<void> {
   // Con lo primero que llega se arma casi toda la ciudad. Las calles son lo que más pesa y lo último: hasta tenerlas falta
   // lo de las veredas, los cables y los postes.
   const cityJob = Promise.all([
-    step(w.heightmap, heightmapJob),
-    step(w.overview, overviewJob),
-    step(w.water, Water.load(manifestUrl, manifest, game.water, grounds.river)),
-    step(w.avatar, again(() => roster.avatar(firstCharacter))),
-    step(w.bridges, bridgesJob),
+    bar.step(w.heightmap, heightmapJob),
+    bar.step(w.overview, overviewJob),
+    bar.step(w.water, Water.load(manifestUrl, manifest, game.water, grounds.river)),
+    bar.step(w.avatar, again(() => roster.avatar(firstCharacter))),
+    bar.step(w.bridges, bridgesJob),
   ]);
   const streetsJob = Promise.all([
     // Alumbrado público (necesita el relieve para el pie de cada poste, y los de los puentes). Las
     // calles modeladas ponen sus faroles en lugar de los postes de los datos.
-    step(
+    bar.step(
       w.lamps,
       Promise.all([heightmapJob, bridgesJob, fitJob, structuresJob]).then(([hm, deck, edges, built]) =>
         StreetLamps.load(
@@ -791,11 +728,9 @@ async function main(): Promise<void> {
   const screenKeys = new ScreenKeys(controls, screens, pauseMenu, daytime, settings, hud);
   const search = openFinder({ manifest, manifestUrl, geo, hud, player, trips, screens });
 
-  if (resume) {
-    follow.yaw = resume.yaw;
-    player.facing = resume.yaw;
-  }
-  tell(progress, 'Cargando los alrededores…');
+  const { resume } = start;
+  if (resume) follow.yaw = player.facing = resume.yaw;
+  bar.say('Cargando los alrededores…');
   stage('around');
   // Los programas de la ciudad son los más largos: se piden con la primera pieza de cada clase, mientras llega el resto.
   const asked = new Set<unknown>();
@@ -816,9 +751,9 @@ async function main(): Promise<void> {
   // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
   if (!oneByOne) for (const it of [bridges, clutter]) if (it) void programs.compile(it.group);
   await placesHere;
-  await trips.teleport(start.x, start.z, undefined, !!linked);
+  await trips.teleport(start.x, start.z, undefined, start.linked);
 
-  tell(progress, 'Preparando la ciudad…');
+  bar.say('Preparando la ciudad…');
   stage('programs');
   const drives = roster.list.some((c) => c.abilities.drive);
   if (resume?.driving && drives) await driving.prewarm(programs);
@@ -888,7 +823,7 @@ async function main(): Promise<void> {
       drawUnseen(scene, paint);
     },
     entered: () => {
-      cardLog.rest();
+      card.log.rest();
       quality.entered();
     },
     hiddenMs: game.frameBudget.coveredMs,
@@ -1016,7 +951,7 @@ async function main(): Promise<void> {
     const { programs } = renderer.info.memory;
     const verb = driving.active ? 'manejando' : player.mode === 'glide' ? `volando a ${altitude} m` : 'a pie';
     const doing = entry.playing ? verb : entry.describe();
-    return { doing, memory: `${cardMegabytes(renderer)} MB o más, ${programs} programas`, card: cardLog.describe(), meter: meter?.report() };
+    return { doing, memory: `${cardMegabytes(renderer)} MB o más, ${programs} programas`, card: card.log.describe(), meter: meter?.report() };
   };
 
   const { hint } = game.settings;
@@ -1077,7 +1012,7 @@ async function main(): Promise<void> {
   };
   hours.show();
   playing = true;
-  if (graphicsLost) return;
+  if (card.lost) return;
   // Antes del primer cuadro: sin esto las barras finas recién se veían en el segundo, y sus programas se pedían tarde.
   fitScreen(camera, renderer);
   renderer.setAnimationLoop((timestamp) => {
