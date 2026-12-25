@@ -868,7 +868,7 @@
     "maxWaitMs": 15000,
     "gate": {
       "maxMs": 4000,
-      "downloads": 2,
+      "downloads": 3,
       "photos": 250,
       "bronzes": 300,
       "around": 250,

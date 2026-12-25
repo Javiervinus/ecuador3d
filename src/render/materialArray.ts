@@ -72,10 +72,10 @@ let sharp = false;
 /**
  * Baja los arreglos y los pone en todos los materiales. Primero el color a media resolución, que pesa la octava
  * parte que los dos grandes: al entrar, el suelo ya tiene dibujo. No se destruye al llegar el grande: lo que está
- * fuera de vista todavía lo tiene en la mano. Los grandes esperan a `entered`, para no competir con la entrada.
+ * fuera de vista todavía lo tiene en la mano. Los grandes esperan su turno (`turns`), para no competir con la entrada.
  * Cada arreglo sube por partes, se pone recién cuando está entero en la tarjeta y se afina de a poco.
  */
-export async function loadMaterials(renderer: THREE.WebGPURenderer, uploads: Uploads, entered: Promise<void>): Promise<void> {
+export async function loadMaterials(renderer: THREE.WebGPURenderer, uploads: Uploads, turns: { color: Promise<void>; surface: Promise<void> }, coloured: () => void): Promise<void> {
   const put = (target: { value: THREE.Texture }, file: string, arrive: (wider: number) => void, half = false): Promise<void> =>
     loadTextures(
       file,
@@ -94,8 +94,13 @@ export async function loadMaterials(renderer: THREE.WebGPURenderer, uploads: Upl
   // Publicado, el grande viaja en dos partes y la primera es él mismo a la mitad: así nada se baja dos veces.
   const small = (): Promise<void> => (splits(color) ? putColor(color, true) : putColor(first));
   if (!sharp) await small().catch((err: unknown) => console.warn('Materiales a media resolución:', err));
-  await entered;
-  await Promise.all([putColor(color).then(() => (sharp = true)), putSurface(surface)]);
+  const whole = async (): Promise<void> => {
+    await turns.color;
+    if (!sharp) await putColor(color);
+    sharp = true;
+    coloured();
+  };
+  await Promise.all([whole(), turns.surface.then(() => putSurface(surface))]);
 }
 
 export interface MaterialSample {

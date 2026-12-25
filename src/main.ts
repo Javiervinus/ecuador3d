@@ -4,6 +4,7 @@ import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered 
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
 import { fetchAhead } from './core/ahead';
+import { downloadAside } from './core/downloads';
 import { again, download, forgetReloads, wait } from './core/retry';
 import { writeByTurns } from './core/schedulerYield';
 import * as THREE from 'three/webgpu';
@@ -34,7 +35,7 @@ import { PlayerController, type WorldQuery } from './player/controller';
 import { createGlider } from './player/glider';
 import { Environment } from './render/environment';
 import { heldDraws } from './render/firstDraws';
-import { lastPart, setSplitTextures, splits } from './render/textureFiles';
+import { firstPart, lastPart, setSplitTextures, splits } from './render/textureFiles';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
 import { markStill, restHere } from './render/observer';
@@ -158,6 +159,36 @@ async function main(): Promise<void> {
   hud.setWorldName(manifest.name, app.name, app.titleFormat.replace('{world}', manifest.name).replace('{name}', app.name));
   hud.setCredits(game.hud.shortCredits);
 
+  const models: Record<string, ModelConfig> = assets.characters;
+  const roster = new Roster(game.characters, models, document.baseURI);
+  const firstCharacter = roster.initial();
+  const { gate } = game.prewarm;
+  // Todo lo que hace falta para entrar, en el orden en que da trabajo: el relieve (lo pide index.html), con el que se arma
+  // la ciudad, y al final lo que más pesa. Detrás va lo cercano, en el orden en que se usa: la red no se queda quieta.
+  const { traffic: lanes, parking: spots, walks: paths, fit: fitFiles } = manifest;
+  const { file: overviewFile } = game.imagery.overview;
+  const { first: smallColor, color: wholeColor, surface } = materialsConfig.files;
+  const [atWorld, atPage] = [manifestUrl, document.baseURI].map((base) => (file: string | undefined) => (file ? [new URL(file, base).href] : []));
+  fetchAhead(
+    [
+      ...[manifest.places?.zones, manifest.water?.url, manifest.bridges?.url, manifest.lamps?.url].flatMap(atWorld),
+      ...atPage(overviewFile ? firstPart(overviewFile) : undefined),
+      ...atPage(firstCharacter.modelConfig.publicUrl),
+      ...atPage(splits(wholeColor) ? firstPart(wholeColor) : smallColor),
+      ...atWorld(`../streets/${fitFiles?.first ?? 'fit.bin'}`),
+      ...atWorld(fitFiles && `../streets/${fitFiles.rest}`),
+      ...atWorld(lanes?.url),
+      ...atPage(vehiclesConfig.skin.file),
+      ...atWorld(spots?.url),
+      ...atPage(lastPart(wholeColor)),
+      ...(paths ? [...atWorld(paths.url), ...[peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].flatMap(atPage)] : []),
+      ...atPage(surface),
+      ...atPage(overviewFile && splits(overviewFile) ? lastPart(overviewFile) : undefined),
+    ],
+    gate.downloads,
+    downloadAside,
+  );
+
   // El relieve y las calles no necesitan la tarjeta gráfica: se abren mientras el navegador la entrega.
   const reliefJob = Heightmap.load(manifestUrl, manifest.heightmap);
   // Si falla, lo dice quien lo espera más abajo.
@@ -207,8 +238,6 @@ async function main(): Promise<void> {
   const uploads = new Uploads(renderer, budget);
   const flight = new InFlight(game.streaming.atOnce);
   const imagery = new Imagery(manifest, geo, game.imagery, renderer, uploads, flight);
-  const models: Record<string, ModelConfig> = assets.characters;
-  const roster = new Roster(game.characters, models, document.baseURI);
   // Punto de partida: ?lat=&lon= en la URL (un link compartido), o donde quedaste la última
   // vez, o el spawn del manifest, o el centro.
   const lastPlace = new LastPlace(game.resume);
@@ -227,7 +256,6 @@ async function main(): Promise<void> {
   const w = game.loading.weights;
   const loadingLabel = game.loading.label.replace('{world}', manifest.name);
   let progress = 0;
-  const { gate } = game.prewarm;
   /** Lo que falta hasta la primera imagen; el resto de la barra es de lo cercano (ver `uncover`). */
   const tell = (share: number, label: string): void => hud.setLoading(share * gate.barBefore, label);
   const step = <T>(weight: number, job: Promise<T>): Promise<T> =>
@@ -237,7 +265,6 @@ async function main(): Promise<void> {
       return value;
     });
   hud.setLoading(0, loadingLabel);
-  const firstCharacter = roster.initial();
   // Zonas con su propio suelo, más fino que el relieve (config/grounds/): ahí no va nada de los datos.
   const grounds = loadGrounds();
   const clearedByPlaces = Monuments.clearedTest(game.monuments, geo);
@@ -274,13 +301,18 @@ async function main(): Promise<void> {
   const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads, flight);
   // Los programas del suelo y de las casas son los más largos: se piden con una pieza vacía apenas está la vista
   // general, y la tarjeta los compila mientras llega el resto y se arma la ciudad. Con el respaldo van de a uno, después.
+  let openStreets = (_: StreetFit | null): void => {};
+  /** Dónde termina cada calzada, para las calles: cuando ya escuchan todos los que se arman con ellas. */
+  const edges = new Promise<StreetFit | null>((resolve) => (openStreets = resolve));
+  let edgesNow: StreetFit | null = null;
+  void fitJob.then((fit) => (edgesNow = fit));
   const samplesJob = overviewJob.then(async () => {
     const ask = (sample: THREE.Object3D): Promise<void> => askUnseen(renderer, sample, camera, scene);
     const horizon = oneByOne ? null : skylineSample(game.buildings, manifest, imagery, sky);
     const asked = horizon ? [ask(horizon), ask(blockSample(game.buildings, manifest, imagery, sky))] : [];
     // Los detalles de cerca de las casas llegan al final, y la entrada los esperaba.
     if (horizon && game.buildings.relief.enabled) asked.push(ask(housesSample(game.buildings, manifest, imagery, sky)));
-    const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, flight, await fitJob);
+    const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, flight, edges);
     if (horizon) asked.push(ask(groundSample(game.terrain, manifest, imagery, roads, sky)));
     await Promise.all(asked);
     return { roads, horizon };
@@ -291,15 +323,23 @@ async function main(): Promise<void> {
   const entered = new Promise<void>((resolve) => (enter = resolve));
   // El dibujo del suelo se pide con lo primero: después, mientras se arma la ciudad y se compilan los shaders, lo que
   // avisa un worker espera varios segundos su turno, y se entraba con el asfalto liso.
-  let openMaterials = (): void => {};
-  const bigMaterials = new Promise<void>((resolve) => (openMaterials = resolve));
-  const materials = again(() => loadMaterials(renderer, uploads, bigMaterials)).catch((err: unknown) => console.error('Materiales:', err));
-  const [heightmap, overview, water, , bridges, lamps, fit] = await Promise.all([
+  const turn = (): { open: () => void; opened: Promise<void> } => {
+    let open = (): void => {};
+    const opened = new Promise<void>((resolve) => (open = resolve));
+    return { open, opened };
+  };
+  const [wholeColors, reliefs, colours] = [turn(), turn(), turn()];
+  const materials = again(() => loadMaterials(renderer, uploads, { color: wholeColors.opened, surface: reliefs.opened }, colours.open)).catch((err: unknown) => console.error('Materiales:', err));
+  // Con lo primero que llega se arma casi toda la ciudad. Las calles son lo que más pesa y lo último: hasta tenerlas falta
+  // lo de las veredas, los cables y los postes.
+  const cityJob = Promise.all([
     step(w.heightmap, heightmapJob),
     step(w.overview, overviewJob),
     step(w.water, Water.load(manifestUrl, manifest, game.water, grounds.river)),
     step(w.avatar, again(() => roster.avatar(firstCharacter))),
     step(w.bridges, bridgesJob),
+  ]);
+  const streetsJob = Promise.all([
     // Alumbrado público (necesita el relieve para el pie de cada poste, y los de los puentes). Las
     // calles modeladas ponen sus faroles en lugar de los postes de los datos.
     step(
@@ -326,33 +366,21 @@ async function main(): Promise<void> {
     ),
     fitJob,
   ]);
+  // Si falla, lo dice quien lo espera más abajo.
+  streetsJob.catch(() => {});
+  const [heightmap, overview, water, , bridges] = await cityJob;
   const structures = await structuresJob;
   structures.castWith(env.cityShadow);
   scene.add(structures.group);
   if (bridges) bridges.others = structures;
   const firstAvatar = await roster.avatar(firstCharacter);
   stage('city');
-  // Lo cercano que no hace falta para la primera imagen se baja mientras se arma la ciudad, en el orden en que se usa.
-  const { traffic: lanes, parking: spots, walks: paths, fit: fitFiles } = manifest;
-  const { file: overviewFile } = game.imagery.overview;
-  const [atWorld, atPage] = [manifestUrl, document.baseURI].map((base) => (file: string) => new URL(file, base).href);
-  fetchAhead(
-    [
-      ...[fitFiles && `../streets/${fitFiles.rest}`, lanes?.url].flatMap((file) => (file ? [atWorld(file)] : [])),
-      atPage(vehiclesConfig.skin.file),
-      ...(spots ? [atWorld(spots.url)] : []),
-      ...[lastPart(materialsConfig.files.color), materialsConfig.files.surface].map(atPage),
-      ...(paths ? [atWorld(paths.url), ...[peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].map(atPage)] : []),
-      ...(overviewFile && splits(overviewFile) ? [atPage(lastPart(overviewFile))] : []),
-    ],
-    gate.downloads,
-  );
-
   const { roads, horizon } = await samplesJob;
   const placed = await earlyMonuments;
   const districts = await districtsJob;
   // Lo de alrededor del punto de partida se pide antes de armar nada: los workers trabajan mientras aquí se hace el resto.
-  // No se pone nada antes del próximo turno, así que quien escucha a las calles y a los edificios tiene hasta ahí para apuntarse.
+  // No se pone nada antes del próximo turno, así que quien escucha a los edificios tiene hasta ahí para apuntarse. Las calles se
+  // bajan ya y se arman desde `openStreets`.
   const exclusions = Monuments.exclusions(game.monuments, geo);
   const flatRing = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
   roads.setDistricts(districts, {
@@ -398,7 +426,7 @@ async function main(): Promise<void> {
         : null,
       districts,
     },
-    fit && ((x, z, pad) => fit.roadway(x, z, pad)),
+    (x, z, pad) => !!edgesNow && edgesNow.roadway(x, z, pad),
   );
   void buildings.ensure(start.x, start.z, game.streaming.prepareRadius);
   const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
@@ -440,6 +468,12 @@ async function main(): Promise<void> {
   );
   scene.add(facades.group);
   buildings.relief.prepare = (mesh) => compileUnseen(renderer, mesh, camera, scene);
+  // Lo que las casas digan antes de que haya postes, para después.
+  const lanterns: Parameters<Buildings['onLanterns']>[] = [];
+  buildings.onLanterns = (...told) => lanterns.push(told);
+  // Mientras llegan las calles, los programas de lo que ya está puesto: detrás de la pantalla hacen falta todos.
+  if (!oneByOne && !streetsHere) for (const it of [monuments, groundScene, structures, avenueWalls, avenuePoles]) void compileUnseen(renderer, it.group, camera, scene);
+  const [lamps, fit] = await streetsJob;
   const trees = new Trees(
     manifestUrl,
     manifest,
@@ -473,7 +507,9 @@ async function main(): Promise<void> {
   if (lamps) {
     scene.add(lamps.group);
     buildings.onLanterns = (chunk, list) => lamps.setLanterns(chunk, list);
+    for (const told of lanterns) lamps.setLanterns(...told);
   }
+  openStreets(fit);
   // Ya escuchan todos: desde aquí se cede el turno cada tanto. En Safari los workers no bajan nada si no, y en ninguno arrancan.
   await giveWay();
   let traffic: Traffic | null = null;
@@ -1285,8 +1321,8 @@ async function main(): Promise<void> {
   });
   void soon('lights', () => first.then(() => true), prepareRest);
   void soon('materials', () => first.then(() => true), () => {
-    openMaterials();
-    return materials;
+    wholeColors.open();
+    return Promise.race([colours.opened, materials]);
   });
   // Peatones por las veredas y senderos (config/people.json).
   let pedestrians: Pedestrians | null = null;
@@ -1312,6 +1348,10 @@ async function main(): Promise<void> {
     restHere(loaded.group);
     scene.add(loaded.group);
     pedestrians = loaded;
+  });
+  void soon('relief', () => first.then(() => true), () => {
+    reliefs.open();
+    return materials;
   });
   /** Lo de alrededor sube entero, también lo que queda a la espalda: sin esto subía al girar, con la imagen a la vista. */
   void soon('behind', () => first.then(() => true), async () => {

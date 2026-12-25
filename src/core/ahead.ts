@@ -1,41 +1,48 @@
 /**
- * Archivos que van a hacer falta enseguida, bajados antes de que les toque: en orden y de a pocos, para que los
- * primeros lleguen antes y lo que se espera ahora no se quede sin red. Se guardan como viajan, comprimidos, y cada
- * uno se entrega una sola vez.
+ * Archivos que van a hacer falta, bajados antes de que les toque: en orden y de a pocos, para que los primeros lleguen
+ * antes. Se guardan como viajan, comprimidos, y cada uno se entrega una sola vez.
  */
 
-let waiting: string[] = [];
-const arriving = new Map<string, Promise<Blob | null>>();
+/** Baja un archivo entero; `null` si no llegó. */
+type Get = (url: string) => Promise<Blob | null>;
 
-async function fetchOne(url: string): Promise<Blob | null> {
-  try {
-    const res = await fetch(url, { priority: 'low' });
-    return res.ok ? await res.blob() : null;
-  } catch {
-    // Quien lo necesite lo pide otra vez, con sus reintentos.
-    return null;
+interface Ahead {
+  url: string;
+  file: Promise<Blob | null>;
+  arrived: (file: Blob | null) => void;
+}
+
+const waiting: Ahead[] = [];
+const known = new Map<string, Ahead>();
+let running = 0;
+
+/** Pone `urls` al final de la fila, que baja de a `atOnce`. */
+export function fetchAhead(urls: string[], atOnce: number, get: Get): void {
+  for (const url of urls) {
+    if (known.has(url)) continue;
+    let arrived!: Ahead['arrived'];
+    const file = new Promise<Blob | null>((resolve) => (arrived = resolve));
+    const one = { url, file, arrived };
+    known.set(url, one);
+    waiting.push(one);
   }
-}
-
-/** Empieza a bajar `urls`, de a `atOnce`. */
-export function fetchAhead(urls: string[], atOnce: number): void {
-  waiting.push(...urls);
-  const work = async (): Promise<void> => {
-    for (let url = waiting.shift(); url; url = waiting.shift()) {
-      const file = fetchOne(url);
-      arriving.set(url, file);
-      await file;
-    }
+  const next = (): void => {
+    const one = waiting.shift();
+    if (!one) return;
+    running++;
+    void get(one.url).then((file) => {
+      one.arrived(file);
+      running--;
+      next();
+    });
   };
-  for (let n = 0; n < atOnce; n++) void work();
+  while (running < atOnce && waiting.length) next();
 }
 
-/** Lo que ya llegó de ese archivo, o está llegando; `null` si no se pidió, todavía no le tocaba o falló. */
+/** Ese archivo, cuando le toque llegar; `null` si no estaba en la fila o falló: lo pide quien lo necesita, con sus reintentos. */
 export async function takeAhead(url: string): Promise<Blob | null> {
-  // Si espera su turno, lo baja quien ya lo necesita.
-  waiting = waiting.filter((other) => other !== url);
-  const file = arriving.get(url);
-  if (!file) return null;
-  arriving.delete(url);
-  return file;
+  const one = known.get(url);
+  if (!one) return null;
+  known.delete(url);
+  return one.file;
 }

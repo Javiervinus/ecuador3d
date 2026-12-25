@@ -36,6 +36,9 @@ export function setSplitTextures(files: string[] = []): void {
 /** Si se puede bajar primero a la mitad de tamaño, con `{ half: true }`. */
 export const splits = (file: string): boolean => split.has(file);
 
+/** Lo primero que se baja de esta textura: su mitad de tamaño, o entera si no se partió. */
+export const firstPart = (file: string): string => (splits(file) ? halfOf(file) : file);
+
 /** Lo que falta bajar de esta textura cuando ya está su mitad; entera, si no se partió. */
 export const lastPart = (file: string): string => (splits(file) ? restOf(file) : file);
 

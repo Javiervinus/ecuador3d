@@ -91,8 +91,8 @@ export class Roads {
     private readonly uploads: Uploads,
     private readonly workers: readonly SteadyWorker[],
     private readonly flight: InFlight,
-    /** Dónde termina cada calzada (null: lo que digan los datos). */
-    private readonly fit: StreetFit | null = null,
+    /** Dónde termina cada calzada (null: lo que digan los datos). Los tramos se bajan sin esperarlo. */
+    private readonly fit: Promise<StreetFit | null> = Promise.resolve(null),
   ) {
     const info = manifest.roads;
     info?.chunks.forEach(([i, j], at) => this.available.set(this.key(i, j), at));
@@ -306,13 +306,13 @@ export class Roads {
     this.requested.add(k);
     try {
       // Baja antes de hacer fila: lo que llena la memoria es armarlo, y con una red lenta esperarían todos los demás.
-      const file = await this.file(k);
+      const [file, fit] = await Promise.all([this.file(k), this.fit]);
       if (!this.wanted.has(k)) return;
       const leave = await this.flight.enter('road', urgent ? undefined : () => this.dueOf(k));
       try {
         // Esperando su turno pudo quedar atrás.
         if (!this.wanted.has(k)) return;
-        const r = await this.rasterized(k, file);
+        const r = await this.rasterized(k, file, fit);
         if (!r.ok) throw new Error(r.error);
         await this.install(k, r);
       } finally {
@@ -333,7 +333,7 @@ export class Roads {
   }
 
   /** Pide a un worker las texturas de un tramo. */
-  private rasterized(k: number, file: ArrayBuffer): Promise<RoadResult | RoadError> {
+  private rasterized(k: number, file: ArrayBuffer, edges: StreetFit | null): Promise<RoadResult | RoadError> {
     const { size, nx, xmin, zmin } = this.manifest.chunks;
     const i = k % nx;
     const j = Math.floor(k / nx);
@@ -351,7 +351,7 @@ export class Roads {
     };
     const answer = new Promise<RoadResult | RoadError>((resolve) => this.pending.set(id, resolve));
     this.post(() => {
-      const fit = this.fit?.tile(this.available.get(k)!) ?? null;
+      const fit = edges?.tile(this.available.get(k)!) ?? null;
       const spare = this.spare.buffers.splice(0, ROAD_TEXTURES);
       const lent = fit ? [fit.rows.buffer, fit.bytes.buffer, fit.pieceStart.buffer, fit.pieceAt.buffer, fit.piece.buffer] : [];
       return [{ ...message, fit, spare } satisfies RoadRequest, [...lent, ...spare]];
