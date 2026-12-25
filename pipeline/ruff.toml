@@ -5,4 +5,8 @@ src = ["."]
 
 [lint]
 # F: nombres sin importar o sin definir, e importados que nadie usa.
-select = ["F"]
+# PLR0915: una función con más instrucciones que el tope. Solo baja: si una lo pasa, se parte.
+select = ["F", "PLR0915"]
+
+[lint.pylint]
+max-statements = 100
