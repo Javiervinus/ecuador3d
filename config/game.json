@@ -168,7 +168,7 @@
     "programMsPerFrame": 8,
     "keepShaderModules": false,
     "phoneCard": { "enabled": true },
-    "freshViews": { "seconds": 20, "perPass": 4, "only": "AppleWebKit/605" },
+    "freshViews": { "seconds": 0, "perPass": 4, "only": "AppleWebKit/605" },
     "plainBuffers": { "only": "AppleWebKit/605", "flushMegabytes": 8 },
     "firstDraws": { "perFrame": 1, "waitSeconds": 5, "only": "AppleWebKit/605" },
     "solidFirst": { "enabled": false },

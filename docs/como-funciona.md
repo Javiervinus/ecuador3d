@@ -866,8 +866,8 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   del juego, con sus sombras (`drawUnseen`). En los navegadores con motor de Safari se piden de a uno y se estrena uno
   por cuadro, también jugando (`render.firstDraws`).
 - **Rodeos para Safari** (`only` dice en qué navegador; en los demás no cambian nada). Hasta la 27.3 guarda un número
-  por pasada en cada vista de textura y no lo borra: `render/freshViews.ts` las renueva cada `seconds`. Y detiene la
-  página cada vez que three.js llena un búfer nuevo: `render/plainBuffers.ts` lo escribe sin esa espera. La cabecera
+  por pasada en cada vista de textura y no lo borra: `render/freshViews.ts` las renueva cada `seconds`
+  (hoy 0, apagado: falta medirlo en un Safari de verdad). Y detiene la página cada vez que three.js llena un búfer nuevo: `render/plainBuffers.ts` lo escribe sin esa espera. La cabecera
   `Cross-Origin-Opener-Policy` (`public/_headers`) le hace abrir cada visita sin la memoria de la anterior.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
