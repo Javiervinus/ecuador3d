@@ -1,5 +1,6 @@
 import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
+import type aerialwaysConfig from '../../config/aerialways.json';
 import type treesConfig from '../../config/trees.json';
 import type waterConfig from '../../config/water.json';
 import type carConfig from '../../config/car.json';
@@ -21,6 +22,7 @@ export type GameConfig = typeof gameConfig & {
   vehicles: typeof carConfig;
   water: typeof waterConfig;
   trees: typeof treesConfig;
+  aerialways: typeof aerialwaysConfig;
 };
 
 /** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */

@@ -1215,7 +1215,7 @@ export class Aerialways {
     const loops: Loop[] = [];
     for (const line of lines) {
       const kind = kinds[line.kind];
-      if (!kind) throw new Error(`config/game.json → aerialways.kinds no tiene "${line.kind}" (línea ${line.name ?? '?'})`);
+      if (!kind) throw new Error(`config/aerialways.json → kinds no tiene "${line.kind}" (línea ${line.name ?? '?'})`);
       loops.push(buildLoop(line, kind, cfg));
       // Cada línea toma decenas de milisegundos.
       await nextFrame();
