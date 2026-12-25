@@ -1,7 +1,6 @@
 // Primero: con qué se avisa si algo de lo que sigue falla, y la config ajustada al dispositivo (perfiles) antes
 // de que otro módulo la lea.
 import { showBlocked, showPrevious, showReopened, startFailed, startCovered } from './ui/bootNotice';
-import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
 import { Turn } from './core/oneCity';
 import { fetchAhead } from './core/ahead';
@@ -12,58 +11,45 @@ import assets from '../config/assets.json';
 import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
 import { Coming } from './core/coming';
-import { Controls } from './core/controls';
-import { Course } from './core/course';
-import { Input } from './core/input';
 import { Rounds } from './core/rounds';
+import { once } from './core/once';
 import { Signal } from './core/signal';
-import { Settings } from './core/settings';
 import type { ModelConfig, WorldManifest } from './core/types';
-import { FollowCamera } from './player/camera';
 import { Roster } from './player/characters';
 import { LastPlace } from './player/lastPlace';
-import { PlayerController, type WorldQuery } from './player/controller';
 import { cardMegabytes } from './render/cardMemory';
-import { debutsAreSlow } from './render/firstDraws';
 import { setSplitTextures } from './render/textureFiles';
 import { FrameLimiter } from './render/frameLimiter';
 import { lighting } from './render/lightingUniforms';
 import { restHere } from './render/observer';
 import { fitScreen } from './render/screen';
-import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
-import { element } from './ui/element';
 import { Hud } from './ui/hud';
-import { PauseMenu } from './ui/pauseMenu';
-import { TouchControls } from './ui/touch';
 // Trae los estilos de la búsqueda, que van antes que los generales.
-import { openFinder } from './app/finder';
+import { openInterface } from './app/boot/openInterface';
 import './ui/styles.css';
-import { Driving } from './vehicles/driving';
-import { fleetDraw, shapeVehicles } from './vehicles/fleet';
-import { Surroundings } from './vehicles/solids';
+import { fleetDraw } from './vehicles/fleet';
 import { Aerialways } from './world/aerialways';
 import { loadBronzes } from './world/bronzes';
 import { loadDistricts } from './world/relief/districts';
 import { loadGrounds } from './world/grounds/scene';
 import { Heightmap } from './world/heightmap';
-import { DestinationMarker } from './world/marker';
 import { StreetFit } from './world/streets/fit';
 import { ParkedCars } from './world/parkedCars';
 import { Pedestrians } from './world/pedestrians';
 import { Traffic } from './world/traffic';
 import { Water } from './world/water';
 import { WetStreets } from './world/wetStreets';
-import { PlaceGuide, placeDirectory } from './ui/places';
-import { bringAround, settleAround } from './app/around';
-import { Boarding } from './app/boarding';
+import { PlaceGuide } from './ui/places';
 import { Arrivals } from './app/boot/arrivals';
 import { Card } from './app/boot/card';
 import { wholeMap } from './app/boot/cityPlan';
+import { workEarly } from './app/boot/early';
 import { entryFiles } from './app/boot/entryFiles';
 import { EntryGate } from './app/boot/entryGate';
 import { Errands } from './app/boot/errands';
 import { HeldBack } from './app/boot/heldBack';
+import type { City } from './app/boot/city';
 import { openCrews } from './app/boot/crews';
 import { dressCity } from './app/boot/dress';
 import { askAsTheyArrive } from './app/boot/firstPrograms';
@@ -72,34 +58,23 @@ import { LoadingBar } from './app/boot/loadingBar';
 import { askLongest } from './app/boot/longest';
 import { MaterialTurns } from './app/boot/materialTurns';
 import { bringTextures, prepareAround, prepareRest, uploadAround } from './app/boot/nearby';
+import { openPlayer } from './app/boot/openPlayer';
+import { openTrips } from './app/boot/openTrips';
 import { raiseCity } from './app/boot/raise';
-import { rehearse } from './app/boot/rehearsal';
+import { solidCity } from './app/boot/solid';
 import { openStage } from './app/boot/stage';
 import { startPoint } from './app/boot/startPoint';
 import { carGround, walkGround } from './app/boot/streetGround';
 import { openTools } from './app/boot/tools';
 import { Subject } from './app/cameraSubject';
 import { CharacterSwitch } from './app/characterSwitch';
-import { Collisions } from './app/collisions';
-import { Figure } from './app/figure';
-import { cityGround } from './app/ground';
-import { KeyHints } from './app/keyHints';
-import { Landing } from './app/landing';
-import { Maps } from './app/maps';
 import { Body } from './app/play/body';
 import { Now } from './app/play/frame';
 import { Hours } from './app/play/hours';
 import { loadRows, placeRows, skyRows, streetRows, waterRows } from './app/play/systems';
 import { Status } from './app/play/status';
 import { World } from './app/play/world';
-import { ControlsPage, fillPause, labelKeys } from './app/pauseContent';
-import { ScreenKeys } from './app/screenKeys';
-import { type Screen, Screens } from './app/screens';
-import { Sharing } from './app/sharing';
-import { TrafficObstacles } from './app/trafficObstacles';
-import { Trips } from './app/trips';
-import { cityWalls } from './app/walls';
-import { Whereabouts } from './app/whereabouts';
+import { type Screen } from './app/screens';
 
 const hud = new Hud(game.hud.altitudeFrom);
 
@@ -199,60 +174,17 @@ async function main(): Promise<void> {
   const { buildings, facades, terrain, groundScene, monuments, avenueWalls, avenuePoles, nearFirst, late } = raised;
   buildings.relief.details = !oneByOne;
   // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad. Sale entera de la configuración y del manifest.
-  let cableCars: Promise<Aerialways | null> | null = null;
-  const cableway = (): Promise<Aerialways | null> => (cableCars ??= Aerialways.load(manifest, game.aerialways, game.render.fog));
-  let playing = false;
-  /** Lo de alrededor de la llegada que se arma al hacer falta (los lugares, su suelo). */
-  let placesHere: Promise<void> = Promise.resolve();
-  // Mientras llegan las calles se hace todo lo que no las necesita, y se piden los programas de lo que ya está puesto: detrás
-  // de la pantalla hacen falta todos.
-  if (gate.early && !streetFit.here) {
-    placesHere = nearFirst.around(start.x, start.z);
-    if (!oneByOne) {
-      for (const it of [monuments, groundScene, structures, avenueWalls, avenuePoles]) void programs.compile(it.group);
-      if (gate.rehearse && debutsAreSlow()) {
-        camera.position.set(start.x, heightmap.sample(start.x, start.z) + game.camera.minDistance, start.z);
-        void rehearse({ renderer, camera, env, picture, height: game.camera.minDistance }, () => playing).catch((err: unknown) => console.warn('[entrada]', err));
-      }
-    }
-    void placesHere.then(shapeVehicles).then(cableway).catch((err: unknown) => console.warn('[entrada]', err));
-  }
+  const cableway = once(() => Aerialways.load(manifest, game.aerialways, game.render.fog));
+  let started = false;
+  const early = gate.early && !streetFit.here ? workEarly(start, { city: raised, stage: view, renderer, oneByOne, cableway, over: () => started }) : null;
   const [lamps, fit] = await streetsJob;
   const dressed = await dressCity({ city: raised, tools, stage: view, districts, lamps, fit, edges });
   const { trees, clutter, wires, character, palms, plants, glints } = dressed;
 
-  const ground = cityGround({ tunnels, heightmap, buildings, roads, monuments, bridges, water });
-  const walls = cityWalls({ tunnels, bridges, monuments, plants, avenueWalls, grounds, heightmap, parked: () => late.parkedCars });
-  const city: WorldQuery = { ...ground, wallTop: walls.all, waterLevel: manifest.waterLevel, clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin) };
-  const settings = new Settings(game.settings);
-  const collisions = new Collisions(game.player);
-  const walked: WorldQuery = { ...city, wallTop: (x, z, y) => city.wallTop(x, z, y, collisions.onFoot.now) };
-  const player = new PlayerController(walked, game.player, game.glider, firstCharacter);
-  const controls = new Controls(new Input(container), game.controls);
-  const touch = new TouchControls(game.touch, controls, container, element('touch'));
-  const around = new Surroundings(
-    game.vehicles.car.crash.solids,
-    () => [trees, lamps, avenuePoles, wires?.line ?? null, character, palms, late.parkedCars, late.traffic?.posts ?? null],
-    () => [late.traffic],
-  );
-  const driving = new Driving(game.vehicles.car, walked, scene, {
-    // Los estacionados van con su forma exacta: no se preguntan otra vez punto por punto.
-    world: { ...city, wallTop: walls.built },
-    around,
-    passage: collisions.byCar,
-    street: (x, z, reach) => {
-      const { traffic } = late;
-      return traffic ? traffic.lanesNear(x, z, reach).filter((p) => !traffic.busy(p.x, p.z, game.vehicles.car.crash.rescue.apart)) : [];
-    },
-    rescued: () => {
-      follow.snap();
-      hud.toast('De vuelta a la calle');
-    },
-    dark: (x, z, y) => tunnels.shade(x, z, y),
-  });
-
-  const obstacles = new TrafficObstacles(player, driving, settings, game.traffic.obstacles);
-  collisions.follow({ settings, player, driving, around, more: [monuments, structures.walk, plants], notice: () => late.pedestrians?.notice(obstacles.now(0)) });
+  const city: City = { ...raised, ...dressed };
+  const solid = solidCity(city, manifest, geo);
+  const playing = openPlayer({ container, scene, camera, hud, city, solid, character: firstCharacter, avatar: firstAvatar }, canSwitch);
+  const { controls, touch, settings, player, driving, collisions, obstacles, figure, hints, follow, boarding } = playing;
   const wetStreets = new WetStreets(lamps, buildings.index, trees, game.render.lighting.streetLights);
   const rain = (): void => {
     lighting.uWet.value = settings.on('rain') ? 1 : 0;
@@ -260,12 +192,10 @@ async function main(): Promise<void> {
   rain();
   settings.onChange(rain);
 
-  const figure = new Figure(firstAvatar, scene, player, driving, game.glider);
-  const hints = new KeyHints(hud, controls, touch, player, driving, canSwitch);
   /** En pausa el mundo no se redibuja: algo cambió a la vista (la hora, la ventana) y hay que mostrarlo. */
   let needsRender = false;
   daytime.onChange((preset) => {
-    pauseMenu.setTime(preset.id);
+    ui.pauseMenu.setTime(preset.id);
     hud.toast(preset.label);
     env.beginTransition(daytime.celestial, daytime.instant, daytime.target, daytime.destination);
     if (!daytime.moving) {
@@ -289,67 +219,13 @@ async function main(): Promise<void> {
     },
     changed: () => {
       hints.legend();
-      controlsPage.write();
+      ui.controlsPage.write();
     },
   });
 
-  const follow = new FollowCamera(camera, game.camera, ground.topAt, ground.screenAt, (at, target) => tunnels.keepClear(at, target));
-  const boarding = new Boarding({ controls, player, driving, figure, follow, hud });
-  const marker = new DestinationMarker(game.destinationMarker);
-  scene.add(marker.group);
-
-  const course = new Course(game.streaming);
-  const roadway = new Set<string>(game.roads.drawOrder);
-  const inStreet = { built: (x: number, z: number) => !!city.buildingAt(x, z), street: (x: number, z: number) => roadway.has(roads.surfaceAt(x, z) ?? '') };
-  const trips = new Trips({
-    bring: bringAround({ roads, buildings, terrain, places: nearFirst, wires }, game.streaming),
-    settle: settleAround({ terrain, imagery, trees, roads, sky }, course),
-    budget,
-    landing: new Landing(player, follow, driving, hud, inStreet, game.arrival),
-    hud,
-    pin: (x, z) => {
-      marker.show(x, ground.topAt(x, z), z);
-      maps.pin(x, z);
-    },
-  });
-
-  const directory = placeDirectory(manifest, manifestUrl);
-  /** Ir a un lugar desde la pausa o el mapa grande: se vuelve al juego y se viaja. */
-  const travel = (x: number, z: number, label: string): void => {
-    screens.set('play');
-    void trips.goTo(x, z, label);
-  };
-
-  const pauseMenu = new PauseMenu(element('pause'), element('pause-menu'), {
-    resume: () => screens.set('play'),
-    openMap: () => screens.set('map'),
-    goTo: (entry) => travel(entry.ax, entry.az, entry.name),
-    selectTime: (id) => daytime.select(id),
-    toast: (message) => hud.toast(message),
-    leaveLight: activeProfiles.includes('light') ? () => bootGuard.reopen('normal') : null,
-  });
-  const maps = new Maps(
-    { manifest, manifestUrl, geo, budget, water: water.polygons, directory },
-    {
-      open: () => screens.set('map'),
-      close: () => screens.closeMap(),
-      goTo: (entry) => travel(entry.ax, entry.az, entry.name),
-      teleport: (x, z) => {
-        screens.set('play');
-        void trips.teleport(x, z, 'Teletransporte');
-      },
-    },
-  );
-  const where = new Whereabouts(player, driving, follow);
-  const sharing = new Sharing(geo, game.hud.mapsUrl, manifest.name);
-  const screens = new Screens({ pauseMenu, bigMap: maps.big, controls, touch, at: where, sharing }, container, game.hud.lockGraceMs);
-  const clock = new Clock(element('clock'), () => daytime.cycle());
-  fillPause(pauseMenu, manifest, directory, daytime, settings, controls);
-  const controlsPage = new ControlsPage(pauseMenu, controls, touch, player, settings, canSwitch);
-  labelKeys(controls);
-  controlsPage.followTouch(hud);
-  const screenKeys = new ScreenKeys(controls, screens, pauseMenu, daytime, settings, hud);
-  const search = openFinder({ manifest, manifestUrl, geo, hud, player, trips, screens });
+  const { course, trips, marker } = openTrips({ scene, tools, city, solid, playing, hud, pinned: (x, z) => ui.maps.pin(x, z) });
+  const ui = openInterface({ container, hud, tools, daytime, water, playing, trips }, canSwitch);
+  const { maps, screens, screenKeys, clock, where, sharing } = ui;
 
   const { resume } = start;
   if (resume) follow.yaw = player.facing = resume.yaw;
@@ -371,7 +247,7 @@ async function main(): Promise<void> {
   );
   // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
   if (!oneByOne) for (const it of [bridges, clutter]) if (it) void programs.compile(it.group);
-  await placesHere;
+  await early;
   await trips.teleport(start.x, start.z, undefined, start.linked);
 
   bar.say('Preparando la ciudad…');
@@ -477,7 +353,7 @@ async function main(): Promise<void> {
       late.guide = loaded;
     })
     .catch((err: unknown) => console.error('[places]', err));
-  const cars = carGround({ heightmap, bridges, tunnels, city });
+  const cars = carGround({ heightmap, bridges, tunnels, city: solid.world });
   // Las calles de los carros son las del mapa del HUD, que no espera a que lleguen ni a la fila: salía vacío varios segundos.
   const streetsOf = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, game.traffic, cars, game.streaming.uploadBudgetMs);
   const streets = inLine ? entry.first.given.then(streetsOf) : streetsOf();
@@ -498,7 +374,7 @@ async function main(): Promise<void> {
       clutter,
       character,
       late,
-      roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
+      roadway: solid.roadway,
       footbridges: jobs.footbridges,
     },
     game.buildings.relief.sink + game.buildings.relief.arcade.floorLift,
@@ -623,7 +499,7 @@ async function main(): Promise<void> {
     maps.paused(where.onRadar(), screens.now === 'map');
   };
   hours.show();
-  playing = true;
+  started = true;
   if (card.lost) return;
   // Antes del primer cuadro: sin esto las barras finas recién se veían en el segundo, y sus programas se pedían tarde.
   fitScreen(camera, renderer);
@@ -675,7 +551,7 @@ async function main(): Promise<void> {
       teleport: (x: number, z: number, label?: string, street?: boolean) => trips.teleport(x, z, label, street),
       goTo: (x: number, z: number, label: string, street?: boolean) => trips.goTo(x, z, label, street),
       marker,
-      search,
+      search: ui.search,
       renderer,
       scene,
       daytime,
@@ -715,7 +591,7 @@ async function main(): Promise<void> {
       mapLayers: maps.layers,
       minimap: maps.radar,
       bigMap: maps.big,
-      pauseMenu,
+      pauseMenu: ui.pauseMenu,
     };
     openConsole(reach, frameHooks, container);
   }
