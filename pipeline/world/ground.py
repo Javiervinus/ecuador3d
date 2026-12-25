@@ -281,15 +281,16 @@ def raise_lakes(ctx: Ctx, base: np.ndarray, lakes: dict, water_level: float) -> 
         window = Affine(s, 0, fr.xmin - s / 2, 0, s, fr.zmin - s / 2)
         return rasterize([(p, 1) for p in items], out_shape=base.shape, transform=window, fill=0, dtype="uint8").astype(bool)
 
-    def owner(lat: float, lon: float) -> int:
+    def owner(lat: float, lon: float) -> int | None:
         here = shapely.Point(*(float(v) for v in fr.lonlat_to_local(lon, lat)))
         found = np.flatnonzero(shapely.contains(shapes, here))
         if len(found) != 1:
-            raise SystemExit(f"terrain.levels.lakes: en [{lat}, {lon}] hay {len(found)} polígonos de agua, no uno")
+            ctx.skip("terrain.levels.lakes", [lat, lon], f"{len(found)} polígonos de agua, no uno")
+            return None
         return int(found[0])
 
-    dry = sorted(owner(*at) for at in lakes["dry"])
-    levels = {owner(lat, lon): level for lat, lon, level in lakes["list"]}
+    dry = sorted(k for at in lakes["dry"] if (k := owner(*at)) is not None)
+    levels = {k: level for lat, lon, level in lakes["list"] if (k := owner(lat, lon)) is not None}
     around = np.ones((3, 3), dtype=bool)
     wet = cells([p for k, p in enumerate(shapes) if k not in dry])
     out = base.astype(np.float64)

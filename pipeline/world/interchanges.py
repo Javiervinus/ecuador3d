@@ -156,7 +156,8 @@ def ground_decks(ctx: Ctx, manifest: dict, data: dict, spots: list[dict]) -> dic
     for spot in spots:
         near = [k for k, b in enumerate(data["bridges"]) if b["kind"] == "road" and shapely.LineString(overpasses.points_of(b)[:, :2]).distance(shapely.Point(spot["at"])) < 0.5]
         if len(near) != 1:
-            raise SystemExit(f"bridges.overpass.ground: {len(near)} puentes en {spot['at']}")
+            ctx.skip("bridges.overpass.ground", spot["at"], f"{len(near)} puentes, no uno", spot)
+            continue
         deck = data["bridges"].pop(near[0])
         axis = shapely.LineString(overpasses.points_of(deck)[:, :2])
         mine = (shapely.distance(axis, middle) < 1) & ((table[4] & TRAFFIC_BRIDGE) > 0)
@@ -333,7 +334,9 @@ def step_overpasses(ctx: Ctx) -> None:
     else:
         fit = overpasses.fit_overpasses(data, streets, stairs, hm.sample, wet, free, bc, log)
         write_file(saved, pickle.dumps(fit))
-    fitted, moves, split, cuts, joins, clear_posts, parkable, zones = overpass_switch.apply(data, fit, bc, LAMP_GROUND, free, log)
+    for item in fit.lost:
+        ctx.skip("bridges.overpass.raised", item["line"][0][:2], "ningún tablero pasa por sus puntos", item)
+    fitted, moves, split, cuts, joins, clear_posts, parkable, zones = overpass_switch.apply(data, fit, bc, LAMP_GROUND, free, log, ctx.skip)
     # Desde aquí se escribe en varios archivos: si se corta, el siguiente intento no parte de una red a medias.
     ctx.save_part("overpasses", {"traffic": {**part, "fitted": True}})
     write_file(ctx.cache / "overpass-zones.json", json.dumps([overpass_switch.describe(z, fit) for z in zones], ensure_ascii=False, indent=1))

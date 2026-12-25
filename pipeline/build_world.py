@@ -205,8 +205,10 @@ def main() -> None:
         more = json.loads(extra.read_text())
         if unknown := set(more) - {"why", "buildings", "moves", "levels"}:
             sys.exit(f"{extra.name}: no existe {sorted(unknown)}")
-        cfg["buildings"]["avenues"]["list"] += more.get("buildings", [])
-        cfg["roads"]["moves"] += more.get("moves", [])
+        # Cada una sabe de qué archivo salió: si no encuentra su lugar, se dice dónde está escrita.
+        here = {"file": f"config/map/{extra.name}"}
+        cfg["buildings"]["avenues"]["list"] += [{**fix, **here} for fix in more.get("buildings", [])]
+        cfg["roads"]["moves"] += [{**move, **here} for move in more.get("moves", [])]
         cfg["terrain"]["levels"]["zones"] += more.get("levels", [])
     # config/assets.json agrupa los modelos (personajes, multitud…): cada uno queda como "grupo/nombre".
     groups = json.loads(Path(args.assets).read_text())
@@ -230,6 +232,9 @@ def main() -> None:
             RUNNERS[step](ctx)
             log(f"· {step} en {time.time() - t0:.1f}s")
     write_manifest(ctx)
+    if ctx.lost:
+        listed = "\n".join(f"  {lost}" for lost in ctx.lost)
+        sys.exit(f"El mapa quedó entero. Correcciones que ya no encuentran su lugar ({len(ctx.lost)}):\n{listed}")
 
 
 if __name__ == "__main__":

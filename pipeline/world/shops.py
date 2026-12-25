@@ -248,7 +248,7 @@ def step_shops(ctx: Ctx) -> None:
         raise SystemExit(f"Falta {ways_path}: corre antes el paso roads")
     text = SearchText(ctx.cfg["search"]["text"])
     game = json.loads((ROOT / "config" / "game.json").read_text())
-    glyphs = set(game["buildings"]["facade"]["shops"]["font"])
+    glyphs = set(game["buildings"]["facade"]["shops"]["lettering"]["letters"])
     places = shop_places(ctx, text, glyphs)
 
     # Edificios de todos los chunks (sin las filas de gradería de los estadios).

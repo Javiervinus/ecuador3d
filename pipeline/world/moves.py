@@ -161,7 +161,9 @@ def step_moves(ctx: Ctx) -> None:
         # Cerca de un vértice que le falta o de una calle con otros carriles (aunque ella no se corra).
         spots = np.concatenate([old[extra], np.reshape([at for at, *_ in lanes], (-1, 2))])
         near = np.unique(np.searchsorted(start, np.flatnonzero(np.isfinite(cKDTree(spots).query(pts, distance_upper_bound=fr.chunk)[0])), side="right") - 1) if len(extra) or lanes else []
-        still, done = settled(*seen(pts, may, np.repeat(np.arange(edges), np.diff(start)), 0.45))
+        here = seen(pts, may, np.repeat(np.arange(edges), np.diff(start)), 0.45)
+        spotted |= here
+        still, done = settled(*here)
         grown: dict[int, list[tuple[float, int]]] = {}
         for e in near:
             piece = pts[start[e] : start[e + 1]]
@@ -198,6 +200,12 @@ def step_moves(ctx: Ctx) -> None:
         raw[: ends.nbytes] = ends.astype("<u4").tobytes()
         write_file(ctx.out / part["url"], bytes(raw))
         ctx.save_part(name, {name: part})
+    # Un vértice que no está donde estaba ni donde tenía que quedar, en ninguna red: OSM cambió esa calle.
+    listed_points = [(move, p) for move in ctx.cfg["roads"]["moves"] for p in move["points"]]
+    for v in np.flatnonzero(~spotted.any(axis=0)):
+        move, point = listed_points[v]
+        if not point.get("add"):
+            ctx.skip("roads.moves", point["from"], "ninguna calle tiene ese vértice", move)
 
     if count:
         axes = shapely.STRtree([shapely.linestrings(p) for p, _, _ in lines])

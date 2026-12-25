@@ -9,7 +9,7 @@ import time
 import urllib.error
 import urllib.request
 import zlib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -123,6 +123,20 @@ def build_frame(cfg: dict) -> Frame:
 
 
 
+@dataclass(frozen=True)
+class Lost:
+    """Una corrección de config que no encontró su lugar en los datos de hoy."""
+
+    rule: str  # en qué lista está: `buildings.avenues`, `bridges.overpass.ground`…
+    at: list[float]  # su punto, tal como está escrito en config
+    found: str
+    why: str
+    file: str
+
+    def __str__(self) -> str:
+        return f"{self.file} · {self.rule} · {self.at}: {self.found}" + (f" · {self.why}" if self.why else "")
+
+
 @dataclass
 class Ctx:
     cfg: dict
@@ -130,6 +144,14 @@ class Ctx:
     frame: Frame
     out: Path
     cache: Path
+    lost: list[Lost] = field(default_factory=list)
+
+    def skip(self, rule: str, at: list[float], found: str, item: dict | None = None) -> None:
+        """Salta una corrección atada a un punto donde ya no está lo que corregía: OSM y Overture cambian a diario, y
+        una que se perdió no para el armado. La lista sale al final, y la corrida termina con código 1."""
+        item = item or {}
+        self.lost.append(Lost(rule, at, found, item.get("why") or item.get("name", ""), item.get("file", "config/region.json")))
+        log(f"  se salta {self.lost[-1]}")
 
     @property
     def parts(self) -> Path:

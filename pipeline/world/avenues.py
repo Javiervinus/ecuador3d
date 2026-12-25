@@ -163,7 +163,8 @@ def step_avenues(ctx: Ctx) -> None:
         if fix["do"] == "remove" and (not found or any(already(plan, found[0][2]) for plan in new)):
             continue
         if len(found) != 1:
-            raise SystemExit(f"buildings.avenues: en {fix['at']} hay {len(found)} edificios, no uno")
+            ctx.skip("buildings.avenues", fix["at"], f"{len(found)} edificios, no uno", fix)
+            continue
         path, b, poly = found[0]
         data = json.loads(path.read_text())
         item = data["b"][b]
