@@ -67,7 +67,7 @@ function headline({ all, trail }: Report): HTMLElement[] {
     bars.append(bar);
   }
   return [
-    node('div', 'ms-big', big(number(all.fps), 'cuadros por segundo'), big(number(all.low), 'en el 5 % más lento'), big(length(all.longest), `el cuadro más largo, a los ${time(all.longestAt)} de entrar`)),
+    node('div', 'ms-big', big(number(all.fps), 'cuadros por segundo'), big(number(all.low), 'en el 5 % más lento'), big(length(all.longest), all.longestAt < 1 ? 'el cuadro más largo, recién entrado' : `el cuadro más largo, a los ${time(all.longestAt)} de entrar`)),
     node('div', 'ms-pace', bars, node('small', '', `Cuadros por segundo cada ${cfg.trailSeconds} s; arriba, ${game.render.frameCap.maxFps}`)),
   ];
 }

@@ -358,6 +358,20 @@ export class Trees {
     }
   }
 
+  /** Las copas a menos de `reach` m (en cada eje): centro, radio, y altura del medio y de medio alto. */
+  crownsNear(x: number, z: number, reach: number, see: (x: number, z: number, radius: number, middle: number, half: number) => void): void {
+    const look = ({ canopy, count }: TreeChunk): void => {
+      const m = canopy.instanceMatrix.array;
+      for (let o = 0; o < count * 16; o += 16) {
+        const [cx, cz] = [m[o + 12], m[o + 14]];
+        if (Math.abs(cx - x) < reach && Math.abs(cz - z) < reach) see(cx, cz, Math.hypot(m[o], m[o + 2]), m[o + 13], m[o + 5]);
+      }
+    };
+    for (const [k, chunk] of this.loaded) if (this.distance(k, x, z) <= reach) look(chunk);
+    for (const [k, chunk] of this.street) if (this.distance(k, x, z) <= reach) look(chunk);
+    for (const f of this.fixed) if (x + reach > f.minX && x - reach < f.maxX && z + reach > f.minZ && z - reach < f.maxZ) look(f.chunk);
+  }
+
   private trunksNear({ trunks }: TreeChunk, x: number, z: number, reach: number, out: Solids): void {
     const { solidFrom } = this.cfg.trunk;
     const m = trunks.instanceMatrix.array;

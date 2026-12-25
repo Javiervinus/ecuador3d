@@ -3,6 +3,7 @@ import type { GameConfig } from '../core/types';
 import { instanceOrigin } from './instancing';
 import { nightLight } from './nightLight';
 import { patternShading } from './shading/patterns';
+import { film, soak } from './shading/rain';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import { noSigns, patternValues } from './surfacePatterns';
 import { type Node, once, ownTexture, tsl } from './tsl';
@@ -157,8 +158,10 @@ class MonumentMaterial extends SurfaceMaterial {
       light = light.add(varying(ledColor(leds)(angle.add(along.mul(leds.chase.z))).mul(aSurface.y.mul(leds.chase.w))));
     }
     const bump = vec2(dFdx(drawn.a), dFdy(drawn.a)).mul(shading.uPatternBump);
+    // Lo opaco y quieto, si no está bajo techo (la oclusión que trae cada piso).
+    const outdoors = !leds && !this.paint && !this.finish.cutout && this.finish.opacity === undefined;
     return {
-      color,
+      ...(outdoors ? soak(color, tsl.materialRoughness, film.sidewalk, ao.smoothstep(0.9, 1)) : { color }),
       alpha: this.finish.cutout ? mask : undefined,
       emissive: light.mul(nightLight.uLightsOn),
       normal: shading.gyePerturbNormal(positionView, flat.mul(faceDirection), bump, faceDirection),

@@ -84,7 +84,7 @@ export class Plants {
   private readonly tufts: Tufts[] = [];
   private readonly center = new THREE.Vector3(Infinity, Infinity, Infinity);
   /** Ya están las detalladas; antes, las lejanas también de cerca. */
-  private shown = false;
+  shown = false;
   /** Troncos por cuadros de `TILE` m: x, z, radio y hasta qué altura tapan. */
   private readonly trunks = new Map<string, number[]>();
 

@@ -5,6 +5,7 @@ import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import plants from '../../config/plants.json';
 import type { PlantsConfig } from '../world/grounds/plants/format';
 import { bounce } from './shading/grove';
+import { film, lampSheen, soak } from './shading/rain';
 import { type Node, once, tsl } from './tsl';
 
 const { If, abs, atan, attribute, cameraViewMatrix, clamp, dFdx, dFdy, float, floor, fract, hash, int, max, mix, normalWorldGeometry, positionView, positionWorld, select, smoothstep, uv, varying, vec2, vec3, vec4 } = tsl;
@@ -158,8 +159,8 @@ class PavingMaterial extends SurfaceMaterial {
       occlusion.assign(mix(1, m.occlusion, fade));
     });
     return {
-      color,
-      roughness: rough,
+      ...soak(color, rough, film.on.paving),
+      emissive: lampSheen(film.on.paving),
       normal: cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize(),
       ambient: ({ indirectDiffuse, indirectSpecular }: { indirectDiffuse: Node; indirectSpecular: Node }) => {
         indirectDiffuse.addAssign(bounce(GROVE).mul(tsl.BRDF_Lambert({ diffuseColor: tsl.diffuseContribution })));

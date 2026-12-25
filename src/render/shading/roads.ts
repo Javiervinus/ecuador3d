@@ -227,18 +227,19 @@ export const roadShading = once((roads: RoadShading) => {
         const t2 = read(uRoad2).toVar();
         // Gradientes en metros de mundo, medidos entre texeles: dentro de una misma calle |∇(distancia al eje)| = 1 y
         // |∇(posición a lo largo)| <= 1. Donde el texel mezcla dos calles distintas no se cumple,
-        // y ahí se apagan los patrones que dependen del eje (líneas, cebras, juntas).
+        // y ahí se apagan los patrones que dependen del eje (líneas, cebras, juntas). Tampoco donde las dos no van en escuadra (`markings.square`).
         const ex = read(uRoad1, ruv.add(vec2(texel, 0))).toVar();
         const ez = read(uRoad1, ruv.add(vec2(0, texel))).toVar();
         const metre = uRoadRect.z.div(uRoadGrid.x).toVar();
         const gradient = vec2(ex.y.sub(t1.y), ez.y.sub(t1.y)).div(metre).toVar();
         const gradAcross = length(gradient).toVar();
         const turn = (e: Node): Node => atan(t1.w.mul(e.z).sub(t1.z.mul(e.w)), t1.w.mul(e.w).add(t1.z.mul(e.z)));
-        const gradAlong = length(vec2(turn(ex), turn(ez))).mul(uRoadMarkMisc.x).div(mul(2.0, PI)).div(metre).toVar();
+        const turns = vec2(turn(ex), turn(ez)).mul(uRoadMarkMisc.x).div(mul(2.0, PI)).div(metre).toVar();
+        const gradAlong = length(turns).toVar();
         const codeChange = abs(read(uRoad2, ruv.add(vec2(texel, 0))).x.sub(t2.x)).add(abs(read(uRoad2, ruv.add(vec2(0, texel))).x.sub(t2.x))).toVar();
         const tol = uRoadMarkRules.w.toVar();
-        const frameOK = sub(1.0, smoothstep(tol, tol.mul(2.0), abs(gradAcross.sub(1.0)))).mul(sub(1.0, smoothstep(add(1.0, tol), add(1.0, tol.mul(2.0)), gradAlong))).toVar();
         const normal = gradient.div(max(gradAcross, GYE_ROAD_EPS)).toVar();
+        const frameOK = sub(1.0, smoothstep(tol, tol.mul(2.0), abs(gradAcross.sub(1.0)))).mul(sub(1.0, smoothstep(add(1.0, tol), add(1.0, tol.mul(2.0)), gradAlong))).mul(sub(1.0, step(config.markings.square, abs(dot(normal, turns))))).toVar();
         const period = uRoadMarkMisc.x.toVar();
         const reach = length(t1.zw).toVar();
         const owned = clamp(reach, 0.0, 1.0).toVar();
@@ -513,9 +514,14 @@ export const roadShading = once((roads: RoadShading) => {
 
         // Humedad que no termina de secarse: junto al bordillo y en lo hundido de las calles gastadas.
         const low = gyeRoadNoise(local.div(W.damp.scale).add(3.7)).add(gutter.mul(0.16)).add(small.sub(0.5).mul(0.07)).add(wear.sub(1.0).mul(0.1)).toVar();
-        // En seco (`wet` 0) no hay charcos: solo queda la mancha oscura contra el bordillo.
-        const damp = smoothstep(W.damp.from, float(W.damp.from + 0.03), low).mul(hard).mul(sub(1.0, inPatch)).mul(W.damp.wet).toVar();
-        const moist = smoothstep(float(W.damp.from - 0.07), float(W.damp.from + 0.01), low).mul(hard).mul(mix(smoothstep(0.35, 0.8, gutter), 1.0, W.damp.wet)).toVar();
+        const moist = smoothstep(float(W.damp.from - 0.07), float(W.damp.from + 0.01), low).mul(hard).mul(smoothstep(0.35, 0.8, gutter)).toVar();
+        // Si llovió (`wetSkin`), charcos: en lo hundido, en las huellas de las llantas y contra el bordillo.
+        const { film, puddle } = config.rain;
+        const sunk = low.add(mid.sub(0.5).mul(puddle.ragged)).add(tyre.mul(steady).mul(puddle.ruts)).toVar();
+        const holds = pick(channel, drawOrder.map((name) => float((puddle.on as Record<string, number>)[name])));
+        const pool = smoothstep(puddle.from, float(puddle.from + puddle.edge), sunk).mul(holds).mul(sub(1.0, inPatch)).toVar();
+        // Alrededor, el suelo empapado: más oscuro y más liso que el resto.
+        const shore = smoothstep(float(puddle.from - puddle.shore), puddle.from, sunk).mul(holds).mul(sub(1.0, inPatch)).mul(puddle.soaked).toVar();
         road.mulAssign(mix(1.0, W.damp.shade, moist));
 
         // Vereda: paños de cemento o baldosa según el lote, y el bordillo.
@@ -592,7 +598,8 @@ export const roadShading = once((roads: RoadShading) => {
             skin.at.assign(vec2(dot(local, vec2(...plazaAxis)), dot(local, vec2(-plazaAxis[1], plazaAxis[0]))));
             skin.axis.assign(vec2(...plazaAxis));
           });
-          skin.damp.assign(damp.mul(covered));
+          skin.film.assign(select(onWalk, float(film.sidewalk), pick(channel, drawOrder.map((name) => float((film.on as Record<string, number>)[name]))).add(shore)));
+          skin.damp.assign(pool.mul(covered).mul(select(onWalk, 0.0, 1.0)));
           const iron = lid.mul(covered).toVar();
           skin.look.assign(mix(skin.look, vec4(0.3, 0.2, W.cover.roughness, 1.0), iron));
           // La pintura tapa el grano.

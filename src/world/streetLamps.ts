@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import twins from '../../config/avenues/twin-lamps.json';
 import { lostLamp } from '../../config/streets-fit.json';
 import { footprint, materialLayer, sampleMaterial } from '../render/materialArray';
 import { InstancedMesh } from '../render/instancing';
@@ -14,7 +15,7 @@ import { showMissing } from '../ui/bootNotice';
 import type { DeckLamps } from './bridges';
 import type { Solids } from '../vehicles/solids';
 import type { Heightmap } from './heightmap';
-import { POLE, type PoleShape, bentGeometry, hungGeometry, mastGeometry, poleGeometry, steelGeometry } from './lampPoles';
+import { POLE, type PoleShape, bentGeometry, hungGeometry, mastGeometry, poleGeometry, steelGeometry, twinGeometry } from './lampPoles';
 import { nudge, type StreetFit } from './streets/fit';
 import { WallLanterns } from './wallLanterns';
 import type { GroundGrid, LampMessage, LampResult } from './lampWorker';
@@ -86,6 +87,27 @@ export interface ModeledLamps {
   cleared(x: number, z: number, height: number): boolean;
 }
 
+/** Un poste de los datos por su lugar en ellos (x, z enteros). */
+const spotKey = (x: number, z: number): number => x * 65536 + z;
+
+/**
+ * Los postes de los datos que en su avenida son de dos brazos (config/avenues/twin-lamps.json): cuánto se corre cada uno hacia
+ * su brazo y a lo largo (m) para quedar en el medio del parterre; null si sobra, porque al lado ya hay uno.
+ */
+function twinPosts(): Map<number, readonly [number, number] | null> {
+  const out = new Map<number, readonly [number, number] | null>();
+  for (const { posts, gone } of twins.avenues) {
+    let [x, z] = [0, 0];
+    for (let k = 0; k < posts.length; k += 4) {
+      x += posts[k];
+      z += posts[k + 1];
+      out.set(spotKey(x, z), [posts[k + 2] / 10, posts[k + 3]]);
+    }
+    for (let k = 0; k < gone.length; k += 2) out.set(spotKey(gone[k], gone[k + 1]), null);
+  }
+  return out;
+}
+
 function decode(
   buffer: ArrayBuffer,
   info: LampsInfo,
@@ -100,17 +122,30 @@ function decode(
   }
   const view = new DataView(buffer);
   const foot = { x: 0, z: 0 };
-  /** El pie de un poste, ya en su vereda (streets/fit.ts → `spot`); falso si ahí no cabe. */
+  const armOf = (k: number): number => (view.getUint8(k * info.stride + FIELD.arm) / ARM_STEPS) * Math.PI * 2;
+  const middle = twinPosts();
+  const twinOf = (k: number): readonly [number, number] | null | undefined =>
+    middle.get(spotKey(view.getInt16(k * info.stride + FIELD.x, true), view.getInt16(k * info.stride + FIELD.z, true)));
+  /** El pie de un poste, ya en su vereda (streets/fit.ts → `spot`) o en el medio de su parterre; falso si ahí no cabe. */
   const place = (k: number): boolean => {
     foot.x = view.getInt16(k * info.stride + FIELD.x, true) * info.unit;
     foot.z = view.getInt16(k * info.stride + FIELD.z, true) * info.unit;
-    return !fit || nudge(fit.columns.lamps, k, foot, lostLamp.nudge);
+    const twin = twinOf(k);
+    if (twin === null) return false;
+    if (!twin) return !fit || nudge(fit.columns.lamps, k, foot, lostLamp.nudge);
+    const [c, s] = [Math.cos(armOf(k)), Math.sin(armOf(k))];
+    foot.x += c * twin[0] - s * twin[1];
+    foot.z += s * twin[0] + c * twin[1];
+    return true;
   };
   const tall = (k: number): number => view.getUint8(k * info.stride + FIELD.h) * info.heightUnit;
   // Los postes de los datos, menos los que caen donde una calle modelada pone sus faroles o bajo un puente que atravesarían.
   const kept: number[] = [];
   for (let k = 0; k < info.count; k++) if (place(k) && !modeled?.cleared(foot.x, foot.z, tall(k))) kept.push(k);
   const street = kept.length;
+  // Los de dos brazos: el otro va como una luz más en el mismo pie, después de todos.
+  const pairs = kept.flatMap((k, at) => (twinOf(k) ? [at] : []));
+  const ground = street + pairs.length;
   // En una vía sin alumbrado, tampoco hay reflectores bajo su puente.
   const block = cfg.poles.hung.near;
   const blockOf = (i: number, j: number): number => i * 65536 + j;
@@ -128,7 +163,7 @@ function decode(
   for (let d = 0; deck && d < deck.count; d++) if (deck.pole[d] !== POLE.hung || around(deck.x[d], deck.z[d])) onDeck.push(d);
   const decks = onDeck.length;
   const lanterns = modeled?.lanterns;
-  const count = street + decks + (lanterns?.count ?? 0);
+  const count = ground + decks + (lanterns?.count ?? 0);
   const sodium = new THREE.Color(cfg.sodium);
   sodium.multiplyScalar(1 / luminance(sodium));
   const led = new THREE.Color(cfg.led);
@@ -162,13 +197,21 @@ function decode(
     data.z[k] = z;
     data.y[k] = heightmap.sample(x, z);
     data.h[k] = tall(kept[k]);
-    data.arm[k] = (view.getUint8(o + FIELD.arm) / ARM_STEPS) * Math.PI * 2;
+    data.arm[k] = armOf(kept[k]);
     paint(k, view.getUint8(o + FIELD.flags));
   }
+  pairs.forEach((k, j) => {
+    const other = street + j;
+    for (const column of [data.x, data.z, data.y, data.h]) column[other] = column[k];
+    data.arm[other] = data.arm[k] + Math.PI;
+    for (let c = 0; c < 3; c++) data.tint[other * 3 + c] = data.tint[k * 3 + c];
+    data.pole[k] = POLE.twin;
+    data.pole[other] = POLE.none;
+  });
   // Postes sobre los tableros de los puentes: su pie es el tablero, no el suelo. Los de los
   // muelles (a ras del suelo) alumbran el suelo como los de la calle.
   for (let at = 0; deck && at < decks; at++) {
-    const [k, d] = [street + at, onDeck[at]];
+    const [k, d] = [ground + at, onDeck[at]];
     data.x[k] = deck.x[d];
     data.z[k] = deck.z[d];
     data.y[k] = deck.y[d];
@@ -180,7 +223,7 @@ function decode(
   }
   // Linternas: el poste (que no se dibuja) queda donde su luz cae justo en la linterna.
   for (let j = 0; lanterns && j < lanterns.count; j++) {
-    const k = street + decks + j;
+    const k = ground + decks + j;
     const reach = cfg.armShare * lanterns.h[j];
     data.x[k] = lanterns.x[j] - Math.cos(lanterns.arm[j]) * reach;
     data.z[k] = lanterns.z[j] - Math.sin(lanterns.arm[j]) * reach;
@@ -194,7 +237,7 @@ function decode(
   data.spread.set(data.h);
   const reach: Record<number, number> = { [POLE.bent]: cfg.poles.bent.tip[0], [POLE.mast]: cfg.poles.mast.reach, [POLE.hung]: 0 };
   for (let k = 0; k < count; k++) data.reach[k] = data.h[k] * (reach[data.pole[k]] ?? cfg.armShare);
-  lanterns?.spread?.forEach((h, j) => h && (data.spread[street + decks + j] = h));
+  lanterns?.spread?.forEach((h, j) => h && (data.spread[ground + decks + j] = h));
   return data;
 }
 
@@ -319,6 +362,7 @@ export class StreetLamps {
       set(POLE.bent, bentGeometry(cfg), steel, p.steel.maxInstances, 'bent-lamp'),
       set(POLE.mast, mastGeometry(cfg), steel, p.mast.maxInstances, 'mast-lamp'),
       set(POLE.hung, hungGeometry(cfg), steel, p.hung.maxInstances, 'hung-lamp'),
+      set(POLE.twin, twinGeometry(cfg), concrete, p.twin.maxInstances, 'twin-lamp'),
     ];
 
     // Halos: todas las lámparas en un solo dibujo.
@@ -490,6 +534,19 @@ export class StreetLamps {
         }
       }
     }
+  }
+
+  /** Los postes a menos de `reach` m, por su número en `data`. */
+  around(x: number, z: number, reach: number): number[] {
+    const { radius } = this.cfg.poles;
+    const { xmin, zmin } = this.chunks;
+    const out: number[] = [];
+    for (let j = Math.floor((z - reach - zmin) / radius); j <= Math.floor((z + reach - zmin) / radius); j++) {
+      for (let i = Math.floor((x - reach - xmin) / radius); i <= Math.floor((x + reach - xmin) / radius); i++) {
+        for (const k of this.cells.get(j * this.cellCols + i) ?? []) if (Math.hypot(this.lamps.x[k] - x, this.lamps.z[k] - z) < reach) out.push(k);
+      }
+    }
+    return out;
   }
 
   /** Postes en 3D a menos de `radius` del foco. */

@@ -4,8 +4,8 @@ import type { GameConfig } from '../core/types';
 
 type LightsConfig = GameConfig['render']['lighting']['streetLights'];
 
-/** Qué poste lleva una lámpara: ninguno, el de concreto de la calle, el tubo de acero de los pasos elevados, el cuadrado con el tubo quebrado de algunos puentes, el mástil delgado de los pasos peatonales, o el reflector que cuelga bajo un paso a desnivel. */
-export const POLE = { none: 0, concrete: 1, steel: 2, bent: 3, mast: 4, hung: 5 } as const;
+/** Qué poste lleva una lámpara: ninguno, el de concreto de la calle, el tubo de acero de los pasos elevados, el cuadrado con el tubo quebrado de algunos puentes, el mástil delgado de los pasos peatonales, el reflector que cuelga bajo un paso a desnivel, o el de dos brazos de un parterre. */
+export const POLE = { none: 0, concrete: 1, steel: 2, bent: 3, mast: 4, hung: 5, twin: 6 } as const;
 
 /** Una pieza de un poste, con su color en los vértices. */
 function colored(g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
@@ -32,16 +32,16 @@ export interface PoleShape {
   lens: THREE.BufferGeometry;
 }
 
-/** Las piezas de un poste en una sola, con su luminaria a `reach` m del pie y su luz a la altura `H`. */
-function withHead(parts: THREE.BufferGeometry[], p: LightsConfig['poles'], reach: number): PoleShape {
+/** Las piezas de un poste en una sola, con una luminaria a cada uno de esos m del pie y su luz a la altura `H`. */
+function withHead(parts: THREE.BufferGeometry[], p: LightsConfig['poles'], ...reach: number[]): PoleShape {
   const H = p.referenceHeight;
   const [hl, hh, hw] = p.head.size;
-  const head = new THREE.BoxGeometry(hl, hh, hw).translate(reach, H + hh / 2, 0);
+  const heads = reach.map((x) => colored(new THREE.BoxGeometry(hl, hh, hw).translate(x, H + hh / 2, 0), p.head.color));
   const [ll, lh, lw] = p.lens.size;
-  const lens = new THREE.BoxGeometry(ll, lh, lw).translate(reach, H - lh / 2, 0);
+  const lens = mergeGeometries(reach.map((x) => new THREE.BoxGeometry(ll, lh, lw).translate(x, H - lh / 2, 0)));
+  const body = mergeGeometries([...parts, ...heads]);
+  if (!body || !lens) throw new Error('No se pudo armar el poste de alumbrado');
   lens.deleteAttribute('uv');
-  const body = mergeGeometries([...parts, colored(head, p.head.color)]);
-  if (!body) throw new Error('No se pudo armar el poste de alumbrado');
   body.computeBoundingSphere();
   return { body, lens };
 }
@@ -96,8 +96,8 @@ export function hungGeometry(cfg: LightsConfig): PoleShape {
   return { body, lens };
 }
 
-/** Poste de alumbrado de concreto con brazo y luminaria, a la altura de referencia (brazo hacia +x). */
-export function poleGeometry(cfg: LightsConfig): PoleShape {
+/** Poste de alumbrado de concreto, a la altura de referencia, con un brazo y su luminaria hacia +x (`sides`: o uno hacia cada lado). */
+function concreteGeometry(cfg: LightsConfig, ...sides: number[]): PoleShape {
   const p = cfg.poles;
   const H = p.referenceHeight;
   const reach = cfg.armShare * H;
@@ -105,6 +105,10 @@ export function poleGeometry(cfg: LightsConfig): PoleShape {
   const shaft = new THREE.CylinderGeometry(p.shaft.topRadius, p.shaft.baseRadius, shaftTop, p.shaft.segments, 1, false);
   shaft.translate(0, shaftTop / 2, 0);
   // Brazo: del tope del poste a la luminaria, subiendo un poco.
-  const arm = pipe(new THREE.Vector3(0, shaftTop, 0), new THREE.Vector3(reach, H + p.head.size[1] / 2, 0), p.arm.radius, p.arm.segments);
-  return withHead([colored(shaft, p.shaft.color), colored(arm, p.arm.color)], p, reach);
+  const arms = sides.map((side) => colored(pipe(new THREE.Vector3(0, shaftTop, 0), new THREE.Vector3(side * reach, H + p.head.size[1] / 2, 0), p.arm.radius, p.arm.segments), p.arm.color));
+  return withHead([colored(shaft, p.shaft.color), ...arms], p, ...sides.map((side) => side * reach));
 }
+
+export const poleGeometry = (cfg: LightsConfig): PoleShape => concreteGeometry(cfg, 1);
+/** El del parterre de una avenida: un brazo para cada calzada. */
+export const twinGeometry = (cfg: LightsConfig): PoleShape => concreteGeometry(cfg, 1, -1);

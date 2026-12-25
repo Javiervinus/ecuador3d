@@ -58,6 +58,9 @@ export const nightLight = {
 
 const shading = nightShading(nightLight);
 
+/** Luz de los postes (irradiancia) que llega al suelo en un punto del mapa (x, z). */
+export const lampsAt = (xz: Node): Node => shading.gyeNightSample(xz).rgb.mul(nightLight.uNightDecode);
+
 /**
  * Irradiancia de noche en el punto que se dibuja. Se calcula una vez por píxel: la usan la luz del
  * material y, en el suelo y las calles, también su luz propia.

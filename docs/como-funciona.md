@@ -219,6 +219,11 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
   angostó, va a la vereda nueva (`lostLamp`, hasta 9 m). El poste o el árbol que un carro tocaría sin
   salirse de su carril va más adentro de la vereda (`standing`, hasta 75 cm) o no va. Donde no hay una casa a 60 m
   (`lonely`), no hay autos estacionados: en pleno campo nadie deja el carro en la vía.
+- **Un poste de dos brazos en el parterre** (`config/avenues/twin-lamps.json`): los datos le ponen a cada calzada
+  su propio poste de un brazo, también en el parterre que comparten. En 25 avenidas donde una foto de Mapillary
+  muestra uno solo con dos brazos, `world/streetLamps.ts` lo pone en el medio, a más de 30 cm de las dos calzadas, y
+  quita el que sobra; su otra luz es una más de la lista, y por el parterre no van cables. La lista nombra cada poste
+  por su lugar en `lamps.bin`: si al rehacer el mapa alguno cambia, ese vuelve a ser de un brazo.
 - **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
@@ -228,7 +233,13 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
 - **Un material por pieza**: la ciudad se separa en manzanas y parterres, y cada uno es entero de baldosa,
   cemento, tierra o pasto, por lo que más se ve en la foto y por el barrio. Solo en los terrenos muy grandes
   decide la foto punto por punto.
-- **Charcos**: `wear.damp.wet` en `config/pavement.json` (0 = seco; el juego no tiene lluvia).
+- **Después de la lluvia** (Ajustes, apagado al empezar; `src/render/shading/rain.ts`): el piso mojado es más oscuro y
+  más liso, y se hacen charcos donde ya está hundido o gastado, con la orilla empapada. No se dibuja nada otra vez:
+  el charco refleja el cielo del mapa de entorno y la silueta de las fachadas que hay detrás, y de noche cada farol
+  a la vista deja su franja larga hacia quien mira, con la fórmula del reflejo en el río. Qué faroles se ven y qué
+  fachada tapa el cielo en cada rumbo lo dice `src/world/wetStreets.ts`, que en seco no hace nada. En computadora con
+  WebGPU los charcos reflejan además lo que se ve en pantalla. Lo que está bajo un puente queda seco. Todo se ajusta
+  en `config/pavement.json` → `rain`.
 
 **Vereda levantada** (`src/world/curb.ts`): cerca de la cámara la vereda es una malla 14 cm más alta,
 con la cara del bordillo y rebajes en los pasos cebra. En las esquinas el borde es la curva que
@@ -240,7 +251,8 @@ modelados (tienen su propia vereda) ni al pie de los puentes.
   propone los sitios según el barrio (`config/clutter.json`) y `world/streetClutter.ts` descarta lo que cae en
   un edificio, un poste, un lugar modelado o al lado de un árbol real. Son cinco mallas instanciadas alrededor
   de la cámara; los árboles se dibujan con los demás. Los sumideros los pinta el shader, junto a las tapas.
-- **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan;
+- **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan. En
+  un parterre con postes de dos brazos no pone ninguno: la línea va por la otra vereda.
   `world/overheadWires.ts` tiende entre ellos los mazos, los cruces de esquina y las acometidas, con la densidad
   de cada barrio (`config/game.json` → `overheadWires`). Es una estimación hecha con fotos. Ningún tramo cruza un
   tablero a menos de `overDeck` (m por debajo y por encima de su calzada): ahí la línea se corta.
