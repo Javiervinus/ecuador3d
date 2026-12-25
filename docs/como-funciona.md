@@ -213,6 +213,8 @@ tráfico o de las veredas puede ir por varias calles: el archivo dice por cuál 
 de un ancho al otro en unos metros (`join`). **Hay que correrlo de nuevo si cambia `public/world`**; si no
 coincide, el juego avisa en la consola y usa los anchos de los datos.
 
+- **Calles que no siguen la regla** (`config/streets-fit.json`): `wallToWall`, un pasaje de cemento de pared a pared, sin
+  vereda ni bordillo; `stalls`, una calle tomada por los puestos de un mercado, por donde no va el tráfico pero se pasa.
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
   semáforos, árboles, paradas y vendedores. El poste que queda lejos de toda calle, porque la suya se corrió o se
@@ -433,6 +435,15 @@ colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lot
   que también cubre ríos y campo) no toma edificios de las demás.
 - **Color.** Cada edificio saca el suyo según los pesos y lo varía un poco en claridad y calidez; el
   desgaste lo acerca al polvo (`wall`).
+
+**Casas que se reconocen.** `config/fronts/<barrio>.json` cambia una casa por su planta (`ring`): encima del estilo de su
+barrio, lo que se vio en una foto (`source` dice cuál y de qué fecha; lo que no se ve se dice que es supuesto).
+
+- **Muros medidos** (`faces`): cada muro por hacia dónde mira (`turn`), con sus vanos planta por planta en metros
+  (`rows`). La tabla lleva un vano por crujía y todas miden igual; si no se dice cuántas son (`bays`), se buscan las que
+  menos corren los vanos. Los demás muros de esa casa quedan como los de un patio.
+- **Lo pegado al muro** (`pieces`): cajas y paños pintados, que van con el volumen, y rejas, remiendos y humedad, que
+  solo existen de cerca.
 
 `npm run check:districts` revisa la config, cuenta los edificios por barrio y compara los colores
 obtenidos con los medidos.
