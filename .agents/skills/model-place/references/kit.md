@@ -353,7 +353,7 @@ Todo en el marco local del lugar, con cada medida en su `config/sites/<lugar>.js
   - vidrios y globos con `glow`;
   - el reflector (`flood`) ya alumbra según hacia dónde mira cada cara;
   - los faroles modelados y los plafones de marquesinas y soportales tienen que **alumbrar el
-    piso**: se suman a `Monuments.lanterns` (en un lugar con archivo, desde su `lights`), como los
+    piso**: se suman a `lanterns` (`src/world/places/city.ts`) (en un lugar con archivo, desde su `lights`), como los
     de las calles y el parque, y reemplazan a los postes de los datos que caen en su despeje.
 - **Despejes**: un lugar con `clear` (polígonos locales) saca de los datos los edificios, árboles
   y postes que reemplaza. Los pisos a ras del suelo no cuentan como ocupados.

@@ -3,6 +3,7 @@ import game from '../config/game.json';
 import { GeoFrame } from '../src/core/geo';
 import type { Heightmap } from '../src/world/heightmap';
 import { Monuments } from '../src/world/monuments';
+import * as places from '../src/world/places/city';
 import type { Site } from '../src/world/places/physics';
 import city from './city.json';
 import { exact } from './fingerprint';
@@ -78,11 +79,11 @@ export function reflections(monuments: Monuments): number[][] {
 /** Una línea con lo que un lugar le da a la ciudad y otros arman: cuántos hay de cada cosa y su resumen. */
 export function givesOf({ id, config, monuments }: Built): string {
   const { streetTrees: trees, parkingSpots: cars } = monuments;
-  const lanterns = Monuments.lanterns(config, geo, ground);
-  const bridges = Monuments.fromBridges(config);
-  const crossings = Monuments.footbridges(config, geo);
-  const clearings = Monuments.clearings(config, geo);
-  const exclusions = Monuments.exclusions(config, geo);
+  const lanterns = places.lanterns(config, geo, ground);
+  const bridges = places.fromBridges(config);
+  const crossings = places.footbridges(config, geo);
+  const clearings = places.clearings(config, geo);
+  const exclusions = places.exclusions(config, geo);
   const reflected = reflections(monuments);
   const lists: [number, string, unknown][] = [
     // Ocho números por árbol (ver `streetTrees`).

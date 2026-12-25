@@ -6,8 +6,8 @@ import type { Bridges } from '../../world/bridges';
 import type { Placement } from '../../world/buildings';
 import { cityBlocks } from '../../world/cityBlocks';
 import type { Grounds } from '../../world/grounds/grounds';
-import { Monuments } from '../../world/monuments';
 import { PhotoFacades } from '../../world/photoFacades';
+import { clearings, exclusions } from '../../world/places/city';
 import type { Roads } from '../../world/roads';
 
 /*
@@ -20,8 +20,8 @@ export function housePlan(geo: GeoFrame, grounds: Grounds, districts: Placement[
   const { polygon, minHeight, minArea, probability } = facade.portales;
   return {
     zones: zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
-    exclude: Monuments.exclusions(game.monuments, geo),
-    excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
+    exclude: exclusions(game.monuments, geo),
+    excludeAreas: [...clearings(game.monuments, geo), ...grounds.emptied],
     seats: grounds.seats,
     quiet: grounds.quiet,
     blocks: cityBlocks(blocks, geo),
@@ -36,8 +36,8 @@ export function housePlan(geo: GeoFrame, grounds: Grounds, districts: Placement[
 export function roadPlan(geo: GeoFrame, grounds: Grounds, bridges: Bridges | null): Parameters<Roads['setDistricts']>[1] {
   const flat = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
   return {
-    circles: Monuments.exclusions(game.monuments, geo),
-    polygons: [...Monuments.clearings(game.monuments, geo), ...grounds.outlines(false)].map(flat),
+    circles: exclusions(game.monuments, geo),
+    polygons: [...clearings(game.monuments, geo), ...grounds.outlines(false)].map(flat),
     flush: grounds.outlines(true).map(flat),
     spans: bridges?.footings(2) ?? [],
   };
