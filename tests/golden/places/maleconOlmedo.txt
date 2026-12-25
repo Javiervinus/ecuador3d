@@ -1,0 +1,6 @@
+maleconOlmedo: 45737 vértices, 28368 triángulos, 1 copias, forma 49d49d3446a0, acabado f1f878544895
+maleconOlmedo-vidrio: 334 vértices, 180 triángulos, 1 copias, forma 90ec6a27728e, acabado 03991a3b4cd7
+maleconOlmedo-cerca: 12700 vértices, 8684 triángulos, 1 copias, forma f80534ad795a, acabado 14cb1159da1d
+maleconOlmedo-calado: 56 vértices, 28 triángulos, 1 copias, forma deba33f492a5, acabado 3afdae81c4ea
+maleconOlmedo-oro: 1696 vértices, 1454 triángulos, 1 copias, forma 691de8722007, acabado 7034a1ec04ce
+maleconOlmedo-cerca: a menos de 75 m de (-1063.1, 2864.2)

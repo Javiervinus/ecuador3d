@@ -1,0 +1,9 @@
+ground-cerro-santa-ana-floor: 7817 vértices, 3883 triángulos, 1 copias, forma 8429f2bec5ba, acabado 85791973549f
+ground-cerro-santa-ana-floor: 436 vértices, 216 triángulos, 1 copias, forma dc40e55d96a0, acabado 85791973549f
+ground-cerro-santa-ana-floor: 4479 vértices, 2219 triángulos, 1 copias, forma be52da196ed6, acabado 85791973549f
+
+pisos que se caminan: 0 d75171398898
+lo que cierra el paso: d75171398898
+luces: d75171398898
+autos: d75171398898
+alturas: 248029a6aa4c

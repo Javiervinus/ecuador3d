@@ -1,0 +1,4 @@
+aeroviaCentenario: 6674 vértices, 3868 triángulos, 1 copias, forma bd46d823f1f2, acabado f1f878544895
+aeroviaCentenario-cerca: 25896 vértices, 12948 triángulos, 1 copias, forma 062d881a7657, acabado 14cb1159da1d
+aeroviaCentenario-vidrio: 24 vértices, 12 triángulos, 1 copias, forma 4d184cdaf993, acabado 826e25394dab
+aeroviaCentenario-cerca: a menos de 260 m de (-1842.9, 1561.2)

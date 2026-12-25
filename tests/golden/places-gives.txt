@@ -1,0 +1,67 @@
+nueveDeOctubre: 73 árboles 13980c9f895f, 84 asientos 5052b7284978, 156 luces de la calle 1969e69d4d46, 85 despejes 2725d4d7bdd7
+rodolfoBaquerizoNazur: 123 árboles cfbe22e7a374, 8 palmeras c7b6cf01d98e, 106 autos 224e48314561, 36 luces de la calle 8527548b8ca8, 124 despejes ea7143c6673b
+mallDelSol: 3 árboles 7df4b111ac97, 27 palmeras ef601bbf4012, 133 autos 571ff5eadd3a, 18 luces de la calle 7392270d6fe9, 33 despejes 47ab5be83851
+sanMarino: 10 árboles 98f704a2ef95, 25 palmeras 5a1159f2fa43, 24 autos 25c7a9aaaca3, 64 luces de la calle 8a6bb5b9e56a, 26 despejes f6a9f064d254
+cityMall: 10 árboles 7203f9e34d7c, 7 autos 644125a19ed9, 35 luces de la calle beff878fbade, 24 despejes 0c60b3f4d2b5
+paseoShoppingDuran: 6 palmeras ac75e4496052, 180 autos 9f7f9bb1db1f, 44 luces de la calle 3c8159c64f93, 38 despejes 76bcef2cd704
+thePoint: 4 palmeras c848acacc62f, 9 luces de la calle 7336b59d2b14, 4 despejes 1f9e1189a336
+puertoSantaAna: nada
+casasPenas: 4 despejes 4ae8af3cb12c
+ciudadDelRio: nada
+maxximus: nada
+bellini: 10 despejes 1509124977e5
+samborondonPlaza: 1 despejes 7999763cf83e
+duranCity: 125 árboles c7e169ae3e4a, 2 palmeras 6e2b7111b136, 362 luces de la calle 9d09f72f11db, 4 despejes 4c58c8f01833
+maleconCivica: nada
+torreMorisca: nada
+maleconLetras: nada
+palacioCristal: nada
+maleconOlmedo: nada
+maleconGalerias: nada
+maleconMaac: nada
+maleconNorte: nada
+maleconJunin: nada
+catedralMetropolitana: 1 despejes caf68d6d4cb6
+parqueSeminario: nada
+parqueSeminarioDetalle: nada
+pasarelaRiocentro: 1 pasarelas de los datos que reemplaza 4fa000755dcb
+pasarelaUees: 1 pasarelas de los datos que reemplaza 9c1005ecb019
+pasarelaSamborondonNorte: 1 despejes aac815dbadc7, 1 pasarelas de los datos que reemplaza c929acf24651
+pasarelaSamborondonCentro: 1 pasarelas de los datos que reemplaza 26c6a76337ec
+plazaRocafuerte: 8 luces de la calle d859418dad6b
+iglesiaSanFrancisco: 3 despejes 16db01d33694
+columnaProceres: 1 despejes 08c4c1119cc9
+parqueCentenario: 14 luces de la calle 6270e98b967e, 1 despejes c91a7e8b6c7a
+laPerla: 40 reflejos 6aa9d01abf9b, 1 edificios de los datos que reemplaza 4cb023c567fc
+rotonda: 8 árboles 096bb13e8be1, 1 edificios de los datos que reemplaza 4c7fa6ce57b6
+faro: 1 edificios de los datos que reemplaza fd373209bd8d
+palacioMunicipal: 1 edificios de los datos que reemplaza 77b7cd068ef7
+peajeBoliche: 6 luces de la calle c3af7da4aa02, 1 despejes 2b6d18314f74
+peajeYaguachi: 6 luces de la calle 1048940ed7e4, 1 despejes c31b978ce9b0
+peajeTambo: 3 luces de la calle df116710cfc4, 1 despejes 96935138deb2
+techoDeEntrada: nada
+techoDeEntrada2: nada
+puenteDeLaA: 5 cambios en puentes f07693fb46dd
+puenteElMuerto: nada
+puenteGuayaquilSantay: 1 despejes 0017e7699b6d
+puenteDuranSantay: 1 despejes 5572dbc2afaf
+puenteSamborondon: nada
+aeroviaCentenario: 3 luces de la calle 953e63c01876, 1 despejes c2327f66c3b4
+aeroviaAccesos: 4 luces de la calle 38776d4a8bbe, 3 despejes e9ec18fa8c4a
+puenteArcoSalado: 3 despejes e5657828301d, 8 cambios en puentes fc6ebd15ae7c
+puenteVelero: 2 cambios en puentes 294bff2bb3d6
+plazaVelero: 1 despejes b5ed41f5553e, 1 cambios en puentes 0cbea459fb46
+gobernacion: 16 luces de la calle 614082538541, 1 despejes de3adbb49b9e
+laMerced: 1 despejes 52abf4be93bf
+palacioCorreos: 12 luces de la calle 1de58be4fba5, 1 despejes d9521297bd51
+terminalTerrestre: 32 luces de la calle 612fce9c15ad, 6 despejes 6ee5ca2fc1e2
+aeropuerto: 13 luces de la calle 9dbad18ee16a, 3 despejes 515ce0ee9824, 2 cambios en puentes b7626a321ed8
+corteProvincial: 3 luces de la calle ecd6992a8c6a, 3 despejes 59cd84cde997
+bibliotecaMunicipal: 3 luces de la calle 98c5cd2bc395, 2 despejes dcc5ae4ee2d7
+iglesiaSantoDomingo: 5 luces de la calle 12fcbd1aeab9, 4 despejes a5cb0d9cfb17
+parqueSeminarioNorte: 4 luces de la calle 4642e534564c, 3 despejes cba2e0e9ebb4
+cruceSanMarino: nada
+mallDelSur: 13 luces de la calle bbb24063d4cb, 1 despejes e2ff373be703
+mercadoCentral: 8 luces de la calle 391d9610ca4d, 9 despejes 86ae8fc104b8
+paradaCatedral: 4 luces de la calle 812ddce403f5, 1 despejes 228d3ff74ea1
+paradaMetrovia: 237 luces de la calle 51707e493d0a, 167 despejes 109d42edff4f

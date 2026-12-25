@@ -1,0 +1,4 @@
+laMerced: 31466 vértices, 19690 triángulos, 1 copias, forma da16b6f727c2, acabado f1f878544895
+laMerced-cerca: 15925 vértices, 9783 triángulos, 1 copias, forma 1cb82f10ba0e, acabado 14cb1159da1d
+laMerced-vidrio: 1102 vértices, 646 triángulos, 1 copias, forma b5f2e290fc47, acabado 27b6cb3e2062
+laMerced-cerca: a menos de 160 m de (-929.5, 1670.4)

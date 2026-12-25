@@ -1,0 +1,566 @@
+duranCity-muro-amaranto-0-amaranto-post: 20 vértices, 10 triángulos, 126 copias, forma 1f4fa9cee45a, acabado f1f878544895
+duranCity-muro-amaranto-1-amaranto-post: 20 vértices, 10 triángulos, 126 copias, forma 62693602c75c, acabado f1f878544895
+duranCity-muro-amaranto-2-amaranto-post: 20 vértices, 10 triángulos, 131 copias, forma 53e140c7ac01, acabado f1f878544895
+duranCity-muro-amaranto-3-amaranto-post: 20 vértices, 10 triángulos, 130 copias, forma 7bc9c298f138, acabado f1f878544895
+duranCity-muro-amaranto-4-amaranto-post: 20 vértices, 10 triángulos, 110 copias, forma 081b52b0a296, acabado f1f878544895
+duranCity-muro-bromelia-0-bromelia-post: 20 vértices, 10 triángulos, 39 copias, forma 8f56e1f643c2, acabado f1f878544895
+duranCity-muro-bromelia-1-bromelia-post: 20 vértices, 10 triángulos, 37 copias, forma a54faac7ddba, acabado f1f878544895
+duranCity-muro-bromelia-2-bromelia-post: 20 vértices, 10 triángulos, 36 copias, forma efa2f7b18a98, acabado f1f878544895
+duranCity-muro-bromelia-3-bromelia-post: 20 vértices, 10 triángulos, 34 copias, forma 11811d06ce4b, acabado f1f878544895
+duranCity-muro-bromelia-oeste-0-bromeliaCerco-post: 20 vértices, 10 triángulos, 37 copias, forma 012dde4e1df8, acabado f1f878544895
+duranCity-muro-bromelia-oeste-0-bromeliaCerco-fence: 20 vértices, 10 triángulos, 72 copias, forma 7d3232ac8fd6, acabado 14cb1159da1d
+duranCity-muro-bromelia-oeste-1-bromeliaCerco-post: 20 vértices, 10 triángulos, 18 copias, forma 6cd69c42e5bb, acabado f1f878544895
+duranCity-muro-bromelia-oeste-1-bromeliaCerco-fence: 20 vértices, 10 triángulos, 37 copias, forma 8731346b9c6c, acabado 14cb1159da1d
+duranCity-muro-camelia-0-camelia-post: 20 vértices, 10 triángulos, 39 copias, forma 33804969b2e6, acabado f1f878544895
+duranCity-muro-camelia-1-camelia-post: 20 vértices, 10 triángulos, 39 copias, forma 3588cc21ec28, acabado f1f878544895
+duranCity-muro-camelia-2-camelia-post: 20 vértices, 10 triángulos, 26 copias, forma 5c66179320f0, acabado f1f878544895
+duranCity-veredas-m1_0-postes-interna: 163 vértices, 136 triángulos, 44 copias, forma 4f02c88d8f62, acabado f1f878544895
+duranCity-veredas-0_0-postes-interna: 163 vértices, 136 triángulos, 50 copias, forma 92964d7d0cdd, acabado f1f878544895
+duranCity-veredas-m1_1-postes-interna: 163 vértices, 136 triángulos, 15 copias, forma 437c9970df70, acabado f1f878544895
+duranCity-veredas-0_1-postes-interna: 163 vértices, 136 triángulos, 26 copias, forma 4b40111deddf, acabado f1f878544895
+duranCity-veredas-m1_m1-postes-interna: 163 vértices, 136 triángulos, 38 copias, forma 6a99d3e7238c, acabado f1f878544895
+duranCity-veredas-m2_m1-postes-interna: 163 vértices, 136 triángulos, 1 copias, forma 91296e16ebd6, acabado f1f878544895
+duranCity-veredas-m2_m2-postes-interna: 163 vértices, 136 triángulos, 16 copias, forma 1152a38ecfc9, acabado f1f878544895
+duranCity-veredas-0_m1-postes-interna: 163 vértices, 136 triángulos, 18 copias, forma 163c509155d6, acabado f1f878544895
+duranCity-veredas-0_m2-postes-interna: 163 vértices, 136 triángulos, 12 copias, forma 3b2e280555b8, acabado f1f878544895
+duranCity-veredas-m1_m2-postes-interna: 163 vértices, 136 triángulos, 32 copias, forma 41d4e77900b3, acabado f1f878544895
+duranCity-veredas-1_0-postes-interna: 163 vértices, 136 triángulos, 30 copias, forma cff2d442c70c, acabado f1f878544895
+duranCity-veredas-2_0-postes-interna: 163 vértices, 136 triángulos, 14 copias, forma 3c6fc9dff827, acabado f1f878544895
+duranCity-veredas-2_1-postes-interna: 163 vértices, 136 triángulos, 16 copias, forma 3f7f4d046d1a, acabado f1f878544895
+duranCity-veredas-1_1-postes-interna: 163 vértices, 136 triángulos, 33 copias, forma beec30633d91, acabado f1f878544895
+duranCity-garita-bromelia-postes-interna: 163 vértices, 136 triángulos, 1 copias, forma ba6abfd51a46, acabado f1f878544895
+duranCity-bulevar-oeste-postes-bulevarLED: 183 vértices, 168 triángulos, 4 copias, forma 00f1ceb6c811, acabado f1f878544895
+duranCity-bulevar-oeste-postes-hormigon: 173 vértices, 152 triángulos, 2 copias, forma 06c5681c4f85, acabado f1f878544895
+duranCity-bulevar-oeste-postes-hormigonSinBrazo: 70 vértices, 48 triángulos, 1 copias, forma eb70035faf1e, acabado f1f878544895
+duranCity-bulevar-centro-postes-bulevarLED: 183 vértices, 168 triángulos, 2 copias, forma 303116b32f46, acabado f1f878544895
+duranCity-bulevar-centro-postes-hormigonSinBrazo: 70 vértices, 48 triángulos, 1 copias, forma 389feb56ab6a, acabado f1f878544895
+duranCity-bulevar-centro-postes-hormigon: 173 vértices, 152 triángulos, 1 copias, forma ae276416d5c3, acabado f1f878544895
+duranCity-social-amaranto-vallas-0-malla-post: 20 vértices, 10 triángulos, 80 copias, forma c4350931994a, acabado f1f878544895
+duranCity-social-amaranto-water: 41 vértices, 37 triángulos, 1 copias, forma 3894d45bf602, acabado 3738c6cbe1e2
+duranCity-social-bromelia-vallas-0-mallaAlta-post: 20 vértices, 10 triángulos, 38 copias, forma 1ce389b8515a, acabado f1f878544895
+duranCity-social-bromelia-vallas-0-malla-post: 20 vértices, 10 triángulos, 36 copias, forma 84ae51a9e8cf, acabado f1f878544895
+duranCity-social-bromelia-vallas-0-muroBajo-post: 20 vértices, 10 triángulos, 27 copias, forma 34b07b9760fa, acabado f1f878544895
+duranCity-social-bromelia-water: 8 vértices, 4 triángulos, 1 copias, forma c89c1aad3a08, acabado 3738c6cbe1e2
+duranCity-social-camelia-vallas-0-mallaAlta-post: 20 vértices, 10 triángulos, 48 copias, forma 99ef1643ac6c, acabado f1f878544895
+duranCity-social-camelia-vallas-0-malla-post: 20 vértices, 10 triángulos, 38 copias, forma a080bb9077c6, acabado f1f878544895
+duranCity-social-camelia-water: 4 vértices, 2 triángulos, 1 copias, forma 1baa67456d20, acabado 3738c6cbe1e2
+duranCity-casas-1_0-nogal-amaranto-espejo: 837 vértices, 530 triángulos, 2 copias, forma 4d71237f94b9, acabado f1f878544895
+duranCity-casas-1_0-eucalipto-amaranto-espejo: 679 vértices, 450 triángulos, 3 copias, forma eba3003c2c6f, acabado f1f878544895
+duranCity-casas-1_0-olivo-amaranto-espejo: 1302 vértices, 766 triángulos, 2 copias, forma 3a44a4c5d0bc, acabado f1f878544895
+duranCity-casas-1_0-nogal-amaranto: 837 vértices, 530 triángulos, 2 copias, forma 34357ebe2e7d, acabado f1f878544895
+duranCity-casas-1_0-haya-amaranto: 763 vértices, 412 triángulos, 4 copias, forma 495d62870964, acabado f1f878544895
+duranCity-casas-1_0-pino-amaranto: 988 vértices, 642 triángulos, 1 copias, forma 35432c8ee953, acabado f1f878544895
+duranCity-casas-1_0-olivo-amaranto: 1302 vértices, 766 triángulos, 1 copias, forma 2399ade819fb, acabado f1f878544895
+duranCity-casas-1_0-bambu-amaranto-espejo: 702 vértices, 460 triángulos, 1 copias, forma d7098517d23a, acabado f1f878544895
+duranCity-casas-1_0-haya-amaranto-espejo: 763 vértices, 412 triángulos, 2 copias, forma 245433856d2c, acabado f1f878544895
+duranCity-casas-1_0-robinia-amaranto-espejo: 1209 vértices, 712 triángulos, 2 copias, forma ebd7d25f57df, acabado f1f878544895
+duranCity-casas-1_0-robleAmaranto-amaranto-espejo: 1020 vértices, 656 triángulos, 8 copias, forma d9f6a0d1f5c6, acabado f1f878544895
+duranCity-casas-1_0-eucalipto-amaranto: 679 vértices, 450 triángulos, 1 copias, forma 4e998ed415d2, acabado f1f878544895
+duranCity-casas-1_0-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 1 copias, forma 590d57288643, acabado f1f878544895
+duranCity-casas-1_0-bambu-camelia: 702 vértices, 460 triángulos, 1 copias, forma 53d0dffd151d, acabado f1f878544895
+duranCity-casas-1_0-azalea-camelia: 721 vértices, 468 triángulos, 1 copias, forma 544f5576515e, acabado f1f878544895
+duranCity-casas-1_0-roble-camelia: 980 vértices, 636 triángulos, 1 copias, forma 02b26e05ced8, acabado f1f878544895
+duranCity-casas-1_0-rafia-camelia: 809 vértices, 510 triángulos, 1 copias, forma c699f0b43558, acabado f1f878544895
+duranCity-casas-1_0-ebano-camelia: 1047 vértices, 670 triángulos, 1 copias, forma 47e89c780a02, acabado f1f878544895
+duranCity-casas-1_0-haya-camelia-espejo: 763 vértices, 412 triángulos, 2 copias, forma 58b377212b20, acabado f1f878544895
+duranCity-casas-1_0-rafia-camelia-espejo: 809 vértices, 510 triángulos, 1 copias, forma 7a579cc6e88c, acabado f1f878544895
+duranCity-casas-1_0-azalea-camelia-espejo: 721 vértices, 468 triángulos, 2 copias, forma 9575b9ecd334, acabado f1f878544895
+duranCity-casas-1_0-olivo-camelia-espejo: 1302 vértices, 766 triángulos, 1 copias, forma 0e939cdefe61, acabado f1f878544895
+duranCity-casas-1_0-lirio-camelia-espejo: 750 vértices, 476 triángulos, 1 copias, forma 77e575275c4e, acabado f1f878544895
+duranCity-casas-1_0-bambu-camelia-espejo: 702 vértices, 460 triángulos, 1 copias, forma a765ce17f873, acabado f1f878544895
+duranCity-casas-1_0-techos: 24 vértices, 12 triángulos, 119 copias, forma 7e024ec6e889, acabado f1f878544895
+duranCity-casas-1_0-obra: 24 vértices, 12 triángulos, 443 copias, forma b4301807364f, acabado f1f878544895
+duranCity-casas-0_0-robinia-amaranto-espejo: 1209 vértices, 712 triángulos, 7 copias, forma 9d6a12dce63f, acabado f1f878544895
+duranCity-casas-0_0-eucalipto-amaranto-espejo: 679 vértices, 450 triángulos, 3 copias, forma e78742d02349, acabado f1f878544895
+duranCity-casas-0_0-nogal-amaranto-espejo: 837 vértices, 530 triángulos, 6 copias, forma 6ab797eb1868, acabado f1f878544895
+duranCity-casas-0_0-robleAmaranto-amaranto-espejo: 1020 vértices, 656 triángulos, 20 copias, forma 3d36205512c2, acabado f1f878544895
+duranCity-casas-0_0-bambu-amaranto: 702 vértices, 460 triángulos, 1 copias, forma 2c94fca50e18, acabado f1f878544895
+duranCity-casas-0_0-haya-amaranto: 763 vértices, 412 triángulos, 2 copias, forma 01da9e898cfe, acabado f1f878544895
+duranCity-casas-0_0-robinia-amaranto: 1209 vértices, 712 triángulos, 10 copias, forma 0660e5889c25, acabado f1f878544895
+duranCity-casas-0_0-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 10 copias, forma d422df7176f3, acabado f1f878544895
+duranCity-casas-0_0-nogal-amaranto: 837 vértices, 530 triángulos, 2 copias, forma f04dbfb36431, acabado f1f878544895
+duranCity-casas-0_0-eucalipto-amaranto: 679 vértices, 450 triángulos, 2 copias, forma a39b7c1cf894, acabado f1f878544895
+duranCity-casas-0_0-olivo-amaranto-espejo: 1302 vértices, 766 triángulos, 5 copias, forma d1c35d3e36eb, acabado f1f878544895
+duranCity-casas-0_0-haya-amaranto-espejo: 763 vértices, 412 triángulos, 4 copias, forma ffffaa76faa1, acabado f1f878544895
+duranCity-casas-0_0-pino-amaranto-espejo: 988 vértices, 642 triángulos, 4 copias, forma 83ac68f38cc7, acabado f1f878544895
+duranCity-casas-0_0-bambu-amaranto-espejo: 702 vértices, 460 triángulos, 1 copias, forma 51eaea950872, acabado f1f878544895
+duranCity-casas-0_0-techos: 24 vértices, 12 triángulos, 235 copias, forma 05c6c8ae0df2, acabado f1f878544895
+duranCity-casas-0_0-obra: 24 vértices, 12 triángulos, 137 copias, forma c82d34a4d40b, acabado f1f878544895
+duranCity-casas-m2_0-robinia-amaranto-espejo: 1209 vértices, 712 triángulos, 6 copias, forma d78b360aebcb, acabado f1f878544895
+duranCity-casas-m2_0-nogal-amaranto-espejo: 837 vértices, 530 triángulos, 2 copias, forma 8e12915da147, acabado f1f878544895
+duranCity-casas-m2_0-robleAmaranto-amaranto-espejo: 1020 vértices, 656 triángulos, 13 copias, forma 097725049c68, acabado f1f878544895
+duranCity-casas-m2_0-olivo-amaranto-espejo: 1302 vértices, 766 triángulos, 4 copias, forma cac62fa07718, acabado f1f878544895
+duranCity-casas-m2_0-robinia-amaranto: 1209 vértices, 712 triángulos, 2 copias, forma c3927fd56e08, acabado f1f878544895
+duranCity-casas-m2_0-eucalipto-amaranto: 679 vértices, 450 triángulos, 2 copias, forma 90111d9eb9d2, acabado f1f878544895
+duranCity-casas-m2_0-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 4 copias, forma 6a311bfff65e, acabado f1f878544895
+duranCity-casas-m2_0-pino-amaranto-espejo: 988 vértices, 642 triángulos, 4 copias, forma 5071f75c1e4f, acabado f1f878544895
+duranCity-casas-m2_0-haya-amaranto-espejo: 763 vértices, 412 triángulos, 4 copias, forma a24a7badc5db, acabado f1f878544895
+duranCity-casas-m2_0-bambu-amaranto-espejo: 702 vértices, 460 triángulos, 2 copias, forma 4e1b8d79948a, acabado f1f878544895
+duranCity-casas-m2_0-eucalipto-amaranto-espejo: 679 vértices, 450 triángulos, 1 copias, forma f9ad34a872f7, acabado f1f878544895
+duranCity-casas-m2_0-pino-amaranto: 988 vértices, 642 triángulos, 1 copias, forma 7af0cd5ec02a, acabado f1f878544895
+duranCity-casas-m2_0-olivo-amaranto: 1302 vértices, 766 triángulos, 1 copias, forma f44075b65f50, acabado f1f878544895
+duranCity-casas-m2_0-techos: 24 vértices, 12 triángulos, 139 copias, forma dd2c26214365, acabado f1f878544895
+duranCity-casas-m2_0-obra: 24 vértices, 12 triángulos, 112 copias, forma bb6f560e8aab, acabado f1f878544895
+duranCity-casas-0_1-eucalipto-amaranto-espejo: 679 vértices, 450 triángulos, 2 copias, forma 52e640412cb3, acabado f1f878544895
+duranCity-casas-0_1-robleAmaranto-amaranto-espejo: 1020 vértices, 656 triángulos, 14 copias, forma 3b8a26db1e66, acabado f1f878544895
+duranCity-casas-0_1-robinia-amaranto-espejo: 1209 vértices, 712 triángulos, 9 copias, forma 361fe2d8e157, acabado f1f878544895
+duranCity-casas-0_1-eucalipto-amaranto: 679 vértices, 450 triángulos, 3 copias, forma 7543c27f2769, acabado f1f878544895
+duranCity-casas-0_1-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 12 copias, forma d23fca80f652, acabado f1f878544895
+duranCity-casas-0_1-nogal-amaranto: 837 vértices, 530 triángulos, 6 copias, forma 31b3dbd322f5, acabado f1f878544895
+duranCity-casas-0_1-olivo-amaranto: 1302 vértices, 766 triángulos, 8 copias, forma 8c732ef21572, acabado f1f878544895
+duranCity-casas-0_1-pino-amaranto: 988 vértices, 642 triángulos, 10 copias, forma e1a1b2e62443, acabado f1f878544895
+duranCity-casas-0_1-haya-amaranto: 763 vértices, 412 triángulos, 6 copias, forma 4780cc73ed24, acabado f1f878544895
+duranCity-casas-0_1-pino-amaranto-espejo: 988 vértices, 642 triángulos, 5 copias, forma 721b23cfa65d, acabado f1f878544895
+duranCity-casas-0_1-haya-amaranto-espejo: 763 vértices, 412 triángulos, 3 copias, forma ae9340cfcd88, acabado f1f878544895
+duranCity-casas-0_1-bambu-amaranto: 702 vértices, 460 triángulos, 3 copias, forma 5b9d3cd36545, acabado f1f878544895
+duranCity-casas-0_1-robinia-amaranto: 1209 vértices, 712 triángulos, 10 copias, forma 00f55b4a441c, acabado f1f878544895
+duranCity-casas-0_1-nogal-amaranto-espejo: 837 vértices, 530 triángulos, 6 copias, forma becaf8c47516, acabado f1f878544895
+duranCity-casas-0_1-olivo-amaranto-espejo: 1302 vértices, 766 triángulos, 3 copias, forma 0ed05303b69e, acabado f1f878544895
+duranCity-casas-0_1-bambu-amaranto-espejo: 702 vértices, 460 triángulos, 1 copias, forma 5e93c8dd960e, acabado f1f878544895
+duranCity-casas-0_1-techos: 24 vértices, 12 triángulos, 288 copias, forma 7c4759e5f662, acabado f1f878544895
+duranCity-casas-0_1-obra: 24 vértices, 12 triángulos, 54 copias, forma 204af767bd00, acabado f1f878544895
+duranCity-casas-1_1-robinia-amaranto-espejo: 1209 vértices, 712 triángulos, 2 copias, forma a8578cddfe9b, acabado f1f878544895
+duranCity-casas-1_1-robleAmaranto-amaranto-espejo: 1020 vértices, 656 triángulos, 3 copias, forma 5b44fb909b8f, acabado f1f878544895
+duranCity-casas-1_1-olivo-amaranto-espejo: 1302 vértices, 766 triángulos, 1 copias, forma 903ab6685b03, acabado f1f878544895
+duranCity-casas-1_1-robinia-amaranto: 1209 vértices, 712 triángulos, 2 copias, forma bcd93e254927, acabado f1f878544895
+duranCity-casas-1_1-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 2 copias, forma 9d693541e2f4, acabado f1f878544895
+duranCity-casas-1_1-haya-amaranto: 763 vértices, 412 triángulos, 1 copias, forma b9de30d0d339, acabado f1f878544895
+duranCity-casas-1_1-bambu-amaranto: 702 vértices, 460 triángulos, 1 copias, forma 88f92600c227, acabado f1f878544895
+duranCity-casas-1_1-nogal-amaranto: 837 vértices, 530 triángulos, 2 copias, forma c82ad9805fb4, acabado f1f878544895
+duranCity-casas-1_1-eucalipto-amaranto: 679 vértices, 450 triángulos, 1 copias, forma dcd09d93261c, acabado f1f878544895
+duranCity-casas-1_1-bambu-amaranto-espejo: 702 vértices, 460 triángulos, 1 copias, forma 01870e16d11c, acabado f1f878544895
+duranCity-casas-1_1-haya-amaranto-espejo: 763 vértices, 412 triángulos, 1 copias, forma e3c61fae4f26, acabado f1f878544895
+duranCity-casas-1_1-olivo-amaranto: 1302 vértices, 766 triángulos, 1 copias, forma 465370d7a700, acabado f1f878544895
+duranCity-casas-1_1-azalea-camelia-espejo: 721 vértices, 468 triángulos, 1 copias, forma 8a1848d317de, acabado f1f878544895
+duranCity-casas-1_1-lirio-camelia: 750 vértices, 476 triángulos, 6 copias, forma e88d23dd312c, acabado f1f878544895
+duranCity-casas-1_1-haya-camelia: 763 vértices, 412 triángulos, 1 copias, forma d69453047935, acabado f1f878544895
+duranCity-casas-1_1-roble-camelia: 980 vértices, 636 triángulos, 3 copias, forma daeb4b681cd6, acabado f1f878544895
+duranCity-casas-1_1-bambu-camelia: 702 vértices, 460 triángulos, 6 copias, forma b5d1c6acc178, acabado f1f878544895
+duranCity-casas-1_1-cedro-camelia: 927 vértices, 578 triángulos, 6 copias, forma eefa385f3251, acabado f1f878544895
+duranCity-casas-1_1-olivo-camelia: 1302 vértices, 766 triángulos, 3 copias, forma 0d5949507d86, acabado f1f878544895
+duranCity-casas-1_1-azalea-camelia: 721 vértices, 468 triángulos, 3 copias, forma 73c02a9760ff, acabado f1f878544895
+duranCity-casas-1_1-ebano-camelia: 1047 vértices, 670 triángulos, 1 copias, forma 3bd2986ac1e9, acabado f1f878544895
+duranCity-casas-1_1-roble-camelia-espejo: 980 vértices, 636 triángulos, 2 copias, forma 85b9c1c8a495, acabado f1f878544895
+duranCity-casas-1_1-haya-camelia-espejo: 763 vértices, 412 triángulos, 1 copias, forma 67822b75086c, acabado f1f878544895
+duranCity-casas-1_1-olivo-camelia-espejo: 1302 vértices, 766 triángulos, 1 copias, forma 642764ac7a33, acabado f1f878544895
+duranCity-casas-1_1-techos: 24 vértices, 12 triángulos, 146 copias, forma 9f1718e5ed18, acabado f1f878544895
+duranCity-casas-1_1-obra: 24 vértices, 12 triángulos, 480 copias, forma f6a90e91472c, acabado f1f878544895
+duranCity-casas-m1_0-eucalipto-amaranto: 679 vértices, 450 triángulos, 4 copias, forma 1faccd6838b6, acabado f1f878544895
+duranCity-casas-m1_0-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 7 copias, forma e418872ceba3, acabado f1f878544895
+duranCity-casas-m1_0-pino-amaranto: 988 vértices, 642 triángulos, 5 copias, forma 64bb69019808, acabado f1f878544895
+duranCity-casas-m1_0-nogal-amaranto-espejo: 837 vértices, 530 triángulos, 4 copias, forma 42d520dcf61f, acabado f1f878544895
+duranCity-casas-m1_0-robleAmaranto-amaranto-espejo: 1020 vértices, 656 triángulos, 19 copias, forma 9412f4988211, acabado f1f878544895
+duranCity-casas-m1_0-pino-amaranto-espejo: 988 vértices, 642 triángulos, 7 copias, forma 5ed7d155365f, acabado f1f878544895
+duranCity-casas-m1_0-nogal-amaranto: 837 vértices, 530 triángulos, 3 copias, forma 654e8f839994, acabado f1f878544895
+duranCity-casas-m1_0-olivo-amaranto: 1302 vértices, 766 triángulos, 3 copias, forma ad58d50a9ee6, acabado f1f878544895
+duranCity-casas-m1_0-olivo-amaranto-espejo: 1302 vértices, 766 triángulos, 4 copias, forma b88633619b4b, acabado f1f878544895
+duranCity-casas-m1_0-robinia-amaranto-espejo: 1209 vértices, 712 triángulos, 8 copias, forma 476602f0dfe1, acabado f1f878544895
+duranCity-casas-m1_0-eucalipto-amaranto-espejo: 679 vértices, 450 triángulos, 2 copias, forma 469e285f016b, acabado f1f878544895
+duranCity-casas-m1_0-bambu-amaranto-espejo: 702 vértices, 460 triángulos, 1 copias, forma bdd5068e05c4, acabado f1f878544895
+duranCity-casas-m1_0-robinia-amaranto: 1209 vértices, 712 triángulos, 2 copias, forma 9af606bb64ca, acabado f1f878544895
+duranCity-casas-m1_0-techos: 24 vértices, 12 triángulos, 212 copias, forma 69912c496c98, acabado f1f878544895
+duranCity-casas-m1_0-obra: 24 vértices, 12 triángulos, 229 copias, forma 993979c4fd7f, acabado f1f878544895
+duranCity-casas-m1_1-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 22 copias, forma 06483baee90e, acabado f1f878544895
+duranCity-casas-m1_1-robinia-amaranto: 1209 vértices, 712 triángulos, 18 copias, forma 6e24d93d6a08, acabado f1f878544895
+duranCity-casas-m1_1-pino-amaranto: 988 vértices, 642 triángulos, 10 copias, forma 649d4b615ae5, acabado f1f878544895
+duranCity-casas-m1_1-nogal-amaranto: 837 vértices, 530 triángulos, 4 copias, forma 5b310cbaf463, acabado f1f878544895
+duranCity-casas-m1_1-haya-amaranto: 763 vértices, 412 triángulos, 4 copias, forma 5214920a45f9, acabado f1f878544895
+duranCity-casas-m1_1-olivo-amaranto: 1302 vértices, 766 triángulos, 6 copias, forma 1b9bbe6ccfe2, acabado f1f878544895
+duranCity-casas-m1_1-bambu-amaranto-espejo: 702 vértices, 460 triángulos, 1 copias, forma 55c30abaacc0, acabado f1f878544895
+duranCity-casas-m1_1-robleAmaranto-amaranto-espejo: 1020 vértices, 656 triángulos, 21 copias, forma e583b78610b8, acabado f1f878544895
+duranCity-casas-m1_1-robinia-amaranto-espejo: 1209 vértices, 712 triángulos, 10 copias, forma e981211ea5ca, acabado f1f878544895
+duranCity-casas-m1_1-haya-amaranto-espejo: 763 vértices, 412 triángulos, 3 copias, forma 021335277e12, acabado f1f878544895
+duranCity-casas-m1_1-pino-amaranto-espejo: 988 vértices, 642 triángulos, 6 copias, forma 38a43338632b, acabado f1f878544895
+duranCity-casas-m1_1-nogal-amaranto-espejo: 837 vértices, 530 triángulos, 3 copias, forma 297b21b6e634, acabado f1f878544895
+duranCity-casas-m1_1-olivo-amaranto-espejo: 1302 vértices, 766 triángulos, 2 copias, forma ffda72cc787e, acabado f1f878544895
+duranCity-casas-m1_1-eucalipto-amaranto: 679 vértices, 450 triángulos, 1 copias, forma 9cb56e82c96e, acabado f1f878544895
+duranCity-casas-m1_1-eucalipto-amaranto-espejo: 679 vértices, 450 triángulos, 1 copias, forma dfe7dbfa639f, acabado f1f878544895
+duranCity-casas-m1_1-techos: 24 vértices, 12 triángulos, 354 copias, forma 17a865dea582, acabado f1f878544895
+duranCity-casas-m1_1-obra: 24 vértices, 12 triángulos, 21 copias, forma c4fbc5779e10, acabado f1f878544895
+duranCity-casas-m2_1-pino-amaranto-espejo: 988 vértices, 642 triángulos, 4 copias, forma e861a8dd0c53, acabado f1f878544895
+duranCity-casas-m2_1-robleAmaranto-amaranto-espejo: 1020 vértices, 656 triángulos, 4 copias, forma e8bf20afb749, acabado f1f878544895
+duranCity-casas-m2_1-nogal-amaranto-espejo: 837 vértices, 530 triángulos, 2 copias, forma 213e01385612, acabado f1f878544895
+duranCity-casas-m2_1-robinia-amaranto: 1209 vértices, 712 triángulos, 4 copias, forma 5d5ea26628a4, acabado f1f878544895
+duranCity-casas-m2_1-robinia-amaranto-espejo: 1209 vértices, 712 triángulos, 4 copias, forma da5586ff73ba, acabado f1f878544895
+duranCity-casas-m2_1-bambu-amaranto: 702 vértices, 460 triángulos, 4 copias, forma 024df5cbe4fe, acabado f1f878544895
+duranCity-casas-m2_1-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 4 copias, forma 353c47780798, acabado f1f878544895
+duranCity-casas-m2_1-nogal-amaranto: 837 vértices, 530 triángulos, 1 copias, forma a8be2b579835, acabado f1f878544895
+duranCity-casas-m2_1-olivo-amaranto-espejo: 1302 vértices, 766 triángulos, 3 copias, forma 16bf96f94d1a, acabado f1f878544895
+duranCity-casas-m2_1-haya-amaranto-espejo: 763 vértices, 412 triángulos, 1 copias, forma f11a19a3e785, acabado f1f878544895
+duranCity-casas-m2_1-haya-amaranto: 763 vértices, 412 triángulos, 3 copias, forma 93a09d5a862f, acabado f1f878544895
+duranCity-casas-m2_1-pino-amaranto: 988 vértices, 642 triángulos, 1 copias, forma 8b750c4a5c73, acabado f1f878544895
+duranCity-casas-m2_1-bambu-amaranto-espejo: 702 vértices, 460 triángulos, 1 copias, forma e7aac1102956, acabado f1f878544895
+duranCity-casas-m2_1-eucalipto-amaranto-espejo: 679 vértices, 450 triángulos, 1 copias, forma 6d7fefb34d7f, acabado f1f878544895
+duranCity-casas-m2_1-techos: 24 vértices, 12 triángulos, 103 copias, forma 1df99ca23ab2, acabado f1f878544895
+duranCity-casas-m2_1-obra: 24 vértices, 12 triángulos, 37 copias, forma 38f07f5f08c9, acabado f1f878544895
+duranCity-casas-m2_2-bambu-amaranto-espejo: 702 vértices, 460 triángulos, 1 copias, forma 19b48009a4e7, acabado f1f878544895
+duranCity-casas-m2_2-olivo-amaranto-espejo: 1302 vértices, 766 triángulos, 1 copias, forma df67cb8b587f, acabado f1f878544895
+duranCity-casas-m2_2-robinia-amaranto-espejo: 1209 vértices, 712 triángulos, 1 copias, forma 8226d9695319, acabado f1f878544895
+duranCity-casas-m2_2-techos: 24 vértices, 12 triángulos, 7 copias, forma 8acc3d864f2d, acabado f1f878544895
+duranCity-casas-m1_2-nogal-amaranto-espejo: 837 vértices, 530 triángulos, 1 copias, forma aa869eaae24d, acabado f1f878544895
+duranCity-casas-m1_2-nogal-amaranto: 837 vértices, 530 triángulos, 2 copias, forma 076c6a1610d8, acabado f1f878544895
+duranCity-casas-m1_2-haya-amaranto: 763 vértices, 412 triángulos, 1 copias, forma dda494d7ad2c, acabado f1f878544895
+duranCity-casas-m1_2-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 6 copias, forma 39d7452e65f9, acabado f1f878544895
+duranCity-casas-m1_2-olivo-amaranto: 1302 vértices, 766 triángulos, 3 copias, forma a7cdd8333d10, acabado f1f878544895
+duranCity-casas-m1_2-pino-amaranto: 988 vértices, 642 triángulos, 6 copias, forma 8cf587bbd4d5, acabado f1f878544895
+duranCity-casas-m1_2-robinia-amaranto: 1209 vértices, 712 triángulos, 4 copias, forma b4d6854fb232, acabado f1f878544895
+duranCity-casas-m1_2-bambu-amaranto: 702 vértices, 460 triángulos, 1 copias, forma 42ddd46f1adc, acabado f1f878544895
+duranCity-casas-m1_2-eucalipto-amaranto: 679 vértices, 450 triángulos, 3 copias, forma fa3fa583a640, acabado f1f878544895
+duranCity-casas-m1_2-techos: 24 vértices, 12 triángulos, 76 copias, forma f7e3f6123a85, acabado f1f878544895
+duranCity-casas-0_2-pino-amaranto: 988 vértices, 642 triángulos, 5 copias, forma 3eb282a382b6, acabado f1f878544895
+duranCity-casas-0_2-haya-amaranto: 763 vértices, 412 triángulos, 3 copias, forma 9470577b7e6c, acabado f1f878544895
+duranCity-casas-0_2-robinia-amaranto: 1209 vértices, 712 triángulos, 6 copias, forma a6599c92e8f7, acabado f1f878544895
+duranCity-casas-0_2-nogal-amaranto: 837 vértices, 530 triángulos, 5 copias, forma 0267b19c1e6d, acabado f1f878544895
+duranCity-casas-0_2-olivo-amaranto: 1302 vértices, 766 triángulos, 7 copias, forma 3eac15fe39c8, acabado f1f878544895
+duranCity-casas-0_2-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 16 copias, forma 424c346b21a4, acabado f1f878544895
+duranCity-casas-0_2-bambu-amaranto: 702 vértices, 460 triángulos, 1 copias, forma 7fbfda55ee79, acabado f1f878544895
+duranCity-casas-0_2-eucalipto-amaranto: 679 vértices, 450 triángulos, 1 copias, forma c2ba5f8ed83d, acabado f1f878544895
+duranCity-casas-0_2-nogal-amaranto-espejo: 837 vértices, 530 triángulos, 1 copias, forma 49e594a67842, acabado f1f878544895
+duranCity-casas-0_2-robleAmaranto-amaranto-espejo: 1020 vértices, 656 triángulos, 2 copias, forma fe1d861b4456, acabado f1f878544895
+duranCity-casas-0_2-techos: 24 vértices, 12 triángulos, 141 copias, forma bb3f1fd4c6d0, acabado f1f878544895
+duranCity-casas-m1_m1-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 5 copias, forma 0b5148a33cb0, acabado f1f878544895
+duranCity-casas-m1_m1-haya-amaranto: 763 vértices, 412 triángulos, 2 copias, forma a80ce0e1e8f4, acabado f1f878544895
+duranCity-casas-m1_m1-nogal-amaranto: 837 vértices, 530 triángulos, 1 copias, forma c68cb92699a2, acabado f1f878544895
+duranCity-casas-m1_m1-olivo-amaranto: 1302 vértices, 766 triángulos, 1 copias, forma 5073c07b68d6, acabado f1f878544895
+duranCity-casas-m1_m1-rafia-bromelia: 809 vértices, 510 triángulos, 6 copias, forma a1d4f5ef95d4, acabado f1f878544895
+duranCity-casas-m1_m1-olivo-bromelia: 1302 vértices, 766 triángulos, 8 copias, forma b87bcf21c211, acabado f1f878544895
+duranCity-casas-m1_m1-roble-bromelia: 980 vértices, 636 triángulos, 11 copias, forma 4e21aa580b94, acabado f1f878544895
+duranCity-casas-m1_m1-olivo-bromelia-espejo: 1302 vértices, 766 triángulos, 3 copias, forma ca9ae413515f, acabado f1f878544895
+duranCity-casas-m1_m1-roble-bromelia-espejo: 980 vértices, 636 triángulos, 4 copias, forma 813ede63b101, acabado f1f878544895
+duranCity-casas-m1_m1-azalea-bromelia: 721 vértices, 468 triángulos, 5 copias, forma 1dd42f86276a, acabado f1f878544895
+duranCity-casas-m1_m1-robinia-bromelia: 1209 vértices, 712 triángulos, 7 copias, forma 1be18c53b27b, acabado f1f878544895
+duranCity-casas-m1_m1-cedro-bromelia: 927 vértices, 578 triángulos, 2 copias, forma 934783decc30, acabado f1f878544895
+duranCity-casas-m1_m1-bambu-bromelia: 702 vértices, 460 triángulos, 3 copias, forma f4adc83cb0d0, acabado f1f878544895
+duranCity-casas-m1_m1-rafia-bromelia-espejo: 809 vértices, 510 triángulos, 1 copias, forma 46edb2c199f0, acabado f1f878544895
+duranCity-casas-m1_m1-lirio-bromelia: 750 vértices, 476 triángulos, 4 copias, forma d336d1659b2c, acabado f1f878544895
+duranCity-casas-m1_m1-techos: 24 vértices, 12 triángulos, 198 copias, forma 470ca745cef2, acabado f1f878544895
+duranCity-casas-m1_m1-obra: 24 vértices, 12 triángulos, 39 copias, forma 6687227cd705, acabado f1f878544895
+duranCity-casas-m2_m1-nogal-amaranto: 837 vértices, 530 triángulos, 1 copias, forma cc1cbc0fd14e, acabado f1f878544895
+duranCity-casas-m2_m1-pino-amaranto: 988 vértices, 642 triángulos, 1 copias, forma d0e9063bb8ce, acabado f1f878544895
+duranCity-casas-m2_m1-robleAmaranto-amaranto: 1020 vértices, 656 triángulos, 1 copias, forma 33099f5fd1ff, acabado f1f878544895
+duranCity-casas-m2_m1-olivo-amaranto: 1302 vértices, 766 triángulos, 1 copias, forma a8a2200b2ccf, acabado f1f878544895
+duranCity-casas-m2_m1-bambu-amaranto: 702 vértices, 460 triángulos, 1 copias, forma 75f7c74de968, acabado f1f878544895
+duranCity-casas-m2_m1-olivo-bromelia: 1302 vértices, 766 triángulos, 4 copias, forma ee7f27992d1b, acabado f1f878544895
+duranCity-casas-m2_m1-lirio-bromelia: 750 vértices, 476 triángulos, 1 copias, forma 15798d62a49b, acabado f1f878544895
+duranCity-casas-m2_m1-rafia-bromelia: 809 vértices, 510 triángulos, 1 copias, forma 2dc4d12422b9, acabado f1f878544895
+duranCity-casas-m2_m1-roble-bromelia: 980 vértices, 636 triángulos, 5 copias, forma 65c60fb0f125, acabado f1f878544895
+duranCity-casas-m2_m1-robinia-bromelia: 1209 vértices, 712 triángulos, 5 copias, forma 8b6e16c89e39, acabado f1f878544895
+duranCity-casas-m2_m1-bambu-bromelia: 702 vértices, 460 triángulos, 3 copias, forma bb01b24d2418, acabado f1f878544895
+duranCity-casas-m2_m1-robinia-bromelia-espejo: 1209 vértices, 712 triángulos, 1 copias, forma 2ae25710b63d, acabado f1f878544895
+duranCity-casas-m2_m1-olivo-bromelia-espejo: 1302 vértices, 766 triángulos, 2 copias, forma 2475889b274a, acabado f1f878544895
+duranCity-casas-m2_m1-roble-bromelia-espejo: 980 vértices, 636 triángulos, 4 copias, forma 8ce08c6db61f, acabado f1f878544895
+duranCity-casas-m2_m1-cedro-bromelia-espejo: 927 vértices, 578 triángulos, 2 copias, forma f4b9bd80f411, acabado f1f878544895
+duranCity-casas-m2_m1-rafia-bromelia-espejo: 809 vértices, 510 triángulos, 2 copias, forma 826376e7e893, acabado f1f878544895
+duranCity-casas-m2_m1-azalea-bromelia-espejo: 721 vértices, 468 triángulos, 1 copias, forma fc6d13f135a2, acabado f1f878544895
+duranCity-casas-m2_m1-cedro-bromelia: 927 vértices, 578 triángulos, 1 copias, forma 5492b4044410, acabado f1f878544895
+duranCity-casas-m2_m1-azalea-bromelia: 721 vértices, 468 triángulos, 2 copias, forma 9c84f8d9b31d, acabado f1f878544895
+duranCity-casas-m2_m1-techos: 24 vértices, 12 triángulos, 118 copias, forma fc0f5a36a7eb, acabado f1f878544895
+duranCity-casas-0_m3-rafia-bromelia: 809 vértices, 510 triángulos, 5 copias, forma 0d84cef75d06, acabado f1f878544895
+duranCity-casas-0_m3-azalea-bromelia: 721 vértices, 468 triángulos, 1 copias, forma b01d2d47efbb, acabado f1f878544895
+duranCity-casas-0_m3-lirio-bromelia: 750 vértices, 476 triángulos, 4 copias, forma c9d418c11b73, acabado f1f878544895
+duranCity-casas-0_m3-roble-bromelia: 980 vértices, 636 triángulos, 4 copias, forma ffb443361a80, acabado f1f878544895
+duranCity-casas-0_m3-bambu-bromelia: 702 vértices, 460 triángulos, 1 copias, forma 18568ac5f51e, acabado f1f878544895
+duranCity-casas-0_m3-robinia-bromelia: 1209 vértices, 712 triángulos, 4 copias, forma 4c6ae705238e, acabado f1f878544895
+duranCity-casas-0_m3-cedro-bromelia: 927 vértices, 578 triángulos, 2 copias, forma 43d31fbfcee4, acabado f1f878544895
+duranCity-casas-0_m3-olivo-bromelia: 1302 vértices, 766 triángulos, 4 copias, forma 66ff12c78da0, acabado f1f878544895
+duranCity-casas-0_m3-lirio-bromelia-espejo: 750 vértices, 476 triángulos, 1 copias, forma 779fac244ca6, acabado f1f878544895
+duranCity-casas-0_m3-bambu-bromelia-espejo: 702 vértices, 460 triángulos, 1 copias, forma f68b118939ba, acabado f1f878544895
+duranCity-casas-0_m3-techos: 24 vértices, 12 triángulos, 84 copias, forma 050fcc3bbaf2, acabado f1f878544895
+duranCity-casas-0_m3-obra: 24 vértices, 12 triángulos, 39 copias, forma 23147307bdd1, acabado f1f878544895
+duranCity-casas-m1_m3-cedro-bromelia: 927 vértices, 578 triángulos, 5 copias, forma 520ddd01b14e, acabado f1f878544895
+duranCity-casas-m1_m3-olivo-bromelia: 1302 vértices, 766 triángulos, 6 copias, forma 003f81d571e8, acabado f1f878544895
+duranCity-casas-m1_m3-azalea-bromelia: 721 vértices, 468 triángulos, 4 copias, forma 1c27a57a61d6, acabado f1f878544895
+duranCity-casas-m1_m3-lirio-bromelia: 750 vértices, 476 triángulos, 6 copias, forma 5f73bf0f0489, acabado f1f878544895
+duranCity-casas-m1_m3-rafia-bromelia: 809 vértices, 510 triángulos, 3 copias, forma c11105b76adc, acabado f1f878544895
+duranCity-casas-m1_m3-bambu-bromelia: 702 vértices, 460 triángulos, 5 copias, forma 2fdbf5978bfe, acabado f1f878544895
+duranCity-casas-m1_m3-roble-bromelia: 980 vértices, 636 triángulos, 8 copias, forma 0410710a9c02, acabado f1f878544895
+duranCity-casas-m1_m3-azalea-bromelia-espejo: 721 vértices, 468 triángulos, 2 copias, forma ad89757fa2c5, acabado f1f878544895
+duranCity-casas-m1_m3-bambu-bromelia-espejo: 702 vértices, 460 triángulos, 1 copias, forma 3a3c913417f1, acabado f1f878544895
+duranCity-casas-m1_m3-roble-bromelia-espejo: 980 vértices, 636 triángulos, 4 copias, forma e68bfbc30db9, acabado f1f878544895
+duranCity-casas-m1_m3-robinia-bromelia-espejo: 1209 vértices, 712 triángulos, 2 copias, forma 418ffeacf648, acabado f1f878544895
+duranCity-casas-m1_m3-olivo-bromelia-espejo: 1302 vértices, 766 triángulos, 3 copias, forma 50b802f04ad8, acabado f1f878544895
+duranCity-casas-m1_m3-rafia-bromelia-espejo: 809 vértices, 510 triángulos, 4 copias, forma 7635454d329e, acabado f1f878544895
+duranCity-casas-m1_m3-robinia-bromelia: 1209 vértices, 712 triángulos, 2 copias, forma fe076523eacf, acabado f1f878544895
+duranCity-casas-m1_m3-cedro-bromelia-espejo: 927 vértices, 578 triángulos, 2 copias, forma b821198c0455, acabado f1f878544895
+duranCity-casas-m1_m3-techos: 24 vértices, 12 triángulos, 175 copias, forma bb0c7cc81fa4, acabado f1f878544895
+duranCity-casas-m1_m3-obra: 24 vértices, 12 triángulos, 96 copias, forma cf8875ffa2d7, acabado f1f878544895
+duranCity-casas-m2_m3-olivo-bromelia: 1302 vértices, 766 triángulos, 7 copias, forma ceb42e010bb4, acabado f1f878544895
+duranCity-casas-m2_m3-lirio-bromelia: 750 vértices, 476 triángulos, 3 copias, forma da73bec17941, acabado f1f878544895
+duranCity-casas-m2_m3-bambu-bromelia: 702 vértices, 460 triángulos, 5 copias, forma 7b7e140a48ba, acabado f1f878544895
+duranCity-casas-m2_m3-roble-bromelia: 980 vértices, 636 triángulos, 14 copias, forma 0864b10636c4, acabado f1f878544895
+duranCity-casas-m2_m3-rafia-bromelia: 809 vértices, 510 triángulos, 8 copias, forma 8f19f1be56a0, acabado f1f878544895
+duranCity-casas-m2_m3-robinia-bromelia: 1209 vértices, 712 triángulos, 6 copias, forma 417e88a2bbdf, acabado f1f878544895
+duranCity-casas-m2_m3-cedro-bromelia: 927 vértices, 578 triángulos, 7 copias, forma 1d2824bf0b12, acabado f1f878544895
+duranCity-casas-m2_m3-azalea-bromelia: 721 vértices, 468 triángulos, 2 copias, forma f7f1caf3d4d9, acabado f1f878544895
+duranCity-casas-m2_m3-azalea-bromelia-espejo: 721 vértices, 468 triángulos, 2 copias, forma b122d8a60579, acabado f1f878544895
+duranCity-casas-m2_m3-robinia-bromelia-espejo: 1209 vértices, 712 triángulos, 4 copias, forma 3a3e36af7189, acabado f1f878544895
+duranCity-casas-m2_m3-bambu-bromelia-espejo: 702 vértices, 460 triángulos, 3 copias, forma 039b131c764c, acabado f1f878544895
+duranCity-casas-m2_m3-rafia-bromelia-espejo: 809 vértices, 510 triángulos, 3 copias, forma 748a2976b672, acabado f1f878544895
+duranCity-casas-m2_m3-olivo-bromelia-espejo: 1302 vértices, 766 triángulos, 7 copias, forma c9a2f4b55eb9, acabado f1f878544895
+duranCity-casas-m2_m3-roble-bromelia-espejo: 980 vértices, 636 triángulos, 10 copias, forma 7679acc320a8, acabado f1f878544895
+duranCity-casas-m2_m3-cedro-bromelia-espejo: 927 vértices, 578 triángulos, 5 copias, forma dd2c40723844, acabado f1f878544895
+duranCity-casas-m2_m3-lirio-bromelia-espejo: 750 vértices, 476 triángulos, 3 copias, forma 428261d69fc0, acabado f1f878544895
+duranCity-casas-m2_m3-techos: 24 vértices, 12 triángulos, 280 copias, forma b554c0c7b603, acabado f1f878544895
+duranCity-casas-m2_m3-obra: 24 vértices, 12 triángulos, 24 copias, forma ce3ed2865170, acabado f1f878544895
+duranCity-casas-m2_m4-azalea-bromelia: 721 vértices, 468 triángulos, 1 copias, forma ec29d5ff16d4, acabado f1f878544895
+duranCity-casas-m2_m4-techos: 24 vértices, 12 triángulos, 3 copias, forma 1a6504f5de55, acabado f1f878544895
+duranCity-casas-m3_m4-roble-bromelia: 980 vértices, 636 triángulos, 1 copias, forma e34a2eeb155a, acabado f1f878544895
+duranCity-casas-m3_m4-robinia-bromelia: 1209 vértices, 712 triángulos, 3 copias, forma 274d036cbe58, acabado f1f878544895
+duranCity-casas-m3_m4-olivo-bromelia: 1302 vértices, 766 triángulos, 2 copias, forma 0301b7968e83, acabado f1f878544895
+duranCity-casas-m3_m4-bambu-bromelia: 702 vértices, 460 triángulos, 1 copias, forma 98436affe46b, acabado f1f878544895
+duranCity-casas-m3_m4-techos: 24 vértices, 12 triángulos, 19 copias, forma 8384e8e4fe63, acabado f1f878544895
+duranCity-casas-m3_m4-obra: 24 vértices, 12 triángulos, 38 copias, forma 6e80c496d209, acabado f1f878544895
+duranCity-casas-m3_m3-robinia-bromelia: 1209 vértices, 712 triángulos, 2 copias, forma 4258e6749f84, acabado f1f878544895
+duranCity-casas-m3_m3-cedro-bromelia: 927 vértices, 578 triángulos, 1 copias, forma 5ea002b08ebf, acabado f1f878544895
+duranCity-casas-m3_m3-cedro-bromelia-espejo: 927 vértices, 578 triángulos, 1 copias, forma 281d155bf65c, acabado f1f878544895
+duranCity-casas-m3_m3-roble-bromelia: 980 vértices, 636 triángulos, 2 copias, forma b2e638713972, acabado f1f878544895
+duranCity-casas-m3_m3-rafia-bromelia: 809 vértices, 510 triángulos, 1 copias, forma 3439c6861fbe, acabado f1f878544895
+duranCity-casas-m3_m3-rafia-bromelia-espejo: 809 vértices, 510 triángulos, 1 copias, forma 7dbf59d9945c, acabado f1f878544895
+duranCity-casas-m3_m3-roble-bromelia-espejo: 980 vértices, 636 triángulos, 1 copias, forma cf1aa9347eb2, acabado f1f878544895
+duranCity-casas-m3_m3-bambu-bromelia: 702 vértices, 460 triángulos, 1 copias, forma 3574efe19854, acabado f1f878544895
+duranCity-casas-m3_m3-bambu-bromelia-espejo: 702 vértices, 460 triángulos, 1 copias, forma c3bb70306be0, acabado f1f878544895
+duranCity-casas-m3_m3-techos: 24 vértices, 12 triángulos, 36 copias, forma da58938c590d, acabado f1f878544895
+duranCity-casas-m1_m2-roble-bromelia: 980 vértices, 636 triángulos, 9 copias, forma 78bf6a580102, acabado f1f878544895
+duranCity-casas-m1_m2-robinia-bromelia: 1209 vértices, 712 triángulos, 4 copias, forma 3e7331dc8109, acabado f1f878544895
+duranCity-casas-m1_m2-lirio-bromelia: 750 vértices, 476 triángulos, 1 copias, forma c6302067e514, acabado f1f878544895
+duranCity-casas-m1_m2-roble-bromelia-espejo: 980 vértices, 636 triángulos, 7 copias, forma 287ce6c0b0d5, acabado f1f878544895
+duranCity-casas-m1_m2-robinia-bromelia-espejo: 1209 vértices, 712 triángulos, 2 copias, forma ff12e70a7fd8, acabado f1f878544895
+duranCity-casas-m1_m2-rafia-bromelia-espejo: 809 vértices, 510 triángulos, 8 copias, forma 1d477a11a592, acabado f1f878544895
+duranCity-casas-m1_m2-cedro-bromelia: 927 vértices, 578 triángulos, 3 copias, forma ae3551845b45, acabado f1f878544895
+duranCity-casas-m1_m2-bambu-bromelia: 702 vértices, 460 triángulos, 1 copias, forma 925d1d0c8727, acabado f1f878544895
+duranCity-casas-m1_m2-cedro-bromelia-espejo: 927 vértices, 578 triángulos, 4 copias, forma 2764a8a01b92, acabado f1f878544895
+duranCity-casas-m1_m2-olivo-bromelia-espejo: 1302 vértices, 766 triángulos, 6 copias, forma 65cf5a3dca9a, acabado f1f878544895
+duranCity-casas-m1_m2-rafia-bromelia: 809 vértices, 510 triángulos, 1 copias, forma f3ae9d837441, acabado f1f878544895
+duranCity-casas-m1_m2-azalea-bromelia: 721 vértices, 468 triángulos, 1 copias, forma 1d1f82596886, acabado f1f878544895
+duranCity-casas-m1_m2-lirio-bromelia-espejo: 750 vértices, 476 triángulos, 1 copias, forma 3f64e481e832, acabado f1f878544895
+duranCity-casas-m1_m2-olivo-bromelia: 1302 vértices, 766 triángulos, 2 copias, forma b9d4d91bcfb5, acabado f1f878544895
+duranCity-casas-m1_m2-techos: 24 vértices, 12 triángulos, 166 copias, forma 05c261d166c5, acabado f1f878544895
+duranCity-casas-m1_m2-obra: 24 vértices, 12 triángulos, 79 copias, forma f8437a38f56c, acabado f1f878544895
+duranCity-casas-0_m2-azalea-bromelia: 721 vértices, 468 triángulos, 3 copias, forma 64d9b8feb4f4, acabado f1f878544895
+duranCity-casas-0_m2-roble-bromelia: 980 vértices, 636 triángulos, 8 copias, forma 0d4749786afd, acabado f1f878544895
+duranCity-casas-0_m2-olivo-bromelia: 1302 vértices, 766 triángulos, 5 copias, forma 16c985bb8abf, acabado f1f878544895
+duranCity-casas-0_m2-bambu-bromelia: 702 vértices, 460 triángulos, 2 copias, forma 1f02464d9c68, acabado f1f878544895
+duranCity-casas-0_m2-rafia-bromelia: 809 vértices, 510 triángulos, 8 copias, forma 3fbff6ba22be, acabado f1f878544895
+duranCity-casas-0_m2-robinia-bromelia: 1209 vértices, 712 triángulos, 6 copias, forma bd2d0db12f10, acabado f1f878544895
+duranCity-casas-0_m2-cedro-bromelia: 927 vértices, 578 triángulos, 3 copias, forma 59d6e71765bf, acabado f1f878544895
+duranCity-casas-0_m2-lirio-bromelia: 750 vértices, 476 triángulos, 1 copias, forma cf197ae7a9da, acabado f1f878544895
+duranCity-casas-0_m2-bambu-bromelia-espejo: 702 vértices, 460 triángulos, 3 copias, forma 48b1e4f15645, acabado f1f878544895
+duranCity-casas-0_m2-roble-bromelia-espejo: 980 vértices, 636 triángulos, 7 copias, forma 92df1a0a3d41, acabado f1f878544895
+duranCity-casas-0_m2-azalea-bromelia-espejo: 721 vértices, 468 triángulos, 6 copias, forma fc8440312dc4, acabado f1f878544895
+duranCity-casas-0_m2-robinia-bromelia-espejo: 1209 vértices, 712 triángulos, 6 copias, forma 31f5618e0894, acabado f1f878544895
+duranCity-casas-0_m2-olivo-bromelia-espejo: 1302 vértices, 766 triángulos, 5 copias, forma 33507283769c, acabado f1f878544895
+duranCity-casas-0_m2-lirio-bromelia-espejo: 750 vértices, 476 triángulos, 1 copias, forma 9de88f866bc1, acabado f1f878544895
+duranCity-casas-0_m2-rafia-bromelia-espejo: 809 vértices, 510 triángulos, 7 copias, forma 19c452c38892, acabado f1f878544895
+duranCity-casas-0_m2-cedro-bromelia-espejo: 927 vértices, 578 triángulos, 4 copias, forma 3ef1a3c51513, acabado f1f878544895
+duranCity-casas-0_m2-techos: 24 vértices, 12 triángulos, 240 copias, forma e8873899ab31, acabado f1f878544895
+duranCity-casas-0_m2-obra: 24 vértices, 12 triángulos, 115 copias, forma 32c4bd427266, acabado f1f878544895
+duranCity-casas-0_m1-cedro-bromelia: 927 vértices, 578 triángulos, 4 copias, forma b98eeddabc42, acabado f1f878544895
+duranCity-casas-0_m1-lirio-bromelia: 750 vértices, 476 triángulos, 6 copias, forma 15bb3d2568da, acabado f1f878544895
+duranCity-casas-0_m1-robinia-bromelia: 1209 vértices, 712 triángulos, 7 copias, forma 3d414ddae756, acabado f1f878544895
+duranCity-casas-0_m1-roble-bromelia: 980 vértices, 636 triángulos, 13 copias, forma f0af43efc8cd, acabado f1f878544895
+duranCity-casas-0_m1-rafia-bromelia: 809 vértices, 510 triángulos, 6 copias, forma 7464343f8954, acabado f1f878544895
+duranCity-casas-0_m1-bambu-bromelia: 702 vértices, 460 triángulos, 1 copias, forma c58f3ff2d2c2, acabado f1f878544895
+duranCity-casas-0_m1-olivo-bromelia: 1302 vértices, 766 triángulos, 6 copias, forma 34ca91ca351a, acabado f1f878544895
+duranCity-casas-0_m1-bambu-bromelia-espejo: 702 vértices, 460 triángulos, 1 copias, forma 3717ae9c9351, acabado f1f878544895
+duranCity-casas-0_m1-rafia-bromelia-espejo: 809 vértices, 510 triángulos, 1 copias, forma 5e81b1d2a582, acabado f1f878544895
+duranCity-casas-0_m1-roble-bromelia-espejo: 980 vértices, 636 triángulos, 1 copias, forma e2fd98dcd17c, acabado f1f878544895
+duranCity-casas-0_m1-azalea-bromelia: 721 vértices, 468 triángulos, 2 copias, forma cbf7b207ce57, acabado f1f878544895
+duranCity-casas-0_m1-techos: 24 vértices, 12 triángulos, 157 copias, forma f44d4097b1f0, acabado f1f878544895
+duranCity-casas-0_m1-obra: 24 vértices, 12 triángulos, 76 copias, forma 9064224c0d24, acabado f1f878544895
+duranCity-casas-m2_m2-olivo-bromelia-espejo: 1302 vértices, 766 triángulos, 6 copias, forma ebb37cd0f7ec, acabado f1f878544895
+duranCity-casas-m2_m2-bambu-bromelia-espejo: 702 vértices, 460 triángulos, 2 copias, forma 57cde5533be6, acabado f1f878544895
+duranCity-casas-m2_m2-roble-bromelia-espejo: 980 vértices, 636 triángulos, 9 copias, forma 309337debcf7, acabado f1f878544895
+duranCity-casas-m2_m2-rafia-bromelia-espejo: 809 vértices, 510 triángulos, 6 copias, forma 80f97cf12baa, acabado f1f878544895
+duranCity-casas-m2_m2-azalea-bromelia-espejo: 721 vértices, 468 triángulos, 2 copias, forma 1f8307d6e257, acabado f1f878544895
+duranCity-casas-m2_m2-lirio-bromelia-espejo: 750 vértices, 476 triángulos, 4 copias, forma 3cff0b9bd0f1, acabado f1f878544895
+duranCity-casas-m2_m2-robinia-bromelia-espejo: 1209 vértices, 712 triángulos, 6 copias, forma c5efbf2eb092, acabado f1f878544895
+duranCity-casas-m2_m2-roble-bromelia: 980 vértices, 636 triángulos, 12 copias, forma 88d78e8a2f17, acabado f1f878544895
+duranCity-casas-m2_m2-rafia-bromelia: 809 vértices, 510 triángulos, 5 copias, forma c85ae97848d2, acabado f1f878544895
+duranCity-casas-m2_m2-robinia-bromelia: 1209 vértices, 712 triángulos, 3 copias, forma e35a4f3e3a63, acabado f1f878544895
+duranCity-casas-m2_m2-bambu-bromelia: 702 vértices, 460 triángulos, 2 copias, forma 8a5ff07994ce, acabado f1f878544895
+duranCity-casas-m2_m2-olivo-bromelia: 1302 vértices, 766 triángulos, 3 copias, forma 94aec1ee5aae, acabado f1f878544895
+duranCity-casas-m2_m2-cedro-bromelia: 927 vértices, 578 triángulos, 5 copias, forma e6d4f6f5b1fb, acabado f1f878544895
+duranCity-casas-m2_m2-lirio-bromelia: 750 vértices, 476 triángulos, 4 copias, forma e4b96686fc0d, acabado f1f878544895
+duranCity-casas-m2_m2-azalea-bromelia: 721 vértices, 468 triángulos, 2 copias, forma 45080c3ba8b1, acabado f1f878544895
+duranCity-casas-m2_m2-cedro-bromelia-espejo: 927 vértices, 578 triángulos, 1 copias, forma 2649f61aa300, acabado f1f878544895
+duranCity-casas-m2_m2-techos: 24 vértices, 12 triángulos, 235 copias, forma 07af5365a242, acabado f1f878544895
+duranCity-casas-m2_m2-obra: 24 vértices, 12 triángulos, 134 copias, forma 0d3c634605cf, acabado f1f878544895
+duranCity-casas-3_0-bambu-camelia: 702 vértices, 460 triángulos, 4 copias, forma 18d578c03879, acabado f1f878544895
+duranCity-casas-3_0-lirio-camelia: 750 vértices, 476 triángulos, 4 copias, forma a99a9ea52c44, acabado f1f878544895
+duranCity-casas-3_0-roble-camelia: 980 vértices, 636 triángulos, 1 copias, forma 62c9253ecd46, acabado f1f878544895
+duranCity-casas-3_0-haya-camelia: 763 vértices, 412 triángulos, 1 copias, forma 43d592b770cd, acabado f1f878544895
+duranCity-casas-3_0-cedro-camelia-espejo: 927 vértices, 578 triángulos, 1 copias, forma 8d939a643fef, acabado f1f878544895
+duranCity-casas-3_0-lirio-camelia-espejo: 750 vértices, 476 triángulos, 2 copias, forma dfc5de23e0dc, acabado f1f878544895
+duranCity-casas-3_0-bambu-camelia-espejo: 702 vértices, 460 triángulos, 3 copias, forma 49d8349f9d86, acabado f1f878544895
+duranCity-casas-3_0-haya-camelia-espejo: 763 vértices, 412 triángulos, 1 copias, forma 148dac89139c, acabado f1f878544895
+duranCity-casas-3_0-azalea-camelia-espejo: 721 vértices, 468 triángulos, 4 copias, forma 094a584e49c4, acabado f1f878544895
+duranCity-casas-3_0-roble-camelia-espejo: 980 vértices, 636 triángulos, 1 copias, forma bcfefda6e041, acabado f1f878544895
+duranCity-casas-3_0-ebano-camelia-espejo: 1047 vértices, 670 triángulos, 1 copias, forma fd60d233a01f, acabado f1f878544895
+duranCity-casas-3_0-olivo-camelia-espejo: 1302 vértices, 766 triángulos, 2 copias, forma eaaaa946375e, acabado f1f878544895
+duranCity-casas-3_0-techos: 24 vértices, 12 triángulos, 67 copias, forma 1e9e8c2fdb7e, acabado f1f878544895
+duranCity-casas-3_0-obra: 24 vértices, 12 triángulos, 21 copias, forma dcd05338b0cd, acabado f1f878544895
+duranCity-casas-3_1-bambu-camelia: 702 vértices, 460 triángulos, 9 copias, forma 7463b186d3db, acabado f1f878544895
+duranCity-casas-3_1-roble-camelia-espejo: 980 vértices, 636 triángulos, 3 copias, forma e7c45671f603, acabado f1f878544895
+duranCity-casas-3_1-lirio-camelia-espejo: 750 vértices, 476 triángulos, 5 copias, forma 54ce3f3c8efa, acabado f1f878544895
+duranCity-casas-3_1-haya-camelia-espejo: 763 vértices, 412 triángulos, 1 copias, forma 6dd2dd629be8, acabado f1f878544895
+duranCity-casas-3_1-olivo-camelia-espejo: 1302 vértices, 766 triángulos, 1 copias, forma cf02b92c32b1, acabado f1f878544895
+duranCity-casas-3_1-azalea-camelia-espejo: 721 vértices, 468 triángulos, 5 copias, forma defcb82984fb, acabado f1f878544895
+duranCity-casas-3_1-rafia-camelia-espejo: 809 vértices, 510 triángulos, 1 copias, forma ba3c77c8ba22, acabado f1f878544895
+duranCity-casas-3_1-bambu-camelia-espejo: 702 vértices, 460 triángulos, 5 copias, forma b985e9a61b20, acabado f1f878544895
+duranCity-casas-3_1-cedro-camelia-espejo: 927 vértices, 578 triángulos, 1 copias, forma 5df10b8542bf, acabado f1f878544895
+duranCity-casas-3_1-azalea-camelia: 721 vértices, 468 triángulos, 9 copias, forma 885f1a55f647, acabado f1f878544895
+duranCity-casas-3_1-lirio-camelia: 750 vértices, 476 triángulos, 6 copias, forma abeeb531fb8a, acabado f1f878544895
+duranCity-casas-3_1-ebano-camelia: 1047 vértices, 670 triángulos, 5 copias, forma 5092b378ca15, acabado f1f878544895
+duranCity-casas-3_1-haya-camelia: 763 vértices, 412 triángulos, 3 copias, forma e6eea66d699d, acabado f1f878544895
+duranCity-casas-3_1-ebano-camelia-espejo: 1047 vértices, 670 triángulos, 1 copias, forma bfbcdd1ee871, acabado f1f878544895
+duranCity-casas-3_1-roble-camelia: 980 vértices, 636 triángulos, 7 copias, forma 790fb28f61a6, acabado f1f878544895
+duranCity-casas-3_1-olivo-camelia: 1302 vértices, 766 triángulos, 1 copias, forma 79b48391afef, acabado f1f878544895
+duranCity-casas-3_1-rafia-camelia: 809 vértices, 510 triángulos, 1 copias, forma f8a8ab84e115, acabado f1f878544895
+duranCity-casas-3_1-techos: 24 vértices, 12 triángulos, 190 copias, forma a97ff8b85844, acabado f1f878544895
+duranCity-casas-3_1-obra: 24 vértices, 12 triángulos, 444 copias, forma 5992bffa8f1f, acabado f1f878544895
+duranCity-casas-4_1-bambu-camelia: 702 vértices, 460 triángulos, 1 copias, forma f07d0bac6d35, acabado f1f878544895
+duranCity-casas-4_1-bambu-camelia-espejo: 702 vértices, 460 triángulos, 5 copias, forma c64da183adf0, acabado f1f878544895
+duranCity-casas-4_1-roble-camelia: 980 vértices, 636 triángulos, 1 copias, forma 928c1c1d4b1e, acabado f1f878544895
+duranCity-casas-4_1-azalea-camelia-espejo: 721 vértices, 468 triángulos, 1 copias, forma 2626670c0fcb, acabado f1f878544895
+duranCity-casas-4_1-ebano-camelia-espejo: 1047 vértices, 670 triángulos, 2 copias, forma 0a9527b6ded0, acabado f1f878544895
+duranCity-casas-4_1-haya-camelia-espejo: 763 vértices, 412 triángulos, 1 copias, forma 2057c5d75ed8, acabado f1f878544895
+duranCity-casas-4_1-cedro-camelia-espejo: 927 vértices, 578 triángulos, 4 copias, forma 74c88d710261, acabado f1f878544895
+duranCity-casas-4_1-rafia-camelia-espejo: 809 vértices, 510 triángulos, 2 copias, forma 73862633b1d0, acabado f1f878544895
+duranCity-casas-4_1-techos: 24 vértices, 12 triángulos, 49 copias, forma 6cf81565f156, acabado f1f878544895
+duranCity-casas-2_0-ebano-camelia: 1047 vértices, 670 triángulos, 2 copias, forma 8510888e36bf, acabado f1f878544895
+duranCity-casas-2_0-rafia-camelia: 809 vértices, 510 triángulos, 3 copias, forma 0d79e6417327, acabado f1f878544895
+duranCity-casas-2_0-cedro-camelia: 927 vértices, 578 triángulos, 2 copias, forma 0c3783220e2b, acabado f1f878544895
+duranCity-casas-2_0-lirio-camelia: 750 vértices, 476 triángulos, 2 copias, forma 49b129a15703, acabado f1f878544895
+duranCity-casas-2_0-bambu-camelia: 702 vértices, 460 triángulos, 4 copias, forma 2e2903d9a93a, acabado f1f878544895
+duranCity-casas-2_0-azalea-camelia: 721 vértices, 468 triángulos, 2 copias, forma 39037fc860f1, acabado f1f878544895
+duranCity-casas-2_0-lirio-camelia-espejo: 750 vértices, 476 triángulos, 2 copias, forma 0a4eee68ae07, acabado f1f878544895
+duranCity-casas-2_0-bambu-camelia-espejo: 702 vértices, 460 triángulos, 3 copias, forma 44cc87a3c2bb, acabado f1f878544895
+duranCity-casas-2_0-cedro-camelia-espejo: 927 vértices, 578 triángulos, 2 copias, forma 40d23e7c1503, acabado f1f878544895
+duranCity-casas-2_0-ebano-camelia-espejo: 1047 vértices, 670 triángulos, 2 copias, forma 52ce9554ace4, acabado f1f878544895
+duranCity-casas-2_0-azalea-camelia-espejo: 721 vértices, 468 triángulos, 2 copias, forma ef6db52924a3, acabado f1f878544895
+duranCity-casas-2_0-roble-camelia-espejo: 980 vértices, 636 triángulos, 2 copias, forma 70b56924fbab, acabado f1f878544895
+duranCity-casas-2_0-roble-camelia: 980 vértices, 636 triángulos, 2 copias, forma aa8b5fb1ce60, acabado f1f878544895
+duranCity-casas-2_0-haya-camelia: 763 vértices, 412 triángulos, 1 copias, forma 21cfa370c772, acabado f1f878544895
+duranCity-casas-2_0-olivo-camelia: 1302 vértices, 766 triángulos, 1 copias, forma b5e57676d5e2, acabado f1f878544895
+duranCity-casas-2_0-techos: 24 vértices, 12 triángulos, 98 copias, forma 57e5e250acfa, acabado f1f878544895
+duranCity-casas-2_0-obra: 24 vértices, 12 triángulos, 182 copias, forma 85af3fc880be, acabado f1f878544895
+duranCity-casas-2_1-ebano-camelia-espejo: 1047 vértices, 670 triángulos, 1 copias, forma a485fc443aed, acabado f1f878544895
+duranCity-casas-2_1-lirio-camelia-espejo: 750 vértices, 476 triángulos, 1 copias, forma 528735b78420, acabado f1f878544895
+duranCity-casas-2_1-rafia-camelia-espejo: 809 vértices, 510 triángulos, 2 copias, forma c70f566427c6, acabado f1f878544895
+duranCity-casas-2_1-olivo-camelia-espejo: 1302 vértices, 766 triángulos, 2 copias, forma 1d1cd94ed053, acabado f1f878544895
+duranCity-casas-2_1-bambu-camelia-espejo: 702 vértices, 460 triángulos, 2 copias, forma db4788d5c8d7, acabado f1f878544895
+duranCity-casas-2_1-cedro-camelia-espejo: 927 vértices, 578 triángulos, 2 copias, forma 4bb75a0a82d6, acabado f1f878544895
+duranCity-casas-2_1-bambu-camelia: 702 vértices, 460 triángulos, 6 copias, forma 21fda1832f46, acabado f1f878544895
+duranCity-casas-2_1-cedro-camelia: 927 vértices, 578 triángulos, 4 copias, forma 857102b27e78, acabado f1f878544895
+duranCity-casas-2_1-azalea-camelia: 721 vértices, 468 triángulos, 6 copias, forma 4449fcb78cd6, acabado f1f878544895
+duranCity-casas-2_1-ebano-camelia: 1047 vértices, 670 triángulos, 3 copias, forma 3db999da48bf, acabado f1f878544895
+duranCity-casas-2_1-roble-camelia: 980 vértices, 636 triángulos, 6 copias, forma d0dbe7e47dc1, acabado f1f878544895
+duranCity-casas-2_1-lirio-camelia: 750 vértices, 476 triángulos, 3 copias, forma 22c16500bf7d, acabado f1f878544895
+duranCity-casas-2_1-rafia-camelia: 809 vértices, 510 triángulos, 3 copias, forma 57ffe3f4419c, acabado f1f878544895
+duranCity-casas-2_1-haya-camelia: 763 vértices, 412 triángulos, 1 copias, forma 3fceb3dd4da7, acabado f1f878544895
+duranCity-casas-2_1-olivo-camelia: 1302 vértices, 766 triángulos, 2 copias, forma 79013993f8ee, acabado f1f878544895
+duranCity-casas-2_1-roble-camelia-espejo: 980 vértices, 636 triángulos, 1 copias, forma 8c929b2ef65b, acabado f1f878544895
+duranCity-casas-2_1-techos: 24 vértices, 12 triángulos, 138 copias, forma d5c6323381bc, acabado f1f878544895
+duranCity-casas-2_1-obra: 24 vértices, 12 triángulos, 304 copias, forma 86ab22a23a4b, acabado f1f878544895
+duranCity-casas-2_2-bambu-camelia: 702 vértices, 460 triángulos, 4 copias, forma 3a431f2b5979, acabado f1f878544895
+duranCity-casas-2_2-lirio-camelia-espejo: 750 vértices, 476 triángulos, 2 copias, forma 03fb5e090231, acabado f1f878544895
+duranCity-casas-2_2-haya-camelia-espejo: 763 vértices, 412 triángulos, 1 copias, forma 9e4274f927e2, acabado f1f878544895
+duranCity-casas-2_2-olivo-camelia: 1302 vértices, 766 triángulos, 1 copias, forma 91c8f6395041, acabado f1f878544895
+duranCity-casas-2_2-rafia-camelia: 809 vértices, 510 triángulos, 1 copias, forma e0daa81d2d46, acabado f1f878544895
+duranCity-casas-2_2-techos: 24 vértices, 12 triángulos, 22 copias, forma fcc271726854, acabado f1f878544895
+duranCity-casas-2_2-obra: 24 vértices, 12 triángulos, 135 copias, forma 9b736088a86b, acabado f1f878544895
+duranCity-casas-3_2-azalea-camelia: 721 vértices, 468 triángulos, 3 copias, forma c0c92867d86f, acabado f1f878544895
+duranCity-casas-3_2-lirio-camelia: 750 vértices, 476 triángulos, 2 copias, forma 8497b8d0ef28, acabado f1f878544895
+duranCity-casas-3_2-ebano-camelia: 1047 vértices, 670 triángulos, 3 copias, forma 959c4eff8d5f, acabado f1f878544895
+duranCity-casas-3_2-roble-camelia: 980 vértices, 636 triángulos, 1 copias, forma 2c2a9c203ed3, acabado f1f878544895
+duranCity-casas-3_2-bambu-camelia: 702 vértices, 460 triángulos, 1 copias, forma 3299d3c0ced9, acabado f1f878544895
+duranCity-casas-3_2-olivo-camelia-espejo: 1302 vértices, 766 triángulos, 1 copias, forma 3a7e05f76c12, acabado f1f878544895
+duranCity-casas-3_2-bambu-camelia-espejo: 702 vértices, 460 triángulos, 1 copias, forma 2c86aa4235b9, acabado f1f878544895
+duranCity-casas-3_2-lirio-camelia-espejo: 750 vértices, 476 triángulos, 2 copias, forma c17b0595b6f9, acabado f1f878544895
+duranCity-casas-3_2-rafia-camelia-espejo: 809 vértices, 510 triángulos, 1 copias, forma ced992186626, acabado f1f878544895
+duranCity-casas-3_2-roble-camelia-espejo: 980 vértices, 636 triángulos, 1 copias, forma 08285656bcf3, acabado f1f878544895
+duranCity-casas-3_2-ebano-camelia-espejo: 1047 vértices, 670 triángulos, 1 copias, forma 0acf9e5bc0ee, acabado f1f878544895
+duranCity-casas-3_2-techos: 24 vértices, 12 triángulos, 55 copias, forma 880743874747, acabado f1f878544895
+duranCity-casas-3_2-obra: 24 vértices, 12 triángulos, 335 copias, forma a6e5c5482dae, acabado f1f878544895
+duranCity-casas-1_2-obra: 24 vértices, 12 triángulos, 87 copias, forma ecd61e2b3265, acabado f1f878544895
+duranCity-casas-4_0-rafia-camelia-espejo: 809 vértices, 510 triángulos, 1 copias, forma b73f4493f616, acabado f1f878544895
+duranCity-casas-4_0-lirio-camelia-espejo: 750 vértices, 476 triángulos, 1 copias, forma 1229aabae087, acabado f1f878544895
+duranCity-casas-4_0-techos: 24 vértices, 12 triángulos, 7 copias, forma 2964d4661f5d, acabado f1f878544895
+duranCity-casas-lejos-muros: 16 vértices, 8 triángulos, 1364 copias, forma 335d46fc2743, acabado 14cb1159da1d
+duranCity-casas-lejos-muros-sombra: 16 vértices, 8 triángulos, 1364 copias, forma 335d46fc2743, acabado 22de8a4167bc
+duranCity-casas-lejos-obra: 16 vértices, 8 triángulos, 111 copias, forma 50cf446023ef, acabado 14cb1159da1d
+duranCity-casas-lejos-obra-sombra: 16 vértices, 8 triángulos, 111 copias, forma 50cf446023ef, acabado 22de8a4167bc
+duranCity-casas-lejos-hastiales: 6 vértices, 2 triángulos, 1364 copias, forma 685eec3d4582, acabado 14cb1159da1d
+duranCity-casas-lejos-hastiales-sombra: 6 vértices, 2 triángulos, 1364 copias, forma 685eec3d4582, acabado 22de8a4167bc
+duranCity-casas-lejos-techos: 16 vértices, 8 triángulos, 1364 copias, forma 07d2142fbf8f, acabado 14cb1159da1d
+duranCity-casas-lejos-techos-sombra: 16 vértices, 8 triángulos, 1364 copias, forma 07d2142fbf8f, acabado 22de8a4167bc
+duranCity-batch: 32815 vértices, 16943 triángulos, 1 copias, forma 60ff4b74faf2, acabado f1f878544895
+duranCity-batch: 552 vértices, 276 triángulos, 1 copias, forma a7dd7c10ce67, acabado 0a9b30c855e7
+duranCity-batch: 20240 vértices, 19307 triángulos, 1 copias, forma afd814a87a2c, acabado 14cb1159da1d
+duranCity-batch: 124 vértices, 62 triángulos, 1 copias, forma deef683a7eae, acabado 436569065780
+duranCity-muro-bromelia-oeste-0-rails: a menos de 160 m de (11974.5, 2227.1)
+duranCity-muro-bromelia-oeste-0-bromeliaCerco-fence: a menos de 160 m de (11974.5, 2227.1)
+duranCity-muro-bromelia-oeste-1-rails: a menos de 160 m de (11891.1, 2060.8)
+duranCity-muro-bromelia-oeste-1-bromeliaCerco-fence: a menos de 160 m de (11891.1, 2060.8)
+duranCity-veredas-m1_0-postes-interna: a menos de 220 m de (12133.6, 2483.7)
+duranCity-veredas-0_0-postes-interna: a menos de 220 m de (12327.5, 2463.9)
+duranCity-veredas-m1_1-postes-interna: a menos de 220 m de (12163.5, 2612.9)
+duranCity-veredas-0_1-postes-interna: a menos de 220 m de (12342.9, 2615.4)
+duranCity-veredas-m1_m1-postes-interna: a menos de 220 m de (12104.8, 2271.2)
+duranCity-veredas-m2_m1-postes-interna: a menos de 220 m de (11989.3, 2217.7)
+duranCity-veredas-m2_m2-postes-interna: a menos de 220 m de (11944.1, 2094.6)
+duranCity-veredas-0_m1-postes-interna: a menos de 220 m de (12254.6, 2251.4)
+duranCity-veredas-0_m2-postes-interna: a menos de 220 m de (12242.1, 2128.6)
+duranCity-veredas-m1_m2-postes-interna: a menos de 220 m de (12078.6, 2123.9)
+duranCity-veredas-1_0-postes-interna: a menos de 220 m de (12522.8, 2471.7)
+duranCity-veredas-2_0-postes-interna: a menos de 220 m de (12684.6, 2481.1)
+duranCity-veredas-2_1-postes-interna: a menos de 220 m de (12682.2, 2627.5)
+duranCity-veredas-1_1-postes-interna: a menos de 220 m de (12539.6, 2632.6)
+duranCity-garita-amaranto-detail: a menos de 180 m de (12214.1, 2374.2)
+duranCity-garita-amaranto-rails: a menos de 180 m de (12214.1, 2374.2)
+duranCity-garita-bromelia-postes-interna: a menos de 220 m de (12140.6, 2325.7)
+duranCity-garita-bromelia-rails: a menos de 180 m de (12140.6, 2325.7)
+duranCity-entrada-detail: a menos de 180 m de (12014.9, 2391.9)
+duranCity-bulevar-oeste-postes-bulevarLED: a menos de 320 m de (12092.0, 2355.5)
+duranCity-bulevar-oeste-postes-hormigon: a menos de 320 m de (12092.0, 2355.5)
+duranCity-bulevar-oeste-postes-hormigonSinBrazo: a menos de 320 m de (12092.0, 2355.5)
+duranCity-bulevar-centro-postes-bulevarLED: a menos de 320 m de (12186.7, 2347.2)
+duranCity-bulevar-centro-postes-hormigonSinBrazo: a menos de 320 m de (12186.7, 2347.2)
+duranCity-bulevar-centro-postes-hormigon: a menos de 320 m de (12186.7, 2347.2)
+duranCity-social-amaranto-detail: a menos de 180 m de (12203.1, 2477.8)
+duranCity-social-bromelia-detail: a menos de 180 m de (12139.9, 2214.3)
+duranCity-social-bromelia-rails: a menos de 180 m de (12139.9, 2214.3)
+duranCity-social-camelia-detail: a menos de 180 m de (12623.1, 2573.6)
+duranCity-social-camelia-rails: a menos de 180 m de (12623.1, 2573.6)
+duranCity-casas-1_0: a menos de 145 m de (12387.9, 2429.0)
+duranCity-casas-0_0: a menos de 145 m de (12289.6, 2416.2)
+duranCity-casas-m2_0: a menos de 145 m de (12075.2, 2449.5)
+duranCity-casas-0_1: a menos de 145 m de (12289.4, 2555.2)
+duranCity-casas-1_1: a menos de 145 m de (12414.5, 2535.4)
+duranCity-casas-m1_0: a menos de 145 m de (12150.3, 2426.4)
+duranCity-casas-m1_1: a menos de 145 m de (12170.2, 2562.3)
+duranCity-casas-m2_1: a menos de 145 m de (12087.0, 2561.5)
+duranCity-casas-m2_2: a menos de 145 m de (12109.3, 2631.1)
+duranCity-casas-m1_2: a menos de 145 m de (12182.6, 2637.0)
+duranCity-casas-0_2: a menos de 145 m de (12296.0, 2634.4)
+duranCity-casas-m1_m1: a menos de 145 m de (12145.7, 2312.3)
+duranCity-casas-m2_m1: a menos de 145 m de (12056.4, 2315.4)
+duranCity-casas-0_m3: a menos de 145 m de (12232.8, 2110.5)
+duranCity-casas-m1_m3: a menos de 145 m de (12129.0, 2108.2)
+duranCity-casas-m2_m3: a menos de 145 m de (12009.4, 2097.5)
+duranCity-casas-m2_m4: a menos de 145 m de (11946.2, 2037.1)
+duranCity-casas-m3_m4: a menos de 145 m de (11913.6, 2031.2)
+duranCity-casas-m3_m3: a menos de 145 m de (11933.6, 2082.7)
+duranCity-casas-m1_m2: a menos de 145 m de (12144.6, 2180.6)
+duranCity-casas-0_m2: a menos de 145 m de (12247.9, 2191.7)
+duranCity-casas-0_m1: a menos de 145 m de (12253.3, 2292.9)
+duranCity-casas-m2_m2: a menos de 145 m de (12020.5, 2210.1)
+duranCity-casas-3_0: a menos de 145 m de (12636.9, 2442.3)
+duranCity-casas-3_1: a menos de 145 m de (12649.1, 2509.5)
+duranCity-casas-4_1: a menos de 145 m de (12724.3, 2507.9)
+duranCity-casas-2_0: a menos de 145 m de (12506.3, 2433.8)
+duranCity-casas-2_1: a menos de 145 m de (12511.0, 2525.6)
+duranCity-casas-2_2: a menos de 145 m de (12546.9, 2606.4)
+duranCity-casas-3_2: a menos de 145 m de (12645.4, 2620.6)
+duranCity-casas-1_2: a menos de 145 m de (12463.3, 2598.7)
+duranCity-casas-4_0: a menos de 145 m de (12712.3, 2451.6)

@@ -1,0 +1,6 @@
+puenteArcoSalado-galvanizado: 3100 vértices, 2856 triángulos, 1 copias, forma b4e9c8b472d3, acabado 2b1ca016b0ae
+puenteArcoSalado-galvanizado-cerca: 84 vértices, 84 triángulos, 1 copias, forma 6bfb985120c0, acabado 2a7f5d70325a
+puenteArcoSalado: 7891 vértices, 5432 triángulos, 1 copias, forma c6ffee7a9662, acabado f1f878544895
+puenteArcoSalado-cerca: 6984 vértices, 4472 triángulos, 1 copias, forma 2a150d9b82c8, acabado 14cb1159da1d
+puenteArcoSalado-galvanizado-cerca: a menos de 260 m de (-2850.7, 1259.6)
+puenteArcoSalado-cerca: a menos de 260 m de (-2850.7, 1259.6)

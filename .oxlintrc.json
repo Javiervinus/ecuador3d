@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["import", "typescript", "unicorn"],
+  "categories": { "correctness": "warn" },
+  "rules": {
+    "import/no-cycle": ["warn", { "ignoreTypes": true }],
+    "max-lines-per-function": ["warn", { "max": 80, "skipBlankLines": true, "skipComments": true }],
+    "max-params": ["warn", { "max": 6 }],
+    "complexity": ["warn", { "max": 20 }],
+    "typescript/no-explicit-any": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-imports": ["warn", {
+          "patterns": [{
+            "group": ["three", "three/*", "**/render/**", "**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
+            "message": "core/ no importa a nadie"
+          }]
+        }]
+      }
+    },
+    {
+      "files": ["src/render/**"],
+      "rules": {
+        "no-restricted-imports": ["warn", {
+          "patterns": [{
+            "group": ["**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
+            "message": "render/ solo importa core/ y formats/"
+          }]
+        }]
+      }
+    },
+    {
+      "files": ["src/world/**", "src/vehicles/**", "src/player/**"],
+      "rules": {
+        "no-restricted-imports": ["warn", {
+          "patterns": [{
+            "group": ["**/ui/**", "**/meter/**"],
+            "message": "el mundo no importa la interfaz ni el medidor"
+          }]
+        }]
+      }
+    }
+  ]
+}

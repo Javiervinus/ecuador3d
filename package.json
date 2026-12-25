@@ -26,7 +26,10 @@
     "streets": "node pipeline/fit_streets.ts",
     "check:districts": "node pipeline/check_districts.ts",
     "check:loops": "node pipeline/check_pixel_loops.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.tests.json",
+    "test": "vitest run",
+    "limits": "node tests/limits.ts",
+    "check": "npm run typecheck && npm test && vite build"
   },
   "dependencies": {
     "proj4": "^2.22.0",
@@ -40,9 +43,11 @@
     "@types/node": "^24.13.6",
     "@types/three": "0.186.0",
     "meshoptimizer": "^1.1.1",
+    "oxlint": "1.99.0",
     "sharp": "^0.35.4",
     "typescript": "^7.0.2",
     "vite": "^8.3.0",
+    "vitest": "5.1.2",
     "wrangler": "^4.137.0"
   }
 }

@@ -1,0 +1,9 @@
+
+structures-solid: 5072 vértices, 2536 triángulos, 1 copias, forma 9ffd38236e7f, acabado 4fecc10bb5d5
+structures-solid: 69936 vértices, 34968 triángulos, 1 copias, forma 6b6a7832089a, acabado 4fecc10bb5d5
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma 57b5f0491e6e, acabado a7b7082ba053
+pisos que se caminan: 308 1bde3e97b05e
+lo que cierra el paso: b6b0f3111c89
+luces: bc27ba646070
+autos: d75171398898
+alturas: d75171398898

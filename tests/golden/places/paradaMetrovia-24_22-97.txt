@@ -1,0 +1,5 @@
+paradaMetrovia-24_22-97: 2872 vértices, 1580 triángulos, 1 copias, forma b73503b6eb7d, acabado f1f878544895
+paradaMetrovia-24_22-97-calado: 32 vértices, 16 triángulos, 1 copias, forma 04fe7d72dabf, acabado 3afdae81c4ea
+paradaMetrovia-24_22-97-cerca: 6436 vértices, 3268 triángulos, 1 copias, forma 433b19397d00, acabado 14cb1159da1d
+paradaMetrovia-24_22-97-vidrio: 288 vértices, 144 triángulos, 1 copias, forma a68f13eaa054, acabado 9d26e51a2adb
+paradaMetrovia-24_22-97-cerca: a menos de 140 m de (-2009.6, -1422.5)

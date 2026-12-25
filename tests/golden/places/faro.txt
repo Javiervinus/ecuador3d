@@ -1,0 +1,2 @@
+Mesh: 2998 vértices, 3437 triángulos, 1 copias, forma e9a083c9f09a, acabado f1f878544895
+lighthouse-beams: 36 vértices, 32 triángulos, 1 copias, forma 1f462f6ed1ca, acabado d6b8e1ce2337

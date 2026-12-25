@@ -1,0 +1,5 @@
+paradaMetrovia-bloques-del-seguro-s: 2768 vértices, 1512 triángulos, 1 copias, forma 6433ed177e1a, acabado f1f878544895
+paradaMetrovia-bloques-del-seguro-s-calado: 32 vértices, 16 triángulos, 1 copias, forma d522f6ba8a14, acabado 3afdae81c4ea
+paradaMetrovia-bloques-del-seguro-s-cerca: 5764 vértices, 2932 triángulos, 1 copias, forma 826f1917a23b, acabado 14cb1159da1d
+paradaMetrovia-bloques-del-seguro-s-vidrio: 288 vértices, 144 triángulos, 1 copias, forma 91ea093ea430, acabado 9d26e51a2adb
+paradaMetrovia-bloques-del-seguro-s-cerca: a menos de 140 m de (-2628.9, 3772.9)

@@ -1,0 +1,10 @@
+ground-entrada-puntilla-floor: 2118 vértices, 1274 triángulos, 1 copias, forma 729b379b48bd, acabado 85791973549f
+ground-entrada-puntilla-water: 152 vértices, 152 triángulos, 1 copias, forma 3a8619f98f1b, acabado cdf666624a7e
+ground-entrada-puntilla-floor: 3844 vértices, 2202 triángulos, 1 copias, forma ed78389ba6cd, acabado 85791973549f
+ground-entrada-puntilla-water: 200 vértices, 196 triángulos, 1 copias, forma 23b425dcb121, acabado cdf666624a7e
+
+pisos que se caminan: 0 d75171398898
+lo que cierra el paso: d75171398898
+luces: d75171398898
+autos: d75171398898
+alturas: 098d9d73ea71

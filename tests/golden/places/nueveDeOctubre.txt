@@ -1,0 +1,171 @@
+street-N6-lamps: 613 vértices, 500 triángulos, 4 copias, forma 86c2faa5531b, acabado f1f878544895
+street-N6-planters: 233 vértices, 208 triángulos, 2 copias, forma 0c5449ec75cb, acabado f1f878544895
+street-N6-grates: 24 vértices, 12 triángulos, 1 copias, forma c1087d15592c, acabado 14cb1159da1d
+street-N6-benches: 264 vértices, 132 triángulos, 2 copias, forma 5bce4f313672, acabado 14cb1159da1d
+street-N91-lamps: 613 vértices, 500 triángulos, 4 copias, forma eaf38ddc6e5c, acabado f1f878544895
+street-N91-planters: 233 vértices, 208 triángulos, 5 copias, forma 343f28d567cc, acabado f1f878544895
+street-N91-grates: 24 vértices, 12 triángulos, 1 copias, forma 37648c79cd6d, acabado 14cb1159da1d
+street-N91-benches: 264 vértices, 132 triángulos, 3 copias, forma 036899f240e9, acabado 14cb1159da1d
+street-N192-lamps: 613 vértices, 500 triángulos, 3 copias, forma 9e389d329f92, acabado f1f878544895
+street-N192-planters: 233 vértices, 208 triángulos, 1 copias, forma 1749a1dcf1aa, acabado f1f878544895
+street-N192-benches: 264 vértices, 132 triángulos, 1 copias, forma db702a4781c2, acabado 14cb1159da1d
+street-N242-lamps: 613 vértices, 500 triángulos, 6 copias, forma 7f2150d4052c, acabado f1f878544895
+street-N242-planters: 233 vértices, 208 triángulos, 7 copias, forma 647f3a3effa6, acabado f1f878544895
+street-N242-grates: 24 vértices, 12 triángulos, 3 copias, forma bb13ceb63b57, acabado 14cb1159da1d
+street-N242-benches: 264 vértices, 132 triángulos, 5 copias, forma 4ef1ef7d4701, acabado 14cb1159da1d
+street-N385-lamps: 613 vértices, 500 triángulos, 3 copias, forma e10f8762397a, acabado f1f878544895
+street-N385-planters: 233 vértices, 208 triángulos, 1 copias, forma f87047233bd6, acabado f1f878544895
+street-N385-grates: 24 vértices, 12 triángulos, 1 copias, forma 219154671251, acabado 14cb1159da1d
+street-N385-benches: 264 vértices, 132 triángulos, 1 copias, forma 3ae7df5f76c7, acabado 14cb1159da1d
+street-N443-lamps: 613 vértices, 500 triángulos, 4 copias, forma 36402e6637b3, acabado f1f878544895
+street-N443-planters: 233 vértices, 208 triángulos, 1 copias, forma d1f7e752b5d8, acabado f1f878544895
+street-N443-grates: 24 vértices, 12 triángulos, 2 copias, forma d1f6c89d09c4, acabado 14cb1159da1d
+street-N443-benches: 264 vértices, 132 triángulos, 2 copias, forma 82c6af761691, acabado 14cb1159da1d
+street-N522-lamps: 613 vértices, 500 triángulos, 6 copias, forma e3c10aa53fb3, acabado f1f878544895
+street-N522-planters: 233 vértices, 208 triángulos, 4 copias, forma 6ebcefcfb711, acabado f1f878544895
+street-N522-grates: 24 vértices, 12 triángulos, 1 copias, forma c32444356a19, acabado 14cb1159da1d
+street-N522-benches: 264 vértices, 132 triángulos, 3 copias, forma 3fcc117be71d, acabado 14cb1159da1d
+street-N658-lamps: 613 vértices, 500 triángulos, 5 copias, forma 1370b33695ef, acabado f1f878544895
+street-N658-planters: 233 vértices, 208 triángulos, 3 copias, forma 97b06587a76c, acabado f1f878544895
+street-N658-grates: 24 vértices, 12 triángulos, 2 copias, forma a07277737ab6, acabado 14cb1159da1d
+street-N658-benches: 264 vértices, 132 triángulos, 3 copias, forma 7193f66f61cb, acabado 14cb1159da1d
+street-N762-lamps: 613 vértices, 500 triángulos, 4 copias, forma 7ab83b06e21b, acabado f1f878544895
+street-N762-planters: 233 vértices, 208 triángulos, 1 copias, forma b77521cef2ed, acabado f1f878544895
+street-N762-grates: 24 vértices, 12 triángulos, 2 copias, forma f962c2582136, acabado 14cb1159da1d
+street-N762-benches: 264 vértices, 132 triángulos, 2 copias, forma 0bc0d649851c, acabado 14cb1159da1d
+street-S8-lamps: 613 vértices, 500 triángulos, 4 copias, forma b3a8a5bdf5da, acabado f1f878544895
+street-S8-planters: 233 vértices, 208 triángulos, 3 copias, forma fc905f5cff1c, acabado f1f878544895
+street-S8-grates: 24 vértices, 12 triángulos, 1 copias, forma 228b60f608fa, acabado 14cb1159da1d
+street-S8-benches: 264 vértices, 132 triángulos, 2 copias, forma d3e8a9e118ee, acabado 14cb1159da1d
+street-S92-lamps: 613 vértices, 500 triángulos, 4 copias, forma 85587eecf3b3, acabado f1f878544895
+street-S92-planters: 233 vértices, 208 triángulos, 3 copias, forma 04461c02e702, acabado f1f878544895
+street-S92-benches: 264 vértices, 132 triángulos, 2 copias, forma 5f1bee170e39, acabado 14cb1159da1d
+street-S188-lamps: 613 vértices, 500 triángulos, 5 copias, forma c1a169281a03, acabado f1f878544895
+street-S188-planters: 233 vértices, 208 triángulos, 2 copias, forma 2fae160d49df, acabado f1f878544895
+street-S188-grates: 24 vértices, 12 triángulos, 3 copias, forma f7d524da2e3c, acabado 14cb1159da1d
+street-S188-benches: 264 vértices, 132 triángulos, 3 copias, forma e399830995b0, acabado 14cb1159da1d
+street-S290-lamps: 613 vértices, 500 triángulos, 4 copias, forma 1bdd79bb8894, acabado f1f878544895
+street-S290-planters: 233 vértices, 208 triángulos, 2 copias, forma 5fe003019c98, acabado f1f878544895
+street-S290-grates: 24 vértices, 12 triángulos, 1 copias, forma 10f3b43b12e0, acabado 14cb1159da1d
+street-S290-benches: 264 vértices, 132 triángulos, 2 copias, forma 2f53d988c88b, acabado 14cb1159da1d
+street-S384-lamps: 613 vértices, 500 triángulos, 3 copias, forma ebff90170bc3, acabado f1f878544895
+street-S384-planters: 233 vértices, 208 triángulos, 2 copias, forma f20e3ec16487, acabado f1f878544895
+street-S384-benches: 264 vértices, 132 triángulos, 1 copias, forma 17746824bdc8, acabado 14cb1159da1d
+street-S440-lamps: 613 vértices, 500 triángulos, 4 copias, forma 395bb20950fe, acabado f1f878544895
+street-S440-planters: 233 vértices, 208 triángulos, 2 copias, forma 95e0ce5dd586, acabado f1f878544895
+street-S440-grates: 24 vértices, 12 triángulos, 1 copias, forma 3b40e12f1aa2, acabado 14cb1159da1d
+street-S440-benches: 264 vértices, 132 triángulos, 2 copias, forma f98ec67ee38f, acabado 14cb1159da1d
+street-S522-lamps: 613 vértices, 500 triángulos, 6 copias, forma b69b17cc2d20, acabado f1f878544895
+street-S522-planters: 233 vértices, 208 triángulos, 4 copias, forma 883e8f62cd22, acabado f1f878544895
+street-S522-grates: 24 vértices, 12 triángulos, 4 copias, forma e56784ce455c, acabado 14cb1159da1d
+street-S522-benches: 264 vértices, 132 triángulos, 4 copias, forma 073b691722ad, acabado 14cb1159da1d
+street-S656-lamps: 613 vértices, 500 triángulos, 5 copias, forma e16f495e117e, acabado f1f878544895
+street-S656-planters: 233 vértices, 208 triángulos, 2 copias, forma 44e1a4334bd4, acabado f1f878544895
+street-S656-grates: 24 vértices, 12 triángulos, 2 copias, forma 8003ec501f21, acabado 14cb1159da1d
+street-S656-benches: 264 vértices, 132 triángulos, 2 copias, forma bf0ac86b6386, acabado 14cb1159da1d
+street-S756-lamps: 613 vértices, 500 triángulos, 4 copias, forma 098ed750fcec, acabado f1f878544895
+street-S756-planters: 233 vértices, 208 triángulos, 2 copias, forma 726a6297d8e8, acabado f1f878544895
+street-S756-grates: 24 vértices, 12 triángulos, 1 copias, forma d27181616898, acabado 14cb1159da1d
+street-S756-benches: 264 vértices, 132 triángulos, 2 copias, forma 0e9af1d4828c, acabado 14cb1159da1d
+nueveDeOctubre-batch: 356068 vértices, 157110 triángulos, 1 copias, forma 408b548a26b3, acabado f1f878544895
+nueveDeOctubre-batch: 47190 vértices, 25362 triángulos, 1 copias, forma 622e3ccb7c03, acabado 9e5f75a7b483
+nueveDeOctubre-batch: 190012 vértices, 80186 triángulos, 1 copias, forma 7ddbfe4d51f5, acabado 14cb1159da1d
+nueveDeOctubre-batch: 2208 vértices, 1104 triángulos, 1 copias, forma 5d33c2ae3b31, acabado 2dbbf66e05f6
+street-N6-lamps: a menos de 250 m de (-834.2, 1887.0)
+street-N6-planters: a menos de 250 m de (-834.2, 1887.0)
+street-N6-grates: a menos de 250 m de (-834.2, 1887.0)
+street-N6-benches: a menos de 250 m de (-834.2, 1887.0)
+street-N6-detail: a menos de 300 m de (-834.2, 1887.0)
+street-N6-rails: a menos de 300 m de (-834.2, 1887.0)
+street-N91-lamps: a menos de 250 m de (-915.5, 1866.7)
+street-N91-planters: a menos de 250 m de (-915.5, 1866.7)
+street-N91-grates: a menos de 250 m de (-915.5, 1866.7)
+street-N91-benches: a menos de 250 m de (-915.5, 1866.7)
+street-N91-detail: a menos de 300 m de (-915.5, 1866.7)
+street-N192-lamps: a menos de 250 m de (-997.4, 1838.3)
+street-N192-planters: a menos de 250 m de (-997.4, 1838.3)
+street-N192-benches: a menos de 250 m de (-997.4, 1838.3)
+street-N192-detail: a menos de 300 m de (-997.4, 1838.3)
+street-N242-lamps: a menos de 250 m de (-1081.1, 1813.8)
+street-N242-planters: a menos de 250 m de (-1081.1, 1813.8)
+street-N242-grates: a menos de 250 m de (-1081.1, 1813.8)
+street-N242-benches: a menos de 250 m de (-1081.1, 1813.8)
+street-N242-detail: a menos de 300 m de (-1081.1, 1813.8)
+street-N242-rails: a menos de 300 m de (-1081.1, 1813.8)
+street-N385-lamps: a menos de 250 m de (-1180.4, 1781.7)
+street-N385-planters: a menos de 250 m de (-1180.4, 1781.7)
+street-N385-grates: a menos de 250 m de (-1180.4, 1781.7)
+street-N385-benches: a menos de 250 m de (-1180.4, 1781.7)
+street-N385-detail: a menos de 300 m de (-1180.4, 1781.7)
+street-N385-rails: a menos de 300 m de (-1180.4, 1781.7)
+street-N443-lamps: a menos de 250 m de (-1244.9, 1753.0)
+street-N443-planters: a menos de 250 m de (-1244.9, 1753.0)
+street-N443-grates: a menos de 250 m de (-1244.9, 1753.0)
+street-N443-benches: a menos de 250 m de (-1244.9, 1753.0)
+street-N443-detail: a menos de 300 m de (-1244.9, 1753.0)
+street-N443-rails: a menos de 300 m de (-1244.9, 1753.0)
+street-N522-lamps: a menos de 250 m de (-1347.3, 1719.0)
+street-N522-planters: a menos de 250 m de (-1347.3, 1719.0)
+street-N522-grates: a menos de 250 m de (-1347.3, 1719.0)
+street-N522-benches: a menos de 250 m de (-1347.3, 1719.0)
+street-N522-detail: a menos de 300 m de (-1347.3, 1719.0)
+street-N522-rails: a menos de 300 m de (-1347.3, 1719.0)
+street-N658-lamps: a menos de 250 m de (-1467.9, 1686.1)
+street-N658-planters: a menos de 250 m de (-1467.9, 1686.1)
+street-N658-grates: a menos de 250 m de (-1467.9, 1686.1)
+street-N658-benches: a menos de 250 m de (-1467.9, 1686.1)
+street-N658-detail: a menos de 300 m de (-1467.9, 1686.1)
+street-N658-rails: a menos de 300 m de (-1467.9, 1686.1)
+street-N762-lamps: a menos de 250 m de (-1550.8, 1657.1)
+street-N762-planters: a menos de 250 m de (-1550.8, 1657.1)
+street-N762-grates: a menos de 250 m de (-1550.8, 1657.1)
+street-N762-benches: a menos de 250 m de (-1550.8, 1657.1)
+street-N762-detail: a menos de 300 m de (-1550.8, 1657.1)
+street-N762-rails: a menos de 300 m de (-1550.8, 1657.1)
+street-S8-lamps: a menos de 250 m de (-848.8, 1924.9)
+street-S8-planters: a menos de 250 m de (-848.8, 1924.9)
+street-S8-grates: a menos de 250 m de (-848.8, 1924.9)
+street-S8-benches: a menos de 250 m de (-848.8, 1924.9)
+street-S8-detail: a menos de 300 m de (-848.8, 1924.9)
+street-S8-rails: a menos de 300 m de (-848.8, 1924.9)
+street-S92-lamps: a menos de 250 m de (-929.8, 1895.7)
+street-S92-planters: a menos de 250 m de (-929.8, 1895.7)
+street-S92-benches: a menos de 250 m de (-929.8, 1895.7)
+street-S92-detail: a menos de 300 m de (-929.8, 1895.7)
+street-S188-lamps: a menos de 250 m de (-1024.3, 1855.7)
+street-S188-planters: a menos de 250 m de (-1024.3, 1855.7)
+street-S188-grates: a menos de 250 m de (-1024.3, 1855.7)
+street-S188-benches: a menos de 250 m de (-1024.3, 1855.7)
+street-S290-lamps: a menos de 250 m de (-1121.3, 1838.4)
+street-S290-planters: a menos de 250 m de (-1121.3, 1838.4)
+street-S290-grates: a menos de 250 m de (-1121.3, 1838.4)
+street-S290-benches: a menos de 250 m de (-1121.3, 1838.4)
+street-S290-detail: a menos de 300 m de (-1121.3, 1838.4)
+street-S290-rails: a menos de 300 m de (-1121.3, 1838.4)
+street-S384-lamps: a menos de 250 m de (-1191.2, 1819.6)
+street-S384-planters: a menos de 250 m de (-1191.2, 1819.6)
+street-S384-benches: a menos de 250 m de (-1191.2, 1819.6)
+street-S384-detail: a menos de 300 m de (-1191.2, 1819.6)
+street-S440-lamps: a menos de 250 m de (-1250.4, 1795.2)
+street-S440-planters: a menos de 250 m de (-1250.4, 1795.2)
+street-S440-grates: a menos de 250 m de (-1250.4, 1795.2)
+street-S440-benches: a menos de 250 m de (-1250.4, 1795.2)
+street-S440-detail: a menos de 300 m de (-1250.4, 1795.2)
+street-S440-rails: a menos de 300 m de (-1250.4, 1795.2)
+street-S522-lamps: a menos de 250 m de (-1355.9, 1768.5)
+street-S522-planters: a menos de 250 m de (-1355.9, 1768.5)
+street-S522-grates: a menos de 250 m de (-1355.9, 1768.5)
+street-S522-benches: a menos de 250 m de (-1355.9, 1768.5)
+street-S522-detail: a menos de 300 m de (-1355.9, 1768.5)
+street-S522-rails: a menos de 300 m de (-1355.9, 1768.5)
+street-S656-lamps: a menos de 250 m de (-1464.8, 1726.6)
+street-S656-planters: a menos de 250 m de (-1464.8, 1726.6)
+street-S656-grates: a menos de 250 m de (-1464.8, 1726.6)
+street-S656-benches: a menos de 250 m de (-1464.8, 1726.6)
+street-S656-detail: a menos de 300 m de (-1464.8, 1726.6)
+street-S656-rails: a menos de 300 m de (-1464.8, 1726.6)
+street-S756-lamps: a menos de 250 m de (-1560.0, 1698.5)
+street-S756-planters: a menos de 250 m de (-1560.0, 1698.5)
+street-S756-grates: a menos de 250 m de (-1560.0, 1698.5)
+street-S756-benches: a menos de 250 m de (-1560.0, 1698.5)
+street-S756-detail: a menos de 300 m de (-1560.0, 1698.5)

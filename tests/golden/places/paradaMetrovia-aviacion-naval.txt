@@ -1,0 +1,5 @@
+paradaMetrovia-aviacion-naval: 2872 vértices, 1580 triángulos, 1 copias, forma 177777e847fb, acabado f1f878544895
+paradaMetrovia-aviacion-naval-calado: 32 vértices, 16 triángulos, 1 copias, forma 2653ad0ef658, acabado 3afdae81c4ea
+paradaMetrovia-aviacion-naval-cerca: 6532 vértices, 3316 triángulos, 1 copias, forma 490cb410d3e4, acabado 14cb1159da1d
+paradaMetrovia-aviacion-naval-vidrio: 288 vértices, 144 triángulos, 1 copias, forma da2bb166612f, acabado 9d26e51a2adb
+paradaMetrovia-aviacion-naval-cerca: a menos de 140 m de (-2059.8, -1341.7)

@@ -1,0 +1,52 @@
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 166 copias, forma 57eca8ccee02, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 424 copias, forma de7a99feb859, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 483 copias, forma 696cc170165f, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 143 copias, forma e5e753737834, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 56 copias, forma 4893dc2cd073, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 328 copias, forma aaa1240ad864, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 318 copias, forma f0e4dc79cd20, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 390 copias, forma b5f6c83ba471, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 69 copias, forma 530bc99c163f, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 500 copias, forma cb08c1a1a6a7, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 216 copias, forma bedeb84b3881, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 270 copias, forma 2f1223e0df5b, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 42 copias, forma 7c5cb3e73689, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: 64 vértices, 48 triángulos, 138 copias, forma 54fceda789c2, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 139 copias, forma 45c7f19516f7, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 35 copias, forma 27d5aa2712e4, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 79 copias, forma 355855cf5b6f, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 103 copias, forma d729ede31c32, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 85 copias, forma 6bd7c7996285, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 38 copias, forma 6c84879fb3bd, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 60 copias, forma 874830c622f5, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 45 copias, forma a707f0b59068, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 99 copias, forma adb500dbffd8, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 79 copias, forma 299f97ebf202, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 111 copias, forma 0ad5a51c4288, acabado 14cb1159da1d
+parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 81 copias, forma 676cd1a6715c, acabado 14cb1159da1d
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1228.0, 2194.1)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1207.1, 2195.7)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1209.0, 2172.7)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1225.8, 2171.1)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1165.0, 2213.1)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1163.5, 2195.7)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1160.8, 2172.6)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1185.3, 2199.6)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1177.2, 2211.5)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1180.7, 2171.2)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1210.0, 2142.2)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1184.5, 2147.6)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1222.9, 2153.8)
+parqueSeminarioDetalle-hoops: a menos de 42 m de (-1157.1, 2149.7)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1212.2, 2139.3)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1223.0, 2153.2)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1226.9, 2172.0)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1229.7, 2195.7)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1210.9, 2204.7)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1189.9, 2209.0)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1177.5, 2211.6)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1164.8, 2213.3)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1159.1, 2197.1)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1153.1, 2168.5)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1157.0, 2149.5)
+parqueSeminarioDetalle-iron: a menos de 30 m de (-1182.6, 2143.0)

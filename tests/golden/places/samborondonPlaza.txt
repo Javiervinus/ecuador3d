@@ -1,0 +1,6 @@
+samborondonPlaza-batch: 17092 vértices, 9158 triángulos, 1 copias, forma 72af5714da3a, acabado f1f878544895
+samborondonPlaza-batch: 1144 vértices, 656 triángulos, 1 copias, forma 9a7e759bc4d7, acabado 69099dd1de25
+samborondonPlaza-edificios-cerca-muros: a menos de 650 m de (952.4, -4107.0)
+samborondonPlaza-edificios-cerca-vidrio-glass: a menos de 650 m de (952.4, -4107.0)
+samborondonPlaza-edificios-lejos-muros: a más de 650 m de (952.4, -4107.0)
+samborondonPlaza-edificios-lejos-vidrio-glass: a más de 650 m de (952.4, -4107.0)

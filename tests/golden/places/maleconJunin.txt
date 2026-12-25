@@ -1,0 +1,4 @@
+maleconJunin: 14060 vértices, 9554 triángulos, 1 copias, forma b2e3502a68fe, acabado f1f878544895
+maleconJunin-cerca: 3924 vértices, 4542 triángulos, 1 copias, forma 35e5e131f9a1, acabado 14cb1159da1d
+maleconJunin-vidrio: 116 vértices, 58 triángulos, 1 copias, forma d6420112f30a, acabado 03991a3b4cd7
+maleconJunin-cerca: a menos de 110 m de (-684.3, 1673.2)

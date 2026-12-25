@@ -1,0 +1,12 @@
+puertoSantaAna-edificios-cerca-chico: 34856 vértices, 17566 triángulos, 1 copias, forma 8d4715608661, acabado 14cb1159da1d
+puertoSantaAna-batch: 47260 vértices, 25672 triángulos, 1 copias, forma 5bdcd640202a, acabado f1f878544895
+puertoSantaAna-batch: 5456 vértices, 2816 triángulos, 1 copias, forma 7de64d4f150d, acabado 2fa9422641fe
+puertoSantaAna-batch: 568 vértices, 284 triángulos, 1 copias, forma f636cc7baf8e, acabado b61180d4516f
+puertoSantaAna-edificios-cerca-muros: a menos de 520 m de (-181.8, 677.2)
+puertoSantaAna-edificios-cerca-vidrio-glass: a menos de 520 m de (-181.8, 677.2)
+puertoSantaAna-edificios-cerca-vidrio-open: a menos de 520 m de (-181.8, 677.2)
+puertoSantaAna-edificios-cerca-chico: a menos de 190 m de (-181.8, 677.2)
+puertoSantaAna-edificios-lejos-muros: a más de 520 m de (-181.8, 677.2)
+puertoSantaAna-edificios-lejos-vidrio-glass: a más de 520 m de (-181.8, 677.2)
+puertoSantaAna-edificios-lejos-vidrio-open: a más de 520 m de (-181.8, 677.2)
+puertoSantaAna-edificios-bronces: a menos de 130 m de (-181.8, 677.2)

@@ -1,0 +1,5 @@
+paradaMetrovia-coliseo: 6564 vértices, 3592 triángulos, 1 copias, forma d53bba4629b0, acabado f1f878544895
+paradaMetrovia-coliseo-calado: 80 vértices, 40 triángulos, 1 copias, forma 10a9f0d0b416, acabado 3afdae81c4ea
+paradaMetrovia-coliseo-cerca: 17092 vértices, 8596 triángulos, 1 copias, forma 6a764e2a5d63, acabado 14cb1159da1d
+paradaMetrovia-coliseo-vidrio: 864 vértices, 432 triángulos, 1 copias, forma dfcad8aab6d2, acabado 9d26e51a2adb
+paradaMetrovia-coliseo-cerca: a menos de 140 m de (-2162.6, 222.0)

@@ -1,0 +1,5 @@
+puenteGuayaquilSantay-pintura: 40520 vértices, 20708 triángulos, 1 copias, forma 1cdc36448c12, acabado 653349305963
+puenteGuayaquilSantay: 1608 vértices, 804 triángulos, 1 copias, forma eecba16718c2, acabado f1f878544895
+puenteGuayaquilSantay-lona: 1800 vértices, 3136 triángulos, 1 copias, forma 2b6628548ef6, acabado f55f1268d46e
+puenteGuayaquilSantay-cerca: 7248 vértices, 3624 triángulos, 1 copias, forma 09b3cbfc06bb, acabado 14cb1159da1d
+puenteGuayaquilSantay-cerca: a menos de 650 m de (-1045.3, 4744.3)

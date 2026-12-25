@@ -1,0 +1,42 @@
+sanMarino-hm-equipment-0: 24 vértices, 12 triángulos, 8 copias, forma f3f350ec38b1, acabado 14cb1159da1d
+sanMarino-lamps-1: 296 vértices, 264 triángulos, 10 copias, forma 06585b286713, acabado f1f878544895
+sanMarino-pb-equipment-1: 24 vértices, 12 triángulos, 5 copias, forma b9f88eacb0d9, acabado 14cb1159da1d
+sanMarino-pb-equipment-2: 24 vértices, 12 triángulos, 8 copias, forma 3057ddb52f9e, acabado 14cb1159da1d
+sanMarino-lamps-2: 296 vértices, 264 triángulos, 8 copias, forma 2d05af2ffec5, acabado f1f878544895
+sanMarino-central-oeste-equipment-5: 24 vértices, 12 triángulos, 4 copias, forma 451ddddef65e, acabado 14cb1159da1d
+sanMarino-central-este-equipment-3: 24 vértices, 12 triángulos, 5 copias, forma cffb2921c450, acabado 14cb1159da1d
+sanMarino-central-este-equipment-4: 24 vértices, 12 triángulos, 5 copias, forma a9d8bf2e9540, acabado 14cb1159da1d
+sanMarino-lamps-0: 296 vértices, 264 triángulos, 14 copias, forma 95f4dcdf8215, acabado f1f878544895
+sanMarino-batch: 47569 vértices, 19955 triángulos, 1 copias, forma ebfd642531c3, acabado f1f878544895
+sanMarino-batch: 1385 vértices, 733 triángulos, 1 copias, forma 144c97496373, acabado 69099dd1de25
+sanMarino-batch: 44 vértices, 22 triángulos, 1 copias, forma 8a0fcf0d4984, acabado aa654546097c
+sanMarino-batch: 2374 vértices, 1192 triángulos, 1 copias, forma c8f53d192207, acabado c0cbd2197cab
+sanMarino-batch: 3370 vértices, 1930 triángulos, 1 copias, forma 797f21f12af4, acabado 14cb1159da1d
+sanMarino-batch: 844 vértices, 422 triángulos, 1 copias, forma b19d1ad63c64, acabado 2dbbf66e05f6
+sanMarino-batch: 6988 vértices, 5248 triángulos, 1 copias, forma 9236b7d7e5c7, acabado 452eb3883fdf
+sanMarino-cuerpo-oeste-stone-near: a menos de 280 m de (-2932.1, -574.9)
+sanMarino-reloj-stone-near: a menos de 280 m de (-2958.3, -582.8)
+sanMarino-nave-metal-near: a menos de 280 m de (-2922.4, -581.0)
+sanMarino-pergola-rails-near: a menos de 280 m de (-2900.5, -552.9)
+sanMarino-casa-res-stone-near: a menos de 280 m de (-2883.4, -570.2)
+sanMarino-bloque-oeste-metal-near: a menos de 280 m de (-2877.4, -592.1)
+sanMarino-hm-equipment-0: a menos de 280 m de (-2848.2, -612.1)
+sanMarino-lamps-1: a menos de 700 m de (-2848.2, -612.1)
+sanMarino-hm-stone-near: a menos de 280 m de (-2848.2, -612.1)
+sanMarino-hm-rails-near: a menos de 280 m de (-2848.2, -612.1)
+sanMarino-pb-equipment-1: a menos de 280 m de (-2838.3, -648.8)
+sanMarino-pb-equipment-2: a menos de 280 m de (-2838.3, -648.8)
+sanMarino-pb-metal-near: a menos de 280 m de (-2838.3, -648.8)
+sanMarino-pb-stone-near: a menos de 280 m de (-2838.3, -648.8)
+sanMarino-lamps-2: a menos de 700 m de (-2813.5, -658.7)
+sanMarino-zara-metal-near: a menos de 280 m de (-2813.5, -658.7)
+sanMarino-cuerpo-este-rails-near: a menos de 280 m de (-2800.6, -698.9)
+sanMarino-central-oeste-equipment-5: a menos de 280 m de (-2911.5, -609.9)
+sanMarino-central-oeste-metal-near: a menos de 280 m de (-2911.5, -609.9)
+sanMarino-central-oeste-stone-near: a menos de 280 m de (-2911.5, -609.9)
+sanMarino-central-este-equipment-3: a menos de 280 m de (-2871.7, -651.7)
+sanMarino-central-este-equipment-4: a menos de 280 m de (-2871.7, -651.7)
+sanMarino-central-este-metal-near: a menos de 280 m de (-2871.7, -651.7)
+sanMarino-central-este-stone-near: a menos de 280 m de (-2871.7, -651.7)
+sanMarino-lamps-0: a menos de 700 m de (-2879.4, -566.4)
+sanMarino-patio-stone-near: a menos de 280 m de (-2879.4, -566.4)

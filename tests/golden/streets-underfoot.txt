@@ -1,0 +1,9 @@
+offroad: 22918
+sidewalk: 1275
+asphalt: 1317
+concrete: 535
+paving: 306
+unpaved: 306
+park: 920
+pitch: 312
+edges: 27889 valores f9775b42cf40

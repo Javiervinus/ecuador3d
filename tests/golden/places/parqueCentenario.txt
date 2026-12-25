@@ -1,0 +1,4 @@
+parqueCentenario-floors: 9339 vértices, 3113 triángulos, 1 copias, forma afd0fa44cd3b, acabado 14cb1159da1d
+parqueCentenario-stone: 7808 vértices, 3920 triángulos, 1 copias, forma bdd1b28cfd4d, acabado f1f878544895
+parqueCentenario-detail: 39860 vértices, 20684 triángulos, 1 copias, forma 58919306b7ff, acabado f1f878544895
+parqueCentenario-fence: 1208 vértices, 604 triángulos, 1 copias, forma 7652a5c929c8, acabado 2dbbf66e05f6
