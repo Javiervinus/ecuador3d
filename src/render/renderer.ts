@@ -5,7 +5,7 @@ import { dropCanvasSamples } from './canvasSamples';
 import { countCardMemory } from './cardMemory';
 import { CockpitFill, CockpitFillNode } from './cockpit';
 import { reportEveryLoss } from './deviceLost';
-import { drawSolidFirst } from './drawOrder';
+import { orderDraws } from './drawOrder';
 import { installFirstDraws } from './firstDraws';
 import { forgetGroups } from './forgetGroups';
 import { installFreshViews } from './freshViews';
@@ -72,7 +72,7 @@ export async function createRenderer(
   installFreshViews(renderer, cfg.freshViews);
   installPlainBuffers(renderer, cfg.plainBuffers);
   installFirstDraws(renderer, cfg.firstDraws);
-  drawSolidFirst(renderer, cfg.solidFirst);
+  orderDraws(renderer, cfg.solidFirst);
   installSendOnce(renderer);
   setTextureRenderer(renderer);
   container.append(renderer.domElement);
