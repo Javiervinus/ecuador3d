@@ -64,7 +64,7 @@ function listChildrenQuickly(): void {
 /**
  * Al armar un `If`, three.js 0.186 arma lo de adentro dos veces: la segunda, con lo que devuelve la primera y sin sus
  * notas de lo ya hecho. Un `If` dentro de otro lo duplica de nuevo: el local de una casa, con cuatro, se armaba 16 veces.
- * Es el cambio de three.js 0.187 (PR 34251), no devolver nada: el mismo shader, en la cuarta parte del tiempo. Se quita
+ * Es el cambio de three.js 0.187 (PR 34531), no devolver nada: el mismo shader, en la cuarta parte del tiempo. Se quita
  * al pasar a esa versión.
  */
 function writeBranchesOnce(): void {
