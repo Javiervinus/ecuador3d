@@ -2,4 +2,5 @@ paradaMetrovia-barrio-del-seguro: 2768 vértices, 1512 triángulos, 1 copias, fo
 paradaMetrovia-barrio-del-seguro-calado: 32 vértices, 16 triángulos, 1 copias, forma 3e672380aca6, acabado 3afdae81c4ea
 paradaMetrovia-barrio-del-seguro-cerca: 5860 vértices, 2980 triángulos, 1 copias, forma 6e4ae1ed92a1, acabado 14cb1159da1d
 paradaMetrovia-barrio-del-seguro-vidrio: 288 vértices, 144 triángulos, 1 copias, forma c37a60e8a980, acabado 9d26e51a2adb
+se arma: a 1500.00 m de su borde, con 25.90 m de radio
 paradaMetrovia-barrio-del-seguro-cerca: a menos de 140 m de (-2757.4, 4411.5)

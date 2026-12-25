@@ -3,4 +3,6 @@ maleconOlmedo-vidrio: 334 vértices, 180 triángulos, 1 copias, forma 90ec6a2772
 maleconOlmedo-cerca: 12700 vértices, 8684 triángulos, 1 copias, forma f80534ad795a, acabado 14cb1159da1d
 maleconOlmedo-calado: 56 vértices, 28 triángulos, 1 copias, forma deba33f492a5, acabado 3afdae81c4ea
 maleconOlmedo-oro: 1696 vértices, 1454 triángulos, 1 copias, forma 691de8722007, acabado 7034a1ec04ce
+maleconOlmedo-bronce: 9034 vértices, 18124 triángulos, 1 copias, forma 0f782848b6f1, acabado 2b1ca016b0ae
+se arma: a 1500.00 m de su borde, con 97.88 m de radio
 maleconOlmedo-cerca: a menos de 75 m de (-1063.1, 2864.2)

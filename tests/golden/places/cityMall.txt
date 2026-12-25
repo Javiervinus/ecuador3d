@@ -18,6 +18,7 @@ cityMall-batch: 6108 vértices, 4872 triángulos, 1 copias, forma 248aab3698e6, 
 cityMall-batch: 3090 vértices, 2364 triángulos, 1 copias, forma 6cbea19c4401, acabado 14cb1159da1d
 cityMall-batch: 512 vértices, 256 triángulos, 1 copias, forma bbba8e2c9958, acabado 2dbbf66e05f6
 cityMall-batch: 144 vértices, 72 triángulos, 1 copias, forma 61d4ebd28994, acabado aa654546097c
+se arma: a 2239.59 m de su borde, con 199.64 m de radio
 cityMall-caja-equipment-0: a menos de 280 m de (-4147.2, -3756.6)
 cityMall-caja-equipment-1: a menos de 280 m de (-4147.2, -3756.6)
 cityMall-caja-equipment-2: a menos de 280 m de (-4147.2, -3756.6)

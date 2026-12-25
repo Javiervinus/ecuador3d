@@ -3,5 +3,6 @@ bibliotecaMunicipal-cerca: 38320 vértices, 19410 triángulos, 1 copias, forma c
 bibliotecaMunicipal-vidrio: 596 vértices, 298 triángulos, 1 copias, forma c21f1d8c56d5, acabado afc93b1f5e61
 bibliotecaMunicipal-metal: 2363 vértices, 1415 triángulos, 1 copias, forma c2e400e620dd, acabado c20ab6f24188
 bibliotecaMunicipal-metal-cerca: 40 vértices, 40 triángulos, 1 copias, forma 2aef98dea453, acabado ca6f5323d9d5
+se arma: a 1500.00 m de su borde, con 67.73 m de radio
 bibliotecaMunicipal-cerca: a menos de 170 m de (-1119.3, 2257.5)
 bibliotecaMunicipal-metal-cerca: a menos de 170 m de (-1119.3, 2257.5)

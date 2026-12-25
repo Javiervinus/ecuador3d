@@ -2,4 +2,5 @@ paradaMetrovia-santa-leonor-n: 2292 vértices, 1260 triángulos, 1 copias, forma
 paradaMetrovia-santa-leonor-n-calado: 24 vértices, 12 triángulos, 1 copias, forma 54b8f5c3bbf7, acabado 3afdae81c4ea
 paradaMetrovia-santa-leonor-n-cerca: 5044 vértices, 2572 triángulos, 1 copias, forma 4893180f251e, acabado 14cb1159da1d
 paradaMetrovia-santa-leonor-n-vidrio: 192 vértices, 96 triángulos, 1 copias, forma bc8ad1bb0d83, acabado 9d26e51a2adb
+se arma: a 1500.00 m de su borde, con 25.52 m de radio
 paradaMetrovia-santa-leonor-n-cerca: a menos de 140 m de (-424.9, -2921.4)

@@ -1,4 +1,5 @@
 mallDelSur: 19799 vértices, 11675 triángulos, 1 copias, forma bdb64a6be9d3, acabado f1f878544895
 mallDelSur-vidrio: 1222 vértices, 924 triángulos, 1 copias, forma 4f54b4b0e846, acabado afc93b1f5e61
 mallDelSur-cerca: 11710 vértices, 6630 triángulos, 1 copias, forma 33ae5baee7c2, acabado 14cb1159da1d
+se arma: a 1500.00 m de su borde, con 159.15 m de radio
 mallDelSur-cerca: a menos de 220 m de (-2849.8, 5984.0)
