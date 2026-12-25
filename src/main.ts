@@ -16,8 +16,12 @@ import game from '../config/game.json';
 import materialsConfig from '../config/materials.json';
 import peopleConfig from '../config/people.json';
 import vehiclesConfig from '../config/vehicles.json';
+import { Subject } from './app/cameraSubject';
+import { CharacterSwitch } from './app/characterSwitch';
 import { Collisions } from './app/collisions';
+import { Figure } from './app/figure';
 import { cityGround } from './app/ground';
+import { KeyHints } from './app/keyHints';
 import { TrafficObstacles } from './app/trafficObstacles';
 import { cityWalls } from './app/walls';
 import { Controls } from './core/controls';
@@ -32,12 +36,10 @@ import { Input } from './core/input';
 import { Rounds } from './core/rounds';
 import { Settings } from './core/settings';
 import type { ModelConfig, WorldManifest } from './core/types';
-import type { Avatar } from './player/avatar';
-import { type CameraSubject, FollowCamera } from './player/camera';
+import { FollowCamera } from './player/camera';
 import { Roster } from './player/characters';
 import { LastPlace, type Place } from './player/lastPlace';
 import { PlayerController, type WorldQuery } from './player/controller';
-import { createGlider } from './player/glider';
 import { cardMegabytes } from './render/cardMemory';
 import { Environment } from './render/environment';
 import { debutsAreSlow, heldDraws } from './render/firstDraws';
@@ -66,14 +68,14 @@ import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
 import { Hud } from './ui/hud';
-import { controlSections, legendFor } from './ui/legend';
+import { controlSections } from './ui/legend';
 import { MapLayers } from './ui/mapLayers';
 import { Minimap } from './ui/minimap';
 import { PauseMenu, type TimeCard } from './ui/pauseMenu';
 import { PlaceSearch, type Origin } from './ui/placeSearch';
 import { Search } from './ui/search';
 import { SearchBox } from './ui/searchBox';
-import { type TouchContext, TouchControls } from './ui/touch';
+import { TouchControls } from './ui/touch';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
 import { fleetDraw, shapeVehicles } from './vehicles/fleet';
@@ -712,38 +714,8 @@ async function main(): Promise<void> {
   rain();
   settings.onChange(rain);
 
-  // Personaje visible: cada modelo lleva su propia ala delta (el trapecio depende de su altura).
-  const gliders = new Map<Avatar, THREE.Group>();
-  let avatar = firstAvatar;
-  const gliderOf = (a: Avatar): THREE.Group => {
-    let g = gliders.get(a);
-    if (!g) {
-      g = createGlider(game.glider, a.height);
-      g.visible = false;
-      a.root.add(g);
-      gliders.set(a, g);
-    }
-    return g;
-  };
-  scene.add(avatar.root);
-
-  /** Qué botones táctiles corresponden a lo que está haciendo el jugador. */
-  const touchContext = (): TouchContext => {
-    if (driving.active) return 'drive';
-    if (player.mode === 'glide') return 'glide';
-    if (player.mode === 'climb') return 'climb';
-    return 'walk';
-  };
-
-  let legendKey = '';
-  const refreshLegend = (): void => {
-    const key = `${player.character.id}:${driving.active}`;
-    if (key === legendKey) return;
-    legendKey = key;
-    hud.setLegend(legendFor(controls, player.character, driving.active ? driving.car : null, canSwitch));
-  };
-  refreshLegend();
-  hud.setSpeedKeys(controls.label('speedDown'), controls.label('speedUp'));
+  const figure = new Figure(firstAvatar, scene, player, driving, game.glider);
+  const hints = new KeyHints(hud, controls, touch, player, driving, canSwitch);
   /** En pausa el mundo no se redibuja: algo cambió a la vista (la hora, la ventana) y hay que mostrarlo. */
   let needsRender = false;
   daytime.onChange((preset) => {
@@ -758,43 +730,23 @@ async function main(): Promise<void> {
     needsRender = true;
   });
 
-  let switching = false;
-  const switchCharacter = async (): Promise<void> => {
-    if (switching || !canSwitch) return;
-    if (driving.active) {
-      hud.toast('Bájate del carro para cambiar de personaje');
-      return;
-    }
-    switching = true;
-    const next = roster.after(player.character);
-    const slow = window.setTimeout(() => hud.toast(`Cargando ${next.name}…`), 150);
-    try {
-      const nextAvatar = await roster.avatar(next);
-      // Con sus shaders listos (también los de sombra) antes de aparecer.
-      gliderOf(nextAvatar);
-      if (nextAvatar !== avatar && !nextAvatar.root.parent) {
-        await uploads.textures(nextAvatar.textures());
-        await uploads.tree(nextAvatar.root);
-        await compileUnseen(renderer, nextAvatar.root, camera, scene);
-        await warmShadowPrograms(renderer, camera, [nextAvatar.root], game.prewarm.shadowMapSize);
-      }
-      if (driving.active) return;
-      avatar.root.removeFromParent();
-      avatar = nextAvatar;
-      scene.add(avatar.root);
-      player.setCharacter(next);
-      roster.remember(next);
-      hud.toast(next.name);
-      refreshLegend();
+  const characters = new CharacterSwitch({
+    roster,
+    figure,
+    player,
+    driving,
+    hud,
+    prepare: async (avatar) => {
+      await uploads.textures(avatar.textures());
+      await uploads.tree(avatar.root);
+      await compileUnseen(renderer, avatar.root, camera, scene);
+      await warmShadowPrograms(renderer, camera, [avatar.root], game.prewarm.shadowMapSize);
+    },
+    changed: () => {
+      hints.legend();
       pauseMenu.setControls(touch.isEnabled ? game.touch.help : controlSections(controls, player.character, canSwitch, settings));
-    } catch (err) {
-      console.error(err);
-      hud.toast(`No se pudo cargar ${next.name}`);
-    } finally {
-      window.clearTimeout(slow);
-      switching = false;
-    }
-  };
+    },
+  });
 
   const follow = new FollowCamera(camera, game.camera, ground.topAt, ground.screenAt, (at, target) => tunnels.keepClear(at, target));
   const marker = new DestinationMarker(game.destinationMarker);
@@ -1037,10 +989,10 @@ async function main(): Promise<void> {
 
   // Si ibas manejando, retomas en el carro.
   if (resume?.driving && player.character.abilities.drive) {
-    const message = driving.board(player, avatar, follow.yaw, true);
+    const message = driving.board(player, figure.avatar, follow.yaw, true);
     if (message) hud.toast(message);
     follow.snap();
-    refreshLegend();
+    hints.legend();
   }
   const here = (): Place => {
     const car = driving.active ? driving.car : null;
@@ -1058,81 +1010,7 @@ async function main(): Promise<void> {
   // Giró el teléfono mientras cargaba.
   if (Math.abs(camera.aspect - container.clientWidth / container.clientHeight) > 0.01) fitWindow();
 
-  /** Pose y animación del personaje según lo que está haciendo. */
-  const syncAvatar = (dt: number): void => {
-    const glider = gliderOf(avatar);
-    const gliding = player.mode === 'glide';
-    if (player.mode !== 'drive') {
-      avatar.root.position.copy(player.position);
-      avatar.root.rotation.y = player.facing;
-    }
-    glider.visible = gliding;
-    glider.rotation.set(gliding ? -player.glide.pitch * 0.5 : 0, 0, gliding ? -player.glide.bank : 0);
-    const speed = player.horizontalSpeed;
-    if (player.mode === 'drive') avatar.play('drive');
-    else if (gliding) avatar.play('glide');
-    else if (player.mode === 'climb') avatar.play('climb', Math.abs(player.velocity.y));
-    else if (player.mode === 'swim') avatar.play(speed > 0.3 ? 'swim' : 'swimIdle', speed);
-    else if (player.mode === 'air') avatar.play('jump');
-    else if (speed < 0.3) avatar.play('idle');
-    else avatar.play(speed > avatar.cfg.runThreshold ? 'run' : 'walk', speed);
-    // Postura del estado (acostado bajo el ala, de cara al muro al trepar…) y alabeo al planear.
-    avatar.setLean(-avatar.posePitch(avatar.state ?? 'idle'), gliding ? -player.glide.bank : 0);
-    avatar.update(dt);
-    // En primera persona a pie no se ve el cuerpo; manejando sí (manos al volante), sin la cabeza.
-    const body = driving.active && avatar.hasHead;
-    avatar.root.visible = !follow.firstPerson || body;
-    avatar.setHeadHidden(follow.firstPerson && body);
-  };
-
-  const subject: CameraSubject = {
-    position: new THREE.Vector3(),
-    targetHeight: 0,
-    eye: new THREE.Vector3(),
-    minDistance: 0,
-    alignHeading: null,
-    alignRate: 0,
-    lead: new THREE.Vector3(),
-    cabin: null,
-  };
-  const carCam = game.vehicles.car.camera;
-  const cabin = {
-    orientation: new THREE.Quaternion(),
-    restPitch: THREE.MathUtils.degToRad(carCam.cabinPitchDeg),
-    maxLook: THREE.MathUtils.degToRad(carCam.cabinLookDeg),
-  };
-  /** A quién sigue la cámara: el carro si manejas, si no el personaje. */
-  const updateSubject = (): CameraSubject => {
-    const view = driving.view();
-    const cam = game.camera;
-    if (view) {
-      const car = game.vehicles.car.camera;
-      subject.position.copy(view.position);
-      subject.eye.copy(view.eye);
-      subject.targetHeight = car.targetHeight;
-      subject.minDistance = car.distance;
-      subject.alignHeading = view.heading;
-      subject.alignRate = car.alignRate;
-      // Sin adelanto la cámara quedaría v / followLerp metros atrás (5 m a 180 km/h); se deja una parte.
-      subject.lead.copy(view.velocity).multiplyScalar((1 - car.lagShare) / cam.followLerp);
-      subject.lead.y = 0;
-      cabin.orientation.copy(view.cabin);
-      subject.cabin = cabin;
-      return subject;
-    }
-    const p = player.position;
-    const gliding = player.mode === 'glide';
-    subject.position.copy(p);
-    subject.eye.set(p.x, p.y + player.height * game.player.eyeShare, p.z);
-    subject.targetHeight = player.height * game.player.cameraTargetShare;
-    subject.minDistance = gliding ? cam.gliderDistance : cam.minDistance;
-    subject.alignHeading = gliding ? player.glide.heading : null;
-    subject.alignRate = cam.autoAlignRate;
-    subject.lead.set(0, 0, 0);
-    subject.cabin = null;
-    return subject;
-  };
-
+  const subject = new Subject(player, driving, game.player, game.camera, game.vehicles.car.camera);
   const timer = new THREE.Timer();
   timer.connect(document);
   let hudTimer = 0;
@@ -1324,13 +1202,13 @@ async function main(): Promise<void> {
   });
   /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
   const prepareRest = async (): Promise<void> => {
-    const unseen: THREE.Object3D[] = [gliderOf(avatar)];
+    const unseen: THREE.Object3D[] = [figure.gliderOf(figure.avatar)];
     for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
     // De día, la luz de los postes en el suelo y en el río se prepara recién ahora.
     for (const work of [lamps?.prepareNight(), glints?.prepare()]) if (work) await paced(work, game.streaming.uploadBudgetMs);
     for (const it of [lamps, palms, glints]) if (it) await compile(it.group);
     const carModel = drives ? await driving.prewarm(renderer, camera) : null;
-    await compile(avatar.root);
+    await compile(figure.avatar.root);
     if (carModel && !driving.active) unseen.push(carModel);
     await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   };
@@ -1476,7 +1354,7 @@ async function main(): Promise<void> {
         look: (yaw) => (follow.yaw = yaw),
         speed: (pace) => player.character.movement[pace === 'run' ? 'runSpeed' : 'walkSpeed'],
         arrive: (x, z) => {
-          if (driving.active) driving.toggle(player, avatar, follow.yaw, controls.label('character'));
+          if (driving.active) driving.toggle(player, figure.avatar, follow.yaw, controls.label('character'));
           player.setCharacter(player.character);
           return teleport(x, z);
         },
@@ -1518,7 +1396,7 @@ async function main(): Promise<void> {
     clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
   };
   const { cityShadow } = env;
-  cityShadow.movers = () => [avatar.root, driving.active ? driving.car!.model.group : null, traffic?.cars, parkedCars?.cars, pedestrians?.group];
+  cityShadow.movers = () => [figure.avatar.root, driving.active ? driving.car!.model.group : null, traffic?.cars, parkedCars?.cars, pedestrians?.group];
   for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, avenueWalls.group, avenuePoles.group, ...monuments.group.children]) cityShadow.watch(group);
   const beforeDraw = (): void => {
     fitScreen(camera, renderer);
@@ -1605,14 +1483,14 @@ async function main(): Promise<void> {
     const dt = Math.min(frameSeconds, 0.05);
     worldTime += dt;
 
-    if (controls.consume('character')) void switchCharacter();
+    if (controls.consume('character')) void characters.next();
     if (daytime.update(frameSeconds)) {
       env.apply(daytime.celestial, daytime.instant);
       env.blend(daytime.blend);
       updateClock();
     }
     if (controls.consume('vehicle')) {
-      const message = driving.toggle(player, avatar, follow.yaw, controls.label('character'));
+      const message = driving.toggle(player, figure.avatar, follow.yaw, controls.label('character'));
       if (message) hud.toast(message);
     }
     if (driving.active) driving.update(dt, controls, player);
@@ -1623,11 +1501,10 @@ async function main(): Promise<void> {
     }
     if (driving.active && driving.car) crashHint.update(dt, driving.car.hits);
     driving.updateHeadlights();
-    refreshLegend();
-    touch.setContext(touchContext(), player.character.abilities);
-    syncAvatar(dt);
+    hints.update();
+    figure.sync(dt, follow.firstPerson);
 
-    follow.update(dt, controls, updateSubject());
+    follow.update(dt, controls, subject.now());
     const cam = camera.position;
     env.indoors = tunnels.shade(cam.x, cam.z, cam.y);
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
@@ -1759,7 +1636,7 @@ async function main(): Promise<void> {
       gpuTimer,
       renderCfg: game.render,
       fleetDraw,
-      avatar: () => avatar,
+      avatar: () => figure.avatar,
       screen: () => screen,
       setScreen,
       mapLayers,
