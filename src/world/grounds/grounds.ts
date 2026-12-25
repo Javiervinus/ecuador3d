@@ -191,6 +191,11 @@ export class Grounds {
     return this.taken(x, z) || this.zones.some((zone) => zone.file.wireless?.some((ring) => inRing(ring, x, z)));
   }
 
+  /** ¿Ahí la calle no lleva postes con cables? */
+  poleless(x: number, z: number): boolean {
+    return this.zones.some((zone) => zone.file.poleless?.some((ring) => inRing(ring, x, z)));
+  }
+
   /** ¿Ahí no va ningún poste de luz de los datos? */
   lampless(x: number, z: number): boolean {
     return this.taken(x, z) || this.zones.some((zone) => zone.file.lampless?.some((ring) => inRing(ring, x, z)));
