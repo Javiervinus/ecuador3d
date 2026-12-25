@@ -1,9 +1,20 @@
 {
-  "note": "La peatonal con portón de reja de la calle principal (Mapillary, kaart_2, 13 abr 2023, CC BY-SA 4.0): ancho y alto del portón, a ojo de la foto; el piso, supuesto.",
+  "note": "La peatonal con portón de reja de la calle principal (Mapillary, kaart_2, 13 abr 2023, CC BY-SA 4.0): ancho y alto del portón, a ojo de la foto; el piso, supuesto. Las demás verjas, de la calle en U: material, color y alto, estimado (Street View, junio de 2022; solo mirado).",
   "bridges": {},
   "rails": [
     {"id": "porton-fijo", "type": "alley-gate", "line": [[-2636.36, -4482.28], [-2635.31, -4483.03]]},
-    {"id": "porton-hoja", "type": "alley-gate", "line": [[-2633.88, -4484.05], [-2634.98, -4484.99]]}
+    {"id": "porton-hoja", "type": "alley-gate", "line": [[-2633.88, -4484.05], [-2634.98, -4484.99]]},
+    {"id": "celeste-muro", "type": "skyWallBars", "line": [[-2621.84, -4437.45], [-2618.94, -4433.44]]},
+    {"id": "celeste-porton", "type": "blackGateBars", "line": [[-2618.88, -4433.36], [-2616.13, -4429.55]]},
+    {"id": "crema-verja", "type": "creamWallBars", "line": [[-2615.88, -4429.36], [-2611.96, -4423.93]]},
+    {"id": "terraza-porton", "type": "blackGateBars", "line": [[-2609.85, -4421.01], [-2608.04, -4418.49]]},
+    {"id": "terraza-verja", "type": "creamWallBars", "line": [[-2607.98, -4418.41], [-2604.12, -4413.06]]},
+    {"id": "naranja-muro", "type": "rustWallBars", "line": [[-2597.98, -4404.54], [-2596.1, -4401.95]]},
+    {"id": "naranja-porton", "type": "blackGateBars", "line": [[-2595.99, -4401.79], [-2592.3, -4396.68]]},
+    {"id": "jardin-verja", "type": "greyWallBars", "line": [[-2586.78, -4389.19], [-2580.46, -4380.43], [-2577.95, -4382.25]]},
+    {"id": "patio-verja", "type": "garden-wall-white-bars", "line": [[-2629.31, -4432.25], [-2625.15, -4426.49], [-2626.61, -4425.44]]},
+    {"id": "esquina-verja", "type": "greenWallBars", "line": [[-2599.85, -4480.99], [-2604.36, -4487.24], [-2602.57, -4488.53]]},
+    {"id": "patio-porton", "type": "whitePlateGate", "line": [[-2563.34, -4433.96], [-2561.59, -4431.53]]}
   ],
   "openings": [],
   "roofs": [],
