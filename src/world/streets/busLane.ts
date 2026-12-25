@@ -102,6 +102,11 @@ export function busEdge({ from, step, edge }: BusLane, at: number): number {
   return edge[Math.min(edge.length - 1, Math.max(0, Math.round((at - from) / step)))];
 }
 
+/** ¿Le queda ahí al bus su ancho? Su eje tiene que ir al menos a `room` m del borde de la avenida. */
+export function busFits({ from, step, axis }: BusLane, at: number, room: number): boolean {
+  return axis[Math.min(axis.length - 1, Math.max(0, Math.round((at - from) / step)))] >= room;
+}
+
 /** De qué avenida es cada texel si el carril del bus, y el parterre que le sigue a su izquierda, cuentan como de la suya. */
 export function withBuses(owner: Float32Array, across: Float32Array, buses: (BusLane | null)[]): Float32Array {
   const whose = new Map<number, number>();
