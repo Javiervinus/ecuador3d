@@ -6,12 +6,10 @@ import { Turn } from './core/oneCity';
 import { fetchAhead } from './core/ahead';
 import { downloadAside } from './core/downloads';
 import { again, download } from './core/retry';
-import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
 import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
 import { Coming } from './core/coming';
-import { Rounds } from './core/rounds';
 import { once } from './core/once';
 import { Signal } from './core/signal';
 import type { ModelConfig, WorldManifest } from './core/types';
@@ -19,7 +17,6 @@ import { Roster } from './player/characters';
 import { LastPlace } from './player/lastPlace';
 import { cardMegabytes } from './render/cardMemory';
 import { setSplitTextures } from './render/textureFiles';
-import { FrameLimiter } from './render/frameLimiter';
 import { lighting } from './render/lightingUniforms';
 import { restHere } from './render/observer';
 import { fitScreen } from './render/screen';
@@ -30,20 +27,16 @@ import { openInterface } from './app/boot/openInterface';
 import './ui/styles.css';
 import { fleetDraw } from './vehicles/fleet';
 import { Aerialways } from './world/aerialways';
-import { loadBronzes } from './world/bronzes';
 import { loadDistricts } from './world/relief/districts';
 import { loadGrounds } from './world/grounds/scene';
 import { Heightmap } from './world/heightmap';
+import { drives, workBehind } from './app/boot/behind';
+import { StreetLife } from './app/boot/streetLife';
+import { openGuide } from './app/guide';
 import { StreetFit } from './world/streets/fit';
-import { ParkedCars } from './world/parkedCars';
-import { Pedestrians } from './world/pedestrians';
-import { Traffic } from './world/traffic';
 import { Water } from './world/water';
 import { WetStreets } from './world/wetStreets';
-import { PlaceGuide } from './ui/places';
-import { Arrivals } from './app/boot/arrivals';
 import { Card } from './app/boot/card';
-import { wholeMap } from './app/boot/cityPlan';
 import { workEarly } from './app/boot/early';
 import { entryFiles } from './app/boot/entryFiles';
 import { EntryGate } from './app/boot/entryGate';
@@ -57,23 +50,25 @@ import { LandJobs } from './app/boot/landJobs';
 import { LoadingBar } from './app/boot/loadingBar';
 import { askLongest } from './app/boot/longest';
 import { MaterialTurns } from './app/boot/materialTurns';
-import { bringTextures, prepareAround, prepareRest, uploadAround } from './app/boot/nearby';
+import { bringTextures, prepareAround } from './app/boot/nearby';
 import { openPlayer } from './app/boot/openPlayer';
 import { openTrips } from './app/boot/openTrips';
 import { raiseCity } from './app/boot/raise';
 import { solidCity } from './app/boot/solid';
 import { openStage } from './app/boot/stage';
 import { startPoint } from './app/boot/startPoint';
-import { carGround, walkGround } from './app/boot/streetGround';
 import { openTools } from './app/boot/tools';
 import { Subject } from './app/cameraSubject';
 import { CharacterSwitch } from './app/characterSwitch';
+import { Actions } from './app/play/actions';
 import { Body } from './app/play/body';
-import { Now } from './app/play/frame';
+import { Loop } from './app/play/loop';
+import { openWorld } from './app/play/openWorld';
+import { castShadows } from './app/play/shadows';
+import { Turns } from './app/play/turns';
+import { View } from './app/play/view';
 import { Hours } from './app/play/hours';
-import { loadRows, placeRows, skyRows, streetRows, waterRows } from './app/play/systems';
 import { Status } from './app/play/status';
-import { World } from './app/play/world';
 import { type Screen } from './app/screens';
 
 const hud = new Hud(game.hud.altitudeFrom);
@@ -184,27 +179,13 @@ async function main(): Promise<void> {
   const city: City = { ...raised, ...dressed };
   const solid = solidCity(city, manifest, geo);
   const playing = openPlayer({ container, scene, camera, hud, city, solid, character: firstCharacter, avatar: firstAvatar }, canSwitch);
-  const { controls, touch, settings, player, driving, collisions, obstacles, figure, hints, follow, boarding } = playing;
+  const { controls, touch, settings, player, driving, collisions, figure, hints, follow, boarding } = playing;
   const wetStreets = new WetStreets(lamps, buildings.index, trees, game.render.lighting.streetLights);
   const rain = (): void => {
     lighting.uWet.value = settings.on('rain') ? 1 : 0;
   };
   rain();
   settings.onChange(rain);
-
-  /** En pausa el mundo no se redibuja: algo cambió a la vista (la hora, la ventana) y hay que mostrarlo. */
-  let needsRender = false;
-  daytime.onChange((preset) => {
-    ui.pauseMenu.setTime(preset.id);
-    hud.toast(preset.label);
-    env.beginTransition(daytime.celestial, daytime.instant, daytime.target, daytime.destination);
-    if (!daytime.moving) {
-      env.apply(daytime.celestial, daytime.instant);
-      env.blend(1);
-    }
-    // En pausa el mundo no se redibuja solo: el cielo nuevo hay que mostrarlo.
-    needsRender = true;
-  });
 
   const characters = new CharacterSwitch({
     roster,
@@ -223,9 +204,10 @@ async function main(): Promise<void> {
     },
   });
 
-  const { course, trips, marker } = openTrips({ scene, tools, city, solid, playing, hud, pinned: (x, z) => ui.maps.pin(x, z) });
+  const travel = openTrips({ scene, tools, city, solid, playing, hud, pinned: (x, z) => ui.maps.pin(x, z) });
+  const { course, trips, marker } = travel;
   const ui = openInterface({ container, hud, tools, daytime, water, playing, trips }, canSwitch);
-  const { maps, screens, screenKeys, clock, where, sharing } = ui;
+  const { maps, screens, clock, where, sharing } = ui;
 
   const { resume } = start;
   if (resume) follow.yaw = player.facing = resume.yaw;
@@ -252,7 +234,6 @@ async function main(): Promise<void> {
 
   bar.say('Preparando la ciudad…');
   stage('programs');
-  const drives = roster.list.some((c) => c.abilities.drive);
   if (resume?.driving && drives) await driving.prewarm(programs);
   lamps?.update(player.position.x, player.position.z);
   monuments.update(0, daytime.hours, camera);
@@ -266,56 +247,21 @@ async function main(): Promise<void> {
   const fitWindow = (): void => {
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
-    quality.resize(container.clientWidth, container.clientHeight, () => (needsRender = true));
+    quality.resize(container.clientWidth, container.clientHeight, () => (image.stale = true));
   };
   window.addEventListener('resize', fitWindow);
   // Giró el teléfono mientras cargaba.
   if (Math.abs(camera.aspect - container.clientWidth / container.clientHeight) > 0.01) fitWindow();
 
   const subject = new Subject(player, driving, game.player, game.camera, game.vehicles.car.camera);
-  const timer = new THREE.Timer();
-  timer.connect(document);
-  const { position: at } = player;
-  const above = ({ x, y, z }: THREE.Vector3): number => y - heightmap.sample(x, z);
-  /** Qué hace falta cargar de cada cosa, según dónde está el jugador y hacia dónde va. */
-  const streaming = new Rounds(
-    [
-      () => buildings.update(at.x, at.z, above(at), course),
-      () => facades.update(at.x, at.z, course),
-      () => terrain.update(at.x, at.z, course),
-      () => trees.update(at.x, at.z, course),
-      () => roads.update(at.x, at.z, above(at), course),
-      () => sky.update(at.x, at.z, course),
-      () => imagery.update(camera.position.x, camera.position.z, above(camera.position), course),
-    ],
-    game.streaming.updateIntervalSeconds,
-  );
-  const frame = new Now({
-    camera,
-    player: player.position,
-    course,
-    floor: (x, z) => heightmap.sample(x, z),
-    hours: () => daytime.hours,
-    blockers: (dt) => obstacles.now(dt),
-    peopleStop: () => settings.on('people'),
-  });
-  const world = new World([
-    ...skyRows({ env, tunnels, lamps, wetStreets, wires }),
-    ...placeRows({ trips, nearFirst, monuments, palms, structures, plants, glints, renderer }),
-    ...streetRows({ late, driving, clutter, character, trees }),
-    ...waterRows({ water, groundScene, marker }),
-    ...loadRows({ trips, rounds: streaming, terrain, buildings, velocity: player.velocity }),
-  ]);
+  const world = openWorld({ renderer, stage: view, tools, city, wetStreets, playing, travel });
   container.focus();
   const entry = new EntryGate({
     hud,
     budget,
     shadow: env.cityShadow,
     settled: () => buildings.relief.settled && facades.settled && imagery.settled(camera.position.x, camera.position.z, gate.photos),
-    debut: () => {
-      beforeDraw();
-      picture.debut();
-    },
+    debut: () => image.debut(),
     entered: () => {
       card.log.rest();
       quality.entered();
@@ -324,6 +270,21 @@ async function main(): Promise<void> {
     cfg: game.prewarm,
   });
   const held = new HeldBack(scene, new Set(oneByOne ? game.prewarm.later : []));
+  const { cityShadow } = env;
+  const markMoving = castShadows(cityShadow, city, playing);
+  const image = new View({
+    renderer,
+    camera,
+    picture,
+    before: [
+      () => cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null),
+      () => monuments.cull(camera, cityShadow.far),
+      markMoving,
+      () => buildings.relief.update(camera.position, course),
+      () => held.hide(),
+    ],
+  });
+  const hours = new Hours({ daytime, env, clock, pauseMenu: ui.pauseMenu, hud, changed: () => (image.stale = true) });
   void entry.first.given.then(() => {
     held.release();
     buildings.relief.details = true;
@@ -339,65 +300,15 @@ async function main(): Promise<void> {
     await programs.compile(plants.group);
     monuments.planted = true;
   });
-  // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
-  PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void trips.goTo(x, z, label))
-    .then((loaded) => {
-      loaded.start();
-      touch.onEnable(() => loaded.setCompact(true));
-      // El barrio arriba a la izquierda (y en Compartir), y los nombres de zonas en el mapa grande.
-      loaded.onZone((zone) => {
-        hud.setLocation(zone);
-        sharing.place = zone ? [zone.name, ...zone.above].join(' · ') : manifest.name;
-      });
-      maps.big.setZones(loaded.zoneLabels());
-      late.guide = loaded;
-    })
+  openGuide({ manifest, manifestUrl, heightmap, trips, touch, hud, sharing, maps })
+    .then((guide) => (late.guide = guide))
     .catch((err: unknown) => console.error('[places]', err));
-  const cars = carGround({ heightmap, bridges, tunnels, city: solid.world });
   // Las calles de los carros son las del mapa del HUD, que no espera a que lleguen ni a la fila: salía vacío varios segundos.
-  const streetsOf = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, game.traffic, cars, game.streaming.uploadBudgetMs);
-  const streets = inLine ? entry.first.given.then(streetsOf) : streetsOf();
-  streets.then((net) => net && maps.layers.setRoads(net)).catch((err: unknown) => console.error('[streets]', err));
-  const arrivals = new Arrivals({ errands, programs, uploads, scene, late });
-  void arrivals.traffic(() => Traffic.load(streets, game.traffic, cars, game.render.fog, fit, game.streaming.uploadBudgetMs), () => entry.playing).then(() => {
-    late.streetsTried = true;
-  });
-  void arrivals.parked(() => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs));
-  void errands.prepare('lights', () =>
-    prepareRest({ programs, lamps, monuments, palms, glints, figure, driving: drives ? driving : null, budgetMs: game.streaming.uploadBudgetMs }),
-  );
-  const walkable = walkGround(
-    {
-      cars,
-      monuments,
-      buildings,
-      clutter,
-      character,
-      late,
-      roadway: solid.roadway,
-      footbridges: jobs.footbridges,
-    },
-    game.buildings.relief.sink + game.buildings.relief.arcade.floorLift,
-  );
-  void errands.prepare('behind', () => uploadAround(scene, uploads, player.position, gate.around));
-  // Al final: lo suyo es lo que más pesa de lo cercano, y con internet lento se entra sin esperarlo (`gate.maxMs`).
-  void arrivals.people(() => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs));
-  // El Hemiciclo de La Rotonda, ya hecho. Se espera solo si se entra al lado. Al final de lo cercano: en fila (`inLine`),
-  // lo que viene detrás de algo que espera a entrar también esperaría.
-  const { x: rx, z: rz } = monuments.group.getObjectByName('rotonda')?.position ?? { x: Infinity, z: 0 };
-  void errands[Math.hypot(rx - start.x, rz - start.z) < gate.bronzes ? 'soon' : 'later']('bronzes', () => loadBronzes(uploads), async (loaded) => {
-    await programs.compile(new THREE.Group().add(loaded.near, loaded.far));
-    monuments.setBronzes(loaded);
-  });
-  // La vista general entró a la mitad de tamaño: el resto pesa tres cuartas partes, y se afina de a poco.
-  void errands.later('overview', () => imagery.sharpenOverview(), (whole) => {
-    terrain.setFarPhoto(whole);
-    water.setPhoto(whole, wholeMap(manifest));
-  });
-  void arrivals.aerialways(cableway);
-  // Horizonte lejano (edificios altos de toda la ciudad), de a poco.
-  void errands.later('skyline', () => entry.entered.given.then(() => true), () => buildings.loadSkyline((group) => programs.compile(group))).then(() => horizon?.dispose());
+  const life = new StreetLife({ renderer, tools, city, solid, fit, footbridges: jobs.footbridges }, inLine ? entry.first.given : null);
+  life.streets.then((net) => net && maps.layers.setRoads(net)).catch((err: unknown) => console.error('[streets]', err));
+  workBehind({ errands, stage: view, tools, city, playing, life, cableway, start });
   void errands.last.then(() => {
+    horizon?.dispose();
     stage('play');
     quality.loaded();
   });
@@ -450,87 +361,19 @@ async function main(): Promise<void> {
 
   const { hint } = game.settings;
   const crashHint = new CrashHint(hint, settings, () => hud.toast(touch.isEnabled ? hint.touchText : hint.text.replace('{key}', controls.label('settings')), hint.ms));
-  const limiter = new FrameLimiter(game.render.frameCap);
-  /** Avisos por cada frame dibujado (solo los usa el banco de pruebas en desarrollo). */
-  const frameHooks = new Set<(frameMs: number) => void>();
-  const hours = new Hours(daytime, env, clock);
+  const actions = new Actions(controls, characters, boarding);
   const body = new Body({ controls, player, driving, collisions, hints, figure, follow, subject });
   const status = new Status({ hud, player, driving, water, where, hours, crashHint, every: game.hudRefreshSeconds });
-  const { cityShadow } = env;
-  cityShadow.movers = () => [figure.avatar.root, driving.active ? driving.car!.model.group : null, late.traffic?.cars, late.parkedCars?.cars, late.pedestrians?.group];
-  for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, avenueWalls.group, avenuePoles.group, ...monuments.group.children]) cityShadow.watch(group);
-  const beforeDraw = (): void => {
-    fitScreen(camera, renderer);
-    cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
-    monuments.cull(camera, cityShadow.far);
-    cityShadow.farMoving = player.mode === 'glide' || player.mode === 'air' ? 'flyer' : late.aerialways?.casting ? 'cabins' : 'nothing';
-    buildings.relief.update(camera.position, course);
-    renderer.info.reset();
-    held.hide();
-  };
-  const draw = (): void => {
-    beforeDraw();
-    picture.paint();
-  };
-  /** Un cuadro jugando. `seconds`: lo que duró de verdad, que la hora no recorta. */
-  const playedFrame = (seconds: number): void => {
-    const dt = Math.min(seconds, 0.05);
-    if (controls.consume('character')) void characters.next();
-    hours.advance(seconds);
-    if (controls.consume('vehicle')) boarding.toggle();
-    body.update(dt);
-    world.update(frame.advance(dt));
-    lastPlace.tick(dt, () => where.place());
-    status.update(dt);
-    maps.update(dt, where.onRadar());
-  };
-  /**
-   * Un cuadro en pausa: nada se mueve ni se redibuja, salvo si cambia la hora (se ve el cielo cambiar) o el tamaño de
-   * la ventana. Los mapas sí (son 2D y livianos).
-   */
-  const pausedFrame = (seconds: number): void => {
-    if (hours.advance(seconds)) needsRender = true;
-    if (needsRender) {
-      needsRender = false;
-      world.show(frame.hold());
-      draw();
-    }
-    hours.show();
-    maps.paused(where.onRadar(), screens.now === 'map');
-  };
+  const turns = new Turns({ hours, actions, body, world, view: image, status, lastPlace, ui });
+  const covered = (): void => buildings.relief.update(camera.position, course);
+  const loop = new Loop({ ui, input: controls.input, turns, view: image, entry, quality, budget, covered });
+  loop.meter = meter ?? null;
   hours.show();
   started = true;
   if (card.lost) return;
   // Antes del primer cuadro: sin esto las barras finas recién se veían en el segundo, y sus programas se pedían tarde.
   fitScreen(camera, renderer);
-  renderer.setAnimationLoop((timestamp) => {
-    if (!limiter.accept(timestamp)) return;
-    const began = performance.now();
-    timer.update(timestamp);
-    const seconds = timer.getDelta();
-    screenKeys.update();
-    if (screens.now !== 'play') {
-      pausedFrame(seconds);
-      budget.pump(seconds * 1000, performance.now() - began);
-      controls.input.endFrame();
-      return;
-    }
-
-    quality.update(performance.now(), seconds * 1000);
-    playedFrame(seconds);
-    const hidden = entry.working();
-    if (hidden) {
-      buildings.relief.update(camera.position, course);
-      entry.debut();
-    } else draw();
-    const worked = performance.now() - began;
-    quality.worked(worked);
-    entry.update(!hidden);
-    budget.pump(seconds * 1000, worked);
-    meter?.frame(seconds * 1000, worked);
-    controls.input.endFrame();
-    for (const hook of frameHooks) hook(seconds * 1000);
-  });
+  void renderer.setAnimationLoop(loop.frame);
 
   if (import.meta.env.DEV) {
     // Se ve desde la consola como `__gye: { bench, shots, …todo esto }`.
@@ -580,7 +423,7 @@ async function main(): Promise<void> {
       settings,
       quality,
       post,
-      limiter,
+      limiter: loop.limiter,
       budget,
       gpuTimer,
       renderCfg: game.render,
@@ -593,7 +436,7 @@ async function main(): Promise<void> {
       bigMap: maps.big,
       pauseMenu: ui.pauseMenu,
     };
-    openConsole(reach, frameHooks, container);
+    openConsole(reach, loop.hooks, container);
   }
 }
 

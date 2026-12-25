@@ -1,4 +1,4 @@
-import type { Frame } from './frame';
+import type { Frame, Now } from './frame';
 
 /** Lo que hace un sistema en un cuadro. */
 export interface Row {
@@ -12,17 +12,22 @@ export interface Row {
 export class World {
   private readonly still: readonly Row[];
 
-  constructor(private readonly rows: readonly Row[]) {
+  constructor(
+    private readonly now: Pick<Now, 'advance' | 'hold'>,
+    private readonly rows: readonly Row[],
+  ) {
     this.still = rows.filter((row) => row.paused);
   }
 
-  /** Un cuadro jugando. */
-  update(frame: Frame): void {
+  /** Un cuadro jugando, de `dt` segundos. */
+  update(dt: number): void {
+    const frame = this.now.advance(dt);
     for (const row of this.rows) row.update(frame);
   }
 
   /** En pausa: solo la luz y lo que depende de la hora. */
-  show(frame: Frame): void {
+  show(): void {
+    const frame = this.now.hold();
     for (const row of this.still) row.update(frame);
   }
 }

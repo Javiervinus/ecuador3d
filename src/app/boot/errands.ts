@@ -14,7 +14,7 @@ export class Errands {
   private line: Promise<void>;
 
   constructor(
-    private readonly gate: EntryGate,
+    readonly gate: EntryGate,
     private readonly cfg: { readonly inLine: boolean; readonly calm: Calm },
   ) {
     this.line = gate.first.given;
