@@ -1,0 +1,4 @@
+paradaMetrovia-barrio-del-seguro: 2768 vértices, 1512 triángulos, 1 copias, 7e0a642703f8
+paradaMetrovia-barrio-del-seguro-calado: 32 vértices, 16 triángulos, 1 copias, 50cf53018421
+paradaMetrovia-barrio-del-seguro-cerca: 5860 vértices, 2980 triángulos, 1 copias, 926f19e7ecaa
+paradaMetrovia-barrio-del-seguro-vidrio: 288 vértices, 144 triángulos, 1 copias, ef259ae121ab

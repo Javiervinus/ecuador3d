@@ -1,0 +1,4 @@
+paradaMetrovia-suburbio-bucaram: 2832 vértices, 1544 triángulos, 1 copias, a58a86a2bc93
+paradaMetrovia-suburbio-bucaram-calado: 32 vértices, 16 triángulos, 1 copias, 2bae682610bb
+paradaMetrovia-suburbio-bucaram-cerca: 5860 vértices, 2980 triángulos, 1 copias, c5ebb90499ee
+paradaMetrovia-suburbio-bucaram-vidrio: 288 vértices, 144 triángulos, 1 copias, 80f6cc4a834e

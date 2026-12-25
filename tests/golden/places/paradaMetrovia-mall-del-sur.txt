@@ -1,0 +1,4 @@
+paradaMetrovia-mall-del-sur: 7072 vértices, 3860 triángulos, 1 copias, b785b917a322
+paradaMetrovia-mall-del-sur-calado: 88 vértices, 44 triángulos, 1 copias, d94c18f16a06
+paradaMetrovia-mall-del-sur-cerca: 18292 vértices, 9196 triángulos, 1 copias, bcfdf54864c6
+paradaMetrovia-mall-del-sur-vidrio: 960 vértices, 480 triángulos, 1 copias, bb57d458043a

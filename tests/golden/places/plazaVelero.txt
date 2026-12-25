@@ -1,0 +1,4 @@
+plazaVelero: 7982 vértices, 5376 triángulos, 1 copias, e51820855bf9
+plazaVelero-cerca: 3418 vértices, 2314 triángulos, 1 copias, 980e6d01e636
+plazaVelero-galvanizado: 1372 vértices, 1152 triángulos, 1 copias, 7808db8db947
+plazaVelero-galvanizado-cerca: 1208 vértices, 1544 triángulos, 1 copias, ae518ad68b5e

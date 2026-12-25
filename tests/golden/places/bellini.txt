@@ -1,0 +1,3 @@
+bellini-edificios-cerca-chico: 108 vértices, 54 triángulos, 1 copias, 51d35fd879f2
+bellini-batch: 20410 vértices, 10800 triángulos, 1 copias, f28ec39504ec
+bellini-batch: 10640 vértices, 5488 triángulos, 1 copias, a7d1229601f4

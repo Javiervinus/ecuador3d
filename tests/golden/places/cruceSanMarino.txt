@@ -1,0 +1,2 @@
+cruceSanMarino: 2190 vértices, 1252 triángulos, 1 copias, 5bba6fd24013
+cruceSanMarino-cerca: 6904 vértices, 3778 triángulos, 1 copias, 1879d8d7d638

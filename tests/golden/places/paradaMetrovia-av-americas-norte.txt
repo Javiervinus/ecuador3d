@@ -1,0 +1,4 @@
+paradaMetrovia-av-americas-norte: 2768 vértices, 1512 triángulos, 1 copias, 6c42e6797c47
+paradaMetrovia-av-americas-norte-calado: 32 vértices, 16 triángulos, 1 copias, c7d13c89f421
+paradaMetrovia-av-americas-norte-cerca: 5860 vértices, 2980 triángulos, 1 copias, ee0555129e15
+paradaMetrovia-av-americas-norte-vidrio: 288 vértices, 144 triángulos, 1 copias, ce373468fe6f

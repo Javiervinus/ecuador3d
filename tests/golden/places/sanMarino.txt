@@ -1,0 +1,16 @@
+sanMarino-hm-equipment-0: 24 vértices, 12 triángulos, 8 copias, 41a30d996cb7
+sanMarino-lamps-1: 296 vértices, 264 triángulos, 10 copias, 274540d1e9ad
+sanMarino-pb-equipment-1: 24 vértices, 12 triángulos, 5 copias, e3d612fb3e71
+sanMarino-pb-equipment-2: 24 vértices, 12 triángulos, 8 copias, 5eed6681cdad
+sanMarino-lamps-2: 296 vértices, 264 triángulos, 8 copias, b5e4b78917ef
+sanMarino-central-oeste-equipment-5: 24 vértices, 12 triángulos, 4 copias, 9887e4ed2b6c
+sanMarino-central-este-equipment-3: 24 vértices, 12 triángulos, 5 copias, 347eab74d9dc
+sanMarino-central-este-equipment-4: 24 vértices, 12 triángulos, 5 copias, efc5d131c8da
+sanMarino-lamps-0: 296 vértices, 264 triángulos, 14 copias, 83322705b39a
+sanMarino-batch: 47569 vértices, 19955 triángulos, 1 copias, 4c0ddfc7d1da
+sanMarino-batch: 1385 vértices, 733 triángulos, 1 copias, a159696d7332
+sanMarino-batch: 44 vértices, 22 triángulos, 1 copias, 1fdd593fd05d
+sanMarino-batch: 2374 vértices, 1192 triángulos, 1 copias, f2a73524ca35
+sanMarino-batch: 3370 vértices, 1930 triángulos, 1 copias, d57a81b9070b
+sanMarino-batch: 844 vértices, 422 triángulos, 1 copias, fcd7cd700c2e
+sanMarino-batch: 6988 vértices, 5248 triángulos, 1 copias, 3710c44ce282

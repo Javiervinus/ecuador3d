@@ -1,0 +1,1 @@
+{"proj4":"+proj=utm +zone=17 +south +datum=WGS84 +units=m +no_defs +type=crs","origin":{"easting":625382,"northing":9759548,"lon":-79.87248975946203,"lat":-2.175010541944826},"chunks":{"size":500,"nx":57,"nz":51,"xmin":-14250,"zmin":-12750},"waterLevel":0}

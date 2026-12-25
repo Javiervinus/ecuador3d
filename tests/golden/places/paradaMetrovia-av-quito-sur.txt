@@ -1,0 +1,4 @@
+paradaMetrovia-av-quito-sur: 8093 vértices, 4463 triángulos, 1 copias, f8510e074c1b
+paradaMetrovia-av-quito-sur-calado: 96 vértices, 48 triángulos, 1 copias, 396458ed33f9
+paradaMetrovia-av-quito-sur-cerca: 21124 vértices, 10612 triángulos, 1 copias, 11efbe4973c6
+paradaMetrovia-av-quito-sur-vidrio: 1056 vértices, 528 triángulos, 1 copias, 44398e3d5136

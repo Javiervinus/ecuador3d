@@ -1,0 +1,3 @@
+puenteElMuerto-pintura: 1408 vértices, 2656 triángulos, 1 copias, 7861af4d468e
+puenteElMuerto: 720 vértices, 672 triángulos, 1 copias, 135a0f348767
+puenteElMuerto-cerca: 312 vértices, 312 triángulos, 1 copias, 8a5f680582b9

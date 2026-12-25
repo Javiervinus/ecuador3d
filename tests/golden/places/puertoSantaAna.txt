@@ -1,0 +1,4 @@
+puertoSantaAna-edificios-cerca-chico: 34856 vértices, 17566 triángulos, 1 copias, 44e3b2a51cb1
+puertoSantaAna-batch: 47260 vértices, 25672 triángulos, 1 copias, 7a5f66a0501f
+puertoSantaAna-batch: 5456 vértices, 2816 triángulos, 1 copias, 4644e7faac4c
+puertoSantaAna-batch: 568 vértices, 284 triángulos, 1 copias, 4f0b315f5f5d

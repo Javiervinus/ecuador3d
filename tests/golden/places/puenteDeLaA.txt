@@ -1,0 +1,3 @@
+puenteDeLaA-pintura: 4972 vértices, 6384 triángulos, 1 copias, e254e40b7bf0
+puenteDeLaA-cerca: 2304 vértices, 1152 triángulos, 1 copias, 4e4e0950a5eb
+puenteDeLaA: 96 vértices, 48 triángulos, 1 copias, f8ae3fb4b723

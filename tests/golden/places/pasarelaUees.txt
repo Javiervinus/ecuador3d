@@ -1,0 +1,3 @@
+footbridge-deck: 2184 vértices, 1092 triángulos, 1 copias, 5daf838c5498
+footbridge-glass: 8 vértices, 4 triángulos, 1 copias, 667f4b8576e9
+pasarelaUees-batch: 12950 vértices, 6456 triángulos, 1 copias, 4d790742d7f5

@@ -1,0 +1,7 @@
+thePoint-corona-baranda-railGlass: 320 vértices, 160 triángulos, 1 copias, eb7d6a098e79
+thePoint-calle-barandas: 160 vértices, 80 triángulos, 1 copias, 1979fd21f520
+thePoint-anexo-vidrio: 224 vértices, 112 triángulos, 1 copias, df67ca2e9a1e
+thePoint-batch: 49733 vértices, 53163 triángulos, 1 copias, fb901c8cba9a
+thePoint-batch: 11152 vértices, 5576 triángulos, 1 copias, b9854c69ef59
+thePoint-batch: 220 vértices, 110 triángulos, 1 copias, 169b39922c98
+thePoint-batch: 984 vértices, 492 triángulos, 1 copias, 945276fce907

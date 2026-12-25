@@ -1,0 +1,5 @@
+palacioCristal: 44431 vértices, 47676 triángulos, 1 copias, d6b89491ad8f
+palacioCristal-calado: 528 vértices, 264 triángulos, 1 copias, e98a603e440f
+palacioCristal-cerca: 20288 vértices, 33184 triángulos, 1 copias, 243caf05e987
+palacioCristal-claro: 16 vértices, 8 triángulos, 1 copias, 2b7b782c9621
+palacioCristal-vidrio: 192 vértices, 96 triángulos, 1 copias, a88c4576f926

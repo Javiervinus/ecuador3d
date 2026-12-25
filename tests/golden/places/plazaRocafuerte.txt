@@ -1,0 +1,6 @@
+plazaRocafuerte-pulido: 752 vértices, 676 triángulos, 1 copias, c5cf01266778
+plazaRocafuerte: 2024 vértices, 1012 triángulos, 1 copias, 5de74512395e
+plazaRocafuerte-cerca: 2315 vértices, 1377 triángulos, 1 copias, 72d64f9692bf
+plazaRocafuerte-bronce: 72 vértices, 36 triángulos, 1 copias, 25f3210e7c21
+plazaRocafuerte-bronce-cerca: 400 vértices, 420 triángulos, 1 copias, 766f58bcf2b6
+plazaRocafuerte-metal: 1872 vértices, 1152 triángulos, 1 copias, 149b77252798

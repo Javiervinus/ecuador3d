@@ -1,0 +1,4 @@
+paradaMetrovia-av-quito-norte: 5220 vértices, 2868 triángulos, 1 copias, bcf4c8d4019b
+paradaMetrovia-av-quito-norte-calado: 56 vértices, 28 triángulos, 1 copias, b1b5d6dec279
+paradaMetrovia-av-quito-norte-cerca: 12544 vértices, 6352 triángulos, 1 copias, 2654d7ef677f
+paradaMetrovia-av-quito-norte-vidrio: 576 vértices, 288 triángulos, 1 copias, c819ef1d5d0f

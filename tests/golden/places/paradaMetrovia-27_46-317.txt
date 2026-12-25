@@ -1,0 +1,4 @@
+paradaMetrovia-27_46-317: 3428 vértices, 1872 triángulos, 1 copias, 97a06c74c7a4
+paradaMetrovia-27_46-317-calado: 40 vértices, 20 triángulos, 1 copias, 48e60e3f6182
+paradaMetrovia-27_46-317-cerca: 7684 vértices, 3892 triángulos, 1 copias, 7f9757782b10
+paradaMetrovia-27_46-317-vidrio: 384 vértices, 192 triángulos, 1 copias, bf1b88b64cfd

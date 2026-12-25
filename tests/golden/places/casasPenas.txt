@@ -1,0 +1,5 @@
+casasPenas-edificios-cerca-chico: 7392 vértices, 3696 triángulos, 1 copias, e508b0f68587
+casasPenas-edificios-cerca-chico-calado: 168 vértices, 84 triángulos, 1 copias, 4cd2b49f9072
+casasPenas-batch: 14100 vértices, 6986 triángulos, 1 copias, 61cda13f39e3
+casasPenas-batch: 2704 vértices, 1352 triángulos, 1 copias, 205d4f5bde11
+casasPenas-batch: 152 vértices, 76 triángulos, 1 copias, 97d79f8f8398
