@@ -830,8 +830,13 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
 - **Se entra con lo cercano completo** (`prewarm.gate`): la primera imagen es solo la mitad de la pantalla de
   carga. Desde ahí, sin dibujar y sin tope por cuadro, se hacen de a uno los programas de alrededor, el tráfico,
   los estacionados, las luces, los materiales a su tamaño y la gente, y se esperan el detalle de las casas, las
-  fachadas con foto y las fotos aéreas de cerca. Sus archivos se bajan mientras se arma la ciudad
-  (`core/ahead.ts`). Si la red no alcanza, se entra a los `maxMs` y lo que falta llega de a poco.
+  fachadas con foto y las fotos aéreas de cerca. Si la red no alcanza, se entra a los `maxMs` y lo que falta llega de
+  a poco: las texturas grandes, a la mitad de tamaño primero.
+- **La red y el procesador trabajan a la vez**: todo lo de la entrada baja en una sola fila, en el orden en que se usa y
+  de a `prewarm.gate.downloads` (`core/ahead.ts`), en un worker (`core/downloads.ts`), porque con el hilo principal
+  ocupado Chrome deja de recibir lo que él pidió. Primero el código y el relieve, y al final las calles, que es lo que más
+  pesa. Mientras llegan se arma casi toda la ciudad y se piden sus programas; en Safari, además, se estrenan (`rehearse`,
+  en `main.ts`).
 - **Ningún programa se estrena jugando**: pedirlo no basta, porque Safari 27.2 lo termina de armar en su primer dibujo
   y ahí se traba. Detrás de la pantalla de carga, una pieza de cada clase que se preparó sin verse sale en un cuadro
   del juego, con sus sombras (`drawUnseen`). En los navegadores con motor de Safari se piden de a uno y se estrena uno

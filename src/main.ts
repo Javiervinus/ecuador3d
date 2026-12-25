@@ -163,37 +163,35 @@ async function main(): Promise<void> {
   const roster = new Roster(game.characters, models, document.baseURI);
   const firstCharacter = roster.initial();
   const { gate } = game.prewarm;
-  // Todo lo que hace falta para entrar, en el orden en que da trabajo: el relieve (lo pide index.html), con el que se arma
-  // la ciudad, y al final lo que más pesa. Detrás va lo cercano, en el orden en que se usa: la red no se queda quieta.
+  // El relieve y las calles no necesitan la tarjeta gráfica: se abren mientras el navegador la entrega.
+  const reliefJob = Heightmap.load(manifestUrl, manifest.heightmap);
+  // Si falla, lo dice quien lo espera más abajo.
+  reliefJob.catch(() => {});
+  // Todo lo que hace falta para entrar baja por tandas, en el orden en que da trabajo: con el relieve (lo pide index.html) se
+  // arma la ciudad; las calles, que pesan lo que todo eso junto, van al final. Detrás va lo cercano, en el orden en que se
+  // usa: la red no se queda quieta.
   const { traffic: lanes, parking: spots, walks: paths, fit: fitFiles } = manifest;
   const { file: overviewFile } = game.imagery.overview;
   const { first: smallColor, color: wholeColor, surface } = materialsConfig.files;
   const [atWorld, atPage] = [manifestUrl, document.baseURI].map((base) => (file: string | undefined) => (file ? [new URL(file, base).href] : []));
   fetchAhead(
     [
-      ...[manifest.places?.zones, manifest.water?.url, manifest.bridges?.url, manifest.lamps?.url].flatMap(atWorld),
-      ...atPage(overviewFile ? firstPart(overviewFile) : undefined),
-      ...atPage(firstCharacter.modelConfig.publicUrl),
-      ...atPage(splits(wholeColor) ? firstPart(wholeColor) : smallColor),
-      ...atWorld(`../streets/${fitFiles?.first ?? 'fit.bin'}`),
-      ...atWorld(fitFiles && `../streets/${fitFiles.rest}`),
-      ...atWorld(lanes?.url),
-      ...atPage(vehiclesConfig.skin.file),
-      ...atWorld(spots?.url),
-      ...atPage(lastPart(wholeColor)),
-      ...(paths ? [...atWorld(paths.url), ...[peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].flatMap(atPage)] : []),
-      ...atPage(firstPart(surface)),
-      ...atPage(splits(surface) ? lastPart(surface) : undefined),
-      ...atPage(overviewFile && splits(overviewFile) ? lastPart(overviewFile) : undefined),
+      [manifest.places?.zones, manifest.water?.url, manifest.bridges?.url, manifest.lamps?.url].flatMap(atWorld),
+      [overviewFile ? firstPart(overviewFile) : undefined, firstCharacter.modelConfig.publicUrl, splits(wholeColor) ? firstPart(wholeColor) : smallColor].flatMap(atPage),
+      atWorld(`../streets/${fitFiles?.first ?? 'fit.bin'}`),
+      [
+        ...[fitFiles && `../streets/${fitFiles.rest}`, lanes?.url].flatMap(atWorld),
+        ...atPage(vehiclesConfig.skin.file),
+        ...atWorld(spots?.url),
+        ...atPage(lastPart(wholeColor)),
+        ...(paths ? [...atWorld(paths.url), ...[peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].flatMap(atPage)] : []),
+        ...[firstPart(surface), splits(surface) ? lastPart(surface) : undefined, overviewFile && splits(overviewFile) ? lastPart(overviewFile) : undefined].flatMap(atPage),
+      ],
     ],
     gate.downloads,
     downloadAside,
+    reliefJob,
   );
-
-  // El relieve y las calles no necesitan la tarjeta gráfica: se abren mientras el navegador la entrega.
-  const reliefJob = Heightmap.load(manifestUrl, manifest.heightmap);
-  // Si falla, lo dice quien lo espera más abajo.
-  reliefJob.catch(() => {});
   // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
   const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
 
