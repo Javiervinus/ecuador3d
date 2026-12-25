@@ -9,6 +9,8 @@ export interface PlacesIndex {
 
 const NAME = 'virtual:places';
 const ID = `\0${NAME}`;
+/** Los dos: el que se escribe en un import y el de adentro. */
+const MINE = /virtual:places$/;
 
 /** Aparte, en un worker: el código de los lugares cree que está en un navegador (server/noScreen.ts), y Vite no debe creerlo. */
 const read = (root: string): Promise<PlacesIndex> =>
@@ -34,14 +36,16 @@ export function placesIndex(): Plugin {
     buildStart() {
       index = null;
     },
-    resolveId: (id) => (id === NAME ? ID : null),
-    async load(id) {
-      if (id !== ID) return null;
-      const { json, files } = await (index ??= read(root));
-      sources = new Set(files.map(normalizePath));
-      for (const file of files) this.addWatchFile(file);
-      // El navegador lee antes un JSON que el mismo dato escrito como código.
-      return `export default JSON.parse(${JSON.stringify(json)});`;
+    resolveId: { filter: { id: MINE }, handler: () => ID },
+    load: {
+      filter: { id: MINE },
+      async handler() {
+        const { json, files } = await (index ??= read(root));
+        sources = new Set(files.map(normalizePath));
+        for (const file of files) this.addWatchFile(file);
+        // El navegador lee antes un JSON que el mismo dato escrito como código.
+        return `export default JSON.parse(${JSON.stringify(json)});`;
+      },
     },
     hotUpdate({ file, modules }) {
       if (!sources.has(file)) return;
