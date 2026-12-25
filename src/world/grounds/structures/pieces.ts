@@ -505,7 +505,7 @@ export function placePiece(shapes: Shapes, walk: Walkable, name: string, at: Vec
     // El que cuelga no tiene poste: se pasa por debajo.
     if (solid) walk.post([at[0], at[2]], solid / 2 + 0.05, at[1], light.height, true);
     const [x, , z] = put(seat, light.reach ?? 0, 0, 0);
-    return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led, spread: light.spread };
+    return { x, z, y: floor, h: at[1] + light.height - floor, arm: turn, power: light.power, led: light.led, spread: light.spread, aimed: light.aimed };
   }
   pieceOf(name).make(seat);
   blockPiece(walk, name, at, turn);
