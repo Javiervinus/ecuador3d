@@ -1417,7 +1417,12 @@ async function main(): Promise<void> {
       const bounds = (o as THREE.Mesh).geometry?.boundingSphere;
       if (bounds && sphere.copy(bounds).applyMatrix4(o.matrixWorld).distanceToPoint(player.position) < gate.around) close.push(o);
     });
-    for (const o of close) await uploads.tree(o);
+    for (const o of close) {
+      // Con un viaje de por medio, lo que quedó atrás ya se soltó.
+      let top = o;
+      while (top.parent) top = top.parent;
+      if (top === scene) await uploads.tree(o);
+    }
   });
   // Al final: lo suyo es lo que más pesa de lo cercano, y con internet lento se entra sin esperarlo (`gate.maxMs`).
   void soon('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
