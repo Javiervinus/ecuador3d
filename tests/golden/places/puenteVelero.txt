@@ -1,0 +1,2 @@
+puenteVelero: 9012 vértices, 6668 triángulos, 1 copias, 7c303863473a
+puenteVelero-cerca: 7732 vértices, 5688 triángulos, 1 copias, fdd4b30bb8e7

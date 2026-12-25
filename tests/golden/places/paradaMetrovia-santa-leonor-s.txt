@@ -1,0 +1,4 @@
+paradaMetrovia-santa-leonor-s: 2292 vértices, 1260 triángulos, 1 copias, d898e49a5afe
+paradaMetrovia-santa-leonor-s-calado: 24 vértices, 12 triángulos, 1 copias, 7fb6662dece9
+paradaMetrovia-santa-leonor-s-cerca: 5140 vértices, 2620 triángulos, 1 copias, cc7e87a5dcd1
+paradaMetrovia-santa-leonor-s-vidrio: 192 vértices, 96 triángulos, 1 copias, 1a24c97f44a5

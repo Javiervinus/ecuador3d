@@ -1,0 +1,4 @@
+gobernacion: 111112 vértices, 59260 triángulos, 1 copias, d9729113cb8f
+gobernacion-vidrio: 864 vértices, 460 triángulos, 1 copias, 84a2de06704b
+gobernacion-cerca: 46049 vértices, 25737 triángulos, 1 copias, 339fdd4e893d
+gobernacion-techoVidrio: 48 vértices, 24 triángulos, 1 copias, b03679cf258d

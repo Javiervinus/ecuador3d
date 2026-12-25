@@ -1,0 +1,3 @@
+paradaCatedral: 3862 vértices, 2156 triángulos, 1 copias, 05cd2b50534d
+paradaCatedral-cerca: 8936 vértices, 4528 triángulos, 1 copias, 0f67bafc5640
+paradaCatedral-vidrio: 144 vértices, 72 triángulos, 1 copias, bb581f6b0cbb

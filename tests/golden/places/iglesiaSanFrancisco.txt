@@ -1,0 +1,5 @@
+iglesiaSanFrancisco-stone: 36308 vértices, 15074 triángulos, 1 copias, 0f249a5092cf
+iglesiaSanFrancisco-plaza: 5610 vértices, 1870 triángulos, 1 copias, 8d1dd498d500
+iglesiaSanFrancisco-glass: 456 vértices, 228 triángulos, 1 copias, e59cc673a341
+iglesiaSanFrancisco-water: 274 vértices, 240 triángulos, 1 copias, 2709795381b3
+iglesiaSanFrancisco-detail: 38461 vértices, 16116 triángulos, 1 copias, 799a41e090a8

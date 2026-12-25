@@ -1,0 +1,3 @@
+terminalTerrestre: 17565 vértices, 10353 triángulos, 1 copias, 53c28abc8f97
+terminalTerrestre-cerca: 10696 vértices, 6028 triángulos, 1 copias, 7561a9212313
+terminalTerrestre-vidrio: 300 vértices, 150 triángulos, 1 copias, ac3332110527

@@ -1,0 +1,3 @@
+peajeYaguachi: 15456 vértices, 8000 triángulos, 1 copias, ad07cbb30b1f
+peajeYaguachi-cerca: 2952 vértices, 1476 triángulos, 1 copias, c5de64407d0d
+peajeYaguachi-vidrio: 72 vértices, 36 triángulos, 1 copias, 085f04d348fb

@@ -1,0 +1,5 @@
+Mesh: 24 vértices, 12 triángulos, 8 copias, ebe6ca6ba1da
+catedralMetropolitana-glass: 1434 vértices, 1086 triángulos, 1 copias, 2be5957c25be
+catedralMetropolitana-rails: 300 vértices, 150 triángulos, 1 copias, 7f3a8c13693f
+catedralMetropolitana-batch: 80236 vértices, 63148 triángulos, 1 copias, a5b374868820
+catedralMetropolitana-batch: 111231 vértices, 65668 triángulos, 1 copias, 3af05cae2cc6

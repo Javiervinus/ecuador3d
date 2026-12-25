@@ -1,0 +1,3 @@
+mallDelSur: 19799 vértices, 11675 triángulos, 1 copias, bdb64a6be9d3
+mallDelSur-vidrio: 1222 vértices, 924 triángulos, 1 copias, 4f54b4b0e846
+mallDelSur-cerca: 11710 vértices, 6630 triángulos, 1 copias, 33ae5baee7c2

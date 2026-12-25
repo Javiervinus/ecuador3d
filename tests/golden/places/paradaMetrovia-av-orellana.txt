@@ -1,0 +1,4 @@
+paradaMetrovia-av-orellana: 3109 vértices, 1747 triángulos, 1 copias, 40e6173327d8
+paradaMetrovia-av-orellana-calado: 32 vértices, 16 triángulos, 1 copias, 736dfdc42934
+paradaMetrovia-av-orellana-cerca: 7108 vértices, 3604 triángulos, 1 copias, f794462c51ef
+paradaMetrovia-av-orellana-vidrio: 288 vértices, 144 triángulos, 1 copias, 2991d16f6c05

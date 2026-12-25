@@ -1,0 +1,4 @@
+paradaMetrovia-bloques-del-seguro-n: 2768 vértices, 1512 triángulos, 1 copias, b9417d288421
+paradaMetrovia-bloques-del-seguro-n-calado: 32 vértices, 16 triángulos, 1 copias, f6eee1934079
+paradaMetrovia-bloques-del-seguro-n-cerca: 6148 vértices, 3124 triángulos, 1 copias, cd518d0c5ede
+paradaMetrovia-bloques-del-seguro-n-vidrio: 288 vértices, 144 triángulos, 1 copias, 64e97cb745ae

@@ -1,0 +1,4 @@
+paradaMetrovia-parque-centenario: 7229 vértices, 4011 triángulos, 1 copias, f3dc4107ffe6
+paradaMetrovia-parque-centenario-calado: 80 vértices, 40 triángulos, 1 copias, adffc0219148
+paradaMetrovia-parque-centenario-cerca: 18400 vértices, 9280 triángulos, 1 copias, 1502431d9678
+paradaMetrovia-parque-centenario-vidrio: 864 vértices, 432 triángulos, 1 copias, 5fce0d8399bf

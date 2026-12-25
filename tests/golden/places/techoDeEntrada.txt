@@ -1,0 +1,1 @@
+techoDeEntrada: 216 vértices, 108 triángulos, 1 copias, 86fa41bab0bb

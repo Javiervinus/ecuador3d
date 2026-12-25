@@ -1,0 +1,4 @@
+paradaMetrovia-capwell-o: 3972 vértices, 2176 triángulos, 1 copias, 86ba84248c9c
+paradaMetrovia-capwell-o-calado: 48 vértices, 24 triángulos, 1 copias, 1557302cded9
+paradaMetrovia-capwell-o-cerca: 9028 vértices, 4564 triángulos, 1 copias, 8aa0a1f7d81e
+paradaMetrovia-capwell-o-vidrio: 480 vértices, 240 triángulos, 1 copias, 3353d274ca0f

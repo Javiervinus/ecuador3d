@@ -1,0 +1,4 @@
+puenteDuranSantay-pintura: 31872 vértices, 16272 triángulos, 1 copias, 8d5e629bcddd
+puenteDuranSantay: 1504 vértices, 752 triángulos, 1 copias, 0ba11f1b26de
+puenteDuranSantay-lona: 2700 vértices, 4704 triángulos, 1 copias, e28609bbb1f3
+puenteDuranSantay-cerca: 5472 vértices, 2736 triángulos, 1 copias, f22e0712a930

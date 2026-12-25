@@ -1,0 +1,4 @@
+Mesh: 400 vértices, 332 triángulos, 1 copias, c897b9b70462
+Mesh: 11012 vértices, 14128 triángulos, 1 copias, 2da4baefb149
+wheel-lights: 4 vértices, 2 triángulos, 1 copias, 8d9a9da223a6
+Mesh: 318 vértices, 612 triángulos, 36 copias, 13df62b7f347

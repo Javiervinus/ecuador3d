@@ -1,0 +1,4 @@
+paradaMetrovia-av-machala: 3213 vértices, 1815 triángulos, 1 copias, 183b0022c32a
+paradaMetrovia-av-machala-calado: 32 vértices, 16 triángulos, 1 copias, 145223fb4a13
+paradaMetrovia-av-machala-cerca: 8068 vértices, 4084 triángulos, 1 copias, d36f11f07d9f
+paradaMetrovia-av-machala-vidrio: 288 vértices, 144 triángulos, 1 copias, 581dce61f0c5

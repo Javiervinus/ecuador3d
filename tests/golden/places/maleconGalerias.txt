@@ -1,0 +1,3 @@
+maleconGalerias: 19025 vértices, 10631 triángulos, 1 copias, 7fbb3040c367
+maleconGalerias-cerca: 5781 vértices, 3288 triángulos, 1 copias, 9943a945ddd6
+maleconGalerias-vidrio: 340 vértices, 170 triángulos, 1 copias, c26a878992b1
