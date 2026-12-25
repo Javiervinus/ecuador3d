@@ -1,5 +1,5 @@
 /**
- * Contrato del formato de edificios entre el pipeline (pipeline/build_world.py, pasos
+ * Contrato del formato de edificios entre el pipeline (pipeline/world/, pasos
  * `buildings`, `roofs` y `shops`), el worker que arma la geometría y el shader de fachadas.
  * Vive aparte del worker para poder importarlo desde el hilo principal sin cargar el worker.
  */

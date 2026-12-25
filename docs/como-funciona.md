@@ -51,6 +51,11 @@ Límites de las fuentes:
 ~400 MB de descargas reutilizables en `pipeline/.cache/`. Los pasos se pueden rehacer sueltos:
 `uv run pipeline/build_world.py --steps imagery,trees`.
 
+`build_world.py` es solo la entrada: la lista de pasos, su orden y el manifest. Cada paso vive en
+`pipeline/world/` (`roads.py`, `bridges.py`…), y lo que comparten (el marco, el contexto, leer y
+escribir) en `pipeline/world/base.py`. Un paso nuevo es un archivo ahí y una línea en `RUNNERS`.
+CI revisa el Python sin correrlo; en la máquina es `uvx ruff@0.17.8 check pipeline`.
+
 | Paso | Qué hace |
 |---|---|
 | `water` | Ríos y esteros de Overture → polígonos locales |

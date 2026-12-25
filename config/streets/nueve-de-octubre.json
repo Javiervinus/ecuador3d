@@ -3,7 +3,7 @@
  "sources": [
   "Huellas: OpenStreetMap (ODbL), © colaboradores de OpenStreetMap; donde falta la huella, un rectángulo con el frente del inventario",
   "Inventario de fachadas (tipos, pisos, portales y colores estimados): recorrido de Google Street View de agosto–septiembre de 2024, solo mirado; nada de sus imágenes está en el repositorio",
-  "Bordes de calzada: la calzada de los datos del mundo (pipeline/build_world.py)",
+  "Bordes de calzada: la calzada de los datos del mundo (pipeline/world/roads.py)",
   "Commons: Category:Avenida_9_de_Octubre, Category:San_Francisco_Church,_Guayaquil, Category:Columna_de_los_Próceres_de_1820"
  ],
  "defaults": {

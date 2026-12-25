@@ -31,7 +31,8 @@ from pathlib import Path
 
 import numpy as np
 import shapely
-from build_world import read_heightmap
+
+from world.base import read_heightmap
 
 
 class World:

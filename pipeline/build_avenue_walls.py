@@ -24,12 +24,12 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
-import build_world as world
+from world.base import build_frame
 
 ROOT = Path(__file__).resolve().parent.parent
 cfg = json.loads((ROOT / "config/region.json").read_text())
 rules = json.loads((ROOT / "pipeline/planting/avenida-samborondon.json").read_text())
-frame = world.build_frame(cfg)
+frame = build_frame(cfg)
 out = ROOT / cfg["outputDir"]
 manifest = json.loads((out / "manifest.json").read_text())
 cache = Path(sys.argv[1]) if len(sys.argv) > 1 else sorted((ROOT / cfg["cacheDir"]).glob("osm-avenue-samborondon-*.json.gz"))[-1]
