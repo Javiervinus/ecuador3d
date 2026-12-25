@@ -13,7 +13,7 @@ import { Halos } from '../render/halos';
 import { nightLight } from '../render/nightLight';
 import { sendTextureOnce } from '../render/sendOnce';
 import { tsl } from '../render/tsl';
-import { showMissing } from '../ui/bootNotice';
+import { reportMissing } from '../core/failures';
 import type { DeckLamps } from './bridges';
 import type { DeckJob, DeckLit } from './deckLight';
 import type { Solids } from '../vehicles/solids';
@@ -309,7 +309,7 @@ export class StreetLamps {
     this.group.name = 'street-lamps';
     const n = lamps.count;
 
-    this.worker = new SteadyWorker(lampWorker, showMissing);
+    this.worker = new SteadyWorker(lampWorker, reportMissing);
     this.worker.onmessage = (event: MessageEvent<LampResult | DeckResult>) => this.receive(event.data);
     this.worker.onerror = (event) => console.error('[lamps] worker', event.message);
     this.worker.post(() => this.setup());

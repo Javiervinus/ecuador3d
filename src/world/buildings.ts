@@ -12,7 +12,7 @@ import { sendOnce } from '../render/sendOnce';
 import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
 import type { Uploads } from '../render/uploads';
-import { startFailed } from '../ui/bootNotice';
+import { startFailed } from '../core/failures';
 import { META_STRIDE, ROOF_KIND, packShopMix } from '../formats/buildings';
 import { RELIEF_TABLE } from '../formats/relief';
 import type { Heightmap, HeightPatch } from './heightmap';

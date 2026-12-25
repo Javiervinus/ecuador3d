@@ -11,7 +11,7 @@ import { shared } from '../../../render/tsl';
 import type { Pass } from '../../../vehicles/passage';
 import type { Solids } from '../../../vehicles/solids';
 import type { Uploads } from '../../../render/uploads';
-import { showMissing } from '../../../ui/bootNotice';
+import { reportMissing } from '../../../core/failures';
 import type { Heightmap } from '../../heightmap';
 import { type CellMade, type CellRequest, type FarArrays, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from '../../../formats/plants';
 import { overlay } from './build';
@@ -93,7 +93,7 @@ export class Plants {
     private readonly uploads: Uploads,
   ) {
     this.group.name = 'plants';
-    this.ready = this.load().catch((err: unknown) => showMissing(new Error(`Plantas: ${err}`)));
+    this.ready = this.load().catch((err: unknown) => reportMissing(new Error(`Plantas: ${err}`)));
   }
 
   private async load(): Promise<void> {
@@ -106,7 +106,7 @@ export class Plants {
       }
       return [job, Object.values(job.plants).map((a) => a.buffer)];
     };
-    const worker = new SteadyWorker(plantWorker, showMissing);
+    const worker = new SteadyWorker(plantWorker, reportMissing);
     const made = await new Promise<PlantsMade>((resolve, reject) => {
       worker.onmessage = (event: MessageEvent<PlantsMade>) => resolve(event.data);
       worker.onerror = (event) => reject(new Error(event.message));
