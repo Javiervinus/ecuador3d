@@ -106,6 +106,25 @@ def buildings_at(folder: Path, fr: Frame, here: shapely.Point, plans: list[shape
     return (own if len(own) == 1 else found), around
 
 
+def opened(ctx: Ctx, path: Path, laid: shapely.Geometry, plan: shapely.Geometry) -> bool:
+    """¿`plan` es la planta `laid` que puso una corrección, menos la calle que le abrió después el paso `alleys`? Ponerla
+    otra vez entera volvería a tapar esa calle."""
+    if not already(laid, plan) or shapely.area(shapely.difference(plan, laid)) > 0.5:
+        return False
+    lanes, fr = ctx.cfg["buildings"]["alleys"], ctx.frame
+    foot = 0.5 * float(lanes["footpaths"]["wide"])
+    ways = [(w["line"], 0.5 * float(w["wide"])) for w in lanes["open"]["paths"]] + [(w, foot) for w in lanes["footpaths"]["open"]]
+    ways = [(shapely.linestrings([fr.lonlat_to_local(q[1], q[0]) for q in line]), half) for line, half in ways]
+    i, j = (int(v) for v in path.stem.split("_"))
+    for near in itertools.product(range(i - 1, i + 2), range(j - 1, j + 2)):
+        street = ctx.out / "roads" / f"{near[0]}_{near[1]}.json"
+        rows = json.loads(street.read_text())["r"] if street.exists() else []
+        ways += [(shapely.linestrings(np.reshape(row[8], (-1, 2))), max(foot, float(row[1]))) for row in rows]
+    slack = 2 * float(ctx.cfg["buildings"]["simplifyTolerance"])
+    near = [shapely.buffer(line, half + slack) for line, half in ways if shapely.distance(line, laid) < half]
+    return shapely.area(shapely.difference(shapely.difference(laid, plan), shapely.union_all(near))) < 0.5
+
+
 def cut_plan(ctx: Ctx, fix: dict, path: Path, poly: shapely.Geometry, here: shapely.Point) -> shapely.Geometry | None:
     """La planta `poly` sin lo que pisa las calles de alrededor, o None si no pisa ninguna."""
     ac = ctx.cfg["buildings"]["avenues"]
@@ -216,7 +235,7 @@ def step_avenues(ctx: Ctx) -> None:
         elif fix["do"] == "shape":
             kept, *others = plans or (poly,)
             others = [o for o in others if not any(already(o, p) for p in around)]  # las que dejó otra pasada no se repiten
-            if shapely.area(shapely.symmetric_difference(kept, poly)) < 0.5:
+            if shapely.area(shapely.symmetric_difference(kept, poly)) < 0.5 or opened(ctx, path, kept, poly):
                 if "height" not in fix or not lift(data, b, float(fix["height"])):
                     continue
                 touch(poly)
