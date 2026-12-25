@@ -9,7 +9,6 @@ import { downloadAside } from './core/downloads';
 import { again, download, insist } from './core/retry';
 import * as THREE from 'three/webgpu';
 import assets from '../config/assets.json';
-import blocks from '../config/blocks.json';
 import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
 import { Controls } from './core/controls';
@@ -18,7 +17,7 @@ import { FrameBudget } from './core/frameBudget';
 import { GeoFrame } from './core/geo';
 import { InFlight } from './core/inFlight';
 import { NearFirst } from './core/nearFirst';
-import { giveWay, nextFrame } from './core/pace';
+import { giveWay } from './core/pace';
 import { Input } from './core/input';
 import { Rounds } from './core/rounds';
 import { Signal } from './core/signal';
@@ -37,17 +36,16 @@ import { GpuTimer, timesTheCard } from './render/gpuTimer';
 import { lighting } from './render/lightingUniforms';
 import { markStill, restHere } from './render/observer';
 import { Post } from './render/post';
+import { Picture } from './render/picture';
 import { Programs } from './render/programs';
 import { AdaptiveQuality, type Quality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { SteadyQuality } from './render/steadyQuality';
 import { TimeOfDay } from './render/timeOfDay';
-import { drawToCanvas } from './render/canvasSamples';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { sendOnce } from './render/sendOnce';
 import { batchStill } from './render/stillBatch';
-import { drawUnseen } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
@@ -69,7 +67,6 @@ import { Aerialways } from './world/aerialways';
 import { Bridges } from './world/bridges';
 import { loadBronzes } from './world/bronzes';
 import { blockSample, buildingCrew, Buildings, housesSample, skylineSample } from './world/buildings';
-import { cityBlocks } from './world/cityBlocks';
 import { lightDecks } from './world/deckLight';
 import { hangBoards } from './world/overheadBoards';
 import { OverheadWires } from './world/overheadWires';
@@ -77,7 +74,6 @@ import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Plants } from './world/grounds/plants/plants';
 import { GroundScene, loadGrounds } from './world/grounds/scene';
 import { Structures } from './world/grounds/structures/scene';
-import { Tunnels } from './world/tunnels/tunnels';
 import { Heightmap } from './world/heightmap';
 import { Imagery } from './world/imagery';
 import { CurbSide } from './world/curbSide';
@@ -105,6 +101,7 @@ import { PlaceGuide, placeDirectory } from './ui/places';
 import { bringAround, settleAround } from './app/around';
 import { Arrivals } from './app/boot/arrivals';
 import { Card } from './app/boot/card';
+import { housePlan, roadPlan } from './app/boot/cityPlan';
 import { entryFiles } from './app/boot/entryFiles';
 import { EntryGate } from './app/boot/entryGate';
 import { Errands } from './app/boot/errands';
@@ -112,6 +109,8 @@ import { HeldBack } from './app/boot/heldBack';
 import { LoadingBar } from './app/boot/loadingBar';
 import { MaterialTurns } from './app/boot/materialTurns';
 import { bringTextures, prepareAround, prepareRest, uploadAround } from './app/boot/nearby';
+import { rehearse } from './app/boot/rehearsal';
+import { carve, type Land } from './app/boot/relief';
 import { startPoint } from './app/boot/startPoint';
 import { carGround, walkGround } from './app/boot/streetGround';
 import { Subject } from './app/cameraSubject';
@@ -203,6 +202,7 @@ async function main(): Promise<void> {
   const quality: Quality = post
     ? new AdaptiveQuality(renderer, post, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer)
     : new SteadyQuality(renderer, env.sun, game.quality, game.render.maxPixelRatio, gpuTimer, game);
+  const picture = new Picture({ renderer, scene, camera, cockpit, post, gpuTimer });
   const geo = new GeoFrame(manifest);
   const budget = new FrameBudget(game.frameBudget, 1000 / game.render.frameCap.maxFps);
   const uploads = new Uploads(renderer, budget);
@@ -223,34 +223,25 @@ async function main(): Promise<void> {
   // Zonas con su propio suelo, más fino que el relieve (config/grounds/): ahí no va nada de los datos.
   const grounds = loadGrounds();
   const clearedByPlaces = Monuments.clearedTest(game.monuments, geo);
-  let tunnels!: Tunnels;
-  const heightmapJob = reliefJob.then((hm) => {
-    hm.sink(grounds.river);
-    for (const { file } of grounds.zones) for (const { ring, height, margin } of file.even ?? []) hm.even(ring, height, margin);
-    // Los túneles quitan el relieve en sus rampas y bocas: sus zonas van antes de armar nada.
-    tunnels = new Tunnels(hm);
-    grounds.add(tunnels.zones());
-    hm.grounds = grounds;
-    return hm;
-  });
+  const reliefReady = reliefJob.then((heightmap) => carve(heightmap, grounds));
   // Barandas, pasarelas, cubiertas y faroles de esas zonas (config/grounds/structures/).
-  const structuresJob = heightmapJob.then((hm) => new Structures(hm, manifest.waterLevel));
+  const structuresJob = reliefReady.then(({ heightmap }) => new Structures(heightmap, manifest.waterLevel));
   // Lugares icónicos: reemplazan a los edificios de los datos en su huella. Solo necesitan el relieve: con internet lento
   // se arman mientras bajan las calles; si ya llegaron, más abajo, con los workers trabajando.
-  const buildMonuments = (hm: Heightmap): Monuments => {
+  const buildMonuments = ({ heightmap, tunnels }: Land): Monuments => {
     tunnels.build(game.monuments.signs);
-    return new Monuments(game.monuments, geo, hm, manifest.waterLevel, game.render.fog);
+    return new Monuments(game.monuments, geo, heightmap, manifest.waterLevel, game.render.fog);
   };
   let streetsHere = false;
   void fitJob.then(() => (streetsHere = true));
-  const earlyMonuments = structuresJob.then(giveWay).then(async () => (streetsHere ? null : buildMonuments(await heightmapJob)));
+  const earlyMonuments = structuresJob.then(giveWay).then(async () => (streetsHere ? null : buildMonuments(await reliefReady)));
   // Si falla, lo dice quien lo espera más abajo.
   earlyMonuments.catch(() => {});
   // Puentes: su geometría necesita el relieve (pilas, rampas) y sus postes van al alumbrado.
   const own = Monuments.fromBridges(game.monuments);
   const crossings = Monuments.footbridges(game.monuments, geo);
   const ownDecks = [...crossings.map((c) => c.at), ...own.decks];
-  const bridgesJob = heightmapJob.then((hm) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, hm, ownDecks, own.posts, own.opens));
+  const bridgesJob = reliefReady.then(({ heightmap }) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, heightmap, ownDecks, own.posts, own.opens));
   const overviewJob = again(() => imagery.loadOverview(manifestUrl));
   const districtsJob = loadDistricts(districtsConfig, manifestUrl, manifest);
   const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads, flight);
@@ -278,7 +269,7 @@ async function main(): Promise<void> {
   // Con lo primero que llega se arma casi toda la ciudad. Las calles son lo que más pesa y lo último: hasta tenerlas falta
   // lo de las veredas, los cables y los postes.
   const cityJob = Promise.all([
-    bar.step(w.heightmap, heightmapJob),
+    bar.step(w.heightmap, reliefReady),
     bar.step(w.overview, overviewJob),
     bar.step(w.water, Water.load(manifestUrl, manifest, game.water, grounds.river)),
     bar.step(w.avatar, again(() => roster.avatar(firstCharacter))),
@@ -289,16 +280,16 @@ async function main(): Promise<void> {
     // calles modeladas ponen sus faroles en lugar de los postes de los datos.
     bar.step(
       w.lamps,
-      Promise.all([heightmapJob, bridgesJob, fitJob, structuresJob]).then(([hm, deck, edges, built]) =>
+      Promise.all([reliefReady, bridgesJob, fitJob, structuresJob]).then(([{ heightmap, tunnels }, deck, edges, built]) =>
         StreetLamps.load(
           manifestUrl,
           manifest,
-          hm,
+          heightmap,
           game.render.lighting.streetLights,
           game.render.fog,
           tunnels.lamps(deck?.lamps ?? null),
           {
-            lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => hm.sample(x, z), built.lanterns(Monuments.lanterns(game.monuments, geo, hm))),
+            lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => heightmap.sample(x, z), built.lanterns(Monuments.lanterns(game.monuments, geo, heightmap))),
             cleared: (x, z, height) => clearedByPlaces(x, z) || grounds.lampless(x, z) || avenueLights.cleared(game.avenuePoles, x, z) || !!deck?.pierced(x, z, height),
           },
           edges,
@@ -313,7 +304,7 @@ async function main(): Promise<void> {
   ]);
   // Si falla, lo dice quien lo espera más abajo.
   streetsJob.catch(() => {});
-  const [heightmap, overview, water, , bridges] = await cityJob;
+  const [{ heightmap, tunnels }, overview, water, , bridges] = await cityJob;
   const structures = await structuresJob;
   structures.castWith(env.cityShadow);
   scene.add(structures.group);
@@ -326,14 +317,7 @@ async function main(): Promise<void> {
   // Lo de alrededor del punto de partida se pide antes de armar nada: los workers trabajan mientras aquí se hace el resto.
   // No se pone nada antes del próximo turno, así que quien escucha a los edificios tiene hasta ahí para apuntarse. Las calles se
   // bajan ya y se arman desde `edges.give`.
-  const exclusions = Monuments.exclusions(game.monuments, geo);
-  const flatRing = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
-  roads.setDistricts(districts, {
-    circles: exclusions,
-    polygons: [...Monuments.clearings(game.monuments, geo), ...grounds.outlines(false)].map(flatRing),
-    flush: grounds.outlines(true).map(flatRing),
-    spans: bridges?.footings(2) ?? [],
-  });
+  roads.setDistricts(districts, roadPlan(geo, grounds, bridges));
   void roads.ensure(start.x, start.z, game.streaming.prepareRoads);
   const buildings = new Buildings(
     manifestUrl,
@@ -348,29 +332,7 @@ async function main(): Promise<void> {
     uploads,
     budget,
     crews.buildings,
-    {
-      zones: game.buildings.zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
-      exclude: exclusions,
-      excludeAreas: [...Monuments.clearings(game.monuments, geo), ...grounds.emptied],
-      seats: grounds.seats,
-      quiet: grounds.quiet,
-      blocks: cityBlocks(blocks, geo),
-      portales: {
-        polygon: game.buildings.facade.portales.polygon.map(([lat, lon]) => geo.toLocal(lat, lon)),
-        minHeight: game.buildings.facade.portales.minHeight,
-        minArea: game.buildings.facade.portales.minArea,
-        probability: game.buildings.facade.portales.probability,
-      },
-      measured: PhotoFacades.measured(game.facades, geo),
-      relief: game.buildings.relief.enabled
-        ? {
-            cfg: game.buildings.relief,
-            tanks: game.buildings.waterTanks,
-            photos: PhotoFacades.walls(game.facades, geo),
-          }
-        : null,
-      districts,
-    },
+    housePlan(geo, grounds, districts),
     (x, z, pad) => !!edgesNow && edgesNow.roadway(x, z, pad),
   );
   void buildings.ensure(start.x, start.z, game.streaming.prepareRadius);
@@ -380,12 +342,12 @@ async function main(): Promise<void> {
   const wholeMap = { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize };
   water.setPhoto(overview, wholeMap);
   const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
-  const monuments = placed ?? buildMonuments(heightmap);
+  const monuments = placed ?? buildMonuments({ heightmap, tunnels });
   scene.add(terrain.group, water.group, groundScene.group, tunnels.group);
   scene.add(monuments.group);
   water.setBed(heightmap, [
     ...(bridges?.columns ?? []),
-    ...exclusions.map(({ x, z, radius }) => ({ x, z, r: radius })),
+    ...Monuments.exclusions(game.monuments, geo).map(({ x, z, radius }) => ({ x, z, r: radius })),
     ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
   ]);
   heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
@@ -416,31 +378,10 @@ async function main(): Promise<void> {
   // Lo que las casas digan antes de que haya postes, para después.
   const lanterns: Parameters<Buildings['onLanterns']>[] = [];
   buildings.onLanterns = (...told) => lanterns.push(told);
-  const paint = (): void => {
-    // Un programa que falta no detiene la imagen: lo suyo aparece unos cuadros después.
-    const drawWorld = (): void => renderer.render(scene, camera);
-    const drawCockpit = (): void => cockpit.render(renderer, scene, camera);
-    if (post) post.render(camera, drawWorld, drawCockpit);
-    else if (cockpit.active) drawToCanvas(drawWorld, drawCockpit);
-    else drawToCanvas(drawWorld);
-    gpuTimer?.end();
-  };
-  /**
-   * Safari termina cada programa en su primer dibujo (render/firstDraws.ts): se dibuja lo que ya está puesto mientras baja
-   * el resto, y al final solo se estrena lo que faltaba.
-   */
-  let playing = false;
-  const rehearse = async (): Promise<void> => {
-    camera.position.set(start.x, heightmap.sample(start.x, start.z) + game.camera.minDistance, start.z);
-    for (await nextFrame(); !playing; await nextFrame()) {
-      fitScreen(camera, renderer);
-      env.update(0, camera, game.camera.minDistance);
-      drawUnseen(scene, paint);
-    }
-  };
   // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad. Sale entera de la configuración y del manifest.
   let cableCars: Promise<Aerialways | null> | null = null;
   const cableway = (): Promise<Aerialways | null> => (cableCars ??= Aerialways.load(manifest, game.aerialways, game.render.fog));
+  let playing = false;
   /** Lo de alrededor de la llegada que se arma al hacer falta (los lugares, su suelo). */
   let placesHere: Promise<void> = Promise.resolve();
   // Mientras llegan las calles se hace todo lo que no las necesita, y se piden los programas de lo que ya está puesto: detrás
@@ -449,7 +390,10 @@ async function main(): Promise<void> {
     placesHere = nearFirst.around(start.x, start.z);
     if (!oneByOne) {
       for (const it of [monuments, groundScene, structures, avenueWalls, avenuePoles]) void programs.compile(it.group);
-      if (gate.rehearse && debutsAreSlow()) void rehearse().catch((err: unknown) => console.warn('[entrada]', err));
+      if (gate.rehearse && debutsAreSlow()) {
+        camera.position.set(start.x, heightmap.sample(start.x, start.z) + game.camera.minDistance, start.z);
+        void rehearse({ renderer, camera, env, picture, height: game.camera.minDistance }, () => playing).catch((err: unknown) => console.warn('[entrada]', err));
+      }
     }
     void placesHere.then(shapeVehicles).then(cableway).catch((err: unknown) => console.warn('[entrada]', err));
   }
@@ -820,7 +764,7 @@ async function main(): Promise<void> {
     settled: () => buildings.relief.settled && facades.settled && imagery.settled(camera.position.x, camera.position.z, gate.photos),
     debut: () => {
       beforeDraw();
-      drawUnseen(scene, paint);
+      picture.debut();
     },
     entered: () => {
       card.log.rest();
@@ -976,7 +920,7 @@ async function main(): Promise<void> {
   };
   const draw = (): void => {
     beforeDraw();
-    paint();
+    picture.paint();
   };
   /** Un cuadro jugando. `seconds`: lo que duró de verdad, que la hora no recorta. */
   const playedFrame = (seconds: number): void => {
