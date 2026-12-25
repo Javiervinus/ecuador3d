@@ -64,10 +64,11 @@ export function courtSeam({ t3: map3, t4: map4, side, metre }: CourtMaps, cell: 
       If(gap.x.lessThan(FAR / 2), () => {
         t4.assign(frame);
         t3.z.assign(floor(load(map3, owner).z));
-        // Si casi se tocan, el piso no se corta entre las dos. Si no, el borde es el leído, el de su contorno: el rectángulo
-        // se sale de él unos centímetros, y ahí la línea asomaría como un diente.
-        If(max(gap.y, gapOther.y).lessThan(0.0).and(gap.x.add(gapOther.x).lessThan(COURT_JOINT)), () => {
-          t3.y.assign(metre.negate());
+        If(max(gap.y, gapOther.y).lessThan(0.0), () => {
+          // Si casi se tocan, el piso no se corta entre las dos. Si no, manda el contorno, que es lo leído: el rectángulo sale
+          // de él unos centímetros, y ahí la línea asomaría como un diente. Pero lo leído mezcla las dos distancias y llega
+          // de más al hueco, así que tampoco pasa del rectángulo.
+          t3.y.assign(select(gap.x.add(gapOther.x).lessThan(COURT_JOINT), metre.negate(), max(t3.y, gap.x)));
         });
       });
     });
