@@ -2,5 +2,6 @@ columnaProceres-stone: 4616 vértices, 2340 triángulos, 1 copias, forma e8c5769
 columnaProceres-detail: 23587 vértices, 13784 triángulos, 1 copias, forma ab4d6c0d5fb0, acabado f1f878544895
 columnaProceres-fence: 288 vértices, 144 triángulos, 1 copias, forma c28642e1215d, acabado 2dbbf66e05f6
 se arma: desde el inicio
+ocupa: a 28.628 m de (-1697.614, 16.477, 1636.883)
 columnaProceres-detail: a menos de 320 m de (-1697.6, 1636.9)
 columnaProceres-fence: a menos de 320 m de (-1697.6, 1636.9)

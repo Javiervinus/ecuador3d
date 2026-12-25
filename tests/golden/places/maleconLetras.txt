@@ -2,4 +2,5 @@ maleconLetras: 24337 vértices, 14456 triángulos, 1 copias, forma ff88dd65cf96,
 maleconLetras-cerca: 4904 vértices, 4052 triángulos, 1 copias, forma 612625595f65, acabado 14cb1159da1d
 maleconLetras-vidrio: 176 vértices, 88 triángulos, 1 copias, forma afaf2796e216, acabado 826e25394dab
 se arma: a 1500.00 m de su borde, con 59.30 m de radio
+ocupa: a 50.900 m de (-746.571, 10.139, 1860.046)
 maleconLetras-cerca: a menos de 70 m de (-746.9, 1854.4)

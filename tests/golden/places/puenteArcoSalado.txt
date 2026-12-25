@@ -3,5 +3,6 @@ puenteArcoSalado-galvanizado-cerca: 84 vértices, 84 triángulos, 1 copias, form
 puenteArcoSalado: 7891 vértices, 5432 triángulos, 1 copias, forma c6ffee7a9662, acabado f1f878544895
 puenteArcoSalado-cerca: 6984 vértices, 4472 triángulos, 1 copias, forma 2a150d9b82c8, acabado 14cb1159da1d
 se arma: a 1500.00 m de su borde, con 99.28 m de radio
+ocupa: a 71.858 m de (-2879.887, 9.774, 1253.908)
 puenteArcoSalado-galvanizado-cerca: a menos de 260 m de (-2850.7, 1259.6)
 puenteArcoSalado-cerca: a menos de 260 m de (-2850.7, 1259.6)

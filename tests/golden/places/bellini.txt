@@ -2,6 +2,7 @@ bellini-edificios-cerca-chico: 108 vértices, 54 triángulos, 1 copias, forma a4
 bellini-batch: 20410 vértices, 10800 triángulos, 1 copias, forma 3c1b45b8c446, acabado f1f878544895
 bellini-batch: 10640 vértices, 5488 triángulos, 1 copias, forma a450d61f16e4, acabado 2fa9422641fe
 se arma: a 3950.73 m de su borde, con 80.90 m de radio
+ocupa: a 107.350 m de (-479.423, 44.915, 296.865)
 bellini-edificios-cerca-muros: a menos de 700 m de (-479.5, 296.8)
 bellini-edificios-cerca-vidrio-glass: a menos de 700 m de (-479.5, 296.8)
 bellini-edificios-cerca-chico: a menos de 260 m de (-479.5, 296.8)

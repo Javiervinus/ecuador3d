@@ -103,10 +103,12 @@ export function givesOf({ id, config, monuments }: Built): string {
 
 type Root = Monuments['group']['children'][number];
 
-/** Desde dónde se arma un lugar y desde dónde se ve cada pieza suya que solo se ve de cerca o solo de lejos. */
+/** Desde dónde se arma un lugar, la esfera que lo envuelve (fuera de la vista no se dibuja: `Monuments.cull`) y desde dónde se ve cada pieza suya que solo se ve de cerca o solo de lejos. */
 export function distancesOf({ monuments }: Built, root: Root): string {
   const task = monuments.unseen.find((t) => t.x === root.position.x && t.z === root.position.z);
   const arrival = task ? `a ${task.reach.toFixed(2)} m de su borde, con ${task.radius.toFixed(2)} m de radio` : 'desde el inicio';
+  const { center, radius } = monuments['extents'].find((e) => e.root === root)!.sphere;
+  const sphere = `a ${radius.toFixed(3)} m de (${center.toArray().map((v) => v.toFixed(3)).join(', ')})`;
   const lines = monuments['lod']
     // Los que se arman desde el inicio no dicen de quién son: aquí hay un solo lugar.
     .filter((group) => (group.root ?? root) === root)
@@ -116,5 +118,5 @@ export function distancesOf({ monuments }: Built, root: Root): string {
         return `${object.name || object.type}: a ${near ? 'menos' : 'más'} de ${distance} m de (${at})${perched ? ', cuando ya se ven las plantas' : ''}\n`;
       }),
     );
-  return `se arma: ${arrival}\n${lines.join('')}`;
+  return `se arma: ${arrival}\nocupa: ${sphere}\n${lines.join('')}`;
 }

@@ -2,4 +2,5 @@ mercadoCentral: 65212 vértices, 43260 triángulos, 1 copias, forma 33549d8468d9
 mercadoCentral-cerca: 126864 vértices, 72496 triángulos, 1 copias, forma 8f1f565cd652, acabado 14cb1159da1d
 mercadoCentral-metal: 3590 vértices, 2122 triángulos, 1 copias, forma 5151a0cb41db, acabado b8db95ed0832
 se arma: a 1500.00 m de su borde, con 60.45 m de radio
+ocupa: a 63.293 m de (-1704.500, 9.020, 2080.309)
 mercadoCentral-cerca: a menos de 150 m de (-1704.5, 2079.8)

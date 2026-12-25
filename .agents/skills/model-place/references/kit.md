@@ -28,34 +28,44 @@ config, nunca se copia.
 | `tower` | `tower.ts` + `towerShaft.ts` + `towerBase.ts` | Torre de planta repetida que gira según una tabla: franjas de losa, vidrio por módulo, LED en los cantos, corona, física por tramos; la calle a sus pies y los cuerpos de al lado con `DowntownBuilder` (ver 7) | `thePoint` (`config/sites/the-point.json`) |
 | `urbanization` | `urbanization.ts` + `urbanizationParts.ts` + `urbanSocial.ts` + `urbanStreets.ts` + `walls.ts` | Urbanización cerrada: muro perimetral, veredas y postes de las calles internas, zonas (garitas, bulevar, áreas sociales, rotondas) y sus casas repetidas (ver 7 y 8) | `duranCity` (`config/sites/duran-city.json` + `config/houses/duran-city.json`) |
 | `footbridge` | `footbridge.ts` | Pasarela sobre una avenida: viga cajón de costados redondeados, tres pilares con capitel, baranda de vidrio, torres de ascensor (macizas o de vidrio) y escaleras metálicas de tres tramos que se suben. Reemplaza al puente de los datos que pasa por `replaces` | `pasarelaRiocentro`, `pasarelaUees` (`config/sites/pasarela-*.json`) |
+| `hemicycle` | `hemicycle.ts` | Lo que ataja y se pisa del Hemiciclo de La Rotonda, y sus árboles. Lo que se ve llega ya hecho (`bronzes.ts`) | `rotonda` |
+| `lighthouse` | `lighthouse.ts` | Un faro con franjas en espiral, balcón, linterna y haces que giran de noche | `faro` |
+| `ferrisWheel` | `ferrisWheel.ts` | Una noria que gira con sus cabinas derechas y ondas de luz en sus LED, sobre su plataforma | `laPerla` |
 | `house` | `house.ts` | Una casa sola con todo su detalle (la de quien colabora), con el mismo modelo paramétrico de las casas de una urbanización (ver 8) | — (`config/sites/<casa>.json`) |
 
 La interfaz de la config de cada tipo vive junto a su builder, con cada campo comentado.
 
 ## 2. Lugares con archivo propio
 
-Los tipos `mall`, `tower`, `urbanization` y `house` comparten una base
-(`src/world/placeKit.ts`):
+Todos los tipos comparten una base (`src/world/placeKit.ts`):
 
 - **La entrada en `config/game.json` → `monuments.list` es corta** (`Place`): `id`, `type`,
   `file`, `lat`/`lon` (el origen del marco local), `headingDeg` (el rumbo del eje x), `exclude` y
-  `flood`. Todo lo demás va en `config/sites/<file>.json`, que se carga con `siteFile` (un
-  `import.meta.glob`). Cada agente es dueño de su archivo: nadie choca en `game.json`.
-- **Cada tipo es un `PlaceType<F>`**, registrado en `PLACE_TYPES` (`monuments.ts`):
+  `flood`. Todo lo demás va en `config/sites/<file>.json`, que se carga con `placeFile` (un
+  `import.meta.glob`). Un tipo con `folder` guarda los suyos en otra carpeta: las calles, en
+  `config/streets/`. Cada agente es dueño de su archivo: nadie choca en `game.json`.
+- **Cada tipo es un `PlaceType<F>`**, registrado en `PLACE_TYPES` (`places/list.ts`):
   - `check(f, where)`: los JSON no se validan al compilar. `check` falla al cargar con un mensaje
     claro: claves que faltan, un estilo, acabado o dibujo que no existe, un largo ≤ 0 que dejaría
     un bucle sin fin. Conviene que exija también lo que un lugar terminado tiene (fuentes,
-    volúmenes): así un esqueleto vacío no pasa por un lugar hecho;
+    volúmenes): así un esqueleto vacío no pasa por un lugar hecho. `complete` pide las partes que
+    no pueden faltar y `needIn`, lo demás;
   - `signs(f)`, `lights(f)` y `clear(f)`: funciones puras que `Monuments` pide antes de armar,
     para el atlas de letreros, el alumbrado de la ciudad (`PlaceLight`: pie, alto, brazo,
-    potencia, LED o sodio) y los despejes;
-  - `build(f, kit)`.
+    potencia, LED o sodio; con `foot`, dónde está el poste si no queda bajo la luz) y los despejes;
+  - `landmark: true`, solo si se ve desde toda la ciudad: se arma entero al abrir el juego y no se
+    quita al alejarse. Cada uno pesa en la entrada y en la memoria;
+  - `build(f, kit)`, un generador que cede (`yield`) cada pocos milisegundos.
 - **El `PlaceKit`** que recibe `build`:
   - `root`, `terrain(x, z)` y `flood`;
   - `materials.stone` (el material de los monumentos), `materials.paint` (el mismo, con la
     máscara de pintura: ver 4) y `finish(f)`, el material con otro acabado (vidrio, metal,
     calado), uno por acabado distinto y compartido entre lugares;
-  - la física y el LOD del lugar entero (`block`, `box`, `circle`, `ground`, `near`, `far`);
+  - la física y el LOD del lugar entero (`block`, `box`, `circle`, `ring`, `post`, `ground`,
+    `near`, `far`), y `footing`, el suelo más alto y el más bajo bajo un círculo;
+  - `live`, para lo que se mueve o se prende en cada cuadro (`each`) y las luces que se reflejan en
+    el agua (`reflect`). Solo en los `landmark`;
+  - `clock`, agujas que marcan la hora del juego;
   - `site(x, z)`: un pedazo con su propia física y su propio LOD (un volumen de un mall, una
     celda de casas, una celda de muro). Una consulta de la física no recorre el lugar entero, y
     lo chico se esconde según la distancia a su pedazo, no al centro del lugar;
@@ -76,7 +86,8 @@ Los tipos `mall`, `tower`, `urbanization` y `house` comparten una base
   `config/sites/the-point/geometry.py` solo imprime los polígonos que se derivan de lo medido,
   para pegarlos en el JSON.
 - **Un tipo nuevo**: la interfaz de su archivo con cada campo comentado, su `check`, sus
-  funciones puras y `build`, en su propio archivo, sumado a `PLACE_TYPES`. Las mallas llevan
+  funciones puras y `build`, en su propio archivo, sumado a `PLACE_TYPES`. Su huella
+  (`tests/golden/places/<id>.txt`) nace con `npx vitest run -u`. Las mallas llevan
   nombre `<id>-<parte>` (así se miden por partes con `__mp.gpu`).
 
 ## 3. Piezas de arquitectura (`src/world/classical.ts`)

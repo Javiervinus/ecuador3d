@@ -4,6 +4,7 @@ catedralMetropolitana-rails: 300 vértices, 150 triángulos, 1 copias, forma 7f3
 catedralMetropolitana-batch: 80236 vértices, 63148 triángulos, 1 copias, forma a5b374868820, acabado 14cb1159da1d
 catedralMetropolitana-batch: 111231 vértices, 65668 triángulos, 1 copias, forma 3af05cae2cc6, acabado f1f878544895
 se arma: a 2571.00 m de su borde, con 0.00 m de radio
+ocupa: a 79.217 m de (-1289.263, 31.653, 2161.424)
 catedralMetropolitana-detail: a menos de 150 m de (-1246.1, 2168.1)
 catedralMetropolitana-detail: a menos de 150 m de (-1246.1, 2168.1)
 catedralMetropolitana-detail: a menos de 150 m de (-1246.1, 2168.1)
