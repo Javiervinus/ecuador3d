@@ -3,4 +3,5 @@ corteProvincial-vidrio: 332 vértices, 166 triángulos, 1 copias, forma 0d62fd3b
 corteProvincial-cerca: 6804 vértices, 3482 triángulos, 1 copias, forma bcb3b063ff59, acabado 14cb1159da1d
 corteProvincial-metal: 216 vértices, 216 triángulos, 1 copias, forma 0183e6b3255b, acabado c20ab6f24188
 se arma: a 1500.00 m de su borde, con 79.05 m de radio
+ocupa: a 52.479 m de (-1823.955, 25.950, 1633.708)
 corteProvincial-cerca: a menos de 200 m de (-1805.0, 1605.0)

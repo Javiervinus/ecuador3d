@@ -50,6 +50,7 @@ parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 79 copias, forma 29
 parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 111 copias, forma 0ad5a51c4288, acabado 14cb1159da1d
 parqueSeminarioDetalle-iron: 228 vértices, 168 triángulos, 81 copias, forma 676cd1a6715c, acabado 14cb1159da1d
 se arma: a 1500.00 m de su borde, con 38.87 m de radio
+ocupa: a 57.691 m de (-1191.086, 5.327, 2175.029)
 parqueSeminarioDetalle-iguana: a menos de 45 m de (-1217.9, 2198.8), cuando ya se ven las plantas
 parqueSeminarioDetalle-iguana: a menos de 45 m de (-1214.5, 2143.8), cuando ya se ven las plantas
 parqueSeminarioDetalle-iguana: a menos de 45 m de (-1185.3, 2198.1), cuando ya se ven las plantas

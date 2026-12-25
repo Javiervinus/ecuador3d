@@ -3,4 +3,5 @@ paradaMetrovia-parque-centenario-sur-calado: 64 vértices, 32 triángulos, 1 cop
 paradaMetrovia-parque-centenario-sur-cerca: 12292 vértices, 6196 triángulos, 1 copias, forma 596a57111b5c, acabado 14cb1159da1d
 paradaMetrovia-parque-centenario-sur-vidrio: 672 vértices, 336 triángulos, 1 copias, forma b630f984beb9, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 44.40 m de radio
+ocupa: a 40.635 m de (-1907.301, 5.012, 2048.551)
 paradaMetrovia-parque-centenario-sur-cerca: a menos de 140 m de (-1906.3, 2044.7)

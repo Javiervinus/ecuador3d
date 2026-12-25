@@ -1,2 +1,3 @@
 puenteSamborondon-pintura: 16092 vértices, 8808 triángulos, 1 copias, forma 11af2cc7f0fa, acabado 1c37075cbcc1
 se arma: a 1500.00 m de su borde, con 0.00 m de radio
+ocupa: a 56.165 m de (800.133, 11.237, -2467.458)

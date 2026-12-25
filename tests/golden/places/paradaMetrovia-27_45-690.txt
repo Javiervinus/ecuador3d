@@ -3,4 +3,5 @@ paradaMetrovia-27_45-690-calado: 24 vértices, 12 triángulos, 1 copias, forma a
 paradaMetrovia-27_45-690-cerca: 4996 vértices, 2548 triángulos, 1 copias, forma 9ee006324f92, acabado 14cb1159da1d
 paradaMetrovia-27_45-690-vidrio: 192 vértices, 96 triángulos, 1 copias, forma 12bad5763cbe, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 22.44 m de radio
+ocupa: a 18.569 m de (-591.230, 6.595, 10030.539)
 paradaMetrovia-27_45-690-cerca: a menos de 140 m de (-591.2, 10034.6)

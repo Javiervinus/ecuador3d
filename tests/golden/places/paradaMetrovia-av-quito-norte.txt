@@ -3,4 +3,5 @@ paradaMetrovia-av-quito-norte-calado: 56 vértices, 28 triángulos, 1 copias, fo
 paradaMetrovia-av-quito-norte-cerca: 12544 vértices, 6352 triángulos, 1 copias, forma eca247b350b7, acabado 14cb1159da1d
 paradaMetrovia-av-quito-norte-vidrio: 576 vértices, 288 triángulos, 1 copias, forma 02a36bdad21c, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 42.39 m de radio
+ocupa: a 38.924 m de (-1979.275, 3.711, 2277.405)
 paradaMetrovia-av-quito-norte-cerca: a menos de 140 m de (-1978.7, 2273.9)

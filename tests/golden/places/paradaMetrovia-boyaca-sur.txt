@@ -3,4 +3,5 @@ paradaMetrovia-boyaca-sur-calado: 32 vértices, 16 triángulos, 1 copias, forma 
 paradaMetrovia-boyaca-sur-cerca: 6820 vértices, 3460 triángulos, 1 copias, forma c1eaa355b28b, acabado 14cb1159da1d
 paradaMetrovia-boyaca-sur-vidrio: 288 vértices, 144 triángulos, 1 copias, forma dcc33d66a470, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 27.40 m de radio
+ocupa: a 23.199 m de (-1513.610, 4.104, 2287.108)
 paradaMetrovia-boyaca-sur-cerca: a menos de 140 m de (-1513.6, 2291.2)

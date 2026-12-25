@@ -1,4 +1,5 @@
 puenteVelero: 9012 vértices, 6668 triángulos, 1 copias, forma 7c303863473a, acabado f1f878544895
 puenteVelero-cerca: 7732 vértices, 5688 triángulos, 1 copias, forma fdd4b30bb8e7, acabado 14cb1159da1d
 se arma: a 1500.00 m de su borde, con 52.75 m de radio
+ocupa: a 45.494 m de (-3207.183, 23.050, 1543.265)
 puenteVelero-cerca: a menos de 170 m de (-3193.4, 1549.3)

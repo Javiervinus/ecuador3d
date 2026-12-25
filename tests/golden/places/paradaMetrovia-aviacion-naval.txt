@@ -3,4 +3,5 @@ paradaMetrovia-aviacion-naval-calado: 32 vértices, 16 triángulos, 1 copias, fo
 paradaMetrovia-aviacion-naval-cerca: 6532 vértices, 3316 triángulos, 1 copias, forma 490cb410d3e4, acabado 14cb1159da1d
 paradaMetrovia-aviacion-naval-vidrio: 288 vértices, 144 triángulos, 1 copias, forma da2bb166612f, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 26.90 m de radio
+ocupa: a 23.688 m de (-2058.242, 4.925, -1345.103)
 paradaMetrovia-aviacion-naval-cerca: a menos de 140 m de (-2059.8, -1341.7)

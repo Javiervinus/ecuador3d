@@ -2,4 +2,5 @@ parqueSeminarioNorte: 24059 vértices, 12894 triángulos, 1 copias, forma fa2db8
 parqueSeminarioNorte-cerca: 16004 vértices, 8629 triángulos, 1 copias, forma 91c432b09f6c, acabado 14cb1159da1d
 parqueSeminarioNorte-vidrio: 1696 vértices, 878 triángulos, 1 copias, forma 56bf6dc6fda8, acabado 27b6cb3e2062
 se arma: a 1500.00 m de su borde, con 63.12 m de radio
+ocupa: a 55.659 m de (-1179.315, 28.104, 2115.043)
 parqueSeminarioNorte-cerca: a menos de 90 m de (-1181.5, 2125.5)

@@ -17,6 +17,7 @@ palace-urns: 191 vértices, 380 triángulos, 44 copias, forma 57861297213e, acab
 palace-modillions: 54 vértices, 32 triángulos, 393 copias, forma 7d6e93fde2a9, acabado 14cb1159da1d
 palace-dentils: 24 vértices, 12 triángulos, 1015 copias, forma af9e1c831d7f, acabado 14cb1159da1d
 se arma: desde el inicio
+ocupa: a 56.943 m de (-930.566, 16.924, 2238.947)
 palace-columns-capital: a menos de 150 m de (-930.6, 2238.9)
 palace-columns-capital-far: a más de 150 m de (-930.6, 2238.9)
 palace-big-columns-capital: a menos de 150 m de (-930.6, 2238.9)
