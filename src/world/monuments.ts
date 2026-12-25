@@ -5,7 +5,6 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { GeoFrame } from '../core/geo';
 import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
-import { beamGeometry, beamMaterial } from '../render/beamMaterial';
 import { Halos } from '../render/halos';
 import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../render/monumentMaterial';
 import { nightLight } from '../render/nightLight';
@@ -25,10 +24,10 @@ import type { Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import type { Bronzes } from './bronzes';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
 import { type MonumentConfig, fileOf, placesOf, typeOf } from './places/list';
+import { LiveParts } from './places/live';
 import { type Frame, MONUMENT_CHUNK, PlacesPhysics, type Site, toWorld } from './places/physics';
 import { clearedTest, clearings, exclusions, footbridges, fromBridges, lanterns, signFaces } from './places/city';
 import type { FerrisWheel } from './ferrisWheel';
-import type { Lighthouse } from './lighthouse';
 
 type MonumentsConfig = GameConfig['monuments'];
 type FogConfig = GameConfig['render']['fog'];
@@ -85,62 +84,6 @@ const _v = new THREE.Vector3();
 const _c = new THREE.Color();
 
 /**
- * Arco de herradura (morisco) de ancho w y alto total h en el plano x-y, con la base en y = 0:
- * con `bulge` > 1 el arco pasa de la media circunferencia y se cierra antes de las jambas.
- */
-function horseshoe(w: number, h: number, bulge: number, segments: number): THREE.ShapeGeometry {
-  const R = (w / 2) * bulge;
-  const drop = Math.sqrt(R * R - (w * w) / 4);
-  const center = h - R;
-  const beta = Math.atan2(drop, w / 2);
-  const shape = new THREE.Shape();
-  shape.moveTo(-w / 2, 0);
-  shape.lineTo(-w / 2, center - drop);
-  shape.absarc(0, center, R, Math.PI + beta, -beta, true);
-  shape.lineTo(w / 2, 0);
-  shape.closePath();
-  return new THREE.ShapeGeometry(shape, segments);
-}
-
-/**
- * Una de las `count` franjas en espiral (la `k`) sobre un tronco de cono (radio r0 abajo, r1
- * arriba, alto h) que dan `turns` vueltas: cada franja es su propia malla (bordes exactos).
- */
-function helixStripe(r0: number, r1: number, h: number, count: number, turns: number, k: number, across: number, along: number): THREE.BufferGeometry {
-  const width = TAU / count;
-  const slope = (r0 - r1) / h;
-  const len = Math.hypot(1, slope);
-  const positions: number[] = [];
-  const normals: number[] = [];
-  for (let j = 0; j <= along; j++) {
-    const v = j / along;
-    const r = r0 + (r1 - r0) * v;
-    for (let i = 0; i <= across; i++) {
-      const theta = (k + i / across) * width + TAU * turns * v;
-      const c = Math.cos(theta);
-      const s = Math.sin(theta);
-      positions.push(r * c, v * h, r * s);
-      normals.push(c / len, slope / len, s / len);
-    }
-  }
-  const index: number[] = [];
-  const row = across + 1;
-  for (let j = 0; j < along; j++) {
-    for (let i = 0; i < across; i++) {
-      const a = j * row + i;
-      const c = a + row;
-      // Hacia afuera: (a, c, b) y (b, c, d).
-      index.push(a, c, a + 1, a + 1, c, c + 1);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  g.setIndex(index);
-  return g;
-}
-
-/**
  * Lugares icónicos en 3D (config/game.json → monuments), armados con primitivas a sus medidas
  * reales:
  * - La Perla, la noria de 57 m del Malecón 2000 sobre su plataforma en el río: una vuelta cada
@@ -168,8 +111,9 @@ export class Monuments {
   private readonly extents: { root: THREE.Object3D; sphere: THREE.Sphere }[] = [];
   private readonly wheels: Wheel[] = [];
   private readonly clocks: Clock[] = [];
-  private readonly beams: { mesh: THREE.Mesh; speed: number }[] = [];
   private readonly leds: Halos[] = [];
+  /** Lo que se mueve en los lugares que se ven desde toda la ciudad. */
+  private readonly live: LiveParts;
   /** Cómo sube a la tarjeta lo que se acaba de armar, de a poco (render/uploads.ts). */
   upload: ((root: THREE.Object3D) => Promise<unknown>) | null = null;
   private readonly time = shared(0);
@@ -204,6 +148,7 @@ export class Monuments {
     private readonly waterLevel: number,
     private readonly fog: FogConfig,
   ) {
+    this.live = new LiveParts(fog);
     this.group.name = 'monuments';
     this.physics = new PlacesPhysics(cfg, heightmap);
     this.signAtlas = new SignAtlas(signFaces(cfg), cfg.signs);
@@ -222,9 +167,6 @@ export class Monuments {
       switch (m.type) {
         case 'ferrisWheel':
           this.ferrisWheel(root, site, m as FerrisWheel);
-          break;
-        case 'lighthouse':
-          this.lighthouse(root, site, m as Lighthouse);
           break;
         case 'street':
           this.street(root, m as Street);
@@ -250,7 +192,7 @@ export class Monuments {
   /** Solo giran las ruedas y los haces: a las demás piezas no hace falta repasarlas en cada cuadro. */
   private settle(): void {
     const { group } = this;
-    const turning = [...this.wheels.map((w) => w.rotor), ...this.beams.map((b) => b.mesh)];
+    const turning = [...this.wheels.map((w) => w.rotor), ...this.live.moving];
     markStill(group);
     for (const part of turning) part.traverse((o) => Object.assign(o, { static: false, matrixAutoUpdate: true }));
     const updateAll = group.updateMatrixWorld.bind(group);
@@ -368,6 +310,7 @@ export class Monuments {
         flood: p.flood,
         terrain: this.terrainOf(root),
         site: (lx, lz) => this.subSite(root, lx, lz, solid),
+        live: this.live,
         clock: (faces, h) => this.clock(root, faces, h.hour, h.minute, h.thickness, new THREE.Color(h.color), p.flood),
         lotKit: (ps, batches, ground) => lotKit(kit, batches, ps, ground, `config/sites/${p.file}.json (${p.id})`),
       };
@@ -793,66 +736,6 @@ export class Monuments {
     this.arrive(root);
   }
 
-  private lighthouse(root: THREE.Group, site: Site, f: Lighthouse): void {
-    const D = this.cfg.detail;
-    const col = colorsOf(f.colors);
-    const [r0, r1] = f.radius;
-    const g = this.ground(root, r0);
-    const base = g.top;
-    root.position.y = base;
-    const sink = base - g.bottom;
-    const G = f.gallery;
-    const Ln = f.lantern;
-    const top = f.height + G.height + Ln.height + f.cap.height;
-    const parts = new Parts(f.flood, base, top);
-    const segments = D.sides * 2;
-    // Pie enterrado (el cerro no es plano) y las franjas en espiral, celeste y blanco.
-    if (sink > 0) parts.add(new THREE.CylinderGeometry(r0, r0, sink, segments), col.a, place(0, -sink / 2, 0));
-    const S = f.stripes;
-    for (let k = 0; k < S.count; k++) {
-      parts.add(helixStripe(r0, r1, f.height, S.count, S.turns, k, S.across, S.along), k % 2 === 0 ? col.a : col.b, new THREE.Matrix4());
-    }
-    // Puerta en la base, inclinada como el muro.
-    const [dw, dh] = f.door.size;
-    const lean = Math.atan2(r0 - r1, f.height);
-    parts.add(
-      horseshoe(dw, dh, 1, D.arch),
-      col.door,
-      place(r0 + f.door.inset, 0, 0).multiply(new THREE.Matrix4().makeRotationZ(lean)).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)),
-    );
-
-    // Balcón con baranda, linterna de vidrio (brilla de noche) y el techo.
-    parts.add(new THREE.CylinderGeometry(G.radius, G.radius, G.height, segments), col.gallery, place(0, f.height + G.height / 2, 0));
-    const [railHeight, railRadius] = G.rail;
-    const floor = f.height + G.height;
-    const railY = floor + railHeight;
-    const railR = G.radius - railRadius;
-    parts.add(new THREE.TorusGeometry(railR, railRadius, D.thin, segments), col.gallery, place(0, railY, 0, Math.PI / 2));
-    for (let k = 0; k < G.posts; k++) {
-      const a = (k / G.posts) * TAU;
-      const post = strut(new THREE.Vector3(Math.cos(a) * railR, floor, Math.sin(a) * railR), new THREE.Vector3(Math.cos(a) * railR, railY, Math.sin(a) * railR), railRadius, D.thin);
-      parts.add(post.geometry, col.gallery, post.matrix);
-    }
-    parts.add(new THREE.CylinderGeometry(Ln.radius, Ln.radius, Ln.height, segments), col.lantern, place(0, floor + Ln.height / 2, 0), glowOf(f.lanternGlow));
-    for (let k = 0; k < Ln.mullions; k++) {
-      const a = (k / Ln.mullions) * TAU;
-      parts.add(new THREE.BoxGeometry(Ln.frame, Ln.height, Ln.frame), col.gallery, place(Math.cos(a) * Ln.radius, floor + Ln.height / 2, Math.sin(a) * Ln.radius, 0, -a));
-    }
-    const roof = floor + Ln.height;
-    parts.add(new THREE.ConeGeometry(Ln.radius * f.cap.overhang, f.cap.height, segments), col.cap, place(0, roof + f.cap.height / 2, 0));
-    parts.add(new THREE.SphereGeometry(f.cap.ball, D.thin * 2, D.thin), col.cap, place(0, roof + f.cap.height, 0));
-    this.mesh(parts.merge(), root);
-    this.physics.circle(site, frameOf(root), { x: 0, z: 0, r: r0 }, { top: base + top });
-
-    // Haces del faro: giran de noche (aditivos, sin sombra), todos en un solo dibujo.
-    const beams = new THREE.Mesh(beamGeometry(f.beam), beamMaterial(f.beam, this.fog));
-    beams.name = 'lighthouse-beams';
-    beams.position.set(0, floor + Ln.height / 2, 0);
-    beams.visible = false;
-    root.add(beams);
-    this.beams.push({ mesh: beams, speed: (f.beam.rpm * TAU) / 60 });
-  }
-
   /** Cada frame: ruedas y cabinas, luces, haces y relojes (a la hora `hours` del juego). */
   update(dt: number, hours: number, camera: THREE.PerspectiveCamera): void {
     this.time.value += dt;
@@ -862,10 +745,7 @@ export class Monuments {
       w.rotor.rotation.z = w.angle;
       this.placeCabins(w);
     }
-    for (const b of this.beams) {
-      b.mesh.visible = on;
-      b.mesh.rotation.y += b.speed * dt;
-    }
+    this.live.advance(dt, on);
     for (const led of this.leds) led.visible = on;
     for (const c of this.clocks) if (c.shown !== hours) this.setClock(c, hours);
     for (const l of this.lod) {
