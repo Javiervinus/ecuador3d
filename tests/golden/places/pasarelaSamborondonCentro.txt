@@ -1,3 +1,3 @@
-footbridge-deck: 2184 vértices, 1092 triángulos, 1 copias, 50411036d41e
-footbridge-glass: 8 vértices, 4 triángulos, 1 copias, fc5ea8d7d05f
-pasarelaSamborondonCentro-batch: 12950 vértices, 6456 triángulos, 1 copias, 6efe9a870db0
+footbridge-deck: 2184 vértices, 1092 triángulos, 1 copias, fce7c471a259
+footbridge-glass: 8 vértices, 4 triángulos, 1 copias, 20262b643652
+pasarelaSamborondonCentro-batch: 12950 vértices, 6456 triángulos, 1 copias, 15b0215ea526

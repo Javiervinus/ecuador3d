@@ -1,5 +1,5 @@
-bibliotecaMunicipal: 75812 vértices, 38994 triángulos, 1 copias, abeb6f602fa9
-bibliotecaMunicipal-cerca: 38320 vértices, 19410 triángulos, 1 copias, 31a3ffe406c5
-bibliotecaMunicipal-vidrio: 596 vértices, 298 triángulos, 1 copias, 09a633acb0a4
-bibliotecaMunicipal-metal: 2363 vértices, 1415 triángulos, 1 copias, 176e507e2464
-bibliotecaMunicipal-metal-cerca: 40 vértices, 40 triángulos, 1 copias, f60990dcb1f6
+bibliotecaMunicipal: 75812 vértices, 38994 triángulos, 1 copias, 2939e0ef814a
+bibliotecaMunicipal-cerca: 38320 vértices, 19410 triángulos, 1 copias, c3acc3a5ff2e
+bibliotecaMunicipal-vidrio: 596 vértices, 298 triángulos, 1 copias, c21f1d8c56d5
+bibliotecaMunicipal-metal: 2363 vértices, 1415 triángulos, 1 copias, c2e400e620dd
+bibliotecaMunicipal-metal-cerca: 40 vértices, 40 triángulos, 1 copias, 2aef98dea453

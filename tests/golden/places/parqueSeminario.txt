@@ -1,6 +1,6 @@
-parqueSeminario: 1880 vértices, 1304 triángulos, 1 copias, e5725145defe
-parqueSeminario-pintura: 5079 vértices, 3304 triángulos, 1 copias, 120d782a5ea1
-parqueSeminario-pintura-cerca: 1722 vértices, 2562 triángulos, 1 copias, e0a462f8d7a7
-parqueSeminario-cerca: 10137 vértices, 9447 triángulos, 1 copias, ee52107a2ed5
-parqueSeminario-bronce: 120 vértices, 60 triángulos, 1 copias, d78c79357bcb
-parqueSeminario-bronce-cerca: 24 vértices, 12 triángulos, 1 copias, e6d55ab5d560
+parqueSeminario: 1880 vértices, 1304 triángulos, 1 copias, 245a5a9e2c66
+parqueSeminario-pintura: 5079 vértices, 3304 triángulos, 1 copias, ad8bfa8e9114
+parqueSeminario-pintura-cerca: 1722 vértices, 2562 triángulos, 1 copias, 93fae7dec5c7
+parqueSeminario-cerca: 10137 vértices, 9447 triángulos, 1 copias, 1a58c11ba4cd
+parqueSeminario-bronce: 120 vértices, 60 triángulos, 1 copias, 14797313cb31
+parqueSeminario-bronce-cerca: 24 vértices, 12 triángulos, 1 copias, bbcb789c4055

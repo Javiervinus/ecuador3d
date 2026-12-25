@@ -1,4 +1,4 @@
-paradaMetrovia-plaza-de-las-artes-o: 2768 vértices, 1512 triángulos, 1 copias, 835a165b7dc2
-paradaMetrovia-plaza-de-las-artes-o-calado: 32 vértices, 16 triángulos, 1 copias, 9ec6644c4f68
-paradaMetrovia-plaza-de-las-artes-o-cerca: 5860 vértices, 2980 triángulos, 1 copias, 87da23ba03bb
-paradaMetrovia-plaza-de-las-artes-o-vidrio: 288 vértices, 144 triángulos, 1 copias, 48d289680043
+paradaMetrovia-plaza-de-las-artes-o: 2768 vértices, 1512 triángulos, 1 copias, 7bd1ede7a2bc
+paradaMetrovia-plaza-de-las-artes-o-calado: 32 vértices, 16 triángulos, 1 copias, 77570c984d8c
+paradaMetrovia-plaza-de-las-artes-o-cerca: 5860 vértices, 2980 triángulos, 1 copias, ee64c3c45dc5
+paradaMetrovia-plaza-de-las-artes-o-vidrio: 288 vértices, 144 triángulos, 1 copias, a4c78ba23028

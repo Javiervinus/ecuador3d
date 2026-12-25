@@ -1,4 +1,4 @@
-maleconNorte-azul: 288 vértices, 144 triángulos, 1 copias, 9193153ef64c
-maleconNorte: 18100 vértices, 10578 triángulos, 1 copias, b6456da4e0a5
-maleconNorte-cerca: 1120 vértices, 1230 triángulos, 1 copias, 8b211c33cabc
-maleconNorte-vidrio: 72 vértices, 36 triángulos, 1 copias, f80e1a8031bc
+maleconNorte-azul: 288 vértices, 144 triángulos, 1 copias, 7e505a92edc7
+maleconNorte: 18100 vértices, 10578 triángulos, 1 copias, 9990fda5f320
+maleconNorte-cerca: 1120 vértices, 1230 triángulos, 1 copias, 0ec62df6f262
+maleconNorte-vidrio: 72 vértices, 36 triángulos, 1 copias, 70af0b239cd0

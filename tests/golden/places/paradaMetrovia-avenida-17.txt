@@ -1,4 +1,4 @@
-paradaMetrovia-avenida-17: 2952 vértices, 1620 triángulos, 1 copias, abbca012da8e
-paradaMetrovia-avenida-17-calado: 32 vértices, 16 triángulos, 1 copias, 26053fb0a990
-paradaMetrovia-avenida-17-cerca: 7108 vértices, 3604 triángulos, 1 copias, a920ae2a111b
-paradaMetrovia-avenida-17-vidrio: 288 vértices, 144 triángulos, 1 copias, c1bda5d3cf9c
+paradaMetrovia-avenida-17: 2952 vértices, 1620 triángulos, 1 copias, 687751d149c6
+paradaMetrovia-avenida-17-calado: 32 vértices, 16 triángulos, 1 copias, 8da45411116e
+paradaMetrovia-avenida-17-cerca: 7108 vértices, 3604 triángulos, 1 copias, efe915c67df5
+paradaMetrovia-avenida-17-vidrio: 288 vértices, 144 triángulos, 1 copias, 880b12df5a2b

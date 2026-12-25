@@ -1,4 +1,4 @@
-corteProvincial: 20071 vértices, 10691 triángulos, 1 copias, bac57902215f
-corteProvincial-vidrio: 332 vértices, 166 triángulos, 1 copias, 3e520dda2422
-corteProvincial-cerca: 6804 vértices, 3482 triángulos, 1 copias, 97954a7291c2
-corteProvincial-metal: 216 vértices, 216 triángulos, 1 copias, 1877e284f43c
+corteProvincial: 20071 vértices, 10691 triángulos, 1 copias, 590ff992bfdc
+corteProvincial-vidrio: 332 vértices, 166 triángulos, 1 copias, 0d62fd3b7a35
+corteProvincial-cerca: 6804 vértices, 3482 triángulos, 1 copias, bcb3b063ff59
+corteProvincial-metal: 216 vértices, 216 triángulos, 1 copias, 0183e6b3255b

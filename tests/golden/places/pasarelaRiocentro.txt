@@ -1,3 +1,3 @@
-footbridge-deck: 2236 vértices, 1118 triángulos, 1 copias, 67016b7423ea
-footbridge-glass: 32 vértices, 16 triángulos, 1 copias, 4201af70853d
-pasarelaRiocentro-batch: 13438 vértices, 6700 triángulos, 1 copias, b76411cff1f6
+footbridge-deck: 2236 vértices, 1118 triángulos, 1 copias, b8d9e84587ce
+footbridge-glass: 32 vértices, 16 triángulos, 1 copias, 7bdb5d62244f
+pasarelaRiocentro-batch: 13438 vértices, 6700 triángulos, 1 copias, 4ba4bd188193

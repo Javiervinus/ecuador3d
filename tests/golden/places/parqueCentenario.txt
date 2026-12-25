@@ -1,4 +1,4 @@
-parqueCentenario-floors: 9339 vértices, 3113 triángulos, 1 copias, de1bd382a194
-parqueCentenario-stone: 7808 vértices, 3920 triángulos, 1 copias, d40794c1eca4
-parqueCentenario-detail: 39860 vértices, 20684 triángulos, 1 copias, 254d3c6ecbec
-parqueCentenario-fence: 1208 vértices, 604 triángulos, 1 copias, 0ea64d565fc9
+parqueCentenario-floors: 9339 vértices, 3113 triángulos, 1 copias, afd0fa44cd3b
+parqueCentenario-stone: 7808 vértices, 3920 triángulos, 1 copias, bdd1b28cfd4d
+parqueCentenario-detail: 39860 vértices, 20684 triángulos, 1 copias, 58919306b7ff
+parqueCentenario-fence: 1208 vértices, 604 triángulos, 1 copias, 7652a5c929c8

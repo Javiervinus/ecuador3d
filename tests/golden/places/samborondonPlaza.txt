@@ -1,2 +1,2 @@
-samborondonPlaza-batch: 17092 vértices, 9158 triángulos, 1 copias, 79f8376b16f0
-samborondonPlaza-batch: 1144 vértices, 656 triángulos, 1 copias, cf3e62a43ef7
+samborondonPlaza-batch: 17092 vértices, 9158 triángulos, 1 copias, 72af5714da3a
+samborondonPlaza-batch: 1144 vértices, 656 triángulos, 1 copias, 9a7e759bc4d7

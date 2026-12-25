@@ -1,5 +1,5 @@
-maleconOlmedo: 45737 vértices, 28368 triángulos, 1 copias, 06cd41d4ddea
-maleconOlmedo-vidrio: 334 vértices, 180 triángulos, 1 copias, 367803e93da2
-maleconOlmedo-cerca: 12700 vértices, 8684 triángulos, 1 copias, cb885800d6fd
-maleconOlmedo-calado: 56 vértices, 28 triángulos, 1 copias, 54d697052400
-maleconOlmedo-oro: 1696 vértices, 1454 triángulos, 1 copias, c82e088b225b
+maleconOlmedo: 45737 vértices, 28368 triángulos, 1 copias, 49d49d3446a0
+maleconOlmedo-vidrio: 334 vértices, 180 triángulos, 1 copias, 90ec6a27728e
+maleconOlmedo-cerca: 12700 vértices, 8684 triángulos, 1 copias, f80534ad795a
+maleconOlmedo-calado: 56 vértices, 28 triángulos, 1 copias, deba33f492a5
+maleconOlmedo-oro: 1696 vértices, 1454 triángulos, 1 copias, 691de8722007

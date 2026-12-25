@@ -1,3 +1,3 @@
-laMerced: 31466 vértices, 19690 triángulos, 1 copias, 9f599aa4eb21
-laMerced-cerca: 15925 vértices, 9783 triángulos, 1 copias, aa17665cf1c7
-laMerced-vidrio: 1102 vértices, 646 triángulos, 1 copias, aa525f559a02
+laMerced: 31466 vértices, 19690 triángulos, 1 copias, da16b6f727c2
+laMerced-cerca: 15925 vértices, 9783 triángulos, 1 copias, 1cb82f10ba0e
+laMerced-vidrio: 1102 vértices, 646 triángulos, 1 copias, b5f2e290fc47

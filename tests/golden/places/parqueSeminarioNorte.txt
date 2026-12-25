@@ -1,3 +1,3 @@
-parqueSeminarioNorte: 24059 vértices, 12894 triángulos, 1 copias, 538320289a5e
-parqueSeminarioNorte-cerca: 16004 vértices, 8629 triángulos, 1 copias, 2c948a94e5b0
-parqueSeminarioNorte-vidrio: 1696 vértices, 878 triángulos, 1 copias, 4359fbb7c34f
+parqueSeminarioNorte: 24059 vértices, 12894 triángulos, 1 copias, fa2db86a00dd
+parqueSeminarioNorte-cerca: 16004 vértices, 8629 triángulos, 1 copias, 91c432b09f6c
+parqueSeminarioNorte-vidrio: 1696 vértices, 878 triángulos, 1 copias, 56bf6dc6fda8

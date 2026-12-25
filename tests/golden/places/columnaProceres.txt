@@ -1,3 +1,3 @@
-columnaProceres-stone: 4616 vértices, 2340 triángulos, 1 copias, b81951551442
-columnaProceres-detail: 23587 vértices, 13784 triángulos, 1 copias, b773068adf41
-columnaProceres-fence: 288 vértices, 144 triángulos, 1 copias, 15912be15a79
+columnaProceres-stone: 4616 vértices, 2340 triángulos, 1 copias, e8c5769ff1a5
+columnaProceres-detail: 23587 vértices, 13784 triángulos, 1 copias, ab4d6c0d5fb0
+columnaProceres-fence: 288 vértices, 144 triángulos, 1 copias, c28642e1215d

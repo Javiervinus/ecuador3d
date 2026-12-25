@@ -1,3 +1,3 @@
-maleconLetras: 24337 vértices, 14456 triángulos, 1 copias, e3e6d5607e43
-maleconLetras-cerca: 4904 vértices, 4052 triángulos, 1 copias, db5d6d2c429d
-maleconLetras-vidrio: 176 vértices, 88 triángulos, 1 copias, 15fdda268ae2
+maleconLetras: 24337 vértices, 14456 triángulos, 1 copias, ff88dd65cf96
+maleconLetras-cerca: 4904 vértices, 4052 triángulos, 1 copias, 612625595f65
+maleconLetras-vidrio: 176 vértices, 88 triángulos, 1 copias, afaf2796e216

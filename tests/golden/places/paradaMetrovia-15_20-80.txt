@@ -1,4 +1,4 @@
-paradaMetrovia-15_20-80: 2364 vértices, 1312 triángulos, 1 copias, 2c0cc1165bb8
-paradaMetrovia-15_20-80-calado: 24 vértices, 12 triángulos, 1 copias, fcb8f183448f
-paradaMetrovia-15_20-80-cerca: 6100 vértices, 3100 triángulos, 1 copias, d01c95f5e920
-paradaMetrovia-15_20-80-vidrio: 192 vértices, 96 triángulos, 1 copias, db873a270b09
+paradaMetrovia-15_20-80: 2364 vértices, 1312 triángulos, 1 copias, 83b8ebd61ee2
+paradaMetrovia-15_20-80-calado: 24 vértices, 12 triángulos, 1 copias, 95863355a7af
+paradaMetrovia-15_20-80-cerca: 6100 vértices, 3100 triángulos, 1 copias, c8ef4cc8c807
+paradaMetrovia-15_20-80-vidrio: 192 vértices, 96 triángulos, 1 copias, 937fb84d9c93

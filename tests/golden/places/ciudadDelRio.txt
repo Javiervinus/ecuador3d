@@ -1,4 +1,4 @@
-ciudadDelRio-edificios-cerca-chico: 8252 vértices, 4286 triángulos, 1 copias, 8c99f286b9c0
-ciudadDelRio-batch: 31298 vértices, 19724 triángulos, 1 copias, a972ecd6c465
-ciudadDelRio-batch: 12536 vértices, 7408 triángulos, 1 copias, f31f30956420
-ciudadDelRio-batch: 1024 vértices, 544 triángulos, 1 copias, 5c9ff46cb033
+ciudadDelRio-edificios-cerca-chico: 8252 vértices, 4286 triángulos, 1 copias, 861907a9ea33
+ciudadDelRio-batch: 31298 vértices, 19724 triángulos, 1 copias, 995bb3f14d4c
+ciudadDelRio-batch: 12536 vértices, 7408 triángulos, 1 copias, ffa6e970bee4
+ciudadDelRio-batch: 1024 vértices, 544 triángulos, 1 copias, 91ffd8632f31

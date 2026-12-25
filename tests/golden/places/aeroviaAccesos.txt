@@ -1,3 +1,3 @@
-aeroviaAccesos: 18910 vértices, 10878 triángulos, 1 copias, 4f76b714770d
-aeroviaAccesos-cerca: 8888 vértices, 4444 triángulos, 1 copias, 4fafe1d30121
-aeroviaAccesos-vidrio: 648 vértices, 364 triángulos, 1 copias, 2c54471a79ee
+aeroviaAccesos: 18910 vértices, 10878 triángulos, 1 copias, c26425687471
+aeroviaAccesos-cerca: 8888 vértices, 4444 triángulos, 1 copias, ce157fa215d2
+aeroviaAccesos-vidrio: 648 vértices, 364 triángulos, 1 copias, 5d9ca9b0ed72

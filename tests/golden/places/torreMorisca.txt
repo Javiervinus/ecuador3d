@@ -1,3 +1,3 @@
-torreMorisca: 19958 vértices, 12152 triángulos, 1 copias, 6ef1082ed258
-torreMorisca-cerca: 3840 vértices, 4064 triángulos, 1 copias, f0d57d19b343
-Mesh: 24 vértices, 12 triángulos, 8 copias, 17706baf24d1
+torreMorisca: 19958 vértices, 12152 triángulos, 1 copias, db3efaa75634
+torreMorisca-cerca: 3840 vértices, 4064 triángulos, 1 copias, 00e83f49660c
+Mesh: 24 vértices, 12 triángulos, 8 copias, fcb7afc11664

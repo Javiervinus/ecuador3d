@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type * as THREE from 'three/webgpu';
+import { glowOf } from '../src/render/lightTable';
 
 /** Cuánto del resumen se guarda: 12 letras bastan para no confundir dos cosas y se leen en una línea. */
 const LENGTH = 12;
@@ -12,6 +13,19 @@ export function digest(...parts: (string | ArrayBufferView)[]): string {
   return hash.digest('hex').slice(0, LENGTH);
 }
 
+/** La tabla de las luces de los lugares (render/lightTable.ts): ocho números por luz. */
+const lights = (glowOf as unknown as THREE.TextureNode).value.image as { data: Float32Array };
+
+/**
+ * La luz de cada vértice y no su número: los números se reparten según quién llega primero, así que sumar un lugar
+ * cambiaría los de todos los demás sin que cambie nada de lo que se ve.
+ */
+function lightsOf(numbers: ArrayLike<number>): Float32Array {
+  const out = new Float32Array(numbers.length * 8);
+  for (let k = 0; k < numbers.length; k++) out.set(lights.data.subarray(numbers[k] * 8, numbers[k] * 8 + 8), k * 8);
+  return out;
+}
+
 /** Cada lista de números de una malla, tal como va a la tarjeta: sin redondear, para que un milímetro se note. */
 function listsOf(mesh: THREE.InstancedMesh): string[] {
   const { attributes, index } = mesh.geometry;
@@ -19,6 +33,7 @@ function listsOf(mesh: THREE.InstancedMesh): string[] {
     .sort()
     .map((name) => {
       const list = attributes[name];
+      if (name === 'aLight') return `${name}:${digest(lightsOf(list.array))}`;
       if ('data' in list) return `${name}:${digest(list.data.array as ArrayBufferView)}@${list.offset}`;
       return `${name}:${digest(list.array as ArrayBufferView)}`;
     });

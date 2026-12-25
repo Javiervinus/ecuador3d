@@ -1,4 +1,4 @@
-paradaMetrovia-24_44-355: 4040 vértices, 2208 triángulos, 1 copias, f0593044ead7
-paradaMetrovia-24_44-355-calado: 48 vértices, 24 triángulos, 1 copias, 80030d00a578
-paradaMetrovia-24_44-355-cerca: 9700 vértices, 4900 triángulos, 1 copias, 606efba8250c
-paradaMetrovia-24_44-355-vidrio: 480 vértices, 240 triángulos, 1 copias, 50ca574b76c7
+paradaMetrovia-24_44-355: 4040 vértices, 2208 triángulos, 1 copias, 18edae424a8a
+paradaMetrovia-24_44-355-calado: 48 vértices, 24 triángulos, 1 copias, 210eb50afd36
+paradaMetrovia-24_44-355-cerca: 9700 vértices, 4900 triángulos, 1 copias, fdfe8623f3c9
+paradaMetrovia-24_44-355-vidrio: 480 vértices, 240 triángulos, 1 copias, 81bcb0da7800

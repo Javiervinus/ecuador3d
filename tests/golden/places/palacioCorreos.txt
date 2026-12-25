@@ -1,3 +1,3 @@
-palacioCorreos-cerca: 16344 vértices, 8172 triángulos, 1 copias, 7060f3075051
-palacioCorreos: 33312 vértices, 16722 triángulos, 1 copias, 858451940236
-palacioCorreos-vidrio: 1104 vértices, 552 triángulos, 1 copias, dc986efb2a1c
+palacioCorreos-cerca: 16344 vértices, 8172 triángulos, 1 copias, 3c52d83cd62d
+palacioCorreos: 33312 vértices, 16722 triángulos, 1 copias, 40892beffd19
+palacioCorreos-vidrio: 1104 vértices, 552 triángulos, 1 copias, ebf838c7bb1c
