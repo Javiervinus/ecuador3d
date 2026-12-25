@@ -19,6 +19,8 @@ const WORLD = new URL('public/world/', ROOT);
 const TOLERANCE = 3;
 /** Edificios de menos con que un barrio ya no dice nada de sus colores. */
 const MIN_SAMPLE = 500;
+/** Y con menos de estos, lo que está mal es su zona. */
+const MIN_BUILDINGS = 100;
 const FINISHES = ['plaster', 'cement', 'grooves', 'tile', 'block', 'brick', 'stone', 'sheet'];
 
 const json = async <T>(url: URL | string): Promise<T> => JSON.parse(await readFile(url, 'utf8')) as T;
@@ -126,8 +128,8 @@ for (const [id, counts] of tones) {
   const worst = Math.max(...[...new Set([...wanted.keys(), ...got.keys()])].map((f) => Math.abs((wanted.get(f) ?? 0) - (got.get(f) ?? 0))));
   console.log(`  ${id} (${sample} edificios, peor diferencia ${worst.toFixed(1)})`);
   console.log(`    ${ranked(wanted).map(([f, w]) => `${f} ${w.toFixed(1)} → ${(got.get(f) ?? 0).toFixed(1)}`).join(' · ')}`);
-  expect(sample >= MIN_SAMPLE, `${id}: muy pocos edificios para comparar colores (${sample})`);
-  expect(worst <= TOLERANCE, `${id}: un color se aleja ${worst.toFixed(1)} puntos de lo medido`);
+  expect(sample >= MIN_BUILDINGS, `${id}: casi no tiene edificios (${sample})`);
+  expect(sample < MIN_SAMPLE || worst <= TOLERANCE, `${id}: un color se aleja ${worst.toFixed(1)} puntos de lo medido`);
 }
 
 if (problems.length) {

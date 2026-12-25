@@ -2,4 +2,5 @@ maleconJunin: 14060 vértices, 9554 triángulos, 1 copias, forma b2e3502a68fe, a
 maleconJunin-cerca: 3924 vértices, 4542 triángulos, 1 copias, forma 35e5e131f9a1, acabado 14cb1159da1d
 maleconJunin-vidrio: 116 vértices, 58 triángulos, 1 copias, forma d6420112f30a, acabado 03991a3b4cd7
 se arma: a 1500.00 m de su borde, con 107.85 m de radio
+ocupa: a 101.781 m de (-681.642, 9.475, 1661.426)
 maleconJunin-cerca: a menos de 110 m de (-684.3, 1673.2)

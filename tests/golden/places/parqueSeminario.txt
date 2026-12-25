@@ -5,6 +5,7 @@ parqueSeminario-cerca: 12225 vértices, 13831 triángulos, 1 copias, forma e6439
 parqueSeminario-bronce: 7216 vértices, 14444 triángulos, 1 copias, forma adad5bd37724, acabado b440ac3b6abe
 parqueSeminario-bronce-cerca: 5300 vértices, 10934 triángulos, 1 copias, forma 1c6d69bd8062, acabado 0b1cd42f2a1f
 se arma: a 1500.00 m de su borde, con 41.39 m de radio
+ocupa: a 29.018 m de (-1175.981, 7.607, 2172.633)
 parqueSeminario-pintura-cerca: a menos de 70 m de (-1179.9, 2174.0)
 parqueSeminario-cerca: a menos de 70 m de (-1179.9, 2174.0)
 parqueSeminario-bronce-cerca: a menos de 70 m de (-1179.9, 2174.0)

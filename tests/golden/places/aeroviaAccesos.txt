@@ -2,4 +2,5 @@ aeroviaAccesos: 18910 vértices, 10878 triángulos, 1 copias, forma c26425687471
 aeroviaAccesos-cerca: 8888 vértices, 4444 triángulos, 1 copias, forma ce157fa215d2, acabado 14cb1159da1d
 aeroviaAccesos-vidrio: 648 vértices, 364 triángulos, 1 copias, forma 5d9ca9b0ed72, acabado 129d4ff7c341
 se arma: a 1500.00 m de su borde, con 80.08 m de radio
+ocupa: a 71.116 m de (-1830.167, 18.225, 1573.554)
 aeroviaAccesos-cerca: a menos de 220 m de (-1844.5, 1566.1)

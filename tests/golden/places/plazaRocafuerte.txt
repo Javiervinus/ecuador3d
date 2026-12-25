@@ -5,5 +5,6 @@ plazaRocafuerte-bronce: 2729 vértices, 5235 triángulos, 1 copias, forma c36306
 plazaRocafuerte-bronce-cerca: 400 vértices, 420 triángulos, 1 copias, forma 9e4f70d8735e, acabado 486a05686b1b
 plazaRocafuerte-metal: 1872 vértices, 1152 triángulos, 1 copias, forma 38eed3544849, acabado 8889f68b71e0
 se arma: a 1500.00 m de su borde, con 59.58 m de radio
+ocupa: a 42.769 m de (-1012.653, 8.234, 1902.962)
 plazaRocafuerte-cerca: a menos de 60 m de (-1014.5, 1908.4)
 plazaRocafuerte-bronce-cerca: a menos de 60 m de (-1014.5, 1908.4)

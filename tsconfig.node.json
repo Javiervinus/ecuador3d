@@ -14,5 +14,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "server", "config", "pipeline/**/*.ts"]
+  "include": ["vite.config.ts", "vitest.config.ts", "server", "config", "pipeline/**/*.ts", "tools/**/*.ts"]
 }

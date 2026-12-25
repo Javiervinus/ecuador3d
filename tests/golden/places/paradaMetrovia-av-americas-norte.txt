@@ -3,4 +3,5 @@ paradaMetrovia-av-americas-norte-calado: 32 vértices, 16 triángulos, 1 copias,
 paradaMetrovia-av-americas-norte-cerca: 5860 vértices, 2980 triángulos, 1 copias, forma bdf35e5147f0, acabado 14cb1159da1d
 paradaMetrovia-av-americas-norte-vidrio: 288 vértices, 144 triángulos, 1 copias, forma 870e730c3cdd, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 25.90 m de radio
+ocupa: a 21.706 m de (-1514.195, 5.649, -2545.663)
 paradaMetrovia-av-americas-norte-cerca: a menos de 140 m de (-1514.3, -2549.8)

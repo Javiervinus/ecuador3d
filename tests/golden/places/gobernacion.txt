@@ -3,4 +3,5 @@ gobernacion-vidrio: 864 vértices, 460 triángulos, 1 copias, forma 84a2de06704b
 gobernacion-cerca: 46049 vértices, 25737 triángulos, 1 copias, forma 339fdd4e893d, acabado 14cb1159da1d
 gobernacion-techoVidrio: 48 vértices, 24 triángulos, 1 copias, forma b03679cf258d, acabado 4286f913f938
 se arma: a 1500.00 m de su borde, con 44.60 m de radio
+ocupa: a 54.755 m de (-913.200, 12.900, 2151.550)
 gobernacion-cerca: a menos de 170 m de (-913.2, 2151.6)

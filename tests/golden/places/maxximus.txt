@@ -2,6 +2,7 @@ maxximus-edificios-cerca-chico: 1964 vértices, 982 triángulos, 1 copias, forma
 maxximus-batch: 17552 vértices, 11612 triángulos, 1 copias, forma f34621188321, acabado f1f878544895
 maxximus-batch: 256 vértices, 128 triángulos, 1 copias, forma 74be8438a518, acabado 264eb5611318
 se arma: a 6168.00 m de su borde, con 99.06 m de radio
+ocupa: a 126.821 m de (-409.486, 93.558, 408.736)
 maxximus-edificios-cerca-muros: a menos de 700 m de (-410.4, 408.7)
 maxximus-edificios-cerca-chico: a menos de 260 m de (-410.4, 408.7)
 maxximus-edificios-cerca-calado: a menos de 700 m de (-410.4, 408.7)

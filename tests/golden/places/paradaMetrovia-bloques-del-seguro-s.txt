@@ -3,4 +3,5 @@ paradaMetrovia-bloques-del-seguro-s-calado: 32 vértices, 16 triángulos, 1 copi
 paradaMetrovia-bloques-del-seguro-s-cerca: 5764 vértices, 2932 triángulos, 1 copias, forma 826f1917a23b, acabado 14cb1159da1d
 paradaMetrovia-bloques-del-seguro-s-vidrio: 288 vértices, 144 triángulos, 1 copias, forma 91ea093ea430, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 25.65 m de radio
+ocupa: a 21.915 m de (-2628.357, 5.334, 3769.013)
 paradaMetrovia-bloques-del-seguro-s-cerca: a menos de 140 m de (-2628.9, 3772.9)

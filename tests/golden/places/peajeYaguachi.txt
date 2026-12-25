@@ -2,4 +2,5 @@ peajeYaguachi: 15456 vértices, 8000 triángulos, 1 copias, forma ad07cbb30b1f, 
 peajeYaguachi-cerca: 2952 vértices, 1476 triángulos, 1 copias, forma c5de64407d0d, acabado 14cb1159da1d
 peajeYaguachi-vidrio: 72 vértices, 36 triángulos, 1 copias, forma 085f04d348fb, acabado 826e25394dab
 se arma: a 1500.00 m de su borde, con 27.11 m de radio
+ocupa: a 32.021 m de (14170.000, 5.982, -5202.000)
 peajeYaguachi-cerca: a menos de 260 m de (14170.0, -5202.0)

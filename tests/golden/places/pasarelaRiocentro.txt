@@ -2,6 +2,7 @@ footbridge-deck: 2236 vértices, 1118 triángulos, 1 copias, forma b8d9e84587ce,
 footbridge-glass: 32 vértices, 16 triángulos, 1 copias, forma 7bdb5d62244f, acabado d99b7b480725
 pasarelaRiocentro-batch: 13438 vértices, 6700 triángulos, 1 copias, forma 4ba4bd188193, acabado f1f878544895
 se arma: a 1500.00 m de su borde, con 35.01 m de radio
+ocupa: a 29.457 m de (976.828, 6.555, -3575.224)
 footbridge-deck: a menos de 420 m de (980.2, -3575.4)
 footbridge-west: a menos de 260 m de (952.0, -3577.2)
 footbridge-east: a menos de 260 m de (1001.7, -3574.0)

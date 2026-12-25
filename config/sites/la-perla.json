@@ -1,0 +1,105 @@
+{
+  "hub": 30,
+  "radius": 27,
+  "width": 5.5,
+  "rim": {
+    "tube": 0.3,
+    "inner": 0.93,
+    "innerTube": 0.18
+  },
+  "truss": {
+    "count": 72,
+    "radius": 0.07
+  },
+  "hubDisc": {
+    "radius": 1.5,
+    "thickness": 0.9
+  },
+  "axle": {
+    "radius": 0.55,
+    "overhang": 1
+  },
+  "spokes": {
+    "count": 36,
+    "radius": 0.05,
+    "twistDeg": 6,
+    "hubOffset": 0.8
+  },
+  "crossbar": 0.12,
+  "legs": {
+    "spread": 26,
+    "depth": 7,
+    "radius": 0.65,
+    "brace": {
+      "at": 0.3,
+      "radius": 0.32
+    }
+  },
+  "deck": {
+    "length": 32,
+    "width": 26,
+    "thickness": 1,
+    "step": 0.15,
+    "freeboard": 1.5
+  },
+  "rpm": 0.083,
+  "cabins": {
+    "count": 36,
+    "size": [
+      2.4,
+      2.4,
+      2.1
+    ],
+    "corner": 0.45,
+    "glass": [
+      0.3,
+      0.85
+    ],
+    "lip": 0.03,
+    "hanger": [
+      0.09,
+      0.5
+    ]
+  },
+  "colors": {
+    "structure": "#e8eae7",
+    "cabin": "#f1f1ee",
+    "glass": "#2b3a44",
+    "deck": "#a19d94",
+    "hub": "#b3b7b7"
+  },
+  "lights": {
+    "rim": 240,
+    "spoke": 9,
+    "radial": 0.35,
+    "size": 0.45,
+    "minPixels": 1.6,
+    "maxPixels": 12,
+    "farFalloff": 1,
+    "core": 6,
+    "glow": 0.45,
+    "depthPull": 0.01,
+    "intensity": 3.5,
+    "speed": 0.06,
+    "waves": 2,
+    "palette": [
+      "#ffdd00",
+      "#034ea2",
+      "#ed1c24",
+      "#6ecff6",
+      "#ffffff",
+      "#6ecff6"
+    ],
+    "cabinGlow": {
+      "color": "#ffe2b8",
+      "intensity": 0.9
+    },
+    "spill": 1.2,
+    "reflect": {
+      "count": 40,
+      "power": 26
+    }
+  },
+  "ground": { "rings": 3, "angles": 8 },
+  "detail": { "sides": 20, "thin": 6, "rimSides": 8, "rimSegments": 144, "rounded": 2 }
+}

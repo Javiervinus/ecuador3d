@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { type PlaceKit, type PlaceType, complete, needIn } from './placeKit';
 import { InstancedMesh } from '../render/instancing';
 import {
   type Arch,
@@ -23,7 +24,7 @@ import {
   wall,
   wreath,
 } from './classical';
-import { type Glow, type MonumentBase, PATTERN, Parts, type Surface, colorsOf, glowOf } from './monumentParts';
+import { type Glow, PATTERN, Parts, type Surface, colorsOf, glowOf } from './monumentParts';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -37,10 +38,10 @@ interface PalaceFlag {
 
 /**
  * Palacio ecléctico de manzana entera (el Palacio Municipal de Guayaquil, de Francesco
- * Maccaferri, 1924-1929), en config/game.json → monuments.list. Alturas (`levels`) sobre la
+ * Maccaferri, 1924-1929), en config/sites/palacio-municipal.json. Alturas (`levels`) sobre la
  * vereda; largos en m.
  */
-export interface Palace extends MonumentBase {
+export interface PalaceFile {
   /** Largo (eje x local: fachadas norte y sur) y fondo (eje z: fachadas oeste y este). */
   size: number[];
   /** Radio de las esquinas redondeadas (en la línea de fachada). */
@@ -140,24 +141,6 @@ export interface Palace extends MonumentBase {
   detail: { capitals: number; balusters: number; cornice: number; column: number; baluster: number; urn: number; dome: number; condor: number };
 }
 
-/** Lo que el palacio necesita de Monuments (world/monuments.ts) para armarse y entrar en la física. */
-export interface PalaceKit {
-  root: THREE.Group;
-  materials: { stone: THREE.MeshStandardMaterial; glass: THREE.MeshStandardMaterial; vault: THREE.MeshStandardMaterial };
-  /** Altura del suelo del mundo bajo un punto del marco local. */
-  terrain(lx: number, lz: number): number;
-  /** Rectángulo (marco local, largo en el ángulo `angle` = atan2(z, x) local) que ocupa de `bottom` a `top`. */
-  box(lx: number, lz: number, halfU: number, halfV: number, angle: number, top: number, floor: boolean, bottom: number): void;
-  circle(lx: number, lz: number, r: number, top: number, floor: boolean, bottom: number): void;
-  /** Sector de anillo con centro propio (ángulos locales). */
-  ring(cx: number, cz: number, inner: number, outer: number, angle: number, halfArc: number, top: number, floor: boolean, bottom: number): void;
-  /** Bloque macizo (planta local) hasta `top`: entra como edificio (se trepa y se camina encima). */
-  block(outline: THREE.Vector3[], top: number): void;
-  /** Detalle que solo se ve a menos de `distance` m / su versión de lejos (a partir de ahí). */
-  near(o: THREE.Object3D, distance: number): void;
-  far(o: THREE.Object3D, distance: number): void;
-}
-
 /** Una fachada recta: de su punta izquierda (vista desde afuera) a la derecha, y su esquina. */
 interface Facade {
   index: number;
@@ -245,8 +228,8 @@ class Repeats {
  * pabellón con frontón y gran arco al centro de cada fachada, esquinas redondeadas con sus
  * cúpulas de escamas, y el pasaje techado de vidrio que lo cruza de Malecón a Pichincha.
  */
-export class PalaceBuilder {
-  private readonly col: ReturnType<typeof colorsOf<keyof Palace['colors']>>;
+class PalaceBuilder {
+  private readonly col: ReturnType<typeof colorsOf<keyof PalaceFile['colors']>>;
   private readonly facades: Facade[];
   private readonly runs: Run[][] = [];
   private readonly hx: number;
@@ -267,8 +250,8 @@ export class PalaceBuilder {
   private top = 0;
 
   constructor(
-    private readonly p: Palace,
-    private readonly kit: PalaceKit,
+    private readonly p: PalaceFile,
+    private readonly kit: PlaceKit,
   ) {
     this.col = colorsOf(p.colors);
     this.hx = p.size[0] / 2;
@@ -371,8 +354,8 @@ export class PalaceBuilder {
     this.kit.root.position.y = this.base;
     const D = p.dome;
     this.top = L.cornice + D.drum[1] + D.rise + D.lantern[1] + D.lantern[2];
-    this.stone = new Quadrants(p.flood, this.base, this.top, { x: this.passageEnd(), z: p.passage.width / 2 + p.passage.wall });
-    this.glass = new Parts(p.flood, this.base, this.top);
+    this.stone = new Quadrants(this.kit.flood, this.base, this.top, { x: this.passageEnd(), z: p.passage.width / 2 + p.passage.wall });
+    this.glass = new Parts(this.kit.flood, this.base, this.top);
     this.vault = new Parts(0, this.base, this.top);
 
     for (const f of this.facades) {
@@ -1342,6 +1325,8 @@ export class PalaceBuilder {
     const P = p.portal;
     const V = p.pavilion;
     const k = this.kit;
+    /** Las alturas del palacio van desde su vereda; las de la física, desde el nivel del mar. */
+    const y = (v: number): number => this.base + v;
     const top = L.cornice;
     const g = p.passage.width;
     const xp = this.passageEnd();
@@ -1353,7 +1338,8 @@ export class PalaceBuilder {
       const zB = s * iz;
       k.block(
         [new THREE.Vector3(-ix, 0, zA), new THREE.Vector3(ix, 0, zA), new THREE.Vector3(ix, 0, zB), new THREE.Vector3(-ix, 0, zB)],
-        top,
+        y(0),
+        y(top),
       );
     }
     for (const f of this.facades) {
@@ -1371,24 +1357,24 @@ export class PalaceBuilder {
         [openB, f.length, L.portal],
       ]) {
         const c = this.at(f, (a + b) / 2, centerO);
-        k.box(c.x, c.z, (b - a) / 2, halfDepth, angle, top, true, bottom);
+        k.box(c.x, c.z, (b - a) / 2, halfDepth, angle, y(top), true, y(bottom));
       }
       // Pilares de la arcada (hasta el cielo raso) y los pedestales del pabellón (hasta los capiteles).
       for (const run of this.runs[f.index]) {
         for (const u of run.piers) {
           const c = this.at(f, u, -A.thickness / 2);
-          k.box(c.x, c.z, A.pier / 2, A.thickness / 2, angle, L.portal, false, -Infinity);
+          k.box(c.x, c.z, A.pier / 2, A.thickness / 2, angle, y(L.portal), false, -Infinity);
         }
         const cp = this.at(f, run.cornerPier, -A.thickness / 2);
-        k.box(cp.x, cp.z, A.cornerPier / 2 + A.pier / 2, A.thickness / 2, angle, L.portal, false, -Infinity);
+        k.box(cp.x, cp.z, A.cornerPier / 2 + A.pier / 2, A.thickness / 2, angle, y(L.portal), false, -Infinity);
         const endU = run.from === 0 ? run.to : run.from;
         const e = this.at(f, endU, -A.thickness / 2);
-        k.box(e.x, e.z, A.pier / 2, A.thickness / 2, angle, L.portal, false, -Infinity);
+        k.box(e.x, e.z, A.pier / 2, A.thickness / 2, angle, y(L.portal), false, -Infinity);
       }
       const [pedW, , pedD] = V.pedestal;
       for (const s of [-1, 1]) {
         const c = this.at(f, mid + s * (V.width / 2 - pedW / 2), V.projection - pedD / 2);
-        k.box(c.x, c.z, pedW / 2, pedD / 2, angle, L.capital, false, -Infinity);
+        k.box(c.x, c.z, pedW / 2, pedD / 2, angle, y(L.capital), false, -Infinity);
       }
       // Los macizos del muro del gran arco, a los lados del vano.
       const [inset, depth] = V.wall;
@@ -1397,32 +1383,32 @@ export class PalaceBuilder {
       const jamb = (inner - span / 2) / 2;
       for (const s of [-1, 1]) {
         const c = this.at(f, mid + s * (span / 2 + jamb), wallFront - depth / 2);
-        k.box(c.x, c.z, jamb, depth / 2, angle, L.capital, false, -Infinity);
+        k.box(c.x, c.z, jamb, depth / 2, angle, y(L.capital), false, -Infinity);
       }
       // Esquina: techo sobre el portal curvo y los dos macizos a los lados de su arco.
-      k.ring(f.center.x, f.center.z, this.R - P.depth, this.R + 0.2, f.a0 - Math.PI / 4, Math.PI / 4, top, true, L.portal);
+      k.ring(f.center.x, f.center.z, this.R - P.depth, this.R + 0.2, f.a0 - Math.PI / 4, Math.PI / 4, y(top), true, y(L.portal));
       const pierArc = (this.cornerLength - A.cornerSpan) / 2;
       for (const s of [pierArc / 2, this.cornerLength - pierArc / 2]) {
         const c = this.around(f, s, -A.thickness / 2);
         const phi = f.a0 - s / this.R;
-        k.box(c.x, c.z, pierArc / 2, A.thickness / 2, Math.atan2(-Math.cos(phi), Math.sin(phi)), L.portal, false, -Infinity);
+        k.box(c.x, c.z, pierArc / 2, A.thickness / 2, Math.atan2(-Math.cos(phi), Math.sin(phi)), y(L.portal), false, -Infinity);
       }
       // Balaustrada del ático (un muro bajo en el borde de la terraza) y la cúpula.
       const edgeO = -p.attic.inset;
       for (const run of this.runs[f.index]) {
         const c = this.at(f, (run.from + run.to) / 2, edgeO);
-        k.box(c.x, c.z, (run.to - run.from) / 2, 0.3, angle, top + p.attic.rail, false, top - 1);
+        k.box(c.x, c.z, (run.to - run.from) / 2, 0.3, angle, y(top + p.attic.rail), false, y(top - 1));
       }
       const D = p.dome;
-      k.circle(f.center.x, f.center.z, D.drum[0] + 0.3, this.top - D.lantern[2], true, top - 1);
+      k.circle(f.center.x, f.center.z, D.drum[0] + 0.3, y(this.top - D.lantern[2]), true, y(top - 1));
       // Frontón.
       const pc = this.at(f, mid, V.projection - 0.6);
       const rise = (V.width / 2) * Math.tan(THREE.MathUtils.degToRad(V.pitchDeg));
-      k.box(pc.x, pc.z, V.width / 2, 0.6, angle, top + rise, false, top - 1);
+      k.box(pc.x, pc.z, V.width / 2, 0.6, angle, y(top + rise), false, y(top - 1));
     }
     // La bóveda del pasaje se puede pisar desde arriba; debajo se camina.
-    k.box(0, 0, xp, g / 2, 0, p.passage.springing + g / 2, true, p.passage.springing);
-    k.circle(0, 0, p.passage.crossing[0] / 2, p.passage.springing + g / 2 + p.passage.crossing[1] + p.passage.crossing[2], true, p.passage.springing);
+    k.box(0, 0, xp, g / 2, 0, y(p.passage.springing + g / 2), true, y(p.passage.springing));
+    k.circle(0, 0, p.passage.crossing[0] / 2, y(p.passage.springing + g / 2 + p.passage.crossing[1] + p.passage.crossing[2]), true, y(p.passage.springing));
   }
 
   /** Las mallas: el macizo, los vidrios, la bóveda y las piezas repetidas (con su versión de lejos). */
@@ -1441,12 +1427,12 @@ export class PalaceBuilder {
     this.stone.parts.forEach((parts, i) => {
       if (!parts.empty) add(parts.merge(), k.materials.stone, `palace-stone-${i}`);
     });
-    add(this.glass.merge(), k.materials.glass, 'palace-glass', false);
-    const vault = add(this.vault.merge(), k.materials.vault, 'palace-vault', false);
+    add(this.glass.merge(), k.finish(p.glass), 'palace-glass', false);
+    const vault = add(this.vault.merge(), k.finish(p.vault), 'palace-vault', false);
     vault.renderOrder = 1;
 
     const piece = (geometry: THREE.BufferGeometry, color: THREE.Color, surface: Surface = {}): THREE.BufferGeometry => {
-      const parts = new Parts(p.flood, this.base, this.top);
+      const parts = new Parts(this.kit.flood, this.base, this.top);
       parts.put(geometry, color, new THREE.Matrix4(), surface);
       return parts.merge();
     };
@@ -1483,3 +1469,29 @@ export class PalaceBuilder {
     k.near(instanced(piece(new THREE.BoxGeometry(denW, denH, denD).translate(0, denH / 2, denD / 2), c.trim), this.dentils, 'palace-dentils', false), D.cornice);
   }
 }
+
+/** Todo lo que trae el archivo. */
+const PARTS = ['size', 'corner', 'bay', 'curve', 'tessellate', 'levels', 'arcade', 'portal', 'balcony', 'order', 'column', 'windows', 'entablature', 'attic', 'pavilion', 'dome', 'passage', 'roof', 'flags', 'ao', 'colors', 'glass', 'vault', 'lights', 'detail'] as const;
+
+function check(f: PalaceFile, where: string): void {
+  complete(f, PARTS, where);
+  const need = needIn(where);
+  need(f.size.length === 2 && f.size.every((m) => m > 2 * f.corner), '"size" es [largo, fondo], cada uno mayor que dos esquinas ("corner")');
+  need(f.bay > 0 && f.tessellate > 0 && f.curve > 0, '"bay", "curve" y "tessellate" son mayores que 0');
+  const { impost, portal, band, balcony, capital, cornice } = f.levels;
+  need([impost, portal, band, balcony, capital, cornice].every((y, k, all) => y > (all[k - 1] ?? 0)), '"levels" sube de "impost" a "cornice"');
+  need(f.passage.width > 0 && f.passage.springing < cornice, 'el pasaje necesita ancho y un arranque bajo la cornisa');
+  need(f.flags.list.every((flag) => flag.facade >= 0 && flag.facade < 4 && flag.stripes.length > 0), 'cada bandera va en una fachada (0 a 3) y trae sus franjas');
+}
+
+export const PALACE: PlaceType<PalaceFile> = {
+  check,
+  signs: () => [],
+  lights: () => [],
+  clear: () => [],
+  landmark: true,
+  *build(f, kit) {
+    new PalaceBuilder(f, kit).build();
+    yield;
+  },
+};

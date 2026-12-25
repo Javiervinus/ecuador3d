@@ -2,4 +2,5 @@ paradaCatedral: 3862 vértices, 2156 triángulos, 1 copias, forma 05cd2b50534d, 
 paradaCatedral-cerca: 8936 vértices, 4528 triángulos, 1 copias, forma 0f67bafc5640, acabado 14cb1159da1d
 paradaCatedral-vidrio: 144 vértices, 72 triángulos, 1 copias, forma bb581f6b0cbb, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 28.40 m de radio
+ocupa: a 25.730 m de (-1360.123, 4.509, 2052.843)
 paradaCatedral-cerca: a menos de 260 m de (-1358.5, 2056.0)

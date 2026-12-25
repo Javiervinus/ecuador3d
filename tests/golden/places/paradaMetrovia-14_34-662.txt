@@ -3,4 +3,5 @@ paradaMetrovia-14_34-662-calado: 40 vértices, 20 triángulos, 1 copias, forma 8
 paradaMetrovia-14_34-662-cerca: 9364 vértices, 4732 triángulos, 1 copias, forma 750922fa047c, acabado 14cb1159da1d
 paradaMetrovia-14_34-662-vidrio: 384 vértices, 192 triángulos, 1 copias, forma fa7b751a821c, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 33.50 m de radio
+ocupa: a 30.532 m de (-7136.073, 3.957, 4610.647)
 paradaMetrovia-14_34-662-cerca: a menos de 140 m de (-7134.1, 4607.7)

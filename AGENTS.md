@@ -1,11 +1,13 @@
 # Ecuador 3D: para quien programa con un agente
 
 Las reglas para aportar están en [CONTRIBUTING.md](CONTRIBUTING.md) y cómo funciona cada parte, en
-[docs/](docs/como-funciona.md). Aquí va solo lo que hay que saber antes de tocar el código.
+[docs/](docs/como-funciona.md). Dónde vive cada cosa y por qué, en [docs/arquitectura.md](docs/arquitectura.md).
+Aquí va solo lo que hay que saber antes de tocar el código.
 
 ## Antes de dar algo por hecho
 
 `npm run check` tiene que pasar. Corre tipos, pruebas y armado, y no necesita los datos del mapa.
+Antes de publicar, además, `npm run check:release`: abre el juego y lo compara con la versión publicada.
 
 ## Quién importa a quién
 
@@ -28,8 +30,8 @@ Tampoco hay vueltas: si A importa a B, B no importa a A. Lo revisa `.oxlintrc.js
 
 ## Huellas
 
-`tests/golden/` guarda la forma exacta de cada lugar y de su física. Si una prueba dice que cambió un lugar que
-no tocaste, el error está en tu cambio: no la actualices.
+`tests/golden/` guarda la forma exacta de cada lugar, casa, calle y suelo, y lo que contesta la física. Si una prueba
+dice que cambió algo que no tocaste, el error está en tu cambio: no la actualices.
 
 ## Commits
 

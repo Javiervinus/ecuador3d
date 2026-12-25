@@ -3,3 +3,4 @@ Mesh: 11012 vértices, 14128 triángulos, 1 copias, forma 2da4baefb149, acabado 
 wheel-lights: 4 vértices, 2 triángulos, 1 copias, forma 8d9a9da223a6, acabado 69ab548eb04b
 Mesh: 318 vértices, 612 triángulos, 36 copias, forma 13df62b7f347, acabado f1f878544895
 se arma: desde el inicio
+ocupa: a 43.500 m de (-376.326, 33.035, 1261.623)

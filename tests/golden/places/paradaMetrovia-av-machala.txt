@@ -3,4 +3,5 @@ paradaMetrovia-av-machala-calado: 32 vértices, 16 triángulos, 1 copias, forma 
 paradaMetrovia-av-machala-cerca: 8068 vértices, 4084 triángulos, 1 copias, forma d36f11f07d9f, acabado 14cb1159da1d
 paradaMetrovia-av-machala-vidrio: 288 vértices, 144 triángulos, 1 copias, forma 581dce61f0c5, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 29.40 m de radio
+ocupa: a 25.810 m de (-1689.381, 6.686, 1363.804)
 paradaMetrovia-av-machala-cerca: a menos de 140 m de (-1688.5, 1360.0)

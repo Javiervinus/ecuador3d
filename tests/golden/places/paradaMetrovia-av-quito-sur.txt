@@ -3,4 +3,5 @@ paradaMetrovia-av-quito-sur-calado: 96 vértices, 48 triángulos, 1 copias, form
 paradaMetrovia-av-quito-sur-cerca: 21124 vértices, 10612 triángulos, 1 copias, forma 31c0a9eaaf48, acabado 14cb1159da1d
 paradaMetrovia-av-quito-sur-vidrio: 1056 vértices, 528 triángulos, 1 copias, forma 40b1276aa892, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 66.90 m de radio
+ocupa: a 63.183 m de (-2203.629, 5.243, 2983.986)
 paradaMetrovia-av-quito-sur-cerca: a menos de 140 m de (-2202.8, 2980.2)
