@@ -2,6 +2,7 @@ import type { GameConfig } from '../core/types';
 import type { Solids } from '../vehicles/solids';
 import type { CurbSide } from './curbSide';
 import { pointOn } from './graph';
+import { POLE } from './lampPoles';
 import type { FindDistrict } from './relief/districts';
 import { rand } from './rings';
 import type { LampData } from './streetLamps';
@@ -65,7 +66,7 @@ export class UtilityPosts {
   ) {
     this.classes = new Set(cfg.plant.classes);
     for (let k = 0; k < lamps.count; k++) {
-      if (lamps.elevated[k] || lamps.h[k] < cfg.minHeight) continue;
+      if (lamps.elevated[k] || lamps.pole[k] === POLE.hung || lamps.h[k] < cfg.minHeight) continue;
       const key = this.key(lamps.x[k], lamps.z[k]);
       const list = this.index.get(key);
       if (list) list.push(k);

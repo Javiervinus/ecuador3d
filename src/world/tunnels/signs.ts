@@ -7,8 +7,8 @@ import type { Heightmap } from '../heightmap';
 
 /** Un letrero verde de tránsito: sus renglones de arriba abajo, con qué parte del alto ocupa cada uno. */
 export interface Board {
-  /** Va si este túnel está abierto. */
-  tunnel: string;
+  /** Va si este túnel está abierto (los de los pasos a desnivel, world/overheadBoards.ts, no llevan). */
+  tunnel?: string;
   /** Pie del poste (o el punto de la calle bajo su centro) y hacia dónde mira quien lo lee, en grados desde el norte. */
   at: number[];
   heading: number;
@@ -18,7 +18,12 @@ export interface Board {
   size: number[];
   /** Metros del poste al centro del letrero (0 = colgado, sin poste). */
   arm: number;
-  lines: { text: string; share: number }[];
+  /** Dos postes propios, a cuántos metros del centro del letrero. */
+  legs?: number[];
+  /** Va en un pórtico de celosía: sus patas, en metros a la derecha del centro. */
+  truss?: number[];
+  /** Un renglón con varios textos los reparte en columnas, iguales o con los anchos relativos de `across`. */
+  lines: { text: string | string[]; share: number; across?: number[]; /** Fondo y letras, si no son los de todos (el amarillo de «SOLO SALIDA»). */ colors?: string[] }[];
 }
 export interface BoardStyle {
   background: string;
@@ -26,7 +31,18 @@ export interface BoardStyle {
   border: number;
   post: string;
   radius: number;
+  /** La celosía de un pórtico: alto, fondo, paso de sus diagonales y radio de sus tubos (m). */
+  truss?: { tall: number; deep: number; step: number; tube: number };
 }
+
+/** Las flechas de un renglón, por su signo: hacia dónde apuntan, en grados a la derecha de arriba. Se dibujan con su forma, no con la letra. */
+const ARROWS: Record<string, number> = { '↑': 0, '↗': 45, '→': 90, '↘': 135, '↓': 180, '↙': 225, '←': 270, '↖': 315 };
+/** Una flecha de señal que apunta hacia arriba, en una caja de 1 × 1 centrada: dos triángulos del cuerpo y uno de la punta. */
+const ARROW: readonly number[] = [-0.13, -0.5, 0.13, -0.5, 0.13, 0.08, -0.13, -0.5, 0.13, 0.08, -0.13, 0.08, -0.46, 0.02, 0.46, 0.02, 0, 0.5];
+
+const _along = new THREE.Vector3();
+const _across = new THREE.Vector3();
+const _other = new THREE.Vector3();
 
 class BoardMaterial extends SurfaceMaterial {
   static get type(): string {
@@ -47,8 +63,18 @@ class BoardMaterial extends SurfaceMaterial {
 export function buildBoards(boards: readonly Board[], style: BoardStyle, atlas: SignAtlasConfig, heightmap: Heightmap): THREE.Mesh | null {
   if (!boards.length) return null;
   const plain = (color: string): SignFace => ({ text: '', size: [0.3, 0.3], background: color, color, depth: 0 });
-  const face = (b: Board, k: number): SignFace => ({ text: b.lines[k].text, size: [b.size[0] - style.border * 2, (b.size[1] - style.border * 2) * b.lines[k].share], background: style.background, color: style.color, depth: 0.1, fill: 0.68 });
-  const signs = new SignAtlas([plain(style.post), plain(style.color), ...boards.flatMap((b) => b.lines.map((_, k) => face(b, k)))], atlas);
+  // El color de las letras y su misma luz de noche: el centro de una letra que llena su lugar.
+  const ink = (color = style.color): SignFace => ({ text: 'I', size: [0.3, 0.3], background: color, color, fill: 3 });
+  /** Los textos de un renglón, de izquierda a derecha. */
+  const faces = (b: Board, k: number): SignFace[] => {
+    const { text, share, across, colors: [background, color] = [style.background, style.color] } = b.lines[k];
+    const texts = [text].flat();
+    const parts = texts.map((_, i) => across?.[i] ?? 1);
+    const unit = (b.size[0] - style.border * 2) / parts.reduce((a, c) => a + c);
+    const tall = (b.size[1] - style.border * 2) * share;
+    return texts.map((text, i) => ({ text: text in ARROWS ? '' : text, size: [parts[i] * unit, tall], background, color, depth: 0.1, fill: 0.68 }));
+  };
+  const signs = new SignAtlas([plain(style.post), plain(style.color), ...boards.flatMap((b) => b.lines.flatMap(({ colors }, k) => [ink(colors?.[1]), ...faces(b, k)]))], atlas);
   const [position, normal, uv, index]: number[][] = [[], [], [], []];
 
   for (const b of boards) {
@@ -74,6 +100,15 @@ export function buildBoards(boards: readonly Board[], style: BoardStyle, atlas: 
       put(r0, y1, d, n, u0, v1);
       index.push(...(back ? [i, i + 2, i + 1, i, i + 3, i + 2] : [i, i + 1, i + 2, i, i + 2, i + 3]));
     };
+    /** Una flecha de alto `tall` con centro en (r, y), del color de las letras. */
+    const arrow = (r: number, y: number, tall: number, degrees: number, color?: string): void => {
+      const [u0, v0, u1, v1] = signs.rect(ink(color));
+      const [c, s] = [Math.cos(THREE.MathUtils.degToRad(degrees)) * tall, Math.sin(THREE.MathUtils.degToRad(degrees)) * tall];
+      for (let k = 0; k < ARROW.length; k += 2) {
+        index.push(position.length / 3);
+        put(r + ARROW[k] * c + ARROW[k + 1] * s, y - ARROW[k] * s + ARROW[k + 1] * c, -0.014, [0, 0, -1], (u0 + u1) / 2, (v0 + v1) / 2);
+      }
+    };
     const [w, h] = b.size;
     const center = -b.arm;
     const [l, r] = [center - w / 2, center + w / 2];
@@ -82,29 +117,61 @@ export function buildBoards(boards: readonly Board[], style: BoardStyle, atlas: 
     let top = h - style.border;
     b.lines.forEach((line, k) => {
       const tall = (h - style.border * 2) * line.share;
-      panel(l + style.border, r - style.border, top - tall, top, -0.012, face(b, k));
+      let from = l + style.border;
+      faces(b, k).forEach((sign, i) => {
+        const wide = sign.size[0];
+        panel(from, from + wide, top - tall, top, -0.012, sign);
+        const degrees = ARROWS[[line.text].flat()[i]];
+        if (degrees !== undefined) arrow(from + wide / 2, top - tall / 2, tall * 0.84, degrees, line.colors?.[1]);
+        from += wide;
+      });
       top -= tall;
     });
-    if (!b.arm) continue;
-    // Poste y dos brazos, de caño de ocho caras.
     const [u0, v0, u1, v1] = signs.rect(plain(style.post));
     const [u, v] = [(u0 + u1) / 2, (v0 + v1) / 2];
-    const pipe = (r0: number, y0: number, r1: number, y1: number): void => {
+    /** Un caño recto entre dos puntos (r, y, d), de `sides` caras. */
+    const pipe = (from: readonly number[], to: readonly number[], radius: number, sides = 8): void => {
       const i = position.length / 3;
-      const up = r0 === r1;
-      for (let k = 0; k <= 8; k++) {
-        const [c, s] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
-        const n = up ? [c, 0, s] : [0, c, s];
-        const off = style.radius * (up ? 1 : 0.6);
-        for (const [pr, py] of [[r0, y0], [r1, y1]]) put(pr + n[0] * off, py + n[1] * off, 0.15 + n[2] * off, n, u, v);
+      const along = _along.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]).normalize();
+      const across = _across.set(0, 0, 1).cross(along).normalize();
+      const other = _other.copy(along).cross(across);
+      for (let k = 0; k <= sides; k++) {
+        const [c, s] = [Math.cos((k * 2 * Math.PI) / sides), Math.sin((k * 2 * Math.PI) / sides)];
+        const n = [across.x * c + other.x * s, across.y * c + other.y * s, across.z * c + other.z * s];
+        for (const end of [from, to]) put(end[0] + n[0] * radius, end[1] + n[1] * radius, end[2] + n[2] * radius, n, u, v);
       }
-      for (let k = 0; k < 8; k++) {
+      // (r, y, d) es un sistema de mano izquierda: las caras van al revés que en uno de mano derecha.
+      for (let k = 0; k < sides; k++) {
         const j = i + k * 2;
-        index.push(...(up ? [j, j + 2, j + 1, j + 2, j + 3, j + 1] : [j, j + 1, j + 2, j + 2, j + 1, j + 3]));
+        index.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
       }
     };
-    pipe(0, -b.height - 0.3, 0, h * 0.85);
-    for (const y of [h * 0.25, h * 0.85]) pipe(center, y, 0, y);
+    const foot = -b.height - 0.3;
+    if (b.arm) {
+      pipe([0, foot, 0.15], [0, h * 0.85, 0.15], style.radius);
+      for (const y of [h * 0.25, h * 0.85]) pipe([center, y, 0.15], [0, y, 0.15], style.radius * 0.6);
+    }
+    for (const r of b.legs ?? []) pipe([r, foot, 0.1], [r, h * 0.9, 0.1], style.radius * 0.6);
+    if (b.truss && style.truss) {
+      const { tall, deep, step, tube } = style.truss;
+      const [low, high, near, far] = [(h - tall) / 2, (h + tall) / 2, 0.12, 0.12 + deep];
+      const [left, right] = [Math.min(...b.truss), Math.max(...b.truss)];
+      for (const y of [low, high]) for (const d of [near, far]) pipe([left, y, d], [right, y, d], tube, 5);
+      const bays = Math.max(2, Math.round((right - left) / step));
+      const at = (k: number): number => left + ((right - left) * k) / bays;
+      for (const d of [near, far]) for (let k = 0; k < bays; k++) pipe([at(k), k % 2 ? high : low, d], [at(k + 1), k % 2 ? low : high, d], tube * 0.7, 4);
+      // Cada pata: cuatro montantes y sus diagonales, por delante y por los costados.
+      for (const side of b.truss) {
+        const inner = side === right ? side - deep : side + deep;
+        for (const r of [side, inner]) for (const d of [near, far]) pipe([r, foot, d], [r, high, d], tube, 5);
+        const rungs = Math.max(2, Math.round((low - foot) / deep));
+        for (let k = 0; k < rungs; k++) {
+          const [y0, y1] = [foot + ((low - foot) * k) / rungs, foot + ((low - foot) * (k + 1)) / rungs];
+          pipe([k % 2 ? inner : side, y0, near], [k % 2 ? side : inner, y1, near], tube * 0.7, 4);
+          pipe([side, y0, k % 2 ? far : near], [side, y1, k % 2 ? near : far], tube * 0.7, 4);
+        }
+      }
+    }
   }
 
   const geometry = new THREE.BufferGeometry();

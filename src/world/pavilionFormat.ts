@@ -293,6 +293,8 @@ export interface Sail extends Placed {
   corners: [Vec3, Vec3, Vec3, Vec3];
   /** Flecha (m hacia arriba) de los lados a-b y de los lados b-c. */
   sag: Point;
+  /** Cuánto se meten sus cuatro bordes hacia el centro (parte del ancho): una lona tensada entre sus puntas. */
+  bow?: number;
   grid: [number, number];
   look: string;
   under?: string;

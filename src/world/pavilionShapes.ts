@@ -601,7 +601,9 @@ export function turned(pen: Pen, p: Turned): void {
 export function sail(pen: Pen, p: Sail): void {
   const [a, b, c, d] = p.corners.map(v3);
   const [nu, nv] = p.grid;
-  const at = (u: number, v: number, down = 0): THREE.Vector3 => {
+  const bow = (p.bow ?? 0) * 4;
+  const at = (s: number, t: number, down = 0): THREE.Vector3 => {
+    const [u, v] = [s + bow * t * (1 - t) * (1 - 2 * s), t + bow * s * (1 - s) * (1 - 2 * t)];
     const q = a.clone().multiplyScalar((1 - u) * (1 - v)).addScaledVector(b, u * (1 - v)).addScaledVector(c, u * v).addScaledVector(d, (1 - u) * v);
     q.y += p.sag[0] * 4 * u * (1 - u) + p.sag[1] * 4 * v * (1 - v) - down;
     return q;
