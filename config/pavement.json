@@ -13,7 +13,7 @@
       "alborada-v": { "wear": 1, "walkTiles": 0.05, "zebra": 0.35, "grid": 0.1, "pavers": { "priority": [6, 6], "asphalt": true, "plain": true } },
       "sauces": { "wear": 0.95, "walkTiles": 0.15, "zebra": 0.25, "grid": 0.1 },
       "suburbio": { "wear": 1.1, "walkTiles": 0.25, "zebra": 0.45, "grid": 0.1, "paved": true },
-      "colinas": { "wear": 1.05, "walkTiles": 0.04, "zebra": 0.1, "grid": 0 },
+      "colinas": { "wear": 1.05, "walkTiles": 0.04, "zebra": 0.1, "grid": 0, "slabs": true },
       "abel-gilbert": { "wear": 1.1, "walkTiles": 0.25, "zebra": 0.45, "grid": 0.1, "paved": true },
       "guasmo": { "wear": 1.2, "walkTiles": 0.05, "zebra": 0.05, "grid": 0.05 },
       "gated": { "wear": 0.5, "walkTiles": 0.1, "zebra": 0.4, "grid": 0 }
