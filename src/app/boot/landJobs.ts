@@ -9,6 +9,7 @@ import type { Grounds } from '../../world/grounds/grounds';
 import { Structures } from '../../world/grounds/structures/scene';
 import type { Heightmap } from '../../world/heightmap';
 import { Monuments } from '../../world/monuments';
+import { clearedTest, footbridges, fromBridges, lanterns } from '../../world/places/city';
 import { StreetLamps } from '../../world/streetLamps';
 import type { StreetFit } from '../../world/streets/fit';
 import { carve, type Land } from './relief';
@@ -38,14 +39,14 @@ export class LandJobs {
 
   constructor(private readonly parts: Parts) {
     const { manifest, manifestUrl, geo, grounds, relief, fit } = parts;
-    this.cleared = Monuments.clearedTest(game.monuments, geo);
+    this.cleared = clearedTest(game.monuments, geo);
     this.land = relief.then((heightmap) => carve(heightmap, grounds));
     this.structures = this.land.then(({ heightmap }) => new Structures(heightmap, manifest.waterLevel));
     this.early = this.structures.then(giveWay).then(async () => (fit.here ? null : this.build(await this.land)));
     // Si falla, lo dice quien lo espera.
     this.early.catch(() => {});
-    const own = Monuments.fromBridges(game.monuments);
-    const crossings = Monuments.footbridges(game.monuments, geo);
+    const own = fromBridges(game.monuments);
+    const crossings = footbridges(game.monuments, geo);
     this.footbridges = [...crossings, ...own.decks.map((at): Crossing => ({ at, shift: [0, 0] }))];
     const decks = this.footbridges.map(({ at }) => at);
     this.bridges = this.land.then(({ heightmap }) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, heightmap, decks, own.posts, own.opens));
@@ -69,7 +70,7 @@ export class LandJobs {
     const { streetLights } = game.render.lighting;
     const [{ heightmap, tunnels }, deck, edges, built] = await Promise.all([this.land, this.bridges, this.parts.fit.job, this.structures]);
     const modeled = {
-      lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => heightmap.sample(x, z), built.lanterns(Monuments.lanterns(game.monuments, geo, heightmap))),
+      lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => heightmap.sample(x, z), built.lanterns(lanterns(game.monuments, geo, heightmap))),
       cleared: (x: number, z: number, height: number): boolean =>
         this.cleared(x, z) || grounds.lampless(x, z) || avenueLights.cleared(game.avenuePoles, x, z) || !!deck?.pierced(x, z, height),
     };

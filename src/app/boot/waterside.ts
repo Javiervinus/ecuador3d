@@ -4,7 +4,8 @@ import type { GeoFrame } from '../../core/geo';
 import type { WorldManifest } from '../../core/types';
 import type { Bridges } from '../../world/bridges';
 import type { Heightmap } from '../../world/heightmap';
-import { Monuments } from '../../world/monuments';
+import type { Monuments } from '../../world/monuments';
+import { exclusions } from '../../world/places/city';
 import type { StreetLamps } from '../../world/streetLamps';
 import type { Water } from '../../world/water';
 import { WaterGlints } from '../../world/waterGlints';
@@ -12,7 +13,7 @@ import { WaterGlints } from '../../world/waterGlints';
 /** Lo que sale del agua: ahí no hay lechuguines. */
 export const inWater = (manifest: WorldManifest, geo: GeoFrame, bridges: Bridges | null): Parameters<Water['setBed']>[1] => [
   ...(bridges?.columns ?? []),
-  ...Monuments.exclusions(game.monuments, geo).map(({ x, z, radius }) => ({ x, z, r: radius })),
+  ...exclusions(game.monuments, geo).map(({ x, z, radius }) => ({ x, z, r: radius })),
   ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
 ];
 
