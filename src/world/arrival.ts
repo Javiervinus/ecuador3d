@@ -48,8 +48,12 @@ export function streetArrival(x: number, z: number, cfg: GameConfig['arrival'], 
  */
 function roomyYaw(at: { x: number; z: number }, yaw: number, cfg: GameConfig['arrival'], ground: ArrivalGround): number {
   const behind = (turned: number): number => {
+    const [sx, sz] = [Math.sin(turned), Math.cos(turned)];
+    // También a los lados, cada vez más hacia la cámara: el alero de la casa de al lado tapaba media vista.
+    const open = (d: number): boolean =>
+      [0, d * cfg.spread, -d * cfg.spread].every((side) => !ground.built(at.x + sx * d + sz * side, at.z + sz * d - sx * side));
     let d = 0;
-    while (d < cfg.view && !ground.built(at.x + Math.sin(turned) * (d + cfg.step), at.z + Math.cos(turned) * (d + cfg.step))) d += cfg.step;
+    while (d < cfg.view && open(d + cfg.step)) d += cfg.step;
     return d;
   };
   let best = { yaw, room: behind(yaw) };
