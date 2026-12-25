@@ -1,8 +1,7 @@
 /** Los puntos donde preguntarle a la física de un lugar: salen de sus piezas, porque un poste de 10 cm no lo toca ninguna cuadrícula. */
 import type { Monuments } from '../src/world/monuments';
+import type { Shape } from '../src/world/places/shapes';
 import { sitesOf } from './places';
-
-type Shape = Monuments['sites'][number]['shapes'][number];
 
 export interface Probe {
   x: number;
