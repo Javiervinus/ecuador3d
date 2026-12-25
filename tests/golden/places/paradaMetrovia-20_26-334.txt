@@ -1,4 +1,5 @@
-paradaMetrovia-20_26-334: 4288 vértices, 2348 triángulos, 1 copias, 316f93427778
-paradaMetrovia-20_26-334-calado: 48 vértices, 24 triángulos, 1 copias, c28830c0e594
-paradaMetrovia-20_26-334-cerca: 10180 vértices, 5140 triángulos, 1 copias, 5e69ffccf018
-paradaMetrovia-20_26-334-vidrio: 480 vértices, 240 triángulos, 1 copias, 584703b48923
+paradaMetrovia-20_26-334: 4288 vértices, 2348 triángulos, 1 copias, forma 316f93427778, acabado f1f878544895
+paradaMetrovia-20_26-334-calado: 48 vértices, 24 triángulos, 1 copias, forma c28830c0e594, acabado 3afdae81c4ea
+paradaMetrovia-20_26-334-cerca: 10180 vértices, 5140 triángulos, 1 copias, forma 5e69ffccf018, acabado 14cb1159da1d
+paradaMetrovia-20_26-334-vidrio: 480 vértices, 240 triángulos, 1 copias, forma 584703b48923, acabado 9d26e51a2adb
+paradaMetrovia-20_26-334-cerca: a menos de 140 m de (-4004.8, 393.5)

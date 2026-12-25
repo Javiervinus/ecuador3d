@@ -1,20 +1,55 @@
-paseoShoppingDuran-atrio-se-equipment-6: 24 vértices, 12 triángulos, 4 copias, 95a4e1e5b077
-paseoShoppingDuran-bollards-0: 118 vértices, 104 triángulos, 1 copias, a7a8859f2ec3
-paseoShoppingDuran-lamps-0: 296 vértices, 264 triángulos, 11 copias, b52c53b2deea
-paseoShoppingDuran-lamps-1: 296 vértices, 264 triángulos, 2 copias, 46df94917bf7
-paseoShoppingDuran-hipermarket-equipment-0: 24 vértices, 12 triángulos, 12 copias, 5ef8d25562f8
-paseoShoppingDuran-hipermarket-equipment-1: 24 vértices, 12 triángulos, 12 copias, 423e0d88e077
-paseoShoppingDuran-hipermarket-equipment-2: 24 vértices, 12 triángulos, 12 copias, 4396b5f19154
-paseoShoppingDuran-anexo-no-equipment-7: 24 vértices, 12 triángulos, 7 copias, f3f03f9fefce
-paseoShoppingDuran-franja-servicio-equipment-5: 24 vértices, 12 triángulos, 5 copias, dc6b45f81970
-paseoShoppingDuran-bloque-gris-equipment-4: 24 vértices, 12 triángulos, 4 copias, 835e93845ade
-paseoShoppingDuran-nave-gris-no-equipment-3: 24 vértices, 12 triángulos, 13 copias, 80dfc4aec0ac
-paseoShoppingDuran-motos: 194 vértices, 116 triángulos, 109 copias, a89648ee572e
-paseoShoppingDuran-lamps-2: 296 vértices, 264 triángulos, 2 copias, 35e227329c8f
-paseoShoppingDuran-batch: 14343 vértices, 5613 triángulos, 1 copias, 36cc4142bc39
-paseoShoppingDuran-batch: 52 vértices, 26 triángulos, 1 copias, 03a3f607d832
-paseoShoppingDuran-batch: 7328 vértices, 4624 triángulos, 1 copias, 5765525e25c3
-paseoShoppingDuran-batch: 12718 vértices, 6704 triángulos, 1 copias, 560afa84bfd8
-paseoShoppingDuran-batch: 540 vértices, 270 triángulos, 1 copias, cb2567503ff8
-paseoShoppingDuran-batch: 240 vértices, 120 triángulos, 1 copias, e01d9dd8b054
-paseoShoppingDuran-batch: 832 vértices, 768 triángulos, 1 copias, 8a09b4721876
+paseoShoppingDuran-atrio-se-equipment-6: 24 vértices, 12 triángulos, 4 copias, forma 95a4e1e5b077, acabado 14cb1159da1d
+paseoShoppingDuran-bollards-0: 118 vértices, 104 triángulos, 1 copias, forma a7a8859f2ec3, acabado 14cb1159da1d
+paseoShoppingDuran-lamps-0: 296 vértices, 264 triángulos, 11 copias, forma b52c53b2deea, acabado f1f878544895
+paseoShoppingDuran-lamps-1: 296 vértices, 264 triángulos, 2 copias, forma 46df94917bf7, acabado f1f878544895
+paseoShoppingDuran-hipermarket-equipment-0: 24 vértices, 12 triángulos, 12 copias, forma 5ef8d25562f8, acabado 14cb1159da1d
+paseoShoppingDuran-hipermarket-equipment-1: 24 vértices, 12 triángulos, 12 copias, forma 423e0d88e077, acabado 14cb1159da1d
+paseoShoppingDuran-hipermarket-equipment-2: 24 vértices, 12 triángulos, 12 copias, forma 4396b5f19154, acabado 14cb1159da1d
+paseoShoppingDuran-anexo-no-equipment-7: 24 vértices, 12 triángulos, 7 copias, forma f3f03f9fefce, acabado 14cb1159da1d
+paseoShoppingDuran-franja-servicio-equipment-5: 24 vértices, 12 triángulos, 5 copias, forma dc6b45f81970, acabado 14cb1159da1d
+paseoShoppingDuran-bloque-gris-equipment-4: 24 vértices, 12 triángulos, 4 copias, forma 835e93845ade, acabado 14cb1159da1d
+paseoShoppingDuran-nave-gris-no-equipment-3: 24 vértices, 12 triángulos, 13 copias, forma 80dfc4aec0ac, acabado 14cb1159da1d
+paseoShoppingDuran-motos: 194 vértices, 116 triángulos, 109 copias, forma 844808ded23d, acabado 14cb1159da1d
+paseoShoppingDuran-lamps-2: 296 vértices, 264 triángulos, 2 copias, forma 35e227329c8f, acabado f1f878544895
+paseoShoppingDuran-batch: 14343 vértices, 5613 triángulos, 1 copias, forma 36cc4142bc39, acabado f1f878544895
+paseoShoppingDuran-batch: 52 vértices, 26 triángulos, 1 copias, forma 03a3f607d832, acabado aa654546097c
+paseoShoppingDuran-batch: 7328 vértices, 4624 triángulos, 1 copias, forma 5765525e25c3, acabado 8889f68b71e0
+paseoShoppingDuran-batch: 12718 vértices, 6704 triángulos, 1 copias, forma 560afa84bfd8, acabado 14cb1159da1d
+paseoShoppingDuran-batch: 540 vértices, 270 triángulos, 1 copias, forma cb2567503ff8, acabado 69099dd1de25
+paseoShoppingDuran-batch: 240 vértices, 120 triángulos, 1 copias, forma e01d9dd8b054, acabado 2dbbf66e05f6
+paseoShoppingDuran-batch: 832 vértices, 768 triángulos, 1 copias, forma 8a09b4721876, acabado 78b7c849a95b
+paseoShoppingDuran-esquina-se-stone-near: a menos de 280 m de (5348.4, 387.7)
+paseoShoppingDuran-caja-se-stone-near: a menos de 280 m de (5325.2, 373.1)
+paseoShoppingDuran-caja-se-rails-near: a menos de 280 m de (5325.2, 373.1)
+paseoShoppingDuran-atrio-se-equipment-6: a menos de 280 m de (5328.2, 363.3)
+paseoShoppingDuran-atrio-se-stone-near: a menos de 280 m de (5328.2, 363.3)
+paseoShoppingDuran-locales-se-metal-near: a menos de 280 m de (5294.0, 337.8)
+paseoShoppingDuran-locales-se-stone-near: a menos de 280 m de (5294.0, 337.8)
+paseoShoppingDuran-portal-rojo-se-stone-near: a menos de 280 m de (5255.0, 323.5)
+paseoShoppingDuran-bollards-0: a menos de 280 m de (5244.3, 315.6)
+paseoShoppingDuran-lamps-0: a menos de 600 m de (5244.3, 315.6)
+paseoShoppingDuran-lamps-1: a menos de 800 m de (5244.3, 315.6)
+paseoShoppingDuran-locales-no-metal-near: a menos de 280 m de (5209.9, 277.3)
+paseoShoppingDuran-locales-no-stone-near: a menos de 280 m de (5209.9, 277.3)
+paseoShoppingDuran-caja-no-stone-near: a menos de 280 m de (5169.5, 260.7)
+paseoShoppingDuran-hipermarket-equipment-0: a menos de 280 m de (5140.2, 242.5)
+paseoShoppingDuran-hipermarket-equipment-1: a menos de 280 m de (5140.2, 242.5)
+paseoShoppingDuran-hipermarket-equipment-2: a menos de 280 m de (5140.2, 242.5)
+paseoShoppingDuran-hipermarket-stone-near: a menos de 280 m de (5140.2, 242.5)
+paseoShoppingDuran-esquina-no-rails-near: a menos de 280 m de (5107.1, 237.1)
+paseoShoppingDuran-anexo-no-equipment-7: a menos de 280 m de (5128.1, 208.5)
+paseoShoppingDuran-anexo-no-stone-near: a menos de 280 m de (5128.1, 208.5)
+paseoShoppingDuran-franja-servicio-equipment-5: a menos de 280 m de (5301.0, 304.9)
+paseoShoppingDuran-franja-servicio-stone-near: a menos de 280 m de (5301.0, 304.9)
+paseoShoppingDuran-bloque-gris-equipment-4: a menos de 280 m de (5308.5, 279.6)
+paseoShoppingDuran-bloque-gris-stone-near: a menos de 280 m de (5308.5, 279.6)
+paseoShoppingDuran-nave-gris-no-equipment-3: a menos de 280 m de (5238.0, 230.3)
+paseoShoppingDuran-nave-gris-no-stone-near: a menos de 280 m de (5238.0, 230.3)
+paseoShoppingDuran-motos: a menos de 280 m de (5302.4, 368.4)
+paseoShoppingDuran-parqueo-se-rails-near: a menos de 280 m de (5302.4, 368.4)
+paseoShoppingDuran-parqueo-se-stone-near: a menos de 280 m de (5302.4, 368.4)
+paseoShoppingDuran-parqueo-no-rails-near: a menos de 280 m de (5195.4, 296.0)
+paseoShoppingDuran-parqueo-no-stone-near: a menos de 280 m de (5195.4, 296.0)
+paseoShoppingDuran-lamps-2: a menos de 600 m de (5113.9, 269.5)
+paseoShoppingDuran-parqueo-hiper-rails-near: a menos de 280 m de (5113.9, 269.5)
+paseoShoppingDuran-parqueo-hiper-stone-near: a menos de 280 m de (5113.9, 269.5)

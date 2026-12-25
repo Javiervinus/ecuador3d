@@ -1,0 +1,18 @@
+ground-samborondon-plaza-floor: 603 vértices, 273 triángulos, 1 copias, forma a2ed961afcd6, acabado 85791973549f
+structures-solid: 140 vértices, 70 triángulos, 1 copias, forma ff571a172f27, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma 1e1d8f901dd1, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma 819259088c2d, acabado a7b7082ba053
+structures-solid: 196 vértices, 98 triángulos, 1 copias, forma 25850253ca9d, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma fce22840e5b2, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma c21a5bb3a721, acabado a7b7082ba053
+structures-solid: 260 vértices, 130 triángulos, 1 copias, forma 6f7742fa9980, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma bdd340d3c695, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma defa73b8543f, acabado a7b7082ba053
+structures-solid: 52 vértices, 26 triángulos, 1 copias, forma b52394b4302f, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma a74f55099ac2, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma de978e8161a0, acabado a7b7082ba053
+pisos que se caminan: 0 d75171398898
+lo que cierra el paso: d451db3ada61
+luces: d75171398898
+autos: d75171398898
+alturas: 1fadecf5edd7

@@ -1,3 +1,4 @@
-maleconMaac: 28126 vértices, 19644 triángulos, 1 copias, 72b3538324b6
-maleconMaac-vidrio: 264 vértices, 132 triángulos, 1 copias, 58b9d24d654e
-maleconMaac-cerca: 2440 vértices, 1220 triángulos, 1 copias, 41d64930685d
+maleconMaac: 28126 vértices, 19644 triángulos, 1 copias, forma 72b3538324b6, acabado f1f878544895
+maleconMaac-vidrio: 264 vértices, 132 triángulos, 1 copias, forma 58b9d24d654e, acabado 03991a3b4cd7
+maleconMaac-cerca: 2440 vértices, 1220 triángulos, 1 copias, forma 41d64930685d, acabado 14cb1159da1d
+maleconMaac-cerca: a menos de 100 m de (-390.1, 1098.4)

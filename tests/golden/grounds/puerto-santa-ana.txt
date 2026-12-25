@@ -1,0 +1,29 @@
+ground-puerto-santa-ana-floor: 49434 vértices, 18508 triángulos, 1 copias, forma 8a4ef8bef640, acabado 85791973549f
+ground-puerto-santa-ana-water: 16 vértices, 8 triángulos, 1 copias, forma 2ba65ae034f8, acabado cdf666624a7e
+ground-puerto-santa-ana-floor: 8200 vértices, 4168 triángulos, 1 copias, forma 6380244c1969, acabado 85791973549f
+ground-puerto-santa-ana-water: 20 vértices, 18 triángulos, 1 copias, forma 46a637f1fe55, acabado cdf666624a7e
+ground-puerto-santa-ana-floor: 708 vértices, 366 triángulos, 1 copias, forma d43ab7081ade, acabado 85791973549f
+ground-puerto-santa-ana-floor: 5425 vértices, 2623 triángulos, 1 copias, forma 6ccea26cb8fb, acabado 85791973549f
+ground-puerto-santa-ana-floor: 7706 vértices, 3076 triángulos, 1 copias, forma a2b0d6d989b6, acabado 85791973549f
+ground-puerto-santa-ana-floor: 50443 vértices, 18159 triángulos, 1 copias, forma d62cb41e9b7a, acabado 85791973549f
+ground-puerto-santa-ana-floor: 69 vértices, 41 triángulos, 1 copias, forma 7c91517f3b80, acabado 85791973549f
+ground-puerto-santa-ana-floor: 1702 vértices, 830 triángulos, 1 copias, forma 5c97dab4c9eb, acabado 85791973549f
+structures-solid: 22406 vértices, 19090 triángulos, 1 copias, forma 9d69c7b16a53, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma 4cf4bbb63432, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma c27263b05648, acabado a7b7082ba053
+structures-solid: 7488 vértices, 6486 triángulos, 1 copias, forma bbbefd73c38f, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma f1f26b0a4e5d, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma e7eeb0a12fc3, acabado a7b7082ba053
+structures-solid: 20807 vértices, 17254 triángulos, 1 copias, forma 3865b870235f, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma adbb73c1bb7b, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma 84bc02bd8326, acabado a7b7082ba053
+structures-solid: 41419 vértices, 48576 triángulos, 1 copias, forma 8d3bb7e685ea, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma 1580c6e4e0fc, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma d8901ddf720c, acabado a7b7082ba053
+structures-solid: 2609 vértices, 2272 triángulos, 1 copias, forma bbe22a0dd90c, acabado 4fecc10bb5d5
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma 28fa011b15ae, acabado a7b7082ba053
+pisos que se caminan: 0 d75171398898
+lo que cierra el paso: ce3884dddbea
+luces: b16a5c76bf64
+autos: d75171398898
+alturas: b46e0fa5a176

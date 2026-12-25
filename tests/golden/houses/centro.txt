@@ -1,0 +1,123 @@
+positions: 240 valores 95dee9ce2290
+facade: 320 valores e64b2e3da5b6
+tint: 320 valores 4ae8c1c63ad2
+index: 132 valores 3777908f0397
+meta: 1755 valores 29155df55b31
+ringCoords: 948 valores 5455e88fdaa1
+ringStarts: 119 valores 6f6a10efe9b1
+buildingRings: 118 valores ca62298a79bb
+farShadowCount: 0
+shops: 2048 valores c2cf6b000ec2
+shopStats.records: 27
+shopStats.named: 2
+shopStats.dropped: 0
+relief.shell.positions: 17913 valores 7f5d906858ce
+relief.shell.facade: 23884 valores bd299df72e1f
+relief.shell.tint: 23884 valores 0fa14a71dc83
+relief.shell.relief: 23884 valores f59124178efd
+relief.shell.index: 9183 valores d353ac29948a
+relief.shell.awnings: 0 valores d41d8cd98f00
+relief.shell.sphere: 4 valores 85c9af0eb70e
+relief.shells: 18 valores 4b2ebb3f662e
+relief.table: 12288 valores dfe8e1853be8
+relief.far: 3 valores 2668140bf8a5
+relief.near: 9 valores 56e30d98cdba
+relief.arcades: 26 valores 4b829c58a9a1
+relief.blocks: 32 valores 5d1ad66d8688
+relief.lanterns: 0 valores d75171398898
+volume 1,1.detail.positions: 30075 valores 5f5a41d86005
+volume 1,1.detail.facade: 40100 valores 83cccc3116d1
+volume 1,1.detail.tint: 40100 valores 896ce7c77084
+volume 1,1.detail.relief: 40100 valores 044ae3e44469
+volume 1,1.detail.index: 15249 valores 133c39c2b8cf
+volume 1,1.detail.awnings: 2 valores 1aa879940083
+volume 1,1.detail.sphere: 4 valores 12a8f9df3361
+volume 1,1.farShadowCount: 5112
+volume 1,2.detail.positions: 22950 valores 648e236bf312
+volume 1,2.detail.facade: 30600 valores 07bd212873ca
+volume 1,2.detail.tint: 30600 valores fb121873ad68
+volume 1,2.detail.relief: 30600 valores 41f838f56410
+volume 1,2.detail.index: 11496 valores c0f2ab458d89
+volume 1,2.detail.awnings: 0 valores d41d8cd98f00
+volume 1,2.detail.sphere: 4 valores 41188f4f0a55
+volume 1,2.farShadowCount: 3330
+volume 1,3.detail.positions: 372 valores f38aef63bc7c
+volume 1,3.detail.facade: 496 valores a5c0d79fe15b
+volume 1,3.detail.tint: 496 valores 86b6b1440123
+volume 1,3.detail.relief: 496 valores bbd6021ba406
+volume 1,3.detail.index: 180 valores 89c1e18332e4
+volume 1,3.detail.awnings: 0 valores d41d8cd98f00
+volume 1,3.detail.sphere: 4 valores 43246c818694
+volume 1,3.farShadowCount: 0
+near 2,2.detail.positions: 32256 valores 8159f4a26c55
+near 2,2.detail.facade: 43008 valores 15032488d510
+near 2,2.detail.tint: 43008 valores 518b722a3fc2
+near 2,2.detail.relief: 43008 valores fd5eeb843a92
+near 2,2.detail.index: 16254 valores 4dcf738587a1
+near 2,2.detail.awnings: 0 valores d41d8cd98f00
+near 2,2.detail.sphere: 4 valores e72e3509dd6b
+near 2,2.farShadowCount: 9192
+near 3,3.detail.positions: 71703 valores 8b6c125cff62
+near 3,3.detail.facade: 95604 valores bec075519d0c
+near 3,3.detail.tint: 95604 valores 719d7cf7a035
+near 3,3.detail.relief: 95604 valores b3d3d9a8450b
+near 3,3.detail.index: 35835 valores e6193563e13a
+near 3,3.detail.awnings: 0 valores d41d8cd98f00
+near 3,3.detail.sphere: 4 valores a0a563aa9b76
+near 3,3.farShadowCount: 26016
+near 3,4.detail.positions: 41421 valores 9cdb2d975e77
+near 3,4.detail.facade: 55228 valores e2ccee21cad2
+near 3,4.detail.tint: 55228 valores ab514230deeb
+near 3,4.detail.relief: 55228 valores 43243304a746
+near 3,4.detail.index: 20835 valores 4ba547700c45
+near 3,4.detail.awnings: 0 valores d41d8cd98f00
+near 3,4.detail.sphere: 4 valores 5504dee3099d
+near 3,4.farShadowCount: 10878
+near 3,2.detail.positions: 53322 valores 4d7dab4ae2bc
+near 3,2.detail.facade: 71096 valores fce9b2981e7d
+near 3,2.detail.tint: 71096 valores ebf6139c8aba
+near 3,2.detail.relief: 71096 valores a73530a73e1c
+near 3,2.detail.index: 26730 valores 51596862441f
+near 3,2.detail.awnings: 0 valores d41d8cd98f00
+near 3,2.detail.sphere: 4 valores 43bedead46c0
+near 3,2.farShadowCount: 19026
+near 2,3.detail.positions: 41787 valores 57b31e9fdab3
+near 2,3.detail.facade: 55716 valores 18188e2b53fe
+near 2,3.detail.tint: 55716 valores 756e79d1f224
+near 2,3.detail.relief: 55716 valores 952abdc1534e
+near 2,3.detail.index: 21057 valores d5eafa64057d
+near 2,3.detail.awnings: 0 valores d41d8cd98f00
+near 2,3.detail.sphere: 4 valores 3cff14b91ef7
+near 2,3.farShadowCount: 10602
+near 2,4.detail.positions: 39123 valores fde14f785c64
+near 2,4.detail.facade: 52164 valores e3087a683dc7
+near 2,4.detail.tint: 52164 valores 93cf7b298a18
+near 2,4.detail.relief: 52164 valores 8f22e7100d5a
+near 2,4.detail.index: 19581 valores ea5af6073216
+near 2,4.detail.awnings: 0 valores d41d8cd98f00
+near 2,4.detail.sphere: 4 valores 60d00e8e2ebf
+near 2,4.farShadowCount: 13332
+near 2,5.detail.positions: 10896 valores 518b9023b2ea
+near 2,5.detail.facade: 14528 valores 69ba3a5f6c9a
+near 2,5.detail.tint: 14528 valores dcff9f5b5592
+near 2,5.detail.relief: 14528 valores fa83ae8c0b98
+near 2,5.detail.index: 5412 valores 9a1fc1656512
+near 2,5.detail.awnings: 0 valores d41d8cd98f00
+near 2,5.detail.sphere: 4 valores 4ed7ff1da313
+near 2,5.farShadowCount: 0
+near 2,6.detail.positions: 72 valores 67a87edb56c5
+near 2,6.detail.facade: 96 valores d725fff6bb4c
+near 2,6.detail.tint: 96 valores a260e3bab0d5
+near 2,6.detail.relief: 96 valores e273996db20e
+near 2,6.detail.index: 36 valores b6adc8f71915
+near 2,6.detail.awnings: 0 valores d41d8cd98f00
+near 2,6.detail.sphere: 4 valores 8f2bcf375aa3
+near 2,6.farShadowCount: 0
+near 3,5.detail.positions: 3336 valores caf85d8872f0
+near 3,5.detail.facade: 4448 valores 42b9b48d94b2
+near 3,5.detail.tint: 4448 valores 8b36365d919c
+near 3,5.detail.relief: 4448 valores 6de1faf33a4f
+near 3,5.detail.index: 1668 valores f366fb0bb5ab
+near 3,5.detail.awnings: 0 valores d41d8cd98f00
+near 3,5.detail.sphere: 4 valores 325ec2466625
+near 3,5.farShadowCount: 0

@@ -13,6 +13,19 @@ export function digest(...parts: (string | ArrayBufferView)[]): string {
   return hash.digest('hex').slice(0, LENGTH);
 }
 
+/** El de cualquier dato: todos los decimales, y también el infinito, que en JSON sería nulo. */
+export const exact = (value: unknown): string => digest(JSON.stringify(value, (_, v: unknown) => (v === Infinity || v === -Infinity ? String(v) : v)));
+
+/** Una línea por dato de un resultado (lo que contesta un worker): su nombre y su valor, o cuántos trae y su resumen. */
+export function partsOf(result: object, name = ''): string[] {
+  return Object.entries(result).flatMap(([key, value]: [string, unknown]) => {
+    const path = name ? `${name}.${key}` : key;
+    if (ArrayBuffer.isView(value)) return [`${path}: ${(value as Uint8Array).length} valores ${digest(value)}`];
+    if (Array.isArray(value)) return [`${path}: ${value.length} valores ${exact(value)}`];
+    return value && typeof value === 'object' ? partsOf(value, path) : [`${path}: ${value}`];
+  });
+}
+
 /** La tabla de las luces de los lugares (render/lightTable.ts): ocho números por luz. */
 const lights = (glowOf as unknown as THREE.TextureNode).value.image as { data: Float32Array };
 
@@ -39,10 +52,21 @@ function listsOf(mesh: THREE.InstancedMesh): string[] {
     });
   if (index) lists.push(`index:${digest(index.array as ArrayBufferView)}`);
   if (mesh.instanceMatrix) lists.push(`copies:${mesh.count}:${digest(mesh.instanceMatrix.array as ArrayBufferView)}`);
+  if (mesh.instanceColor) lists.push(`tints:${digest(mesh.instanceColor.array as ArrayBufferView)}`);
   return lists;
 }
 
-/** Una línea por malla: qué es, cuánto tiene y el resumen de sus números y de dónde está puesta. */
+/** Con qué se pinta y cómo entra al cuadro. No mira los nodos del material: eso lo ven las fotos. */
+function finishOf(mesh: THREE.Mesh): string {
+  const { castShadow, receiveShadow, frustumCulled, renderOrder, visible, layers } = mesh;
+  const materials = [mesh.material].flat().map((m) => {
+    const { type, side, transparent, opacity, depthWrite, depthTest, alphaTest, polygonOffset, color, roughness, metalness } = m as THREE.MeshStandardMaterial;
+    return [type, side, transparent, opacity, depthWrite, depthTest, alphaTest, polygonOffset, color, roughness, metalness];
+  });
+  return digest(JSON.stringify([castShadow, receiveShadow, frustumCulled, renderOrder, visible, layers.mask, materials]));
+}
+
+/** Una línea por malla: qué es, cuánto tiene, el resumen de sus números y de dónde está puesta, y el de su acabado. */
 export function fingerprint(root: THREE.Object3D): string {
   root.updateMatrixWorld(true);
   const lines: string[] = [];
@@ -52,8 +76,8 @@ export function fingerprint(root: THREE.Object3D): string {
     const { attributes, index } = mesh.geometry;
     const vertices = attributes.position?.count ?? 0;
     const triangles = (index?.count ?? 0) / 3;
-    const sum = digest(listsOf(mesh).join(), new Float64Array(object.matrixWorld.elements));
-    lines.push(`${object.name || object.type}: ${vertices} vértices, ${triangles} triángulos, ${mesh.count ?? 1} copias, ${sum}`);
+    const shape = digest(listsOf(mesh).join(), new Float64Array(object.matrixWorld.elements));
+    lines.push(`${object.name || object.type}: ${vertices} vértices, ${triangles} triángulos, ${mesh.count ?? 1} copias, forma ${shape}, acabado ${finishOf(mesh)}`);
   });
   return `${lines.join('\n')}\n`;
 }

@@ -1,0 +1,5 @@
+parte 0.code: 0
+parte 0.positions: 6582 valores ed3b7485d6b4
+parte 0.facade: 8776 valores 922ede517764
+parte 0.tint: 8776 valores f2be1352e5f9
+parte 0.index: 3390 valores 446282a53cf5

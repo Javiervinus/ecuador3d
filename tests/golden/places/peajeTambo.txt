@@ -1,3 +1,4 @@
-peajeTambo: 8968 vértices, 4716 triángulos, 1 copias, 9316ccaf8819
-peajeTambo-cerca: 2280 vértices, 1140 triángulos, 1 copias, 402cf471f3ec
-peajeTambo-vidrio: 48 vértices, 24 triángulos, 1 copias, 5d6bd47068a2
+peajeTambo: 8968 vértices, 4716 triángulos, 1 copias, forma 9316ccaf8819, acabado f1f878544895
+peajeTambo-cerca: 2280 vértices, 1140 triángulos, 1 copias, forma 402cf471f3ec, acabado 14cb1159da1d
+peajeTambo-vidrio: 48 vértices, 24 triángulos, 1 copias, forma 5d6bd47068a2, acabado 826e25394dab
+peajeTambo-cerca: a menos de 260 m de (10835.0, 4844.0)

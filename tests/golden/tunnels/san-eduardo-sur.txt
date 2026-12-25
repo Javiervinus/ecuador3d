@@ -1,0 +1,4 @@
+tunnel-san-eduardo-sur: 133604 vértices, 78898 triángulos, 1 copias, forma ed0acf0a646c, acabado 5eba9e2ad3d5
+choques y pisos: 551c346af964
+hueco en el relieve: 05a933264d49
+postes: 3e0cf1acedff

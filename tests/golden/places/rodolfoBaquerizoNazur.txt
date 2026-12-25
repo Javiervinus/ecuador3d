@@ -1,19 +1,57 @@
-street-N7-planters: 115 vértices, 78 triángulos, 19 copias, 7d1e4550dfdb
-street-N228-planters: 115 vértices, 78 triángulos, 4 copias, bcafeaf959dd
-street-N296-planters: 115 vértices, 78 triángulos, 2 copias, 50f198f601f5
-street-N342-planters: 115 vértices, 78 triángulos, 9 copias, b3dbbae1de36
-street-N450-planters: 115 vértices, 78 triángulos, 9 copias, 37fc10b1ecfd
-street-S7-planters: 115 vértices, 78 triángulos, 8 copias, 378eeac04c45
-street-S129-planters: 115 vértices, 78 triángulos, 6 copias, 30f49f2dbbb8
-street-S206-planters: 115 vértices, 78 triángulos, 5 copias, cd0b68e072a2
-street-S295-planters: 115 vértices, 78 triángulos, 1 copias, adbbbcb74797
-street-S314-planters: 115 vértices, 78 triángulos, 5 copias, d6260638594a
-street-S388-planters: 115 vértices, 78 triángulos, 4 copias, e9ca59a6bff3
-street-S440-planters: 115 vértices, 78 triángulos, 4 copias, 2bd93a1b84d5
-street-S499-planters: 115 vértices, 78 triángulos, 5 copias, 9e528d8b4e08
-street-M10-lamps: 338 vértices, 348 triángulos, 9 copias, 1780b7d2acf4
-street-M295-lamps: 338 vértices, 348 triángulos, 9 copias, 0b9342e3d2e9
-rodolfoBaquerizoNazur-batch: 121482 vértices, 49262 triángulos, 1 copias, d0d388675b99
-rodolfoBaquerizoNazur-batch: 5316 vértices, 3402 triángulos, 1 copias, 00ecb16653e9
-rodolfoBaquerizoNazur-batch: 73264 vértices, 30392 triángulos, 1 copias, 360f1f3441f9
-rodolfoBaquerizoNazur-batch: 1368 vértices, 684 triángulos, 1 copias, 7c81e5423151
+street-N7-planters: 115 vértices, 78 triángulos, 19 copias, forma 7d1e4550dfdb, acabado f1f878544895
+street-N228-planters: 115 vértices, 78 triángulos, 4 copias, forma bcafeaf959dd, acabado f1f878544895
+street-N296-planters: 115 vértices, 78 triángulos, 2 copias, forma 50f198f601f5, acabado f1f878544895
+street-N342-planters: 115 vértices, 78 triángulos, 9 copias, forma b3dbbae1de36, acabado f1f878544895
+street-N450-planters: 115 vértices, 78 triángulos, 9 copias, forma 37fc10b1ecfd, acabado f1f878544895
+street-S7-planters: 115 vértices, 78 triángulos, 8 copias, forma 378eeac04c45, acabado f1f878544895
+street-S129-planters: 115 vértices, 78 triángulos, 6 copias, forma 30f49f2dbbb8, acabado f1f878544895
+street-S206-planters: 115 vértices, 78 triángulos, 5 copias, forma cd0b68e072a2, acabado f1f878544895
+street-S295-planters: 115 vértices, 78 triángulos, 1 copias, forma adbbbcb74797, acabado f1f878544895
+street-S314-planters: 115 vértices, 78 triángulos, 5 copias, forma d6260638594a, acabado f1f878544895
+street-S388-planters: 115 vértices, 78 triángulos, 4 copias, forma e9ca59a6bff3, acabado f1f878544895
+street-S440-planters: 115 vértices, 78 triángulos, 4 copias, forma 2bd93a1b84d5, acabado f1f878544895
+street-S499-planters: 115 vértices, 78 triángulos, 5 copias, forma 9e528d8b4e08, acabado f1f878544895
+street-M10-lamps: 338 vértices, 348 triángulos, 9 copias, forma 1780b7d2acf4, acabado f1f878544895
+street-M295-lamps: 338 vértices, 348 triángulos, 9 copias, forma 0b9342e3d2e9, acabado f1f878544895
+rodolfoBaquerizoNazur-batch: 121482 vértices, 49262 triángulos, 1 copias, forma d0d388675b99, acabado f1f878544895
+rodolfoBaquerizoNazur-batch: 5316 vértices, 3402 triángulos, 1 copias, forma 00ecb16653e9, acabado 9e5f75a7b483
+rodolfoBaquerizoNazur-batch: 73264 vértices, 30392 triángulos, 1 copias, forma 360f1f3441f9, acabado 14cb1159da1d
+rodolfoBaquerizoNazur-batch: 1368 vértices, 684 triángulos, 1 copias, forma 7c81e5423151, acabado 2dbbf66e05f6
+street-N7-planters: a menos de 250 m de (-2938.6, -4053.3)
+street-N7-detail: a menos de 300 m de (-2938.6, -4053.3)
+street-N228-planters: a menos de 250 m de (-3018.8, -4153.9)
+street-N228-detail: a menos de 300 m de (-3018.8, -4153.9)
+street-N296-planters: a menos de 250 m de (-3051.5, -4201.8)
+street-N296-detail: a menos de 300 m de (-3051.5, -4201.8)
+street-N296-rails: a menos de 300 m de (-3051.5, -4201.8)
+street-N342-planters: a menos de 250 m de (-3094.0, -4267.8)
+street-N342-detail: a menos de 300 m de (-3094.0, -4267.8)
+street-N342-rails: a menos de 300 m de (-3094.0, -4267.8)
+street-N450-planters: a menos de 250 m de (-3175.9, -4373.0)
+street-N450-detail: a menos de 300 m de (-3175.9, -4373.0)
+street-N450-rails: a menos de 300 m de (-3175.9, -4373.0)
+street-S7-planters: a menos de 250 m de (-2948.1, -3977.8)
+street-S7-detail: a menos de 300 m de (-2948.1, -3977.8)
+street-S7-rails: a menos de 300 m de (-2948.1, -3977.8)
+street-S129-planters: a menos de 250 m de (-3001.0, -4050.3)
+street-S129-detail: a menos de 300 m de (-3001.0, -4050.3)
+street-S206-planters: a menos de 250 m de (-3048.9, -4120.8)
+street-S206-detail: a menos de 300 m de (-3048.9, -4120.8)
+street-S206-rails: a menos de 300 m de (-3048.9, -4120.8)
+street-S295-planters: a menos de 250 m de (-3087.0, -4165.6)
+street-S295-detail: a menos de 300 m de (-3087.0, -4165.6)
+street-S314-planters: a menos de 250 m de (-3115.4, -4202.7)
+street-S314-detail: a menos de 300 m de (-3115.4, -4202.7)
+street-S314-rails: a menos de 300 m de (-3115.4, -4202.7)
+street-S388-planters: a menos de 250 m de (-3158.2, -4250.1)
+street-S388-detail: a menos de 300 m de (-3158.2, -4250.1)
+street-S440-planters: a menos de 250 m de (-3190.8, -4296.8)
+street-S440-detail: a menos de 300 m de (-3190.8, -4296.8)
+street-S440-rails: a menos de 300 m de (-3190.8, -4296.8)
+street-S499-planters: a menos de 250 m de (-3225.7, -4355.8)
+street-S499-detail: a menos de 300 m de (-3225.7, -4355.8)
+street-S499-rails: a menos de 300 m de (-3225.7, -4355.8)
+street-M10-lamps: a menos de 900 m de (-2969.7, -4051.9)
+street-M10-rails: a menos de 300 m de (-2969.7, -4051.9)
+street-M295-lamps: a menos de 900 m de (-3139.5, -4283.9)
+street-M295-rails: a menos de 300 m de (-3139.5, -4283.9)
