@@ -16,6 +16,8 @@ interface Stop {
   ramp?: { length: number; tip: number };
   /** El toldo azul sobre la rampa de atrás (-1) o de adelante (1), donde la foto o la aérea lo muestran. */
   awning?: -1 | 1;
+  /** Escalera en una punta sin rampa, donde la foto la muestra. */
+  steps?: -1 | 1;
   /** Los bloques de los datos que reemplaza (contornos en metros del mundo). */
   clear: Point[][];
 }
@@ -51,6 +53,8 @@ export interface StopsFile {
     /** Rampa: largo, ancho, alto del pasamanos y cuánto se despeja a cada lado. */
     ramp: { length: number; width: number; rail: number; clear: number };
     lamps: { every: number; power: number };
+    /** Escalera de una punta: cuántos escalones y su huella (m); el ancho es el de la rampa. */
+    steps: { count: number; tread: number };
     /** El torniquete en la entrada de cada rampa: a cuánto de la punta del andén y [largo, alto, ancho]. A pie se pasa por los lados; un carro no cabe. */
     gate: { inset: number; size: Vec3 };
     /** Toldo de la rampa: alto de su borde sobre el andén, cuánto sube, cuánto vuela a cada lado y cada cuánto un par de postes. */
@@ -130,6 +134,17 @@ function parts(f: StopsFile, s: Stop): Part[] {
   for (const [k, on] of [[-1, (s.ramps ?? 1) > 0], [1, s.ramps === 2]] as const) {
     const { length, tip } = (k < 0 && s.ramp) || { length: m.ramp.length, tip: 0 };
     const [a, b] = [k * deckL, k * (deckL + length)];
+    if (!on && s.steps === k) {
+      const run = m.steps.count * m.steps.tread;
+      out.push({ is: 'stairs', from: [a + k * run, 0, 0], to: [a, deck, 0], width: half * 2, steps: m.steps.count, tread: { look: 'anden', thickness: 0.06, nosing: 0.02 }, solid: 'zocalo' });
+      for (const e of [-1, 1]) {
+        const cheek: Point[] = [[0, -m.sink], [k * (run + 0.1), -m.sink], [k * (run + 0.1), 0.24], [0, deck]];
+        out.push({ is: 'plate', at: [a, 0, e * (half + 0.08) + 0.08], outline: k > 0 ? cheek : cheek.reverse(), thickness: 0.16, face: 'zocalo', back: 'zocalo', edge: 'zocalo', solid: true });
+        out.push(rail([[a + k * run, 0.2, e * (half + 0.08)], [a, deck, e * (half + 0.08)]]));
+        out.push(rail([[k * from, deck, e * half], [k * from, deck, e * z]]));
+      }
+      continue;
+    }
     if (!on) {
       out.push(rail([[k * from, deck, -z], [k * from, deck, z]]));
       continue;
@@ -177,6 +192,8 @@ function footprints(f: StopsFile, s: Stop): Point[][] {
   const out = [box(-l, l, w)];
   if ((s.ramps ?? 1) > 0) out.push(box(-end - (s.ramp?.length ?? ramp.length), -l, r));
   if (s.ramps === 2) out.push(box(l, end + ramp.length, r));
+  const { count, tread } = f.model.steps;
+  if (s.steps) out.push(box(s.steps * l, s.steps * (end + count * tread), r));
   return out;
 }
 
