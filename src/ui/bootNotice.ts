@@ -1,7 +1,6 @@
 import game from '../../config/game.json';
 import retry from '../../config/retry.json';
 import { bootGuard, type Trace } from '../core/bootGuard';
-import { whenMissing } from '../core/missing';
 import './bootNotice.css';
 
 const cfg = game.bootGuard;
@@ -149,7 +148,7 @@ export function showPrevious(): void {
 }
 
 /** Falta algo sin lo que se puede jugar: se dice una vez, y recargar queda a gusto de la persona. */
-function showMissing(reason: Error): void {
+export function showMissing(reason: Error): void {
   console.error('[retry]', reason.message);
   if (document.querySelector('.boot-notice, .boot-trace.missing')) return;
   const { text, button } = retry.missing;
@@ -167,8 +166,6 @@ function showMissing(reason: Error): void {
   document.body.append(line);
   message.append(node('p', '', text));
 }
-
-whenMissing(showMissing);
 
 // Lo que falla antes de que main() empiece (config, módulos) no pasa por su catch.
 const early = (e: ErrorEvent): void => startFailed(e.error ?? e.message);

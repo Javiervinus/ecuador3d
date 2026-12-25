@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Course } from '../core/course';
 import type { GeoFrame } from '../core/geo';
-import { missing } from '../core/missing';
 import { SteadyWorker } from '../core/steadyWorker';
 import type { InFlight } from '../core/inFlight';
 import { nextFrame } from '../core/pace';
@@ -10,6 +9,7 @@ import { pixelsPerMeter, worldScale } from '../render/screen';
 import { sendTextureOnce } from '../render/sendOnce';
 import { loadTexture, splits } from '../render/textureFiles';
 import type { Uploads } from '../render/uploads';
+import { showMissing } from '../ui/bootNotice';
 import type { ImageryError, ImageryRequest, ImageryResult } from './imageryWorker';
 import imageryWorker from './imageryWorker?worker&url';
 import { BLOCK_ALIGN, type BlockFormat, photoBytes } from './photoBlocks';
@@ -115,7 +115,7 @@ export class Imagery {
     };
     this.worker = new SteadyWorker(imageryWorker, (reason) => {
       fail(reason.message);
-      missing(reason);
+      showMissing(reason);
     });
     this.worker.onmessage = (e: MessageEvent<ImageryResult | ImageryError>) => {
       this.pending.get(e.data.id)?.(e.data);
