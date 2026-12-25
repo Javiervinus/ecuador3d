@@ -140,7 +140,9 @@ parte:
   reglamentarias escaladas a su tamaño: fútbol, básquet, vóley y ecuavóley, tenis, o solo el
   contorno y la media cancha. El césped lleva franjas de corte. La superficie sale de la foto
   (`grounds.pitchPhoto`): césped, césped sintético, o piso pintado azul o turquesa; si la foto no lo dice, de
-  `surface` de OSM. El paso `pitch_surfaces` la vuelve a decidir sin rehacer las calles.
+  `surface` de OSM, salvo el césped donde la foto es clara y casi no tiene verde al sol: ese piso es duro. El paso
+  `pitch_surfaces` la vuelve a decidir sin rehacer las calles, y `uv run pipeline/checks/check_pitches.py` prueba la
+  regla. Un piso duro sale del color de su foto, y de cerca no pasa de `hardBrightest` para que se lean sus líneas.
 - **Pisos de un parque**: `floors` en `pipeline/plans/planting/<parque>.json` (explanadas, paseos y ancho de los
   senderos) y el paso `park_floors`, después de `roads`, los pone en los chunks como un solo piso de adoquín.
   `floors.lawn` es el césped del resto del parque (clave `g` del chunk), seco donde la foto muestra tierra.
