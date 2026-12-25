@@ -68,6 +68,14 @@ export interface DistrictStyle {
   garage: number;
   /** Frente del lote: muro, reja, muro con reja o abierto (jardín o parqueo) si la casa está retirada; el resto, al ras. */
   front: { wall: number; fence: number; both: number; open: number; height: Range; setback: Range; /** Portones: parte con entrada de carro y parte de plancha maciza, si no son los generales. */ gate?: { cars: number; solid: number } };
+  /**
+   * Porche enrejado de una casa que llega a la vereda: muro bajo (`low`, m) con reja hasta el dintel y, detrás, el cuarto
+   * abierto (`depth`, m). `share`: parte de las crujías que lo llevan, fuera de la puerta y el garaje; las demás, ventana.
+   * El muro bajo es el zócalo de la casa (`plinth`, `dressing.skirt`). Una casa retirada no lo usa: para ella está `front.both`.
+   */
+  porch?: { probability: number; share: Range; low: Range; depth: Range; bay: Range };
+  /** Color de las rejas de ventanas, puertas, porches y cercas, si no es el de toda la ciudad. */
+  metals?: WeightedColor[];
   /** Lo que viste los muros de una casa: dibujo de sus rejas y cercas, material del zócalo, y parte de las casas que lleva cada cosa. */
   dressing: {
     iron: Weighted<IronStyle>;

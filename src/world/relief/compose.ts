@@ -131,6 +131,8 @@ export interface Plan {
   shopTop: number;
   /** Toldo sobre los locales sin portal (m que sale; 0 = no hay). */
   awning: number;
+  /** Color de todas sus rejas. */
+  metal: Rgb;
   /** Dibujo de las rejas, alto del zócalo pintado y lo que cuelga de los muros según el barrio. */
   iron: IronStyle;
   /** Ventanas y puerta de calle terminadas en arco. */
@@ -149,7 +151,8 @@ const SALT = {
   eyebrow: 32, eyebrowDepth: 33, cornice: 34, corniceDepth: 35, finish: 36, parapet: 37, arcadeHeight: 38, arcadeDepth: 39,
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
-  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, lantern: 79, arcadePaint: 62, arcadePlinth: 63, cells: 1000,
+  guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, lantern: 79, arcadePaint: 62, arcadePlinth: 63,
+  metal: 66, porch: 80, porchShare: 81, porchDepth: 82, porchBay: 83, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -329,6 +332,8 @@ interface Look {
   ac: number;
   /** Alto de la puerta de calle, y si hay un garaje. */
   garage: boolean;
+  /** Porche enrejado: alto de su muro bajo, fondo y en qué parte de las crujías de la planta baja va. */
+  porch: { low: number; depth: number; share: number } | null;
 }
 
 /** El suelo al pie de un muro, justo delante y a medio paso. Sin terreno conocido, el del pie del edificio. */
@@ -355,6 +360,8 @@ function clearGround(plan: Plan, w: Wall, u: number, v: number, cell: Cell, cfg:
   const f = cfg.footing;
   const { low, high } = plan.foot(w, u + cell.x, u + cell.x + cell.w);
   const up = (y: number): number => Math.ceil(y * 50 - 1e-6) / 50;
+  // El piso de un porche no se ve desde la calle: basta con que su muro bajo salga del suelo.
+  if (cell.guard && cell.kind === OPENING.loggia) return high <= v + cell.y - f.window;
   if (cell.balcony || cell.kind === OPENING.vent) return high <= v + (cell.balcony ? 0 : cell.y);
   const top = cell.y + cell.h;
   if (cell.kind === OPENING.window) {
@@ -439,6 +446,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     shopTop: arcade || shopFront || !subject.shopSpans.length ? 0 : cfg.sink + Math.min(cfg.ground.shop, storeys ? storey - 0.1 : height * 0.7),
     awning: shopFront ? some(district.awning * cfg.ground.awning.shops, cfg.ground.awning.depth, SALT.awning, SALT.awningDepth) : 0,
     arch: house && r(SALT.arch) < district.dressing.arch,
+    metal: district.metals ? tint(district.metals, SALT.metal) : pick(palette(cfg.guards.colors), r(SALT.metal)),
     iron: weighted(district.dressing.iron, r(SALT.iron)),
     skirt: snap(range(cfg.ground.plinth, SALT.skirtHeight)),
     dressing: district.dressing,
@@ -463,11 +471,13 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     const h = cfg.house;
     const width = range(district.window.width, SALT.share);
     const from = Math.floor(r(SALT.balconyFrom) * 3);
+    const open = district.porch && !arcade && !shopFront && r(SALT.porch) < district.porch.probability ? district.porch : null;
+    if (open) plan.skirt = snap(range(open.low, SALT.skirtHeight));
     plan.eyebrow = some(district.eyebrow, h.eyebrow, SALT.eyebrow, SALT.eyebrowDepth);
     plan.band = r(SALT.band) < district.ledge ? range(h.ledge, SALT.bandDepth) : r(SALT.band) < district.ledge + h.painted ? 0.02 : 0;
     plan.fin = r(SALT.pilaster) < (district.pilaster ?? 0) ? h.pilaster : 0;
     look = {
-      bay: clamp(width / range(district.window.share, SALT.bay), h.bay[0], h.bay[1]),
+      bay: open ? range(open.bay, SALT.porchBay) : clamp(width / range(district.window.share, SALT.bay), h.bay[0], h.bay[1]),
       sill: h.sill,
       width: () => width,
       height: range(district.window.height, SALT.height),
@@ -482,6 +492,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
       guards: guarded,
       ac: district.ac,
       garage: r(SALT.garage) < district.garage,
+      porch: open && { low: plan.skirt, depth: range(open.depth, SALT.porchDepth), share: range(open.share, SALT.porchShare) },
     };
   } else {
     const fitting = cfg.styles.filter((s) => storeys >= s.storeys[0] && storeys <= s.storeys[1] && (district.blocks[s.id] ?? 0) > 0);
@@ -511,6 +522,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
       guards: guarded,
       ac: district.ac,
       garage: false,
+      porch: null,
     };
   }
 
@@ -642,6 +654,15 @@ function drawCell(plan: Plan, look: Look, w: Wall, wall: number, bay: number, st
     }
     if (door >= 0 && look.garage && w.bay >= cfg.ground.garage[0] && bay === (door + 1) % w.bays) {
       place(OPENING.garage, cfg.ground.garage[1], 0.02, cfg.ground.garage[2]);
+      return cell;
+    }
+    // Solo en el muro de la puerta: dos porches que doblan la esquina se cruzarían por dentro.
+    if (door >= 0 && look.porch && w.bay > 1.8 && own(5) < look.porch.share) {
+      const { low, depth } = look.porch;
+      place(OPENING.loggia, w.bay * 0.94, low, plan.storey);
+      cell.span = cell.w;
+      cell.balcony = -depth;
+      cell.guard = true;
       return cell;
     }
     const type = ground || w.photo ? 'W' : look.kind(bay, w.bays);
