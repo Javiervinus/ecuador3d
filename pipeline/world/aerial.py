@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from dataclasses import dataclass
 
 import numpy as np
 import shapely
@@ -242,6 +243,130 @@ def aerial_minutes(value: str | None) -> float | None:
     return parts[0] * 60 + parts[1] + parts[2] / 60 if len(parts) == 3 else None
 
 
+@dataclass
+class Site:
+    """Lo que rodea a una línea: el suelo, el río, los edificios de los datos y las estaciones de OSM."""
+
+    hm: Heightmap
+    water_level: float
+    areas: list
+    named: list[tuple[str, shapely.Point]]
+    polys: np.ndarray
+    tops: np.ndarray
+    tree: shapely.STRtree
+
+
+def tower_point(s: dict, ground: float, water_level: float, pc: dict) -> dict:
+    """Una torre con su alto: el de config, el del tag o el de siempre (`free`: el cable la puede subir)."""
+    base = max(ground, water_level)
+    given = pc["heights"].get(str(s["id"])) or parse_width(s["tags"].get("height"))
+    h = float(given) if given else float(pc["waterHeight"] if ground < water_level else pc["height"])
+    h = min(max(h, float(pc["minHeight"])), float(pc["maxHeight"]))
+    return {
+        "kind": AERIAL_TOWER,
+        "x": s["x"],
+        "z": s["z"],
+        "ground": ground,
+        "base": base,
+        "cable": base + h - float(pc["cableBelowTop"]),
+        "free": not given,
+    }
+
+
+def station_house(site: Site, footprint: shapely.Geometry, match: float) -> tuple[shapely.Geometry | None, float | None, set[int]]:
+    """El edificio de una estación en los datos (el que más calza con la huella de OSM, o el que tiene al nodo
+    adentro), su techo, y qué edificios no estorban al cable. El contorno pone la fachada de las bocas."""
+    skip: set[int] = set()
+    building, top = None, None
+    cand = site.tree.query(footprint, predicate="intersects")
+    if len(cand):
+        if footprint.geom_type == "Point":
+            best = int(cand[np.argmax(site.tops[cand])])
+        else:
+            share = shapely.area(shapely.intersection(site.polys[cand], footprint)) / footprint.area
+            best = int(cand[np.argmax(share)])
+            best = best if share.max() >= match else -1
+        if best >= 0:
+            parts = polygon_parts(np.asarray([site.polys[best]], dtype=object))
+            building = shapely.MultiPolygon(list(parts)) if len(parts) > 1 else parts[0]
+            top = float(site.tops[best])
+            skip.update(int(c) for c in site.tree.query(building, predicate="intersects"))
+        elif footprint.geom_type != "Point":
+            # El edificio llegó partido en piezas (escalonado en la ladera, como la técnica
+            # en el Cerro del Carmen): si entre todas cubren la huella de OSM, esa huella es
+            # la fachada y el techo, el de las piezas que quedan sobre todo adentro.
+            inter = shapely.area(shapely.intersection(site.polys[cand], footprint))
+            inside = cand[inter >= match * shapely.area(site.polys[cand])]
+            if len(inside) and inter.sum() / footprint.area >= match:
+                parts = polygon_parts(np.asarray([footprint], dtype=object))
+                building = shapely.MultiPolygon(list(parts)) if len(parts) > 1 else parts[0]
+                top = float(site.tops[inside].max())
+                skip.update(int(c) for c in cand)
+    return building, top, skip
+
+
+def add_station(site: Site, ac: dict, supports: list[dict], k: int, points: list[dict], stations: list[dict]) -> set[int]:
+    """Suma a la línea la estación `k` de sus apoyos: en `stations`, su nombre, su tipo y su techo; en `points`, sus
+    bocas y su centro. Devuelve los edificios que no estorban al cable, que son los suyos."""
+    sc, s = ac["station"], supports[k]
+    d, nd = int(ac["decimals"]), int(ac["normalDecimals"])
+    ground = float(site.hm.sample(s["x"], s["z"])[0])
+    footprint = site.areas[s["area"]][1] if s["area"] is not None else shapely.Point(s["x"], s["z"])
+    building, top, skip = station_house(site, footprint, sc["buildingMatch"])
+    cable = ground + float(sc["cableHeight"])
+    if top is not None:
+        cable = min(cable, top - float(sc["headroom"]))
+    cable = max(cable, ground + float(sc["minCableHeight"]))
+    name = aerial_station_name(s, site.areas, site.named, float(sc["areaSnap"]))
+    terminal = k == 0 or k == len(supports) - 1
+    access = s["tags"].get("aerialway:access")
+    kind_name = "terminal" if terminal else ("technical" if access == "no" or not name else "stop")
+    index = len(stations)
+    station = {
+        "name": name,
+        "type": AERIAL_STATION_TYPES.index(kind_name),
+        "point": 0,
+        "top": round(top, d) if top is not None else None,
+        "portals": [],
+    }
+    stations.append(station)
+    common = {"ground": ground, "base": ground, "cable": cable, "free": False, "station": index}
+    # Boca hacia el apoyo anterior, centro (donde dan la vuelta en una terminal) y boca
+    # hacia el siguiente.
+    before = [supports[k - 1]] if k > 0 else []
+    after = [supports[k + 1]] if k < len(supports) - 1 else []
+    for nb in [*before, None, *after]:
+        if nb is None:
+            station["point"] = len(points)
+            points.append({"kind": AERIAL_STATION, "x": s["x"], "z": s["z"], **common})
+            continue
+        portal = aerial_portal((s["x"], s["z"]), (nb["x"], nb["z"]), building) if building else None
+        if portal is None:
+            # Estación abierta (o la línea no cruza su fachada): boca sin fachada.
+            dx, dz = nb["x"] - s["x"], nb["z"] - s["z"]
+            span = math.hypot(dx, dz)
+            reach = min(float(sc["openHalfLength"]), float(sc["openMaxShare"]) * span) / span
+            portal = (s["x"] + dx * reach, s["z"] + dz * reach, 0.0, 0.0, 0.0)
+        px, pz, nx, nz, room = portal
+        station["portals"].append([len(points), round(nx, nd), round(nz, nd), round(room, d)])
+        points.append({"kind": AERIAL_PORTAL, "x": px, "z": pz, **common})
+    return skip
+
+
+def aerial_rows(points: list[dict], stations: list[dict], below: float, d: int) -> tuple[list[list], list[float]]:
+    """Los puntos de una línea como se guardan, y el alto de cada torre. `below`: cuánto cuelga el cable de la punta."""
+    rows = []
+    towers = []
+    for p in points:
+        top = p["cable"] + below if p["kind"] == AERIAL_TOWER else p["cable"]
+        if p["kind"] != AERIAL_TOWER and stations[p["station"]]["top"] is not None:
+            top = stations[p["station"]]["top"]
+        rows.append([p["kind"], *(round(float(v), d) for v in (p["x"], p["z"], p["ground"], p["cable"], top))])
+        if p["kind"] == AERIAL_TOWER:
+            towers.append(top - p["base"])
+    return rows, towers
+
+
 def step_aerial(ctx: Ctx) -> None:
     """Teleféricos de OSM (la Aerovía Guayaquil–Durán): la línea con sus torres y estaciones.
 
@@ -258,7 +383,6 @@ def step_aerial(ctx: Ctx) -> None:
     ac = ctx.cfg["aerialways"]
     sc = ac["station"]
     pc = ac["pylon"]
-    d, nd = int(ac["decimals"]), int(ac["normalDecimals"])
     fr = ctx.frame
     elements = overpass_fetch(ctx, ac["select"], "aerial", "teleféricos")["elements"]
     lines = aerial_chains(elements, ac["kinds"])
@@ -297,98 +421,17 @@ def step_aerial(ctx: Ctx) -> None:
             max(s["z"] for s in supports) + margin,
         )
         polys, tops = aerial_building_tops(ctx, bounds)
-        tree = shapely.STRtree(polys)
+        site = Site(hm, water_level, areas, named, polys, tops, shapely.STRtree(polys))
 
         points: list[dict] = []
         stations: list[dict] = []
         skip: set[int] = set()
-        heights = pc["heights"]
         for k, s in enumerate(supports):
-            ground = float(hm.sample(s["x"], s["z"])[0])
             if s["kind"] == "tower":
-                base = max(ground, water_level)
-                given = heights.get(str(s["id"])) or parse_width(s["tags"].get("height"))
-                h = float(given) if given else float(pc["waterHeight"] if ground < water_level else pc["height"])
-                h = min(max(h, float(pc["minHeight"])), float(pc["maxHeight"]))
-                points.append(
-                    {
-                        "kind": AERIAL_TOWER,
-                        "x": s["x"],
-                        "z": s["z"],
-                        "ground": ground,
-                        "base": base,
-                        "cable": base + h - float(pc["cableBelowTop"]),
-                        "free": not given,
-                    }
-                )
-                continue
-            # Estación: su edificio en los datos (el que más calza con la huella de OSM, o el que
-            # tiene al nodo adentro) pone el techo y la fachada de las bocas.
-            here = shapely.Point(s["x"], s["z"])
-            footprint = areas[s["area"]][1] if s["area"] is not None else here
-            building, top = None, None
-            cand = tree.query(footprint, predicate="intersects")
-            if len(cand):
-                if footprint.geom_type == "Point":
-                    best = int(cand[np.argmax(tops[cand])])
-                else:
-                    share = shapely.area(shapely.intersection(polys[cand], footprint)) / footprint.area
-                    best = int(cand[np.argmax(share)])
-                    best = best if share.max() >= sc["buildingMatch"] else -1
-                if best >= 0:
-                    parts = polygon_parts(np.asarray([polys[best]], dtype=object))
-                    building = shapely.MultiPolygon(list(parts)) if len(parts) > 1 else parts[0]
-                    top = float(tops[best])
-                    skip.update(int(c) for c in tree.query(building, predicate="intersects"))
-                elif footprint.geom_type != "Point":
-                    # El edificio llegó partido en piezas (escalonado en la ladera, como la técnica
-                    # en el Cerro del Carmen): si entre todas cubren la huella de OSM, esa huella es
-                    # la fachada y el techo, el de las piezas que quedan sobre todo adentro.
-                    inter = shapely.area(shapely.intersection(polys[cand], footprint))
-                    inside = cand[inter >= sc["buildingMatch"] * shapely.area(polys[cand])]
-                    if len(inside) and inter.sum() / footprint.area >= sc["buildingMatch"]:
-                        parts = polygon_parts(np.asarray([footprint], dtype=object))
-                        building = shapely.MultiPolygon(list(parts)) if len(parts) > 1 else parts[0]
-                        top = float(tops[inside].max())
-                        skip.update(int(c) for c in cand)
-            cable = ground + float(sc["cableHeight"])
-            if top is not None:
-                cable = min(cable, top - float(sc["headroom"]))
-            cable = max(cable, ground + float(sc["minCableHeight"]))
-            name = aerial_station_name(s, areas, named, float(sc["areaSnap"]))
-            terminal = k == 0 or k == len(supports) - 1
-            access = s["tags"].get("aerialway:access")
-            kind_name = "terminal" if terminal else ("technical" if access == "no" or not name else "stop")
-            index = len(stations)
-            station = {
-                "name": name,
-                "type": AERIAL_STATION_TYPES.index(kind_name),
-                "point": 0,
-                "top": round(top, d) if top is not None else None,
-                "portals": [],
-            }
-            stations.append(station)
-            common = {"ground": ground, "base": ground, "cable": cable, "free": False, "station": index}
-            # Boca hacia el apoyo anterior, centro (donde dan la vuelta en una terminal) y boca
-            # hacia el siguiente.
-            before = [supports[k - 1]] if k > 0 else []
-            after = [supports[k + 1]] if k < len(supports) - 1 else []
-            for nb in [*before, None, *after]:
-                if nb is None:
-                    station["point"] = len(points)
-                    points.append({"kind": AERIAL_STATION, "x": s["x"], "z": s["z"], **common})
-                    continue
-                portal = aerial_portal((s["x"], s["z"]), (nb["x"], nb["z"]), building) if building else None
-                if portal is None:
-                    # Estación abierta (o la línea no cruza su fachada): boca sin fachada.
-                    dx, dz = nb["x"] - s["x"], nb["z"] - s["z"]
-                    span = math.hypot(dx, dz)
-                    reach = min(float(sc["openHalfLength"]), float(sc["openMaxShare"]) * span) / span
-                    portal = (s["x"] + dx * reach, s["z"] + dz * reach, 0.0, 0.0, 0.0)
-                px, pz, nx, nz, room = portal
-                station["portals"].append([len(points), round(nx, nd), round(nz, nd), round(room, d)])
-                points.append({"kind": AERIAL_PORTAL, "x": px, "z": pz, **common})
-        rounds = aerial_clearance(ac, points, hm, water_level, tree, tops, skip, gauge, catenary)
+                points.append(tower_point(s, float(hm.sample(s["x"], s["z"])[0]), water_level, pc))
+            else:
+                skip |= add_station(site, ac, supports, k, points, stations)
+        rounds = aerial_clearance(ac, points, hm, water_level, site.tree, tops, skip, gauge, catenary)
         capped = sum(
             1
             for p in points
@@ -397,15 +440,7 @@ def step_aerial(ctx: Ctx) -> None:
         if capped:
             log(f"Aviso: {capped} torres llegaron a pylon.maxHeight ({pc['maxHeight']} m) sin librar todo")
 
-        rows = []
-        towers = []
-        for p in points:
-            top = p["cable"] + float(pc["cableBelowTop"]) if p["kind"] == AERIAL_TOWER else p["cable"]
-            if p["kind"] != AERIAL_TOWER and stations[p["station"]]["top"] is not None:
-                top = stations[p["station"]]["top"]
-            rows.append([p["kind"], *(round(float(v), d) for v in (p["x"], p["z"], p["ground"], p["cable"], top))])
-            if p["kind"] == AERIAL_TOWER:
-                towers.append(top - p["base"])
+        rows, towers = aerial_rows(points, stations, float(pc["cableBelowTop"]), int(ac["decimals"]))
         length = float(np.hypot(np.diff([s["x"] for s in supports]), np.diff([s["z"] for s in supports])).sum())
         tags = line["tags"]
         occupancy = parse_lanes(tags.get("aerialway:occupancy"))
