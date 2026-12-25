@@ -167,7 +167,16 @@ body.paused .meter-button {
   margin-top: 0.5em;
 }
 .ms-route :is(th, td) {
-  padding: 0.18em 0;
+  padding: 0.18em 0 0.18em 0.6em;
+}
+.ms-route :is(th, td):first-child {
+  padding-left: 0;
+}
+.ms-route thead th {
+  white-space: nowrap;
+}
+.ms-route .ms-past thead th {
+  white-space: normal;
 }
 .ms-facts {
   display: grid;
