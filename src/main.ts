@@ -38,6 +38,7 @@ import { debutsAreSlow, heldDraws } from './render/firstDraws';
 import { firstPart, lastPart, setSplitTextures, splits } from './render/textureFiles';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
+import { lighting } from './render/lightingUniforms';
 import { markStill, restHere } from './render/observer';
 import { createRenderer } from './render/renderer';
 import { loadMaterials, type MaterialStep } from './render/materialArray';
@@ -107,6 +108,7 @@ import { groundSample, Terrain } from './world/terrain';
 import { Trees } from './world/trees';
 import { Water } from './world/water';
 import { WaterGlints } from './world/waterGlints';
+import { WetStreets } from './world/wetStreets';
 import { PlaceGuide, placeDirectory, searchLandmarks } from './ui/places';
 
 const hud = new Hud(game.hud.altitudeFrom);
@@ -536,8 +538,8 @@ async function main(): Promise<void> {
   trees.addFixed(monuments.streetTrees);
   scene.add(trees.group);
   // Lo que se ve en cualquier vereda y los datos no traen: arbolitos, basura, tachos y macetas.
-  const modeled = (x: number, z: number): boolean =>
-    monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z) || (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false);
+  const bridged = (x: number, z: number): boolean => (bridges ? bridges.deckAt(x, z, heightmap.sample(x, z) + 8) > -Infinity : false);
+  const modeled = (x: number, z: number): boolean => monuments.occupied(x, z) || monuments.cleared(x, z) || grounds.taken(x, z) || bridged(x, z);
   const clutter = new StreetClutter({
     trees,
     index: buildings.index,
@@ -547,6 +549,7 @@ async function main(): Promise<void> {
     ground: (x, z) => heightmap.ground(x, z),
     built: (x, z) => buildings.settled(x, z),
     taken: modeled,
+    bridged,
   });
   roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
   scene.add(clutter.group);
@@ -737,6 +740,12 @@ async function main(): Promise<void> {
   };
   for (const { id } of settings.options()) if (!settings.on(id)) setCollision(id, false);
   settings.onChange(setCollision);
+  const wetStreets = new WetStreets(lamps, buildings.index, trees, game.render.lighting.streetLights);
+  const rain = (): void => {
+    lighting.uWet.value = settings.on('rain') ? 1 : 0;
+  };
+  rain();
+  settings.onChange(rain);
 
   // Personaje visible: cada modelo lleva su propia ala delta (el trapecio depende de su altura).
   const gliders = new Map<Avatar, THREE.Group>();
@@ -1330,6 +1339,12 @@ async function main(): Promise<void> {
     await bringMaterials('fine');
   };
   void bringTextures();
+  // Las plantas llegan después, y sus shaders. Lo que va encima de ellas (las iguanas de los ceibos) flotaba mientras tanto.
+  void Promise.all([plants.ready, entered]).then(async () => {
+    if (!plants.shown) return;
+    await compile(plants.group);
+    monuments.planted = true;
+  });
   /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
   const prepareRest = async (): Promise<void> => {
     const unseen: THREE.Object3D[] = [gliderOf(avatar)];
@@ -1551,6 +1566,7 @@ async function main(): Promise<void> {
     const cam = camera.position;
     env.update(0, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
+    wetStreets.update(0, camera);
     wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
     monuments.update(0, daytime.hours, camera);
     if (glints) {
@@ -1644,6 +1660,7 @@ async function main(): Promise<void> {
     env.indoors = tunnels.shade(cam.x, cam.z, cam.y);
     env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
     lamps?.update(player.position.x, player.position.z);
+    wetStreets.update(dt, camera);
     wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
     if (!traveling) nearFirst.pump(cam.x, cam.z, course);
     monuments.update(dt, daytime.hours, camera);

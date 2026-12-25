@@ -52,8 +52,8 @@ export interface PlaceSite {
   post(x: number, z: number, r: number, top: number): void;
   /** Piso a `offset` sobre el terreno dentro del polígono (una vereda, una plaza). */
   ground(outline: THREE.Vector3[], offset: number): void;
-  /** Detalle que solo se ve a menos de `distance` m del centro de este pedazo. */
-  near(o: THREE.Object3D, distance: number): void;
+  /** Detalle que solo se ve a menos de `distance` m del centro de este pedazo. `perched`: va encima de una planta (grounds/plants) y espera a que se vea. */
+  near(o: THREE.Object3D, distance: number, perched?: boolean): void;
   /** Lo que solo se ve a más de `distance` m (la versión simple de lejos). */
   far(o: THREE.Object3D, distance: number): void;
 }

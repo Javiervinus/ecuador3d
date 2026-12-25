@@ -11,8 +11,10 @@ import { lerp, rand } from './rings';
 import type { LampData } from './streetLamps';
 import type { Trees } from './trees';
 
-/** Lo que se dibuja: el alcorque de cada árbol, fundas, tacho y dos macetas. */
-const MODELS = ['pit', 'bags', 'bin', 'pot', 'shrub'] as const;
+/** Lo que se dibuja: el alcorque de cada árbol, fundas, tacho, dos macetas y el bloque del carril de la Metrovía. */
+const MODELS = ['pit', 'bags', 'bin', 'pot', 'shrub', 'block'] as const;
+/** Lo que un carro no mueve, tan bajo que tampoco se le nota la sombra. */
+const FIXED = MODELS.map((name) => name === 'pit' || name === 'block');
 /** Radio (m) que ocupa cada uno para quien camina. */
 const REACH = MODELS.map((name) => config.walk[name === 'pit' ? 'tree' : name]);
 /** Números por pieza puesta: modelo, x, y, z, giro y escala. */
@@ -30,6 +32,8 @@ export interface ClutterWorld {
   built: (x: number, z: number) => boolean;
   /** Lugares modelados (con su propio mobiliario) y puentes. */
   taken: (x: number, z: number) => boolean;
+  /** Tableros de puente. */
+  bridged: (x: number, z: number) => boolean;
 }
 
 /** Algo que un carro tumbó y todavía se mueve. */
@@ -66,6 +70,9 @@ const _place = new THREE.Vector3();
 const _size = new THREE.Vector3();
 const _tip = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** Cuántos se dibujan como mucho. */
+const capacityOf = (name: (typeof MODELS)[number]): number => (name === 'block' ? config.draw.blocks : config.draw.capacity);
 
 /** Junta piezas de un solo color en una geometría con color por vértice. */
 class Model {
@@ -170,7 +177,12 @@ function models(): Record<(typeof MODELS)[number], THREE.BufferGeometry> {
     .add(vase([[0.17, 0], [0.24, 0.12], [0.24, 0.36], [0.27, 0.36], [0.27, 0.41], [0.22, 0.41], [0.22, 0.36], [0.001, 0.36]], 12), c.cement)
     .add(leaves(18, [0.6, 1.15], 0.075, 0.5, 0.36, 15), c.leaves[2])
     .add(leaves(12, [0.4, 0.7], 0.085, 0.3, 0.36, 19), c.leaves[0]);
-  return { pit: pit.build(), bags: bags.build(), bin: bin.build(), pot: pot.build(), shrub: shrub.build() };
+
+  // El bloque que separa el carril de la Metrovía: medio cilindro bajo de hormigón pintado de amarillo, un poco hundido en la calzada.
+  const [long, tall, wide] = config.spots.block.size;
+  const sunk = 0.03;
+  const block = new Model().add(new THREE.CylinderGeometry(1, 1, long, 6, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, tall + sunk, wide / 2), c.block, 0, -sunk, 0);
+  return { pit: pit.build(), bags: bags.build(), bin: bin.build(), pot: pot.build(), shrub: shrub.build(), block: block.build() };
 }
 
 /**
@@ -195,12 +207,12 @@ export class StreetClutter {
     this.group.name = 'street-clutter';
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
     const all = models();
-    this.meshes = MODELS.map((name) => {
-      const mesh = new InstancedMesh(all[name], material, config.draw.capacity);
+    this.meshes = MODELS.map((name, kind) => {
+      const mesh = new InstancedMesh(all[name], material, capacityOf(name));
       mesh.count = 0;
       mesh.visible = false;
       mesh.frustumCulled = false;
-      mesh.castShadow = name !== 'pit';
+      mesh.castShadow = !FIXED[kind];
       mesh.receiveShadow = true;
       mesh.name = `clutter-${name}`;
       world.shadow.limitFar(mesh, 0);
@@ -285,7 +297,7 @@ export class StreetClutter {
         for (let o = 0; chunk && items && o < items.length; o += STRIDE) {
           const dx = items[o + 1] - car.x;
           const dz = items[o + 3] - car.z;
-          if (Math.abs(dx) > reach || Math.abs(dz) > reach || items[o] === 0) continue;
+          if (Math.abs(dx) > reach || Math.abs(dz) > reach || FIXED[items[o]]) continue;
           const size = REACH[items[o]] * 0.8;
           const u = dx * car.dirX + dz * car.dirZ;
           const w = dz * car.dirX - dx * car.dirZ;
@@ -378,9 +390,14 @@ export class StreetClutter {
 
   private settle(chunk: ClutterChunk, o: number): void {
     const { spots } = chunk;
-    const { index, trees, ground, taken } = this.world;
+    const { index, trees, ground, taken, bridged } = this.world;
     const name = CLUTTER[spots[o]];
     const [x, z, angle, seed] = [spots[o + 1], spots[o + 2], spots[o + 3], spots[o + 4]];
+    if (name === 'block') {
+      // En la calzada, así que un lugar modelado al lado (una parada) no lo quita. Cada uno, apenas torcido.
+      if (!bridged(x, z) && !index.at(x, z)) chunk.items.push(MODELS.indexOf(name), x, ground(x, z), z, -angle + (seed - 0.5) * 0.06, 1);
+      return;
+    }
     if (taken(x, z)) return;
     const put = (model: (typeof MODELS)[number], px: number, pz: number, turn: number, size: number): void => {
       chunk.items.push(MODELS.indexOf(model), px, ground(px, pz), pz, turn, size);
@@ -417,14 +434,14 @@ export class StreetClutter {
 
   private gather(x: number, z: number): void {
     const { size, xmin, zmin } = this.world.chunks;
-    const { radius, capacity } = config.draw;
+    const { radius } = config.draw;
     const counts = MODELS.map(() => 0);
     for (const { i, j, items, fallen } of this.chunks.values()) {
       if (Math.hypot(Math.max(xmin + i * size - x, 0, x - (xmin + (i + 1) * size)), Math.max(zmin + j * size - z, 0, z - (zmin + (j + 1) * size))) > radius) continue;
       for (let o = 0; o < items.length; o += STRIDE) {
         if (Math.hypot(items[o + 1] - x, items[o + 3] - z) > radius) continue;
         const kind = items[o];
-        if (counts[kind] >= capacity) continue;
+        if (counts[kind] >= capacityOf(MODELS[kind])) continue;
         _turn.setFromAxisAngle(UP, items[o + 4]);
         const tipped = fallen.size ? fallen.get(o) : undefined;
         // Volcado sobre su costado: la base se levanta su radio.

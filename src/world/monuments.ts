@@ -162,7 +162,7 @@ interface LodGroup {
   z: number;
   /** De qué lugar es, si ese lugar se quita al alejarse. */
   root?: THREE.Object3D;
-  items: { object: THREE.Object3D; distance: number; near: boolean }[];
+  items: { object: THREE.Object3D; distance: number; near: boolean; perched?: boolean }[];
 }
 
 /** Pieza del mundo físico: obstáculo, o piso donde se puede estar (su tope). */
@@ -354,6 +354,8 @@ export class Monuments {
   readonly unseen: Task[] = [];
   /** Piezas que solo se ven de cerca o solo de lejos, por monumento (distancia a su centro). */
   private readonly lod: LodGroup[] = [];
+  /** Ya se ven las plantas: puede verse lo que va encima de ellas. */
+  planted = false;
   /** Despejes de las calles y lugares modelados, con su caja (ver `cleared`). */
   private readonly clearAreas: ClearSet;
   /** Árboles de las veredas de las calles modeladas, como los de los datos (ver `streetTrees`). */
@@ -986,7 +988,7 @@ export class Monuments {
   /** Un pedazo de una calle o un lugar para la física y el LOD: sus piezas van a `site` (si esta vez cuentan) y su círculo crece con ellas. */
   private placeSite(root: THREE.Object3D, site: Site | null, lod: LodGroup): PlaceSite {
     const seen: Pick<PlaceSite, 'near' | 'far'> = {
-      near: (object, distance) => lod.items.push({ object, distance, near: true }),
+      near: (object, distance, perched) => lod.items.push({ object, distance, near: true, perched }),
       far: (object, distance) => lod.items.push({ object, distance, near: false }),
     };
     if (!site) return { block: nothing, box: nothing, circle: nothing, post: nothing, ground: nothing, ...seen };
@@ -1417,7 +1419,7 @@ export class Monuments {
     for (const l of this.lod) {
       if (!l.items.length) continue;
       const d = Math.hypot(camera.position.x - l.x, camera.position.z - l.z);
-      for (const it of l.items) it.object.visible = d < it.distance === it.near;
+      for (const it of l.items) it.object.visible = d < it.distance === it.near && (this.planted || !it.perched);
     }
   }
 

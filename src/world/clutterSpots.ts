@@ -4,9 +4,9 @@ import { rand } from './rings';
 
 export type ClutterConfig = typeof config;
 
-/** Lo que va en la vereda; el orden es el de los datos que arma el worker. */
-export const CLUTTER = ['tree', 'bags', 'bin', 'pot'] as const;
-/** Números por sitio: qué es, x, z, hacia los edificios (rad, atan2(z, x)) y su azar (0 a 1). */
+/** Lo que va en la vereda, y los bloques junto al carril de la Metrovía (streets/busLane.ts); el orden es el de los datos que arma el worker. */
+export const CLUTTER = ['tree', 'bags', 'bin', 'pot', 'block'] as const;
+/** Números por sitio: qué es, x, z, hacia los edificios (los bloques, a lo largo de la calle; rad, atan2(z, x)) y su azar (0 a 1). */
 export const SPOT_STRIDE = 5;
 
 /** Una calle, como la necesita `clutterSpots`: `side` −1 es la izquierda. */
@@ -33,6 +33,7 @@ export function clutterSpots(road: ClutterRoad, cfg: ClutterConfig, find: FindDi
   const shares = (cfg.districts as Record<string, Record<string, number>>)[find(xz[0], xz[1], seed).id];
   if (!shares) return;
   CLUTTER.forEach((name, kind) => {
+    if (name === 'block') return;
     const rule = cfg.spots[name];
     const share = shares[name];
     for (let side = 0; side < 2; side++) {

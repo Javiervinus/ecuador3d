@@ -21,12 +21,14 @@
     "zebra": { "gap": 0.7, "clear": 9, "minPriority": 4, "maxPriority": 8, "minHalf": 2.4, "square": 0.75 },
     "seam": { "reach": 7, "known": 3 },
     "median": { "least": 0.9, "most": 3.2, "full": 2, "grow": 0.7, "length": 14, "walk": [2, 2, 0.3, 0.3], "island": { "over": 30, "share": 0.4, "priority": [4, 9], "curb": 0.3 }, "half": { "near": 12, "share": 0.6, "least": 15 } },
+    "busLane": { "lane": { "priority": 2, "half": 1.8 }, "avenue": 5, "apart": [1.5, 9], "gap": 0.9, "step": 4, "share": 0.6, "least": 24, "past": 0.6 },
     "grid": {
       "cell": 2.7, "width": 0.15, "inset": 0.35, "clear": 0.15, "min": 5, "max": 26, "square": 0.75, "minPriority": 4, "maxPriority": 8, "minHalf": 2.4, "near": 20, "join": 4,
       "yes": [[-1362.6, 1189.2], [-1256.3, 1628.8], [-1498.6, 2171.1], [-1971.7, 1970.3], [-2347.3, -4327.3]],
       "no": [[-1576.1, 2156.9], [-1551.8, 1957], [-1803.1, 1434], [-1913.3, 1476.9], [-1581.2, 2625.3], [-859.7, 2124.4], [-1564.9, 2051.6], [-6903.2, 3243.1]]
     }
   },
+  "markings": { "square": 0.35 },
   "stopLine": {
     "gap": 1.1,
     "width": 0.45,
@@ -67,6 +69,20 @@
     "repairs": 0.07,
     "curb": { "color": "#8f8a80", "width": 0.17, "chips": 0.35 }
   },
+  "rain": {
+    "shelter": [0.05, 0.2],
+    "film": {
+      "shade": 0.45, "roughness": 0.41, "level": 0.5, "shine": 0.3, "slope": [0.12, 0.04], "brightest": 0.3,
+      "on": { "asphalt": 1, "concrete": 0.9, "paving": 0.85, "unpaved": 0.6 },
+      "sidewalk": 0.8, "cement": 0.7, "dirt": 0.5, "grass": 0.25, "open": 0.3
+    },
+    "puddle": {
+      "from": 0.7, "edge": 0.05, "ragged": 0.26, "ruts": 0.12, "shade": 0.42, "roughness": 0.06, "slope": [0.03, 0.02], "brightest": 1.5, "shore": 0.09, "soaked": 0.35,
+      "on": { "asphalt": 1, "concrete": 1, "paving": 0, "unpaved": 1 }
+    },
+    "lamps": { "most": 32, "reach": 140, "recenter": 10, "step": 2.5, "checks": 8, "fade": 4, "calm": 0.6, "lowest": 0.05 },
+    "horizon": { "bearings": 256, "sweep": 16, "first": 3, "growth": 1.12, "reach": 400, "low": 0.03, "soft": [0.12, 0.025], "film": 0.7, "wide": 3, "tint": "#aaa69c", "trees": { "reach": 120, "recenter": 2 } }
+  },
   "wear": {
     "patchShade": 0.62,
     "seam": 0.05,
@@ -80,7 +96,7 @@
     "cover": { "radius": 0.33, "ring": 0.09, "color": "#3b3a38", "roughness": 0.62 },
     "dirt": { "color": "#6d614f", "width": 0.55, "amount": 0.75 },
     "weeds": { "color": "#5a6a35", "amount": 0.5 },
-    "damp": { "wet": 0, "from": 0.87, "scale": 5.3, "shade": 0.55, "roughness": 0.3 },
+    "damp": { "from": 0.87, "scale": 5.3, "shade": 0.55 },
     "paint": 0.85
   },
   "deck": {

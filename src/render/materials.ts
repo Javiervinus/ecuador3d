@@ -6,9 +6,10 @@ import { facadeValues } from './facade';
 import { lighting } from './lightingUniforms';
 import { nightIrradiance, nightLight } from './nightLight';
 import { facadeShading } from './shading/facades';
-import { createSkin, finishLayer, finishLook, readSkin } from './shading/pavement';
+import { createSkin, finishLayer, finishLook, readSkin, wetSkin } from './shading/pavement';
 import { fieldGreen, groundShading } from './shading/ground';
 import { reliefPosition, reliefShading } from './shading/relief';
+import { facadeReflection, lampReflection, soakShade } from './shading/rain';
 import { roadShading } from './shading/roads';
 import { tideMark } from './shading/waterLine';
 import { gyeSkyAt, skyAmbient } from './shading/skyMap';
@@ -265,6 +266,7 @@ export class TerrainMaterial extends SurfaceMaterial {
     If(face, () => {
       skin.at.assign(metres);
     });
+    wetSkin(skin, sky);
     const read = readSkin(skin, metres, up, dist);
     // Cuánto recibe de la luz del cuadro y cuánto trae puesto (la foto ya viene iluminada).
     const share = mix(vec2(this.cfg.litShare, this.cfg.selfLight), vec2(pavement.ground.light.lit, pavement.ground.light.self), near).toVar();
@@ -280,7 +282,11 @@ export class TerrainMaterial extends SurfaceMaterial {
       emissive: albedo.mul(share.y).mul(self),
       roughness: shore.roughness,
       normal: tsl.transformNormalToView(read.normal).normalize(),
-      ambient: skyAmbient(sky.mul(read.occlusion)),
+      ambient: (light) => {
+        skyAmbient(sky.mul(read.occlusion))(light);
+        light.indirectSpecular.mulAssign(facadeReflection(skin.film, skin.damp));
+        light.indirectSpecular.addAssign(lampReflection(read.normal, skin.film, skin.damp));
+      },
     };
   }
 }
@@ -321,7 +327,7 @@ class FarTerrainMaterial extends SurfaceMaterial {
     const { size, nx, nz, xmin, zmin } = this.chunks;
     const cell = floor(positionWorld.xz.sub(vec2(xmin, zmin)).div(size));
     sharedTexture(this.mask).sample(cell.add(0.5).div(vec2(nx, nz))).r.greaterThan(0.5).discard();
-    const image = fieldGreen(photo.rgb, ...(this.cfg.ground.green as [number, number])).toVar();
+    const image = fieldGreen(photo.rgb, ...(this.cfg.ground.green as [number, number])).mul(soakShade(lighting.uWet.mul(pavement.rain.film.open), 0)).toVar();
     const night = nightIrradiance(builder, float(0));
     return {
       color: tsl.materialReference('color', 'color').mul(image),

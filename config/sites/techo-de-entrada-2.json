@@ -1,0 +1,11 @@
+{"name":"Techo sobre las dos calzadas de una entrada","sources":["Largo, ancho, giro, vigas y huecos: aérea de Esri World Imagery (solo para medir)","Alto, grosor y apoyos: estimados; no hay foto de calle con licencia libre de este lugar"],"origin":[949,-8424.7],"near":160,"wall":0.3,"finishes":{},
+"looks":{"losa":{"color":"#d9d6cd","pattern":"stucco"},"cielo":{"color":"#c9c4b8"},"viga":{"color":"#e6e4de","pattern":"stucco"},"columna":{"color":"#cbc4b6","pattern":"stucco"}},
+"buildings":[{"id":"techo","base":"ground","candidate":"alto libre 4,7 m estimado (± 0,5); los apoyos van fuera de las dos calzadas","at":[949,-8424.7],"turn":5,"parts":[
+{"is":"slab","ring":[{"rect":[-12.8,-5.1,-1.6,5.1]}],"y":[4.7,5],"top":"losa","side":"losa","bottom":"cielo"},
+{"is":"slab","ring":[{"rect":[5.8,-5.1,14.6,5.1]}],"y":[4.7,5],"top":"losa","side":"losa","bottom":"cielo"},
+{"is":"box","at":[-0.2,5,-4.95],"size":[29.6,0.35,0.3],"look":"viga","repeat":{"count":3,"step":[0,0,4.95]}},
+{"is":"box","at":[-14.85,4.7,0],"size":[0.3,0.3,10.2],"look":"viga"},
+{"is":"box","at":[-14.85,-0.3,-4.95],"size":[0.35,5,0.35],"look":"columna","repeat":{"count":3,"step":[0,0,4.95]}},
+{"is":"box","at":[-1.75,-0.3,-4.95],"size":[0.35,5,0.35],"look":"columna","repeat":{"count":3,"step":[0,0,4.95]}},
+{"is":"box","at":[4.6,-0.3,-4.95],"size":[0.35,5.3,0.35],"look":"columna","repeat":{"count":3,"step":[0,0,4.95]}},
+{"is":"box","at":[14.4,-0.3,-4.95],"size":[0.35,5,0.35],"look":"columna","repeat":{"count":3,"step":[0,0,4.95]}}]}]}

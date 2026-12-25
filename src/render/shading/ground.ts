@@ -87,6 +87,8 @@ export const groundShading = once((values: GroundValues) => {
       });
       skin.look.x.mulAssign(near);
       skin.look.y.mulAssign(near);
+      const { cement, dirt: mud, grass: lawn, open } = config.rain.film;
+      skin.film.assign(mix(open, mix(mix(cement, mud, dirt), lawn, grass), near));
     });
     return out;
   };

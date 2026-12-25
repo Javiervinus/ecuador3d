@@ -11,8 +11,8 @@ export function nightShading(uniforms: Record<string, Node>) {
   const gyeNightSample = Fn(([xz]: Node[]) => {
     const nearUV = xz.sub(uNightNearRect.xy).div(uNightNearRect.z).toVar();
     const regionUV = xz.sub(uNightRegionRect.xy).div(uNightRegionRect.zw).toVar();
-    const a = uNightNear.sample(nearUV).toVar();
-    const b = uNightRegion.sample(regionUV).toVar();
+    const a = uNightNear.sample(nearUV).level(0).toVar();
+    const b = uNightRegion.sample(regionUV).level(0).toVar();
     const inside = min(nearUV, sub(1.0, nearUV)).mul(uNightNearRect.z).toVar();
     const w = smoothstep(0.0, uNightNearRect.w, min(inside.x, inside.y)).toVar();
     const e = mix(b.rgb.mul(b.rgb), a.rgb.mul(a.rgb), w).toVar();
@@ -45,5 +45,5 @@ export function nightShading(uniforms: Record<string, Node>) {
     return e;
   });
 
-  return { gyeNightLight };
+  return { gyeNightLight, gyeNightSample };
 }

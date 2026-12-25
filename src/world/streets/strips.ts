@@ -14,6 +14,8 @@ export type MedianConfig = (typeof pavement)['streets']['median'];
 const NONE = 1e-3;
 /** Hasta dónde se busca la otra calzada y, si cae fuera del tramo, a cuánto por la misma calle se copia su medida (m). */
 const REACH = { over: 5.6, along: 24 };
+/** Cuánto menos que `least` (m) puede medir un pedazo si a los dos lados, a `along` texeles o menos, el parterre sigue. */
+const WEAK = { short: 0.35, along: 3 };
 /** El borde corrido hacia adentro de cada calzada (m): desde aquí la raya amarilla lo sigue, y va entera a `near`. */
 const INSIDE = { far: 2.4, near: 0.8 };
 
@@ -35,6 +37,7 @@ export function narrowMedians({ curb, owner, bearing, across }: StripFields, sin
   const over = Math.ceil(REACH.over / t);
   /** Texeles cuya otra calzada cae en el tramo de al lado. */
   const blind: number[] = [];
+  const weak: number[] = [];
   // Casi siempre es el mismo tramo de calle que en el texel anterior.
   let [heading, sin, cos] = [0, 0, 1];
   for (let p = 0; p < curb.length; p++) {
@@ -55,13 +58,27 @@ export function narrowMedians({ curb, owner, bearing, across }: StripFields, sin
       const q = j * side + i;
       if (owner[q] < 0 || owner[q] === owner[p]) continue;
       const wide = curb[p] + curb[q] + ((i - col) * nx + (j - row) * nz) * t;
-      if (!single[owner[q]] || wide < cfg.least || wide >= cfg.most) break;
+      if (!single[owner[q]] || wide < cfg.least - WEAK.short || wide >= cfg.most) break;
       const facing = (nx * -Math.sin(bearing[q]) + nz * Math.cos(bearing[q])) * (across[q] < 0 ? -1 : 1);
-      if (facing < -0.95) move[p] = Math.max(NONE, Math.min(cfg.grow, cfg.full - wide) / 2);
+      if (facing >= -0.95) break;
+      if (wide < cfg.least) weak.push(p);
+      else move[p] = Math.max(NONE, Math.min(cfg.grow, cfg.full - wide) / 2);
       break;
     }
   }
   const measured = move.slice();
+  for (const p of weak) {
+    const next = [1, -1].map((way) => {
+      for (let k = 1; k <= WEAK.along; k++) {
+        const i = Math.round((p % side) + Math.cos(bearing[p]) * k * way);
+        const j = Math.round(Math.floor(p / side) + Math.sin(bearing[p]) * k * way);
+        const found = i < 0 || j < 0 || i >= side || j >= side ? 0 : measured[j * side + i];
+        if (found) return found;
+      }
+      return 0;
+    });
+    if (next[0] && next[1]) move[p] = Math.max(next[0], next[1]);
+  }
   for (const p of blind) {
     const [ex, ez] = [Math.cos(bearing[p]), Math.sin(bearing[p])];
     const col = p % side;
@@ -81,9 +98,10 @@ export function narrowMedians({ curb, owner, bearing, across }: StripFields, sin
 
 /**
  * El suelo entre las dos calzadas de una avenida (`divided`: de una mano y sin vereda a su izquierda): 1 en cada texel que, hacia
- * su izquierda, tiene enfrente la otra. Un acceso o una rampa no tiene ninguna, y su orilla se queda como está.
+ * su izquierda, tiene enfrente la otra, aunque por el medio vaya un sendero (`path`). Un acceso o una rampa no tiene ninguna, y su
+ * orilla se queda como está.
  */
-export function betweenHalves({ curb, owner, bearing, across }: StripFields, divided: boolean[], cfg: MedianConfig, side: number, t: number): Uint8Array {
+export function betweenHalves({ curb, owner, bearing, across }: StripFields, divided: boolean[], path: boolean[], cfg: MedianConfig, side: number, t: number): Uint8Array {
   const found = new Uint8Array(curb.length);
   if (!divided.includes(true)) return found;
   const over = Math.ceil(cfg.island.over / t);
@@ -103,8 +121,14 @@ export function betweenHalves({ curb, owner, bearing, across }: StripFields, div
         break;
       }
       const q = j * side + i;
-      if (owner[q] < 0 || owner[q] === owner[p]) continue;
-      if (divided[owner[q]] && across[q] < 0 && Math.cos(bearing[q] - bearing[p]) < -0.9) found[p] = 1;
+      if (owner[q] < 0 || owner[q] === owner[p] || path[owner[q]]) continue;
+      if (!divided[owner[q]] || across[q] >= 0 || Math.cos(bearing[q] - bearing[p]) >= -0.9) break;
+      found[p] = 1;
+      // Lo que hay hasta allá, que puede ser del sendero.
+      for (let r = 1; r < k; r++) {
+        const between = Math.round(row - cos * r) * side + Math.round(col + sin * r);
+        if (curb[between] > 0) found[between] = 1;
+      }
       break;
     }
   }

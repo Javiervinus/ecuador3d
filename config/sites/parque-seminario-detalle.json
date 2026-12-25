@@ -13,6 +13,7 @@
       "shape": { "figure": "iguana", "pattern": "skin", "bands": { "from": -0.24, "width": 0.11 } },
       "near": 45,
       "shadow": true,
+      "perched": true,
       "at": [
         [-1217.1, 2199.86, 1.15, 196, 0.95, "ocre", 44],
         [-1218.64, 2197.66, 0.8, 79, 1.1, "oliva", 36],

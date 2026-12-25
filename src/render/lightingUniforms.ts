@@ -37,6 +37,8 @@ export const lighting = {
    * (ganancia y mínimo) y metros por unidad del canal de altura.
    */
   uSkyFacade: shared(new THREE.Vector4(1, 0, 1, 0)),
+  /** Después de la lluvia: 0 = calles secas, 1 = mojadas (ver render/shading/rain.ts). */
+  uWet: shared(0),
 };
 
 export type LightingUniforms = typeof lighting;
