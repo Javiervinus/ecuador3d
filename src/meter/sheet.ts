@@ -200,18 +200,18 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
       ['Resolución', resolution(now)],
       ['Pantalla', pace],
       ...(walked ? [] : times),
-      ['Memoria', `gráfica, ${memory(now)}; total, ${UNKNOWN}`],
+      ['Memoria', `gráfica, ${memory(now)}${walked ? '' : `; total, ${UNKNOWN}`}`],
       ['Entró en', time(now.entered)],
     );
   }
-  facts.push(['Dibuja con', renderer || before?.renderer || UNKNOWN], ['Navegador', browser() || UNKNOWN], ['Juego', version()], ['Teléfono', `modelo y temperatura, ${UNKNOWN}`]);
+  facts.push(['Dibuja con', renderer || before?.renderer || UNKNOWN], ['Navegador', browser() || UNKNOWN], ['Juego', version()], ...(walked ? [] : ([['Teléfono', `modelo y temperatura, ${UNKNOWN}`]] as typeof facts)));
 
   const sheet = node('section', 'meter-sheet');
   sheet.tabIndex = -1;
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-label', 'Medida del juego');
   const when = new Date().toLocaleString('es-EC', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
-  const list = node('dl', 'ms-facts');
+  const list = node('dl', walked ? 'ms-facts ms-run' : 'ms-facts');
   for (const [name, value] of facts) list.append(node('dt', '', name), typeof value === 'string' ? node('dd', '', value) : value);
 
   const leave = (then: () => void): void => {
