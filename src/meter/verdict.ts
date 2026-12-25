@@ -12,20 +12,24 @@ function average(legs: LegResult[], value: (leg: LegResult) => number): number {
 /**
  * Va lento todo el tiempo: lo frena el que llena el cuadro. La pantalla solo cambia de imagen en refrescos enteros
  * (`interval`), así que un trabajo de 20 ms en una de 60 ya deja el juego en 30.
+ *
+ * Si la tarjeta avisa con más de un cuadro de atraso, como en Safari, su tiempo es lo que separa un aviso del otro: el
+ * cuadro mismo. Un tiempo bajo dice que no es ella; uno alto, solo que puede ser.
  */
 function steady(slow: LegResult[], interval: number): string {
   const frame = 1000 / average(slow, ({ fps }) => fps);
   const fills = (ms: number): boolean => ms >= interval * limits.busyShare && Math.ceil(ms / interval) * interval >= frame * limits.busyShare;
   const cpu = average(slow, (leg) => leg.cpu);
   const card = slow.every((leg) => leg.card !== null) ? average(slow, (leg) => leg.card!) : null;
-  if (card !== null && fills(cpu) && fills(card)) return 'No es claro: el procesador y la tarjeta van llenos.';
-  if (fills(cpu)) return 'Lo frena el procesador.';
-  if (card !== null) return fills(card) ? 'Lo frena la tarjeta.' : 'No es claro: va lento, pero ni el procesador ni la tarjeta van llenos.';
-  return cpu <= frame * limits.restShare ? 'Casi seguro la tarjeta: el procesador va descansado.' : 'No es claro: este navegador no dice cuánto trabaja la tarjeta.';
+  if (fills(cpu)) return card !== null && fills(card) ? 'Lo frena el procesador, y quizá también la tarjeta.' : 'Lo frena el procesador.';
+  if (card !== null && !fills(card)) return 'No es claro: va lento, pero ni el procesador ni la tarjeta van llenos.';
+  if (cpu <= frame * limits.restShare) return card === null ? 'Casi seguro la tarjeta: el procesador va descansado.' : 'Lo frena la tarjeta.';
+  return 'No es claro: el procesador va a medias y la tarjeta puede ir llena.';
 }
 
 /** Va bien casi siempre y a ratos se traba: qué pasa mucho más en esos cuadros que en todos. `longest`: el peor (ms). */
 function hitches({ late, coincidences }: RouteResult['moving'], longest: number): string {
+  if (!late) return 'Va casi fluido: ningún tirón, solo algunos cuadros un poco más lentos.';
   if (late < limits.leastLate) return `Va casi fluido: ${late} ${late === 1 ? 'tirón' : 'tirones'} en toda la prueba; el peor, de ${Math.round(longest)} ms.`;
   const stands = coincidences.filter(({ unit, late: inLate, all }) => unit === '%' && inLate >= limits.lateShare && inLate >= all * limits.timesMore);
   if (stands.some(({ loads }) => loads)) return 'Se traba al cargar cosas nuevas.';

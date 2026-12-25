@@ -19,13 +19,19 @@ describe('the conclusion of the test that walks by itself', () => {
     expect(verdict(run({ ...slow, cpu: 4, card: 24 }))).toBe('Lo frena la tarjeta.');
     expect(verdict(run({ ...slow, cpu: 22, card: 6 }))).toBe('Lo frena el procesador.');
   });
-  it('does not choose when both are full, or neither', () => {
-    expect(verdict(run({ ...slow, cpu: 22, card: 23 }))).toMatch(/^No es claro/);
+  it('does not choose when neither is full, and only suspects a card that comes with a full processor', () => {
+    expect(verdict(run({ ...slow, cpu: 22, card: 23 }))).toBe('Lo frena el procesador, y quizá también la tarjeta.');
     expect(verdict(run({ ...slow, cpu: 4, card: 5 }))).toMatch(/^No es claro/);
+  });
+  it('does not trust a high time of the card alone: in Safari it includes the wait', () => {
+    const at45 = { passes: false, fps: 45 };
+    expect(verdict(run({ ...at45, card: 17, cpu: 13 }))).toMatch(/^No es claro: el procesador va a medias/);
+    expect(verdict(run({ ...at45, card: 22, cpu: 21 }))).toBe('Lo frena el procesador, y quizá también la tarjeta.');
+    expect(verdict(run({ ...at45, card: 17, cpu: 4 }))).toBe('Lo frena la tarjeta.');
   });
   it('says it when the browser does not tell the time of the card', () => {
     expect(verdict(run({ ...slow, cpu: 4, card: null }))).toMatch(/^Casi seguro la tarjeta/);
-    expect(verdict(run({ ...slow, cpu: 15, card: null }))).toMatch(/^No es claro: este navegador/);
+    expect(verdict(run({ ...slow, cpu: 15, card: null }))).toMatch(/^No es claro: el procesador va a medias/);
     expect(verdict(run({ ...slow, cpu: 22, card: null }))).toBe('Lo frena el procesador.');
   });
   it('tells a screen held at 30 from a card that needs two turns of the screen', () => {
@@ -49,6 +55,7 @@ describe('the conclusion of the test that walks by itself', () => {
   it('counts them when they are a handful, and looks for the cause from five on', () => {
     const pieces = (late: number): RouteResult => run(hitch, { late, coincidences: [share('Piezas nuevas', 90, 2, true)] });
     expect(verdict(pieces(4))).toBe('Va casi fluido: 4 tirones en toda la prueba; el peor, de 90 ms.');
+    expect(verdict(pieces(0))).toContain('ningún tirón');
     expect(verdict(pieces(1))).toContain('1 tirón en');
     expect(verdict(pieces(6))).toBe('Se traba al cargar cosas nuevas.');
   });
