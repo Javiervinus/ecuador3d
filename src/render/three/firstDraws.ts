@@ -37,7 +37,8 @@ export function installFirstDraws(renderer: THREE.WebGPURenderer, cfg: FirstDraw
     // three.js vuelve a usar el mismo pedido para el siguiente: `multisample` lo cambia adentro.
     const own = { ...descriptor, multisample: { ...descriptor.multisample } };
     const job = last.then(() => ask.call(device, own));
-    last = Promise.race([job.catch(() => {}), wait(cfg.waitSeconds)]);
+    // La espera cuenta desde que le toca: contada desde el pedido, a los cinco segundos se soltaban todos los de la fila juntos.
+    last = last.then(() => Promise.race([job.catch(() => {}), wait(cfg.waitSeconds)]));
     return job;
   };
 
