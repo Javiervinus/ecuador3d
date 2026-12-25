@@ -99,8 +99,8 @@ near 10,4.detail.sphere: 4 valores 10af0b21c156
 near 10,4.farShadowCount: 14226
 near 10,5.detail.positions: 19212 valores b6dc892ad97b
 near 10,5.detail.facade: 25616 valores 130e5e668638
-near 10,5.detail.tint: 25616 valores 5e4074700c32
-near 10,5.detail.relief: 25616 valores 4e6685ad5a01
+near 10,5.detail.tint: 25616 valores f14de3a76866
+near 10,5.detail.relief: 25616 valores 1c8a624c5c1d
 near 10,5.detail.index: 9570 valores 36de3ba78eaf
 near 10,5.detail.awnings: 0 valores d41d8cd98f00
 near 10,5.detail.sphere: 4 valores f37320cff542

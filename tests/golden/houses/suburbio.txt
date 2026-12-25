@@ -99,8 +99,8 @@ near 43,2.detail.sphere: 4 valores 9fa9aad5edf4
 near 43,2.farShadowCount: 24876
 near 42,5.detail.positions: 16917 valores 733b0259ab06
 near 42,5.detail.facade: 22556 valores 6cde85219f5c
-near 42,5.detail.tint: 22556 valores a5f9d9f4dba6
-near 42,5.detail.relief: 22556 valores 304861ec5ee1
+near 42,5.detail.tint: 22556 valores 11c9d9ed15ac
+near 42,5.detail.relief: 22556 valores d517eb6854b2
 near 42,5.detail.index: 8493 valores b5dc341d8822
 near 42,5.detail.awnings: 0 valores d41d8cd98f00
 near 42,5.detail.sphere: 4 valores 0409e02abbac

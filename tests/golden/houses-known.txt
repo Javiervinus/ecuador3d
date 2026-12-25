@@ -131,8 +131,8 @@ near -111,67.detail.sphere: 4 valores ce4698ccaeb7
 near -111,67.farShadowCount: 0
 near -42,-73.detail.positions: 51990 valores e7a2f289dc27
 near -42,-73.detail.facade: 69320 valores ab1f78ae00de
-near -42,-73.detail.tint: 69320 valores 79f03f8f9bf5
-near -42,-73.detail.relief: 69320 valores 4fceba946cec
+near -42,-73.detail.tint: 69320 valores 9ddcc712cd19
+near -42,-73.detail.relief: 69320 valores 7ed390ba0f32
 near -42,-73.detail.index: 25236 valores ffbcae258450
 near -42,-73.detail.awnings: 0 valores d41d8cd98f00
 near -42,-73.detail.sphere: 4 valores 0b1cc6ad0def
@@ -155,8 +155,8 @@ near -111,69.detail.sphere: 4 valores 713624a40b6e
 near -111,69.farShadowCount: 0
 near -42,-72.detail.positions: 34056 valores c60b3eb0c196
 near -42,-72.detail.facade: 45408 valores cb38f02f2e0c
-near -42,-72.detail.tint: 45408 valores d125dfb35ae9
-near -42,-72.detail.relief: 45408 valores 2cc215344304
+near -42,-72.detail.tint: 45408 valores 86ba35dbc9f2
+near -42,-72.detail.relief: 45408 valores 2fbe976e97c4
 near -42,-72.detail.index: 17238 valores c13d055304b6
 near -42,-72.detail.awnings: 0 valores d41d8cd98f00
 near -42,-72.detail.sphere: 4 valores 0020263eb581
@@ -187,8 +187,8 @@ near -110,69.detail.sphere: 4 valores 5a70addb4e4f
 near -110,69.farShadowCount: 0
 near -44,-71.detail.positions: 57918 valores 97c4402a3a37
 near -44,-71.detail.facade: 77224 valores a7a85ef72b94
-near -44,-71.detail.tint: 77224 valores 9ea8c1643b6d
-near -44,-71.detail.relief: 77224 valores c33f5d1b1bfc
+near -44,-71.detail.tint: 77224 valores 03a447dea34b
+near -44,-71.detail.relief: 77224 valores dea67fe75b7e
 near -44,-71.detail.index: 28980 valores e7532bdc3dd7
 near -44,-71.detail.awnings: 0 valores d41d8cd98f00
 near -44,-71.detail.sphere: 4 valores 4bd4a553fc69

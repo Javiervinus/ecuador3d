@@ -277,9 +277,10 @@ class Bench {
     if (sides & FACES.right) edge(u1, v0, u1, v1, this.along(-1));
   }
 
-  /** ¿Dobla el paño en sus dos esquinas? Junto a un muro sin paño queda una aleta al aire, que se ve por los dos lados. */
+  /** ¿Cierra el paño sus dos esquinas? Junto a un muro sin paño queda una aleta al aire, que se ve por los dos lados. */
   turns(): boolean {
-    return [this.prev, this.next].every((w) => paneled(w) || !detailed(w));
+    const { prev, wall, next } = this;
+    return closes(prev, wall) && closes(wall, next) && [prev, next].every((w) => paneled(w) || !detailed(w));
   }
 
   /** ¿Sigue otro edificio pasando la punta a (0) o la b (1)? */
@@ -338,6 +339,10 @@ const detailed = (w: Wall): boolean => w.side !== 'party' && !w.photo;
 
 /** Si de cerca lleva su propio paño, con el relieve de sus vanos. */
 const paneled = (w: Wall): boolean => detailed(w) && w.cells.length > 0;
+
+/** ¿Siguen de un muro al otro sin hueco? Donde la casa entra, su antepecho se abre por dentro; y un tramo cortísimo no es muro. */
+const closes = (a: Wall, b: Wall): boolean =>
+  Math.hypot(a.bx - b.ax, a.bz - b.az) < 0.05 && a.nx * b.tx + a.nz * b.tz < 0.05;
 
 const scale = (c: Rgb, k: number): Rgb => c.map((v) => Math.min(255, Math.round(v * k))) as Rgb;
 

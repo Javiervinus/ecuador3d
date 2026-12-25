@@ -99,8 +99,8 @@ near 18,2.detail.sphere: 4 valores 385a99799f27
 near 18,2.farShadowCount: 10440
 near 18,5.detail.positions: 20349 valores 942b056b1f38
 near 18,5.detail.facade: 27132 valores dfd2513e504e
-near 18,5.detail.tint: 27132 valores 9066f4af4adf
-near 18,5.detail.relief: 27132 valores 890cc759ffb2
+near 18,5.detail.tint: 27132 valores 97f24da12e7a
+near 18,5.detail.relief: 27132 valores a2010eb8d483
 near 18,5.detail.index: 10209 valores 43c6c13b6d54
 near 18,5.detail.awnings: 0 valores d41d8cd98f00
 near 18,5.detail.sphere: 4 valores 1a3a792617ac

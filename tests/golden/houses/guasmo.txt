@@ -99,8 +99,8 @@ near 58,2.detail.sphere: 4 valores 11bb06a8d4eb
 near 58,2.farShadowCount: 9924
 near 58,5.detail.positions: 19185 valores 6412ff42625f
 near 58,5.detail.facade: 25580 valores 0640b99cda3f
-near 58,5.detail.tint: 25580 valores 748ca24be08e
-near 58,5.detail.relief: 25580 valores 54e789ef3428
+near 58,5.detail.tint: 25580 valores 023e4a05739f
+near 58,5.detail.relief: 25580 valores 825e86084106
 near 58,5.detail.index: 9711 valores 9d0987c7baa8
 near 58,5.detail.awnings: 0 valores d41d8cd98f00
 near 58,5.detail.sphere: 4 valores 54b24faa48ce
