@@ -22,10 +22,10 @@ function where(verb: string, trace: Trace): string {
   return `${verb} en "${nameOf(trace.stage)}" ${trace.settled ? 'después de' : 'a los'} ${trace.seconds} s`;
 }
 
-/** Lo técnico de un intento: con qué se dibujaba, sus perfiles y el motivo. */
+/** Lo técnico de un intento: su versión, por dónde iba, con qué se dibujaba, sus perfiles y el motivo. */
 function technical(trace: Trace): string {
   const tab = trace.sameTab === undefined ? '' : trace.sameTab ? 'la página volvió sola' : 'era otra pestaña';
-  return [tab, trace.doing, trace.memory, trace.renderer, trace.browser, trace.profiles, trace.reason].filter(Boolean).join(' · ');
+  return [trace.version && `versión ${trace.version}`, tab, trace.doing, trace.memory, trace.card, trace.renderer, trace.browser, trace.profiles, trace.reason].filter(Boolean).join(' · ');
 }
 
 interface Action {
@@ -37,7 +37,7 @@ const openLight = (label: string): Action => ({ label, run: () => bootGuard.reop
 const openNormal: Action = { label: 'Probar en calidad normal', run: () => bootGuard.reopen('normal') };
 
 /** Pantalla completa con lo que pasó y qué se puede hacer. Queda la primera: lo que falle después es consecuencia. */
-function showNotice(title: string, text: string, trace: string[], [first, second]: [Action, Action]): void {
+function showNotice(title: string, text: string, trace: string[], actions: Action[]): void {
   if (document.querySelector('.boot-notice')) return;
   const notice = node('section', 'boot-notice');
   notice.tabIndex = -1;
@@ -48,8 +48,8 @@ function showNotice(title: string, text: string, trace: string[], [first, second
   const message = node('div', 'bn-message');
   message.setAttribute('role', 'alert');
   const buttons = node('div', 'bn-buttons');
-  for (const [action, className] of [[first, 'bn-main'], [second, 'bn-other']] as const) {
-    const button = node('button', className, action.label);
+  for (const [k, action] of actions.entries()) {
+    const button = node('button', k ? 'bn-other' : 'bn-main', action.label);
     button.type = 'button';
     button.addEventListener('click', action.run);
     buttons.append(button);
@@ -77,15 +77,26 @@ export function showBlocked(): void {
   );
 }
 
-/** Se perdió la tarjeta gráfica: lo que ya se subió no se puede recuperar (render/sendOnce.ts). */
+/**
+ * Se perdió la tarjeta gráfica: lo que ya se subió no se puede recuperar (render/sendOnce.ts), así que hay que abrir la
+ * página otra vez. La primera vez lo hace sola; si vuelve a pasar, decide la persona.
+ */
 export function showGraphicsLost(reason: string): void {
   const end = bootGuard.stop(reason, true);
+  if (bootGuard.startOver()) return;
   showNotice(
     'El juego se detuvo',
     'El navegador dejó de dibujar la ciudad. Puede pasar cuando falta memoria. Ábrelo otra vez para seguir donde estabas.',
     [where('Se detuvo', end), technical(end)],
     [openLight('Abrir en modo liviano'), openNormal],
   );
+}
+
+/** Se abrió en otra pestaña, y esta soltó la tarjeta gráfica (core/oneCity.ts). */
+export function showElsewhere(): void {
+  bootGuard.rest();
+  const { title, text, button } = game.oneCity.elsewhere;
+  showNotice(title, text, [], [{ label: button, run: () => bootGuard.resumeHere() }]);
 }
 
 /** El arranque falló. Al recargar o salir también se cortan las descargas: se espera a ver si la página sigue ahí. */
@@ -95,6 +106,7 @@ export function startFailed(err: unknown): void {
 
 /** No es una caída, así que no cuenta: se ofrece repetir igual. */
 function showStartError(err: unknown): void {
+  if (bootGuard.startingOver || document.querySelector('.boot-notice')) return;
   const end = bootGuard.stop(err instanceof Error ? err.message : String(err), false);
   const retry: Action = { label: 'Probar otra vez', run: () => location.reload() };
   const graphics = end.stage === 'renderer';
@@ -106,6 +118,12 @@ function showStartError(err: unknown): void {
     [where('Falló', end), technical(end)],
     [retry, isLight() ? openNormal : openLight('Probar en modo liviano')],
   );
+}
+
+/** Si la página se volvió a abrir sola, la pantalla de carga dice por qué. */
+export function showReopened(): void {
+  const line = document.getElementById('loading-note');
+  if (line && bootGuard.reopened) line.textContent = isLight() ? cfg.reopened.light : cfg.reopened.normal;
 }
 
 /** Si el intento anterior se cerró solo, una línea para leerla en voz alta. Se va sola o con la X. */

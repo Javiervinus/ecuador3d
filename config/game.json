@@ -25,6 +25,15 @@
       "themeColor": "#0b1a22"
     }
   },
+  "oneCity": {
+    "name": "gye3d.city",
+    "waitMs": 800,
+    "elsewhere": {
+      "title": "La ciudad está abierta en otra pestaña",
+      "text": "Solo una la dibuja a la vez, para no llenar la memoria.",
+      "button": "Seguir aquí"
+    }
+  },
   "bootGuard": {
     "storageKey": "gye3d.bootGuard",
     "aliveSeconds": 60,
@@ -32,11 +41,17 @@
     "lightAfterLate": 2,
     "calmSeconds": 600,
     "stopAfter": 2,
+    "reopenEverySeconds": 600,
+    "reopened": {
+      "normal": "El navegador dejó de dibujar la ciudad. Volviendo a donde estabas…",
+      "light": "El navegador dejó de dibujar la ciudad. Volviendo en modo liviano, que pide menos…"
+    },
     "beatSeconds": 1,
     "calmBeatSeconds": 4,
     "missedBeats": 3,
     "traceSeconds": 25,
     "errorDelayMs": 700,
+    "errorLength": 160,
     "stages": {
       "start": "inicio",
       "renderer": "gráficos",
