@@ -55,9 +55,6 @@
       "people": "gente",
       "wires": "cables",
       "scenery": "lugares cercanos",
-      "materials": "texturas del suelo",
-      "relief": "relieve del suelo",
-      "fine": "relieve del suelo, entero",
       "behind": "lo que queda a la espalda",
       "bronzes": "estatuas",
       "overview": "vista general"
@@ -68,7 +65,7 @@
       "when": "(pointer: coarse)",
       "overrides": {
         "textures": { "transcoders": 1, "inLine": true },
-        "prewarm": { "inLine": true, "gate": { "maxMs": 7000 } },
+        "prewarm": { "inLine": true, "gate": { "maxMs": 8000 } },
         "water": { "bedEvery": 2 },
         "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
