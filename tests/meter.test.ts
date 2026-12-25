@@ -19,8 +19,14 @@ describe('the conclusion of the test that walks by itself', () => {
     expect(verdict(run({ ...slow, cpu: 4, card: 5 }))).toMatch(/^No es claro/);
   });
   it('says it when the browser does not tell the time of the card', () => {
-    expect(verdict(run({ ...slow, card: null }))).toMatch(/^No es claro: este navegador/);
+    expect(verdict(run({ ...slow, cpu: 4, card: null }))).toMatch(/^Casi seguro la tarjeta/);
+    expect(verdict(run({ ...slow, cpu: 15, card: null }))).toMatch(/^No es claro: este navegador/);
     expect(verdict(run({ ...slow, cpu: 22, card: null }))).toBe('Lo frena el procesador.');
+  });
+  it('tells a screen held at 30 from a slow phone', () => {
+    const at = (...rates: number[]): RouteResult => ({ ...run({}), legs: rates.map((fps) => leg({ fps, passes: false })) });
+    expect(verdict(at(30, 29.8, 30))).toContain('ahorro de batería');
+    expect(verdict(at(60, 30, 30))).not.toContain('ahorro de batería');
   });
   it('finds what comes with the late frames', () => {
     expect(verdict(run(hitch, { late: 20, coincidences: [share('Piezas nuevas', 70, 2, true)] }))).toBe('Se traba al cargar cosas nuevas.');

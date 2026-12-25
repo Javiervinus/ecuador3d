@@ -18,7 +18,8 @@ function steady(slow: LegResult[]): string {
   const busy = [cpu, card].filter((share) => share >= limits.busyShare).length;
   if (busy === 1) return cpu > card ? 'Lo frena el procesador.' : 'Lo frena la tarjeta.';
   if (busy) return 'No es claro: el procesador y la tarjeta van llenos.';
-  return known ? 'No es claro: va lento, pero ni el procesador ni la tarjeta van llenos.' : 'No es claro: este navegador no dice cuánto trabaja la tarjeta.';
+  if (known) return 'No es claro: va lento, pero ni el procesador ni la tarjeta van llenos.';
+  return cpu <= limits.restShare ? 'Casi seguro la tarjeta: el procesador va descansado.' : 'No es claro: este navegador no dice cuánto trabaja la tarjeta.';
 }
 
 /** Va bien casi siempre y a ratos se traba: qué pasa mucho más en esos cuadros que en todos. */
@@ -32,11 +33,15 @@ function hitches({ late, coincidences }: RouteResult['moving']): string {
   return 'No es claro: se traba a ratos, y nada de lo que se mide lo explica.';
 }
 
+/** Todos los tramos al mismo ritmo, quieto o corriendo: es la pantalla la que no deja más. */
+const capped = (legs: LegResult[]): boolean => legs.every(({ fps }) => fps >= limits.capped[0] && fps <= limits.capped[1]);
+
 /** La conclusión de la prueba que camina sola, en una línea. Sale de los números; si no alcanzan, lo dice. */
 export function verdict({ legs, stuck, moving }: RouteResult): string {
   if (stuck.length) return 'No es claro: algo detuvo al personaje.';
   const failed = legs.filter(({ passes }) => passes === false);
   if (!failed.length) return 'Va fluido: nada lo frena.';
+  if (capped(legs)) return 'Todo va a 30 por segundo: puede ser el ahorro de batería o el calor.';
   const slow = failed.filter(({ fps }) => fps < goal.fps);
   return slow.length ? steady(slow) : hitches(moving);
 }
