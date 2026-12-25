@@ -8,7 +8,8 @@ En cada una, un pasillo entre dos filas de puestos de techo rojo, con toldos de 
 pared a pared sale de `buildings.alleys.open` (config/region.json), medido en la foto aérea, igual que el largo, el
 ancho y el número de toldos y lo rojo de los techos. Las formas y los altos, de fotos de Mapillary (kaart_2, 12 y 13 abr
 2023, CC BY-SA 4.0: 1168144630629212, 1526661507864024, 1331286954087441 y 1437605700310736; kaartcam, jun 2016:
-583292229740721 y 199831895291303). Cuántos puestos hay y qué vende cada uno, supuesto: ni letreros ni marcas.
+583292229740721 y 199831895291303). Cuántos puestos hay, qué vende cada uno y dónde cuelgan los tubos de luz,
+supuesto: ni letreros ni marcas.
 
   uv run pipeline/plan_bahia.py [public/world]
 """
@@ -47,6 +48,7 @@ BRICK = {"26_31": [(-1134, 2894), (-1178, 2906), (-1159, 2930), (-1200, 2890)]}
 AISLE = 3.2  # entre los techos de las dos filas
 STALL = {"depth": 3.2, "row": 12.0, "height": 2.9}
 CANOPY = {"length": 12.0, "width": 7.0, "gap": 0.3, "height": 4.1}
+TUBES = 2  # tubos de luz colgados bajo cada toldo: uno cada dos puestos
 SLICE = 10.0  # cada cuánto sigue el piso al relieve
 RAISE = json.loads((ROOT / "config/pavement.json").read_text())["raise"]["height"]
 
@@ -105,7 +107,7 @@ for i, j in tiles:
         houses.append(shapely.Polygon(np.reshape(b[3], (-1, 2))).buffer(0))
 roads = shapely.union_all(roads)
 
-levels, roofs = [], []
+levels, roofs, tubes = [], [], []
 taken: list = []
 round2 = lambda p: [round(float(p[0]), 2), round(float(p[1]), 2)]
 largest = lambda g: max(getattr(g, "geoms", [g]), key=lambda q: q.area)
@@ -170,6 +172,8 @@ for name, aisle in AISLES.items():
     for k in range(n_canopies):
         s = start + k * (CANOPY["length"] + CANOPY["gap"])
         put("toldo", "marketCanopy", s, s + CANOPY["length"], -wide / 2, wide / 2, CANOPY["height"])
+    # La luz de noche: una fila de tubos por el centro del pasillo, a lo largo.
+    tubes.append({"what": "marketTube", "line": [round2(at(start, 0)), round2(at(length - start, 0))], "every": round((length - 2 * start) / (n_canopies * TUBES), 3), "turn": 90})
     print(f"{name}: {length:.0f} m, {street.area:.0f} m² de piso, {n_canopies} toldos, {count} puestos")
 
 # La plaza: a la altura de la del Malecón donde se tocan, y del relieve en el resto.
@@ -200,6 +204,6 @@ write = lambda kind, body: (ROOT / f"config/grounds/{kind}/la-bahia.json").write
 rows = lambda items: ",\n".join("    " + json.dumps(item, ensure_ascii=False) for item in items)
 heading = math.atan2(23.5, 73.9)
 write("zones", f'{{\n  "heading": {heading:.4f},\n  "inland": true,\n  "flush": true,\n  "levels": [\n{rows(levels)}\n  ],\n  "clear": {json.dumps(clear_rings)},\n  "bridges": [],\n  "rails": []\n}}\n')
-note = "La Bahía, calles peatonales: lo escribe pipeline/plan_bahia.py. Toldos, puestos y altos: fotos de Mapillary (kaart_2, 2023-04, y kaartcam, 2016-06, CC BY-SA 4.0) y foto aérea. Cuántos puestos hay y qué venden, supuesto."
-write("structures", f'{{\n  "note": {json.dumps(note, ensure_ascii=False)},\n  "bridges": {{}},\n  "rails": [],\n  "openings": [],\n  "roofs": [\n{rows(roofs)}\n  ],\n  "runs": [],\n  "spots": []\n}}\n')
-print(len(levels), "pisos,", len(roofs), "techos")
+note = "La Bahía, calles peatonales: lo escribe pipeline/plan_bahia.py. Toldos, puestos y altos: fotos de Mapillary (kaart_2, 2023-04, y kaartcam, 2016-06, CC BY-SA 4.0) y foto aérea. Cuántos puestos hay, qué venden y dónde van los tubos de luz, supuesto."
+write("structures", f'{{\n  "note": {json.dumps(note, ensure_ascii=False)},\n  "bridges": {{}},\n  "rails": [],\n  "openings": [],\n  "roofs": [\n{rows(roofs)}\n  ],\n  "runs": [\n{rows(tubes)}\n  ],\n  "spots": []\n}}\n')
+print(len(levels), "pisos,", len(roofs), "techos,", TUBES * sum(r["style"] == "marketCanopy" for r in roofs), "tubos de luz")

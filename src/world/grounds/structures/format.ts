@@ -101,7 +101,7 @@ export interface Light {
 export interface LampStyle {
   /** Alto de la luz sobre el suelo, y su potencia (1 = un poste de la calle). */
   light: { height: number; power: number; led: boolean; /** Brazo: cuánto sale del poste. */ reach?: number; /** Desde qué alto reparte su luz (m), si su óptica abre más el charco. */ spread?: number };
-  /** Diámetro con que estorba el paso. */
+  /** Diámetro con que estorba el paso; 0 = cuelga, y se pasa por debajo. */
   solid: number;
 }
 

@@ -369,7 +369,8 @@
     "pathPole": { "light": { "height": 5.95, "power": 1.1, "led": true, "reach": 1.55 }, "solid": 0.4 },
     "tallPole": { "light": { "height": 9.95, "power": 0.55, "led": true, "reach": 1.95 }, "solid": 0.4 },
     "highPole": { "light": { "height": 11.95, "power": 0.7, "led": true, "reach": 2.15 }, "solid": 0.4 },
-    "avenue": { "light": { "height": 6.4, "power": 1, "led": true, "reach": 2.1 }, "solid": 0.4 }
+    "avenue": { "light": { "height": 6.4, "power": 1, "led": true, "reach": 2.1 }, "solid": 0.4 },
+    "marketTube": { "light": { "height": 3.9, "power": 1, "led": true }, "solid": 0 }
   },
   "pieces": {
     "cafeSteel": "Mesa con cuatro sillas de metal (Malecón del Salado)",
