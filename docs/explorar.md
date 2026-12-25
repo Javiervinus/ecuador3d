@@ -79,6 +79,10 @@ en modo liviano; ya jugando, vuelve igual que estaba. Lo hace una vez cada `reop
 otra vez antes, sale el aviso con sus botones, para no quedar abriéndose en bucle. Si la perdió escondida,
 espera a que alguien la mire.
 
+La letra chica del aviso dice la versión (el commit), el paso exacto de la entrada, los envíos a la
+tarjeta que quedaban sin terminar y el último error de WebGPU, si hubo (`src/render/cardLog.ts`). Tampoco
+sale del dispositivo: sirve para una captura.
+
 ## El personaje
 
 Un humano de 1,75 m con proporciones reales:

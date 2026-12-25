@@ -17,9 +17,12 @@ export interface Trace {
   renderer: string;
   profiles: string;
   reason?: string;
-  /** Qué hacía el jugador y cuánto ocupaba la tarjeta gráfica (ver `describe`). */
+  /** El commit de la página (server/gameVersion.ts). */
+  version?: string;
+  /** Qué hacía el jugador (o por dónde iba la entrada), cuánto ocupaba la tarjeta gráfica y lo último que dijo (ver `describe`). */
   doing?: string;
   memory?: string;
+  card?: string;
   browser?: string;
   /**
    * Al volver, si es la misma pestaña: el sistema mató la página y el navegador la abrió solo. En otra, quizá la cerró
@@ -73,7 +76,9 @@ function tabId(): string {
   }
 }
 
-const trace = ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser, meter }: Trace, sameTab: boolean): Trace => ({ stage, seconds, settled, renderer, profiles, reason, doing, memory, browser, meter, sameTab });
+const trace = ({ stage, seconds, settled, renderer, profiles, reason, version, doing, memory, card, browser, meter }: Trace, sameTab: boolean): Trace => ({ stage, seconds, settled, renderer, profiles, reason, version, doing, memory, card, browser, meter, sameTab });
+
+const version = document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content;
 
 /** «Safari 26.1», si el navegador lo dice. */
 export const browser = (): string => /(CriOS|FxiOS|Chrome|Firefox|Version)\/([\d.]+)/.exec(navigator.userAgent)?.slice(1).join(' ').replace('Version', 'Safari') ?? '';
@@ -104,7 +109,7 @@ class BootGuard {
   /** Con qué se dibuja. */
   renderer = '';
   /** Lo que se anota con cada señal de vida: qué hace el jugador y cuánto ocupa la tarjeta gráfica. */
-  describe: () => Pick<Trace, 'doing' | 'memory' | 'meter'> = () => ({});
+  describe: () => Pick<Trace, 'doing' | 'memory' | 'card' | 'meter'> = () => ({});
 
   private readonly enabled = new URLSearchParams(location.search).get('guard') !== 'off';
   private readonly tab = tabId();
@@ -256,6 +261,7 @@ class BootGuard {
       renderer: this.renderer,
       profiles: document.documentElement.dataset.profiles ?? '',
       browser: browser(),
+      version,
       ...this.describe(),
     };
   }

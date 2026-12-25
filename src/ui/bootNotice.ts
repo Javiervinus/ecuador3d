@@ -22,10 +22,10 @@ function where(verb: string, trace: Trace): string {
   return `${verb} en "${nameOf(trace.stage)}" ${trace.settled ? 'después de' : 'a los'} ${trace.seconds} s`;
 }
 
-/** Lo técnico de un intento: con qué se dibujaba, sus perfiles y el motivo. */
+/** Lo técnico de un intento: su versión, por dónde iba, con qué se dibujaba, sus perfiles y el motivo. */
 function technical(trace: Trace): string {
   const tab = trace.sameTab === undefined ? '' : trace.sameTab ? 'la página volvió sola' : 'era otra pestaña';
-  return [tab, trace.doing, trace.memory, trace.renderer, trace.browser, trace.profiles, trace.reason].filter(Boolean).join(' · ');
+  return [trace.version && `versión ${trace.version}`, tab, trace.doing, trace.memory, trace.card, trace.renderer, trace.browser, trace.profiles, trace.reason].filter(Boolean).join(' · ');
 }
 
 interface Action {

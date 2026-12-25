@@ -42,6 +42,7 @@
     "missedBeats": 3,
     "traceSeconds": 25,
     "errorDelayMs": 700,
+    "errorLength": 160,
     "stages": {
       "start": "inicio",
       "renderer": "gráficos",

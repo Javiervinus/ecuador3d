@@ -48,11 +48,12 @@ import { fitScreen } from './render/screen';
 import { SteadyQuality } from './render/steadyQuality';
 import { TimeOfDay } from './render/timeOfDay';
 import { drawToCanvas } from './render/canvasSamples';
+import { CardLog } from './render/cardLog';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { sendOnce } from './render/sendOnce';
 import { batchStill } from './render/stillBatch';
-import { allCompiled, entered as doneEntering, stillCompiling } from './render/shortcuts';
+import { allCompiled, entered as doneEntering, stillCompiling, stillToCompile } from './render/shortcuts';
 import { askUnseen, compileUnseen, drawUnseen, forgetUnseen, stillUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -208,6 +209,7 @@ async function main(): Promise<void> {
   const renderer = await createRenderer(container, game.render, game.quality.gpuTimer);
   const oneByOne = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
   bootGuard.renderer = oneByOne ? 'WebGL2' : 'WebGPU';
+  const cardLog = new CardLog(renderer, game.bootGuard.errorLength);
   // three.js solo avisa de una pérdida que nadie pidió (no al soltar el renderer).
   let graphicsLost = false;
   const markLost = renderer.onDeviceLost;
@@ -1254,6 +1256,7 @@ async function main(): Promise<void> {
     // Lo que ya entró en la vista sin su shader falta en la imagen: casi lo primero.
     const shaders = budget.line('shaders', 0.2, 3);
     writeByTurns(() => shaders.next());
+    cardLog.rest();
     quality.entered();
     enter();
   };
@@ -1269,6 +1272,12 @@ async function main(): Promise<void> {
     // Sin lo que se dibujó solo para estrenarlo.
     if (nearReady) env.cityShadow.redrawFar();
     return !nearReady;
+  };
+  /** Por dónde va la entrada, para el aviso si se cae ahí (`bootGuard.describe`). */
+  const entryStep = (): string => {
+    if (!started) return 'primer dibujo';
+    if (!firstAt) return `compilando, faltan ${stillToCompile()} programas`;
+    return `lo cercano, ${near.done} de ${near.steps}, faltan ${stillToCompile()} programas`;
   };
   let debutAt = 0;
   let idle = 0;
@@ -1540,7 +1549,8 @@ async function main(): Promise<void> {
     const altitude = Math.round(y - heightmap.sample(x, z));
     const { total, programs } = renderer.info.memory;
     const verb = driving.active ? 'manejando' : player.mode === 'glide' ? `volando a ${altitude} m` : 'a pie';
-    return { doing: verb, memory: `${Math.round(total / 1e6)} MB o más, ${programs} programas`, meter: meter?.report() };
+    const doing = covered < 0 ? verb : entryStep();
+    return { doing, memory: `${Math.round(total / 1e6)} MB o más, ${programs} programas`, card: cardLog.describe(), meter: meter?.report() };
   };
 
   const { hint } = game.settings;
