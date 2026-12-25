@@ -13,6 +13,20 @@ export function digest(...parts: (string | ArrayBufferView)[]): string {
   return hash.digest('hex').slice(0, LENGTH);
 }
 
+/** El de cualquier dato: todos los decimales, y también el infinito, que en JSON sería nulo. */
+export const exact = (value: unknown): string => digest(JSON.stringify(value, (_, v: unknown) => (v === Infinity || v === -Infinity ? String(v) : v)));
+
+/** Una línea por dato de un resultado (lo que contesta un worker): su nombre, cuántos valores trae y su resumen. */
+export function partsOf(result: object, name = ''): string[] {
+  return Object.entries(result).flatMap(([key, value]: [string, unknown]) => {
+    const path = name ? `${name}.${key}` : key;
+    const list = Array.isArray(value) || ArrayBuffer.isView(value);
+    if (value && typeof value === 'object' && !list) return partsOf(value, path);
+    const count = list ? `${(value as { length: number }).length} valores ` : '';
+    return [`${path}: ${count}${ArrayBuffer.isView(value) ? digest(value) : exact(value)}`];
+  });
+}
+
 /** La tabla de las luces de los lugares (render/lightTable.ts): ocho números por luz. */
 const lights = (glowOf as unknown as THREE.TextureNode).value.image as { data: Float32Array };
 

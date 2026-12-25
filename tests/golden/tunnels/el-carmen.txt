@@ -1,0 +1,4 @@
+tunnel-el-carmen: 37550 vértices, 25670 triángulos, 1 copias, forma 7f2e0828f5ad, acabado 5eba9e2ad3d5
+choques y pisos: 671fa6e95e65
+hueco en el relieve: 2cf90b7a3746
+postes: 37a6259cc0c1

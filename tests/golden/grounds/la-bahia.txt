@@ -1,0 +1,15 @@
+ground-la-bahia-floor: 313 vértices, 141 triángulos, 1 copias, forma d350c1f4c950, acabado 85791973549f
+ground-la-bahia-floor: 526 vértices, 244 triángulos, 1 copias, forma c859e2e4a530, acabado 85791973549f
+ground-la-bahia-floor: 407 vértices, 189 triángulos, 1 copias, forma 38a2af053719, acabado 85791973549f
+ground-la-bahia-floor: 342 vértices, 158 triángulos, 1 copias, forma 3b016a6a3a48, acabado 85791973549f
+structures-solid: 21200 vértices, 10600 triángulos, 1 copias, forma 0d7f8bb48b23, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma ce74013f8f7e, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma 6b8db096d7c9, acabado a7b7082ba053
+structures-solid: 22408 vértices, 11204 triángulos, 1 copias, forma 0ea937435e48, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma b9ec6fa830c8, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma 0160a25a25b4, acabado a7b7082ba053
+pisos que se caminan: 0 d75171398898
+lo que cierra el paso: 0a7b63e5266f
+luces: e5f0c753a781
+autos: d75171398898
+alturas: 7f77ba71bc34

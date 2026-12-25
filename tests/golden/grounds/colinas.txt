@@ -1,0 +1,9 @@
+ground-colinas-floor: 1128 vértices, 424 triángulos, 1 copias, forma 9dafe6f16d88, acabado 85791973549f
+structures-solid: 4612 vértices, 2306 triángulos, 1 copias, forma 22a8fbddf4fd, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma cbddffc73af0, acabado a7b7082ba053
+structures-solid: 1956 vértices, 978 triángulos, 1 copias, forma 0606ff3ab380, acabado 4fecc10bb5d5
+pisos que se caminan: 158 35843e3be8a7
+lo que cierra el paso: 6b6bd1c66c43
+luces: e6f5de474c6c
+autos: 8cb253c8b9b1
+alturas: 400a248a620e

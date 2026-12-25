@@ -1,0 +1,5 @@
+tunnel-santa-ana: 48377 vértices, 29346 triángulos, 1 copias, forma 140c5180a1e6, acabado 5eba9e2ad3d5
+tunnel-signs: 70 vértices, 56 triángulos, 1 copias, forma 34653648ebc4, acabado f5d69ab60ce2
+choques y pisos: e7a1089e48bc
+hueco en el relieve: 2ee06548d39a
+postes: 37a6259cc0c1

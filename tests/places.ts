@@ -4,7 +4,7 @@ import { GeoFrame } from '../src/core/geo';
 import type { Heightmap } from '../src/world/heightmap';
 import { Monuments } from '../src/world/monuments';
 import city from './city.json';
-import { digest } from './fingerprint';
+import { exact } from './fingerprint';
 
 type Config = typeof game.monuments;
 type Fog = ConstructorParameters<typeof Monuments>[4];
@@ -38,9 +38,6 @@ export const eachPlace = (): Built[] => game.monuments.list.map((place) => build
 
 /** Todos en la misma ciudad, como los arma el juego. */
 export const wholeCity = (): Built => build('ciudad', game.monuments.list);
-
-/** Todos los decimales, y también el infinito, que en JSON sería nulo. */
-const exact = (value: unknown): string => digest(JSON.stringify(value, (_, v: unknown) => (v === Infinity || v === -Infinity ? String(v) : v)));
 
 /** A qué pedazo del lugar le toca un contorno: al del centro más cercano. */
 function nearest(sites: readonly { x: number; z: number }[], { minX, maxX, minZ, maxZ }: Outline): number {

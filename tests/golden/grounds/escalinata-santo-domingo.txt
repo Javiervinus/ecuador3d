@@ -1,0 +1,8 @@
+ground-escalinata-santo-domingo-floor: 860 vértices, 426 triángulos, 1 copias, forma 5ca0ae189924, acabado 85791973549f
+ground-escalinata-santo-domingo-floor: 4000 vértices, 1986 triángulos, 1 copias, forma dbdb92116fcd, acabado 85791973549f
+
+pisos que se caminan: 0 d75171398898
+lo que cierra el paso: d75171398898
+luces: d75171398898
+autos: d75171398898
+alturas: 23f9784b9d89

@@ -1,0 +1,19 @@
+ground-seminario-floor: 5546 vértices, 2562 triángulos, 1 copias, forma c7cbcc857c23, acabado 85791973549f
+ground-seminario-water: 7 vértices, 5 triángulos, 1 copias, forma 4c9f2b7e7020, acabado cdf666624a7e
+structures-solid: 24 vértices, 12 triángulos, 1 copias, forma 75f98ea52e1c, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma f790494ed136, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma af139ed38c79, acabado a7b7082ba053
+structures-solid: 1404 vértices, 1560 triángulos, 1 copias, forma 29a7a1261c11, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma 3ee764189a42, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma 59b5061c1c30, acabado a7b7082ba053
+structures-solid: 5054 vértices, 5632 triángulos, 1 copias, forma 5359916408a3, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma cafbb82276fe, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma c2be2ad68293, acabado a7b7082ba053
+structures-solid: 1404 vértices, 1560 triángulos, 1 copias, forma c28fc1436849, acabado 4fecc10bb5d5
+structures-tubes: 14 vértices, 24 triángulos, 1 copias, forma 58157941c067, acabado a7b7082ba053
+structures-bars: 24 vértices, 12 triángulos, 1 copias, forma 617cdc62f015, acabado a7b7082ba053
+pisos que se caminan: 0 d75171398898
+lo que cierra el paso: faa79a66b297
+luces: c42dd79ea020
+autos: d75171398898
+alturas: 5c317b59aaa6
