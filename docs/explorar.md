@@ -53,7 +53,7 @@ En el celular, o en cualquier pantalla táctil, aparecen controles para los dedo
 - El HUD se compacta y la pestaña CONTROLES explica los gestos. Por dentro, los controles
   táctiles presionan las mismas teclas virtuales que el teclado (`Input.setVirtual`).
 
-**Perfil de memoria** (`config/game.json` → `profiles.mobile`, aplicado por
+**Perfil de memoria** (`config/profiles.json` → `mobile`, aplicado por
 `src/core/profile.ts` antes de que arranque el resto). Safari en iPhone cierra la pestaña si pasa
 su límite de memoria. En pantallas táctiles se reducen:
 - la resolución (1,5×) y las sombras (1024);

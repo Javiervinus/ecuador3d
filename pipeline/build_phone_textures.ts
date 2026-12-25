@@ -6,7 +6,7 @@
  *
  *   npm run textures:phone      (después de `npm run materials`, `people` o `vehicles`)
  *
- * Los usa el perfil `mobile` (config/game.json → profiles.mobile.files).
+ * Los usa el perfil `mobile` (config/profiles.json → mobile.files).
  */
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';

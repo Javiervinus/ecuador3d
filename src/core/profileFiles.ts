@@ -9,7 +9,7 @@ import vehicles from '../../config/vehicles.json';
 
 type Json = Record<string, unknown>;
 
-/** Un perfil de config/game.json → `profiles`: qué cambia de la config en algunos aparatos (core/profile.ts). */
+/** Un perfil de config/profiles.json: qué cambia de la config en algunos aparatos (core/profile.ts). */
 export interface Profile {
   /** Media query, o `light` (el modo liviano de core/bootGuard.ts). */
   when: string;
@@ -32,7 +32,7 @@ function isObject(value: unknown): value is Json {
 function merge(target: Json, overrides: Json, path: string): void {
   for (const [key, value] of Object.entries(overrides)) {
     const where = `${path}.${key}`;
-    if (!(key in target)) throw new Error(`config/game.json → profiles: "${where}" no existe en la config`);
+    if (!(key in target)) throw new Error(`config/profiles.json: "${where}" no existe en la config`);
     const current = target[key];
     if (isObject(current) && isObject(value)) merge(current, value, where);
     else target[key] = value;
@@ -43,7 +43,7 @@ function merge(target: Json, overrides: Json, path: string): void {
 export function applyProfile(config: Record<string, unknown>, { overrides, files = {} }: Profile): void {
   merge(config.game as Json, overrides, 'game');
   for (const [file, changes] of Object.entries(files)) {
-    if (!(file in config)) throw new Error(`config/game.json → profiles: no hay config/${file}.json para ajustar`);
+    if (!(file in config)) throw new Error(`config/profiles.json: no hay config/${file}.json para ajustar`);
     merge(config[file] as Json, changes, file);
   }
 }

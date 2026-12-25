@@ -20,11 +20,11 @@ interface Overview {
   file: string | null;
   size: number;
 }
-const { imagery, profiles, worldUrl } = JSON.parse(await readFile(`${ROOT}config/game.json`, 'utf8')) as {
+const { imagery, worldUrl } = JSON.parse(await readFile(`${ROOT}config/game.json`, 'utf8')) as {
   imagery: { overview: Overview };
-  profiles: Record<string, { overrides: { imagery?: { overview?: Partial<Overview> } } }>;
   worldUrl: string;
 };
+const profiles = JSON.parse(await readFile(`${ROOT}config/profiles.json`, 'utf8')) as Record<string, { overrides: { imagery?: { overview?: Partial<Overview> } } }>;
 const manifest = `${ROOT}public/${worldUrl}`;
 const { overview } = JSON.parse(await readFile(manifest, 'utf8')) as { overview: { url: string } };
 const source = new URL(overview.url, `file://${manifest}`).pathname;

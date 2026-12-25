@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
+import file from '../config/profiles.json';
 import { applyProfile, CONFIG, type Profile } from '../src/core/profileFiles';
 
-const profiles = Object.entries(CONFIG.game.profiles as unknown as Record<string, Profile>);
+const profiles = Object.entries(file as unknown as Record<string, Profile>);
 
 // Una clave que sobra falla solo en el aparato que usa ese perfil, al abrir: nadie lo ve al desarrollar.
 test.each(profiles)('el perfil %s solo cambia claves que existen', (_name, profile) => {
