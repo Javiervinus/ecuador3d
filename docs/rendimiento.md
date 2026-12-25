@@ -89,8 +89,14 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   en `src/app/boot/rehearsal.ts`).
 - **Ningún programa se estrena jugando**: pedirlo no basta, porque Safari 27.2 lo termina de armar en su primer dibujo
   y ahí se traba. Detrás de la pantalla de carga, una pieza de cada clase que se preparó sin verse sale en un cuadro
-  del juego, con sus sombras (`drawUnseen`). En los navegadores con motor de Safari se piden de a uno y se estrena uno
-  por cuadro, también jugando (`render.firstDraws`).
+  del juego, con sus sombras (`drawUnseen`). En los navegadores con motor de Safari se estrenan de a pocos por cuadro,
+  también jugando (`render.firstDraws`).
+- **En Safari los programas los arman unos ayudantes** (`render/three/programHelpers.ts`). Hasta la 27.2 compila de a
+  uno, en la misma fila que atiende los cuadros; pero cada worker tiene su propia fila, y el sistema guarda lo que se
+  compila en cualquiera. Cuatro workers hacen a la vez el mismo programa que la página va a pedir, con el mismo texto y
+  la misma forma, y lo dibujan una vez en una imagen que nadie ve: la página lo encuentra hecho y no se traba. A los
+  `restSeconds` sin trabajo se van. Lo que no puedan hacer lo pide la página de a uno. Desde la 27.3 Safari ya los
+  compila a la vez y aparte, y no se usa nada de esto (`solvedWith`).
 - **Rodeos para Safari** (`only` dice en qué navegador; en los demás no cambian nada). Hasta la 27.3 guarda un número
   por pasada en cada vista de textura y no lo borra: `render/three/freshViews.ts` las renueva cada `seconds`
   (0 lo apaga). Y detiene la página cada vez que three.js llena un búfer nuevo: `render/three/plainBuffers.ts` lo escribe sin esa espera. La cabecera

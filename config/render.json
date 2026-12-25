@@ -9,7 +9,14 @@
   "phoneCard": { "enabled": true, "memoryless": { "avoidIn": { "from": "27.1", "before": "28" } } },
   "freshViews": { "seconds": 20, "perPass": 4, "only": "AppleWebKit/605" },
   "plainBuffers": { "only": "AppleWebKit/605", "flushMegabytes": 8 },
-  "firstDraws": { "perFrame": 1, "waitSeconds": 5, "only": "AppleWebKit/605" },
+  "firstDraws": {
+    "perFrame": 1,
+    "perFrameReady": 8,
+    "waitSeconds": 5,
+    "only": "AppleWebKit/605",
+    "solvedWith": "subgroups",
+    "helpers": { "count": 4, "each": 8, "restSeconds": 5 }
+  },
   "solidFirst": { "enabled": false },
   "frameCap": {
     "maxFps": 60,
