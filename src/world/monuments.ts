@@ -24,7 +24,6 @@ import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
 import type { Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import type { Bronzes } from './bronzes';
-import { type Park, ParkBuilder } from './park';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
 import { type MonumentConfig, fileOf, placesOf, typeOf } from './places/list';
 import { type Frame, MONUMENT_CHUNK, PlacesPhysics, type Site, toWorld } from './places/physics';
@@ -232,9 +231,6 @@ export class Monuments {
         case 'lighthouse':
           this.lighthouse(root, site, m as Lighthouse);
           break;
-        case 'park':
-          this.park(root, site, m as Park);
-          break;
         case 'street':
           this.street(root, m as Street);
           break;
@@ -316,22 +312,6 @@ export class Monuments {
     mesh.receiveShadow = true;
     parent.add(mesh);
     return mesh;
-  }
-
-  /** Un parque con sus paseos, reja, portadas, faroles y mástiles (world/park.ts). */
-  private park(root: THREE.Group, site: Site, p: Park): void {
-    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
-    new ParkBuilder(p, {
-      root,
-      materials: { stone: this.material, rails: createMonumentMaterial(this.cfg, { ...p.rails, cutout: true }) },
-      terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom }),
-      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom }),
-      post: (lx, lz, r, top) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, prop: true }),
-      ground: (outline, offset) => this.physics.floorPoly(site, frameOf(root), outline, offset),
-      near: (object, distance) => lod.items.push({ object, distance, near: true }),
-    }).build();
-    this.lod.push(lod);
   }
 
   /** Altura del suelo en un punto del marco local de un monumento. */

@@ -5,7 +5,6 @@ import type { SignFace } from '../../render/signAtlas';
 import { type Crossing, FOOTBRIDGE, type FootbridgeFile } from '../footbridge';
 import type { Heightmap } from '../heightmap';
 import { medianLights } from '../medians';
-import { type Park, parkLights } from '../park';
 import { PAVILION } from '../pavilion';
 import type { PavilionFile, Point } from '../pavilionFormat';
 import type { Place, PlaceType } from '../placeKit';
@@ -65,9 +64,7 @@ export function clearings(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: 
         ? streetFile((m as Street).file).clear
         : type
           ? type.clear(fileOf(m as Place, type))
-          : 'clear' in m
-            ? (m as Park).clear
-            : [];
+          : [];
     const at = geo.toLocal(m.lat, m.lon);
     const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
     const c = Math.cos(r);
@@ -107,7 +104,7 @@ export function lanterns(cfg: MonumentsConfig, geo: GeoFrame, heightmap: Heightm
   const lights: { x: number; z: number; y: number; h: number; arm: number; power: number; led: boolean }[] = [];
   for (const m of placesOf(cfg)) {
     const type = typeOf(m);
-    if (m.type !== 'street' && m.type !== 'park' && !type) continue;
+    if (m.type !== 'street' && !type) continue;
     const at = geo.toLocal(m.lat, m.lon);
     const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
     const c = Math.cos(r);
@@ -118,15 +115,6 @@ export function lanterns(cfg: MonumentsConfig, geo: GeoFrame, heightmap: Heightm
       for (const l of type.lights(fileOf(m as Place, type))) {
         const w = world(l.x, l.z);
         lights.push({ x: w.x, z: w.z, y: heightmap.sample(w.x, w.z) + l.lift, h: l.h, arm: l.out - r, power: l.power, led: l.led });
-      }
-      continue;
-    }
-    if (m.type === 'park') {
-      // Los faroles de globos alumbran alrededor (sin brazo que apunte): el ángulo es el del marco.
-      const p = m as Park;
-      for (const l of parkLights(p)) {
-        const w = world(l.x, l.z);
-        lights.push({ x: w.x, z: w.z, y: heightmap.sample(w.x, w.z) + p.ground.lift, h: l.h, arm: -r, power: p.light.power, led: p.light.led });
       }
       continue;
     }
