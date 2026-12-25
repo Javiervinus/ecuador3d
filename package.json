@@ -28,6 +28,7 @@
     "check:loops": "node pipeline/check_pixel_loops.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.tests.json",
     "test": "vitest run",
+    "limits": "node tests/limits.ts",
     "check": "npm run typecheck && npm test && vite build"
   },
   "dependencies": {
