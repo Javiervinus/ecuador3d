@@ -66,6 +66,8 @@ export interface GroundZoneFile {
   flush?: boolean;
   /** Donde no cruzan los cables de la calle, aunque el suelo sea el de los datos. */
   wireless?: Point[][];
+  /** Donde no va ningún poste de luz de los datos: la zona pone los suyos. */
+  lampless?: Point[][];
   /** Casas de los datos que se quedan, apoyadas en este suelo: un punto de adentro, la altura de su base y, si solo espera al edificio de verdad (sin tiendas), 1. Las demás salen. */
   seats?: number[][];
 }
