@@ -115,6 +115,8 @@ export interface DistrictStyle {
   half?: { upper: number; added: number; walls: number; frame: number; columns: number };
   /** Parte de las calles comerciales con locales sin nombre en toda la planta baja (los negocios con nombre siempre están). */
   shops?: number;
+  /** `false`: sin los negocios con letrero que traen los datos (la casa se vio, y ahí no hay ninguno). */
+  named?: boolean;
   /** Fuera de una calle comercial de los datos: parte de las casas al ras de la vereda con locales sin nombre abajo. */
   stores?: number;
   /** Metros de la planta baja con locales de lado a lado, si no son los generales (`ground.shop`): en una casa baja, más quitan el piso de arriba. */
