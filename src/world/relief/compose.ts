@@ -157,7 +157,7 @@ const SALT = {
   arcadeBay: 40, column: 41, round: 42, balcony: 43, balconyDepth: 44, rail: 45, balconyShare: 46, guards: 47, yard: 48,
   side: 49, storey: 50, awning: 51, awningDepth: 52, trimmed: 53, plinthed: 54, pane: 55, jut: 57, jutDepth: 58,
   guardWhere: 59, balconyFrom: 60, garage: 64, door: 65, sill: 67, terrace: 68, terraceHeight: 69, unfinished: 70, plinthMatch: 71, framed: 72, pilaster: 73, iron: 74, skirt: 75, skirtHeight: 76, arch: 77, lantern: 79, arcadePaint: 62, arcadePlinth: 63,
-  rubble: 84, metal: 66, porch: 80, porchShare: 81, porchDepth: 82, porchBay: 83, cells: 1000,
+  rubble: 84, metal: 66, porch: 80, porchShare: 81, porchDepth: 82, porchBay: 83, shutters: 85, cells: 1000,
 } as const;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
@@ -339,6 +339,8 @@ interface Look {
   ac: number;
   /** Alto de la puerta de calle, y si hay un garaje. */
   garage: boolean;
+  /** Toda la planta baja con cortinas metálicas, una por crujía. */
+  shutters: boolean;
   /** Porche enrejado: alto de su muro bajo, fondo y en qué parte de las crujías de la planta baja va. */
   porch: { low: number; depth: number; share: number } | null;
 }
@@ -505,6 +507,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
       guards: guarded,
       ac: district.ac,
       garage: r(SALT.garage) < district.garage && !lift?.wall,
+      shutters: r(SALT.shutters) < (district.shutters ?? 0) && !lift?.wall,
       porch: open && { low: plan.skirt, depth: range(open.depth, SALT.porchDepth), share: range(open.share, SALT.porchShare) },
     };
   } else {
@@ -535,6 +538,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
       guards: guarded,
       ac: district.ac,
       garage: false,
+      shutters: false,
       porch: null,
     };
   }
@@ -667,7 +671,7 @@ function drawCell(plan: Plan, look: Look, w: Wall, wall: number, bay: number, st
       cell.guard = look.guards(0);
       return cell;
     }
-    if (door >= 0 && look.garage && w.bay >= cfg.ground.garage[0] && bay === (door + 1) % w.bays) {
+    if ((ground && look.shutters) || (door >= 0 && look.garage && w.bay >= cfg.ground.garage[0] && bay === (door + 1) % w.bays)) {
       place(OPENING.garage, cfg.ground.garage[1], 0.02, cfg.ground.garage[2]);
       return cell;
     }
