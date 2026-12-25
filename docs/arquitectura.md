@@ -47,7 +47,7 @@ flowchart LR
 | `src/core/` | Lo que no sabe de 3D: descargas, orden de carga, teclas, ajustes, reparto del tiempo por cuadro | A nadie, tampoco `three` |
 | `src/render/` | La imagen: renderer, luz, materiales, calidad y los arreglos a three.js | `world/`, `vehicles/`, `player/`, `ui/`, `meter/` |
 | `src/world/` | La ciudad: casas, calles, terreno, lugares, puentes, tráfico y gente | `ui/`, `meter/` |
-| `src/world/places/` | Lo común de los lugares modelados: la lista y sus tipos (`list.ts`), lo que le dan a la ciudad antes de armarse (`city.ts`) y por dónde se camina y se choca (`physics.ts`) | `ui/`, `meter/` |
+| `src/world/places/` | Lo común de los lugares modelados: sus tipos (`list.ts`), su índice (`summarize.ts`), lo que le dan a la ciudad antes de llegar (`city.ts`), cómo llega cada uno (`arriving.ts`) y por dónde se camina y se choca (`physics.ts`) | `ui/`, `meter/` |
 | `src/vehicles/`, `src/player/` | El carro, y el personaje con su cámara | `ui/`, `meter/` |
 | `src/ui/` | HUD, mapa, pausa, buscador y táctil | |
 | `src/meter/` | El medidor de rendimiento (`?medir=`) | |
@@ -66,7 +66,7 @@ empieza apenas tiene lo suyo, sin esperar a los demás. Los archivos son de `src
 | | Qué pasa | Dónde |
 |---|---|---|
 | 1 | Se piden los archivos y se abre la tarjeta gráfica | `askFirst` (`firstAsks.ts`), `openRenderer` (`openRenderer.ts`) |
-| 2 | Relieve, suelos propios, túneles, lugares y puentes: la física entera de los lugares queda lista aquí | `loadCity` (`loadCity.ts`) los pide con `askCity` (`cityJobs.ts`) y los arma `LandJobs` (`landJobs.ts`) |
+| 2 | Relieve, suelos propios, túneles, puentes y los lugares que se ven desde toda la ciudad; los demás llegan al acercarse | `loadCity` (`loadCity.ts`) los pide con `askCity` (`cityJobs.ts`) y los arma `LandJobs` (`landJobs.ts`) |
 | 3 | Casas y calles de alrededor, en los workers | `raiseCity` (`raise.ts`) |
 | 4 | Lo que depende de las calles: veredas, árboles, cables y postes | `dressCity` (`dress.ts`) |
 | 5 | Quien juega, sus viajes y las pantallas; y se le pone donde empieza | `openGame` (`openGame.ts`), `prepareNearby` (`prepareNearby.ts`) |
@@ -99,14 +99,25 @@ Un lugar es un archivo en `config/sites/` o `config/streets/` con un `type`, y c
 
 | Función | Qué hace |
 |---|---|
-| `check` | Revisa los datos y dice qué está mal, con nombre |
+| `check` | Revisa los datos al armar el juego y dice qué está mal, con nombre |
 | `signs`, `lights`, `clear` | Letreros, luces y dónde no va nada de los datos |
+| `whole` | Le suma a su archivo lo que tiene en otros (las casas de una urbanización) |
 | `load` | Baja lo que pesa aparte (figuras esculpidas) |
 | `build` | Lo arma por pasos, con las piezas del `PlaceKit` |
 | `landmark: true` | Se ve desde toda la ciudad: se arma entero al abrir y no se suelta (Palacio, faro, rueda) |
 
-`build` corre dos veces. Al entrar solo cuenta la física, para que nadie atraviese un edificio que todavía no se ve.
-Al acercarse se arma lo que se dibuja, y al alejarse se suelta. Todos los lugares pasan por aquí, sin excepciones.
+Ningún archivo de un lugar viaja con el código. Lo que la ciudad necesita saber de cada uno antes de que llegue el suyo
+(dónde está, su alto, sus letreros, luces, árboles y despejes) sale de un índice que se calcula al armar el juego
+(`virtual:places`, `server/placesIndex.ts`). Sumar un lugar le agrega a la primera descarga su renglón en el índice y la
+dirección de su archivo, nada más. Con `npm run dev`, el índice se rehace al guardar.
+
+Al acercarse se baja su archivo y `build` corre dos veces: primero solo cuenta la física, para que nadie atraviese un
+edificio que todavía no se ve, y después arma lo que se dibuja. Al alejarse se suelta lo que se dibuja y su archivo; la
+física se queda. Si el archivo no llega, se avisa y se pide otra vez a los `restSeconds` (`config/retry.json`). Todos los
+lugares pasan por aquí, sin excepciones, menos los `landmark`, que vienen enteros en el índice.
+
+Lo que se reparte por las calles espera a los lugares de su tramo (`Monuments.stand`, `Monuments.settled`), así queda igual
+aunque un lugar llegue tarde.
 
 Lo que más se usa del `PlaceKit`:
 
@@ -167,6 +178,6 @@ Si una foto tenía que cambiar, se dice cuál: `npm run check:release -- --expec
 - **Un solo renderer, WebGPU, con WebGL2 de respaldo.** Los shaders se escriben una vez, en TSL.
 - **three.js con versión exacta y arreglado por dentro.** Los arreglos están en `src/render/` y cada uno viene de una
   medida, casi siempre en Safari. Se mueven, no se reescriben.
-- **La física de los lugares se arma al entrar.** Así viajar o caer en cualquier punto nunca atraviesa nada.
+- **La física de un lugar se arma entera antes de dibujarlo, y un viaje espera la de su destino.** Así viajar o caer en cualquier punto nunca atraviesa nada.
 - **Todo se decide con números.** Un cambio de rendimiento se mide antes y después en el mismo equipo.
 - **Nombres en inglés, explicaciones en español.** Un comentario dice por qué, no qué.

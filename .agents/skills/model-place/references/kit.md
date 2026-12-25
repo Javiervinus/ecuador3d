@@ -41,18 +41,20 @@ Todos los tipos comparten una base (`src/world/placeKit.ts`):
 
 - **La entrada en `config/game.json` → `monuments.list` es corta** (`Place`): `id`, `type`,
   `file`, `lat`/`lon` (el origen del marco local), `headingDeg` (el rumbo del eje x), `exclude` y
-  `flood`. Todo lo demás va en `config/sites/<file>.json`, que se carga con `placeFile` (un
-  `import.meta.glob`). Un tipo con `folder` guarda los suyos en otra carpeta: las calles, en
+  `flood`. Todo lo demás va en `config/sites/<file>.json`, que baja al acercarse
+  (`places/files.ts`). Un tipo con `folder` guarda los suyos en otra carpeta: las calles, en
   `config/streets/`. Cada agente es dueño de su archivo: nadie choca en `game.json`.
 - **Cada tipo es un `PlaceType<F>`**, registrado en `PLACE_TYPES` (`places/list.ts`):
-  - `check(f, where)`: los JSON no se validan al compilar. `check` falla al cargar con un mensaje
+  - `check(f, where)`: los tipos no miran los JSON. `check` detiene el armado del juego con un mensaje
     claro: claves que faltan, un estilo, acabado o dibujo que no existe, un largo ≤ 0 que dejaría
     un bucle sin fin. Conviene que exija también lo que un lugar terminado tiene (fuentes,
     volúmenes): así un esqueleto vacío no pasa por un lugar hecho. `complete` pide las partes que
     no pueden faltar y `needIn`, lo demás;
-  - `signs(f)`, `lights(f)` y `clear(f)`: funciones puras que `Monuments` pide antes de armar,
-    para el atlas de letreros, el alumbrado de la ciudad (`PlaceLight`: pie, alto, brazo,
-    potencia, LED o sodio; con `foot`, dónde está el poste si no queda bajo la luz) y los despejes;
+  - `signs(f)`, `lights(f)` y `clear(f)`: funciones puras que van al índice de los lugares
+    (`virtual:places`), para saberlo antes de que baje el archivo: el atlas de letreros, el
+    alumbrado de la ciudad (`PlaceLight`: pie, alto, brazo, potencia, LED o sodio; con `foot`,
+    dónde está el poste si no queda bajo la luz) y los despejes;
+  - `whole(f, read)`, si parte de sus datos está en otro archivo: lo trae y lo suma;
   - `landmark: true`, solo si se ve desde toda la ciudad: se arma entero al abrir el juego y no se
     quita al alejarse. Cada uno pesa en la entrada y en la memoria;
   - `build(f, kit)`, un generador que cede (`yield`) cada pocos milisegundos.
@@ -71,13 +73,15 @@ Todos los tipos comparten una base (`src/world/placeKit.ts`):
     lo chico se esconde según la distancia a su pedazo, no al centro del lugar;
   - `block(outline, y0, top, roof?)`: el macizo del índice de edificios, con su techo inclinado
     (`LocalRoof`: a dos o cuatro aguas) para que se pise por sus aguas. `top` va en la cumbrera;
-  - `tree`, `palm` y `car`, que van a los árboles, palmeras y autos de la ciudad. `car` solo sabe
+  - `tree`, `palm` y `car`, que van a los árboles, palmeras y autos de la ciudad, y también al
+    índice: su altura sale del suelo que tienen debajo, o el armado se detiene (una palmera sobre
+    un macizo dice en qué contorno se apoya, `on`). `car` solo sabe
     del suelo: los autos de los pisos altos de un parqueo van como instancias quietas, con su
     propia caja de física;
   - `signRect` y `signOffset` para los letreros del atlas;
   - `lotKit(site, batches, ground)`: lo que piden `buildRetiro` y `buildLane` (`streetLots.ts`)
     para armar hileras de parqueo en un pedazo.
-- **`config/houses/<conjunto>.json`** (`HouseSet`, `houseSet(name)` en `instances.ts`): los
+- **`config/houses/<conjunto>.json`** (`HouseSet`, en `instances.ts`): los
   modelos, los esquemas de color, las piezas comunes y los lotes de las casas de una
   urbanización. La urbanización lo nombra en `houses`. Lo escribe un script (ver 8).
 - **Generadores**: un archivo de `config/sites/` se escribe a mano o con un script al lado, en

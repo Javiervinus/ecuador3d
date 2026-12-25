@@ -179,9 +179,10 @@ instancias de las `InstancedMesh` (`instanceMatrix` e `instanceColor`).
 
 **Tiempo de armado**: importar el builder desde la página (`/src/world/<builder>.ts`) y armar
 una copia sin física, cronometrando. Un lugar con archivo se arma con el `PlaceKit` de
-`Monuments`: se cronometra `new Monuments` con la lista de solo ese lugar, menos uno con la lista
-vacía (los mismos argumentos que en `src/app/boot/landJobs.ts`, con `__gye.geo` y
-`__gye.heightmap`), cinco veces en la misma página, y se da la mediana. El armado en frío (el de la carga) sale del perfil
+`Monuments`: se crea uno con el índice de solo ese lugar (`virtual:places`, y lo demás como en
+`src/app/boot/landJobs.ts`, con `__gye.geo` y `__gye.heightmap`), se espera `unseen[0].load()` y se
+cronometra recorrer `unseen[0].steps()` entero, esperando cada promesa que entrega: cinco veces en la
+misma página, y se da la mediana. El armado en frío (el de la carga) sale del perfil
 de CPU de una traza de la carga. Referencias:
 
 | Lugar | Tiempo |
