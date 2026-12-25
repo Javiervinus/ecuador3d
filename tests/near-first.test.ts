@@ -53,3 +53,18 @@ test('a lo que no le llega su archivo descansa y se vuelve a pedir, sin detener 
   await wait(near, 0, 5);
   expect([log, load.mock.calls.length]).toEqual([['+b', '+a'], 2]);
 });
+
+test('al alejarse quedan las mismas, sin importar cuál llegó antes', async () => {
+  /** Las que siguen armadas a 5.000 m, si caben tres y llegaron en ese orden. */
+  const left = async (names: string[]): Promise<string[]> => {
+    const log: string[] = [];
+    const reaches: Record<string, number> = { choza: 1500, casa: 1600, torre: 3000, noria: 3200, faro: 2500 };
+    const near = new NearFirst(names.map((name) => place(name, 0, reaches[name], log)), budget, 400, 3);
+    await near.around(0, 0);
+    expect(log).toEqual(names.map((name) => `+${name}`));
+    await wait(near, 5000, 9);
+    return names.filter((name) => !log.includes(`-${name}`)).sort();
+  };
+  const both = [await left(['noria', 'choza', 'faro', 'casa', 'torre']), await left(['casa', 'torre', 'choza', 'faro', 'noria'])];
+  expect(both).toEqual([['faro', 'noria', 'torre'], ['faro', 'noria', 'torre']]);
+});

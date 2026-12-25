@@ -41,7 +41,7 @@ export class NearFirst {
 
   /**
    * `keep`: cuántos metros más allá de donde se arma se queda lo armado, para no quitar y poner al ir y volver. `most`:
-   * cuántas partes se quedan aunque queden lejos: ocupan poco, y armar otra vez un lugar toma hasta dos segundos.
+   * cuántas partes se quedan aunque queden lejos, las que antes harían falta otra vez: ocupan poco, y armar otra vez un lugar toma hasta dos segundos.
    */
   constructor(
     tasks: Iterable<Task>,
@@ -81,16 +81,20 @@ export class NearFirst {
     return performance.now() < (this.missed.get(task) ?? 0);
   }
 
-  /** Quita lo que quedó lejos y ya no cabe: mira una parte por cuadro. */
+  /** Si no caben todas, quita la que quedó más lejos respecto a su alcance, sin importar cuál se armó antes: una por cuadro. */
   private tidy(x: number, z: number, course: Course): void {
     if (this.shown.length <= this.most) return;
-    const task = this.shown.shift()!;
-    const away = Math.min(NearFirst.away(task, x, z), course.toCircle(task.x, task.z, task.radius, x, z, task.reach));
-    if (away < task.reach + this.keep) this.shown.push(task);
-    else {
-      task.clear!();
-      this.waiting.add(task);
-    }
+    let farthest = -1;
+    let most = 0;
+    this.shown.forEach((task, k) => {
+      const away = NearFirst.away(task, x, z);
+      if (Math.min(away, course.toCircle(task.x, task.z, task.radius, x, z, task.reach)) < task.reach + this.keep) return;
+      if (away / task.reach > most) [farthest, most] = [k, away / task.reach];
+    });
+    if (farthest < 0) return;
+    const [task] = this.shown.splice(farthest, 1);
+    task.clear!();
+    this.waiting.add(task);
   }
 
   /**
