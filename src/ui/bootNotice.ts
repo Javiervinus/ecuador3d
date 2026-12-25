@@ -77,9 +77,13 @@ export function showBlocked(): void {
   );
 }
 
-/** Se perdió la tarjeta gráfica: lo que ya se subió no se puede recuperar (render/sendOnce.ts). */
+/**
+ * Se perdió la tarjeta gráfica: lo que ya se subió no se puede recuperar (render/sendOnce.ts), así que hay que abrir la
+ * página otra vez. La primera vez lo hace sola; si vuelve a pasar, decide la persona.
+ */
 export function showGraphicsLost(reason: string): void {
   const end = bootGuard.stop(reason, true);
+  if (bootGuard.startOver()) return;
   showNotice(
     'El juego se detuvo',
     'El navegador dejó de dibujar la ciudad. Puede pasar cuando falta memoria. Ábrelo otra vez para seguir donde estabas.',
@@ -95,6 +99,7 @@ export function startFailed(err: unknown): void {
 
 /** No es una caída, así que no cuenta: se ofrece repetir igual. */
 function showStartError(err: unknown): void {
+  if (bootGuard.startingOver) return;
   const end = bootGuard.stop(err instanceof Error ? err.message : String(err), false);
   const retry: Action = { label: 'Probar otra vez', run: () => location.reload() };
   const graphics = end.stage === 'renderer';
@@ -106,6 +111,12 @@ function showStartError(err: unknown): void {
     [where('Falló', end), technical(end)],
     [retry, isLight() ? openNormal : openLight('Probar en modo liviano')],
   );
+}
+
+/** Si la página se volvió a abrir sola, la pantalla de carga dice por qué. */
+export function showReopened(): void {
+  const line = document.getElementById('loading-note');
+  if (line && bootGuard.reopened) line.textContent = isLight() ? cfg.reopened.light : cfg.reopened.normal;
 }
 
 /** Si el intento anterior se cerró solo, una línea para leerla en voz alta. Se va sola o con la X. */

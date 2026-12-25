@@ -42,11 +42,14 @@ interface Memory {
   /** Intentos seguidos que murieron ya jugando, sin aguantar `calmSeconds`. */
   late: number;
   last: Trace | null;
+  /** La última vez que se volvió a abrir sola por perder la tarjeta gráfica (Date.now), y en qué pestaña. */
+  reopenedAt: number;
+  reopened: string | null;
   /** Los intentos vivos y a la vista, por pestaña: el que sale bien, o deja de verse, se borra. */
   open: Record<string, Attempt>;
 }
 
-const blank = (): Memory => ({ mode: 'auto', deaths: 0, late: 0, last: null, open: {} });
+const blank = (): Memory => ({ mode: 'auto', deaths: 0, late: 0, last: null, reopenedAt: 0, reopened: null, open: {} });
 
 function load(): Memory {
   const raw = localStorage.getItem(cfg.storageKey);
@@ -84,6 +87,7 @@ export const browser = (): string => /(CriOS|FxiOS|Chrome|Firefox|Version)\/([\d
  * murió a la vista: el sistema no avisa cuando mata una pestaña. Una página escondida no tiene anotación, así que cerrarla en segundo plano no cuenta.
  *
  * Con una muerte al entrar, o `lightAfterLate` ya jugando, se abre en modo liviano; con otra seguida no se carga el juego (ui/bootNotice.ts).
+ * Si se pierde la tarjeta gráfica la página sigue viva: ella misma se vuelve a abrir, una sola vez (`startOver`).
  * Nada de esto sale del dispositivo. `?guard=off` lo apaga, para medir. Sin almacenamiento no vigila nada.
  */
 class BootGuard {
@@ -91,6 +95,8 @@ class BootGuard {
   readonly light: boolean = false;
   /** Murió demasiadas veces seguidas: no cargar el juego. */
   readonly blocked: boolean = false;
+  /** Esta página la volvió a abrir el juego, por perder la tarjeta gráfica. */
+  readonly reopened: boolean = false;
   /** El intento anterior, si murió. */
   readonly previous: Trace | null = null;
   /** El último que murió, aunque no sea el anterior. */
@@ -104,6 +110,7 @@ class BootGuard {
   private readonly tab = tabId();
   private current = 'start';
   private stopped = false;
+  private goingBack = false;
   private settled = false;
   private lasted = false;
   private timer = 0;
@@ -114,6 +121,7 @@ class BootGuard {
 
   constructor() {
     let previous: Trace | null = null;
+    let reopened = false;
     let memory = blank();
     // En un celular se ve una sola página a la vez: lo que quedó anotado murió, sea de la pestaña que sea.
     const single = matchMedia('(pointer: coarse)').matches;
@@ -128,15 +136,17 @@ class BootGuard {
         }
         delete m.open[tab];
         previous = m.last = trace(attempt, tab === this.tab);
-        if (!attempt.settled) this.countDeath(m);
-        else {
-          m.late++;
-          if (m.mode === 'normal') m.mode = 'auto';
-        }
+        this.countDeath(m, attempt.settled);
+      }
+      if (m.reopened === this.tab) {
+        reopened = true;
+        previous ??= m.last;
+        m.reopened = null;
       }
       memory = m;
     });
     if (!works) return;
+    this.reopened = reopened;
     this.previous = previous;
     this.last = memory.last;
     this.blocked = memory.deaths >= cfg.stopAfter;
@@ -167,14 +177,40 @@ class BootGuard {
   /** El juego se detuvo sin que se cierre la página. `died`: fue una caída, y cuenta como tal. */
   stop(reason: string, died: boolean): Trace {
     const end: Trace = { ...this.now(), reason };
-    const counts = died && this.since !== null && !this.settled;
+    const counts = died && this.since !== null;
     this.pause();
     this.stopped = true;
     this.update((m) => {
       m.last = end;
-      if (counts) this.countDeath(m);
+      if (counts) this.countDeath(m, end.settled);
     });
     return end;
+  }
+
+  /**
+   * Vuelve a abrir la página sola, en el mismo lugar y con lo que diga la cuenta. `false`: ya lo hizo hace menos de
+   * `reopenEverySeconds`, van demasiadas muertes o no hay dónde anotarlo, y entonces decide la persona. Si nadie la
+   * está mirando espera a que vuelva: iOS puede quitarle la tarjeta a una página escondida, y eso no cuenta.
+   */
+  startOver(): boolean {
+    const seen = document.visibilityState === 'visible';
+    let allowed = false;
+    const saved = this.update((m) => {
+      allowed = m.deaths < cfg.stopAfter && (!seen || Math.abs(Date.now() - m.reopenedAt) > cfg.reopenEverySeconds * 1000);
+      if (!allowed) return;
+      if (seen) m.reopenedAt = Date.now();
+      m.reopened = this.tab;
+    });
+    if (!saved || !allowed) return false;
+    this.goingBack = true;
+    if (seen) this.open(true);
+    else document.addEventListener('visibilitychange', () => this.open(true), { once: true });
+    return true;
+  }
+
+  /** Ya se va a abrir otra vez: lo que falle mientras tanto es consecuencia. */
+  get startingOver(): boolean {
+    return this.goingBack;
   }
 
   /** Vuelve a abrir la página en modo liviano o en calidad normal (solo porque alguien lo pidió). */
@@ -185,6 +221,10 @@ class BootGuard {
       m.deaths = Math.min(m.deaths, cfg.stopAfter - 1);
       if (mode === 'normal') m.late = 0;
     });
+    this.open(saved, mode);
+  }
+
+  private open(saved: boolean, mode?: 'light' | 'normal'): void {
     const url = new URL(location.href);
     // Si ya se jugaba, se retoma donde quedó (player/lastPlace.ts) y no donde decía el link.
     if (saved && this.enteredAt < Infinity) for (const name of ['lat', 'lon']) url.searchParams.delete(name);
@@ -198,8 +238,9 @@ class BootGuard {
   }
 
   /** Lo que se eligió a mano vale hasta que ese modo muere: después decide otra vez la cuenta. */
-  private countDeath(memory: Memory): void {
-    memory.deaths++;
+  private countDeath(memory: Memory, settled: boolean): void {
+    if (settled) memory.late++;
+    else memory.deaths++;
     if (memory.mode === 'normal') memory.mode = 'auto';
   }
 

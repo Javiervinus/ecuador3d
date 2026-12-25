@@ -1,6 +1,6 @@
 // Primero: con qué se avisa si algo de lo que sigue falla, y la config ajustada al dispositivo (perfiles) antes
 // de que otro módulo la lea.
-import { showBlocked, showGraphicsLost, showPrevious, startFailed, startCovered } from './ui/bootNotice';
+import { showBlocked, showGraphicsLost, showPrevious, showReopened, startFailed, startCovered } from './ui/bootNotice';
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
 import { fetchAhead, lendAhead } from './core/ahead';
@@ -1847,6 +1847,7 @@ if (bootGuard.blocked) {
   showBlocked();
   void meterCode?.then((code) => code?.showLast());
 } else {
+  showReopened();
   main().catch((err: unknown) => {
     console.error(err);
     startFailed(err);

@@ -32,6 +32,11 @@
     "lightAfterLate": 2,
     "calmSeconds": 600,
     "stopAfter": 2,
+    "reopenEverySeconds": 600,
+    "reopened": {
+      "normal": "El navegador dejó de dibujar la ciudad. Volviendo a donde estabas…",
+      "light": "El navegador dejó de dibujar la ciudad. Volviendo en modo liviano, que pide menos…"
+    },
     "beatSeconds": 1,
     "calmBeatSeconds": 4,
     "missedBeats": 3,

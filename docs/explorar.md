@@ -71,8 +71,13 @@ sigue ahí, la página murió a la vista:
 - dos seguidas: no se carga el juego; se muestra un aviso con botones para probar otra vez.
 
 La cuenta vuelve a cero tras 60 s jugando. Si el modo liviano aguantó, se queda puesto; se quita en el
-menú de pausa. `?guard=off` lo apaga, para medir. El mismo aviso sale si se pierde la tarjeta gráfica o
-falla la carga.
+menú de pausa. `?guard=off` lo apaga, para medir. El mismo aviso sale si falla la carga.
+
+**Si se pierde la tarjeta gráfica** la página sigue abierta, pero ya no puede dibujar. Se vuelve a abrir
+sola, en el mismo lugar, y la pantalla de carga lo dice. Al entrar cuenta como una caída, así que vuelve
+en modo liviano; ya jugando, vuelve igual que estaba. Lo hace una vez cada `reopenEverySeconds`: si pasa
+otra vez antes, sale el aviso con sus botones, para no quedar abriéndose en bucle. Si la perdió escondida,
+espera a que alguien la mire.
 
 ## El personaje
 
