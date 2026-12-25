@@ -219,13 +219,13 @@ street_blocks("calle-carreta", -17.4, 3.4, [
 # Lo que queda de la pintura roja y verde del bordillo: dónde empieza cada resto, su largo y su color.
 EDGE = Frame((-6887.6, 4236.4), -43.13)  # sigue a la calle, que se abre un poco hacia la avenida
 for side, t, face, marks in (
-    ("se", 2.87, -1, [(-1.4, 0.7, "r"), (-2.5, 0.8, "r"), (-3.4, 0.7, "g"), (-4.4, 0.9, "g"), (-5.6, 0.9, "r"), (-6.7, 0.9, "g"), (-8.1, 1.1, "g"), (-9.4, 0.7, "r"), (-10.9, 0.9, "g")]),
-    ("no", -4.13, 1, [(-1.9, 1.3, "r"), (-4.3, 1.6, "r"), (-6.4, 1.0, "g"), (-8.8, 1.7, "r"), (-15.9, 0.8, "r"), (-17.2, 0.6, "r"), (-23.5, 0.9, "g"), (-27.1, 1.0, "r"), (-41.0, 0.9, "r"), (-42.6, 1.4, "g")]),
+    ("se", 2.7, -1, [(-1.4, 0.7, "r"), (-2.5, 0.8, "r"), (-3.4, 0.7, "g"), (-4.4, 0.9, "g"), (-5.6, 0.9, "r"), (-6.7, 0.9, "g"), (-8.1, 1.1, "g"), (-9.4, 0.7, "r"), (-10.9, 0.9, "g")]),
+    ("no", -3.85, 1, [(-1.9, 1.3, "r"), (-4.3, 1.6, "r"), (-6.4, 1.0, "g"), (-8.8, 1.7, "r"), (-15.9, 0.8, "r"), (-17.2, 0.6, "r"), (-23.5, 0.9, "g"), (-27.1, 1.0, "r"), (-41.0, 0.9, "r"), (-42.6, 1.4, "g")]),
 ):
     for k, (s, long, tint) in enumerate(marks):
         lo, hi = sorted((t + face * 0.006, t - face * 0.16))
         blocks.append({"id": f"calle-bordillo-{side}-{k}", "at": EDGE(s, t), "turn": EDGE.turn, "boxes": [
-            {"box": [round(-long / 2, 2), round(long / 2, 2), 0, round(RAISE + 0.005, 3), round(lo - t, 3), round(hi - t, 3)], "look": "curbRed" if tint == "r" else "curbGreen"}
+            {"box": [round(-long / 2, 2), round(long / 2, 2), 0, round(RAISE + 0.012, 3), round(lo - t, 3), round(hi - t, 3)], "look": "curbRed" if tint == "r" else "curbGreen"}
         ]})
 
 # En las fotos, la acera noroeste entre los dos cruces no tiene postes ni cables: los de la avenida van por la otra.
