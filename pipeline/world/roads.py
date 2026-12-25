@@ -7,16 +7,39 @@ import json
 import math
 import shutil
 from collections import defaultdict
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 
 import numpy as np
 import shapely
 
-from world.base import ROOT, Ctx, log, polygon_parts, polygon_rings, write_file
+from world.base import ROOT, Ctx, Frame, log, polygon_parts, polygon_rings, write_file
 from world.imagery import download_tiles
 from world.lamps import street_lamps
 from world.osm import fetch_osm_roads, parse_lanes, parse_width
 from world.parks import PITCH_SPORTS, color_features, cross_validate, ground_features, sample_tiles, surface_votes
 from world.roofs import stable_random
+
+
+@dataclass
+class Ways:
+    """Las calles que se dibujan, una por lugar de cada lista. Los pares van (izquierda, derecha)."""
+
+    lines: list[dict]  # la vía de OSM
+    pts: list[np.ndarray]  # su eje, en metros
+    arc: list[np.ndarray]  # a cuántos metros de su inicio queda cada vértice
+    prio: np.ndarray
+    width: np.ndarray
+    lanes: np.ndarray
+    oneway: np.ndarray
+    mat: np.ndarray
+    tone: np.ndarray
+    sidewalk: np.ndarray
+    park: np.ndarray
+
+
+# Lo que va en cada roads/{i}_{j}.json: calles, áreas, parques y canchas.
+Chunks = dict[tuple[int, int], dict[str, list]]
 
 
 def building_footprints(ctx: Ctx, min_area: float) -> tuple[np.ndarray, np.ndarray]:
@@ -419,28 +442,23 @@ def parking_spots(
 ROAD_WAYS = "roads-ways.npz"
 
 
-def step_roads(ctx: Ctx) -> None:
-    """Calles de OSM listas para pintarse sobre el terreno: eje, ancho, material, carriles y cruces.
-
-    El material sale de la etiqueta `surface` de OSM; donde falta, del color de la foto a lo
-    largo del eje y del material de las calles etiquetadas de alrededor (vecinos más cercanos).
-    """
-    rc = ctx.cfg["roads"]
-    fr = ctx.frame
-    elements = fetch_osm_roads(ctx)["elements"]
-    materials: list[str] = rc["materials"]
-    mat_of_surface = {v: materials.index(m) for m, values in rc["surfaces"].items() for v in values}
-    classes = rc["classes"]
+def painted_crossings(elements: list[dict], rc: dict) -> set[int]:
+    """Los nodos de OSM donde hay un paso peatonal pintado."""
     cross_values = set(rc["crossings"]["values"])
-
-    crossing_nodes: set[int] = set()
+    nodes: set[int] = set()
     for el in elements:
         tags = el.get("tags", {})
         painted = tags.get("crossing") in cross_values or (rc["crossings"]["untagged"] and "crossing" not in tags)
         if el["type"] == "node" and painted:
-            crossing_nodes.add(el["id"])
+            nodes.add(el["id"])
         elif el["type"] == "way" and tags.get("footway") == "crossing" and painted:
-            crossing_nodes.update(el.get("nodes", []))
+            nodes.update(el.get("nodes", []))
+    return nodes
+
+
+def wanted_ways(elements: list[dict], rc: dict) -> tuple[list[dict], list[tuple[dict, dict]]]:
+    """Las calles que se dibujan, y las plazas y estacionamientos con la regla que les toca."""
+    classes = rc["classes"]
 
     def matches(tags: dict, spec: dict) -> bool:
         return all(tags.get(k) in v for k, v in spec["match"].items()) and not any(
@@ -464,26 +482,28 @@ def step_roads(ctx: Ctx) -> None:
                 areas.append((el, area))
         elif tags.get("highway") in classes and not excluded(tags):
             lines.append(el)
+    return lines, areas
 
-    def to_local(items: list[dict]) -> list[np.ndarray]:
-        counts = np.array([len(el["geometry"]) for el in items], dtype=np.int64)
-        starts = np.concatenate([[0], np.cumsum(counts)])
-        lon = np.fromiter((p["lon"] for el in items for p in el["geometry"]), np.float64, int(starts[-1]))
-        lat = np.fromiter((p["lat"] for el in items for p in el["geometry"]), np.float64, int(starts[-1]))
-        x, z = fr.lonlat_to_local(lon, lat)
-        return [np.column_stack([x[a:b], z[a:b]]) for a, b in itertools.pairwise(starts)]
 
-    n = len(lines)
-    pts = to_local(lines)
-    arc = [np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]) for p in pts]
+def way_axes(fr: Frame, items: list[dict]) -> list[np.ndarray]:
+    """El eje de cada vía de OSM, en metros del marco local."""
+    counts = np.array([len(el["geometry"]) for el in items], dtype=np.int64)
+    starts = np.concatenate([[0], np.cumsum(counts)])
+    lon = np.fromiter((p["lon"] for el in items for p in el["geometry"]), np.float64, int(starts[-1]))
+    lat = np.fromiter((p["lat"] for el in items for p in el["geometry"]), np.float64, int(starts[-1]))
+    x, z = fr.lonlat_to_local(lon, lat)
+    return [np.column_stack([x[a:b], z[a:b]]) for a, b in itertools.pairwise(starts)]
 
-    # Ancho, sentido y carriles por tipo de vía (o por las etiquetas de OSM cuando existen).
+
+def tagged_ways(lines: list[dict], rc: dict, mat_of_surface: dict[str, int]) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, list[list[str]]]:
+    """Prioridad, ancho, carriles, sentido y material de cada calle por su tipo de vía, o por las etiquetas de OSM cuando existen.
+    Sin etiqueta el material queda en -1; al final, cuáles puede decir la foto."""
+    n, classes, ph = len(lines), rc["classes"], rc["photo"]
     prio = np.zeros(n, dtype=np.int64)
     width = np.zeros(n)
     lanes = np.zeros(n, dtype=np.int64)
     oneway = np.zeros(n, dtype=bool)
     mat = np.full(n, -1, dtype=np.int64)
-    ph = rc["photo"]
     allowed_names: list[list[str]] = []
     for r, el in enumerate(lines):
         t = el["tags"]
@@ -510,8 +530,12 @@ def step_roads(ctx: Ctx) -> None:
         if surface in mat_of_surface:
             mat[r] = mat_of_surface[surface]
         allowed_names.append(rc["photoResolvedSurfaces"].get(surface, ph["classes"]))
+    return prio, width, lanes, oneway, mat, allowed_names
 
-    # Color de la foto a lo largo del eje (sin vegetación ni sombras) -> mediana por calle.
+
+def axis_colors(ctx: Ctx, pts: list[np.ndarray], arc: list[np.ndarray], width: np.ndarray) -> np.ndarray:
+    """Color de la foto a lo largo del eje de cada calle, sin vegetación ni sombras: la mediana, o NaN si no alcanza."""
+    ph = ctx.cfg["roads"]["photo"]
     failed = download_tiles(ctx, ph["zoom"])
     if failed:
         log(
@@ -524,7 +548,7 @@ def step_roads(ctx: Ctx) -> None:
         samples_x.append(np.interp(at, arc[r], pts[r][:, 0]))
         samples_z.append(np.interp(at, arc[r], pts[r][:, 1]))
         samples_owner.append(np.full(len(at), r, dtype=np.int64))
-    road_rgb = np.full((n, 3), np.nan)
+    road_rgb = np.full((len(pts), 3), np.nan)
     if samples_owner:
         owner = np.concatenate(samples_owner)
         rgb = sample_tiles(ctx, np.concatenate(samples_x), np.concatenate(samples_z), ph["zoom"]).astype(np.int32)
@@ -539,6 +563,15 @@ def step_roads(ctx: Ctx) -> None:
         for group_owner, group_rgb in zip(np.split(owner, cuts), np.split(rgb, cuts), strict=True):
             if len(group_owner) >= ph["minSamples"]:
                 road_rgb[group_owner[0]] = np.median(group_rgb, axis=0)
+    return road_rgb
+
+
+def photo_materials(
+    lines: list[dict], pts: list[np.ndarray], arc: list[np.ndarray], road_rgb: np.ndarray, mat: np.ndarray, allowed_names: list[list[str]], rc: dict
+) -> np.ndarray:
+    """Completa en `mat` el material de las calles sin etiqueta: el de la foto y las calles de alrededor, o el de su tipo de
+    vía. Devuelve de dónde salió cada uno."""
+    ph, materials = rc["photo"], rc["materials"]
     has_color = ~np.isnan(road_rgb[:, 0])
     feats = color_features(np.nan_to_num(road_rgb))
 
@@ -573,26 +606,32 @@ def step_roads(ctx: Ctx) -> None:
     else:
         log("Aviso: pocas calles con `surface` en OSM para entrenar; se usa el material por defecto")
     for r in np.flatnonzero(mat < 0):
-        default = classes[lines[r]["tags"]["highway"]]["material"]
+        default = rc["classes"][lines[r]["tags"]["highway"]]["material"]
         mat[r] = materials.index(default if default in allowed_names[r] else allowed_names[r][0])
+    return source
 
-    # Tono: qué tan clara u oscura se ve cada calle frente a la típica de su material.
-    tone = np.ones(n)
+
+def way_tones(road_rgb: np.ndarray, mat: np.ndarray, rc: dict) -> np.ndarray:
+    """Qué tan clara u oscura se ve cada calle frente a la típica de su material."""
+    has_color = ~np.isnan(road_rgb[:, 0])
+    tone = np.ones(len(mat))
     lum_road = road_rgb.mean(axis=1)
-    for m in range(len(materials)):
+    for m in range(len(rc["materials"])):
         sel = has_color & (mat == m)
         if sel.any():
             tone[sel] = np.clip(lum_road[sel] / np.median(lum_road[sel]), rc["tone"]["min"], rc["tone"]["max"])
+    return tone
 
-    lanes[~np.isin(mat, [materials.index(m) for m in rc["markedMaterials"]])] = 0
-    # Vereda por lado (izquierda/derecha según el sentido de la vía): etiquetas de OSM si
-    # existen; si no, el ancho típico del tipo de vía. Solo en calles pavimentadas.
-    sidewalk_ok = np.isin(mat, [materials.index(m) for m in rc["sidewalkMaterials"]])
+
+def tagged_sidewalks(lines: list[dict], mat: np.ndarray, rc: dict) -> np.ndarray:
+    """Vereda por lado (izquierda/derecha según el sentido de la vía): etiquetas de OSM si existen; si no, el ancho típico del
+    tipo de vía. Solo en calles pavimentadas."""
+    sidewalk_ok = np.isin(mat, [rc["materials"].index(m) for m in rc["sidewalkMaterials"]])
     sw_cfg = rc["sidewalkTags"]
-    sidewalk = np.zeros((n, 2))
+    sidewalk = np.zeros((len(lines), 2))
     for r, el in enumerate(lines):
         t = el["tags"]
-        default = classes[t["highway"]]["sidewalk"]
+        default = rc["classes"][t["highway"]]["sidewalk"]
         present = default or sw_cfg["taggedWidth"]
         sides: list[bool | None] = [None, None]
         value = t.get("sidewalk")
@@ -607,53 +646,43 @@ def step_roads(ctx: Ctx) -> None:
                 sides[k] = t[f"sidewalk:{side}"] in sw_cfg["yes"]
         if sidewalk_ok[r]:
             sidewalk[r] = [default if s is None else (present if s else 0.0) for s in sides]
-    park, sidewalk, width = curb_layout(ctx, lines, pts, arc, width, sidewalk, oneway)
+    return sidewalk
 
-    # Para la red peatonal (paso `walks`): medio ancho de circulación, veredas y estacionamiento
-    # de cada vía (izquierda, derecha), tal como se dibujan.
-    np.savez_compressed(
-        ctx.cache / ROAD_WAYS,
-        ids=np.array([el["id"] for el in lines], dtype=np.int64),
-        half=(width / 2).astype(np.float32),
-        sidewalk=sidewalk.astype(np.float32),
-        park=park.astype(np.float32),
-    )
 
-    # Intersecciones entre vías pintadas (ahí se cortan las líneas) y cruces peatonales.
-    node_ways: dict[int, list[tuple[int, int]]] = defaultdict(list)
-    for r, el in enumerate(lines):
-        for k, nid in enumerate(el["nodes"]):
-            node_ways[nid].append((r, k))
+def way_junctions(
+    ways: Ways, node_ways: dict[int, list[tuple[int, int]]], crossing_nodes: set[int], rc: dict
+) -> tuple[list[list[tuple[float, float]]], list[list[float]]]:
+    """Intersecciones entre vías pintadas (ahí se cortan las líneas) y cruces peatonales de cada calle, a lo largo de su eje."""
 
     def axis(r: int, k: int) -> np.ndarray:
-        p = pts[r]
+        p = ways.pts[r]
         v = p[min(k + 1, len(p) - 1)] - p[max(k - 1, 0)]
         norm = float(np.hypot(v[0], v[1]))
         return v / norm if norm > 0 else v
 
     jc = rc["junctions"]
     min_sin = math.sin(math.radians(jc["minAngleDeg"]))
-    junctions: list[list[tuple[float, float]]] = [[] for _ in range(n)]
-    crossings: list[list[float]] = [[] for _ in range(n)]
-    for r, el in enumerate(lines):
+    junctions: list[list[tuple[float, float]]] = [[] for _ in range(len(ways.lines))]
+    crossings: list[list[float]] = [[] for _ in range(len(ways.lines))]
+    for r, el in enumerate(ways.lines):
         for k, nid in enumerate(el["nodes"]):
             if nid in crossing_nodes:
-                crossings[r].append(float(arc[r][k]))
-            if not lanes[r]:
+                crossings[r].append(float(ways.arc[r][k]))
+            if not ways.lanes[r]:
                 continue
             box = 0.0
             for o, ko in node_ways[nid]:
-                if o == r or prio[o] < jc["minPriority"]:
+                if o == r or ways.prio[o] < jc["minPriority"]:
                     continue
                 a, b = axis(r, k), axis(o, ko)
                 sin_a = abs(float(a[0] * b[1] - a[1] * b[0]))
                 if sin_a >= min_sin:
-                    box = max(box, min((width[o] / 2 + park[o].max()) / sin_a, jc["maxBoxLength"]))
+                    box = max(box, min((ways.width[o] / 2 + ways.park[o].max()) / sin_a, jc["maxBoxLength"]))
             if box > 0:
-                junctions[r].append((float(arc[r][k]), box))
+                junctions[r].append((float(ways.arc[r][k]), box))
 
     # Cajas muy juntas (cruzar las dos calzadas de una avenida con parterre) se unen en una sola.
-    for r in range(n):
+    for r in range(len(ways.lines)):
         merged: list[list[float]] = []
         for s_mid, box in sorted(junctions[r]):
             lo, hi = s_mid - box, s_mid + box
@@ -662,40 +691,41 @@ def step_roads(ctx: Ctx) -> None:
             else:
                 merged.append([lo, hi])
         junctions[r] = [((lo + hi) / 2, (hi - lo) / 2) for lo, hi in merged]
+    return junctions, crossings
 
-    out_dir = ctx.out / "roads"
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
-    out_dir.mkdir(parents=True)
-    dec = rc["decimals"]
-    em = rc["eventMargin"]
-    chunks: dict[tuple[int, int], dict[str, list]] = defaultdict(lambda: {"r": [], "a": [], "p": [], "f": []})
 
-    def chunk_span(lo: float, hi: float, origin: float, count: int) -> range:
-        return range(
-            max(0, math.floor((lo - origin) / fr.chunk)), min(count - 1, math.floor((hi - origin) / fr.chunk)) + 1
-        )
+def chunks_of(fr: Frame, box: Sequence[float]) -> Iterator[tuple[int, int]]:
+    """Los chunks que toca una caja (minx, minz, maxx, maxz)."""
+    minx, minz, maxx, maxz = box
 
-    # Cada calle se corta en tramos por chunk (con margen para el ancho y la vereda).
-    for r in range(n):
-        p, s = pts[r], arc[r]
-        reach = width[r] / 2 + park[r].max() + sidewalk[r].max() + rc["chunkMargin"]
+    def span(lo: float, hi: float, origin: float, count: int) -> range:
+        return range(max(0, math.floor((lo - origin) / fr.chunk)), min(count - 1, math.floor((hi - origin) / fr.chunk)) + 1)
+
+    return itertools.product(span(minx, maxx, fr.xmin, fr.nx), span(minz, maxz, fr.zmin, fr.nz))
+
+
+def cut_ways(ctx: Ctx, ways: Ways, junctions: list[list[tuple[float, float]]], crossings: list[list[float]], chunks: Chunks) -> None:
+    """Corta cada calle en tramos por chunk, con margen para el ancho y la vereda."""
+    fr, rc = ctx.frame, ctx.cfg["roads"]
+    dec, em = rc["decimals"], rc["eventMargin"]
+    for r in range(len(ways.lines)):
+        p, s = ways.pts[r], ways.arc[r]
+        reach = ways.width[r] / 2 + ways.park[r].max() + ways.sidewalk[r].max() + rc["chunkMargin"]
         lo = np.minimum(p[:-1], p[1:]) - reach
         hi = np.maximum(p[:-1], p[1:]) + reach
         per_chunk: dict[tuple[int, int], list[int]] = defaultdict(list)
         for k in range(len(p) - 1):
-            for i in chunk_span(lo[k, 0], hi[k, 0], fr.xmin, fr.nx):
-                for j in chunk_span(lo[k, 1], hi[k, 1], fr.zmin, fr.nz):
-                    per_chunk[(i, j)].append(k)
+            for key in chunks_of(fr, (*lo[k], *hi[k])):
+                per_chunk[key].append(k)
         header = [
-            int(prio[r]),
-            round(float(width[r]) / 2, 2),
-            float(sidewalk[r, 0]),
-            float(sidewalk[r, 1]),
-            int(mat[r]),
-            int(lanes[r]),
-            int(oneway[r]),
-            round(float(tone[r]), 3),
+            int(ways.prio[r]),
+            round(float(ways.width[r]) / 2, 2),
+            float(ways.sidewalk[r, 0]),
+            float(ways.sidewalk[r, 1]),
+            int(ways.mat[r]),
+            int(ways.lanes[r]),
+            int(ways.oneway[r]),
+            round(float(ways.tone[r]), 3),
         ]
         for key, segs in per_chunk.items():
             for run in np.split(np.asarray(segs), np.flatnonzero(np.diff(segs) > 1) + 1):
@@ -708,15 +738,18 @@ def step_roads(ctx: Ctx) -> None:
                         np.round(s[a : b + 1], dec).tolist(),
                         [round(v, dec) for sj, box in junctions[r] if s0 <= sj <= s1 for v in (sj, box)],
                         [round(sc, dec) for sc in crossings[r] if s0 <= sc <= s1],
-                        round(float(park[r, 0]), 2),
-                        round(float(park[r, 1]), 2),
+                        round(float(ways.park[r, 0]), 2),
+                        round(float(ways.park[r, 1]), 2),
                     ]
                 )
 
-    # Plazas peatonales y estacionamientos: polígonos rellenos con su material.
-    area_count = 0
-    margin = rc["chunkMargin"]
-    for (el, spec), ring in zip(areas, to_local([el for el, _ in areas]) if areas else [], strict=True):
+
+def cut_areas(ctx: Ctx, areas: list[tuple[dict, dict]], mat_of_surface: dict[str, int], chunks: Chunks) -> int:
+    """Plazas peatonales y estacionamientos: polígonos rellenos con su material. Devuelve cuántos."""
+    fr, rc = ctx.frame, ctx.cfg["roads"]
+    materials, dec, margin = rc["materials"], rc["decimals"], rc["chunkMargin"]
+    count = 0
+    for (el, spec), ring in zip(areas, way_axes(fr, [el for el, _ in areas]) if areas else [], strict=True):
         poly = shapely.make_valid(shapely.Polygon(ring).simplify(rc["areaSimplify"]))
         m = mat_of_surface.get(el.get("tags", {}).get("surface"), materials.index(spec["material"]))
         for part in polygon_parts(np.asarray([poly], dtype=object)):
@@ -724,27 +757,84 @@ def step_roads(ctx: Ctx) -> None:
                 continue
             minx, minz, maxx, maxz = part.bounds
             rings = polygon_rings(part, dec)
-            for i in chunk_span(minx - margin, maxx + margin, fr.xmin, fr.nx):
-                for j in chunk_span(minz - margin, maxz + margin, fr.zmin, fr.nz):
-                    chunks[(i, j)]["a"].append([m, *rings])
-            area_count += 1
+            for i, j in chunks_of(fr, (minx - margin, minz - margin, maxx + margin, maxz + margin)):
+                chunks[(i, j)]["a"].append([m, *rings])
+            count += 1
+    return count
 
-    # Parques (recortados a cada chunk con margen) y canchas con el marco de sus líneas.
-    parks, pitches = ground_features(ctx)
+
+def cut_grounds(ctx: Ctx, parks: list, pitches: list, chunks: Chunks) -> None:
+    """Parques, recortados a cada chunk con margen, y canchas con el marco de sus líneas."""
+    fr, dec, margin = ctx.frame, ctx.cfg["roads"]["decimals"], ctx.cfg["roads"]["chunkMargin"]
     for poly in parks:
         minx, minz, maxx, maxz = poly.bounds
-        for i in chunk_span(minx - margin, maxx + margin, fr.xmin, fr.nx):
-            for j in chunk_span(minz - margin, maxz + margin, fr.zmin, fr.nz):
-                x0, z0 = fr.chunk_origin(i, j)
-                box = shapely.box(x0 - margin, z0 - margin, x0 + fr.chunk + margin, z0 + fr.chunk + margin)
-                for part in polygon_parts(np.asarray([shapely.intersection(poly, box)], dtype=object)):
-                    chunks[(i, j)]["p"].append(polygon_rings(part, dec))
+        for i, j in chunks_of(fr, (minx - margin, minz - margin, maxx + margin, maxz + margin)):
+            x0, z0 = fr.chunk_origin(i, j)
+            box = shapely.box(x0 - margin, z0 - margin, x0 + fr.chunk + margin, z0 + fr.chunk + margin)
+            for part in polygon_parts(np.asarray([shapely.intersection(poly, box)], dtype=object)):
+                chunks[(i, j)]["p"].append(polygon_rings(part, dec))
     for sport, surface, frame, poly in pitches:
         minx, minz, maxx, maxz = poly.bounds
         head = [sport, surface, *(round(float(v), 3) for v in frame)]
-        for i in chunk_span(minx - margin, maxx + margin, fr.xmin, fr.nx):
-            for j in chunk_span(minz - margin, maxz + margin, fr.zmin, fr.nz):
-                chunks[(i, j)]["f"].append([*head, *polygon_rings(poly, dec)])
+        for i, j in chunks_of(fr, (minx - margin, minz - margin, maxx + margin, maxz + margin)):
+            chunks[(i, j)]["f"].append([*head, *polygon_rings(poly, dec)])
+
+
+def step_roads(ctx: Ctx) -> None:
+    """Calles de OSM listas para pintarse sobre el terreno: eje, ancho, material, carriles y cruces.
+
+    El material sale de la etiqueta `surface` de OSM; donde falta, del color de la foto a lo
+    largo del eje y del material de las calles etiquetadas de alrededor (vecinos más cercanos).
+    """
+    rc = ctx.cfg["roads"]
+    fr = ctx.frame
+    elements = fetch_osm_roads(ctx)["elements"]
+    materials: list[str] = rc["materials"]
+    mat_of_surface = {v: materials.index(m) for m, values in rc["surfaces"].items() for v in values}
+
+    crossing_nodes = painted_crossings(elements, rc)
+    lines, areas = wanted_ways(elements, rc)
+    n = len(lines)
+    pts = way_axes(fr, lines)
+    arc = [np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]) for p in pts]
+
+    prio, width, lanes, oneway, mat, allowed_names = tagged_ways(lines, rc, mat_of_surface)
+    road_rgb = axis_colors(ctx, pts, arc, width)
+    source = photo_materials(lines, pts, arc, road_rgb, mat, allowed_names, rc)
+
+    tone = way_tones(road_rgb, mat, rc)
+    lanes[~np.isin(mat, [materials.index(m) for m in rc["markedMaterials"]])] = 0
+    sidewalk = tagged_sidewalks(lines, mat, rc)
+    park, sidewalk, width = curb_layout(ctx, lines, pts, arc, width, sidewalk, oneway)
+
+    # Para la red peatonal (paso `walks`): medio ancho de circulación, veredas y estacionamiento
+    # de cada vía (izquierda, derecha), tal como se dibujan.
+    np.savez_compressed(
+        ctx.cache / ROAD_WAYS,
+        ids=np.array([el["id"] for el in lines], dtype=np.int64),
+        half=(width / 2).astype(np.float32),
+        sidewalk=sidewalk.astype(np.float32),
+        park=park.astype(np.float32),
+    )
+
+    ways = Ways(lines, pts, arc, prio, width, lanes, oneway, mat, tone, sidewalk, park)
+    node_ways: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    for r, el in enumerate(lines):
+        for k, nid in enumerate(el["nodes"]):
+            node_ways[nid].append((r, k))
+
+    junctions, crossings = way_junctions(ways, node_ways, crossing_nodes, rc)
+
+    out_dir = ctx.out / "roads"
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+    chunks: Chunks = defaultdict(lambda: {"r": [], "a": [], "p": [], "f": []})
+
+    cut_ways(ctx, ways, junctions, crossings, chunks)
+    area_count = cut_areas(ctx, areas, mat_of_surface, chunks)
+    parks, pitches = ground_features(ctx)
+    cut_grounds(ctx, parks, pitches, chunks)
 
     index, total_bytes = [], 0
     for (i, j), content in sorted(chunks.items()):
