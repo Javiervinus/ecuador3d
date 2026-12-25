@@ -219,6 +219,11 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
   angostó, va a la vereda nueva (`lostLamp`, hasta 9 m). El poste o el árbol que un carro tocaría sin
   salirse de su carril va más adentro de la vereda (`standing`, hasta 75 cm) o no va. Donde no hay una casa a 60 m
   (`lonely`), no hay autos estacionados: en pleno campo nadie deja el carro en la vía.
+- **Un poste de dos brazos en el parterre** (`config/avenues/twin-lamps.json`): los datos le ponen a cada calzada
+  su propio poste de un brazo, también en el parterre que comparten. En 25 avenidas donde una foto de Mapillary
+  muestra uno solo con dos brazos, `world/streetLamps.ts` lo pone en el medio, a más de 30 cm de las dos calzadas, y
+  quita el que sobra; su otra luz es una más de la lista, y por el parterre no van cables. La lista nombra cada poste
+  por su lugar en `lamps.bin`: si al rehacer el mapa alguno cambia, ese vuelve a ser de un brazo.
 - **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
