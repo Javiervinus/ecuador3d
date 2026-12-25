@@ -509,11 +509,11 @@ async function main(): Promise<void> {
   let placesHere: Promise<void> = Promise.resolve();
   // Mientras llegan las calles se hace todo lo que no las necesita, y se piden los programas de lo que ya está puesto: detrás
   // de la pantalla hacen falta todos.
-  if (!streetsHere) {
+  if (gate.early && !streetsHere) {
     placesHere = nearFirst.around(start.x, start.z);
     if (!oneByOne) {
       for (const it of [monuments, groundScene, structures, avenueWalls, avenuePoles]) void compileUnseen(renderer, it.group, camera, scene);
-      if (debutsAreSlow()) void rehearse().catch((err: unknown) => console.warn('[entrada]', err));
+      if (gate.rehearse && debutsAreSlow()) void rehearse().catch((err: unknown) => console.warn('[entrada]', err));
     }
     void placesHere.then(shapeVehicles).then(cableway).catch((err: unknown) => console.warn('[entrada]', err));
   }
