@@ -1,3 +1,4 @@
+import colinas from '../../../config/fronts/colinas.json';
 import suburbio from '../../../config/fronts/suburbio.json';
 import { download } from '../../core/retry';
 import type { DistrictsConfig, WorldManifest } from '../../core/types';
@@ -205,7 +206,7 @@ function boxOf(rings: number[][]): District['bbox'] {
 }
 
 /** Las casas de cada barrio que se reconocen: su archivo dice el estilo que siguen y qué cambia cada una. */
-const FRONTS: { style: string; houses: { ring: number[]; set: object }[] }[] = [suburbio];
+const FRONTS: { style: string; houses: { ring: number[]; set: object }[] }[] = [colinas, suburbio];
 
 /** Las entradas de la config, con el tipo que un JSON no puede dar. */
 export const districtAreas = (config: DistrictsConfig): DistrictArea[] => config.areas as DistrictArea[];
