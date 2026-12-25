@@ -24,7 +24,7 @@
     "lateMs": 25,
     "bigUploadKB": 256,
     "goal": { "fps": 55, "low": 45, "longest": 50 },
-    "verdict": { "busyShare": 0.9, "restShare": 0.4, "fewShare": 0.005, "leastLate": 5, "lateShare": 50, "timesMore": 2, "lateCpuMs": 18.75 },
+    "verdict": { "busyShare": 0.9, "restShare": 0.4, "leastLate": 5, "lateShare": 50, "timesMore": 2, "lateCpuMs": 18.75 },
     "storageKey": "gye3d.route",
     "variants": [
       { "name": "como se juega" },

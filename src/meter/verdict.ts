@@ -24,15 +24,13 @@ function steady(slow: LegResult[], interval: number): string {
   return cpu <= frame * limits.restShare ? 'Casi seguro la tarjeta: el procesador va descansado.' : 'No es claro: este navegador no dice cuánto trabaja la tarjeta.';
 }
 
-/** Va bien casi siempre y a ratos se traba: qué pasa mucho más en esos cuadros que en todos. */
-function hitches({ frames, late, coincidences }: RouteResult['moving']): string {
-  if (late < frames * limits.fewShare) return 'Va casi fluido: solo algún cuadro suelto llega tarde.';
+/** Va bien casi siempre y a ratos se traba: qué pasa mucho más en esos cuadros que en todos. `longest`: el peor (ms). */
+function hitches({ late, coincidences }: RouteResult['moving'], longest: number): string {
+  if (late < limits.leastLate) return `Va casi fluido: ${late} ${late === 1 ? 'tirón' : 'tirones'} en toda la prueba; el peor, de ${Math.round(longest)} ms.`;
   const stands = coincidences.filter(({ unit, late: inLate, all }) => unit === '%' && inLate >= limits.lateShare && inLate >= all * limits.timesMore);
-  if (late >= limits.leastLate) {
-    if (stands.some(({ loads }) => loads)) return 'Se traba al cargar cosas nuevas.';
-    if (stands.length) return `Se traba a ratos, casi siempre con: ${stands[0].name.toLowerCase()}.`;
-    if ((coincidences.find(({ name }) => name === 'Procesador')?.late ?? 0) >= limits.lateCpuMs) return 'Se traba a ratos: lo frena el procesador.';
-  }
+  if (stands.some(({ loads }) => loads)) return 'Se traba al cargar cosas nuevas.';
+  if (stands.length) return `Se traba a ratos, casi siempre con: ${stands[0].name.toLowerCase()}.`;
+  if ((coincidences.find(({ name }) => name === 'Procesador')?.late ?? 0) >= limits.lateCpuMs) return 'Se traba a ratos: lo frena el procesador.';
   return 'No es claro: se traba a ratos, y nada de lo que se mide lo explica.';
 }
 
@@ -49,5 +47,5 @@ export function verdict({ legs, stuck, moving }: RouteResult, interval: number):
   if (!failed.length) return 'Va fluido: nada lo frena.';
   if (held(legs, interval)) return `Todo va a ${Math.round(1000 / interval)} por segundo, lo que deja la pantalla: ahorro de batería o calor.`;
   const slow = failed.filter(({ fps }) => fps < goal.fps);
-  return slow.length ? steady(slow, interval) : hitches(moving);
+  return slow.length ? steady(slow, interval) : hitches(moving, Math.max(...failed.map(({ longest }) => longest)));
 }

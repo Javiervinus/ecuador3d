@@ -43,11 +43,15 @@ describe('the conclusion of the test that walks by itself', () => {
     expect(verdict(run(hitch, { late: 20, coincidences: [share('Piezas nuevas', 70, 2, true)] }))).toBe('Se traba al cargar cosas nuevas.');
     expect(verdict(run(hitch, { late: 20, coincidences: [share('Sombra lejana rehecha', 80, 10)] }))).toContain('sombra lejana');
   });
-  it('does not blame what happens just as often in all of them, nor a couple of frames', () => {
+  it('does not blame what happens just as often in all of them', () => {
     expect(verdict(run(hitch, { late: 20, coincidences: [share('Piezas nuevas', 60, 55, true)] }))).toMatch(/^No es claro/);
-    expect(verdict(run(hitch, { frames: 100, late: 2, coincidences: [share('Piezas nuevas', 100, 2, true)] }))).toMatch(/^No es claro/);
   });
-  it('does not make a handful of late frames a problem', () => expect(verdict(run(hitch, { late: 6, coincidences: [share('Piezas nuevas', 90, 2, true)] }))).toMatch(/^Va casi fluido/));
+  it('counts them when they are a handful, and looks for the cause from five on', () => {
+    const pieces = (late: number): RouteResult => run(hitch, { late, coincidences: [share('Piezas nuevas', 90, 2, true)] });
+    expect(verdict(pieces(4))).toBe('Va casi fluido: 4 tirones en toda la prueba; el peor, de 90 ms.');
+    expect(verdict(pieces(1))).toContain('1 tirón en');
+    expect(verdict(pieces(6))).toBe('Se traba al cargar cosas nuevas.');
+  });
   it('is worth nothing if something stopped the walk', () => expect(verdict(run(slow, {}, ['Caminando']))).toMatch(/^No es claro: algo detuvo/));
 });
 
