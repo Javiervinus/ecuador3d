@@ -11,9 +11,8 @@ from scipy.spatial import cKDTree
 from world.base import ROOT, Ctx, log, polygon_parts, polygon_rings, write_file
 from world.imagery import fetch_tiles, load_tile, lonlat_to_px
 from world.osm import osm_area_geometries, overpass_fetch
+from world.pitches import PITCH_SPORTS, PITCH_SURFACES, surface_of_colors
 
-PITCH_SPORTS = ("other", "soccer", "basketball", "volleyball", "tennis")  # contrato con src/formats/ground.ts
-PITCH_SURFACES = ("photo", "grass", "turf", "hard", "earth", "sand", "blue", "teal")
 SAME_PITCH = 5  # m entre los centros de una cancha en el mapa y en OSM para que sea la misma
 
 
@@ -38,32 +37,11 @@ def fetch_pitch_photo(ctx: Ctx, frames: list) -> None:
 
 
 def pitch_surface(ctx: Ctx, sport: int, tagged: int, frame) -> int:
-    """Superficie de una cancha según la foto aérea: la etiqueta de OSM falta o se equivoca en muchas.
-
-    Cuenta qué parte de la cancha es azul, turquesa, oscura (césped sintético) o verde; si nada alcanza, vale la etiqueta.
-    """
+    """Superficie de una cancha según la foto aérea: la etiqueta de OSM falta o se equivoca en muchas."""
     pc = ctx.cfg["grounds"]["pitchPhoto"]
-    half = frame[4]
     seen = sample_tiles(ctx, *pitch_points(ctx, frame), pc["zoom"])
     # Lo que no tiene foto viene en -1, y con esos números parecería una cancha azul.
-    seen = seen[seen[:, 0] >= 0]
-    if not len(seen):
-        return tagged
-    r, g, b = seen.astype(float).T
-    light = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    if PITCH_SPORTS[sport] == "soccer" or PITCH_SURFACES[tagged] in ("grass", "turf"):
-        dark = np.mean(light < pc["dark"])
-        green = np.mean((g > r * 1.03) & (g > b * 1.12) & (light >= pc["dark"]))
-        small = half <= pc["smallHalf"] and (green >= pc["greenShare"] or np.median(light) < pc["smallDark"])
-        if dark >= pc["turfShare"] or small:
-            return PITCH_SURFACES.index("turf")
-        if green >= pc["greenShare"]:
-            return PITCH_SURFACES.index("grass")
-    blue = np.mean((b > r * 1.12) & (b > g * 1.02))
-    teal = np.mean((g > r * 1.12) & (b > r * 1.08) & (b <= g * 1.02) & (light > pc["dark"]))
-    if blue + teal >= pc["paintShare"] and np.median(light) < pc["pale"]:
-        return PITCH_SURFACES.index("blue" if blue >= teal * 0.8 else "teal")
-    return tagged
+    return surface_of_colors(pc, sport, tagged, frame[4], seen[seen[:, 0] >= 0])
 
 
 def step_pitch_surfaces(ctx: Ctx) -> None:
