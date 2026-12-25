@@ -1370,6 +1370,7 @@
       "urdesa": { "share": 1, "plant": 1, "facing": 0.85, "corner": 0.85, "trunk": [1, 3], "bundle": [14, 24], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
       "alborada": { "share": 1, "plant": 1, "facing": 0.7, "corner": 0.8, "trunk": [1, 3], "bundle": [10, 18], "drops": [3, 7], "drum": 0.16, "coil": 0.4, "box": 0.25 },
       "suburbio": { "share": 1, "plant": 1, "facing": 0.85, "corner": 0.95, "trunk": [1, 3], "bundle": [14, 24], "drops": [5, 10], "drum": 0.16, "coil": 0.5, "box": 0.25 },
+      "colinas": { "share": 1, "plant": 1, "facing": 0.75, "corner": 0.9, "trunk": [1, 3], "bundle": [14, 24], "drops": [4, 9], "drum": 0.14, "coil": 0.5, "box": 0.2 },
       "guasmo": { "share": 1, "plant": 1, "facing": 0.8, "corner": 0.95, "trunk": [1, 3], "bundle": [10, 20], "drops": [5, 11], "drum": 0.14, "coil": 0.5, "box": 0.2 },
       "sauces": { "share": 1, "plant": 1, "facing": 0.5, "corner": 0.7, "trunk": [1, 2], "bundle": [5, 11], "drops": [3, 7], "drum": 0.14, "coil": 0.3, "box": 0.2 },
       "penas": { "share": 0.1, "plant": 0, "facing": 0, "corner": 0, "trunk": [0, 0], "bundle": [1, 2], "drops": [0, 1], "drum": 0, "coil": 0, "box": 0 },

@@ -471,6 +471,88 @@
       "blocks": { "balcones": 0.27, "cintas": 0.05, "marcos": 0.2, "reticula": 0.03, "sencilla": 0.45 },
       "notes": "Pesa n/15 lo medido en menos de 15 edificios (n entre paréntesis); el resto es de Alborada: alto de cerca (5), retiro (5). Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
     },
+    "colinas": {
+      "name": "Ladera de Colinas de la Alborada",
+      "rows": 0.85, "storey": [2.75, 3.1],
+      "walls": [
+        { "color": "#dccfb8", "weight": 0.2, "family": "crema o beige" },
+        { "color": "#b9af9c", "weight": 0.12, "family": "crema o beige" },
+        { "color": "#e3bf7a", "weight": 0.09, "family": "amarillo u ocre" },
+        { "color": "#e6d9a8", "weight": 0.05, "family": "amarillo u ocre" },
+        { "color": "#b9aba6", "weight": 0.08, "family": "gris" },
+        { "color": "#dad8d2", "weight": 0.06, "family": "gris" },
+        { "color": "#e8e6e2", "weight": 0.1, "family": "blanco" },
+        { "color": "#c98f64", "weight": 0.07, "family": "melocotón o naranja" },
+        { "color": "#8ccdb8", "weight": 0.05, "family": "verde claro" },
+        { "color": "#a4c88c", "weight": 0.02, "family": "verde claro" },
+        { "color": "#93463f", "weight": 0.05, "family": "rojo o ladrillo" },
+        { "color": "#b9cad8", "weight": 0.03, "family": "celeste" },
+        { "color": "#b58e80", "weight": 0.03, "family": "rosado o salmón" }
+      ],
+      "trims": [
+        { "color": "#9a4a38", "weight": 0.2 },
+        { "color": "#e9e6dc", "weight": 0.2 },
+        { "color": "#c98c70", "weight": 0.12 },
+        { "color": "#d9a860", "weight": 0.1 },
+        { "color": "#8a5a3c", "weight": 0.1 },
+        { "color": "#a8a8a4", "weight": 0.16 },
+        { "color": "#5e93c4", "weight": 0.06 },
+        { "color": "#2f9a8c", "weight": 0.06 }
+      ],
+      "trimmed": 0.5,
+      "plinth": 0.22,
+      "plinths": [
+        { "color": "#6b2f34", "weight": 0.4 },
+        { "color": "#5a5a58", "weight": 0.35 },
+        { "color": "#7c4a34", "weight": 0.25 }
+      ],
+      "wear": [0.3, 0.95],
+      "finish": { "plaster": 0.68, "block": 0.17, "cement": 0.1, "brick": 0.05 },
+      "side": { "plaster": 0.22, "block": 0.52, "cement": 0.12, "brick": 0.1, "sheet": 0.04 },
+      "roof": { "parapet": 0.3, "eave": 0.04, "zinc": 0.62, "tile": 0.04 },
+      "balcony": {
+        "none": 0.68,
+        "out": 0.24,
+        "sunk": 0.08,
+        "share": [0.4, 0.95],
+        "rail": { "solid": 0.2, "bars": 0.35, "balusters": 0.45 }
+      },
+      "window": {
+        "width": [0.9, 1.8],
+        "height": [0.9, 1.4],
+        "share": [0, 0.35],
+        "kind": { "sliding": 0.86, "fixed": 0.02, "louvre": 0.08, "wood": 0.04 }
+      },
+      "guards": { "probability": 0.75, "where": { "ground": 0.45, "all": 0.3, "upper": 0.25 }, "share": [0.5, 1] },
+      "eyebrow": 0.05,
+      "ledge": 0.18,
+      "ac": 0.12,
+      "awning": 0.08,
+      "arcade": { "probability": 0.06, "minHeight": 6, "height": [2.8, 3.5], "bay": [3, 4] },
+      "overhang": 0.12,
+      "terrace": 0.42, "unfinished": 0.35,
+      "raised": { "share": 0.85, "from": 0.45, "extra": [-0.1, 0.3], "height": [0.6, 1.5], "stone": 0.7 },
+      "half": { "upper": 0.3, "added": 0.06, "walls": 0.62, "frame": 0.2, "columns": 0.18 },
+      "garage": 0.4,
+      "front": { "wall": 0.3, "fence": 0.04, "both": 0.03, "open": 0, "height": [2.2, 3.1], "setback": [1.1, 2.6], "gate": { "cars": 0.7, "solid": 0.95 }, "finish": { "plaster": 0.45, "cement": 0.25, "block": 0.3 } },
+      "dressing": {
+        "iron": { "bars": 0.42, "lattice": 0.16, "rings": 0.08, "girdle": 0.06, "arches": 0.08, "scrolls": 0.04, "medallion": 0.04, "grid": 0.12 },
+        "fence": { "bars": 0.75, "grid": 0.15, "mesh": 0.1 },
+        "skirt": { "paint": 0.8, "tile": 0.08, "stone": 0.12 },
+        "arch": 0.12,
+        "meters": 0.8,
+        "pipe": 0.3,
+        "spouts": 0.3,
+        "celosia": 0.2,
+        "vent": 0.35,
+        "number": 0.4,
+        "patch": 0.7,
+        "wire": 0.8,
+        "lamp": 0.15
+      },
+      "blocks": { "balcones": 0.35, "cintas": 0.02, "marcos": 0.12, "reticula": 0.01, "sencilla": 0.5 },
+      "notes": "Supuesto, sin contar: mirado en 12 fotos de la calle (Mapillary, kaartcam, 2016, y Kaart, 2023; CC BY-SA 4.0) y en la foto aérea. Las de 2016 valen para la forma (muros de contención, gradas, bloque a la vista, pisos a medio hacer, cerramientos ciegos), no para los colores, que son los medidos en Suburbio. Portal (6), azotea y rejas, a ojo en las tres fotos de 2023."
+    },
     "guasmo": {
       "name": "Guasmo",
       "rows": 0.85, "storey": [2.7, 2.93],
@@ -903,11 +985,19 @@
     },
     { "name": "Alborada", "style": "alborada", "basis": "measured", "zones": ["Alborada"] },
     {
+      "name": "Colinas de la Alborada",
+      "style": "colinas",
+      "basis": "assumed",
+      "why": "Ladera de casas hechas por partes: muros de piedra con gradas, bloque a la vista y pisos sin terminar.",
+      "zones": ["Colinas de Alborada"],
+      "polygons": [{ "ring": [-4790, -5250, -4600, -5250, -4600, -4900, -4790, -4900], "source": "a mano sobre la foto aérea: la misma ladera, al oeste de la calle donde termina la zona de OSM" }]
+    },
+    {
       "name": "Otras etapas y vecinos de Alborada",
       "style": "alborada",
       "basis": "assumed",
       "why": "Es la misma trama de villas de 2 pisos, justo al lado.",
-      "zones": ["Alborada VI", "Alborada X", "Alborada Oeste", "Colinas de Alborada", "El Cóndor", "Cóndor", "Ciudadela los Álamos", "Ciudadela Camino Del Norte"]
+      "zones": ["Alborada VI", "Alborada X", "Alborada Oeste", "El Cóndor", "Cóndor", "Ciudadela los Álamos", "Ciudadela Camino Del Norte"]
     },
     {
       "name": "Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL",
