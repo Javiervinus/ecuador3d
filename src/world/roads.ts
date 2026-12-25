@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { DataUtils } from 'three/webgpu';
 import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
+import retry from '../../config/retry.json';
 import verge from '../../config/avenues/samborondon-verge.json';
 import suburbioVerge from '../../config/avenues/suburbio-verge.json';
 import type { Course } from '../core/course';
@@ -65,7 +66,8 @@ export class Roads {
   private readonly available = new Map<number, number>();
   private readonly loaded = new Map<number, RoadLayer>();
   private readonly requested = new Set<number>();
-  private readonly failed = new Set<number>();
+  /** Los que no llegaron, y desde cuándo se pueden pedir otra vez (ms). */
+  private readonly failed = new Map<number, number>();
   private readonly wanted = new Set<number>();
   /** Quién espera las calles de cada tramo (ver `ensure`). */
   private readonly waiting = new Map<number, (() => void)[]>();
@@ -266,7 +268,7 @@ export class Roads {
     }
     for (const k of [...this.loaded.keys()]) if (!this.wanted.has(k)) this.unload(k);
     const todo = [...this.wanted]
-      .filter((k) => !this.loaded.has(k) && !this.requested.has(k) && !this.failed.has(k))
+      .filter((k) => !this.loaded.has(k) && !this.requested.has(k) && !this.resting(k))
       .sort((a, b) => away.get(a)! - away.get(b)!);
     for (const k of todo) {
       if (this.requested.size >= this.workers.length * 2) break;
@@ -281,7 +283,7 @@ export class Roads {
   async ensure(x: number, z: number, radius: number): Promise<void> {
     if (!this.enabled) return;
     const near = [...this.available.keys()]
-      .filter((k) => !this.loaded.has(k) && !this.failed.has(k) && this.distance(k, x, z) <= radius)
+      .filter((k) => !this.loaded.has(k) && !this.resting(k) && this.distance(k, x, z) <= radius)
       .sort((a, b) => this.distance(a, x, z) - this.distance(b, x, z));
     await Promise.all(
       near.map((k) => {
@@ -294,6 +296,11 @@ export class Roads {
         });
       }),
     );
+  }
+
+  /** ¿No llegó hace poco? La red puede volver: se pide otra vez, pero no en cada vuelta. */
+  private resting(k: number): boolean {
+    return performance.now() < (this.failed.get(k) ?? 0);
   }
 
   /** Terminó un pedido (o falló): sigue quien lo esperaba. */
@@ -325,7 +332,7 @@ export class Roads {
         leave();
       }
     } catch (err) {
-      this.failed.add(k);
+      this.failed.set(k, performance.now() + retry.restSeconds * 1000);
       console.warn('[roads] chunk', k, err);
     } finally {
       this.settle(k);
