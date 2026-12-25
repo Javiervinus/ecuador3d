@@ -1308,6 +1308,20 @@ async function main(): Promise<void> {
     for (const it of [wires, clutter, character]) await it?.warm(warm);
   };
   void soon('scenery', () => first.then(() => true), prepareAround);
+  // Las texturas grandes van por su lado, apenas bajan: se convierten en un worker y suben por partes, y en fila esperaban a los
+  // programas de todo lo demás. Donde el entero pesa tanto como todo lo cercano (computadora), se afina ya jugando.
+  const bringTextures = async (): Promise<void> => {
+    const nearby: MaterialStep[] = inLine ? ['color', 'surface', 'fine'] : ['color', 'surface'];
+    near.steps += nearby.length;
+    await first;
+    for (const step of nearby) {
+      await bringMaterials(step);
+      near.done++;
+    }
+    await entered;
+    await bringMaterials('fine');
+  };
+  void bringTextures();
   /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
   const prepareRest = async (): Promise<void> => {
     const unseen: THREE.Object3D[] = [gliderOf(avatar)];
@@ -1365,7 +1379,6 @@ async function main(): Promise<void> {
     parkedCars = loaded;
   });
   void soon('lights', () => first.then(() => true), prepareRest);
-  void soon('materials', () => first.then(() => true), () => bringMaterials('color'));
   // Peatones por las veredas y senderos (config/people.json).
   let pedestrians: Pedestrians | null = null;
   const roadway = new Set<string>(game.roads.drawOrder);
@@ -1382,7 +1395,6 @@ async function main(): Promise<void> {
       yield* monuments.seats;
     },
   };
-  void soon('relief', () => first.then(() => true), () => bringMaterials('surface'));
   /** Lo de alrededor sube entero, también lo que queda a la espalda: sin esto subía al girar, con la imagen a la vista. */
   void soon('behind', () => first.then(() => true), async () => {
     const sphere = new THREE.Sphere();
@@ -1393,8 +1405,6 @@ async function main(): Promise<void> {
     });
     for (const o of close) await uploads.tree(o);
   });
-  // El relieve entero. Lo que va en fila (`inLine`) no puede esperar a entrar: detrás viene la gente.
-  void (inLine ? soon : later)('fine', () => (inLine ? first : entered).then(() => true), () => bringMaterials('fine'));
   // Al final: lo suyo es lo que más pesa de lo cercano, y con internet lento se entra sin esperarlo (`gate.maxMs`).
   void soon('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.

@@ -853,7 +853,7 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   `render/deviceLost.ts` la avisa igual.
 - **Se entra con lo cercano completo** (`prewarm.gate`): la primera imagen es solo la mitad de la pantalla de
   carga. Desde ahí, sin dibujar y sin tope por cuadro, se hacen de a uno los programas de alrededor, el tráfico,
-  los estacionados, las luces, los materiales a su tamaño y la gente, y se esperan el detalle de las casas, las
+  los estacionados, las luces y la gente; por su lado, las texturas grandes. Y se esperan el detalle de las casas, las
   fachadas con foto y las fotos aéreas de cerca. Si la red no alcanza, se entra a los `maxMs` y lo que falta llega de
   a poco: las texturas grandes, a la mitad de tamaño primero, y al final la gente, que es lo que más pesa.
 - **La red y el procesador trabajan a la vez**: todo lo de la entrada baja en una sola fila, en el orden en que se usa y
