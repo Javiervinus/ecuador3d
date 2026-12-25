@@ -268,32 +268,28 @@ columna, el parque, la calle, el centro comercial, la torre, la urbanización y 
 paramétricos. Un lugar de una familia que ya existe es config, o una extensión del builder con
 config; nunca una copia.
 
-**La config va primero.** Cada lugar es una entrada en `config/game.json` → `monuments.list` con:
+**La config va primero.** Cada lugar es una entrada corta en `config/game.json` → `monuments.list`
+y un archivo con todo lo demás. En la entrada:
 
-- `id`, `type`, `lat`/`lon` y `headingDeg`;
-- `exclude` o `clear`, lo que reemplaza de los datos:
+- `id`, `type`, `file`, `lat`/`lon` y `headingDeg`;
+- `exclude`, que con el `clear` del archivo dice lo que reemplaza de los datos:
   - `exclude` es un radio: saca a cada edificio cuyo centro cae dentro. Para una casa entre
     vecinos, menor que la distancia al centro de los vecinos;
   - `clear` son polígonos locales que sacan edificios, árboles y postes;
-- `flood`: cuánto lo alumbran los reflectores de noche (0 en una casa);
-- un bloque por parte: niveles, vanos, ventanas, colores, `ao`, luces y `detail` con las
-  distancias de LOD.
+- `flood`: cuánto lo alumbran los reflectores de noche (0 en una casa).
 
-Los tipos con archivo propio (centro comercial, torre, urbanización, casa) llevan ahí solo `id`,
-`type`, `file`, `lat`/`lon`, `headingDeg`, `exclude` y `flood`; lo demás va en
-`config/sites/<file>.json` (ver `references/kit.md`, sección 2).
-
-La interfaz de la entrada extiende `MonumentBase` y vive junto a su builder, sumada a la unión
-`MonumentConfig` de `monuments.ts`. El JSON se edita **como texto**, insertando bloques:
+En `config/sites/<file>.json` (una calle, en `config/streets/`) va un bloque por parte: niveles,
+vanos, ventanas, colores, `ao`, luces y `detail` con las distancias de LOD. Su interfaz vive junto a
+su builder, con cada campo comentado (ver `references/kit.md`, sección 2). El JSON se edita **como texto**, insertando bloques:
 reescribirlo con un serializador reformatea el archivo entero.
 
-**Código.** Un tipo nuevo es un `case` en `src/world/monuments.ts` que arma un builder en su
-propio archivo o, si lleva archivo propio, un `PlaceType` sumado a `PLACE_TYPES`. El builder
-recibe su config y un kit:
+**Código.** Un tipo nuevo es un `PlaceType` en su propio archivo, sumado a `PLACE_TYPES`
+(`src/world/places/list.ts`). `monuments.ts` no se toca: no sabe de ningún tipo. Su `build` recibe
+el archivo del lugar y un kit:
 - `root` y los materiales;
 - `terrain(x, z)`;
 - `box`/`circle`/`ring`/`block`/`ground` para la física;
-- `near` para el LOD.
+- `near` y `far` para el LOD.
 
 Las piezas y cómo se arma (coordenadas locales, instancias con LOD, oclusión, luces, despejes)
 están en `references/kit.md`.
