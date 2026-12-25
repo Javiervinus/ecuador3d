@@ -117,6 +117,7 @@ import { Figure } from './app/figure';
 import { cityGround } from './app/ground';
 import { KeyHints } from './app/keyHints';
 import { Landing } from './app/landing';
+import type { Late } from './app/play/late';
 import { ControlsPage, fillPause, labelKeys } from './app/pauseContent';
 import { ScreenKeys } from './app/screenKeys';
 import { type Screen, Screens } from './app/screens';
@@ -463,12 +464,12 @@ async function main(): Promise<void> {
   scene.add(avenueWalls.group, avenuePoles.group);
   const nearFirst = new NearFirst([...groundScene.unseen, ...structures.unseen, ...monuments.unseen, ...avenueWalls.unseen, ...avenuePoles.unseen], budget, game.streaming.placesHysteresis, game.streaming.placesKept);
   dropSpares();
-  // Autos estacionados (se cargan ya jugando, más abajo): también son obstáculos.
-  let parkedCars: ParkedCars | null = null;
+  /** Lo que llega ya jugando (más abajo). Los autos estacionados también son obstáculos. */
+  const late: Late = { traffic: null, pedestrians: null, parkedCars: null, aerialways: null, guide: null };
   roads.onChange((i, j) => {
     const { size, xmin, zmin } = manifest.chunks;
     buildings.relief.settle(xmin + i * size, zmin + j * size, size);
-    parkedCars?.settle(i, j);
+    late.parkedCars?.settle(i, j);
   });
   scene.add(buildings.group);
   buildings.index.onAdd = (records) => water.addBuildings(records);
@@ -561,7 +562,6 @@ async function main(): Promise<void> {
   openStreets(fit);
   // Ya escuchan todos: desde aquí se cede el turno cada tanto. En Safari los workers no bajan nada si no, y en ninguno arrancan.
   await giveWay();
-  let traffic: Traffic | null = null;
   /** La red de calles ya llegó, o no se pudo cargar. */
   let trafficTried = !manifest.traffic;
   const curbSide = new CurbSide(roads, buildings.index, modeled, game.roads.crosswalk.length / 2 + 0.6, fit);
@@ -575,7 +575,7 @@ async function main(): Promise<void> {
           concrete: concretePole(game.render.lighting.streetLights.poles),
           ground: (x, z) => heightmap.ground(x, z),
           curb: curbSide,
-          streets: () => traffic?.net ?? null,
+          streets: () => late.traffic?.net ?? null,
           ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
           clear: (x, z) => grounds.poleless(x, z) || avenueWalls.wireless(x, z),
           deck: (x, z) => bridges?.deckAt(x, z, Infinity) ?? -Infinity,
@@ -590,7 +590,7 @@ async function main(): Promise<void> {
           curb: curbSide,
           buildings: buildings.index,
           district: districtFinder(districts),
-          streets: () => traffic?.net ?? null,
+          streets: () => late.traffic?.net ?? null,
           posts: wires.line,
           ground: (x, z) => heightmap.ground(x, z),
           busy: (x, z, reach) => {
@@ -657,7 +657,7 @@ async function main(): Promise<void> {
   scene.add(outerGround);
 
   const ground = cityGround({ tunnels, heightmap, buildings, roads, monuments, bridges, water });
-  const walls = cityWalls({ tunnels, bridges, monuments, plants, avenueWalls, grounds, heightmap, parked: () => parkedCars });
+  const walls = cityWalls({ tunnels, bridges, monuments, plants, avenueWalls, grounds, heightmap, parked: () => late.parkedCars });
   const world: WorldQuery = { ...ground, wallTop: walls.all, waterLevel: manifest.waterLevel, clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin) };
   const settings = new Settings(game.settings);
   const collisions = new Collisions(game.player);
@@ -667,15 +667,18 @@ async function main(): Promise<void> {
   const touch = new TouchControls(game.touch, controls, container, element('touch'));
   const around = new Surroundings(
     game.vehicles.car.crash.solids,
-    () => [trees, lamps, avenuePoles, wires?.line ?? null, character, palms, parkedCars, traffic?.posts ?? null],
-    () => [traffic],
+    () => [trees, lamps, avenuePoles, wires?.line ?? null, character, palms, late.parkedCars, late.traffic?.posts ?? null],
+    () => [late.traffic],
   );
   const driving = new Driving(game.vehicles.car, walked, scene, {
     // Los estacionados van con su forma exacta: no se preguntan otra vez punto por punto.
     world: { ...world, wallTop: walls.built },
     around,
     passage: collisions.byCar,
-    street: (x, z, reach) => (traffic ? traffic.lanesNear(x, z, reach).filter((p) => !traffic!.busy(p.x, p.z, game.vehicles.car.crash.rescue.apart)) : []),
+    street: (x, z, reach) => {
+      const { traffic } = late;
+      return traffic ? traffic.lanesNear(x, z, reach).filter((p) => !traffic.busy(p.x, p.z, game.vehicles.car.crash.rescue.apart)) : [];
+    },
     rescued: () => {
       follow.snap();
       hud.toast('De vuelta a la calle');
@@ -684,7 +687,7 @@ async function main(): Promise<void> {
   });
 
   const obstacles = new TrafficObstacles(player, driving, settings, game.traffic.obstacles);
-  collisions.follow({ settings, player, driving, around, more: [monuments, structures.walk, plants], notice: () => pedestrians?.notice(obstacles.now(0)) });
+  collisions.follow({ settings, player, driving, around, more: [monuments, structures.walk, plants], notice: () => late.pedestrians?.notice(obstacles.now(0)) });
   const wetStreets = new WetStreets(lamps, buildings.index, trees, game.render.lighting.streetLights);
   const rain = (): void => {
     lighting.uWet.value = settings.on('rain') ? 1 : 0;
@@ -1050,7 +1053,6 @@ async function main(): Promise<void> {
     await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
   };
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
-  let places: PlaceGuide | null = null;
   PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void trips.goTo(x, z, label))
     .then((loaded) => {
       loaded.start();
@@ -1061,7 +1063,7 @@ async function main(): Promise<void> {
         sharing.place = zone ? [zone.name, ...zone.above].join(' · ') : manifest.name;
       });
       bigMap.setZones(loaded.zoneLabels());
-      places = loaded;
+      late.guide = loaded;
     })
     .catch((err: unknown) => console.error('[places]', err));
   // Tráfico por las calles reales, también ya jugando (sus shaders se compilan antes de mostrarlo). Todas las
@@ -1082,7 +1084,7 @@ async function main(): Promise<void> {
     restHere(loaded.group);
     scene.add(loaded.group);
     loaded.late = covered < 0;
-    traffic = loaded;
+    late.traffic = loaded;
   }).then(() => {
     trafficTried = true;
   });
@@ -1092,17 +1094,16 @@ async function main(): Promise<void> {
     await compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
-    parkedCars = loaded;
+    late.parkedCars = loaded;
   });
   void soon('lights', () => first.then(() => true), prepareRest);
   // Peatones por las veredas y senderos (config/people.json).
-  let pedestrians: Pedestrians | null = null;
   const portalFloor = game.buildings.relief.sink + game.buildings.relief.arcade.floorLift;
   const walkable: PedestrianGround = {
     ...trafficGround,
     // El de los portales y el de las veredas y plazas de los lugares modelados.
     floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portalFloor),
-    solid: (x, z, y) => !!buildings.index.at(x, z, y) || (parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
+    solid: (x, z, y) => !!buildings.index.at(x, z, y) || (late.parkedCars?.topAt(x, z) ?? -Infinity) > y || monuments.wallTop(x, z, y) > y || clutter.blocks(x, z) || (character?.blocks(x, z) ?? false),
     roadway: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? ''),
     footbridges: [...crossings, ...own.decks.map((at): Crossing => ({ at, shift: [0, 0] }))],
     *places() {
@@ -1133,7 +1134,7 @@ async function main(): Promise<void> {
     await loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
     restHere(loaded.group);
     scene.add(loaded.group);
-    pedestrians = loaded;
+    late.pedestrians = loaded;
   });
   // El Hemiciclo de La Rotonda, ya hecho. Se espera solo si se entra al lado. Al final de lo cercano: en fila (`inLine`),
   // lo que viene detrás de algo que espera a entrar también esperaría.
@@ -1147,11 +1148,10 @@ async function main(): Promise<void> {
     terrain.setFarPhoto(whole);
     water.setPhoto(whole, wholeMap);
   });
-  let aerialways: Aerialways | null = null;
   void later('aerialways', cableway, async (loaded) => {
     await compile(loaded.group);
     scene.add(loaded.group);
-    aerialways = loaded;
+    late.aerialways = loaded;
   });
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco.
   void later('skyline', () => entered.then(() => true), () => buildings.loadSkyline(compile)).then(() => horizon?.dispose());
@@ -1218,13 +1218,13 @@ async function main(): Promise<void> {
     clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
   };
   const { cityShadow } = env;
-  cityShadow.movers = () => [figure.avatar.root, driving.active ? driving.car!.model.group : null, traffic?.cars, parkedCars?.cars, pedestrians?.group];
+  cityShadow.movers = () => [figure.avatar.root, driving.active ? driving.car!.model.group : null, late.traffic?.cars, late.parkedCars?.cars, late.pedestrians?.group];
   for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, avenueWalls.group, avenuePoles.group, ...monuments.group.children]) cityShadow.watch(group);
   const beforeDraw = (): void => {
     fitScreen(camera, renderer);
     cockpit.set(driving.active && follow.firstPerson ? driving.car!.model.group : null);
     monuments.cull(camera, cityShadow.far);
-    cityShadow.farMoving = player.mode === 'glide' || player.mode === 'air' ? 'flyer' : aerialways?.casting ? 'cabins' : 'nothing';
+    cityShadow.farMoving = player.mode === 'glide' || player.mode === 'air' ? 'flyer' : late.aerialways?.casting ? 'cabins' : 'nothing';
     buildings.relief.update(camera.position, course);
     renderer.info.reset();
     holdBack();
@@ -1246,7 +1246,7 @@ async function main(): Promise<void> {
       glints.commitMoving(monuments.reflectedLights(b.head, b.tint, b.power));
       glints.update(0, camera, renderer);
     }
-    aerialways?.update(0, daytime.hours, camera);
+    late.aerialways?.update(0, daytime.hours, camera);
     draw();
   };
   updateClock();
@@ -1327,12 +1327,12 @@ async function main(): Promise<void> {
     }
     // Los peatones se detienen ante el jugador y su carro; los carros, además, ante quien cruza.
     const blockers = obstacles.now(dt);
-    pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, traffic, settings.on('people') ? blockers : NOTHING);
-    pedestrians?.obstacles(blockers);
-    traffic?.update(dt, player.position.x, player.position.z, camera, blockers, daytime.hours);
-    parkedCars?.update(camera, driving.car?.shape);
-    aerialways?.update(dt, daytime.hours, camera);
-    places?.update(dt, player.position, camera);
+    late.pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, late.traffic, settings.on('people') ? blockers : NOTHING);
+    late.pedestrians?.obstacles(blockers);
+    late.traffic?.update(dt, player.position.x, player.position.z, camera, blockers, daytime.hours);
+    late.parkedCars?.update(camera, driving.car?.shape);
+    late.aerialways?.update(dt, daytime.hours, camera);
+    late.guide?.update(dt, player.position, camera);
     if (driving.active && driving.car) clutter.knock(driving.car.shape);
     clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z), dt);
     character?.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
@@ -1424,10 +1424,10 @@ async function main(): Promise<void> {
       palms,
       plants,
       glints,
-      traffic: () => traffic,
-      pedestrians: () => pedestrians,
-      parkedCars: () => parkedCars,
-      aerialways: () => aerialways,
+      traffic: () => late.traffic,
+      pedestrians: () => late.pedestrians,
+      parkedCars: () => late.parkedCars,
+      aerialways: () => late.aerialways,
       sky,
       roster,
       driving,
