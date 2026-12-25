@@ -76,6 +76,14 @@
     "plankBrown": { "color": "#6d5f51", "finish": "weathered" },
     "plankDark": { "color": "#57514b", "finish": "weathered" },
     "laneConcrete": { "color": "#6b6862", "finish": "concrete" },
+    "curbRed": { "color": "#7d5a53", "finish": "concrete" },
+    "curbGreen": { "color": "#64705a", "finish": "concrete" },
+    "rustSheet": { "color": "#80705f", "finish": "corrugated" },
+    "whiteSheet": { "color": "#a6a8a6", "finish": "corrugated" },
+    "oxideRed": { "color": "#744a40", "finish": "paint" },
+    "coralWall": { "color": "#8d5b4d", "finish": "paint" },
+    "creamWall": { "color": "#a4957a", "finish": "paint" },
+    "beigeWall": { "color": "#9f8f80", "finish": "paint" },
     "steel": { "color": "#b4b6b6", "finish": "steel" },
     "steelSheet": { "color": "#a9aaa8", "finish": "sheet" },
     "cable": { "color": "#a7abad", "finish": "rope" },
@@ -225,6 +233,11 @@
     "marketCanvas": { "color": "#c9bba2", "finish": "canvas" }
   },
   "rails": {
+    "yard-wall-bars": {"look": "black", "height": 2.05, "post": {"every": 3.05}, "lines": [{"y": 1.5, "r": 0.01}, {"y": 1.95, "r": 0.01}, {"y": 2.12, "r": 0.005}], "pickets": {"every": 0.16, "size": 0.014, "from": 0, "to": 2.02}, "curb": {"width": 0.16, "height": 1.28, "look": "coralWall"}, "pedestal": {"every": 3.05, "size": 0.24, "height": 2.1, "cap": 0.04, "look": "creamWall"}},
+    "porch-cage": {"look": "black", "height": 2.4, "post": {"every": 2.35, "w": 0.08, "d": 0.08, "top": 2.42}, "lines": [{"y": 0.08, "r": 0.02}, {"y": 2.3, "r": 0.02}], "pickets": {"every": 0.095, "size": 0.036, "from": 0.05, "to": 2.4}},
+    "garden-fence-dark": {"look": "greenPaint", "height": 2.3, "post": {"every": 2.4, "w": 0.07, "d": 0.07, "top": 2.45}, "lines": [{"y": 1.1, "r": 0.016}, {"y": 2.1, "r": 0.016}, {"y": 2.3, "r": 0.006}, {"y": 2.42, "r": 0.006}], "pickets": {"every": 0.11, "size": 0.024, "from": 0, "to": 2.12}, "curb": {"width": 0.38, "height": 0.92, "look": "brickTerrace"}},
+    "white-gate": {"look": "whitePaint", "height": 1.8, "post": {"every": 1.4, "w": 0.05, "d": 0.05, "top": 1.8}, "lines": [{"y": 0.6, "r": 0.016}, {"y": 1.7, "r": 0.016}], "pickets": {"every": 0.12, "size": 0.022, "from": 0.5, "to": 1.78}},
+    "garden-wall-white-bars": {"look": "whitePaint", "height": 1.8, "post": {"every": 2.7}, "lines": [{"y": 0.98, "r": 0.014}, {"y": 1.62, "r": 0.014}], "pickets": {"every": 0.125, "size": 0.02, "from": 0, "to": 1.74}, "curb": {"width": 0.15, "height": 0.85, "look": "beigeWall"}, "pedestal": {"every": 2.7, "size": 0.32, "height": 1.86, "cap": 0.1, "look": "beigeWall"}},
     "steel-lattice-x": {
       "look": "steel", "height": 1.06,
       "post": { "every": 1.2, "r": 0.025 },
@@ -389,6 +402,8 @@
     }
   },
   "roofs": {
+    "streetLean": {"shape": "awning", "look": "zincSheet", "under": "darkMetal", "frame": "black", "post": {"r": 0.06, "every": 6, "look": "black", "inset": 0.2}, "thickness": 0.03, "rise": 0.45, "rib": {"every": 1.3, "width": 0.05, "height": 0.09}},
+    "rustLean": {"shape": "awning", "look": "rustSheet", "under": "darkMetal", "frame": "black", "thickness": 0.03, "rise": 0.5, "rib": {"every": 1.6, "width": 0.04, "height": 0.06}},
     "curvedMetal": { "shape": "vault", "look": "darkMetal", "frame": "greyPaint", "post": { "r": 0.09, "every": 5, "look": "greyPaint", "inset": 0.9 }, "thickness": 0.07, "rise": 0.75, "rib": { "every": 2.5, "width": 0.08, "height": 0.16 } },
     "whiteLight": { "shape": "awning", "look": "whiteCanvas", "frame": "whiteMetal", "post": { "r": 0.07, "every": 4.5, "look": "whiteMetal", "inset": 0.5 }, "thickness": 0.04, "rise": 0.45, "rib": { "every": 2.2, "width": 0.05, "height": 0.1 } },
     "whitePergola": { "shape": "pergola", "look": "whiteMetal", "frame": "whiteMetal", "post": { "r": 0.07, "every": 4, "look": "whiteMetal", "inset": 0.4 }, "thickness": 0.05, "rise": 0, "rib": { "every": 0.55, "width": 0.05, "height": 0.14 } },
@@ -404,6 +419,7 @@
     "marketCanopy": { "shape": "gable", "look": "marketCanvas", "frame": "darkMetal", "post": { "r": 0.055, "every": 5.6, "look": "darkMetal", "inset": 0.35 }, "thickness": 0.02, "rise": 1.6, "rib": { "every": 6, "width": 0.06, "height": 0.07 } }
   },
   "fences": {
+    "porchMesh": {"height": 1.85, "post": {"every": 1.85, "r": 0.028}, "bars": [0.06, 0.9, 1.82], "bar": 0.014, "look": "black", "mesh": [0.06, 1.82]},
     "courtMesh": { "height": 4, "post": { "every": 3, "r": 0.04 }, "bars": [0.08, 2, 3.95], "bar": 0.022, "look": "black", "mesh": [0.06, 3.95] },
     "stadiumPickets": {
       "height": 2.3, "post": { "every": 2.4, "r": 0.045 }, "bars": [0.55, 1.75], "bar": 0.03, "look": "black", "mesh": [0.08, 2.25],

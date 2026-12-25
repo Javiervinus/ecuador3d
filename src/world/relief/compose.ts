@@ -1,7 +1,7 @@
 import type { GameConfig } from '../../core/types';
 import type { Heightmap } from '../heightmap';
 import { type Rgb, insideRing, lerp, palette, rand, signedArea } from '../rings';
-import { type DistrictStyle, type FrontOpening, type WeightedColor, weighted } from './districts';
+import { type DistrictStyle, type Face, type FaceOpening, type WeightedColor, weighted } from './districts';
 import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE, SKIRT } from './format';
 import type { HalfStorey, Lift } from './hillside';
 import type { IronStyle } from './ironwork';
@@ -144,6 +144,8 @@ export interface Plan {
   arch: boolean;
   skirt: number;
   dressing: DistrictStyle['dressing'];
+  /** Los muros medidos de una casa que se reconoce. */
+  faces: Map<Wall, Face>;
   /** Dónde pasa el suelo al pie de un muro entre u0 y u1, desde el pie del edificio: lo más bajo y lo más alto. */
   foot: (w: Wall, u0: number, u1: number) => { low: number; high: number };
   /** El farol de la fachada: en qué muro, dónde va su luz y cuánto sale el muro ahí (una pilastra). */
@@ -218,54 +220,6 @@ function hasPhoto(wall: Wall, setup: ReliefSetup): boolean {
     const b = along(p.bx, p.bz);
     return Math.min(wall.length, Math.max(a, b)) - Math.max(0, Math.min(a, b)) > wall.length * 0.6;
   });
-}
-
-/** Hacia dónde mira un muro (z crece al sur). */
-const facing = ({ nx, nz }: Wall): 'n' | 'e' | 's' | 'w' => (Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? 'e' : 'w') : nz > 0 ? 's' : 'n');
-
-/**
- * Reparte los vanos puestos a mano: la tabla lleva un vano por crujía y todas miden igual, así que busca cuántas
- * crujías y qué margen los corren menos de su sitio.
- */
-function placeOpenings(w: Wall, all: FrontOpening[], plan: Plan, cfg: ReliefConfig): void {
-  const gap = 0.05;
-  const list = all.filter((o) => o.at + o.width / 2 + gap <= w.length);
-  w.bays = 0;
-  if (!list.length) return;
-  const widest = Math.max(...list.map((o) => o.width));
-  let best = { off: Infinity, bays: 1, margin: 0 };
-  for (let bays = 1; bays <= w.length / (widest + 2 * gap); bays++) {
-    for (let margin = 0; margin <= 1.5 && (w.length - 2 * margin) / bays >= widest + 2 * gap; margin += 0.1) {
-      const bay = (w.length - 2 * margin) / bays;
-      const taken = new Set<number>();
-      let off = 0;
-      for (const o of list) {
-        const b = clamp(Math.floor((o.at - margin) / bay), 0, bays - 1);
-        const key = b + bays * (o.floor ?? 0);
-        const x = o.at - o.width / 2 - margin - b * bay;
-        off += taken.has(key) ? 100 : Math.abs(clamp(x, gap, bay - o.width - gap) - x);
-        taken.add(key);
-      }
-      if (off < best.off - 1e-6) best = { off, bays, margin };
-    }
-  }
-  w.bays = best.bays;
-  w.margin = snap(best.margin);
-  w.bay = snap((w.length - 2 * w.margin) / w.bays);
-  w.cells = Array.from({ length: plan.storeys * w.bays }, (_, k) => ({
-    kind: OPENING.none, x: 0, w: 0, y: 0, h: 0, ac: AC_AT.none, random: Math.floor(rand(plan.seed, SALT.cells + 8 * k) * (1 << GUARD_BIT)), guard: false, balcony: 0, span: 0, rail: false, drop: 0,
-  }));
-  for (const o of list) {
-    const b = clamp(Math.floor((o.at - w.margin) / w.bay), 0, w.bays - 1);
-    const floor = o.floor ?? 0;
-    const cell = w.cells[floor * w.bays + b];
-    if (!cell || cell.kind !== OPENING.none) continue;
-    const x = clamp(o.at - o.width / 2 - w.margin - b * w.bay, gap, w.bay - o.width - gap);
-    const y = o.y + (floor ? 0 : plan.foot(w, o.at - o.width / 2, o.at + o.width / 2).high - plan.base);
-    const set = { kind: OPENING[o.kind], x: snap(x), w: snap(o.width), y: snap(y, 50), h: snap(Math.min(o.height, plan.storey - y - 0.1), 50), guard: !!o.bars };
-    if (clearGround(plan, w, w.margin + b * w.bay, plan.base + floor * plan.storey, Object.assign(cell, set), cfg)) continue;
-    Object.assign(cell, { kind: OPENING.none, w: 0, h: 0, guard: false, drop: 0 });
-  }
 }
 
 /** Donde se cruzan las rectas de dos muros, corridas hacia adentro. */
@@ -455,10 +409,9 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
   const { ring, seed, height, district } = subject;
   const r = (salt: number): number => rand(seed, salt);
   const range = (list: readonly number[], salt: number): number => lerp(list[0], list[1], r(salt));
-
-  const openings = (w: Wall): FrontOpening[] | undefined => (w.side === 'party' ? undefined : district.openings?.[facing(w)]);
-  // Un muro con vanos puestos a mano da a la calle, aunque sea un pasaje angosto.
-  for (const w of walls) if (openings(w)) w.side = 'street';
+  const faces = new Map((district.faces ?? []).flatMap((f) => facing(walls, f.turn).map((w): [Wall, Face] => [w, f])));
+  const [measured = null, face = null] = [...faces][0] ?? [];
+  if (measured) for (const w of walls) if (w.side !== 'party') w.side = faces.has(w) ? 'street' : 'yard';
 
   let arcade: Arcade | null = null;
   if (subject.portal !== null && walls.some((w) => w.side === 'street')) {
@@ -475,11 +428,11 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
   }
 
   const { lift, half } = subject;
-  const parapet = subject.roof.kind === 'parapet' && !half ? Math.min(range(cfg.parapet, SALT.parapet), height * 0.2) : 0;
+  const parapet = subject.roof.kind === 'parapet' && !half ? (face?.parapet ?? Math.min(range(cfg.parapet, SALT.parapet), height * 0.2)) : 0;
   const shopFront = subject.fullShops && !arcade;
   const base = snap(arcade ? arcade.height + cfg.arcade.fascia : cfg.sink + (shopFront ? Math.min(district.shopHeight ?? cfg.ground.shop, height * 0.7) : (lift?.floor ?? 0)));
   const room = height - parapet - base;
-  const storeys = Math.max(0, Math.min(31, Math.round(room / range(district.storey, SALT.storey))));
+  const storeys = face ? face.rows.length : Math.max(0, Math.min(31, Math.round(room / range(district.storey, SALT.storey))));
   const storey = storeys ? snap(room / storeys) : 0;
   const house = height - (lift?.floor ?? 0) <= cfg.house.maxHeight && storeys <= cfg.house.maxStoreys;
 
@@ -489,7 +442,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     return palette([(list.find((c) => (left -= c.weight) < 0) ?? list[0]).color])[0];
   };
   const trim = r(SALT.trimmed) < district.trimmed ? tint(district.trims, SALT.trim) : lighter(subject.color);
-  const jut = house && !arcade && !shopFront && !lift && storeys > 1 && !subject.shopSpans.length ? some(district.overhang, cfg.house.jut, SALT.jut, SALT.jutDepth) : 0;
+  const jut = face ? (face.jut ?? 0) : house && !arcade && !shopFront && !lift && storeys > 1 && !subject.shopSpans.length ? some(district.overhang, cfg.house.jut, SALT.jut, SALT.jutDepth) : 0;
   const plan: Plan = {
     seed, y0: subject.y0, height, ring, walls, arcade, roof: subject.roof, house, base, storeys, storey, parapet, jut,
     band: 0, fin: 0, eyebrow: 0, cornice: 0, terrace: 0, unfinished: false, lift, half,
@@ -511,8 +464,9 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     arch: house && r(SALT.arch) < district.dressing.arch,
     metal: district.metals ? tint(district.metals, SALT.metal) : pick(palette(cfg.guards.colors), r(SALT.metal)),
     iron: weighted(district.dressing.iron, r(SALT.iron)),
-    skirt: lift?.wall ? base - cfg.sink : snap(range(cfg.ground.plinth, SALT.skirtHeight)),
+    skirt: lift?.wall ? base - cfg.sink : (face?.skirt ?? snap(range(cfg.ground.plinth, SALT.skirtHeight))),
     dressing: district.dressing,
+    faces,
     foot: footing(subject, cfg),
     lantern: null,
   };
@@ -608,7 +562,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     const near = hidden.map((_, b) => b).filter((b) => !hidden[b]).sort((a, b) => Math.abs(a - own) - Math.abs(b - own));
     return near.find((b) => cellOf(plan, look, w, 0, b, 0, cfg, false, b).kind === OPENING.entrance) ?? -1;
   };
-  const front = walls.reduce<Wall | null>((best, w) => (w.side === 'street' && (!best || w.length > best.length) ? w : best), null);
+  const front = measured ?? walls.reduce<Wall | null>((best, w) => (w.side === 'street' && (!best || w.length > best.length) ? w : best), null);
   walls.forEach((w, k) => {
     w.address = address;
     const street = w.side === 'street';
@@ -627,9 +581,10 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
       if (street && plan.fin) w.flags |= FLAG.fin;
       if (street && look.frame) w.flags |= FLAG.frame;
       if (street && jut) w.flags |= FLAG.jut;
-      const own = openings(w);
+      const own = faces.get(w);
       if (own) {
-        placeOpenings(w, own, plan, cfg);
+        const rows = splitMeasured(w, own);
+        for (let s = 0; s < storeys; s++) for (let b = 0; b < w.bays; b++) w.cells.push(measuredCell(plan, w, rows[s], b, s, cfg));
         address += RELIEF_TABLE.header + w.cells.length;
         return;
       }
@@ -695,6 +650,65 @@ export function lanternLight(plan: Plan, cfg: ReliefConfig): number[] {
   const { wall: w, u, v } = l;
   const d = cfg.depth + cfg.fittings.lantern.reach - plan.jut;
   return [w.ax + w.tx * u + w.nx * d, plan.y0 + v, w.az + w.tz * u + w.nz * d, w.nx, w.nz, v - plan.foot(w, u, u).high, u, w.length - u, cfg.fittings.lantern.reach];
+}
+
+/** El muro más largo que mira hacia `turn` (grados), si alguno no está pegado al vecino. */
+function facing(walls: Wall[], turn: number): Wall[] {
+  const [x, z] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+  return walls.filter((w) => w.side !== 'party' && w.nx * x + w.nz * z > 0.9).sort((a, b) => b.length - a.length).slice(0, 1);
+}
+
+/**
+ * Parte un muro medido en crujías y devuelve sus vanos. Todas las crujías miden igual, así que si la ficha no dice
+ * cuántas son, busca las que, con su margen, corren menos los vanos de su sitio.
+ */
+function splitMeasured(w: Wall, { bays: given, rows }: Face): FaceOpening[][] {
+  w.margin = 0;
+  w.bays = given ?? 0;
+  if (given) w.bay = snap(w.length / given);
+  if (given !== undefined) return rows;
+  const gap = 0.05;
+  const kept = rows.map((row) => row.filter(({ u }) => u[1] + gap <= w.length));
+  const widest = Math.max(...kept.flat().map(({ u }) => u[1] - u[0]));
+  const put = ({ u }: FaceOpening, bays: number, margin: number, bay: number): { at: number; off: number } => {
+    const at = clamp(Math.floor(((u[0] + u[1]) / 2 - margin) / bay), 0, bays - 1);
+    const from = margin + at * bay;
+    return { at, off: clamp(u[0], from + gap, from + bay - gap - (u[1] - u[0])) - u[0] };
+  };
+  let least = Infinity;
+  for (let bays = 1; bays <= w.length / (widest + 2 * gap); bays++) {
+    for (let margin = 0; margin <= 1.5 && (w.length - 2 * margin) / bays >= widest + 2 * gap; margin += 0.1) {
+      const spots = kept.map((row) => row.map((o) => put(o, bays, margin, (w.length - 2 * margin) / bays)));
+      const shared = spots.reduce((n, row) => n + row.length - new Set(row.map(({ at }) => at)).size, 0);
+      const off = spots.flat().reduce((sum, o) => sum + Math.abs(o.off), 100 * shared);
+      if (off >= least - 1e-6) continue;
+      least = off;
+      w.bays = bays;
+      w.margin = snap(margin);
+    }
+  }
+  if (!w.bays) return kept;
+  w.bay = snap((w.length - 2 * w.margin) / w.bays);
+  return kept.map((row) => row.map((o) => {
+    const { off } = put(o, w.bays, w.margin, w.bay);
+    return { ...o, u: [o.u[0] + off, o.u[1] + off] };
+  }));
+}
+
+/** Una crujía de una fachada medida: el vano que tiene ahí su centro, o ninguno. */
+function measuredCell(plan: Plan, w: Wall, row: FaceOpening[], bay: number, storey: number, cfg: ReliefConfig): Cell {
+  const random = Math.floor(rand(plan.seed, SALT.cells + 8 * (bay + 64 * storey)) * (1 << GUARD_BIT));
+  const none: Cell = { kind: OPENING.none, x: 0, w: 0, y: 0, h: 0, ac: AC_AT.none, random, guard: false, balcony: 0, span: 0, rail: false, drop: 0 };
+  const from = w.margin + bay * w.bay;
+  const o = row.find(({ u }) => (u[0] + u[1]) / 2 >= from && (u[0] + u[1]) / 2 < from + w.bay);
+  if (!o) return none;
+  const x = snap(Math.max(0, o.u[0] - from));
+  const y = snap(o.v[0], 50);
+  const cell: Cell = {
+    ...none, kind: OPENING[o.kind], x, w: snap(Math.min(o.u[1] - from, w.bay) - x), y, h: snap(Math.min(o.v[1], plan.storey - 0.05) - y, 50),
+    ac: AC_AT[o.ac ?? 'none'], guard: !!o.guard, balcony: o.balcony ?? 0, rail: !!o.rail, span: o.span ?? w.bay * 0.96,
+  };
+  return clearGround(plan, w, from, plan.base + storey * plan.storey, cell, cfg) ? cell : none;
 }
 
 /** Lo que lleva una crujía en un piso. `door` = la crujía de la puerta de calle (-1 si este muro no la tiene). */
