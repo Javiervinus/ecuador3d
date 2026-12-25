@@ -70,14 +70,14 @@ export class NearFirst {
     }
   }
 
-  /** Arma todo lo que queda a menos de `within` m, dejando pasar a los demás cada tanto. */
-  async around(x: number, z: number, within: number): Promise<void> {
-    const near = [...this.waiting].filter((task) => NearFirst.away(task, x, z) < within);
+  /** Arma todo lo que queda a menos de `within` m (o, sin él, lo que ya haría falta), dejando pasar a los demás cada tanto. */
+  async around(x: number, z: number, within?: number): Promise<void> {
+    const near = [...this.waiting].filter((task) => NearFirst.away(task, x, z) < (within ?? task.reach));
     for (const task of near) this.waiting.delete(task);
     // Lo que hay que bajar se pide todo de una vez.
     for (const task of near) void task.load?.();
     const all = near.map((task) => this.stepsOf(task));
-    if (this.current && NearFirst.away(this.current.task, x, z) < within) {
+    if (this.current && NearFirst.away(this.current.task, x, z) < (within ?? this.current.task.reach)) {
       const { current } = this;
       all.unshift(current.steps);
       current.taken = true;

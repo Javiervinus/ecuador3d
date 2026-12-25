@@ -14,6 +14,9 @@ export interface FirstDraws {
 }
 
 let held = 0;
+let limited = false;
+/** Si cada cuadro estrena pocos programas: entonces conviene empezar a dibujar cuanto antes. */
+export const debutsAreSlow = (): boolean => limited;
 /** Cuántos dibujos quedaron para el cuadro siguiente porque estrenaban un programa de más. */
 export const heldDraws = (): number => held;
 
@@ -26,6 +29,7 @@ export const heldDraws = (): number => held;
 export function installFirstDraws(renderer: THREE.WebGPURenderer, cfg: FirstDraws): void {
   const { backend, _pipelines: pipelines, _nodes: nodes } = renderer as unknown as Node;
   if (!backend.isWebGPUBackend || cfg.perFrame <= 0 || !navigator.userAgent.includes(cfg.only)) return;
+  limited = true;
   const { device } = backend;
   const ask = device.createRenderPipelineAsync;
   let last: Promise<unknown> = Promise.resolve();

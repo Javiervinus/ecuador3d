@@ -34,7 +34,7 @@ import { LastPlace, type Place } from './player/lastPlace';
 import { PlayerController, type WorldQuery } from './player/controller';
 import { createGlider } from './player/glider';
 import { Environment } from './render/environment';
-import { heldDraws } from './render/firstDraws';
+import { debutsAreSlow, heldDraws } from './render/firstDraws';
 import { firstPart, lastPart, setSplitTextures, splits } from './render/textureFiles';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
@@ -66,7 +66,7 @@ import { SearchBox } from './ui/searchBox';
 import { type TouchContext, TouchControls } from './ui/touch';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
-import { fleetDraw } from './vehicles/fleet';
+import { fleetDraw, shapeVehicles } from './vehicles/fleet';
 import { type Pass, Passage } from './vehicles/passage';
 import { newSolid, type Solid, type SolidKind, Solids, Surroundings } from './vehicles/solids';
 import { AvenuePoles, avenueLights } from './world/avenuePoles';
@@ -471,8 +471,40 @@ async function main(): Promise<void> {
   // Lo que las casas digan antes de que haya postes, para después.
   const lanterns: Parameters<Buildings['onLanterns']>[] = [];
   buildings.onLanterns = (...told) => lanterns.push(told);
-  // Mientras llegan las calles, los programas de lo que ya está puesto: detrás de la pantalla hacen falta todos.
-  if (!oneByOne && !streetsHere) for (const it of [monuments, groundScene, structures, avenueWalls, avenuePoles]) void compileUnseen(renderer, it.group, camera, scene);
+  const paint = (): void => {
+    // Un programa que falta no detiene la imagen: lo suyo aparece unos cuadros después.
+    const drawWorld = (): void => renderer.render(scene, camera);
+    const drawCockpit = (): void => cockpit.render(renderer, scene, camera);
+    if (post) post.render(camera, drawWorld, drawCockpit);
+    else if (cockpit.active) drawToCanvas(drawWorld, drawCockpit);
+    else drawToCanvas(drawWorld);
+    gpuTimer?.end();
+  };
+  /**
+   * Safari termina cada programa en su primer dibujo (render/firstDraws.ts): se dibuja lo que ya está puesto mientras baja
+   * el resto, y al final solo se estrena lo que faltaba.
+   */
+  let playing = false;
+  const rehearse = async (): Promise<void> => {
+    camera.position.set(start.x, heightmap.sample(start.x, start.z) + game.camera.minDistance, start.z);
+    for (await nextFrame(); !playing; await nextFrame()) {
+      fitScreen(camera, renderer);
+      env.update(0, camera, game.camera.minDistance);
+      drawUnseen(scene, paint);
+    }
+  };
+  /** Lo de alrededor de la llegada que se arma al hacer falta (los lugares, su suelo). */
+  let placesHere: Promise<void> = Promise.resolve();
+  // Mientras llegan las calles se hace todo lo que no las necesita, y se piden los programas de lo que ya está puesto: detrás
+  // de la pantalla hacen falta todos.
+  if (!streetsHere) {
+    placesHere = nearFirst.around(start.x, start.z);
+    if (!oneByOne) {
+      for (const it of [monuments, groundScene, structures, avenueWalls, avenuePoles]) void compileUnseen(renderer, it.group, camera, scene);
+      if (debutsAreSlow()) void rehearse().catch((err: unknown) => console.warn('[entrada]', err));
+    }
+    void placesHere.then(shapeVehicles).catch((err: unknown) => console.warn('[entrada]', err));
+  }
   const [lamps, fit] = await streetsJob;
   const trees = new Trees(
     manifestUrl,
@@ -994,6 +1026,7 @@ async function main(): Promise<void> {
   }
   // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
   if (!oneByOne) for (const it of [bridges, clutter]) if (it) void compileUnseen(renderer, it.group, camera, scene);
+  await placesHere;
   await teleport(start.x, start.z);
 
   tell(progress, 'Preparando la ciudad…');
@@ -1483,15 +1516,6 @@ async function main(): Promise<void> {
     renderer.info.reset();
     holdBack();
   };
-  const paint = (): void => {
-    // Un programa que falta no detiene la imagen: lo suyo aparece unos cuadros después.
-    const drawWorld = (): void => renderer.render(scene, camera);
-    const drawCockpit = (): void => cockpit.render(renderer, scene, camera);
-    if (post) post.render(camera, drawWorld, drawCockpit);
-    else if (cockpit.active) drawToCanvas(drawWorld, drawCockpit);
-    else drawToCanvas(drawWorld);
-    gpuTimer?.end();
-  };
   const draw = (): void => {
     beforeDraw();
     paint();
@@ -1512,6 +1536,7 @@ async function main(): Promise<void> {
     draw();
   };
   updateClock();
+  playing = true;
   if (graphicsLost) return;
   // Antes del primer cuadro: sin esto las barras finas recién se veían en el segundo, y sus programas se pedían tarde.
   fitScreen(camera, renderer);
