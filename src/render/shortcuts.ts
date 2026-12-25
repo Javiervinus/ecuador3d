@@ -8,7 +8,7 @@ import type { Node } from './tsl';
 /**
  * Atajos sobre three.js 0.186.1: el mismo trabajo con menos procesador. Reemplazan métodos privados
  * del renderer (no se toca node_modules), así que hay que revisarlos al cambiar de versión:
- * - `Node._getChildren`, con los dos backends;
+ * - `Node._getChildren` y `ContextNode.setup`, con los dos backends;
  * - `NodeManager.updateForRender` y `_createNodeBuilderState`, `Backend.updateBinding` y `createRenderPipeline`, con los dos backends;
  * - `WebGPUBackend.createAttribute` y `_draw` (render/runs.ts);
  * - `NodeManager.updateForRender`, `Bindings.updateSharedForRender` y `NodeUniformsGroup.update` (render/sharedValues.ts);
@@ -19,6 +19,7 @@ import type { Node } from './tsl';
 export function installShortcuts(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean; quickCull: boolean; calmEvery: number; shareValues: boolean; programMsPerFrame: number }): void {
   const { _nodes: nodes, _bindings: bindings, backend } = renderer as unknown as Node;
   listChildrenQuickly();
+  writeBranchesOnce();
   updateSharedNodesOnce(nodes);
   forgetBuilders(nodes);
   freeOnlyWhatWasUsed(bindings);
@@ -57,6 +58,20 @@ function listChildrenQuickly(): void {
       }
     }
     return children;
+  };
+}
+
+/**
+ * Al armar un `If`, three.js 0.186 arma lo de adentro dos veces: la segunda, con lo que devuelve la primera y sin sus
+ * notas de lo ya hecho. Un `If` dentro de otro lo duplica de nuevo: el local de una casa, con cuatro, se armaba 16 veces.
+ * Es el cambio de three.js 0.187 (PR 34251), no devolver nada: el mismo shader, en la cuarta parte del tiempo. Se quita
+ * al pasar a esa versión.
+ */
+function writeBranchesOnce(): void {
+  (THREE.ContextNode.prototype as Node).setup = function (this: Node, builder: Node) {
+    const before = builder.addContext(this.value);
+    this.node.build(builder);
+    builder.setContext(before);
   };
 }
 
