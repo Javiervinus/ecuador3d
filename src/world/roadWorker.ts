@@ -7,7 +7,7 @@ import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
 import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
-import { busBlocks, busEdge, type BusLane, busLanes, type BusRoad, withBuses } from './streets/busLane';
+import { busBlocks, busEdge, busFits, type BusLane, busLanes, type BusRoad, withBuses } from './streets/busLane';
 import { crossGrids, markGrids } from './streets/grids';
 import { betweenHalves, halfAvenues, type MedianConfig, narrowMedians, shiftAt } from './streets/strips';
 import { straightZebras } from './streets/zebras';
@@ -187,6 +187,8 @@ const CROSSING_REACH = 30;
 const GRID_LOOK = 9;
 /** Con cuánto (m) gana la avenida al carril del bus que va con ella el suelo que les sigue a los dos. */
 const LENT_TIE = 0.05;
+/** Donde al bus no le queda su ancho no van sus bloques ni su raya: lo que hay ahí mide como si estuviera a esto (m) del borde de la avenida, por dentro, y el shader no ve calzada más allá. */
+const UNPARTED = 0.2;
 /** Hasta dónde llega el marco de una cancha fuera de ella (texeles). */
 const PITCH_REACH = 2.5;
 
@@ -277,6 +279,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
   );
   const buses: (BusLane | null)[] = wearSetup ? busLanes(busRoads, wearSetup.config.busLane) : [];
   const past = wearSetup?.config.busLane.past ?? 0;
+  const busRoom = wearSetup?.clutter.spots.block.room ?? 0;
   // Los senderos van al final: los que van por una vereda o cruzan una calzada no se pintan encima.
   const minPriority = raise?.minPriority ?? 0;
   const order = [...roads.keys()].sort((a, b) => Number(roads[a][0] < minPriority) - Number(roads[b][0] < minPriority));
@@ -399,7 +402,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           if (key >= ownKey[p]) continue;
           ownKey[p] = key;
           sidewalk[p] = lent ? 0 : own;
-          across[p] = side;
+          across[p] = lent && !busFits(bus!, at, busRoom) ? UNPARTED - (fitted ? (m[0] + m[1]) / 2 : hw) : side;
           along[p] = at;
           lanes[p] = fitted && code ? Math.sign(code) * (laneCount * laneCodeStride + (m[0] + m[1]) / laneCount) : code;
           tone[p] = look ? roadTone * look.tone : roadTone;

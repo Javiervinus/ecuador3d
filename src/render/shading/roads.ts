@@ -239,7 +239,7 @@ export const roadShading = once((roads: RoadShading) => {
         const codeChange = abs(read(uRoad2, ruv.add(vec2(texel, 0))).x.sub(t2.x)).add(abs(read(uRoad2, ruv.add(vec2(0, texel))).x.sub(t2.x))).toVar();
         const tol = uRoadMarkRules.w.toVar();
         const normal = gradient.div(max(gradAcross, GYE_ROAD_EPS)).toVar();
-        const frameOK = sub(1.0, smoothstep(tol, tol.mul(2.0), abs(gradAcross.sub(1.0)))).mul(sub(1.0, smoothstep(add(1.0, tol), add(1.0, tol.mul(2.0)), gradAlong))).mul(sub(1.0, step(config.markings.square, abs(dot(normal, turns))))).toVar();
+        const frameOK = sub(1.0, smoothstep(tol, tol.mul(2.0), abs(gradAcross.sub(1.0)))).mul(sub(1.0, smoothstep(add(1.0, tol), add(1.0, tol.mul(2.0)), gradAlong))).mul(sub(1.0, smoothstep(config.markings.square[0], config.markings.square[1], abs(dot(normal, turns))))).toVar();
         const period = uRoadMarkMisc.x.toVar();
         const reach = length(t1.zw).toVar();
         const owned = clamp(reach, 0.0, 1.0).toVar();
