@@ -48,6 +48,8 @@ export interface PlaceSite {
   box(x: number, z: number, halfU: number, halfV: number, angle: number, top: number, floor: boolean, bottom: number): void;
   /** Obstáculo o piso redondo de radio `r`. */
   circle(x: number, z: number, r: number, top: number, floor: boolean, bottom: number): void;
+  /** Sector de anillo con centro (cx, cz): radios, hacia dónde mira y su medio arco (rad, marco local). */
+  ring(cx: number, cz: number, inner: number, outer: number, angle: number, halfArc: number, top: number, floor: boolean, bottom: number): void;
   /** Un poste, un tronco o un macetero: los ajustes dejan atravesarlo. */
   post(x: number, z: number, r: number, top: number): void;
   /** Piso a `offset` sobre el terreno dentro del polígono (una vereda, una plaza). */
@@ -136,6 +138,8 @@ export interface PlaceType<F> {
   lights(f: F): PlaceLight[];
   /** Polígonos (marco local) donde no quedan edificios, árboles ni postes de los datos. */
   clear(f: F): number[][][];
+  /** Se ve desde toda la ciudad: se arma entero al abrir y no se quita. */
+  landmark?: true;
   /** Baja lo que solo hace falta para dibujarlo, si hay algo; se espera antes de armarlo por segunda vez. */
   load?(f: F): Promise<unknown> | null;
   /**
@@ -144,6 +148,19 @@ export interface PlaceType<F> {
    * lo que se ve.
    */
   build(f: F, kit: PlaceKit): Generator<void>;
+}
+
+/** Para `check`: deja pasar lo que cumple y, si no, falla diciendo en qué archivo y qué le falta. */
+export const needIn =
+  (where: string) =>
+  (ok: boolean, what: string): void => {
+    if (!ok) throw new Error(`${where}: ${what}`);
+  };
+
+/** Para `check`: falla si al archivo le falta alguna de sus partes, y dice cuál. */
+export function complete<F extends object>(f: F, parts: readonly (keyof F & string)[], where: string): void {
+  const missing = parts.filter((part) => f[part] === undefined);
+  if (missing.length) throw new Error(`${where}: falta ${missing.join(', ')}`);
 }
 
 const FILES = import.meta.glob('../../config/sites/*.json', { eager: true, import: 'default' });

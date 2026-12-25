@@ -22,7 +22,6 @@ import type { Heightmap } from './heightmap';
 import { NO_GLOW, Parts, colorsOf, dropSpares, glowOf, place, plan, strut } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
-import { type Palace, PalaceBuilder } from './palace';
 import type { Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import { type Church, ChurchBuilder } from './church';
 import type { Bronzes } from './bronzes';
@@ -235,9 +234,6 @@ export class Monuments {
         case 'lighthouse':
           this.lighthouse(root, site, m as Lighthouse);
           break;
-        case 'palace':
-          this.palace(root, site, m as Palace);
-          break;
         case 'church':
           this.church(root, site, m as Church);
           break;
@@ -330,45 +326,6 @@ export class Monuments {
     return mesh;
   }
 
-  /**
-   * El Palacio Municipal (world/palace.ts): se arma con sus propios vidrios y la bóveda del pasaje;
-   * sus macizos entran como edificios y el detalle fino se esconde de lejos.
-   */
-  private palace(root: THREE.Group, site: Site, p: Palace): void {
-    const finish = (f: { roughness: number; metalness: number; opacity?: number }) => createMonumentMaterial(this.cfg, f);
-    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
-    const y = (v: number): number => root.position.y + v;
-    new PalaceBuilder(p, {
-      root,
-      materials: { stone: this.material, glass: finish(p.glass), vault: finish(p.vault) },
-      terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top: y(top), floor, bottom: y(bottom) }),
-      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top: y(top), floor, bottom: y(bottom) }),
-      ring: (cx, cz, inner, outer, angle, halfArc, top, floor, bottom) => this.physics.ring(site, frameOf(root), { x: cx, z: cz, inner, outer, angle, halfArc }, { top: y(top), floor, bottom: y(bottom) }),
-      block: (outline, top) => {
-        const ring = new Float32Array(outline.length * 2);
-        outline.forEach((q, k) => {
-          const w = toWorld(frameOf(root), q.x, q.z);
-          ring[k * 2] = w.x;
-          ring[k * 2 + 1] = w.z;
-        });
-        let minX = Infinity;
-        let maxX = -Infinity;
-        let minZ = Infinity;
-        let maxZ = -Infinity;
-        for (let k = 0; k < ring.length; k += 2) {
-          minX = Math.min(minX, ring[k]);
-          maxX = Math.max(maxX, ring[k]);
-          minZ = Math.min(minZ, ring[k + 1]);
-          maxZ = Math.max(maxZ, ring[k + 1]);
-        }
-        this.physics.records.push({ y0: root.position.y, y1: y(top), rings: [ring], minX, maxX, minZ, maxZ, chunk: MONUMENT_CHUNK, roof: null });
-      },
-      near: (object, distance) => lod.items.push({ object, distance, near: true }),
-      far: (object, distance) => lod.items.push({ object, distance, near: false }),
-    }).build();
-    this.lod.push(lod);
-  }
   /**
    * Una iglesia con su plaza (world/church.ts): sus macizos entran como edificios, la plaza como
    * piso y el detalle chico se esconde de lejos.
@@ -486,7 +443,8 @@ export class Monuments {
       };
       return type.build(file, kit);
     };
-    this.onArrival(root, build, () => type.load?.(file) ?? null);
+    if (type.landmark) for (const _ of build(true));
+    else this.onArrival(root, build, () => type.load?.(file) ?? null);
   }
 
   /**
@@ -563,7 +521,7 @@ export class Monuments {
       near: (object, distance, perched) => lod.items.push({ object, distance, near: true, perched }),
       far: (object, distance) => lod.items.push({ object, distance, near: false }),
     };
-    if (!site) return { block: nothing, box: nothing, circle: nothing, post: nothing, ground: nothing, ...seen };
+    if (!site) return { block: nothing, box: nothing, circle: nothing, ring: nothing, post: nothing, ground: nothing, ...seen };
     const grow = (x: number, z: number, extent: number): void => {
       site.r = Math.max(site.r, Math.hypot(x - site.x, z - site.z) + extent);
     };
@@ -584,6 +542,11 @@ export class Monuments {
         this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom });
         const w = toWorld(frameOf(root), lx, lz);
         grow(w.x, w.z, r);
+      },
+      ring: (cx, cz, inner, outer, angle, halfArc, top, floor, bottom) => {
+        this.physics.ring(site, frameOf(root), { x: cx, z: cz, inner, outer, angle, halfArc }, { top, floor, bottom });
+        const w = toWorld(frameOf(root), cx, cz);
+        grow(w.x, w.z, outer);
       },
       post: (lx, lz, r, top) => {
         this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, prop: true });

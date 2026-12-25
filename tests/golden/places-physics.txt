@@ -557,7 +557,7 @@ parqueCentenario (-1697.6, 1636.9): 339 piezas 02ab5190630f, 0 contornos d751713
 laPerla (-376.3, 1261.6): 5 piezas f6658e6c61db, 0 contornos d75171398898
 rotonda (-750.4, 1943.2): 56 piezas f195ad804177, 0 contornos d75171398898
 faro (-335.2, 648.6): 1 piezas e5fde9b8c965, 0 contornos d75171398898
-palacioMunicipal (-930.6, 2238.9): 98 piezas 01773d5a1805, 2 contornos 44d0d63b3b80
+palacioMunicipal (-930.6, 2238.9): 98 piezas 01773d5a1805, 2 contornos a596dd09497c
 peajeBoliche (13235.0, 3020.0): 127 piezas fc9ebffd67a6, 0 contornos d75171398898
 peajeBoliche (13235.0, 3020.0): 0 piezas 13a260e8fd7a, 0 contornos d75171398898
 peajeBoliche (13235.0, 3020.0): 0 piezas c133d4924a6f, 0 contornos d75171398898
