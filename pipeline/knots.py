@@ -47,15 +47,24 @@ class Grid:
     junctions: dict
 
 
-def split_rows(grid: Grid, knots: list[Knot]) -> tuple[int, set[Key]]:
-    """Separa los nodos en las calles dibujadas. Devuelve cuántos cambió y qué cuadros tocó."""
+def split_rows(grid: Grid, knots: list[Knot]) -> tuple[int, set[Key], list[int]]:
+    """Separa los nodos en las calles dibujadas. Devuelve cuántos cambió, qué cuadros tocó y cuáles de la lista ya no están:
+    ni juntados en `at` ni separados en `to`."""
     touched: set[Key] = set()
-    count = 0
-    for knot in knots:
+    count, lost = 0, []
+    for n, knot in enumerate(knots):
         keys = _split_knot(grid, knot)
         count += bool(keys)
         touched |= keys
-    return count, touched
+        if not keys and not _has_vertex(grid, knot.to):
+            lost.append(n)
+    return count, touched, lost
+
+
+def _has_vertex(grid: Grid, p: np.ndarray) -> bool:
+    """Si alguna calle dibujada tiene un vértice en `p`."""
+    data = grid.load(grid.key_of(*p.tolist()))
+    return data is not None and any(_near(_points(row), p, SAME_ROW).any() for row in data["r"])
 
 
 def _points(row: list) -> np.ndarray:

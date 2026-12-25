@@ -331,21 +331,21 @@ class Heights:
         self.need[river] = np.maximum(self.need[river], net.base[river])
         # Los estribos macizos de un tablero de `raised`.
         self.solid = np.zeros(len(net.xy), dtype=bool)
-        for item in oc.get("raised", []):
-            self.raise_deck(item)
+        # Los de la lista que ya no encuentran su tablero.
+        self.lost = [item for item in oc.get("raised", []) if not self.raise_deck(item)]
         self.tree = shapely.STRtree(net.lines)
         self.y = net.ground.copy()
 
-    def raise_deck(self, item: dict) -> None:
+    def raise_deck(self, item: dict) -> bool:
         """Un viaducto que no cruza nada (`raised`): la foto da el alto de su piso en unos puntos de su eje
         (`line`: x, z, y), y entre ellos va recto. Las puntas siguen bajando a la calle, y con `solid` el primer y el
-        último tramo van sobre un muro y no sobre pilas."""
+        último tramo van sobre un muro y no sobre pilas. Devuelve si algún tablero pasa por esos puntos."""
         line = np.asarray(item["line"], dtype=float)
         spots = shapely.points(line[:, :2])
         decks = [k for k, p in enumerate(self.net.pieces) if p.kind == "deck"]
         far = np.asarray([shapely.distance(self.net.lines[k], spots).max() for k in decks])
         if far.min() > 2:
-            raise ValueError(f"bridges.overpass.raised: ningún tablero pasa por los puntos de {item['name']}")
+            return False
         p = self.net.pieces[decks[int(far.argmin())]]
         at = shapely.line_locate_point(self.net.lines[decks[int(far.argmin())]], spots)
         order = np.argsort(at)
@@ -353,6 +353,7 @@ class Heights:
         self.need[k] = np.maximum(self.need[k], np.interp(p.s[k - p.first], at[order], line[order, 2]))
         if item.get("solid"):
             self.solid[p.first : p.first + p.count] = (p.s < at[order[1]]) | (p.s > at[order[-2]])
+        return True
 
     @property
     def lift(self) -> np.ndarray:
@@ -2410,6 +2411,8 @@ class Fit:
     # Las cortadas que salen a la vía de al lado.
     joins: list[Join]
     net: Net
+    # Los viaductos de `raised` que ya no encuentran su tablero.
+    lost: list[dict]
 
 
 def fit_overpasses(data: dict, streets: Streets, stairs: list[np.ndarray], ground: Callable, wet: Callable, free: Callable, bc: dict, log: Callable) -> Fit:
@@ -2487,4 +2490,4 @@ def fit_overpasses(data: dict, streets: Streets, stairs: list[np.ndarray], groun
         f"Pasos a desnivel: {len(widths)} tableros, {len(h.crossings)} cruces · {len(sides)} rampas de calles que entran"
         f" ({sum(arc_of(r['xyz'])[-1] for r in sides):.0f} m) · calle levantada hasta {lift.max():.1f} m · {opened:.0f} m con borde abierto"
     )
-    return Fit(bridges, order, records, moves, split, cuts, joins, net)
+    return Fit(bridges, order, records, moves, split, cuts, joins, net, h.lost)

@@ -70,7 +70,7 @@ export interface TextConfig {
 }
 
 /**
- * public/world/search.json (step_search en pipeline/build_world.py): columnas; los textos, un
+ * public/world/search.json (step_search en pipeline/world/search.py): columnas; los textos, un
  * nombre por línea (los alternativos de cada uno separados por "|"); las coordenadas, enteras en
  * `unit` m y, como las columnas a, b de los cruces, cada una como diferencia con la anterior.
  */

@@ -17,7 +17,7 @@ type CabinConfig = AerialConfig['cabin'];
 type TowerConfig = AerialConfig['tower'];
 type FogConfig = GameConfig['render']['fog'];
 
-/** Tipo de cada punto de una línea (contrato con el paso `aerial` de pipeline/build_world.py). */
+/** Tipo de cada punto de una línea (contrato con el paso `aerial` de pipeline/world/aerial.py). */
 const POINT = { tower: 0, station: 1, portal: 2 } as const;
 /** Tipo de estación (AERIAL_STATION_TYPES del pipeline). */
 const STATION = { terminal: 0, stop: 1, technical: 2 } as const;
