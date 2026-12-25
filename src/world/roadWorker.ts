@@ -65,6 +65,8 @@ export interface RoadRequest {
   channelOf: number[];
   /** Canal de las calles de piedra (Las Peñas). */
   stoneChannel: number;
+  /** El de las losas de hormigón. */
+  slabChannel: number;
   /** Largo de un paso cebra (m). */
   crossing: number;
   /** Dónde termina de verdad la calzada de cada fila (ver streets/fit.ts); null: la de los datos. */
@@ -302,7 +304,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     const fresh = look?.fresh;
     if (fresh) nose ??= { r: fresh.corner, main: scratch.take(Float32Array, count, influence), turn: scratch.take(Float32Array, count, influence) };
     const edge = fresh && nose ? (prio >= fresh.mainPriority ? nose.main : nose.turn) : null;
-    const channel = (look?.stone && prio > 1) || look?.paved ? req.stoneChannel : req.channelOf[mat];
+    const channel = (look?.stone && prio > 1) || look?.paved ? req.stoneChannel : look?.slabs ? req.slabChannel : req.channelOf[mat];
     // Con adoquín a los lados, la calzada va primero (se dibuja encima) y él llena hasta el bordillo.
     const pavers = look?.pavers && channel < req.stoneChannel ? look.pavers : null;
     const inner = pavers?.asphalt ? 0 : channel;

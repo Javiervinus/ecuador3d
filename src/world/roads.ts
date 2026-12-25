@@ -354,6 +354,7 @@ export class Roads {
       channelOf: this.channelOf,
       crossing: this.cfg.crosswalk.length,
       stoneChannel: this.cfg.drawOrder.indexOf('paving'),
+      slabChannel: this.cfg.drawOrder.indexOf('concrete'),
     };
     const answer = new Promise<RoadResult | RoadError>((resolve) => this.pending.set(id, resolve));
     this.post(() => {
