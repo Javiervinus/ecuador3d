@@ -408,7 +408,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
 
   const parapet = subject.roof.kind === 'parapet' ? Math.min(range(cfg.parapet, SALT.parapet), height * 0.2) : 0;
   const shopFront = subject.fullShops && !arcade;
-  const base = snap(arcade ? arcade.height + cfg.arcade.fascia : cfg.sink + (shopFront ? Math.min(cfg.ground.shop, height * 0.7) : 0));
+  const base = snap(arcade ? arcade.height + cfg.arcade.fascia : cfg.sink + (shopFront ? Math.min(district.shopHeight ?? cfg.ground.shop, height * 0.7) : 0));
   const room = height - parapet - base;
   const storeys = Math.max(0, Math.min(31, Math.round(room / range(district.storey, SALT.storey))));
   const storey = storeys ? snap(room / storeys) : 0;

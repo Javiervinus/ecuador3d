@@ -25,4 +25,13 @@ export class ZoneMix {
     }
     return this.weights;
   }
+
+  /** Los colores que un tipo lleva cerca de (x, z), si ahí van todos parecidos: las tricimotos de un gremio. */
+  paint(kind: number, x: number, z: number): readonly string[] | null {
+    for (const { center, radius, paint } of config.zones.areas as { center: number[]; radius: number; paint?: Record<string, string[]> }[]) {
+      const own = paint?.[this.names[kind]];
+      if (own && Math.hypot(x - center[0], z - center[1]) < radius) return own;
+    }
+    return null;
+  }
 }

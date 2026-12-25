@@ -37,6 +37,7 @@
         "mix": {"pickup": 1.5, "tricimoto": 6, "moto": 1.6, "motoParked": 1.8, "suv": 0.6, "taxi": 0.8, "hatch": 1.1}
       },
       {"name": "suburbio", "center": [-5600, 3200], "radius": 2200, "fade": 1200, "mix": {"pickup": 1.3, "tricimoto": 4, "moto": 1.5, "motoParked": 1.6, "suv": 0.6}},
+      {"name": "abel-gilbert", "center": [-6870, 4310], "radius": 260, "fade": 260, "mix": {"tricimoto": 3}, "paint": {"tricimoto": ["#e0a312", "#d99a16", "#e8b11c"]}},
       {
         "name": "samborondon",
         "center": [1500, -7500],

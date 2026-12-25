@@ -6,6 +6,7 @@
     "alborada": { "tree": 0.12, "bags": 0.25, "bin": 0.15, "pot": 0.28 },
     "sauces": { "tree": 0.12, "bags": 0.25, "bin": 0.12, "pot": 0.28 },
     "suburbio": { "tree": 0.06, "bags": 0.38, "bin": 0.1, "pot": 0.25 },
+    "abel-gilbert": { "tree": 0.06, "bags": 0.38, "bin": 0.1, "pot": 0.25 },
     "guasmo": { "tree": 0.06, "bags": 0.38, "bin": 0.05, "pot": 0.2 }
   },
   "spots": {
