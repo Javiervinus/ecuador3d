@@ -54,6 +54,25 @@ test('a lo que no le llega su archivo descansa y se vuelve a pedir, sin detener 
   expect([log, load.mock.calls.length]).toEqual([['+b', '+a'], 2]);
 });
 
+test('una que falla al armarse se quita y no se repite, sin detener a las demás', async () => {
+  const log: string[] = [];
+  const failure = new Error('sin letrero');
+  const broken: Task = {
+    ...place('b', 20, 100, log),
+    *steps() {
+      log.push('+b');
+      yield;
+      throw failure;
+    },
+  };
+  const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const near = new NearFirst([place('a', 10, 100, log), broken, place('c', 30, 100, log)], budget, 0, 9);
+  await near.around(0, 0);
+  await wait(near, 0, 5);
+  expect(log).toEqual(['+a', '+b', '-b', '+c']);
+  expect(said.mock.calls).toEqual([['[places]', failure]]);
+});
+
 test('al alejarse quedan las mismas, sin importar cuál llegó antes', async () => {
   /** Las que siguen armadas a 5.000 m, si caben tres y llegaron en ese orden. */
   const left = async (names: string[]): Promise<string[]> => {
