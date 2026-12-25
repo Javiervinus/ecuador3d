@@ -79,6 +79,10 @@ en modo liviano; ya jugando, vuelve igual que estaba. Lo hace una vez cada `reop
 otra vez antes, sale el aviso con sus botones, para no quedar abriéndose en bucle. Si la perdió escondida,
 espera a que alguien la mire.
 
+**Una sola pestaña a la vez** (`src/core/oneCity.ts`, `config/game.json` → `oneCity`): si se abre el juego
+en otra pestaña del mismo navegador, la anterior suelta la tarjeta gráfica y queda con «La ciudad está
+abierta en otra pestaña» y un botón para seguir ahí. Salir a otra app y volver no recarga nada.
+
 La letra chica del aviso dice la versión (el commit), el paso exacto de la entrada, los envíos a la
 tarjeta que quedaban sin terminar y el último error de WebGPU, si hubo (`src/render/cardLog.ts`). Tampoco
 sale del dispositivo: sirve para una captura.

@@ -25,6 +25,15 @@
       "themeColor": "#0b1a22"
     }
   },
+  "oneCity": {
+    "name": "gye3d.city",
+    "waitMs": 800,
+    "elsewhere": {
+      "title": "La ciudad está abierta en otra pestaña",
+      "text": "Solo una la dibuja a la vez, para no llenar la memoria.",
+      "button": "Seguir aquí"
+    }
+  },
   "bootGuard": {
     "storageKey": "gye3d.bootGuard",
     "aliveSeconds": 60,

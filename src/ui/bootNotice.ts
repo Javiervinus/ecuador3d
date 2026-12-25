@@ -37,7 +37,7 @@ const openLight = (label: string): Action => ({ label, run: () => bootGuard.reop
 const openNormal: Action = { label: 'Probar en calidad normal', run: () => bootGuard.reopen('normal') };
 
 /** Pantalla completa con lo que pasó y qué se puede hacer. Queda la primera: lo que falle después es consecuencia. */
-function showNotice(title: string, text: string, trace: string[], [first, second]: [Action, Action]): void {
+function showNotice(title: string, text: string, trace: string[], actions: Action[]): void {
   if (document.querySelector('.boot-notice')) return;
   const notice = node('section', 'boot-notice');
   notice.tabIndex = -1;
@@ -48,8 +48,8 @@ function showNotice(title: string, text: string, trace: string[], [first, second
   const message = node('div', 'bn-message');
   message.setAttribute('role', 'alert');
   const buttons = node('div', 'bn-buttons');
-  for (const [action, className] of [[first, 'bn-main'], [second, 'bn-other']] as const) {
-    const button = node('button', className, action.label);
+  for (const [k, action] of actions.entries()) {
+    const button = node('button', k ? 'bn-other' : 'bn-main', action.label);
     button.type = 'button';
     button.addEventListener('click', action.run);
     buttons.append(button);
@@ -92,6 +92,13 @@ export function showGraphicsLost(reason: string): void {
   );
 }
 
+/** Se abrió en otra pestaña, y esta soltó la tarjeta gráfica (core/oneCity.ts). */
+export function showElsewhere(): void {
+  bootGuard.rest();
+  const { title, text, button } = game.oneCity.elsewhere;
+  showNotice(title, text, [], [{ label: button, run: () => bootGuard.resumeHere() }]);
+}
+
 /** El arranque falló. Al recargar o salir también se cortan las descargas: se espera a ver si la página sigue ahí. */
 export function startFailed(err: unknown): void {
   window.setTimeout(() => showStartError(err), cfg.errorDelayMs);
@@ -99,7 +106,7 @@ export function startFailed(err: unknown): void {
 
 /** No es una caída, así que no cuenta: se ofrece repetir igual. */
 function showStartError(err: unknown): void {
-  if (bootGuard.startingOver) return;
+  if (bootGuard.startingOver || document.querySelector('.boot-notice')) return;
   const end = bootGuard.stop(err instanceof Error ? err.message : String(err), false);
   const retry: Action = { label: 'Probar otra vez', run: () => location.reload() };
   const graphics = end.stage === 'renderer';

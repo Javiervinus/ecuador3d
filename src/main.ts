@@ -1,8 +1,9 @@
 // Primero: con qué se avisa si algo de lo que sigue falla, y la config ajustada al dispositivo (perfiles) antes
 // de que otro módulo la lea.
-import { showBlocked, showGraphicsLost, showPrevious, showReopened, startFailed, startCovered } from './ui/bootNotice';
+import { showBlocked, showElsewhere, showGraphicsLost, showPrevious, showReopened, startFailed, startCovered } from './ui/bootNotice';
 import { activeProfiles } from './core/profile';
 import { bootGuard, stage } from './core/bootGuard';
+import { Turn } from './core/oneCity';
 import { fetchAhead, lendAhead } from './core/ahead';
 import { downloadAside } from './core/downloads';
 import { again, download, forgetReloads, insist, wait } from './core/retry';
@@ -49,6 +50,7 @@ import { SteadyQuality } from './render/steadyQuality';
 import { TimeOfDay } from './render/timeOfDay';
 import { drawToCanvas } from './render/canvasSamples';
 import { CardLog } from './render/cardLog';
+import { letGo } from './render/deviceLost';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { sendOnce } from './render/sendOnce';
@@ -156,6 +158,8 @@ const params = new URLSearchParams(window.location.search);
 const meterCode = params.has('medir') ? import('./meter/meter').catch(() => null) : null;
 
 async function main(): Promise<void> {
+  // Se pide ya: si otra pestaña tiene la ciudad, la suelta mientras aquí baja lo primero.
+  const turn = new Turn();
   const container = document.getElementById('world');
   if (!container) throw new Error('Falta #world');
   const manifestUrl = new URL(game.worldUrl, document.baseURI).href;
@@ -206,6 +210,7 @@ async function main(): Promise<void> {
   const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
 
   stage('renderer');
+  await turn.ready;
   const renderer = await createRenderer(container, game.render, game.quality.gpuTimer);
   const oneByOne = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
   bootGuard.renderer = oneByOne ? 'WebGL2' : 'WebGPU';
@@ -220,6 +225,12 @@ async function main(): Promise<void> {
     void renderer.setAnimationLoop(null);
     showGraphicsLost([info.reason, info.message].filter(Boolean).join(': '));
   };
+  turn.onGone(() => {
+    graphicsLost = true;
+    void renderer.setAnimationLoop(null);
+    letGo(renderer);
+    showElsewhere();
+  });
   showPrevious();
   stage('world');
   const scene = new THREE.Scene();

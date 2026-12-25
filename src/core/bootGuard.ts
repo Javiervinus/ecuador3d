@@ -218,6 +218,17 @@ class BootGuard {
     return this.goingBack;
   }
 
+  /** El juego se detuvo porque sigue en otra pestaña (core/oneCity.ts): no es una caída ni deja rastro. */
+  rest(): void {
+    this.pause();
+    this.stopped = true;
+  }
+
+  /** Lo mismo, en esta pestaña y donde estaba. */
+  resumeHere(): void {
+    this.open(true);
+  }
+
   /** Vuelve a abrir la página en modo liviano o en calidad normal (solo porque alguien lo pidió). */
   reopen(mode: 'light' | 'normal'): void {
     const saved = this.update((m) => {
@@ -239,7 +250,8 @@ class BootGuard {
     if (profiles.length) url.searchParams.set('profile', profiles.join(','));
     else url.searchParams.delete('profile');
     if (url.href === location.href) location.reload();
-    else location.assign(url);
+    // Sin dejar esta atrás: el navegador la guardaría entera, con lo que ocupa.
+    else location.replace(url);
   }
 
   /** Lo que se eligió a mano vale hasta que ese modo muere: después decide otra vez la cuenta. */
