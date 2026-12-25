@@ -53,6 +53,8 @@ export interface PostsWorld {
 export class UtilityPosts {
   /** Faroles de cada celda, por si cambian de lugar antes de llegar a ella. */
   private readonly index = new Map<string, number[]>();
+  /** Los de dos brazos de cada celda: van en el medio de un parterre. */
+  private readonly medians = new Map<string, number[]>();
   private readonly cells = new Map<string, Post[]>();
   /** Celdas a medio llenar: quien las pida sigue donde quedaron. */
   private readonly filling = new Map<string, Generator<void>>();
@@ -69,9 +71,11 @@ export class UtilityPosts {
     for (let k = 0; k < lamps.count; k++) {
       if (lamps.elevated[k] || lamps.pole[k] === POLE.hung || lamps.h[k] < cfg.minHeight) continue;
       const key = this.key(lamps.x[k], lamps.z[k]);
-      const list = this.index.get(key);
-      if (list) list.push(k);
-      else this.index.set(key, [k]);
+      for (const index of lamps.pole[k] === POLE.twin ? [this.index, this.medians] : [this.index]) {
+        const list = index.get(key);
+        if (list) list.push(k);
+        else index.set(key, [k]);
+      }
     }
   }
 
@@ -113,8 +117,7 @@ export class UtilityPosts {
     const { lamps } = this;
     const list: Post[] = [];
     for (const k of this.index.get(key) ?? []) {
-      // Por el medio de un parterre no van cables.
-      if (lamps.pole[k] && lamps.pole[k] !== POLE.twin && !this.world.clear(lamps.x[k], lamps.z[k])) list.push({ x: lamps.x[k], y: lamps.y[k], z: lamps.z[k], h: lamps.h[k], arm: lamps.arm[k], power: true, lamp: true });
+      if (this.carries(k) && !this.world.clear(lamps.x[k], lamps.z[k])) list.push({ x: lamps.x[k], y: lamps.y[k], z: lamps.z[k], h: lamps.h[k], arm: lamps.arm[k], power: true, lamp: true });
     }
     this.cells.set(key, list);
     const net = this.world.streets();
@@ -157,9 +160,15 @@ export class UtilityPosts {
     return { seed: Math.round(turn * 40) * 7919 + across, fold };
   }
 
-  /** De qué lado van sus faroles (0 = no tiene). */
+  /** ¿Es un farol que lleva cables? El de dos brazos no: por el medio de un parterre no pasan. */
+  private carries(k: number): boolean {
+    return this.lamps.pole[k] !== POLE.none && this.lamps.pole[k] !== POLE.twin;
+  }
+
+  /** De qué lado va su línea: el de sus faroles o, si a un lado tiene un parterre con los de dos brazos, el otro (0 = no tiene). */
   private lampSide(net: TrafficNetwork, e: number, fold: number): number {
     let sum = 0;
+    let median = 0;
     const p = pointOn(net, e, net.length[e] / 2);
     const [nx, nz] = [-p.dz * fold, p.dx * fold];
     const half = net.length[e] / 2;
@@ -169,10 +178,12 @@ export class UtilityPosts {
         const out = dx * nx + dz * nz;
         if (Math.abs(out) > 14 || Math.abs(dx * p.dx + dz * p.dz) > half) continue;
         // Su brazo mira a esta calle, no a la que cruza.
-        if (-(Math.cos(this.lamps.arm[k]) * nx + Math.sin(this.lamps.arm[k]) * nz) * Math.sign(out) > 0.8) sum += Math.sign(out);
+        const facing = -(Math.cos(this.lamps.arm[k]) * nx + Math.sin(this.lamps.arm[k]) * nz) * Math.sign(out);
+        if (this.lamps.pole[k] === POLE.twin) median += Math.abs(facing) > 0.8 ? Math.sign(out) : 0;
+        else if (facing > 0.8) sum += Math.sign(out);
       }
     }
-    return Math.sign(sum);
+    return Math.sign(-median || sum);
   }
 
   private neighbours(x: number, z: number): [number, number][] {
@@ -195,10 +206,23 @@ export class UtilityPosts {
       const spot = this.world.curb.stand(x, z, plant.needs);
       // Junto al bordillo de esta calle, no al de la que cruza.
       if (!spot || Math.cos(spot.arm) * -nx + Math.sin(spot.arm) * -nz < 0.8 || this.world.clear(spot.x, spot.z)) continue;
+      if (this.median(spot.x, spot.z, Math.cos(spot.arm), Math.sin(spot.arm))) return;
       const y = this.world.ground(spot.x, spot.z);
       this.cells.get(`${i},${j}`)!.push({ ...spot, y, h: plant.height, power, lamp: false });
       return;
     }
+  }
+
+  /** ¿Es un parterre con postes de dos brazos? (ax, az): hacia la calle. */
+  private median(x: number, z: number, ax: number, az: number): boolean {
+    const { lamps } = this;
+    const [along, across] = this.cfg.plant.median;
+    return this.neighbours(x, z).some(([i, j]) =>
+      this.medians.get(`${i},${j}`)?.some((k) => {
+        const [dx, dz] = [lamps.x[k] - x, lamps.z[k] - z];
+        const behind = -(dx * ax + dz * az);
+        return behind > -1 && behind < across && Math.abs(dz * ax - dx * az) < along;
+      }));
   }
 
   /** ¿Ya hay un poste de esa vereda cerca? Cuenta los faroles de las celdas vecinas, aunque no estén listas. */
@@ -211,6 +235,6 @@ export class UtilityPosts {
     for (const q of this.around(x, z, apart)) if (close(q.x, q.z, q.arm)) return true;
     const { lamps } = this;
     return this.neighbours(x, z).some(([i, j]) =>
-      !this.cells.has(`${i},${j}`) && this.index.get(`${i},${j}`)?.some((k) => lamps.pole[k] && close(lamps.x[k], lamps.z[k], lamps.arm[k])));
+      !this.cells.has(`${i},${j}`) && this.index.get(`${i},${j}`)?.some((k) => this.carries(k) && close(lamps.x[k], lamps.z[k], lamps.arm[k])));
   }
 }

@@ -251,7 +251,8 @@ modelados (tienen su propia vereda) ni al pie de los puentes.
   propone los sitios según el barrio (`config/clutter.json`) y `world/streetClutter.ts` descarta lo que cae en
   un edificio, un poste, un lugar modelado o al lado de un árbol real. Son cinco mallas instanciadas alrededor
   de la cámara; los árboles se dibujan con los demás. Los sumideros los pinta el shader, junto a las tapas.
-- **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan;
+- **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan. En
+  un parterre con postes de dos brazos no pone ninguno: la línea va por la otra vereda.
   `world/overheadWires.ts` tiende entre ellos los mazos, los cruces de esquina y las acometidas, con la densidad
   de cada barrio (`config/game.json` → `overheadWires`). Es una estimación hecha con fotos. Ningún tramo cruza un
   tablero a menos de `overDeck` (m por debajo y por encima de su calzada): ahí la línea se corta.

@@ -1356,7 +1356,7 @@
     "post": { "reference": 10, "radius": [0.15, 0.09], "max": 900, "color": "#a19d94" }, "graze": 0.9, "overDeck": [1, 4],
     "plant": {
       "classes": ["secondary", "tertiary", "residential", "unclassified", "road", "living_street"],
-      "spacing": 33, "corner": 5, "minLength": 22, "height": 9.5, "apart": 21, "near": 6, "reach": 14, "shifts": [0, 4, -4, 8, -8, 12],
+      "spacing": 33, "corner": 5, "minLength": 22, "height": 9.5, "apart": 21, "near": 6, "reach": 14, "shifts": [0, 4, -4, 8, -8, 12], "median": [45, 6],
       "needs": { "inset": 0.4, "radius": 0.2, "free": 0.6, "slack": 3 }
     },
     "drops": {
