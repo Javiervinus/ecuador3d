@@ -728,6 +728,24 @@ for (const street of cfg.kerbside) {
   }
   say(`${street.name}: ${metres} m de estacionamiento`);
 }
+// Un pasaje de cemento de pared a pared: en la calle no hay ni vereda ni bordillo, y el piso se mete `under` m bajo las casas.
+for (const lane of cfg.wallToWall) {
+  const [x0, z0, x1, z1] = lane.box;
+  for (const way of ways) {
+    if (way.priority !== lane.priority || !inScope(way)) continue;
+    way.sections.forEach((s, k) => {
+      const [x, z, dx, dz] = at(way, Math.min(way.s[way.s.length - 1], Math.max(way.s[0], k * step)));
+      if (x < x0 || x > x1 || z < z0 || z > z1) return;
+      for (const side of [0, 1]) {
+        const most = way.full.travel[side] + lane.spare;
+        s.travel[side] = Math.min(most, wallAt(x, z, ...outward(side, dx, dz), most)) + lane.under;
+        s.walk[side] = 0;
+      }
+      s.park = [0, 0];
+      way.changed = true;
+    });
+  }
+}
 say('calzadas ajustadas');
 
 // ---------------------------------------------------------------- informe

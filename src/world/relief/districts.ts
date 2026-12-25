@@ -21,6 +21,17 @@ export interface WeightedColor {
   family?: string;
 }
 
+/** Un vano puesto a mano: `at` = su centro, en metros desde la punta izquierda del muro visto desde la calle; `y` = metros sobre la vereda (en un piso de arriba, sobre ese piso). */
+export interface FrontOpening {
+  kind: 'window' | 'entrance' | 'garage' | 'vent';
+  at: number;
+  y: number;
+  width: number;
+  height: number;
+  floor?: number;
+  bars?: boolean;
+}
+
 export interface DistrictStyle {
   /** Alto de un piso. */
   storey: Range;
@@ -113,6 +124,8 @@ export interface DistrictStyle {
     /** Farol de hierro colgado del muro, que alumbra la calle. */
     lantern?: number;
   };
+  /** Una casa que se reconoce (config/fronts): los vanos de cada muro, por hacia dónde mira. El muro que no está sigue la regla de su barrio. */
+  openings?: Partial<Record<'n' | 'e' | 's' | 'w', FrontOpening[]>>;
   /** Peso de cada estilo de edificio de varios pisos (config/game.json → buildings.relief.styles). */
   blocks: Weighted;
 }
