@@ -5,7 +5,7 @@
  *
  * los escribe de nuevo en tests/limits.json después de arreglar algo o de mover un archivo, y se niega si alguno sube.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 /** Avisos por regla y, dentro de cada una, por archivo. */
@@ -17,7 +17,10 @@ const FOLDERS = ['src', 'server', 'pipeline', 'tests', 'tools'];
 const run = (command: string, ...args: string[]): string => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 
 export function countNow(): Counts {
-  const { diagnostics } = JSON.parse(run('node_modules/.bin/oxlint', '-f', 'json', ...FOLDERS)) as {
+  // Con una regla en «error» sale con código 1: igual dice qué archivo la rompió, y eso es lo que se compara.
+  const { stdout, stderr, error } = spawnSync('node_modules/.bin/oxlint', ['-f', 'json', ...FOLDERS], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (!stdout) throw error ?? new Error(`oxlint no respondió: ${stderr}`);
+  const { diagnostics } = JSON.parse(stdout) as {
     diagnostics: { code: string; filename: string }[];
   };
   const counts: Counts = {};
