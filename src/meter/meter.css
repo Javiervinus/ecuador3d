@@ -31,6 +31,10 @@ body.touch .meter-button {
     top: 186px;
   }
 }
+/* La prueba que camina sola: un dedo en la ciudad le movería la cámara. */
+body.measuring :is(#world, #touch) {
+  pointer-events: none;
+}
 body.paused .meter-button {
   display: none;
 }
@@ -155,6 +159,12 @@ body.paused .meter-button {
 .ms-compared p {
   margin-top: 0.5em;
   font-weight: 600;
+}
+.ms-route .ms-table {
+  margin-bottom: 0.6em;
+}
+.ms-route small {
+  margin-top: 0.5em;
 }
 .ms-facts {
   display: grid;
