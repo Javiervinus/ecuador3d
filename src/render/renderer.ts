@@ -6,6 +6,7 @@ import { CockpitFill, CockpitFillNode } from './cockpit';
 import { reportEveryLoss } from './deviceLost';
 import { drawSolidFirst } from './drawOrder';
 import { installFirstDraws } from './firstDraws';
+import { forgetGroups } from './forgetGroups';
 import { installFreshViews } from './freshViews';
 import { installInstancing } from './instancing';
 import { NightLight, NightLightNode } from './nightLight';
@@ -63,6 +64,7 @@ export async function createRenderer(
   installShortcuts(renderer, cfg);
   dropCanvasSamples(renderer, cfg.phoneCard);
   installOnePass(renderer, cfg.phoneCard);
+  forgetGroups(renderer);
   installFreshViews(renderer, cfg.freshViews);
   installPlainBuffers(renderer, cfg.plainBuffers);
   installFirstDraws(renderer, cfg.firstDraws);
