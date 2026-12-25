@@ -1,7 +1,7 @@
 import type { LastPlace } from '../../player/lastPlace';
 import type { Hud } from '../../ui/hud';
-import { keepLastWords } from '../lastWords';
-import { type MeterCode, openMeter } from '../meter';
+import { keepLastWords } from './lastWords';
+import { type MeterCode, openMeter } from './meter';
 import { followSize } from '../play/followSize';
 import type { Loop } from '../play/loop';
 import { leaveStill, uploadBeforeSeen } from './atRest';

@@ -1,13 +1,13 @@
-import game from '../../config/game.json';
-import { createBench } from '../dev/bench';
-import { createShots } from '../dev/shots';
-import type { Roster } from '../player/characters';
-import { fleetDraw } from '../vehicles/fleet';
-import type { City } from './boot/city';
-import type { Game } from './boot/openGame';
-import type { Drawing } from './boot/openRenderer';
-import type { Loop } from './play/loop';
-import type { Screen } from './screens';
+import game from '../../../config/game.json';
+import { createBench } from '../../dev/bench';
+import { createShots } from '../../dev/shots';
+import type { Roster } from '../../player/characters';
+import { fleetDraw } from '../../vehicles/fleet';
+import type { City } from './city';
+import type { Game } from './openGame';
+import type { Drawing } from './openRenderer';
+import type { Loop } from '../play/loop';
+import type { Screen } from '../screens';
 
 interface Parts {
   container: HTMLElement;

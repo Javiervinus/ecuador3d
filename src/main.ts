@@ -52,7 +52,7 @@ async function main(): Promise<void> {
 
   if (import.meta.env.DEV) {
     // Se ve desde la consola como `__gye: { bench, shots, …todo esto }`.
-    const { openConsole } = await import('./app/devtools');
+    const { openConsole } = await import('./app/boot/devtools');
     openConsole({ container, drawing, city, opened, roster: first.roster, loop });
   }
 }

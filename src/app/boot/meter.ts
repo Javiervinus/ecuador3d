@@ -1,12 +1,12 @@
-import game from '../../config/game.json';
-import type { Way } from '../meter/counts';
-import type { Meter } from '../meter/meter';
-import type { Game } from './boot/openGame';
-import type { Playing } from './boot/openPlayer';
-import type { Drawing } from './boot/openRenderer';
+import game from '../../../config/game.json';
+import type { Way } from '../../meter/counts';
+import type { Meter } from '../../meter/meter';
+import type { Game } from './openGame';
+import type { Playing } from './openPlayer';
+import type { Drawing } from './openRenderer';
 
 /** El código que mide, que solo se baja si se abrió para medir. */
-export type MeterCode = typeof import('../meter/meter');
+export type MeterCode = typeof import('../../meter/meter');
 
 interface Parts {
   /** Lo que dice el link: qué se mide. */

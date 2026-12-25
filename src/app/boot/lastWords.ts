@@ -1,10 +1,10 @@
-import { bootGuard } from '../core/bootGuard';
-import type { Meter } from '../meter/meter';
-import { cardMegabytes } from '../render/cardMemory';
-import type { Heightmap } from '../world/heightmap';
-import type { Card } from './boot/card';
-import type { EntryGate } from './boot/entryGate';
-import type { Playing } from './boot/openPlayer';
+import { bootGuard } from '../../core/bootGuard';
+import type { Meter } from '../../meter/meter';
+import { cardMegabytes } from '../../render/cardMemory';
+import type { Heightmap } from '../../world/heightmap';
+import type { Card } from './card';
+import type { EntryGate } from './entryGate';
+import type { Playing } from './openPlayer';
 import { way } from './meter';
 
 interface Parts {
