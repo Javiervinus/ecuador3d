@@ -310,10 +310,11 @@ def skirt(name: str, a: tuple[float, float], b: tuple[float, float], tall: float
         site.data["tiles"].append({"ring": [[round(v1, 2), round(y1 - 0.4, 2)], [round(v0, 2), round(y0 - 0.4, 2)], [round(v0, 2), round(y0 + tall, 2)], [round(v1, 2), round(y1 + tall, 2)]], "t": -0.18, "look": look})
 
 
-skirt("zocalo-crema-este", (-4564.3, -5074.6), (-4564.3, -5097.0), 0.72, "mustardPaint")
-skirt("zocalo-crema-sur", (-4577.8, -5074.6), (-4564.3, -5074.6), 0.62, "mustardPaint", ((11.6, 13.1),))
-skirt("zocalo-salmon-sur", (-4560.2, -5075.9), (-4546.2, -5075.9), 0.95, "terracottaPaint", ((7.1, 8.1), (11.3, 14.0)))
-skirt("zocalo-salmon-oeste", (-4560.2, -5083.0), (-4560.2, -5075.9), 0.95, "terracottaPaint", ((3.8, 5.0),))
+# Cada franja sale 0,18 m del muro: en la esquina que comparte con otra se alarga eso mismo, para que se junten.
+skirt("zocalo-crema-este", (-4564.3, -5074.42), (-4564.3, -5097.0), 0.72, "mustardPaint")
+skirt("zocalo-crema-sur", (-4577.8, -5074.6), (-4564.3, -5074.6), 0.62, "mustardPaint", ((11.6, 13.5),))
+skirt("zocalo-salmon-sur", (-4560.38, -5075.9), (-4546.2, -5075.9), 0.95, "terracottaPaint", ((7.28, 8.28), (11.48, 14.18)))
+skirt("zocalo-salmon-oeste", (-4560.2, -5083.0), (-4560.2, -5075.72), 0.95, "terracottaPaint", ((3.8, 5.0),))
 
 # El escalón de cemento en la esquina de la casa crema.
 step = Site("escalon", -4565.5, -5074.15)
@@ -346,7 +347,7 @@ structures = {
     "openings": [],
     "roofs": [],
     "runs": [],
-    "spots": [{"what": "pathPole", "at": [-4560.9, round(N - 0.62, 2)], "turn": 270}],
+    "spots": [{"what": "streetArm", "at": [-4560.9, round(N - 0.62, 2)], "turn": 270}],
     "blocks": [{k: v for k, v in b.items() if v or k != "tiles"} for b in blocks],
     "tracks": tracks,
     "cars": [[-4573.6, -5073.25, 180, 90]],
@@ -358,11 +359,11 @@ def plant(x: float, z: float, wide: float, tall: float, k: int) -> list[float]:
     return [round(x, 2), round(z, 2), (k * 137) % 360, round(wide * 10), round(tall * 10)]
 
 
-scrub = [(-4581.0 - 2.2 * noise(k), -5081.0 + 15.5 * noise(k + 70), k) for k in range(17)]
+scrub = [(-4581.0 - 2.2 * noise(k), -5081.0 + 15.5 * noise(k + 70), k) for k in range(13)]
 plants = {
     "note": "Lo escribe pipeline/plan_colinas.py. Dónde está cada copa, de la foto aérea; la especie, supuesta.",
     "plants": {
-        "ficus": [plant(-4583.0, -5066.9, 5.2, 5.0, 1), plant(-4583.0, -5077.9, 4.8, 4.8, 2), plant(-4580.6, -5088.5, 6.2, 5.8, 3), plant(-4580.4, -5096.0, 6.6, 6.2, 5)],
+        "neem": [plant(-4583.0, -5066.9, 3.8, 4.4, 1), plant(-4583.0, -5077.9, 3.4, 4.1, 2), plant(-4580.6, -5088.5, 5.0, 5.4, 3), plant(-4580.4, -5096.0, 5.4, 5.8, 5)],
         "matorral": [plant(x, z, 1.0 + noise(k + 3), 0.7 + 0.7 * noise(k + 8), k) for x, z, k in scrub if abs(z - GROTTO[1]) > 1.5],
         "seto": [plant(-4578.75, -5070.9, 0.6, 1.15, 4), plant(-4578.75, -5070.0, 0.6, 1.2, 6)],
         "almendro_joven": [plant(-4544.6, -5076.9, 2.6, 4.2, 7), plant(-4538.1, -5066.5, 2.0, 3.6, 8)],
