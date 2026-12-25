@@ -224,7 +224,7 @@ export class Meter {
   private get variant(): string {
     const { renderer, quality, hour } = this.host;
     const webgl = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
-    const parts = [this.asked.has('fija') ? `calidad fija en ×${quality.current.pixelRatio}` : 'como se juega', this.asked.has('mitad') && 'mitad de dibujos', webgl && 'WebGL2'];
+    const parts = [this.asked.has('fija') ? `calidad fija en ×${quality.current.pixelRatio.toLocaleString('es-EC')}` : 'como se juega', this.asked.has('mitad') && 'mitad de dibujos', webgl && 'WebGL2'];
     return `${parts.filter(Boolean).join(', ')}, ${hour().toLowerCase()}`;
   }
 
