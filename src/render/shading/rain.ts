@@ -33,7 +33,8 @@ export const soak = (color: Node, roughness: Node, share: number, open?: Node): 
 export const lampReflection = (normal: Node, wet: Node, pool: Node): Node =>
   Fn(() => {
     const out = vec3(0).toVar();
-    const water = max(wet.mul(film.shine), pool).mul(nightLight.uLightsOn).toVar();
+    // El pasto se moja, pero no guarda agua lisa encima: con menos de `mirror` no hay espejo.
+    const water = max(wet.mul(film.shine).mul(smoothstep(film.mirror[0], film.mirror[1], wet)), pool).mul(nightLight.uLightsOn).toVar();
     If(water.greaterThan(0.01), () => {
       const toEye = normalize(cameraPosition.sub(positionWorld)).toVar();
       const ahead = normalize(toEye.xz).toVar();
