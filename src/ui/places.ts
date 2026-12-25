@@ -258,6 +258,13 @@ function ringCentroid(ring: number[]): { x: number; z: number; area: number } {
 /** Tres estrellas de la bandera de Guayaquil, para el marcador. */
 const STARS = `<svg viewBox="0 0 14 6" aria-hidden="true"><circle cx="2" cy="3" r="1.5"/><circle cx="7" cy="3" r="1.5"/><circle cx="12" cy="3" r="1.5"/></svg>`;
 
+/** Las fichas que tienen lugar. La que no se encontró al armar el mapa no sale, y el juego sigue. */
+function placed<T extends { id: string }>(entries: T[], anchors: Record<string, unknown>): T[] {
+  const missing = entries.filter(({ id }) => !anchors[id]);
+  if (import.meta.env.DEV && missing.length) console.warn(`config/places.json: sin lugar en el manifest (corre el paso places): ${missing.map(({ id }) => id).join(', ')}`);
+  return entries.filter(({ id }) => anchors[id]);
+}
+
 /**
  * Lugares con historia:
  * - Título de zona: al entrar a un barrio (límites de OSM, paso `places`), su nombre arriba, con
@@ -366,10 +373,8 @@ export class PlaceGuide {
     for (const node of [this.card, this.chip, this.pins]) node.addEventListener('pointerdown', (e) => e.stopPropagation());
 
     this.places = [];
-    for (const entry of entries) {
-      const anchor = info.anchors[entry.id];
-      if (!anchor) throw new Error(`config/places.json: "${entry.id}" no está en el manifest (corre el paso places del pipeline)`);
-      const [cx, cz, ax, az] = anchor;
+    for (const entry of placed(entries, info.anchors)) {
+      const [cx, cz, ax, az] = info.anchors[entry.id];
       const pin = element('div', 'place-pin', this.pins);
       pin.innerHTML = `<span class="pin-mark">${STARS}</span>`;
       const label = element('span', 'pin-label', pin);

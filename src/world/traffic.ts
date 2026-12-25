@@ -77,7 +77,7 @@ export interface TrafficObstacle {
 }
 
 /**
- * Red de calles (pipeline/build_world.py, paso `traffic`): tramos entre cruces con su eje, los
+ * Red de calles (pipeline/world/traffic.py, paso `traffic`): tramos entre cruces con su eje, los
  * carriles en cada sentido, la velocidad, la clase y banderas. Además arma, por nodo, los tramos
  * por los que se puede salir (tramo·2 + 1 si es a contramano del dibujo).
  */

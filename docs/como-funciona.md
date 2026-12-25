@@ -51,6 +51,16 @@ Límites de las fuentes:
 ~400 MB de descargas reutilizables en `pipeline/.cache/`. Los pasos se pueden rehacer sueltos:
 `uv run pipeline/build_world.py --steps imagery,trees`.
 
+`build_world.py` es solo la entrada: la lista de pasos, su orden y el manifest. Cada paso vive en
+`pipeline/world/` (`roads.py`, `bridges.py`…), y lo que comparten (el marco, el contexto, leer y
+escribir) en `pipeline/world/base.py`. Un paso nuevo es un archivo ahí y una línea en `RUNNERS`.
+CI revisa el Python sin correrlo; en la máquina es `uvx ruff@0.17.8 check pipeline`.
+
+**Correcciones que ya no encuentran su lugar.** Más de mil entradas de `config/` están atadas a un punto: un edificio,
+una calle, un puente, un lago. OSM y Overture cambian a diario, y alguna siempre se queda sin lo que corregía. Eso no para
+el armado: se salta, y al final sale la lista (archivo, regla, punto, qué encontró y por qué estaba) con código de salida
+1. Un error de quien escribe la config sí lo para.
+
 | Paso | Qué hace |
 |---|---|
 | `water` | Ríos y esteros de Overture → polígonos locales |

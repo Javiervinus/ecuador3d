@@ -57,30 +57,6 @@
       "headBone": "Bip01_Head"
     },
     "human": {
-      "build": {
-        "baseUrl": "https://raw.githubusercontent.com/dustinc555/mygame/6f12ffb2f924af86d910ade13e6e2ba3df8cd3df/assets/vendor/quaternius/universal_base_characters/",
-        "body": "base_characters/Regular_Male_FullBody.gltf",
-        "attachments": ["head_attachments/Hair_SimpleParted.gltf"],
-        "animations": {
-          "url": "https://media.githubusercontent.com/media/EspacioKoop/expediente-legado/d6b6bf432e2f6eb587ecc980756a0a6cb4f752c8/godot/assets/cc0/quaternius_ual/UAL1_Standard.glb",
-          "clips": [
-            "Idle_Loop",
-            "Walk_Loop",
-            "Jog_Fwd_Loop",
-            "Jump_Loop",
-            "Swim_Fwd_Loop",
-            "Swim_Idle_Loop",
-            "Driving_Loop",
-            "Push_Loop"
-          ],
-          "translationBones": ["pelvis"]
-        },
-        "dropAttributes": ["COLOR_0", "COLOR_1", "TEXCOORD_1", "TEXCOORD_2", "TEXCOORD_3"],
-        "textureSize": 1024,
-        "textureFormat": "webp",
-        "textureQuality": 85
-      },
-      "output": "public/models/human.glb",
       "publicUrl": "models/human.glb",
       "credit": "Humano: Universal Base Characters y Universal Animation Library de Quaternius (CC0)",
       "yawOffsetDeg": 180,

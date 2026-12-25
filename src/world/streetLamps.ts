@@ -28,7 +28,7 @@ type LightsConfig = GameConfig['render']['lighting']['streetLights'];
 type LampsInfo = NonNullable<WorldManifest['lamps']>;
 
 /**
- * Formato de lamps.bin (pipeline/build_world.py → LAMP_DTYPE): por poste, x y z (int16, en
+ * Formato de lamps.bin (pipeline/world/lamps.py → LAMP_DTYPE): por poste, x y z (int16, en
  * `unit` m), altura de la luz (uint8, en `heightUnit` m), banderas, brazo (uint8, vuelta
  * completa) y semilla. Posición de cada campo en bytes.
  */
