@@ -3,6 +3,7 @@ import { DataUtils } from 'three/webgpu';
 import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
 import verge from '../../config/avenues/samborondon-verge.json';
+import suburbioVerge from '../../config/avenues/suburbio-verge.json';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, type RoadShading } from '../render/materials';
@@ -97,7 +98,7 @@ export class Roads {
 
   /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
   setDistricts(districts: DistrictSetup, flat: FlatAreas): void {
-    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter, verge };
+    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter, verge: { ...verge, paint: [...verge.paint, ...suburbioVerge.paint] } };
     for (const worker of this.workers) worker.post(() => [setup]);
   }
 
