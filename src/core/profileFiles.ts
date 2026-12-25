@@ -8,6 +8,7 @@ import pavement from '../../config/pavement.json';
 import people from '../../config/people.json';
 import renderConfig from '../../config/render.json';
 import trafficConfig from '../../config/traffic.json';
+import treesConfig from '../../config/trees.json';
 import vehicles from '../../config/vehicles.json';
 import waterConfig from '../../config/water.json';
 
@@ -35,6 +36,7 @@ export const CONFIG = {
   'overhead-wires': overheadWiresConfig,
   traffic: trafficConfig,
   water: waterConfig,
+  trees: treesConfig,
 };
 
 function isObject(value: unknown): value is Json {

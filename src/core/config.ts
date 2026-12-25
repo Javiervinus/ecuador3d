@@ -7,6 +7,7 @@ import overheadWiresConfig from '../../config/overhead-wires.json';
 import trafficConfig from '../../config/traffic.json';
 import carConfig from '../../config/car.json';
 import waterConfig from '../../config/water.json';
+import treesConfig from '../../config/trees.json';
 import type { GameConfig } from './types';
 
 /** La config entera, para quien la recibe completa. Quien usa un tema abre su archivo. */
@@ -20,4 +21,5 @@ export const config: GameConfig = {
   traffic: trafficConfig,
   vehicles: carConfig,
   water: waterConfig,
+  trees: treesConfig,
 };

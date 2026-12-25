@@ -31,12 +31,6 @@
         "spareRoads": 1,
         "atOnce": { "megabytes": 56 }
       },
-      "trees": {
-        "visibleRadius": 900,
-        "farSmall": { "distance": 300 },
-        "near": { "radius": 60, "capacity": 400 },
-        "leafTexture": { "size": 512 }
-      },
       "palms": { "drawDistance": 900 },
       "facades": {
         "atlas": "half",
@@ -58,7 +52,13 @@
       "assets": { "characters": {"man": {"publicUrl": "people/player-man-512.glb"}, "woman": {"publicUrl": "people/player-woman-512.glb"}} },
       "vehicles": { "skin": { "file": "vehicles/skins-512.ktx2" } },
       "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
-      "water": { "bedEvery": 2 }
+      "water": { "bedEvery": 2 },
+      "trees": {
+        "visibleRadius": 900,
+        "farSmall": { "distance": 300 },
+        "near": { "radius": 60, "capacity": 400 },
+        "leafTexture": { "size": 512 }
+      }
     }
   },
   "sharp75": { "when": "not all", "overrides": {}, "files": { "render": { "maxPixelRatio": 1.5 } } },

@@ -499,7 +499,7 @@ A menos de 110 m de la cámara, las copas tienen más caras y el tronco se abre 
 sola malla que se rearma cada 5 m de movimiento. Más lejos se usan las mallas de cada parte, que
 también proyectan las sombras. En la vista más cargada, el shader de hojas cuesta ~0,4 ms por
 capa de copas a resolución 2×, y las sombras de todos los árboles ~0,35 ms. Configuración en
-`config/game.json` → `trees`.
+`config/trees.json`.
 
 ### Plantas del malecón
 

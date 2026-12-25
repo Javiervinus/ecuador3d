@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import districtsConfig from '../config/districts.json';
 import game from '../config/game.json';
+import treesConfig from '../config/trees.json';
 import pavement from '../config/pavement.json';
 import cfg from '../config/streets-fit.json';
 import type { WorldManifest } from '../src/core/types';
@@ -1161,7 +1162,7 @@ function standing(x: number, z: number, rules: SpotRules, radius: number): Retur
     for (let t = 0; t < n; t++, k++) {
       const o = t * info.stride * 4;
       const [x, z] = [file.readFloatLE(o), file.readFloatLE(o + 8)];
-      const radius = game.trees.trunkRadius * file.readFloatLE(o + 16);
+      const radius = treesConfig.trunkRadius * file.readFloatLE(o + 16);
       if (!fit.roadway(x, z, cfg.tree.body) && !fit.sidewalkNear(x, z, 0) && !brushed(lanes, x, z, radius)) continue;
       const spot = standing(x, z, cfg.tree, radius);
       if (spot) {
