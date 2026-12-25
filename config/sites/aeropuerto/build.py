@@ -31,9 +31,9 @@ COLUMNS = [round(-63.85 + 10.74 * k, 2) for k in range(2, 16)]  # las columnas r
 BACK = (-128.0, 206.5, -84.0, -57.0)  # el vestíbulo de embarque
 
 LOOKS = {
-    'piedra': {'color': '#b9a893', 'pattern': 'blocks', 'scale': [2.9, 2.9], 'tone': 0.22},
-    'tosca': {'color': '#ab9d89', 'pattern': 'blocks', 'scale': [1.5, 0.85], 'tone': 0.75},
-    'vidrio': {'color': '#2b6660', 'finish': 'vidrio', 'glow': {'color': '#dff2e6', 'intensity': 0.2}},
+    'piedra': {'color': '#cabfb4', 'pattern': 'blocks', 'scale': [2.9, 2.9], 'tone': 0.22},
+    'tosca': {'color': '#c2bbb1', 'pattern': 'blocks', 'scale': [1.5, 0.85], 'tone': 0.75},
+    'vidrio': {'color': '#3b615b', 'finish': 'vidrio', 'glow': {'color': '#dff2e6', 'intensity': 0.12}},
     'marco': {'color': '#8fa3a1'},
     'ala': {'color': '#8a9195', 'pattern': 'slabs', 'scale': [0.6, 0.4]},
     'techo': {'color': '#cfd1cf', 'pattern': 'corrugated', 'scale': [0.3, 0.3]},
@@ -48,9 +48,10 @@ LOOKS = {
     'hormigon': {'color': '#a39c8b', 'pattern': 'stucco'},
     'sombra': {'color': '#34383a', 'pattern': 'stucco'},
     'cortina': {'color': '#4d4238', 'pattern': 'corrugated', 'scale': [0.3, 0.3]},
-    'vereda': {'color': '#8b8a86', 'pattern': 'slabs', 'scale': [0.8, 0.8]},
+    'vereda': {'color': '#5c5a56', 'pattern': 'slabs', 'scale': [0.8, 0.8]},
     'calzada': {'color': '#8a8882', 'pattern': 'slabs', 'scale': [1.2, 1.6]},
-    'ladrillo': {'color': '#93523f', 'pattern': 'pavers'},
+    'ladrillo': {'color': '#704b3b', 'pattern': 'pavers'},
+    'adoquin': {'color': '#5d5148', 'pattern': 'pavers'},
     'bordillo': {'color': '#d5a824'},
     'cesped': {'color': '#4f7030', 'pattern': 'soil'},
     'tierra': {'color': '#4c4a2c', 'pattern': 'soil'},
@@ -169,12 +170,13 @@ def offices():
         mass(-116.4, -33.0, -95.6, -17.5, 3.4, 10.9, 'vidrio', bottom='cielo'),
         mass(-116.2, -33.2, -95.4, -16.9, 10.9, 12.4, 'gris', top='azotea', bottom='gris'),
         mass(-116.2, -33.2, -95.4, -16.9, 3.0, 3.5, 'gris', bottom='cielo'),
-        mass(-116.4, -33.0, -95.6, -31.0, -0.5, 3.4, 'claro'),
-        box([-108.0, 0, -30.95], [8.4, 2.9, 0.16], 'cortina'),
+        mass(-116.0, -33.0, -109.8, -21.4, -0.5, 3.2, 'cortina', top='gris'),
+        mass(-109.8, -33.0, -95.6, -23.0, -0.5, 3.2, 'claro', top='gris'),
+        box([-107.4, 0.14, -22.95], [2.6, 2.4, 0.1], 'vidrio'),
     ]
     parts += mullions(-181, -164, -18.0, 0.2, 13.4) + flank(-41, -18, -181.0, 0.2, 13.4, -1) + mullions(-143, -126, -16.5, 3.5, 10.5) + mullions(-116.2, -95.6, -17.5, 3.6, 10.9)
-    parts += [bar([[x, 0, z], [x, 3.4, z]], 'claro', r=0.28, sides=10, solid=True) for x, z in ((-125.4, -10.8), (-120.1, -10.8), (-116.8, -10.8), (-141.6, -17.4), (-134.5, -17.4), (-127.4, -17.4), (-112.6, -18.4), (-96.4, -18.4))]
-    parts += [box([x, 3.0, z], [1.4, 0.07, 0.2], 'foco') for x, z in ((-108, -20), (-101, -20), (-108, -27), (-101, -27))]
+    parts += [bar([[x, 0, z], [x, 3.4, z]], 'claro', r=0.28, sides=10, solid=True) for x, z in ((-125.4, -10.8), (-120.1, -10.8), (-116.8, -10.8), (-141.6, -17.4), (-134.5, -17.4), (-127.4, -17.4), (-116.0, -18.4), (-109.7, -18.4), (-96.4, -18.4))]
+    parts += [box([x, 3.0, z], [1.4, 0.07, 0.2], 'foco') for x, z in ((-113, -19.4), (-106, -19.4), (-100, -19.4))]
     # Lo que queda detrás: el galpón blanco, el angosto y el cuarto azul.
     parts += [mass(-184.0, -57.5, -138.0, -46.5, -0.5, 8.6, 'claro', top='blanco'), mass(-187.0, -66.5, -140.0, -61.5, -0.5, 6.2, 'claro', top='azotea'), mass(-137.0, -71.0, -113.5, -47.0, -0.5, 7.2, 'claro', top='azul')]
     return parts
@@ -204,23 +206,31 @@ def boarding():
 
 
 BEDS = {
-    'sur': ((-96.8, 0.9), (-50.4, 0.9), (-50.4, 10.2), (-94.0, 10.2), (-96.8, 7.4)),
-    'esquina': ((-96.8, -8.6), (-90.0, -8.6), (-90.0, 0.9), (-96.8, 0.9)),
+    'sur': ((-106.6, 0.9), (-50.4, 0.9), (-50.4, 10.2), (-66.0, 11.4), (-80.0, 12.0), (-94.0, 12.2), (-103.0, 12.2), (-105.6, 11.3), (-106.6, 9.2)),
+    'esquina': ((-106.6, -16.6), (-97.2, -16.6), (-97.2, -8.6), (-90.0, -8.6), (-90.0, 0.9), (-106.6, 0.9)),
     'patio': ((-38.4, 0.0), (21.4, 0.0), (21.4, 18.2), (-38.4, 18.2)),
     'norte': ((33.7, 0.9), (76.2, 0.9), (76.2, -34.0), (62.0, -34.0), (62.0, -50.0), (131.0, -50.0), (131.0, -31.0), (166.0, 9.0), (150.0, 13.5), (122.0, 17.0), (104.0, 18.6), (84.0, 17.4), (60.0, 13.2), (33.7, 11.4)),
-    'entrada': ((-121.8, -7.6), (-114.6, -7.6), (-114.6, 7.6), (-117.4, 10.0), (-121.8, 8.6)),
+    'entrada': ((-121.8, -9.6), (-115.7, -10.6), (-115.7, 4.4), (-116.5, 5.3), (-120.6, 4.9), (-121.8, 3.6)),
+    'isla': ((-134.6, 12.6), (-119.0, 12.6), (-117.6, 13.2), (-117.9, 14.3), (-134.6, 14.4)),
 }
 
 
 def grounds():
     """Las veredas, los jardines, la entrada de ladrillo con su barrera, el piso de la calle bajo el viaducto y la marquesina del parqueo."""
     parts = [slab([list(p) for p in ring], [-0.4, 0.2], 'cesped', side='vereda') for ring in BEDS.values()]
-    walk = [(-97.2, 10.0), (-94.0, 10.2), (-50.0, 10.2), (-50.0, 0.4), (-38.6, 0.4), (-38.6, 18.2), (21.6, 18.2), (21.6, 0.4), (33.6, 0.4), (33.6, 11.4), (60.0, 13.2), (84.0, 17.4), (104.0, 18.6), (104.0, 20.2), (-69.0, 20.2), (-76.0, 18.4), (-94.0, 18.4), (-97.2, 16.0)]
+    walk = [(-109.2, 11.6), (-106.4, 9.0), (-94.0, 10.2), (-50.0, 10.2), (-50.0, 0.4), (-38.6, 0.4), (-38.6, 18.2), (21.6, 18.2), (21.6, 0.4), (33.6, 0.4), (33.6, 11.4), (60.0, 13.2), (84.0, 17.4), (104.0, 18.6), (104.0, 20.2), (-69.0, 20.2), (-76.0, 18.4), (-94.0, 17.2), (-105.0, 16.2), (-108.0, 15.6), (-109.2, 13.9)]
     parts.append(slab([list(p) for p in walk], [-0.4, 0.14], 'vereda', side='bordillo'))
-    parts.append(slab(rect(-113.4, -31.0, -97.4, 18.6), [-0.4, 0.05], 'ladrillo', side='ladrillo', floor=False))
-    parts += [box([-98.4, 0, 9.0], [0.5, 1.1, 0.5], 'blanco'), box([-102.6, 0.92, 9.0], [7.6, 0.1, 0.12], 'rojo', near=True), *[bar([[x, 0, 12.6], [x, 0.95, 12.6]], 'rojo', r=0.09, sides=8, near=True) for x in (-111.6, -109.6, -107.8)]]
+    # La entrada de ladrillo, su senda oscura, la isla de afuera y el adoquín del parqueo: medidos sobre las dos vistas de la panorámica 912800296651891, que dan el mismo borde.
+    parts.append(slab([[-115.5, -21.4], [-109.2, -21.4], [-109.2, 14.0], [-108.0, 15.8], [-108.0, 18.8], [-117.4, 18.8], [-117.0, 15.4], [-115.5, 14.2]], [-0.4, 0.05], 'ladrillo', side='ladrillo', floor=False))
+    parts.append(slab(rect(-134.6, 5.4, -115.5, 11.8), [-0.4, 0.04], 'adoquin', side='adoquin', floor=False))
+    parts.append(slab(rect(-109.2, -23.0, -106.4, 11.6), [-0.4, 0.14], 'vereda', side='canto'))
+    parts.append(slab(rect(-106.4, -23.0, -95.6, -16.6), [-0.4, 0.14], 'vereda', side='canto'))
+    parts.append(slab([[-134.6, 11.8], [-117.7, 11.8], [-116.2, 12.4], [-115.6, 13.8], [-116.6, 15.2], [-134.6, 15.4]], [-0.4, 0.14], 'vereda', side='bordillo'))
+    parts += [box([-108.7, 0, 10.9], [0.5, 1.1, 0.5], 'blanco'), box([-112.0, 0.92, 10.9], [6.2, 0.1, 0.1], 'blanco', near=True), *[box([-114.6 + 1.1 * k, 0.915, 10.9], [0.5, 0.11, 0.11], 'rojo', near=True) for k in range(6)]]
+    for x in (-115.4, -114.4, -113.4):
+        parts += [bar([[x, 0, 11.5], [x, 0.95, 11.5]], 'canto', r=0.09, sides=8, near=True), bar([[x, 0.6, 11.5], [x, 0.78, 11.5]], 'rojo', r=0.095, sides=8, near=True)]
     # Los letreros blancos de la vereda, vistos de atrás.
-    for x, z in ((-95.6, 14.4), (-90.4, 14.8), (-72.0, 15.2)):
+    for x, z in ((-116.6, 13.3), (-108.2, 13.0), (-106.6, 15.2), (-94.1, 15.6), (-72.0, 15.2)):
         parts += [bar([[x, 0, z], [x, 2.3, z]], 'blanco', r=0.045, sides=6, near=True), box([x, 1.9, z], [0.75, 0.95, 0.05], 'blanco', near=True)]
     # La marquesina que cruza el parqueo.
     parts.append(slab(rect(-47.0, 56.0, -41.0, 162.0), [3.0, 3.25], 'blanco', side='canto', bottom='cielo', floor=False))
@@ -246,7 +256,7 @@ file = {
         'Supuesto: las fachadas que dan a la pista, las mangas y los techos de atrás salen solo de la aérea; las puertas del salón',
     ],
     'origin': list(AT),
-    'clear': [ring(-129, -100, 208, 28), ring(-190, -72, -112, -9), ring(-48, 54, -40, 164)],
+    'clear': [ring(-136, -100, 208, 28), ring(-190, -72, -112, -9), ring(-48, 54, -40, 164)],
     'opens': [ring(LEGS[0][0], BAR, LEGS[1][1], EDGE + 0.5), ring(WALK[0], 20.6, WALK[1], EDGE + 0.5)],
     'near': 280,
     'wall': 0.3,
@@ -284,7 +294,13 @@ json.loads(OUT.read_text())
 rnd, plants = random.Random('aeropuerto'), {}
 
 
+# El tamaño de fábrica de los árboles, ancho y alto en dm: a ellos se les pide en décimas de eso; a las matas, en dm.
+TREES = {'manila': (39, 66), 'neem': (84, 88), 'ficus': (92, 90), 'almendro': (92, 92), 'fenix': (25, 0)}
+
+
 def put(kind, x, z, wide, high, y=0.2):
+    if kind in TREES:
+        wide, high = (round(a * b / 10) for a, b in zip((wide, high), TREES[kind]))
     plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round(y * 100)])  # la altura va sobre el suelo del juego
 
 
@@ -303,25 +319,33 @@ def inside(x, z, poly):
     return hit
 
 
-for x, z, high in ((-86.5, 3.2, 9), (-82.6, 3.6, 9), (-74.6, 3.2, 12), (-71.4, 4.6, 8), (-67.4, 3.2, 12), (-65.6, 4.4, 11), (-60.8, 3.2, 10), (-59.4, 4.4, 10), (-54.4, 3.4, 11)):
-    put('manila', x, z, 10, high)
+# Las palmas del muro del sur: tres fotos (912800296651891 y 1167051090636762, en dos rumbos) dan el mismo sitio (±0,5 m) y el mismo alto (±0,3 m).
+for x, z, tall in ((-91.4, 3.0, 6.4), (-87.0, 3.0, 6.8), (-83.6, 3.2, 6.8), (-75.8, 3.0, 9.7), (-72.0, 3.4, 4.7), (-68.4, 3.0, 10.5), (-65.2, 3.2, 10.0), (-62.0, 3.4, 7.2), (-55.0, 3.4, 7.4)):
+    put('manila', x, z, 10, tall / 0.66)
 for x, z, high in ((36.5, 3.4, 10), (41.0, 3.2, 11), (46.2, 3.6, 10), (52.0, 3.2, 11), (57.0, 3.4, 10), (61.8, 3.2, 11), (66.5, 3.4, 10), (72.0, 2.4, 10)):
     put('manila', x, z, 10, high)
-for x, z, high in ((-94.0, 3.6, 13), (-117.6, 4.0, 13), (-120.4, 1.4, 11)):
-    put('palma_real', x, z, 12, high)
-for x, z, wide, high in ((49.5, 9.6, 13, 9), (57.5, 10.2, 12, 8)):  # los dos sauces: lo más parecido que hay
-    put('neem', x, z, wide, high)
-for x, z in ((-95.0, -2.0), (-94.4, 7.2), (-88.6, 7.6), (-92.8, -5.4)):
-    put('fenix', x, z, 11, 9)
-hedge(['duranta', 'seto_dorado'], -92.0, -51.0, 8.6, 10.0, 1.3, 13, 9)
+for x, z, tall in ((-102.7, 7.3, 168), (-118.9, 0.3, 156), (-117.7, -2.8, 142)):
+    put('palma_real', x, z, 76, tall)
+put('ficus', -119.2, -4.6, 5, 5)
+for x, z, high in ((-99.6, -1.4, 10), (-97.9, -6.4, 11), (-103.2, -5.6, 10)):
+    put('manila', x, z, 10, high)
+for x, z in ((49.5, 9.0), (57.5, 9.6)):  # los dos sauces: lo más parecido que hay
+    put('neem', x, z, 8, 7)
+for x, z, wide in ((-105.0, 2.0, 12), (-104.2, 5.2, 13), (-101.0, 3.4, 12), (-98.3, 7.5, 13), (-94.4, 9.6, 12), (-100.6, -4.2, 12), (-104.4, -9.0, 13), (-99.6, -12.6, 11)):
+    put('fenix', x, z, wide, 0)
+hedge(['heliconia', 'ginger', 'hoja_ancha', 'cordyline'], -105.6, -97.4, -15.6, 8.0, 2.0, 13, 11)
+hedge(['duranta', 'seto_dorado'], -105.0, -92.0, 9.6, 11.6, 1.2, 13, 8)
+hedge(['hoja_ancha', 'duranta', 'seto_dorado'], -121.0, -116.4, -8.6, 3.8, 1.5, 13, 10)
+for x in (-120.4, -127.4, -134.0):
+    put('ficus', x, 13.5, 6.8, 6.6)
+hedge(['duranta', 'seto_dorado'], -134.0, -118.4, 12.8, 14.2, 0.9, 10, 6)
+hedge(['duranta', 'seto_dorado'], -92.0, -51.0, 8.9, 10.3, 1.3, 13, 9)
 hedge(['heliconia', 'ginger', 'hoja_ancha', 'cordyline'], -92.0, -51.0, 5.6, 8.4, 1.9, 13, 11)
-hedge(['ixora', 'croto'], -96.0, -93.0, 8.0, 9.6, 1.2, 11, 9)
 hedge(['duranta', 'ixora'], 35.0, 60.0, 9.4, 11.0, 1.3, 12, 9)
 hedge(['croto', 'hoja_ancha', 'cordyline'], 35.0, 74.0, 5.0, 8.6, 2.2, 13, 11)
 hedge(['cordyline', 'croto', 'hoja_ancha'], -37.6, 20.8, 13.4, 17.4, 2.2, 13, 11)
 for x in range(-36, 21, 6):
-    put('washingtonia' if x % 12 else 'manila', x + rnd.uniform(-1, 1), 6.5 + rnd.uniform(-2.0, 2.5), 10, rnd.randrange(8, 11))
-hedge(['ixora', 'croto'], -121.0, -115.4, 6.6, 7.8, 1.3, 12, 9)
+    put('neem' if x % 12 else 'manila', x + rnd.uniform(-1, 1), 9.5 + rnd.uniform(-1.5, 2.5), 6 if x % 12 else 10, rnd.randrange(6, 8) if x % 12 else rnd.randrange(9, 12))
 grove = list(BEDS['norte'])
 for x in range(80, 160, 9):
     for z in range(-46, 14, 9):
@@ -335,9 +359,9 @@ hedge(['heliconia', 'hoja_ancha', 'duranta', 'croto'], 80.0, 128.0, 4.6, 8.4, 2.
 for k in range(28):
     x = -189.0 + 9.0 * k
     if not any(a < x < b for a, b in ((-48, -40), (24, 33), (-114, -94), (43, 90))):
-        put('ficus', x + rnd.uniform(-0.8, 0.8), 45.0, 9, 7, 0)
-for x in range(-188, -128, 8):
-    put('ficus', x + rnd.uniform(-0.8, 0.8), 16.4, 8, 6, 0)
+        put('ficus', x + rnd.uniform(-0.8, 0.8), 45.0, 7, 6, 0)
+for x in range(-188, -138, 8):
+    put('ficus', x + rnd.uniform(-0.8, 0.8), 13.6, 7, 6, 0)
 PLANTS.write_text('{"note": "Lo escribe config/sites/aeropuerto/build.py. De las fotos: las palmas contra la piedra, los setos y las copas del parqueo (±2 m); de la aérea: el bosque del norte; estimado: la especie.", "plants": {\n' + ',\n'.join(f'  "{k}": {one(v)}' for k, v in sorted(plants.items())) + '\n}}\n')
 json.loads(PLANTS.read_text())
 print(OUT.name, len(parts), 'piezas', len(solids), 'cajas', OUT.stat().st_size // 1024, 'kB;', sum(map(len, plants.values())), 'matas')

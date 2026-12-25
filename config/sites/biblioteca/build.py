@@ -328,7 +328,13 @@ ring = lambda x0, z0, x1, z1: [world(x, z) for x, z in ((x0, z0), (x1, z0), (x1,
 rnd, plants = random.Random('biblioteca'), {}
 
 
+# El tamaño de fábrica de los árboles, ancho y alto en dm: a ellos se les pide en décimas de eso; a las matas, en dm.
+TREES = {'washingtonia': (41, 150), 'manila': (30, 72), 'fenix': (25, 0), 'guayacan': (88, 80)}
+
+
 def put(kind, x, z, wide=10, high=10, y=0.14):
+    if kind in TREES:
+        wide, high = (round(a * b / 10) for a, b in zip((wide, high), TREES[kind]))
     plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round(y * 100)])  # la altura va sobre el suelo del juego
 
 
@@ -351,7 +357,7 @@ for x in [-28.0 + 1.5 * k for k in range(10)] + [14.8 + 1.5 * k for k in range(9
     put(rnd.choice(['ixora', 'croto', 'hoja_ancha', 'cordyline']), x + rnd.uniform(-0.3, 0.3), -0.5 + rnd.uniform(-0.2, 0.2), 11, 9)
 for x in [-25.0 + 2.1 * k for k in range(10)] + [5.0 + 2.1 * k for k in range(10)]:
     put(rnd.choice(['croto', 'hoja_ancha', 'duranta', 'ixora']), x + rnd.uniform(-0.4, 0.4), 50.6 + rnd.uniform(-0.3, 0.4), 11, 9)
-put('flamboyan', -5.2, 50.2, 6, 7)
+put('guayacan', -5.2, 50.2, 6, 7)  # el de flor amarilla de la esquina
 
 parts = portico() + wing(1) + wing(-1) + museum() + grounds()
 lamps = []

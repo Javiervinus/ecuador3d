@@ -321,7 +321,13 @@ json.loads(OUT.read_text())
 rnd, plants = random.Random('terminal'), {}
 
 
+# El tamaño de fábrica de los árboles, ancho y alto en dm: a ellos se les pide en décimas de eso; a las matas, en dm.
+TREES = {'manila': (39, 60), 'washingtonia': (41, 130), 'neem': (84, 88), 'fenix': (25, 0)}
+
+
 def put(kind, x, z, wide, high=0):
+    if kind in TREES:
+        wide, high = (round(a * b / 10) for a, b in zip((wide, high), TREES[kind]))
     plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, 16])  # la altura va sobre el suelo del juego
 
 

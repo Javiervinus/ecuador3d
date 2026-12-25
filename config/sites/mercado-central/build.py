@@ -340,7 +340,13 @@ ring = lambda x0, z0, x1, z1: [world(x, z) for x, z in ((x0, z0), (x1, z0), (x1,
 rnd, plants = random.Random('mercado central'), {}
 
 
+# El tamaño de fábrica de los árboles, ancho y alto en dm: a ellos se les pide en décimas de eso; a las matas, en dm.
+TREES = {'manila': (32, 75)}
+
+
 def put(kind, x, z, wide=10, high=10, y=0.2):
+    if kind in TREES:
+        wide, high = (round(a * b / 10) for a, b in zip((wide, high), TREES[kind]))
     plants.setdefault(kind, []).append([*(round(v, 2) for v in world(x, z)), rnd.randrange(360), wide, high, round(y * 100)])  # la altura va sobre el suelo del juego
 
 
@@ -366,7 +372,7 @@ for key, (at, turn, text, left, right) in SIDES.items():
             put('seto' if rnd.random() < 0.8 else 'duranta', *place[key](s * u, 0.95 + rnd.uniform(-0.12, 0.12)), rnd.randrange(9, 12), rnd.randrange(8, 12))
             u += rnd.uniform(0.75, 0.95)
         for c in (9.4, 14.9, 19.0, 27.6) if spec is SHORT else (10.0, 15.6, 22.4, 28.6, 34.4, 39.6):
-            if c > end:
+            if c > end or (key == 'n' and s > 0):  # a la derecha del portón norte, solo el seto
                 continue
             for k in range(3):
                 put('manila', *place[key](s * (c + 0.42 * (k - 1) + rnd.uniform(-0.1, 0.1)), 0.9 + 0.3 * (k % 2) + rnd.uniform(-0.1, 0.1)), rnd.randrange(9, 12), rnd.randrange(9, 13))

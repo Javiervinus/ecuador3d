@@ -7,7 +7,7 @@ import cfg from '../config/streets-fit.json';
 import type { WorldManifest } from '../src/core/types';
 import { districtFinder, loadDistricts } from '../src/world/relief/districts';
 import { insideRing, signedArea } from '../src/world/rings';
-import { encodeFit, type FitColumns, GONE, LEG, type SpotRules, StreetFit } from '../src/world/streets/fit';
+import { encodeFit, type FitColumns, GONE, laneOffset, LEG, type SpotRules, StreetFit } from '../src/world/streets/fit';
 import { EdgeGraph, type GraphInfo, indexedNow } from '../src/world/graph';
 import { brushed, fitParked, LaneNet, lanePoints, type Pose } from './fit_streets_parked';
 import { findPieces } from './fit_streets_pieces';
@@ -335,6 +335,101 @@ for (const [id, way] of ways.entries()) {
 }
 say('fachadas medidas');
 
+/**
+ * En una calle chica, que ningún carril roce una casa si entre ellas cabe un carro. Las fachadas se miden cada pocos metros y una
+ * esquina que asoma entre dos medidas no se ve: aquí se mira el hueco cada `every` m, de una muestra a la siguiente, y la calzada
+ * se corre (o se angosta) lo justo para que entre el medio de cada carril y la pared queden `body` m. Llega de a poco: `ease` m
+ * de una muestra a la siguiente, donde hay lugar.
+ */
+function clearLanes(way: Way, lanes: number): void {
+  const { body, every, ease } = cfg.passage;
+  const wide = narrowest(cfg, way, way.full.travel[0] + way.full.travel[1], true);
+  /** Del medio de una calzada de `width` m al medio de su último carril. */
+  const outer = (width: number): number => laneOffset(lanes, 0, Math.min(manifest.traffic!.laneWidth, width / lanes), width);
+  // El borde de afuera de la vereda no se pasa: ahí empiezan los cerramientos.
+  const [left, right] = [0, 1].map((side) => way.full.travel[side] + way.full.park[side] + (way.full.walk[side] || cfg.verge));
+  const widths = way.sections.map((s) => s.travel[0] + s.travel[1]);
+  const centres = way.sections.map((s) => (s.travel[1] - s.travel[0]) / 2);
+  const inside = way.sections.map((_, k) => k * step >= way.s[0] && k * step <= way.s[way.s.length - 1]);
+  const tight = way.sections.map((_, k) => inside[k] && beside(way, k * step, Math.abs(centres[k]) + outer(widths[k]) + body));
+  if (!tight.includes(true)) return;
+  /** El hueco a `n * every` m del inicio: dos muestras seguidas miran los mismos. */
+  const seen = new Map<number, [number, number] | null>();
+  const gapAt = (n: number): [number, number] | null => {
+    if (!seen.has(n)) seen.set(n, passageAt(way, n * every, wide));
+    return seen.get(n)!;
+  };
+  /** Entre qué dos sitios puede ir el medio de la calzada en cada muestra, con su ancho. */
+  const range = way.sections.map((_, k): [number, number] | null => {
+    if (!inside[k] || !tight.slice(Math.max(0, k - 3), k + 4).includes(true)) return null;
+    let [lo, hi] = [-left, right];
+    for (let q = 0; q * every <= step; q++) for (const dir of q ? [-1, 1] : [1]) {
+      const free = gapAt(Math.round((k * step) / every) + dir * q);
+      // Lo que asoma más lejos cuenta mientras deje pasar por donde ya se pasa aquí.
+      if (free && Math.min(hi, free[1]) - Math.max(lo, free[0]) >= 2 * body) [lo, hi] = [Math.max(lo, free[0]), Math.min(hi, free[1])];
+    }
+    // El ancho más parecido al que tenía con el que cada carril cabe; el eje no sale de la calzada.
+    const was = widths[k];
+    for (let n = 0; n <= 60; n++) for (const t of n ? [was - n * cfg.quantum, was + n * cfg.quantum] : [was]) {
+      if (t < 2 * body) continue;
+      const [a, b] = [Math.max(-t / 2, lo + body + outer(t)), Math.min(t / 2, hi - body - outer(t))];
+      if (a > b) continue;
+      widths[k] = t;
+      return [a, b];
+    }
+    return null;
+  });
+  const within = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
+  range.forEach((r, k) => {
+    if (r) centres[k] = within(centres[k], r[0], r[1]);
+  });
+  for (const dir of [1, -1]) for (let k = dir > 0 ? 1 : range.length - 2; k >= 0 && k < range.length; k += dir) {
+    const r = range[k];
+    if (r && inside[k - dir]) centres[k] = within(within(centres[k], centres[k - dir] - ease, centres[k - dir] + ease), r[0], r[1]);
+  }
+  // Donde el hueco de una muestra queda lejos del de la siguiente nadie dobla tan de golpe: la que más se corrió se queda como estaba.
+  const old = way.sections.map((s) => (s.travel[1] - s.travel[0]) / 2);
+  for (let more = true; more; ) {
+    more = false;
+    for (let k = 1; k < range.length; k++) {
+      if ((!range[k] && !range[k - 1]) || Math.abs(centres[k] - centres[k - 1]) <= cfg.passage.swerve) continue;
+      more = true;
+      const moved = (q: number): number => (range[q] ? Math.abs(centres[q] - old[q]) : -1);
+      const q = moved(k) > moved(k - 1) ? k : k - 1;
+      [range[q], centres[q]] = [null, old[q]];
+    }
+  }
+  way.sections.forEach((s, k) => {
+    if (range[k]) s.travel = [widths[k] / 2 - centres[k], widths[k] / 2 + centres[k]];
+  });
+}
+
+/** ¿Hay un muro a menos de `reach` m del eje entre la muestra de antes y la que sigue? */
+function beside(way: Way, from: number, reach: number): boolean {
+  const [x, z, dx, dz] = at(way, from);
+  const far = step + reach;
+  let hit = false;
+  const g = walls.segments;
+  walls.each(x - far, z - far, x + far, z + far, (o) => {
+    if (hit) return;
+    // El muro contra el recuadro de la calle: de `step` m atrás a `step` adelante, y `reach` a cada lado.
+    let [t0, t1] = [0, 1];
+    const clip = (p: number, q: number, most: number): void => {
+      for (const [v, room] of [[q, most - p], [-q, most + p]]) {
+        if (Math.abs(v) < 1e-9) {
+          if (room < 0) t1 = -1;
+        } else if (v > 0) t1 = Math.min(t1, room / v);
+        else t0 = Math.max(t0, room / v);
+      }
+    };
+    const [ax, az, ex, ez] = [g[o] - x, g[o + 1] - z, g[o + 2] - g[o], g[o + 3] - g[o + 1]];
+    clip(ax * dx + az * dz, ex * dx + ez * dz, step);
+    clip(ax * -dz + az * dx, ex * -dz + ez * dx, reach);
+    if (t0 <= t1) hit = true;
+  });
+  return hit;
+}
+
 const copy = (s: Section): Section => ({ travel: [...s.travel], park: [...s.park], walk: [...s.walk] });
 /** La pared de cada lado; una que tapa el eje, sin hueco al lado, es un error de los datos. */
 const wallsOf = (way: Way): [number, number][] => way.front.map((front, k) => front.map((d) => (!way.aside[k] && d < SMALL ? Infinity : d)) as [number, number]);
@@ -454,6 +549,7 @@ for (const way of ways) {
     const centre = Math.min(half, Math.max(-half, (eased[0][k] + eased[1][k]) / 2));
     if (Math.abs(centre - centres[k]) > 1e-6) s.travel = [half - centre, half + centre];
   });
+  if (way.priority <= cfg.passage.maxPriority) clearLanes(way, lanes);
   const wall = wallsOf(way);
   clearWalls(cfg, way.sections, wall);
   way.sections.forEach((s, k) => {

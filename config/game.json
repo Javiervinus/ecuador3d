@@ -160,6 +160,8 @@
     "programMsPerFrame": 8,
     "keepShaderModules": false,
     "phoneCard": { "enabled": true },
+    "freshViews": { "seconds": 0, "perPass": 4, "only": "AppleWebKit/605" },
+    "plainBuffers": { "only": "AppleWebKit/605", "flushMegabytes": 8 },
     "solidFirst": { "enabled": false },
     "frameCap": {
       "maxFps": 60,
@@ -6112,6 +6114,16 @@
         "flood": 0.2
       },
       {
+        "id": "techoDeEntrada",
+        "type": "pavilion",
+        "file": "techo-de-entrada",
+        "lat": -2.1347529,
+        "lon": -79.8675068,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
         "id": "puenteDeLaA",
         "type": "pavilion",
         "file": "puente-de-la-a",
@@ -6267,6 +6279,36 @@
         "file": "santo-domingo",
         "lat": -2.1825763,
         "lon": -79.8774834,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
+        "id": "parqueSeminarioNorte",
+        "type": "pavilion",
+        "file": "parque-seminario-norte",
+        "lat": -2.1942446,
+        "lon": -79.8830990,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
+        "id": "cruceSanMarino",
+        "type": "pavilion",
+        "file": "cruce-san-marino",
+        "lat": -2.1705072,
+        "lon": -79.8986582,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0
+      },
+      {
+        "id": "mallDelSur",
+        "type": "pavilion",
+        "file": "mall-del-sur",
+        "lat": -2.2291582,
+        "lon": -79.8980742,
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0

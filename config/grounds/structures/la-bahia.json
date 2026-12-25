@@ -1,5 +1,5 @@
 {
-  "note": "La Bahía, calles peatonales: lo escribe pipeline/plan_bahia.py. Toldos, puestos y altos: fotos de Mapillary (kaart_2, 2023-04, y kaartcam, 2016-06, CC BY-SA 4.0) y foto aérea. Cuántos puestos hay y qué venden, supuesto.",
+  "note": "La Bahía, calles peatonales: lo escribe pipeline/plan_bahia.py. Toldos, puestos y altos: fotos de Mapillary (kaart_2, 2023-04, y kaartcam, 2016-06, CC BY-SA 4.0) y foto aérea. Cuántos puestos hay, qué venden y dónde van los tubos de luz, supuesto.",
   "bridges": {},
   "rails": [],
   "openings": [],
@@ -71,6 +71,12 @@
     {"id": "huayna-capac-toldo-64", "style": "marketCanopy", "polygon": [[-1245.54, 2839.65], [-1251.01, 2850.38], [-1255.1, 2848.27], [-1249.65, 2837.58]], "base": 2.84, "height": 4.1, "candidate": false},
     {"id": "huayna-capac-toldo-65", "style": "marketCanopy", "polygon": [[-1251.13, 2850.61], [-1256.61, 2861.33], [-1260.69, 2859.22], [-1255.24, 2848.53]], "base": 2.87, "height": 4.1, "candidate": false}
   ],
-  "runs": [],
+  "runs": [
+    {"what": "marketTube", "line": [[-1381.08, 2830.49], [-1324.31, 2853.36]], "every": 6.12, "turn": 90},
+    {"what": "marketTube", "line": [[-1297.26, 2863.42], [-1262.55, 2875.02]], "every": 6.1, "turn": 90},
+    {"what": "marketTube", "line": [[-1400.71, 2901.62], [-1342.39, 2920.16]], "every": 6.12, "turn": 90},
+    {"what": "marketTube", "line": [[-1319.04, 2927.55], [-1249.14, 2950.26]], "every": 6.125, "turn": 90},
+    {"what": "marketTube", "line": [[-1236.41, 2816.71], [-1258.65, 2860.27]], "every": 6.113, "turn": 90}
+  ],
   "spots": []
 }

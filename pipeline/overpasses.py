@@ -16,6 +16,7 @@ por tramo (`open`, ver OPEN_LEFT…) que usan el dibujo y el choque (src/world/b
 from __future__ import annotations
 
 import copy
+import itertools
 import math
 from collections import defaultdict
 from collections.abc import Callable
@@ -31,6 +32,7 @@ from scipy.spatial import cKDTree
 OPEN_LEFT = 1
 OPEN_RIGHT = 2
 COVERED = 4
+GATE = 8
 
 SPAN, RAMP, STAIRS = 0, 1, 2
 # Una calle de barrio sube `cornerLocal` m como mucho; una avenida, `cornerMax` si corre pegada a la
@@ -1215,6 +1217,35 @@ class Surfaces:
         return i, s[:, 8].astype(np.int64), s[:, 2] + (s[:, 5] - s[:, 2]) * np.clip(t, 0, 1)
 
 
+def gates(records: list[dict], st: np.ndarray, oc: dict) -> np.ndarray:
+    """Por dónde se entra a pie a una vereda pegada al puente: cerca de su punta, su eje cruza el borde de la calzada,
+    y ahí el borde se abre `gate.width` m. Sin eso la vereda quedaba cerrada por las dos puntas."""
+    gc = oc["gate"]
+    out = np.zeros(len(st), dtype=np.int64)
+    roads = np.asarray([rec["head"]["kind"] == "road" and rec["head"].get("name") not in gc["skip"] for rec in records])
+    own = st[:, 5].astype(np.int64)
+    sides = [(bit, st[:, :2] + st[:, 3:5] * (side * st[:, 6])[:, None]) for side, bit in ((-1, OPEN_LEFT), (1, OPEN_RIGHT))]
+    trees = [(bit, edge, cKDTree(edge)) for bit, edge in sides]
+    for rec in records:
+        if not rec.get("walk") or rec["head"]["kind"] != "foot":
+            continue
+        p = rec["xyz"]
+        s = arc_of(p)
+        for from_end in (False, True):
+            at = np.arange(0, min(gc["reach"], s[-1] / 2), 0.25)
+            at = s[-1] - at if from_end else at
+            way = np.column_stack([np.interp(at, s, p[:, i]) for i in range(3)])
+            for bit, edge, tree in trees:
+                far, k = tree.query(way[:, :2], distance_upper_bound=gc["near"])
+                ok = np.isfinite(far)
+                ok[ok] = roads[own[k[ok]]] & (np.abs(st[k[ok], 2] - way[ok, 2]) < oc["openFloor"])
+                if ok.any():
+                    mid = k[np.where(ok, far, np.inf).argmin()]
+                    near = np.abs(np.arange(len(st)) - mid) * oc["openStep"] <= gc["width"] / 2
+                    out[near & (own == own[mid])] |= bit | GATE
+    return out
+
+
 def open_edges(records: list[dict], surfaces: Surfaces, ground: Callable, oc: dict) -> None:
     """El dato `open` de cada tramo, mirado cada medio metro: el lado cuyo borde cae sobre otra
     calzada a menos de `openHeight` m de altura, y lo que otro tablero cubre entero. `ground`: alto del piso."""
@@ -1291,6 +1322,7 @@ def open_edges(records: list[dict], surfaces: Surfaces, ground: Callable, oc: di
     if whole:
         bits[[i for i, _ in whole]] = COVERED | OPEN_LEFT | OPEN_RIGHT
 
+    gate = gates(records, st, oc)
     for r, rec in enumerate(records):
         mine = bits[count[r] : count[r + 1]].copy()
         beside = floor[count[r] : count[r + 1]]
@@ -1312,6 +1344,8 @@ def open_edges(records: list[dict], surfaces: Surfaces, ground: Callable, oc: di
                 for a, b in runs_of(((mine & bit) > 0) & ((mine & COVERED) == 0)):
                     if a > 0 and b < n and (b - a) * oc["openStep"] < oc["minEdge"] and not (mine[[a - 1, b]] & bit).any():
                         mine[a:b] &= ~bit
+        for bit in (OPEN_LEFT, OPEN_RIGHT):
+            mine |= np.where((gate[count[r] : count[r + 1]] & beside & bit) > 0, bit | GATE, 0)
         p, part = rec["xyz"], rec["part"]
         s = arc_of(p)
         # Donde pasa junto a otro tablero de más rango va apenas más bajo: dos caras a ras titilan.
@@ -1335,7 +1369,7 @@ def open_edges(records: list[dict], surfaces: Surfaces, ground: Callable, oc: di
             a, b = (int(np.floor(s2[j] / s[-1] * n + 0.45)), int(np.ceil(s2[j + 1] / s[-1] * n - 0.45)))
             v = mine[max(a, 0) : max(b, a + 1)]
             if len(v):
-                open_[j] = (np.bitwise_or.reduce(v) & (OPEN_LEFT | OPEN_RIGHT)) | (COVERED if (v & COVERED).all() else 0)
+                open_[j] = (np.bitwise_or.reduce(v) & (OPEN_LEFT | OPEN_RIGHT | GATE)) | (COVERED if (v & COVERED).all() else 0)
         rec["xyz"] = np.column_stack([np.interp(s2, s, p[:, j]) for j in range(3)])
         rec["part"], rec["open"] = part2, open_
 
@@ -1946,7 +1980,7 @@ def rest_stairs(records: list[dict], sc: dict) -> int:
 def raise_walkways(records: list[dict], net: Net, h: Heights, ground: Callable, bc: dict, wc: dict) -> int:
     """Pasos peatonales que cruzan una calle sin gálibo (en OSM empiezan en la vereda de enfrente):
     suben a librarla con la pendiente de su tipo y la punta que queda en el aire baja por escalera.
-    Los que se tocan suben juntos."""
+    Los que se tocan suben juntos. Entre dos calzadas seguidas (`hold` metros) el piso va recto: no baja a la plaza."""
     flat = np.flatnonzero(~net.deck)
     tree = cKDTree(net.xy[flat])
     walks = [r for r in records if r.get("walk") and r["head"]["kind"] == "foot"]
@@ -1960,14 +1994,17 @@ def raise_walkways(records: list[dict], net: Net, h: Heights, ground: Callable, 
         p, half = rec["xyz"], rec["head"]["width"] / 2 + rec["head"]["margin"]
         t = tangents(p[:, :2])
         need = np.full(len(p), -np.inf)
+        over = np.zeros(len(p), dtype=bool)
         for i, near in enumerate(tree.query_ball_point(p[:, :2], half + 12)):
             q = flat[near]
             up = p[i, 2] - h.y[q]
-            low = (np.hypot(*(net.xy[q] - p[i, :2]).T) < net.half[q] + 0.5) & (up > 0.5) & (up < wc["clearance"] + rec["head"]["deck"])
+            low = (np.hypot(*(net.xy[q] - p[i, :2]).T) < net.half[q] + 0.5) & (up > 0.5)
             low &= np.abs(net.tangent[q] @ t[i]) < 0.8
+            over[i] = low.any()
+            low &= up < wc["clearance"] + rec["head"]["deck"]
             if low.any():
                 need[i] = h.y[q[low]].max() + wc["clearance"] + 0.1 + rec["head"]["deck"]
-        needs.append({"need": need, "arc": at})
+        needs.append({"need": need, "arc": at, "over": np.flatnonzero(over)})
     grade = float(bc["grade"]["foot"])
     raised: set[int] = set()
     for _ in range(4):
@@ -1977,6 +2014,10 @@ def raise_walkways(records: list[dict], net: Net, h: Heights, ground: Callable, 
             if not np.isfinite(need).any():
                 continue
             wish = np.max(need[None, :] - grade * np.abs(at[:, None] - at[None, :]), axis=1)
+            floor = np.maximum(wish, rec["xyz"][:, 2])
+            for a, b in itertools.pairwise(needs[r]["over"]):
+                if at[b] - at[a] <= wc["hold"]:
+                    wish[a:b] = np.maximum(wish[a:b], np.interp(at[a:b], at[[a, b]], floor[[a, b]]))
             wish = np.where(rec["part"] == STAIRS, -np.inf, wish)
             if (wish <= rec["xyz"][:, 2] + 0.05).all():
                 continue
