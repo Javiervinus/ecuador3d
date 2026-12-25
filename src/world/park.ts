@@ -5,7 +5,7 @@ import { type PlaceKit, type PlaceLight, type PlaceType, complete, needIn } from
 import { pave } from './street';
 
 /**
- * Un parque del centro (config/game.json → monuments.list, tipo `park`), como el Parque Centenario:
+ * Un parque del centro (config/monuments.json → list, tipo `park`), como el Parque Centenario:
  * sus paseos y plazas de losas, la reja perimetral de lanzas sobre su bordillo con las portadas
  * de cada entrada (postes con globos y un cóndor), los grupos de bronce sobre pedestales de mármol
  * que las flanquean, los faroles de globos y los mástiles con la bandera. Los árboles y el césped

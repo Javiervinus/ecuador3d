@@ -4,6 +4,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 import game from '../config/game.json';
 import materials from '../config/materials.json';
+import profiles from '../config/profiles.json';
 import { pack } from '../src/core/packed';
 import { halfOf, restOf, splitKtx2 } from '../src/core/splitTexture';
 import type { WorldManifest } from '../src/core/types';
@@ -16,7 +17,7 @@ function replace(path: string, data: string): void {
 }
 
 /** Las que se ven primero a la mitad de tamaño: la vista general y los materiales (color y relieve), en todos los perfiles. */
-const { mobile } = game.profiles;
+const { mobile } = profiles;
 const [phone, desk] = [mobile.files.materials.files, materials.files];
 const SPLIT = [mobile.overrides.imagery.overview.file, phone.color, phone.surface, desk.color, desk.surface];
 

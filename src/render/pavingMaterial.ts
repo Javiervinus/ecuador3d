@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import file from '../../config/grounds/surfaces.json';
+import type { PlantsConfig } from '../formats/plants';
 import { materialLayer, sampleMaterial } from './materialArray';
 import { type Surface, SurfaceMaterial } from './surfaceMaterial';
 import plants from '../../config/plants.json';
-import type { PlantsConfig } from '../world/grounds/plants/format';
 import { bounce } from './shading/grove';
 import { film, lampSheen, soak } from './shading/rain';
 import { type Node, once, tsl } from './tsl';

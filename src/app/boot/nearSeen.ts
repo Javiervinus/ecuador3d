@@ -1,7 +1,7 @@
 import type { PerspectiveCamera } from 'three/webgpu';
 import game from '../../../config/game.json';
-import { heldDraws } from '../../render/firstDraws';
-import { compilingAny, putOffDraws } from '../../render/shortcuts';
+import { heldDraws } from '../../render/three/firstDraws';
+import { compilingAny, putOffDraws } from '../../render/three/shortcuts';
 import type { City } from './city';
 import type { Tools } from './tools';
 

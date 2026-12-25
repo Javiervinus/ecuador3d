@@ -1,0 +1,102 @@
+{
+  "areas": [
+    {
+      "name": "Colinas de la Alborada",
+      "basis": "assumed",
+      "firm": true,
+      "why": "Ladera de casas hechas por partes: muros de piedra con gradas, bloque a la vista y pisos sin terminar.",
+      "zones": ["Colinas de Alborada"],
+      "polygons": [{ "ring": [-4790, -5250, -4600, -5250, -4600, -4900, -4790, -4900], "source": "a mano sobre la foto aérea: la misma ladera, al oeste de la calle donde termina la zona de OSM" }]
+    }
+  ],
+  "streets": { "wear": 1.05, "walkTiles": 0.04, "zebra": 0.1, "grid": 0, "slabs": true },
+  "clutter": { "tree": 0.06, "bags": 0.5, "bin": 0.04, "pot": 0.14 },
+  "wires": { "share": 1, "plant": 1, "facing": 0.75, "corner": 0.9, "trunk": [1, 3], "bundle": [14, 24], "drops": [4, 9], "drum": 0.14, "coil": 0.5, "box": 0.2 },
+  "vendors": 0.24,
+  "posters": 0.3,
+  "style": {
+    "name": "Ladera de Colinas de la Alborada",
+    "rows": 0.85, "storey": [2.75, 3.1],
+    "paint": { "walls": 0.8, "trims": 0.85, "lift": 0.35, "veil": "#ded6c6" },
+    "walls": [
+      { "color": "#e6d6b4", "weight": 0.18, "family": "crema o beige" },
+      { "color": "#dccfb8", "weight": 0.12, "family": "crema o beige" },
+      { "color": "#d9a441", "weight": 0.09, "family": "amarillo u ocre" },
+      { "color": "#e3bf7a", "weight": 0.08, "family": "amarillo u ocre" },
+      { "color": "#d8785c", "weight": 0.08, "family": "rosado o salmón" },
+      { "color": "#e2a58c", "weight": 0.05, "family": "rosado o salmón" },
+      { "color": "#ecebe4", "weight": 0.12, "family": "blanco" },
+      { "color": "#e8e6e2", "weight": 0.07, "family": "blanco" },
+      { "color": "#dc8c4a", "weight": 0.06, "family": "melocotón o naranja" },
+      { "color": "#a9c99a", "weight": 0.06, "family": "verde claro" },
+      { "color": "#8ccdb8", "weight": 0.03, "family": "verde claro" },
+      { "color": "#b9aba6", "weight": 0.04, "family": "gris" },
+      { "color": "#b9cad8", "weight": 0.02, "family": "celeste" }
+    ],
+    "trims": [
+      { "color": "#9a4a38", "weight": 0.14 },
+      { "color": "#e9e6dc", "weight": 0.26 },
+      { "color": "#c98c70", "weight": 0.12 },
+      { "color": "#d9a441", "weight": 0.2 },
+      { "color": "#8a5a3c", "weight": 0.1 },
+      { "color": "#a8a8a4", "weight": 0.06 },
+      { "color": "#5e93c4", "weight": 0.06 },
+      { "color": "#2f9a8c", "weight": 0.06 }
+    ],
+    "trimmed": 0.62,
+    "plinth": 0.4,
+    "plinths": [
+      { "color": "#d9a441", "weight": 0.35 },
+      { "color": "#6b2f34", "weight": 0.25 },
+      { "color": "#5a5a58", "weight": 0.2 },
+      { "color": "#7c4a34", "weight": 0.2 }
+    ],
+    "wear": [0.2, 0.8],
+    "finish": { "plaster": 0.88, "block": 0.06, "cement": 0.04, "brick": 0.02 },
+    "side": { "plaster": 0.42, "block": 0.42, "cement": 0.06, "brick": 0.07, "sheet": 0.03 },
+    "roof": { "parapet": 0.3, "eave": 0.04, "zinc": 0.62, "tile": 0.04 },
+    "balcony": {
+      "none": 0.68,
+      "out": 0.24,
+      "sunk": 0.08,
+      "share": [0.4, 0.95],
+      "rail": { "solid": 0.2, "bars": 0.35, "balusters": 0.45 }
+    },
+    "window": {
+      "width": [0.9, 1.8],
+      "height": [0.9, 1.4],
+      "share": [0, 0.35],
+      "kind": { "sliding": 0.86, "fixed": 0.02, "louvre": 0.08, "wood": 0.04 }
+    },
+    "guards": { "probability": 0.75, "where": { "ground": 0.45, "all": 0.3, "upper": 0.25 }, "share": [0.5, 1] },
+    "eyebrow": 0.05,
+    "ledge": 0.18,
+    "ac": 0.12,
+    "awning": 0.08,
+    "arcade": { "probability": 0.06, "minHeight": 6, "height": [2.8, 3.5], "bay": [3, 4] },
+    "overhang": 0.12,
+    "terrace": 0.42, "unfinished": 0.35,
+    "raised": { "share": 0.85, "from": 0.45, "extra": [-0.1, 0.3], "height": [0.6, 1.5], "stone": 0.7 },
+    "half": { "upper": 0.3, "added": 0.06, "walls": 0.62, "frame": 0.2, "columns": 0.18 },
+    "garage": 0.4, "shutters": 0.06,
+    "metals": [{ "color": "#e9e6dc", "weight": 0.5 }, { "color": "#2b2b2d", "weight": 0.35 }, { "color": "#7a4a34", "weight": 0.15 }],
+    "front": { "wall": 0.3, "fence": 0.04, "both": 0.03, "open": 0, "height": [2.2, 3.1], "setback": [1.1, 2.6], "gate": { "cars": 0.7, "solid": 0.95 }, "finish": { "plaster": 0.4, "cement": 0.1, "block": 0.5 } },
+    "dressing": {
+      "iron": { "bars": 0.42, "lattice": 0.16, "rings": 0.08, "girdle": 0.06, "arches": 0.08, "scrolls": 0.04, "medallion": 0.04, "grid": 0.12 },
+      "fence": { "bars": 0.75, "grid": 0.15, "mesh": 0.1 },
+      "skirt": { "paint": 0.72, "tile": 0.08, "stone": 0.2 },
+      "arch": 0.12,
+      "meters": 0.8,
+      "pipe": 0.3,
+      "spouts": 0.3,
+      "celosia": 0.2,
+      "vent": 0.35,
+      "number": 0.4,
+      "patch": 0.7,
+      "wire": 0.8,
+      "lamp": 0.15
+    },
+    "blocks": { "balcones": 0.35, "cintas": 0.02, "marcos": 0.12, "reticula": 0.01, "sencilla": 0.5 },
+    "notes": "Estimado, sin contar. Colores, bloque solo en muros largos y pisos altos, rejas y zócalos: Street View, noviembre de 2024 (solo mirado), y fotos de cuadras vecinas a 500 m (Mapillary, Larrykna, 2 de septiembre de 2026, CC BY-SA 4.0). Forma (muros de contención, gradas, pisos a medio hacer, cerramientos ciegos): 12 fotos de la calle (Mapillary, kaartcam, 2016, y Kaart, 2023; CC BY-SA 4.0) y la foto aérea."
+  }
+}

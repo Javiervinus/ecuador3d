@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Batch } from './monumentParts';
 
-/** Un bronce ya hecho (pipeline/build_psa_bronzes.ts) y dónde va: pie en `at` a la altura `y` del mundo, mirando a `face` (dirección en planta). */
+/** Un bronce ya hecho (pipeline/sculpture/build_psa_bronzes.ts) y dónde va: pie en `at` a la altura `y` del mundo, mirando a `face` (dirección en planta). */
 export interface Bronze {
   id: string;
   name: string;

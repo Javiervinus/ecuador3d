@@ -3,7 +3,7 @@ import kit from '../../../../config/grounds/structures/kit.json';
 import standsStyle from '../../../../config/grounds/stands.json';
 import type { CityShadow } from '../../../render/cityShadow';
 import type { Pass } from '../../../vehicles/passage';
-import { markStill } from '../../../render/observer';
+import { markStill } from '../../../render/three/observer';
 import { pixelsPerMeter } from '../../../render/screen';
 import { thinnest } from '../../../render/structureMaterial';
 import type { Task } from '../../../core/nearFirst';
@@ -27,9 +27,17 @@ import { Shapes } from './shapes';
 import { buildShed } from './sheds';
 import { buildStadium, stadiumLights } from './stadium';
 import { buildFloodlight, buildStand } from './stands';
+import { zoneFiles } from '../zoneFiles';
 import { Walkable } from './walk';
 
-const FILES = import.meta.glob<StructuresFile>(['../../../../config/grounds/structures/*.json', '!../../../../config/grounds/structures/kit.json'], { eager: true, import: 'default' });
+const FILES = new Map(
+  zoneFiles(
+    import.meta.glob<StructuresFile>(
+      ['../../../../config/grounds/structures/*.json', '!../../../../config/grounds/structures/kit.json', '../../../../config/districts/*/structures.json'],
+      { eager: true, import: 'default' },
+    ),
+  ),
+);
 
 interface Part {
   mesh: THREE.Mesh;
@@ -77,7 +85,7 @@ export class Structures {
   ) {
     this.group.name = 'structures';
     for (const zone of heightmap.grounds?.zones ?? []) {
-      const file = Object.entries(FILES).find(([path]) => path.endsWith(`/${zone.name}.json`))?.[1];
+      const file = FILES.get(zone.name);
       if (file) this.zone(zone, file);
     }
     this.parts = [...this.shapes.build(kit.draw.tubeSides), ...this.simple];

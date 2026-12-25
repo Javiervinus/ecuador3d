@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
 import { fogLight } from '../fog';
-import { instanceOrigin, instanceVector } from '../instancing';
+import { instanceOrigin, instanceVector } from '../three/instancing';
 import { type Surface, SurfaceMaterial } from '../surfaceMaterial';
 import { type Node, sharedTexture, tsl } from '../tsl';
 

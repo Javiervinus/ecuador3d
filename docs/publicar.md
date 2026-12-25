@@ -72,7 +72,7 @@ npx wrangler deploy -c server/cloudflare/redirect.wrangler.jsonc --name guayaqui
 
 - El plan gratuito admite hasta 20 000 archivos (hoy ~9 500) y 25 MB por archivo. Por eso el
   relieve se guarda comprimido: 4,7 MB en vez de 29 MB (ver el paso `terrain` en
-  [como-funciona.md](como-funciona.md#pipeline-de-datos)).
+  [datos.md](datos.md#pipeline-de-datos)).
 - Los datos del mundo no están en Git. La integración continua (`.github/workflows/ci.yml`)
   revisa los tipos y arma la app, pero no publica. Publicar desde CI requeriría generar los
   datos ahí o alojarlos aparte (`worldUrl` en `config/game.json`).

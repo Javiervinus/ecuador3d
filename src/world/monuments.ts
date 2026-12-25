@@ -1,13 +1,13 @@
 import * as THREE from 'three/webgpu';
 import type { StandingPlace } from './pedestrians';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import type { GeoFrame } from '../core/geo';
 import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
 import { type Finish, createMonumentMaterial } from '../render/monumentMaterial';
 import { nightLight } from '../render/nightLight';
 import { discard } from '../render/discard';
-import { markStill } from '../render/observer';
+import { markStill } from '../render/three/observer';
 import { SignAtlas } from '../render/signAtlas';
 import { batchSteps } from '../render/stillBatch';
 import type { Pass } from '../vehicles/passage';
@@ -63,7 +63,7 @@ const _m = new THREE.Matrix4();
 const _frustum = new THREE.Frustum();
 
 /**
- * Los lugares modelados en 3D (config/game.json → monuments.list): sus monumentos, calles, centros
+ * Los lugares modelados en 3D (config/monuments.json → list): sus monumentos, calles, centros
  * comerciales, casas. Qué sabe hacer cada tipo está en su archivo (`PlaceType`, world/placeKit.ts) y
  * todos, en world/places/list.ts; aquí se arma cada uno en su sitio y se decide qué se ve de cerca y
  * qué de lejos. Los que se ven desde toda la ciudad se arman enteros al abrir; de los demás, su física,
@@ -419,7 +419,7 @@ export class Monuments {
 
   /** Pone el hemiciclo, ya compilado, en su lugar. */
   setBronzes({ near, far, distance }: Bronzes): void {
-    // Con el nombre de su lugar en config/game.json → monuments.list.
+    // Con el nombre de su lugar en config/monuments.json → list.
     const root = this.group.getObjectByName('rotonda')!;
     const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
     for (const group of [near, far]) {

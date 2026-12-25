@@ -1,7 +1,9 @@
 import cfg from '../../config/meter.json';
 import game from '../../config/game.json';
+import renderConfig from '../../config/render.json';
 import { browser, type Trace } from '../core/bootGuard';
-import type { Compared, Report, Stretch, Way } from './counts';
+import type { Report, Stretch, Way } from '../core/meterReport';
+import type { Compared } from './counts';
 import type { PastRun } from './past';
 import type { Coincidence, RouteResult } from './route';
 import type { SampleCost } from './samples';
@@ -72,12 +74,12 @@ function headline({ all, trail }: Report): HTMLElement[] {
   const bars = node('div', 'ms-trail');
   for (const fps of trail) {
     const bar = node('i', '');
-    bar.style.height = `${Math.min(100, (fps / game.render.frameCap.maxFps) * 100)}%`;
+    bar.style.height = `${Math.min(100, (fps / renderConfig.frameCap.maxFps) * 100)}%`;
     bars.append(bar);
   }
   return [
     node('div', 'ms-big', big(number(all.fps), 'cuadros por segundo'), big(number(all.low), 'en el 5 % más lento'), big(length(all.longest), all.longestAt < 1 ? 'el cuadro más largo, recién entrado' : `el cuadro más largo, a los ${time(all.longestAt)} de entrar`)),
-    node('div', 'ms-pace', bars, node('small', '', `Cuadros por segundo cada ${cfg.trailSeconds} s; arriba, ${game.render.frameCap.maxFps}`)),
+    node('div', 'ms-pace', bars, node('small', '', `Cuadros por segundo cada ${cfg.trailSeconds} s; arriba, ${renderConfig.frameCap.maxFps}`)),
   ];
 }
 

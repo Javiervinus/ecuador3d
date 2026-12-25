@@ -130,7 +130,7 @@ def inset(ring, d):
     return out
 
 
-# Dónde está cada archivo en el mundo (m): va con su `lat` y `lon` de config/game.json; si cambia uno, cambia el otro.
+# Dónde está cada archivo en el mundo (m): va con su `lat` y `lon` de config/monuments.json; si cambia uno, cambia el otro.
 ORIGINS = {'psa-paseo': [-182, 680], 'psa-penas': [-217, 811], 'psa-rio': [-365, 504], 'psa-maxximus': [-410, 434], 'psa-bellini': [-479, 297]}
 
 

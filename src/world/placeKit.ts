@@ -8,7 +8,7 @@ import type { FootingSamples } from './places/footing';
 import type { Live } from './places/live';
 
 /**
- * Un lugar modelado: en config/game.json → monuments.list va solo su tipo, dónde está su marco local
+ * Un lugar modelado: en config/monuments.json → list va solo su tipo, dónde está su marco local
  * (lat/lon del origen y rumbo del eje x), cuánto lo alumbran los reflectores y el nombre de su archivo
  * (en config/sites/ o, si es una calle, en config/streets/), que trae todo lo demás.
  */
@@ -73,7 +73,7 @@ export interface PlaceKit extends PlaceSite {
   materials: { stone: THREE.Material; paint: THREE.Material };
   /** El material con otro acabado (vidrio, metal, calado), uno por acabado distinto. */
   finish(f: Finish): THREE.Material;
-  /** Cuánto lo alumbran de noche los reflectores (config/game.json → la entrada del lugar). */
+  /** Cuánto lo alumbran de noche los reflectores (config/monuments.json → la entrada del lugar). */
   flood: number;
   /** Altura del suelo en un punto del marco local. */
   terrain(x: number, z: number): number;

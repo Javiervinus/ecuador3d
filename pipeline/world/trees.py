@@ -285,9 +285,17 @@ def step_trees(ctx: Ctx) -> None:
     step_park_trees(ctx)
 
 
+def ground_zones(folder: Path) -> list[tuple[str, Path]]:
+    """Nombre y archivo de cada zona con suelo propio, en el mismo orden que el juego (`zoneFiles.ts`): las de los
+    parques (`folder`) y las de los barrios, que se llaman como su carpeta."""
+    zones = [(path.stem, path) for path in folder.glob("*.json")]
+    zones += [(path.parent.name, path) for path in (ROOT / "config" / "districts").glob("*/ground.json")]
+    return sorted(zones, key=lambda zone: f"{zone[0]}.json")
+
+
 def park_areas(ctx: Ctx) -> object:
     """Parques, plazas y jardines de OSM donde la foto manda: sin canchas, sin las zonas que se plantan
-    aparte (config/grounds/zones) y sin los de `photo.skip`."""
+    aparte (config/grounds/zones y el `ground.json` de cada barrio) y sin los de `photo.skip`."""
     pc = ctx.cfg["trees"]["photo"]
     fr = ctx.frame
     parks, pitches = ground_features(ctx)
@@ -299,8 +307,8 @@ def park_areas(ctx: Ctx) -> object:
     at = [shapely.Point(*map(float, fr.lonlat_to_local(lon, lat))) for lat, lon in (s["at"] for s in pc["skip"])]
     own = [
         shapely.make_valid(shapely.Polygon(level["polygon"]))
-        for path in sorted((ROOT / pc["zonesDir"]).glob("*.json"))
-        if path.stem not in pc["zonesFromPhoto"]
+        for name, path in ground_zones(ROOT / pc["zonesDir"])
+        if name not in pc["zonesFromPhoto"]
         for level in json.loads(path.read_text())["levels"]
     ]
     planted = shapely.union_all(np.asarray(own, dtype=object))

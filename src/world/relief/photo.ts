@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { Vec3 } from '../rings';
-import { RELIEF_REACH } from './format';
+import { RELIEF_REACH } from '../../formats/relief';
 
 /** Una parte de la foto que sale del muro o se hunde (config/facades/<zona>.json, medida sobre la foto). */
 export interface PhotoPiece {

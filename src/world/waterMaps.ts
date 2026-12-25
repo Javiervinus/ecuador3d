@@ -1,13 +1,11 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
-import { sendTextureOnce } from '../render/sendOnce';
+import { DEPTH_RANGE } from '../formats/water';
+import { sendTextureOnce } from '../render/three/sendOnce';
 import type { Heightmap } from './heightmap';
 import type { Lakes } from './lakes';
 
 type WaterConfig = GameConfig['water'];
-
-/** Altura (m) que cabe en el mapa del fondo, hacia arriba y hacia abajo del agua. */
-export const DEPTH_RANGE = 4;
 
 const TAU = Math.PI * 2;
 const ANISOTROPY = 8;

@@ -16,7 +16,7 @@ from world.roads import ROAD_WAYS
 from world.search_places import search_places
 from world.search_text import SearchText
 
-# Contrato con src/world/buildingFormat.ts: cada edificio de la lista "s" lleva SHOP_FIELDS valores
+# Contrato con src/formats/buildings.ts: cada edificio de la lista "s" lleva SHOP_FIELDS valores
 # y después SHOP_NAMED_FIELDS por cada negocio (el último, el índice de su letrero en "sn").
 SHOP_FIELDS = 5
 SHOP_NAMED_FIELDS = 4
@@ -360,8 +360,7 @@ def step_shops(ctx: Ctx) -> None:
     if not ways_path.exists():
         raise SystemExit(f"Falta {ways_path}: corre antes el paso roads")
     text = SearchText(ctx.cfg["search"]["text"])
-    game = json.loads((ROOT / "config" / "game.json").read_text())
-    glyphs = set(game["buildings"]["facade"]["shops"]["lettering"]["letters"])
+    glyphs = set(json.loads((ROOT / "config" / "buildings.json").read_text())["facade"]["shops"]["lettering"]["letters"])
     places = shop_places(ctx, text, glyphs)
 
     files = sorted(folder.glob("*.json"))

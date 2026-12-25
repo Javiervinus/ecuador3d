@@ -6,10 +6,10 @@ import type { InFlight } from '../core/inFlight';
 import { nextFrame } from '../core/pace';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { pixelsPerMeter, worldScale } from '../render/screen';
-import { sendTextureOnce } from '../render/sendOnce';
+import { sendTextureOnce } from '../render/three/sendOnce';
 import { loadTexture, splits } from '../render/textureFiles';
 import type { Uploads } from '../render/uploads';
-import { showMissing } from '../ui/bootNotice';
+import { reportMissing } from '../core/failures';
 import type { ImageryError, ImageryRequest, ImageryResult } from './imageryWorker';
 import imageryWorker from './imageryWorker?worker&url';
 import { BLOCK_ALIGN, type BlockFormat, photoBytes } from './photoBlocks';
@@ -115,7 +115,7 @@ export class Imagery {
     };
     this.worker = new SteadyWorker(imageryWorker, (reason) => {
       fail(reason.message);
-      showMissing(reason);
+      reportMissing(reason);
     });
     this.worker.onmessage = (e: MessageEvent<ImageryResult | ImageryError>) => {
       this.pending.get(e.data.id)?.(e.data);

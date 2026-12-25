@@ -1,6 +1,6 @@
 import type config from '../../config/blocks.json';
 import type { GeoFrame } from '../core/geo';
-import { SHOP_FIELDS, SHOP_NAMED_FIELDS } from './buildingFormat';
+import { SHOP_FIELDS, SHOP_NAMED_FIELDS } from '../formats/buildings';
 import type { FindDistrict } from './relief/districts';
 import { edgeDistance, insideRing, lerp, rand, signedArea } from './rings';
 

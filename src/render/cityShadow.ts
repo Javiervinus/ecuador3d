@@ -17,7 +17,7 @@ const _corner = new THREE.Vector3();
 const _slice = Array.from({ length: 8 }, () => new THREE.Vector3());
 const _eye = new THREE.Vector3();
 
-/** Cuánto puede quedarse quieta la cascada lejana (config/game.json → render.shadow.reuseFar). */
+/** Cuánto puede quedarse quieta la cascada lejana (config/render.json → shadow.reuseFar). */
 export interface ReuseFar {
   enabled: boolean;
   /** Cuánto más grande se dibuja, como parte de su radio: lo que la cámara puede girar y avanzar sin salirse. */

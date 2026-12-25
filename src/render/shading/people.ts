@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import config from '../../../config/people.json';
-import { instanceOrigin, instanceVector } from '../instancing';
+import { instanceOrigin, instanceVector } from '../three/instancing';
 import { type Surface, SurfaceMaterial } from '../surfaceMaterial';
 import { type Node, sharedTexture, tsl } from '../tsl';
 

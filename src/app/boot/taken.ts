@@ -1,4 +1,4 @@
-import game from '../../../config/game.json';
+import overheadWiresConfig from '../../../config/overhead-wires.json';
 import type { AvenueWalls } from '../../world/avenueWalls';
 import type { Bridges } from '../../world/bridges';
 import type { Grounds } from '../../world/grounds/grounds';
@@ -34,7 +34,7 @@ export class Taken {
 
   /** Donde no cruza ningún cable. */
   readonly wireless = (x: number, z: number): boolean =>
-    this.parts.grounds.wireless(x, z) || this.parts.avenueWalls.wireless(x, z) || game.overheadWires.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r);
+    this.parts.grounds.wireless(x, z) || this.parts.avenueWalls.wireless(x, z) || overheadWiresConfig.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r);
 
   private under(x: number, z: number, top: number): boolean {
     const { bridges } = this.parts;

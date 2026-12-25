@@ -1,5 +1,7 @@
 import type * as THREE from 'three/webgpu';
+import carConfig from '../../../config/car.json';
 import game from '../../../config/game.json';
+import trafficConfig from '../../../config/traffic.json';
 import { Controls } from '../../core/controls';
 import { Input } from '../../core/input';
 import { Settings } from '../../core/settings';
@@ -51,7 +53,7 @@ export interface Playing {
 /** `canSwitch`: hay más de un personaje. */
 export function openPlayer({ container, scene, camera, hud, city, solid, character, avatar }: Parts, canSwitch: boolean): Playing {
   const { late, tunnels } = city;
-  const { crash } = game.vehicles.car;
+  const { crash } = carConfig.car;
   const settings = new Settings(game.settings);
   const collisions = new Collisions(game.player);
   const walked: WorldQuery = { ...solid.world, wallTop: (x, z, y) => solid.world.wallTop(x, z, y, collisions.onFoot.now) };
@@ -63,7 +65,7 @@ export function openPlayer({ container, scene, camera, hud, city, solid, charact
     () => [city.trees, city.lamps, city.avenuePoles, city.wires?.line ?? null, city.character, city.palms, late.parkedCars, late.traffic?.posts ?? null],
     () => [late.traffic],
   );
-  const driving = new Driving(game.vehicles.car, walked, scene, {
+  const driving = new Driving(carConfig.car, walked, scene, {
     // Los estacionados van con su forma exacta: no se preguntan otra vez punto por punto.
     world: { ...solid.world, wallTop: solid.built },
     around,
@@ -78,7 +80,7 @@ export function openPlayer({ container, scene, camera, hud, city, solid, charact
     },
     dark: (x, z, y) => tunnels.shade(x, z, y),
   });
-  const obstacles = new TrafficObstacles(player, driving, settings, game.traffic.obstacles);
+  const obstacles = new TrafficObstacles(player, driving, settings, trafficConfig.obstacles);
   const more = [city.monuments, city.structures.walk, city.plants];
   collisions.follow({ settings, player, driving, around, more, notice: () => late.pedestrians?.notice(obstacles.now(0)) });
   const figure = new Figure(avatar, scene, player, driving, game.glider);

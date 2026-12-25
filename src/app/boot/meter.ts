@@ -1,5 +1,5 @@
-import game from '../../../config/game.json';
-import type { Way } from '../../meter/counts';
+import { config } from '../../core/config';
+import type { Way } from '../../core/meterReport';
 import type { Meter } from '../../meter/meter';
 import type { Game } from './openGame';
 import type { Playing } from './openPlayer';
@@ -27,7 +27,7 @@ export function openMeter({ startMeter }: MeterCode, { what, drawing, opened, en
   const { player, controls, follow, boarding } = playing;
   return startMeter({
     what,
-    config: game,
+    config,
     renderer: drawing.card.renderer,
     quality,
     gpuTimer,

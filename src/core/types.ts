@@ -1,13 +1,33 @@
-import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
+import type pedestriansConfig from '../../config/pedestrians.json';
+import type aerialwaysConfig from '../../config/aerialways.json';
+import type treesConfig from '../../config/trees.json';
+import type waterConfig from '../../config/water.json';
+import type carConfig from '../../config/car.json';
+import type trafficConfig from '../../config/traffic.json';
+import type overheadWiresConfig from '../../config/overhead-wires.json';
+import type buildingsConfig from '../../config/buildings.json';
+import type bridgesConfig from '../../config/bridges.json';
+import type renderConfig from '../../config/render.json';
+import type monumentsConfig from '../../config/monuments.json';
 
-export type GameConfig = typeof gameConfig;
-
-/** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */
-export type DistrictsConfig = typeof districtsConfig;
+/** La config del juego: lo general (config/game.json) y un archivo por tema. */
+export type GameConfig = typeof gameConfig & {
+  monuments: typeof monumentsConfig;
+  render: typeof renderConfig;
+  bridges: typeof bridgesConfig;
+  buildings: typeof buildingsConfig;
+  overheadWires: typeof overheadWiresConfig;
+  traffic: typeof trafficConfig;
+  vehicles: typeof carConfig;
+  water: typeof waterConfig;
+  trees: typeof treesConfig;
+  aerialways: typeof aerialwaysConfig;
+  pedestrians: typeof pedestriansConfig;
+};
 
 /**
- * Silueta de algo que hay en un local (config/game.json → shops.interiors.shapes): medio ancho de abajo
+ * Silueta de algo que hay en un local (config/buildings.json → facade.shops.interiors.shapes): medio ancho de abajo
  * hacia arriba (1 = todo el ancho). `accent` es lo que va de otro color (la etiqueta, la pantalla, la
  * cara); los `hole`, el hueco del medio. `sharp` = sin suavizar entre una fila y otra.
  */
@@ -61,7 +81,7 @@ export interface ShopBand {
   chance?: number;
 }
 
-/** Un tipo de local por dentro (config/game.json → shops.interiors.layouts). */
+/** Un tipo de local por dentro (config/buildings.json → facade.shops.interiors.layouts). */
 export interface ShopLayout {
   /** Dos colores de pared: cada local, algo entre los dos. */
   walls: string[];
@@ -84,7 +104,7 @@ export type CharacterConfig = GameConfig['characters']['roster']['human'];
 export type Abilities = CharacterConfig['abilities'];
 export type Movement = CharacterConfig['movement'];
 
-/** Vehículo (config/game.json → vehicles). */
+/** Vehículo (config/car.json). */
 export type VehicleConfig = GameConfig['vehicles']['car'];
 
 /** Estados de animación de un personaje; cada modelo dice qué clip usa en cada uno. */
@@ -237,7 +257,7 @@ export interface WorldManifest {
   roofs?: { pitched: number; hip: number; buildings: number };
   /**
    * Paso `shops`: locales comerciales en las plantas bajas (listas "s" y "sn" de cada chunk de
-   * edificios, ver buildingFormat.ts). `kinds` = nombre de cada tipo de local, en el orden de sus
+   * edificios, ver formats/buildings.ts). `kinds` = nombre de cada tipo de local, en el orden de sus
    * índices; `named` negocios con letrero en `buildings` edificios y `generic` edificios más con
    * locales genéricos (zonas y calles comerciales).
    */
@@ -250,7 +270,7 @@ export interface WorldManifest {
   trees?: { url: string; stride: number; count: number; chunks: [i: number, j: number, count: number, photo?: number][] };
   /**
    * Calles por chunk (ejes con ancho, material, carriles y cruces), más parques y canchas
-   * (listas "p" y "f", ver src/world/groundFormat.ts); `materials` = nombre de cada índice.
+   * (listas "p" y "f", ver src/formats/ground.ts); `materials` = nombre de cada índice.
    */
   roads?: {
     url: string;

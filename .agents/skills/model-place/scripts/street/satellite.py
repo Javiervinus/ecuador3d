@@ -12,7 +12,7 @@ imagen queda z negativo).
   uv run .agents/skills/model-place/scripts/street/satellite.py iglesiaSanFrancisco -45 60 45
   uv run .agents/skills/model-place/scripts/street/satellite.py -- -2.19,-79.88,287.7 -30 30 30
 
-Argumentos: el lugar (una calle de config/streets/, el id de un monumento de config/game.json o
+Argumentos: el lugar (una calle de config/streets/, el id de un monumento de config/monuments.json o
 'lat,lon,rumbo'), x desde, x hasta, y cuánto a cada lado (m). Solo para medir: la imagen no se
 redistribuye ni entra al repo (va al caché del pipeline si no se dice --out). Los tiles quedan en
 caché.

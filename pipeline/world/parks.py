@@ -12,7 +12,7 @@ from world.base import ROOT, Ctx, log, polygon_parts, polygon_rings, write_file
 from world.imagery import fetch_tiles, load_tile, lonlat_to_px
 from world.osm import osm_area_geometries, overpass_fetch
 
-PITCH_SPORTS = ("other", "soccer", "basketball", "volleyball", "tennis")  # contrato con src/world/groundFormat.ts
+PITCH_SPORTS = ("other", "soccer", "basketball", "volleyball", "tennis")  # contrato con src/formats/ground.ts
 PITCH_SURFACES = ("photo", "grass", "turf", "hard", "earth", "sand", "blue", "teal")
 SAME_PITCH = 5  # m entre los centros de una cancha en el mapa y en OSM para que sea la misma
 
@@ -95,7 +95,7 @@ def step_pitch_surfaces(ctx: Ctx) -> None:
 
 
 def step_park_floors(ctx: Ctx) -> None:
-    """Pisos de adoquín de un parque (pipeline/planting/<parque>.json → `floors`) en los chunks de calles ya hechos.
+    """Pisos de adoquín de un parque (pipeline/plans/planting/<parque>.json → `floors`) en los chunks de calles ya hechos.
 
     Las explanadas y paseos medidos sobre la foto y los senderos a pie, a su ancho, son un solo piso de borde recto:
     un sendero de 2 m no cabe en la textura de las calles, y la foto pone tierra entre las baldosas.
@@ -103,7 +103,7 @@ def step_park_floors(ctx: Ctx) -> None:
     """
     fr = ctx.frame
     margin = ctx.cfg["roads"]["chunkMargin"]
-    for source in sorted((ROOT / "pipeline/planting").glob("*.json")):
+    for source in sorted((ROOT / "pipeline/plans/planting").glob("*.json")):
         look = json.loads(source.read_text()).get("floors") if source.name != "species.json" else None
         if not look:
             continue

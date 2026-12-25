@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import kit from '../../../../config/grounds/structures/kit.json';
-import { sendOnce } from '../../../render/sendOnce';
+import { sendOnce } from '../../../render/three/sendOnce';
 import { finishIndex, meshMaterial, structureMaterial, thinMaterial } from '../../../render/structureMaterial';
 import type { Point } from '../format';
 import type { LookName, Vec } from './format';

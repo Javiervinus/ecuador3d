@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { SunLight } from 'three/addons/lights/SunLight.js';
-import { missedDraws } from './quickDraw';
-import { allCompiled, compiledInSight, drawUntilWritten, isEntering } from './shortcuts';
+import { missedDraws } from './three/quickDraw';
+import { allCompiled, compiledInSight, drawUntilWritten, isEntering } from './three/shortcuts';
 
 /** Escena mínima con el sol y una superficie que recibe su sombra: sin ella no se dibuja el mapa. */
 interface Stage {

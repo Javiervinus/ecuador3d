@@ -3,27 +3,28 @@ import file from '../../../../config/plants.json';
 import { activeProfiles } from '../../../core/profile';
 import { download } from '../../../core/retry';
 import { type Parcel, SteadyWorker } from '../../../core/steadyWorker';
-import { InstancedMesh } from '../../../render/instancing';
-import { markStill } from '../../../render/observer';
-import { sendOnce, sendTextureOnce } from '../../../render/sendOnce';
+import { InstancedMesh } from '../../../render/three/instancing';
+import { markStill } from '../../../render/three/observer';
+import { sendOnce, sendTextureOnce } from '../../../render/three/sendOnce';
 import { PlantMaterial, type PlantMode, type PlantView } from '../../../render/shading/plants';
 import { shared } from '../../../render/tsl';
 import type { Pass } from '../../../vehicles/passage';
 import type { Solids } from '../../../vehicles/solids';
 import type { Uploads } from '../../../render/uploads';
-import { showMissing } from '../../../ui/bootNotice';
+import { reportMissing } from '../../../core/failures';
 import type { Heightmap } from '../../heightmap';
+import { type CellMade, type CellRequest, type FarArrays, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from '../../../formats/plants';
 import { overlay } from './build';
-import { type CellMade, type CellRequest, type FarArrays, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantingFile, type PlantsConfig, type PlantsMade } from './format';
 import plantWorker from './plantWorker?worker&url';
 import { hash } from './random';
+import { zoneFiles } from '../zoneFiles';
 
 const base = file as unknown as PlantsConfig;
 /** La config con los ajustes del perfil (celular, liviano) encima. */
 export const plantsConfig: PlantsConfig = activeProfiles.reduce((cfg, name) => overlay(cfg, base.profiles[name] ?? {}), base);
 
-/** Lo plantado en cada zona (lo arma pipeline/plant_grounds.py). Se baja como dato y no con `import()`: un módulo que falla no se puede volver a pedir. */
-const PLANTING = import.meta.glob<string>('../../../../config/grounds/plants/*.json', { query: '?url', import: 'default', eager: true });
+/** Lo plantado en cada zona (lo arma pipeline/plans/plant_grounds.py). Se baja como dato y no con `import()`: un módulo que falla no se puede volver a pedir. */
+const PLANTING = import.meta.glob<string>(['../../../../config/grounds/plants/*.json', '../../../../config/districts/*/plants.json'], { query: '?url', import: 'default', eager: true });
 
 /** Las detalladas de una especie: todas sus plantas, y la malla con las que están cerca. */
 interface Near {
@@ -93,11 +94,11 @@ export class Plants {
     private readonly uploads: Uploads,
   ) {
     this.group.name = 'plants';
-    this.ready = this.load().catch((err: unknown) => showMissing(new Error(`Plantas: ${err}`)));
+    this.ready = this.load().catch((err: unknown) => reportMissing(new Error(`Plantas: ${err}`)));
   }
 
   private async load(): Promise<void> {
-    const files = await Promise.all(Object.values(PLANTING).map(async (url) => (await (await download(url)).json()) as PlantingFile));
+    const files = await Promise.all(zoneFiles(PLANTING).map(async ([, url]) => (await (await download(url)).json()) as PlantingFile));
     const order = (): Parcel => {
       const job: PlantJob = { config: this.cfg, plants: {} };
       for (const id of Object.keys(this.cfg.species)) {
@@ -106,7 +107,7 @@ export class Plants {
       }
       return [job, Object.values(job.plants).map((a) => a.buffer)];
     };
-    const worker = new SteadyWorker(plantWorker, showMissing);
+    const worker = new SteadyWorker(plantWorker, reportMissing);
     const made = await new Promise<PlantsMade>((resolve, reject) => {
       worker.onmessage = (event: MessageEvent<PlantsMade>) => resolve(event.data);
       worker.onerror = (event) => reject(new Error(event.message));

@@ -89,7 +89,7 @@ npm run dev    # http://localhost:5173
 
 `npm run data` genera ~190 MB en `public/world/` y guarda sus descargas en `pipeline/.cache/`.
 Los datos del mundo no se versionan. Los pasos del pipeline están descritos en
-[docs/como-funciona.md](docs/como-funciona.md#pipeline-de-datos).
+[docs/datos.md](docs/datos.md#pipeline-de-datos).
 
 Otra zona se configura en `config/region.json` (`bbox`, `projection`, `landmarks`), volviendo a
 correr `npm run data`.
@@ -99,7 +99,7 @@ correr `npm run data`.
 | Documento | Contenido |
 |---|---|
 | [docs/explorar.md](docs/explorar.md) | Controles, personaje, carro, buscador, fichas de lugares, HUD y mapa |
-| [docs/como-funciona.md](docs/como-funciona.md) | Fuentes de datos, pipeline y cómo se construye cada capa de la ciudad; carga por partes y rendimiento |
+| [docs/como-funciona.md](docs/como-funciona.md) | El índice, por tema: fuentes de datos, pipeline, cómo se construye cada capa de la ciudad, carga por partes y rendimiento |
 | [docs/arquitectura.md](docs/arquitectura.md) | Dónde vive cada cosa del código, cómo se prueba y las decisiones con su porqué |
 | [docs/shaders.md](docs/shaders.md) | El renderer (WebGPU con respaldo en WebGL2) y las reglas para escribir shaders |
 | [docs/lugares.md](docs/lugares.md) | Los lugares modelados con detalle y cómo se modela uno nuevo |

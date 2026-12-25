@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { InstancedMesh } from '../render/three/instancing';
 import { type PlaceKit, type PlaceType, complete, needIn } from './placeKit';
-import { InstancedMesh } from '../render/instancing';
 import {
   type Arch,
   type ColumnShape,

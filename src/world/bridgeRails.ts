@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 
-/** Barandas con forma propia (config/game.json → bridges.railings.models): murete, postes y tubos. */
+/** Barandas con forma propia (config/bridges.json → railings.models): murete, postes y tubos. */
 export type RailModel = GameConfig['bridges']['railings']['models'][keyof GameConfig['bridges']['railings']['models']];
 
 /** Lo que hace falta de una malla en construcción (world/bridges.ts → MeshData). */
@@ -35,7 +35,7 @@ const FINISH = { plain: [0, 0, -1, 0], concrete: [0, 0, -3, 0], striped: [0, 0, 
 
 const finishOf = (name: string): readonly number[] => {
   const known = FINISH[name as keyof typeof FINISH];
-  if (!known) throw new Error(`Acabado de baranda desconocido en config/game.json: ${name}`);
+  if (!known) throw new Error(`Acabado de baranda desconocido en config/bridges.json: ${name}`);
   return known;
 };
 

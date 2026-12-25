@@ -1,5 +1,7 @@
 import blocks from '../../../config/blocks.json';
+import buildingsConfig from '../../../config/buildings.json';
 import game from '../../../config/game.json';
+import monumentsConfig from '../../../config/monuments.json';
 import type { GeoFrame } from '../../core/geo';
 import type { WorldManifest } from '../../core/types';
 import type { Bridges } from '../../world/bridges';
@@ -16,12 +18,12 @@ import type { Roads } from '../../world/roads';
 
 /** Dónde y cómo van las casas. */
 export function housePlan(geo: GeoFrame, grounds: Grounds, districts: Placement['districts']): Placement {
-  const { zones, facade, relief, waterTanks } = game.buildings;
+  const { zones, facade, relief, waterTanks } = buildingsConfig;
   const { polygon, minHeight, minArea, probability } = facade.portales;
   return {
     zones: zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),
-    exclude: exclusions(game.monuments, geo),
-    excludeAreas: [...clearings(game.monuments, geo), ...grounds.emptied],
+    exclude: exclusions(monumentsConfig, geo),
+    excludeAreas: [...clearings(monumentsConfig, geo), ...grounds.emptied],
     seats: grounds.seats,
     quiet: grounds.quiet,
     blocks: cityBlocks(blocks, geo),
@@ -36,8 +38,8 @@ export function housePlan(geo: GeoFrame, grounds: Grounds, districts: Placement[
 export function roadPlan(geo: GeoFrame, grounds: Grounds, bridges: Bridges | null): Parameters<Roads['setDistricts']>[1] {
   const flat = (ring: { x: number; z: number }[]): number[] => ring.flatMap((p) => [p.x, p.z]);
   return {
-    circles: exclusions(game.monuments, geo),
-    polygons: [...clearings(game.monuments, geo), ...grounds.outlines(false)].map(flat),
+    circles: exclusions(monumentsConfig, geo),
+    polygons: [...clearings(monumentsConfig, geo), ...grounds.outlines(false)].map(flat),
     flush: grounds.outlines(true).map(flat),
     spans: bridges?.footings(2) ?? [],
   };

@@ -62,7 +62,7 @@ import type { PlaceKit, PlaceType } from './placeKit';
 import type { RetiroStyle } from './streetLots';
 
 /**
- * Un centro comercial, por fuera (tipo `mall`, config/sites/<archivo>.json; en config/game.json
+ * Un centro comercial, por fuera (tipo `mall`, config/sites/<archivo>.json; en config/monuments.json
  * → monuments.list va solo su marco: lat/lon del origen, rumbo del eje x y el nombre del archivo).
  * Todo en el marco local (x al rumbo, z a la derecha; z negativa, a la izquierda) y en m; las
  * alturas, sobre el suelo de cada volumen (su base es la mediana del terreno a lo largo de su

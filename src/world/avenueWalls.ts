@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import avenue from '../../config/avenues/samborondon.json';
 import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
-import { markStill } from '../render/observer';
+import { markStill } from '../render/three/observer';
 import { Batch, type Surface, patternOf } from './monumentParts';
 import { TREE_FIELDS } from './trees';
 

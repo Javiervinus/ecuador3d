@@ -25,7 +25,7 @@ juego pone el resto con los tipos de fachada de `downtown.ts` y el mobiliario de
 
 ## 1. Qué es una calle en el juego
 
-- **`config/game.json` → `monuments.list`**: una entrada `{"type": "street", "file": "<nombre>",
+- **`config/monuments.json` → `list`**: una entrada `{"type": "street", "file": "<nombre>",
   "lat", "lon", "headingDeg", ...}`. Su lat/lon es el origen del marco de la calle y su rumbo, el
   del eje x. `build_street.py <nombre> --frame` la imprime.
 - **`config/streets/<nombre>.json`**: lo que lee el juego.
@@ -64,7 +64,7 @@ derecha. Todas las coordenadas de los archivos están en ese marco, en metros.
 - `axis`: dos puntos sobre el eje de la calzada. `from` es el origen del marco y `to` solo da la
   dirección. **Una vez armada la calle, el eje no se toca**: moverlo mueve y gira todo lo demás.
 - `osm.bbox`: la caja que se baja de OSM. Tiene que cubrir el tramo más ~150 m a cada lado.
-- `id`: el id de la entrada en `config/game.json`.
+- `id`: el id de la entrada en `config/monuments.json`.
 - `headFrom`, solo en una calle nueva: de qué calle se copia la cabecera la primera vez. Después
   vale la del archivo.
 - `blocks`: por lado (`N`, a la derecha del eje con z positiva; `S`, a la izquierda), el tramo
@@ -100,13 +100,13 @@ imágenes de `plan.py` y `satellite.py`, y las fotos con sus hojas de contactos 
 | Script | Qué hace | Lee | Escribe |
 |---|---|---|---|
 | `fetch_osm.py <calle> [--force]` | Baja de Overpass edificios, vías, parques, árboles y faroles de la caja | `spec.json` | `osm.json` (caché) |
-| `build_street.py <calle> --frame` | La entrada para `config/game.json` | `spec.json` | (pantalla) |
+| `build_street.py <calle> --frame` | La entrada para `config/monuments.json` | `spec.json` | (pantalla) |
 | `build_street.py <calle> --report` | Por cuadra: la recta del cordón y las huellas de OSM que dan a la calle, con su frente y alto | spec, OSM, transectos, datos del mundo | (pantalla) |
 | `build_street.py <calle>` | Arma `clear` y `blocks` y conserva la cabecera | todo lo anterior + inventario | `config/streets/<calle>.json` |
 | `build_street.py <calle> --check` | Dice si el archivo del juego coincide con sus fuentes (sale con 1 si no) | igual | nada |
 | `plan.py <calle>` | Planos por tramos, hasta la última cuadra de `blocks`: edificios de los datos (con su alto), huellas de OSM, vías y parques, con reglas | spec, OSM, datos del mundo | `plan_*.png` (caché) |
-| `satellite.py <lugar> x0 x1 medio` | Satélite enderezado al marco, con reglas en m (calle, monumento o `lat,lon,rumbo`) | spec o `config/game.json` | `sat_*.png` (caché) |
-| `mapillary.py <lugar> x0 x1 medio` | Las fotos de Mapillary más nuevas por tramo y lado, con su cámara (posición, rumbo, lente), fecha y autor (necesita `MAPILLARY_TOKEN`) | spec o `config/game.json` | `mapillary/`, `mapillary.json`, `mapillary.html` (caché) |
+| `satellite.py <lugar> x0 x1 medio` | Satélite enderezado al marco, con reglas en m (calle, monumento o `lat,lon,rumbo`) | spec o `config/monuments.json` | `sat_*.png` (caché) |
+| `mapillary.py <lugar> x0 x1 medio` | Las fotos de Mapillary más nuevas por tramo y lado, con su cámara (posición, rumbo, lente), fecha y autor (necesita `MAPILLARY_TOKEN`) | spec o `config/monuments.json` | `mapillary/`, `mapillary.json`, `mapillary.html` (caché) |
 | `photos.py <lugar> <carpeta>` | Las fotos propias con su EXIF: dónde, hacia dónde, lente y fecha, en el marco del lugar | las fotos (no las copia) | `photos/`, `photos.json`, `photos.html` (caché) |
 
 Los parámetros (umbrales, anchos por defecto, qué se pide a OSM, estilos de los planos) están en
@@ -128,7 +128,7 @@ controlar.
 2. **`spec.json`**: el eje, la caja de OSM y `headFrom`. Para `axis`, dos puntos sobre el eje de
    la calzada, al principio y al final del tramo, tomados de la vía en OSM.
 3. **`fetch_osm.py <calle>`** y **`build_street.py <calle> --frame`**. La entrada todavía no va a
-   `config/game.json`: falta el archivo que lee el juego.
+   `config/monuments.json`: falta el archivo que lee el juego.
 4. **Transectos.** En el juego, con los ayudantes de consola instalados, correr `transects` con
    el marco `{lat, lon, headingDeg}` de la entrada, de un poco antes a un poco después del tramo.
    En una avenida con parterre, con `median` (el ancho máximo del parterre, en m). Guardar el
@@ -154,7 +154,7 @@ controlar.
    - avisos `!! sin lugar para …`: un edificio sin huella al que no le quedó frente libre;
    - avisos `!! cuadra …`: la recta del cordón salió muy inclinada o del otro lado del eje. No
      seguir hasta resolverlo (sección 9).
-8. **Entrar al juego.** Agregar la entrada de `--frame` a `config/game.json` → `monuments.list`.
+8. **Entrar al juego.** Agregar la entrada de `--frame` a `config/monuments.json` → `list`.
    Editar el JSON como texto, insertando el bloque. El servidor de dev recarga solo.
 9. **Iterar.**
    - Lo general (estilos, `defaults`, faroles, veredas) se cambia en la cabecera del archivo de
@@ -226,7 +226,7 @@ escribe nada.
 
 **Íconos dentro de una calle.** Un edificio que la gente reconoce por sí mismo (una iglesia, la
 Casa de la Cultura, la Corte) no va al inventario:
-- tiene su propia entrada en `config/game.json`, con su `clear`;
+- tiene su propia entrada en `config/monuments.json`, con su `clear`;
 - si su familia ya existe (p. ej. `church`), es config de ese tipo; si no, un builder nuevo;
 - en su cuadra, el inventario queda sin ese frente (solo los vecinos) o vacío;
 - si es un lugar público, lleva su ficha en `config/places.json`, como cualquier ícono.

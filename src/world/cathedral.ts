@@ -94,7 +94,7 @@ function check(f: CathedralFile, where: string): void {
   need(f.ground?.samples.length > 0 && f.ground.wall > 0, 'faltan los puntos del terreno o "ground.wall"');
   need(f.nave.high.length > 2 && f.nave.low.length > 2 && f.nave.arms.every((a) => a.line.length > 3), 'la nave necesita sus plantas');
   need(f.porch.portals.every((p) => p.length === 7), 'cada portada: [centro, luz, arranque, agudeza, arquivoltas, puertas, ancho de arquivolta]');
-  need(f.porch.lintel.every((l) => [...l.text].every((ch) => ch === ' ' || Object.hasOwn(LETTERS, ch))), 'al letrero del dintel le faltan letras: correr pipeline/build_glyphs.py');
+  need(f.porch.lintel.every((l) => [...l.text].every((ch) => ch === ' ' || Object.hasOwn(LETTERS, ch))), 'al letrero del dintel le faltan letras: correr pipeline/textures/build_glyphs.py');
   need(f.wings.every((w) => w.rect.length === 4 && w.bay > 0), 'cada ala necesita su planta y un tramo > 0');
 }
 

@@ -1,7 +1,7 @@
 """
 Polígonos y puntos de The Point (config/sites/the-point.json) derivados de lo medido.
 
-Marco local del lugar (config/game.json → monuments.list → thePoint): origen en lat -2.178319,
+Marco local del lugar (config/monuments.json → list → thePoint): origen en lat -2.178319,
 lon -79.876203; +x al rumbo 56° (NE, hacia el río) y +z al rumbo 146° (SE, la calle Dolores
 Trullas Masats). Todo en metros.
 

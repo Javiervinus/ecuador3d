@@ -53,7 +53,7 @@ En el celular, o en cualquier pantalla táctil, aparecen controles para los dedo
 - El HUD se compacta y la pestaña CONTROLES explica los gestos. Por dentro, los controles
   táctiles presionan las mismas teclas virtuales que el teclado (`Input.setVirtual`).
 
-**Perfil de memoria** (`config/game.json` → `profiles.mobile`, aplicado por
+**Perfil de memoria** (`config/profiles.json` → `mobile`, aplicado por
 `src/core/profile.ts` antes de que arranque el resto). Safari en iPhone cierra la pestaña si pasa
 su límite de memoria. En pantallas táctiles se reducen:
 - la resolución (1,5×) y las sombras (1024);
@@ -121,7 +121,7 @@ que se elige:
 - **Vecino** (el de siempre al empezar) y **Vecina**: dos de los peatones (Microsoft Rocketbox, MIT), con su
   piel y su ropa a 1024 px, en un `.glb` de 2-3 MB cada uno. Quietos y caminando usan sus propios clips; ese
   paquete no trae correr, saltar, nadar, planear ni manejar, así que esos se pasan hueso por hueso desde los
-  del Humano (`pipeline/people_player.ts`).
+  del Humano (`pipeline/people/people_player.ts`).
 - **Humano**: *Universal Base Characters* con animaciones de *Universal Animation Library*, de Quaternius
   (CC0). Va armado en un solo `.glb` de ~1 MB, con texturas WebP y solo las 8 animaciones que se usan. Está en
   git porque el sitio de donde se bajaba su cuerpo ya no existe. La
@@ -148,7 +148,7 @@ freno y reversa. La física es un modelo dinámico de vehículo:
 - freno de mano que bloquea las ruedas traseras, para derrapar;
 - con teclado, el giro a fondo usa el agarre disponible a cada velocidad.
 
-Medido en un simulador con el mismo código (`config/game.json` → `vehicles.car`):
+Medido en un simulador con el mismo código (`config/car.json` → `car`):
 
 | Prueba | Resultado |
 |---|---|

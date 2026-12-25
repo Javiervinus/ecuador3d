@@ -1,6 +1,7 @@
 import cfg from '../../config/meter.json';
 import type { Action, Controls } from '../core/controls';
-import { Tally, type Stretch } from './counts';
+import type { Stretch } from '../core/meterReport';
+import { Tally } from './counts';
 import type { Glance } from './glance';
 
 /** Lo que la prueba mueve: al jugador a pie y su cámara. */

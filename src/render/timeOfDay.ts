@@ -11,7 +11,7 @@ const DAY_MS = 24 * HOUR_MS;
 /** "HH:MM" → horas decimales. */
 function parseClock(text: string): number {
   const [h, m] = text.split(':').map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) throw new Error(`Hora mal escrita en config/game.json: "${text}"`);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) throw new Error(`Hora mal escrita en config/render.json: "${text}"`);
   return h + m / 60;
 }
 
@@ -42,7 +42,7 @@ export class TimeOfDay {
     private readonly lon: number,
   ) {
     this.presets = cfg.presets;
-    if (!this.presets.length) throw new Error('config/game.json → render.timeOfDay.presets está vacío');
+    if (!this.presets.length) throw new Error('config/render.json → timeOfDay.presets está vacío');
     this.preset = this.byId(this.load()) ?? this.byId(cfg.default) ?? this.presets[0];
     this.now = this.dayStart() + parseClock(this.preset.time) * HOUR_MS;
     this.to = this.now;
@@ -58,7 +58,7 @@ export class TimeOfDay {
   private dayStart(): number {
     const offset = this.cfg.utcOffsetHours * HOUR_MS;
     const base = this.cfg.date === 'today' ? Date.now() : Date.parse(`${this.cfg.date}T00:00:00Z`) - offset;
-    if (!Number.isFinite(base)) throw new Error(`Fecha mal escrita en config/game.json → render.timeOfDay.date: "${this.cfg.date}"`);
+    if (!Number.isFinite(base)) throw new Error(`Fecha mal escrita en config/render.json → timeOfDay.date: "${this.cfg.date}"`);
     return Math.floor((base + offset) / DAY_MS) * DAY_MS - offset;
   }
 

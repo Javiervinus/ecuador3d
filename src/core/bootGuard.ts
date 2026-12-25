@@ -1,5 +1,5 @@
 import game from '../../config/game.json';
-import type { Report } from '../meter/counts';
+import type { Report } from './meterReport';
 
 const cfg = game.bootGuard;
 

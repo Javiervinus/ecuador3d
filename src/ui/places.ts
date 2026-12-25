@@ -22,7 +22,7 @@ export interface PlaceEntry {
   /** De dónde salen los datos (enlaces al pie de la ficha). */
   sources?: string[];
   /**
-   * Dónde está: un lugar del panel (por su nombre), un ícono de config/game.json (por su id) o
+   * Dónde está: un lugar del panel (por su nombre), un ícono de config/monuments.json (por su id) o
    * coordenadas. Lo resuelve el paso `places` del pipeline (con el punto de llegada).
    */
   anchor: { landmark?: string; monument?: string; lat?: number; lon?: number };

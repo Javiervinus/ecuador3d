@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import config from '../../../config/tunnels.json';
 import type { WorldManifest } from '../../core/types';
-import { markStill } from '../../render/observer';
+import { markStill } from '../../render/three/observer';
 import type { SignAtlasConfig } from '../../render/signAtlas';
-import { sendOnce } from '../../render/sendOnce';
+import { sendOnce } from '../../render/three/sendOnce';
 import { tunnelMaterial } from '../../render/tunnelMaterial';
 import type { DeckLamps } from '../bridges';
 import { GroundZone } from '../grounds/grounds';

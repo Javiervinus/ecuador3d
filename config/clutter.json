@@ -1,16 +1,4 @@
 {
-  "districts": {
-    "centro": { "tree": 0.42, "bags": 0.3, "bin": 0.5, "pot": 0 },
-    "penas": { "tree": 0, "bags": 0.1, "bin": 0.25, "pot": 0.5 },
-    "urdesa": { "tree": 0.5, "bags": 0.22, "bin": 0.2, "pot": 0.3 },
-    "alborada": { "tree": 0.12, "bags": 0.25, "bin": 0.15, "pot": 0.28 },
-    "alborada-v": { "tree": 0.06, "bags": 0.25, "bin": 0.12, "pot": 0.28 },
-    "sauces": { "tree": 0.12, "bags": 0.25, "bin": 0.12, "pot": 0.28 },
-    "suburbio": { "tree": 0.06, "bags": 0.38, "bin": 0.1, "pot": 0.25 },
-    "abel-gilbert": { "tree": 0.06, "bags": 0.38, "bin": 0.1, "pot": 0.25 },
-    "guasmo": { "tree": 0.06, "bags": 0.38, "bin": 0.05, "pot": 0.2 },
-    "colinas": { "tree": 0.06, "bags": 0.5, "bin": 0.04, "pot": 0.14 }
-  },
   "spots": {
     "tree": { "every": 11, "inset": 0.85, "minWalk": 1.5, "corner": 7, "crossing": 4 },
     "bags": { "every": 31, "inset": 0.55, "minWalk": 0.9, "corner": 3, "crossing": 3 },
