@@ -39,11 +39,12 @@ test('jugando pasan todas las filas, en el orden en que se dan', () => {
   expect(done, 'en pausa, solo las que lo dicen, y nada avanza').toEqual(['sky 0', 'river 0']);
 });
 
-test('la pausa no le suma tiempo al mundo', () => {
+test('en pausa el mundo se queda en el segundo en que iba, y de ahí sigue', () => {
   const now = openNow();
   now.advance(0.02);
   now.advance(0.03);
-  now.hold();
+  // Los reflejos del río se dibujan también en pausa: si el tiempo volviera a cero, saltarían.
+  expect(now.hold().time).toBeCloseTo(0.05);
   expect(now.advance(0.05).time).toBeCloseTo(0.1);
 });
 
