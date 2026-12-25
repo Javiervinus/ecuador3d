@@ -271,7 +271,6 @@
     "src/world/streetCharacter.ts": 4
   },
   "eslint(no-unused-vars)": {
-    "src/main.ts": 1,
     "src/render/pavingMaterial.ts": 1,
     "src/render/structureMaterial.ts": 1,
     "src/render/tunnelMaterial.ts": 2,
