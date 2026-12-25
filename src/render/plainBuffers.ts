@@ -4,7 +4,7 @@ import type { Node } from './tsl';
 /** GPUBufferUsage.COPY_DST (TypeScript no trae los valores): se le puede escribir después de creado. */
 const COPY_DST = 0x8;
 
-/** config/game.json → render.plainBuffers */
+/** config/render.json → plainBuffers */
 export interface PlainBuffers {
   /** Solo en el navegador cuyo nombre lleva esto (todos los de iPhone usan el motor de Safari); vacío, en todos. */
   only: string;

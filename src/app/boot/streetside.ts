@@ -1,4 +1,5 @@
 import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import type { WorldManifest } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
 import type { Uploads } from '../../render/uploads';
@@ -66,7 +67,7 @@ export const hangWires = ({ curb, buildings, district, heightmap, late, shadow, 
     district,
     uploads,
     shadow,
-    concrete: concretePole(game.render.lighting.streetLights.poles),
+    concrete: concretePole(renderConfig.lighting.streetLights.poles),
     ground: (x, z) => heightmap.ground(x, z),
     curb,
     streets: () => late.traffic?.net ?? null,

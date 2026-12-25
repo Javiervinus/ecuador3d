@@ -5,7 +5,6 @@
       "textures": { "transcoders": 1, "inLine": true },
       "prewarm": { "inLine": true, "gate": { "maxMs": 4000 } },
       "water": { "bedEvery": 2 },
-      "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
       "quality": {
         "levels": [
           { "pixelRatio": 2, "shadowMapSize": 1024, "post": "low" },
@@ -58,14 +57,14 @@
       "materials": { "files": { "first": "textures/material-color-256.ktx2", "color": "textures/material-color-512.ktx2", "surface": "textures/material-surface-512.ktx2" } },
       "people": { "files": { "color": "people/people-color-256.ktx2" } },
       "assets": { "characters": {"man": {"publicUrl": "people/player-man-512.glb"}, "woman": {"publicUrl": "people/player-woman-512.glb"}} },
-      "vehicles": { "skin": { "file": "vehicles/skins-512.ktx2" } }
+      "vehicles": { "skin": { "file": "vehicles/skins-512.ktx2" } },
+      "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } }
     }
   },
-  "sharp75": { "when": "not all", "overrides": { "render": { "maxPixelRatio": 1.5 } } },
+  "sharp75": { "when": "not all", "overrides": {}, "files": { "render": { "maxPixelRatio": 1.5 } } },
   "light": {
     "when": "light",
     "overrides": {
-      "render": { "maxPixelRatio": 1.25 },
       "quality": { "startLevel": 1, "levels": [
         { "pixelRatio": 1.25, "shadowMapSize": 1024, "post": "low" },
         { "pixelRatio": 1, "shadowMapSize": 1024, "post": "low" },
@@ -93,6 +92,8 @@
       "parking": { "radius": 200, "maxVisible": 900, "maxMiddle": 200 },
       "pedestrians": { "radius": 110, "maxPeople": 90 }
     },
-    "files": {}
+    "files": {
+      "render": { "maxPixelRatio": 1.25 }
+    }
   }
 }

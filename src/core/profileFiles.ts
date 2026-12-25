@@ -5,6 +5,7 @@ import game from '../../config/game.json';
 import materials from '../../config/materials.json';
 import pavement from '../../config/pavement.json';
 import people from '../../config/people.json';
+import renderConfig from '../../config/render.json';
 import vehicles from '../../config/vehicles.json';
 
 type Json = Record<string, unknown>;
@@ -18,7 +19,7 @@ export interface Profile {
 }
 
 /** Lo que puede ajustar un perfil: `game` con `overrides`, y lo demás con `files`, por el nombre de su archivo en config/. */
-export const CONFIG = { game, assets, character, clutter, materials, pavement, people, vehicles };
+export const CONFIG = { game, assets, character, clutter, materials, pavement, people, vehicles, render: renderConfig };
 
 function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

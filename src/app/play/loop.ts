@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import type { FrameBudget } from '../../core/frameBudget';
 import type { Input } from '../../core/input';
 import { FrameLimiter } from '../../render/frameLimiter';
@@ -33,7 +33,7 @@ interface Parts {
 
 /** El ritmo del juego: un cuadro detrás de otro, y lo que cada uno deja para lo que se arma mientras tanto. */
 export class Loop {
-  readonly limiter = new FrameLimiter(game.render.frameCap);
+  readonly limiter = new FrameLimiter(renderConfig.frameCap);
   /** Avisos por cada frame dibujado (solo los usa el banco de pruebas en desarrollo). */
   readonly hooks = new Set<(frameMs: number) => void>();
   /** Quien cuenta los cuadros, si se abrió para medir. */

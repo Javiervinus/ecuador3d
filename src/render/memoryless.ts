@@ -1,4 +1,4 @@
-/** config/game.json → render.phoneCard.memoryless */
+/** config/render.json → phoneCard.memoryless */
 export interface Memoryless {
   /** Las versiones de Safari que fallan: desde `from` y hasta antes de `before`. */
   avoidIn: { from: string; before: string };

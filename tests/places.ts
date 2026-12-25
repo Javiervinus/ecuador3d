@@ -1,5 +1,5 @@
 /** Los lugares modelados, armados sin pantalla ni mapa, y lo que cada uno deja además de lo que se dibuja. */
-import game from '../config/game.json';
+import renderConfig from '../config/render.json';
 import monumentsConfig from '../config/monuments.json';
 import { GeoFrame } from '../src/core/geo';
 import type { Heightmap } from '../src/world/heightmap';
@@ -30,7 +30,7 @@ export interface Built {
 
 const build = (id: string, list: Config['list']): Built => {
   const config = { ...monumentsConfig, list };
-  return { id, config, monuments: new Monuments(config, geo, ground, city.waterLevel, game.render.fog as Fog) };
+  return { id, config, monuments: new Monuments(config, geo, ground, city.waterLevel, renderConfig.fog as Fog) };
 };
 
 /**

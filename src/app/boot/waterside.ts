@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import monumentsConfig from '../../../config/monuments.json';
 import type { GeoFrame } from '../../core/geo';
 import type { WorldManifest } from '../../core/types';
@@ -20,7 +21,7 @@ export const inWater = (manifest: WorldManifest, geo: GeoFrame, bridges: Bridges
 
 /** Reflejos en el río de noche: los postes de las orillas y los puentes, y los LED de La Perla (que giran y cambian de color). */
 export function openGlints(lamps: StreetLamps, heightmap: Heightmap, water: Water, waterLevel: number, monuments: Monuments): WaterGlints {
-  const { fog, lighting } = game.render;
+  const { fog, lighting } = renderConfig;
   return new WaterGlints(lamps.data, heightmap, waterLevel + game.water.offset, { cfg: game.water, maps: water.maps }, lighting.streetLights, fog, monuments.reflectedCount);
 }
 

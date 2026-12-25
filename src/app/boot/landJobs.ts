@@ -1,4 +1,5 @@
 import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import monumentsConfig from '../../../config/monuments.json';
 import type { Coming } from '../../core/coming';
 import type { GeoFrame } from '../../core/geo';
@@ -59,7 +60,7 @@ export class LandJobs {
    */
   build({ heightmap, tunnels }: Land): Monuments {
     tunnels.build(monumentsConfig.signs);
-    return new Monuments(monumentsConfig, this.parts.geo, heightmap, this.parts.manifest.waterLevel, game.render.fog);
+    return new Monuments(monumentsConfig, this.parts.geo, heightmap, this.parts.manifest.waterLevel, renderConfig.fog);
   }
 
   /**
@@ -68,14 +69,14 @@ export class LandJobs {
    */
   async lamps(): Promise<StreetLamps | null> {
     const { manifest, manifestUrl, geo, grounds } = this.parts;
-    const { streetLights } = game.render.lighting;
+    const { streetLights } = renderConfig.lighting;
     const [{ heightmap, tunnels }, deck, edges, built] = await Promise.all([this.land, this.bridges, this.parts.fit.job, this.structures]);
     const modeled = {
       lanterns: avenueLights.lanterns(game.avenuePoles, (x, z) => heightmap.sample(x, z), built.lanterns(lanterns(monumentsConfig, geo, heightmap))),
       cleared: (x: number, z: number, height: number): boolean =>
         this.cleared(x, z) || grounds.lampless(x, z) || avenueLights.cleared(game.avenuePoles, x, z) || !!deck?.pierced(x, z, height),
     };
-    const lamps = await StreetLamps.load(manifestUrl, manifest, heightmap, streetLights, game.render.fog, tunnels.lamps(deck?.lamps ?? null), modeled, edges);
+    const lamps = await StreetLamps.load(manifestUrl, manifest, heightmap, streetLights, renderConfig.fog, tunnels.lamps(deck?.lamps ?? null), modeled, edges);
     // Con los postes ya se sabe cuánto alumbran los tableros: es una cuenta larga, y se hace en un worker.
     if (lamps && deck) lamps.askDecks(deck.nightJob(lamps.data, streetLights));
     return lamps;

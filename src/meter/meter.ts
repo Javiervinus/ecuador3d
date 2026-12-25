@@ -14,7 +14,7 @@ import { type Sheet, showSheet } from './sheet';
 import './meter.css';
 
 interface Host {
-  /** Lo que dice el link: `1`, `ruta` (la prueba que camina sola) o el nombre de un cambio que se prende y se apaga (`game.render.<nombre>.enabled`). */
+  /** Lo que dice el link: `1`, `ruta` (la prueba que camina sola) o el nombre de un cambio que se prende y se apaga (`<nombre>.enabled` en config/render.json). */
   what: string;
   config: GameConfig;
   renderer: THREE.WebGPURenderer;

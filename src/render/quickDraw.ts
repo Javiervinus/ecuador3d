@@ -163,7 +163,7 @@ const versionsOf = (object: Node, buffers: { version: number }[], index: THREE.B
  * mismo pasa derecho a dibujarse; si solo cambiaron sus datos por vértice o por instancia, se suben esos.
  * Lo que cambió, lo que usa otro observador (`SharedObserver` sabe qué
  * lee cada shader) y lo raro (grupos, esqueletos) sigue el camino de siempre. `render.quickDraw` en falso
- * (config/game.json) lo apaga, también en marcha.
+ * (config/render.json) lo apaga, también en marcha.
  */
 export function drawKnownQuickly(renderer: THREE.WebGPURenderer, cfg: { quickDraw: boolean; quickCull: boolean; calmEvery: number }, mayBuild: (renderObject: Node) => boolean): void {
   const r = renderer as unknown as Node;

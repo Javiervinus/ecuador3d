@@ -1,5 +1,6 @@
 import type { WebGPURenderer } from 'three/webgpu';
 import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import type { Crossing } from '../../world/footbridge';
 import { ParkedCars } from '../../world/parkedCars';
 import { Pedestrians } from '../../world/pedestrians';
@@ -41,7 +42,7 @@ export class StreetLife {
     this.streets = turn ? turn.then(ask) : ask();
   }
 
-  readonly traffic = (): Promise<Traffic | null> => Traffic.load(this.streets, game.traffic, this.cars, game.render.fog, this.parts.fit, uploadBudgetMs);
+  readonly traffic = (): Promise<Traffic | null> => Traffic.load(this.streets, game.traffic, this.cars, renderConfig.fog, this.parts.fit, uploadBudgetMs);
 
   readonly parked = (): Promise<ParkedCars | null> => {
     const { tools, city, fit } = this.parts;

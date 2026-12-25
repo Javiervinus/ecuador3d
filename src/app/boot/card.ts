@@ -1,5 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import { bootGuard } from '../../core/bootGuard';
 import type { Turn } from '../../core/oneCity';
 import { CardLog } from '../../render/cardLog';
@@ -40,7 +41,7 @@ export class Card {
   /** Cuando le toca a esta pestaña. */
   static async open(container: HTMLElement, turn: Turn): Promise<Card> {
     await turn.ready;
-    return new Card(await createRenderer(container, game.render, timesTheCard(game.quality.gpuTimer)), turn);
+    return new Card(await createRenderer(container, renderConfig, timesTheCard(game.quality.gpuTimer)), turn);
   }
 
   private stop(): void {

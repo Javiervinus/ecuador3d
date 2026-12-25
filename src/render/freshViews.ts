@@ -1,7 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import type { Node } from './tsl';
 
-/** config/game.json → render.freshViews */
+/** config/render.json → freshViews */
 export interface FreshViews {
   /** Cada cuánto se renueva la vista de una textura (s). 0: nunca. */
   seconds: number;

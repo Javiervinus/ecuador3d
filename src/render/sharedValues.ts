@@ -74,7 +74,7 @@ const SIZE = (u: Node): number => (u.isMatrix4Uniform ? 16 : u.isMatrix3Uniform 
  * Los valores comunes a una pasada (la cámara, el sol, la niebla…) van en un grupo por shader, y three.js 0.186.1
  * repasa y compara cada uno en cada grupo: unos 70 shaders por 34 valores, en cada pasada. Aquí cada valor se repasa
  * y se compara una vez por pasada; un grupo solo copia los que cambiaron y los sube en una escritura, no en una por
- * tramo suelto. Lo que llega a la tarjeta es lo mismo. `render.shareValues` en falso (config/game.json) lo apaga,
+ * tramo suelto. Lo que llega a la tarjeta es lo mismo. `shareValues` en falso (config/render.json) lo apaga,
  * también en marcha.
  */
 export function shareValues(renderer: Node, cfg: { shareValues: boolean }): void {

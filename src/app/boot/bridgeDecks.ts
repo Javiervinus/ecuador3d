@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import monumentsConfig from '../../../config/monuments.json';
 import { giveWay } from '../../core/pace';
 import { markStill } from '../../render/observer';
@@ -17,7 +17,7 @@ export async function putBridges(scene: THREE.Scene, bridges: Bridges, lamps: St
   if (lamps) {
     // El aviso del worker puede estar esperando su turno. Si todavía no termina, la cuenta se hace aquí.
     await giveWay();
-    bridges.bakeNight(lamps.takeDecks() ?? lightDecks(bridges.nightJob(lamps.data, game.render.lighting.streetLights)));
+    bridges.bakeNight(lamps.takeDecks() ?? lightDecks(bridges.nightJob(lamps.data, renderConfig.lighting.streetLights)));
   }
   markStill(bridges.group);
   batchStill(bridges.group);

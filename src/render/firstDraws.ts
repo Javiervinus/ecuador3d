@@ -3,7 +3,7 @@ import { wait } from '../core/retry';
 import { inTheBackground } from './shortcuts';
 import type { Node } from './tsl';
 
-/** config/game.json → render.firstDraws */
+/** config/render.json → firstDraws */
 export interface FirstDraws {
   /** Cuántos programas se dibujan por primera vez en un cuadro, a lo más. */
   perFrame: number;
