@@ -5986,6 +5986,9 @@ def step_avenues(ctx: Ctx) -> None:
             if len(parts) != 1 or not parts[0].contains(here):
                 raise SystemExit(f"buildings.avenues: {fix['at']} queda en {len(parts)} pedazos: hay que mirarlo a mano")
             kept = parts[0]
+            # Recortar de nuevo lo ya recortado no quita nada: solo mueve el contorno dentro de su tolerancia.
+            if shapely.area(kept) > shapely.area(poly) - 0.5:
+                continue
         elif fix["do"] == "shape":
             kept, *others = (
                 shapely.set_precision(shapely.Polygon(np.column_stack(fr.lonlat_to_local(*np.array(r, dtype=float)[:, ::-1].T))), grid)
@@ -6186,14 +6189,14 @@ def step_alleys(ctx: Ctx) -> None:
     streets = [r for r in streets if r[0] >= ac["guess"]["minPriority"]]
     beyond = float(ac["guess"]["beyond"])
     paved = shapely.STRtree([shapely.buffer(shapely.linestrings(np.reshape(r[8], (-1, 2))), r[1] + beyond, cap_style="flat") for r in streets])
-    away = shapely.union_all([away, *(shapely.Point(*mid).buffer(0.5 * size + alleys.REACH) for mid, size in report.unseen)])
+    spared = shapely.union_all([away, *(shapely.Point(*mid).buffer(0.5 * size + alleys.REACH) for mid, size in report.unseen)])
     fixed = shapely.STRtree([shapely.Point(*(float(v) for v in fr.lonlat_to_local(f["at"][1], f["at"][0]))) for f in ctx.cfg["buildings"]["avenues"]["list"] if f["do"] != "remove"])
     done = []
     for k in np.flatnonzero(guess).tolist():
         near = paved.query(shapes[k], predicate="intersects") if where[k][1] >= 0 else []
         if not len(near) or len(over.query(shapes[k], predicate="intersects")) or len(fixed.query(shapes[k], predicate="intersects")):
             continue
-        lane = shapely.difference(shapely.union_all(paved.geometries[near]), away)
+        lane = shapely.difference(shapely.union_all(paved.geometries[near]), spared)
         was = shapes[k]
         # Lo que asoma menos que la tolerancia del contorno ya está recortado.
         if shapely.area(shapely.intersection(was, shapely.buffer(lane, -simplify))) >= 1 and trim(k, lane) is None:
