@@ -7,7 +7,6 @@ import { shareMeta } from './server/shareMeta';
 import { tileProxy } from './server/tileProxy';
 
 export default defineConfig({
-  build: { copyPublicDir: false },
   plugins: [mapLinkResolver(), tileProxy(), shareMeta(), pageRetry(), packWorld()],
   // Los complementos de three.js importan 'three'; una sola copia de sus clases: la del renderer de WebGPU.
   resolve: { alias: [{ find: /^three$/, replacement: 'three/webgpu' }] },
