@@ -86,7 +86,7 @@ const sunk = (y: Node): Node => {
 
 /**
  * Dónde va cada vértice: el relieve crece al acercarse. Un muro con foto se recoge en un punto cuando la
- * foto está puesta. La misma cuenta sirve para el mapa de sombras (el ojo es el del jugador, no el del sol).
+ * foto está puesta. La misma cuenta sirve para el mapa de sombras: lo que creció depende de quien juega (`uEye`).
  */
 const grown = (amount: Node, near: boolean): Node =>
   Fn(() => {
@@ -96,6 +96,8 @@ const grown = (amount: Node, near: boolean): Node =>
     if (near) {
       // Lo que solo se ve por delante, visto por detrás, se aplasta sobre una línea de su mismo plano: no se pinta, y
       // si dos esquinas no se ponen de acuerdo, ese plano está de canto y tampoco se nota.
+      // En el mapa de sombras `cameraPosition` es la del sol: ahí se aplasta el paño que le da la espalda, y esa sombra
+      // ya la hace el muro liso, que está del lado del sol.
       const angle = aRelief.w.mul(Math.PI);
       const ahead = cameraPosition.x.sub(moved.x).mul(tsl.cos(angle)).add(cameraPosition.z.sub(moved.z).mul(tsl.sin(angle)));
       moved.y.assign(select(oneSided.and(ahead.lessThan(0)), 0, moved.y));
