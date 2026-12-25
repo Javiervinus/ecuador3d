@@ -21,7 +21,6 @@ import type { BuildingRecord } from './buildings';
 import type { Heightmap } from './heightmap';
 import { NO_GLOW, Parts, colorsOf, dropSpares, glowOf, place, plan, strut } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
-import { type Hemicycle, buildHemicycle } from './hemicycle';
 import type { Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import type { Bronzes } from './bronzes';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
@@ -169,7 +168,6 @@ export class Monuments {
   private readonly extents: { root: THREE.Object3D; sphere: THREE.Sphere }[] = [];
   private readonly wheels: Wheel[] = [];
   private readonly clocks: Clock[] = [];
-  private rotonda: THREE.Object3D | null = null;
   private readonly beams: { mesh: THREE.Mesh; speed: number }[] = [];
   private readonly leds: Halos[] = [];
   /** Cómo sube a la tarjeta lo que se acaba de armar, de a poco (render/uploads.ts). */
@@ -224,9 +222,6 @@ export class Monuments {
       switch (m.type) {
         case 'ferrisWheel':
           this.ferrisWheel(root, site, m as FerrisWheel);
-          break;
-        case 'hemicycle':
-          this.hemicycle(root, site, m as Hemicycle);
           break;
         case 'lighthouse':
           this.lighthouse(root, site, m as Lighthouse);
@@ -785,23 +780,10 @@ export class Monuments {
     c.shown = hours;
   }
 
-  /** El Hemiciclo de La Rotonda (world/hemicycle.ts), sobre el suelo de su zona. Lo que se ve llega después (`setBronzes`). */
-  private hemicycle(root: THREE.Group, site: Site, h: Hemicycle): void {
-    root.position.y = this.heightmap.sample(root.position.x, root.position.z);
-    buildHemicycle(h, {
-      base: root.position.y,
-      terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom }),
-      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom }),
-      ring: (inner, outer, angle, halfArc, top, floor, bottom) => this.physics.ring(site, frameOf(root), { inner, outer, angle, halfArc }, { top, floor, bottom }),
-      tree: this.cityKit(root).tree,
-    });
-    this.rotonda = root;
-  }
-
   /** Pone el hemiciclo, ya compilado, en su lugar. */
   setBronzes({ near, far, distance }: Bronzes): void {
-    const root = this.rotonda!;
+    // Con el nombre de su lugar en config/game.json → monuments.list.
+    const root = this.group.getObjectByName('rotonda')!;
     const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
     for (const group of [near, far]) {
       root.add(group);
