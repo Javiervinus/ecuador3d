@@ -97,6 +97,9 @@ export const garage = (): Garage => (shop ??= new Garage());
 /** ¿Ya está armado este tipo? (Armarlo recién cuando hace falta trabaría la imagen.) */
 export const isPrepared = (name: string): boolean => (fleetDraw.together ? !!shop?.yard : (shop?.has(name) ?? false));
 
+/** Las carrocerías salen de la configuración: se pueden armar antes de que llegue nada de lo suyo. */
+export const shapeVehicles = (): Promise<void> => (fleetDraw.together ? garage().joined() : Promise.resolve());
+
 /** Arma los tipos de a uno y por nivel, dejando pasar un cuadro entre uno y otro: cada uno toma decenas de milisegundos. */
 export async function prepareVehicles(names: readonly string[]): Promise<void> {
   await loadSkins();

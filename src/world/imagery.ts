@@ -1,10 +1,13 @@
 import * as THREE from 'three/webgpu';
+import type { Course } from '../core/course';
 import type { GeoFrame } from '../core/geo';
 import { SteadyWorker } from '../core/steadyWorker';
+import type { InFlight } from '../core/inFlight';
+import { nextFrame } from '../core/pace';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { pixelsPerMeter, worldScale } from '../render/screen';
 import { sendTextureOnce } from '../render/sendOnce';
-import { loadTexture } from '../render/textureFiles';
+import { loadTexture, splits } from '../render/textureFiles';
 import type { Uploads } from '../render/uploads';
 import { showMissing } from '../ui/bootNotice';
 import type { ImageryError, ImageryRequest, ImageryResult } from './imageryWorker';
@@ -20,7 +23,8 @@ export interface ChunkImage {
   matrix: THREE.Matrix3;
 }
 
-type Listener = (i: number, j: number, image: ChunkImage) => void;
+/** `soft`: a cuántos metros por píxel se veía ese suelo hasta ahora. Devuelve si tenía puesto ese tramo. */
+type Listener = (i: number, j: number, image: ChunkImage, soft: number) => boolean;
 
 interface Streamed {
   zoom: number;
@@ -56,7 +60,8 @@ const BLUR_STEP = 1.1;
  *
  * El zoom de cada chunk sale de lo que mide en pantalla un píxel de su foto a esa distancia (también en
  * altura). Todas juntas, con las que están llegando, no pasan de `maxMegabytes`: si no entran, se
- * aceptan todas un poco más borrosas.
+ * aceptan todas un poco más borrosas. Por delante del jugador se pide de una vez la que hará falta al pasar, sin las
+ * intermedias; por detrás, la que ya está se queda mientras quepa en `spareMegabytes`, en vez de bajar otra peor.
  */
 export class Imagery {
   private overview: THREE.Texture | null = null;
@@ -76,6 +81,8 @@ export class Imagery {
   private readonly levels: Level[];
   /** Metros por píxel de la vista general. */
   private overviewTexel = Infinity;
+  /** La vista general que se ve es la mitad que viajó primero (render/textureFiles.ts). */
+  private blurry = false;
   /** El zoom que le toca ahora a cada chunk (los demás se ven con la vista general). */
   private plan = new Map<number, number>();
   /** Chunks cuya foto falló, y desde cuándo se puede volver a pedir. */
@@ -87,6 +94,7 @@ export class Imagery {
     private readonly cfg: GameConfig['imagery'],
     renderer: THREE.WebGPURenderer,
     private readonly uploads: Uploads,
+    private readonly flight: InFlight,
   ) {
     this.anisotropy = renderer.getMaxAnisotropy();
     this.format = renderer.hasFeature('texture-compression-astc') ? 'astc' : renderer.hasFeature('texture-compression-bc') ? 'bc7' : null;
@@ -125,8 +133,30 @@ export class Imagery {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = this.anisotropy;
     const { size, nx } = this.manifest.chunks;
-    this.overviewTexel = (size * nx) / (texture.image as { width: number }).width;
+    // Las fotos de cerca se piden contando con la entera, que llega enseguida.
+    this.overviewTexel = (size * nx) / (texture.image as { width: number }).width / (this.blurry ? 2 : 1);
     this.overview = texture;
+    return texture;
+  }
+
+  /** Lo que le falta a la vista general si se entró con la mitad: la entera, ya en la tarjeta y puesta en los tramos. */
+  async sharpenOverview(): Promise<THREE.Texture | null> {
+    const { file } = this.cfg.overview;
+    if (!file || !this.blurry) return null;
+    const texture = await loadTexture(file, async (whole) => {
+      whole.colorSpace = THREE.SRGBColorSpace;
+      whole.anisotropy = this.anisotropy;
+      sendTextureOnce(whole);
+      await this.uploads.textures([whole]);
+      return whole;
+    });
+    this.blurry = false;
+    // La de antes no se suelta: la usa todavía lo que está fuera de la vista.
+    this.overview = texture;
+    this.overviewCrops.clear();
+    const { nx, nz } = this.manifest.chunks;
+    // Un tramo por cuadro: cambiarle la foto a todos los que están puestos traba dos cuadros seguidos.
+    for (let k = 0; k < nx * nz; k++) if (!this.streamed.has(k) && this.emit(k % nx, Math.floor(k / nx), this.overviewTexel * 2)) await nextFrame();
     return texture;
   }
 
@@ -135,11 +165,17 @@ export class Imagery {
     const { file } = this.cfg.overview;
     if (!file) return null;
     try {
-      return await loadTexture(file, (texture) => {
-        sendTextureOnce(texture);
-        return texture;
-      });
+      this.blurry = splits(file);
+      return await loadTexture(
+        file,
+        (texture) => {
+          sendTextureOnce(texture);
+          return texture;
+        },
+        { half: this.blurry },
+      );
     } catch (err) {
+      this.blurry = false;
       console.warn('[imagery] falta correr npm run overview:', err);
       return null;
     }
@@ -194,48 +230,70 @@ export class Imagery {
     return this.streamed.get(this.key(i, j))?.image ?? this.overviewImage(i, j);
   }
 
-  private emit(i: number, j: number): void {
+  /** Si alguien tenía puesto ese tramo. */
+  private emit(i: number, j: number, soft: number): boolean {
     const image = this.current(i, j);
-    for (const fn of this.listeners) fn(i, j, image);
+    let used = false;
+    for (const fn of this.listeners) used = fn(i, j, image, soft) || used;
+    return used;
   }
 
-  /** El nivel más grueso (0: la vista general) con el que un píxel de la foto no pasa de `blur` píxeles de pantalla. */
-  private levelFor(distance: number, scale: number, blur: number): number {
+  /** Metros por píxel de la foto más fina. */
+  get finestTexel(): number {
+    return this.levels[this.levels.length - 1].texel;
+  }
+
+  /** Metros por píxel de lo que se ve ahora en un chunk. */
+  private texelNow(k: number): number {
+    const zoom = this.streamed.get(k)?.zoom;
+    return this.levels.find((level) => level.zoom === zoom)?.texel ?? this.overviewTexel;
+  }
+
+  /** El nivel más grueso (0: la vista general) con un píxel que no pasa de `blur` píxeles de pantalla, sin bajar de `least` metros. */
+  private levelFor(distance: number, scale: number, blur: number, least: number): number {
     if (distance > this.cfg.reach) return 0;
-    const wanted = (blur * distance) / scale;
+    const wanted = Math.max(least, (blur * distance) / scale);
     if (this.overviewTexel <= wanted) return 0;
     const level = this.levels.findIndex(({ texel }) => texel <= wanted);
     return level < 0 ? this.levels.length : level + 1;
   }
 
-  /** Qué zoom le toca a cada chunk, del más cercano al más lejano, sin pasar de `budget` bytes. */
-  private choose(focusX: number, focusZ: number, altitude: number, budget: number): { k: number; d: number; level: Level }[] {
-    const { size, nx, nz, xmin, zmin } = this.manifest.chunks;
-    const { reach, hysteresis } = this.cfg;
+  /** Qué zoom le toca a cada chunk, del que antes hace falta al que más tarda, sin pasar de `budget` bytes. */
+  private choose(focusX: number, focusZ: number, altitude: number, budget: number, course: Course): { k: number; d: number; level: Level }[] {
+    const { chunks } = this.manifest;
+    const { size, nx, nz, xmin, zmin } = chunks;
+    const { reach, hysteresis, skipSeconds } = this.cfg;
     const height = Math.max(0, altitude);
-    const flat = reach * (1 + hysteresis);
+    const flat = course.span(reach) + reach * hysteresis;
     const i0 = Math.max(0, Math.floor((focusX - flat - xmin) / size));
     const i1 = Math.min(nx - 1, Math.floor((focusX + flat - xmin) / size));
     const j0 = Math.max(0, Math.floor((focusZ - flat - zmin) / size));
     const j1 = Math.min(nz - 1, Math.floor((focusZ + flat - zmin) / size));
-    const near: { k: number; d: number; now: number }[] = [];
+    const near: { k: number; d: number; pass: number; now: number }[] = [];
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
         const k = this.key(i, j);
         const zoom = this.streamed.get(k)?.zoom;
-        near.push({ k, d: Math.hypot(this.distance(i, j, focusX, focusZ), height), now: this.levels.findIndex((l) => l.zoom === zoom) + 1 });
+        near.push({
+          k,
+          d: Math.hypot(course.toTile(chunks, i, j, focusX, focusZ, reach), height),
+          pass: Math.hypot(course.closest(chunks, i, j, focusX, focusZ, reach, skipSeconds), height),
+          now: this.levels.findIndex((l) => l.zoom === zoom) + 1,
+        });
       }
     }
     near.sort((a, b) => a.d - b.d);
     const scale = pixelsPerMeter.value / worldScale.value;
+    // A gran velocidad el suelo corre varios metros por cuadro: un detalle menor que esto no se alcanza a ver.
+    const least = course.speed * this.cfg.motionSeconds;
     for (let blur = this.cfg.blur; ; blur *= BLUR_STEP) {
       let bytes = 0;
       const plan: { k: number; d: number; level: Level }[] = [];
-      for (const { k, d, now } of near) {
+      for (const { k, d, pass, now } of near) {
         // La que ya está se queda mientras no sobre ni falte por mucho: si no, en el borde iría y vendría.
-        const least = this.levelFor(d * (1 + hysteresis), scale, blur);
-        const most = this.levelFor(d * (1 - hysteresis), scale, blur);
-        const target = now && now >= least && now <= most ? now : this.levelFor(d, scale, blur);
+        const lowest = this.levelFor(d * (1 + hysteresis), scale, blur, least);
+        const highest = this.levelFor(Math.min(d, pass) * (1 - hysteresis), scale, blur, least);
+        const target = now && now >= lowest && now <= highest ? now : this.levelFor(d, scale, blur, least) && this.levelFor(Math.min(d, pass), scale, blur, least);
         if (!target) continue;
         const level = this.levels[target - 1];
         plan.push({ k, d, level });
@@ -245,12 +303,13 @@ export class Imagery {
     }
   }
 
-  update(focusX: number, focusZ: number, altitude: number): void {
+  update(focusX: number, focusZ: number, altitude: number, course: Course): void {
     const { nx } = this.manifest.chunks;
     const max = this.cfg.maxMegabytes * 1e6;
     const finest = this.levels[this.levels.length - 1].bytes;
     // Lugar para el cambio: mientras llega la foto nueva, la anterior sigue puesta.
-    const plan = this.choose(focusX, focusZ, altitude, max - 2 * finest);
+    const plan = this.choose(focusX, focusZ, altitude, max - 2 * finest, course);
+    this.keepFiner(plan, max - 2 * finest);
     this.plan = new Map(plan.map(({ k, level }) => [k, level.zoom]));
     for (const k of [...this.streamed.keys()]) if (!this.plan.has(k)) this.release(k);
 
@@ -258,19 +317,45 @@ export class Imagery {
     for (const { zoom } of this.streamed.values()) used += this.bytesOf(zoom);
     for (const zoom of this.loading.values()) used += this.bytesOf(zoom);
     const now = performance.now();
-    const texelNow = (k: number): number => this.levels.find(({ zoom }) => zoom === this.streamed.get(k)?.zoom)?.texel ?? this.overviewTexel;
     const todo = plan
       .filter(({ k, level }) => !this.loading.has(k) && this.streamed.get(k)?.zoom !== level.zoom && !(this.retryAt.get(k)! > now))
-      .map(({ k, d, level }) => ({ k, level, blur: texelNow(k) / Math.max(1, d), finer: level.texel < texelNow(k) }))
+      .map(({ k, d, level }) => ({ k, d, level, blur: this.texelNow(k) / Math.max(1, d), finer: level.texel < this.texelNow(k) }))
       // Primero lo que más borroso se ve; al final, lo que solo ahorra memoria.
       .sort((a, b) => Number(b.finer) - Number(a.finer) || b.blur - a.blur);
-    for (const { k, level, finer } of todo) {
+    let full = false;
+    for (const { k, d, level, finer } of todo) {
       if (this.loading.size >= this.cfg.concurrency) break;
+      // Una peor, para ahorrar memoria, solo con la red libre o si falta lugar para una mejor.
+      if (!finer && this.loading.size && !full) break;
       // Las que ahorran memoria siempre tienen lugar: así nunca se traban esperándose.
-      if (used + level.bytes > (finer ? max - finest : max)) continue;
+      if (used + level.bytes > (finer ? max - finest : max)) {
+        full ||= finer;
+        continue;
+      }
       used += level.bytes;
-      void this.load(k, k % nx, Math.floor(k / nx), level.zoom);
+      void this.load(k, k % nx, Math.floor(k / nx), level.zoom, course.seconds(d));
     }
+  }
+
+  /** En el plan, deja las fotos más finas de lo que ya hace falta mientras quepan: las del final son las que más lejos quedaron. */
+  private keepFiner(plan: { k: number; level: Level }[], budget: number): void {
+    let spare = Math.min(this.cfg.spareMegabytes * 1e6, budget - plan.reduce((sum, { level }) => sum + level.bytes, 0));
+    for (const item of plan) {
+      const has = this.levels.find(({ zoom }) => zoom === this.streamed.get(item.k)?.zoom);
+      if (!has || has.texel >= item.level.texel || has.bytes - item.level.bytes > spare) continue;
+      spare -= has.bytes - item.level.bytes;
+      item.level = has;
+    }
+  }
+
+  /** ¿Ya está puesta la foto que le toca a cada chunk a menos de `within` m? La que falló no se espera. */
+  settled(x: number, z: number, within: number): boolean {
+    const { nx } = this.manifest.chunks;
+    for (const [k, zoom] of this.plan) {
+      if (this.streamed.get(k)?.zoom === zoom || this.retryAt.has(k)) continue;
+      if (this.distance(k % nx, Math.floor(k / nx), x, z) < within) return false;
+    }
+    return true;
   }
 
   private bytesOf(zoom: number): number {
@@ -281,31 +366,38 @@ export class Imagery {
     const { nx } = this.manifest.chunks;
     const old = this.streamed.get(k);
     if (!old) return;
+    const soft = this.texelNow(k);
     this.streamed.delete(k);
-    this.emit(k % nx, Math.floor(k / nx));
+    this.emit(k % nx, Math.floor(k / nx), soft);
     old.image.texture.dispose();
   }
 
   /** Arma y pone la foto de un chunk; si al terminar ya le toca otro zoom, la suelta. */
-  private async load(k: number, i: number, j: number, zoom: number): Promise<void> {
-    const wanted = (): boolean => this.plan.get(k) === zoom;
+  private async load(k: number, i: number, j: number, zoom: number, due: number): Promise<void> {
+    // Si cambió el plan mientras bajaba, sirve igual mientras mejore lo que hay.
+    const wanted = (): boolean => this.plan.has(k) && (this.plan.get(k) === zoom || this.levels.find((l) => l.zoom === zoom)!.texel < this.texelNow(k));
     this.loading.set(k, zoom);
+    const leave = await this.flight.enter('photo', () => due);
     try {
+      // Esperando su turno pudo tocarle otro detalle.
+      if (!wanted()) return;
       const image = await this.build(i, j, zoom);
-      if (wanted()) await this.uploads.textures([image.texture]);
+      if (wanted()) await this.uploads.textures([image.texture], this.uploads.line('ground photos', due));
       if (!wanted()) {
         image.texture.dispose();
         return;
       }
       const previous = this.streamed.get(k);
+      const soft = this.texelNow(k);
       this.streamed.set(k, { zoom, image });
-      this.emit(i, j);
+      this.emit(i, j, soft);
       previous?.image.texture.dispose();
       this.retryAt.delete(k);
     } catch (err) {
       this.retryAt.set(k, performance.now() + this.cfg.retrySeconds * 1000);
       console.warn('[imagery] chunk', i, j, err);
     } finally {
+      leave();
       this.loading.delete(k);
     }
   }

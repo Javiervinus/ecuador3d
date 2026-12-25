@@ -42,6 +42,9 @@ npx wrangler deploy -c server/cloudflare/redirect.wrangler.jsonc --name guayaqui
   calles en dos partes, la de entrar y la de ya jugando. Los nombres los pone el manifest publicado. Hace
   falta porque Cloudflare comprime el texto, no los archivos binarios. `public/` queda como estaba: el
   pipeline y el juego en desarrollo leen siempre los archivos de ahí.
+- **Texturas en dos partes**: la vista general del teléfono, el color y el relieve de los materiales salen además partidos
+  (`-half.ktx2` y `-rest.bin`, `src/core/splitTexture.ts`). La primera se abre sola, a la mitad de tamaño; con la segunda
+  se arma el archivo entero. El manifest dice cuáles (`split`).
 - **Si un archivo no llega** (justo después de publicar, la red puede responder 404 un rato), la
   página espera, pregunta otra vez y sigue sola: el programa principal, sus partes, los workers y los
   datos sin los que no se entra. Con una versión vieja abierta, se recarga para tomar la nueva. Al

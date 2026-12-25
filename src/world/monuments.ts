@@ -9,6 +9,7 @@ import { beamMaterial } from '../render/beamMaterial';
 import { Halos } from '../render/halos';
 import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../render/monumentMaterial';
 import { nightLight } from '../render/nightLight';
+import { discard } from '../render/discard';
 import { markStill } from '../render/observer';
 import { type SignFace, SignAtlas } from '../render/signAtlas';
 import { batchSteps } from '../render/stillBatch';
@@ -48,6 +49,8 @@ type FogConfig = GameConfig['render']['fog'];
 
 const TAU = Math.PI * 2;
 const nothing = (): void => {};
+/** Deja en la lista solo lo que cumple. */
+const keepOnly = <T>(list: T[], stays: (item: T) => boolean): void => void list.splice(0, list.length, ...list.filter(stays));
 const sphereOf = (o: THREE.Object3D): THREE.Sphere => new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());
 
 /**
@@ -157,6 +160,8 @@ function placeFile(p: Place, type: PlaceType<unknown>): unknown {
 interface LodGroup {
   x: number;
   z: number;
+  /** De qué lugar es, si ese lugar se quita al alejarse. */
+  root?: THREE.Object3D;
   items: { object: THREE.Object3D; distance: number; near: boolean }[];
 }
 
@@ -366,7 +371,7 @@ export class Monuments {
 
   constructor(
     private readonly cfg: MonumentsConfig,
-    private readonly geo: GeoFrame,
+    geo: GeoFrame,
     private readonly heightmap: Heightmap,
     private readonly waterLevel: number,
     private readonly fog: FogConfig,
@@ -455,8 +460,10 @@ export class Monuments {
   }
 
   /** Círculos (marco local) donde los monumentos reemplazan a los edificios de los datos. */
-  get exclusions(): { x: number; z: number; radius: number }[] {
-    return this.list.filter((m) => m.exclude > 0).map((m) => ({ ...this.geo.toLocal(m.lat, m.lon), radius: m.exclude }));
+  static exclusions(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number; radius: number }[] {
+    return listOf(cfg)
+      .filter((m) => m.exclude > 0)
+      .map((m) => ({ ...geo.toLocal(m.lat, m.lon), radius: m.exclude }));
   }
 
   /**
@@ -889,7 +896,7 @@ export class Monuments {
   private place(root: THREE.Group, site: Site, p: Place, type: PlaceType<unknown>): void {
     const file = placeFile(p, type);
     const build = (solid: boolean): Generator<void> => {
-      const lod: LodGroup = { ...this.world(root, 0, 0), items: [] };
+      const lod: LodGroup = { ...this.world(root, 0, 0), root, items: [] };
       this.lod.push(lod);
       const kit: PlaceKit = {
         ...this.placeSite(root, solid ? site : null, lod),
@@ -922,7 +929,7 @@ export class Monuments {
     const radius = Math.max(0, ...this.sites.slice(sites).map((s) => Math.hypot(s.x - x, s.z - z) + s.r));
     const height = Math.max(0, ...this.records.slice(records).map((r) => r.y1 - r.y0));
     const { base, perMeter } = this.cfg.reach;
-    this.unseen.push({ x, z, radius, reach: base + height * perMeter, load, steps: () => this.reveal(root, build(false)) });
+    this.unseen.push({ x, z, radius, reach: base + height * perMeter, load, steps: () => this.reveal(root, build(false)), clear: () => this.unveil(root) });
   }
 
   private *reveal(root: THREE.Group, steps: Generator<void>): Steps {
@@ -934,6 +941,15 @@ export class Monuments {
     // Hasta que está en la tarjeta no se muestra: si no, sube entero en un solo cuadro.
     if (this.upload) yield this.upload(root);
     this.showIn(root, sphere);
+  }
+
+  /** Quita lo que se ve de un lugar que quedó lejos: queda como antes de llegar, solo con su física. */
+  private unveil(root: THREE.Group): void {
+    root.visible = false;
+    keepOnly(this.lod, (l) => l.root !== root);
+    keepOnly(this.clocks, (c) => c.hands.parent !== root);
+    keepOnly(this.extents, (e) => e.root !== root);
+    discard(root);
   }
 
   /** Lo nuevo de un monumento queda quieto en su lugar, y su círculo de la vista lo incluye. */
@@ -962,7 +978,7 @@ export class Monuments {
     const c = this.world(root, lx, lz);
     const site: Site = { x: c.x, z: c.z, r: 0, shapes: [] };
     if (solid) this.sites.push(site);
-    const lod: LodGroup = { x: c.x, z: c.z, items: [] };
+    const lod: LodGroup = { x: c.x, z: c.z, root, items: [] };
     this.lod.push(lod);
     return this.placeSite(root, solid ? site : null, lod);
   }

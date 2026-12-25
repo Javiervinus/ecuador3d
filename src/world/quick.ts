@@ -24,10 +24,11 @@ for (let i = 0; i < 256; i++) {
   SHIFT[i] = SHIFT[i | 256] = shift;
 }
 
-/** Los números de `from` en medio float, recortados como three.js (lo que no cabe queda en el mayor). */
-export function halves(from: Float32Array): Uint16Array {
+/** Los números de `from` en medio float, recortados como three.js (lo que no cabe queda en el mayor). Se escriben en uno de `spare` si mide lo mismo. */
+export function halves(from: Float32Array, spare?: ArrayBuffer[]): Uint16Array<ArrayBuffer> {
   const bits = new Uint32Array(from.buffer, from.byteOffset, from.length);
-  const to = new Uint16Array(from.length);
+  const old = spare?.pop();
+  const to = old?.byteLength === from.length * 2 ? new Uint16Array(old) : new Uint16Array(from.length);
   for (let k = 0; k < bits.length; k++) {
     const f = bits[k];
     const e = f >>> 23;

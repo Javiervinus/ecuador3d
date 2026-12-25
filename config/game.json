@@ -53,7 +53,14 @@
       "parked": "carros estacionados",
       "aerialways": "Aerovía",
       "people": "gente",
-      "wires": "cables"
+      "wires": "cables",
+      "scenery": "lugares cercanos",
+      "materials": "texturas del suelo",
+      "relief": "relieve del suelo",
+      "fine": "relieve del suelo, entero",
+      "behind": "lo que queda a la espalda",
+      "bronzes": "estatuas",
+      "overview": "vista general"
     }
   },
   "profiles": {
@@ -61,7 +68,7 @@
       "when": "(pointer: coarse)",
       "overrides": {
         "textures": { "transcoders": 1, "inLine": true },
-        "prewarm": { "inLine": true },
+        "prewarm": { "inLine": true, "gate": { "maxMs": 7000 } },
         "water": { "bedEvery": 2 },
         "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
@@ -75,6 +82,7 @@
             { "pixelRatio": 0.75, "shadowMapSize": 1024, "post": "low" }
           ]
         },
+        "frameBudget": { "mostMs": 5, "megabytes": 1, "turns": 8 },
         "streaming": {
           "uploadBudgetMs": 2,
           "terrainRadius": 1600,
@@ -86,7 +94,9 @@
           "skylineMidRadius": 3000,
           "skylineAhead": 700,
           "treeRadius": 800,
-          "roadRadius": 500
+          "roadRadius": 500,
+          "spareRoads": 1,
+          "atOnce": { "megabytes": 56 }
         },
         "trees": {
           "visibleRadius": 900,
@@ -103,6 +113,7 @@
           "reach": 1700,
           "blur": 1.5,
           "maxMegabytes": 64,
+          "spareMegabytes": 8,
           "tileCacheSize": 48,
           "overview": { "file": "textures/overview.ktx2", "size": 2048 }
         },
@@ -162,6 +173,7 @@
     "phoneCard": { "enabled": true },
     "freshViews": { "seconds": 20, "perPass": 4, "only": "AppleWebKit/605" },
     "plainBuffers": { "only": "AppleWebKit/605", "flushMegabytes": 8 },
+    "firstDraws": { "perFrame": 1, "waitSeconds": 5, "only": "AppleWebKit/605" },
     "solidFirst": { "enabled": false },
     "frameCap": {
       "maxFps": 60,
@@ -301,7 +313,8 @@
         "sunDegrees": 0.05,
         "seconds": {
           "still": 1,
-          "cabins": 0.1
+          "cabins": 0.1,
+          "arrivals": 0.5
         }
       }
     },
@@ -654,6 +667,17 @@
     },
     "skyScaleOfFar": 0.55
   },
+  "frameBudget": {
+    "mostMs": 8,
+    "leastMs": 2,
+    "marginMs": 3,
+    "megabytes": 8,
+    "turns": 40,
+    "msPerMegabyte": 1,
+    "longTimes": 1.5,
+    "restFrames": 2,
+    "coveredMs": 40
+  },
   "streaming": {
     "updateIntervalSeconds": 0.25,
     "terrainRadius": 1900,
@@ -665,20 +689,25 @@
     "skylineMidRadius": 4000,
     "skylineAhead": 0,
     "skylineCell": 4,
+    "skylineSeconds": 5,
     "maxResidentBuildings": 160000,
     "treeRadius": 1300,
     "treeHysteresis": 250,
     "treesPerUpdate": 4,
     "workers": 2,
-    "maxMeshesPerFrame": 1,
+    "approach": 20,
     "prepareRadius": 450,
     "prepareRoads": 160,
     "terrainMeshesPerUpdate": 8,
     "roadRadius": 700,
     "roadHysteresis": 200,
+    "placesHysteresis": 400,
+    "spareRoads": 2,
     "roadWorkers": 2,
+    "atOnce": { "megabytes": 240, "road": 40, "photo": 6, "sky": 2, "trees": 1 },
     "uploadBudgetMs": 4,
-    "uploadAhead": true
+    "uploadAhead": true,
+    "ahead": { "seconds": 8, "reach": 1, "weight": 0.5, "behind": 0.6, "turnSeconds": 0.6, "stopSeconds": 4 }
   },
   "roads": {
     "raster": {
@@ -794,6 +823,7 @@
     }
   },
   "terrain": {
+    "fade": { "photoHalfSeconds": 0.2, "roadSeconds": 0.5 },
     "selfLight": 0.55,
     "litShare": 0.5,
     "roughness": 1,
@@ -838,6 +868,16 @@
     "shadowMapSize": 16,
     "quietFrames": 3,
     "maxWaitMs": 15000,
+    "gate": {
+      "maxMs": 4000,
+      "downloads": 2,
+      "photos": 250,
+      "bronzes": 300,
+      "around": 250,
+      "barBefore": 0.75,
+      "drawEveryMs": 300,
+      "label": "Poniendo lo que está cerca…"
+    },
     "calm": {
       "frames": 12,
       "underMs": 40,
@@ -1382,7 +1422,7 @@
       "plinthMatch": 0.85,
       "depth": 0.16,
       "materials": { "strength": 0.85, "relief": 0.9, "rust": 0.35, "peeling": 0.45 },
-      "near": { "cell": 62.5, "radius": 130, "hysteresis": 25, "morph": [55, 105], "inFlight": 4 },
+      "near": { "cell": 62.5, "radius": 130, "hysteresis": 25, "morph": [55, 105], "speeds": [6, 24], "inFlight": 4 },
       "flatRoof": { "slab": "#b9b4aa", "photo": 0.7, "stain": 0.24, "patch": 0.08, "reach": [90, 260] },
       "shops": { "day": 0.75 },
       "bounce": {
@@ -3521,7 +3561,6 @@
       "maxFactor": 3.5,
       "rate": 2
     },
-    "tileBudgetMs": 3,
     "places": {
       "fill": "rgba(9, 24, 32, 0.9)",
       "stroke": "#58b7e8",
@@ -3791,6 +3830,9 @@
     "blur": 1,
     "hysteresis": 0.12,
     "maxMegabytes": 192,
+    "spareMegabytes": 48,
+    "skipSeconds": 8,
+    "motionSeconds": 0.002,
     "overview": { "file": null, "size": 4096 },
     "concurrency": 4,
     "retrySeconds": 5,

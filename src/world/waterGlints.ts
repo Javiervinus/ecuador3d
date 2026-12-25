@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { atOnce } from '../core/pace';
 import type { GameConfig } from '../core/types';
 import { nightLight } from '../render/nightLight';
 import { fitScreen, pixelsPerMeter } from '../render/screen';
@@ -11,6 +12,9 @@ type LightsConfig = GameConfig['render']['lighting']['streetLights'];
 
 /** Margen (rad) para que la tangente del doble del borde no se dispare en π/2. */
 const EDGE_EPSILON = 1e-3;
+
+/** Luminarias que se miran antes de soltar el cuadro (ver prepare). */
+const LAMPS_PER_STEP = 64;
 
 /** Luminarias con reflejo de una celda: centro, índices y altura máxima de la luminaria sobre el agua. */
 interface Cell {
@@ -59,9 +63,10 @@ export class WaterGlints {
   /** Costados de la vista (normal hacia adentro y constante), para descartar tiras enteras. */
   private readonly planes = Array.from({ length: 4 }, () => new THREE.Vector4());
   /** Todas las luminarias con reflejo: luminaria (x, y, z), color e intensidad. */
-  private readonly head: Float32Array;
-  private readonly tint: Float32Array;
-  private readonly power: Float32Array;
+  private head = new Float32Array();
+  private tint = new Float32Array();
+  private power = new Float32Array();
+  private ready = false;
   /**
    * Las mismas por celda de `cell` m (centro, lista y altura máxima de sus luminarias sobre el
    * agua), para mandar a la GPU solo las que pueden verse.
@@ -80,41 +85,16 @@ export class WaterGlints {
   private readonly edgeTan: number;
 
   constructor(
-    lamps: LampData,
-    heightmap: Heightmap,
+    private readonly lamps: LampData,
+    private readonly heightmap: Heightmap,
     waterY: number,
     water: { cfg: GameConfig['water']; maps: Record<string, unknown> },
-    lights: LightsConfig,
+    private readonly lights: LightsConfig,
     fog: GameConfig['render']['fog'],
     moving: number,
   ) {
     const cfg = water.cfg.glints;
     this.cfg = cfg;
-    // Luminarias encendidas con agua a menos de `shoreDistance` de su pie (el agua está hundida
-    // en el relieve: ver el paso `terrain` del pipeline).
-    const heads: number[] = [];
-    const tints: number[] = [];
-    const powers: number[] = [];
-    for (let k = 0; k < lamps.count; k++) {
-      if (lamps.tint[k * 3] + lamps.tint[k * 3 + 1] + lamps.tint[k * 3 + 2] <= 0) continue;
-      // La mayoría está lejos del agua: basta ver que no hay nada tan bajo por ahí.
-      if (heightmap.floorAround(lamps.x[k], lamps.z[k], cfg.shoreDistance) > waterY - cfg.wetDepth + 1e-3) continue;
-      let wet = false;
-      for (let i = 1; i <= cfg.shoreRings && !wet; i++) {
-        const r = (cfg.shoreDistance * i) / cfg.shoreRings;
-        for (let a = 0; a < cfg.shoreAngles && !wet; a++) {
-          const t = (a / cfg.shoreAngles) * Math.PI * 2;
-          wet = heightmap.sample(lamps.x[k] + Math.cos(t) * r, lamps.z[k] + Math.sin(t) * r) < waterY - cfg.wetDepth;
-        }
-      }
-      if (!wet) continue;
-      const reach = lights.armShare * lamps.h[k];
-      heads.push(lamps.x[k] + Math.cos(lamps.arm[k]) * reach, lamps.y[k] + lamps.h[k] - lights.halo.drop, lamps.z[k] + Math.sin(lamps.arm[k]) * reach);
-      tints.push(lamps.tint[k * 3], lamps.tint[k * 3 + 1], lamps.tint[k * 3 + 2]);
-      // Intensidad como la del mapa de luz del suelo (luz bajo la lámpara · h²).
-      powers.push(lights.underLamp * lamps.h[k] * lamps.h[k]);
-    }
-
     // Una tira de `segments` tramos: a lo largo 0 = lado del poste … 1 = lado de la cámara; a lo ancho ±1.
     const corners: number[] = [];
     const index: number[] = [];
@@ -125,35 +105,12 @@ export class WaterGlints {
         index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
       }
     }
-    this.head = new Float32Array(heads);
-    this.tint = new Float32Array(tints);
-    this.power = new Float32Array(powers);
+
     this.waterY = waterY;
     this.edgeTan = Math.tan(Math.min(2 * cfg.slope * cfg.sigmas, Math.PI / 2 - EDGE_EPSILON));
-    const byCell = new Map<string, number[]>();
-    for (let k = 0; k < this.power.length; k++) {
-      const key = `${Math.floor(this.head[k * 3] / cfg.cell)},${Math.floor(this.head[k * 3 + 2] / cfg.cell)}`;
-      const list = byCell.get(key);
-      if (list) list.push(k);
-      else byCell.set(key, [k]);
-    }
-    for (const [key, list] of byCell) {
-      const [i, j] = key.split(',').map(Number);
-      let top = 0;
-      for (const k of list) top = Math.max(top, this.head[k * 3 + 1] - waterY);
-      this.cells.push({ x: (i + 0.5) * cfg.cell, z: (j + 0.5) * cfg.cell, lamps: Uint32Array.from(list), top });
-    }
-
-    // Cada luminaria dibujada cuesta sus vértices aunque su tira no se vea: la GPU recibe solo las
-    // que pueden verse (ver update), en atributos que se reescriben cuando eso cambia.
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
     geometry.setIndex(index);
-    const dynamic = (array: Float32Array, size: number): THREE.InstancedBufferAttribute =>
-      new THREE.InstancedBufferAttribute(new Float32Array(array.length), size);
-    geometry.setAttribute('aHead', dynamic(this.head, 3));
-    geometry.setAttribute('aTint', dynamic(this.tint, 3));
-    geometry.setAttribute('aPower', dynamic(this.power, 1));
     geometry.instanceCount = 0;
     this.geometry = geometry;
     // Las que se mueven: la misma tira, sus propios datos.
@@ -182,6 +139,65 @@ export class WaterGlints {
     }
     this.group.name = 'water-glints';
     this.group.add(this.mesh, this.movingMesh);
+    // De día no se ven: se buscan ya jugando.
+    if (nightLight.uLightsOn.value > 0) atOnce(this.prepare());
+  }
+
+  /** Busca las luminarias de las orillas, si todavía no se buscaron, de a pedazos. */
+  *prepare(): Generator<void, void> {
+    const { cfg, geometry, heightmap, lamps, lights, waterY } = this;
+    // Luminarias encendidas con agua a menos de `shoreDistance` de su pie (el agua está hundida
+    // en el relieve: ver el paso `terrain` del pipeline).
+    const heads: number[] = [];
+    const tints: number[] = [];
+    const powers: number[] = [];
+    for (let k = 0; k < lamps.count; k++) {
+      if (k % LAMPS_PER_STEP === 0) yield;
+      if (lamps.tint[k * 3] + lamps.tint[k * 3 + 1] + lamps.tint[k * 3 + 2] <= 0) continue;
+      // La mayoría está lejos del agua: basta ver que no hay nada tan bajo por ahí.
+      if (heightmap.floorAround(lamps.x[k], lamps.z[k], cfg.shoreDistance) > waterY - cfg.wetDepth + 1e-3) continue;
+      let wet = false;
+      for (let i = 1; i <= cfg.shoreRings && !wet; i++) {
+        const r = (cfg.shoreDistance * i) / cfg.shoreRings;
+        for (let a = 0; a < cfg.shoreAngles && !wet; a++) {
+          const t = (a / cfg.shoreAngles) * Math.PI * 2;
+          wet = heightmap.sample(lamps.x[k] + Math.cos(t) * r, lamps.z[k] + Math.sin(t) * r) < waterY - cfg.wetDepth;
+        }
+      }
+      if (!wet) continue;
+      const reach = lights.armShare * lamps.h[k];
+      heads.push(lamps.x[k] + Math.cos(lamps.arm[k]) * reach, lamps.y[k] + lamps.h[k] - lights.halo.drop, lamps.z[k] + Math.sin(lamps.arm[k]) * reach);
+      tints.push(lamps.tint[k * 3], lamps.tint[k * 3 + 1], lamps.tint[k * 3 + 2]);
+      // Intensidad como la del mapa de luz del suelo (luz bajo la lámpara · h²).
+      powers.push(lights.underLamp * lamps.h[k] * lamps.h[k]);
+    }
+    // Anocheció mientras tanto.
+    if (this.ready) return;
+    this.ready = true;
+    this.head = new Float32Array(heads);
+    this.tint = new Float32Array(tints);
+    this.power = new Float32Array(powers);
+    const byCell = new Map<string, number[]>();
+    for (let k = 0; k < this.power.length; k++) {
+      const key = `${Math.floor(this.head[k * 3] / cfg.cell)},${Math.floor(this.head[k * 3 + 2] / cfg.cell)}`;
+      const list = byCell.get(key);
+      if (list) list.push(k);
+      else byCell.set(key, [k]);
+    }
+    for (const [key, list] of byCell) {
+      const [i, j] = key.split(',').map(Number);
+      let top = 0;
+      for (const k of list) top = Math.max(top, this.head[k * 3 + 1] - waterY);
+      this.cells.push({ x: (i + 0.5) * cfg.cell, z: (j + 0.5) * cfg.cell, lamps: Uint32Array.from(list), top });
+    }
+
+    // Cada luminaria dibujada cuesta sus vértices aunque su tira no se vea: la GPU recibe solo las
+    // que pueden verse (ver update), en atributos que se reescriben cuando eso cambia.
+    const dynamic = (array: Float32Array, size: number): THREE.InstancedBufferAttribute =>
+      new THREE.InstancedBufferAttribute(new Float32Array(array.length), size);
+    geometry.setAttribute('aHead', dynamic(this.head, 3));
+    geometry.setAttribute('aTint', dynamic(this.tint, 3));
+    geometry.setAttribute('aPower', dynamic(this.power, 1));
   }
 
   /** Las luces que se mueven ya escritas en movingBuffers: las primeras `count` se dibujan. */
@@ -217,6 +233,7 @@ export class WaterGlints {
     this.mesh.visible = on && this.count > 0;
     this.movingMesh.visible = on && this.movingGeometry.instanceCount > 0;
     if (!on) return;
+    if (!this.ready) atOnce(this.prepare());
     this.time.value = time;
     fitScreen(camera, renderer);
     camera.updateMatrixWorld();

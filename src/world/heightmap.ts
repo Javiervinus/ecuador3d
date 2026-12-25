@@ -1,4 +1,4 @@
-import { contentOf, gunzip } from '../core/packed';
+import { gunzip, unpack } from '../core/packed';
 import { download } from '../core/retry';
 import type { WorldManifest } from '../core/types';
 import { inRing, type Point } from './grounds/format';
@@ -44,11 +44,13 @@ export class Heightmap {
   /**
    * Baja y arma el relieve: viene en 16 bits, como diferencias a lo largo de cada fila y con gzip
    * (~5 MB; ver el paso `terrain` del pipeline). Se descomprime con el DecompressionStream del
-   * navegador y se suma fila por fila ahí mismo: queda en 16 bits, la mitad que en floats.
+   * navegador y se suma fila por fila ahí mismo: queda en 16 bits, la mitad que en floats. `arrived` avisa
+   * apenas baja: abrirlo toma un rato más.
    */
-  static async load(baseUrl: string, info: WorldManifest['heightmap']): Promise<Heightmap> {
-    const res = await download(new URL(info.url, baseUrl));
-    const raw = await (info.packed ? contentOf(res, true) : gunzip(res));
+  static async load(baseUrl: string, info: WorldManifest['heightmap'], arrived = (): void => {}): Promise<Heightmap> {
+    const file = await gunzip(await download(new URL(info.url, baseUrl)));
+    arrived();
+    const raw = info.packed ? unpack(file) : file;
     const data = new Uint16Array(raw);
     const expected = info.width * info.height;
     if (data.length !== expected) {

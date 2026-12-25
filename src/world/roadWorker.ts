@@ -1,4 +1,3 @@
-import { download } from '../core/retry';
 import { type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
 import { PITCH_CODE_STRIDE } from './groundFormat';
@@ -54,7 +53,8 @@ export interface RoadRaster {
 
 export interface RoadRequest {
   id: number;
-  url: string;
+  /** El archivo del tramo, como llegó. Se copia en vez de entregarse: si hay que repetir el mensaje tiene que seguir allá. */
+  file: ArrayBuffer;
   x0: number;
   z0: number;
   size: number;
@@ -67,6 +67,8 @@ export interface RoadRequest {
   crossing: number;
   /** Dónde termina de verdad la calzada de cada fila (ver streets/fit.ts); null: la de los datos. */
   fit: TileFit | null;
+  /** Arreglos de tramos que ya se subieron, para escribir los de éste. */
+  spare: ArrayBuffer[];
 }
 
 /** Lo que se pregunta del suelo ya dibujado, por texel (distancias en medio float): las texturas no se guardan. */
@@ -86,7 +88,7 @@ export interface RoadResult {
   /** Lado de las texturas en texels (con el borde). */
   side: number;
   /** La última es la marca de las canchas y el desgaste de los demás suelos: toda en cero no va. */
-  data: Uint16Array[];
+  data: Uint16Array<ArrayBuffer>[];
   floor: FloorField;
   raise: RaiseField;
   /** Lo que va en las veredas (ver clutterSpots.ts). */
@@ -188,7 +190,7 @@ const PITCH_REACH = 2.5;
 
 let wearSetup: (WorkerSetup & { find: ReturnType<typeof districtFinder> }) | null = null;
 
-function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawns = [], c: lit, m: moved }: ChunkData, req: RoadRequest): { data: Uint16Array[]; floor: FloorField; raise: RaiseField; spots: Float32Array } {
+function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawns = [], c: lit, m: moved }: ChunkData, req: RoadRequest): { data: Uint16Array<ArrayBuffer>[]; floor: FloorField; raise: RaiseField; spots: Float32Array } {
   const { texel, influence, period, laneCodeStride, eventFar } = req.raster;
   const cells = Math.round(req.size / texel);
   const g: Grid = { x0: req.x0, z0: req.z0, t: req.size / cells, side: cells + 2 };
@@ -516,9 +518,9 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
 
   if (wearSetup) paintVerge(wearSetup.verge, ground, 2, (p) => ground[p * 4 + 1] >= influence, [g.x0, g.z0], g.t, g.side);
 
-  const t0 = halves(surface);
-  const t3 = halves(ground);
-  const t4 = halves(frame);
+  const t0 = halves(surface, req.spare);
+  const t3 = halves(ground, req.spare);
+  const t4 = halves(frame, req.spare);
   const pair = scratch.take(Float32Array, count * 4);
   const turn = (2 * Math.PI) / period;
   for (let p = 0; p < count; p++) {
@@ -530,7 +532,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     pair[o + 2] = Math.sin(along[p] * turn) * owned[p];
     pair[o + 3] = Math.cos(along[p] * turn) * owned[p];
   }
-  const t1 = halves(pair);
+  const t1 = halves(pair, req.spare);
   for (let p = 0; p < count; p++) {
     const o = p * 4;
     pair[o] = lanes[p];
@@ -538,7 +540,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     pair[o + 2] = crossing[p];
     pair[o + 3] = tone[p];
   }
-  const t2 = halves(pair);
+  const t2 = halves(pair, req.spare);
   const floor: FloorField = { kind: new Uint8Array(count), edge: new Uint16Array(count), walk: new Uint16Array(count), crossing: new Uint16Array(count), junction: new Uint16Array(count) };
   for (let p = 0; p < count; p++) {
     const o = p * 4;
@@ -895,7 +897,7 @@ scope.onmessage = async (event: MessageEvent<RoadRequest | WorkerSetup | CurbReq
   }
   const req = event.data;
   try {
-    const data = (await (await download(req.url)).json()) as ChunkData;
+    const data = JSON.parse(new TextDecoder().decode(req.file)) as ChunkData;
     const { data: textures, floor, raise, spots } = rasterize(data, req);
     const result: RoadResult = { id: req.id, ok: true, side: Math.round(req.size / req.raster.texel) + 2, data: textures, floor, raise, spots };
     scope.postMessage(

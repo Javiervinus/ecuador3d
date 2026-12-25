@@ -133,13 +133,23 @@ export function createRoadShading(cfg: GameConfig['roads'], cells: number, side:
 }
 
 /** Texturas por chunk que arma src/world/roadWorker.ts (T0…T4). */
-const ROAD_TEXTURES = 5;
+export const ROAD_TEXTURES = 5;
 
 /** Pone (o quita, con null) las texturas de calles de un chunk en su material de terreno. */
 export function setRoadLayer(material: THREE.Material, layer: RoadLayerTextures | null): void {
   if (!(material instanceof TerrainMaterial) || !material.roads) return;
   for (let k = 0; k < ROAD_TEXTURES; k++) material.setData(`road${k}`, layer?.textures[k] ?? material.roads.empty);
   material.setData('roadOn', layer ? 1 : 0);
+}
+
+/** Cuánto se ve de las calles de un chunk (0…1): recién llegadas aparecen de a poco. */
+export function showRoads(material: THREE.Material, amount: number): void {
+  if (material instanceof TerrainMaterial) material.setData('roadOn', amount);
+}
+
+/** Desde qué detalle se ve la foto de un chunk (m por píxel; 0: todo el que tiene). */
+export function softenPhoto(material: THREE.Material, soft: number): void {
+  if (material instanceof TerrainMaterial) material.setData('photoSoft', soft);
 }
 
 const skyRect = (rect: ChunkRect): THREE.Vector3 => new THREE.Vector3(rect.x0, rect.z0, rect.size);
@@ -190,6 +200,7 @@ export class TerrainMaterial extends SurfaceMaterial {
     const place = places.find(([x, z, r]) => Math.abs(x - rect.x0 - rect.size / 2) < rect.size / 2 + r && Math.abs(z - rect.z0 - rect.size / 2) < rect.size / 2 + r);
     data.hill = place ? new THREE.Vector3(place[0] - rect.x0, place[1] - rect.z0, place[2]) : new THREE.Vector3();
     data.roadOn = 0;
+    data.photoSoft = 0;
     data.roadRect = new THREE.Vector4(rect.x0, rect.z0, rect.size, 0);
     if (roads) for (let k = 0; k < ROAD_TEXTURES; k++) data[`road${k}`] = roads.empty;
   }
@@ -209,7 +220,9 @@ export class TerrainMaterial extends SurfaceMaterial {
     const near = float(0).toVar();
     const skin = createSkin(local);
     const photoUv = own('photoMatrix', 'mat3').mul(vec3(tsl.uv(), 1)).xy;
-    const image = photo.rgb.toVar();
+    // Una foto recién llegada empieza en el nivel que se parece a la que reemplaza y se va aclarando.
+    const pixel = tsl.min(length(tsl.dFdx(world)), length(tsl.dFdy(world))).max(0.001);
+    const image = photo.bias(tsl.max(own('photoSoft', 'float').div(pixel), 1).log2()).rgb.toVar();
     const blurred = photoMap.sample(photoUv).level(pavement.ground.photoBlur).rgb.toVar();
     // En la ladera, lo que la foto trae de los techos (blanco, azulado) cae en franjas sobre el monte: ahí va el tono del cerro.
     const hill = pavement.ground.hill;
@@ -534,6 +547,11 @@ export function setPhoto(material: THREE.Material, image: PhotoImage): void {
   if (!(material instanceof TerrainMaterial)) return;
   material.setData('photo', image.texture);
   material.setData('photoMatrix', image.matrix);
+}
+
+/** Cambia la vista general del suelo lejano. */
+export function setFarPhoto(material: THREE.Material, overview: THREE.Texture): void {
+  if (material instanceof FarTerrainMaterial) material.setData('photo', overview);
 }
 
 /** Cambia la foto de los techos de un chunk de edificios. */

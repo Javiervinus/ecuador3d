@@ -108,12 +108,12 @@ export const roadShading = once((roads: RoadShading) => {
     const at = xz.sub(uRoadRect.xy).div(uRoadRect.z).mul(uRoadGrid.x).add(1.0).div(uRoadGrid.y).toVar();
     const t3 = uRoad3.sample(at).level(0).toVar();
     const t4 = uRoad4.sample(at).level(0).toVar();
-    const known = uRoadOn.greaterThan(0.5).and(t3.y.greaterThan(float(roads.influence - 0.1)));
+    const known = uRoadOn.greaterThan(0).and(t3.y.greaterThan(float(roads.influence - 0.1)));
     return { t3, t4, piece: select(known, t4.x, float(-1)).toVar() };
   };
 
   const groundAreas = Fn(([t3, t4, gyeLocal, gyeAA, gyeDist, gyeGreen, gyeGround, gyeTone, gyeNear, gyeCover]: Node[]) => {
-    If(uRoadOn.greaterThan(0.5), () => {
+    If(uRoadOn.greaterThan(0), () => {
       const pitch = sub(1.0, smoothstep(gyeAA.negate(), gyeAA, t3.y)).toVar();
       // Las canchas dentro de un parque tapan sus baldosas.
       const park = sub(1.0, smoothstep(gyeAA.negate(), gyeAA, t3.x)).mul(sub(1.0, gyeGreen)).mul(sub(1.0, pitch)).toVar();
@@ -196,7 +196,7 @@ export const roadShading = once((roads: RoadShading) => {
     const aa = length(fwidth(world)).toVar();
     const wx = dFdx(world).toVar();
     const wy = dFdy(world).toVar();
-    If(uRoadOn.greaterThan(0.5).and(dist.lessThan(uRoadFade.y)), () => {
+    If(uRoadOn.greaterThan(0).and(dist.lessThan(uRoadFade.y)), () => {
       const cell = world.sub(uRoadRect.xy).div(uRoadRect.z).mul(uRoadGrid.x).toVar();
       const ruv = cell.add(1.0).div(uRoadGrid.y).toVar();
       const texel = float(1).div(uRoadGrid.y).toVar();
@@ -569,7 +569,7 @@ export const roadShading = once((roads: RoadShading) => {
         walk.mulAssign(select(face, add(0.72, small.mul(0.35)).mul(sub(1.0, grateAt.mul(0.85))), float(1.0)));
         const alpha = covered.add(walkA).toVar();
         gyeRoadRGB.assign(road.mul(covered).add(walk.mul(walkA)).div(max(alpha, GYE_ROAD_EPS)));
-        gyeRoadA.assign(alpha.mul(fade));
+        gyeRoadA.assign(alpha.mul(fade).mul(uRoadOn));
 
         // El material que se lee: el de lo que más cubre el punto, alineado a la calle si tiene dibujo.
         If(alpha.greaterThan(0.5), () => {
