@@ -907,7 +907,7 @@
   },
   "quality": {
     "adaptive": true,
-    "gpuTimer": true,
+    "gpuTimer": { "enabled": true, "avoidIn": "AppleWebKit/605" },
     "targetFps": 60,
     "windowSeconds": 1.5,
     "minFramesPerWindow": 20,

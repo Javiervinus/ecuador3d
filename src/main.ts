@@ -38,7 +38,7 @@ import { Environment } from './render/environment';
 import { debutsAreSlow, heldDraws } from './render/firstDraws';
 import { firstPart, lastPart, setSplitTextures, splits } from './render/textureFiles';
 import { FrameLimiter } from './render/frameLimiter';
-import { GpuTimer } from './render/gpuTimer';
+import { GpuTimer, timesTheCard } from './render/gpuTimer';
 import { lighting } from './render/lightingUniforms';
 import { markStill, restHere } from './render/observer';
 import { createRenderer } from './render/renderer';
@@ -211,7 +211,7 @@ async function main(): Promise<void> {
 
   stage('renderer');
   await turn.ready;
-  const renderer = await createRenderer(container, game.render, game.quality.gpuTimer);
+  const renderer = await createRenderer(container, game.render, timesTheCard(game.quality.gpuTimer));
   const oneByOne = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
   bootGuard.renderer = oneByOne ? 'WebGL2' : 'WebGPU';
   const cardLog = new CardLog(renderer, game.bootGuard.errorLength);
@@ -245,7 +245,7 @@ async function main(): Promise<void> {
   // Hora del día (mañana, mediodía, tarde, noche): el sol y la luna reales sobre la ciudad.
   const daytime = new TimeOfDay(game.render.timeOfDay, manifest.origin.lat, manifest.origin.lon);
   const env = new Environment(scene, renderer, game.render, manifest.origin, daytime.celestial, daytime.instant);
-  const gpuTimer = game.quality.gpuTimer ? new GpuTimer(renderer) : null;
+  const gpuTimer = timesTheCard(game.quality.gpuTimer) ? new GpuTimer(renderer) : null;
   const cockpit = new Cockpit(game.render.cockpit, scene, env.sun.shadow);
   // El frame puede tener dos pasadas (mundo y cabina): las estadísticas se reinician por frame.
   renderer.info.autoReset = false;

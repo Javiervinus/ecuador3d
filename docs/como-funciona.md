@@ -878,7 +878,8 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
 - **Resolución adaptativa** (`quality`): si la GPU no llega a 60 fps, baja la resolución interna
   por escalones y, al final, el mapa de sombras. Cuando sobra margen, la sube. Usa el tiempo real
   de GPU (marcas de tiempo de WebGPU o WebGL2) para distinguir si el límite es la GPU o el
-  procesador, y predice si el escalón siguiente cabe antes de subir.
+  procesador, y predice si el escalón siguiente cabe antes de subir. En Safari no se piden
+  (`gpuTimer.avoidIn`): leerlas deja al procesador esperando a la tarjeta en cada cuadro.
 - **Sin efectos de imagen** (celulares y modo liviano) la resolución es la del lienzo, y Safari pierde
   memoria cada vez que cambia de tamaño lo que dibuja una página con WebGPU. Ahí manda `quality.steady`:
   arranca en la resolución más alta, mide los primeros segundos y, si la GPU no da abasto, salta una

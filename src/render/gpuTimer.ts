@@ -1,4 +1,5 @@
 import type * as THREE from 'three/webgpu';
+import type { GameConfig } from '../core/types';
 import type { Node } from './tsl';
 
 /**
@@ -22,10 +23,16 @@ export function busyMs(times: BigUint64Array, uids: readonly string[]): number {
 }
 
 /**
+ * ¿Se le pide a la tarjeta que se cronometre? En Safari, no: para leer las marcas WebKit deja la orden esperando a que
+ * la tarjeta acabe (`encodeWaitForEvent`, bugs.webkit.org/show_bug.cgi?id=283385), y al mostrar el cuadro la página
+ * espera a que esa orden salga. El procesador y la tarjeta trabajaban por turnos en vez de a la vez.
+ */
+export const timesTheCard = (cfg: GameConfig['quality']['gpuTimer']): boolean => cfg.enabled && !navigator.userAgent.includes(cfg.avoidIn);
+
+/**
  * Tiempo real de GPU de cada frame (marcas de tiempo de WebGPU, o la extensión equivalente en
  * WebGL2): cubre todas las pasadas del frame (mundo, sombras y cabina). Los resultados llegan unos
- * frames después; no hay medida donde el navegador no la expone (Safari la da desde la versión 26): ahí solo queda el
- * tiempo de frame.
+ * frames después; donde no hay medida solo queda el tiempo de frame (y `GpuLatency` en los celulares).
  */
 export class GpuTimer {
   private readonly listeners: ((ms: number) => void)[] = [];
