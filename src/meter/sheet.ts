@@ -144,7 +144,7 @@ function route({ legs, stuck, moving, variant, past }: NonNullable<Content['walk
           node(
             'section',
             'ms-compared ms-route',
-            table('ms-table', ['Antes, en este teléfono', ...compared.map((i) => legs[i].name)], past.map((run) => [`${when(run.at)} ${run.variant}`, ...compared.map((i) => run.legs[i].map((n) => number(n)).join(' / '))])),
+            table('ms-table ms-past', ['Antes, en este teléfono', ...compared.map((i) => legs[i].name)], past.map((run) => [`${when(run.at)} ${run.variant}`, ...compared.map((i) => run.legs[i].map((n) => number(n)).join(' / '))])),
           ),
         ]
       : []),
