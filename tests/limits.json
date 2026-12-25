@@ -1,6 +1,5 @@
 {
   "eslint(complexity)": {
-    "pipeline/build_model.ts": 1,
     "pipeline/build_people.ts": 1,
     "pipeline/check_fences_chunk.ts": 1,
     "pipeline/fit_streets_build.ts": 3,
@@ -72,7 +71,6 @@
     "src/world/waterMaps.ts": 1
   },
   "eslint(max-lines-per-function)": {
-    "pipeline/build_model.ts": 1,
     "pipeline/check_fences_chunk.ts": 1,
     "pipeline/figure.ts": 1,
     "pipeline/fit_streets_parked.ts": 1,

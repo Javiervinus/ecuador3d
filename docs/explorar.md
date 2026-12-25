@@ -123,7 +123,8 @@ que se elige:
   paquete no trae correr, saltar, nadar, planear ni manejar, así que esos se pasan hueso por hueso desde los
   del Humano (`pipeline/people_player.ts`).
 - **Humano**: *Universal Base Characters* con animaciones de *Universal Animation Library*, de Quaternius
-  (CC0). Va armado en un solo `.glb` de ~1 MB, con texturas WebP y solo las 8 animaciones que se usan. La
+  (CC0). Va armado en un solo `.glb` de ~1 MB, con texturas WebP y solo las 8 animaciones que se usan. Está en
+  git porque el sitio de donde se bajaba su cuerpo ya no existe. La
   ropa (camiseta, jean, zapatillas) es procedural: se pinta en el shader sobre la pose de reposo, con una
   leve holgura en el shader de vértices.
 

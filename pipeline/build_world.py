@@ -40,7 +40,7 @@ Pasos (las descargas quedan en cacheDir; reprocesar es rápido):
   landmarks  Nominatim acotado al bbox
   places     lugares con ficha (config/places.json): barrios de OSM y fotos de Wikimedia Commons
   search     calles y cruces de OSM, negocios de Overture, barrios -> índice del buscador (search.json)
-  assets     personaje y peatones (humanos CC0 armados con pipeline/build_model.ts)
+  assets     modelo y crédito de cada personaje (config/assets.json)
 
 Aparte, solo si se pide:
   settle     cambia los niveles del suelo (terrain.levels) de un mundo ya hecho y vuelve a apoyar

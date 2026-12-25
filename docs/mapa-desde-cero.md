@@ -32,11 +32,8 @@ La foto general (`overview.jpg`) sale idéntica.
 
 - **Fotos de las fichas** (`places/`): Wikimedia pide un contacto (`places.photos.contact` en `config/region.json`).
   Sin él, el mapa se arma sin ellas y se conservan las que ya estuvieran.
-- **Parque Samanes** (`landmarks`): lo agrega `build_samanes.py`.
 - **La sombra de los puentes en `ao`**: el paso `deck_shade`, aparte.
 - **Las personas** (`public/people`): `npm run people`.
-- **El personaje básico** (`public/models/human.glb`): el repositorio de donde se bajaba su cuerpo ya no existe. El armado lo
-  dice y sigue; hace falta guardar una copia del archivo o apuntar a otro origen.
 
 ## Correcciones que ya no encuentran su lugar
 
