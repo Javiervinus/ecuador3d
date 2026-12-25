@@ -57,7 +57,9 @@ Los límites entre carpetas los revisa `.oxlintrc.json`. Tampoco hay vueltas: si
 
 ## La entrada
 
-En `main.ts`, en este orden. Cada paso empieza apenas tiene lo suyo, sin esperar a los demás:
+Lo primero que abre `main.ts` es `core/profile`: ajusta la config al aparato, y tiene que hacerlo antes de que otro
+módulo la lea. Lo cuida `tests/entry.test.ts`. Después, en este orden; cada paso empieza apenas tiene lo suyo, sin
+esperar a los demás:
 
 1. Se piden los archivos y se abre la tarjeta gráfica.
 2. Relieve, suelos propios, túneles, lugares y puentes: la física entera de los lugares queda lista aquí.
