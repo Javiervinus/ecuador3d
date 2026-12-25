@@ -13,15 +13,16 @@ interface Item {
 const cuts = (m: THREE.Material): number => (m.alphaToCoverage || m.alphaTest > 0 || m.userData.cuts ? 1 : 0);
 
 /** El turno de un material (`userData.turn`): antes lo que tapa a los demás, al final lo que casi todo tapa. */
-export const TURN = { pieces: -2, walls: -1, other: 0, sky: 1 } as const;
+export const TURN = { facades: -1, other: 0, sky: 1 } as const;
 const turn = (m: THREE.Material): number => (m.userData.turn as number | undefined) ?? TURN.other;
 
 /**
  * En qué orden se dibuja lo que no es transparente: de cerca a lejos, como three.js. Cambia solo el orden: quién se ve
  * lo decide la profundidad.
  *
- * `facadesFirst` (config/draw-order.json): tarjetas en las que primero van las fachadas (sus piezas de cerca y después
- * sus muros lisos, que quedan detrás) y al último el cielo (learnopengl.com, «Cubemaps»). Una tarjeta de computadora no
+ * `facadesFirst` (config/draw-order.json): tarjetas en las que primero van las fachadas, de cerca a lejos, y al último el
+ * cielo (learnopengl.com, «Cubemaps»). Un muro liso cuenta como si estuviera `wallsBehind` metros más atrás: así va
+ * después de sus piezas de cerca, que lo tapan, pero antes que las de la casa que él tapa. Una tarjeta de computadora no
  * pinta un punto si ya sabe que algo más cercano lo tapa: una NVIDIA RTX 4070 baja hasta 22 % en una calle de casas.
  * La de Apple ya lo resuelve por su cuenta y con ese orden **pierde** (en Safari de una Mac, 1,48 → 1,77 ms de píxeles),
  * así que una tarjeta entra en la lista solo después de medirla. El agua y el suelo no tienen turno: frente al río,
@@ -39,7 +40,9 @@ export function orderDraws(renderer: THREE.WebGPURenderer, solidFirst: { enabled
   // La marca de la tarjeta la dice WebGPU; con WebGL2 no se sabe y queda el orden de siempre.
   const { device } = renderer.backend as { device?: { adapterInfo?: { vendor: string } } | null };
   const facades = order.facadesFirst.includes(device?.adapterInfo?.vendor ?? '');
+  const behind = facades ? order.wallsBehind : 0;
+  const distance = ({ material, z }: Item): number => z! + (material!.userData.behind ? behind : 0);
   const first = (a: Item, b: Item): number =>
     (solidFirst.enabled ? cuts(a.material!) - cuts(b.material!) : 0) || (facades ? turn(a.material!) - turn(b.material!) : 0);
-  renderer.setOpaqueSort((a: Item, b: Item) => a.groupOrder! - b.groupOrder! || a.renderOrder! - b.renderOrder! || first(a, b) || a.z! - b.z! || a.id! - b.id!);
+  renderer.setOpaqueSort((a: Item, b: Item) => a.groupOrder! - b.groupOrder! || a.renderOrder! - b.renderOrder! || first(a, b) || distance(a) - distance(b) || a.id! - b.id!);
 }
