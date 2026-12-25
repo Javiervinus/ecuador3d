@@ -315,9 +315,15 @@ export class Terrain {
     const k = this.key(i, j);
     this.near.set(k, null);
     const line = this.uploads.line('terrain', due);
-    const chunk = await this.uploads.run(() => (this.near.has(k) ? this.build(i, j) : null), line);
+    const chunk = await this.uploads.run(() => {
+      // Si se soltó y se volvió a pedir hay dos turnos: con el primero basta. El otro quedaría puesto encima, para siempre y con
+      // las calles que tenía al armarse.
+      if (this.near.get(k) !== null) return null;
+      const made = this.build(i, j);
+      this.near.set(k, made);
+      return made;
+    }, line);
     if (!chunk) return;
-    this.near.set(k, chunk);
     await this.uploads.tree(chunk.mesh, line);
     if (this.near.get(k) !== chunk) return;
     this.group.add(chunk.mesh);

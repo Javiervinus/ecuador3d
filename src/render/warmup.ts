@@ -172,14 +172,17 @@ function drawShadows(renderer: THREE.WebGPURenderer, camera: THREE.Camera, objec
   renderer.setRenderObjectFunction((object, ...rest) => {
     if (object === receiver) renderer.renderObject(object, ...rest);
   });
-  renderer.render(scene, camera);
-  renderer.setRenderObjectFunction(previousFunction);
-  renderer.setRenderTarget(previous);
-  for (const { o, parent, position, visible } of saved) {
-    scene.remove(o);
-    parent?.add(o);
-    o.position.copy(position);
-    o.visible = visible;
+  try {
+    renderer.render(scene, camera);
+  } finally {
+    renderer.setRenderObjectFunction(previousFunction);
+    renderer.setRenderTarget(previous);
+    for (const { o, parent, position, visible } of saved) {
+      scene.remove(o);
+      parent?.add(o);
+      o.position.copy(position);
+      o.visible = visible;
+    }
+    target.dispose();
   }
-  target.dispose();
 }
