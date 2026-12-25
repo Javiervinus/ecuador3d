@@ -14,6 +14,7 @@ import {
   packShopMix,
 } from './buildingFormat';
 import { type CityBlocks, splitBlocks } from './cityBlocks';
+import { borrow } from '../core/ahead';
 import { download } from '../core/retry';
 import { type Rgb, type Vec3, edgeDistance, inPolygon, insideRing, lerp, palette, rand, reversedRing, signedArea } from './rings';
 import pavement from '../../config/pavement.json';
@@ -1385,6 +1386,7 @@ function hush(raw: RawBuilding[], quiet: BuildingStyle['quiet']): void {
 
 scope.onmessage = async (event: MessageEvent<SetupRequest | BuildRequest | DetailRequest | ForgetRequest>) => {
   const { data: message } = event;
+  if (borrow(message)) return;
   if ('setup' in message) {
     city = { style: message.setup, grid: message.grid };
     findDistrict = message.setup.districts && districtFinder(message.setup.districts);
