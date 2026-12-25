@@ -16,7 +16,7 @@ test('todos los perfiles juntos, en su orden', () => {
 
 test('una clave que no existe se nombra', () => {
   const apply = (profile: Omit<Profile, 'when'>) => () => applyProfile(structuredClone(CONFIG), { when: 'light', ...profile });
-  expect(apply({ overrides: { player: { hats: 1 } } })).toThrow('"game.player.hats" no existe');
-  expect(apply({ overrides: {}, files: { people: { hats: 1 } } })).toThrow('"people.hats" no existe');
+  expect(apply({ overrides: { player: { hats: 1 } } })).toThrow('"player.hats", que no existe en config/game.json');
+  expect(apply({ overrides: {}, files: { people: { hats: 1 } } })).toThrow('"hats", que no existe en config/people.json');
   expect(apply({ overrides: {}, files: { hats: {} } })).toThrow('no hay config/hats.json');
 });

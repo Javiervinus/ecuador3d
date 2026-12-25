@@ -31,7 +31,9 @@ flowchart LR
 
 - **`pipeline/`** corre en la computadora de quien publica: baja los datos y escribe `public/world/`, que no está
   en git.
-- **`config/`** tiene todo lo que se puede ajustar: medidas, colores, distancias y cada lugar modelado.
+- **`config/`** tiene todo lo que se puede ajustar: medidas, colores, distancias y cada lugar modelado. Cada tema
+  tiene su archivo (`water.json`, `trees.json`), y `game.json` guarda lo general. `region.json` también tiene
+  `buildings`, `bridges`, `water` y `trees`: ahí dice cómo se **hacen** los datos del mapa, no cómo se ven.
 - **Los workers** (`buildingWorker`, `roadWorker`, `lampWorker`, `imageryWorker`) reciben un tramo del mapa y
   devuelven listas de números listas para la tarjeta. Así armar una cuadra no detiene el juego.
 - **Nada entra en la escena sin pasar por `render/uploads.ts`:** subirlo al dibujarlo traba la imagen.

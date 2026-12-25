@@ -47,15 +47,15 @@ function isObject(value: unknown): value is Json {
 
 /**
  * Pisa `target` con `overrides` (objetos se mezclan; números, textos y listas se reemplazan).
- * Una clave que no existe en la config es un error de tipeo en el perfil: se avisa en vez de
+ * Una clave que no existe en ese archivo es un error de tipeo en el perfil: se avisa en vez de
  * agregarla en silencio.
  */
-function merge(target: Json, overrides: Json, path: string): void {
+function merge(target: Json, overrides: Json, file: string, path = ''): void {
   for (const [key, value] of Object.entries(overrides)) {
-    const where = `${path}.${key}`;
-    if (!(key in target)) throw new Error(`config/profiles.json: "${where}" no existe en la config`);
+    const where = path + key;
+    if (!(key in target)) throw new Error(`config/profiles.json ajusta "${where}", que no existe en config/${file}.json`);
     const current = target[key];
-    if (isObject(current) && isObject(value)) merge(current, value, where);
+    if (isObject(current) && isObject(value)) merge(current, value, file, `${where}.`);
     else target[key] = value;
   }
 }
