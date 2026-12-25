@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/materials.json';
-import { loadTextures, sendLayers } from './textureFiles';
+import { isEntering } from './shortcuts';
+import { loadTextures, sendLayers, splits } from './textureFiles';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
 import type { Uploads } from './uploads';
 
@@ -53,8 +54,9 @@ const uCoarse = shared(1);
 /** Cuánto se nota el relieve: 0 mientras no baja. */
 const uRelief = shared(0);
 
-/** Lo que llega con el juego andando entra de a poco. `step` recibe cuánto va, de 0 a 1. */
+/** Lo que llega con el juego andando entra de a poco; detrás de la pantalla de carga, de una vez. `step` recibe cuánto va, de 0 a 1. */
 function fadeIn(step: (share: number) => void): void {
+  if (isEntering()) return step(1);
   const start = performance.now();
   const advance = (): void => {
     const share = Math.min(1, (performance.now() - start) / 1000 / config.fadeSeconds);
@@ -74,18 +76,24 @@ let sharp = false;
  * Cada arreglo sube por partes, se pone recién cuando está entero en la tarjeta y se afina de a poco.
  */
 export async function loadMaterials(renderer: THREE.WebGPURenderer, uploads: Uploads, entered: Promise<void>): Promise<void> {
-  const put = (target: { value: THREE.Texture }, file: string, arrive: (wider: number) => void): Promise<void> =>
-    loadTextures(file, async (texture) => {
-      prepare(texture);
-      await sendLayers(renderer, uploads, texture, config.layersPerUpload);
-      const wider = texture.image.width / (target.value.image as { width: number }).width;
-      target.value = texture;
-      arrive(wider);
-    });
-  const putColor = (file: string): Promise<void> => put(uColor, file, (wider) => fadeIn((share) => (uCoarse.value = wider ** (1 - share))));
+  const put = (target: { value: THREE.Texture }, file: string, arrive: (wider: number) => void, half = false): Promise<void> =>
+    loadTextures(
+      file,
+      async (texture) => {
+        prepare(texture);
+        await sendLayers(renderer, uploads, texture, config.layersPerUpload);
+        const wider = texture.image.width / (target.value.image as { width: number }).width;
+        target.value = texture;
+        arrive(wider);
+      },
+      { half },
+    );
+  const putColor = (file: string, half = false): Promise<void> => put(uColor, file, (wider) => fadeIn((share) => (uCoarse.value = wider ** (1 - share))), half);
   const putSurface = (file: string): Promise<void> => put(uSurface, file, () => fadeIn((share) => (uRelief.value = share)));
   const { first, color, surface } = config.files;
-  if (!sharp) await putColor(first).catch((err: unknown) => console.warn('Materiales a media resolución:', err));
+  // Publicado, el grande viaja en dos partes y la primera es él mismo a la mitad: así nada se baja dos veces.
+  const small = (): Promise<void> => (splits(color) ? putColor(color, true) : putColor(first));
+  if (!sharp) await small().catch((err: unknown) => console.warn('Materiales a media resolución:', err));
   await entered;
   await Promise.all([putColor(color).then(() => (sharp = true)), putSurface(surface)]);
 }

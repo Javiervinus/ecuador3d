@@ -104,8 +104,9 @@ export class SignAtlas {
       c.width = W;
       c.height = H;
     }
-    const cc = color.getContext('2d');
-    const mc = mask.getContext('2d');
+    // Se leen de vuelta apenas se dibujan: en la tarjeta, cada lectura detiene la página unos 100 ms.
+    const cc = color.getContext('2d', { willReadFrequently: true });
+    const mc = mask.getContext('2d', { willReadFrequently: true });
     if (!cc || !mc) throw new Error('Sin canvas 2D para el atlas de letreros');
     mc.fillStyle = '#000';
     mc.fillRect(0, 0, W, H);

@@ -34,6 +34,7 @@ import { PlayerController, type WorldQuery } from './player/controller';
 import { createGlider } from './player/glider';
 import { Environment } from './render/environment';
 import { heldDraws } from './render/firstDraws';
+import { lastPart, setSplitTextures, splits } from './render/textureFiles';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
 import { markStill, restHere } from './render/observer';
@@ -152,6 +153,7 @@ async function main(): Promise<void> {
   if (!container) throw new Error('Falta #world');
   const manifestUrl = new URL(game.worldUrl, document.baseURI).href;
   const manifest = await loadManifest(manifestUrl);
+  setSplitTextures(manifest.split);
   const app = game.app;
   hud.setWorldName(manifest.name, app.name, app.titleFormat.replace('{world}', manifest.name).replace('{name}', app.name));
   hud.setCredits(game.hud.shortCredits);
@@ -332,14 +334,16 @@ async function main(): Promise<void> {
   stage('city');
   // Lo cercano que no hace falta para la primera imagen se baja mientras se arma la ciudad, en el orden en que se usa.
   const { traffic: lanes, parking: spots, walks: paths, fit: fitFiles } = manifest;
+  const { file: overviewFile } = game.imagery.overview;
   const [atWorld, atPage] = [manifestUrl, document.baseURI].map((base) => (file: string) => new URL(file, base).href);
   fetchAhead(
     [
       ...[fitFiles && `../streets/${fitFiles.rest}`, lanes?.url].flatMap((file) => (file ? [atWorld(file)] : [])),
       atPage(vehiclesConfig.skin.file),
       ...(spots ? [atWorld(spots.url)] : []),
-      ...[materialsConfig.files.color, materialsConfig.files.surface].map(atPage),
+      ...[lastPart(materialsConfig.files.color), materialsConfig.files.surface].map(atPage),
       ...(paths ? [atWorld(paths.url), ...[peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].map(atPage)] : []),
+      ...(overviewFile && splits(overviewFile) ? [atPage(lastPart(overviewFile))] : []),
     ],
     gate.downloads,
   );
@@ -400,7 +404,8 @@ async function main(): Promise<void> {
   const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
   terrain.buildFar(overview);
   const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
-  water.setPhoto(overview, { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize });
+  const wholeMap = { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize };
+  water.setPhoto(overview, wholeMap);
   const groundScene = new GroundScene(heightmap, game.water, water.maps, game.streaming.terrainRadius + game.streaming.terrainHysteresis);
   const monuments = placed ?? buildMonuments(heightmap);
   scene.add(terrain.group, water.group, groundScene.group, tunnels.group);
@@ -1324,6 +1329,11 @@ async function main(): Promise<void> {
   void (Math.hypot(rx - start.x, rz - start.z) < gate.bronzes ? soon : later)('bronzes', () => loadBronzes(uploads), async (loaded) => {
     await compile(new THREE.Group().add(loaded.near, loaded.far));
     monuments.setBronzes(loaded);
+  });
+  // La vista general se entra a la mitad de tamaño: el resto pesa tres cuartas partes y de lejos casi no se nota.
+  void later('overview', () => imagery.sharpenOverview(), (whole) => {
+    terrain.setFarPhoto(whole);
+    water.setPhoto(whole, wholeMap);
   });
   // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad.
   let aerialways: Aerialways | null = null;

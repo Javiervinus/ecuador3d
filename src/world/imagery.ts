@@ -6,7 +6,7 @@ import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { pixelsPerMeter, worldScale } from '../render/screen';
 import { sendTextureOnce } from '../render/sendOnce';
-import { loadTexture } from '../render/textureFiles';
+import { loadTexture, splits } from '../render/textureFiles';
 import type { Uploads } from '../render/uploads';
 import { showMissing } from '../ui/bootNotice';
 import type { ImageryError, ImageryRequest, ImageryResult } from './imageryWorker';
@@ -80,6 +80,8 @@ export class Imagery {
   private readonly levels: Level[];
   /** Metros por píxel de la vista general. */
   private overviewTexel = Infinity;
+  /** La vista general que se ve es la mitad que viajó primero (render/textureFiles.ts). */
+  private blurry = false;
   /** El zoom que le toca ahora a cada chunk (los demás se ven con la vista general). */
   private plan = new Map<number, number>();
   /** Chunks cuya foto falló, y desde cuándo se puede volver a pedir. */
@@ -130,8 +132,29 @@ export class Imagery {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = this.anisotropy;
     const { size, nx } = this.manifest.chunks;
-    this.overviewTexel = (size * nx) / (texture.image as { width: number }).width;
+    // Las fotos de cerca se piden contando con la entera, que llega enseguida.
+    this.overviewTexel = (size * nx) / (texture.image as { width: number }).width / (this.blurry ? 2 : 1);
     this.overview = texture;
+    return texture;
+  }
+
+  /** Lo que le falta a la vista general si se entró con la mitad: la entera, ya en la tarjeta y puesta en los tramos. */
+  async sharpenOverview(): Promise<THREE.Texture | null> {
+    const { file } = this.cfg.overview;
+    if (!file || !this.blurry) return null;
+    const texture = await loadTexture(file, async (whole) => {
+      whole.colorSpace = THREE.SRGBColorSpace;
+      whole.anisotropy = this.anisotropy;
+      sendTextureOnce(whole);
+      await this.uploads.textures([whole]);
+      return whole;
+    });
+    this.blurry = false;
+    // La de antes no se suelta: la usa todavía lo que está fuera de la vista.
+    this.overview = texture;
+    this.overviewCrops.clear();
+    const { nx, nz } = this.manifest.chunks;
+    for (let k = 0; k < nx * nz; k++) if (!this.streamed.has(k)) this.emit(k % nx, Math.floor(k / nx), this.overviewTexel * 2);
     return texture;
   }
 
@@ -140,11 +163,17 @@ export class Imagery {
     const { file } = this.cfg.overview;
     if (!file) return null;
     try {
-      return await loadTexture(file, (texture) => {
-        sendTextureOnce(texture);
-        return texture;
-      });
+      this.blurry = splits(file);
+      return await loadTexture(
+        file,
+        (texture) => {
+          sendTextureOnce(texture);
+          return texture;
+        },
+        { half: this.blurry },
+      );
     } catch (err) {
+      this.blurry = false;
       console.warn('[imagery] falta correr npm run overview:', err);
       return null;
     }

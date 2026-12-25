@@ -57,7 +57,8 @@
       "scenery": "lugares cercanos",
       "materials": "texturas del suelo",
       "behind": "lo que queda a la espalda",
-      "bronzes": "estatuas"
+      "bronzes": "estatuas",
+      "overview": "vista general"
     }
   },
   "profiles": {
@@ -170,7 +171,7 @@
     "phoneCard": { "enabled": true },
     "freshViews": { "seconds": 20, "perPass": 4, "only": "AppleWebKit/605" },
     "plainBuffers": { "only": "AppleWebKit/605", "flushMegabytes": 8 },
-    "firstDraws": { "perFrame": 1, "only": "AppleWebKit/605" },
+    "firstDraws": { "perFrame": 1, "waitSeconds": 5, "only": "AppleWebKit/605" },
     "solidFirst": { "enabled": false },
     "frameCap": {
       "maxFps": 60,
