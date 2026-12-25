@@ -51,10 +51,16 @@ function testConsole(): Plugin {
 async function linkData(folder: string): Promise<void> {
   const generated = git(['ls-files', '--others', '--ignored', '--exclude-standard', '--directory', 'public']).split('\n').filter(Boolean);
   if (!generated.includes('public/world/')) throw new Error('Faltan los datos del mapa en public/world: npm run data');
-  for (const path of generated) {
-    await mkdir(dirname(join(folder, path)), { recursive: true });
-    await symlink(join(ROOT, path), join(folder, path.replace(/\/$/, '')));
-  }
+  for (const path of generated) await linkMissing(join(ROOT, path), join(folder, path.replace(/\/$/, '')));
+}
+
+/** Enlaza lo que falte: una versión puede traer en git parte de una carpeta que aquí es toda generada. */
+async function linkMissing(from: string, to: string): Promise<void> {
+  const there = await stat(to).catch(() => null);
+  if (there?.isDirectory()) for (const name of await readdir(from)) await linkMissing(join(from, name), join(to, name));
+  if (there) return;
+  await mkdir(dirname(to), { recursive: true });
+  await symlink(from, to);
 }
 
 /** Arma esos archivos, o devuelve la carpeta si ya estaban armados con este mismo mapa. */
