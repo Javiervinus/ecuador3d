@@ -41,12 +41,12 @@ interface Job {
  * verdad en ese aparato, sumado por nombre. Si ya no hace falta, el propio trabajo lo mira al tocarle y no hace nada.
  *
  * Con la pantalla de carga encima (`covered`) no hay más tope que el de seguir moviendo la barra, y antes del primer
- * cuadro todo se hace en el momento. En un viaje (`during`) el jugador espera quieto: cada cuadro da `tripMs`.
+ * cuadro todo se hace en el momento. En un viaje (`during`) alguien espera por llegar: cada cuadro da lo de `trip`.
  */
 export class FrameBudget {
   /** Tapado por la pantalla de carga. */
   covered = true;
-  /** Cuántos viajes esperan por su destino: hay más tiempo por cuadro, que nadie se mueve hasta llegar. */
+  /** Cuántos viajes esperan por su destino. */
   private trips = 0;
   /** Lo que ha gastado cada uno desde que se abrió el juego (ms). */
   readonly spent = new Map<string, number>();
@@ -112,7 +112,7 @@ export class FrameBudget {
   private roomIn(intervalMs: number, workedMs: number): number {
     const { cfg, frameMs, usual } = this;
     if (this.covered) return cfg.coveredMs;
-    if (this.trips) return cfg.tripMs;
+    if (this.trips) return cfg.trip.mostMs;
     const top = usual * cfg.longTimes;
     const took = Math.max(intervalMs, workedMs);
     this.usual += (Math.min(took, top) - usual) * 0.1;
@@ -165,8 +165,8 @@ export class FrameBudget {
     const { each, perMegabyte } = this.costs.get(line.who)!;
     if (this.used + each + perMegabyte * line.megabytes > this.room) return false;
     // Lo que se mide no lo dice todo: la tarjeta trabaja después, y hay relojes que solo avanzan de 1 en 1 ms (Safari).
-    const { megabytes, turns } = this.cfg;
-    return this.covered || this.trips > 0 || (this.turns < turns && this.sent + line.megabytes <= megabytes);
+    const { megabytes, turns } = this.trips ? this.cfg.trip : this.cfg;
+    return this.covered || (this.turns < turns && this.sent + line.megabytes <= megabytes);
   }
 }
 
@@ -262,7 +262,10 @@ export class Line {
     else if (out !== 'more') {
       this.held = true;
       const free = (): void => void (this.held = false);
-      out.then(free, free);
+      out.then(free, (reason: unknown) => {
+        console.error(`[${this.who}]`, reason);
+        free();
+      });
     }
     return out === 'away';
   }
