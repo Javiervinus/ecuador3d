@@ -2,6 +2,7 @@ footbridge-deck: 2184 vértices, 1092 triángulos, 1 copias, forma fce7c471a259,
 footbridge-glass: 8 vértices, 4 triángulos, 1 copias, forma 20262b643652, acabado d99b7b480725
 pasarelaSamborondonCentro-batch: 12950 vértices, 6456 triángulos, 1 copias, forma 15b0215ea526, acabado f1f878544895
 se arma: a 1500.00 m de su borde, con 34.46 m de radio
+ocupa: a 36.431 m de (152.201, 9.226, -7002.563)
 footbridge-deck: a menos de 420 m de (152.4, -7002.3)
 footbridge-west: a menos de 260 m de (173.0, -7020.8)
 footbridge-east: a menos de 260 m de (131.9, -6983.7)

@@ -2,4 +2,5 @@ aeropuerto: 14661 vértices, 9023 triángulos, 1 copias, forma e2fd6d1c4fc6, aca
 aeropuerto-vidrio: 104 vértices, 52 triángulos, 1 copias, forma ab8cb30c2574, acabado afc93b1f5e61
 aeropuerto-cerca: 6818 vértices, 3662 triángulos, 1 copias, forma eddd110d947c, acabado 14cb1159da1d
 se arma: a 1500.00 m de su borde, con 248.69 m de radio
+ocupa: a 239.967 m de (-1303.396, 14.825, -2917.959)
 aeropuerto-cerca: a menos de 280 m de (-1330.0, -2960.0)

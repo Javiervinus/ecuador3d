@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { type ColumnShape, type FigureShape, type Profile, condor, corinthianColumn, faceted, figure, lathe, sweep } from './classical';
-import { Batch, type Glow, type MonumentBase, PATTERN, type Surface, colorsOf, glowOf } from './monumentParts';
+import { Batch, type Glow, PATTERN, type Surface, colorsOf, glowOf } from './monumentParts';
+import { type PlaceKit, type PlaceType, complete, needIn } from './placeKit';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
@@ -14,7 +15,7 @@ const TAU = Math.PI * 2;
  * cima la Libertad con la antorcha sobre un cóndor. Alrededor, su círculo de césped con reja baja.
  * Marco local: origen al pie del eje, a nivel del piso; x y z a lo largo de las caras. Largos en m.
  */
-export interface VictoryColumn extends MonumentBase {
+export interface VictoryColumnFile {
   /** Polígonos (marco local) donde no quedan edificios ni árboles de los datos. */
   clear: number[][][];
   /** Puntos (marco local) donde se mide el suelo (la base es su mediana), cuánto se entierra y cuánto sube el piso. */
@@ -60,19 +61,6 @@ export interface VictoryColumn extends MonumentBase {
   lawn: { radius: number; curb: number[]; fence: number[] };
 }
 
-/** Lo que la columna necesita de Monuments (world/monuments.ts). */
-export interface ColumnKit {
-  root: THREE.Group;
-  materials: { stone: THREE.Material; rails: THREE.Material };
-  terrain(x: number, z: number): number;
-  box(x: number, z: number, halfU: number, halfV: number, angle: number, top: number, floor: boolean, bottom: number): void;
-  circle(x: number, z: number, r: number, top: number, floor: boolean, bottom: number): void;
-  /** Anillo (la reja del césped): radios, alto; alturas del mundo. */
-  ring(cx: number, cz: number, inner: number, outer: number, top: number, floor: boolean): void;
-  block(outline: THREE.Vector3[], y0: number, top: number): void;
-  near(o: THREE.Object3D, distance: number): void;
-}
-
 const rand = (k: number, salt: number): number => {
   const v = Math.sin(k * 12.9898 + salt * 78.233) * 43758.5453;
   return v - Math.floor(v);
@@ -88,16 +76,16 @@ const FACES = [0, 1, 2, 3].map((k) => {
  * Arma la columna en `kit.root`: lo grande en una malla con sombra (plataforma, pedestal, fuste,
  * capitel sencillo, la Libertad), el detalle chico solo de cerca y la reja calada aparte.
  */
-export class ColumnBuilder {
-  private readonly col: ReturnType<typeof colorsOf<keyof VictoryColumn['colors']>>;
+class ColumnBuilder {
+  private readonly col: ReturnType<typeof colorsOf<keyof VictoryColumnFile['colors']>>;
   private readonly stone = new Batch();
   private readonly detail = new Batch();
   private readonly rails = new Batch();
   private base = 0;
 
   constructor(
-    private readonly c: VictoryColumn,
-    private readonly kit: ColumnKit,
+    private readonly c: VictoryColumnFile,
+    private readonly kit: PlaceKit,
   ) {
     this.col = colorsOf(c.colors);
   }
@@ -107,7 +95,7 @@ export class ColumnBuilder {
     const heights = c.ground.samples.map(([x, z]) => this.kit.terrain(x, z)).sort((a, b) => a - b);
     this.base = heights[Math.floor(heights.length / 2)] + c.ground.lift;
     const top = this.shaftTop + c.capital.capital * c.shaft.diameter + c.crown.height;
-    for (const b of [this.stone, this.detail, this.rails]) b.flood.splice(0, 3, c.flood, this.base, top);
+    for (const b of [this.stone, this.detail, this.rails]) b.flood.splice(0, 3, this.kit.flood, this.base, top);
     this.lawn();
     this.platform();
     this.pedestal();
@@ -137,7 +125,7 @@ export class ColumnBuilder {
     const add = (batch: Batch, material: THREE.Material, name: string, shadow: boolean): THREE.Mesh | null => {
       if (batch.empty) return null;
       const mesh = new THREE.Mesh(batch.build(), material);
-      mesh.name = `${this.c.id}-${name}`;
+      mesh.name = `${this.kit.root.name}-${name}`;
       mesh.castShadow = shadow;
       mesh.receiveShadow = true;
       k.root.add(mesh);
@@ -146,7 +134,7 @@ export class ColumnBuilder {
     add(this.stone, k.materials.stone, 'stone', true);
     const near = add(this.detail, k.materials.stone, 'detail', true);
     if (near) k.near(near, this.c.detail.near);
-    const fence = add(this.rails, k.materials.rails, 'fence', false);
+    const fence = add(this.rails, k.finish({ ...this.c.rails, cutout: true }), 'fence', false);
     if (fence) k.near(fence, this.c.detail.near);
   }
 
@@ -201,7 +189,7 @@ export class ColumnBuilder {
     this.put(ring, this.at(0, 0, 0), this.col.curb);
     // Se pisa el césped y la reja (sobre el bordillo) ataja; se trepa, como en la calle.
     this.kit.circle(0, 0, r - curbW, this.base + curbH / 2, true, -Infinity);
-    this.kit.ring(0, 0, r - curbW, r, this.base + curbH + fenceH, false);
+    this.kit.ring(0, 0, r - curbW, r, 0, Math.PI, this.base + curbH + fenceH, false, -Infinity);
     // Reja baja calada sobre el bordillo: una banda con barrotes (el dibujo, que se ve por los dos
     // lados) y postes cada tanto.
     const fr = r - curbW / 2;
@@ -404,3 +392,26 @@ export class ColumnBuilder {
 function heightOf(profile: Profile): number {
   return Math.max(...profile.map((q) => q[1])) - Math.min(...profile.map((q) => q[1]));
 }
+
+/** Todo lo que trae el archivo. */
+const PARTS = ['clear', 'ground', 'detail', 'rails', 'colors', 'torchGlow', 'platform', 'base', 'pedestal', 'shaft', 'capital', 'crown', 'statues', 'lawn'] as const;
+
+function check(f: VictoryColumnFile, where: string): void {
+  complete(f, PARTS, where);
+  const need = needIn(where);
+  need(f.clear.length > 0 && f.clear.every((ring) => ring.length > 2), '"clear" trae polígonos');
+  need(f.ground.samples.length > 0, 'faltan los puntos del terreno');
+  need(f.lawn.radius > f.lawn.curb[0], 'el césped es más ancho que su bordillo');
+}
+
+export const COLUMN: PlaceType<VictoryColumnFile> = {
+  check,
+  signs: () => [],
+  lights: () => [],
+  clear: (f) => f.clear,
+  landmark: true,
+  *build(f, kit) {
+    new ColumnBuilder(f, kit).build();
+    yield;
+  },
+};

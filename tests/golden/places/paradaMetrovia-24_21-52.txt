@@ -3,4 +3,5 @@ paradaMetrovia-24_21-52-calado: 32 vértices, 16 triángulos, 1 copias, forma a8
 paradaMetrovia-24_21-52-cerca: 5956 vértices, 3028 triángulos, 1 copias, forma 644fc8f9d22b, acabado 14cb1159da1d
 paradaMetrovia-24_21-52-vidrio: 288 vértices, 144 triángulos, 1 copias, forma 7867ffe95ad2, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 25.95 m de radio
+ocupa: a 22.875 m de (-1768.689, 7.073, -1836.257)
 paradaMetrovia-24_21-52-cerca: a menos de 140 m de (-1767.2, -1839.5)

@@ -72,6 +72,7 @@ nueveDeOctubre-batch: 47190 vértices, 25362 triángulos, 1 copias, forma 622e3c
 nueveDeOctubre-batch: 190012 vértices, 80186 triángulos, 1 copias, forma 7ddbfe4d51f5, acabado 14cb1159da1d
 nueveDeOctubre-batch: 2208 vértices, 1104 triángulos, 1 copias, forma 5d33c2ae3b31, acabado 2dbbf66e05f6
 se arma: a 4608.00 m de su borde, con 853.64 m de radio
+ocupa: a 453.948 m de (-1195.158, 69.552, 1782.112)
 street-N6-lamps: a menos de 250 m de (-834.2, 1887.0)
 street-N6-planters: a menos de 250 m de (-834.2, 1887.0)
 street-N6-grates: a menos de 250 m de (-834.2, 1887.0)

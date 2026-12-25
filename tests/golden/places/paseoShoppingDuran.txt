@@ -19,6 +19,7 @@ paseoShoppingDuran-batch: 540 vértices, 270 triángulos, 1 copias, forma cb2567
 paseoShoppingDuran-batch: 240 vértices, 120 triángulos, 1 copias, forma e01d9dd8b054, acabado 2dbbf66e05f6
 paseoShoppingDuran-batch: 832 vértices, 768 triángulos, 1 copias, forma 8a09b4721876, acabado 78b7c849a95b
 se arma: a 1874.54 m de su borde, con 385.93 m de radio
+ocupa: a 218.230 m de (5245.778, 12.035, 297.940)
 paseoShoppingDuran-esquina-se-stone-near: a menos de 280 m de (5348.4, 387.7)
 paseoShoppingDuran-caja-se-stone-near: a menos de 280 m de (5325.2, 373.1)
 paseoShoppingDuran-caja-se-rails-near: a menos de 280 m de (5325.2, 373.1)

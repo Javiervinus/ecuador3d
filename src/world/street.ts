@@ -1,21 +1,12 @@
 import * as THREE from 'three/webgpu';
 import { InstancedMesh } from '../render/three/instancing';
-import type { SignFace, SignRect } from '../render/signAtlas';
+import type { Finish } from '../render/monumentMaterial';
 import { type DowntownBuilding, DowntownBuilder, type DowntownKit, type DowntownLights, type DowntownStyle, deepMerge } from './downtown';
-import { type Median, type MedianStyle, buildMedian, medianLampModel, medianLamps, medianTrees } from './medians';
-import { Batch, type MonumentBase, type Surface, patternOf } from './monumentParts';
-import type { PlaceSite } from './placeKit';
-import { type FurnitureItem, type StreetFurniture, furnitureModels, layoutFurniture } from './streetFurniture';
+import { type Median, type MedianStyle, buildMedian, medianLampModel, medianLamps, medianLights, medianTrees } from './medians';
+import { Batch, type Surface, patternOf } from './monumentParts';
+import { type PlaceKit, type PlaceLight, type PlaceSite, type PlaceType, complete, needIn } from './placeKit';
+import { type FurnitureItem, type StreetFurniture, furnitureModels, lampLights, layoutFurniture } from './streetFurniture';
 import { type Lane, type LaneStyle, type LotKit, type Retiro, type RetiroStyle, buildLane, buildRetiro, checkLane, checkRetiro } from './streetLots';
-
-/**
- * Una calle con sus edificios, en config/game.json → monuments.list (tipo `street`): dónde está su
- * marco local (lat/lon del origen y rumbo del eje x) y el archivo de config/streets/ con todo lo
- * demás.
- */
-export interface Street extends MonumentBase {
-  file: string;
-}
 
 /** Vereda: su contorno (marco local de la calle) y qué lados llevan bordillo (dan a la calzada). */
 export interface Sidewalk {
@@ -69,6 +60,8 @@ export interface StreetFile {
   ground: { step: number; lift: number; bury: number; wall?: number };
   /** Distancia (m) al centro de una cuadra hasta la que se ven sus detalles. */
   detail: { near: number };
+  /** Cómo reflejan los vidrios y las rejas de sus edificios. */
+  finishes: { glass: Finish; rails: Finish };
   sidewalks: {
     /** Alto de la vereda sobre la calzada; bordillo: ancho. */
     height: number;
@@ -94,39 +87,6 @@ export interface StreetFile {
    */
   clear: number[][][];
   blocks: StreetBlock[];
-}
-
-const FILES = import.meta.glob<StreetFile>('../../config/streets/*.json', { eager: true, import: 'default' });
-
-/** El archivo de config/streets/ de una calle (por nombre, sin extensión). */
-export function streetFile(name: string): StreetFile {
-  const key = Object.keys(FILES).find((k) => k.endsWith(`/${name}.json`));
-  if (!key) throw new Error(`No existe config/streets/${name}.json (monuments.list → file)`);
-  return FILES[key];
-}
-
-/** Lo que la calle necesita de Monuments (world/monuments.ts) para armarse. */
-export interface StreetKit {
-  root: THREE.Group;
-  materials: { stone: THREE.Material; glass: THREE.Material; rails: THREE.Material };
-  /** Altura del suelo en un punto del marco local. */
-  terrain(x: number, z: number): number;
-  /**
-   * Un lugar de la física y del LOD con centro (x, z) del marco local: una cuadra o un parterre
-   * (el mismo pedazo que el de un lugar de config/sites/, world/placeKit.ts).
-   */
-  site(x: number, z: number): PlaceSite;
-  /** Un árbol de la vereda (marco local, pie a la altura `y` del mundo) para los árboles de la ciudad. */
-  tree(x: number, z: number, y: number, height: number, radius: number, color: THREE.Color): void;
-  /** Un asiento a `seat` m del piso, mirando hacia `face` (marco local, atan2(z, x)). */
-  seat(x: number, z: number, face: number, seat: number): void;
-  /** Una palmera (marco local, pie a la altura `y` del mundo) para las palmeras de la ciudad. */
-  palm(x: number, z: number, y: number, height: number): void;
-  /** Un auto estacionado (marco local): centro, trompa (atan2(z, x) local) y cuánto queda sobre el terreno. */
-  car(x: number, z: number, angle: number, lift: number): void;
-  /** Dónde está un letrero en el atlas de letreros, y cuánto se separa su cara de lo que tiene detrás (m). */
-  signRect(s: SignFace): SignRect;
-  signOffset: number;
 }
 
 /** Recorta el polígono `poly` (x, z) al rectángulo [x0, x1] × [z0, z1] (Sutherland–Hodgman). */
@@ -201,7 +161,7 @@ function fencePhysics(site: Pick<PlaceSite, 'box'>, a: THREE.Vector2, b: THREE.V
  * de la ciudad por `host`. `where` es el archivo, para el error si falta el grosor.
  */
 export function lotKit(
-  host: Pick<StreetKit, 'terrain' | 'car' | 'palm'>,
+  host: Pick<PlaceKit, 'terrain' | 'car' | 'palm'>,
   batches: { stone: Batch; detail: Batch; rails: Batch },
   site: Pick<PlaceSite, 'box' | 'ground'>,
   ground: { step: number; wall?: number },
@@ -231,17 +191,20 @@ export function lotKit(
  * Arma la calle: por cuadra, los edificios (world/downtown.ts) y las veredas con su bordillo, en
  * mallas que se descartan juntas; los detalles chicos y las barandas solo de cerca.
  */
-export class StreetBuilder {
+class StreetBuilder {
   private readonly signs: THREE.Color[];
   private readonly furniture: ReturnType<typeof layoutFurniture>;
   private readonly models: ReturnType<typeof furnitureModels>;
   /** El poste de dos brazos del parterre (uno para todos). */
   private medianModel: THREE.BufferGeometry | null = null;
+  private readonly materials: { stone: THREE.Material; glass: THREE.Material; rails: THREE.Material };
 
   constructor(
     private readonly f: StreetFile,
-    private readonly kit: StreetKit,
+    private readonly kit: PlaceKit,
   ) {
+    const { glass, rails } = f.finishes;
+    this.materials = { stone: kit.materials.stone, glass: kit.finish(glass), rails: kit.finish({ ...rails, cutout: true }) };
     this.signs = f.signs.map((c) => new THREE.Color(c));
     this.furniture = layoutFurniture(f.furniture, f.blocks, (b) => this.entrances(b as StreetBlock));
     this.models = furnitureModels(f.furniture);
@@ -252,8 +215,10 @@ export class StreetBuilder {
       yield* this.block(block);
       yield;
     }
-    for (const m of this.f.medians ?? []) {
-      this.median(m);
+    const { median, medians = [] } = this.f;
+    if (!median) return;
+    for (const m of medians) {
+      this.median(m, median);
       yield;
     }
   }
@@ -281,9 +246,7 @@ export class StreetBuilder {
    * Un parterre: su piso con el bordillo y la cerca (su propio lugar del LOD), los postes de dos
    * brazos instanciados y sus árboles (los de la ciudad).
    */
-  private median(m: Median): void {
-    const style = this.f.median;
-    if (!style) throw new Error(`config/streets (${this.f.name}) tiene parterres sin "median"`);
+  private median(m: Median, style: MedianStyle): void {
     const xs = m.ring.map((p) => p[0]);
     const zs = m.ring.map((p) => p[1]);
     const site = this.kit.site((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2);
@@ -301,7 +264,7 @@ export class StreetBuilder {
     const lamps = medianLamps(style, [m]);
     if (lamps.length) {
       const geometry = this.medianModel ?? (this.medianModel = medianLampModel(style));
-      const mesh = new InstancedMesh(geometry, this.kit.materials.stone, lamps.length);
+      const mesh = new InstancedMesh(geometry, this.materials.stone, lamps.length);
       const mat = new THREE.Matrix4();
       lamps.forEach((l, k) => mesh.setMatrixAt(k, mat.makeTranslation(l.x, this.kit.terrain(l.x, l.z) + style.height, l.z)));
       mesh.computeBoundingSphere();
@@ -323,8 +286,8 @@ export class StreetBuilder {
       group.add(mesh);
       return mesh;
     };
-    add(stone, this.kit.materials.stone, 'stone', true);
-    const fence = add(rails, this.kit.materials.rails, 'rails', false);
+    add(stone, this.materials.stone, 'stone', true);
+    const fence = add(rails, this.materials.rails, 'rails', false);
     if (fence) site.near(fence, this.f.detail.near);
     this.kit.root.add(group);
   }
@@ -412,15 +375,15 @@ export class StreetBuilder {
       return mesh;
     };
     yield;
-    add(stone, this.kit.materials.stone, 'stone', true);
+    add(stone, this.materials.stone, 'stone', true);
     yield;
-    add(glass, this.kit.materials.glass, 'glass', false);
+    add(glass, this.materials.glass, 'glass', false);
     yield;
     // Lo chico no proyecta sombra (medio píxel en el mapa de sombras) y de lejos no se dibuja.
-    const near = add(detail, this.kit.materials.stone, 'detail', false);
+    const near = add(detail, this.materials.stone, 'detail', false);
     if (near) site.near(near, f.detail.near);
     yield;
-    const calado = add(rails, this.kit.materials.rails, 'rails', false);
+    const calado = add(rails, this.materials.rails, 'rails', false);
     if (calado) site.near(calado, f.detail.near);
     this.kit.root.add(group);
   }
@@ -444,7 +407,7 @@ export class StreetBuilder {
     // +x del modelo hacia los edificios: girar −angle alrededor de y lo lleva a (cos, sin).
     const instanced = (geometry: THREE.BufferGeometry, items: readonly FurnitureItem[], name: string, shadow: boolean): void => {
       if (!items.length) return;
-      const mesh = new InstancedMesh(geometry, this.kit.materials.stone, items.length);
+      const mesh = new InstancedMesh(geometry, this.materials.stone, items.length);
       items.forEach((it, k) => mesh.setMatrixAt(k, m.compose(p.set(it.x, top(it.x, it.z), it.z), q.setFromAxisAngle(up, -it.angle), one)));
       mesh.computeBoundingSphere();
       mesh.name = `${group.name}-${name}`;
@@ -539,3 +502,35 @@ export function pavement(
     S.height,
   );
 }
+
+/** Todo lo que trae el archivo de una calle; los retiros, el carril y los parterres, solo si los tiene. */
+const PARTS = ['name', 'sources', 'defaults', 'styles', 'lights', 'signs', 'ground', 'detail', 'finishes', 'sidewalks', 'furniture', 'clear', 'blocks'] as const;
+
+function check(f: StreetFile, where: string): void {
+  complete(f, PARTS, where);
+  const need = needIn(where);
+  need(f.ground.step > 0, '"ground.step" es mayor que 0');
+  need(f.blocks.length > 0, 'una calle tiene al menos una cuadra');
+  need(!f.medians?.length || !!f.median, 'tiene parterres ("medians") sin su estilo ("median")');
+}
+
+/** Las linternas de sus faroles y, si tiene parterre, las de sus postes de dos brazos: una luz por luminaria, hacia su calzada. */
+function lights(f: StreetFile): PlaceLight[] {
+  const { median, medians = [], furniture } = f;
+  const { light } = furniture;
+  return [
+    ...(median ? medianLights(median, medians).map((l) => ({ ...l, lift: median.height, power: median.lamps.light.power, led: median.lamps.light.led })) : []),
+    ...layoutFurniture(furniture, f.blocks).lamps.flatMap((lamp) =>
+      lampLights(furniture, lamp).map((l) => ({ ...l, foot: [lamp.x, lamp.z] as const, lift: f.sidewalks.height, power: light.power, led: light.led })),
+    ),
+  ];
+}
+
+export const STREET: PlaceType<StreetFile> = {
+  folder: 'streets',
+  check,
+  signs: (f) => f.blocks.flatMap((b) => b.buildings.flatMap((building) => building.signs ?? [])),
+  lights,
+  clear: (f) => f.clear,
+  build: (f, kit) => new StreetBuilder(f, kit).build(),
+};

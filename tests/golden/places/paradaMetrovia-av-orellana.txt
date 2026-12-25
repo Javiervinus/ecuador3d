@@ -3,4 +3,5 @@ paradaMetrovia-av-orellana-calado: 32 vértices, 16 triángulos, 1 copias, forma
 paradaMetrovia-av-orellana-cerca: 7108 vértices, 3604 triángulos, 1 copias, forma f794462c51ef, acabado 14cb1159da1d
 paradaMetrovia-av-orellana-vidrio: 288 vértices, 144 triángulos, 1 copias, forma 2991d16f6c05, acabado 9d26e51a2adb
 se arma: a 1500.00 m de su borde, con 27.89 m de radio
+ocupa: a 23.451 m de (-881.590, 4.434, -1442.575)
 paradaMetrovia-av-orellana-cerca: a menos de 140 m de (-881.6, -1438.4)

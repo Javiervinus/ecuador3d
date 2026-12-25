@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { type FigureShape, condor, figure } from './classical';
-import { Batch, type Glow, type MonumentBase, PATTERN, type Surface, colorsOf, glowOf, patternOf } from './monumentParts';
+import { Batch, type Glow, PATTERN, type Surface, colorsOf, glowOf, patternOf } from './monumentParts';
+import { type PlaceKit, type PlaceLight, type PlaceType, complete, needIn } from './placeKit';
 import { pave } from './street';
 
 /**
@@ -10,7 +11,7 @@ import { pave } from './street';
  * que las flanquean, los faroles de globos y los mástiles con la bandera. Los árboles y el césped
  * son los de los datos del mundo. Marco local en m (el de su monumento central).
  */
-export interface Park extends MonumentBase {
+export interface ParkFile {
   /** Polígonos (marco local) donde no quedan edificios ni árboles de los datos. */
   clear: number[][][];
   /** Cuánto sube el piso sobre el terreno, lado de los tramos que lo siguen y cuánto se entierra lo que se apoya. */
@@ -47,47 +48,33 @@ export interface Park extends MonumentBase {
   masts: { at: number[][]; height: number; radius: number[]; flag: number[]; stripes: string[]; share: number[] };
 }
 
-/** Dónde alumbra cada farol (marco local): al centro del poste, a la altura de los globos de los brazos. */
-export function parkLights(p: Park): { x: number; z: number; h: number }[] {
+/** La luz de cada farol: al centro del poste, a la altura de los globos de los brazos, y alrededor (sin brazo que apunte). */
+function lightsOf(p: ParkFile): PlaceLight[] {
   const [, , armY] = p.lamps.arms;
-  return p.lamps.at.map(([x, z]) => ({ x, z, h: armY + p.lamps.globe }));
-}
-
-/** Lo que el parque necesita de Monuments (world/monuments.ts). */
-export interface ParkKit {
-  root: THREE.Group;
-  materials: { stone: THREE.Material; rails: THREE.Material };
-  terrain(x: number, z: number): number;
-  box(x: number, z: number, halfU: number, halfV: number, angle: number, top: number, floor: boolean, bottom: number): void;
-  circle(x: number, z: number, r: number, top: number, floor: boolean, bottom: number): void;
-  /** Un farol o un mástil: los ajustes dejan atravesarlo. */
-  post(x: number, z: number, r: number, top: number): void;
-  /** Piso a `offset` sobre el terreno dentro del polígono. */
-  ground(outline: THREE.Vector3[], offset: number): void;
-  near(o: THREE.Object3D, distance: number): void;
+  return p.lamps.at.map(([x, z]) => ({ x, z, lift: p.ground.lift, h: armY + p.lamps.globe, out: 0, power: p.light.power, led: p.light.led }));
 }
 
 /**
  * Arma el parque en `kit.root`: pisos y bordillos en una malla, la reja calada, y lo chico
  * (portadas, grupos, faroles) solo de cerca; los mástiles siempre.
  */
-export class ParkBuilder {
-  private readonly col: ReturnType<typeof colorsOf<keyof Park['colors']>>;
+class ParkBuilder {
+  private readonly col: ReturnType<typeof colorsOf<keyof ParkFile['colors']>>;
   private readonly stone = new Batch();
   private readonly paving = new Batch();
   private readonly detail = new Batch();
   private readonly rails = new Batch();
 
   constructor(
-    private readonly p: Park,
-    private readonly kit: ParkKit,
+    private readonly p: ParkFile,
+    private readonly kit: PlaceKit,
   ) {
     this.col = colorsOf(p.colors);
   }
 
   build(): void {
     const p = this.p;
-    for (const b of [this.stone, this.paving, this.detail, this.rails]) b.flood.splice(0, 3, p.flood, this.floor(0, 0), p.masts.height);
+    for (const b of [this.stone, this.paving, this.detail, this.rails]) b.flood.splice(0, 3, this.kit.flood, this.floor(0, 0), p.masts.height);
     for (const f of p.floors) {
       pave(this.paving, f.ring, (x, z) => this.floor(x, z), p.ground.step, new THREE.Color(f.color), { pattern: patternOf(f.pattern), scale: f.scale });
       this.kit.ground(
@@ -111,7 +98,7 @@ export class ParkBuilder {
     const add = (batch: Batch, material: THREE.Material, name: string, shadow: boolean): THREE.Mesh | null => {
       if (batch.empty) return null;
       const mesh = new THREE.Mesh(batch.build(), material);
-      mesh.name = `${this.p.id}-${name}`;
+      mesh.name = `${this.kit.root.name}-${name}`;
       mesh.castShadow = shadow;
       mesh.receiveShadow = true;
       k.root.add(mesh);
@@ -121,7 +108,7 @@ export class ParkBuilder {
     add(this.stone, k.materials.stone, 'stone', true);
     const near = add(this.detail, k.materials.stone, 'detail', true);
     if (near) k.near(near, this.p.detail.near);
-    const fence = add(this.rails, k.materials.rails, 'fence', false);
+    const fence = add(this.rails, k.finish({ ...this.p.rails, cutout: true }), 'fence', false);
     if (fence) k.near(fence, this.p.detail.near);
   }
 
@@ -264,3 +251,27 @@ export class ParkBuilder {
     });
   }
 }
+
+/** Todo lo que trae el archivo. */
+const PARTS = ['clear', 'ground', 'detail', 'rails', 'colors', 'glow', 'light', 'floors', 'fence', 'gates', 'groups', 'lamps', 'masts'] as const;
+
+function check(f: ParkFile, where: string): void {
+  complete(f, PARTS, where);
+  const need = needIn(where);
+  need(f.clear.length > 0 && f.clear.every((ring) => ring.length > 2), '"clear" trae polígonos');
+  need(f.ground.step > 0, '"ground.step" es mayor que 0');
+  need(f.floors.every((floor) => floor.ring.length > 2), 'cada paseo es un polígono');
+  need(f.fence.runs.every((run) => run.length > 1), 'cada tramo de reja tiene dos puntos o más');
+}
+
+export const PARK: PlaceType<ParkFile> = {
+  check,
+  signs: () => [],
+  lights: lightsOf,
+  clear: (f) => f.clear,
+  landmark: true,
+  *build(f, kit) {
+    new ParkBuilder(f, kit).build();
+    yield;
+  },
+};

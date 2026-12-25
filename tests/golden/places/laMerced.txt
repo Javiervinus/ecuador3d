@@ -2,4 +2,5 @@ laMerced: 31466 vértices, 19690 triángulos, 1 copias, forma da16b6f727c2, acab
 laMerced-cerca: 15925 vértices, 9783 triángulos, 1 copias, forma 1cb82f10ba0e, acabado 14cb1159da1d
 laMerced-vidrio: 1102 vértices, 646 triángulos, 1 copias, forma b5f2e290fc47, acabado 27b6cb3e2062
 se arma: a 1500.00 m de su borde, con 28.54 m de radio
+ocupa: a 37.836 m de (-929.201, 23.860, 1670.167)
 laMerced-cerca: a menos de 160 m de (-929.5, 1670.4)

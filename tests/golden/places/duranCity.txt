@@ -499,6 +499,7 @@ duranCity-batch: 552 vértices, 276 triángulos, 1 copias, forma a7dd7c10ce67, a
 duranCity-batch: 20240 vértices, 19307 triángulos, 1 copias, forma afd814a87a2c, acabado 14cb1159da1d
 duranCity-batch: 124 vértices, 62 triángulos, 1 copias, forma deef683a7eae, acabado 436569065780
 se arma: a 1723.48 m de su borde, con 698.58 m de radio
+ocupa: a 618.564 m de (12323.569, 8.213, 2359.750)
 duranCity-muro-bromelia-oeste-0-rails: a menos de 160 m de (11974.5, 2227.1)
 duranCity-muro-bromelia-oeste-0-bromeliaCerco-fence: a menos de 160 m de (11974.5, 2227.1)
 duranCity-muro-bromelia-oeste-1-rails: a menos de 160 m de (11891.1, 2060.8)

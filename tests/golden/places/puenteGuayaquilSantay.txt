@@ -3,4 +3,5 @@ puenteGuayaquilSantay: 1608 vértices, 804 triángulos, 1 copias, forma eecba167
 puenteGuayaquilSantay-lona: 1800 vértices, 3136 triángulos, 1 copias, forma 2b6628548ef6, acabado f55f1268d46e
 puenteGuayaquilSantay-cerca: 7248 vértices, 3624 triángulos, 1 copias, forma 09b3cbfc06bb, acabado 14cb1159da1d
 se arma: a 1500.00 m de su borde, con 354.46 m de radio
+ocupa: a 404.868 m de (-1029.000, 1.620, 4745.013)
 puenteGuayaquilSantay-cerca: a menos de 650 m de (-1045.3, 4744.3)
