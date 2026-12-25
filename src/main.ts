@@ -117,9 +117,12 @@ import { Figure } from './app/figure';
 import { cityGround } from './app/ground';
 import { KeyHints } from './app/keyHints';
 import { Landing } from './app/landing';
+import { Body } from './app/play/body';
 import { Now } from './app/play/frame';
+import { Hours } from './app/play/hours';
 import type { Late } from './app/play/late';
 import { loadRows, placeRows, skyRows, streetRows, waterRows } from './app/play/systems';
+import { Status } from './app/play/status';
 import { World } from './app/play/world';
 import { ControlsPage, fillPause, labelKeys } from './app/pauseContent';
 import { ScreenKeys } from './app/screenKeys';
@@ -855,7 +858,6 @@ async function main(): Promise<void> {
   const subject = new Subject(player, driving, game.player, game.camera, game.vehicles.car.camera);
   const timer = new THREE.Timer();
   timer.connect(document);
-  let hudTimer = 0;
   const { position: at } = player;
   const above = ({ x, y, z }: THREE.Vector3): number => y - heightmap.sample(x, z);
   /** Qué hace falta cargar de cada cosa, según dónde está el jugador y hacia dónde va. */
@@ -1229,10 +1231,9 @@ async function main(): Promise<void> {
   const limiter = new FrameLimiter(game.render.frameCap);
   /** Avisos por cada frame dibujado (solo los usa el banco de pruebas en desarrollo). */
   const frameHooks = new Set<(frameMs: number) => void>();
-  const updateClock = (): void => {
-    const arc = daytime.dayArc();
-    clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
-  };
+  const hours = new Hours(daytime, env, clock);
+  const body = new Body({ controls, player, driving, collisions, hints, figure, follow, subject });
+  const status = new Status({ hud, player, driving, water, where, hours, crashHint, every: game.hudRefreshSeconds });
   const { cityShadow } = env;
   cityShadow.movers = () => [figure.avatar.root, driving.active ? driving.car!.model.group : null, late.traffic?.cars, late.parkedCars?.cars, late.pedestrians?.group];
   for (const group of [buildings.group, buildings.relief.group, trees.group, plants.group, groundScene.group, structures.group, avenueWalls.group, avenuePoles.group, ...monuments.group.children]) cityShadow.watch(group);
@@ -1249,7 +1250,39 @@ async function main(): Promise<void> {
     beforeDraw();
     paint();
   };
-  updateClock();
+  /** Un cuadro jugando. `seconds`: lo que duró de verdad, que la hora no recorta. */
+  const playedFrame = (seconds: number): void => {
+    const dt = Math.min(seconds, 0.05);
+    if (controls.consume('character')) void characters.next();
+    hours.advance(seconds);
+    if (controls.consume('vehicle')) {
+      const message = driving.toggle(player, figure.avatar, follow.yaw, controls.label('character'));
+      if (message) hud.toast(message);
+    }
+    body.update(dt);
+    world.update(frame.advance(dt));
+    lastPlace.tick(dt, () => where.place());
+    status.update(dt);
+    minimap.update(dt, where.onRadar());
+    mapLayers.offer(tiles);
+  };
+  /**
+   * Un cuadro en pausa: nada se mueve ni se redibuja, salvo si cambia la hora (se ve el cielo cambiar) o el tamaño de
+   * la ventana. Los mapas sí (son 2D y livianos).
+   */
+  const pausedFrame = (seconds: number): void => {
+    if (hours.advance(seconds)) needsRender = true;
+    if (needsRender) {
+      needsRender = false;
+      world.show(frame.hold());
+      draw();
+    }
+    hours.show();
+    if (screens.now !== 'map') minimap.update(0, where.onRadar());
+    bigMap.update();
+    mapLayers.pump(game.map.big.tileBudgetMs);
+  };
+  hours.show();
   playing = true;
   if (graphicsLost) return;
   // Antes del primer cuadro: sin esto las barras finas recién se veían en el segundo, y sus programas se pedían tarde.
@@ -1258,82 +1291,17 @@ async function main(): Promise<void> {
     if (!limiter.accept(timestamp)) return;
     const began = performance.now();
     timer.update(timestamp);
-    const frameSeconds = timer.getDelta();
-
+    const seconds = timer.getDelta();
     screenKeys.update();
-
     if (screens.now !== 'play') {
-      // Congelado: nada se mueve ni se redibuja, salvo el time-lapse de la hora (se ve el cielo
-      // cambiar) o si la ventana cambió de tamaño. Los mapas sí (son 2D y livianos).
-      if (daytime.update(frameSeconds)) {
-        env.apply(daytime.celestial, daytime.instant);
-        env.blend(daytime.blend);
-        needsRender = true;
-      }
-      if (needsRender) {
-        needsRender = false;
-        world.show(frame.hold());
-        draw();
-      }
-      updateClock();
-      if (screens.now !== 'map') minimap.update(0, where.onRadar());
-      bigMap.update();
-      mapLayers.pump(game.map.big.tileBudgetMs);
-      budget.pump(frameSeconds * 1000, performance.now() - began);
+      pausedFrame(seconds);
+      budget.pump(seconds * 1000, performance.now() - began);
       controls.input.endFrame();
       return;
     }
 
-    quality.update(performance.now(), frameSeconds * 1000);
-    const dt = Math.min(frameSeconds, 0.05);
-
-    if (controls.consume('character')) void characters.next();
-    if (daytime.update(frameSeconds)) {
-      env.apply(daytime.celestial, daytime.instant);
-      env.blend(daytime.blend);
-      updateClock();
-    }
-    if (controls.consume('vehicle')) {
-      const message = driving.toggle(player, figure.avatar, follow.yaw, controls.label('character'));
-      if (message) hud.toast(message);
-    }
-    if (driving.active) driving.update(dt, controls, player);
-    else {
-      player.update(dt, controls, follow.yaw);
-      driving.update(dt, controls, player);
-      collisions.leave();
-    }
-    if (driving.active && driving.car) crashHint.update(dt, driving.car.hits);
-    driving.updateHeadlights();
-    hints.update();
-    figure.sync(dt, follow.firstPerson);
-
-    follow.update(dt, controls, subject.now());
-    world.update(frame.advance(dt));
-
-    lastPlace.tick(dt, () => where.place());
-    hudTimer -= dt;
-    if (hudTimer <= 0) {
-      hudTimer = game.hudRefreshSeconds;
-      const p = player.position;
-      const ground = player.groundAt(p.x, p.z, p.y + player.stepHeight);
-      const car = driving.active ? driving.car : null;
-      let detail = '';
-      if (car?.stalled) detail = 'MOTOR AHOGADO';
-      else if (car?.reversing) detail = 'REVERSA';
-      else if (car?.escActive) detail = 'CONTROL DE ESTABILIDAD';
-      hud.setStatus({
-        mode: player.mode,
-        speed: where.speed(),
-        speedMultiplier: car ? (car.canBoost ? car.boost : null) : player.canBoost ? player.speedMultiplier : null,
-        modeDetail: detail,
-        heightAboveGround: Math.max(0, p.y - Math.max(ground, water.levelAt(p.x, p.z))),
-      });
-      updateClock();
-    }
-    minimap.update(dt, where.onRadar());
-    mapLayers.offer(tiles);
-
+    quality.update(performance.now(), seconds * 1000);
+    playedFrame(seconds);
     const hidden = working();
     if (hidden) {
       buildings.relief.update(camera.position, course);
@@ -1342,10 +1310,10 @@ async function main(): Promise<void> {
     const worked = performance.now() - began;
     quality.worked(worked);
     uncover(!hidden);
-    budget.pump(frameSeconds * 1000, worked);
-    meter?.frame(frameSeconds * 1000, worked);
+    budget.pump(seconds * 1000, worked);
+    meter?.frame(seconds * 1000, worked);
     controls.input.endFrame();
-    for (const hook of frameHooks) hook(frameSeconds * 1000);
+    for (const hook of frameHooks) hook(seconds * 1000);
   });
 
   if (import.meta.env.DEV) {
