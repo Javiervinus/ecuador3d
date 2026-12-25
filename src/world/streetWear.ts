@@ -259,8 +259,8 @@ export function paintCorners(roads: Arm[], cfg: Config['zebra'], length: number,
   const added: [Arm, number, number][] = [];
   for (const [key, meets] of nodes) {
     if (meets.length < 2 || meets.reduce((sum, m) => sum + m.arms, 0) < 3) continue;
-    if (!always.has(key)) {
-      const [i, j] = (first.get(key) ?? key).split(',').map(Number);
+    const [i, j] = (first.get(key) ?? key).split(',').map(Number);
+    if (!always.has(key) && !cfg.shown.some(([x, z]) => Math.hypot(i / 4 - x, j / 4 - z) < 20)) {
       const share = Math.min(...meets.map((m) => m.road.zebra));
       if (rand(i * 3 + j * 7, 13) > share) continue;
     }

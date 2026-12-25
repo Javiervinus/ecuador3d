@@ -56,6 +56,8 @@ export interface TreePart extends Part<'tree'> {
     sides: number;
     twigs: number;
     palette: Palette;
+    /** El tronco sigue derecho hasta la punta y cada masa de hojas cuelga de él a su altura: una araucaria. */
+    whorls?: boolean;
     /** Raíces que bajan de las ramas al suelo. */
     roots?: number;
   };

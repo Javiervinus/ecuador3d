@@ -16,6 +16,8 @@ export interface Signal {
   dz: number;
   /** Hasta dónde llega el brazo sobre la calzada (m). */
   reach: number;
+  /** De los postes negros de brazo curvo (config: `hooks`), que traen su propio alcance. */
+  hook: boolean;
   /** Luz encendida ahora: 0 = rojo, 1 = amarillo, 2 = verde. */
   light: () => number;
 }
@@ -67,10 +69,30 @@ function geometries(cfg: SignalsConfig): { post: THREE.BufferGeometry; head: THR
   return { post, head: mergeGeometries(parts), lenses: mergeGeometries(discs) };
 }
 
+/** El poste negro de una pieza: derecho hasta donde se dobla y, de ahí, un arco hacia −x que termina sobre la calzada. */
+function hookGeometry({ hook: h }: SignalsConfig): THREE.BufferGeometry {
+  const line = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, h.bend, 0)];
+  for (let k = 1; k <= h.parts; k++) {
+    const a = ((k / h.parts) * Math.PI) / 2;
+    line.push(new THREE.Vector3((Math.cos(a) - 1) * h.reach, h.bend + Math.sin(a) * (h.height - h.bend), 0));
+  }
+  const tubes = line.slice(1).map((to, k) => {
+    const from = line[k];
+    const long = from.distanceTo(to);
+    const thin = (n: number): number => h.radius[0] + ((h.radius[1] - h.radius[0]) * n) / (line.length - 1);
+    const g = new THREE.CylinderGeometry(thin(k + 1), thin(k), long, 8, 1, true).translate(0, long / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()));
+    return painted(g.translate(from.x, from.y, from.z), h.color);
+  });
+  const foot = new THREE.CylinderGeometry(h.radius[0] * 1.5, h.radius[0] * 2.3, h.foot, 8).translate(0, h.foot / 2, 0);
+  return mergeGeometries([...tubes, painted(foot, h.color)]);
+}
+
 /** Los semáforos de los cruces cercanos, con la misma luz que obedece el tráfico. */
 export class TrafficSignals {
   readonly group = new THREE.Group();
   private readonly posts: InstancedMesh;
+  private readonly hooks: InstancedMesh;
   private readonly heads: InstancedMesh;
   private readonly lenses: InstancedMesh;
   private readonly lit: THREE.InstancedBufferAttribute;
@@ -82,6 +104,7 @@ export class TrafficSignals {
     const max = cfg.max;
     // El brazo es otra copia del poste, acostada: una sola malla y un solo dibujo.
     this.posts = new InstancedMesh(post, metal, max * 2);
+    this.hooks = new InstancedMesh(hookGeometry(cfg), metal, cfg.hook.max);
     this.heads = new InstancedMesh(head, metal, max * 2);
     this.lit = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 1);
     lenses.setAttribute('aLit', this.lit);
@@ -95,21 +118,23 @@ export class TrafficSignals {
     lens.emissiveNode = tone.mul(on).mul(cfg.glow);
     this.lenses = new InstancedMesh(lenses, lens, max * 2);
     this.lenses.instanceMatrix = this.heads.instanceMatrix;
-    for (const mesh of [this.posts, this.heads, this.lenses]) {
+    for (const mesh of [this.posts, this.hooks, this.heads, this.lenses]) {
       mesh.count = 0;
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       this.group.add(mesh);
     }
     this.posts.castShadow = true;
+    this.hooks.castShadow = true;
     this.heads.castShadow = true;
     this.group.name = 'traffic-signals';
   }
 
   /** Cambia los que se ven: los del último lugar por donde pasó el jugador. */
   place(signals: Signal[]): void {
-    const { post: p, head: h, max } = this.cfg;
+    const { post: p, head: h, hook, max } = this.cfg;
     this.list = signals.slice(0, max);
+    let [posts, hooks] = [0, 0];
     const m = new THREE.Matrix4();
     const turn = new THREE.Matrix4();
     const piece = new THREE.Matrix4();
@@ -120,16 +145,23 @@ export class TrafficSignals {
     const local = new THREE.Matrix4();
     this.list.forEach((s, k) => {
       m.makeTranslation(s.x, s.y, s.z).multiply(turn.makeRotationY(Math.atan2(-s.dx, -s.dz)));
-      place(this.posts, k * 2, local.identity());
+      if (s.hook && hooks < hook.max) {
+        place(this.hooks, hooks++, local.identity());
+        place(this.heads, k * 2, local.makeTranslation(-hook.reach, hook.height - h.size[1] * 0.5, 0.09));
+        place(this.heads, k * 2 + 1, local.makeTranslation(0, p.eye, hook.radius[0] + h.size[2] / 2 + 0.03));
+        return;
+      }
+      place(this.posts, posts++, local.identity());
       const reach = s.reach;
       arm.makeRotationZ(Math.PI / 2 - p.rise).setPosition(0, p.height - 0.12, 0);
-      place(this.posts, k * 2 + 1, arm.multiply(local.makeScale(0.75, reach / p.height, 0.75)));
+      place(this.posts, posts++, arm.multiply(local.makeScale(0.75, reach / p.height, 0.75)));
       const tip = p.height - 0.12 + Math.tan(p.rise) * reach;
       place(this.heads, k * 2, local.makeTranslation(-reach + 0.1, tip - h.size[1] * 0.35, 0.09));
       place(this.heads, k * 2 + 1, local.makeTranslation(0, p.eye, p.radius + h.size[2] / 2 + 0.03));
     });
-    this.posts.count = this.heads.count = this.lenses.count = this.list.length * 2;
-    this.posts.instanceMatrix.needsUpdate = true;
+    this.heads.count = this.lenses.count = this.list.length * 2;
+    [this.posts.count, this.hooks.count] = [posts, hooks];
+    this.posts.instanceMatrix.needsUpdate = this.hooks.instanceMatrix.needsUpdate = true;
     this.heads.instanceMatrix.needsUpdate = true;
     this.lit.array.fill(-1);
     this.update();
