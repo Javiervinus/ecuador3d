@@ -7,8 +7,11 @@ import { drawingsKey } from './models';
 
 const { skin } = config;
 
+/** Con filtro, como el de verdad: el shader depende de él (ver `blank` en render/nightLight.ts). */
 function blank(): THREE.DataArrayTexture {
   const texture = new THREE.DataArrayTexture(new Uint8Array(4), 1, 1, 1);
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
 }

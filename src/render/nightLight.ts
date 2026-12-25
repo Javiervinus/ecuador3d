@@ -3,9 +3,15 @@ import { nightShading } from './shading/night';
 import type { Surface } from './surfaceMaterial';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
 
-/** Textura negra de 1×1 mientras no hay mapas de luz (y el suelo en 0). */
+/**
+ * Textura negra de 1×1 mientras no hay mapas de luz (y el suelo en 0). Con filtro, como los de verdad: sin él no lleva
+ * sampler, y si los mapas llegan mientras se arma un shader, el programa pide uno que su plano no trae. En computadora,
+ * Safari rechazaba así los de las casas y el suelo, y no se dibujaban.
+ */
 function blank(): THREE.DataTexture {
   const t = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
 }
