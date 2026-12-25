@@ -11,6 +11,7 @@
     "still": { "turn": 0.02, "metres": 0.5 },
     "names": { "phoneCard": "ahorro de gráfica", "solidFirst": "lo macizo primero", "behindBuildings": "no dibujar lo tapado" }
   },
+  "samples": { "size": 512, "steps": 96, "draws": 40, "rounds": 3 },
   "route": {
     "link": "ruta",
     "points": [[-6813.5, 2450.5], [-6730, 2471], [-6687, 2482], [-6638.5, 2494], [-6552, 2516], [-6459.5, 2539.5], [-6368.5, 2562.5]],

@@ -4,10 +4,13 @@ import { browser, type Trace } from '../core/bootGuard';
 import type { Compared, Report, Stretch, Way } from './counts';
 import type { PastRun } from './past';
 import type { Coincidence, RouteResult } from './route';
+import type { SampleCost } from './samples';
 
 export interface Sheet {
   /** Llegó cada cuánto deja dibujar la pantalla (ms). */
   screen(interval: number): void;
+  /** Llegó cuánto cuesta suavizar los bordes; `null` si este navegador no deja medirlo. */
+  samples(costs: SampleCost[] | null): void;
 }
 
 interface Content {
@@ -148,6 +151,17 @@ function route({ legs, stuck, moving, variant, past }: NonNullable<Content['walk
   ];
 }
 
+/** Cuánto cuestan 4 muestras por píxel contra 1. Mientras se mide, los mismos renglones vacíos: la hoja no salta. */
+function samples(costs?: SampleCost[]): HTMLElement {
+  const rows = costs?.map(({ name, one, four }) => [name, `${number(one, 2)} ms`, `${number(four, 2)} ms`, `×${number(four / one, 1)}`]);
+  return node(
+    'section',
+    'ms-compared ms-route',
+    table('ms-table', ['Suavizar los bordes', '1 muestra', '4 muestras', 'Cuesta'], rows ?? [['Midiendo…', '', '', ''], ['Espera un momento', '', '', '']]),
+    node('small', '', 'El mismo trabajo, con el juego detenido. ×1: cada píxel se calcula una vez. ×4: se calcula cuatro veces.'),
+  );
+}
+
 function comparison({ name, on, off, gain, moved }: Compared): HTMLElement {
   const ms = (value: number | null): string => (value === null ? UNKNOWN : `${number(value, 1)} ms`);
   let verdict = 'Este navegador no dice cuánto trabaja la tarjeta gráfica: si los dos van a 60, la ganancia no se puede ver aquí.';
@@ -173,6 +187,7 @@ function comparison({ name, on, off, gain, moved }: Compared): HTMLElement {
  */
 export function showSheet({ now, light, renderer, before, compared, walked, close, again }: Content): Sheet {
   const pace = node('dd', '', 'midiendo…');
+  let smoothing = walked && again ? samples() : null;
   const facts: [string, string | HTMLElement][] = [];
   if (now) {
     // En la prueba que camina sola, esos dos ya van por tramo.
@@ -222,6 +237,7 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
       ...(light ? [node('p', 'ms-light', 'Modo liviano: estos números no se comparan con los del modo normal.')] : []),
       ...(now && !walked ? headline(now) : []),
       ...(walked ? route(walked) : compared ? [comparison(compared)] : now ? [ways(now)] : []),
+      ...(smoothing ? [smoothing] : []),
       ...(before ? [died(before, now ? now.restarts : (before.meter?.restarts ?? 0) + 1)] : []),
       list,
       node('footer', '', node('p', '', 'Haz una captura de esta pantalla. No se envía nada.'), buttons),
@@ -252,6 +268,13 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
       const rate = SCREENS.find((hz) => Math.abs(measured / hz - 1) < 0.08) ?? Math.round(measured);
       if (interval >= cfg.cappedAboveMs) pace.textContent = `limitada a ${rate} por segundo (ahorro de batería o calor)`;
       else pace.textContent = `${rate} por segundo, sin límite de 30`;
+      fit();
+    },
+    samples(costs) {
+      const measured = costs && samples(costs);
+      if (measured) smoothing?.replaceWith(measured);
+      else smoothing?.remove();
+      smoothing = measured;
       fit();
     },
   };

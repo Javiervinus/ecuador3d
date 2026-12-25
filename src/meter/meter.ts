@@ -8,6 +8,7 @@ import { Comparison, Tally, type Report, type Stretch, type Way } from './counts
 import { Glances } from './glance';
 import { type PastRun, pastRuns, saveRun } from './past';
 import { type RouteResult, RouteTest, type Walker } from './route';
+import { sampleCosts } from './samples';
 import { type Sheet, showSheet } from './sheet';
 import './meter.css';
 
@@ -265,7 +266,7 @@ export class Meter {
     }
     const now = this.report();
     if (!stopped) this.host.pause(true);
-    this.sheet = showSheet({
+    const sheet = (this.sheet = showSheet({
       now: now ?? null,
       light: (document.documentElement.dataset.profiles ?? '').split(' ').includes('light'),
       renderer: bootGuard.renderer,
@@ -274,10 +275,13 @@ export class Meter {
       walked: this.walked,
       close: () => this.close(stopped),
       again: stopped ? null : () => this.again(),
-    });
+    }));
     // Los cuadros más seguidos de lo jugado dicen lo mismo, si el juego llegó a ir al ritmo de la pantalla.
     const played = this.all.frames ? this.all.slowest(0.95).least : Infinity;
-    void screenInterval(cfg.screenFrames).then((ms) => this.sheet?.screen(Math.min(ms, played)));
+    void screenInterval(cfg.screenFrames).then(async (ms) => {
+      sheet.screen(Math.min(ms, played));
+      if (this.walked && this.sheet === sheet) sheet.samples(stopped ? null : await sampleCosts(this.host.renderer));
+    });
   }
 
   private close(stopped: boolean): void {
