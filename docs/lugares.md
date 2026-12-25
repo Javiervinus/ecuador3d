@@ -46,6 +46,11 @@ no se atraviesan.
 - **Arcos del Puente Estero - El Muerto**. Dos tubos de acero nacen en las esquinas del tablero, se
   inclinan hacia adentro y se tocan en la cumbre, a 22 m de la calzada; cuatro travesaños y un tirante
   cada 12,9 m. Sale de `python3 config/sites/puente-el-muerto/build.py`, con las medidas de cuatro fotos.
+- **Puentes a la isla Santay**, el de Guayaquil y el de Durán. Cada 80 m, cuatro mástiles rojos que se abren hacia
+  afuera; en 10 de sus 15 estaciones cuelga entre ellos una vela blanca, alta en dos esquinas opuestas y baja en las
+  otras dos. El tablero va de estación a estación sobre una cercha azul en equis con el cordón de abajo blanco, y la
+  baranda es de láminas que se quiebran. Sale de `python3 config/sites/puentes-santay/build.py`: las estaciones, de la
+  aérea; la forma, de las fotos de Wikimedia Commons.
 - **Celosías del puente de la Av. Samborondón**, sobre la vía a Durán. A cada lado, 88 m de lamas grises
   y de color madera que se abren hacia afuera, con techo en la parte del medio y la punta norte en alto.
   Sale de `python3 config/sites/puente-samborondon/build.py`.

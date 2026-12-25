@@ -1,0 +1,118 @@
+{
+  "style": { "background": "#0d6b45", "color": "#e9ece6", "border": 0.06, "post": "#2c3430", "radius": 0.11, "truss": { "tall": 0.9, "deep": 0.7, "step": 1.2, "tube": 0.05 } },
+  "gap": 0.25,
+  "reach": 14,
+  "top": 1.15,
+  "space": 0.15,
+  "hung": [
+    {"at": [-4336, -3080], "heading": 114, "space": 1, "boards": [
+      {"size": [3.9, 2.2], "lines": [{"text": "Av. de Las", "share": 0.3}, {"text": "Américas", "share": 0.3}, {"text": "↓", "share": 0.4}]},
+      {"size": [6.8, 2.2], "lines": [{"text": "Centro de la Ciudad", "share": 0.5}, {"text": ["↓", "↓"], "share": 0.5}]},
+      {"size": [4.1, 2.2], "lines": [{"text": "Av. Carlos L.", "share": 0.3}, {"text": "Plaza Dañín", "share": 0.3}, {"text": "↓", "share": 0.4}]},
+      {"size": [4.1, 2.2], "lines": [{"text": "Av. Francisco", "share": 0.3}, {"text": "de Orellana", "share": 0.3}, {"text": "↓", "share": 0.4}]}
+    ]},
+    {"at": [-4312.4, -3093.8], "heading": 294, "boards": [
+      {"size": [3.2, 2.1], "lines": [{"text": "Reg. Civil", "share": 0.3}, {"text": "Municipal", "share": 0.3}, {"text": "↓", "share": 0.4}]},
+      {"size": [6.2, 2.1], "lines": [{"text": "Cdla. Martha de Roldós", "share": 0.5}, {"text": ["↓", "↓"], "share": 0.5}]},
+      {"size": [3.6, 2.1], "lines": [{"text": "E40", "share": 0.3}, {"text": "Vía Perimetral", "share": 0.3}, {"text": "↓", "share": 0.4}]},
+      {"size": [3.4, 2.1], "lines": [{"text": "E48", "share": 0.3}, {"text": "Vía a Daule", "share": 0.3}, {"text": "↓", "share": 0.4}]}
+    ]},
+    {"at": [-3735, -4025], "heading": 56, "boards": [
+      {"size": [6.6, 2.4], "lines": [{"text": "Av. Rodolfo Baquerizo Nazur", "share": 0.3}, {"text": "Av. Isidro Ayora Cueva", "share": 0.3}, {"text": ["↓", "↓", "↓"], "share": 0.4}]}
+    ]},
+    {"at": [-7164.8, -9245.6], "heading": 95, "boards": [
+      {"size": [4.6, 2.3], "lines": [{"text": "Terminal Terrestre", "share": 0.3}, {"text": "Municipal Pascuales", "share": 0.3}, {"text": "←", "share": 0.4}]},
+      {"size": [6.4, 2.3], "lines": [{"text": "Bastión Popular", "share": 0.3}, {"text": "Av. Francisco de Orellana", "share": 0.3}, {"text": ["↓", "↓"], "share": 0.4}]}
+    ]},
+    {"at": [-7046.5, -8326], "heading": 60, "boards": [
+      {"size": [4.2, 2.2], "lines": [{"text": ["E48", "Bastión"], "share": 0.3}, {"text": ["Vía a Daule", "Popular"], "share": 0.3}, {"text": ["←", "↖"], "share": 0.4}]}
+    ]},
+    {"at": [-6872, -3888], "heading": 193, "space": 1.2, "boards": [
+      {"size": [6.6, 2.3], "lines": [{"text": ["Centro", "OESTE"], "share": 0.3}, {"text": ["de la Ciudad", "Vía a la Costa"], "share": 0.3}, {"text": ["↓", "↓"], "share": 0.4}]},
+      {"size": [7, 2.3], "lines": [{"text": ["Mapasingue", "Av. Juan Tanca"], "share": 0.3}, {"text": ["Los Ceibos", "Marengo"], "share": 0.3}, {"text": ["↓", "↗"], "share": 0.4}]}
+    ]},
+    {"at": [-8168, -3859.6], "heading": 150, "boards": [
+      {"size": [9, 2.2], "lines": [{"text": ["Av. 25 de Julio", "OESTE", "Viaducto Flavio Alfaro"], "share": 0.3}, {"text": ["Pto. Marítimo", "Vía a la Costa", "Av. J. Tanca Marengo"], "share": 0.3}, {"text": ["↓", "↓", "↓"], "share": 0.4}]}
+    ]},
+    {"at": [-6184.5, -1621.3], "heading": 158, "top": 1.3, "boards": [
+      {"size": [6.2, 2.1], "lines": [{"text": "TUNEL SAN EDUARDO", "share": 0.3}, {"text": "Av. Barcelona", "share": 0.3}, {"text": ["↓", "↓"], "share": 0.4}]},
+      {"size": [8, 2.1], "lines": [{"text": ["Av. C. J. Arosemena", "E40"], "share": 0.3}, {"text": ["Centro de la Ciudad", "Vía a la Costa"], "share": 0.3}, {"text": ["↓", "↓"], "share": 0.4}]}
+    ]},
+    {"at": [-2512.8, -3369.6], "heading": 237, "boards": [
+      {"size": [3.7, 2.3], "lines": [{"text": "Ciudadela", "share": 0.3}, {"text": "Garzota", "share": 0.3}, {"text": "↖", "share": 0.4}]},
+      {"size": [5.8, 2.3], "lines": [{"text": "Av. Francisco de Orellana", "share": 0.3}, {"text": "Av. Juan Tanca Marengo", "share": 0.3}, {"text": ["↓", "↓"], "share": 0.4}]}
+    ]},
+    {"at": [-2889.4, -460.5], "heading": 36, "boards": [
+      {"size": [4, 2.4], "lines": [{"text": "Cdla. Urdesa", "share": 0.3}, {"text": "Los Ceibos", "share": 0.3}, {"text": "←", "share": 0.4}]},
+      {"size": [9.6, 2.4], "lines": [{"text": "Av. Guillermo Pareja Rolando", "share": 0.3}, {"text": "Av. Juan Tanca Marengo", "share": 0.3}, {"text": ["↓", "↓", "↓"], "share": 0.4}]}
+    ]},
+    {"at": [-2905.7, -485.2], "heading": 222, "boards": [
+      {"size": [4, 2.4], "lines": [{"text": "Av. Plaza Dañín", "share": 0.3}, {"text": "Av. de las Américas", "share": 0.3}, {"text": "←", "share": 0.4}]},
+      {"size": [12.5, 2.5], "lines": [{"text": "Avenida del Periodista", "share": 0.3}, {"text": ["Calle Tungurahua", "Cdla. Universitaria"], "share": 0.3}, {"text": ["↓", "↓", "↓"], "share": 0.4}]}
+    ]},
+    {"at": [-2694, 562], "heading": 11, "boards": [
+      {"size": [3.8, 2.2], "lines": [{"text": "Av. Kennedy", "share": 0.3}, {"text": "Cdla. Urdesa Central", "share": 0.3}, {"text": "←", "share": 0.4}]},
+      {"size": [11, 2.3], "lines": [{"text": ["AVENIDA DEL PERIODISTA", "CIUDADELA"], "share": 0.3, "across": [3, 1]}, {"text": ["Avenida Francisco de Orellana", "Kennedy"], "share": 0.3, "across": [3, 1]}, {"text": ["↓", "↓", "↓"], "share": 0.4, "across": [1.5, 1.5, 1]}]}
+    ]},
+    {"at": [-2740.4, 534.9], "heading": 191, "boards": [
+      {"size": [3.6, 2.3], "lines": [{"text": "Av. Kennedy", "share": 0.3}, {"text": "Calle Los Ríos", "share": 0.3}, {"text": "↖", "share": 0.4}]},
+      {"size": [5.6, 2.3], "lines": [{"text": "AV. FORTUNATO SAFADI EMEN", "share": 0.3}, {"text": "Av. 9 de Octubre", "share": 0.3}, {"text": ["↓", "↓"], "share": 0.4}]}
+    ]},
+    {"at": [-1794, 958.8], "heading": 178, "boards": [
+      {"size": [4, 2.4], "lines": [{"text": "Av. 9 de Octubre", "share": 0.3}, {"text": "Av. C. J. Arosemena", "share": 0.3}, {"text": "↓", "share": 0.4}]}
+    ]},
+    {"at": [-1778.6, 1002.6], "heading": 189, "boards": [
+      {"size": [6.4, 2.3], "lines": [{"text": "Centro", "share": 0.3}, {"text": "de la Ciudad", "share": 0.3}, {"text": ["↓", "↓"], "share": 0.4}]},
+      {"size": [5.2, 2.3], "lines": [{"text": "Av. 25 de Julio", "share": 0.3}, {"text": "Puerto Marítimo", "share": 0.3}, {"text": ["↓", "↓"], "share": 0.4}]}
+    ]},
+    {"at": [-2135, -433.9], "heading": 267, "boards": [
+      {"size": [10.5, 2.2], "lines": [{"text": ["Cdla.", "Av. Fco. de"], "share": 0.3, "across": [1, 2.6]}, {"text": ["Urdesa", "Orellana"], "share": 0.3, "across": [1, 2.6]}, {"text": ["↙", "↓", "↓"], "share": 0.4, "across": [1, 1.3, 1.3]}]}
+    ]},
+    {"at": [-810.1, -478.1], "heading": 87, "boards": [
+      {"size": [8.2, 2.3], "lines": [{"text": "AV. PEDRO MENENDEZ GILBERT", "share": 0.3}, {"text": "Terminal Terrestre", "share": 0.3}, {"text": ["↖", "↖"], "share": 0.4}]}
+    ]},
+    {"at": [-3716, -4050.9], "heading": 233, "boards": [
+      {"size": [7.6, 2.4], "lines": [{"text": ["Av. Juan Tanca Marengo", "Av. Gómez Lince"], "share": 0.3, "across": [1.5, 1]}, {"text": ["Av. Felipe Pezo", "Vía Daule"], "share": 0.3, "across": [1.5, 1]}, {"text": ["↓", "↓", "↗"], "share": 0.4, "across": [0.75, 0.75, 1]}]}
+    ]},
+    {"at": [-3041.3, -3098.4], "heading": 234, "boards": [
+      {"size": [9.5, 2.2], "lines": [{"text": ["Cdla. Kennedy", "Av. Juan Tanca Marengo"], "share": 0.3, "across": [1, 2.6]}, {"text": ["Urdesa", "Vía a Daule"], "share": 0.3, "across": [1, 2.6]}, {"text": ["↙", "↓", "↓"], "share": 0.4, "across": [1, 1.3, 1.3]}]}
+    ]},
+    {"at": [-2787.4, 6131.5], "heading": 75, "space": 2, "boards": [
+      {"size": [3.7, 2.6], "lines": [{"text": "Av. Quito", "share": 0.3}, {"text": "Centro", "share": 0.3}, {"text": "←", "share": 0.4}]},
+      {"size": [3.6, 2.4], "lines": [{"text": "Avenida", "share": 0.3}, {"text": "Dgo. Comín", "share": 0.3}, {"text": "↓", "share": 0.4}]}
+    ]},
+    {"at": [-2794.3, 6122.1], "heading": 285, "space": 1.6, "boards": [
+      {"size": [3.2, 2.6], "lines": [{"text": "Puerto", "share": 0.3}, {"text": "Marítimo", "share": 0.3}, {"text": "←", "share": 0.4}]},
+      {"size": [3.2, 2.6], "lines": [{"text": "Ciudadela", "share": 0.3}, {"text": "Guangala", "share": 0.3}, {"text": "↓", "share": 0.4}]}
+    ]},
+    {"at": [-2525, 3685.9], "heading": 107, "boards": [
+      {"size": [2.9, 2.25], "lines": [{"text": "Avenida", "share": 0.3}, {"text": "Quito", "share": 0.3}, {"text": "←", "share": 0.4}]},
+      {"size": [10.6, 2.3], "lines": [{"text": ["Malecón", "Calle Chile", "Centro"], "share": 0.3}, {"text": ["Simón Bolívar", "Eloy Alfaro", "Cívico"], "share": 0.3}, {"text": ["↓", "↓", "↓"], "share": 0.4}]}
+    ]}
+  ],
+  "gantries": [
+    {"at": [1166.2, -2350.7], "heading": 303, "height": 5.6, "legs": [-10.5, 10.5], "boards": [
+      {"right": -5, "size": [5.4, 2.4], "lines": [{"text": ["Guayaquil", "1 km"], "share": 0.34, "across": [3, 1]}, {"text": ["Terminal", "3 km"], "share": 0.33, "across": [3, 1]}, {"text": ["Terrestre", ""], "share": 0.33, "across": [3, 1]}]},
+      {"right": 4.3, "size": [6, 2.4], "lines": [{"text": ["NORTE", "↗"], "share": 0.5, "across": [2, 1]}, {"text": "Av. Samborondón", "share": 0.5}]}
+    ]},
+    {"at": [1103.1, -2358.8], "heading": 117, "height": 5.6, "legs": [-8.6, 8.6], "boards": [
+      {"size": [10.6, 2.1], "lines": [{"text": ["Durán", "Boliche", "El Triunfo"], "share": 0.5}, {"text": ["2 Km", "27 Km", "57 Km"], "share": 0.5}]}
+    ]},
+    {"at": [-8095.4, -3859.5], "heading": 77, "height": 5.6, "legs": [-16.3, -5.6, 13.9], "boards": [
+      {"right": -0.9, "size": [8, 2.4], "lines": [{"text": ["Av. J. Tanca Marengo", "E48"], "share": 0.3}, {"text": ["", "Vía a Daule"], "share": 0.3}, {"text": ["↓", "↓"], "share": 0.4}]},
+      {"right": 5.8, "size": [4.3, 2.4], "lines": [{"text": "Vía Perimetral", "share": 0.3}, {"text": "Mercado de Transferencias", "share": 0.3}, {"text": ["SOLO", "↘", "SALIDA"], "share": 0.4, "colors": ["#e0a81c", "#1b1d1c"]}]}
+    ]},
+    {"at": [-8099.3, -3870.1], "heading": 257, "height": 5.6, "legs": [], "boards": [
+      {"right": -2.4, "size": [3.4, 2.3], "lines": [{"text": "SOLO", "share": 0.3}, {"text": "Campus Politécnico", "share": 0.3}, {"text": "↓", "share": 0.4}]},
+      {"right": 1.9, "size": [3.6, 2.3], "lines": [{"text": "Vía Perimetral", "share": 0.3}, {"text": "Vía a la Costa", "share": 0.3}, {"text": "↓", "share": 0.4}]}
+    ]},
+    {"at": [-8246, -3770], "heading": 10, "height": 5.6, "legs": [-4.9, 7.5], "boards": [
+      {"right": -1, "size": [4.3, 2.4], "lines": [{"text": "Av. Juan Tanca", "share": 0.3}, {"text": "Marengo", "share": 0.3}, {"text": "↓", "share": 0.4}]},
+      {"right": 4.4, "size": [4.7, 2.7], "lines": [{"text": "E40 ESTE", "share": 0.3}, {"text": "Vía Perimetral", "share": 0.3}, {"text": "PROXIMA SALIDA", "share": 0.4}]}
+    ]},
+    {"at": [-2799.2, 6235.7], "heading": 172, "height": 7.7, "legs": [-17.6, -5.7, 8.2], "boards": [
+      {"right": -11.6, "size": [5.9, 2.2], "lines": [{"text": "PUERTO MARÍTIMO", "share": 0.5}, {"text": ["↓", "↓"], "share": 0.5}]},
+      {"right": 0, "size": [12.7, 2.3], "lines": [{"text": ["PUERTO", "TERMINAL", "E40"], "share": 0.3, "across": [1, 1.7, 1.2]}, {"text": ["Marítimo", "Metrovía 25 de Julio", "Vía Perimetral"], "share": 0.3, "across": [1, 1.7, 1.2]}, {"text": ["↓", "↓", "↓"], "share": 0.4, "across": [1, 1.7, 1.2]}]}
+    ]}
+  ]
+}

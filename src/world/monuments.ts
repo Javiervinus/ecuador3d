@@ -5,7 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { GeoFrame } from '../core/geo';
 import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
-import { beamMaterial } from '../render/beamMaterial';
+import { type BeamConfig, beamGeometry, beamMaterial } from '../render/beamMaterial';
 import { Halos } from '../render/halos';
 import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../render/monumentMaterial';
 import { nightLight } from '../render/nightLight';
@@ -112,7 +112,7 @@ interface Lighthouse extends MonumentBase {
   lantern: { radius: number; height: number; mullions: number; frame: number };
   cap: { height: number; overhang: number; ball: number };
   colors: { a: string; b: string; gallery: string; lantern: string; cap: string; door: string };
-  beam: { count: number; length: number; angleDeg: number; rpm: number; intensity: number; color: string; tessellation: number[] };
+  beam: BeamConfig;
   lanternGlow: Glow;
 }
 
@@ -340,7 +340,7 @@ export class Monuments {
   private readonly wheels: Wheel[] = [];
   private readonly clocks: Clock[] = [];
   private rotonda: THREE.Object3D | null = null;
-  private readonly beams: { group: THREE.Group; speed: number }[] = [];
+  private readonly beams: { mesh: THREE.Mesh; speed: number }[] = [];
   private readonly leds: Halos[] = [];
   /** Cómo sube a la tarjeta lo que se acaba de armar, de a poco (render/uploads.ts). */
   upload: ((root: THREE.Object3D) => Promise<unknown>) | null = null;
@@ -440,7 +440,7 @@ export class Monuments {
   /** Solo giran las ruedas y los haces: a las demás piezas no hace falta repasarlas en cada cuadro. */
   private settle(): void {
     const { group } = this;
-    const turning = [...this.wheels.map((w) => w.rotor), ...this.beams.map((b) => b.group)];
+    const turning = [...this.wheels.map((w) => w.rotor), ...this.beams.map((b) => b.mesh)];
     markStill(group);
     for (const part of turning) part.traverse((o) => Object.assign(o, { static: false, matrixAutoUpdate: true }));
     const updateAll = group.updateMatrixWorld.bind(group);
@@ -1390,24 +1390,13 @@ export class Monuments {
     this.mesh(parts.merge(), root);
     this.circle(site, root, 0, 0, r0, base + top);
 
-    // Haces del faro: conos de luz que giran de noche (aditivos, sin sombra).
-    const B = f.beam;
-    const radius = Math.tan(THREE.MathUtils.degToRad(B.angleDeg)) * B.length;
-    const material = beamMaterial(new THREE.Color(B.color).multiplyScalar(B.intensity), B.length, this.fog);
-    const beams = new THREE.Group();
+    // Haces del faro: giran de noche (aditivos, sin sombra), todos en un solo dibujo.
+    const beams = new THREE.Mesh(beamGeometry(f.beam), beamMaterial(f.beam, this.fog));
     beams.name = 'lighthouse-beams';
     beams.position.set(0, floor + Ln.height / 2, 0);
     beams.visible = false;
-    const [around, along] = B.tessellation;
-    for (let k = 0; k < B.count; k++) {
-      // Cono con la punta en la linterna, abierto hacia +x (fino en ambos sentidos: sin facetas).
-      const cone = new THREE.ConeGeometry(radius, B.length, around, along, true).translate(0, -B.length / 2, 0).rotateZ(Math.PI / 2);
-      const mesh = new THREE.Mesh(cone, material);
-      mesh.rotation.y = (k / B.count) * TAU;
-      beams.add(mesh);
-    }
     root.add(beams);
-    this.beams.push({ group: beams, speed: (B.rpm * TAU) / 60 });
+    this.beams.push({ mesh: beams, speed: (f.beam.rpm * TAU) / 60 });
   }
 
   /** Cada frame: ruedas y cabinas, luces, haces y relojes (a la hora `hours` del juego). */
@@ -1420,8 +1409,8 @@ export class Monuments {
       this.placeCabins(w);
     }
     for (const b of this.beams) {
-      b.group.visible = on;
-      b.group.rotation.y += b.speed * dt;
+      b.mesh.visible = on;
+      b.mesh.rotation.y += b.speed * dt;
     }
     for (const led of this.leds) led.visible = on;
     for (const c of this.clocks) if (c.shown !== hours) this.setClock(c, hours);

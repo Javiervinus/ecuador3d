@@ -49,6 +49,7 @@ import { TimeOfDay } from './render/timeOfDay';
 import { drawToCanvas } from './render/canvasSamples';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
+import { sendOnce } from './render/sendOnce';
 import { batchStill } from './render/stillBatch';
 import { allCompiled, entered as doneEntering, stillCompiling } from './render/shortcuts';
 import { askUnseen, compileUnseen, drawUnseen, forgetUnseen, stillUnseen, warmShadowPrograms } from './render/warmup';
@@ -77,6 +78,7 @@ import { loadBronzes } from './world/bronzes';
 import { blockSample, buildingCrew, Buildings, housesSample, roofTop, skylineSample } from './world/buildings';
 import { cityBlocks } from './world/cityBlocks';
 import { lightDecks } from './world/deckLight';
+import { hangBoards } from './world/overheadBoards';
 import { OverheadWires } from './world/overheadWires';
 import { districtFinder, loadDistricts } from './world/relief/districts';
 import { Plants } from './world/grounds/plants/plants';
@@ -610,6 +612,12 @@ async function main(): Promise<void> {
     }
     markStill(bridges.group);
     batchStill(bridges.group);
+    const boards = hangBoards(bridges, game.monuments.signs, heightmap);
+    if (boards) {
+      sendOnce(boards.geometry);
+      markStill(boards);
+      scene.add(boards);
+    }
     await giveWay();
   }
   // Palmeras de los malecones (junto a la baranda de los muelles) y de los retiros de las calles modeladas.

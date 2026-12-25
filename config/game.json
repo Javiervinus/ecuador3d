@@ -628,6 +628,7 @@
           "stain": { "height": 1.1, "shade": 0.62 },
           "steel": { "maxInstances": 500, "radius": [0.095, 0.045], "top": 0.82, "bends": 5, "color": "#a2a6a8", "roughness": 0.55, "metalness": 0.35 },
           "mast": { "maxInstances": 200, "radius": 0.1, "reach": 0.03, "color": "#6f7477" },
+          "hung": { "maxInstances": 200, "power": 0.45, "near": 40, "size": [0.5, 0.17, 0.42], "bracket": 0.12, "lens": 0.74, "tilt": 25, "color": "#4b4e50" },
           "bent": { "side": 0.2, "top": 0.76, "pipe": 0.04, "foot": [0, 0.3], "back": [-0.13, 0.56], "elbow": [0.23, 0.985], "tip": [0.28, 1.01], "color": "#7b766f" },
           "shaft": {
             "baseRadius": 0.14,
@@ -3983,6 +3984,7 @@
         { "name": "Vía San Jacinto de Yaguachi, Durán", "model": "walled", "at": [[6883.2, 1113.7], [6897.0, 1117.9]] },
         { "name": "Manuel Galecio Ligero", "model": "slot", "at": [[-1782.8, 1117.7]] },
         { "name": "Puente Estero - El Muerto", "model": "beam", "at": [[-4712.9, 6336.8]] },
+        { "name": "Puentes a la isla Santay: el de Guayaquil y el de Durán", "model": "bent", "at": [[-1097.6, 4740.1], [1777.1, 1857.6]] },
         { "name": "Viaducto de salidas del aeropuerto", "model": "terminal", "at": [[-1341.1, -3000.9]], "edges": ["railing", "railing"], "wall": "#b3a68f", "place": true }
       ],
       "models": {
@@ -4108,6 +4110,26 @@
           "post": { "every": 1.9, "radius": 0.06, "height": 0.95, "sides": 4, "color": "#d8d8d2", "cap": "#dededa", "finish": "plain" },
           "tubes": { "sides": 6, "list": [{ "at": 0.88, "radius": 0.05, "color": "#d8d8d2", "finish": "plain" }, { "at": 0.52, "radius": 0.035, "color": "#d8d8d2", "finish": "plain" }, { "at": 0.18, "radius": 0.035, "color": "#d8d8d2", "finish": "plain" }] }
         },
+        "bent": {
+          "on": "railing",
+          "side": 0,
+          "source": "«Puente santay.jpg», Spring Travel, 2014-07-29, CC BY-SA 4.0, y las fotos de la agencia ANDES del 2018-06-21, CC BY-SA 2.0, en Wikimedia Commons (láminas que se abren hacia afuera y vuelven arriba, pasamanos redondo, un tubo en el quiebre y cables; ±0,1 m)",
+          "base": { "height": 0.06, "width": 0.14, "color": "#8f8c84" },
+          "verge": true,
+          "post": { "every": 2.4, "radius": 0.05, "height": 1.09, "sides": 4, "bent": { "path": [[0.04, -0.3], [0.26, 0.76], [0.03, 1.06]], "size": [0.2, 0.07] }, "color": "#b9bfbe", "cap": "#c6cbca", "finish": "plain" },
+          "tubes": {
+            "sides": 6,
+            "list": [
+              { "at": 1.09, "out": 0.01, "radius": 0.055, "color": "#a3a9ab", "finish": "plain" },
+              { "at": 0.79, "out": 0.17, "radius": 0.035, "color": "#a3a9ab", "finish": "plain" },
+              { "at": 0.66, "out": 0.15, "radius": 0.009, "color": "#7d8385", "finish": "plain" },
+              { "at": 0.53, "out": 0.12, "radius": 0.009, "color": "#7d8385", "finish": "plain" },
+              { "at": 0.4, "out": 0.09, "radius": 0.009, "color": "#7d8385", "finish": "plain" },
+              { "at": 0.27, "out": 0.07, "radius": 0.009, "color": "#7d8385", "finish": "plain" },
+              { "at": 0.14, "out": 0.04, "radius": 0.009, "color": "#7d8385", "finish": "plain" }
+            ]
+          }
+        },
         "river": {
           "on": "barrier",
           "side": 0,
@@ -4199,7 +4221,9 @@
       "clear": { "gap": 0.4, "step": 1, "along": 0.45, "outside": 6 },
       "sides": { "road": 10, "foot": 4, "steps": 4 },
       "hung": [
-        { "name": "Puente Estero - El Muerto: el tablero cuelga de los arcos", "at": [-4721.3, 6344], "reach": 78 }
+        { "name": "Puente Estero - El Muerto: el tablero cuelga de los arcos", "at": [-4721.3, 6344], "reach": 78 },
+        { "name": "Puente de Guayaquil a la isla Santay: el tablero va en su cercha, de estación a estación", "at": [-1036.5, 4745], "reach": 347 },
+        { "name": "Puente de Durán a la isla Santay: igual", "at": [1777.8, 1850.7], "reach": 247 }
       ],
       "own": [
         { "name": "Viaducto de salidas del aeropuerto: una fila de columnas bajo la calzada; la otra va bajo la vereda techada", "at": [-1341.1, -3000.9], "spacing": 11, "column": 1.2, "offsets": [-1.1], "cap": [-1.9, 4.15], "color": "#b3a68f" }
@@ -4306,6 +4330,7 @@
       "openStep": 0.6
     },
     "bentLamps": [[2014.1, -1755.2], [2040.9, -1767.4], [-67.7, -2382.2], [-54.8, -2355.7], [809.4, -2474.9], [783.0, -2437.5]],
+    "reflectors": { "every": 24, "apart": 18, "out": 0.62, "pair": 6, "gap": 1.5, "clear": [3.8, 12] },
     "lampShadowDepth": 0.25
   },
   "monuments": {
@@ -5379,14 +5404,14 @@
         "beam": {
           "count": 2,
           "length": 320,
-          "angleDeg": 3,
+          "angleDeg": 2.4,
+          "start": 1,
           "rpm": 5,
-          "intensity": 0.22,
+          "intensity": 0.07,
           "color": "#fff1cf",
-          "tessellation": [
-            64,
-            8
-          ]
+          "edge": 3,
+          "falloff": 1.5,
+          "segments": 8
         },
         "lanternGlow": {
           "color": "#fff1cf",
@@ -6183,6 +6208,26 @@
         "headingDeg": 90,
         "exclude": 0,
         "flood": 0.35
+      },
+      {
+        "id": "puenteGuayaquilSantay",
+        "type": "pavilion",
+        "file": "puente-guayaquil-santay",
+        "lat": -2.217932,
+        "lon": -79.8818568,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.3
+      },
+      {
+        "id": "puenteDuranSantay",
+        "type": "pavilion",
+        "file": "puente-duran-santay",
+        "lat": -2.1918232,
+        "lon": -79.8565007,
+        "headingDeg": 90,
+        "exclude": 0,
+        "flood": 0.3
       },
       {
         "id": "puenteSamborondon",

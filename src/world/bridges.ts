@@ -506,10 +506,12 @@ export class Bridges {
     this.z0 = zmin;
     this.cellCols = Math.ceil((nx * size) / cfg.index.cell);
 
-    const masts = this.masts(manifest.lamps?.flags.led ?? 0);
-    const street = data.lamps.length;
-    const l = [...data.lamps, ...masts];
+    const led = manifest.lamps?.flags.led ?? 0;
     const groundFlag = manifest.bridges?.groundFlag ?? 0;
+    const masts = this.masts(led);
+    const street = data.lamps.length;
+    const hung = street + masts.length;
+    const l = [...data.lamps, ...masts, ...this.reflectors(led | groundFlag)];
     const bent = this.records.filter((b) => cfg.bentLamps.some(([x, z]) => passes(b.pts, x, z)));
     const own = l.map((r) => posts.find((p) => Math.hypot(r[0] - p[0], r[1] - p[1]) < 1));
     this.lamps = {
@@ -521,7 +523,7 @@ export class Bridges {
       arm: Float32Array.from(l, (r) => r[4]),
       flags: Uint8Array.from(l, (r) => r[5]),
       ground: Uint8Array.from(l, (r) => (r[5] & groundFlag ? 1 : 0)),
-      pole: Uint8Array.from(l, (r, k) => (own[k] ? POLE.none : k >= street ? POLE.mast : bent.some((b) => passes(b.pts, r[0], r[1], b.width / 2 + b.margin + 1)) ? POLE.bent : r[5] & groundFlag ? POLE.concrete : POLE.steel)),
+      pole: Uint8Array.from(l, (r, k) => (own[k] ? POLE.none : k >= hung ? POLE.hung : k >= street ? POLE.mast : bent.some((b) => passes(b.pts, r[0], r[1], b.width / 2 + b.margin + 1)) ? POLE.bent : r[5] & groundFlag ? POLE.concrete : POLE.steel)),
     };
 
     const channels = roads.drawOrder;
@@ -604,6 +606,40 @@ export class Bridges {
       console.warn('[bridges] sin puentes:', err);
       return null;
     }
+  }
+
+  /**
+   * El costado de tablero (de calzada o de paso peatonal) más cercano a (x, z) que ve de frente quien va hacia `heading` (grados desde el norte):
+   * un punto a `gap` m por fuera del borde, el alto del tablero ahí y hacia dónde mira quien lo lee de frente.
+   * Null si no hay ninguno a `reach` m.
+   */
+  sideAt(x: number, z: number, heading: number, gap: number, reach: number): { x: number; z: number; y: number; heading: number } | null {
+    const turn = THREE.MathUtils.degToRad(heading);
+    const [fx, fz] = [Math.sin(turn), -Math.cos(turn)];
+    let best = reach;
+    let found: { x: number; z: number; y: number; heading: number } | null = null;
+    for (const b of this.records) {
+      if (b.kind !== 'road' && b.kind !== 'foot') continue;
+      const out = b.width / 2 + b.margin + gap;
+      for (let k = 0; k + 5 < b.pts.length; k += 3) {
+        const [ax, az, ay, bx, bz, by] = b.pts.slice(k, k + 6);
+        const [dx, dz] = [bx - ax, bz - az];
+        const long = Math.hypot(dx, dz) || 1;
+        // Hacia afuera, del lado de quien viene. Un tablero que va con él no le muestra ningún costado.
+        const facing = (dz * fx - dx * fz) / long;
+        if (Math.abs(facing) < 0.4) continue;
+        const side = facing > 0 ? -1 : 1;
+        const [nx, nz] = [(side * dz) / long, (-side * dx) / long];
+        const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (long * long)));
+        const [px, pz] = [ax + dx * t + nx * out, az + dz * t + nz * out];
+        const far = Math.hypot(px - x, pz - z);
+        if (far < best) {
+          best = far;
+          found = { x: px, z: pz, y: ay + (by - ay) * t, heading: THREE.MathUtils.radToDeg(Math.atan2(-nx, nz)) };
+        }
+      }
+    }
+    return found;
   }
 
   /** Dónde están las pilas y su radio. */
@@ -998,14 +1034,14 @@ export class Bridges {
 
   /** A cuántos metros queda un punto del borde de la calzada más cercana que pasa por debajo (negativo: adentro). */
   private laneGap(b: BridgeRecord, x: number, z: number): number {
-    return Math.min(
-      ...(b.under ?? []).map(([half, x0, z0, x1, z1]) => {
-        const dx = x1 - x0;
-        const dz = z1 - z0;
-        const t = Math.min(Math.max(((x - x0) * dx + (z - z0) * dz) / Math.max(dx * dx + dz * dz, 1e-6), 0), 1);
-        return Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half;
-      }),
-    );
+    let gap = Infinity;
+    for (const [half, x0, z0, x1, z1] of b.under ?? []) {
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const t = Math.min(Math.max(((x - x0) * dx + (z - z0) * dz) / Math.max(dx * dx + dz * dz, 1e-6), 0), 1);
+      gap = Math.min(gap, Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half);
+    }
+    return gap;
   }
 
   /**
@@ -1254,6 +1290,44 @@ export class Bridges {
     return out;
   }
 
+  /** Los reflectores colgados bajo los pasos a desnivel, sobre las calles que cruzan: x, z, y del suelo, alto, hacia dónde miran (rad) y banderas. */
+  private reflectors(flags: number): number[][] {
+    const cfg = this.cfg.reflectors;
+    const out: number[][] = [];
+    /** Dónde ya hay: un puente al lado de otro se alumbra con los del primero. */
+    const taken: [number, number][] = [];
+    for (const b of this.records) {
+      if (b.kind !== 'road' || b.attached || !b.under?.length) continue;
+      const rows = resample(b, this.cfg.sampleStep);
+      const lit = Array.from(rows.part, (part, i) => {
+        if (part !== PART.span) return false;
+        const free = rows.y[i] - b.deck - this.heightmap.sample(rows.x[i], rows.z[i]);
+        return free >= cfg.clear[0] && free <= cfg.clear[1] && this.laneGap(b, rows.x[i], rows.z[i]) <= cfg.gap;
+      });
+      const across = b.width >= cfg.pair ? [-1, 1] : [1];
+      for (let i = 0; i < rows.n - 1; i++) {
+        if (!lit[i]) continue;
+        const from = i;
+        while (i < rows.n - 2 && lit[i + 1]) i++;
+        const length = rows.s[i + 1] - rows.s[from];
+        const count = Math.max(1, Math.round(length / cfg.every));
+        for (let k = 0; k < count; k++) {
+          const r = this.rowAt(rows, from, i + 1, rows.s[from] + (length * (k + 0.5)) / count);
+          if (taken.some(([x, z]) => Math.hypot(x - r.x, z - r.zz) < cfg.apart)) continue;
+          taken.push([r.x, r.zz]);
+          for (const side of across) {
+            const edge = side * (b.width / 2) * cfg.out;
+            const [x, z] = [r.x + r.sx * edge, r.zz + r.sz * edge];
+            const ground = this.heightmap.sample(x, z);
+            // Miran hacia el eje.
+            out.push([x, z, ground, r.y - b.deck - ground, Math.atan2(-r.sz * side, -r.sx * side), flags]);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
   /** Lo que lleva encima un paso peatonal como en su foto, en los tramos `spans` (de fila a fila). */
   private buildTop(model: CanopyModel, rows: Rows, spans: readonly (readonly [number, number])[], W: number, g: Group): void {
     const half = W + model.rib.out;
@@ -1352,6 +1426,11 @@ export class Bridges {
         }
       }
     }
+  }
+
+  /** Un poste ajeno a los tableros (la pata de un pórtico): que nadie lo atraviese. */
+  addPost(x: number, z: number, r: number, top: number): void {
+    this.addPier({ x, z, r, top, base: this.heightmap.sample(x, z), dx: 0, dz: 0 });
   }
 
   private addPier(pier: Pier): void {
