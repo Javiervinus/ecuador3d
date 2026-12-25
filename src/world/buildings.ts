@@ -344,8 +344,9 @@ export class Buildings {
     }
     imagery.onChange((i, j, image) => {
       const chunk = this.loaded.get(this.key(i, j));
-      if (!chunk) return;
+      if (!chunk) return false;
       for (const material of [chunk.material, ...this.relief.materialsOf(this.key(i, j))]) setRoofImage(material, image);
+      return true;
     });
     sky.onChange((i, j, texture) => {
       const chunk = this.loaded.get(this.key(i, j));

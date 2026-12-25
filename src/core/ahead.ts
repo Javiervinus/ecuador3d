@@ -3,32 +3,25 @@
  * antes sin repartirse la red con lo que sigue. Se guardan como viajan, comprimidos, y cada uno se entrega una sola vez.
  */
 
-/** Baja un archivo entero; `null` si no llegó. */
-type Get = (url: string) => Promise<Blob | null>;
+/** Un archivo entero, o `null` si no llegó. */
+export type Taken = (url: string, file: Blob | null) => void;
+
+/** Quien los baja. La segunda tanda espera también a `beside`, que baja por su cuenta a la vez que la primera. */
+type Bring = (batches: string[][], atOnce: number, beside: Promise<unknown>, take: Taken) => void;
 
 const known = new Map<string, Promise<Blob | null>>();
 
-/** Baja las tandas de `batches`, cada una de a `atOnce`. La segunda espera también a `beside`, que baja por su cuenta a la vez que la primera. */
-export function fetchAhead(batches: string[][], atOnce: number, get: Get, beside: Promise<unknown> = Promise.resolve()): void {
-  let before: Promise<unknown> = Promise.resolve();
-  batches.forEach((urls, n) => {
-    const asked = urls.filter((url) => !known.has(url));
-    let next = 0;
-    const lines = Array.from({ length: atOnce }, () => (n === 1 ? Promise.all([before, beside.catch(() => {})]) : before) as Promise<unknown>);
-    const files = asked.map((url) => {
-      let arrived!: (file: Blob | null) => void;
-      known.set(url, new Promise((resolve) => (arrived = resolve)));
-      return { url, arrived };
-    });
-    const work = async (turn: Promise<unknown>): Promise<void> => {
-      await turn;
-      while (next < files.length) {
-        const { url, arrived } = files[next++];
-        arrived(await get(url));
-      }
-    };
-    before = Promise.all(lines.map(work));
-  });
+/** Baja las tandas de `batches`, una detrás de otra y cada una de a `atOnce`. */
+export function fetchAhead(batches: string[][], atOnce: number, beside: Promise<unknown>, bring: Bring): void {
+  const arrived = new Map<string, (file: Blob | null) => void>();
+  const asked = batches.map((urls) =>
+    urls.filter((url) => {
+      if (known.has(url)) return false;
+      known.set(url, new Promise((resolve) => arrived.set(url, resolve)));
+      return true;
+    }),
+  );
+  bring(asked, atOnce, beside, (url, file) => arrived.get(url)?.(file));
 }
 
 /** Ese archivo, cuando le toque llegar; `null` si no estaba en la fila o falló: lo pide quien lo necesita, con sus reintentos. */

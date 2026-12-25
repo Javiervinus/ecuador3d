@@ -164,7 +164,9 @@ async function main(): Promise<void> {
   const firstCharacter = roster.initial();
   const { gate } = game.prewarm;
   // El relieve y las calles no necesitan la tarjeta gráfica: se abren mientras el navegador la entrega.
-  const reliefJob = Heightmap.load(manifestUrl, manifest.heightmap);
+  let reliefHere = (): void => {};
+  const reliefBytes = new Promise<void>((resolve) => (reliefHere = resolve));
+  const reliefJob = Heightmap.load(manifestUrl, manifest.heightmap, reliefHere);
   // Si falla, lo dice quien lo espera más abajo.
   reliefJob.catch(() => {});
   // Todo lo que hace falta para entrar baja por tandas, en el orden en que da trabajo: con el relieve (lo pide index.html) se
@@ -184,13 +186,14 @@ async function main(): Promise<void> {
         ...atPage(vehiclesConfig.skin.file),
         ...atWorld(spots?.url),
         ...atPage(lastPart(wholeColor)),
+        ...[firstPart(surface), splits(surface) ? lastPart(surface) : undefined].flatMap(atPage),
         ...(paths ? [...atWorld(paths.url), ...[peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].flatMap(atPage)] : []),
-        ...[firstPart(surface), splits(surface) ? lastPart(surface) : undefined, overviewFile && splits(overviewFile) ? lastPart(overviewFile) : undefined].flatMap(atPage),
+        ...atPage(overviewFile && splits(overviewFile) ? lastPart(overviewFile) : undefined),
       ],
     ],
     gate.downloads,
+    Promise.race([reliefBytes, reliefJob]),
     downloadAside,
-    reliefJob,
   );
   // Dónde termina cada calzada y va lo que se planta en las veredas; sin el archivo, lo que digan los datos.
   const fitJob = StreetFit.load(manifestUrl, manifest).catch((err: unknown) => (console.warn('[streets] falta correr npm run streets:', err), null));
@@ -365,7 +368,7 @@ async function main(): Promise<void> {
           edges,
         ).then((it) => {
           // Con los postes ya se sabe cuánto alumbran los tableros: es una cuenta larga, y se hace en un worker.
-          if (it && deck) it.askDecks(() => deck.nightJob(it.data, game.render.lighting.streetLights));
+          if (it && deck) it.askDecks(deck.nightJob(it.data, game.render.lighting.streetLights));
           return it;
         }),
       ),
@@ -499,6 +502,9 @@ async function main(): Promise<void> {
       drawUnseen(scene, paint);
     }
   };
+  // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad. Sale entera de la configuración y del manifest.
+  let cableCars: Promise<Aerialways | null> | null = null;
+  const cableway = (): Promise<Aerialways | null> => (cableCars ??= Aerialways.load(manifest, game.aerialways, game.render.fog));
   /** Lo de alrededor de la llegada que se arma al hacer falta (los lugares, su suelo). */
   let placesHere: Promise<void> = Promise.resolve();
   // Mientras llegan las calles se hace todo lo que no las necesita, y se piden los programas de lo que ya está puesto: detrás
@@ -509,7 +515,7 @@ async function main(): Promise<void> {
       for (const it of [monuments, groundScene, structures, avenueWalls, avenuePoles]) void compileUnseen(renderer, it.group, camera, scene);
       if (debutsAreSlow()) void rehearse().catch((err: unknown) => console.warn('[entrada]', err));
     }
-    void placesHere.then(shapeVehicles).catch((err: unknown) => console.warn('[entrada]', err));
+    void placesHere.then(shapeVehicles).then(cableway).catch((err: unknown) => console.warn('[entrada]', err));
   }
   const [lamps, fit] = await streetsJob;
   const trees = new Trees(
@@ -1376,15 +1382,6 @@ async function main(): Promise<void> {
       yield* monuments.seats;
     },
   };
-  void soon('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
-    // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
-    await loaded.warm(compile);
-    await nextFrame();
-    await loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
-    restHere(loaded.group);
-    scene.add(loaded.group);
-    pedestrians = loaded;
-  });
   void soon('relief', () => first.then(() => true), () => bringMaterials('surface'));
   /** Lo de alrededor sube entero, también lo que queda a la espalda: sin esto subía al girar, con la imagen a la vista. */
   void soon('behind', () => first.then(() => true), async () => {
@@ -1396,6 +1393,18 @@ async function main(): Promise<void> {
     });
     for (const o of close) await uploads.tree(o);
   });
+  // El relieve entero. Lo que va en fila (`inLine`) no puede esperar a entrar: detrás viene la gente.
+  void (inLine ? soon : later)('fine', () => (inLine ? first : entered).then(() => true), () => bringMaterials('fine'));
+  // Al final: lo suyo es lo que más pesa de lo cercano, y con internet lento se entra sin esperarlo (`gate.maxMs`).
+  void soon('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
+    // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
+    await loaded.warm(compile);
+    await nextFrame();
+    await loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
+    restHere(loaded.group);
+    scene.add(loaded.group);
+    pedestrians = loaded;
+  });
   // El Hemiciclo de La Rotonda, ya hecho. Se espera solo si se entra al lado. Al final de lo cercano: en fila (`inLine`),
   // lo que viene detrás de algo que espera a entrar también esperaría.
   const { x: rx, z: rz } = monuments.group.getObjectByName('rotonda')?.position ?? { x: Infinity, z: 0 };
@@ -1403,15 +1412,13 @@ async function main(): Promise<void> {
     await compile(new THREE.Group().add(loaded.near, loaded.far));
     monuments.setBronzes(loaded);
   });
-  // El relieve y la vista general se entran a la mitad de tamaño: el resto pesa tres cuartas partes, y se afina de a poco.
-  void later('fine', () => entered.then(() => true), () => bringMaterials('fine'));
+  // La vista general entró a la mitad de tamaño: el resto pesa tres cuartas partes, y se afina de a poco.
   void later('overview', () => imagery.sharpenOverview(), (whole) => {
     terrain.setFarPhoto(whole);
     water.setPhoto(whole, wholeMap);
   });
-  // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad.
   let aerialways: Aerialways | null = null;
-  void later('aerialways', () => Aerialways.load(manifest, game.aerialways, game.render.fog), async (loaded) => {
+  void later('aerialways', cableway, async (loaded) => {
     await compile(loaded.group);
     scene.add(loaded.group);
     aerialways = loaded;

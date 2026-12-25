@@ -279,12 +279,13 @@ export class Terrain {
     return wanted.sort((a, b) => a.d - b.d);
   }
 
-  private setImage(i: number, j: number, image: ChunkImage, soft: number): void {
+  private setImage(i: number, j: number, image: ChunkImage, soft: number): boolean {
     const chunk = this.near.get(this.key(i, j));
-    if (!chunk) return;
+    if (!chunk) return false;
     setPhoto(chunk.material, image);
     chunk.soft = Math.max(chunk.soft, soft);
     this.enter(chunk);
+    return true;
   }
 
   private enter(chunk: NearChunk): void {

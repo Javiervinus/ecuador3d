@@ -467,9 +467,10 @@ export class StreetLamps {
   }
 
   /** Pide la luz de los postes sobre los puentes (world/deckLight.ts); la entrega `takeDecks`. */
-  askDecks(job: () => DeckJob): void {
+  askDecks(job: DeckJob): void {
     this.wantsDecks = true;
-    this.worker.post(() => [{ type: 'decks', ...job() } satisfies LampMessage]);
+    // Se toma ahora: cuando el worker arranque, los tableros ya se juntaron en otras mallas.
+    this.worker.post(() => [{ type: 'decks', ...job } satisfies LampMessage]);
   }
 
   /** La luz sobre los puentes si ya está, una sola vez: la que llegue después no se guarda. */

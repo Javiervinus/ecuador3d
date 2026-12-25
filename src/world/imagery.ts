@@ -3,6 +3,7 @@ import type { Course } from '../core/course';
 import type { GeoFrame } from '../core/geo';
 import { SteadyWorker } from '../core/steadyWorker';
 import type { InFlight } from '../core/inFlight';
+import { nextFrame } from '../core/pace';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { pixelsPerMeter, worldScale } from '../render/screen';
 import { sendTextureOnce } from '../render/sendOnce';
@@ -22,8 +23,8 @@ export interface ChunkImage {
   matrix: THREE.Matrix3;
 }
 
-/** `soft`: a cuántos metros por píxel se veía ese suelo hasta ahora. */
-type Listener = (i: number, j: number, image: ChunkImage, soft: number) => void;
+/** `soft`: a cuántos metros por píxel se veía ese suelo hasta ahora. Devuelve si tenía puesto ese tramo. */
+type Listener = (i: number, j: number, image: ChunkImage, soft: number) => boolean;
 
 interface Streamed {
   zoom: number;
@@ -154,7 +155,8 @@ export class Imagery {
     this.overview = texture;
     this.overviewCrops.clear();
     const { nx, nz } = this.manifest.chunks;
-    for (let k = 0; k < nx * nz; k++) if (!this.streamed.has(k)) this.emit(k % nx, Math.floor(k / nx), this.overviewTexel * 2);
+    // Un tramo por cuadro: cambiarle la foto a todos los que están puestos traba dos cuadros seguidos.
+    for (let k = 0; k < nx * nz; k++) if (!this.streamed.has(k) && this.emit(k % nx, Math.floor(k / nx), this.overviewTexel * 2)) await nextFrame();
     return texture;
   }
 
@@ -228,9 +230,12 @@ export class Imagery {
     return this.streamed.get(this.key(i, j))?.image ?? this.overviewImage(i, j);
   }
 
-  private emit(i: number, j: number, soft: number): void {
+  /** Si alguien tenía puesto ese tramo. */
+  private emit(i: number, j: number, soft: number): boolean {
     const image = this.current(i, j);
-    for (const fn of this.listeners) fn(i, j, image, soft);
+    let used = false;
+    for (const fn of this.listeners) used = fn(i, j, image, soft) || used;
+    return used;
   }
 
   /** Metros por píxel de la foto más fina. */

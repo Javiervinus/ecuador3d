@@ -68,7 +68,7 @@
       "when": "(pointer: coarse)",
       "overrides": {
         "textures": { "transcoders": 1, "inLine": true },
-        "prewarm": { "inLine": true },
+        "prewarm": { "inLine": true, "gate": { "maxMs": 7000 } },
         "water": { "bedEvery": 2 },
         "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
@@ -869,7 +869,7 @@
     "quietFrames": 3,
     "maxWaitMs": 15000,
     "gate": {
-      "maxMs": 10000,
+      "maxMs": 4000,
       "downloads": 2,
       "photos": 250,
       "bronzes": 300,
