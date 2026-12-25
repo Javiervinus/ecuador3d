@@ -40,8 +40,10 @@ flowchart LR
 
 | Carpeta | Qué hay | No importa |
 |---|---|---|
-| `src/main.ts` | La entrada y el cuadro | |
-| `src/app/` | Lo que une las piezas al jugar: suelo y choques, personaje, viajes y pantallas | |
+| `src/main.ts` | El orden de la entrada, nada más | |
+| `src/app/boot/` | Cada paso de la entrada en su archivo. Solo la importa `main.ts` | |
+| `src/app/play/` | Un cuadro: `turns.ts` y `loop.ts` dicen el orden, y `systems.ts`, qué se actualiza del mundo | `boot/`, tampoco sus tipos |
+| `src/app/` | Lo demás que une las piezas al jugar: suelo y choques, personaje, viajes y pantallas | `boot/`, tampoco sus tipos |
 | `src/core/` | Lo que no sabe de 3D: descargas, orden de carga, teclas, ajustes, reparto del tiempo por cuadro | A nadie, tampoco `three` |
 | `src/render/` | La imagen: renderer, luz, materiales, calidad y los arreglos a three.js | `world/`, `vehicles/`, `player/`, `ui/`, `meter/` |
 | `src/world/` | La ciudad: casas, calles, terreno, lugares, puentes, tráfico y gente | `ui/`, `meter/` |
@@ -57,28 +59,38 @@ Los límites entre carpetas los revisa `.oxlintrc.json`. Tampoco hay vueltas: si
 
 ## La entrada
 
-Lo primero que abre `main.ts` es `core/profile`: ajusta la config al aparato, y tiene que hacerlo antes de que otro
-módulo la lea. Lo cuida `tests/entry.test.ts`. Después, en este orden; cada paso empieza apenas tiene lo suyo, sin
-esperar a los demás:
+Lo primero que abre `main.ts`, después de con qué se avisa un fallo, es `core/profile`: ajusta la config al aparato, y
+tiene que hacerlo antes de que otro módulo la lea. Lo cuida `tests/entry.test.ts`. Después, en este orden; cada paso
+empieza apenas tiene lo suyo, sin esperar a los demás. Los archivos son de `src/app/boot/`:
 
-1. Se piden los archivos y se abre la tarjeta gráfica.
-2. Relieve, suelos propios, túneles, lugares y puentes: la física entera de los lugares queda lista aquí.
-3. Casas y calles de alrededor, en los workers.
-4. Lo que depende de las calles: veredas, cables, postes, tráfico y gente.
-5. Se compilan los programas de lo que se va a ver y se dibuja detrás de la pantalla de carga.
-6. Se abre el telón cuando lo cercano está completo (`prewarm.gate`).
+| | Qué pasa | Dónde |
+|---|---|---|
+| 1 | Se piden los archivos y se abre la tarjeta gráfica | `askFirst` (`firstAsks.ts`), `openRenderer` (`openRenderer.ts`) |
+| 2 | Relieve, suelos propios, túneles, lugares y puentes: la física entera de los lugares queda lista aquí | `loadCity` (`loadCity.ts`) los pide con `askCity` (`cityJobs.ts`) y los arma `LandJobs` (`landJobs.ts`) |
+| 3 | Casas y calles de alrededor, en los workers | `raiseCity` (`raise.ts`) |
+| 4 | Lo que depende de las calles: veredas, árboles, cables y postes | `dressCity` (`dress.ts`) |
+| 5 | Quien juega, sus viajes y las pantallas; y se le pone donde empieza | `openGame` (`openGame.ts`), `prepareNearby` (`prepareNearby.ts`) |
+| 6 | Detrás de la pantalla de carga: los programas de lo que se va a ver, el tráfico y la gente | `startPlaying` (`startPlaying.ts`), `startWork` (`startWork.ts`), `workBehind` (`behind.ts`) |
+| 7 | Se abre el telón cuando lo cercano está completo (`prewarm.gate`) | `EntryGate` (`entryGate.ts`) |
+
+Los pasos 2 a 4 van dentro de `loadCity`.
 
 ## Un cuadro
 
-El orden importa: cada paso usa lo que dejó el anterior.
+El orden importa: cada paso usa lo que dejó el anterior. `Loop.frame` (`loop.ts`) empieza cada cuadro, y
+`Turns.played` (`turns.ts`) hace los pasos 2 a 6. Los archivos son de `src/app/play/`, salvo que se diga otra cosa:
 
-1. Teclas y pantallas. En pausa el mundo no avanza, y solo se dibuja si algo cambió a la vista.
-2. El cuerpo: el jugador o el carro, y los choques.
-3. La cámara.
-4. El mundo: luz, alumbrado, lugares, plantas, gente, tráfico y agua.
-5. La carga: qué pedir y qué soltar según hacia dónde se va (`core/course.ts`).
-6. HUD y mapa.
-7. Dibujar, y con lo que sobra del cuadro subir lo que llegó (`core/frameBudget.ts`).
+| | Qué pasa | Dónde |
+|---|---|---|
+| 1 | Teclas de las pantallas. En pausa el mundo no avanza, y solo se dibuja si algo cambió a la vista | `ScreenKeys` (`src/app/screenKeys.ts`), `Turns.paused` (`turns.ts`) |
+| 2 | La hora, y lo que se pide con una tecla: cambiar de personaje, subir al carro | `Hours` (`hours.ts`), `Actions` (`actions.ts`) |
+| 3 | El cuerpo, a pie o en el carro, con sus choques; y la cámara detrás | `Body` (`body.ts`) |
+| 4 | El mundo: luz, alumbrado, lugares, plantas, gente, tráfico y agua | `World` (`world.ts`), una fila por sistema en `systems.ts` |
+| 5 | La carga: qué pedir y qué soltar según hacia dónde se va | `loadRows` (`systems.ts`), `src/core/course.ts` |
+| 6 | HUD y mapa | `Status` (`status.ts`), `Maps` (`src/app/maps.ts`) |
+| 7 | Dibujar, y con lo que sobra del cuadro subir lo que llegó | `View` (`view.ts`), `src/core/frameBudget.ts` |
+
+Las piezas de un cuadro se juntan una sola vez, al entrar: `openLoop`, `openView` y `openWorld`, en `src/app/boot/`.
 
 ## Un lugar modelado
 
@@ -91,10 +103,25 @@ Un lugar es un archivo en `config/sites/` o `config/streets/` con un `type`, y c
 | `signs`, `lights`, `clear` | Letreros, luces y dónde no va nada de los datos |
 | `load` | Baja lo que pesa aparte (figuras esculpidas) |
 | `build` | Lo arma por pasos, con las piezas del `PlaceKit` |
+| `landmark: true` | Se ve desde toda la ciudad: se arma entero al abrir y no se suelta (Palacio, faro, rueda) |
 
 `build` corre dos veces. Al entrar solo cuenta la física, para que nadie atraviese un edificio que todavía no se ve.
-Al acercarse se arma lo que se dibuja, y al alejarse se suelta. Ocho tipos viejos (Palacio, iglesia, columna, parque,
-Hemiciclo, faro, rueda y calle) todavía viven dentro de `monuments.ts` y se están pasando a este contrato.
+Al acercarse se arma lo que se dibuja, y al alejarse se suelta. Todos los lugares pasan por aquí, sin excepciones.
+
+Lo que más se usa del `PlaceKit`:
+
+| Pieza | Para qué |
+|---|---|
+| `block`, `box`, `circle`, `ring`, `post`, `ground` | La física: qué se choca, qué se trepa y qué se pisa |
+| `near`, `far` | Lo que solo se ve de cerca, o de lejos |
+| `site(x, z)` | Un pedazo con su propia física y sus propias distancias: un lugar grande no se recorre entero |
+| `finish` | El material con otro acabado: vidrio, metal, calado |
+| `footing(radius, samples)` | El suelo más alto y el más bajo alrededor: dónde se asienta y hasta dónde baja su pie |
+| `tree`, `palm`, `seat`, `car` | Lo que la ciudad dibuja junto con lo suyo |
+| `live.each(parts, step)` | Lo que se mueve o se prende en cada cuadro. `step` recibe los segundos que lleva andando el mundo y si hay luces: nunca un reloj propio, así dos partidas en el mismo segundo se ven iguales |
+| `live.reflect(count, write)` | Luces que se reflejan en el río |
+
+`live` es solo para los `landmark`: se junta mientras se abre el juego.
 
 ## Dónde se agrega algo
 
@@ -104,6 +131,8 @@ Hemiciclo, faro, rueda y calle) todavía viven dentro de `monuments.ts` y se est
 | Un tipo de lugar | Un archivo en `src/world/` con su `PlaceType`, y su nombre en `PLACE_TYPES` (`places/list.ts`) |
 | Un barrio con su estilo de casas | `config/districts.json`; se comprueba con `npm run check:districts` |
 | Un dibujo de material | `src/render/shading/`, y se usa desde `surface()` del material |
+| Algo que cambia en cada cuadro | Una fila en `src/app/play/systems.ts`, en su grupo |
+| Un paso de la entrada | Un archivo en `src/app/boot/`, y su llamada donde le toca |
 | Un ajuste | `config/`, nunca un número en el código |
 
 ## Pruebas

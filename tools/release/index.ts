@@ -19,7 +19,8 @@
  * Termina con error si algo no pasa. No va en GitHub: necesita el mapa y una tarjeta gráfica. Mientras corre, que no haya
  * otra cosa usando la tarjeta.
  */
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -105,10 +106,10 @@ const PARTS: Record<string, Part> = {
     ),
 };
 
-/** Los revisores que ya existían, cada uno con su propio comando. */
-function checker(name: string, ...args: string[]): void {
-  const { status } = spawnSync(process.execPath, [`pipeline/${name}.ts`, ...args], { stdio: 'inherit' });
-  report(status === 0, name);
+/** Los revisores que ya existían, cada uno con su propio comando. Sin parar este proceso, que sirve las dos versiones. */
+async function checker(name: string, ...args: string[]): Promise<void> {
+  const [code] = (await once(spawn(process.execPath, [`pipeline/${name}.ts`, ...args], { stdio: 'inherit' }), 'close')) as [number | null];
+  report(code === 0, name);
 }
 
 const CHECKERS = ['mapa', 'barrios', 'bucles', 'armar'];
@@ -122,7 +123,7 @@ if (wanted.includes('mapa')) {
   const changes = await mapChanges();
   report(!changes, 'el mapa es el publicado', changes && `${changes}. Si es a propósito: npm run map:sums`);
 }
-if (wanted.includes('barrios')) checker('check_districts');
+if (wanted.includes('barrios')) await checker('check_districts');
 const parts = wanted.filter((part) => PARTS[part]);
 if (parts.length || wanted.some((part) => part === 'bucles' || part === 'armar')) {
   const served: Served[] = [];
@@ -132,7 +133,7 @@ if (parts.length || wanted.some((part) => part === 'bucles' || part === 'armar')
     const { stop } = await serve(await buildOf(await treeOf(ref)), ports[k]);
     served.push({ url: `http://localhost:${seen[k]}/`, stop });
   }
-  if (wanted.includes('bucles')) checker('check_pixel_loops', served[1].url, options.chrome);
+  if (wanted.includes('bucles')) await checker('check_pixel_loops', served[1].url, options.chrome);
   for (const profile of profiles) {
     for (const part of parts) {
       console.log(`\n${part}, ${PROFILES[profile].title}`);
