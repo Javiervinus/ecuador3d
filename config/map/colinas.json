@@ -22,9 +22,9 @@
     {"at": [-2.1288146, -79.9138231], "do": "shape", "ring": [[-2.1288471, -79.9137305], [-2.1287802, -79.9137323], [-2.1287784, -79.9138024], [-2.128697, -79.9138043], [-2.1286971, -79.9138358], [-2.1288472, -79.913833]], "height": 5.2, "why": "la planta estaba corrida: va donde está el techo en la foto aérea"},
     {"at": [-2.1287332, -79.9137557], "do": "shape", "ring": [[-2.1287711, -79.9137143], [-2.1286933, -79.9137162], [-2.1286952, -79.9137971], [-2.128773, -79.9137953]], "height": 6.7, "why": "la planta estaba corrida: va donde está el techo en la foto aérea"},
     {"at": [-2.1286527, -79.9137783], "do": "shape", "ring": [[-2.1286843, -79.9137162], [-2.1286156, -79.9137198], [-2.1286211, -79.9138403], [-2.1286862, -79.9138385]], "height": 8.3, "why": "la planta estaba corrida: va donde está el techo en la foto aérea"},
-    {"at": [-2.1289675, -79.9137663], "do": "shape", "ring": [[-2.1290099, -79.9136998], [-2.1289267, -79.9136998], [-2.1289268, -79.9137862], [-2.12901, -79.9137861]], "height": 5.0, "why": "la planta estaba corrida: va donde está el techo en la foto aérea"},
+    {"at": [-2.1289675, -79.9137663], "do": "shape", "ring": [[-2.1289304, -79.9137322], [-2.1290154, -79.9137321], [-2.1290154, -79.9138221], [-2.1289304, -79.9138221]], "height": 5.0, "why": "la planta estaba corrida: va donde está el techo en la foto aérea"},
     {"at": [-2.1291963, -79.9138049], "do": "shape", "ring": [[-2.1292397, -79.9137428], [-2.1291583, -79.9137428], [-2.1291584, -79.9138741], [-2.1292398, -79.9138741]], "height": 5.5, "why": "varias casas venían en un solo bloque: cada una con su techo de la foto aérea", "also": [[[-2.1291529, -79.9137752], [-2.1290805, -79.9137753], [-2.1290806, -79.9138706], [-2.129153, -79.9138705]], [[-2.1293066, -79.9137212], [-2.1292451, -79.9137212], [-2.1292452, -79.9138651], [-2.1293067, -79.913865]]]},
-    {"at": [-2.1291168, -79.9138229], "do": "shape", "height": 4.8, "why": "el alto que se ve desde la calle; el bloque traía uno solo para todas"},
+    {"at": [-2.1291168, -79.9138229], "do": "shape", "ring": [[-2.1291058, -79.9137429], [-2.1291556, -79.9137428], [-2.1291557, -79.9138741], [-2.1291059, -79.9138741]], "height": 4.8, "why": "la planta estaba corrida: va donde está el techo en la foto aérea"},
     {"at": [-2.1292759, -79.9137931], "do": "shape", "height": 5.2, "why": "el alto que se ve desde la calle; el bloque traía uno solo para todas"},
     {"at": [-2.129361, -79.9138335], "do": "shape", "ring": [[-2.1293971, -79.9137696], [-2.1293193, -79.9137715], [-2.1293267, -79.913892], [-2.129399, -79.9138937]], "height": 5.7, "why": "la planta estaba corrida: va donde está el techo en la foto aérea"},
     {"at": [-2.129541, -79.9138352], "do": "shape", "ring": [[-2.1295726, -79.9137605], [-2.1294966, -79.9137642], [-2.129504, -79.9139098], [-2.1295799, -79.9139062]], "height": 8.3, "why": "la planta estaba corrida: va donde está el techo en la foto aérea"},
@@ -70,10 +70,10 @@
     {"at": [-2.1284506, -79.9131913], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
     {"at": [-2.1283348, -79.9132093], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
     {"at": [-2.1282208, -79.9132157], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
-    {"at": [-2.1290577, -79.9134282], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
-    {"at": [-2.1292386, -79.9133867], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
-    {"at": [-2.1290829, -79.9132592], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
-    {"at": [-2.1292475, -79.9132635], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
+    {"at": [-2.1290803, -79.9134606], "do": "shape", "ring": [[-2.1290622, -79.9133994], [-2.1291264, -79.9133994], [-2.1291265, -79.9135253], [-2.1290623, -79.9135253]], "height": 4.4, "why": "la planta y el alto de la foto aérea y de la calle (estimado, Street View, junio de 2022)"},
+    {"at": [-2.1292431, -79.9133885], "do": "shape", "ring": [[-2.1291806, -79.9133382], [-2.1292829, -79.9133381], [-2.1292829, -79.9134478], [-2.1291807, -79.9134479]], "height": 4.4, "why": "venían en un solo bloque o corridas: cada una con su techo de la foto aérea; el alto, desde la calle (estimado, Street View, junio de 2022)", "also": [[[-2.1292864, -79.9133049], [-2.1293335, -79.9133048], [-2.1293335, -79.9133579], [-2.1292865, -79.9133579]]]},
+    {"at": [-2.1290838, -79.9132628], "do": "shape", "ring": [[-2.1290458, -79.9132223], [-2.1291236, -79.9132223], [-2.1291236, -79.9133365], [-2.1290459, -79.9133365]], "height": 4.4, "why": "la planta y el alto de la foto aérea y de la calle (estimado, Street View, junio de 2022)"},
+    {"at": [-2.129252, -79.9132626], "do": "shape", "ring": [[-2.1291823, -79.9132033], [-2.1293244, -79.9132032], [-2.1293244, -79.9132887], [-2.1291824, -79.9132888]], "height": 6.4, "why": "venían en un solo bloque o corridas: cada una con su techo de la foto aérea; el alto, desde la calle (estimado, Street View, junio de 2022)", "also": [[[-2.1291815, -79.9132897], [-2.1292837, -79.9132896], [-2.1292837, -79.9133166], [-2.1291815, -79.9133166]]]},
     {"at": [-2.1282352, -79.9130224], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
     {"at": [-2.1282485, -79.9127508], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
     {"at": [-2.1286004, -79.912792], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
@@ -154,8 +154,21 @@
     {"at": [-2.1276991, -79.9135775], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
     {"at": [-2.1277944, -79.9139946], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
     {"at": [-2.1278772, -79.9134389], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
-    {"at": [-2.1279024, -79.9131647], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4}
+    {"at": [-2.1279024, -79.9131647], "do": "cut", "why": "pisaba la calzada: en la foto aérea el frente llega hasta la vereda", "minPriority": 4},
+    {"at": [-2.1290352, -79.9135955], "do": "shape", "ring": [[-2.1289357, -79.9135623], [-2.1291347, -79.9135621], [-2.1291383, -79.9135684], [-2.1291402, -79.9136835], [-2.1289357, -79.9136837]], "height": 4.9, "why": "la planta y el alto de la foto aérea y de la calle (estimado, Street View, junio de 2022)"},
+    {"at": [-2.1292704, -79.9136448], "do": "shape", "ring": [[-2.1292035, -79.9136331], [-2.1293355, -79.913633], [-2.1293356, -79.9136762], [-2.1292035, -79.9136763]], "height": 4.2, "why": "la planta y el alto de la foto aérea y de la calle (estimado, Street View, junio de 2022)"},
+    {"at": [-2.1292703, -79.9135593], "do": "shape", "ring": [[-2.1291853, -79.9135081], [-2.1293517, -79.913508], [-2.1293518, -79.9135899], [-2.1291853, -79.91359]], "height": 3.9, "why": "venían en un solo bloque o corridas: cada una con su techo de la foto aérea; el alto, desde la calle (estimado, Street View, junio de 2022)", "also": [[[-2.1291816, -79.9134488], [-2.1292612, -79.9134488], [-2.1292613, -79.9135072], [-2.1291817, -79.9135072]]]},
+    {"at": [-2.1288642, -79.9135956], "do": "shape", "ring": [[-2.1288307, -79.9135471], [-2.1289067, -79.913547], [-2.1289068, -79.9136729], [-2.1288308, -79.9136729]], "height": 6.4, "why": "la planta estaba corrida: va donde está el techo en la foto aérea"},
+    {"at": [-2.1289076, -79.913592], "do": "remove", "why": "en la foto aérea es el techo de la casa de al lado, no otra"},
+    {"at": [-2.1292214, -79.9134784], "do": "shape", "height": 6.0, "why": "el alto que se ve desde la calle; el bloque traía uno solo para todas"},
+    {"at": [-2.12931, -79.9133309], "do": "shape", "height": 3.6, "why": "el alto que se ve desde la calle; el bloque traía uno solo para todas"},
+    {"at": [-2.129234, -79.9133031], "do": "shape", "height": 4.0, "why": "el alto que se ve desde la calle; el bloque traía uno solo para todas"}
   ],
-  "moves": [],
+  "moves": [
+    {"why": "el pasaje sin salida sigue 24 m más hasta el talud del fondo, es de cemento de pared a pared y no tiene vereda (foto aérea y Street View, junio de 2022)", "points": [
+      {"from": [-2.1291563, -79.9134731], "to": [-2.1291682, -79.9136889]},
+      {"from": [-2.1291567, -79.9134515], "to": [-2.1291545, -79.9134515], "add": true}
+    ], "lanes": [{"at": [-2.12916, -79.9132537], "class": "residential", "width": 5.4, "walk": [0, 0], "park": [0, 0]}]}
+  ],
   "levels": []
 }
