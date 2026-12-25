@@ -1542,7 +1542,79 @@ body.touch .pause-menu {
     bottom: 150px;
   }
   body.touch .zone-title {
-    top: 200px;
+    top: 220px;
+  }
+}
+
+/*
+ * El título del barrio no tapa ni el mapa ni al personaje, que va en el centro: con el teléfono de pie cabe entre los dos,
+ * a todo lo ancho; acostado, a la izquierda del personaje, debajo de la velocidad.
+ */
+@media (max-width: 760px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
+  body.touch .zone-title {
+    width: var(--zone-width);
+    white-space: normal;
+  }
+  body.touch .zone-kicker,
+  body.touch .zone-name,
+  body.touch .zone-tagline {
+    width: auto;
+    margin: 6px 0 0;
+  }
+  body.touch .zone-name {
+    gap: 10px;
+  }
+  body.touch .zone-name h2 {
+    font-size: 28px;
+    text-wrap: balance;
+  }
+  /* Las rayas se quedan con lo que sobra: junto a un nombre de dos líneas, nada. */
+  body.touch .zone-rule {
+    flex: 1 1 0;
+    max-width: 36px;
+  }
+  body.touch .zone-tagline {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body.touch .zone-title {
+    --zone-width: calc(100vw - 32px);
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  body.touch .zone-title {
+    --zone-width: min(340px, 42vw - 30px);
+    left: calc(16px + env(safe-area-inset-left, 0px) + var(--zone-width) / 2);
+    top: 116px;
+  }
+}
+/* Con menos alto, primero sobra dónde es y después la frase. */
+@media (max-width: 760px) and (max-height: 760px) and (orientation: portrait), (max-height: 380px) and (orientation: landscape) {
+  body.touch .zone-kicker {
+    display: none;
+  }
+  body.touch .zone-name h2 {
+    font-size: 24px;
+  }
+}
+@media (max-height: 380px) and (orientation: landscape) {
+  body.touch .zone-tagline {
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) and (max-height: 680px) and (orientation: portrait), (max-height: 350px) and (orientation: landscape) {
+  body.touch .zone-tagline {
+    display: none;
+  }
+}
+/* El teléfono más chico con la barra del navegador: entre el mapa y la cabeza no queda alto, y va al lado del mapa. */
+@media (max-width: 760px) and (max-height: 600px) and (orientation: portrait) {
+  body.touch .zone-title {
+    --zone-width: calc(100vw - 168px);
+    left: calc(16px + var(--zone-width) / 2);
+    top: 166px;
   }
 }
 
