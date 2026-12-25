@@ -300,13 +300,15 @@ export class Trees {
     if (!info) return;
     this.loading.add(k);
     const due = (): number => this.focus.course?.seconds(this.away(k)) ?? 0;
-    const leave = await this.flight.enter('trees', due);
+    let leave = (): void => {};
     try {
+      await this.ground(k);
+      leave = await this.flight.enter('trees', due);
       // Esperando su turno pudo quedar atrás.
       if (this.past(k)) return;
       const { nx } = this.manifest.chunks;
       const url = new URL(info.url.replace('{i}', String(k % nx)).replace('{j}', String(Math.floor(k / nx))), this.baseUrl);
-      const [res] = await Promise.all([fetch(url), this.ground(k)]);
+      const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       let data = this.settle(new Float32Array(await res.arrayBuffer()), info.stride, this.firsts.get(k) ?? 0, this.counts.get(k) ?? 0);
       const more = this.more?.(k % nx, Math.floor(k / nx));

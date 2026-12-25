@@ -20,9 +20,9 @@ function cityFrame() {
   return { proj4: proj4Text, origin: { easting: middle(e), northing: middle(n) }, chunks: { size, nx, nz, xmin: (-nx * size) / 2, zmin: (-nz * size) / 2 } };
 }
 
-const { module, dependencies } = await runnerImport<{ indexOf(monuments: unknown, city: unknown): string }>('/src/world/places/summarize.ts', {
+const { module, dependencies } = await runnerImport<{ indexOf(monuments: unknown, city: unknown): Promise<string> }>('/src/world/places/summarize.ts', {
   root: workerData as string,
   logLevel: 'error',
   resolve: { alias: [{ find: /^three$/, replacement: 'three/webgpu' }] },
 });
-parentPort!.postMessage({ json: module.indexOf(game.monuments, cityFrame()), files: dependencies } satisfies PlacesIndex);
+parentPort!.postMessage({ json: await module.indexOf(game.monuments, cityFrame()), files: dependencies } satisfies PlacesIndex);

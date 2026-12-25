@@ -5,7 +5,7 @@ import { type LampStyle, type MedianStyle, lampModel, lampLightsAt } from './med
 import { weld } from './house';
 import { Batch, patternOf } from './monumentParts';
 import type { Finish } from '../render/monumentMaterial';
-import { buildHouses, houseSet } from './instances';
+import { buildHouses, type HouseSet } from './instances';
 import type { PlaceKit, PlaceLight, PlaceSite, PlaceType } from './placeKit';
 import { type CourtPlace, type CourtStyle, type PlayPlace, type PlayStyle, type PoolPlace, type PoolStyle, buildCourt, buildPlay, buildPool, poolRing } from './urbanSocial';
 import { type StreetLamp, type UrbanStreets, checkStreets, sidewalkRuns, streetLamps } from './urbanStreets';
@@ -160,6 +160,8 @@ export interface UrbanizationFile {
   clear: number[][][];
   /** El conjunto de casas (config/houses/<nombre>.json); sin él, la urbanización va sin casas. */
   houses?: string;
+  /** Ese conjunto, ya traído. */
+  set?: HouseSet;
   /** Cómo se asientan pisos y muros en el terreno, y la física de muros y techos (ver UrbanGround). */
   ground: UrbanGround;
   /** Hasta qué distancia (del centro de su pedazo) se ve lo chico de cada zona; lados de lo redondo y de lo fino. */
@@ -603,8 +605,9 @@ export const URBANIZATION: PlaceType<UrbanizationFile> = {
   signs,
   lights,
   clear: (f) => f.clear,
+  whole: async (f, read) => (f.houses ? { ...f, set: (await read('houses', f.houses)) as HouseSet } : f),
   *build(f, kit) {
     yield* new UrbanizationBuilder(f, kit).build();
-    if (f.houses) yield* buildHouses(houseSet(f.houses), kit);
+    if (f.set) yield* buildHouses(f.set, kit);
   },
 };

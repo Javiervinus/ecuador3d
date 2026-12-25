@@ -1,3 +1,4 @@
+import cfg from '../../config/retry.json';
 import type { Course } from './course';
 import type { FrameBudget, Line, Steps } from './frameBudget';
 import { giveWay } from './pace';
@@ -15,7 +16,7 @@ export interface Task {
   radius: number;
   /** A cuántos metros de su borde empieza a hacer falta. */
   reach: number;
-  /** Baja lo que necesita antes de empezar, si algo le falta. Que falle no detiene a los demás: lo resuelve ella. */
+  /** Baja lo que necesita antes de empezar, si algo le falta. Si no llega, no detiene a los demás: vuelve a la espera y descansa (config/retry.json → restSeconds). */
   load?: () => Promise<unknown> | null;
   /** El trabajo: entre un `yield` y el siguiente hay unos pocos milisegundos. Con `yield` de una promesa sigue cuando se cumple. */
   steps(): Steps;
@@ -30,6 +31,8 @@ export interface Task {
  */
 export class NearFirst {
   private readonly waiting: Set<Task>;
+  /** A cuáles no les llegó algo, y desde cuándo se pueden pedir otra vez (ms). */
+  private readonly missed = new Map<Task, number>();
   /** Lo que se arma por turnos; `held` es lo que espera, y `taken` cuando `around` se queda con el resto. */
   private current: { task: Task; steps: Steps; held: Promise<unknown> | null; taken: boolean } | null = null;
   /** Lo armado que se puede quitar. */
@@ -55,11 +58,27 @@ export class NearFirst {
     return Math.max(0, Math.hypot(px - x, pz - z) - radius);
   }
 
-  private *stepsOf(task: Task): Steps {
-    const files = task.load?.();
-    if (files) yield files;
+  /** Pide lo que a esa parte le falta, y dice si llegó. */
+  private static bring(task: Task): Promise<boolean> | null {
+    const arrived = (): boolean => true;
+    return task.load?.()?.then(arrived, () => false) ?? null;
+  }
+
+  /** Lo que hay que bajar se pide al llamarla, no cuando le toca el turno. */
+  private *stepsOf(task: Task, files = NearFirst.bring(task)): Steps {
+    let here = true;
+    if (files) yield files.then((all) => void (here = all));
+    if (!here) {
+      this.missed.set(task, performance.now() + cfg.restSeconds * 1000);
+      this.waiting.add(task);
+      return;
+    }
     yield* task.steps();
     if (task.clear) this.shown.push(task);
+  }
+
+  private resting(task: Task): boolean {
+    return performance.now() < (this.missed.get(task) ?? 0);
   }
 
   /** Quita lo que quedó lejos y ya no cabe: mira una parte por cuadro. */
@@ -79,10 +98,8 @@ export class NearFirst {
    * Mientras una parte espera algo de afuera (sus archivos, subir a la tarjeta) sigue otra, pero nunca se arman dos a la vez.
    */
   async around(x: number, z: number, within?: number): Promise<void> {
-    const near = [...this.waiting].filter((task) => NearFirst.away(task, x, z) < (within ?? task.reach));
+    const near = [...this.waiting].filter((task) => !this.resting(task) && NearFirst.away(task, x, z) < (within ?? task.reach));
     for (const task of near) this.waiting.delete(task);
-    // Lo que hay que bajar se pide todo de una vez.
-    for (const task of near) void task.load?.();
     const ready = near.map((task) => this.stepsOf(task));
     if (this.current && NearFirst.away(this.current.task, x, z) < (within ?? this.current.task.reach)) {
       const { current } = this;
@@ -149,7 +166,7 @@ export class NearFirst {
     let least = Infinity;
     for (const task of this.waiting) {
       const d = course.toCircle(task.x, task.z, task.radius, x, z, task.reach);
-      if (d < task.reach && d < least) [best, least] = [task, d];
+      if (d < task.reach && d < least && !this.resting(task)) [best, least] = [task, d];
     }
     return best;
   }

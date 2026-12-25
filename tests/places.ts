@@ -5,8 +5,9 @@ import type { Heightmap } from '../src/world/heightmap';
 import { Monuments } from '../src/world/monuments';
 import * as asks from '../src/world/places/city';
 import * as gifts from '../src/world/places/gifts';
-import { fileOf, placesOf } from '../src/world/places/list';
+import { fileOf } from '../src/world/places/list';
 import type { Site } from '../src/world/places/physics';
+import { fromRepo, placesOf } from '../src/world/places/repo';
 import { summarize } from '../src/world/places/summarize';
 import type { PlaceSummary } from '../src/world/places/summary';
 import city from './city.json';
@@ -33,16 +34,16 @@ export interface Built {
 }
 
 /** Los lugares de `list` tal como se abre el juego: de pie solo los que se ven desde toda la ciudad. */
-export function open(id: string, list: Config['list']): Built {
-  const places = placesOf({ ...game.monuments, list }).map((place) => summarize(place, geo, ground));
+export async function open(id: string, list: Config['list']): Promise<Built> {
+  const places = await Promise.all((await placesOf({ ...game.monuments, list })).map((place) => summarize(place, geo, ground)));
   const fog = game.render.fog as Fog;
-  const monuments = new Monuments({ cfg: game.monuments, places, fileOf: async (place) => fileOf(place), geo, heightmap: ground, waterLevel: city.waterLevel, fog });
+  const monuments = new Monuments({ cfg: game.monuments, places, fileOf: (place) => fileOf(place, fromRepo), geo, heightmap: ground, waterLevel: city.waterLevel, fog });
   return { id, places, monuments };
 }
 
 /** Los mismos, ya todos de pie: uno detrás de otro, en el orden de la lista. */
 async function build(id: string, list: Config['list']): Promise<Built> {
-  const built = open(id, list);
+  const built = await open(id, list);
   for (const arriving of built.monuments['arriving']) await arriving.stand();
   return built;
 }

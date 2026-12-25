@@ -1,3 +1,4 @@
+import { reportMissing } from '../../core/failures';
 import type { Line } from '../../core/frameBudget';
 import type { Heightmap } from '../heightmap';
 import type { Place } from '../placeKit';
@@ -72,13 +73,27 @@ export class ArrivingPlace {
     this.asked = null;
   }
 
-  /** Lo pone de pie, si todavía no está. */
+  /** Lo pone de pie, si todavía no está. Si su archivo no llega, falla y se puede volver a pedir. */
   stand(): Promise<void> {
-    return (this.pass ??= this.raise());
+    return (this.pass ??= this.raise().catch((reason: unknown) => {
+      this.pass = null;
+      throw reason;
+    }));
   }
 
   private file(): Promise<unknown> {
-    return (this.asked ??= this.needs.fileOf(this.summary.place));
+    return (this.asked ??= this.bring());
+  }
+
+  private async bring(): Promise<unknown> {
+    const { place } = this.summary;
+    try {
+      return await this.needs.fileOf(place);
+    } catch (reason) {
+      this.asked = null;
+      reportMissing(new Error(`Lugar ${place.id}: ${reason}`));
+      throw reason;
+    }
   }
 
   private async raise(): Promise<void> {

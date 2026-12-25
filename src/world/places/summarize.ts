@@ -9,9 +9,10 @@ import type { GameConfig } from '../../core/types';
 import type { Heightmap } from '../heightmap';
 import type { Place, PlaceKit } from '../placeKit';
 import { middle } from './footing';
-import { fileOf, placeFrame, placesOf, typeOf, whereOf } from './list';
+import { fileOf, placeFrame, typeOf, whereOf } from './list';
 import type { Live } from './live';
 import { type Frame, toWorld } from './physics';
+import { fromRepo, placesOf } from './repo';
 import { BLANK, solidPass } from './solidPass';
 import type { PlaceGifts, PlaceSummary } from './summary';
 
@@ -53,9 +54,11 @@ function collect(frame: Frame, terrain: Terrain): { gifts: PlaceGifts; kit: Pick
 }
 
 /** Un lugar, armado sin dibujarlo sobre ese suelo. */
-export function summarize(place: Place, geo: GeoFrame, terrain: Terrain): PlaceSummary {
+export async function summarize(place: Place, geo: GeoFrame, terrain: Terrain): Promise<PlaceSummary> {
   const type = typeOf(place);
-  const file = fileOf(place, type);
+  const file = await fileOf(place, fromRepo);
+  // Aquí y no al jugar: lo que se baja es esto mismo.
+  type.check(file, whereOf(place, type));
   const frame = placeFrame(place, geo);
   const { gifts, kit } = collect(frame, terrain);
   const pass = solidPass({ place, type, file, frame }, terrain, { ...kit, live: STILL });
@@ -88,14 +91,15 @@ export function onItsGround(place: Place, { trees, palms }: PlaceGifts, sloped: 
 }
 
 /** El índice de todos los lugares de la lista. */
-export function summarizeAll(cfg: GameConfig['monuments'], geo: GeoFrame): PlaceSummary[] {
-  return placesOf(cfg).map((place) => {
-    const summary = summarize(place, geo, LEVEL);
-    onItsGround(place, summary, summarize(place, geo, SLOPE));
+export async function summarizeAll(cfg: GameConfig['monuments'], geo: GeoFrame): Promise<PlaceSummary[]> {
+  const each = (await placesOf(cfg)).map(async (place) => {
+    const summary = await summarize(place, geo, LEVEL);
+    onItsGround(place, summary, await summarize(place, geo, SLOPE));
     return summary;
   });
+  return Promise.all(each);
 }
 
 /** Como viaja: sin los decimales que sobran, que un milímetro son tres y aquí quedan nueve. */
-export const indexOf = (cfg: GameConfig['monuments'], city: ConstructorParameters<typeof GeoFrame>[0]): string =>
-  JSON.stringify(summarizeAll(cfg, new GeoFrame(city)), (_, value: unknown) => (typeof value === 'number' ? clean(value) : value));
+export const indexOf = async (cfg: GameConfig['monuments'], city: ConstructorParameters<typeof GeoFrame>[0]): Promise<string> =>
+  JSON.stringify(await summarizeAll(cfg, new GeoFrame(city)), (_, value: unknown) => (typeof value === 'number' ? clean(value) : value));

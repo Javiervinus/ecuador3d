@@ -106,15 +106,6 @@ export interface HouseSet {
   lots: HouseLot[];
 }
 
-const FILES = import.meta.glob('../../config/houses/*.json', { eager: true, import: 'default' });
-
-/** El archivo de config/houses/ de un conjunto de casas (por nombre, sin extensión). */
-export function houseSet(name: string): HouseSet {
-  const key = Object.keys(FILES).find((k) => k.endsWith(`/${name}.json`));
-  if (!key) throw new Error(`No existe config/houses/${name}.json`);
-  return FILES[key] as HouseSet;
-}
-
 /** Revisa el conjunto antes de armarlo (los JSON no se revisan al compilar). */
 function checkSet(set: HouseSet, where: string): void {
   positive(where, 'cell', set.cell);

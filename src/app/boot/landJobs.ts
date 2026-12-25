@@ -11,6 +11,7 @@ import { Structures } from '../../world/grounds/structures/scene';
 import type { Heightmap } from '../../world/heightmap';
 import { Monuments } from '../../world/monuments';
 import { clearedTest, footbridges, fromBridges, lanterns } from '../../world/places/city';
+import { fromServer } from '../../world/places/files';
 import { fileOf } from '../../world/places/list';
 import { StreetLamps } from '../../world/streetLamps';
 import type { StreetFit } from '../../world/streets/fit';
@@ -61,7 +62,7 @@ export class LandJobs {
   build({ heightmap, tunnels }: Land): Monuments {
     const { geo, manifest } = this.parts;
     tunnels.build(game.monuments.signs);
-    return new Monuments({ cfg: game.monuments, places, fileOf: async (place) => fileOf(place), geo, heightmap, waterLevel: manifest.waterLevel, fog: game.render.fog });
+    return new Monuments({ cfg: game.monuments, places, fileOf: (place) => fileOf(place, fromServer), geo, heightmap, waterLevel: manifest.waterLevel, fog: game.render.fog });
   }
 
   /**

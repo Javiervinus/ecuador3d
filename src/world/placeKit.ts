@@ -3,7 +3,6 @@ import type { SignFace, SignRect } from '../render/signAtlas';
 import type { Batch, MonumentBase } from './monumentParts';
 import type { Finish } from '../render/monumentMaterial';
 import type { LotKit } from './streetLots';
-import { type StopsFile, stopFile } from './busStops';
 import type { Point } from './pavilionFormat';
 import type { FootingSamples, Outline } from './places/footing';
 import type { Live } from './places/live';
@@ -167,6 +166,8 @@ export interface PlaceType<F> {
   bridges?(f: F): OwnBridges;
   /** Se ve desde toda la ciudad: se arma entero al abrir y no se quita. */
   landmark?: true;
+  /** Le suma a su archivo lo que tiene en otros. */
+  whole?(f: F, read: Read): Promise<F>;
   /** Baja lo que solo hace falta para dibujarlo, si hay algo; se espera antes de armarlo por segunda vez. */
   load?(f: F): Promise<unknown> | null;
   /**
@@ -193,17 +194,5 @@ export function complete<F extends object>(f: F, parts: readonly (keyof F & stri
 /** Las carpetas de config/ con archivos de lugares. */
 export type PlaceFolder = 'sites' | 'streets';
 
-const FILES = import.meta.glob(['../../config/sites/*.json', '../../config/streets/*.json'], { eager: true, import: 'default' });
-
-/** Las paradas ya armadas de sus archivos (world/busStops.ts). */
-const STOPS = new Map<string, unknown>();
-
-/** El archivo de un lugar (por nombre, sin extensión); `paradas#una`, el de una sola parada. */
-export function placeFile<F>(name: string, folder: PlaceFolder = 'sites'): F {
-  const [file, stop] = name.split('#');
-  const key = `../../config/${folder}/${file}.json`;
-  if (!Object.hasOwn(FILES, key)) throw new Error(`No existe config/${folder}/${file}.json (monuments.list → file)`);
-  if (stop === undefined) return FILES[key] as F;
-  if (!STOPS.has(name)) STOPS.set(name, stopFile(FILES[key] as StopsFile, stop));
-  return STOPS.get(name) as F;
-}
+/** De dónde sale un archivo de config/, por carpeta y nombre sin extensión: de la red al jugar (places/files.ts), del repositorio al armar el juego (places/repo.ts). */
+export type Read = (folder: PlaceFolder | 'houses', name: string) => Promise<unknown>;

@@ -1,15 +1,13 @@
 /** Los lugares que se ven desde toda la ciudad avisan al abrir si a su archivo le falta una parte. */
 import { describe, expect, test } from 'vitest';
 import game from '../config/game.json';
-import { placeFile } from '../src/world/placeKit';
-import { placesOf, typeOf } from '../src/world/places/list';
+import { fileOf, typeOf } from '../src/world/places/list';
+import { fromRepo, placesOf } from '../src/world/places/repo';
 
-const landmarks = placesOf(game.monuments as Parameters<typeof placesOf>[0]).filter((m) => typeOf(m).landmark);
+const places = (await placesOf(game.monuments as Parameters<typeof placesOf>[0])).filter((m) => typeOf(m).landmark);
+const landmarks = await Promise.all(places.map(async (place) => ({ id: place.id, type: typeOf(place), file: (await fileOf(place, fromRepo)) as Record<string, unknown> })));
 
-describe.each(landmarks)('$id', (place) => {
-  const file = placeFile<Record<string, unknown>>(place.file, typeOf(place).folder);
-  const { check } = typeOf(place);
-
+describe.each(landmarks)('$id', ({ file, type: { check } }) => {
   test('su archivo pasa', () => expect(() => check(file, 'archivo')).not.toThrow());
 
   test.each(Object.keys(file))('sin "%s" no abre', (part) => {
