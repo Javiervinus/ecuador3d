@@ -61,6 +61,9 @@
     "blockwork": { "layer": "block", "tint": 0.75, "bump": 0.9, "roughness": 0.95 }
   },
   "looks": {
+    "skyWall": {"color": "#7d95a6", "finish": "paint"},
+    "rustWall": {"color": "#6d3a2e", "finish": "paint"},
+    "jadeWall": {"color": "#3f9d78", "finish": "paint"},
     "bareBlock": { "color": "#86827a", "finish": "blockwork" },
     "greyWall": { "color": "#a3a3a2", "finish": "paint" },
     "gutter": { "color": "#575550", "finish": "concrete" },
@@ -233,6 +236,13 @@
     "marketCanvas": { "color": "#c9bba2", "finish": "canvas" }
   },
   "rails": {
+    "skyWallBars": {"look": "black", "height": 1.95, "post": {"every": 2.5}, "lines": [{"y": 1.32, "r": 0.012}, {"y": 1.8, "r": 0.012}], "pickets": {"every": 0.13, "size": 0.018, "from": 0, "to": 1.95}, "curb": {"width": 0.16, "height": 1.18, "look": "skyWall"}},
+    "blackGateBars": {"look": "black", "height": 2.05, "post": {"every": 1.45, "w": 0.07, "d": 0.07, "top": 2.05}, "lines": [{"y": 1.2, "r": 0.014}, {"y": 1.95, "r": 0.014}], "pickets": {"every": 0.13, "size": 0.018, "from": 0, "to": 2.0}, "curb": {"width": 0.05, "height": 1.08, "look": "black"}},
+    "creamWallBars": {"look": "black", "height": 1.85, "post": {"every": 2.4}, "lines": [{"y": 0.75, "r": 0.012}, {"y": 1.7, "r": 0.012}], "pickets": {"every": 0.16, "size": 0.018, "from": 0, "to": 1.85}, "curb": {"width": 0.16, "height": 0.55, "look": "creamWall"}, "pedestal": {"every": 2.4, "size": 0.22, "height": 1.95, "cap": 0.04, "look": "creamWall"}},
+    "rustWallBars": {"look": "black", "height": 1.9, "post": {"every": 3}, "lines": [{"y": 1.25, "r": 0.012}, {"y": 1.75, "r": 0.012}], "pickets": {"every": 0.13, "size": 0.018, "from": 0, "to": 1.9}, "curb": {"width": 0.16, "height": 1.1, "look": "rustWall"}, "pedestal": {"every": 3.2, "size": 0.26, "height": 1.9, "cap": 0.02, "look": "rustWall"}},
+    "greyWallBars": {"look": "black", "height": 1.8, "post": {"every": 2.4, "w": 0.06, "d": 0.06, "top": 1.8}, "lines": [{"y": 0.95, "r": 0.014}, {"y": 1.65, "r": 0.014}], "pickets": {"every": 0.12, "size": 0.018, "from": 0, "to": 1.8}, "curb": {"width": 0.16, "height": 0.7, "look": "greyWall"}},
+    "greenWallBars": {"look": "black", "height": 1.45, "post": {"every": 4}, "lines": [{"y": 0.85, "r": 0.012}, {"y": 1.35, "r": 0.012}], "pickets": {"every": 0.13, "size": 0.018, "from": 0, "to": 1.5}, "curb": {"width": 0.16, "height": 0.72, "look": "jadeWall"}, "pedestal": {"every": 4, "size": 0.28, "height": 1.55, "cap": 0.08, "look": "jadeWall"}},
+    "whitePlateGate": {"look": "whiteMetal", "height": 2.2, "post": {"every": 1.5, "w": 0.07, "d": 0.07, "top": 2.25}, "lines": [{"y": 2.2, "r": 0.02}], "curb": {"width": 0.04, "height": 2.15, "look": "whiteMetal"}},
     "yard-wall-bars": {"look": "black", "height": 2.05, "post": {"every": 3.05}, "lines": [{"y": 1.5, "r": 0.01}, {"y": 1.95, "r": 0.01}, {"y": 2.12, "r": 0.005}], "pickets": {"every": 0.16, "size": 0.014, "from": 0, "to": 2.02}, "curb": {"width": 0.16, "height": 1.28, "look": "coralWall"}, "pedestal": {"every": 3.05, "size": 0.24, "height": 2.1, "cap": 0.04, "look": "creamWall"}},
     "porch-cage": {"look": "black", "height": 2.4, "post": {"every": 2.35, "w": 0.08, "d": 0.08, "top": 2.42}, "lines": [{"y": 0.08, "r": 0.02}, {"y": 2.3, "r": 0.02}], "pickets": {"every": 0.095, "size": 0.036, "from": 0.05, "to": 2.4}},
     "garden-fence-dark": {"look": "greenPaint", "height": 2.3, "post": {"every": 2.4, "w": 0.07, "d": 0.07, "top": 2.45}, "lines": [{"y": 1.1, "r": 0.016}, {"y": 2.1, "r": 0.016}, {"y": 2.3, "r": 0.006}, {"y": 2.42, "r": 0.006}], "pickets": {"every": 0.11, "size": 0.024, "from": 0, "to": 2.12}, "curb": {"width": 0.38, "height": 0.92, "look": "brickTerrace"}},
