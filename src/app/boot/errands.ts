@@ -34,6 +34,11 @@ export class Errands {
     return this.put(name, this.gate.first.given, load, show).then(() => this.gate.finish());
   }
 
+  /** Un paso de lo cercano sin nada que bajar. */
+  prepare(name: string, work: () => Promise<void>): Promise<void> {
+    return this.soon(name, () => this.gate.first.given.then(() => true), work);
+  }
+
   private put<T>(name: string, start: Promise<void>, load: Load<T>, show: Show<T>): Promise<void> {
     const { inLine } = this.cfg;
     const early = inLine ? null : load();
