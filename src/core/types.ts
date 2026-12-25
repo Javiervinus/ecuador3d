@@ -1,5 +1,6 @@
 import type districtsConfig from '../../config/districts.json';
 import type gameConfig from '../../config/game.json';
+import type bridgesConfig from '../../config/bridges.json';
 import type renderConfig from '../../config/render.json';
 import type monumentsConfig from '../../config/monuments.json';
 
@@ -7,6 +8,7 @@ import type monumentsConfig from '../../config/monuments.json';
 export type GameConfig = typeof gameConfig & {
   monuments: typeof monumentsConfig;
   render: typeof renderConfig;
+  bridges: typeof bridgesConfig;
 };
 
 /** Estilo de los edificios por barrio (config/districts.json): se arma con src/world/relief/districts.ts. */

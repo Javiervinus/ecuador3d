@@ -558,7 +558,7 @@ una tiene:
 - en los vehiculares, la losa que vuela y las vigas de abajo con sus diafragmas, sin más triángulos que la caja del tablero: el shader sigue
   la mirada hacia adentro hasta la pieza que toca (`underside`, en `src/render/shading/deck.ts`; medidas en `bridges.girders`);
 - barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto, en el borde o encima de la barrera, y de un
-  solo lado si hace falta (`bridges.railings`, en `config/game.json`; con `edges`, el borde de cada lado,
+  solo lado si hace falta (`railings`, en `config/bridges.json`; con `edges`, el borde de cada lado,
   de punta a punta, también donde las dos calzadas de un puente se tocan; con `place`, se abre donde sigue el piso de un lugar, `opens`;
   con `post.bent`, el poste es una lámina que se quiebra, y `out` corre cada tubo hacia afuera);
 - en los pasos peatonales que tienen foto, lo que llevan encima (`bridges.canopies`, un modelo por paso, en `world/canopies.ts`): marcos o arcos
@@ -612,7 +612,7 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
   como la que pasa por `like` (o queda la del suelo, si OSM también la trae);
 - los carros estacionados que quedarían dentro de una rampa o bajo un tablero donde no caben se quitan (`parked`);
 - la punta de los muros de una rampa lleva franjas amarillas y negras gastadas: son pintura del juego, no del mapa
-  (`config/game.json` → `bridges.paint`; `paintedTips` en `src/world/bridges.ts` y `edgePaint` en `src/render/shading/deck.ts`);
+  (`config/bridges.json` → `paint`; `paintedTips` en `src/world/bridges.ts` y `edgePaint` en `src/render/shading/deck.ts`);
 - cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
   por otro tablero, 8 = entrada a pie), el mismo para el dibujo y para el choque.
 
@@ -633,7 +633,7 @@ Los **malecones** (Malecón 2000, Puerto Santa Ana, Malecón del Salado, Jardine
 Malecón Eloy Alfaro y Malecón del Guasmo) salen del borde real del agua junto a los paseos de
 OSM. Cada uno es un muelle a la altura de la orilla, con baranda del lado del río, postes LED y
 una hilera de palmeras que se mecen con la brisa. Configuración en `config/region.json` →
-`bridges` (incluido `quays`) y `config/game.json` → `bridges` y `palms`.
+`bridges` (incluido `quays`), `config/bridges.json` y `config/game.json` → `palms`.
 
 **Lo que se levanta sobre los suelos propios** (`world/grounds/structures/`): barandas, pasarelas, techos
 abiertos, faroles y mobiliario del Malecón 2000 y Puerto Santa Ana. Las formas y los colores están en

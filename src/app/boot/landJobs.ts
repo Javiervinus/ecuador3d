@@ -1,3 +1,4 @@
+import bridgesConfig from '../../../config/bridges.json';
 import game from '../../../config/game.json';
 import renderConfig from '../../../config/render.json';
 import monumentsConfig from '../../../config/monuments.json';
@@ -51,7 +52,7 @@ export class LandJobs {
     const crossings = footbridges(monumentsConfig, geo);
     this.footbridges = [...crossings, ...own.decks.map((at): Crossing => ({ at, shift: [0, 0] }))];
     const decks = this.footbridges.map(({ at }) => at);
-    this.bridges = this.land.then(({ heightmap }) => Bridges.load(manifestUrl, manifest, game.bridges, game.roads, heightmap, decks, own.posts, own.opens));
+    this.bridges = this.land.then(({ heightmap }) => Bridges.load(manifestUrl, manifest, bridgesConfig, game.roads, heightmap, decks, own.posts, own.opens));
   }
 
   /**

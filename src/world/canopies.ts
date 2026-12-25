@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { type RailPoint, type Sink, thin } from './bridgeRails';
 
-/** Lo que lleva encima un paso peatonal (config/game.json → bridges.canopies.models): arcos o marcos cada tanto, diagonales, techo y el panel del costado. */
+/** Lo que lleva encima un paso peatonal (config/bridges.json → canopies.models): arcos o marcos cada tanto, diagonales, techo y el panel del costado. */
 export type CanopyModel = GameConfig['bridges']['canopies']['models'][keyof GameConfig['bridges']['canopies']['models']];
 
 /** Un marco del modelo a la medida de un tablero: la misma pieza se repite por todo el puente. */
