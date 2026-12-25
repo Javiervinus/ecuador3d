@@ -53,6 +53,9 @@ export const PART = {
   bulb: 42,
 } as const;
 
+/** Se suma a la pieza que solo se ve por delante: ese vértice lleva hacia dónde mira (ángulo / π) en lugar del cielo, que ve entero. */
+export const ONE_SIDED = 128;
+
 /** Motivos que se dibujan por casillas. `block`: bloque calado (celosía); lo demás es hierro. */
 export const IRON = { lattice: 0, rings: 1, arches: 2, scrolls: 3, grid: 4, mesh: 5, block: 6 } as const;
 
@@ -125,7 +128,7 @@ export const CORNER = { shift: 10, step: 0.1 } as const;
  * fondo, la u del muro; en una baranda, el alto sobre el piso; en una reja, su alto total.
  */
 
-/** aRelief: cuánto se corre el vértice cuando el relieve está completo, en metros / RELIEF_REACH; w = cielo que ve. */
+/** aRelief: cuánto se corre el vértice cuando el relieve está completo, en metros / RELIEF_REACH; w = cielo que ve (o ver ONE_SIDED). */
 export const RELIEF_REACH = 8;
 
 /** Valores por tanda de edificios lisos en ReliefResult.shells. */

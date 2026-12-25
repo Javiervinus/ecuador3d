@@ -45,7 +45,13 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
   shader deban saber por igual se calcula una vez en la CPU y viaja como atributo o en una tabla
   (`formats/relief.ts` describe la de las fachadas con volumen).
 - El pase de sombras usa otro material: un `positionNode` no puede leer valores de `own()`, solo de
-  `shared()`. Además, la cámara es la del sol: lo que depende de la distancia usa `reliefView.uEye`.
+  `shared()`. Además, la cámara es la del sol: lo que depende de la distancia usa `reliefView.uEye`. Los paños de un
+  solo lado sí miran `cameraPosition`: en ese pase se quita el que le da la espalda al sol, y el muro liso, que está
+  delante, deja la misma sombra.
+- Lo que no se va a ver no se calcula: una cara de espaldas al sol no lee el mapa de sombras (`render/sunLight.ts`),
+  un material que se mezcla lee su segunda textura solo donde de verdad se mezcla (`sampleMaterial`), y el paño de una
+  pared que nadie puede ver por detrás no pinta su reverso (`ONE_SIDED`; cuáles son, en `lids`,
+  `world/relief/build.ts`). Al agregar una lectura de textura, ponerla dentro del `If` que la usa.
 - La tabla de las fachadas con volumen va en 32 bits (`RGBAIntegerFormat` + `UnsignedIntType`).
 
 El límite suele ser el procesador: cada objeto dibujado cuesta. Conviene juntar mallas o usar instancias.

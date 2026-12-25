@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import pavement from '../../config/pavement.json';
 import { PITCH_SPORT } from '../formats/ground';
+import { TURN } from './drawOrder';
 import { facadeValues } from './facade';
 import { lighting } from './lightingUniforms';
 import { nightIrradiance, nightLight } from './nightLight';
@@ -473,6 +474,8 @@ class ReliefMaterial extends SurfaceMaterial {
       data,
     );
     this.positionNode = near ? reliefPosition.near : reliefPosition.volume;
+    // Las piezas de cerca llevan su propio paño delante del muro liso: si van antes, el muro no se pinta dos veces.
+    this.userData.turn = near ? TURN.pieces : TURN.walls;
   }
 
   protected surface(): Surface {
