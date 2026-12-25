@@ -356,14 +356,14 @@ def step_corners(ctx: Ctx) -> None:
     """Las esquinas con semáforo de cada cuadro de calles (`c`: x, z de cada una), que siempre llevan sus pasos cebra; las
     demás los sortean (`paintCorners` en src/world/streetWear.ts). La regla es la del juego (`lightsAt` en
     src/world/traffic.ts): un nodo del que salen, sin ir en la misma dirección, dos calles de las clases de
-    config/game.json → traffic.junction.lights, que no sean de una glorieta.
+    config/traffic.json → junction.lights, que no sean de una glorieta.
 
     Trabaja sobre un mundo ya hecho y se puede correr otra vez sin que cambie nada. Después va `npm run streets`."""
     part = ctx.manifest()["traffic"]
     first, last, starts, points, rest = read_network(ctx, part)
     n = part["edges"]
     forward, backward, kind, flags = (np.frombuffer(rest, "u1", n, k * n) for k in (0, 1, 3, 4))
-    lit = json.loads((ROOT / "config" / "game.json").read_text())["traffic"]["junction"]["lights"]["classes"]
+    lit = json.loads((ROOT / "config" / "traffic.json").read_text())["junction"]["lights"]["classes"]
     major = np.isin(kind, [part["classes"].index(c) for c in lit]) & ((flags & part["flags"]["roundabout"]) == 0)
     a, b = starts[:-1].astype(int), starts[1:].astype(int) - 1
     leaving = defaultdict(list)

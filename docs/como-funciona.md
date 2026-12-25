@@ -770,8 +770,8 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
   modelos de transporte. El paso `traffic` simula ~24 mil viajes por el camino más rápido, entre
   orígenes y destinos ponderados por lo construido alrededor (Open Buildings), y cuenta cuántos
   pasan por cada tramo y sentido. Las avenidas principales se llenan y las calles de barrio
-  quedan tranquilas (`config/region.json` → `traffic.flow`; `config/game.json` →
-  `traffic.flow`).
+  quedan tranquilas (`config/region.json` → `traffic.flow`; `config/traffic.json` →
+  `flow`).
 - **Hora del día**: una curva horaria con picos de mañana (7-8 h) y de tarde (17-19 h), y muy poco
   tráfico de madrugada (`traffic.hourly`).
 - **Rutas**: en cada cruce eligen salida al azar, con preferencia por seguir derecho y por las
@@ -791,7 +791,7 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
   - El carro del jugador usa por fuera la misma carrocería (`vehicles.car.exterior`); su interior es
     el de `carModel.ts` y solo se ve en primera persona.
 
-Configuración en `config/game.json` → `traffic`.
+Configuración en `config/traffic.json`.
 
 ## Peatones
 

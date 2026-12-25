@@ -1,4 +1,4 @@
-import game from '../config/game.json';
+import trafficConfig from '../config/traffic.json';
 import cfg from '../config/streets-fit.json';
 import type { WorldManifest } from '../src/core/types';
 import { EdgeGraph } from '../src/world/graph';
@@ -75,7 +75,7 @@ export function lanePoints(fit: StreetFit, net: LaneNet): LanePoints {
   const points = new Map<number, number[]>();
   const edge = new Float32Array(6);
   const { body, wide } = cfg.parked;
-  const heavy = new Set(game.traffic.kinds.find((k) => k.name === 'bus')!.classes);
+  const heavy = new Set(trafficConfig.kinds.find((k) => k.name === 'bus')!.classes);
   for (let e = 0; e < net.edges; e++) {
     if (net.flags[e] & net.info.flags.bridge) continue;
     const lanes = net.lanes(e, 0) + net.lanes(e, 1);

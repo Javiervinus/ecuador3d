@@ -1,6 +1,7 @@
 import type { WebGPURenderer } from 'three/webgpu';
 import buildingsConfig from '../../../config/buildings.json';
 import game from '../../../config/game.json';
+import trafficConfig from '../../../config/traffic.json';
 import renderConfig from '../../../config/render.json';
 import type { Crossing } from '../../world/footbridge';
 import { ParkedCars } from '../../world/parkedCars';
@@ -39,17 +40,17 @@ export class StreetLife {
     const { tools, city, solid } = parts;
     const { manifest, manifestUrl } = tools;
     this.cars = carGround({ ...city, city: solid.world });
-    const ask = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, game.traffic, this.cars, uploadBudgetMs);
+    const ask = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, trafficConfig, this.cars, uploadBudgetMs);
     this.streets = turn ? turn.then(ask) : ask();
   }
 
-  readonly traffic = (): Promise<Traffic | null> => Traffic.load(this.streets, game.traffic, this.cars, renderConfig.fog, this.parts.fit, uploadBudgetMs);
+  readonly traffic = (): Promise<Traffic | null> => Traffic.load(this.streets, trafficConfig, this.cars, renderConfig.fog, this.parts.fit, uploadBudgetMs);
 
   readonly parked = (): Promise<ParkedCars | null> => {
     const { tools, city, fit } = this.parts;
     const { heightmap, structures, monuments } = city;
     const spots = structures.parkingSpots(monuments.parkingSpots);
-    return ParkedCars.load(tools.manifestUrl, tools.manifest, game.parking, game.traffic, heightmap, spots, fit, uploadBudgetMs);
+    return ParkedCars.load(tools.manifestUrl, tools.manifest, game.parking, trafficConfig, heightmap, spots, fit, uploadBudgetMs);
   };
 
   readonly people = (): Promise<Pedestrians | null> => {

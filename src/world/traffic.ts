@@ -18,7 +18,7 @@ import { TUNNEL_FLAG } from './tunnels/roads';
 import type { Tunnels } from './tunnels/tunnels';
 
 type TrafficConfig = GameConfig['traffic'];
-/** Un tipo del tráfico (config/game.json → traffic.kinds); su forma está en config/vehicles.json. */
+/** Un tipo del tráfico (config/traffic.json → kinds); su forma está en config/vehicles.json. */
 interface VehicleKind {
   name: string;
   share: number;

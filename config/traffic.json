@@ -1,0 +1,134 @@
+{
+  "radius": 380,
+  "hysteresis": 60,
+  "recenter": 60,
+  "cell": 150,
+  "maxVehicles": 220,
+  "spawnPerFrame": 3,
+  "popDistance": 160,
+  "minSpacing": 6,
+  "climb": 1.5,
+  "flow": {
+    "min": 0.3,
+    "max": 2.2,
+    "gamma": 1.6
+  },
+  "hourly": [0.28, 0.2, 0.16, 0.15, 0.2, 0.42, 0.78, 1.12, 1.18, 1.0, 0.92, 0.95, 1.04, 1.04, 0.96, 0.98, 1.06, 1.2, 1.24, 1.08, 0.86, 0.66, 0.5, 0.38],
+  "density": {
+    "motorway": 10,
+    "trunk": 12,
+    "primary": 14,
+    "secondary": 12,
+    "tertiary": 9,
+    "motorway_link": 6,
+    "trunk_link": 6,
+    "primary_link": 6,
+    "secondary_link": 6,
+    "tertiary_link": 6,
+    "residential": 2.5,
+    "unclassified": 2.5,
+    "road": 2,
+    "living_street": 1
+  },
+  "driving": {
+    "accel": 1.6,
+    "decel": 3.0,
+    "maxDecel": 8,
+    "comfort": 2.5,
+    "minGap": 2.0,
+    "headway": 1.2,
+    "care": [0.75, 1.6],
+    "jerk": 5,
+    "exponent": 4,
+    "pace": [
+      0.85,
+      1.1
+    ],
+    "startShare": 0.8,
+    "lateralAccel": 2.2,
+    "cornerLength": 9,
+    "straightBias": 2,
+    "stopped": 0.5,
+    "brakeLights": 1.0,
+    "brakeFade": 6,
+    "signalTurn": 0.26,
+    "signalDistance": 35,
+    "steerRate": 7,
+    "maxSteer": 0.55,
+    "maxLean": 0.6,
+    "smooth": { "turn": 0.1, "move": 0.06, "seconds": 0.45 },
+    "drift": { "margin": 0.25, "side": 0.6, "sway": 0.3, "length": 28 }
+  },
+  "junction": {
+    "minDegree": 3,
+    "approach": 30,
+    "stopGap": 2.6,
+    "clearance": 4,
+    "patience": 25,
+    "green": 12,
+    "memory": 1,
+    "lights": { "classes": ["trunk", "primary", "secondary", "tertiary"], "shown": [[-6826, 4290.5]], "also": ["unclassified", "residential"], "green": 16, "allRed": 2.5, "notice": 60, "block": 90 }
+  },
+  "signals": {
+    "max": 60, "radius": 230, "shortest": 14, "stand": 3.2, "further": [0, 7, 14, 21], "reach": 4.6, "apart": 30, "place": { "inset": 0.45, "body": 0.2, "slide": 9, "reach": 6, "strip": 2.5 }, "amber": 3, "settle": [0.1, 2.5, 7],
+    "post": { "height": 5.3, "radius": 0.075, "eye": 2.9, "rise": 0.07, "color": "#6d7470" },
+    "hook": { "max": 12, "bend": 3.7, "height": 6.1, "reach": 3.3, "radius": [0.085, 0.045], "parts": 6, "foot": 0.5, "color": "#17191b" },
+    "hooks": [[-6826, 4290.5, 45]],
+    "head": { "size": [0.32, 0.95, 0.2], "lens": 0.105, "color": "#d9a01e", "plate": "#17191a" },
+    "lights": ["#ff1e12", "#ffb400", "#1fe07a"], "off": 0.09, "glow": 2.6
+  },
+  "crash": { "density": 110, "most": 3, "spin": 1.2, "seconds": 1.4, "reach": 1.1, "maxTurn": 0.35, "friction": 5, "back": 7, "hurry": 5, "ahead": 0.35 },
+  "obstacles": {
+    "lookAhead": 40,
+    "walk": 0.6,
+    "car": 2.3,
+    "stopped": 0.5,
+    "patience": 24
+  },
+  "lights": {
+    "head": {
+      "color": "#fff1d8",
+      "lens": "#e6e4dc",
+      "glow": 5,
+      "halo": 1.4
+    },
+    "tail": {
+      "color": "#ff2414",
+      "lens": "#7e1811",
+      "glow": 2.5,
+      "halo": 0.9
+    },
+    "brake": 3,
+    "facing": {
+      "from": -0.45,
+      "to": 0.35
+    },
+    "halo": {
+      "size": 0.9,
+      "minPixels": 1.5,
+      "maxPixels": 18,
+      "farFalloff": 1,
+      "core": 14,
+      "glow": 0.2,
+      "brightness": 1.5,
+      "depthPull": 0.02,
+      "maxDistance": 3000
+    }
+  },
+  "detail": { "near": 34, "middle": 115, "hysteresis": 0.1, "fov": 65, "nearest": 48, "shadows": 22 },
+  "wear": 0.12,
+  "busStops": { "every": [180, 420], "seconds": [5, 11], "clear": 18, "notice": 45 },
+  "kinds": [
+    { "name": "car", "share": 0.3, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57"] },
+    { "name": "taxi", "share": 0.2, "classes": [], "speedFactor": 1.05, "accel": 1.1, "paint": ["#f2bd00", "#eeb400", "#f5c718"] },
+    { "name": "hatch", "share": 0.17, "classes": [], "speedFactor": 0.98, "accel": 0.95, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#a3231b", "#2f6fa3"] },
+    { "name": "suv", "share": 0.17, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57"] },
+    { "name": "pickup", "share": 0.13, "classes": [], "speedFactor": 0.97, "accel": 0.95, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#c7cacd", "#c7cacd", "#c7cacd", "#8f949a", "#8f949a", "#8f949a", "#54585e", "#54585e", "#17181a", "#17181a", "#17181a", "#7c1618", "#7c1618", "#1b2f57", "#1b2f57", "#5d5a4d"] },
+    { "name": "van", "share": 0.05, "classes": [], "speedFactor": 0.95, "accel": 0.85, "paint": ["#f1f1ee", "#f1f1ee", "#f1f1ee", "#c7cacd", "#8f949a", "#17181a"] },
+    { "name": "bus", "share": 0.06, "classes": ["trunk", "primary", "secondary", "tertiary", "trunk_link", "primary_link"], "speedFactor": 0.8, "accel": 0.6, "stops": true, "paint": ["#2d5fa8", "#2d5fa8", "#1f7a4d", "#b3261e", "#d9711c", "#e0b21b", "#6a2f7d", "#1f8f94"] },
+    { "name": "truck", "share": 0.04, "classes": ["motorway", "trunk", "primary", "secondary", "tertiary", "trunk_link", "primary_link"], "speedFactor": 0.85, "accel": 0.6, "paint": ["#f1f1ee", "#f1f1ee", "#c7cacd", "#1b2f57", "#7c1618"] },
+    { "name": "moto", "share": 0.14, "classes": [], "speedFactor": 1.1, "accel": 1.9, "leans": true, "paint": ["#8c1a1a", "#8c1a1a", "#17181a", "#17181a", "#1b3f86", "#c7cacd", "#c4571a"] },
+    { "name": "tricimoto", "share": 0.02, "classes": ["tertiary", "residential", "unclassified", "living_street", "road", "secondary"], "speedFactor": 0.65, "accel": 0.8, "paint": ["#1c3f8c", "#a81d1d", "#1d7a42", "#d99a16"] },
+    { "name": "motoParked", "share": 0, "classes": [], "speedFactor": 1, "accel": 1, "paint": ["#8c1a1a", "#17181a", "#17181a", "#1b3f86", "#c7cacd"] }
+  ]
+}

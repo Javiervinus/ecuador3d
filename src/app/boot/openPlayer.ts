@@ -1,5 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import game from '../../../config/game.json';
+import trafficConfig from '../../../config/traffic.json';
 import { Controls } from '../../core/controls';
 import { Input } from '../../core/input';
 import { Settings } from '../../core/settings';
@@ -78,7 +79,7 @@ export function openPlayer({ container, scene, camera, hud, city, solid, charact
     },
     dark: (x, z, y) => tunnels.shade(x, z, y),
   });
-  const obstacles = new TrafficObstacles(player, driving, settings, game.traffic.obstacles);
+  const obstacles = new TrafficObstacles(player, driving, settings, trafficConfig.obstacles);
   const more = [city.monuments, city.structures.walk, city.plants];
   collisions.follow({ settings, player, driving, around, more, notice: () => late.pedestrians?.notice(obstacles.now(0)) });
   const figure = new Figure(avatar, scene, player, driving, game.glider);
