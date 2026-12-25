@@ -808,6 +808,9 @@ relieve y los barrios, mientras el hilo principal arma el resto:
 - **Árboles**: por parte, solo cerca de la cámara. El corte entre cerca y lejos se hace en el
   shader.
 - **Calles**: por parte, hasta ~700 m; se rasterizan en workers (10-40 ms por parte).
+- **Lugares modelados y suelos propios**: su física está desde el inicio y lo que se ve se arma al
+  acercarse, lo más cercano primero (`src/core/nearFirst.ts`). Lo que queda atrás, a
+  `streaming.placesHysteresis` m más allá de donde aparece, se suelta; al volver se arma otra vez.
 - **Horizonte lejano y tráfico**: se cargan después, con sus shaders compilados antes de
   mostrarse.
 

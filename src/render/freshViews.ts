@@ -22,6 +22,9 @@ interface Turn {
  * hasta que iOS mata el proceso gráfico (bugs.webkit.org 329399 y 331130). three.js 0.186.1 crea la vista una vez y
  * la guarda. Aquí cada grupo (`GPUBindGroup`) se vuelve a armar cada tanto, con vistas nuevas: las viejas quedan sin
  * dueño y se van con su lista. La imagen es la misma.
+ *
+ * Las vistas donde se dibuja (el lienzo, las sombras, el cielo) también anotan una por pasada. Esas las guarda la
+ * superficie, no un grupo: se le quitan, y three.js las crea al empezar esa misma pasada.
  */
 export function installFreshViews(renderer: THREE.WebGPURenderer, cfg: FreshViews, now = () => performance.now()): void {
   const { backend } = renderer as unknown as Node;
@@ -76,8 +79,19 @@ export function installFreshViews(renderer: THREE.WebGPURenderer, cfg: FreshView
     }
   };
 
+  /** Desde cuándo dibuja cada superficie en las vistas que tiene. */
+  const drawn = new WeakMap<object, number>();
+  const renewSurface = ({ renderTarget }: Node, at: number): void => {
+    const data = backend.get(renderTarget ?? renderer.getCanvasTarget());
+    const since = drawn.get(data);
+    if (since !== undefined && at - since < life) return;
+    drawn.set(data, at);
+    if (since !== undefined) data[renderTarget ? 'descriptors' : 'descriptor'] = undefined;
+  };
+
   backend.beginRender = function (context: Node) {
     const at = now();
+    renewSurface(context, at);
     for (let left = cfg.perPass; left > 0 && queue.length && at - queue[0].at >= life; ) {
       const turn = queue.shift()!;
       const group = turn.group.deref();
