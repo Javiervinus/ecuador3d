@@ -23,7 +23,6 @@ import { NO_GLOW, Parts, colorsOf, dropSpares, glowOf, place, plan, strut } from
 import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
 import type { Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
-import { type Church, ChurchBuilder } from './church';
 import type { Bronzes } from './bronzes';
 import { ColumnBuilder, type VictoryColumn } from './column';
 import { type Park, ParkBuilder } from './park';
@@ -234,9 +233,6 @@ export class Monuments {
         case 'lighthouse':
           this.lighthouse(root, site, m as Lighthouse);
           break;
-        case 'church':
-          this.church(root, site, m as Church);
-          break;
         case 'column':
           this.column(root, site, m as VictoryColumn);
           break;
@@ -324,27 +320,6 @@ export class Monuments {
     mesh.receiveShadow = true;
     parent.add(mesh);
     return mesh;
-  }
-
-  /**
-   * Una iglesia con su plaza (world/church.ts): sus macizos entran como edificios, la plaza como
-   * piso y el detalle chico se esconde de lejos.
-   */
-  private church(root: THREE.Group, site: Site, ch: Church): void {
-    const finish = (f: { roughness: number; metalness: number; opacity?: number }) => createMonumentMaterial(this.cfg, f);
-    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
-    new ChurchBuilder(ch, {
-      root,
-      materials: { stone: this.material, glass: finish(ch.glass), water: finish(ch.water) },
-      terrain: this.terrainOf(root),
-      box: (lx, lz, halfU, halfV, angle, top, floor, bottom) => this.physics.box(site, frameOf(root), { x: lx, z: lz, halfU, halfV, angle }, { top, floor, bottom }),
-      circle: (lx, lz, r, top, floor, bottom) => this.physics.circle(site, frameOf(root), { x: lx, z: lz, r }, { top, floor, bottom }),
-      ring: (cx, cz, inner, outer, top, floor) => this.physics.ring(site, frameOf(root), { x: cx, z: cz, inner, outer, angle: 0, halfArc: Math.PI }, { top, floor }),
-      block: (outline, y0, top) => this.physics.record(frameOf(root), outline, y0, top),
-      ground: (outline, offset) => this.physics.floorPoly(site, frameOf(root), outline, offset),
-      near: (object, distance) => lod.items.push({ object, distance, near: true }),
-    }).build();
-    this.lod.push(lod);
   }
 
   /** Una columna conmemorativa con su óvalo de césped (world/column.ts). */
