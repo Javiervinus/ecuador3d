@@ -41,7 +41,7 @@ test('la config se ajusta al dispositivo antes de que otra parte la lea', () => 
   const profile = ORDER.indexOf('../src/core/profile.ts');
   expect(profile).toBeGreaterThan(-1);
   // Con qué se avisa si algo falla va antes: no depende del dispositivo.
-  expect(ORDER.slice(0, profile)).toEqual(['../src/core/bootGuard.ts', '../src/ui/bootNotice.css', '../src/ui/bootNotice.ts']);
+  expect(ORDER.slice(0, profile)).toEqual(['../src/core/bootGuard.ts', '../src/core/failures.ts', '../src/ui/bootNotice.css', '../src/ui/bootNotice.ts']);
 });
 
 test('los estilos generales van al final: cambian los de cada pieza', () => {
