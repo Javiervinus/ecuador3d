@@ -44,6 +44,12 @@ NOT = [
     (-5995, -3256), (-4699, 5739), (-10420, -3328), (-481, 530), (328, 5908), (-2504, 336), (-3642, 740), (2784, -370), (-10575, -2906),
     (-412, 1164), (-3108, 1516), (-5911, -3336), (-6437, -5211), (-7351, -2314), (-7917, -2548), (-499, 663), (-3592, 741), (-790, 2087),
 ]
+# Tramos que no se abren (su punto medio): mirados igual, cruzan un techo o quedan fuera de un barrio.
+CLOSED = [
+    (-5693, -3032), (-2489, -3644), (-4233, 5070), (-6029, -2979), (-10465, -3253), (-6216, -3256), (-4658, 3071), (-10476, -3125),
+    (-5389, -2508), (-460, 1285), (-940, 2560), (-4728, 4884), (-903, 2466), (-6308, -4131), (-10508, -3114), (-3208, -3721),
+    (556, -5353), (-10530, -3282), (-10517, -3086),
+]
 SHORT = 9.0  # un tramo más corto no se mide: sigue a sus vecinos
 HOUSE = 5.0  # cuánto resta una franja toda sobre casas medidas
 AXIS = 0.12  # y cada metro lejos del eje
@@ -101,6 +107,12 @@ for w in json.loads(gzip.open(next(CACHE.glob("osm-roads-*.json.gz"))).read())["
         continue
     ways.append((w["id"], tags["highway"], xz, [(p["lat"], p["lon"]) for p in w["geometry"]]))
 print(len(ways), "sendas")
+
+# Las que el mapa dibuja: una galería dentro de un centro comercial está en OSM y no en las calles.
+paved = []
+for path in sorted((WORLD / "roads").glob("*.json")):
+    paved += [np.reshape(row[8], (-1, 2)) for row in json.loads(path.read_text())["r"] if row[0] <= 2]
+paved = shapely.STRtree(shapely.linestrings(np.concatenate([p for p in paved]), indices=np.repeat(np.arange(len(paved)), [len(p) for p in paved])))
 
 solid, blob = [], []
 beside = shapely.STRtree([shapely.LineString(xz) for *_, xz, _ in ways])
@@ -177,6 +189,7 @@ for wid, kind, xz, ll in ways:
         line = shapely.LineString([a, b])
         row = {"way": wid, "kind": kind, "k": k, "a": a.round(2).tolist(), "b": b.round(2).tolist(), "lla": ll[k], "llb": ll[k + 1], "length": round(length, 1), "solid": round(inside(houses, line), 1), "blob": round(inside(blobs, line), 1)}
         row["hand"] = bool(by_hand.intersects(line))
+        row["drawn"] = len(paved.query(line.interpolate(0.5, normalized=True), predicate="dwithin", distance=0.6)) > 0
         if length >= SHORT and row["solid"] + row["blob"] > 1 and not row["hand"]:
             row |= measure(a, b) or {"dark": True}
         out.append(row)
@@ -217,7 +230,7 @@ go = np.linalg.solve(A, B[..., None])[..., 0]
 far = np.hypot(*go.T)
 go[(far < MIN) | (far > 7)] = 0
 for r, (u, v) in zip(out, ends, strict=True):
-    if r["hand"]:
+    if r["hand"] or not r["drawn"]:
         go[[u, v]] = 0
 place = {i: k for k, i in spot.items()}
 at = np.zeros((len(spot), 2))
@@ -266,11 +279,13 @@ print(int((np.abs(go).sum(axis=1) > 0).sum()), "vértices en", len(good), "grupo
 
 # --- Qué se abre además entre casas medidas: donde la foto muestra el pasaje por donde quedó el eje. ---
 LEAST = 0.5  # el mismo puntaje con el que se abre un callejón
+closed = shapely.union_all(shapely.buffer(shapely.points(CLOSED), 3))
+shut = {r["way"] for r in out if no.intersects(shapely.LineString([r["a"], r["b"]]))}
 for r, (u, v) in zip(out, ends, strict=True):
     a, b = np.array(r["a"]), np.array(r["b"])
     n = np.array([-(b - a)[1], (b - a)[0]]) / math.hypot(*(b - a))
     r["seen"] = round(float(np.interp((go[u] + go[v]) @ n / 2, SHIFTS, r["profile"])), 2) if "profile" in r else None
-    r["open"] = bool(r["seen"] is not None and r["seen"] > LEAST and r["pressed"] > 0.5 and not r["hand"] and not no.intersects(shapely.LineString([a, b])))
+    r["open"] = bool(r["seen"] is not None and r["seen"] > LEAST and r["pressed"] > 0.5 and not r["hand"] and r["drawn"] and r["way"] not in shut and not closed.contains(shapely.Point(np.add(r["na"], r["nb"]) / 2)))
     r.pop("profile", None)
 OUT.write_text(json.dumps(out, ensure_ascii=False))
 print(sum(r["open"] for r in out), "tramos se abren entre casas medidas:", round(sum(r["pressed"] for r in out if r["open"])), "m de casa bajo el paso")

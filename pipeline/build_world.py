@@ -4983,8 +4983,8 @@ def step_moves(ctx: Ctx) -> None:
         start = np.frombuffer(raw, dtype="<u4", count=edges + 1, offset=8 * edges).astype(int)
         kinds = np.frombuffer(raw, dtype=np.uint8, count=edges, offset=at + 4 * part["points"] + kind_at * edges)
         may = np.array([[w is None or c in w for w in only] for c in part["classes"]])[kinds]
-        # Cerca de un vértice que se corre o de una calle con otros carriles (aunque ella no se corra).
-        spots = np.concatenate([old, np.reshape([at for at, *_ in lanes], (-1, 2))])
+        # Cerca de un vértice que le falta o de una calle con otros carriles (aunque ella no se corra).
+        spots = np.concatenate([old[extra], np.reshape([at for at, *_ in lanes], (-1, 2))])
         near = np.unique(np.searchsorted(start, np.flatnonzero(np.isfinite(cKDTree(spots).query(pts, distance_upper_bound=fr.chunk)[0])), side="right") - 1) if len(extra) or lanes else []
         still, done = settled(*seen(pts, may, np.repeat(np.arange(edges), np.diff(start)), 0.45))
         grown: dict[int, list[tuple[float, int]]] = {}
@@ -6136,9 +6136,10 @@ def step_alleys(ctx: Ctx) -> None:
     def trim(k: int, lane: object, rule: dict | None = None) -> str | None:
         """Le quita la calzada a la planta `k`; por qué no, si se deja, o nada si ya no la pisaba. Con `rule` (una senda medida
         a mano), queda lo que quede."""
-        # De una mancha no queda una tira más angosta que una casa.
-        deep = {"minDepth": ac["guess"]["minDepth"]} if guess[k] else {}
-        got = alleys.cut(shapes[k], lane, {**(rule or ac), **deep}, simplify, 10.0**-RING_DECIMALS, polygon_parts, guess[k] or rule is not None)
+        got = alleys.cut(shapes[k], lane, rule or ac, simplify, 10.0**-RING_DECIMALS, polygon_parts, guess[k] or rule is not None)
+        if guess[k]:
+            # Sin la rejilla de `cut`: con ella, GEOS 3.14 a veces devuelve vacío el encogido de una planta de 450 m².
+            got = [part for part in got if shapely.buffer(shapely.set_precision(part, 0), -0.5 * float(ac["guess"]["narrow"])).area > 0]
         if isinstance(got, str):
             return got
         # Recortar de nuevo lo ya recortado: lo que asoma a la calle es lo que da la tolerancia del contorno.
@@ -6204,7 +6205,9 @@ def step_alleys(ctx: Ctx) -> None:
     ribbons = [shapely.buffer(shapely.linestrings(np.reshape(r[8], (-1, 2))), max(half, float(r[1]))) for r in streets if r[0] == 1]
     passages = [shapely.buffer(shapely.linestrings([fr.lonlat_to_local(q[1], q[0]) for q in w]), half) for w in foot["open"]]
     for lanes, blobs in ((ribbons, True), (passages, False)):
-        lanes = [lane for lane in shapely.difference(np.asarray(lanes, dtype=object), away) if not lane.is_empty and not len(over.query(lane, predicate="intersects"))] if lanes else []
+        # Debajo de un puente no se abre nada: la senda que llega a uno se abre hasta donde empieza.
+        lanes = [shapely.difference(lane, shapely.union_all(over.geometries[over.query(lane)])) for lane in shapely.difference(np.asarray(lanes, dtype=object), away)] if lanes else []
+        lanes = [lane for lane in lanes if not lane.is_empty]
         crossed = defaultdict(list)
         for n, k in zip(*shapely.STRtree(shapes).query(np.asarray(lanes, dtype=object), predicate="intersects").tolist(), strict=True):
             crossed[k].append(lanes[n])

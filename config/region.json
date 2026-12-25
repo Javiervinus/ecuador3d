@@ -548,10 +548,10 @@
       "maxLost": 0.5,
       "minSplit": 120,
       "guess": {
-        "why": "Las manchas de `fill`: plantas que nadie midió, dibujadas con la trama de 4 m de Open Buildings donde no había huella (en la ciudad, 24 050 de 572 242). share: la parte de sus esquinas que cae en metros enteros. minPriority: las calles que además les ganan aunque ya haya paso (de colectora para arriba; en una calle de barrio la mancha dice mejor que el eje dónde está la pared). beyond: m que quedan libres más allá de ese bordillo. minDepth: el pedazo de mancha más angosto que esto no se queda",
+        "why": "Las manchas de `fill`: plantas que nadie midió, dibujadas con la trama de 4 m de Open Buildings donde no había huella (en la ciudad, 24 050 de 572 242). share: la parte de sus esquinas que cae en metros enteros. minPriority: las calles que además les ganan aunque ya haya paso (de colectora para arriba; en una calle de barrio la mancha dice mejor que el eje dónde está la pared). beyond: m que quedan libres más allá de ese bordillo. narrow: el pedazo de mancha que en ninguna parte llega a este ancho, una tira, no se queda",
         "share": 0.5,
         "minPriority": 5,
-        "minDepth": 4,
+        "narrow": 3.8,
         "beyond": 1
       },
       "open": {
