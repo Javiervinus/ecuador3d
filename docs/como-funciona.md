@@ -328,6 +328,9 @@ Durán, ~7 % en el Suburbio y ~1 % en el Guasmo.
   30° y alero con canto. La altura medida queda a media agua. Se puede caminar y aterrizar sobre
   las aguas.
 - **Losa**: con tanque de agua (negro, azul o blanco) en ~la mitad de las casas bajas.
+- **Color**: el de la foto satelital. De las fotos de chapa y de teja se usa solo el claro y oscuro, con
+  un tope para las vetas más limpias (`buildings.relief.sheet.brightest`): divididas por su color medio, que
+  casi no tiene azul, salían celestes y amarillas.
 
 Reconocimiento en `config/region.json` → `buildings.roofs`; alero y tanques en
 `config/game.json` → `buildings`. Si se rehace `buildings`, hay que rehacer `roofs`.
@@ -828,7 +831,8 @@ relieve y los barrios, mientras el hilo principal arma el resto:
   acercarse, lo más cercano primero (`src/core/nearFirst.ts`). Lo que queda atrás, a
   `streaming.placesHysteresis` m más allá de donde aparece, se suelta; al volver se arma otra vez.
 - **Horizonte lejano y tráfico**: se cargan después, con sus shaders compilados antes de
-  mostrarse.
+  mostrarse. Las calles del mapa salen de la red del tráfico, que se pide aparte (`Traffic.streets`) para que
+  el radar no espere a los carros.
 
 Qué se pide, en qué orden y qué se suelta sale de una sola cuenta (`src/core/course.ts`): los metros que
 faltan, pero un metro del camino que lleva el jugador vale la mitad y lo que quedó atrás cuenta como más
@@ -843,6 +847,11 @@ Lo que llega sube a la GPU de a poco, con un tope de tiempo por cuadro (`streami
 se muestra cuando está completo; mientras tanto se ve la capa lejana. Al viajar lejos, el suelo y los
 edificios del destino se preparan antes de mover al jugador. Los lugares modelados suben en los ratos
 libres (`streaming.uploadAhead`, apagado en celulares para no gastar memoria).
+
+Un enlace o una búsqueda que cae dentro de una casa, o pegado a ella y fuera de la calle, llega a la calle
+más cercana y mirando hacia el punto (`src/world/arrival.ts`); de los rumbos parecidos se toma uno con
+espacio atrás para la cámara. Si alrededor hay lugar (un parque, una plaza), se llega al punto exacto.
+Distancias en `config/game.json` → `arrival`.
 
 Radios, topes y niveles de zoom en `config/game.json` → `streaming` (`ahead`: cuánto se mira por delante)
 e `imagery`.

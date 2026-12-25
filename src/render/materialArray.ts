@@ -122,6 +122,8 @@ export async function loadMaterials(renderer: THREE.WebGPURenderer, uploads: Upl
 export interface MaterialSample {
   /** Albedo dividido por el color medio de la capa: multiplica al color pedido sin cambiarlo. */
   tint: Node;
+  /** Solo su claro y oscuro (1 = el medio). Donde el color medio casi no tiene azul, como en la chapa oxidada, `tint` pinta de celeste. */
+  shade: Node;
   albedo: Node;
   height: Node;
   /** Inclinación de la superficie a lo largo de u y de v. */
@@ -130,7 +132,8 @@ export interface MaterialSample {
   occlusion: Node;
 }
 
-const { Fn, If, abs, dFdx, dFdy, floor, fract, int, mix, sin, smoothstep, vec2, vec4 } = tsl;
+const { Fn, If, abs, dFdx, dFdy, dot, floor, fract, int, mix, sin, smoothstep, vec2, vec3, vec4 } = tsl;
+const luma = vec3(0.2126, 0.7152, 0.0722);
 
 /**
  * Por capa: color medio y repeticiones por metro (negativas en lo que no tiene dibujo: se le puede romper la
@@ -183,6 +186,7 @@ export function sampleMaterial(layer: number | Node, metres: Node, { dx, dy }: {
   const settled = mix(vec4(...FLAT.map((v) => v / 255)), surface, uRelief).toVar();
   return {
     tint: color.rgb.div(about.rgb),
+    shade: dot(color.rgb, luma).div(dot(about.rgb, luma)),
     albedo: color.rgb,
     height: color.a,
     slope: settled.xy.mul(2).sub(1),

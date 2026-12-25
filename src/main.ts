@@ -71,6 +71,7 @@ import { Driving } from './vehicles/driving';
 import { fleetDraw, shapeVehicles } from './vehicles/fleet';
 import { type Pass, Passage } from './vehicles/passage';
 import { newSolid, type Solid, type SolidKind, Solids, Surroundings } from './vehicles/solids';
+import { streetArrival } from './world/arrival';
 import { AvenuePoles, avenueLights } from './world/avenuePoles';
 import { AvenueWalls } from './world/avenueWalls';
 import { Aerialways } from './world/aerialways';
@@ -874,8 +875,17 @@ async function main(): Promise<void> {
     sky.update(x, z, course);
     return true;
   };
-  const teleport = async (x: number, z: number, label?: string): Promise<boolean> => {
-    if (!(await prepare(x, z))) return false;
+  const roadway = new Set<string>(game.roads.drawOrder);
+  const inStreet = { built: (x: number, z: number) => !!world.buildingAt(x, z), street: (x: number, z: number) => roadway.has(roads.surfaceAt(x, z) ?? '') };
+  /** `street`: si el punto cae dentro de una casa, se llega a la calle más cercana y no al techo. */
+  const teleport = async (toX: number, toZ: number, label?: string, street = false): Promise<boolean> => {
+    if (!(await prepare(toX, toZ))) return false;
+    const spot = street ? streetArrival(toX, toZ, game.arrival, inStreet) : null;
+    const { x, z } = spot ?? { x: toX, z: toZ };
+    if (spot) {
+      follow.yaw = spot.yaw;
+      player.facing = spot.yaw;
+    }
     if (driving.active && !driving.relocate(player, x, z, follow.yaw)) {
       player.teleport(x, z);
       hud.toast('El carro no cabe ahí: llegaste a pie');
@@ -903,8 +913,8 @@ async function main(): Promise<void> {
 
   const search = new Search(manifest, geo, game.mapLinks, game.locale);
   /** Teletransporte a un destino buscado, dejando el pin en el punto exacto. */
-  const goTo = async (x: number, z: number, label: string): Promise<void> => {
-    if (!(await teleport(x, z, label))) return;
+  const goTo = async (x: number, z: number, label: string, street = false): Promise<void> => {
+    if (!(await teleport(x, z, label, street))) return;
     marker.show(x, surfaceAt(x, z), z);
     minimap.setDestination({ x, z });
     bigMap.setDestination({ x, z });
@@ -1019,7 +1029,7 @@ async function main(): Promise<void> {
 
   hud.onSearch(async (query) => {
     const hit = await search.resolve(query);
-    await goTo(hit.x, hit.z, hit.label);
+    await goTo(hit.x, hit.z, hit.label, true);
     setScreen('play');
   });
   setupPlaceSearch(manifestUrl, manifest, search, () => player.position, (x, z, label) => {
@@ -1064,7 +1074,7 @@ async function main(): Promise<void> {
   // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
   if (!oneByOne) for (const it of [bridges, clutter]) if (it) void compileUnseen(renderer, it.group, camera, scene);
   await placesHere;
-  await teleport(start.x, start.z);
+  await teleport(start.x, start.z, undefined, !!linked);
 
   tell(progress, 'Preparando la ciudad…');
   stage('programs');
@@ -1388,10 +1398,11 @@ async function main(): Promise<void> {
     walled: (x: number, z: number, y: number) => !!world.buildingAt(x, z, y) || world.wallTop(x, z, y) > y,
     tunnels,
   };
-  void soon('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit, game.streaming.uploadBudgetMs), async (loaded) => {
-    // Sus calles son las del mapa del HUD.
-    mapLayers.setRoads(loaded.roads);
-    await nextFrame();
+  // Sus calles son las del mapa del HUD, que no espera a los carros ni a la fila: salía vacío varios segundos.
+  const streetsOf = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, game.traffic, trafficGround, game.streaming.uploadBudgetMs);
+  const streets = inLine ? first.then(streetsOf) : streetsOf();
+  streets.then((net) => net && mapLayers.setRoads(net)).catch((err: unknown) => console.error('[streets]', err));
+  void soon('traffic', () => Traffic.load(streets, game.traffic, trafficGround, game.render.fog, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     if (fleetDraw.together) await uploads.tree(loaded.group);
     await compile(loaded.group);
     restHere(loaded.group);
@@ -1412,7 +1423,6 @@ async function main(): Promise<void> {
   void soon('lights', () => first.then(() => true), prepareRest);
   // Peatones por las veredas y senderos (config/people.json).
   let pedestrians: Pedestrians | null = null;
-  const roadway = new Set<string>(game.roads.drawOrder);
   const portalFloor = game.buildings.relief.sink + game.buildings.relief.arcade.floorLift;
   const walkable: PedestrianGround = {
     ...trafficGround,
