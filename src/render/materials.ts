@@ -542,6 +542,18 @@ export function setSkyMap(material: THREE.Material, texture: THREE.Texture): voi
   if (material instanceof SurfaceMaterial) material.setData('skyMap', texture);
 }
 
+/**
+ * Un material que se suelta deja de nombrar sus texturas, que se sueltan con él: lo que todavía se compila con él
+ * (toma varios cuadros) las volvería a subir, ya sin sus datos.
+ */
+export function forgetReliefMaps(material: THREE.Material, roof: PhotoImage, sky: THREE.Texture, shops: THREE.Texture, table: THREE.Texture): void {
+  setRoofImage(material, roof);
+  setSkyMap(material, sky);
+  if (!(material instanceof ReliefMaterial)) return;
+  material.setData('shopTable', shops);
+  material.setData('reliefTable', table);
+}
+
 /** Cambia la foto de un chunk de terreno. */
 export function setPhoto(material: THREE.Material, image: PhotoImage): void {
   if (!(material instanceof TerrainMaterial)) return;
