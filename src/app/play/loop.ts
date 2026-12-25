@@ -4,17 +4,27 @@ import type { FrameBudget } from '../../core/frameBudget';
 import type { Input } from '../../core/input';
 import { FrameLimiter } from '../../render/frameLimiter';
 import type { Quality } from '../../render/quality';
-import type { EntryGate } from '../boot/entryGate';
-import type { Interface } from '../boot/openInterface';
+import type { ScreenKeys } from '../screenKeys';
+import type { Screens } from '../screens';
 import type { Turns } from './turns';
 import type { View } from './view';
 
+/** La pantalla de carga, mientras tapa el juego. */
+interface Cover {
+  /** ¿Este cuadro no se dibuja? */
+  working(): boolean;
+  /** Dibuja una vez, detrás, lo que se preparó sin verse. */
+  debut(): void;
+  /** Al terminar cada cuadro, dibujado o no: se quita apenas se puede. */
+  update(drawn: boolean): void;
+}
+
 interface Parts {
-  ui: Pick<Interface, 'screens' | 'screenKeys'>;
+  ui: { screens: Screens; screenKeys: ScreenKeys };
   input: Input;
   turns: Turns;
   view: View;
-  entry: EntryGate;
+  entry: Cover;
   quality: Quality;
   budget: FrameBudget;
   /** Lo que sigue andando con la pantalla de carga puesta, que no se dibuja. */

@@ -1,5 +1,7 @@
 import type { LastPlace } from '../../player/lastPlace';
-import type { Interface } from '../boot/openInterface';
+import type { Maps } from '../maps';
+import type { Screens } from '../screens';
+import type { Whereabouts } from '../whereabouts';
 import type { Actions } from './actions';
 import type { Body } from './body';
 import type { Hours } from './hours';
@@ -18,7 +20,7 @@ interface Parts {
   view: View;
   status: Status;
   lastPlace: LastPlace;
-  ui: Pick<Interface, 'maps' | 'where' | 'screens'>;
+  ui: { maps: Maps; where: Whereabouts; screens: Screens };
 }
 
 /** Lo que pasa en un cuadro, en orden. `seconds`: lo que duró de verdad, que la hora no recorta. */

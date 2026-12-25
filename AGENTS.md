@@ -14,6 +14,9 @@ Las reglas para aportar están en [CONTRIBUTING.md](CONTRIBUTING.md) y cómo fun
 | `src/core/` | A nadie, tampoco `three` |
 | `src/render/` | `world/`, `vehicles/`, `player/`, `ui/`, `meter/` |
 | `src/world/`, `src/vehicles/`, `src/player/` | `ui/`, `meter/` |
+| `src/app/`, fuera de `boot/` | `boot/`, tampoco sus tipos |
+
+A `src/app/` solo la importa `main.ts`: une las piezas, y ninguna la necesita.
 
 Tampoco hay vueltas: si A importa a B, B no importa a A. Lo revisa `.oxlintrc.json`.
 
