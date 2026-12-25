@@ -65,7 +65,7 @@
       "when": "(pointer: coarse)",
       "overrides": {
         "textures": { "transcoders": 1, "inLine": true },
-        "prewarm": { "inLine": true, "gate": { "maxMs": 8000 } },
+        "prewarm": { "inLine": true, "gate": { "maxMs": 4000 } },
         "water": { "bedEvery": 2 },
         "render": { "maxPixelRatio": 2, "shadow": { "mapSize": 1024, "farMax": 1500 }, "post": { "enabled": false } },
         "quality": {
