@@ -10,8 +10,9 @@
   "wallToWall": [
     { "name": "Colinas de la Alborada, pasaje sin salida", "source": "Estimado (Street View, junio de 2022): cemento de pared a pared, sin vereda ni bordillo. `spare`: cuánto más ancha que en los datos puede ser (m); `under`: cuánto se mete el piso bajo las casas.", "box": [-4581, -5080, -4489, -5062], "priority": 4, "spare": 1, "under": 0.3 }
   ],
-  "stalls": [
-    { "name": "Costado del mercado municipal de Abel Gilbert", "why": "Los toldos y sus puestos ocupan más de media calzada (foto aérea de Esri): por ahí no va el tráfico, pero se puede pasar por el lado libre.", "at": [-6972, 4244.5] }
+  "noTraffic": [
+    { "name": "Costado del mercado municipal de Abel Gilbert", "why": "Los toldos y sus puestos ocupan más de media calzada (foto aérea de Esri): por ahí no va el tráfico, pero se puede pasar por el lado libre.", "at": [-6972, 4244.5] },
+    { "name": "Colinas de la Alborada, pasaje sin salida", "why": "Termina en una jardinera y con un carro estacionado: por ahí solo entra quien va a una de sus casas, y el tráfico daría la vuelta encima.", "at": [-4552, -5073] }
   ],
   "minPriority": 3,
   "maxPriority": 9,

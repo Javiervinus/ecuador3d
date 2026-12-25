@@ -214,7 +214,7 @@ de un ancho al otro en unos metros (`join`). **Hay que correrlo de nuevo si camb
 coincide, el juego avisa en la consola y usa los anchos de los datos.
 
 - **Calles que no siguen la regla** (`config/streets-fit.json`): `wallToWall`, un pasaje de cemento de pared a pared, sin
-  vereda ni bordillo; `stalls`, una calle tomada por los puestos de un mercado, por donde no va el tráfico pero se pasa.
+  vereda ni bordillo; `noTraffic`, las calles por donde no va el tráfico pero se pasa (los puestos de un mercado, un pasaje sin salida).
 - **Una sola regla para plantar algo** (`StreetFit.spot`): dentro de la vereda, a 40 cm del bordillo, fuera de
   los pasos cebra, las esquinas y cualquier calzada; si no cabe, no va. La usan postes (y sus cables),
   semáforos, árboles, paradas y vendedores. El poste que queda lejos de toda calle, porque la suya se corrió o se

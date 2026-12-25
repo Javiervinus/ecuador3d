@@ -1042,8 +1042,8 @@ function throughHouses(): Set<number> {
     }
     if (inside > cfg.passage.closed) out.add(e);
   }
-  // Calles tomadas por los puestos de un mercado: el tramo del tráfico más cercano a cada punto.
-  for (const { at: [px, pz] } of cfg.stalls) {
+  // Calles por donde no va el tráfico (los puestos de un mercado, un pasaje sin salida): el tramo más cercano a cada punto.
+  for (const { at: [px, pz] } of cfg.noTraffic) {
     let [best, least] = [-1, Infinity];
     for (let e = 0; e < graph.edges; e++) {
       for (let k = graph.start[e]; k + 1 < graph.start[e + 1]; k++) {
@@ -1091,7 +1091,7 @@ function throughHouses(): Set<number> {
   const closed = throughHouses();
   columns.lanes = Int32Array.from([...tight.filter((v) => !closed.has(v >> 3)), ...[...closed].map((e) => e * 8)].sort((a, b) => a - b));
   fit.fitLanes(graph.ways);
-  say(`carriles: ${tight.length} tramos del tráfico quedan con los que entran en su calzada, y por ${closed.size} no pasa nadie: van por dentro de una casa o entre puestos`);
+  say(`carriles: ${tight.length} tramos del tráfico quedan con los que entran en su calzada, y por ${closed.size} no pasa nadie: van por dentro de una casa, entre puestos o a un pasaje sin salida`);
 }
 
 /** Por dónde va cada carro del tráfico: nada queda parado ahí. */
