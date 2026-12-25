@@ -406,10 +406,13 @@ export class Traffic {
     };
     const network = new TrafficNetwork(buffer, all, cfg.cell, closed);
     fit?.fitLanes([network.forward, network.backward]);
-    await nextFrame();
-    onStreets(network);
-    await nextFrame();
-    const [streets] = await Promise.all([indexed(network, budgetMs), prepareVehicles(running(cfg).map((k) => k.name))]);
+    // Las calles tienen sus puntos recién al quedar armada la red; las carrocerías tardan más y se piden a la vez.
+    const drawn = indexed(network, budgetMs).then(async (ready) => {
+      await nextFrame();
+      onStreets(ready);
+      return ready;
+    });
+    const [streets] = await Promise.all([drawn, prepareVehicles(running(cfg).map((k) => k.name))]);
     await nextFrame();
     return new Traffic(streets, cfg, ground, fog, fit);
   }
