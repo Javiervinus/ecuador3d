@@ -87,6 +87,10 @@ body.paused .meter-button {
 .ms-page small {
   display: block;
 }
+.ms-verdict {
+  color: var(--celeste);
+  font: 700 1.25em/1.25 var(--sans);
+}
 .ms-big {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

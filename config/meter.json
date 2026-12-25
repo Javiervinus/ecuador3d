@@ -24,7 +24,15 @@
     "lateMs": 25,
     "bigUploadKB": 256,
     "goal": { "fps": 55, "low": 45, "longest": 50 },
+    "verdict": { "busyShare": 0.9, "restShare": 0.4, "fewShare": 0.005, "leastLate": 5, "lateShare": 50, "timesMore": 2, "lateCpuMs": 18.75 },
     "storageKey": "gye3d.route",
+    "variants": [
+      { "name": "como se juega" },
+      { "name": "calidad fija", "flags": ["fija"] },
+      { "name": "calidad fija al 75 %", "flags": ["fija"], "profile": "sharp75" },
+      { "name": "mitad de dibujos", "flags": ["fija", "mitad"] },
+      { "name": "WebGL2", "flags": ["fija"], "renderer": "webgl2" }
+    ],
     "keep": 6,
     "legs": [
       { "name": "Quieto", "pace": null, "turn": false },
