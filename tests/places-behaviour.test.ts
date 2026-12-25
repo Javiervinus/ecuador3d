@@ -3,13 +3,17 @@
  * el juego: dónde se pisa, contra qué se choca, dónde no crece un árbol y qué cambia con el tiempo.
  */
 import * as THREE from 'three/webgpu';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import game from '../config/game.json';
 import { nightLight } from '../src/render/nightLight';
 import { Solids } from '../src/vehicles/solids';
 import { exact, digest, fingerprint } from './fingerprint';
+import { arriveAt } from './figures';
 import { type Built, eachPlace, ground, reflections } from './places';
 import { STEP, probesOf } from './probes';
+
+// Vitest la sube antes de los imports.
+vi.mock(import('../src/world/figures'), async (original) => (await import('./figures')).strict(await original()));
 
 /** Alcance (m) con que un carro busca postes. */
 const REACH = 5;
@@ -47,9 +51,9 @@ test('lo que contesta la física de cada lugar', async () => {
 const [SECONDS, HOURS] = [10, 15.5];
 
 /** Las mallas que ya no están como al armarse, con quien mira parado en el lugar. */
-function movedIn({ id, monuments }: Built): string[] {
+async function movedIn({ id, monuments }: Built): Promise<string[]> {
   const { group, unseen } = monuments;
-  for (const task of unseen) for (const _ of task.steps());
+  for (const task of unseen) await arriveAt(task);
   const before = group.children.map((root) => fingerprint(root).split('\n'));
   const camera = new THREE.PerspectiveCamera();
   camera.position.copy(group.children[0].position);
@@ -67,5 +71,7 @@ function movedIn({ id, monuments }: Built): string[] {
 
 test('lo que se mueve o se prende con el tiempo', async () => {
   nightLight.uLightsOn.value = 1;
-  await expect(`${places.flatMap(movedIn).join('\n')}\n`).toMatchFileSnapshot('golden/places-moving.txt');
+  const lines: string[] = [];
+  for (const place of places) lines.push(...(await movedIn(place)));
+  await expect(`${lines.join('\n')}\n`).toMatchFileSnapshot('golden/places-moving.txt');
 });

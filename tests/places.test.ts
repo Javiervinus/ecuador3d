@@ -3,12 +3,16 @@
  * aunque sea un milímetro, y dice qué lugar. Si el cambio es a propósito: `npm test -- -u`, y lo que cambió en
  * tests/golden/ va en el mismo commit.
  *
- * No mira texturas ni los nodos de los materiales, ni los modelos que se bajan aparte (public/monuments/).
+ * No mira texturas ni los nodos de los materiales, ni los bronces que llegan después (bronzes.test.ts).
  */
 import { readdir } from 'node:fs/promises';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
+import { arriveAt } from './figures';
 import { fingerprint } from './fingerprint';
 import { distancesOf, eachPlace, givesOf, physicsOf, solidsOf, wholeCity } from './places';
+
+// Vitest la sube antes de los imports.
+vi.mock(import('../src/world/figures'), async (original) => (await import('./figures')).strict(await original()));
 
 const places = eachPlace();
 const roots = places.flatMap((place) => place.monuments.group.children.map((root) => ({ place, root, name: root.name })));
@@ -45,7 +49,7 @@ const arriving = roots.flatMap(({ place, root, name }) => {
 });
 test.each(arriving)('al acercarse: $name', async ({ place, root, name, task }) => {
   expect(root.children, 'otro lugar puso sus cosas en este').toHaveLength(0);
-  for (const _ of task.steps());
+  await arriveAt(task);
   expect(root.children, 'no puso nada en la escena').not.toHaveLength(0);
   await expect(fingerprint(root) + distancesOf(place, root)).toMatchFileSnapshot(`golden/places/${name}.txt`);
 });

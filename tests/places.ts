@@ -4,7 +4,6 @@ import { GeoFrame } from '../src/core/geo';
 import type { Heightmap } from '../src/world/heightmap';
 import { Monuments } from '../src/world/monuments';
 import city from './city.json';
-import { figuresFromRepo } from './figures';
 import { exact } from './fingerprint';
 
 type Config = typeof game.monuments;
@@ -17,8 +16,6 @@ export const ground = {
   raw: () => 3,
   grounds: undefined,
 } as unknown as Heightmap;
-
-await figuresFromRepo();
 
 const geo = new GeoFrame(city as ConstructorParameters<typeof GeoFrame>[0]);
 
