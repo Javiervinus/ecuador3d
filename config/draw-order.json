@@ -1,3 +1,4 @@
 {
-  "facadesFirst": ["nvidia"]
+  "facadesFirst": ["nvidia"],
+  "wallsBehind": 15
 }

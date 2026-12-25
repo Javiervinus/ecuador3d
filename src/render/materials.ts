@@ -475,7 +475,8 @@ class ReliefMaterial extends SurfaceMaterial {
     );
     this.positionNode = near ? reliefPosition.near : reliefPosition.volume;
     // Las piezas de cerca llevan su propio paño delante del muro liso: si van antes, el muro no se pinta dos veces.
-    this.userData.turn = near ? TURN.pieces : TURN.walls;
+    this.userData.turn = TURN.facades;
+    this.userData.behind = !near;
   }
 
   protected surface(): Surface {
