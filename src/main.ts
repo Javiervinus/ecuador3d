@@ -1535,6 +1535,7 @@ async function main(): Promise<void> {
       way: () => (driving.active ? 'drive' : player.mode === 'glide' ? 'fly' : 'walk'),
       pause: (on) => setScreen(on ? 'pause' : 'play'),
       hour: () => daytime.current.label,
+      farDraws: () => env.cityShadow.farDraws,
       walker: {
         position: player.position,
         controls,

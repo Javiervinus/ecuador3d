@@ -123,6 +123,7 @@
         "vehicles": { "skin": { "file": "vehicles/skins-512.ktx2" } }
       }
     },
+    "sharp75": { "when": "not all", "overrides": { "render": { "maxPixelRatio": 1.5 } } },
     "light": {
       "when": "light",
       "overrides": {

@@ -5,6 +5,8 @@ import type { GameConfig } from '../core/types';
 import type { GpuTimer } from '../render/gpuTimer';
 import type { Quality } from '../render/quality';
 import { Comparison, Tally, type Report, type Stretch, type Way } from './counts';
+import { Glances } from './glance';
+import { type PastRun, pastRuns, saveRun } from './past';
 import { type RouteResult, RouteTest, type Walker } from './route';
 import { type Sheet, showSheet } from './sheet';
 import './meter.css';
@@ -20,6 +22,8 @@ interface Host {
   way: () => Way;
   pause: (on: boolean) => void;
   walker: Walker;
+  /** Cuántas veces se rehízo la sombra lejana. */
+  farDraws: () => number;
   /** La hora del juego, con su nombre: de noche se dibuja más. */
   hour: () => string;
   /** Se fue la pantalla de carga. */
@@ -49,8 +53,11 @@ function screenInterval(frames: number): Promise<number> {
 /**
  * El medidor: `?medir=1`. Cuenta los cuadros mientras se juega y a los `seconds` abre sola una hoja para sacarle una
  * captura. Lo que lleva va también con cada señal de vida de core/bootGuard.ts: si el sistema cierra la página, la que se abre después
- * muestra hasta dónde llegó. Con `?medir=ruta` camina solo por una calle fija (route.ts), y con `?medir=<nombre>` compara
- * un cambio prendido y apagado (`Comparison`).
+ * muestra hasta dónde llegó. Con `?medir=<nombre>` compara un cambio prendido y apagado (`Comparison`).
+ *
+ * Con `?medir=ruta` camina solo por una calle fija (route.ts), tal como se juega. Para saber cuál es el freno, la misma
+ * caminata con la calidad quieta (`&fija`) y una cosa menos: `&mitad` (un dibujo sí y otro no), `&profile=sharp75` (tres
+ * cuartos de la nitidez) o `&renderer=webgl2`.
  *
  * No manda nada a ninguna parte. Sin el parámetro este código ni se baja (main.ts).
  */
@@ -71,8 +78,10 @@ export class Meter {
   private comparison: Comparison | null = null;
   /** La prueba que camina sola: si no está en marcha, espera un toque. */
   private route: RouteTest | null = null;
+  private glances: Glances | null = null;
+  private readonly asked = new URLSearchParams(location.search);
   private arriving = false;
-  private walked: RouteResult | null = null;
+  private walked: (RouteResult & { variant: string; past: PastRun[] }) | null = null;
   private awake: WakeLockSentinel | null = null;
   /** Deja el cambio que se compara y la calidad como estaban. */
   private restore = (): void => {};
@@ -132,10 +141,12 @@ export class Meter {
       this.restore();
       return this.open();
     }
-    const walked = this.route?.frame(ms, cpu);
+    const walked = this.route && this.glances && this.route.frame(ms, this.glances.take(cpu));
     if (walked) {
       this.stop();
-      this.walked = walked;
+      const { variant } = this;
+      this.walked = { ...walked, variant, past: pastRuns() };
+      saveRun(variant, walked);
       return this.open();
     }
     if (Math.floor(at) === this.second) return;
@@ -200,15 +211,27 @@ export class Meter {
     this.arriving = false;
     if (arrived && !document.hidden) {
       this.reset();
-      this.route = new RouteTest(this.host.walker);
+      const { renderer, quality, farDraws, walker } = this.host;
+      if (this.asked.has('fija')) quality.hold(quality.current.index);
+      this.route = new RouteTest(walker);
+      this.glances = new Glances(renderer, quality, farDraws, (ms) => this.route?.finished(ms), this.asked.has('mitad'));
       document.body.classList.add('measuring');
     } else this.stop();
     this.refresh();
   }
 
+  /** Cómo se midió, para no comparar corridas distintas. */
+  private get variant(): string {
+    const { renderer, quality, hour } = this.host;
+    const webgl = !(renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend;
+    const parts = [this.asked.has('fija') ? `calidad fija en ×${quality.current.pixelRatio}` : 'como se juega', this.asked.has('mitad') && 'mitad de dibujos', webgl && 'WebGL2'];
+    return `${parts.filter(Boolean).join(', ')}, ${hour().toLowerCase()}`;
+  }
+
   private stop(): void {
     this.route?.release();
-    this.route = null;
+    this.glances?.stop();
+    this.route = this.glances = null;
     document.body.classList.remove('measuring');
     void this.awake?.release().catch(() => {});
     this.awake = null;
@@ -248,7 +271,7 @@ export class Meter {
       renderer: bootGuard.renderer,
       before: this.before,
       compared: this.comparison?.done ? this.comparison.result() : null,
-      walked: this.walked && { ...this.walked, hour: this.host.hour() },
+      walked: this.walked,
       close: () => this.close(stopped),
       again: stopped ? null : () => this.again(),
     });

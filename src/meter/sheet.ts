@@ -2,7 +2,8 @@ import cfg from '../../config/meter.json';
 import game from '../../config/game.json';
 import { browser, type Trace } from '../core/bootGuard';
 import type { Compared, Report, Stretch, Way } from './counts';
-import type { RouteResult } from './route';
+import type { PastRun } from './past';
+import type { Coincidence, RouteResult } from './route';
 
 export interface Sheet {
   /** Llegó cada cuánto deja dibujar la pantalla (ms). */
@@ -17,8 +18,8 @@ interface Content {
   /** El intento anterior, si se cerró solo. */
   before: Trace | null;
   compared: Compared | null;
-  /** Lo que dio la prueba que camina sola, y a qué hora del juego. */
-  walked: (RouteResult & { hour: string }) | null;
+  /** Lo que dio la prueba que camina sola, cómo se midió y las anteriores. */
+  walked: (RouteResult & { variant: string; past: PastRun[] }) | null;
   close: () => void;
   /** Empezar a medir de cero; `null` si ya no hay juego. */
   again: (() => void) | null;
@@ -94,23 +95,55 @@ function died(before: Trace, restarts: number): HTMLElement {
   return node('section', 'ms-died', node('h2', '', restarts > 1 ? `La página se reinició ${restarts} veces` : 'La página se reinició'), ...lines.map((text) => node('p', '', text)));
 }
 
-/** La prueba que camina sola: un renglón por tramo, y si pasa la meta. */
-function route({ legs, stuck }: RouteResult): HTMLElement {
-  const { fps, low, longest } = cfg.route.goal;
+/** La prueba que camina sola: un renglón por tramo, si pasa la meta, y qué coincide con los cuadros que llegan tarde. */
+function route({ legs, stuck, moving, variant, past }: NonNullable<Content['walked']>): HTMLElement[] {
+  const { goal, lateMs } = cfg.route;
+  const card = legs.some((leg) => leg.card !== null);
   const failed = legs.filter((leg) => leg.passes === false);
   const mark = (passes: boolean | null): string => (passes === null ? '' : passes ? ' ✓' : ' ✗');
-  const rows = legs.map((leg) => [leg.name + mark(leg.passes), number(leg.fps), number(leg.low), number(leg.longest), number(leg.cpu, 1), leg.lateCpu === null ? '–' : number(leg.lateCpu, 1)]);
-  const lines = [
-    failed.length ? `No pasa la meta: ${failed.map(({ name }) => name.toLowerCase()).join('; ')}.` : 'Pasa la meta en movimiento.',
-    ...(stuck.length ? [`Algo detuvo al personaje (${stuck.join('; ').toLowerCase()}): ese tramo no vale, repite la prueba.`] : []),
+  const rows = legs.map((leg) => [
+    leg.name + mark(leg.passes),
+    number(leg.fps),
+    number(leg.low),
+    number(leg.longest),
+    number(leg.cpu, 1),
+    ...(card ? [leg.card === null ? '–' : number(leg.card, 1)] : []),
+    `×${number(leg.pixelRatio, leg.pixelRatio % 1 ? 2 : 0)}${leg.yielded ? ` −${leg.yielded}` : ''}`,
+  ]);
+  const value = (n: number, unit: Coincidence['unit']): string => `${number(n, unit === 'ms' ? 1 : 0)}${unit && ` ${unit}`}`;
+  const share = moving.frames ? (moving.late / moving.frames) * 100 : 0;
+  const compared = legs.flatMap((leg, i) => (leg.passes === null ? [] : [i]));
+  const when = (at: number): string => new Date(at).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return [
+    node(
+      'section',
+      'ms-compared ms-route',
+      node('h2', '', `Medido: ${variant}`),
+      table('ms-table', ['', 'Por s', '5 % lento', 'Más largo', 'Proces.', ...(card ? ['Tarjeta'] : []), 'Nitidez'], rows),
+      node('p', '', failed.length ? `No pasa la meta: ${failed.map(({ name }) => name.toLowerCase()).join('; ')}.` : 'Pasa la meta en movimiento.'),
+      ...(stuck.length ? [node('p', '', `Algo detuvo al personaje (${stuck.join('; ').toLowerCase()}): ese tramo no vale, repite la prueba.`)] : []),
+      node('small', '', `Meta: ${goal.fps} por segundo, ${goal.low} en el 5 % más lento, ninguno de más de ${goal.longest} ms. Tiempos en ms por cuadro${card ? '; «Tarjeta»: lo que tarda en terminarlo' : ''}. «−1»: pasos de calidad que cedió.`),
+    ),
+    node(
+      'section',
+      'ms-compared ms-route',
+      table(
+        'ms-table',
+        [`Moviéndose, tarde ${number(share)} % de ${number(moving.frames)}`, 'En los tarde', 'En todos'],
+        moving.coincidences.map(({ name, unit, late, all }) => [name, moving.late ? value(late, unit) : '–', value(all, unit)]),
+      ),
+      node('small', '', `Tarde: más de ${lateMs} ms. Si algo sale igual en las dos columnas, no es la causa.`),
+    ),
+    ...(past.length
+      ? [
+          node(
+            'section',
+            'ms-compared ms-route',
+            table('ms-table', ['Antes, en este teléfono', ...compared.map((i) => legs[i].name)], past.map((run) => [`${when(run.at)} ${run.variant}`, ...compared.map((i) => run.legs[i].map((n) => number(n)).join(' / '))])),
+          ),
+        ]
+      : []),
   ];
-  return node(
-    'section',
-    'ms-compared ms-route',
-    table('ms-table', ['', 'Cuadros/s', '5 % lento', 'Más largo', 'Proces.', 'Si tarda'], rows),
-    ...lines.map((text) => node('p', '', text)),
-    node('small', '', `Meta: ${fps} por segundo, ${low} en el 5 % más lento y ningún cuadro de más de ${longest} ms. Las tres últimas columnas, en ms; «Si tarda»: el procesador en los cuadros que llegaron tarde.`),
-  );
 }
 
 function comparison({ name, on, off, gain, moved }: Compared): HTMLElement {
@@ -140,16 +173,19 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
   const pace = node('dd', '', 'midiendo…');
   const facts: [string, string | HTMLElement][] = [];
   if (now) {
+    // En la prueba que camina sola, esos dos ya van por tramo.
+    const times: typeof facts = [
+      ['Gráfica', now.gpu === null ? UNKNOWN : `${number(now.gpu, 1)} ms por cuadro`],
+      ['Procesador', `${number(now.cpu, 1)} ms por cuadro`],
+    ];
     facts.push(
       ['Calidad', quality(now)],
       ['Resolución', resolution(now)],
       ['Pantalla', pace],
-      ['Gráfica', now.gpu === null ? UNKNOWN : `${number(now.gpu, 1)} ms por cuadro`],
-      ['Procesador', `${number(now.cpu, 1)} ms por cuadro`],
+      ...(walked ? [] : times),
       ['Memoria', `gráfica, ${memory(now)}; total, ${UNKNOWN}`],
       ['Entró en', time(now.entered)],
     );
-    if (walked) facts.push(['Hora del juego', walked.hour]);
   }
   facts.push(['Dibuja con', renderer || before?.renderer || UNKNOWN], ['Navegador', browser() || UNKNOWN], ['Juego', version()], ['Teléfono', `modelo y temperatura, ${UNKNOWN}`]);
 
@@ -183,7 +219,7 @@ export function showSheet({ now, light, renderer, before, compared, walked, clos
       node('header', '', node('h1', '', walked ? 'Prueba de caminar' : 'Medida del juego'), node('span', '', now ? `${when} · ${time(now.all.seconds)} de juego` : when)),
       ...(light ? [node('p', 'ms-light', 'Modo liviano: estos números no se comparan con los del modo normal.')] : []),
       ...(now && !walked ? headline(now) : []),
-      ...(walked ? [route(walked)] : compared ? [comparison(compared)] : now ? [ways(now)] : []),
+      ...(walked ? route(walked) : compared ? [comparison(compared)] : now ? [ways(now)] : []),
       ...(before ? [died(before, now ? now.restarts : (before.meter?.restarts ?? 0) + 1)] : []),
       list,
       node('footer', '', node('p', '', 'Haz una captura de esta pantalla. No se envía nada.'), buttons),

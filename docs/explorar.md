@@ -75,10 +75,19 @@ menú de pausa. `?guard=off` lo apaga, para medir. El mismo aviso sale si se pie
 falla la carga.
 
 **Para medir en un teléfono** (`src/meter/`, `config/meter.json`): `?medir=1` cuenta los cuadros mientras
-se juega y abre una hoja para sacarle una captura. `?medir=ruta` se empieza con un toque y camina solo:
-siempre por la misma calle y con los mismos giros, separa quieto, girando, caminando y corriendo, vuelve
-por donde ya pasó y repite el giro al final, con el teléfono caliente. La hoja dice si los tramos en
-movimiento pasan la meta (`route.goal`). Nada sale del dispositivo.
+se juega y abre una hoja para sacarle una captura. `?medir=ruta` se empieza con un toque y camina solo,
+siempre por la misma calle y con los mismos giros:
+- separa quieto, girando, caminando y corriendo; quieto y girando en el punto más lejano; de vuelta por
+  donde ya pasó; y otra vez al comienzo, con el teléfono caliente;
+- dice en cada tramo con qué nitidez se dibujó y cuánto cedió la calidad, y si en movimiento pasa la meta
+  (`route.goal`);
+- cuenta qué coincide con los cuadros que llegan tarde: la sombra lejana, piezas o programas nuevos, subidas
+  de datos.
+
+Para saber cuál es el freno, la misma caminata con la calidad quieta y una cosa menos: `&fija` sola,
+`&fija&mitad` (un dibujo sí y otro no), `&fija&profile=sharp75` (tres cuartos de la nitidez) y
+`&fija&renderer=webgl2`. Una corrida sola no prueba nada: la hoja guarda las últimas de ese teléfono para
+compararlas alternadas. Nada sale del dispositivo.
 
 ## El personaje
 
