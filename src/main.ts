@@ -42,6 +42,7 @@ import { markStill, restHere } from './render/observer';
 import { createRenderer } from './render/renderer';
 import type { MaterialStep } from './render/materialArray';
 import { Post } from './render/post';
+import { Programs } from './render/programs';
 import { AdaptiveQuality, type Quality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { SteadyQuality } from './render/steadyQuality';
@@ -53,7 +54,7 @@ import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
 import { sendOnce } from './render/sendOnce';
 import { batchStill } from './render/stillBatch';
-import { askUnseen, compileUnseen, drawUnseen, warmShadowPrograms } from './render/warmup';
+import { drawUnseen } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
@@ -234,6 +235,7 @@ async function main(): Promise<void> {
     game.render.near,
     game.render.far,
   );
+  const programs = new Programs(renderer, scene, camera, game.prewarm.shadowMapSize);
   // Hora del día (mañana, mediodía, tarde, noche): el sol y la luna reales sobre la ciudad.
   const daytime = new TimeOfDay(game.render.timeOfDay, manifest.origin.lat, manifest.origin.lon);
   const env = new Environment(scene, renderer, game.render, manifest.origin, daytime.celestial, daytime.instant);
@@ -320,13 +322,12 @@ async function main(): Promise<void> {
   // Los programas del suelo y de las casas son los más largos: se piden con una pieza vacía apenas está la vista
   // general, y la tarjeta los compila mientras llega el resto y se arma la ciudad. Con el respaldo van de a uno, después.
   const samplesJob = overviewJob.then(async () => {
-    const ask = (sample: THREE.Object3D): Promise<void> => askUnseen(renderer, sample, camera, scene);
     const horizon = oneByOne ? null : skylineSample(game.buildings, manifest, imagery, sky);
-    const asked = horizon ? [ask(horizon), ask(blockSample(game.buildings, manifest, imagery, sky))] : [];
+    const asked = horizon ? [programs.ask(horizon), programs.ask(blockSample(game.buildings, manifest, imagery, sky))] : [];
     // Los detalles de cerca de las casas llegan al final, y la entrada los esperaba.
-    if (horizon && game.buildings.relief.enabled) asked.push(ask(housesSample(game.buildings, manifest, imagery, sky)));
+    if (horizon && game.buildings.relief.enabled) asked.push(programs.ask(housesSample(game.buildings, manifest, imagery, sky)));
     const roads = new Roads(manifestUrl, manifest, game.roads, game.streaming, uploads, crews.roads, flight, edges.given);
-    if (horizon) asked.push(ask(groundSample(game.terrain, manifest, imagery, roads, sky)));
+    if (horizon) asked.push(programs.ask(groundSample(game.terrain, manifest, imagery, roads, sky)));
     await Promise.all(asked);
     return { roads, horizon };
   });
@@ -469,10 +470,10 @@ async function main(): Promise<void> {
   buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
   // Fachadas con foto: se bajan al acercarse a su zona.
   const facades = new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), uploads, game.buildings.relief.enabled ? game.buildings.relief.sink : 0, game.buildings.relief.enabled, (mesh) =>
-    compileUnseen(renderer, mesh, camera, scene),
+    programs.compile(mesh),
   );
   scene.add(facades.group);
-  buildings.relief.prepare = (mesh) => compileUnseen(renderer, mesh, camera, scene);
+  buildings.relief.prepare = (mesh) => programs.compile(mesh);
   // Lo que las casas digan antes de que haya postes, para después.
   const lanterns: Parameters<Buildings['onLanterns']>[] = [];
   buildings.onLanterns = (...told) => lanterns.push(told);
@@ -508,7 +509,7 @@ async function main(): Promise<void> {
   if (gate.early && !streetsHere) {
     placesHere = nearFirst.around(start.x, start.z);
     if (!oneByOne) {
-      for (const it of [monuments, groundScene, structures, avenueWalls, avenuePoles]) void compileUnseen(renderer, it.group, camera, scene);
+      for (const it of [monuments, groundScene, structures, avenueWalls, avenuePoles]) void programs.compile(it.group);
       if (gate.rehearse && debutsAreSlow()) void rehearse().catch((err: unknown) => console.warn('[entrada]', err));
     }
     void placesHere.then(shapeVehicles).then(cableway).catch((err: unknown) => console.warn('[entrada]', err));
@@ -711,8 +712,7 @@ async function main(): Promise<void> {
     prepare: async (avatar) => {
       await uploads.textures(avatar.textures());
       await uploads.tree(avatar.root);
-      await compileUnseen(renderer, avatar.root, camera, scene);
-      await warmShadowPrograms(renderer, camera, [avatar.root], game.prewarm.shadowMapSize);
+      await programs.whole(avatar.root);
     },
     changed: () => {
       hints.legend();
@@ -806,13 +806,13 @@ async function main(): Promise<void> {
       const kind = mixed ? `${material.type}${material.customProgramCacheKey()}` : group;
       if (asked.has(kind)) return;
       asked.add(kind);
-      void compileUnseen(renderer, o, camera, scene);
+      void programs.compile(o);
     };
     group.children.forEach(ask);
     group.addEventListener('childadded', ({ child }) => ask(child));
   }
   // Estos ya están completos. Lo de las veredas aparece unos cuadros después del primero, y la entrada esperaba su programa.
-  if (!oneByOne) for (const it of [bridges, clutter]) if (it) void compileUnseen(renderer, it.group, camera, scene);
+  if (!oneByOne) for (const it of [bridges, clutter]) if (it) void programs.compile(it.group);
   await placesHere;
   await trips.teleport(start.x, start.z, undefined, !!linked);
 
@@ -892,8 +892,6 @@ async function main(): Promise<void> {
     hiddenMs: game.frameBudget.coveredMs,
     cfg: game.prewarm,
   });
-  // Lo que no está a la vista al entrar se compila ya jugando, para no hacer cola delante de la ciudad.
-  const compile = (group: THREE.Object3D): Promise<void> => compileUnseen(renderer, group, camera, scene);
   const held = new HeldBack(scene, new Set(oneByOne ? game.prewarm.later : []));
   void entry.first.given.then(() => {
     held.release();
@@ -906,13 +904,9 @@ async function main(): Promise<void> {
    * tráfico y la gente: sus shaders se escribían al darles la vista, varios de más de 100 ms seguidos.
    */
   const prepareAround = async (): Promise<void> => {
-    for (const it of [monuments, groundScene]) await compile(it.group);
+    for (const it of [monuments, groundScene]) await programs.compile(it.group);
     // En el centro casi no hay cables, paraderos ni puestos: sin esto se compilaban al entrar manejando a un barrio.
-    const warm = async (group: THREE.Object3D): Promise<void> => {
-      await compile(group);
-      await warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize);
-    };
-    for (const it of [wires, clutter, character]) await it?.warm(warm);
+    for (const it of [wires, clutter, character]) await it?.warm((group) => programs.whole(group));
   };
   void errands.soon('scenery', () => entry.first.given.then(() => true), prepareAround);
   // Las texturas grandes van por su lado, apenas bajan: se convierten en un worker y suben por partes, y en fila esperaban a los
@@ -932,7 +926,7 @@ async function main(): Promise<void> {
   // Las plantas llegan después, y sus shaders. Lo que va encima de ellas (las iguanas de los ceibos) flotaba mientras tanto.
   void Promise.all([plants.ready, entry.entered.given]).then(async () => {
     if (!plants.shown) return;
-    await compile(plants.group);
+    await programs.compile(plants.group);
     monuments.planted = true;
   });
   /** El carro, los otros personajes, las luces de noche y sus sombras: que usarlos no dé tirones. */
@@ -941,11 +935,11 @@ async function main(): Promise<void> {
     for (const it of [lamps, monuments, palms]) if (it) unseen.push(it.group);
     // De día, la luz de los postes en el suelo y en el río se prepara recién ahora.
     for (const work of [lamps?.prepareNight(), glints?.prepare()]) if (work) await paced(work, game.streaming.uploadBudgetMs);
-    for (const it of [lamps, palms, glints]) if (it) await compile(it.group);
+    for (const it of [lamps, palms, glints]) if (it) await programs.compile(it.group);
     const carModel = drives ? await driving.prewarm(renderer, camera) : null;
-    await compile(figure.avatar.root);
+    await programs.compile(figure.avatar.root);
     if (carModel && !driving.active) unseen.push(carModel);
-    await warmShadowPrograms(renderer, camera, unseen, game.prewarm.shadowMapSize);
+    await programs.shadows(unseen);
   };
   // Lugares con historia: título de zona al entrar a un barrio, marcadores y fichas (ya jugando).
   PlaceGuide.load(manifestUrl, manifest, game.places, heightmap, (x, z, label) => void trips.goTo(x, z, label))
@@ -975,7 +969,7 @@ async function main(): Promise<void> {
   streets.then((net) => net && mapLayers.setRoads(net)).catch((err: unknown) => console.error('[streets]', err));
   void errands.soon('traffic', () => Traffic.load(streets, game.traffic, trafficGround, game.render.fog, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     if (fleetDraw.together) await uploads.tree(loaded.group);
-    await compile(loaded.group);
+    await programs.compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
     loaded.late = entry.playing;
@@ -986,7 +980,7 @@ async function main(): Promise<void> {
   // Autos estacionados junto a las veredas (con el mismo programa de los del tráfico).
   void errands.soon('parked', () => ParkedCars.load(manifestUrl, manifest, game.parking, game.traffic, heightmap, structures.parkingSpots(monuments.parkingSpots), fit, game.streaming.uploadBudgetMs), async (loaded) => {
     if (fleetDraw.together) await uploads.tree(loaded.group);
-    await compile(loaded.group);
+    await programs.compile(loaded.group);
     restHere(loaded.group);
     scene.add(loaded.group);
     late.parkedCars = loaded;
@@ -1024,9 +1018,9 @@ async function main(): Promise<void> {
   // Al final: lo suyo es lo que más pesa de lo cercano, y con internet lento se entra sin esperarlo (`gate.maxMs`).
   void errands.soon('people', () => Pedestrians.load(manifestUrl, manifest, game.pedestrians, walkable, renderer, uploads, fit, game.streaming.uploadBudgetMs), async (loaded) => {
     // Sus shaders (también los de sombra) se compilan antes de que aparezca el primero.
-    await loaded.warm(compile);
+    await loaded.warm((group) => programs.compile(group));
     await nextFrame();
-    await loaded.warm((group) => warmShadowPrograms(renderer, camera, [group], game.prewarm.shadowMapSize));
+    await loaded.warm((group) => programs.shadows([group]));
     restHere(loaded.group);
     scene.add(loaded.group);
     late.pedestrians = loaded;
@@ -1035,7 +1029,7 @@ async function main(): Promise<void> {
   // lo que viene detrás de algo que espera a entrar también esperaría.
   const { x: rx, z: rz } = monuments.group.getObjectByName('rotonda')?.position ?? { x: Infinity, z: 0 };
   void errands[Math.hypot(rx - start.x, rz - start.z) < gate.bronzes ? 'soon' : 'later']('bronzes', () => loadBronzes(uploads), async (loaded) => {
-    await compile(new THREE.Group().add(loaded.near, loaded.far));
+    await programs.compile(new THREE.Group().add(loaded.near, loaded.far));
     monuments.setBronzes(loaded);
   });
   // La vista general entró a la mitad de tamaño: el resto pesa tres cuartas partes, y se afina de a poco.
@@ -1044,12 +1038,12 @@ async function main(): Promise<void> {
     water.setPhoto(whole, wholeMap);
   });
   void errands.later('aerialways', cableway, async (loaded) => {
-    await compile(loaded.group);
+    await programs.compile(loaded.group);
     scene.add(loaded.group);
     late.aerialways = loaded;
   });
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco.
-  void errands.later('skyline', () => entry.entered.given.then(() => true), () => buildings.loadSkyline(compile)).then(() => horizon?.dispose());
+  void errands.later('skyline', () => entry.entered.given.then(() => true), () => buildings.loadSkyline((group) => programs.compile(group))).then(() => horizon?.dispose());
   void errands.last.then(() => {
     stage('play');
     quality.loaded();
