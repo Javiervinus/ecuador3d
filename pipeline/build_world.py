@@ -5957,13 +5957,24 @@ def step_avenues(ctx: Ctx) -> None:
         i1, j1 = fr.chunk_of(x1 + reach, z1 + reach)
         dirty[max(i0, 0) : i1 + 1, max(j0, 0) : j1 + 1] = True
 
+    def already(plan: shapely.Geometry, poly: shapely.Geometry) -> bool:
+        """La planta `plan` ya es ese edificio, aunque el redondeo o un callejón le hayan quitado algo."""
+        return shapely.area(shapely.intersection(plan, poly)) > 0.8 * shapely.area(shapely.union(plan, poly))
+
+    def laid(fix: dict) -> list[shapely.Geometry]:
+        """Las plantas que deja una corrección: la suya y las de al lado."""
+        rings = (fix["ring"], *fix.get("also", [])) if "ring" in fix else ()
+        return [shapely.set_precision(shapely.Polygon(np.column_stack(fr.lonlat_to_local(*np.array(r, dtype=float)[:, ::-1].T))), grid) for r in rings]
+
     absent_buildings(ctx, ac["absent"], before, touch)
+    new = [plan for fix in ac["list"] for plan in laid(fix)]
     for fix in ac["list"]:
         x, z = fr.lonlat_to_local(fix["at"][1], fix["at"][0])
         here = shapely.Point(float(x), float(z))
         ci, cj = fr.chunk_of(float(x), float(z))
         # El edificio va en el chunk de su punto interior: puede ser el de al lado.
-        found = []
+        found, own, around = [], [], []
+        plans = laid(fix)
         for i, j in itertools.product(range(ci - 1, ci + 2), range(cj - 1, cj + 2)):
             path = folder / f"{i}_{j}.json"
             for b, item in enumerate(json.loads(path.read_text())["b"] if path.exists() else []):
@@ -5971,7 +5982,14 @@ def step_avenues(ctx: Ctx) -> None:
                 poly = shapely.make_valid(shapely.Polygon(shell, holes))
                 if poly.contains(here):
                     found.append((path, b, poly))
-        if not found and fix["do"] == "remove":
+                if plans:
+                    around.append(poly)
+                    if already(plans[0], poly):
+                        own.append((path, b, poly))
+        # Su planta ya está en el mapa: es esa, aunque el punto caiga en otra de las que dejó o en el patio.
+        found = own if len(own) == 1 else found
+        # Lo que se quitó en otra pasada: ya no hay nada, o está la planta nueva que ocupó su sitio.
+        if fix["do"] == "remove" and (not found or any(already(plan, found[0][2]) for plan in new)):
             continue
         if len(found) != 1:
             raise SystemExit(f"buildings.avenues: en {fix['at']} hay {len(found)} edificios, no uno")
@@ -6006,10 +6024,8 @@ def step_avenues(ctx: Ctx) -> None:
             if shapely.area(kept) > shapely.area(poly) - 0.5:
                 continue
         elif fix["do"] == "shape":
-            kept, *others = (
-                shapely.set_precision(shapely.Polygon(np.column_stack(fr.lonlat_to_local(*np.array(r, dtype=float)[:, ::-1].T))), grid)
-                for r in (fix["ring"], *fix.get("also", []))
-            ) if "ring" in fix else (poly,)
+            kept, *others = plans or (poly,)
+            others = [o for o in others if not any(already(o, p) for p in around)]  # las que dejó otra pasada no se repiten
             if shapely.area(shapely.symmetric_difference(kept, poly)) < 0.5:
                 if "height" not in fix or not lift(data, b, float(fix["height"])):
                     continue
