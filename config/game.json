@@ -858,7 +858,7 @@
       "bridges": 0.02
     }
   },
-  "arrival": { "reach": 90, "step": 0.5, "room": 0.6, "clear": 2.5, "back": 2.5, "view": 6.5, "spread": 0.3, "turn": 0.17, "maxTurn": 1.4 },
+  "arrival": { "reach": 90, "step": 0.5, "room": 0.6, "clear": 2.5, "back": 2.5, "view": 6.5, "ahead": 30, "spread": 0.3, "turn": 0.17, "maxTurn": 1.4 },
   "resume": {
     "storageKey": "gye3d.lastPlace",
     "saveEverySeconds": 2

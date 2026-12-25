@@ -850,7 +850,8 @@ libres (`streaming.uploadAhead`, apagado en celulares para no gastar memoria).
 
 Un enlace o una búsqueda que cae dentro de una casa, o pegado a ella y fuera de la calle, llega a la calle
 más cercana y mirando hacia el punto (`src/world/arrival.ts`); de los rumbos parecidos se toma uno con
-espacio atrás para la cámara. Si alrededor hay lugar (un parque, una plaza), se llega al punto exacto.
+espacio atrás para la cámara. Si ya cae en una calle, o alrededor hay lugar (un parque, una plaza), se llega al
+punto exacto, mirando a lo largo de la calle.
 Distancias en `config/game.json` → `arrival`.
 
 Radios, topes y niveles de zoom en `config/game.json` → `streaming` (`ahead`: cuánto se mira por delante)

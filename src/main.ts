@@ -877,10 +877,10 @@ async function main(): Promise<void> {
   };
   const roadway = new Set<string>(game.roads.drawOrder);
   const inStreet = { built: (x: number, z: number) => !!world.buildingAt(x, z), street: (x: number, z: number) => roadway.has(roads.surfaceAt(x, z) ?? '') };
-  /** `street`: si el punto cae dentro de una casa, se llega a la calle más cercana y no al techo. */
+  /** `street`: se llega a la calle y no al techo, con la cámara donde hay espacio (ver world/arrival.ts). */
   const teleport = async (toX: number, toZ: number, label?: string, street = false): Promise<boolean> => {
     if (!(await prepare(toX, toZ))) return false;
-    const spot = street ? streetArrival(toX, toZ, game.arrival, inStreet) : null;
+    const spot = street ? streetArrival(toX, toZ, follow.yaw, game.arrival, inStreet) : null;
     const { x, z } = spot ?? { x: toX, z: toZ };
     if (spot) {
       follow.yaw = spot.yaw;

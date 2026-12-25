@@ -16,15 +16,17 @@ export interface Arrival {
 const SIDES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 /**
- * Dónde aparece quien abre un enlace que cae dentro de una casa o apretado contra ella: en la calle más cercana y mirando
- * hacia el punto, no en el techo ni con la pared encima. Null si el punto ya está en una calle o tiene espacio alrededor (un
- * parque, una plaza), o si no hay calle a menos de `reach` m.
+ * Dónde aparece y hacia dónde mira quien abre un enlace. Si cae dentro de una casa o apretado contra ella, en la calle más
+ * cercana y mirando hacia el punto; si ya está en una calle o tiene espacio alrededor (un parque, una plaza), en el punto
+ * exacto. Null si no hay calle a menos de `reach` m. `yaw`: el rumbo que traía la cámara, que se conserva si sirve.
  */
-export function streetArrival(x: number, z: number, cfg: GameConfig['arrival'], ground: ArrivalGround): Arrival | null {
+export function streetArrival(x: number, z: number, yaw: number, cfg: GameConfig['arrival'], ground: ArrivalGround): Arrival | null {
   const { step, room } = cfg;
   const apart = (px: number, pz: number, by: number): boolean =>
     SIDES.every(([sx, sz]) => !ground.built(px + sx * by, pz + sz * by));
-  if (!ground.built(x, z) && (ground.street(x, z) || apart(x, z, cfg.clear))) return null;
+  if (!ground.built(x, z) && (ground.street(x, z) || apart(x, z, cfg.clear))) {
+    return { x, z, yaw: roomyYaw({ x, z }, yaw, Math.PI, cfg.ahead, cfg, ground) };
+  }
   const free = (px: number, pz: number): boolean => ground.street(px, pz) && apart(px, pz, room);
   for (let r = step; r <= cfg.reach; r += step) {
     const turns = Math.ceil((2 * Math.PI * r) / step);
@@ -36,31 +38,30 @@ export function streetArrival(x: number, z: number, cfg: GameConfig['arrival'], 
       let far = r;
       while (far + step <= r + cfg.back && free(x + dx * (far + step), z + dz * (far + step))) far += step;
       const at = { x: x + dx * far, z: z + dz * far };
-      return { ...at, yaw: roomyYaw(at, Math.atan2(dx, dz), cfg, ground) };
+      return { ...at, yaw: roomyYaw(at, Math.atan2(dx, dz), cfg.maxTurn, 0, cfg, ground) };
     }
   }
   return null;
 }
 
 /**
- * El rumbo más parecido a `yaw` con lugar para la cámara, que va detrás: en un pasaje angosto quedaba sobre el techo de
- * enfrente y tapaba la vista. Si ninguno tiene `view` m libres, el que más tenga.
+ * El rumbo más parecido a `yaw`, a no más de `maxTurn` de él, con `view` m libres atrás para la cámara: en un pasaje angosto
+ * quedaba sobre el techo de enfrente y tapaba la vista. Entre los que tienen el mismo lugar atrás, el que más ve hacia
+ * adelante (hasta `ahead` m): a lo largo de la calle y no contra una pared.
  */
-function roomyYaw(at: { x: number; z: number }, yaw: number, cfg: GameConfig['arrival'], ground: ArrivalGround): number {
-  const behind = (turned: number): number => {
-    const [sx, sz] = [Math.sin(turned), Math.cos(turned)];
-    // También a los lados, cada vez más hacia la cámara: el alero de la casa de al lado tapaba media vista.
-    const open = (d: number): boolean =>
-      [0, d * cfg.spread, -d * cfg.spread].every((side) => !ground.built(at.x + sx * d + sz * side, at.z + sz * d - sx * side));
+function roomyYaw(at: { x: number; z: number }, yaw: number, maxTurn: number, ahead: number, cfg: GameConfig['arrival'], ground: ArrivalGround): number {
+  /** Metros sin casas hacia (sx, sz), en un abanico que se abre `spread` por metro (el alero de al lado también tapa). */
+  const open = (sx: number, sz: number, reach: number, spread: number): number => {
     let d = 0;
-    while (d < cfg.view && open(d + cfg.step)) d += cfg.step;
+    while (d < reach && [0, spread, -spread].every((s) => !ground.built(at.x + (sx + sz * s) * (d + cfg.step), at.z + (sz - sx * s) * (d + cfg.step)))) d += cfg.step;
     return d;
   };
-  let best = { yaw, room: behind(yaw) };
-  for (let turn = cfg.turn; turn <= cfg.maxTurn && best.room < cfg.view; turn += cfg.turn) {
-    for (const side of [turn, -turn]) {
-      const room = behind(yaw + side);
-      if (room > best.room) best = { yaw: yaw + side, room };
+  let best = { yaw, behind: -1, ahead: -1 };
+  for (let turn = 0; turn <= maxTurn; turn += cfg.turn) {
+    for (const turned of turn ? [yaw + turn, yaw - turn] : [yaw]) {
+      const [sx, sz] = [Math.sin(turned), Math.cos(turned)];
+      const seen = { yaw: turned, behind: open(sx, sz, cfg.view, cfg.spread), ahead: open(-sx, -sz, ahead, 0) };
+      if (seen.behind > best.behind || (seen.behind === best.behind && seen.ahead > best.ahead)) best = seen;
     }
   }
   return best.yaw;
