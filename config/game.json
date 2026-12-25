@@ -868,6 +868,8 @@
     "gate": {
       "maxMs": 4000,
       "downloads": 2,
+      "early": true,
+      "rehearse": true,
       "photos": 250,
       "bronzes": 300,
       "around": 250,

@@ -11,8 +11,9 @@ type Bring = (batches: string[][], atOnce: number, beside: Promise<unknown>, tak
 
 const known = new Map<string, Promise<Blob | null>>();
 
-/** Baja las tandas de `batches`, una detrás de otra y cada una de a `atOnce`. */
+/** Baja las tandas de `batches`, una detrás de otra y cada una de a `atOnce`; con 0 no hay fila, y cada quien pide lo suyo. */
 export function fetchAhead(batches: string[][], atOnce: number, beside: Promise<unknown>, bring: Bring): void {
+  if (atOnce <= 0) return;
   const arrived = new Map<string, (file: Blob | null) => void>();
   const asked = batches.map((urls) =>
     urls.filter((url) => {

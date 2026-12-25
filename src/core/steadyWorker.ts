@@ -64,7 +64,7 @@ export class SteadyWorker {
 
   private open(): void {
     // En desarrollo ese código importa otros archivos, y desde la memoria no los encuentra.
-    if (import.meta.env.DEV) this.start(this.url);
+    if (import.meta.env.DEV || !cfg.codeFirst) this.start(this.url);
     // Si no llegó, lo pide el propio worker, con sus reintentos.
     else void codeOf(this.url).then((code) => this.start(code), () => this.start(this.url));
   }
