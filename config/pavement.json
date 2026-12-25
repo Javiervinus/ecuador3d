@@ -72,7 +72,7 @@
   "rain": {
     "shelter": [0.05, 0.2],
     "film": {
-      "shade": 0.45, "roughness": 0.41, "level": 0.5, "shine": 0.3, "slope": [0.12, 0.04], "brightest": 0.3,
+      "shade": 0.45, "roughness": 0.41, "level": 0.5, "shine": 0.3, "mirror": [0.3, 0.5], "slope": [0.12, 0.04], "brightest": 0.3,
       "on": { "asphalt": 1, "concrete": 0.9, "paving": 0.85, "unpaved": 0.6 },
       "sidewalk": 0.8, "cement": 0.7, "dirt": 0.5, "grass": 0.25, "open": 0.3
     },
