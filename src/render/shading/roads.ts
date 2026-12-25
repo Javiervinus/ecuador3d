@@ -1,5 +1,5 @@
 import type { RoadShading } from '../materials';
-import { EARTH_WALK, HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../world/groundFormat';
+import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../world/groundFormat';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import config from '../../../config/pavement.json';
 import { look as vergeLook } from '../../../config/avenues/samborondon-verge.json';
@@ -251,8 +251,7 @@ export const roadShading = once((roads: RoadShading) => {
         const framed = frame.greaterThan(0.5).toVar();
         const along = mod(atan(t1.z, t1.w.add(step(owned, 0.0))).div(mul(2.0, PI)).mul(period), period).toVar();
         const across = t1.y.toVar();
-        const earthen = smoothstep(EARTH_WALK * 0.6, EARTH_WALK * 0.95, t3.w).toVar();
-        const wear = clamp(t3.w.sub(earthen.mul(EARTH_WALK)), 0.0, 1.0).toVar();
+        const wear = t3.w.toVar();
         const patch = float(3.0).toVar();
         // Estos dos datos no se mezclan entre texeles: se lee el que toca.
         const here = uRoad4.load(ivec2(cell.add(1.0))).toVar();
@@ -564,17 +563,6 @@ export const roadShading = once((roads: RoadShading) => {
         walk.assign(mix(walk, dirtColor, foot.mul(0.6)));
         const sprout = slab.mul(sub(1.0, tiled)).mul(smoothstep(0.66, 0.74, small.mul(0.5).add(mid.mul(0.5)).add(wear.mul(0.08))));
         walk.assign(mix(walk, linear(W.weeds.color).mul(add(0.5, speck)), max(sprout, foot.mul(smoothstep(0.6, 0.75, small))).mul(W.weeds.amount)));
-        // Vereda sin cemento: tierra pisada con manchones de hierba seca, y algún paño que alguien sí vació.
-        const soil = earthen.mul(sub(1.0, step(float(1 - sidewalk.earth.slabs), gyeRoadHash(cellId.add(vec2(2.7, 4.1)))).mul(laid))).toVar();
-        If(soil.greaterThan(0.0).and(hasWalk.greaterThan(0.5)), () => {
-          const { color, dry, dryShare, greenShare } = sidewalk.earth;
-          const tuft = gyeRoadNoise(local.div(0.9).add(53.0)).toVar();
-          const growth = mid.mul(0.4).add(tuft.mul(0.42)).add(small.mul(0.18)).toVar();
-          const bed = linear(color).mul(add(0.7, small.mul(0.3).add(big.mul(0.3)))).toVar();
-          bed.assign(mix(bed, linear(dry).mul(add(0.5, speck.mul(0.95))), smoothstep(dryShare[0], dryShare[1], growth).mul(0.85)));
-          bed.assign(mix(bed, linear(W.weeds.color).mul(add(0.45, speck)), smoothstep(greenShare[0], greenShare[1], growth).mul(0.8)));
-          walk.assign(mix(walk, bed, soil));
-        });
         const edge = sub(1.0, smoothstep(curbW.sub(aa), curbW.add(aa), sdMin)).toVar();
         const chip = smoothstep(0.55, 0.8, small.mul(0.7).add(speck.mul(0.3))).mul(sidewalk.curb.chips).toVar();
         const curb = linear(sidewalk.curb.color).mul(add(0.92, mid.sub(0.5).mul(0.3))).mul(sub(1.0, chip)).mul(sub(1.0, gyeJoint(along, float(1.0), float(0.015), aa).mul(frame).mul(gyeFine(float(1.0), aa)).mul(0.4))).toVar();
@@ -612,9 +600,8 @@ export const roadShading = once((roads: RoadShading) => {
         If(alpha.greaterThan(0.5), () => {
           const onWalk = walkA.greaterThan(covered).toVar();
           const tile = onWalk.and(tiled.greaterThan(0.5)).and(edge.lessThan(0.5)).and(row.lessThan(0.5)).toVar();
-          const loose = soil.greaterThan(0.5).and(edge.lessThan(0.5)).toVar();
-          skin.layer.assign(select(onWalk, select(loose, int(finishLayer(surfaces.unpaved)), select(tile, int(finishLayer(sidewalk.tiles)), int(finishLayer(sidewalk.cement)))), select(hexed, int(finishLayer(surfaces.concrete)), channelLayer(channel))));
-          skin.look.assign(select(onWalk, select(loose, finishLook(surfaces.unpaved), select(tile, finishLook(sidewalk.tiles), finishLook(sidewalk.cement))), select(hexed, finishLook(surfaces.concrete), channelLook(channel))));
+          skin.layer.assign(select(onWalk, select(tile, int(finishLayer(sidewalk.tiles)), int(finishLayer(sidewalk.cement))), select(hexed, int(finishLayer(surfaces.concrete)), channelLayer(channel))));
+          skin.look.assign(select(onWalk, select(tile, finishLook(sidewalk.tiles), finishLook(sidewalk.cement)), select(hexed, finishLook(surfaces.concrete), channelLook(channel))));
           skin.at.assign(local);
           If(framed.and(face.not()).and(tile.or(onWalk.not().and(channel.greaterThan(1.5)).and(channel.lessThan(2.5)))), () => {
             skin.at.assign(vec2(along, select(tile, sdMin.sub(curbW).mul(select(across.lessThan(0.0), -1.0, 1.0)), across)));

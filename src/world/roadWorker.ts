@@ -1,7 +1,7 @@
 import { download } from '../core/retry';
 import { CLUTTER, type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
-import { EARTH_WALK, HEXED, PITCH_CODE_STRIDE } from './groundFormat';
+import { HEXED, PITCH_CODE_STRIDE } from './groundFormat';
 import { halves, hypot, Scratch } from './quick';
 import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
@@ -416,7 +416,7 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
           tone[p] = look ? roadTone * look.tone : roadTone;
           if (req.fit && !lent && sd > 0.6 && sd < 3.5) seen[p] = tilePiece(req.fit, n, at, lastSide);
           if (look) {
-            wear[p] = look.wear + (look.earth ? EARTH_WALK : 0);
+            wear[p] = look.wear;
             state[p * 4 + 1] = sd > 1 && !lent ? look.behind : look.patchAt(at, side);
             look.coverAt(at, side, state, p * 4 + 2);
           }
