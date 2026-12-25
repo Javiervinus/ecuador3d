@@ -316,7 +316,7 @@ signs = {
 }
 
 # La película de pintura de un bordillo se separa 1 cm de su canto y de su franja: la misma
-# separación que la cara de un letrero de lo que tiene detrás (config/game.json → monuments.signs.offset).
+# separación que la cara de un letrero de lo que tiene detrás (config/monuments.json → signs.offset).
 PAINT_FILM = 0.01
 floors = {
     'adoquinGris': {'lift': 0.06, 'color': '#8d8b86', 'pattern': 'pavers', 'scale': [1, 1], 'walk': True},

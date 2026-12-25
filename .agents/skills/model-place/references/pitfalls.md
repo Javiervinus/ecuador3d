@@ -72,7 +72,7 @@ Por eso, antes de dar un lugar por terminado:
 - Los faroles modelados alumbran el piso: van en `lanterns` (`src/world/places/city.ts`). Los plafones de
   marquesinas y soportales, también.
 - De noche no queda nada negro donde la gente camina.
-- Si la foto de noche muestra la fachada bañada de luz, la entrada de `config/game.json` lleva
+- Si la foto de noche muestra la fachada bañada de luz, la entrada de `config/monuments.json` lleva
   `flood` > 0.
 
 **Terreno**

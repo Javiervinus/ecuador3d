@@ -12,8 +12,8 @@ interface Knob {
 
 /**
  * Lo que cede cuando falta rendimiento y el tamaño del lienzo ya no se toca: hasta dónde llegan las sombras,
- * cuántos carros y cuánta gente, el radio del detalle. Cada paso dice qué parte de su valor queda, por su ruta en
- * config/game.json, y se llega de a poco. Quien usa esos valores los lee en cada cuadro o al cargar.
+ * cuántos carros y cuánta gente, el radio del detalle. Cada paso dice qué parte de su valor queda, por su ruta en la
+ * config entera (core/config.ts), y se llega de a poco. Quien usa esos valores los lee en cada cuadro o al cargar.
  */
 export class Concession {
   readonly steps: number;

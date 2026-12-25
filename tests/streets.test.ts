@@ -4,8 +4,8 @@
  * depende de cada calle del mapa.
  */
 import { beforeAll, expect, test } from 'vitest';
-import districts from '../config/districts.json';
 import game from '../config/game.json';
+import { districts, fronts } from '../src/world/districtFiles';
 import { districtSetup } from '../src/world/relief/districts';
 import { Roads } from '../src/world/roads';
 import { exact, partsOf } from './fingerprint';
@@ -37,7 +37,7 @@ beforeAll(async () => {
   const uploads = { textures: () => Promise.resolve(), line: () => null };
   const flight = { enter: () => Promise.resolve(() => {}) };
   roads = new Roads(...(['http://localhost/', manifest, game.roads, game.streaming, uploads, [Object.assign(crew, { post })], flight] as unknown as Args));
-  const setup = districtSetup(districts as unknown as Parameters<typeof districtSetup>[0], []);
+  const setup = districtSetup(districts, fronts, []);
   // Un lugar modelado al lado de la calle: ahí la vereda no sube.
   roads.setDistricts(setup, { circles: [{ x: 300, z: 210, radius: 12 }], polygons: [], flush: [], spans: [] });
   await roads.ensure(TILE / 2, TILE / 2, TILE);

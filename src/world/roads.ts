@@ -3,19 +3,18 @@ import { DataUtils } from 'three/webgpu';
 import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
 import retry from '../../config/retry.json';
-import verge from '../../config/avenues/samborondon-verge.json';
-import suburbioVerge from '../../config/avenues/suburbio-verge.json';
 import type { Course } from '../core/course';
 import { download } from '../core/retry';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, ROAD_TEXTURES, type RoadShading } from '../render/materials';
-import { sendTextureOnce } from '../render/sendOnce';
+import { sendTextureOnce } from '../render/three/sendOnce';
 import type { Uploads } from '../render/uploads';
-import { startFailed } from '../ui/bootNotice';
+import { startFailed } from '../core/failures';
 import { type CurbRequest, type CurbResult, type FlatAreas, type RaiseField, riseIn } from './curb';
 import type { StreetFit } from './streets/fit';
+import { clutterShares, streetLooks, verge } from './districtFiles';
 import type { DistrictSetup } from './relief/districts';
 import type { FloorField, RoadError, RoadRequest, RoadResult, WorkerSetup } from './roadWorker';
 import roadWorker from './roadWorker?worker&url';
@@ -123,7 +122,14 @@ export class Roads {
 
   /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
   setDistricts(districts: DistrictSetup, flat: FlatAreas): void {
-    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter, verge: { ...verge, paint: [...verge.paint, ...suburbioVerge.paint] } };
+    const setup: WorkerSetup = {
+      config: { ...pavement.streets, districts: streetLooks },
+      districts,
+      raise: pavement.raise,
+      flat,
+      clutter: { ...clutter, districts: clutterShares },
+      verge,
+    };
     for (const worker of this.workers) worker.post(() => [setup]);
   }
 

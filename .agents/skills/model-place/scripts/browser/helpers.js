@@ -3,7 +3,7 @@
 // MCP) o que se pega en la consola y se llama. Quedan en window.__mp. Necesitan el juego en dev
 // (window.__gye). Los valores de cada llamada salen de settings.json, al lado de este archivo.
 //
-// Un lugar ("place") es el id de un monumento de config/game.json (p. ej. 'iglesiaSanFrancisco',
+// Un lugar ("place") es el id de un monumento de config/monuments.json (p. ej. 'iglesiaSanFrancisco',
 // 'nueveDeOctubre') o su marco {lat, lon, headingDeg}, para lo que todavía no existe. Las
 // coordenadas locales son las de su config: x a lo largo, z a la derecha; las alturas se miden
 // desde el suelo bajo cada punto.
@@ -21,7 +21,7 @@
     let x0, z0, r;
     if (typeof place === 'string') {
       const m = g.monuments.group.getObjectByName(place);
-      if (!m) throw new Error(`No hay monumento '${place}' (config/game.json → monuments.list)`);
+      if (!m) throw new Error(`No hay monumento '${place}' (config/monuments.json → list)`);
       x0 = m.position.x;
       z0 = m.position.z;
       r = m.rotation.y;

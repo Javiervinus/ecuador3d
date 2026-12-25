@@ -3,12 +3,12 @@ import { download } from '../core/retry';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { measure } from '../render/bounds';
 import { halfFloats } from '../render/halfFloats';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { roadSurfaceUniforms } from '../render/materials';
 import { deckLampLight, deckSurface, edgePaint, edgeStain, railCover, underside } from '../render/shading/deck';
 import { film, lampSheen, soak } from '../render/shading/rain';
 import { tideMark } from '../render/shading/waterLine';
-import { shareObserver } from '../render/observer';
+import { shareObserver } from '../render/three/observer';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { tsl } from '../render/tsl';
 import type { Pass } from '../vehicles/passage';
@@ -681,7 +681,7 @@ export class Bridges {
   private styleOf(kind: string): Style {
     const style = (this.cfg.style as Record<string, string | undefined>)[kind];
     const known = STYLES.find((s) => s === style);
-    if (!known) throw new Error(`bridges.style.${kind} en config/game.json debe ser ${STYLES.join(', ')}`);
+    if (!known) throw new Error(`config/bridges.json → style.${kind} debe ser ${STYLES.join(', ')}`);
     return known;
   }
 
@@ -710,7 +710,7 @@ export class Bridges {
 
   private perKind(values: Record<string, number>, kind: string, what: string): number {
     const v = values[kind];
-    if (v === undefined) throw new Error(`Falta bridges.${what}.${kind} en config/game.json`);
+    if (v === undefined) throw new Error(`Falta ${what}.${kind} en config/bridges.json`);
     return v;
   }
 

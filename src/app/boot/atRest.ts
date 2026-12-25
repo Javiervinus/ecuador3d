@@ -1,6 +1,6 @@
 import type { Scene } from 'three/webgpu';
 import game from '../../../config/game.json';
-import { restHere } from '../../render/observer';
+import { restHere } from '../../render/three/observer';
 import type { Uploads } from '../../render/uploads';
 import type { Monuments } from '../../world/monuments';
 import type { Trips } from '../trips';

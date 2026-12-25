@@ -1,6 +1,6 @@
 /**
  * De qué es cada pieza de suelo entre calles (una manzana, un parterre), entera: así ni la vereda ni lo que
- * hay detrás cambian de material a la mitad. Lo decide pipeline/fit_streets_pieces.ts; el código junta el
+ * hay detrás cambian de material a la mitad. Lo decide pipeline/streets/fit_streets_pieces.ts; el código junta el
  * suelo (GROUND) con dos marcas.
  */
 export const GROUND = { photo: 0, cement: 1, dirt: 2, grass: 3 } as const;

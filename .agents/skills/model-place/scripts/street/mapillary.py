@@ -13,7 +13,7 @@ más actual que hay) y su fecha va a las fuentes.
   MAPILLARY_TOKEN=… uv run .agents/skills/model-place/scripts/street/mapillary.py iglesiaSanFrancisco -45 60 45
   MAPILLARY_TOKEN=… uv run .agents/skills/model-place/scripts/street/mapillary.py -- -2.19,-79.88,287.7 -30 30 30
 
-Argumentos: el lugar (una calle de config/streets/, el id de un monumento de config/game.json o
+Argumentos: el lugar (una calle de config/streets/, el id de un monumento de config/monuments.json o
 'lat,lon,rumbo'), x desde, x hasta y cuánto a cada lado (m), en su marco.
 
 El token es gratis (`mapillary.tokenHelp`) y va en la variable de entorno `mapillary.tokenEnv`,

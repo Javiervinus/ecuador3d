@@ -7,7 +7,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
 
 /**
- * Columna conmemorativa sobre su pedestal (config/game.json → monuments.list, tipo `column`),
+ * Columna conmemorativa sobre su pedestal (config/monuments.json → list, tipo `column`),
  * como la Columna de los Próceres del 9 de Octubre (Agustín Querol, 1918): plataforma con una
  * escalinata en cada cara, zócalo de granito con alas en talud, pedestal de dos cuerpos con
  * cornisas, friso, medallones y placas, próceres de bronce de pie y alegorías sentadas en las

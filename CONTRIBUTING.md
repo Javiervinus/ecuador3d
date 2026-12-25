@@ -35,7 +35,7 @@ npm run dev
 ```
 
 Los pasos del pipeline están descritos en
-[docs/como-funciona.md](docs/como-funciona.md#pipeline-de-datos).
+[docs/datos.md](docs/datos.md#pipeline-de-datos).
 
 ### Reglas
 
@@ -52,6 +52,11 @@ Los pasos del pipeline están descritos en
 - **Un tema por PR.** Los PR chicos se revisan rápido.
 - **IA sí, a tu nombre.** Puedes usar Claude, Codex u otros agentes; tú respondes por lo que envías:
   que lo hayas probado y lo entiendas.
+
+### Sumar un barrio
+
+Cómo se construye en un barrio, el estado de sus calles y sus casas más conocidas van en una sola carpeta, sin tocar
+código: [docs/barrios.md](docs/barrios.md) dice qué archivo llenar primero y cómo se comprueba.
 
 ### Modelar un lugar
 

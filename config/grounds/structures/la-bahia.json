@@ -1,5 +1,5 @@
 {
-  "note": "La Bahía, calles peatonales: lo escribe pipeline/plan_bahia.py. Toldos, puestos y altos: fotos de Mapillary (kaart_2, 2023-04, y kaartcam, 2016-06, CC BY-SA 4.0) y foto aérea. Cuántos puestos hay, qué venden y dónde van los tubos de luz, supuesto.",
+  "note": "La Bahía, calles peatonales: lo escribe pipeline/plans/plan_bahia.py. Toldos, puestos y altos: fotos de Mapillary (kaart_2, 2023-04, y kaartcam, 2016-06, CC BY-SA 4.0) y foto aérea. Cuántos puestos hay, qué venden y dónde van los tubos de luz, supuesto.",
   "bridges": {},
   "rails": [],
   "openings": [],

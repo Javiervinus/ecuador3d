@@ -1,10 +1,10 @@
 /** Los lugares que se ven desde toda la ciudad avisan al abrir si a su archivo le falta una parte. */
 import { describe, expect, test } from 'vitest';
-import game from '../config/game.json';
+import monumentsConfig from '../config/monuments.json';
 import { placeFile } from '../src/world/placeKit';
 import { placesOf, typeOf } from '../src/world/places/list';
 
-const landmarks = placesOf(game.monuments as Parameters<typeof placesOf>[0]).filter((m) => typeOf(m).landmark);
+const landmarks = placesOf(monumentsConfig as Parameters<typeof placesOf>[0]).filter((m) => typeOf(m).landmark);
 
 describe.each(landmarks)('$id', (place) => {
   const file = placeFile<Record<string, unknown>>(place.file, typeOf(place).folder);

@@ -3,8 +3,8 @@ import avenue from '../../config/avenues/samborondon.json';
 import poles from '../../config/avenues/samborondon-poles.json';
 import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
-import { InstancedMesh } from '../render/instancing';
-import { markStill } from '../render/observer';
+import { InstancedMesh } from '../render/three/instancing';
+import { markStill } from '../render/three/observer';
 import type { Solids } from '../vehicles/solids';
 import { Batch, type Surface, colorsOf, glowOf, patternOf } from './monumentParts';
 import { CellBuilder, wireMaterial } from './overheadWires';
@@ -197,7 +197,7 @@ export const avenueLights = {
 
 /**
  * Los postes de la avenida Samborondón (config/avenues/samborondon-poles.json, de
- * pipeline/build_avenue_poles.py): los de luz de dos brazos, por el medio del parterre, y los de la línea de 69 kV,
+ * pipeline/plans/build_avenue_poles.py): los de luz de dos brazos, por el medio del parterre, y los de la línea de 69 kV,
  * al borde este, con sus cables. Se arman por tramos al acercarse.
  */
 export class AvenuePoles {

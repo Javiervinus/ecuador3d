@@ -10,7 +10,7 @@ la ubica en el marco del lugar y arma la hoja de contactos, agrupada por lo que 
   uv run .agents/skills/model-place/scripts/street/photos.py rodolfo-baquerizo-nazur ~/Fotos/alborada
   uv run .agents/skills/model-place/scripts/street/photos.py -- -2.19,-79.88,287.7 ~/Fotos/casa
 
-Argumentos: el lugar (una calle de config/streets/, el id de un monumento de config/game.json o
+Argumentos: el lugar (una calle de config/streets/, el id de un monumento de config/monuments.json o
 'lat,lon,rumbo') y la carpeta con las fotos (JPEG, HEIC o PNG, con su EXIF: los archivos
 originales, no los que pasaron por un chat, que lo borra).
 

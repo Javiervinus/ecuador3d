@@ -1,6 +1,6 @@
 import type { WebGPURenderer } from 'three/webgpu';
 import game from '../../../config/game.json';
-import { debutsAreSlow } from '../../render/firstDraws';
+import { debutsAreSlow } from '../../render/three/firstDraws';
 import { shapeVehicles } from '../../vehicles/fleet';
 import type { Raised } from './raise';
 import { rehearse } from './rehearsal';

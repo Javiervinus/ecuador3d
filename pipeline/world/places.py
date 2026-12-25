@@ -267,13 +267,12 @@ def step_places(ctx: Ctx) -> None:
 def place_anchors(ctx: Ctx, places: list[dict]) -> dict[str, list[float]]:
     """Centro (el marcador y la cercanía que abre la ficha) y punto de llegada ("Ir aquí") de cada
     lugar con ficha, como [cx, cz, x, z]. `anchor` es un lugar del panel (`landmark`, ya con su
-    llegada), un ícono construido a mano (`monument`, por su id en config/game.json) o `lat` y
+    llegada), un ícono construido a mano (`monument`, por su id en config/monuments.json) o `lat` y
     `lon`; en los dos últimos, la llegada se corre fuera del agua y de los edificios igual que la
     de los lugares del panel (ver arrival_snapper)."""
     fr = ctx.frame
     landmarks = {lm["name"]: lm for lm in json.loads((ctx.parts / "landmarks.json").read_text())["landmarks"]}
-    game = json.loads((ROOT / "config" / "game.json").read_text())
-    monuments = {m["id"]: m for m in game["monuments"]["list"]}
+    monuments = {m["id"]: m for m in json.loads((ROOT / "config" / "monuments.json").read_text())["list"]}
     arrive = None
     anchors, moved = {}, []
     for place in places:
@@ -292,7 +291,7 @@ def place_anchors(ctx: Ctx, places: list[dict]) -> dict[str, list[float]]:
             if mon is None:
                 raise SystemExit(
                     f"config/places.json: '{place['id']}' usa el ícono '{a['monument']}', que no está en "
-                    "config/game.json → monuments.list"
+                    "config/monuments.json → list"
                 )
             lat, lon = mon["lat"], mon["lon"]
         elif "lat" in a and "lon" in a:

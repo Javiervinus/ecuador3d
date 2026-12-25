@@ -1,7 +1,7 @@
 import type * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import type { GpuTimer } from './gpuTimer';
-import { refreshAll } from './observer';
+import { refreshAll } from './three/observer';
 import type { Post, PostLevel } from './post';
 import { worldScale } from './screen';
 

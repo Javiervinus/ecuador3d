@@ -2,10 +2,10 @@ import * as THREE from 'three/webgpu';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { SunShadowNode } from 'three/addons/lights/SunShadowNode.js';
 import { CityShadow } from './cityShadow';
-import { inOnePass } from './onePass';
-import { missedDraws } from './quickDraw';
-import { drawAtOnce } from './shortcuts';
 import type { Surface } from './surfaceMaterial';
+import { inOnePass } from './three/onePass';
+import { missedDraws } from './three/quickDraw';
+import { drawAtOnce } from './three/shortcuts';
 import { type Node, tsl } from './tsl';
 
 /**

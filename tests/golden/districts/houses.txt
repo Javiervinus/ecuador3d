@@ -1,0 +1,265 @@
+estilo abel-gilbert: ce4bd2cf50ad
+estilo alborada-v: 250ecec75784
+estilo alborada: cc02a5e2a40a
+estilo centro: 82e6b521829d
+estilo colinas: 2537f9309036
+estilo gated: bef408c88548
+estilo guasmo: d8292fd647b6
+estilo penas: a2ed654e8427
+estilo sauces: 587af337c1b0
+estilo suburbio: 486d7595511a
+estilo urdesa: 399299847f33
+zona Suburbio (Febres Cordero y Batallón) (suburbio): 169ea23d9ddf
+zona Colinas de la Alborada (colinas): 622584c0f439
+zona Samanes y Guayacanes (alborada): 2a71e72255b2
+zona Los Vergeles y Quinto Guayas (guasmo): c08e39b432e4
+zona Urdenor, Urbanor y Ciudad Colón (urdesa): 46159e0293e2
+zona La Saiba, Guangala, Ximena y Las Américas (alborada): 3f64e5eb9d32
+zona Campo alrededor (Yaguachi, Cone, Puná) (guasmo): 523af0889a77
+zona Alborada, cuadras de la V etapa junto a su calle principal (alborada-v): 12e2cdc141ec
+zona Borde del centro (9 de Octubre, Bolívar, Ayacucho, Orellana, Del Astillero) (centro): ab1088203ee1
+zona Campo alrededor (Yaguachi, Cone, Puná) (guasmo): bc68c75b221b
+zona Las Orquídeas y Mucho Lote (sauces): 7b597395ceb2
+zona Borde del centro (9 de Octubre, Bolívar, Ayacucho, Orellana, Del Astillero) (centro): c96b7649111b
+zona Centro (centro): 0c5be2a57a5e
+zona Samanes y Guayacanes (alborada): 163f89a363ac
+zona Letamendi, García Moreno y Urdaneta (suburbio): 8ad002d8a158
+zona Los Ceibos, Ceibos Norte y San Eduardo (urdesa): ab82d2e84d88
+zona Centro (centro): 51b885e23e32
+zona Pradera, Valdivia, Huancavilca, Los Esteros y Luz del Guayas (sauces): b42401654561
+zona Suburbio, Abel Gilbert (abel-gilbert): 237ab42bf458
+zona La Saiba, Guangala, Ximena y Las Américas (alborada): 40b2beba49e1
+zona Las Orquídeas y Mucho Lote (sauces): dd5b4a5664a4
+zona Urdesa Central y Norte (urdesa): 14afbcb5fbbb
+zona Centro (centro): bb933d0e20fc
+zona Laderas de San Eduardo (guasmo): fe293272be35
+zona Kennedy (Vieja, Nueva y Norte) (urdesa): 00afd6685163
+zona Los Vergeles y Quinto Guayas (guasmo): f61d8cd4ec90
+zona Otras etapas y vecinos de Alborada (alborada): 630c9446b66e
+zona Comegua, Acuarelas, Limonal y Brisas del Río (alborada): d9d96769fb84
+zona Miraflores, El Paraíso y Bellavista (urdesa): 4875cacf425f
+zona Prosperina, La Florida y Juan Montalvo (guasmo): 6d54596f16b3
+zona Pascuales (guasmo): 1549257625e8
+zona Urdenor, Urbanor y Ciudad Colón (urdesa): 8f479e591316
+zona Pradera, Valdivia, Huancavilca, Los Esteros y Luz del Guayas (sauces): 644e7abb5487
+zona La Saiba, Guangala, Ximena y Las Américas (alborada): 8de5c8c16f34
+zona Resto de Urdesa y Lomas de Urdesa (urdesa): 831771a0625b
+zona Colinas de la Alborada (colinas): 8161d1daf057
+zona Bastión Popular (guasmo): 804644ab76b2
+zona Noroeste (Flor de Bastión, El Fortín, Nueva Prosperina, Monte Sinaí) (guasmo): 7d65ac7a6867
+zona Centro (centro): ef306032cff6
+zona Resto del Suburbio (Puerto Lisa, Abel Gilbert, Estero Salado) (suburbio): 868515620968
+zona Los Ceibos, Ceibos Norte y San Eduardo (urdesa): 4f2d7577c2a2
+zona Monte Bello y vía a Daule (guasmo): 4b5c47eea2bc
+zona La Aurora (gated): 5a3bb50d5109
+zona Los Vergeles y Quinto Guayas (guasmo): 459d7a29dd40
+zona Pradera, Valdivia, Huancavilca, Los Esteros y Luz del Guayas (sauces): 8c8eaf747028
+zona Otras etapas y vecinos de Alborada (alborada): 5c7f35efd6b5
+zona Urdenor, Urbanor y Ciudad Colón (urdesa): 148530b5dbbf
+zona Unión y Río Guayas (guasmo): 5b7fdf24ec27
+zona Barrio Centenario (urdesa): 3559f41f727c
+zona Letamendi, García Moreno y Urdaneta (suburbio): f80d8df1f98a
+zona Otras etapas y vecinos de Alborada (alborada): 241a4bef1580
+zona Mapasingue (guasmo): b4744a75800e
+zona Pascuales (guasmo): 9fec5aa4e035
+zona Barrio Cuba (suburbio): 1d2db50e2392
+zona Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL (alborada): 1242ec7b7881
+zona Atarazana (alborada): bc41f488ef01
+zona Comegua, Acuarelas, Limonal y Brisas del Río (alborada): beb21a0e8357
+zona Borde del centro (9 de Octubre, Bolívar, Ayacucho, Orellana, Del Astillero) (centro): 198c24cf514e
+zona Mapasingue (guasmo): 54a04d4f3cf5
+zona Laderas de San Eduardo (guasmo): afe41dfc62a8
+zona Buijo Histórico (guasmo): cab48cba4eb7
+zona Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL (alborada): aa5a5daf35fb
+zona Urbanizaciones de la vía a la costa (gated): cec0d8a0b62b
+zona Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL (alborada): b2a325bfe9e1
+zona Urdenor, Urbanor y Ciudad Colón (urdesa): dbae4a8e34f6
+zona Los Ceibos, Ceibos Norte y San Eduardo (urdesa): bf106710e659
+zona La Saiba, Guangala, Ximena y Las Américas (alborada): 4725d097d8dd
+zona Isla Trinitaria (guasmo): 119db58cc762
+zona Samanes y Guayacanes (alborada): fce0bf25940f
+zona Las Peñas (penas): da482b5442f5
+zona Borde del centro (9 de Octubre, Bolívar, Ayacucho, Orellana, Del Astillero) (centro): f70ce541ca0a
+zona Campo alrededor (Yaguachi, Cone, Puná) (guasmo): dbd25b87c27b
+zona Cerro Santa Ana y Cerro del Carmen (penas): 888630d9e56c
+zona Suburbio (Febres Cordero y Batallón) (suburbio): de39af0bb1d8
+zona Durán: El Recreo, cooperativas y resto (guasmo): 9319f4a7c076
+zona Alborada (alborada): cbb3c84a1550
+zona Guasmo Este y Oeste (guasmo): 339e89bce0d2
+zona Pradera, Valdivia, Huancavilca, Los Esteros y Luz del Guayas (sauces): 60db2c2bc5c7
+zona Guasmo Este y Oeste (guasmo): efbafc4d494c
+zona Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL (alborada): 5bfac86fd9d6
+zona Miraflores, El Paraíso y Bellavista (urdesa): 41a1da8eeaa5
+zona Samborondón (gated): fc2601c47cf9
+zona Floresta (sauces): 712883b0ded8
+zona Otras etapas y vecinos de Alborada (alborada): 89b7eb517034
+zona Borde del centro (9 de Octubre, Bolívar, Ayacucho, Orellana, Del Astillero) (centro): 10d08acf1ec7
+zona Prosperina, La Florida y Juan Montalvo (guasmo): 6b34a7852be1
+zona Comegua, Acuarelas, Limonal y Brisas del Río (alborada): d3f1451225dc
+zona Otras etapas y vecinos de Alborada (alborada): b461c3bdc02a
+zona Sauces (sauces): 643ca629d958
+zona Pradera, Valdivia, Huancavilca, Los Esteros y Luz del Guayas (sauces): 43554d01d86a
+zona Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL (alborada): 463703346f52
+zona Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL (alborada): 171307a91c70
+zona Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL (alborada): cd864c74ac64
+zona Comegua, Acuarelas, Limonal y Brisas del Río (alborada): d837c811dca2
+zona Urbanizaciones del norte, junto a la vía a Pascuales (gated): 128c751389f4
+zona Unión y Río Guayas (guasmo): 011325706084
+zona Otras etapas y vecinos de Alborada (alborada): 0605cb0b6b17
+zona Comegua, Acuarelas, Limonal y Brisas del Río (alborada): 3cf2cfbe8dc7
+zona Barrio Cuba (suburbio): 913d71923227
+zona Miraflores, El Paraíso y Bellavista (urdesa): dc7925c94b27
+zona Urbanizaciones de Lomas de Prosperina (gated): 9557841fdf2f
+zona Centro (centro): 0dd87befd940
+zona Mapasingue (guasmo): 1795619b3bf3
+zona Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL (alborada): 5246792a86e4
+zona Letamendi, García Moreno y Urdaneta (suburbio): 7349ab3bd866
+zona Garzota, Simón Bolívar, Vernaza Norte, Adace e IETEL (alborada): b534239a695c
+zona Pradera, Valdivia, Huancavilca, Los Esteros y Luz del Guayas (sauces): 84f80c204042
+zona Otras etapas y vecinos de Alborada (alborada): 8164941d761c
+zona Urdesa Central y Norte (urdesa): ee437812d042
+zona Comegua, Acuarelas, Limonal y Brisas del Río (alborada): e3dd6923033d
+zona Prosperina, La Florida y Juan Montalvo (guasmo): 9d69c24bed0e
+zona Urbanizaciones del noroeste (gated): 5bf010e95378
+zona Durán: centro y ciudadelas junto al río (suburbio): 794e6e728a4a
+zona Urbanizaciones de la vía a la costa (gated): 9b61aa1060a9
+zona Urbanizaciones de Durán, en la vía a Tambo (gated): 1838211f3263
+casa que se reconoce 02330744a1e4
+casa que se reconoce 03a70ae808c9
+casa que se reconoce 042aad503c72
+casa que se reconoce 05909a7f3cab
+casa que se reconoce 07efc3d66e57
+casa que se reconoce 08b2ef01e0f9
+casa que se reconoce 08f4eaec5f2b
+casa que se reconoce 095e03dd6baa
+casa que se reconoce 0b1138f1b6a9
+casa que se reconoce 12d0314bcefb
+casa que se reconoce 1325518791ab
+casa que se reconoce 16644aff20da
+casa que se reconoce 17197be29f07
+casa que se reconoce 17fcfbfb1098
+casa que se reconoce 1cfcf8d1ca12
+casa que se reconoce 1e4276f6ee38
+casa que se reconoce 202d119d52ee
+casa que se reconoce 2202345e77f7
+casa que se reconoce 29a7682fba83
+casa que se reconoce 2d1946252e46
+casa que se reconoce 2d55edfa99a4
+casa que se reconoce 2fb2067b2f8e
+casa que se reconoce 30808363b935
+casa que se reconoce 316246ef5537
+casa que se reconoce 33de00dd8d57
+casa que se reconoce 3469d00793bf
+casa que se reconoce 369a5ed2450e
+casa que se reconoce 3714f5863e0e
+casa que se reconoce 37b8b567e031
+casa que se reconoce 37d4fafa16e8
+casa que se reconoce 3812cc0dc9a2
+casa que se reconoce 394ab29f6ae9
+casa que se reconoce 39e8a33ad885
+casa que se reconoce 3c268f656e3b
+casa que se reconoce 3daf9ac541b9
+casa que se reconoce 3f5fa879a50f
+casa que se reconoce 45eb63d6e689
+casa que se reconoce 465fe326e336
+casa que se reconoce 4776498a201b
+casa que se reconoce 48cbf4a7d7ac
+casa que se reconoce 4a0178e18432
+casa que se reconoce 4d880e64defc
+casa que se reconoce 4e0bb5601c07
+casa que se reconoce 5100a2202dbc
+casa que se reconoce 518c917144e5
+casa que se reconoce 54694cb41956
+casa que se reconoce 5913e44feda6
+casa que se reconoce 594569028c82
+casa que se reconoce 5cab7d7d04fb
+casa que se reconoce 5d64e7a49ac8
+casa que se reconoce 5dc194ebdfdf
+casa que se reconoce 60ceb3696862
+casa que se reconoce 616b815ea6eb
+casa que se reconoce 62f7504c658a
+casa que se reconoce 6937faa286bf
+casa que se reconoce 6e81dfe5ea33
+casa que se reconoce 7179beef7c3e
+casa que se reconoce 73a30adf046d
+casa que se reconoce 743dc859429c
+casa que se reconoce 74c096548635
+casa que se reconoce 75c0363984d2
+casa que se reconoce 840c82bb2d53
+casa que se reconoce 8743b9f66a28
+casa que se reconoce 89761b9a7f0e
+casa que se reconoce 89e7768fe4cb
+casa que se reconoce 89f8af660c71
+casa que se reconoce 8b4dc84c9b12
+casa que se reconoce 8b817f90b13a
+casa que se reconoce 8ca8f343bb2b
+casa que se reconoce 8cc19b06fd25
+casa que se reconoce 8e971cce0525
+casa que se reconoce 8f77afd9e87d
+casa que se reconoce 92676458daf3
+casa que se reconoce 92b0dc686fa3
+casa que se reconoce 932f65bd3d5e
+casa que se reconoce 93ab742b0a7f
+casa que se reconoce 952f7d4b09cc
+casa que se reconoce 9a8e0bf6872a
+casa que se reconoce 9e4b284c8eeb
+casa que se reconoce 9ed6d979479e
+casa que se reconoce a4fb68804b7f
+casa que se reconoce a54c75ea336a
+casa que se reconoce a5dbfd4712c5
+casa que se reconoce a80da7e8fe4c
+casa que se reconoce a82f1d1ab0e2
+casa que se reconoce aaca3d24f8cd
+casa que se reconoce ac52e728b1f5
+casa que se reconoce ace8488a5790
+casa que se reconoce ae1a98b30533
+casa que se reconoce aed4bf0d9d50
+casa que se reconoce b1d261b7b097
+casa que se reconoce b57b9683ff03
+casa que se reconoce ba11dd209cd9
+casa que se reconoce ba2d12f4fe6a
+casa que se reconoce bb6e9a8fd144
+casa que se reconoce bbc01c80f2f0
+casa que se reconoce bcd8c65c3e3a
+casa que se reconoce c2c2c54a22a2
+casa que se reconoce c423c94fde75
+casa que se reconoce c92ea8155d28
+casa que se reconoce cb8a10623caf
+casa que se reconoce cc01cfac4f68
+casa que se reconoce cd7adf59054c
+casa que se reconoce ce8603b47866
+casa que se reconoce d299b05d87ff
+casa que se reconoce d39e9ad6c7f5
+casa que se reconoce d5d023dec6c4
+casa que se reconoce daab0e9f2586
+casa que se reconoce dbe5ded06785
+casa que se reconoce dc07c068e314
+casa que se reconoce dc7109997e19
+casa que se reconoce dc8f16d28913
+casa que se reconoce dd94f4b8cf29
+casa que se reconoce e0d7c5c1a807
+casa que se reconoce e2ebdc1eb614
+casa que se reconoce e37146f1fa93
+casa que se reconoce e518f258e75e
+casa que se reconoce e58d8f25cf34
+casa que se reconoce e5ef1cb1515e
+casa que se reconoce e73972dec449
+casa que se reconoce ebdbeaab48ad
+casa que se reconoce ec490ef9e50c
+casa que se reconoce ec92fe2bed57
+casa que se reconoce f15bcee9a344
+casa que se reconoce f1fd50eef034
+casa que se reconoce f4ac28f58288
+casa que se reconoce f6d4cc31be24
+casa que se reconoce f6db5d5a56dc
+casa que se reconoce f6e64304e097
+casa que se reconoce f825fd349d5b
+casa que se reconoce f90ebf6b55db
+casa que se reconoce fd6d509f7c5a
+casa que se reconoce fea04f8bc1e7
+casa que se reconoce ff921107f275
+de toda la ciudad blend: 8613985ec49e
+de toda la ciudad fallback: da340865af16
+de toda la ciudad paint: c58c7cae03d7
+de toda la ciudad reach: 18d8042386b7
+de toda la ciudad wall: 90fb7601c581

@@ -158,7 +158,7 @@ export class ParkedCars {
     const weights = cfg.kinds as Record<string, number>;
     this.kinds = Object.keys(weights).map((name) => {
       const k = traffic.kinds.find((t) => t.name === name);
-      if (!k) throw new Error(`parking.kinds en config/game.json: "${name}" no es un tipo de traffic.kinds`);
+      if (!k) throw new Error(`parking.kinds en config/game.json: "${name}" no es un tipo de config/traffic.json → kinds`);
       return k;
     });
     const names = Object.keys(weights);

@@ -12,7 +12,7 @@ from world.base import Ctx, log, write_file
 from world.imagery import download_tiles
 from world.parks import sample_tiles
 
-# Contrato con src/world/buildingFormat.ts (ROOF_KIND); la losa plana no se lista.
+# Contrato con src/formats/buildings.ts (ROOF_KIND); la losa plana no se lista.
 ROOF_GABLE = 1
 ROOF_HIP = 2
 

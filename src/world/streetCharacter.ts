@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/character.json';
 import type { CityShadow } from '../render/cityShadow';
-import { InstancedMesh, withOnePiece } from '../render/instancing';
+import { InstancedMesh, withOnePiece } from '../render/three/instancing';
 import { nightLight } from '../render/nightLight';
 import { PlateAtlas, type PlateRect } from '../render/plateAtlas';
 import { type Node, tsl } from '../render/tsl';
@@ -9,6 +9,7 @@ import type { Uploads } from '../render/uploads';
 import type { BuildingIndex } from './buildings';
 import { MODELS, type ModelName, characterModels, plateGeometry } from './characterModels';
 import type { Solids } from '../vehicles/solids';
+import { posters, vendors } from './districtFiles';
 import type { CurbNeeds, CurbSide, CurbSpot } from './curbSide';
 import { pointOn } from './graph';
 import type { StandingPlace } from './pedestrians';
@@ -87,7 +88,6 @@ const SOLID_HEIGHT = 2;
 /** Hasta cuánto fuera de su celda puede quedar algo puesto en ella, con su radio (m). */
 const SOLID_REACH = 3;
 
-type District = keyof typeof config.vendors.districts;
 const WHITE = new THREE.Color('#ffffff');
 
 /** Azar de cada decisión. */
@@ -231,9 +231,9 @@ export class StreetCharacter {
     void uploads.steps(fill.call(this)).finally(() => (this.working = false));
   }
 
-  private about(x: number, z: number): District {
-    const id = this.world.district(x, z, 1).id as District;
-    return id in config.vendors.districts ? id : 'default';
+  /** Lo que `shares` dice del barrio de ese punto. */
+  private share(shares: Record<string, number>, x: number, z: number): number {
+    return shares[this.world.district(x, z, 1).id] ?? shares.default;
   }
 
   /** Los tramos que pasan cerca de una celda, en orden fijo. */
@@ -406,7 +406,7 @@ export class StreetCharacter {
         for (let s = cfg.noParking.every * 0.5; s < L - 12; s += cfg.noParking.every) {
           const p = pointOn(net, e, back ? L - s : s);
           if (!this.within(i, j, p.x, p.z)) continue;
-          const share = this.about(p.x, p.z) === 'centro' ? cfg.noParking.centro : avenues.has(name) ? cfg.noParking.avenue : 0;
+          const share = this.world.district(p.x, p.z, 1).id === 'centro' ? cfg.noParking.centro : avenues.has(name) ? cfg.noParking.avenue : 0;
           if (rand(seed + Math.floor(s) * 7, SALT.parking) >= share) continue;
           const at = this.right(net, e, back, s, cfg.needs);
           if (at) this.sign(cell, at, 'parking', 0.52, -at.dx, -at.dz);
@@ -432,7 +432,7 @@ export class StreetCharacter {
           if (s > L - 9) continue;
           const p = pointOn(net, e, back ? L - s : s);
           if (!this.within(i, j, p.x, p.z)) continue;
-          const share = cfg.districts[this.about(p.x, p.z)] * weight * (corner ? 1 : cfg.middle);
+          const share = this.share(vendors, p.x, p.z) * weight * (corner ? 1 : cfg.middle);
           const luck = rand(seed, SALT.vendor);
           if (luck >= share * cfg.arcade) continue;
           this.stand(net, e, back, s, seed, luck < share, cell);
@@ -480,7 +480,7 @@ export class StreetCharacter {
     for (const p of this.world.posts?.of(i, j) ?? []) {
       const seed = Math.round(p.x * 2) * 7919 + Math.round(p.z * 2) * 104729;
       const r = (salt: number): number => rand(seed % 1e6, SALT.poster + salt);
-      if (r(0) >= cfg.districts[this.about(p.x, p.z) as keyof typeof cfg.districts]) continue;
+      if (r(0) >= this.share(posters, p.x, p.z)) continue;
       for (let k = 0; k < (r(1) < cfg.second ? 2 : 1); k++) {
         const rect = this.atlas.posters[Math.floor(r(2 + k * 5) * this.atlas.posters.length)];
         const angle = p.arm + Math.PI / 2 + (k ? Math.PI : 0) + Math.PI * Math.floor(r(9) * 2) + (r(3 + k * 5) - 0.5) * 0.5;

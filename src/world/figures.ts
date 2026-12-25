@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { download } from '../core/retry';
-import { showMissing } from '../ui/bootNotice';
+import { reportMissing } from '../core/failures';
 
 /** Una figura esculpida: posiciones en 16 bits dentro de su caja, normales en 8, su índice y, si tiene, un tono (rgb lineal en 8 bits) por punto, en base64. */
 interface FigureFile {
@@ -24,7 +24,7 @@ export const isFigure = (name: string): boolean => urlOf(name) !== undefined;
 /** Baja estas figuras, cada una una sola vez; `null` si no hay ninguna. La que no llega falta en su lugar, y se avisa. */
 export function loadFigures(names: readonly string[]): Promise<unknown> | null {
   if (!names.length) return null;
-  for (const name of names) if (!jobs.has(name)) jobs.set(name, load(name).catch((err: unknown) => showMissing(new Error(`Figura ${name}: ${err}`))));
+  for (const name of names) if (!jobs.has(name)) jobs.set(name, load(name).catch((err: unknown) => reportMissing(new Error(`Figura ${name}: ${err}`))));
   return Promise.all(names.map((name) => jobs.get(name)));
 }
 

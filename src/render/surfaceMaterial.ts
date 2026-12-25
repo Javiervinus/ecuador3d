@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { SharedObserver } from './observer';
+import { SharedObserver } from './three/observer';
 import { type Node, tsl } from './tsl';
 
 /** Lo que un dibujo propio decide de una superficie; lo que no pone queda como en el material. */

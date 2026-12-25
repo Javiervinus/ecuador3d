@@ -17,7 +17,7 @@ export function noSigns(): THREE.DataTexture {
 
 /**
  * Valores de los dibujos procedurales de los monumentos (ver world/monumentParts.ts →
- * PATTERN), sacados de config/game.json → monuments.patterns.
+ * PATTERN), sacados de config/monuments.json → patterns.
  */
 export function patternValues(cfg: PatternsConfig) {
   const s = cfg.stucco;

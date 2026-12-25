@@ -1,0 +1,134 @@
+{
+  "areas": [
+    {
+      "name": "Samborondón",
+      "basis": "assumed",
+      "why": "No hay viviendas medidas: se usa un estilo general de urbanización.",
+      "zones": ["Samborondón"]
+    },
+    {
+      "name": "La Aurora",
+      "basis": "assumed",
+      "why": "Urbanizaciones; no hay viviendas medidas.",
+      "zones": ["La Aurora"]
+    },
+    {
+      "name": "Urbanizaciones de la vía a la costa",
+      "basis": "assumed",
+      "why": "Urbanizaciones; no hay viviendas medidas.",
+      "zones": ["Chongón"],
+      "polygons": [
+        {
+          "ring": [-14250, -500, -9900, -500, -9200, 1100, -9200, 2650, -14250, 2650],
+          "source": "Corredor de la vía a la costa entre los límites de barrio de zones.json."
+        }
+      ]
+    },
+    {
+      "name": "Urbanizaciones del norte, junto a la vía a Pascuales",
+      "basis": "assumed",
+      "why": "Urbanizaciones; no hay viviendas medidas.",
+      "polygons": [
+        {
+          "ring": [-5250, -12750, -1200, -12750, -2150, -11800, -3500, -11800, -3600, -11350, -4400, -11350, -4500, -11950, -5250, -12000],
+          "source": "Alrededor de los conjuntos nuevos de OSM (search.json) al norte de Las Orquídeas."
+        }
+      ]
+    },
+    {
+      "name": "Urbanizaciones de Lomas de Prosperina",
+      "basis": "assumed",
+      "why": "Conjuntos de villas; no hay viviendas medidas.",
+      "zones": ["Lomas de Prosperina"]
+    },
+    {
+      "name": "Urbanizaciones del noroeste",
+      "basis": "assumed",
+      "why": "Conjuntos nuevos de villas; no hay viviendas medidas.",
+      "polygons": [
+        {
+          "ring": [-14250, -12750, -9150, -12750, -9150, -12000, -10200, -11550, -12100, -11550, -14250, -12300],
+          "source": "Alrededor de los conjuntos nuevos de OSM (search.json) junto a la avenida del trasvase."
+        }
+      ]
+    },
+    {
+      "name": "Urbanizaciones de Durán, en la vía a Tambo",
+      "basis": "assumed",
+      "why": "Conjuntos y ciudadelas nuevas de villas; no hay viviendas medidas.",
+      "polygons": [
+        {
+          "ring": [4850, 550, 6100, 900, 7300, 1150, 13200, 1150, 13200, 3100, 8500, 4000, 5000, 3950, 4000, 2300, 4500, 1500],
+          "source": "Alrededor de las ciudadelas nuevas de OSM (search.json) al sur de la vía."
+        }
+      ]
+    }
+  ],
+  "streets": { "wear": 0.5, "walkTiles": 0.1, "zebra": 0.4, "grid": 0 },
+  "wires": { "share": 0.85, "plant": 0, "facing": 0, "corner": 0.2, "trunk": [0, 1], "bundle": [3, 6], "drops": [0, 1], "drum": 0.08, "coil": 0.1, "box": 0.1 },
+  "vendors": 0,
+  "posters": 0,
+  "style": {
+    "name": "Urbanización",
+    "rows": 0, "storey": [2.8, 3.2],
+    "walls": [
+      { "color": "#edeae2", "weight": 0.22 },
+      { "color": "#e6e2d8", "weight": 0.16 },
+      { "color": "#e3d9c3", "weight": 0.2 },
+      { "color": "#dccfb4", "weight": 0.14 },
+      { "color": "#d8cbb8", "weight": 0.1 },
+      { "color": "#d3d1cb", "weight": 0.08 },
+      { "color": "#e0cda0", "weight": 0.06 },
+      { "color": "#d2b79c", "weight": 0.04 }
+    ],
+    "trims": [
+      { "color": "#f0ede6", "weight": 0.4 },
+      { "color": "#b9a68c", "weight": 0.2 },
+      { "color": "#8d7460", "weight": 0.15 },
+      { "color": "#9a9a96", "weight": 0.15 },
+      { "color": "#6a5a50", "weight": 0.1 }
+    ],
+    "trimmed": 0.5,
+    "plinth": 0.05,
+    "plinths": [{ "color": "#8d7460", "weight": 0.5 }, { "color": "#7c7a75", "weight": 0.5 }],
+    "wear": [0, 0.3],
+    "finish": { "plaster": 0.92, "stone": 0.08 },
+    "side": { "plaster": 1 },
+    "roof": { "parapet": 0.5, "eave": 0.2, "tile": 0.3 },
+    "balcony": {
+      "none": 0.72,
+      "out": 0.18,
+      "sunk": 0.1,
+      "share": [0.3, 0.6],
+      "rail": { "solid": 0.35, "bars": 0.3, "balusters": 0.1, "glass": 0.25 }
+    },
+    "window": { "width": [1.2, 2.4], "height": [1.1, 1.6], "share": [0.2, 0.42], "kind": { "sliding": 0.8, "fixed": 0.2 } },
+    "guards": { "probability": 0.1, "where": { "ground": 1 }, "share": [0.5, 1] },
+    "eyebrow": 0.06,
+    "ledge": 0.1,
+    "ac": 0.15,
+    "awning": 0,
+    "arcade": { "probability": 0, "minHeight": 5.5, "height": [2.8, 3.4], "bay": [3.5, 5] },
+    "overhang": 0.1,
+    "terrace": 0, "unfinished": 0,
+    "garage": 0.6,
+    "front": { "wall": 0.08, "fence": 0.02, "both": 0, "open": 0.88, "height": [2.4, 2.7], "setback": [3, 5] },
+    "dressing": {
+      "iron": { "bars": 0.6, "arches": 0.2, "medallion": 0.2 },
+      "fence": { "bars": 0.7, "arches": 0.3 },
+      "skirt": { "paint": 0.4, "stone": 0.6 },
+      "arch": 0.15,
+      "meters": 0.3,
+      "pipe": 0.3,
+      "spouts": 0,
+      "celosia": 0.03,
+      "vent": 0.1,
+      "number": 0.9,
+      "patch": 0,
+      "wire": 0,
+      "lamp": 0.7
+    },
+    "blocks": { "balcones": 0.2, "cintas": 0.25, "marcos": 0.3, "reticula": 0.15, "sencilla": 0.1 },
+    "notes": "Supuesto: no hay viviendas medidas en Samborondón, solo comercios de avenida, que no se usaron. Del borde de la avenida salen el alto del muro (2,7 m, 3 medidas) y su crema; la casa suele quedar abierta a la calle interna. Supuesto, sin contar (a ojo en fotos de la calle): todo lo de «dressing» y el alto y material del zócalo."
+  }
+}

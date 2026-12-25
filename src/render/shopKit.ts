@@ -4,7 +4,7 @@ import type { GameConfig, ShopBand, ShopLayout, ShopShape } from '../core/types'
 type ShopConfig = GameConfig['buildings']['facade']['shops'];
 
 /**
- * Lo que hay dentro de cada tipo de local (config/game.json → shops.interiors) en una textura de
+ * Lo que hay dentro de cada tipo de local (config/buildings.json → facade.shops.interiors) en una textura de
  * floats que lee el dibujo (shading/shops.ts). Un tipo ocupa `kind` texels: `head` de datos generales,
  * `walls` franjas de pared y `layers` planos (muebles, colgantes), cada uno de `band` texels. Después
  * van las paletas y las siluetas (`rows` texels cada una), a las que las franjas apuntan por su
@@ -59,7 +59,7 @@ class KitWriter {
 
 function lookup<T>(list: Record<string, T>, name: string, what: string): T {
   const found = list[name];
-  if (!found) throw new Error(`config/game.json → shops.interiors.${what}: no hay "${name}"`);
+  if (!found) throw new Error(`config/buildings.json → facade.shops.interiors.${what}: no hay "${name}"`);
   return found;
 }
 
@@ -133,7 +133,7 @@ export function shopKit(shops: ShopConfig): ShopKit {
     const layout = lookup(layouts, id, 'layouts');
     const { wall, layers } = layout;
     if (wall.length < 1 || wall.length > SHOP_KIT.walls || layers.length > SHOP_KIT.layers) {
-      throw new Error(`config/game.json → shops.interiors.layouts.${id}: de 1 a ${SHOP_KIT.walls} franjas y hasta ${SHOP_KIT.layers} planos`);
+      throw new Error(`config/buildings.json → facade.shops.interiors.layouts.${id}: de 1 a ${SHOP_KIT.walls} franjas y hasta ${SHOP_KIT.layers} planos`);
     }
     const [a, b, floor, frame] = [layout.walls[0], layout.walls[1], layout.floor, layout.frame].map(rgb);
     const texels = [
@@ -161,7 +161,7 @@ export function shopKit(shops: ShopConfig): ShopKit {
   };
 
   const height = Math.ceil(kit.next / SHOP_KIT.width);
-  if (kit.next > ADDRESSES) throw new Error(`config/game.json → shops.interiors: ocupa ${kit.next} texels y caben ${ADDRESSES}`);
+  if (kit.next > ADDRESSES) throw new Error(`config/buildings.json → facade.shops.interiors: ocupa ${kit.next} texels y caben ${ADDRESSES}`);
   const data = new Uint16Array(height * SHOP_KIT.width * 4);
   kit.data.forEach((value, i) => (data[i] = THREE.DataUtils.toHalfFloat(value)));
   // 16 bits por canal: se lee en la mitad de tiempo que con 32.

@@ -2,11 +2,11 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { VehicleConfig } from '../core/types';
 import type { CockpitPass } from '../render/cockpit';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { Fleet, isPrepared, SIGNAL } from './fleet';
 
 /**
- * Sedán procedural a partir de las medidas de config/game.json → vehicles.car. La carrocería
+ * Sedán procedural a partir de las medidas de config/car.json → car. La carrocería
  * es hueca como un carro de verdad (guardafangos, puertas, piso, vidrios y techo por separado)
  * para que se vea el interior y al conductor; todas las piezas se fusionan por material, así
  * el carro completo son ~8 draw calls y las 4 ruedas van instanciadas.
@@ -21,7 +21,7 @@ import { Fleet, isPrepared, SIGNAL } from './fleet';
 type Rgb = THREE.Color;
 type Pt = [number, number];
 
-/** Cambia lo que alumbra una luz y lo avisa: así se revisa en el mismo cuadro (render/quickDraw.ts). */
+/** Cambia lo que alumbra una luz y lo avisa: así se revisa en el mismo cuadro (render/three/quickDraw.ts). */
 function glow(material: THREE.MeshStandardMaterial, intensity: number): void {
   if (material.emissiveIntensity === intensity) return;
   material.emissiveIntensity = intensity;

@@ -1,4 +1,4 @@
-import type { PlantsConfig } from '../../world/grounds/plants/format';
+import type { PlantsConfig } from '../../formats/plants';
 import { fogLight } from '../fog';
 import { type Node, tsl } from '../tsl';
 
