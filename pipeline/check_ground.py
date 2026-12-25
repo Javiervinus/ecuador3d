@@ -81,7 +81,7 @@ class World:
         }
 
     def trees(self) -> np.ndarray:
-        rows = [np.fromfile(self.path / "trees" / f"{i}_{j}.bin", "<f4").reshape(-1, 8)[:, :3] for i, j, _ in self.manifest["trees"]["chunks"]]
+        rows = [np.fromfile(self.path / "trees" / f"{i}_{j}.bin", "<f4").reshape(-1, 8)[:, :3] for i, j, *_ in self.manifest["trees"]["chunks"]]
         return np.concatenate(rows)
 
 
