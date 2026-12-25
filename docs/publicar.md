@@ -4,6 +4,15 @@ La versión pública está en https://ecuador3d.javiervinueza.workers.dev, un Wo
 configurado en `wrangler.jsonc`. Las direcciones anteriores, `kuntur3d.javiervinueza.workers.dev`
 y `guayaquil-3d.javiervinueza.workers.dev`, redirigen a esta.
 
+Primero, la revisión completa contra la versión publicada. Necesita los datos del mapa y un Chrome con WebGPU abierto
+con `--remote-debugging-port=9222`; mientras corre, la tarjeta gráfica tiene que estar libre:
+
+```bash
+npm run check:release
+```
+
+Qué mira cada parte está en [arquitectura.md](arquitectura.md#pruebas). Después:
+
 ```bash
 npm run deploy   # revisión de tipos + vite build + wrangler deploy
 ```

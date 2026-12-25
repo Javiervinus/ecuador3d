@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 export type Counts = Record<string, Record<string, number>>;
 
 const FILE = 'tests/limits.json';
-const FOLDERS = ['src', 'server', 'pipeline', 'tests'];
+const FOLDERS = ['src', 'server', 'pipeline', 'tests', 'tools'];
 
 const run = (command: string, ...args: string[]): string => execFileSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28 });
 

@@ -1,0 +1,141 @@
+# Arquitectura
+
+Dónde vive cada cosa del código y por qué está así. Qué hace cada parte de la ciudad está en
+[como-funciona.md](como-funciona.md) y las reglas de los shaders, en [shaders.md](shaders.md). Si un cambio
+mueve algo de lugar, este documento cambia en el mismo commit.
+
+## Contenido
+
+1. [De los datos a la pantalla](#de-los-datos-a-la-pantalla)
+2. [Carpetas](#carpetas)
+3. [La entrada](#la-entrada)
+4. [Un cuadro](#un-cuadro)
+5. [Un lugar modelado](#un-lugar-modelado)
+6. [Dónde se agrega algo](#dónde-se-agrega-algo)
+7. [Pruebas](#pruebas)
+8. [Decisiones](#decisiones)
+
+## De los datos a la pantalla
+
+```mermaid
+flowchart LR
+  A[Datos abiertos] --> B[pipeline/]
+  B --> C[public/world/]
+  C --> D[Workers<br>casas, calles, suelo, fotos]
+  E[config/] --> D
+  E --> F[world/<br>lugares, puentes, árboles]
+  D --> G[render/uploads.ts<br>sube de a poco]
+  F --> G
+  G --> H[Tarjeta gráfica]
+```
+
+- **`pipeline/`** corre en la computadora de quien publica: baja los datos y escribe `public/world/`, que no está
+  en git.
+- **`config/`** tiene todo lo que se puede ajustar: medidas, colores, distancias y cada lugar modelado.
+- **Los workers** (`buildingWorker`, `roadWorker`, `lampWorker`, `imageryWorker`) reciben un tramo del mapa y
+  devuelven listas de números listas para la tarjeta. Así armar una cuadra no detiene el juego.
+- **Nada entra en la escena sin pasar por `render/uploads.ts`:** subirlo al dibujarlo traba la imagen.
+
+## Carpetas
+
+| Carpeta | Qué hay | No importa |
+|---|---|---|
+| `src/main.ts` | La entrada y el cuadro | |
+| `src/app/` | Lo que une las piezas al jugar: suelo y choques, personaje, viajes y pantallas | |
+| `src/core/` | Lo que no sabe de 3D: descargas, orden de carga, teclas, ajustes, reparto del tiempo por cuadro | A nadie, tampoco `three` |
+| `src/render/` | La imagen: renderer, luz, materiales, calidad y los arreglos a three.js | `world/`, `vehicles/`, `player/`, `ui/`, `meter/` |
+| `src/world/` | La ciudad: casas, calles, terreno, lugares, puentes, tráfico y gente | `ui/`, `meter/` |
+| `src/world/places/` | Lo común de los lugares modelados: la lista y sus tipos (`list.ts`), lo que le dan a la ciudad antes de armarse (`city.ts`) y por dónde se camina y se choca (`physics.ts`) | `ui/`, `meter/` |
+| `src/vehicles/`, `src/player/` | El carro, y el personaje con su cámara | `ui/`, `meter/` |
+| `src/ui/` | HUD, mapa, pausa, buscador y táctil | |
+| `src/meter/` | El medidor de rendimiento (`?medir=`) | |
+| `src/dev/` | Las fotos y medidas de la consola de pruebas (`__gye`), que no se publica | |
+| `server/` | Lo que corre al armar la app y en Cloudflare | |
+| `tests/`, `tools/` | Las pruebas, y lo que se revisa antes de publicar | |
+
+Los límites entre carpetas los revisa `.oxlintrc.json`. Tampoco hay vueltas: si A importa a B, B no importa a A.
+
+## La entrada
+
+En `main.ts`, en este orden. Cada paso empieza apenas tiene lo suyo, sin esperar a los demás:
+
+1. Se piden los archivos y se abre la tarjeta gráfica.
+2. Relieve, suelos propios, túneles, lugares y puentes: la física entera de los lugares queda lista aquí.
+3. Casas y calles de alrededor, en los workers.
+4. Lo que depende de las calles: veredas, cables, postes, tráfico y gente.
+5. Se compilan los programas de lo que se va a ver y se dibuja detrás de la pantalla de carga.
+6. Se abre el telón cuando lo cercano está completo (`prewarm.gate`).
+
+## Un cuadro
+
+El orden importa: cada paso usa lo que dejó el anterior.
+
+1. Teclas y pantallas. En pausa el mundo no avanza, y solo se dibuja si algo cambió a la vista.
+2. El cuerpo: el jugador o el carro, y los choques.
+3. La cámara.
+4. El mundo: luz, alumbrado, lugares, plantas, gente, tráfico y agua.
+5. La carga: qué pedir y qué soltar según hacia dónde se va (`core/course.ts`).
+6. HUD y mapa.
+7. Dibujar, y con lo que sobra del cuadro subir lo que llegó (`core/frameBudget.ts`).
+
+## Un lugar modelado
+
+Un lugar es un archivo en `config/sites/` o `config/streets/` con un `type`, y cada tipo es un archivo de
+`src/world/` que cumple `PlaceType` (`placeKit.ts`):
+
+| Función | Qué hace |
+|---|---|
+| `check` | Revisa los datos y dice qué está mal, con nombre |
+| `signs`, `lights`, `clear` | Letreros, luces y dónde no va nada de los datos |
+| `load` | Baja lo que pesa aparte (figuras esculpidas) |
+| `build` | Lo arma por pasos, con las piezas del `PlaceKit` |
+
+`build` corre dos veces. Al entrar solo cuenta la física, para que nadie atraviese un edificio que todavía no se ve.
+Al acercarse se arma lo que se dibuja, y al alejarse se suelta. Ocho tipos viejos (Palacio, iglesia, columna, parque,
+Hemiciclo, faro, rueda y calle) todavía viven dentro de `monuments.ts` y se están pasando a este contrato.
+
+## Dónde se agrega algo
+
+| Para agregar | Se toca |
+|---|---|
+| Un lugar de un tipo que ya existe | Su archivo en `config/` y un renglón en `config/game.json` → `monuments.list` |
+| Un tipo de lugar | Un archivo en `src/world/` con su `PlaceType`, y su nombre en `PLACE_TYPES` (`places/list.ts`) |
+| Un barrio con su estilo de casas | `config/districts.json`; se comprueba con `npm run check:districts` |
+| Un dibujo de material | `src/render/shading/`, y se usa desde `surface()` del material |
+| Un ajuste | `config/`, nunca un número en el código |
+
+## Pruebas
+
+| Comando | Qué mira | Necesita |
+|---|---|---|
+| `npm run check` | Tipos, huellas, límites y armado. Lo corre también GitHub | Nada |
+| `npm run check:release` | El juego de verdad contra la versión publicada, antes de publicar | El mapa y Chrome con WebGPU |
+
+**Las huellas** (`tests/golden/`) resumen la forma exacta de cada lugar, casa, calle, suelo y túnel, lo que contesta
+su física y qué se mueve. No dicen si algo está bien: dicen que cambió, y qué. También vigilan las partes de three.js
+que el juego usa por dentro (`golden/three.txt`): al subir su versión, dicen qué hay que volver a leer.
+
+**`check:release`** junta lo que solo se ve jugando:
+
+- **mapa**: que `public/world` sea el publicado, archivo por archivo (`tools/release/map.sums`). El mapa no está en git
+  y no se puede volver a sacar igual, porque sus fuentes cambian a diario. Cuando cambia a propósito, `npm run map:sums`
+  escribe la huella otra vez, en el mismo commit.
+- **fotos**: las mismas vistas de día, con lluvia y de noche, punto por punto; y que cambiar la hora sin moverse dé lo
+  mismo que llegar a esa hora.
+- **juego**: camina, salta, choca, maneja, pausa, busca y viaja solo, y compara cada paso.
+- **tarjeta**: después de cuatro viajes no puede quedar más en la tarjeta gráfica.
+- **velocidad**: cuánto tarda en entrar y en hacer cada cuadro, por turnos con la publicada.
+- **bucles** y **barrios**: `check:loops` y `check:districts`.
+
+Si una foto tenía que cambiar, se dice cuál: `npm run check:release -- --expected palacio`.
+
+## Decisiones
+
+- **Sin marco de juego ni ECS.** Hay unos treinta sistemas, casi todos únicos, y lo que se repite por miles ya va en
+  listas compactas. Cambiarlo costaría una reescritura para ganar lo que ya está.
+- **Un solo renderer, WebGPU, con WebGL2 de respaldo.** Los shaders se escriben una vez, en TSL.
+- **three.js con versión exacta y arreglado por dentro.** Los arreglos están en `src/render/` y cada uno viene de una
+  medida, casi siempre en Safari. Se mueven, no se reescriben.
+- **La física de los lugares se arma al entrar.** Así viajar o caer en cualquier punto nunca atraviesa nada.
+- **Todo se decide con números.** Un cambio de rendimiento se mide antes y después en el mismo equipo.
+- **Nombres en inglés, explicaciones en español.** Un comentario dice por qué, no qué.

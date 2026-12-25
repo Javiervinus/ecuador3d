@@ -26,6 +26,8 @@
     "streets": "node pipeline/fit_streets.ts",
     "check:districts": "node pipeline/check_districts.ts",
     "check:loops": "node pipeline/check_pixel_loops.ts",
+    "check:release": "node tools/release/index.ts",
+    "map:sums": "node tools/release/map.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.tests.json",
     "test": "vitest run",
     "limits": "node tests/limits.ts",
