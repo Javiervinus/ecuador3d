@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import proj4 from 'proj4';
 import { runnerImport } from 'vite';
-import game from '../config/game.json' with { type: 'json' };
+import monuments from '../config/monuments.json' with { type: 'json' };
 import region from '../config/region.json' with { type: 'json' };
 import './noScreen.ts';
 import type { PlacesIndex } from './placesIndex.ts';
@@ -29,4 +29,4 @@ const { module, dependencies } = await runnerImport<{ indexOf(monuments: unknown
   logLevel: 'error',
   resolve: { alias: [{ find: /^three$/, replacement: 'three/webgpu' }] },
 });
-parentPort!.postMessage({ json: await module.indexOf(game.monuments, cityFrame()), files: [...[ENTRY, 'config/region.json'].map((file) => join(root, file)), ...dependencies] } satisfies PlacesIndex);
+parentPort!.postMessage({ json: await module.indexOf(monuments, cityFrame()), files: [...[ENTRY, 'config/monuments.json', 'config/region.json'].map((file) => join(root, file)), ...dependencies] } satisfies PlacesIndex);

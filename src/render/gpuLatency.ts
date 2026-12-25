@@ -53,7 +53,7 @@ export class GpuLatency {
         if (this.on) this.onSample(now - Math.max(began, this.done));
         this.done = now;
       },
-      // Se perdió la tarjeta: lo avisa render/deviceLost.ts.
+      // Se perdió la tarjeta: lo avisa render/three/deviceLost.ts.
       () => {},
     );
   }

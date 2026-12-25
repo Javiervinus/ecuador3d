@@ -2,7 +2,7 @@ import type * as THREE from 'three/webgpu';
 import cfg from '../../config/meter.json';
 import { bootGuard, type Trace } from '../core/bootGuard';
 import type { GameConfig } from '../core/types';
-import { cardMegabytes } from '../render/cardMemory';
+import { cardMegabytes } from '../render/three/cardMemory';
 import type { GpuTimer } from '../render/gpuTimer';
 import type { Quality } from '../render/quality';
 import type { Report, Stretch, Way } from '../core/meterReport';
@@ -15,7 +15,7 @@ import { type Sheet, showSheet } from './sheet';
 import './meter.css';
 
 interface Host {
-  /** Lo que dice el link: `1`, `ruta` (la prueba que camina sola) o el nombre de un cambio que se prende y se apaga (`game.render.<nombre>.enabled`). */
+  /** Lo que dice el link: `1`, `ruta` (la prueba que camina sola) o el nombre de un cambio que se prende y se apaga (`<nombre>.enabled` en config/render.json). */
   what: string;
   config: GameConfig;
   renderer: THREE.WebGPURenderer;

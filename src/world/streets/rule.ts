@@ -3,7 +3,7 @@ import type config from '../../../config/streets-fit.json';
 /**
  * Dónde va el borde de una calzada cuando las fachadas no dejan vereda. OSM no trae casi nunca el ancho real
  * y los anchos por clase a veces llegan hasta la pared: aquí se angosta lo dibujado, nunca los edificios.
- * Lo usa pipeline/fit_streets.ts una sola vez para toda la ciudad; el juego solo lee el resultado (fit.ts).
+ * Lo usa pipeline/streets/fit_streets.ts una sola vez para toda la ciudad; el juego solo lee el resultado (fit.ts).
  */
 export type FitConfig = typeof config;
 

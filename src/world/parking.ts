@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { deepMerge } from './downtown';
 import { Batch, type Surface } from './monumentParts';
 import { type Ctx, type Outline, type Piece, boxAt, cut, hquad, insidePoly, polyBoxes, rand, seedOf, surf, tri, vquad } from './mallParts';

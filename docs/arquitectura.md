@@ -31,7 +31,9 @@ flowchart LR
 
 - **`pipeline/`** corre en la computadora de quien publica: baja los datos y escribe `public/world/`, que no está
   en git.
-- **`config/`** tiene todo lo que se puede ajustar: medidas, colores, distancias y cada lugar modelado.
+- **`config/`** tiene todo lo que se puede ajustar: medidas, colores, distancias y cada lugar modelado. Cada tema
+  tiene su archivo (`water.json`, `trees.json`), y `game.json` guarda lo general. `region.json` también tiene
+  `buildings`, `bridges`, `water` y `trees`: ahí dice cómo se **hacen** los datos del mapa, no cómo se ven.
 - **Los workers** (`buildingWorker`, `roadWorker`, `lampWorker`, `imageryWorker`) reciben un tramo del mapa y
   devuelven listas de números listas para la tarjeta. Así armar una cuadra no detiene el juego.
 - **Nada entra en la escena sin pasar por `render/uploads.ts`:** subirlo al dibujarlo traba la imagen.
@@ -53,6 +55,11 @@ flowchart LR
 | `src/meter/` | El medidor de rendimiento (`?medir=`) | |
 | `src/dev/` | Las fotos y medidas de la consola de pruebas (`__gye`), que no se publica | |
 | `server/` | Lo que corre al armar la app y en Cloudflare | |
+| `pipeline/` | Lo que hace los datos: `build_world.py` corre los pasos del mapa, que están en `pipeline/world/` | |
+| `pipeline/streets/` | Cuánto se angosta cada calle donde las casas no dejan vereda (`npm run streets`) | |
+| `pipeline/plans/` | Lo que se corrió una vez para sacar la config de un barrio, y sus reglas (`planting/`) | |
+| `pipeline/sculpture/`, `pipeline/people/`, `pipeline/textures/` | Las estatuas, la gente, y las texturas y letras | |
+| `pipeline/checks/` | Las revisiones de barrios, cercas y materiales | |
 | `tests/`, `tools/` | Las pruebas, y lo que se revisa antes de publicar | |
 
 Los límites entre carpetas los revisa `.oxlintrc.json`. Tampoco hay vueltas: si A importa a B, B no importa a A.
@@ -138,9 +145,9 @@ Lo que más se usa del `PlaceKit`:
 
 | Para agregar | Se toca |
 |---|---|
-| Un lugar de un tipo que ya existe | Su archivo en `config/` y un renglón en `config/game.json` → `monuments.list` |
+| Un lugar de un tipo que ya existe | Su archivo en `config/` y un renglón en `config/monuments.json` → `list` |
 | Un tipo de lugar | Un archivo en `src/world/` con su `PlaceType`, y su nombre en `PLACE_TYPES` (`places/list.ts`) |
-| Un barrio con su estilo de casas | `config/districts.json`; se comprueba con `npm run check:districts` |
+| Un barrio con su estilo de casas | Una carpeta en `config/districts/` ([barrios.md](barrios.md)) |
 | Un dibujo de material | `src/render/shading/`, y se usa desde `surface()` del material |
 | Algo que cambia en cada cuadro | Una fila en `src/app/play/systems.ts`, en su grupo |
 | Un paso de la entrada | Un archivo en `src/app/boot/`, y su llamada donde le toca |

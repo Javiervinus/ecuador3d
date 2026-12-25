@@ -1,8 +1,9 @@
 import type config from '../../config/clutter.json';
+import type { ClutterShares } from '../formats/districts';
 import type { FindDistrict } from './relief/districts';
 import { rand } from './rings';
 
-export type ClutterConfig = typeof config;
+export type ClutterConfig = typeof config & { districts: Record<string, ClutterShares> };
 
 /** Lo que va en la vereda, y los bloques junto al carril de la Metrovía (streets/busLane.ts); el orden es el de los datos que arma el worker. */
 export const CLUTTER = ['tree', 'bags', 'bin', 'pot', 'block'] as const;
@@ -24,13 +25,13 @@ export interface ClutterRoad {
 
 /**
  * Dónde van los árboles de vereda, las fundas de basura, los tachos y las macetas de una calle. Los datos
- * no los traen: cuántos hay depende del barrio (config/clutter.json) y el lugar sale de los datos de la
+ * no los traen: cuántos hay depende del barrio (`clutter` en su style.json) y el lugar sale de los datos de la
  * calle, así que siempre es el mismo. `free` descarta lo que cae en otra calzada o fuera del tramo.
  */
 export function clutterSpots(road: ClutterRoad, cfg: ClutterConfig, find: FindDistrict, free: (x: number, z: number) => boolean, out: number[]): void {
   const { xz, s, seed } = road;
   if (road.priority < cfg.minPriority || road.priority > cfg.maxPriority) return;
-  const shares = (cfg.districts as Record<string, Record<string, number>>)[find(xz[0], xz[1], seed).id];
+  const shares = cfg.districts[find(xz[0], xz[1], seed).id];
   if (!shares) return;
   CLUTTER.forEach((name, kind) => {
     if (name === 'block') return;

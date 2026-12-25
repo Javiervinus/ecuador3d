@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { expect, test, vi } from 'vitest';
-import game from '../config/game.json';
+import renderConfig from '../config/render.json';
 import tunnels from '../config/tunnels.json';
 import { Environment } from '../src/render/environment';
 import { TimeOfDay } from '../src/render/timeOfDay';
@@ -57,7 +57,7 @@ function fakeRenderer(): THREE.WebGPURenderer {
 
 const { lat, lon } = { lat: -2.19, lon: -79.89 };
 const daytime = (id: string): TimeOfDay => {
-  const hours = new TimeOfDay({ ...game.render.timeOfDay, default: id }, lat, lon);
+  const hours = new TimeOfDay({ ...renderConfig.timeOfDay, default: id }, lat, lon);
   expect(hours.current.id).toBe(id);
   return hours;
 };
@@ -65,7 +65,7 @@ const daytime = (id: string): TimeOfDay => {
 function openSky(id: string): { env: Environment; scene: THREE.Scene; hours: TimeOfDay; seen: () => number } {
   const scene = new THREE.Scene();
   const hours = daytime(id);
-  const env = new Environment(scene, fakeRenderer(), game.render as never, { lat, lon }, hours.celestial, hours.instant);
+  const env = new Environment(scene, fakeRenderer(), renderConfig as never, { lat, lon }, hours.celestial, hours.instant);
   return { env, scene, hours, seen: () => light.get(scene.environment)! };
 }
 
@@ -78,7 +78,7 @@ function goTo(env: Environment, from: TimeOfDay, id: string): TimeOfDay {
   return next;
 }
 
-const HOURS = game.render.timeOfDay.presets.map(({ id }) => id);
+const HOURS = renderConfig.timeOfDay.presets.map(({ id }) => id);
 
 test.each(HOURS)('llegar a la hora «%s» desde cualquier otra deja la misma luz que entrar a esa hora', (id) => {
   const direct = openSky(id).seen();

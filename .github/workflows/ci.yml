@@ -21,3 +21,13 @@ jobs:
       # Tipos, pruebas y armado de la app. Los datos del mundo no están en git (se generan con
       # `npm run data`), así que acá solo se revisa lo que no los necesita.
       - run: npm run check
+  # El generador del mapa no corre acá (baja datos y tarda), pero un nombre sin importar o que
+  # nadie usa se ve sin ejecutarlo.
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - run: uvx ruff@0.17.8 check pipeline

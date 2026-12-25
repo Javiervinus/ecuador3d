@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import letterMetrics from '../../config/letters.json';
-import { SHOP_TABLE, packShopMix } from '../world/buildingFormat';
-import { sendTextureOnce } from './sendOnce';
+import { SHOP_TABLE, packShopMix } from '../formats/buildings';
+import { sendTextureOnce } from './three/sendOnce';
 import { type ShopKit, shopKit } from './shopKit';
 
 type FacadeConfig = GameConfig['buildings']['facade'];
@@ -23,7 +23,7 @@ export function signLetters(shops: ShopConfig): string[] {
   return [...shops.lettering.letters];
 }
 
-/** Ancho de cada letra en las dos tipografías (ver pipeline/build_letters.py). */
+/** Ancho de cada letra en las dos tipografías (ver pipeline/textures/build_letters.py). */
 const advances = letterMetrics.advances.map((face) => face.map((w) => Math.round(w * LETTER_UNIT)));
 const widthOf = (glyphs: number[], face: number): number => glyphs.reduce((sum, g) => sum + (advances[face][g] ?? 0), 0);
 
@@ -41,11 +41,11 @@ function signText(shops: ShopConfig): { texture: THREE.DataTexture; rows: number
   if (cached) return cached;
   const letters = signLetters(shops);
   if (advances.some((face) => face.length !== letters.length)) {
-    throw new Error('config/letters.json no corresponde a shops.lettering.letters: correr pipeline/build_letters.py');
+    throw new Error('config/letters.json no corresponde a shops.lettering.letters: correr pipeline/textures/build_letters.py');
   }
   const words = shops.kinds.flatMap((kind) => kind.words);
   const empty = shops.kinds.find((kind) => kind.words.length === 0);
-  if (empty) throw new Error(`shops.kinds["${empty.id}"].words en config/game.json no tiene palabras`);
+  if (empty) throw new Error(`config/buildings.json → facade.shops.kinds["${empty.id}"].words no tiene palabras`);
   const long = words.find((word) => [...word].length > shops.lettering.longest);
   if (long) throw new Error(`La palabra "${long}" de shops.kinds pasa de shops.lettering.longest letras`);
   const width = Math.max(letters.length, 1 + Math.max(...words.map((w) => [...w].length)));
@@ -115,7 +115,7 @@ function measureSigns(table: Uint32Array): void {
 let emptyTable: THREE.DataTexture | null = null;
 
 /**
- * Tabla de locales de un chunk (formato en buildingFormat.ts → SHOP_TABLE) como textura de enteros;
+ * Tabla de locales de un chunk (formato en formats/buildings.ts → SHOP_TABLE) como textura de enteros;
  * sin datos, la tabla vacía compartida (no se libera).
  */
 export function shopTableTexture(data: Uint16Array | null | undefined): THREE.DataTexture {
@@ -150,7 +150,7 @@ export function isSharedShopTable(texture: THREE.Texture): boolean {
 /** Índice de cada tipo de local de config → shops.kinds (por su id). */
 export function shopKindIndex(shops: ShopConfig): Map<string, number> {
   if (shops.kinds.length >= 1 << SHOP_TABLE.kindBits) {
-    throw new Error(`config/game.json → shops.kinds: a lo más ${(1 << SHOP_TABLE.kindBits) - 1} tipos`);
+    throw new Error(`config/buildings.json → facade.shops.kinds: a lo más ${(1 << SHOP_TABLE.kindBits) - 1} tipos`);
   }
   return new Map(shops.kinds.map((kind, k) => [kind.id, k]));
 }
@@ -174,7 +174,7 @@ export interface FacadeCounts {
   longestSign: number;
 }
 
-/** Valores del kit de fachadas (config/game.json → buildings.facade); el dibujo está en shading/facades.ts. */
+/** Valores del kit de fachadas (config/buildings.json → facade); el dibujo está en shading/facades.ts. */
 export function facadeValues(cfg: FacadeConfig) {
   const w = cfg.windows;
   const r = cfg.rooms;
@@ -195,7 +195,7 @@ export function facadeValues(cfg: FacadeConfig) {
   const signs = s.kinds.flatMap((kind) => palette(kind.signs));
   let firstSign = 0;
   const kindSigns = s.kinds.map((kind, k) => {
-    if (kind.signs.length === 0) throw new Error(`shops.kinds["${kind.id}"].signs en config/game.json está vacío`);
+    if (kind.signs.length === 0) throw new Error(`config/buildings.json → facade.shops.kinds["${kind.id}"].signs está vacío`);
     const v = new THREE.Vector4(firstSign, kind.signs.length, text.rows[k][0], text.rows[k][1]);
     firstSign += kind.signs.length;
     return v;
@@ -204,7 +204,7 @@ export function facadeValues(cfg: FacadeConfig) {
   const shut = (id: string): number => (s.interiors.layouts as Record<string, { shut: number }>)[id]?.shut ?? 0;
   const fallback = s.fallback.kinds.map((id) => {
     const k = kinds.get(id);
-    if (k === undefined) throw new Error(`config/game.json → shops.fallback.kinds: no hay un tipo "${id}"`);
+    if (k === undefined) throw new Error(`config/buildings.json → facade.shops.fallback.kinds: no hay un tipo "${id}"`);
     return k;
   });
   const counts: FacadeCounts = {

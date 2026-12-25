@@ -385,7 +385,7 @@ def main() -> None:
     args = ap.parse_args()
     zone = Zone(args.zone)
     cams = Cameras(zone)
-    portal = json.loads((REPO / 'config' / 'game.json').read_text())['buildings']['facade']['portales']['height']
+    portal = json.loads((REPO / 'config' / 'buildings.json').read_text())['facade']['portales']['height']
     path = zone.folder / 'inventory.json'
     inventory = json.loads(path.read_text()) if path.exists() else {}
     done = zone.cache / 'textures.json'

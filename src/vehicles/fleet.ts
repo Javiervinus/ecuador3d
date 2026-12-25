@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/vehicles.json';
 import { nextFrame, paced } from '../core/pace';
-import { InstancedMesh } from '../render/instancing';
-import { RunMesh } from '../render/runs';
+import { InstancedMesh } from '../render/three/instancing';
+import { RunMesh } from '../render/three/runs';
 import { join } from '../render/stillBatch';
 import { createContactMaterial, createFleetMaterial } from './fleetMaterial';
 import { LEVELS, vehicleGeometry, vehicleType } from './models';
@@ -237,7 +237,7 @@ const LOAD = 16 + 3 + 4;
 
 /**
  * Todos en un solo objeto: llegan en cualquier orden y al final se acomodan por nivel y tipo, uno tras otro, para
- * que cada tipo sea un tramo (render/runs.ts). Los de cerca van primero: son los que dan sombra.
+ * que cada tipo sea un tramo (render/three/runs.ts). Los de cerca van primero: son los que dan sombra.
  */
 class Together implements Bodies {
   readonly group = new THREE.Group();

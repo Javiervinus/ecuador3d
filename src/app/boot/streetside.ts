@@ -1,4 +1,5 @@
-import game from '../../../config/game.json';
+import overheadWiresConfig from '../../../config/overhead-wires.json';
+import renderConfig from '../../../config/render.json';
 import type { WorldManifest } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
 import type { Uploads } from '../../render/uploads';
@@ -64,13 +65,13 @@ interface WireParts {
 
 /** Los postes de la calle, y los cables que van de uno a otro y a las casas. */
 export const hangWires = ({ curb, buildings, district, heightmap, late, shadow, uploads }: Sidewalk, { lamps, roads, bridges, monuments, taken }: WireParts): OverheadWires => {
-  const { cell, maxSpan } = game.overheadWires;
-  return new OverheadWires(lamps.data, game.overheadWires, {
+  const { cell, maxSpan } = overheadWiresConfig;
+  return new OverheadWires(lamps.data, overheadWiresConfig, {
     buildings: buildings.index,
     district,
     uploads,
     shadow,
-    concrete: concretePole(game.render.lighting.streetLights.poles),
+    concrete: concretePole(renderConfig.lighting.streetLights.poles),
     ground: (x, z) => heightmap.ground(x, z),
     curb,
     streets: () => late.traffic?.net ?? null,
@@ -91,7 +92,7 @@ interface CharacterParts {
 /** Paraderos, puestos con sombrilla, señales y carteles. */
 export function dressCorners({ curb, buildings, district, heightmap, late, shadow, uploads }: Sidewalk, { manifest, wires, clutter, trees }: CharacterParts): StreetCharacter {
   const { size, xmin, zmin } = manifest.chunks;
-  const { cell } = game.overheadWires;
+  const { cell } = overheadWiresConfig;
   return new StreetCharacter({
     curb,
     buildings: buildings.index,

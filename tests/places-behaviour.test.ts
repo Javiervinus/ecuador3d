@@ -5,7 +5,7 @@
 import { readdir } from 'node:fs/promises';
 import * as THREE from 'three/webgpu';
 import { expect, test, vi } from 'vitest';
-import game from '../config/game.json';
+import monumentsConfig from '../config/monuments.json';
 import { nightLight } from '../src/render/nightLight';
 import { Solids } from '../src/vehicles/solids';
 import type { Monuments } from '../src/world/monuments';
@@ -37,7 +37,7 @@ function floorsAt(monuments: Monuments, x: number, z: number, y: number): (numbe
 }
 
 function answersOf({ monuments }: Built): string {
-  const probes = probesOf(monuments, ground.sample.bind(ground), game.monuments.clearance);
+  const probes = probesOf(monuments, ground.sample.bind(ground), monumentsConfig.clearance);
   const floors: (number | string)[] = [];
   const [walls, passing, taken, solid]: number[][] = [[], [], [], []];
   const near = new Solids();

@@ -1,4 +1,6 @@
+import carConfig from '../../../config/car.json';
 import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import type { Meter } from '../../meter/meter';
 import type { LastPlace } from '../../player/lastPlace';
 import { CrashHint } from '../../ui/crashHint';
@@ -38,12 +40,12 @@ export function openLoop({ drawing, city, opened, entry, view, hud, lastPlace, m
   const { hint } = game.settings;
   const hours = new Hours({ daytime, env, clock: ui.clock, pauseMenu: ui.pauseMenu, hud, changed: () => (view.stale = true) });
   const crashHint = new CrashHint(hint, settings, () => hud.toast(touch.isEnabled ? hint.touchText : hint.text.replace('{key}', controls.label('settings')), hint.ms));
-  const wetStreets = new WetStreets(city.lamps, city.buildings.index, city.trees, game.render.lighting.streetLights);
+  const wetStreets = new WetStreets(city.lamps, city.buildings.index, city.trees, renderConfig.lighting.streetLights);
   const turns = new Turns({
     hours,
     actions: new Actions(controls, characters, boarding),
-    body: new Body({ ...playing, subject: new Subject(player, driving, game.player, game.camera, game.vehicles.car.camera) }),
-    world: openWorld({ renderer: card.renderer, stage, tools, city, wetStreets, playing, travel }),
+    body: new Body({ ...playing, subject: new Subject(player, driving, game.player, game.camera, carConfig.car.camera) }),
+    world: openWorld({ renderer: card.renderer, stage, city, wetStreets, playing, travel }),
     view,
     status: new Status({ hud, player, driving, water: city.water, where: ui.where, hours, crashHint, every: game.hudRefreshSeconds }),
     lastPlace,

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../../core/types';
-import { sendTextureOnce } from '../sendOnce';
+import { sendTextureOnce } from '../three/sendOnce';
 
 type LeafConfig = GameConfig['trees']['leafTexture'];
 type SprayConfig = LeafConfig['spray'];

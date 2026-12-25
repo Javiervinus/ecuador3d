@@ -1,15 +1,12 @@
 import type pavement from '../../config/pavement.json';
+import type { Pavers, StreetLook } from '../formats/districts';
+import { PATCH } from '../formats/streets';
 import type { DistrictSetup, FindDistrict } from './relief/districts';
 import { lerp, rand } from './rings';
-import { type Patch, packPatch, PATCH, snapPatch } from './streets/patches';
+import { type Patch, packPatch, snapPatch } from './streets/patches';
 
-type Config = (typeof pavement)['streets'];
+type Config = (typeof pavement)['streets'] & { districts: Record<string, StreetLook> };
 type Fresh = Config['fresh'][number];
-/** Calles con sus carriles de estacionamiento en adoquín hexagonal: de qué clase a qué clase, si la calzada es de asfalto aunque el dato diga otra cosa y si va sin líneas de carril. */
-type Pavers = { priority: number[]; asphalt?: boolean; plain?: boolean };
-/** `slabs`: aunque el dato diga asfalto, la calzada del barrio es de losas de hormigón con sus juntas. */
-type Look = { wear: number; walkTiles: number; zebra: number; grid: number; stone?: boolean; paved?: boolean; slabs?: boolean; pavers?: Pavers };
-
 /** Lo que recibe el worker de calles, una vez, para decidir el estado de cada calle. */
 export interface WearSetup {
   config: Config;
@@ -73,7 +70,7 @@ export class StreetWear {
     const to = s[s.length - 1];
     this.seed = Math.round(header.reduce((sum, v, k) => sum + v * (k * 7 + 3), 0) * 100) % 9973;
     const seed = this.seed;
-    const look = (cfg.districts as Record<string, Look>)[find(xz[0], xz[1], seed).id] ?? { wear: 1, walkTiles: 0, zebra: 0, grid: 0 };
+    const look = cfg.districts[find(xz[0], xz[1], seed).id] ?? { wear: 1, walkTiles: 0, zebra: 0, grid: 0 };
     const byClass = cfg.wearByPriority[Math.min(priority, cfg.wearByPriority.length - 1)];
     this.wear = Math.min(1, Math.max(0, byClass * look.wear + cfg.wearSpread * (rand(seed, 1) - 0.5)));
     this.stone = !!look.stone && priority <= cfg.stone.maxPriority;

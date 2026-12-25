@@ -1,8 +1,10 @@
+import aerialwaysConfig from '../../../config/aerialways.json';
 import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import { stage as reached } from '../../core/bootGuard';
 import { once } from '../../core/once';
 import type { Avatar } from '../../player/avatar';
-import type { StaticBatch } from '../../render/instancing';
+import type { StaticBatch } from '../../render/three/instancing';
 import { Aerialways } from '../../world/aerialways';
 import type { Crossing } from '../../world/footbridge';
 import type { StreetFit } from '../../world/streets/fit';
@@ -62,7 +64,7 @@ export async function loadCity({ first, drawing, bar, start, over }: Parts): Pro
   const arrived = { land, overview, water, bridges, structures, roads, districts, placed };
   const raised = raiseCity(start, { arrived, tools, stage, renderer, grounds, crew, fit: ends, build: (at) => onLand.build(at) });
   raised.buildings.relief.details = !oneByOne;
-  const cableway = once(() => Aerialways.load(manifest, game.aerialways, game.render.fog));
+  const cableway = once(() => Aerialways.load(manifest, aerialwaysConfig, renderConfig.fog));
   const around = game.prewarm.gate.early && !ends.here ? workEarly(start, { city: raised, stage, renderer, oneByOne, cableway, over }) : null;
   const [lamps, fit] = await jobs.streets;
   const dressed = await dressCity({ city: raised, tools, stage, districts, lamps, fit, edges });

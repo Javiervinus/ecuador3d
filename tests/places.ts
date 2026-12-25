@@ -1,5 +1,6 @@
 /** Los lugares modelados, armados sin pantalla ni mapa, y lo que cada uno deja además de lo que se dibuja. */
-import game from '../config/game.json';
+import renderConfig from '../config/render.json';
+import monumentsConfig from '../config/monuments.json';
 import { GeoFrame } from '../src/core/geo';
 import type { Heightmap } from '../src/world/heightmap';
 import { Monuments } from '../src/world/monuments';
@@ -13,7 +14,7 @@ import type { PlaceSummary } from '../src/world/places/summary';
 import city from './city.json';
 import { exact } from './fingerprint';
 
-type Config = typeof game.monuments;
+type Config = typeof monumentsConfig;
 type Fog = ConstructorParameters<typeof Monuments>[0]['fog'];
 type Outline = Monuments['records'][number];
 
@@ -35,9 +36,9 @@ export interface Built {
 
 /** Los lugares de `list` tal como se abre el juego: de pie solo los que se ven desde toda la ciudad. */
 export async function open(id: string, list: Config['list']): Promise<Built> {
-  const places = await Promise.all((await placesOf({ ...game.monuments, list })).map((place) => summarize(place, geo, ground)));
-  const fog = game.render.fog as Fog;
-  const monuments = new Monuments({ cfg: game.monuments, places, fileOf: (place) => fileOf(place, fromRepo), geo, heightmap: ground, waterLevel: city.waterLevel, fog });
+  const places = await Promise.all((await placesOf({ ...monumentsConfig, list })).map((place) => summarize(place, geo, ground)));
+  const fog = renderConfig.fog as Fog;
+  const monuments = new Monuments({ cfg: monumentsConfig, places, fileOf: (place) => fileOf(place, fromRepo), geo, heightmap: ground, waterLevel: city.waterLevel, fog });
   return { id, places, monuments };
 }
 
@@ -52,10 +53,10 @@ async function build(id: string, list: Config['list']): Promise<Built> {
  * Cada lugar armado solo, sin los demás: así su huella es suya, y sumar, quitar o cambiar de orden otro no la mueve.
  * Juntos comparten la hoja donde van pintados los letreros, y el sitio de cada uno depende de cuántos haya.
  */
-export const eachPlace = (): Promise<Built[]> => Promise.all(game.monuments.list.map((place) => build(place.id, [place])));
+export const eachPlace = (): Promise<Built[]> => Promise.all(monumentsConfig.list.map((place) => build(place.id, [place])));
 
 /** Todos en la misma ciudad, como los arma el juego. */
-export const wholeCity = (): Promise<Built> => build('ciudad', game.monuments.list);
+export const wholeCity = (): Promise<Built> => build('ciudad', monumentsConfig.list);
 
 /** A qué pedazo del lugar le toca un contorno: al del centro más cercano. */
 function nearest(sites: readonly { x: number; z: number }[], { minX, maxX, minZ, maxZ }: Outline): number {

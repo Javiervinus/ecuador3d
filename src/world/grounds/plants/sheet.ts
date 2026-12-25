@@ -1,3 +1,4 @@
+import type { Blade, Blossom, Clump, Fan, Frond, LeafLook, Mat, Outline, Rosettes, SheetCell, SheetConfig, SheetLevel, Spike, Tuft, Twigs, Umbel } from '../../../formats/plantSheet';
 import { type Random, between, randomFrom } from './random';
 
 /**
@@ -6,122 +7,16 @@ import { type Random, between, randomFrom } from './random';
  * alfa, dónde hay hoja. Corre en un worker (plantWorker.ts).
  */
 
-type Range = [number, number];
-type Outline = keyof typeof OUTLINES;
-
-/** Una hoja: medidas en partes del alto de su dibujo. */
-interface LeafLook {
-  length: Range;
-  /** Medio ancho, en largos de la hoja. */
-  width: Range;
-  outline: Outline;
-  /** Cuánto cambia el tono de una hoja a otra. */
-  spread: number;
-  tilt: number;
-  vein?: number;
-  /** Nervios laterales: cuántos y cuánto se notan. */
-  ribs?: [number, number];
-  /** Comba a lo largo. */
-  bend?: number;
-}
-
-interface Twigs extends LeafLook {
-  paint: 'spray';
-  twigs: number;
-  reach: Range;
-  step: number;
-  curl: number;
-  forks: number;
-  angle: Range;
-  missing: number;
-  /** Hoja compuesta: folíolos por lado sobre un raquis de `rachis` de largo. */
-  compound?: { pairs: number; rachis: Range };
-}
-interface Rosettes extends LeafLook {
-  paint: 'rosettes';
-  count: number;
-  leaves: number;
-  place: number;
-}
-interface Clump extends LeafLook {
-  paint: 'clump';
-  leaves: number;
-  reach: number;
-  lobes: { count: number; depth: number }[];
-}
-interface Frond extends LeafLook {
-  paint: 'frond';
-  leaflets: number;
-  /** Ángulo del folíolo con el raquis, en la base y en la punta (rad). */
-  angle: Range;
-  /** Parte del largo sin folíolos (el pecíolo). */
-  bare: number;
-  ragged: number;
-}
-interface Fan extends LeafLook {
-  paint: 'fan';
-  rays: number;
-  open: number;
-  /** Hasta dónde van unidos los segmentos. */
-  joined: number;
-}
-interface Blade extends LeafLook {
-  paint: 'blade';
-  edge?: number;
-  bars?: [number, number];
-}
-interface Tuft extends LeafLook {
-  paint: 'tuft';
-  leaves: number;
-  open: number;
-}
-interface Mat extends LeafLook {
-  paint: 'mat';
-  leaves: number;
-  flowers: number;
-  flower: Range;
-}
-interface Blossom {
-  paint: 'blossom';
-  flowers: number;
-  petals: number;
-  size: Range;
-  reach: number;
-  spread: number;
-}
-interface Umbel {
-  paint: 'umbel';
-  rays: number;
-  spread: number;
-}
-interface Spike extends LeafLook {
-  paint: 'spike';
-  bracts: number;
-}
-
-export interface SheetCell {
-  /** Lugar en octavos de la hoja: x, y, ancho, alto. */
-  at: [number, number, number, number];
-  look: Twigs | Rosettes | Clump | Frond | Fan | Blade | Tuft | Mat | Blossom | Umbel | Spike;
-}
-
-export interface SheetConfig {
-  size: number;
-  cut: number;
-  seed: number;
-  cells: Record<string, SheetCell>;
-}
-
 /** Medio ancho a lo largo de la hoja (0…1). */
-const OUTLINES = {
-  leaf: (u: number) => Math.pow(Math.max(Math.sin(Math.PI * Math.pow(u, 0.8)), 0), 0.8),
-  round: (u: number) => Math.sqrt(Math.max(1 - (2 * u - 1) ** 2, 0)),
+const OUTLINES: Record<Outline, (u: number) => number> = {
+  leaf: (u) => Math.pow(Math.max(Math.sin(Math.PI * Math.pow(u, 0.8)), 0), 0.8),
+  round: (u) => Math.sqrt(Math.max(1 - (2 * u - 1) ** 2, 0)),
   /** Angosta abajo y ancha cerca de la punta (almendro). */
-  spoon: (u: number) => Math.pow(Math.max(Math.sin(Math.PI * Math.pow(u, 1.9)), 0), 0.75) * 0.94 + 0.06 * (1 - u),
-  lance: (u: number) => Math.pow(Math.max(Math.sin(Math.PI * Math.pow(u, 0.6)), 0), 0.9),
+  spoon: (u) => Math.pow(Math.max(Math.sin(Math.PI * Math.pow(u, 1.9)), 0), 0.75) * 0.94 + 0.06 * (1 - u),
+  lance: (u) => Math.pow(Math.max(Math.sin(Math.PI * Math.pow(u, 0.6)), 0), 0.9),
   /** De bordes casi paralelos, con punta. */
-  strap: (u: number) => Math.min(0.45 + 0.55 * Math.sin(Math.min(u * 4, 1) * Math.PI * 0.5), Math.pow((1 - u) * 1.6, 0.75), 1),
-  stem: (u: number) => 1 - 0.55 * u,
+  strap: (u) => Math.min(0.45 + 0.55 * Math.sin(Math.min(u * 4, 1) * Math.PI * 0.5), Math.pow((1 - u) * 1.6, 0.75), 1),
+  stem: (u) => 1 - 0.55 * u,
 };
 const STEPS = 64;
 const TABLES = Object.fromEntries(Object.entries(OUTLINES).map(([k, f]) => [k, Float32Array.from({ length: STEPS + 1 }, (_, i) => f(i / STEPS))])) as Record<Outline, Float32Array>;
@@ -459,12 +354,6 @@ function keepCover(data: Float32Array, cut: number, share: number): number {
   let level = 255;
   while (level > 1 && left > counts[level]) left -= counts[level--];
   return Math.min(cut / (level / 255), 8);
-}
-
-export interface SheetLevel {
-  data: Uint8Array<ArrayBuffer>;
-  width: number;
-  height: number;
 }
 
 /** Pinta la hoja entera con sus niveles. Cada dibujo se achica por su lado: conserva cuánto tapa y no se mezcla con el vecino. */

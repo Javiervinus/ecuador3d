@@ -3,7 +3,7 @@
  "sources": [
   "Huellas: OpenStreetMap (ODbL), © colaboradores de OpenStreetMap, donde las hay (Pizza Hut, Banco Internacional, McDonald's, Banco Guayaquil, la capilla, Jardín Azuayo…); el resto, rectángulos medidos en la foto satelital de Esri (solo para medir)",
   "Inventario de fachadas (tipos, pisos, retiros, colores y letreros estimados): recorrido de Google Street View de noviembre de 2024, solo mirado; nada de sus imágenes está en el repositorio",
-  "Calzada, parterre y bordillos: la calzada de los datos del mundo (pipeline/build_world.py), medida en el juego",
+  "Calzada, parterre y bordillos: la calzada de los datos del mundo (pipeline/world/roads.py), medida en el juego",
   "Comparación y control (franja de Domremí, plaza roja, McDonald's y el parterre): fotos de Mapillary (CC BY-SA 4.0) de kaart_2, 13 de abril de 2023, https://www.mapillary.com/app/?pKey=1280914619497189, ?pKey=258980563194887 y ?pKey=1288236095240141"
  ],
  "defaults": {

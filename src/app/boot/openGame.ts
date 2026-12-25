@@ -53,7 +53,7 @@ export function openGame({ container, hud, first, drawing, loaded }: Parts): Gam
       ui.controlsPage.write();
     },
   });
-  const travel = openTrips({ scene, tools, city, solid, playing, hud, pinned: (x, z) => ui.maps.pin(x, z) });
+  const travel = openTrips({ scene, camera, tools, city, solid, playing, hud, pinned: (x, z) => ui.maps.pin(x, z) });
   const ui = openInterface({ container, hud, tools, daytime, water: city.water, playing, trips: travel.trips }, canSwitch);
   return { solid, playing, travel, ui, characters };
 }

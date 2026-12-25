@@ -36,7 +36,7 @@ Los lugares modelados a mano (íconos, centros comerciales, urbanizaciones y cal
 | Calles | OpenStreetMap | Se dibujan nítidas encima de la foto satelital, que de cerca es borrosa: calzada por material, veredas, carriles y pasos cebra. |
 | Árboles | Meta y WRI, High Resolution Canopy Height Maps v2 | Cada copa con su altura real y su radio; el color sale de la foto. |
 | Muros de la avenida Samborondón (km 0 a 3) | OpenStreetMap (`barrier=wall`) | `pipeline/build_avenue_walls.py` corre hacia adentro lo que pisa una calle y deja abierto cada paso → `config/avenues/samborondon.json`, sin nombres. Alto, color y la fila de árboles de adentro, sin confirmar: `config/game.json` → `avenueWalls` (`enabled: false` los quita, con los árboles del parterre). Ancho del parterre y del separador junto a los carriles de retorno: `config/streets-fit.json` → `avenues` (lo aplica `npm run streets`); asfalto y nariz de los retornos: `config/pavement.json` → `streets.fresh`; sin cables de barrio mientras `avenueWalls.wires` sea `false`. |
-| Postes y línea de 69 kV de la avenida Samborondón | OpenStreetMap (los postes de la línea), sombras en la imagen de Esri (cada poste de luz) y fotos de Mapillary (aspecto) | `pipeline/build_avenue_poles.py` corre lo que cae en una calle, un muro o una casa → `config/avenues/samborondon-poles.json`. Los que faltan en el mapa van repartidos y marcados como inferidos; las medidas son estimadas |
+| Postes y línea de 69 kV de la avenida Samborondón | OpenStreetMap (los postes de la línea), sombras en la imagen de Esri (cada poste de luz) y fotos de Mapillary (aspecto) | `pipeline/plans/build_avenue_poles.py` corre lo que cae en una calle, un muro o una casa → `config/avenues/samborondon-poles.json`. Los que faltan en el mapa van repartidos y marcados como inferidos; las medidas son estimadas |
 | Agua | Overture Maps | Opaca, con el color de la foto del río y del sedimento. Al ras se ve cielo y no el color del agua; las olas que no caben en un píxel inclinan el reflejo (`water.waves.graze`, `water.reflection.sky`). |
 
 Límites de las fuentes:
@@ -50,6 +50,16 @@ Límites de las fuentes:
 `npm run data` corre `pipeline/build_world.py`, que genera ~190 MB en `public/world/` y guarda
 ~400 MB de descargas reutilizables en `pipeline/.cache/`. Los pasos se pueden rehacer sueltos:
 `uv run pipeline/build_world.py --steps imagery,trees`.
+
+`build_world.py` es solo la entrada: la lista de pasos, su orden y el manifest. Cada paso vive en
+`pipeline/world/` (`roads.py`, `bridges.py`…), y lo que comparten (el marco, el contexto, leer y
+escribir) en `pipeline/world/base.py`. Un paso nuevo es un archivo ahí y una línea en `RUNNERS`.
+CI revisa el Python sin correrlo; en la máquina es `uvx ruff@0.17.8 check pipeline`.
+
+**Correcciones que ya no encuentran su lugar.** Más de mil entradas de `config/` están atadas a un punto: un edificio,
+una calle, un puente, un lago. OSM y Overture cambian a diario, y alguna siempre se queda sin lo que corregía. Eso no para
+el armado: se salta, y al final sale la lista (archivo, regla, punto, qué encontró y por qué estaba) con código de salida
+1. Un error de quien escribe la config sí lo para.
 
 | Paso | Qué hace |
 |---|---|
@@ -126,7 +136,7 @@ celda). `--steps seat` pasa esa regla por toda la ciudad y corrige los que se ap
 `seatTolerance` m, sin mover los techos.
 
 Los celulares usan la vista general achicada y comprimida (4,6 MB): la arma `npm run overview`
-(`pipeline/build_overview.ts`, necesita `ktx`) después de `npm run data`, y antes de publicar. Sin ese
+(`pipeline/textures/build_overview.ts`, necesita `ktx`) después de `npm run data`, y antes de publicar. Sin ese
 archivo se achica al cargar, y ocupa cuatro veces más memoria.
 
 En desarrollo, el servidor de Vite (`npm run dev` o `npm run preview`) además expande los links
@@ -226,7 +236,7 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
   muestra uno solo con dos brazos, `world/streetLamps.ts` lo pone en el medio, a más de 30 cm de las dos calzadas, y
   quita el que sobra; su otra luz es una más de la lista, y por el parterre no van cables. La lista nombra cada poste
   por su lugar en `lamps.bin`: si al rehacer el mapa alguno cambia, ese vuelve a ser de un brazo.
-- **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
+- **Autos estacionados en su calle medida** (`pipeline/streets/fit_streets_parked.ts`): el carril de estacionamiento se
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
   de otro, tapa una parada (`src/world/streets/stops.ts`) o pisa un paso cebra, no va.
@@ -250,13 +260,13 @@ con `heightmap.ground(x, z)`; `heightmap.sample` es el terreno sin veredas. No s
 modelados (tienen su propia vereda) ni al pie de los puentes.
 
 - **Lo que hay en la vereda.** Los datos no traen basura, tachos, macetas ni arbolitos: el worker de calles
-  propone los sitios según el barrio (`config/clutter.json`) y `world/streetClutter.ts` descarta lo que cae en
+  propone los sitios según el barrio (`clutter` en su `style.json`) y `world/streetClutter.ts` descarta lo que cae en
   un edificio, un poste, un lugar modelado o al lado de un árbol real. Son cinco mallas instanciadas alrededor
   de la cámara; los árboles se dibujan con los demás. Los sumideros los pinta el shader, junto a las tapas.
 - **Los cables.** `world/utilityPosts.ts` toma los faroles de los datos y agrega postes por regla donde faltan. En
   un parterre con postes de dos brazos no pone ninguno: la línea va por la otra vereda.
   `world/overheadWires.ts` tiende entre ellos los mazos, los cruces de esquina y las acometidas, con la densidad
-  de cada barrio (`config/game.json` → `overheadWires`). Es una estimación hecha con fotos. Ningún tramo cruza un
+  de cada barrio (`wires` en su `style.json`; donde falta, `config/overhead-wires.json`). Es una estimación hecha con fotos. Ningún tramo cruza un
   tablero a menos de `overDeck` (m por debajo y por encima de su calzada): ahí la línea se corta.
 - **Paradas, puestos y letreros.** Los datos cargados no los traen: `world/streetCharacter.ts` los pone por regla
   desde la red de calles (`config/character.json`), pegados al bordillo y dejando paso. Son supuestos, con textos
@@ -274,7 +284,7 @@ parte:
   contorno y la media cancha. El césped lleva franjas de corte. La superficie sale de la foto
   (`grounds.pitchPhoto`): césped, césped sintético, o piso pintado azul o turquesa; si la foto no lo dice, de
   `surface` de OSM. El paso `pitch_surfaces` la vuelve a decidir sin rehacer las calles.
-- **Pisos de un parque**: `floors` en `pipeline/planting/<parque>.json` (explanadas, paseos y ancho de los
+- **Pisos de un parque**: `floors` en `pipeline/plans/planting/<parque>.json` (explanadas, paseos y ancho de los
   senderos) y el paso `park_floors`, después de `roads`, los pone en los chunks como un solo piso de adoquín.
   `floors.lawn` es el césped del resto del parque (clave `g` del chunk), seco donde la foto muestra tierra.
 
@@ -335,7 +345,7 @@ Durán, ~7 % en el Suburbio y ~1 % en el Guasmo.
   casi no tiene azul, salían celestes y amarillas.
 
 Reconocimiento en `config/region.json` → `buildings.roofs`; alero y tanques en
-`config/game.json` → `buildings`. Si se rehace `buildings`, hay que rehacer `roofs`.
+`config/buildings.json`. Si se rehace `buildings`, hay que rehacer `roofs`.
 
 ## Fachadas
 
@@ -359,7 +369,7 @@ semilla propia.
     `buildings.facade.shops.interiors`: siluetas, paletas y la distribución de cada tipo.
   - El letrero puede ser un tablero, una caja de luz, una lona, estar pintado en la pared o ir en la
     cenefa de un toldo (`shops.signs`, con el peso de cada uno). Las letras salen de dos tipografías
-    libres guardadas como distancias al borde: `uv run pipeline/build_letters.py` las vuelve a armar.
+    libres guardadas como distancias al borde: `uv run pipeline/textures/build_letters.py` las vuelve a armar.
   - Una cadena lleva el mismo color en todas sus sucursales.
 - **Calles comerciales**: donde hay muchos negocios juntos (≥ 5 edificios con negocios y ≥ 15 %
   de los edificios en 110 m, o ≥ 3 en 90 m de la misma calle), toda la planta baja son locales.
@@ -377,7 +387,7 @@ semilla propia.
   simulada. De noche cada lámpara alumbra el piso, los locales y el cielo raso.
 - **Torres de vidrio**: muro cortina con parteluces, antepecho en cada losa y oficinas detrás.
 
-Configuración en `config/game.json` → `buildings.facade` (portales en
+Configuración en `config/buildings.json` → `facade` (portales en
 `buildings.facade.portales`; tipos de local en `buildings.facade.shops.kinds`) y en
 `config/region.json` → `shops`.
 
@@ -413,9 +423,9 @@ aires, rejas, pretil, casa de la escalera y tanque.
   fachadas de enfrente al sol se suma aparte, según cuánto de ellos ve cada parte (`relief.bounce.street`).
   De noche no cambia nada.
 
-**Estilos por barrio.** `config/districts.json` dice cómo se construye en cada barrio: alto de piso,
-colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lote. Lo usa
-`src/world/relief/districts.ts`.
+**Estilos por barrio.** `config/districts/<barrio>/style.json` dice cómo se construye en cada barrio: alto de piso,
+colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lote. `config/districts.json` tiene lo
+que vale para todos. Los junta `src/world/districtFiles.ts` y los usa `src/world/relief/districts.ts`.
 
 - **De dónde salen.** De 484 edificios contados a mano en fotos de Mapillary de siete barrios: Centro,
   Urdesa, Alborada, Suburbio, Guasmo, Las Peñas y Sauces. Los rangos van del 10 % más bajo al 10 % más
@@ -436,7 +446,7 @@ colores, desgaste, acabados, remates, balcones, ventanas, rejas y frente del lot
 - **Color.** Cada edificio saca el suyo según los pesos y lo varía un poco en claridad y calidez; el
   desgaste lo acerca al polvo (`wall`).
 
-**Casas que se reconocen.** `config/fronts/<barrio>.json` cambia una casa por su planta (`ring`): encima del estilo de su
+**Casas que se reconocen.** `config/districts/<barrio>/fronts.json` cambia una casa por su planta (`ring`): encima del estilo de su
 barrio, lo que se vio en una foto (`source` dice cuál y de qué fecha; lo que no se ve se dice que es supuesto).
 
 - **Muros medidos** (`faces`): cada muro por hacia dónde mira (`turn`), con sus vanos planta por planta en metros
@@ -456,7 +466,7 @@ el contorno de la cancha, la primera a 2,2 m sobre el césped, hasta la altura m
 tribuna. Se dibujan en hormigón con la nariz de cada grada marcada y los **asientos con el color
 real** sacado de la foto. Así se construyen el Monumental, el Capwell, el Modelo Alberto Spencer,
 el Christian Benítez, el Pablo Sandiford y la Plaza de Toros: 46 huellas, 613 filas
-(`config/region.json` → `buildings.stadiums`; `config/game.json` → `buildings.stands`).
+(`config/region.json` → `buildings.stadiums`; `config/buildings.json` → `stands`).
 
 ## Árboles
 
@@ -489,7 +499,7 @@ A menos de 110 m de la cámara, las copas tienen más caras y el tronco se abre 
 sola malla que se rearma cada 5 m de movimiento. Más lejos se usan las mallas de cada parte, que
 también proyectan las sombras. En la vista más cargada, el shader de hojas cuesta ~0,4 ms por
 capa de copas a resolución 2×, y las sombras de todos los árboles ~0,35 ms. Configuración en
-`config/game.json` → `trees`.
+`config/trees.json`.
 
 ### Plantas del malecón
 
@@ -506,14 +516,14 @@ el piso es césped. Los troncos y los maceteros no dejan pasar; las matas sí.
 Dónde va cada planta está en `config/grounds/plants/<zona>.json`, que se genera:
 
 ```bash
-uv run pipeline/plant_grounds.py malecon
-uv run pipeline/plant_grounds.py puerto-santa-ana
-uv run pipeline/plant_grounds.py samanes
-uv run pipeline/plan_seminario.py && uv run pipeline/plant_grounds.py seminario
+uv run pipeline/plans/plant_grounds.py malecon
+uv run pipeline/plans/plant_grounds.py puerto-santa-ana
+uv run pipeline/plans/plant_grounds.py samanes
+uv run pipeline/plans/plan_seminario.py && uv run pipeline/plans/plant_grounds.py seminario
 ```
 
 En el Parque Samanes el suelo propio son las tres lagunas y los paseos de la entrada sur; lo arma
-`pipeline/build_samanes.py` con el agua de OSM y las medidas de `pipeline/planting/samanes.json`.
+`pipeline/build_samanes.py` con el agua de OSM y las medidas de `pipeline/plans/planting/samanes.json`.
 Ahí las plantas son solo las que se ven en la foto (`data`), con su copa y su alto. También están ahí la
 plaza redonda del estadio (`plazas`) y las huellas de los datos que se quitan (`clear`, `clearHouses`, `clearPitches`).
 La pista de atletismo (`tracks`), el auditorio de la concha (`bowls`), el canal (`canals`) y las zonas sin cables de la calle (`wireless`)
@@ -521,16 +531,16 @@ también salen de ese archivo.
 El matorral del norte del parque sale de `trees.photo.thickets` (`config/region.json`), en el paso `park_trees`.
 En los archivos de árboles, un radio negativo es una mata: copa desde el suelo, sin tronco.
 
-El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
+El script lee los niveles de la zona y las reglas de `pipeline/plans/planting/` (qué lleva cada jardín:
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
 lugar, su alto y su copa; la especie es una estimación. Nada cae en escaleras, agua, calles,
 edificios ni bajo los puentes, y las ramas quedan altas sobre las pasarelas. Si cambian los niveles, hay que volver a correrlo.
 
 El **Parque Seminario** es otro suelo propio con las mismas piezas y especies. Su plano (jardines, caminos,
-pileta, reja, faroles y bancas) lo dibuja `pipeline/plan_seminario.py` en el marco de las calles.
-Las iguanas, las tortugas de la pileta, las raíces de los ceibos, los arquitos de los jardines y el herraje de la reja los reparte después `pipeline/place_seminario.py`
+pileta, reja, faroles y bancas) lo dibuja `pipeline/plans/plan_seminario.py` en el marco de las calles.
+Las iguanas, las tortugas de la pileta, las raíces de los ceibos, los arquitos de los jardines y el herraje de la reja los reparte después `pipeline/plans/place_seminario.py`
 (tipo `scatter`, `world/scatter.ts`: formas repetidas con instancias), con las ramas bajas que encuentra
-`pipeline/build_perches.ts`. Bajo sus copas pasan claros de sol y rebota más luz que en el resto: `config/plants.json` →
+`pipeline/plans/build_perches.ts`. Bajo sus copas pasan claros de sol y rebota más luz que en el resto: `config/plants.json` →
 `look.grove`.
 
 ## Puentes y malecones
@@ -548,7 +558,7 @@ una tiene:
 - en los vehiculares, la losa que vuela y las vigas de abajo con sus diafragmas, sin más triángulos que la caja del tablero: el shader sigue
   la mirada hacia adentro hasta la pieza que toca (`underside`, en `src/render/shading/deck.ts`; medidas en `bridges.girders`);
 - barandas o muretes según el tipo; un puente concreto puede llevar la suya, como en su foto, en el borde o encima de la barrera, y de un
-  solo lado si hace falta (`bridges.railings`, en `config/game.json`; con `edges`, el borde de cada lado,
+  solo lado si hace falta (`railings`, en `config/bridges.json`; con `edges`, el borde de cada lado,
   de punta a punta, también donde las dos calzadas de un puente se tocan; con `place`, se abre donde sigue el piso de un lugar, `opens`;
   con `post.bent`, el poste es una lámina que se quiebra, y `out` corre cada tubo hacia afuera);
 - en los pasos peatonales que tienen foto, lo que llevan encima (`bridges.canopies`, un modelo por paso, en `world/canopies.ts`): marcos o arcos
@@ -602,7 +612,7 @@ El paso `overpasses` (`pipeline/overpasses.py`) mira todos los tableros juntos c
   como la que pasa por `like` (o queda la del suelo, si OSM también la trae);
 - los carros estacionados que quedarían dentro de una rampa o bajo un tablero donde no caben se quitan (`parked`);
 - la punta de los muros de una rampa lleva franjas amarillas y negras gastadas: son pintura del juego, no del mapa
-  (`config/game.json` → `bridges.paint`; `paintedTips` en `src/world/bridges.ts` y `edgePaint` en `src/render/shading/deck.ts`);
+  (`config/bridges.json` → `paint`; `paintedTips` en `src/world/bridges.ts` y `edgePaint` en `src/render/shading/deck.ts`);
 - cada tramo del tablero lleva su dato `open` (1 = borde izquierdo abierto, 2 = derecho, 4 = cubierto
   por otro tablero, 8 = entrada a pie), el mismo para el dibujo y para el choque.
 
@@ -623,7 +633,7 @@ Los **malecones** (Malecón 2000, Puerto Santa Ana, Malecón del Salado, Jardine
 Malecón Eloy Alfaro y Malecón del Guasmo) salen del borde real del agua junto a los paseos de
 OSM. Cada uno es un muelle a la altura de la orilla, con baranda del lado del río, postes LED y
 una hilera de palmeras que se mecen con la brisa. Configuración en `config/region.json` →
-`bridges` (incluido `quays`) y `config/game.json` → `bridges` y `palms`.
+`bridges` (incluido `quays`), `config/bridges.json` y `config/game.json` → `palms`.
 
 **Lo que se levanta sobre los suelos propios** (`world/grounds/structures/`): barandas, pasarelas, techos
 abiertos, faroles y mobiliario del Malecón 2000 y Puerto Santa Ana. Las formas y los colores están en
@@ -665,7 +675,7 @@ Otras formas del mismo archivo: `fences` (cercas de malla), `shells` (concha ac�
 abovedado), `sheds` (naves y casas de techo a dos o cuatro aguas, con linterna, vanos y portal), `podiums` (edificio
 bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio: las mesas chocan desde el inicio, pero se arman a `draw.tables.reach` m; `glows` son luces cálidas de noche), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
 
-**Las piletas de la entrada a La Puntilla** (las dos rotondas bajo el paso elevado) las escribe `pipeline/plan_puntilla.py` en
+**Las piletas de la entrada a La Puntilla** (las dos rotondas bajo el paso elevado) las escribe `pipeline/plans/plan_puntilla.py` en
 `config/grounds/zones/entrada-puntilla.json`. Los datos traen toda agua al nivel del río: el paso `terrain` baja el relieve
 ahí a −4 m, y una pileta tierra adentro queda como un hoyo. `even` lo empareja y la pileta lleva su propia agua; qué agua va
 sobre cada fondo lo dice `config/grounds/ponds.json` (`floors`). A las otras lagunas del mapa todavía les pasa.
@@ -675,8 +685,8 @@ cimborrio con sus medidas y colores en `config/sites/catedral-metropolitana.json
 `world/gothic.ts`. Frente a sus puertas no se estaciona (`config/game.json` → `parking.none`) ni cruzan cables
 (`overheadWires.bare`).
 
-La **Plaza Rocafuerte** (piso, bolardos y taza de la pileta) es de la iglesia de San Francisco, en `config/game.json`; sus
-maceteros, bancas, faroles y el monumento los dibuja `pipeline/plan_rocafuerte.py` en `config/sites/plaza-rocafuerte.json`.
+La **Plaza Rocafuerte** (piso, bolardos y taza de la pileta) es de la iglesia de San Francisco, en `config/monuments.json`; sus
+maceteros, bancas, faroles y el monumento los dibuja `pipeline/plans/plan_rocafuerte.py` en `config/sites/plaza-rocafuerte.json`.
 
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`
@@ -687,8 +697,8 @@ punto no se arma; con `posts`, el poste de luz de un puente lo dibuja el lugar a
 datos; con `opens`, un puente peatonal queda sin borde en ese contorno, para salir de él a un piso del lugar. Así se
 hicieron el del arco del Malecón del Salado y los balcones del Velero (el `build.py` de cada carpeta de `config/sites/`
 escribe su archivo). Lo que no se pudo confirmar con una foto dice por qué en
-`candidate`. Las letras salen de `pipeline/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
-`pipeline/build_olmedo.ts` (`config/sites/figures/`).
+`candidate`. Las letras salen de `pipeline/textures/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
+`pipeline/sculpture/build_olmedo.ts` (`config/sites/figures/`).
 
 **Las paradas de la Metrovía del parterre** (`config/sites/paradas-metrovia.json`, tipo `stops` en `monuments.list`)
 son un solo modelo repetido: el archivo trae las medidas del modelo y, por parada, el sitio, el giro, el largo y el
@@ -714,14 +724,14 @@ detalle.
   nubes, la luna y las estrellas.
 - **Reflejos en el río**: cada luminaria cerca del agua deja una columna de luz sobre las olas,
   estirada hacia quien mira. Usa un modelo físico del destello, con Fresnel, y se rompe en las
-  mismas olas que se ven en el agua. Configuración en `config/game.json` → `water.glints`.
+  mismas olas que se ven en el agua. Configuración en `config/water.json` → `glints`.
 - Faros y luces de freno de los vehículos.
 
 ## Agua
 
 El río es opaco: no hay transparencia, y casi todo sale de texturas que el juego arma al cargar
 (`src/world/waterMaps.ts`), con mipmaps para que nada centellee de lejos. La configuración está en
-`config/game.json` → `water`.
+`config/water.json`.
 
 - **Olas**: cuatro capas de la misma mancha de ondas cortas (`waves.layers`), más fuertes donde
   sopla el viento (`waves.patches`). La inclinación que no cabe en un píxel pasa a rugosidad.
@@ -760,8 +770,8 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
   modelos de transporte. El paso `traffic` simula ~24 mil viajes por el camino más rápido, entre
   orígenes y destinos ponderados por lo construido alrededor (Open Buildings), y cuenta cuántos
   pasan por cada tramo y sentido. Las avenidas principales se llenan y las calles de barrio
-  quedan tranquilas (`config/region.json` → `traffic.flow`; `config/game.json` →
-  `traffic.flow`).
+  quedan tranquilas (`config/region.json` → `traffic.flow`; `config/traffic.json` →
+  `flow`).
 - **Hora del día**: una curva horaria con picos de mañana (7-8 h) y de tarde (17-19 h), y muy poco
   tráfico de madrugada (`traffic.hourly`).
 - **Rutas**: en cada cruce eligen salida al azar, con preferencia por seguir derecho y por las
@@ -781,7 +791,7 @@ OSM se recortan a los que caben en el ancho con que se dibuja la calle
   - El carro del jugador usa por fuera la misma carrocería (`vehicles.car.exterior`); su interior es
     el de `carModel.ts` y solo se ve en primera persona.
 
-Configuración en `config/game.json` → `traffic`.
+Configuración en `config/traffic.json`.
 
 ## Peatones
 
@@ -809,11 +819,11 @@ parar para no pisar la calzada de las otras calles del cruce.
   por nivel de detalle (cuatro, de ~8 mil triángulos a ~200) saca de ahí a la persona que le toca. Son los
   mismos dibujos con una persona que con doscientas. Los cambios de nivel se funden con un tramado, y la
   sombra de los cercanos usa el nivel simple. La velocidad de la zancada sale del clip: los pies no patinan.
-- **Datos**: `npm run people` (`pipeline/build_people.ts`, necesita `ktx`) baja el paquete, comprueba su
+- **Datos**: `npm run people` (`pipeline/people/build_people.ts`, necesita `ktx`) baja el paquete, comprueba su
   suma y arma `public/people/`: 6,7 MB, que se descargan después de empezar y suben de a poco. También
   arma los personajes Vecino y Vecina (4,8 MB, uno solo al empezar) con dos de esas personas.
 
-Configuración: el comportamiento en `config/game.json` → `pedestrians`; las personas, en `config/people.json`.
+Configuración: el comportamiento en `config/pedestrians.json`; las personas, en `config/people.json`.
 
 ## Carga por partes
 
@@ -889,7 +899,7 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   una sola vez.
 - **Si se pierde la tarjeta gráfica**, el juego se detiene con un aviso y se puede volver a entrar en
   el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
-  `render/deviceLost.ts` la avisa igual.
+  `render/three/deviceLost.ts` la avisa igual.
 - **Se entra con lo cercano completo** (`prewarm.gate`): la primera imagen es solo la mitad de la pantalla de
   carga. Desde ahí, sin dibujar y sin tope por cuadro, se hacen de a uno los programas de alrededor, el tráfico,
   los estacionados, las luces y la gente; por su lado, las texturas grandes. Y se esperan el detalle de las casas, las
@@ -907,8 +917,8 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   del juego, con sus sombras (`drawUnseen`). En los navegadores con motor de Safari se piden de a uno y se estrena uno
   por cuadro, también jugando (`render.firstDraws`).
 - **Rodeos para Safari** (`only` dice en qué navegador; en los demás no cambian nada). Hasta la 27.3 guarda un número
-  por pasada en cada vista de textura y no lo borra: `render/freshViews.ts` las renueva cada `seconds`
-  (0 lo apaga). Y detiene la página cada vez que three.js llena un búfer nuevo: `render/plainBuffers.ts` lo escribe sin esa espera. La cabecera
+  por pasada en cada vista de textura y no lo borra: `render/three/freshViews.ts` las renueva cada `seconds`
+  (0 lo apaga). Y detiene la página cada vez que three.js llena un búfer nuevo: `render/three/plainBuffers.ts` lo escribe sin esa espera. La cabecera
   `Cross-Origin-Opener-Policy` (`public/_headers`) le hace abrir cada visita sin la memoria de la anterior.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
@@ -918,6 +928,10 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   se mueve o pasa un segundo. Lo que entra o sale de la ciudad se junta medio segundo (`arrivals`) y se
   dibuja una sola vez, no una por pieza. Lo que se mueve cerca (carros, gente, el jugador)
   solo da sombra en la cercana. Volando se dibuja en todos los cuadros.
+- **Lo que tapa se dibuja antes** (`render/drawOrder.ts`): la gráfica no pinta un punto si ya sabe que algo más
+  cercano lo tapa. Primero van las fachadas, de cerca a lejos y con el muro liso de cada casa después de sus piezas de
+  cerca (`wallsBehind`, en metros), y al último el cielo. Solo en las tarjetas de `config/draw-order.json`, donde se midió que gana (NVIDIA); en la de Apple
+  ese orden pierde y queda el de siempre, de cerca a lejos.
 - **Ajuste de color dentro del tone mapping** (`render.grading`), sin una pasada extra de
   pantalla completa.
 - **Imagen satelital recortada a cada parte**: ~47 % menos memoria de video que con tiles

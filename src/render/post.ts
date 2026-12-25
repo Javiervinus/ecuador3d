@@ -4,7 +4,7 @@ import { fogLight } from './fog';
 import { nightLight } from './nightLight';
 import { decodeLight, directShare, encodeLight, luminance, mirrorShare, packShare, screenColor, unpackShare } from './output';
 import { worldScale } from './screen';
-import { drawInBackground } from './shortcuts';
+import { drawInBackground } from './three/shortcuts';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
 import { enlargeEdges, sharpen } from './upscale';
 

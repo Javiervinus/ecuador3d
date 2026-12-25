@@ -40,8 +40,15 @@ const ORDER = order('../src/main.ts');
 test('la config se ajusta al dispositivo antes de que otra parte la lea', () => {
   const profile = ORDER.indexOf('../src/core/profile.ts');
   expect(profile).toBeGreaterThan(-1);
-  // Con qué se avisa si algo falla va antes: no depende del dispositivo.
-  expect(ORDER.slice(0, profile)).toEqual(['../src/core/bootGuard.ts', '../src/core/failures.ts', '../src/ui/bootNotice.css', '../src/ui/bootNotice.ts']);
+  // Con qué se avisa si algo falla va antes, y quien sabe aplicar un perfil: ninguno depende del dispositivo.
+  expect(ORDER.slice(0, profile)).toEqual(['../src/core/bootGuard.ts', '../src/core/failures.ts', '../src/ui/bootNotice.css', '../src/ui/bootNotice.ts', '../src/core/profileFiles.ts']);
+});
+
+test('ningún worker abre los archivos de los barrios: lo suyo le llega en un mensaje', () => {
+  const workers = Object.keys(FILES).filter((file) => file.endsWith('Worker.ts'));
+  expect(workers.length).toBeGreaterThan(5);
+  expect(ORDER).toContain('../src/world/districtFiles.ts');
+  expect(workers.filter((file) => order(file).includes('../src/world/districtFiles.ts'))).toEqual([]);
 });
 
 test('los estilos generales van al final: cambian los de cada pieza', () => {

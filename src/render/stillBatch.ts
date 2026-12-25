@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { measure } from './bounds';
-import { StaticBatch } from './instancing';
-import { sendOnce } from './sendOnce';
+import { StaticBatch } from './three/instancing';
+import { sendOnce } from './three/sendOnce';
 import { outsideOf, type SightedCamera } from './viewVolume';
 
 type Attribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;

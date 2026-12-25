@@ -1,13 +1,14 @@
 import { ShapeUtils, Vector2 } from 'three/webgpu';
 import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
-import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect, archRise } from './compose';
-import type { Face } from './districts';
-import { AC_AT, FLAG, IRON, OPENING, PART, RAIL, RELIEF_REACH } from './format';
+import { AC_AT, FLAG, IRON, ONE_SIDED, OPENING, PART, RAIL, RELIEF_REACH, type ReliefConfig } from '../../formats/relief';
+import { type Cell, type Plan, type ReliefSetup, type Wall, acRect, archRise } from './compose';
+import type { Face } from '../../formats/districts';
 import { buildHalfStorey, buildRaised, buildRebar } from './hillside';
-import { type IronStyle, ironFields } from './ironwork';
+import type { IronStyle } from '../../formats/relief';
+import { ironFields } from './ironwork';
 import { type PitchedFrame, type ShedFrame, frameAt, outset, roofHeight } from './roofs';
 
-/** Geometría con volumen lista para la GPU (atributos en relief/format.ts). */
+/** Geometría con volumen lista para la GPU (atributos en formats/relief.ts). */
 export interface ReliefGeometry {
   positions: Float32Array;
   facade: Float32Array;
@@ -47,6 +48,8 @@ export class ReliefMesh {
   color: Rgb = [0, 0, 0];
   part: number = PART.wall;
   address = 0;
+  /** Hacia dónde mira lo que solo se ve por delante (ángulo / π). */
+  facing: number | null = null;
 
   private vertex(q: Vertex): number {
     const n = this.count++;
@@ -66,8 +69,8 @@ export class ReliefMesh {
       this.tints[n * 4 + k] = this.color[k];
       this.reliefs[n * 4 + k] = Math.round((q.move[k] / RELIEF_REACH) * 0x7fff);
     }
-    this.tints[n * 4 + 3] = this.part;
-    this.reliefs[n * 4 + 3] = Math.round(q.sky * 0x7fff);
+    this.tints[n * 4 + 3] = this.facing === null ? this.part : this.part + ONE_SIDED;
+    this.reliefs[n * 4 + 3] = Math.round((this.facing ?? q.sky) * 0x7fff);
     this.facades[n * 4] = q.u;
     this.facades[n * 4 + 1] = q.v;
     this.facades[n * 4 + 2] = q.w;
@@ -275,6 +278,12 @@ class Bench {
     if (sides & FACES.right) edge(u1, v0, u1, v1, this.along(-1));
   }
 
+  /** ¿Cierra el paño sus dos esquinas? Junto a un muro sin paño queda una aleta al aire, que se ve por los dos lados. */
+  turns(): boolean {
+    const { prev, wall, next } = this;
+    return closes(prev, wall) && closes(wall, next) && [prev, next].every((w) => paneled(w) || !detailed(w));
+  }
+
   /** ¿Sigue otro edificio pasando la punta a (0) o la b (1)? */
   shut(end: 0 | 1): boolean {
     return this.wall.shut[end] || (end ? this.next : this.prev).side === 'party';
@@ -328,6 +337,13 @@ class Bench {
 
 /** Muros con ventanas propias: ni medianeras ni los que cubre una foto. */
 const detailed = (w: Wall): boolean => w.side !== 'party' && !w.photo;
+
+/** Si de cerca lleva su propio paño, con el relieve de sus vanos. */
+const paneled = (w: Wall): boolean => detailed(w) && w.cells.length > 0;
+
+/** ¿Siguen de un muro al otro sin hueco? Donde la casa entra, su antepecho se abre por dentro; y un tramo cortísimo no es muro. */
+const closes = (a: Wall, b: Wall): boolean =>
+  Math.hypot(a.bx - b.ax, a.bz - b.az) < 0.05 && a.nx * b.tx + a.nz * b.tz < 0.05;
 
 const scale = (c: Rgb, k: number): Rgb => c.map((v) => Math.min(255, Math.round(v * k))) as Rgb;
 
@@ -618,14 +634,32 @@ function roofPosts(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void {
   }
 }
 
-/** Cuánto sale el techo de cada muro: nada sobre el vecino. */
+/** Cuánto sale el techo de un muro: nada sobre el vecino. */
+const overhang = (w: Wall | undefined, reach: number): number => (w && w.side !== 'party' ? (w.side === 'street' ? reach : reach * 0.4) : 0);
+
+/**
+ * Qué muros llevan un paño (a `d` del muro liso) que solo se puede ver por delante: los de una casa que apoya en el
+ * suelo y donde el antepecho o el alero tapan por arriba el hueco entre los dos. Su reverso no hace falta pintarlo.
+ */
+function lids(plan: Plan, d: number): (w: Wall) => boolean {
+  const { roof } = plan;
+  if (plan.arcade || plan.lift) return () => false;
+  // La cornisa de la calle va al pie del antepecho: su borde queda abierto.
+  if (roof.kind === 'parapet') return (w) => plan.parapet > 0 && !(plan.cornice && w.side === 'street');
+  if (roof.kind === 'pitched') return () => roof.frame.overhang >= d;
+  const reach = roof.kind === 'eave' ? roof.reach : roof.frame.overhang;
+  const whole = outset(plan.ring, reachOf(plan, reach)) !== null;
+  return (w) => whole && overhang(w, reach) >= d;
+}
+
+/** Cuánto sale el techo, lado por lado de la huella. */
 const reachOf = (plan: Plan, reach: number): number[] => {
   // Un muro cortísimo no está en `walls`, pero sí en la huella.
   const { ring, walls } = plan;
   const n = ring.length / 2;
   return Array.from({ length: n }, (_, k) => {
     const w = walls.find((q) => q.ax === ring[k * 2] && q.az === ring[k * 2 + 1]);
-    return w && w.side !== 'party' ? (w.side === 'street' ? reach : reach * 0.4) : 0;
+    return overhang(w, reach);
   });
 };
 
@@ -934,9 +968,10 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
   if (ripple) buildRipple(m, plan, cfg);
   buildRaised(m, plan, cfg);
   buildRebar(m, plan, cfg);
+  const lidded = lids(plan, r);
   for (const b of benches(plan, m, cfg)) {
     const w = b.wall;
-    if (!detailed(w) || !w.cells.length) continue;
+    if (!paneled(w)) continue;
     m.address = w.address;
     const street = w.side === 'street';
     const openings = [...b.openings()];
@@ -944,17 +979,23 @@ export function buildDetail(m: ReliefMesh, plan: Plan, cfg: ReliefConfig): void 
     const area: Rect = { u0: 0, u1: w.length, v0: from, v1: plan.height };
     m.part = PART.wall;
     m.color = plan.color;
+    const facing = lidded(w) && b.turns() ? Math.atan2(w.nz, w.nx) / Math.PI : null;
+    // Donde la planta baja se retira de la calle, su paño y los de al lado asoman por la esquina.
+    m.facing = plan.jut ? null : facing;
     const holes = openings.map((o) => o.rect);
     if (plan.jut && street) {
       const v = plan.base + plan.storey;
       b.back = plan.jut;
       b.panel({ ...area, v1: v }, holes.filter((h) => h.v0 < v - 0.01), r);
       b.back = 0;
+      m.facing = facing;
       b.panel({ ...area, v0: v }, holes.filter((h) => h.v0 >= v - 0.01), r);
+      m.facing = null;
       m.part = PART.solid;
       b.box({ ...area, v0: v }, 0, r, FACES.bottom, 0.6);
       m.part = PART.wall;
     } else b.panel(area, holes, r);
+    m.facing = null;
     crown(b, r);
     m.part = PART.solid;
     // Canto del paño abajo, y a los lados donde no sigue en otro muro.
@@ -1084,7 +1125,7 @@ const DIGITS = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 /**
  * Lo que la gente le va colgando a su casa: bajante de agua, medidores de luz con su tubo y su cable, desagües,
  * bloque calado, número, remiendos, antena de televisión y ropa secándose en el balcón. Las partes son
- * supuestas (config/districts.json → dressing); nada tapa un vano, un local ni otra pieza.
+ * supuestas (style.json de cada barrio → dressing); nada tapa un vano, un local ni otra pieza.
  */
 function fittings(m: ReliefMesh, b: Bench, openings: { cell: Cell; rect: Rect; u: number; v: number }[], from: number, cfg: ReliefConfig): void {
   const { plan, wall: w } = b;

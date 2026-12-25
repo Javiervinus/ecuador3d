@@ -1,5 +1,6 @@
 import places from 'virtual:places';
 import blocks from '../../../config/blocks.json';
+import buildingsConfig from '../../../config/buildings.json';
 import game from '../../../config/game.json';
 import type { GeoFrame } from '../../core/geo';
 import type { WorldManifest } from '../../core/types';
@@ -17,7 +18,7 @@ import type { Roads } from '../../world/roads';
 
 /** Dónde y cómo van las casas. */
 export function housePlan(geo: GeoFrame, grounds: Grounds, districts: Placement['districts']): Placement {
-  const { zones, facade, relief, waterTanks } = game.buildings;
+  const { zones, facade, relief, waterTanks } = buildingsConfig;
   const { polygon, minHeight, minArea, probability } = facade.portales;
   return {
     zones: zones.map((z) => ({ ...geo.toLocal(z.lat, z.lon), radius: z.radius, palette: z.palette })),

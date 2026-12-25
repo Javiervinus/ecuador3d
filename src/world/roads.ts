@@ -2,19 +2,19 @@ import * as THREE from 'three/webgpu';
 import { DataUtils } from 'three/webgpu';
 import clutter from '../../config/clutter.json';
 import pavement from '../../config/pavement.json';
-import verge from '../../config/avenues/samborondon-verge.json';
-import suburbioVerge from '../../config/avenues/suburbio-verge.json';
+import retry from '../../config/retry.json';
 import type { Course } from '../core/course';
 import { download } from '../core/retry';
 import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, ROAD_TEXTURES, type RoadShading } from '../render/materials';
-import { sendTextureOnce } from '../render/sendOnce';
+import { sendTextureOnce } from '../render/three/sendOnce';
 import type { Uploads } from '../render/uploads';
 import { startFailed } from '../core/failures';
 import { type CurbRequest, type CurbResult, type FlatAreas, type RaiseField, riseIn } from './curb';
 import type { StreetFit } from './streets/fit';
+import { clutterShares, streetLooks, verge } from './districtFiles';
 import type { DistrictSetup } from './relief/districts';
 import type { FloorField, RoadError, RoadRequest, RoadResult, WorkerSetup } from './roadWorker';
 import roadWorker from './roadWorker?worker&url';
@@ -65,7 +65,8 @@ export class Roads {
   private readonly available = new Map<number, number>();
   private readonly loaded = new Map<number, RoadLayer>();
   private readonly requested = new Set<number>();
-  private readonly failed = new Set<number>();
+  /** Los que no llegaron, y desde cuándo se pueden pedir otra vez (ms). */
+  private readonly failed = new Map<number, number>();
   private readonly wanted = new Set<number>();
   /** Quién espera las calles de cada tramo (ver `ensure`). */
   private readonly waiting = new Map<number, (() => void)[]>();
@@ -121,7 +122,14 @@ export class Roads {
 
   /** Los barrios deciden el estado de las calles: hay que darlos antes del primer `update`. */
   setDistricts(districts: DistrictSetup, flat: FlatAreas): void {
-    const setup: WorkerSetup = { config: pavement.streets, districts, raise: pavement.raise, flat, clutter, verge: { ...verge, paint: [...verge.paint, ...suburbioVerge.paint] } };
+    const setup: WorkerSetup = {
+      config: { ...pavement.streets, districts: streetLooks },
+      districts,
+      raise: pavement.raise,
+      flat,
+      clutter: { ...clutter, districts: clutterShares },
+      verge,
+    };
     for (const worker of this.workers) worker.post(() => [setup]);
   }
 
@@ -266,7 +274,7 @@ export class Roads {
     }
     for (const k of [...this.loaded.keys()]) if (!this.wanted.has(k)) this.unload(k);
     const todo = [...this.wanted]
-      .filter((k) => !this.loaded.has(k) && !this.requested.has(k) && !this.failed.has(k))
+      .filter((k) => !this.loaded.has(k) && !this.requested.has(k) && !this.resting(k))
       .sort((a, b) => away.get(a)! - away.get(b)!);
     for (const k of todo) {
       if (this.requested.size >= this.workers.length * 2) break;
@@ -281,7 +289,7 @@ export class Roads {
   async ensure(x: number, z: number, radius: number): Promise<void> {
     if (!this.enabled) return;
     const near = [...this.available.keys()]
-      .filter((k) => !this.loaded.has(k) && !this.failed.has(k) && this.distance(k, x, z) <= radius)
+      .filter((k) => !this.loaded.has(k) && !this.resting(k) && this.distance(k, x, z) <= radius)
       .sort((a, b) => this.distance(a, x, z) - this.distance(b, x, z));
     await Promise.all(
       near.map((k) => {
@@ -294,6 +302,11 @@ export class Roads {
         });
       }),
     );
+  }
+
+  /** ¿No llegó hace poco? La red puede volver: se pide otra vez, pero no en cada vuelta. */
+  private resting(k: number): boolean {
+    return performance.now() < (this.failed.get(k) ?? 0);
   }
 
   /** Terminó un pedido (o falló): sigue quien lo esperaba. */
@@ -325,7 +338,7 @@ export class Roads {
         leave();
       }
     } catch (err) {
-      this.failed.add(k);
+      this.failed.set(k, performance.now() + retry.restSeconds * 1000);
       console.warn('[roads] chunk', k, err);
     } finally {
       this.settle(k);

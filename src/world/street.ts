@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import type { Finish } from '../render/monumentMaterial';
 import { type DowntownBuilding, DowntownBuilder, type DowntownKit, type DowntownLights, type DowntownStyle, deepMerge } from './downtown';
 import { type Median, type MedianStyle, buildMedian, medianLampModel, medianLamps, medianLights, medianTrees } from './medians';

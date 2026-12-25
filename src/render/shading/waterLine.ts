@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import config from '../../../config/game.json';
+import waterConfig from '../../../config/water.json';
 import { bake, type Node, shared, tsl } from '../tsl';
 
 const { Fn, dot, float, floor, fract, max, mix, mul, positionWorld, smoothstep, sub, vec2, vec3 } = tsl;
@@ -20,7 +20,7 @@ const noise = Fn(([p]: Node[]) => {
   return mix(mix(hash(i), hash(i.add(vec2(1, 0))), f.x), mix(hash(i.add(vec2(0, 1))), hash(i.add(vec2(1, 1))), f.x), f.y);
 }, { p: 'vec2', return: 'float' });
 
-const line = config.water.waterline;
+const line = waterConfig.waterline;
 
 /**
  * Lo que la marea deja en la orilla: lodo hasta `mudTop` m sobre el agua y, más abajo, la franja

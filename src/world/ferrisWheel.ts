@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Halos } from '../render/halos';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { type Leds, ledColor } from '../render/monumentMaterial';
 import { shared, tsl } from '../render/tsl';
 import { type Glow, NO_GLOW, Parts, colorsOf, glowOf, place, strut } from './monumentParts';

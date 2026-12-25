@@ -5,14 +5,14 @@
 import { readFile } from 'node:fs/promises';
 import index from 'virtual:places';
 import { expect, test } from 'vitest';
-import game from '../config/game.json';
+import monumentsConfig from '../config/monuments.json';
 import { fromServer } from '../src/world/places/files';
 import { fileOf } from '../src/world/places/list';
 import { fromRepo, placesOf } from '../src/world/places/repo';
 import { onItsGround, summarize } from '../src/world/places/summarize';
 import { geo, ground } from './places';
 
-const places = await placesOf(game.monuments as Parameters<typeof placesOf>[0]);
+const places = await placesOf(monumentsConfig as Parameters<typeof placesOf>[0]);
 
 test('están todos, y en su orden', () => {
   expect(index.map(({ place }) => place)).toEqual(places);

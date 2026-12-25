@@ -1,4 +1,5 @@
 import type pavement from '../../../config/pavement.json';
+import { GRID_AT, GRID_CODE, GRID_STRIDE } from '../../formats/streets';
 import { rand } from '../rings';
 import { type Arm, corner, meetings } from '../streetWear';
 
@@ -26,7 +27,7 @@ const ALONG = 0.9;
 const DEEPEST = 0.4;
 
 /** Más de esto no cabe en el código de un texel. */
-const MOST = 15;
+const MOST = GRID_STRIDE - 1;
 /** Desde qué cerca de una calle del tramo se mira un cruce medido en la foto (m). */
 const NEARBY = 80;
 
@@ -168,14 +169,8 @@ function joined(grids: (CrossGrid & { own: boolean })[], gap: number): CrossGrid
   return out;
 }
 
-/** Desde aquí, el número del remiendo de un texel (T4) dice en cuántos rombos se parte su cruce. */
-export const GRID_CODE = 8;
-/** Lo que se le suma al lugar a lo largo, para distinguirlo del vector a una tapa (más corto) y de donde no hay ninguna (más largo). */
-export const GRID_AT = 8;
-
 /** El número de un cruce para T4. */
-export const gridCode = ({ cells: [n, m] }: CrossGrid): number => GRID_CODE + n + (MOST + 1) * m;
-export const GRID_STRIDE = MOST + 1;
+export const gridCode = ({ cells: [n, m] }: CrossGrid): number => GRID_CODE + n + GRID_STRIDE * m;
 
 /**
  * Pone en `state` (T4), en cada texel de la calzada de un cruce y tres más alrededor, en cuántos rombos se parte y en qué

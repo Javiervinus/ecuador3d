@@ -1,4 +1,4 @@
-import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import { createBench } from '../../dev/bench';
 import { createShots } from '../../dev/shots';
 import type { Roster } from '../../player/characters';
@@ -37,7 +37,7 @@ export function openConsole({ container, drawing, city, opened, roster, loop }: 
     return () => loop.hooks.delete(hook);
   };
   const bench = createBench({ renderer, gpuTimer, onFrame, player, follow, driving, roads, buildings, heightmap, geo, teleport });
-  const { armShare } = game.render.lighting.streetLights;
+  const { armShare } = renderConfig.lighting.streetLights;
   const shots = createShots({ follow, player, daytime, teleport, lamps: lamps?.data ?? null, armShare, container });
   const seen = {
     ...stage,
@@ -57,7 +57,7 @@ export function openConsole({ container, drawing, city, opened, roster, loop }: 
     aerialways: () => late.aerialways,
     roster,
     limiter: loop.limiter,
-    renderCfg: game.render,
+    renderCfg: renderConfig,
     fleetDraw,
     avatar: () => playing.figure.avatar,
     screen: () => ui.screens.now,

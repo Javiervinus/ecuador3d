@@ -1,6 +1,10 @@
 import type { WebGPURenderer } from 'three/webgpu';
 import places from 'virtual:places';
+import buildingsConfig from '../../../config/buildings.json';
 import game from '../../../config/game.json';
+import pedestriansConfig from '../../../config/pedestrians.json';
+import trafficConfig from '../../../config/traffic.json';
+import renderConfig from '../../../config/render.json';
 import type { Crossing } from '../../world/footbridge';
 import { ParkedCars } from '../../world/parkedCars';
 import { Pedestrians } from '../../world/pedestrians';
@@ -39,23 +43,23 @@ export class StreetLife {
     const { tools, city, solid } = parts;
     const { manifest, manifestUrl } = tools;
     this.cars = carGround({ ...city, city: solid.world });
-    const ask = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, game.traffic, this.cars, uploadBudgetMs);
+    const ask = (): ReturnType<typeof Traffic.streets> => Traffic.streets(manifestUrl, manifest, trafficConfig, this.cars, uploadBudgetMs);
     this.streets = turn ? turn.then(ask) : ask();
   }
 
-  readonly traffic = (): Promise<Traffic | null> => Traffic.load(this.streets, game.traffic, this.cars, game.render.fog, this.parts.fit, uploadBudgetMs);
+  readonly traffic = (): Promise<Traffic | null> => Traffic.load(this.streets, trafficConfig, this.cars, renderConfig.fog, this.parts.fit, uploadBudgetMs);
 
   readonly parked = (): Promise<ParkedCars | null> => {
     const { tools, city, fit } = this.parts;
     const { heightmap, structures } = city;
     const spots = structures.parkingSpots(carsOf(places, tools.geo));
-    return ParkedCars.load(tools.manifestUrl, tools.manifest, game.parking, game.traffic, heightmap, spots, fit, uploadBudgetMs);
+    return ParkedCars.load(tools.manifestUrl, tools.manifest, game.parking, trafficConfig, heightmap, spots, fit, uploadBudgetMs);
   };
 
   readonly people = (): Promise<Pedestrians | null> => {
     const { renderer, tools, city, solid, fit, footbridges } = this.parts;
-    const { sink, arcade } = game.buildings.relief;
+    const { sink, arcade } = buildingsConfig.relief;
     const ground = walkGround({ ...city, cars: this.cars, roadway: solid.roadway, footbridges, seats: seatsOf(places, tools.geo) }, sink + arcade.floorLift);
-    return Pedestrians.load(tools.manifestUrl, tools.manifest, game.pedestrians, ground, renderer, tools.uploads, fit, uploadBudgetMs);
+    return Pedestrians.load(tools.manifestUrl, tools.manifest, pedestriansConfig, ground, renderer, tools.uploads, fit, uploadBudgetMs);
   };
 }

@@ -1,12 +1,14 @@
 /**
- * La huella de las casas de cada barrio (config/districts.json): la misma cuadra inventada (town.ts), construida al estilo
+ * La huella de las casas de cada barrio (config/districts/): la misma cuadra inventada (town.ts), construida al estilo
  * de cada uno. Mira lo que dibuja el worker de lejos, de cerca y con detalle, y contra qué se choca.
  */
 import { beforeAll, expect, test } from 'vitest';
-import districts from '../config/districts.json';
+import buildingsConfig from '../config/buildings.json';
 import game from '../config/game.json';
 import { type BuildResult, type BuildingStyle, type SetupRequest } from '../src/world/buildingWorker';
 import { Buildings } from '../src/world/buildings';
+import type { DistrictsConfig } from '../src/formats/districts';
+import { districts, fronts } from '../src/world/districtFiles';
 import { type DistrictSetup, districtSetup } from '../src/world/relief/districts';
 import { partsOf } from './fingerprint';
 import { reliefOver } from './relief';
@@ -16,14 +18,16 @@ import { type Ask, serve, startWorker } from './worker';
 type Args = ConstructorParameters<typeof Buildings>;
 
 const SHOPS = ['farmacia', 'supermercado', 'banco', 'comida', 'cafeteria', 'viveres', 'ferreteria', 'bar', 'moda', 'tecnologia', 'belleza', 'taller', 'salud', 'tienda'];
-const styles = Object.keys(districts.styles);
+/** Su lugar en la fila decide su azar: el de un barrio nuevo es al final. */
+const row = ['centro', 'urdesa', 'alborada', 'alborada-v', 'abel-gilbert', 'suburbio', 'colinas', 'guasmo', 'penas', 'sauces', 'gated'];
+const styles = [...row, ...Object.keys(districts.styles).filter((id) => !row.includes(id))];
 const left = (k: number): number => k * TILE;
 const at = (kind: string, k: number): string => `http://localhost/${kind}/${k}.json`;
 
 /** Los estilos del juego, cada uno dueño de un tramo entero. */
 function districtsByTile(): DistrictSetup {
   const areas = styles.map((style, k) => ({ name: style, style, polygons: [{ ring: [left(k), 0, left(k + 1), 0, left(k + 1), TILE, left(k), TILE] }] }));
-  const setup = districtSetup({ ...districts, areas } as unknown as Parameters<typeof districtSetup>[0], []);
+  const setup = districtSetup({ ...districts, areas } as unknown as DistrictsConfig, [], []);
   return { ...setup, fronts: [] };
 }
 
@@ -34,10 +38,10 @@ function setupFrom(placement: Partial<BuildingStyle>): SetupRequest {
   const silent = { onChange() {} };
   const manifest = { chunks: { ...GRID, nx: styles.length, nz: 1 }, buildings: { url: '', chunks: [] }, shops: { kinds: SHOPS } };
   const none = { zones: [], exclude: [], excludeAreas: [], seats: [], quiet: [], blocks: null, measured: [], districts: null };
-  const relief = { cfg: game.buildings.relief, tanks: game.buildings.waterTanks, photos: [] };
-  const { portales } = game.buildings.facade;
+  const relief = { cfg: buildingsConfig.relief, tanks: buildingsConfig.waterTanks, photos: [] };
+  const { portales } = buildingsConfig.facade;
   const args = [
-    'http://localhost/', manifest, silent, silent, null, game.buildings, game.streaming, game.collision.gridCell, terrain, null, null, [worker],
+    'http://localhost/', manifest, silent, silent, null, buildingsConfig, game.streaming, game.collision.gridCell, terrain, null, null, [worker],
     { ...none, relief, portales: { ...portales, polygon: [] }, ...placement },
   ];
   new Buildings(...(args as unknown as Args));
@@ -95,8 +99,9 @@ test('casas del horizonte', async () => {
   await expect(`${parts.flatMap((part, k) => partsOf(part, `parte ${k}`)).join('\n')}\n`).toMatchFileSnapshot('golden/houses-far.txt');
 });
 
-test('casas que se reconocen (config/fronts/)', async () => {
-  const real = districtSetup(districts as unknown as Parameters<typeof districtSetup>[0], []);
+test('casas que se reconocen (fronts.json)', async () => {
+  // Por el estilo que siguen: aquí el lugar de cada casa en la lista es su azar.
+  const real = districtSetup(districts, [...fronts].sort((a, b) => (a.style < b.style ? -1 : 1)), []);
   const url = at('fronts', 0);
   serve({ [url]: { b: real.fronts.map(({ ring }, k) => [0, 6.4, 13 + k * 7919, ring]) } });
   await ask(setupFrom({ districts: real }));

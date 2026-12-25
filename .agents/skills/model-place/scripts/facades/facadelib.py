@@ -104,7 +104,7 @@ def fits(zone: Zone, relief: dict) -> tuple:
     """({edificio: alto}, {edificio: losa del portal}, {fachada: Fit}). Un edificio con dos fachadas
     tiene un solo alto (el promedio) y una sola losa: así los pisos coinciden en la esquina."""
     chosen = zone.approved()
-    default = json.loads((REPO / 'config' / 'game.json').read_text())['buildings']['facade']['portales']['height']
+    default = json.loads((REPO / 'config' / 'buildings.json').read_text())['facade']['portales']['height']
     tops, portals, out = {}, {}, {}
     for f, _ in chosen:
         tops.setdefault(f['building'], []).append(f['top'])

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import type { SignFace } from '../render/signAtlas';
 import { type LampStyle, type MedianStyle, lampModel, lampLightsAt } from './medians';
 import { weld } from './house';
@@ -150,7 +150,7 @@ export interface UrbanStyles {
  * Una urbanización cerrada (tipo `urbanization`, config/sites/<archivo>.json): el muro perimetral,
  * las veredas y postes de las calles internas, las zonas (garitas, bulevar, áreas sociales,
  * rotondas) y sus casas (un conjunto de config/houses/, ver world/instances.ts). Todo en el marco
- * local del lugar (config/game.json → su entrada: x al rumbo, z a la derecha); largos en m.
+ * local del lugar (config/monuments.json → su entrada: x al rumbo, z a la derecha); largos en m.
  */
 export interface UrbanizationFile {
   name: string;

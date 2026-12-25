@@ -2070,7 +2070,7 @@ export function checkModel(m: HouseModel, parts: HouseParts, where: string): voi
 
 /**
  * Una casa sola con todo el detalle (tipo `house`, config/sites/<archivo>.json). En
- * config/game.json → monuments.list van su lat/lon (el medio de la fachada más adelantada, al pie)
+ * config/monuments.json → list van su lat/lon (el medio de la fachada más adelantada, al pie)
  * y `headingDeg`: el rumbo del frente de izquierda a derecha visto desde la calle. Sin ficha ni
  * nombre en la interfaz (una casa entra al mundo como cualquier edificio).
  */

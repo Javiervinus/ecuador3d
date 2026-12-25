@@ -6,6 +6,7 @@ import { castShadows } from './castShadows';
 import type { City } from './city';
 import { EntryGate } from './entryGate';
 import { HeldBack } from './heldBack';
+import { nearSettled } from './nearSeen';
 import type { Playing } from './openPlayer';
 import type { Drawing } from './openRenderer';
 
@@ -22,16 +23,16 @@ export function openView({ drawing, city, playing, course, hud }: Parts): { entr
   const { card, stage, tools } = drawing;
   const { renderer, oneByOne } = card;
   const { scene, camera, env, cockpit, picture, quality } = stage;
-  const { budget, imagery } = tools;
+  const { budget } = tools;
   const { cityShadow } = env;
-  const { buildings, facades, monuments } = city;
+  const { buildings, monuments } = city;
   const { driving, follow } = playing;
   const { relief } = buildings;
   const entry = new EntryGate({
     hud,
     budget,
     shadow: cityShadow,
-    settled: () => relief.settled && facades.settled && imagery.settled(camera.position.x, camera.position.z, game.prewarm.gate.photos),
+    settled: () => nearSettled({ city, tools, camera }),
     debut: () => view.debut(),
     entered: () => {
       card.log.rest();

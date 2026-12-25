@@ -43,7 +43,7 @@ export async function prepareNearby({ drawing, city, playing, trips, bar, start,
   reached('around');
   askNear(programs, city, drawing.card.oneByOne);
   await around;
-  await trips.teleport(start.x, start.z, undefined, start.linked);
+  await trips.begin(start.x, start.z, start.linked);
 
   bar.say('Preparando la ciudad…');
   reached('programs');

@@ -9,7 +9,7 @@ export interface Glow {
   intensity: number;
 }
 
-/** Lo común a todos los monumentos de config/game.json → monuments.list. */
+/** Lo común a todos los monumentos de config/monuments.json → list. */
 export interface MonumentBase {
   id: string;
   type: string;

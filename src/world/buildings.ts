@@ -6,19 +6,19 @@ import { SteadyWorker } from '../core/steadyWorker';
 import { measure } from '../render/bounds';
 import type { CityShadow } from '../render/cityShadow';
 import { isSharedShopTable, shopKindIndex, shopTableBytes, shopTableTexture, signLetters } from '../render/facade';
-import { StaticBatch } from '../render/instancing';
+import { StaticBatch } from '../render/three/instancing';
 import { createBuildingMaterial, createReliefMaterials, forgetReliefMaps, type PhotoImage, setRoofImage, setSkyMap } from '../render/materials';
-import { sendOnce } from '../render/sendOnce';
+import { sendOnce } from '../render/three/sendOnce';
 import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
 import type { Uploads } from '../render/uploads';
 import { startFailed } from '../core/failures';
-import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
+import { META_STRIDE, ROOF_KIND, packShopMix } from '../formats/buildings';
+import { RELIEF_TABLE } from '../formats/relief';
 import type { Heightmap, HeightPatch } from './heightmap';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest, SkylineResult } from './buildingWorker';
 import buildingWorker from './buildingWorker?worker&url';
 import type { Imagery } from './imagery';
-import { RELIEF_TABLE } from './relief/format';
 import type { RoadwayTest } from './relief/awnings';
 import { type ReliefChunk, ReliefView, reliefSample } from './relief/view';
 import type { StreetSources } from './relief/streets';
@@ -308,7 +308,7 @@ export class Buildings {
     const shops = cfg.facade.shops;
     const kindIndex = shopKindIndex(shops);
     const missing = (manifest.shops?.kinds ?? []).filter((id) => !kindIndex.has(id));
-    if (missing.length) console.warn('[buildings] tipos de local sin aspecto en config/game.json → shops.kinds:', missing);
+    if (missing.length) console.warn('[buildings] tipos de local sin aspecto en config/buildings.json → facade.shops.kinds:', missing);
     const fallback = shops.fallback.kinds.map((id) => kindIndex.get(id) ?? 0);
     this.style = {
       highRiseThreshold: cfg.highRiseThreshold,

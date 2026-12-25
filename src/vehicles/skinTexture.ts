@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/vehicles.json';
-import { sendTextureOnce } from '../render/sendOnce';
+import { sendTextureOnce } from '../render/three/sendOnce';
 import { loadTextures } from '../render/textureFiles';
 import { shared, sharedTexture } from '../render/tsl';
 import { drawingsKey } from './models';

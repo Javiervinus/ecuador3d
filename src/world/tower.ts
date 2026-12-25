@@ -39,7 +39,7 @@ export interface TowerBody extends DowntownBuilding {
 /**
  * Una torre de planta repetida que puede girar piso a piso (tipo `tower`, config/sites/<archivo>.json),
  * con su remate, la calle a sus pies y los cuerpos que tiene al lado. Marco local del lugar
- * (config/game.json → monuments.list: x al rumbo, z a su derecha), largos en m y alturas desde la
+ * (config/monuments.json → list: x al rumbo, z a su derecha), largos en m y alturas desde la
  * base del lugar (la mediana del terreno en `ground.samples`).
  */
 export interface TowerFile {

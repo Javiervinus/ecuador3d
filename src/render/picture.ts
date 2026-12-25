@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import { drawToCanvas } from './canvasSamples';
+import { drawToCanvas } from './three/canvasSamples';
 import type { Cockpit } from './cockpit';
 import type { GpuTimer } from './gpuTimer';
 import type { Post } from './post';

@@ -4,6 +4,8 @@
  */
 import { expect, test, vi } from 'vitest';
 import game from '../config/game.json';
+import monumentsConfig from '../config/monuments.json';
+import treesConfig from '../config/trees.json';
 import { Course } from '../src/core/course';
 import { onFailure } from '../src/core/failures';
 import { InFlight } from '../src/core/inFlight';
@@ -16,7 +18,7 @@ import { ground, open } from './places';
 // Vitest la sube antes de los imports.
 vi.mock(import('../src/world/figures'), async (original) => (await import('./figures')).strict(await original()));
 
-const { list } = game.monuments;
+const { list } = monumentsConfig;
 const tower = list.find(({ type }) => type === 'tower')!;
 const waiting = (monuments: Monuments): ArrivingPlace[] => [...monuments['arriving']];
 
@@ -88,7 +90,7 @@ async function plant(monuments: Monuments, { x, z }: { x: number; z: number }): 
   const manifest = { chunks: { nx: 1, nz: 1, size, xmin: x - size / 2, zmin: z - size / 2 }, trees: { url: '{i}_{j}', stride: 8, chunks: [[0, 0, 400]] } };
   const row = Float32Array.from({ length: 400 * 8 }, (_, k) => [x - 100 + Math.floor(k / 8) / 2, 0, z, 5, 1, 0.2, 0.4, 0.1][k % 8]);
   const uploads = { line: () => null, run: async (job: () => unknown) => job(), tree: async () => {} };
-  const trees = new Trees('http://localhost/', manifest as never, game.trees, game.streaming, { limitFar() {} } as never, uploads as never, new InFlight(game.streaming.atOnce), (tx, tz) => monuments.occupied(tx, tz));
+  const trees = new Trees('http://localhost/', manifest as never, treesConfig, game.streaming, { limitFar() {} } as never, uploads as never, new InFlight(game.streaming.atOnce), (tx, tz) => monuments.occupied(tx, tz));
   trees.before = (tx, tz, half) => monuments.stand(tx, tz, half);
   const { fetch } = globalThis;
   globalThis.fetch = async () => new Response(row.buffer);

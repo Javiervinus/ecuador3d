@@ -27,7 +27,7 @@ async () => {
 }
 ```
 
-Un **lugar** es el id de un monumento de `config/game.json` (`'iglesiaSanFrancisco'`,
+Un **lugar** es el id de un monumento de `config/monuments.json` (`'iglesiaSanFrancisco'`,
 `'nueveDeOctubre'`…) o un marco `{lat, lon, headingDeg}`, para algo que todavía no está en el
 juego. Las coordenadas son las locales de su config (x a lo largo, z a la derecha) y **las
 alturas se miden desde el suelo bajo cada punto**. Ojo: la base de un monumento

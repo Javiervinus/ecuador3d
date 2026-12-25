@@ -6,8 +6,8 @@ import { writeByTurns } from '../../core/schedulerYield';
 import { Signal } from '../../core/signal';
 import type { GameConfig } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
-import { heldDraws } from '../../render/firstDraws';
-import { allCompiled, entered as doneEntering, stillCompiling, stillToCompile } from '../../render/shortcuts';
+import { heldDraws } from '../../render/three/firstDraws';
+import { allCompiled, entered as doneEntering, stillCompiling, stillToCompile } from '../../render/three/shortcuts';
 import { forgetUnseen, stillUnseen } from '../../render/warmup';
 import type { Hud } from '../../ui/hud';
 

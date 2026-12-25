@@ -8,7 +8,7 @@
     uv run pipeline/build_avenue_walls.py [osm.json.gz]
 
 De OpenStreetMap salen las líneas de muro (sin nombres: aquí solo queda su trazo); las reglas están en
-pipeline/planting/avenida-samborondon.json. Un muro que pisa la calzada o la vereda se corre hacia adentro; donde lo
+pipeline/plans/planting/avenida-samborondon.json. Un muro que pisa la calzada o la vereda se corre hacia adentro; donde lo
 cruza una calle, un sendero o una puerta queda abierto, y donde hay un edificio no se arma. La fila de árboles va por
 dentro. Cómo se ven está en config/game.json → avenueWalls.
 """
@@ -24,12 +24,12 @@ import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import linemerge, unary_union
 
-import build_world as world
+from world.base import build_frame
 
 ROOT = Path(__file__).resolve().parent.parent
 cfg = json.loads((ROOT / "config/region.json").read_text())
-rules = json.loads((ROOT / "pipeline/planting/avenida-samborondon.json").read_text())
-frame = world.build_frame(cfg)
+rules = json.loads((ROOT / "pipeline/plans/planting/avenida-samborondon.json").read_text())
+frame = build_frame(cfg)
 out = ROOT / cfg["outputDir"]
 manifest = json.loads((out / "manifest.json").read_text())
 cache = Path(sys.argv[1]) if len(sys.argv) > 1 else sorted((ROOT / cfg["cacheDir"]).glob("osm-avenue-samborondon-*.json.gz"))[-1]

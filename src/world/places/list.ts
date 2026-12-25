@@ -21,12 +21,12 @@ import { TOWER } from '../tower';
 import { URBANIZATION } from '../urbanization';
 import type { Frame } from './physics';
 
-/** Los tipos de lugar (world/placeKit.ts), por el nombre que llevan en config/game.json → monuments.list. */
+/** Los tipos de lugar (world/placeKit.ts), por el nombre que llevan en config/monuments.json → list. */
 const PLACE_TYPES: Record<string, PlaceType<unknown>> = { palace: PALACE, park: PARK, column: COLUMN, church: CHURCH, hemicycle: HEMICYCLE, lighthouse: LIGHTHOUSE, ferrisWheel: FERRIS_WHEEL, mall: MALL, tower: TOWER, urbanization: URBANIZATION, house: HOUSE, pavilion: PAVILION, quarter: QUARTER, cathedral: CATHEDRAL, scatter: SCATTER, footbridge: FOOTBRIDGE, street: STREET };
 
 /** El tipo de un lugar. */
 export function typeOf({ id, type }: Place): PlaceType<unknown> {
-  if (!Object.hasOwn(PLACE_TYPES, type)) throw new Error(`Lugar de tipo desconocido en config/game.json → monuments.list (${id}): ${type}`);
+  if (!Object.hasOwn(PLACE_TYPES, type)) throw new Error(`Lugar de tipo desconocido en config/monuments.json → list (${id}): ${type}`);
   return PLACE_TYPES[type];
 }
 

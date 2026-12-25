@@ -94,8 +94,8 @@ def manifest() -> dict:
 class Frame:
     """Coordenadas del juego (proyección del manifiesto menos su origen: x al este, z al sur) y el
     marco local de una calle o un lugar: origen en `a`, x a lo largo hacia `b` (o según `heading`,
-    en grados como `headingDeg` de config/game.json), z a la derecha. El rumbo calculado de `a` a
-    `b` se redondea a milésimas de grado, como se guarda en config/game.json."""
+    en grados como `headingDeg` de config/monuments.json), z a la derecha. El rumbo calculado de `a` a
+    `b` se redondea a milésimas de grado, como se guarda en config/monuments.json."""
 
     def __init__(self, man: dict, a: list, b: list | None = None, heading: float | None = None):
         self._to = Transformer.from_crs('EPSG:4326', man['proj4'], always_xy=True)
@@ -137,18 +137,18 @@ class Frame:
 
 def place_frame(target: str) -> tuple:
     """El marco de `target` y su carpeta de caché: una calle (config/streets/<nombre>/), un
-    monumento de config/game.json (su id) o 'lat,lon,rumbo'."""
+    monumento de config/monuments.json (su id) o 'lat,lon,rumbo'."""
     if (REPO / 'config' / 'streets' / target / 'spec.json').exists():
         street = Street(target)
         return street.frame(), street.cfg, cache_dir('streets', target)
-    game = json.loads((REPO / 'config' / 'game.json').read_text())
-    for m in game['monuments']['list']:
+    places = json.loads((REPO / 'config' / 'monuments.json').read_text())
+    for m in places['list']:
         if m['id'] == target:
             return Frame(manifest(), [m['lat'], m['lon']], heading=m.get('headingDeg', 0)), defaults(), cache_dir('places', target)
     try:
         lat, lon, heading = (float(v) for v in target.split(','))
     except ValueError:
-        raise SystemExit(f"'{target}' no es una calle, ni un monumento de config/game.json, ni 'lat,lon,rumbo'")
+        raise SystemExit(f"'{target}' no es una calle, ni un monumento de config/monuments.json, ni 'lat,lon,rumbo'")
     # Una carpeta por punto y rumbo: dos lugares sueltos (o dos agentes a la vez) no se pisan.
     return Frame(manifest(), [lat, lon], heading=heading), defaults(), cache_dir('places', f'point_{lat:.5f}_{lon:.5f}_{heading:g}')
 

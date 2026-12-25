@@ -79,7 +79,7 @@ export function showBlocked(): void {
 }
 
 /**
- * Se perdió la tarjeta gráfica: lo que ya se subió no se puede recuperar (render/sendOnce.ts), así que hay que abrir la
+ * Se perdió la tarjeta gráfica: lo que ya se subió no se puede recuperar (render/three/sendOnce.ts), así que hay que abrir la
  * página otra vez. La primera vez lo hace sola; si vuelve a pasar, decide la persona.
  */
 export function showGraphicsLost(reason: string): void {

@@ -1,5 +1,6 @@
 import places from 'virtual:places';
 import game from '../../../config/game.json';
+import treesConfig from '../../../config/trees.json';
 import type { GeoFrame } from '../../core/geo';
 import type { CityShadow } from '../../render/cityShadow';
 import type { AvenueWalls } from '../../world/avenueWalls';
@@ -27,7 +28,7 @@ interface TreeParts {
 /** Los árboles de los datos, los de las avenidas, y los de las veredas de las calles modeladas (siempre cargados). */
 export function plantTrees({ supply, shadow, taken, fit, avenueWalls, monuments, geo, heightmap }: TreeParts): Trees {
   const { manifest, manifestUrl, uploads, flight } = supply;
-  const trees = new Trees(manifestUrl, manifest, game.trees, game.streaming, shadow, uploads, flight, taken.treeless, fit);
+  const trees = new Trees(manifestUrl, manifest, treesConfig, game.streaming, shadow, uploads, flight, taken.treeless, fit);
   trees.more = (i, j) => avenueWalls.trees(i, j);
   // Lo que hay ahí decide qué árboles no van.
   trees.before = (x, z, half) => monuments.stand(x, z, half);

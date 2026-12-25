@@ -3,7 +3,7 @@ import type { Course } from '../core/course';
 import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { leafTexture } from '../render/shading/leafTexture';
 import { CrownMaterial, TrunkMaterial } from '../render/shading/trees';
 import { shared } from '../render/tsl';
@@ -360,6 +360,12 @@ export class Trees {
   settled(i: number, j: number): boolean {
     const k = j * this.manifest.chunks.nx + i;
     return !this.counts.has(k) || this.loaded.has(k);
+  }
+
+  /** ¿Están puestos los de todos los tramos a menos de `within` m? */
+  settledAround(x: number, z: number, within: number): boolean {
+    for (const k of this.counts.keys()) if (!this.loaded.has(k) && this.distance(k, x, z) < within) return false;
+    return true;
   }
 
   /** ¿Hay un árbol de los datos a menos de `reach` m, en el tramo (i, j)? */

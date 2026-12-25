@@ -22,7 +22,7 @@ tres clases de trabajo:
 
 Los ejemplos completos:
 - **un edificio**: el Palacio Municipal (`src/world/palace.ts`, entrada `palacioMunicipal` de
-  `config/game.json` → `monuments.list`);
+  `config/monuments.json` → `list`);
 - **una calle**: la Av. 9 de Octubre (`config/streets/nueve-de-octubre/`);
 - **una avenida con parterre, retiros y letreros**: la principal de la Alborada
   (`config/streets/rodolfo-baquerizo-nazur/`).
@@ -268,7 +268,7 @@ columna, el parque, la calle, el centro comercial, la torre, la urbanización y 
 paramétricos. Un lugar de una familia que ya existe es config, o una extensión del builder con
 config; nunca una copia.
 
-**La config va primero.** Cada lugar es una entrada corta en `config/game.json` → `monuments.list`
+**La config va primero.** Cada lugar es una entrada corta en `config/monuments.json` → `list`
 y un archivo con todo lo demás. En la entrada:
 
 - `id`, `type`, `file`, `lat`/`lon` y `headingDeg`;

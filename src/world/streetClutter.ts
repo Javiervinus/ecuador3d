@@ -3,7 +3,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import config from '../../config/clutter.json';
 import type { WorldManifest } from '../core/types';
 import type { CityShadow } from '../render/cityShadow';
-import { InstancedMesh, withOnePiece } from '../render/instancing';
+import { InstancedMesh, withOnePiece } from '../render/three/instancing';
 import type { Solid } from '../vehicles/solids';
 import type { BuildingIndex } from './buildings';
 import { CLUTTER, SPOT_STRIDE } from './clutterSpots';

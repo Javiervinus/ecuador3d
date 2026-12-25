@@ -108,7 +108,7 @@ const PARTS: Record<string, Part> = {
 
 /** Los revisores que ya existían, cada uno con su propio comando. Sin parar este proceso, que sirve las dos versiones. */
 async function checker(name: string, ...args: string[]): Promise<void> {
-  const [code] = (await once(spawn(process.execPath, [`pipeline/${name}.ts`, ...args], { stdio: 'inherit' }), 'close')) as [number | null];
+  const [code] = (await once(spawn(process.execPath, [`pipeline/checks/${name}.ts`, ...args], { stdio: 'inherit' }), 'close')) as [number | null];
   report(code === 0, name);
 }
 

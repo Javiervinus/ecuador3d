@@ -3,7 +3,7 @@
  * archivo (`PlaceSummary`). Trae los archivos de todos, así que no va en lo que se baja: solo corre al armar el juego
  * (server/placesIndex.ts) y en las pruebas.
  */
-import game from '../../../config/game.json';
+import renderConfig from '../../../config/render.json';
 import { GeoFrame } from '../../core/geo';
 import type { GameConfig } from '../../core/types';
 import type { Heightmap } from '../heightmap';
@@ -26,7 +26,7 @@ const SAME = 1e-6;
 
 const nothing = (): void => {};
 /** Lo que se mueve y se prende no hace falta aquí. */
-const STILL: Live = { fog: game.render.fog as GameConfig['render']['fog'], waterLevel: 0, ledMaterial: () => BLANK, each: nothing, reflect: nothing };
+const STILL: Live = { fog: renderConfig.fog as GameConfig['render']['fog'], waterLevel: 0, ledMaterial: () => BLANK, each: nothing, reflect: nothing };
 
 /** Sin los decimales que deja una cuenta. */
 const clean = (value: number): number => Math.round(value * 1e9) / 1e9;

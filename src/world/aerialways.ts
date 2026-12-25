@@ -4,10 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AerialLine, GameConfig, WorldManifest } from '../core/types';
 import { nextFrame } from '../core/pace';
 import { Halos } from '../render/halos';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { nightLight } from '../render/nightLight';
 import { pixelsPerMeter } from '../render/screen';
-import { sendOnce } from '../render/sendOnce';
+import { sendOnce } from '../render/three/sendOnce';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { type Node, own, shared, tsl } from '../render/tsl';
 
@@ -17,7 +17,7 @@ type CabinConfig = AerialConfig['cabin'];
 type TowerConfig = AerialConfig['tower'];
 type FogConfig = GameConfig['render']['fog'];
 
-/** Tipo de cada punto de una línea (contrato con el paso `aerial` de pipeline/build_world.py). */
+/** Tipo de cada punto de una línea (contrato con el paso `aerial` de pipeline/world/aerial.py). */
 const POINT = { tower: 0, station: 1, portal: 2 } as const;
 /** Tipo de estación (AERIAL_STATION_TYPES del pipeline). */
 const STATION = { terminal: 0, stop: 1, technical: 2 } as const;
@@ -1215,7 +1215,7 @@ export class Aerialways {
     const loops: Loop[] = [];
     for (const line of lines) {
       const kind = kinds[line.kind];
-      if (!kind) throw new Error(`config/game.json → aerialways.kinds no tiene "${line.kind}" (línea ${line.name ?? '?'})`);
+      if (!kind) throw new Error(`config/aerialways.json → kinds no tiene "${line.kind}" (línea ${line.name ?? '?'})`);
       loops.push(buildLoop(line, kind, cfg));
       // Cada línea toma decenas de milisegundos.
       await nextFrame();

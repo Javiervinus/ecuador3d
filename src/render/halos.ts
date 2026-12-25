@@ -7,7 +7,7 @@ import { type Node, tsl } from './tsl';
 
 const { Discard, Fn, If, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, exp, length, max, min, modelWorldMatrix, positionGeometry, pow, screenSize, select, smoothstep, varyingProperty, vec4 } = tsl;
 
-/** Forma de un halo (streetLights.halo en config/game.json; los faros de los carros usan la misma). */
+/** Forma de un halo (streetLights.halo en config/render.json; los faros de los carros usan la misma). */
 export type HaloConfig = Pick<
   GameConfig['render']['lighting']['streetLights']['halo'],
   'size' | 'minPixels' | 'maxPixels' | 'farFalloff' | 'core' | 'glow' | 'brightness' | 'depthPull' | 'maxDistance'

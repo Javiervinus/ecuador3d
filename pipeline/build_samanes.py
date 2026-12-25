@@ -9,7 +9,7 @@
 
 Los datos hunden cada laguna hasta el lecho del río (el relieve tiene un punto cada 10 m). Aquí cada una lleva
 su agua, su bordillo y un césped que baja a la orilla, sobre el suelo del parque. También los pisos de los paseos de la entrada. `osm.json` es la respuesta de
-Overpass (`out geom`) con el agua y los senderos del parque; las medidas están en pipeline/planting/samanes.json.
+Overpass (`out geom`) con el agua y los senderos del parque; las medidas están en pipeline/plans/planting/samanes.json.
 """
 import json
 import sys
@@ -19,13 +19,13 @@ import numpy as np
 import shapely
 from scipy.interpolate import RBFInterpolator
 
-import build_world as world
+from world.base import Ctx, build_frame, load_heightmap
 
 ROOT = Path(__file__).resolve().parent.parent
 cfg = json.loads((ROOT / "config/region.json").read_text())
-look = json.loads((ROOT / "pipeline/planting/samanes.json").read_text())["ground"]
-ctx = world.Ctx(cfg=cfg, assets={}, frame=world.build_frame(cfg), out=ROOT / cfg["outputDir"], cache=ROOT / cfg["cacheDir"])
-relief = world.load_heightmap(ctx, "solid")
+look = json.loads((ROOT / "pipeline/plans/planting/samanes.json").read_text())["ground"]
+ctx = Ctx(cfg=cfg, assets={}, frame=build_frame(cfg), out=ROOT / cfg["outputDir"], cache=ROOT / cfg["cacheDir"])
+relief = load_heightmap(ctx, "solid")
 osm = {e["id"]: e for e in json.loads(Path(sys.argv[1]).read_text())["elements"] if e["type"] == "way"}
 
 
