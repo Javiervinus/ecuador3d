@@ -107,6 +107,8 @@ export interface District {
   bbox: [number, number, number, number];
   /** Zona de fondo: también cubre ríos y campo, y no toma edificios de las demás al mezclar los límites. */
   background: boolean;
+  /** Zona medida de pocas cuadras: sus edificios no toman el estilo de la vecina al mezclar los límites (los de afuera sí pueden tomar el suyo). */
+  firm: boolean;
 }
 
 /** Lo que recibe el worker. */
@@ -164,6 +166,8 @@ export interface DistrictArea {
   why?: string;
   /** Ver District.background. */
   background?: boolean;
+  /** Ver District.firm. */
+  firm?: boolean;
   zones?: ZoneRef[];
   /** Límites hechos a mano donde OSM no tiene, en el marco de zones.json, con su fuente. */
   polygons?: { ring: number[]; source: string }[];
@@ -206,9 +210,9 @@ export function zonesOf(ref: ZoneRef, zones: Zone[]): Zone[] {
  * zones.json. Una zona que no está en los datos se salta: otra ciudad usa solo `fallback`.
  */
 export function districtSetup(config: DistrictsConfig, zones: Zone[]): DistrictSetup {
-  const areas = districtAreas(config).flatMap(({ name, style, background = false, zones: refs = [], polygons = [] }) =>
+  const areas = districtAreas(config).flatMap(({ name, style, background = false, firm = false, zones: refs = [], polygons = [] }) =>
     [...refs.flatMap((ref) => zonesOf(ref, zones).map((z) => z.rings)), ...polygons.map((p) => [p.ring])].map(
-      (rings): District => ({ name, style, rings, bbox: boxOf(rings), background }),
+      (rings): District => ({ name, style, rings, bbox: boxOf(rings), background, firm }),
     ),
   );
   const { blend, reach, fallback, wall, paint } = config;
@@ -340,6 +344,7 @@ export function districtFinder(setup: DistrictSetup): FindDistrict {
   };
   const paints = new Map(Object.entries(setup.styles).map(([id, style]) => [id, paintOf(aged(style))]));
   const areaAt = areaFinder(areas, setup.reach);
+  const firm = areas.flatMap((a, k) => (a.firm ? [k] : []));
   const [dust] = palette([tint.dust]);
 
   return (x, z, seed) => {
@@ -347,6 +352,11 @@ export function districtFinder(setup: DistrictSetup): FindDistrict {
     const shift = blend * Math.sqrt(rand(seed, SALT.distance));
     let at = areaAt(x + shift * Math.cos(angle), z + shift * Math.sin(angle));
     if (at >= 0 && areas[at].background) at = areaAt(x, z);
+    const own = firm.find((k) => {
+      const { bbox, rings } = areas[k];
+      return x > bbox[0] && z > bbox[1] && x < bbox[2] && z < bbox[3] && within(rings, x, z);
+    });
+    if (own !== undefined) at = own;
     const id = at < 0 ? setup.fallback : areas[at].style;
     const paint = paints.get(id);
     if (!paint) throw new Error(`config/districts.json: no existe el estilo "${id}"`);

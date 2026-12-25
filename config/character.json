@@ -15,7 +15,7 @@
   "vendors": {
     "corner": [9, 19], "every": 34, "apart": 13, "arcade": 1.7, "middle": 0.25, "clear": 1.7,
     "classes": { "primary": 1.2, "secondary": 1.4, "tertiary": 1.2, "residential": 0.55, "unclassified": 0.6, "living_street": 0.8 },
-    "districts": { "centro": 0.5, "suburbio": 0.42, "guasmo": 0.4, "alborada": 0.3, "sauces": 0.24, "urdesa": 0.16, "penas": 0.1, "gated": 0, "default": 0.2 },
+    "districts": { "centro": 0.5, "suburbio": 0.42, "guasmo": 0.4, "alborada": 0.3, "alborada-v": 0.3, "sauces": 0.24, "urdesa": 0.16, "penas": 0.1, "gated": 0, "default": 0.2 },
     "kinds": { "fruit": 0.32, "juice": 0.28, "stew": 0.2, "chips": 0.2 },
     "needs": {
       "fruit": { "inset": 0.95, "radius": 0.62, "free": 1.2, "slack": 3 },
@@ -33,7 +33,7 @@
     "avenues": ["primary", "secondary"]
   },
   "posters": {
-    "districts": { "centro": 0.4, "suburbio": 0.45, "guasmo": 0.42, "alborada": 0.36, "sauces": 0.32, "urdesa": 0.26, "penas": 0.1, "gated": 0, "default": 0.25 },
+    "districts": { "centro": 0.4, "suburbio": 0.45, "guasmo": 0.42, "alborada": 0.36, "alborada-v": 0.36, "sauces": 0.32, "urdesa": 0.26, "penas": 0.1, "gated": 0, "default": 0.25 },
     "height": [1.35, 2], "width": [0.3, 0.42], "second": 0.4, "offset": 0.16
   },
   "atlas": {
