@@ -79,8 +79,8 @@ export class Environment {
   private readonly maps: SkyMaps;
   /** Luz total de referencia de la foto satelital (unidades del juego). */
   private readonly selfLightReference: number;
-  private outdoors = 1;
-  private roofed = 1;
+  /** La fuerza de la luz del cielo a la hora que se ve. */
+  private strength = 1;
   /** Cuánto es de noche (0…1) en el instante mostrado. */
   private night = 0;
 
@@ -154,16 +154,16 @@ export class Environment {
 
     this.apply(celestial, instant);
     this.captureSky();
-    this.maps = new SkyMaps(renderer, this.cube.texture);
+    this.maps = new SkyMaps(renderer, this.cube.texture, this.strength);
     scene.environment = this.maps.map;
   }
 
-  /** 0 al aire libre y 1 bien adentro de un túnel, donde del cielo no llega casi nada. */
+  /**
+   * 0 al aire libre y 1 bien adentro de un túnel, donde del cielo no llega casi nada. Es para lo que pasa por él: lo que está
+   * quieto no la lee (skyMaps.ts).
+   */
   set indoors(share: number) {
-    const roofed = 1 - share * (1 - tunnels.light.ambient.inside);
-    if (roofed === this.roofed) return;
-    this.roofed = roofed;
-    this.scene.environmentIntensity = this.outdoors * roofed;
+    this.scene.environmentIntensity = 1 - share * (1 - tunnels.light.ambient.inside);
   }
 
   /** Sombras en cascada del sol (o la luna). */
@@ -306,8 +306,7 @@ export class Environment {
       this.sun.color.multiply(_c.set(lc.sun.tint));
       this.sun.intensity *= curve(lc.sun.gain, sunAlt);
     }
-    this.outdoors = curve(lc.ambient, sunAlt);
-    this.scene.environmentIntensity = this.outdoors * this.roofed;
+    this.strength = curve(lc.ambient, sunAlt);
     // Sin luz principal (sol puesto y sin luna) no se dibuja el mapa de sombras.
     this.shadow.autoUpdate = strength > lc.minShadowLight;
 
@@ -373,9 +372,9 @@ export class Environment {
     this.light(current, currentInstant);
   }
 
-  /** Funde el entorno de partida con el de destino (0 = partida, 1 = destino). */
+  /** Funde el entorno de partida con el de destino (0 = partida, 1 = destino), con la fuerza de lo último que mostró `apply`. */
   blend(t: number): void {
-    this.maps.blend(t);
+    this.maps.blend(t, this.strength);
   }
 
   /**
