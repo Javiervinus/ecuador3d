@@ -32,7 +32,7 @@ describe('the conclusion of the test that walks by itself', () => {
     expect(verdict(run(hitch, { late: 20, coincidences: [share('Piezas nuevas', 70, 2, true)] }))).toBe('Se traba al cargar cosas nuevas.');
     expect(verdict(run(hitch, { late: 20, coincidences: [share('Sombra lejana rehecha', 80, 10)] }))).toContain('sombra lejana');
   });
-  it('does not blame what happens just as often in all of them, nX
+  it('does not blame what happens just as often in all of them, nor a couple of frames', () => {
     expect(verdict(run(hitch, { late: 20, coincidences: [share('Piezas nuevas', 60, 55, true)] }))).toMatch(/^No es claro/);
     expect(verdict(run(hitch, { frames: 100, late: 2, coincidences: [share('Piezas nuevas', 100, 2, true)] }))).toMatch(/^No es claro/);
   });
