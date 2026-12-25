@@ -24,18 +24,18 @@ pisan y no se atraviesan.
 - **Hemiciclo de La Rotonda**, de cara a la 9 de Octubre. Tiene diez columnas en curva con su cornisa,
   guirnalda y escudos, dos torres de mármol con cóndores y pebeteros, las banderas de diez países y las
   estatuas de Bolívar (al norte) y San Martín (al sur) dándose la mano. Llega ya hecho en un archivo,
-  que hace `pipeline/build_rotonda.ts` con las medidas de `config/rotonda.json`; el piso y las gradas
+  que hace `pipeline/sculpture/build_rotonda.ts` con las medidas de `config/rotonda.json`; el piso y las gradas
   de afuera son de `config/grounds/zones/malecon.json`.
 - **Faro del cerro Santa Ana**. Tiene franjas en espiral, galería, linterna y haces que giran de
   noche.
 - **Escalinata Diego Noboa**, del pie del cerro Santa Ana al Faro: 444 escalones iguales en 73 tramos, con un descanso
   en cada quiebre. El eje se midió en la foto aérea, por el hueco entre los techos; el largo de cada tramo y el material
-  son supuestos (`candidate`). Sale de `uv run pipeline/plan_santa_ana.py`, que escribe
+  son supuestos (`candidate`). Sale de `uv run pipeline/plans/plan_santa_ana.py`, que escribe
   `config/grounds/zones/cerro-santa-ana.json`: hay que volver a correrlo si cambian el relieve o el eje.
 - **La Bahía**, las calles peatonales Manabí, Huancavilca y Huayna Cápac: un pasillo entre dos filas de puestos de techo
   rojo, con toldos de lona a dos aguas encima, y al lado la plaza de ladrillo del Palacio de Cristal. El ancho, el largo
   y los toldos se midieron en la foto aérea; las formas salen de fotos de Mapillary (2016 y 2023). Cuántos puestos hay y
-  qué venden es supuesto, sin letreros ni marcas. Sale de `uv run pipeline/plan_bahia.py`
+  qué venden es supuesto, sin letreros ni marcas. Sale de `uv run pipeline/plans/plan_bahia.py`
   (`config/grounds/zones/la-bahia.json` y `config/grounds/structures/la-bahia.json`); necesita los pasajes abiertos en
   el mapa (`buildings.alleys.open`).
 - **Arco del Puente de la A**, sobre el Estero Salado. Un cajón de acero blanco cruza las dos calzadas

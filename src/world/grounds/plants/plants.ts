@@ -22,7 +22,7 @@ const base = file as unknown as PlantsConfig;
 /** La config con los ajustes del perfil (celular, liviano) encima. */
 export const plantsConfig: PlantsConfig = activeProfiles.reduce((cfg, name) => overlay(cfg, base.profiles[name] ?? {}), base);
 
-/** Lo plantado en cada zona (lo arma pipeline/plant_grounds.py). Se baja como dato y no con `import()`: un módulo que falla no se puede volver a pedir. */
+/** Lo plantado en cada zona (lo arma pipeline/plans/plant_grounds.py). Se baja como dato y no con `import()`: un módulo que falla no se puede volver a pedir. */
 const PLANTING = import.meta.glob<string>('../../../../config/grounds/plants/*.json', { query: '?url', import: 'default', eager: true });
 
 /** Las detalladas de una especie: todas sus plantas, y la malla con las que están cerca. */

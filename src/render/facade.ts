@@ -23,7 +23,7 @@ export function signLetters(shops: ShopConfig): string[] {
   return [...shops.lettering.letters];
 }
 
-/** Ancho de cada letra en las dos tipografías (ver pipeline/build_letters.py). */
+/** Ancho de cada letra en las dos tipografías (ver pipeline/textures/build_letters.py). */
 const advances = letterMetrics.advances.map((face) => face.map((w) => Math.round(w * LETTER_UNIT)));
 const widthOf = (glyphs: number[], face: number): number => glyphs.reduce((sum, g) => sum + (advances[face][g] ?? 0), 0);
 
@@ -41,7 +41,7 @@ function signText(shops: ShopConfig): { texture: THREE.DataTexture; rows: number
   if (cached) return cached;
   const letters = signLetters(shops);
   if (advances.some((face) => face.length !== letters.length)) {
-    throw new Error('config/letters.json no corresponde a shops.lettering.letters: correr pipeline/build_letters.py');
+    throw new Error('config/letters.json no corresponde a shops.lettering.letters: correr pipeline/textures/build_letters.py');
   }
   const words = shops.kinds.flatMap((kind) => kind.words);
   const empty = shops.kinds.find((kind) => kind.words.length === 0);

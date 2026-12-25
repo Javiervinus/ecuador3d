@@ -11,7 +11,7 @@ const TAU = Math.PI * 2;
 const PLAIN = 3;
 
 /**
- * Qué es cada vértice (pipeline/build_rotonda.ts), en 16 bits: la capa de su dibujo (2 bits), y si es un bronce o un
+ * Qué es cada vértice (pipeline/sculpture/build_rotonda.ts), en 16 bits: la capa de su dibujo (2 bits), y si es un bronce o un
  * adorno de mármol, si va espejado (1), si es de mármol (1) y su giro (12); si es de color liso, su color en la
  * paleta (6) y su tono (6).
  */

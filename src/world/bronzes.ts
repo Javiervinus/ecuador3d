@@ -29,7 +29,7 @@ export interface Bronzes {
   distance: number;
 }
 
-/** Baja el Hemiciclo de La Rotonda (pipeline/build_rotonda.ts): se sube tal cual, sin armar nada. */
+/** Baja el Hemiciclo de La Rotonda (pipeline/sculpture/build_rotonda.ts): se sube tal cual, sin armar nada. */
 export async function loadBronzes(uploads: Uploads): Promise<Bronzes> {
   const response = await fetch(new URL(files.mesh, document.baseURI).href);
   if (!response.ok) throw new Error(`${files.mesh}: ${response.status}`);

@@ -1,5 +1,5 @@
 {
-  "source": "Bordillo amarillo del parterre: fotos de Mapillary, kaart_2, 2023-04-12, CC BY-SA 4.0 (786538762642601, 189020853961805, 740629511094706). Lo escribe pipeline/plan_suburbio.py.",
+  "source": "Bordillo amarillo del parterre: fotos de Mapillary, kaart_2, 2023-04-12, CC BY-SA 4.0 (786538762642601, 189020853961805, 740629511094706). Lo escribe pipeline/plans/plan_suburbio.py.",
   "paint": [
     {"photos": "786538762642601, 189020853961805", "ring": [-6944.5, 4398.7, -6831.2, 4288.5, -6828.2, 4291.7, -6941.4, 4401.8]},
     {"photos": "740629511094706, 901170794274666", "ring": [-6827.6, 4285.0, -6745.9, 4205.6, -6739.7, 4211.9, -6821.4, 4291.4]}

@@ -36,7 +36,7 @@ Los lugares modelados a mano (íconos, centros comerciales, urbanizaciones y cal
 | Calles | OpenStreetMap | Se dibujan nítidas encima de la foto satelital, que de cerca es borrosa: calzada por material, veredas, carriles y pasos cebra. |
 | Árboles | Meta y WRI, High Resolution Canopy Height Maps v2 | Cada copa con su altura real y su radio; el color sale de la foto. |
 | Muros de la avenida Samborondón (km 0 a 3) | OpenStreetMap (`barrier=wall`) | `pipeline/build_avenue_walls.py` corre hacia adentro lo que pisa una calle y deja abierto cada paso → `config/avenues/samborondon.json`, sin nombres. Alto, color y la fila de árboles de adentro, sin confirmar: `config/game.json` → `avenueWalls` (`enabled: false` los quita, con los árboles del parterre). Ancho del parterre y del separador junto a los carriles de retorno: `config/streets-fit.json` → `avenues` (lo aplica `npm run streets`); asfalto y nariz de los retornos: `config/pavement.json` → `streets.fresh`; sin cables de barrio mientras `avenueWalls.wires` sea `false`. |
-| Postes y línea de 69 kV de la avenida Samborondón | OpenStreetMap (los postes de la línea), sombras en la imagen de Esri (cada poste de luz) y fotos de Mapillary (aspecto) | `pipeline/build_avenue_poles.py` corre lo que cae en una calle, un muro o una casa → `config/avenues/samborondon-poles.json`. Los que faltan en el mapa van repartidos y marcados como inferidos; las medidas son estimadas |
+| Postes y línea de 69 kV de la avenida Samborondón | OpenStreetMap (los postes de la línea), sombras en la imagen de Esri (cada poste de luz) y fotos de Mapillary (aspecto) | `pipeline/plans/build_avenue_poles.py` corre lo que cae en una calle, un muro o una casa → `config/avenues/samborondon-poles.json`. Los que faltan en el mapa van repartidos y marcados como inferidos; las medidas son estimadas |
 | Agua | Overture Maps | Opaca, con el color de la foto del río y del sedimento. Al ras se ve cielo y no el color del agua; las olas que no caben en un píxel inclinan el reflejo (`water.waves.graze`, `water.reflection.sky`). |
 
 Límites de las fuentes:
@@ -136,7 +136,7 @@ celda). `--steps seat` pasa esa regla por toda la ciudad y corrige los que se ap
 `seatTolerance` m, sin mover los techos.
 
 Los celulares usan la vista general achicada y comprimida (4,6 MB): la arma `npm run overview`
-(`pipeline/build_overview.ts`, necesita `ktx`) después de `npm run data`, y antes de publicar. Sin ese
+(`pipeline/textures/build_overview.ts`, necesita `ktx`) después de `npm run data`, y antes de publicar. Sin ese
 archivo se achica al cargar, y ocupa cuatro veces más memoria.
 
 En desarrollo, el servidor de Vite (`npm run dev` o `npm run preview`) además expande los links
@@ -236,7 +236,7 @@ coincide, el juego avisa en la consola y usa los anchos de los datos.
   muestra uno solo con dos brazos, `world/streetLamps.ts` lo pone en el medio, a más de 30 cm de las dos calzadas, y
   quita el que sobra; su otra luz es una más de la lista, y por el parterre no van cables. La lista nombra cada poste
   por su lugar en `lamps.bin`: si al rehacer el mapa alguno cambia, ese vuelve a ser de un brazo.
-- **Autos estacionados en su calle medida** (`pipeline/fit_streets_parked.ts`): el carril de estacionamiento se
+- **Autos estacionados en su calle medida** (`pipeline/streets/fit_streets_parked.ts`): el carril de estacionamiento se
   cierra solo frente a la pared que estorba, no en toda la cuadra. El auto que ya no cabe en su puesto se corre
   hasta 6 m por la misma cuadra; si estorba al tráfico (con el ancho de un bus donde pasan buses), queda encima
   de otro, tapa una parada (`src/world/streets/stops.ts`) o pisa un paso cebra, no va.
@@ -284,7 +284,7 @@ parte:
   contorno y la media cancha. El césped lleva franjas de corte. La superficie sale de la foto
   (`grounds.pitchPhoto`): césped, césped sintético, o piso pintado azul o turquesa; si la foto no lo dice, de
   `surface` de OSM. El paso `pitch_surfaces` la vuelve a decidir sin rehacer las calles.
-- **Pisos de un parque**: `floors` en `pipeline/planting/<parque>.json` (explanadas, paseos y ancho de los
+- **Pisos de un parque**: `floors` en `pipeline/plans/planting/<parque>.json` (explanadas, paseos y ancho de los
   senderos) y el paso `park_floors`, después de `roads`, los pone en los chunks como un solo piso de adoquín.
   `floors.lawn` es el césped del resto del parque (clave `g` del chunk), seco donde la foto muestra tierra.
 
@@ -369,7 +369,7 @@ semilla propia.
     `buildings.facade.shops.interiors`: siluetas, paletas y la distribución de cada tipo.
   - El letrero puede ser un tablero, una caja de luz, una lona, estar pintado en la pared o ir en la
     cenefa de un toldo (`shops.signs`, con el peso de cada uno). Las letras salen de dos tipografías
-    libres guardadas como distancias al borde: `uv run pipeline/build_letters.py` las vuelve a armar.
+    libres guardadas como distancias al borde: `uv run pipeline/textures/build_letters.py` las vuelve a armar.
   - Una cadena lleva el mismo color en todas sus sucursales.
 - **Calles comerciales**: donde hay muchos negocios juntos (≥ 5 edificios con negocios y ≥ 15 %
   de los edificios en 110 m, o ≥ 3 en 90 m de la misma calle), toda la planta baja son locales.
@@ -516,14 +516,14 @@ el piso es césped. Los troncos y los maceteros no dejan pasar; las matas sí.
 Dónde va cada planta está en `config/grounds/plants/<zona>.json`, que se genera:
 
 ```bash
-uv run pipeline/plant_grounds.py malecon
-uv run pipeline/plant_grounds.py puerto-santa-ana
-uv run pipeline/plant_grounds.py samanes
-uv run pipeline/plan_seminario.py && uv run pipeline/plant_grounds.py seminario
+uv run pipeline/plans/plant_grounds.py malecon
+uv run pipeline/plans/plant_grounds.py puerto-santa-ana
+uv run pipeline/plans/plant_grounds.py samanes
+uv run pipeline/plans/plan_seminario.py && uv run pipeline/plans/plant_grounds.py seminario
 ```
 
 En el Parque Samanes el suelo propio son las tres lagunas y los paseos de la entrada sur; lo arma
-`pipeline/build_samanes.py` con el agua de OSM y las medidas de `pipeline/planting/samanes.json`.
+`pipeline/build_samanes.py` con el agua de OSM y las medidas de `pipeline/plans/planting/samanes.json`.
 Ahí las plantas son solo las que se ven en la foto (`data`), con su copa y su alto. También están ahí la
 plaza redonda del estadio (`plazas`) y las huellas de los datos que se quitan (`clear`, `clearHouses`, `clearPitches`).
 La pista de atletismo (`tracks`), el auditorio de la concha (`bowls`), el canal (`canals`) y las zonas sin cables de la calle (`wireless`)
@@ -531,16 +531,16 @@ también salen de ese archivo.
 El matorral del norte del parque sale de `trees.photo.thickets` (`config/region.json`), en el paso `park_trees`.
 En los archivos de árboles, un radio negativo es una mata: copa desde el suelo, sin tronco.
 
-El script lee los niveles de la zona y las reglas de `pipeline/planting/` (qué lleva cada jardín:
+El script lee los niveles de la zona y las reglas de `pipeline/plans/planting/` (qué lleva cada jardín:
 mezcla de árboles, macizos, setos, hileras, macetas). Los árboles que vio el satélite conservan su
 lugar, su alto y su copa; la especie es una estimación. Nada cae en escaleras, agua, calles,
 edificios ni bajo los puentes, y las ramas quedan altas sobre las pasarelas. Si cambian los niveles, hay que volver a correrlo.
 
 El **Parque Seminario** es otro suelo propio con las mismas piezas y especies. Su plano (jardines, caminos,
-pileta, reja, faroles y bancas) lo dibuja `pipeline/plan_seminario.py` en el marco de las calles.
-Las iguanas, las tortugas de la pileta, las raíces de los ceibos, los arquitos de los jardines y el herraje de la reja los reparte después `pipeline/place_seminario.py`
+pileta, reja, faroles y bancas) lo dibuja `pipeline/plans/plan_seminario.py` en el marco de las calles.
+Las iguanas, las tortugas de la pileta, las raíces de los ceibos, los arquitos de los jardines y el herraje de la reja los reparte después `pipeline/plans/place_seminario.py`
 (tipo `scatter`, `world/scatter.ts`: formas repetidas con instancias), con las ramas bajas que encuentra
-`pipeline/build_perches.ts`. Bajo sus copas pasan claros de sol y rebota más luz que en el resto: `config/plants.json` →
+`pipeline/plans/build_perches.ts`. Bajo sus copas pasan claros de sol y rebota más luz que en el resto: `config/plants.json` →
 `look.grove`.
 
 ## Puentes y malecones
@@ -675,7 +675,7 @@ Otras formas del mismo archivo: `fences` (cercas de malla), `shells` (concha ac�
 abovedado), `sheds` (naves y casas de techo a dos o cuatro aguas, con linterna, vanos y portal), `podiums` (edificio
 bajo con portal, techo de terraza, escaleras y pilotes hacia el agua), `sails` (velas de tela tensada con sus mástiles y cables; los muebles de una terraza van en `pieces` de su podio: las mesas chocan desde el inicio, pero se arman a `draw.tables.reach` m; `glows` son luces cálidas de noche), `fans` (bancas en abanico), `tracks` (pista pintada sobre el suelo), `mats` (pisos de juegos) y `rafts` (plantas flotantes).
 
-**Las piletas de la entrada a La Puntilla** (las dos rotondas bajo el paso elevado) las escribe `pipeline/plan_puntilla.py` en
+**Las piletas de la entrada a La Puntilla** (las dos rotondas bajo el paso elevado) las escribe `pipeline/plans/plan_puntilla.py` en
 `config/grounds/zones/entrada-puntilla.json`. Los datos traen toda agua al nivel del río: el paso `terrain` baja el relieve
 ahí a −4 m, y una pileta tierra adentro queda como un hoyo. `even` lo empareja y la pileta lleva su propia agua; qué agua va
 sobre cada fondo lo dice `config/grounds/ponds.json` (`floors`). A las otras lagunas del mapa todavía les pasa.
@@ -686,7 +686,7 @@ cimborrio con sus medidas y colores en `config/sites/catedral-metropolitana.json
 (`overheadWires.bare`).
 
 La **Plaza Rocafuerte** (piso, bolardos y taza de la pileta) es de la iglesia de San Francisco, en `config/monuments.json`; sus
-maceteros, bancas, faroles y el monumento los dibuja `pipeline/plan_rocafuerte.py` en `config/sites/plaza-rocafuerte.json`.
+maceteros, bancas, faroles y el monumento los dibuja `pipeline/plans/plan_rocafuerte.py` en `config/sites/plaza-rocafuerte.json`.
 
 **Los edificios del Malecón 2000** son del tipo `pavilion` (`world/pavilion.ts`): torres mirador, clubes, galerías,
 museo, cine, quioscos, las letras GUAYAQUIL y el monumento a Olmedo. Cada grupo es un archivo de `config/sites/`
@@ -697,8 +697,8 @@ punto no se arma; con `posts`, el poste de luz de un puente lo dibuja el lugar a
 datos; con `opens`, un puente peatonal queda sin borde en ese contorno, para salir de él a un piso del lugar. Así se
 hicieron el del arco del Malecón del Salado y los balcones del Velero (el `build.py` de cada carpeta de `config/sites/`
 escribe su archivo). Lo que no se pudo confirmar con una foto dice por qué en
-`candidate`. Las letras salen de `pipeline/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
-`pipeline/build_olmedo.ts` (`config/sites/figures/`).
+`candidate`. Las letras salen de `pipeline/textures/build_glyphs.py` (`config/glyphs.json`) y los bronces de Olmedo, de
+`pipeline/sculpture/build_olmedo.ts` (`config/sites/figures/`).
 
 **Las paradas de la Metrovía del parterre** (`config/sites/paradas-metrovia.json`, tipo `stops` en `monuments.list`)
 son un solo modelo repetido: el archivo trae las medidas del modelo y, por parada, el sitio, el giro, el largo y el
@@ -819,7 +819,7 @@ parar para no pisar la calzada de las otras calles del cruce.
   por nivel de detalle (cuatro, de ~8 mil triángulos a ~200) saca de ahí a la persona que le toca. Son los
   mismos dibujos con una persona que con doscientas. Los cambios de nivel se funden con un tramado, y la
   sombra de los cercanos usa el nivel simple. La velocidad de la zancada sale del clip: los pies no patinan.
-- **Datos**: `npm run people` (`pipeline/build_people.ts`, necesita `ktx`) baja el paquete, comprueba su
+- **Datos**: `npm run people` (`pipeline/people/build_people.ts`, necesita `ktx`) baja el paquete, comprueba su
   suma y arma `public/people/`: 6,7 MB, que se descargan después de empezar y suben de a poco. También
   arma los personajes Vecino y Vecina (4,8 MB, uno solo al empezar) con dos de esas personas.
 

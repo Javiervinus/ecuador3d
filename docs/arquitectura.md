@@ -55,6 +55,11 @@ flowchart LR
 | `src/meter/` | El medidor de rendimiento (`?medir=`) | |
 | `src/dev/` | Las fotos y medidas de la consola de pruebas (`__gye`), que no se publica | |
 | `server/` | Lo que corre al armar la app y en Cloudflare | |
+| `pipeline/` | Lo que hace los datos: `build_world.py` corre los pasos del mapa, que están en `pipeline/world/` | |
+| `pipeline/streets/` | Cuánto se angosta cada calle donde las casas no dejan vereda (`npm run streets`) | |
+| `pipeline/plans/` | Lo que se corrió una vez para sacar la config de un barrio, y sus reglas (`planting/`) | |
+| `pipeline/sculpture/`, `pipeline/people/`, `pipeline/textures/` | Las estatuas, la gente, y las texturas y letras | |
+| `pipeline/checks/` | Las revisiones de barrios, cercas y materiales | |
 | `tests/`, `tools/` | Las pruebas, y lo que se revisa antes de publicar | |
 
 Los límites entre carpetas los revisa `.oxlintrc.json`. Tampoco hay vueltas: si A importa a B, B no importa a A.

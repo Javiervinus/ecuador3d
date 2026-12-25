@@ -7,7 +7,7 @@ import type { Uploads } from './uploads';
 
 /**
  * Materiales con relieve (asfalto, enlucido, bloque, teja…): dos arreglos de texturas comunes a todo lo
- * que se dibuja, una capa por material (config/materials.json, los arma pipeline/build_materials.ts).
+ * que se dibuja, una capa por material (config/materials.json, los arma pipeline/textures/build_materials.ts).
  * Mientras no bajan, cada capa es lisa y de su color medio: nada espera por ellas.
  */
 

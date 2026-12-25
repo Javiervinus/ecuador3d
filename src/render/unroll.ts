@@ -7,7 +7,7 @@ const { If, int } = tsl;
  * bordes (4 por píxel), y no una por píxel, cualquier programa de píxel que tenga un `for`, `loop`, `while` o
  * `switch`, aunque no pase por él: les pone adentro un contador `volatile` (WebKit, MetalFunctionWriter.cpp →
  * DECLARE_FORWARD_PROGRESS). El suelo, las casas y el cielo costaban ocho a diez veces más que en Chrome.
- * `pipeline/check_pixel_loops.ts` revisa que no vuelva a entrar ninguno.
+ * `pipeline/checks/check_pixel_loops.ts` revisa que no vuelva a entrar ninguno.
  *
  * `body` se arma al compilar: `k` es un número de JavaScript, y lo que dependa solo de él ya sale resuelto.
  */

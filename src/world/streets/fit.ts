@@ -25,7 +25,7 @@ export function laneOffset(lanes: number, lane: number, laneWidth: number, width
 export const GONE = -128;
 
 /**
- * Columnas del archivo (`npm run streets` lo arma; ver pipeline/fit_streets_build.ts). Las vías son las que
+ * Columnas del archivo (`npm run streets` lo arma; ver pipeline/streets/fit_streets_build.ts). Las vías son las que
  * pisa un carro (también las de servicio, que no se ajustan) y los senderos, enteras; `s` es lo recorrido por su eje. Los tamaños van en `cfg.quantum` m y lo demás en cm.
  */
 export interface FitColumns {

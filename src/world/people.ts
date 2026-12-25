@@ -19,7 +19,7 @@ export interface PeopleClip {
   stride: number;
 }
 
-/** Lo que arma pipeline/build_people.ts junto a los datos. */
+/** Lo que arma pipeline/people/build_people.ts junto a los datos. */
 interface Manifest {
   box: { min: number[]; size: number };
   vertices: { count: number; bytes: number };
@@ -102,7 +102,7 @@ async function sendColors(renderer: THREE.WebGPURenderer, uploads: Uploads, colo
 }
 
 /**
- * Las personas que se dibujan (config/people.json; las arma pipeline/build_people.ts): una malla
+ * Las personas que se dibujan (config/people.json; las arma pipeline/people/build_people.ts): una malla
  * instanciada por nivel de detalle para todas, sus sombras con el nivel simple y una mancha de contacto
  * bajo los pies. Cuesta los mismos dibujos con una persona que con doscientas.
  */

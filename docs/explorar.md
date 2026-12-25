@@ -121,7 +121,7 @@ que se elige:
 - **Vecino** (el de siempre al empezar) y **Vecina**: dos de los peatones (Microsoft Rocketbox, MIT), con su
   piel y su ropa a 1024 px, en un `.glb` de 2-3 MB cada uno. Quietos y caminando usan sus propios clips; ese
   paquete no trae correr, saltar, nadar, planear ni manejar, así que esos se pasan hueso por hueso desde los
-  del Humano (`pipeline/people_player.ts`).
+  del Humano (`pipeline/people/people_player.ts`).
 - **Humano**: *Universal Base Characters* con animaciones de *Universal Animation Library*, de Quaternius
   (CC0). Va armado en un solo `.glb` de ~1 MB, con texturas WebP y solo las 8 animaciones que se usan. Está en
   git porque el sitio de donde se bajaba su cuerpo ya no existe. La

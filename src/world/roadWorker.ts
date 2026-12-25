@@ -137,7 +137,7 @@ interface ChunkData {
   /** Parques: anillo exterior y huecos. */
   p?: number[][][];
   f?: RawPitch[];
-  /** Pasto de un parque (`floors.lawn` en pipeline/planting/<parque>.json): anillo exterior y huecos. */
+  /** Pasto de un parque (`floors.lawn` en pipeline/plans/planting/<parque>.json): anillo exterior y huecos. */
   g?: number[][][];
   /** Esquinas con semáforo, y las que se corrieron a su sitio: ver `paintCorners`. */
   c?: number[];

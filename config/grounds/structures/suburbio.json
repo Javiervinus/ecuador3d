@@ -1,5 +1,5 @@
 {
-  "note": "Lo escribe pipeline/plan_suburbio.py: ahí está de dónde sale cada medida y qué es supuesto (las fachadas del mercado y lo que se vende).",
+  "note": "Lo escribe pipeline/plans/plan_suburbio.py: ahí está de dónde sale cada medida y qué es supuesto (las fachadas del mercado y lo que se vende).",
   "bridges": {},
   "rails": [
     {"id": "parada-baranda-no", "type": "station-mesh", "line": [[-6812.99, 4274.27], [-6799.37, 4261.02]]},

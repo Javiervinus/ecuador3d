@@ -197,7 +197,7 @@ export const avenueLights = {
 
 /**
  * Los postes de la avenida Samborondón (config/avenues/samborondon-poles.json, de
- * pipeline/build_avenue_poles.py): los de luz de dos brazos, por el medio del parterre, y los de la línea de 69 kV,
+ * pipeline/plans/build_avenue_poles.py): los de luz de dos brazos, por el medio del parterre, y los de la línea de 69 kV,
  * al borde este, con sus cables. Se arman por tramos al acercarse.
  */
 export class AvenuePoles {

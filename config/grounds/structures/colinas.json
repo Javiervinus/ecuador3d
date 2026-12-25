@@ -1,5 +1,5 @@
 {
-  "note": "Lo escribe pipeline/plan_colinas.py: ahí está de dónde sale cada medida y qué es supuesto.",
+  "note": "Lo escribe pipeline/plans/plan_colinas.py: ahí está de dónde sale cada medida y qué es supuesto.",
   "bridges": {},
   "rails": [],
   "openings": [],

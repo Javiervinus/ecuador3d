@@ -1,5 +1,5 @@
 {
- "source": "Grava roja con medias lunas blancas: imagen satelital de Esri (Maxar, 2025-05) y Mapillary, kaart_2, 2023-04-14, CC BY-SA 4.0. Bordillo amarillo: las mismas fotos (sus números, en cada tramo); la imagen satelital no llega a mostrar si sigue pintado. Lo escribe pipeline/plan_verge.py.",
+ "source": "Grava roja con medias lunas blancas: imagen satelital de Esri (Maxar, 2025-05) y Mapillary, kaart_2, 2023-04-14, CC BY-SA 4.0. Bordillo amarillo: las mismas fotos (sus números, en cada tramo); la imagen satelital no llega a mostrar si sigue pintado. Lo escribe pipeline/plans/plan_verge.py.",
  "look": {
   "depth": 3.3,
   "red": "#5f3b30",
