@@ -237,7 +237,6 @@
     "src/render/environment.ts": 1
   },
   "eslint(no-restricted-imports)": {
-    "src/core/bootGuard.ts": 1,
     "src/render/facade.ts": 1,
     "src/render/materials.ts": 1,
     "src/render/pavingMaterial.ts": 1,
@@ -246,13 +245,7 @@
     "src/render/shading/plants.ts": 1,
     "src/render/shading/relief.ts": 3,
     "src/render/shading/roads.ts": 4,
-    "src/render/waterMaterial.ts": 1,
-    "src/world/buildings.ts": 1,
-    "src/world/figures.ts": 1,
-    "src/world/grounds/plants/plants.ts": 1,
-    "src/world/imagery.ts": 1,
-    "src/world/roads.ts": 1,
-    "src/world/streetLamps.ts": 1
+    "src/render/waterMaterial.ts": 1
   },
   "eslint(no-unsafe-optional-chaining)": {
     "src/render/cardLog.ts": 1

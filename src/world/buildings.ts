@@ -12,7 +12,7 @@ import { sendOnce } from '../render/sendOnce';
 import { reliefTableTexture } from '../render/shading/relief';
 import type { SurfaceMaterial } from '../render/surfaceMaterial';
 import type { Uploads } from '../render/uploads';
-import { startFailed } from '../ui/bootNotice';
+import { startFailed } from '../core/failures';
 import { META_STRIDE, ROOF_KIND, packShopMix } from './buildingFormat';
 import type { Heightmap, HeightPatch } from './heightmap';
 import type { ArcadeShape, BuildError, BuildRequest, BuildResult, BuildingStyle, DetailRequest, DetailResult, ForgetRequest, SetupRequest, SkylineResult } from './buildingWorker';
