@@ -1254,7 +1254,6 @@ body.map-open .radar {
   letter-spacing: 0.04em;
 }
 .loading .loading-note {
-  margin: 18px 0 0;
   font: 500 14px/1.45 var(--sans);
   letter-spacing: 0;
   color: rgba(244, 248, 251, 0.86);
