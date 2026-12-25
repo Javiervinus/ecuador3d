@@ -79,7 +79,7 @@
     "fruitRed": { "color": "#9c3324", "finish": "paint" },
     "fruitOrange": { "color": "#bd6a22", "finish": "paint" },
     "stationRed": { "color": "#8b2f28", "finish": "corrugated" },
-    "courtBlue": { "color": "#3f6684", "finish": "concrete" },
+    "courtBlue": { "color": "#34566f", "finish": "concrete" },
     "courtLine": { "color": "#b9bcb8", "finish": "concrete" },
     "plazaRed": { "color": "#9a6451", "finish": "concrete" },
     "redPaint": { "color": "#7c211c", "finish": "paint" },

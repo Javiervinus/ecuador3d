@@ -577,7 +577,7 @@ async function main(): Promise<void> {
           curb: curbSide,
           streets: () => traffic?.net ?? null,
           ready: (x, z) => trafficTried && buildings.settled(x, z) && roads.surfaceAt(x, z) !== null,
-          clear: (x, z) => avenueWalls.wireless(x, z),
+          clear: (x, z) => grounds.poleless(x, z) || avenueWalls.wireless(x, z),
           deck: (x, z) => bridges?.deckAt(x, z, Infinity) ?? -Infinity,
           bare: (x, z) => grounds.wireless(x, z) || avenueWalls.wireless(x, z) || game.overheadWires.bare.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r),
         })

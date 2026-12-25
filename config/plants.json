@@ -62,6 +62,18 @@
         }
       ]
     },
+    "almendro_joven": {
+      "name": "Almendro joven de parterre (Terminalia catappa)", "near": 1, "range": 1, "solid": [0.14, 5], "shift": 0.3, "tone": 0.1, "sink": 0.1,
+      "parts": [
+        {
+          "kind": "tree", "stem": 2.2, "radius": 2.4,
+          "crown": {"tiers": [[0.05, 1, 5], [0.1, 0.45, 2], [0.45, 0.72, 4], [0.8, 0.35, 2], [1, 0, 1]], "jitter": 0.45, "density": 0.35, "layout": "tiers", "size": [0.55, 0.85], "clusters": 0, "flat": 0.42, "height": 2.4},
+          "wood": {"flare": 1.4, "flutes": 0.03, "fork": 0.9, "limbs": 6, "lean": 0.35, "trunks": 1, "sides": 7, "twigs": 2, "palette": [["#3a332b", "#6d6254"]], "radius": 0.1},
+          "leaves": {"place": [0.4, 1.1], "outward": 0.35, "up": 0.8, "tumble": 0.8, "whole": 0.4, "cells": ["broadA", "broadB"], "cards": 150, "size": [0.62, 0.9], "palette": [["#24391c", "#667f38"], ["#20341a", "#5a7432", 0.8], ["#4a4a1c", "#93903f", 0.15]]},
+          "far": {"leaves": {"cells": ["clump"], "place": [0.35, 1.02], "cards": 52, "size": [0.6, 1.2]}}
+        }
+      ]
+    },
     "neem": {
       "name": "Neem (Azadirachta indica)", "near": 1, "range": 1, "variants": 2, "solid": [0.24, 5], "shift": 0.35, "tone": 0.1, "sink": 0.1,
       "parts": [
