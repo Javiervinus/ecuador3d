@@ -9,7 +9,7 @@ import { fogLight, fogNode } from './fog';
 import { lighting } from './lightingUniforms';
 import { NightLight, nightLight } from './nightLight';
 import { SkyDome } from './skyDome';
-import { shared, tsl } from './tsl';
+import { SkyMaps } from './skyMaps';
 
 type RenderConfig = GameConfig['render'];
 type Curve = readonly (readonly number[])[];
@@ -64,32 +64,19 @@ interface LightState {
  * atravesar la misma atmósfera; las nubes devuelven esas dos luces. Así, con la misma escala, la
  * sombra, el cielo y la bruma cuadran entre sí a cualquier hora.
  *
- * La luz ambiente es un mapa de entorno prefiltrado (PMREM) que usan todos los materiales.
- * Prefiltrarlo cuesta unos milisegundos, así que no se rehace en cada frame: al elegir otra
- * hora se prepara una vez el de la hora de destino y, durante el time-lapse, se funde el de
- * partida con el de llegada (el filtrado es lineal, así que fundir mapas equivale a fundir cielos).
+ * La luz ambiente es un mapa del cielo que usan todos los materiales (skyMaps.ts).
  */
 export class Environment {
   readonly sun: SunLight;
-  /** Mapa de entorno (PMREM) que usan todos los materiales; se actualiza en su lugar. */
-  readonly envMap: THREE.Texture;
   private readonly sky: SkyDome;
   private readonly shadow: CityShadow;
   private readonly params: SkyParams;
   private readonly look: SkyLook;
-  private readonly pmrem: THREE.PMREMGenerator;
   private readonly cube: THREE.CubeRenderTarget;
   private readonly cubeCamera: THREE.CubeCamera;
   private readonly captureScene = new THREE.Scene();
   private readonly groundMaterial: THREE.MeshBasicMaterial;
-  /** Entorno que se ve y los dos extremos del fundido (partida → destino). */
-  private readonly shown: THREE.RenderTarget;
-  private readonly from: THREE.RenderTarget;
-  private readonly to: THREE.RenderTarget;
-  private readonly mix = shared(0);
-  private readonly fromMap = tsl.texture(new THREE.Texture());
-  private readonly toMap = tsl.texture(new THREE.Texture());
-  private readonly blendQuad: THREE.QuadMesh;
+  private readonly maps: SkyMaps;
   /** Luz total de referencia de la foto satelital (unidades del juego). */
   private readonly selfLightReference: number;
   private outdoors = 1;
@@ -164,22 +151,11 @@ export class Environment {
       this.groundMaterial,
     );
     this.captureScene.add(skyCopy, ground);
-    this.pmrem = new THREE.PMREMGenerator(renderer);
-
-    const blend = new THREE.NodeMaterial();
-    blend.name = 'environment-blend';
-    blend.depthTest = false;
-    blend.depthWrite = false;
-    blend.fragmentNode = tsl.mix(this.fromMap, this.toMap, this.mix);
-    this.blendQuad = new THREE.QuadMesh(blend);
 
     this.apply(celestial, instant);
     this.captureSky();
-    this.shown = this.pmrem.fromCubemap(this.cube.texture);
-    this.from = this.pmrem.fromCubemap(this.cube.texture);
-    this.to = this.pmrem.fromCubemap(this.cube.texture);
-    this.envMap = this.shown.texture;
-    scene.environment = this.envMap;
+    this.maps = new SkyMaps(renderer, this.cube.texture);
+    scene.environment = this.maps.map;
   }
 
   /** 0 al aire libre y 1 bien adentro de un túnel, donde del cielo no llega casi nada. */
@@ -391,28 +367,15 @@ export class Environment {
    * (una sola vez) el de la hora de destino. Luego `blend` los funde.
    */
   beginTransition(current: Celestial, currentInstant: Date, target: Celestial, targetInstant: Date): void {
-    // Copia de lo que se ve. Los dos mapas van distintos: con el mismo en ambos, el shader los
-    // dejaría unidos en uno solo para siempre.
-    this.drawBlend(this.shown.texture, this.to.texture, 0, this.from);
     this.light(target, targetInstant);
     this.captureSky();
-    this.pmrem.fromCubemap(this.cube.texture, this.to);
+    this.maps.headFor(this.cube.texture);
     this.light(current, currentInstant);
   }
 
   /** Funde el entorno de partida con el de destino (0 = partida, 1 = destino). */
   blend(t: number): void {
-    this.drawBlend(this.from.texture, this.to.texture, t, this.shown);
-  }
-
-  private drawBlend(a: THREE.Texture, b: THREE.Texture, t: number, into: THREE.RenderTarget): void {
-    this.fromMap.value = a;
-    this.toMap.value = b;
-    this.mix.value = t;
-    const previous = this.renderer.getRenderTarget();
-    this.renderer.setRenderTarget(into);
-    this.blendQuad.render(this.renderer);
-    this.renderer.setRenderTarget(previous);
+    this.maps.blend(t);
   }
 
   /**
