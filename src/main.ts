@@ -26,7 +26,7 @@ import { calm, giveWay, nextFrame, paced, workHidden } from './core/pace';
 import { Input } from './core/input';
 import { Rounds } from './core/rounds';
 import { Settings } from './core/settings';
-import type { ModelConfig, WorldManifest } from './core/types';
+import type { ModelConfig, RoadNetwork, WorldManifest } from './core/types';
 import type { Avatar } from './player/avatar';
 import { type CameraSubject, FollowCamera } from './player/camera';
 import { Roster } from './player/characters';
@@ -1388,10 +1388,9 @@ async function main(): Promise<void> {
     walled: (x: number, z: number, y: number) => !!world.buildingAt(x, z, y) || world.wallTop(x, z, y) > y,
     tunnels,
   };
-  void soon('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit, game.streaming.uploadBudgetMs), async (loaded) => {
-    // Sus calles son las del mapa del HUD.
-    mapLayers.setRoads(loaded.roads);
-    await nextFrame();
+  // Sus calles son las del mapa del HUD, que no espera a los carros ni a su turno en la fila: salía vacío varios segundos.
+  const showStreets = (net: RoadNetwork): void => mapLayers.setRoads(net);
+  void soon('traffic', () => Traffic.load(manifestUrl, manifest, game.traffic, trafficGround, game.render.fog, fit, game.streaming.uploadBudgetMs, showStreets), async (loaded) => {
     if (fleetDraw.together) await uploads.tree(loaded.group);
     await compile(loaded.group);
     restHere(loaded.group);

@@ -388,6 +388,8 @@ export class Traffic {
     fog: GameConfig['render']['fog'],
     fit: StreetFit | null,
     budgetMs: number,
+    /** Recibe las calles apenas llegan, antes que los carros. */
+    onStreets: (net: RoadNetwork) => void,
   ): Promise<Traffic | null> {
     const info = manifest.traffic;
     if (!info) return null;
@@ -404,14 +406,12 @@ export class Traffic {
     };
     const network = new TrafficNetwork(buffer, all, cfg.cell, closed);
     fit?.fitLanes([network.forward, network.backward]);
+    await nextFrame();
+    onStreets(network);
+    await nextFrame();
     const [streets] = await Promise.all([indexed(network, budgetMs), prepareVehicles(running(cfg).map((k) => k.name))]);
     await nextFrame();
     return new Traffic(streets, cfg, ground, fog, fit);
-  }
-
-  /** Las calles por las que circula (las dibuja el mapa del HUD). */
-  get roads(): RoadNetwork {
-    return this.net;
   }
 
   /** Los postes de sus semáforos son sólidos para el carro (ver vehicles/solids.ts). */
