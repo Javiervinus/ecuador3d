@@ -1322,7 +1322,10 @@
         { "at": [-2.0987967, -79.8641378], "do": "remove", "why": "es parte de un techo sobre las dos calzadas de una entrada, no un edificio: lo dibuja config/sites/techo-de-entrada-2.json, con el paso por debajo" },
         { "at": [-2.0987926, -79.8640439], "do": "remove", "why": "es parte de un techo sobre las dos calzadas de una entrada, no un edificio: lo dibuja config/sites/techo-de-entrada-2.json, con el paso por debajo" },
         { "at": [-2.0987939, -79.8640024], "do": "shape", "ring": [[-2.0987508, -79.8640078], [-2.0987536, -79.8639756], [-2.0988473, -79.8639837], [-2.0988445, -79.8640159]], "height": 3.4, "why": "la caseta entre las dos calzadas de la entrada: va donde está en la foto, bajo su techo" },
-        { "at": [-2.2847464, -79.8831530], "do": "shape", "ring": [[-2.2846675, -79.8831677], [-2.2846645, -79.8830958], [-2.2847666, -79.8830928], [-2.2847666, -79.8831590]], "why": "la planta estaba corrida hacia la calle: va el techo de la casa, medido en la foto" }
+        { "at": [-2.2847464, -79.8831530], "do": "shape", "ring": [[-2.2846675, -79.8831677], [-2.2846645, -79.8830958], [-2.2847666, -79.8830928], [-2.2847666, -79.8831590]], "why": "la planta estaba corrida hacia la calle: va el techo de la casa, medido en la foto" },
+        { "at": [-2.123904, -79.934134], "do": "shape", "ring": [[-2.1238855, -79.9341388], [-2.1238755, -79.9340812], [-2.1238754, -79.9340381], [-2.1239424, -79.9340263], [-2.1239605, -79.9341288]], "why": "la planta estaba corrida 5 m hacia la calle: va el techo de la casa, medido en la foto" },
+        { "at": [-2.1493038, -79.9260517], "do": "shape", "ring": [[-2.1493332, -79.9259849], [-2.1492641, -79.9260289], [-2.1493153, -79.9260925], [-2.1493775, -79.9260523]], "why": "la planta salía 4 m a la calle: el frente va donde empieza el techo en la foto" },
+        { "at": [-2.2458375, -79.9158583], "do": "shape", "ring": [[-2.2457607, -79.9159034], [-2.2457607, -79.9159393], [-2.2459054, -79.9159392], [-2.2459054, -79.9159032], [-2.2459235, -79.9159032], [-2.2458963, -79.9158763], [-2.2458963, -79.9158403], [-2.2457786, -79.9157145], [-2.2457334, -79.915722], [-2.2457399, -79.9158982]], "why": "el frente pisaba el callejón: en la foto el techo empieza 1,5 m más atrás" }
       ]
     },
     "stadiums": {
@@ -2871,17 +2874,38 @@
         ]
       },
       {
-        "why": "la calle de (-6858, -5654) rozaba la casa del este: el hueco entre las dos casas queda 2 m más al oeste",
-        "points": [
-          { "from": [-2.1238484, -79.9342001], "to": [-2.1238484, -79.9342190], "add": true },
-          { "from": [-2.1239570, -79.9341800], "to": [-2.1239570, -79.9341989], "add": true }
-        ]
-      },
-      {
         "why": "la calle de (-5974, -2841) pisaba la esquina de una casa: en la foto el asfalto va 2 m más al sureste",
         "points": [
           { "from": [-2.1492874, -79.9261415], "to": [-2.1493014, -79.9261300], "add": true },
           { "from": [-2.1494225, -79.9263054], "to": [-2.1494365, -79.9262940], "add": true }
+        ]
+      },
+      {
+        "why": "la calle de (-4891, -2079) pasaba por el frente de las casas del este: en la foto va de 2 a 3,5 m más al suroeste",
+        "points": [
+          { "from": [-2.1559117, -79.9166287], "to": [-2.1559162, -79.9166363], "add": true },
+          { "from": [-2.1560184, -79.916566], "to": [-2.1560238, -79.9165751], "add": true },
+          { "from": [-2.1561682, -79.916478], "to": [-2.1561766, -79.9164923], "add": true },
+          { "from": [-2.1562282, -79.9164428], "to": [-2.1562436, -79.9164706] },
+          { "from": [-2.1563346, -79.9163801], "to": [-2.1563521, -79.9164094], "add": true },
+          { "from": [-2.15644, -79.916318], "to": [-2.1564569, -79.9163464], "add": true }
+        ]
+      },
+      {
+        "why": "la calle de (1901, 602) iba pegada a las casas del oeste: en la foto va 2 m más al este",
+        "points": [
+          { "from": [-2.180121, -79.8553953], "to": [-2.1801218, -79.8553788], "add": true },
+          { "from": [-2.1804646, -79.8554119], "to": [-2.1804655, -79.8553939], "add": true },
+          { "from": [-2.1806096, -79.8554189], "to": [-2.1806103, -79.8554055], "add": true },
+          { "from": [-2.1807904, -79.8554276], "to": [-2.1807912, -79.8554125], "add": true }
+        ]
+      },
+      {
+        "why": "la calle de (-910, 9601) iba por el frente de las casas del sur: en la foto va de 2 a 2,6 m más al norte",
+        "points": [
+          { "from": [-2.2618919, -79.8806713], "to": [-2.261871, -79.8806741], "add": true },
+          { "from": [-2.2618828, -79.8806038], "to": [-2.261861, -79.8806067], "add": true },
+          { "from": [-2.261872, -79.8805237], "to": [-2.2618564, -79.8805258], "add": true }
         ]
       },
       {
