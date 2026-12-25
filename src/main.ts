@@ -16,19 +16,8 @@ import game from '../config/game.json';
 import materialsConfig from '../config/materials.json';
 import peopleConfig from '../config/people.json';
 import vehiclesConfig from '../config/vehicles.json';
-import { Around } from './app/around';
-import { Subject } from './app/cameraSubject';
-import { CharacterSwitch } from './app/characterSwitch';
-import { Collisions } from './app/collisions';
-import { Figure } from './app/figure';
-import { cityGround } from './app/ground';
-import { KeyHints } from './app/keyHints';
-import { TrafficObstacles } from './app/trafficObstacles';
-import { Trips } from './app/trips';
-import { cityWalls } from './app/walls';
 import { Controls } from './core/controls';
 import { Course } from './core/course';
-import { currentPosition } from './core/deviceLocation';
 import { FrameBudget } from './core/frameBudget';
 import { GeoFrame } from './core/geo';
 import { InFlight } from './core/inFlight';
@@ -40,7 +29,7 @@ import { Settings } from './core/settings';
 import type { ModelConfig, WorldManifest } from './core/types';
 import { FollowCamera } from './player/camera';
 import { Roster } from './player/characters';
-import { LastPlace, type Place } from './player/lastPlace';
+import { LastPlace } from './player/lastPlace';
 import { PlayerController, type WorldQuery } from './player/controller';
 import { cardMegabytes } from './render/cardMemory';
 import { Environment } from './render/environment';
@@ -69,15 +58,14 @@ import { askUnseen, compileUnseen, drawUnseen, forgetUnseen, stillUnseen, warmSh
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
 import { CrashHint } from './ui/crashHint';
+import { element } from './ui/element';
 import { Hud } from './ui/hud';
-import { controlSections } from './ui/legend';
 import { MapLayers } from './ui/mapLayers';
 import { Minimap } from './ui/minimap';
-import { PauseMenu, type TimeCard } from './ui/pauseMenu';
-import { PlaceSearch, type Origin } from './ui/placeSearch';
-import { Search } from './ui/search';
-import { SearchBox } from './ui/searchBox';
+import { PauseMenu } from './ui/pauseMenu';
 import { TouchControls } from './ui/touch';
+// Trae los estilos de la búsqueda, que van antes que los generales.
+import { openFinder } from './app/finder';
 import './ui/styles.css';
 import { Driving } from './vehicles/driving';
 import { fleetDraw, shapeVehicles } from './vehicles/fleet';
@@ -120,43 +108,31 @@ import { Trees } from './world/trees';
 import { Water } from './world/water';
 import { WaterGlints } from './world/waterGlints';
 import { WetStreets } from './world/wetStreets';
-import { PlaceGuide, placeDirectory, searchLandmarks } from './ui/places';
+import { PlaceGuide, placeDirectory } from './ui/places';
+import { Around } from './app/around';
+import { Subject } from './app/cameraSubject';
+import { CharacterSwitch } from './app/characterSwitch';
+import { Collisions } from './app/collisions';
+import { Figure } from './app/figure';
+import { cityGround } from './app/ground';
+import { KeyHints } from './app/keyHints';
+import { ControlsPage, fillPause, labelKeys } from './app/pauseContent';
+import { ScreenKeys } from './app/screenKeys';
+import { type Screen, Screens } from './app/screens';
+import { Sharing } from './app/sharing';
+import { TrafficObstacles } from './app/trafficObstacles';
+import { Trips } from './app/trips';
+import { cityWalls } from './app/walls';
+import { Whereabouts } from './app/whereabouts';
 
 const hud = new Hud(game.hud.altitudeFrom);
 const NOTHING: readonly TrafficObstacle[] = [];
-
-function element(id: string): HTMLElement {
-  const node = document.getElementById(id);
-  if (!node) throw new Error(`Falta #${id} en index.html`);
-  return node;
-}
 
 async function loadManifest(url: string): Promise<WorldManifest> {
   const res = await download(url).catch(() => {
     throw new Error('No hay datos del mundo. Corre "npm run data" para generarlos desde config/region.json.');
   });
   return (await res.json()) as WorldManifest;
-}
-
-/**
- * Buscador local con autocompletado (índice del paso `search`): su worker arranca la primera vez
- * que se enfoca la caja, ordena por cercanía al jugador y cada resultado lleva ahí con `goTo`.
- * Lo que escribes y confirmas sin elegir sigue por `Search`, que también le pregunta primero.
- */
-function setupPlaceSearch(
-  manifestUrl: string,
-  manifest: WorldManifest,
-  search: Search,
-  origin: Origin,
-  goTo: (x: number, z: number, label: string) => Promise<void>,
-): void {
-  const url = manifest.search ? new URL(manifest.search.url, manifestUrl).href : null;
-  // Destacados: los lugares con ficha y los del panel (ver searchLandmarks en ui/places.ts).
-  const places = new PlaceSearch(url, searchLandmarks(manifest), game.search, origin);
-  search.useLocal(places);
-  const pick = (result: { x: number; z: number; name: string }): Promise<void> => goTo(result.x, result.z, result.name);
-  new SearchBox(game.search, game.mapLinks, game.locale, places, pick, (message) => hud.toast(message));
-  if (import.meta.env.DEV) Object.assign(window, { __gyeSearch: places });
 }
 
 /** El link con el que se abrió la página. */
@@ -745,7 +721,7 @@ async function main(): Promise<void> {
     },
     changed: () => {
       hints.legend();
-      pauseMenu.setControls(touch.isEnabled ? game.touch.help : controlSections(controls, player.character, canSwitch, settings));
+      controlsPage.write();
     },
   });
 
@@ -785,27 +761,18 @@ async function main(): Promise<void> {
     })
     .catch((err: unknown) => console.error('[map]', err));
   const directory = placeDirectory(manifest, manifestUrl);
-  const minimap = new Minimap(element('radar'), mapLayers, game.minimap, () => setScreen('map'));
+  const minimap = new Minimap(element('radar'), mapLayers, game.minimap, () => screens.set('map'));
   minimap.setPlaces(directory.entries);
 
-  const search = new Search(manifest, geo, game.mapLinks, game.locale);
   /** Ir a un lugar desde la pausa o el mapa grande: se vuelve al juego y se viaja. */
   const travel = (x: number, z: number, label: string): void => {
-    setScreen('play');
+    screens.set('play');
     void trips.goTo(x, z, label);
   };
 
-  // Pausa (Esc o P; también cuando el navegador suelta el mouse con Esc) y mapa grande (M): el
-  // mundo se congela y deja de dibujarse (la GPU descansa) hasta volver al juego.
-  type Screen = 'play' | 'pause' | 'map';
-  let screen: Screen = 'play';
-  /** A dónde vuelve el mapa grande al cerrarse (se abre jugando o desde la pausa). */
-  let mapBack: Screen = 'play';
-  /** Cuándo el navegador soltó el mouse: si además llega la tecla Esc, no es para seguir. */
-  let lockLostAt = -Infinity;
   const pauseMenu = new PauseMenu(element('pause'), element('pause-menu'), {
-    resume: () => setScreen('play'),
-    openMap: () => setScreen('map'),
+    resume: () => screens.set('play'),
+    openMap: () => screens.set('map'),
     goTo: (entry) => travel(entry.ax, entry.az, entry.name),
     selectTime: (id) => daytime.select(id),
     toast: (message) => hud.toast(message),
@@ -814,110 +781,23 @@ async function main(): Promise<void> {
   const bigMap = new BigMap(element('bigmap'), mapLayers, game.map, game.minimap, {
     goTo: (entry) => travel(entry.ax, entry.az, entry.name),
     teleport: (x, z) => {
-      setScreen('play');
+      screens.set('play');
       void trips.teleport(x, z, 'Teletransporte');
     },
-    close: () => setScreen(mapBack),
+    close: () => screens.closeMap(),
     toLatLon: (x, z) => geo.toLatLon(x, z),
   });
-  const mapPlayer = (): { x: number; z: number; facing: number; cameraYaw: number } => ({
-    x: player.position.x,
-    z: player.position.z,
-    facing: player.facing,
-    cameraYaw: follow.yaw,
-  });
-  /** Dónde estás, para la pestaña Compartir (y el link que abre el juego ahí). */
-  let zoneName = manifest.name;
-  const shareInfo = (): Parameters<PauseMenu['setShare']>[0] => {
-    const ll = geo.toLatLon(player.position.x, player.position.z);
-    const url = new URL(window.location.href);
-    url.searchParams.set('lat', ll.lat.toFixed(6));
-    url.searchParams.set('lon', ll.lon.toFixed(6));
-    // El medidor es de quien mide, no de quien recibe el link.
-    url.searchParams.delete('medir');
-    const maps = game.hud.mapsUrl.replace('{lat}', ll.lat.toFixed(6)).replace('{lon}', ll.lon.toFixed(6));
-    return { place: zoneName, lat: ll.lat, lon: ll.lon, link: url.toString(), mapsUrl: maps };
-  };
-  const setScreen = (next: Screen): void => {
-    if (next === screen) return;
-    if (next === 'map') mapBack = screen;
-    screen = next;
-    document.body.classList.toggle('paused', next !== 'play');
-    document.body.classList.toggle('map-open', next === 'map');
-    pauseMenu.show(next === 'pause');
-    if (next === 'pause') {
-      pauseMenu.refresh(player.position.x, player.position.z);
-      pauseMenu.setShare(shareInfo());
-    }
-    if (next === 'map') bigMap.show(mapPlayer());
-    else if (bigMap.isOpen) bigMap.hide();
-    // Con el menú o el mapa, el mouse queda libre para usarlos (y se sueltan los controles táctiles).
-    if (next !== 'play') controls.input.release();
-    touch.setActive(next === 'play');
-  };
-  controls.input.onLockLost(() => {
-    if (screen !== 'play') return;
-    lockLostAt = performance.now();
-    setScreen('pause');
-  });
-  // Un clic en la ciudad (el velo de la pausa lo deja pasar) sigue el juego y vuelve a capturar el mouse.
-  container.addEventListener('pointerdown', () => {
-    if (screen === 'pause') setScreen('play');
-  });
+  const where = new Whereabouts(player, driving, follow);
+  const sharing = new Sharing(geo, game.hud.mapsUrl, manifest.name);
+  const screens = new Screens({ pauseMenu, bigMap, controls, touch, player, at: where, sharing }, container, game.hud.lockGraceMs);
   const clock = new Clock(element('clock'), () => daytime.cycle());
-  const cards: Record<string, Omit<TimeCard, 'id' | 'label' | 'time'>> = game.hud.timeCards;
-  pauseMenu.setWorldName(manifest.name, app.subtitle);
-  pauseMenu.setPlaces(directory.categories, directory.entries);
-  pauseMenu.setTimes(
-    daytime.presets.map((preset) => {
-      const card = cards[preset.id];
-      if (!card) throw new Error(`config/game.json → hud.timeCards no tiene la hora "${preset.id}"`);
-      return { id: preset.id, label: preset.label, time: preset.time, ...card };
-    }),
-    daytime.current.id,
-  );
-  pauseMenu.setControls(controlSections(controls, player.character, canSwitch, settings));
-  const shortcuts = settings.shortcuts();
-  pauseMenu.setSettings(settings, (action) => controls.label(action));
-  pauseMenu.setCredits(app.name, app.about, app.source, [...manifest.attributions, ...app.attributions], PhotoFacades.credits(game.facades));
+  fillPause(pauseMenu, manifest, directory, daytime, settings, controls);
+  const controlsPage = new ControlsPage(pauseMenu, controls, touch, player, settings, canSwitch);
   bigMap.setPlaces(directory.categories, directory.entries);
-  // Las teclas que se ven en el minimapa, el reloj, la pausa y el mapa salen de la config.
-  for (const [id, action] of [
-    ['map-key', 'map'],
-    ['pause-map-key', 'map'],
-    ['bigmap-key', 'map'],
-    ['clock-key', 'timeOfDay'],
-    ['pause-keys', 'pause'],
-  ] as const) {
-    element(id).textContent = controls.label(action);
-  }
-  touch.onEnable(() => {
-    element('pause-hint').textContent = game.touch.pauseHint;
-    pauseMenu.setControls(game.touch.help);
-    if (matchMedia('(orientation: portrait)').matches) hud.toast(game.touch.portraitHint, game.touch.portraitHintMs);
-  });
-
-  hud.onSearch(async (query) => {
-    const hit = await search.resolve(query);
-    await trips.goTo(hit.x, hit.z, hit.label, true);
-    setScreen('play');
-  });
-  setupPlaceSearch(manifestUrl, manifest, search, () => player.position, (x, z, label) => {
-    setScreen('play');
-    return trips.goTo(x, z, label);
-  });
-  const locateMs = game.geolocation.timeoutMs + game.geolocation.fallbackTimeoutMs;
-  hud.onLocate(
-    async () => {
-      const { coords } = await currentPosition(game.geolocation, () =>
-        hud.toast('Acepta el permiso de ubicación que te pide el navegador', locateMs),
-      );
-      const hit = search.fromDevice(coords.latitude, coords.longitude, coords.accuracy);
-      await trips.goTo(hit.x, hit.z, hit.label);
-    },
-    locateMs,
-    game.geolocation.errorToastMs,
-  );
+  labelKeys(controls);
+  controlsPage.followTouch(hud);
+  const screenKeys = new ScreenKeys(controls, screens, pauseMenu, daytime, settings, hud);
+  const search = openFinder({ manifest, manifestUrl, geo, hud, player, trips, screens });
 
   if (resume) {
     follow.yaw = resume.yaw;
@@ -960,12 +840,7 @@ async function main(): Promise<void> {
     follow.snap();
     hints.legend();
   }
-  const here = (): Place => {
-    const car = driving.active ? driving.car : null;
-    const p = car ? car.position : player.position;
-    return { x: p.x, z: p.z, yaw: car ? car.heading : follow.yaw, driving: car !== null };
-  };
-  lastPlace.saveOnLeave(here);
+  lastPlace.saveOnLeave(() => where.place());
 
   const fitWindow = (): void => {
     camera.aspect = container.clientWidth / container.clientHeight;
@@ -1187,7 +1062,7 @@ async function main(): Promise<void> {
       // El barrio arriba a la izquierda (y en Compartir), y los nombres de zonas en el mapa grande.
       loaded.onZone((zone) => {
         hud.setLocation(zone);
-        zoneName = zone ? [zone.name, ...zone.above].join(' · ') : manifest.name;
+        sharing.place = zone ? [zone.name, ...zone.above].join(' · ') : manifest.name;
       });
       bigMap.setZones(loaded.zoneLabels());
       places = loaded;
@@ -1311,7 +1186,7 @@ async function main(): Promise<void> {
       camera,
       entered,
       way: () => (driving.active ? 'drive' : player.mode === 'glide' ? 'fly' : 'walk'),
-      pause: (on) => setScreen(on ? 'pause' : 'play'),
+      pause: (on) => screens.set(on ? 'pause' : 'play'),
       hour: () => daytime.current.label,
       farDraws: () => env.cityShadow.farDraws,
       walker: {
@@ -1342,21 +1217,6 @@ async function main(): Promise<void> {
   const frameHooks = new Set<(frameMs: number) => void>();
   /** Tiempo del mundo (s): corre solo jugando (en pausa el agua y el marcador quedan quietos). */
   let worldTime = 0;
-  /** Velocidad que se muestra (m/s): la del carro, la del vuelo o la del paso. */
-  const shownSpeed = (): number => {
-    const car = driving.active ? driving.car : null;
-    if (car) return car.speed;
-    return player.mode === 'glide' ? player.velocity.length() : player.horizontalSpeed;
-  };
-  const radarSubject = { x: 0, z: 0, facing: 0, cameraYaw: 0, speed: 0 };
-  const updateRadar = (dt: number): void => {
-    radarSubject.x = player.position.x;
-    radarSubject.z = player.position.z;
-    radarSubject.facing = player.facing;
-    radarSubject.cameraYaw = follow.yaw;
-    radarSubject.speed = shownSpeed();
-    minimap.update(dt, radarSubject);
-  };
   const updateClock = (): void => {
     const arc = daytime.dayArc();
     clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
@@ -1404,27 +1264,9 @@ async function main(): Promise<void> {
     timer.update(timestamp);
     const frameSeconds = timer.getDelta();
 
-    // Pausa, mapa y hora funcionan en cualquier pantalla. Si el navegador acaba de soltar el
-    // mouse con Esc (y ya pausó), esa misma Esc no cuenta para seguir.
-    if (controls.consume('pause') && performance.now() - lockLostAt > game.hud.lockGraceMs) {
-      setScreen(screen === 'map' ? mapBack : screen === 'play' ? 'pause' : 'play');
-    }
-    if (controls.consume('map')) setScreen(screen === 'map' ? mapBack : 'map');
-    if (controls.consume('timeOfDay')) daytime.cycle();
-    if (controls.consume('settings')) {
-      if (screen === 'pause' && pauseMenu.tab === 'settings') setScreen('play');
-      else {
-        setScreen('pause');
-        pauseMenu.open('settings');
-      }
-    }
-    for (const { id, action, on, off } of shortcuts) {
-      if (screen === 'map' || !controls.consume(action)) continue;
-      settings.set(id, !settings.on(id));
-      hud.toast(settings.on(id) ? on : off);
-    }
+    screenKeys.update();
 
-    if (screen !== 'play') {
+    if (screens.now !== 'play') {
       // Congelado: nada se mueve ni se redibuja, salvo el time-lapse de la hora (se ve el cielo
       // cambiar) o si la ventana cambió de tamaño. Los mapas sí (son 2D y livianos).
       if (daytime.update(frameSeconds)) {
@@ -1437,7 +1279,7 @@ async function main(): Promise<void> {
         redrawFrozen();
       }
       updateClock();
-      if (screen !== 'map') updateRadar(0);
+      if (screens.now !== 'map') minimap.update(0, where.onRadar());
       bigMap.update();
       mapLayers.pump(game.map.big.tileBudgetMs);
       budget.pump(frameSeconds * 1000, performance.now() - began);
@@ -1512,7 +1354,7 @@ async function main(): Promise<void> {
     terrain.fade(dt);
     buildings.pump(dt);
 
-    lastPlace.tick(dt, here);
+    lastPlace.tick(dt, () => where.place());
     hudTimer -= dt;
     if (hudTimer <= 0) {
       hudTimer = game.hudRefreshSeconds;
@@ -1525,14 +1367,14 @@ async function main(): Promise<void> {
       else if (car?.escActive) detail = 'CONTROL DE ESTABILIDAD';
       hud.setStatus({
         mode: player.mode,
-        speed: shownSpeed(),
+        speed: where.speed(),
         speedMultiplier: car ? (car.canBoost ? car.boost : null) : player.canBoost ? player.speedMultiplier : null,
         modeDetail: detail,
         heightAboveGround: Math.max(0, p.y - Math.max(ground, water.levelAt(p.x, p.z))),
       });
       updateClock();
     }
-    updateRadar(dt);
+    minimap.update(dt, where.onRadar());
     mapLayers.offer(tiles);
 
     const hidden = working();
@@ -1603,8 +1445,8 @@ async function main(): Promise<void> {
       renderCfg: game.render,
       fleetDraw,
       avatar: () => figure.avatar,
-      screen: () => screen,
-      setScreen,
+      screen: () => screens.now,
+      setScreen: (next: Screen) => screens.set(next),
       mapLayers,
       minimap,
       bigMap,
