@@ -5157,14 +5157,14 @@
         "beam": {
           "count": 2,
           "length": 320,
-          "angleDeg": 3,
+          "angleDeg": 2.4,
+          "start": 1,
           "rpm": 5,
-          "intensity": 0.22,
+          "intensity": 0.07,
           "color": "#fff1cf",
-          "tessellation": [
-            64,
-            8
-          ]
+          "edge": 3,
+          "falloff": 1.5,
+          "segments": 8
         },
         "lanternGlow": {
           "color": "#fff1cf",
