@@ -40,7 +40,7 @@ import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer } from './render/gpuTimer';
 import { markStill, restHere } from './render/observer';
 import { createRenderer } from './render/renderer';
-import { loadMaterials } from './render/materialArray';
+import { loadMaterials, type MaterialStep } from './render/materialArray';
 import { Post } from './render/post';
 import { AdaptiveQuality, type Quality } from './render/quality';
 import { fitScreen } from './render/screen';
@@ -182,7 +182,8 @@ async function main(): Promise<void> {
       ...atWorld(spots?.url),
       ...atPage(lastPart(wholeColor)),
       ...(paths ? [...atWorld(paths.url), ...[peopleConfig.files.mesh, peopleConfig.files.bones, peopleConfig.files.color].flatMap(atPage)] : []),
-      ...atPage(surface),
+      ...atPage(firstPart(surface)),
+      ...atPage(splits(surface) ? lastPart(surface) : undefined),
       ...atPage(overviewFile && splits(overviewFile) ? lastPart(overviewFile) : undefined),
     ],
     gate.downloads,
@@ -299,13 +300,13 @@ async function main(): Promise<void> {
   const overviewJob = again(() => imagery.loadOverview(manifestUrl));
   const districtsJob = loadDistricts(districtsConfig, manifestUrl, manifest);
   const sky = new SkyOcclusion(manifestUrl, manifest, game.render.lighting.skyOcclusion, uploads, flight);
-  // Los programas del suelo y de las casas son los más largos: se piden con una pieza vacía apenas está la vista
-  // general, y la tarjeta los compila mientras llega el resto y se arma la ciudad. Con el respaldo van de a uno, después.
   let openStreets = (_: StreetFit | null): void => {};
   /** Dónde termina cada calzada, para las calles: cuando ya escuchan todos los que se arman con ellas. */
   const edges = new Promise<StreetFit | null>((resolve) => (openStreets = resolve));
   let edgesNow: StreetFit | null = null;
   void fitJob.then((fit) => (edgesNow = fit));
+  // Los programas del suelo y de las casas son los más largos: se piden con una pieza vacía apenas está la vista
+  // general, y la tarjeta los compila mientras llega el resto y se arma la ciudad. Con el respaldo van de a uno, después.
   const samplesJob = overviewJob.then(async () => {
     const ask = (sample: THREE.Object3D): Promise<void> => askUnseen(renderer, sample, camera, scene);
     const horizon = oneByOne ? null : skylineSample(game.buildings, manifest, imagery, sky);
@@ -323,13 +324,20 @@ async function main(): Promise<void> {
   const entered = new Promise<void>((resolve) => (enter = resolve));
   // El dibujo del suelo se pide con lo primero: después, mientras se arma la ciudad y se compilan los shaders, lo que
   // avisa un worker espera varios segundos su turno, y se entraba con el asfalto liso.
-  const turn = (): { open: () => void; opened: Promise<void> } => {
+  const gateOf = (): { open: () => void; opened: Promise<void> } => {
     let open = (): void => {};
     const opened = new Promise<void>((resolve) => (open = resolve));
     return { open, opened };
   };
-  const [wholeColors, reliefs, colours] = [turn(), turn(), turn()];
-  const materials = again(() => loadMaterials(renderer, uploads, { color: wholeColors.opened, surface: reliefs.opened }, colours.open)).catch((err: unknown) => console.error('Materiales:', err));
+  const [turnOf, doneOf] = [0, 1].map(() => ({ color: gateOf(), surface: gateOf(), fine: gateOf() }));
+  const materials = again(() =>
+    loadMaterials(renderer, uploads, { color: turnOf.color.opened, surface: turnOf.surface.opened, fine: turnOf.fine.opened }, (step) => doneOf[step].open()),
+  ).catch((err: unknown) => console.error('Materiales:', err));
+  /** Da su turno a un paso de los materiales, y espera a que termine (o a que ya no vaya a llegar). */
+  const bringMaterials = (step: MaterialStep): Promise<void> => {
+    turnOf[step].open();
+    return Promise.race([doneOf[step].opened, materials]);
+  };
   // Con lo primero que llega se arma casi toda la ciudad. Las calles son lo que más pesa y lo último: hasta tenerlas falta
   // lo de las veredas, los cables y los postes.
   const cityJob = Promise.all([
@@ -1353,10 +1361,7 @@ async function main(): Promise<void> {
     parkedCars = loaded;
   });
   void soon('lights', () => first.then(() => true), prepareRest);
-  void soon('materials', () => first.then(() => true), () => {
-    wholeColors.open();
-    return Promise.race([colours.opened, materials]);
-  });
+  void soon('materials', () => first.then(() => true), () => bringMaterials('color'));
   // Peatones por las veredas y senderos (config/people.json).
   let pedestrians: Pedestrians | null = null;
   const roadway = new Set<string>(game.roads.drawOrder);
@@ -1382,10 +1387,7 @@ async function main(): Promise<void> {
     scene.add(loaded.group);
     pedestrians = loaded;
   });
-  void soon('relief', () => first.then(() => true), () => {
-    reliefs.open();
-    return materials;
-  });
+  void soon('relief', () => first.then(() => true), () => bringMaterials('surface'));
   /** Lo de alrededor sube entero, también lo que queda a la espalda: sin esto subía al girar, con la imagen a la vista. */
   void soon('behind', () => first.then(() => true), async () => {
     const sphere = new THREE.Sphere();
@@ -1403,7 +1405,8 @@ async function main(): Promise<void> {
     await compile(new THREE.Group().add(loaded.near, loaded.far));
     monuments.setBronzes(loaded);
   });
-  // La vista general se entra a la mitad de tamaño: el resto pesa tres cuartas partes y de lejos casi no se nota.
+  // El relieve y la vista general se entran a la mitad de tamaño: el resto pesa tres cuartas partes, y se afina de a poco.
+  void later('fine', () => entered.then(() => true), () => bringMaterials('fine'));
   void later('overview', () => imagery.sharpenOverview(), (whole) => {
     terrain.setFarPhoto(whole);
     water.setPhoto(whole, wholeMap);

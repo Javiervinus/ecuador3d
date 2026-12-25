@@ -56,6 +56,8 @@
       "wires": "cables",
       "scenery": "lugares cercanos",
       "materials": "texturas del suelo",
+      "relief": "relieve del suelo",
+      "fine": "relieve del suelo, entero",
       "behind": "lo que queda a la espalda",
       "bronzes": "estatuas",
       "overview": "vista general"
@@ -867,7 +869,7 @@
     "quietFrames": 3,
     "maxWaitMs": 15000,
     "gate": {
-      "maxMs": 4000,
+      "maxMs": 10000,
       "downloads": 3,
       "photos": 250,
       "bronzes": 300,

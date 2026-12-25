@@ -15,9 +15,10 @@ function replace(path: string, data: string): void {
   renameSync(`${path}.new`, path);
 }
 
-/** Las que se ven primero a la mitad de tamaño: la vista general y el color de los materiales, en todos los perfiles. */
+/** Las que se ven primero a la mitad de tamaño: la vista general y los materiales (color y relieve), en todos los perfiles. */
 const { mobile } = game.profiles;
-const SPLIT = [mobile.overrides.imagery.overview.file, mobile.files.materials.files.color, materials.files.color];
+const [phone, desk] = [mobile.files.materials.files, materials.files];
+const SPLIT = [mobile.overrides.imagery.overview.file, phone.color, phone.surface, desk.color, desk.surface];
 
 const gzip = (data: Uint8Array): Uint8Array => gzipSync(data, { level: 9 });
 
