@@ -674,7 +674,8 @@
     "msPerMegabyte": 1,
     "longTimes": 1.5,
     "restFrames": 2,
-    "coveredMs": 40
+    "coveredMs": 40,
+    "tripMs": 12
   },
   "streaming": {
     "updateIntervalSeconds": 0.25,
