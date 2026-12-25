@@ -102,6 +102,7 @@ correr `npm run data`.
 | [docs/como-funciona.md](docs/como-funciona.md) | Fuentes de datos, pipeline y cómo se construye cada capa de la ciudad; carga por partes y rendimiento |
 | [docs/shaders.md](docs/shaders.md) | El renderer (WebGPU con respaldo en WebGL2) y las reglas para escribir shaders |
 | [docs/lugares.md](docs/lugares.md) | Los lugares modelados con detalle y cómo se modela uno nuevo |
+| [docs/mapa-desde-cero.md](docs/mapa-desde-cero.md) | Qué cambia al armar el mapa de nuevo con descargas de hoy, y por qué |
 | [docs/publicar.md](docs/publicar.md) | Despliegue en Cloudflare Workers |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Cómo reportar, pedir una ciudad o aportar código |
 
