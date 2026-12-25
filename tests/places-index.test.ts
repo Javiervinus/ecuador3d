@@ -7,7 +7,7 @@ import index from 'virtual:places';
 import { expect, test } from 'vitest';
 import monumentsConfig from '../config/monuments.json';
 import { fromServer } from '../src/world/places/files';
-import { fileOf } from '../src/world/places/list';
+import { fileOf, typeOf } from '../src/world/places/list';
 import { fromRepo, placesOf } from '../src/world/places/repo';
 import { onItsGround, summarize } from '../src/world/places/summarize';
 import { geo, ground } from './places';
@@ -26,6 +26,11 @@ test.each(places.map((place, k) => ({ id: place.id, place, summary: index[k] }))
   const { height: _tall, ...built } = await summarize(place, geo, ground);
   const { height: _known, ...known } = summary;
   expect(known).toEqual(near(built));
+});
+
+test('los letreros viajan con su medida exacta, que por ella se buscan en el atlas', async () => {
+  const files = await Promise.all(places.map((place) => fileOf(place, fromRepo)));
+  expect(index.map(({ signs }) => signs)).toEqual(places.map((place, k) => typeOf(place).signs(files[k])));
 });
 
 test('lo que se baja de cada uno es el archivo del que salió', async () => {

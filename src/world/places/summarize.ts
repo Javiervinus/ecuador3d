@@ -100,6 +100,12 @@ export async function summarizeAll(cfg: GameConfig['monuments'], geo: GeoFrame):
   return Promise.all(each);
 }
 
-/** Como viaja: sin los decimales que sobran, que un milímetro son tres y aquí quedan nueve. */
+/** Lo calculado, sin los decimales que sobran: un milímetro son tres y aquí quedan nueve. */
+const rounded = (summary: PlaceSummary): PlaceSummary => JSON.parse(JSON.stringify(summary, (_, value: unknown) => (typeof value === 'number' ? clean(value) : value)));
+
+/**
+ * El índice como viaja. Los letreros van tal como están en el archivo de su lugar: cuando llega, los busca en el atlas por
+ * su medida exacta.
+ */
 export const indexOf = async (cfg: GameConfig['monuments'], city: ConstructorParameters<typeof GeoFrame>[0]): Promise<string> =>
-  JSON.stringify(await summarizeAll(cfg, new GeoFrame(city)), (_, value: unknown) => (typeof value === 'number' ? clean(value) : value));
+  JSON.stringify((await summarizeAll(cfg, new GeoFrame(city))).map((summary) => ({ ...rounded(summary), signs: summary.signs })));
