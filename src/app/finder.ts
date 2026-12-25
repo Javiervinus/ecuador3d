@@ -26,8 +26,8 @@ export function openFinder({ manifest, manifestUrl, geo, hud, player, trips, scr
   const search = new Search(manifest, geo, game.mapLinks, game.locale);
   hud.onSearch(async (query) => {
     const hit = await search.resolve(query);
-    await trips.goTo(hit.x, hit.z, hit.label, true);
     screens.set('play');
+    await trips.goTo(hit.x, hit.z, hit.label, true);
   });
   /*
    * Buscador local con autocompletado (índice del paso `search`): su worker arranca la primera vez que se enfoca la caja,

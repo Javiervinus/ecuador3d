@@ -43,7 +43,7 @@ export function openLoop({ drawing, city, opened, entry, view, hud, lastPlace, m
     hours,
     actions: new Actions(controls, characters, boarding),
     body: new Body({ ...playing, subject: new Subject(player, driving, game.player, game.camera, game.vehicles.car.camera) }),
-    world: openWorld({ renderer: card.renderer, stage, tools, city, wetStreets, playing, travel }),
+    world: openWorld({ renderer: card.renderer, stage, city, wetStreets, playing, travel }),
     view,
     status: new Status({ hud, player, driving, water: city.water, where: ui.where, hours, crashHint, every: game.hudRefreshSeconds }),
     lastPlace,

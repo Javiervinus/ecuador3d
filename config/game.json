@@ -713,6 +713,8 @@
     "workers": 2,
     "approach": 20,
     "prepareRadius": 450,
+    "arrivalSeconds": 1.5,
+    "longestTripSeconds": 30,
     "prepareRoads": 160,
     "terrainMeshesPerUpdate": 8,
     "roadRadius": 700,

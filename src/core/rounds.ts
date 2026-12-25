@@ -13,11 +13,16 @@ export class Rounds {
     private readonly everySeconds: number,
   ) {}
 
+  /** Todos a la vez: nadie mira la imagen. */
+  all(): void {
+    this.started = true;
+    for (const job of this.jobs) job();
+  }
+
   /** Una vez por cuadro. Si los cuadros son largos, la vuelta tarda más: nunca van dos juntos, menos la primera vez, detrás de la pantalla de carga. */
   tick(dt: number): void {
     if (!this.started) {
-      this.started = true;
-      for (const job of this.jobs) job();
+      this.all();
       return;
     }
     this.due = Math.min(1, this.due + (dt * this.jobs.length) / this.everySeconds);

@@ -1223,6 +1223,56 @@ body.map-open .radar {
   opacity: 0;
   pointer-events: none;
 }
+/* El telón de los viajes: encima del HUD y de los mapas, debajo de la pantalla de carga. */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: #07131a;
+  opacity: 0;
+  visibility: hidden;
+  transition-property: opacity, visibility;
+  transition-timing-function: ease;
+}
+.curtain.closed {
+  opacity: 1;
+  visibility: visible;
+}
+.curtain p {
+  margin: 0;
+  font: 700 10px/1 var(--mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--celeste);
+}
+.curtain strong {
+  font-size: 22px;
+  font-weight: 800;
+  text-wrap: balance;
+}
+/* Solo si tarda: se mueve en la tarjeta, así que sigue aunque el juego esté ocupado armando el destino. */
+.curtain::after {
+  content: '';
+  justify-self: center;
+  width: 96px;
+  height: 2px;
+  margin-top: 10px;
+  background: var(--celeste);
+  transform: scaleX(0);
+}
+.curtain.closed::after {
+  animation: curtain-wait 1.2s ease-in-out 0.8s infinite;
+}
+@keyframes curtain-wait {
+  50% {
+    transform: scaleX(1);
+  }
+}
 .loading-card {
   width: min(420px, calc(100vw - 48px));
   text-align: center;
@@ -1280,7 +1330,8 @@ body.map-open .radar {
 @media (prefers-reduced-motion: reduce) {
   .pause-title,
   .pause-menu,
-  .bigmap-panel {
+  .bigmap-panel,
+  .curtain.closed::after {
     animation: none;
   }
 }
