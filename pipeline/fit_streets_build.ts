@@ -669,6 +669,19 @@ for (const street of cfg.kerbside) {
       return x > x0 && x < x1 && z > z0 && z < z1;
     });
     if (!inside.includes(true)) continue;
+    // La vereda de los datos se queda corta: aquí manda la casa de verdad, no el borde de afuera que traen.
+    for (const [k, front] of wall.entries()) {
+      for (const side of inside[k] ? [0, 1] : []) {
+        if (way.median[k][side] || front[side] === Infinity) continue;
+        const need = way.full.travel[side] + Math.abs(street.shift) + street.park + street.walk;
+        let d = Infinity;
+        for (let q = 0; q < cfg.rays; q++) {
+          const [x, z, dx, dz] = at(way, Math.min(way.s[way.s.length - 1], Math.max(way.s[0], (k + (q - (cfg.rays - 1) / 2) / cfg.rays) * step)));
+          d = Math.min(d, wallAt(x, z, ...outward(side, dx, dz), need + 1));
+        }
+        front[side] = Math.max(front[side], Math.min(d, need));
+      }
+    }
     // La calzada va al medio de la calle de verdad: el eje de los datos no siempre pasa por ahí.
     const off = way.sections.map((_, k) => (inside[k] ? street.shift : 0));
     for (const [k0, dir] of [[1, 1], [off.length - 2, -1]]) for (let k = k0; k >= 0 && k < off.length; k += dir) off[k] = Math.sign(street.shift) * Math.min(Math.abs(off[k]), Math.abs(off[k - dir]) + cfg.slope.travel * step);
