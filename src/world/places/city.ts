@@ -1,16 +1,20 @@
 import * as THREE from 'three/webgpu';
 import type { GeoFrame } from '../../core/geo';
-import type { GameConfig } from '../../core/types';
 import type { SignFace } from '../../render/signAtlas';
-import type { Crossing, FootbridgeFile } from '../footbridge';
+import type { Crossing } from '../footbridge';
 import type { Heightmap } from '../heightmap';
-import type { PavilionFile, Point } from '../pavilionFormat';
-import type { Place } from '../placeKit';
+import type { Point } from '../pavilionFormat';
 import type { LanternLights } from '../streetLamps';
-import { fileOf, placesOf, typeOf } from './list';
+import { placeFrame } from './list';
+import { toWorld } from './physics';
 import { inPolygon } from './shapes';
+import type { PlaceSummary } from './summary';
 
-type MonumentsConfig = GameConfig['monuments'];
+/*
+ * Lo que los lugares le piden a la ciudad antes de llegar: sale del índice (world/places/summary.ts), sin sus archivos.
+ */
+
+type Places = readonly PlaceSummary[];
 
 /** Un despeje de una calle o un lugar modelado (contorno x, z intercalado) con su caja. */
 interface ClearArea {
@@ -31,73 +35,55 @@ interface ClearSet {
 }
 
 /** Los letreros de todos los lugares, con los de los edificios de las calles (para armar el atlas). */
-export function signFaces(cfg: MonumentsConfig): SignFace[] {
-  return placesOf(cfg).flatMap((m) => typeOf(m).signs(fileOf(m)));
-}
+export const signFaces = (places: Places): SignFace[] => places.flatMap(({ signs }) => signs);
 
 /** Círculos (marco local) donde los monumentos reemplazan a los edificios de los datos. */
-export function exclusions(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number; radius: number }[] {
-  return placesOf(cfg)
-    .filter((m) => m.exclude > 0)
-    .map((m) => ({ ...geo.toLocal(m.lat, m.lon), radius: m.exclude }));
+export function exclusions(places: Places, geo: GeoFrame): { x: number; z: number; radius: number }[] {
+  return places.filter(({ place }) => place.exclude > 0).map(({ place }) => ({ ...geo.toLocal(place.lat, place.lon), radius: place.exclude }));
 }
 
 /**
  * Polígonos (marco local del mundo) donde las calles y los lugares modelados reemplazan a los
- * edificios, árboles y postes de los datos (el `clear` del archivo de cada uno). No hace falta armar los monumentos para saberlo: el alumbrado lo pide antes.
+ * edificios, árboles y postes de los datos (el `clear` del archivo de cada uno).
  */
-export function clearings(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number }[][] {
-  const out: { x: number; z: number }[][] = [];
-  for (const m of placesOf(cfg)) {
-    const at = geo.toLocal(m.lat, m.lon);
-    const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
-    const c = Math.cos(r);
-    const s = Math.sin(r);
-    for (const poly of typeOf(m).clear(fileOf(m))) out.push(poly.map(([lx, lz]) => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c })));
-  }
-  return out;
+export function clearings(places: Places, geo: GeoFrame): { x: number; z: number }[][] {
+  return places.flatMap(({ place, clear }) => {
+    const frame = placeFrame(place, geo);
+    return clear.map((ring) => ring.map(([lx, lz]) => toWorld(frame, lx, lz)));
+  });
 }
 
 /**
  * Cada puente de los datos que una pasarela modelada reemplaza (world/footbridge.ts): un punto (x, z) de su eje, y
  * cuánto hay que correrlo para caer en el de la modelada (la aérea no siempre está donde el mapa).
  */
-export function footbridges(cfg: MonumentsConfig, geo: GeoFrame): Crossing[] {
-  return placesOf(cfg)
-    .filter((m) => m.type === 'footbridge')
-    .map((m) => {
-      const { replaces } = fileOf(m) as FootbridgeFile;
-      const at = geo.toLocal(m.lat, m.lon);
-      const h = THREE.MathUtils.degToRad(m.headingDeg ?? 0);
-      const off = (at.x - replaces[0]) * Math.cos(h) + (at.z - replaces[1]) * Math.sin(h);
-      return { at: replaces, shift: [off * Math.cos(h), off * Math.sin(h)] };
+export function footbridges(places: Places, geo: GeoFrame): Crossing[] {
+  return places.flatMap(({ place, bridges }) => {
+    const replaces = bridges?.crosses;
+    if (!replaces) return [];
+    const at = geo.toLocal(place.lat, place.lon);
+    const h = THREE.MathUtils.degToRad(place.headingDeg ?? 0);
+    const off = (at.x - replaces[0]) * Math.cos(h) + (at.z - replaces[1]) * Math.sin(h);
+    return [{ at: replaces, shift: [off * Math.cos(h), off * Math.sin(h)] }];
+  });
+}
+
+/** Lo que los lugares dibujan en vez de los puentes de los datos: un punto de cada puente peatonal (`decks`), el pie de cada poste de luz (`posts`) y dónde quedan sin borde (`opens`). */
+export function fromBridges(places: Places): { decks: Point[]; posts: number[][]; opens: Point[][] } {
+  const own = places.flatMap(({ bridges }) => bridges ?? []);
+  return { decks: own.flatMap((b) => b.decks ?? []), posts: own.flatMap((b) => b.posts ?? []), opens: own.flatMap((b) => b.opens ?? []) };
+}
+
+/** Las luces de los lugares para el alumbrado, con los faroles de las calles. */
+export function lanterns(places: Places, geo: GeoFrame, heightmap: Pick<Heightmap, 'sample'>): LanternLights {
+  const lights = places.flatMap(({ place, lights: own }) => {
+    const frame = placeFrame(place, geo);
+    return own.map((l) => {
+      const w = toWorld(frame, l.x, l.z);
+      const foot = l.foot ? toWorld(frame, ...l.foot) : w;
+      return { ...w, y: heightmap.sample(foot.x, foot.z) + l.lift, h: l.h, arm: l.out - frame.turn, power: l.power, led: l.led };
     });
-}
-
-/** Lo que los lugares dibujan en vez de los puentes de los datos: un punto de cada puente peatonal (`replaces`), el pie de cada poste de luz (`posts`) y dónde quedan sin borde (`opens`). */
-export function fromBridges(cfg: MonumentsConfig): { decks: Point[]; posts: number[][]; opens: Point[][] } {
-  const files = (cfg.list as readonly Place[]).filter((m) => m.type === 'pavilion').map((m) => fileOf(m) as PavilionFile);
-  return { decks: files.flatMap((f) => f.replaces ?? []), posts: files.flatMap((f) => f.posts ?? []), opens: files.flatMap((f) => f.opens ?? []) };
-}
-
-/**
- * Las luces de los lugares para el alumbrado, con los faroles de las calles: como el despeje, se piden
- * antes de armar los monumentos.
- */
-export function lanterns(cfg: MonumentsConfig, geo: GeoFrame, heightmap: Heightmap): LanternLights {
-  const lights: { x: number; z: number; y: number; h: number; arm: number; power: number; led: boolean }[] = [];
-  for (const m of placesOf(cfg)) {
-    const at = geo.toLocal(m.lat, m.lon);
-    const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
-    const c = Math.cos(r);
-    const s = Math.sin(r);
-    const world = (lx: number, lz: number): { x: number; z: number } => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c });
-    for (const l of typeOf(m).lights(fileOf(m))) {
-      const w = world(l.x, l.z);
-      const foot = l.foot ? world(...l.foot) : w;
-      lights.push({ x: w.x, z: w.z, y: heightmap.sample(foot.x, foot.z) + l.lift, h: l.h, arm: l.out - r, power: l.power, led: l.led });
-    }
-  }
+  });
   return {
     count: lights.length,
     x: Float32Array.from(lights, (l) => l.x),
@@ -111,8 +97,8 @@ export function lanterns(cfg: MonumentsConfig, geo: GeoFrame, heightmap: Heightm
 }
 
 /** Los despejes con su caja, para consultar rápido. */
-function clearAreasOf(cfg: MonumentsConfig, geo: GeoFrame): ClearSet {
-  const areas = clearings(cfg, geo).map((poly) => ({
+function clearAreasOf(places: Places, geo: GeoFrame): ClearSet {
+  const areas = clearings(places, geo).map((poly) => ({
     ring: new Float32Array(poly.flatMap((p) => [p.x, p.z])),
     minX: Math.min(...poly.map((p) => p.x)),
     maxX: Math.max(...poly.map((p) => p.x)),
@@ -128,9 +114,9 @@ function clearAreasOf(cfg: MonumentsConfig, geo: GeoFrame): ClearSet {
   };
 }
 
-/** ¿Cae (x, z) en un despeje? Sin armar los monumentos (para el alumbrado). */
-export function clearedTest(cfg: MonumentsConfig, geo: GeoFrame): (x: number, z: number) => boolean {
-  const areas = clearAreasOf(cfg, geo);
+/** ¿Cae (x, z) en un despeje? */
+export function clearedTest(places: Places, geo: GeoFrame): (x: number, z: number) => boolean {
+  const areas = clearAreasOf(places, geo);
   return (x, z) => inAreas(areas, x, z);
 }
 

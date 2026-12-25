@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu';
-import type { StandingPlace } from './pedestrians';
 import { InstancedMesh } from '../render/instancing';
 import type { GeoFrame } from '../core/geo';
 import type { Steps, Task } from '../core/nearFirst';
@@ -16,15 +15,15 @@ import type { DeckHit } from './bridges';
 import type { BuildingRecord } from './buildings';
 import type { Heightmap } from './heightmap';
 import { Parts, dropSpares, planned } from './monumentParts';
-import type { ExtraSpots } from './parkedCars';
 import type { Place, PlaceKit, PlaceSite } from './placeKit';
 import type { Bronzes } from './bronzes';
 import { lotKit } from './street';
-import { fileOf, placesOf, typeOf, whereOf } from './places/list';
+import { fileOf, placeFrame, typeOf, whereOf } from './places/list';
 import { footing } from './places/footing';
 import { LiveParts } from './places/live';
 import { type Frame, PlacesPhysics, toWorld } from './places/physics';
 import { PlaceSolids, type SolidSite } from './places/solids';
+import type { PlaceSummary } from './places/summary';
 import { clearedTest, signFaces } from './places/city';
 
 type MonumentsConfig = GameConfig['monuments'];
@@ -34,6 +33,8 @@ const TAU = Math.PI * 2;
 const nothing = (): void => {};
 /** La vuelta de lo que se ve: la física ya está. */
 const NOT_SOLID: SolidSite = { block: nothing, box: nothing, circle: nothing, ring: nothing, post: nothing, ground: nothing };
+/** Lo que le da a la ciudad ya lo puso ella (world/places/gifts.ts). */
+const GIVEN: Pick<PlaceKit, 'tree' | 'seat' | 'palm' | 'car'> = { tree: nothing, seat: nothing, palm: nothing, car: nothing };
 /** Deja en la lista solo lo que cumple. */
 const keepOnly = <T>(list: T[], stays: (item: T) => boolean): void => void list.splice(0, list.length, ...list.filter(stays));
 const frameOf = ({ position, rotation }: THREE.Object3D): Frame => ({ x: position.x, z: position.z, turn: rotation.y });
@@ -95,14 +96,6 @@ export class Monuments {
   planted = false;
   /** ¿Cae (x, z) en un despeje de una calle o un lugar modelado? (sin árboles de los datos). */
   readonly cleared: (x: number, z: number) => boolean;
-  /** Árboles de las veredas de las calles modeladas, como los de los datos (ver `streetTrees`). */
-  private readonly treeData: number[] = [];
-  /** Los asientos de las bancas, para la gente. */
-  readonly seats: StandingPlace[] = [];
-  /** Palmeras de los retiros de las calles modeladas (ver `streetPalms`). */
-  private readonly palmData: number[][] = [];
-  /** Autos estacionados en los retiros y carriles de las calles modeladas (ver `parkingSpots`). */
-  private readonly spots: { x: number; z: number; heading: number; seed: number; lift: number }[] = [];
   /** Los letreros de las calles modeladas y de los lugares, en un atlas (render/signAtlas.ts). */
   private readonly signAtlas: SignAtlas;
   /** Los materiales con otro acabado (ver `finish`). */
@@ -110,6 +103,8 @@ export class Monuments {
 
   constructor(
     private readonly cfg: MonumentsConfig,
+    /** Lo que se sabe de cada uno sin su archivo. */
+    places: readonly PlaceSummary[],
     geo: GeoFrame,
     private readonly heightmap: Heightmap,
     waterLevel: number,
@@ -118,17 +113,16 @@ export class Monuments {
     this.live = new LiveParts(fog, waterLevel, (leds) => createMonumentMaterial(cfg, {}, null, leds));
     this.group.name = 'monuments';
     this.physics = new PlacesPhysics(cfg, heightmap);
-    this.signAtlas = new SignAtlas(signFaces(cfg), cfg.signs);
+    this.signAtlas = new SignAtlas(signFaces(places), cfg.signs);
     this.material = createMonumentMaterial(cfg, {}, this.signAtlas.texture);
-    this.cleared = clearedTest(cfg, geo);
-    for (const m of placesOf(cfg)) {
-      const at = geo.toLocal(m.lat, m.lon);
+    this.cleared = clearedTest(places, geo);
+    for (const { place } of places) {
+      const { x, z, turn } = placeFrame(place, geo);
       const root = new THREE.Group();
-      root.name = m.id;
-      root.position.set(at.x, 0, at.z);
-      // El eje x local apunta al rumbo: (sen θ, −cos θ) en (x = este, z = sur).
-      root.rotation.y = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
-      this.place(root, m);
+      root.name = place.id;
+      root.position.set(x, 0, z);
+      root.rotation.y = turn;
+      this.place(root, place);
       this.group.add(root);
     }
     this.group.updateMatrixWorld(true);
@@ -153,30 +147,6 @@ export class Monuments {
     };
   }
 
-  /**
-   * Árboles de las veredas de las calles modeladas, en el formato de un chunk de árboles del
-   * mundo (x, y, z, alto, radio y color sRGB de la foto por árbol; world/trees.ts → addFixed).
-   */
-  get streetTrees(): Float32Array {
-    return Float32Array.from(this.treeData);
-  }
-
-  /** Palmeras de los retiros de las calles modeladas: x, z, y (pie), alto y semilla (world/palms.ts). */
-  get streetPalms(): number[][] {
-    return this.palmData;
-  }
-
-  /** Autos estacionados en los retiros y carriles de las calles modeladas (world/parkedCars.ts). */
-  get parkingSpots(): ExtraSpots {
-    return {
-      x: Float32Array.from(this.spots, (p) => p.x),
-      z: Float32Array.from(this.spots, (p) => p.z),
-      heading: Float32Array.from(this.spots, (p) => p.heading),
-      seed: Uint8Array.from(this.spots, (p) => p.seed),
-      lift: Float32Array.from(this.spots, (p) => p.lift),
-    };
-  }
-
   /** Altura del suelo en un punto del marco local de un monumento. */
   private terrainOf(root: THREE.Object3D): (lx: number, lz: number) => number {
     return (lx, lz) => {
@@ -186,41 +156,8 @@ export class Monuments {
   }
 
   /**
-   * Lo que un lugar le pasa a la ciudad desde su marco local: sus árboles, palmeras y
-   * autos estacionados van a los de la ciudad (si esta vez cuentan), y sus letreros salen del atlas compartido.
-   */
-  private cityKit(root: THREE.Object3D, solid = true): Pick<PlaceKit, 'tree' | 'seat' | 'palm' | 'car' | 'signRect' | 'signOffset'> {
-    const signs: Pick<PlaceKit, 'signRect' | 'signOffset'> = { signRect: (sign) => this.signAtlas.rect(sign), signOffset: this.cfg.signs.offset };
-    if (!solid) return { tree: nothing, seat: nothing, palm: nothing, car: nothing, ...signs };
-    return {
-      tree: (lx, lz, y, height, radius, color) => {
-        const w = toWorld(frameOf(root), lx, lz);
-        const photo = color.clone().convertLinearToSRGB();
-        this.treeData.push(w.x, y, w.z, height, radius, photo.r, photo.g, photo.b);
-      },
-      seat: (lx, lz, face, seat) => {
-        const w = toWorld(frameOf(root), lx, lz);
-        const [x, z] = [w.x, w.z];
-        const ahead = toWorld(frameOf(root), lx + Math.cos(face), lz + Math.sin(face));
-        this.seats.push({ kind: 'seat', x, z, face: Math.atan2(ahead.z - z, ahead.x - x), seat });
-      },
-      palm: (lx, lz, y, height) => {
-        const w = toWorld(frameOf(root), lx, lz);
-        this.palmData.push([w.x, w.z, y, height, this.palmData.length]);
-      },
-      // El rumbo local pasa al mundo restando el giro del marco (como el brazo de un farol).
-      car: (lx, lz, angle, lift) => {
-        const w = toWorld(frameOf(root), lx, lz);
-        this.spots.push({ x: w.x, z: w.z, heading: angle - root.rotation.y, seed: this.spots.length % 256, lift });
-      },
-      ...signs,
-    };
-  }
-
-  /**
-   * Arma un lugar con su tipo (world/placeKit.ts). El lugar
-   * entero es un pedazo de la física y del LOD (centro en su origen) y puede partirse en más con
-   * `site`; sus árboles, palmeras y autos van a los de la ciudad, como los de las calles.
+   * Arma un lugar con su tipo (world/placeKit.ts). El lugar entero es un pedazo de la física y del LOD (centro en su
+   * origen) y puede partirse en más con `site`.
    */
   private place(root: THREE.Group, p: Place): void {
     const type = typeOf(p);
@@ -230,7 +167,9 @@ export class Monuments {
       const kit: PlaceKit = {
         ...(solid ? solids.whole : NOT_SOLID),
         ...this.seen(root, 0, 0),
-        ...this.cityKit(root, solid),
+        ...GIVEN,
+        signRect: (sign) => this.signAtlas.rect(sign),
+        signOffset: this.cfg.signs.offset,
         root,
         materials: { stone: this.material, paint: this.finish({ paint: true }) },
         finish: (f) => this.finish(f),

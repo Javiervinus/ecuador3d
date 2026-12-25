@@ -47,7 +47,7 @@ export interface Dressed {
 
 export async function dressCity({ city, tools, stage, districts, lamps, fit, edges }: Parts): Promise<Dressed> {
   const { heightmap, bridges, roads, buildings, monuments, avenueWalls, water, late } = city;
-  const { manifest, uploads } = tools;
+  const { manifest, geo, uploads } = tools;
   const { scene, env } = stage;
   const shadow = env.cityShadow;
   const put = <T extends { group: Parameters<typeof scene.add>[0] }>(it: T): T => {
@@ -55,7 +55,7 @@ export async function dressCity({ city, tools, stage, districts, lamps, fit, edg
     return it;
   };
   const taken = new Taken(city);
-  const trees = put(plantTrees({ supply: tools, shadow, taken, fit, avenueWalls, monuments }));
+  const trees = put(plantTrees({ supply: tools, shadow, taken, fit, avenueWalls, geo, heightmap }));
   const clutter = put(scatterClutter({ manifest, shadow, heightmap, buildings, trees, lamps, taken }));
   roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
   if (lamps) {
@@ -70,7 +70,7 @@ export async function dressCity({ city, tools, stage, districts, lamps, fit, edg
   const wires = lamps && put(hangWires(sidewalk, { lamps, roads, bridges, taken }));
   const character = wires && put(dressCorners(sidewalk, { manifest, wires, clutter, trees }));
   if (bridges) await putBridges(scene, bridges, lamps, heightmap);
-  const palms = plantPalms(bridges, monuments);
+  const palms = plantPalms(bridges, monuments, geo, heightmap);
   if (palms) put(palms);
   const plants = put(new Plants(heightmap, uploads));
   const glints = lamps && put(openGlints(lamps, heightmap, water, manifest.waterLevel, monuments));

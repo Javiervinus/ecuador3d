@@ -4,7 +4,7 @@ import type { Buildings } from '../../world/buildings';
 import type { Crossing } from '../../world/footbridge';
 import type { Heightmap } from '../../world/heightmap';
 import type { Monuments } from '../../world/monuments';
-import type { PedestrianGround } from '../../world/pedestrians';
+import type { PedestrianGround, StandingPlace } from '../../world/pedestrians';
 import type { StreetCharacter } from '../../world/streetCharacter';
 import type { StreetClutter } from '../../world/streetClutter';
 import type { TrafficGround } from '../../world/traffic';
@@ -36,10 +36,12 @@ interface WalkParts {
   late: Pick<Late, 'parkedCars'>;
   roadway(x: number, z: number): boolean;
   footbridges: readonly Crossing[];
+  /** Las bancas de los lugares. */
+  seats: readonly StandingPlace[];
 }
 
 /** Por dónde anda la gente. `portal`: el piso de los portales sobre la base de su casa (m). */
-export const walkGround = ({ cars, monuments, buildings, clutter, character, late, roadway, footbridges }: WalkParts, portal: number): PedestrianGround => ({
+export const walkGround = ({ cars, monuments, buildings, clutter, character, late, roadway, footbridges, seats }: WalkParts, portal: number): PedestrianGround => ({
   ...cars,
   // El de los portales y el de las veredas y plazas de los lugares modelados.
   floorAt: (x, z, y) => monuments.deckAt(x, z, y, buildings.index.arcadeBase(x, z, y) + portal),
@@ -49,6 +51,6 @@ export const walkGround = ({ cars, monuments, buildings, clutter, character, lat
   footbridges,
   *places() {
     if (character) yield* character.places();
-    yield* monuments.seats;
+    yield* seats;
   },
 });

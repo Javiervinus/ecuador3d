@@ -1,8 +1,10 @@
 import type { WebGPURenderer } from 'three/webgpu';
+import places from 'virtual:places';
 import game from '../../../config/game.json';
 import type { Crossing } from '../../world/footbridge';
 import { ParkedCars } from '../../world/parkedCars';
 import { Pedestrians } from '../../world/pedestrians';
+import { carsOf, seatsOf } from '../../world/places/gifts';
 import type { StreetFit } from '../../world/streets/fit';
 import { Traffic, type TrafficGround } from '../../world/traffic';
 import type { City } from './city';
@@ -45,15 +47,15 @@ export class StreetLife {
 
   readonly parked = (): Promise<ParkedCars | null> => {
     const { tools, city, fit } = this.parts;
-    const { heightmap, structures, monuments } = city;
-    const spots = structures.parkingSpots(monuments.parkingSpots);
+    const { heightmap, structures } = city;
+    const spots = structures.parkingSpots(carsOf(places, tools.geo));
     return ParkedCars.load(tools.manifestUrl, tools.manifest, game.parking, game.traffic, heightmap, spots, fit, uploadBudgetMs);
   };
 
   readonly people = (): Promise<Pedestrians | null> => {
     const { renderer, tools, city, solid, fit, footbridges } = this.parts;
     const { sink, arcade } = game.buildings.relief;
-    const ground = walkGround({ ...city, cars: this.cars, roadway: solid.roadway, footbridges }, sink + arcade.floorLift);
+    const ground = walkGround({ ...city, cars: this.cars, roadway: solid.roadway, footbridges, seats: seatsOf(places, tools.geo) }, sink + arcade.floorLift);
     return Pedestrians.load(tools.manifestUrl, tools.manifest, game.pedestrians, ground, renderer, tools.uploads, fit, uploadBudgetMs);
   };
 }

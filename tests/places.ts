@@ -3,13 +3,17 @@ import game from '../config/game.json';
 import { GeoFrame } from '../src/core/geo';
 import type { Heightmap } from '../src/world/heightmap';
 import { Monuments } from '../src/world/monuments';
-import * as places from '../src/world/places/city';
+import * as asks from '../src/world/places/city';
+import * as gifts from '../src/world/places/gifts';
+import { placesOf } from '../src/world/places/list';
 import type { Site } from '../src/world/places/physics';
+import { summarize } from '../src/world/places/summarize';
+import type { PlaceSummary } from '../src/world/places/summary';
 import city from './city.json';
 import { exact } from './fingerprint';
 
 type Config = typeof game.monuments;
-type Fog = ConstructorParameters<typeof Monuments>[4];
+type Fog = ConstructorParameters<typeof Monuments>[5];
 type Outline = Monuments['records'][number];
 
 /** Un suelo ondulado cualquiera: así lo que sale no depende del mapa, que no está en git. */
@@ -23,13 +27,14 @@ export const geo = new GeoFrame(city as ConstructorParameters<typeof GeoFrame>[0
 
 export interface Built {
   id: string;
-  config: Config;
+  /** Lo que el índice sabe de él, sobre este suelo. */
+  places: PlaceSummary[];
   monuments: Monuments;
 }
 
 const build = (id: string, list: Config['list']): Built => {
-  const config = { ...game.monuments, list };
-  return { id, config, monuments: new Monuments(config, geo, ground, city.waterLevel, game.render.fog as Fog) };
+  const places = placesOf({ ...game.monuments, list }).map((place) => summarize(place, geo, ground));
+  return { id, places, monuments: new Monuments(game.monuments, places, geo, ground, city.waterLevel, game.render.fog as Fog) };
 };
 
 /**
@@ -77,19 +82,22 @@ export function reflections(monuments: Monuments): number[][] {
 }
 
 /** Una línea con lo que un lugar le da a la ciudad y otros arman: cuántos hay de cada cosa y su resumen. */
-export function givesOf({ id, config, monuments }: Built): string {
-  const { streetTrees: trees, parkingSpots: cars } = monuments;
-  const lanterns = places.lanterns(config, geo, ground);
-  const bridges = places.fromBridges(config);
-  const crossings = places.footbridges(config, geo);
-  const clearings = places.clearings(config, geo);
-  const exclusions = places.exclusions(config, geo);
+export function givesOf({ id, places, monuments }: Built): string {
+  const trees = gifts.treesOf(places, geo, ground);
+  const palms = gifts.palmsOf(places, geo, ground);
+  const cars = gifts.carsOf(places, geo);
+  const seats = gifts.seatsOf(places, geo);
+  const lanterns = asks.lanterns(places, geo, ground);
+  const bridges = asks.fromBridges(places);
+  const crossings = asks.footbridges(places, geo);
+  const clearings = asks.clearings(places, geo);
+  const exclusions = asks.exclusions(places, geo);
   const reflected = reflections(monuments);
   const lists: [number, string, unknown][] = [
-    // Ocho números por árbol (ver `streetTrees`).
+    // Ocho números por árbol (ver `treesOf`).
     [trees.length / 8, 'árboles', [...trees]],
-    [monuments.streetPalms.length, 'palmeras', monuments.streetPalms],
-    [monuments.seats.length, 'asientos', monuments.seats],
+    [palms.length, 'palmeras', palms],
+    [seats.length, 'asientos', seats],
     [cars.x.length, 'autos', Object.values(cars).map((list) => [...list])],
     [lanterns.count, 'luces de la calle', lanterns],
     [reflected.length, 'reflejos', reflected],

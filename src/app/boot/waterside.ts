@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import places from 'virtual:places';
 import game from '../../../config/game.json';
 import type { GeoFrame } from '../../core/geo';
 import type { WorldManifest } from '../../core/types';
@@ -13,7 +14,7 @@ import { WaterGlints } from '../../world/waterGlints';
 /** Lo que sale del agua: ahí no hay lechuguines. */
 export const inWater = (manifest: WorldManifest, geo: GeoFrame, bridges: Bridges | null): Parameters<Water['setBed']>[1] => [
   ...(bridges?.columns ?? []),
-  ...exclusions(game.monuments, geo).map(({ x, z, radius }) => ({ x, z, r: radius })),
+  ...exclusions(places, geo).map(({ x, z, radius }) => ({ x, z, r: radius })),
   ...(manifest.aerialways?.lines ?? []).flatMap((line) => line.points.map(([, x, z]) => ({ x, z, r: game.water.hyacinth.towerRadius }))),
 ];
 
