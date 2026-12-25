@@ -14,7 +14,6 @@ import game from '../config/game.json';
 import { Coming } from './core/coming';
 import { Controls } from './core/controls';
 import { Course } from './core/course';
-import { giveWay } from './core/pace';
 import { Input } from './core/input';
 import { Rounds } from './core/rounds';
 import { Signal } from './core/signal';
@@ -45,19 +44,14 @@ import { fleetDraw, shapeVehicles } from './vehicles/fleet';
 import { Surroundings } from './vehicles/solids';
 import { Aerialways } from './world/aerialways';
 import { loadBronzes } from './world/bronzes';
-import { Buildings } from './world/buildings';
-import { districtFinder, loadDistricts } from './world/relief/districts';
-import { Plants } from './world/grounds/plants/plants';
+import { loadDistricts } from './world/relief/districts';
 import { loadGrounds } from './world/grounds/scene';
 import { Heightmap } from './world/heightmap';
-import { CurbSide } from './world/curbSide';
 import { DestinationMarker } from './world/marker';
-import { MONUMENT_CHUNK } from './world/monuments';
 import { StreetFit } from './world/streets/fit';
 import { ParkedCars } from './world/parkedCars';
 import { Pedestrians } from './world/pedestrians';
 import { Traffic } from './world/traffic';
-import { Terrain } from './world/terrain';
 import { Water } from './world/water';
 import { WetStreets } from './world/wetStreets';
 import { PlaceGuide, placeDirectory } from './ui/places';
@@ -65,30 +59,25 @@ import { bringAround, settleAround } from './app/around';
 import { Boarding } from './app/boarding';
 import { Arrivals } from './app/boot/arrivals';
 import { Card } from './app/boot/card';
-import { housePlan, roadPlan } from './app/boot/cityPlan';
+import { wholeMap } from './app/boot/cityPlan';
 import { entryFiles } from './app/boot/entryFiles';
 import { EntryGate } from './app/boot/entryGate';
 import { Errands } from './app/boot/errands';
 import { HeldBack } from './app/boot/heldBack';
-import { putBridges } from './app/boot/bridgeDecks';
 import { openCrews } from './app/boot/crews';
-import { plantPalms, plantTrees } from './app/boot/greenery';
-import { openFacades, openHouses } from './app/boot/houses';
+import { dressCity } from './app/boot/dress';
 import { askAsTheyArrive } from './app/boot/firstPrograms';
 import { LandJobs } from './app/boot/landJobs';
 import { LoadingBar } from './app/boot/loadingBar';
 import { askLongest } from './app/boot/longest';
 import { MaterialTurns } from './app/boot/materialTurns';
 import { bringTextures, prepareAround, prepareRest, uploadAround } from './app/boot/nearby';
-import { standPlaces } from './app/boot/places';
+import { raiseCity } from './app/boot/raise';
 import { rehearse } from './app/boot/rehearsal';
 import { openStage } from './app/boot/stage';
 import { startPoint } from './app/boot/startPoint';
 import { carGround, walkGround } from './app/boot/streetGround';
-import { dressCorners, hangWires, scatterClutter, type Sidewalk } from './app/boot/streetside';
-import { Taken } from './app/boot/taken';
 import { openTools } from './app/boot/tools';
-import { inWater, openGlints, outerGround } from './app/boot/waterside';
 import { Subject } from './app/cameraSubject';
 import { CharacterSwitch } from './app/characterSwitch';
 import { Collisions } from './app/collisions';
@@ -100,7 +89,6 @@ import { Maps } from './app/maps';
 import { Body } from './app/play/body';
 import { Now } from './app/play/frame';
 import { Hours } from './app/play/hours';
-import type { Late } from './app/play/late';
 import { loadRows, placeRows, skyRows, streetRows, waterRows } from './app/play/systems';
 import { Status } from './app/play/status';
 import { World } from './app/play/world';
@@ -157,7 +145,8 @@ async function main(): Promise<void> {
   const { renderer, oneByOne } = card;
   showPrevious();
   stage('world');
-  const { scene, camera, programs, daytime, env, cockpit, gpuTimer, post, quality, picture } = openStage(renderer, manifest, container);
+  const view = openStage(renderer, manifest, container);
+  const { scene, camera, programs, daytime, env, cockpit, gpuTimer, post, quality, picture } = view;
   const tools = openTools(renderer, manifest, manifestUrl);
   const { geo, budget, uploads, imagery, sky } = tools;
   const lastPlace = new LastPlace(game.resume);
@@ -205,41 +194,10 @@ async function main(): Promise<void> {
   const { roads, horizon } = await samplesJob;
   const placed = await jobs.early;
   const districts = await districtsJob;
-  // Lo de alrededor del punto de partida se pide antes de armar nada: los workers trabajan mientras aquí se hace el resto.
-  // No se pone nada antes del próximo turno, así que quien escucha a los edificios tiene hasta ahí para apuntarse. Las calles se
-  // bajan ya y se arman desde `edges.give`.
-  roads.setDistricts(districts, roadPlan(geo, grounds, bridges));
-  void roads.ensure(start.x, start.z, game.streaming.prepareRoads);
-  const buildings = openHouses({ tools, shadow: env.cityShadow, heightmap, crew: crews.buildings, plan: housePlan(geo, grounds, districts), fit: streetFit });
-  void buildings.ensure(start.x, start.z, game.streaming.prepareRadius);
-  const terrain = new Terrain(manifest, heightmap, imagery, roads, sky, game.terrain, game.streaming, uploads);
-  terrain.buildFar(overview);
-  const { size: chunkSize, nx, nz, xmin, zmin } = manifest.chunks;
-  const wholeMap = { x0: xmin, z0: zmin, width: nx * chunkSize, depth: nz * chunkSize };
-  water.setPhoto(overview, wholeMap);
-  scene.add(terrain.group, water.group);
-  const places = standPlaces({ scene, budget, land, water, structures, monuments: () => placed ?? jobs.build(land) });
-  const { groundScene, monuments, avenueWalls, avenuePoles, nearFirst } = places;
-  water.setBed(heightmap, inWater(manifest, geo, bridges));
-  heightmap.rise = (x, z) => (grounds.covers(x, z) ? 0 : roads.riseAt(x, z));
-  /** Lo que llega ya jugando (más abajo). Los autos estacionados también son obstáculos. */
-  const late: Late = { streetsTried: !manifest.traffic, traffic: null, pedestrians: null, parkedCars: null, aerialways: null, guide: null };
-  roads.onChange((i, j) => {
-    const { size, xmin, zmin } = manifest.chunks;
-    buildings.relief.settle(xmin + i * size, zmin + j * size, size);
-    late.parkedCars?.settle(i, j);
-  });
-  scene.add(buildings.group);
-  buildings.index.onAdd = (records) => water.addBuildings(records);
+  const arrived = { land, overview, water, bridges, structures, roads, districts, placed };
+  const raised = raiseCity(start, { arrived, tools, stage: view, renderer, grounds, crew: crews.buildings, fit: streetFit, build: (land) => jobs.build(land) });
+  const { buildings, facades, terrain, groundScene, monuments, avenueWalls, avenuePoles, nearFirst, late } = raised;
   buildings.relief.details = !oneByOne;
-  // Los macizos de los monumentos (el Palacio Municipal) se trepan y se caminan como edificios.
-  buildings.index.addChunk(MONUMENT_CHUNK, monuments.records);
-  const facades = openFacades(tools, renderer, buildings, programs);
-  scene.add(facades.group);
-  buildings.relief.prepare = (mesh) => programs.compile(mesh);
-  // Lo que las casas digan antes de que haya postes, para después.
-  const lanterns: Parameters<Buildings['onLanterns']>[] = [];
-  buildings.onLanterns = (...told) => lanterns.push(told);
   // Aerovía: torres, cables y cabinas que recorren la línea real a su velocidad. Sale entera de la configuración y del manifest.
   let cableCars: Promise<Aerialways | null> | null = null;
   const cableway = (): Promise<Aerialways | null> => (cableCars ??= Aerialways.load(manifest, game.aerialways, game.render.fog));
@@ -260,37 +218,8 @@ async function main(): Promise<void> {
     void placesHere.then(shapeVehicles).then(cableway).catch((err: unknown) => console.warn('[entrada]', err));
   }
   const [lamps, fit] = await streetsJob;
-  const taken = new Taken({ heightmap, bridges, monuments, grounds, avenueWalls });
-  const trees = plantTrees({ supply: tools, shadow: env.cityShadow, taken, fit, avenueWalls, monuments });
-  scene.add(trees.group);
-  const clutter = scatterClutter({ manifest, shadow: env.cityShadow, heightmap, buildings, trees, lamps, taken });
-  roads.onChange((i, j, layer) => clutter.set(i, j, layer?.spots ?? null));
-  scene.add(clutter.group);
-  if (lamps) {
-    scene.add(lamps.group);
-    buildings.onLanterns = (chunk, list) => lamps.setLanterns(chunk, list);
-    for (const told of lanterns) lamps.setLanterns(...told);
-  }
-  edges.give(fit);
-  // Ya escuchan todos: desde aquí se cede el turno cada tanto. En Safari los workers no bajan nada si no, y en ninguno arrancan.
-  await giveWay();
-  const curb = new CurbSide(roads, buildings.index, taken.modeled, game.roads.crosswalk.length / 2 + 0.6, fit);
-  const sidewalk: Sidewalk | null = districts && { curb, buildings, district: districtFinder(districts), heightmap, late, shadow: env.cityShadow, uploads };
-  const wires = sidewalk && lamps && hangWires(sidewalk, { lamps, roads, bridges, taken });
-  if (wires) scene.add(wires.group);
-  const character = sidewalk && wires && dressCorners(sidewalk, { manifest, wires, clutter, trees });
-  if (character) scene.add(character.group);
-  if (bridges) await putBridges(scene, bridges, lamps, heightmap);
-  const palms = plantPalms(bridges, monuments);
-  if (palms) scene.add(palms.group);
-  // Plantas de las zonas con suelo propio (config/plants.json).
-  const plants = new Plants(heightmap, uploads);
-  scene.add(plants.group);
-  const glints = lamps && openGlints(lamps, heightmap, water, manifest.waterLevel, monuments);
-  if (glints) scene.add(glints.group);
-  await giveWay();
-
-  scene.add(outerGround(manifest.waterLevel));
+  const dressed = await dressCity({ city: raised, tools, stage: view, districts, lamps, fit, edges });
+  const { trees, clutter, wires, character, palms, plants, glints } = dressed;
 
   const ground = cityGround({ tunnels, heightmap, buildings, roads, monuments, bridges, water });
   const walls = cityWalls({ tunnels, bridges, monuments, plants, avenueWalls, grounds, heightmap, parked: () => late.parkedCars });
@@ -587,7 +516,7 @@ async function main(): Promise<void> {
   // La vista general entró a la mitad de tamaño: el resto pesa tres cuartas partes, y se afina de a poco.
   void errands.later('overview', () => imagery.sharpenOverview(), (whole) => {
     terrain.setFarPhoto(whole);
-    water.setPhoto(whole, wholeMap);
+    water.setPhoto(whole, wholeMap(manifest));
   });
   void arrivals.aerialways(cableway);
   // Horizonte lejano (edificios altos de toda la ciudad), de a poco.

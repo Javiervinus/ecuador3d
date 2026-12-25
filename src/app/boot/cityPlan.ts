@@ -1,6 +1,7 @@
 import blocks from '../../../config/blocks.json';
 import game from '../../../config/game.json';
 import type { GeoFrame } from '../../core/geo';
+import type { WorldManifest } from '../../core/types';
 import type { Bridges } from '../../world/bridges';
 import type { Placement } from '../../world/buildings';
 import { cityBlocks } from '../../world/cityBlocks';
@@ -41,3 +42,11 @@ export function roadPlan(geo: GeoFrame, grounds: Grounds, bridges: Bridges | nul
     spans: bridges?.footings(2) ?? [],
   };
 }
+
+/** Dónde va la vista general: la ciudad entera. */
+export const wholeMap = ({ chunks: { size, nx, nz, xmin, zmin } }: WorldManifest): { x0: number; z0: number; width: number; depth: number } => ({
+  x0: xmin,
+  z0: zmin,
+  width: nx * size,
+  depth: nz * size,
+});

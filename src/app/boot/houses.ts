@@ -7,6 +7,7 @@ import type { Programs } from '../../render/programs';
 import { Buildings, type Placement } from '../../world/buildings';
 import type { Heightmap } from '../../world/heightmap';
 import { PhotoFacades } from '../../world/photoFacades';
+import type { StreetLamps } from '../../world/streetLamps';
 import type { StreetFit } from '../../world/streets/fit';
 import type { Tools } from './tools';
 
@@ -46,4 +47,14 @@ export function openHouses({ tools, shadow, heightmap, crew, plan, fit }: Parts)
 export function openFacades({ geo, uploads }: Pick<Tools, 'geo' | 'uploads'>, renderer: THREE.WebGPURenderer, buildings: Buildings, programs: Programs): PhotoFacades {
   const { relief } = game.buildings;
   return new PhotoFacades(geo, buildings.index, game.facades, renderer.getMaxAnisotropy(), uploads, relief.enabled ? relief.sink : 0, relief.enabled, (mesh) => programs.compile(mesh));
+}
+
+/** Los faroles de las fachadas: lo que las casas digan antes de que haya postes se guarda, y se entrega al llamar a lo que devuelve. */
+export function holdLanterns(buildings: Buildings): (lamps: StreetLamps) => void {
+  const told: Parameters<Buildings['onLanterns']>[] = [];
+  buildings.onLanterns = (...lanterns) => told.push(lanterns);
+  return (lamps) => {
+    buildings.onLanterns = (chunk, list) => lamps.setLanterns(chunk, list);
+    for (const lanterns of told) lamps.setLanterns(...lanterns);
+  };
 }
