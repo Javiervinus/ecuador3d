@@ -99,7 +99,7 @@ export interface BuildingStyle {
    * locales de los portales sin datos (empacados como en la tabla). `scarce`: qué parte de los locales
    * sin nombre puede ser de cada uno de estos tipos (uno de verdad no llena la cuadra); el resto, `filler`.
    */
-  shops: { width: number[]; maxShift: number; letters: string[]; kinds: number[]; fallback: number; scarce: Record<number, number>; filler: number };
+  shops: { width: number[]; maxShift: number; letters: string[]; longest: number; kinds: number[]; fallback: number; scarce: Record<number, number>; filler: number };
 }
 
 /** Lo primero que recibe un worker: el estilo de toda la ciudad (una sola vez, que es grande). */
@@ -563,7 +563,9 @@ class ShopTable {
     });
     // Letreros: SHOP_TABLE.glyphs letras por texel, dos por canal (la primera en el byte bajo).
     for (const [sign, first] of names) {
-      this.glyphs(this.signs[sign]).forEach((g, k) => {
+      const glyphs = this.glyphs(this.signs[sign]);
+      if (glyphs.length > this.style.longest) console.warn('[buildings] letrero cortado: pasa de shops.lettering.longest (config/game.json)', this.signs[sign]);
+      glyphs.forEach((g, k) => {
         const channel = (first + Math.floor(k / SHOP_TABLE.glyphs)) * 4 + ((k % SHOP_TABLE.glyphs) >> 1);
         data[channel] |= g << (8 * (k & 1));
       });

@@ -25,6 +25,7 @@
     "overview": "node pipeline/build_overview.ts",
     "streets": "node pipeline/fit_streets.ts",
     "check:districts": "node pipeline/check_districts.ts",
+    "check:loops": "node pipeline/check_pixel_loops.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
   },
   "dependencies": {

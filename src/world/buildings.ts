@@ -328,6 +328,7 @@ export class Buildings {
         width: shops.width,
         maxShift: shops.maxShift,
         letters: signLetters(shops),
+        longest: shops.lettering.longest,
         kinds: (manifest.shops?.kinds ?? []).map((id) => kindIndex.get(id) ?? -1),
         fallback: packShopMix(fallback[0], fallback[1] ?? fallback[0], shops.fallback.share),
         scarce: Object.fromEntries(Object.entries(shops.scarce.kinds).map(([id, share]) => [kindIndex.get(id) ?? -1, share])),

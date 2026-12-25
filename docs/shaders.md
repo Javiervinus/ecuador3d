@@ -22,6 +22,11 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
 - `onBeforeCompile`, `ShaderMaterial` y `EffectComposer` no funcionan en este renderer.
 - Un `Fn` con tipos declarados se comparte entre todos los shaders: solo para funciones puras.
 - Los nodos que calcula three.js (`normalWorld`, `positionViewDirection`…) se piden antes de un `If`.
+- **Ningún bucle ni `switch` en un programa de píxel del mundo.** Safari ejecuta el programa entero una vez por muestra
+  (4 por píxel) si tiene uno, aunque no pase por él: el mundo costaba ocho a diez veces más que en Chrome. Se escriben
+  repetidos con `repeat` o `repeatUpTo` (`render/unroll.ts`), y si el cuerpo es grande, en un `Fn` con tipos, para que el
+  programa no crezca. `npm run check:loops -- <dirección>` lo revisa en el WGSL final. Los `Loop` que quedan están en
+  vértices o en pasadas de una sola muestra (`post.ts`, la imagen de las nubes).
 - WebGPU acepta 8 buffers de vértices por dibujo. Con uno más, el cuadro entero sale negro: los
   atributos se intercalan (`setLightAttributes`).
 - Una luz que está en una pasada y en la otra no rearma los shaders en cada cuadro. Tiene que estar en
