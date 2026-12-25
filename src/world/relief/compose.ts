@@ -437,7 +437,7 @@ export function compose(subject: Subject, walls: Wall[], around: Surroundings, s
     // El zócalo suele ir del color de los remates, más oscuro; el pie de las columnas de un portal, casi siempre de otro color.
     plinth: arcade && r(SALT.arcadePaint) < cfg.arcade.paint.share
       ? tint(cfg.arcade.paint.colors.filter((c) => apart(palette([c.color])[0], subject.color) > cfg.arcade.paint.apart), SALT.plinth)
-      : r(SALT.plinthMatch) < cfg.plinthMatch ? darker(trim) : tint(district.plinths, SALT.plinth),
+      : r(SALT.plinthMatch) < (district.plinthMatch ?? cfg.plinthMatch) ? darker(trim) : tint(district.plinths, SALT.plinth),
     pane: PANE[weighted(district.window.kind, r(SALT.pane)) as keyof typeof PANE],
     rail: RAIL[weighted(district.balcony.rail, r(SALT.rail)) as keyof typeof RAIL],
     wear: subject.wear,

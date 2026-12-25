@@ -1,3 +1,4 @@
+import alborada from '../../../config/fronts/alborada.json';
 import suburbio from '../../../config/fronts/suburbio.json';
 import { download } from '../../core/retry';
 import type { DistrictsConfig, WorldManifest } from '../../core/types';
@@ -30,6 +31,8 @@ export interface DistrictStyle {
   trimmed: number;
   plinth: number;
   plinths: WeightedColor[];
+  /** Parte de los zócalos que va del color de los remates, si no es la general (`buildings.relief.plinthMatch`). */
+  plinthMatch?: number;
   /** Qué tan gastada está la pintura: 0 = recién pintada, 1 = muy gastada. */
   wear: Range;
   /** Acabado de la fachada y de los costados a la vista (claves de FINISH). */
@@ -209,7 +212,7 @@ function boxOf(rings: number[][]): District['bbox'] {
 }
 
 /** Las casas de cada barrio que se reconocen: su archivo dice el estilo que siguen y qué cambia cada una. */
-const FRONTS: { style: string; houses: { ring: number[]; set: object }[] }[] = [suburbio];
+const FRONTS: { style: string; houses: { ring: number[]; set: object }[] }[] = [suburbio, alborada];
 
 /** Las entradas de la config, con el tipo que un JSON no puede dar. */
 export const districtAreas = (config: DistrictsConfig): DistrictArea[] => config.areas as DistrictArea[];
