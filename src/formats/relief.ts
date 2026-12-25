@@ -1,6 +1,6 @@
 /**
  * Contrato entre quien compone las fachadas con volumen (worker) y el shader que las pinta. Cada muro
- * se decide una sola vez, en `compose.ts`, y queda escrito en una tabla: la geometría saca de ahí sus
+ * se decide una sola vez, en `world/relief/compose.ts`, y queda escrito en una tabla: la geometría saca de ahí sus
  * piezas y el shader lee la misma tabla, así que una ventana está en el mismo lugar para los dos, y un
  * edificio lejano (sus muros lisos con la misma tabla) se ve igual que el que tiene volumen.
  */

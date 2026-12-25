@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { LEAF, REACH, SMOOTH, type PlantsConfig } from '../../world/grounds/plants/format';
+import { LEAF, REACH, SMOOTH, type PlantsConfig } from '../../formats/plants';
 import { fogLight } from '../fog';
 import { bounce, fleck } from './grove';
 import { instanceOrigin, instanceVector } from '../instancing';

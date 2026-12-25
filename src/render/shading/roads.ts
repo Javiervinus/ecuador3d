@@ -1,5 +1,5 @@
 import type { RoadShading } from '../materials';
-import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../world/groundFormat';
+import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../formats/ground';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import { repeat } from '../unroll';
 import config from '../../../config/pavement.json';

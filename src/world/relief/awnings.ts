@@ -1,5 +1,5 @@
 import type { ReliefGeometry } from './build';
-import { RELIEF_REACH } from './format';
+import { RELIEF_REACH } from '../../formats/relief';
 
 /** ¿Hay calzada a menos de `pad` m de (x, z)? */
 export type RoadwayTest = (x: number, z: number, pad: number) => boolean;

@@ -2,12 +2,12 @@ import { ShapeUtils, Vector2 } from 'three/webgpu';
 import { type Rgb, type Vec3, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { type Cell, type Plan, type ReliefConfig, type ReliefSetup, type Wall, acRect, archRise } from './compose';
 import type { Face } from './districts';
-import { AC_AT, FLAG, IRON, OPENING, PART, RAIL, RELIEF_REACH } from './format';
+import { AC_AT, FLAG, IRON, OPENING, PART, RAIL, RELIEF_REACH } from '../../formats/relief';
 import { buildHalfStorey, buildRaised, buildRebar } from './hillside';
 import { type IronStyle, ironFields } from './ironwork';
 import { type PitchedFrame, type ShedFrame, frameAt, outset, roofHeight } from './roofs';
 
-/** Geometría con volumen lista para la GPU (atributos en relief/format.ts). */
+/** Geometría con volumen lista para la GPU (atributos en formats/relief.ts). */
 export interface ReliefGeometry {
   positions: Float32Array;
   facade: Float32Array;

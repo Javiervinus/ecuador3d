@@ -12,7 +12,7 @@ import type { DetailResult, ReliefResult } from '../buildingWorker';
 import { type RoadwayTest, layAwnings } from './awnings';
 import type { ReliefGeometry } from './build';
 import { layFences } from './fences';
-import { PART, RELIEF_REACH, SHELL_STRIDE } from './format';
+import { PART, RELIEF_REACH, SHELL_STRIDE } from '../../formats/relief';
 
 type Config = GameConfig['buildings']['relief'];
 type Level = 'volume' | 'near';

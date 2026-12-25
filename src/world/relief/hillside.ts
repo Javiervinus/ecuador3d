@@ -4,7 +4,7 @@ import type { ReliefMesh } from './build';
 import type { Plan, ReliefConfig, Wall } from './compose';
 import type { DistrictStyle } from './districts';
 import type { FenceBlock } from './fences';
-import { OPENING, PART } from './format';
+import { OPENING, PART } from '../../formats/relief';
 import type { Streets } from './streets';
 
 /**

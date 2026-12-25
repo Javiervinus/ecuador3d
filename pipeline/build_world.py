@@ -1862,7 +1862,7 @@ def osm_area_geometries(fr: Frame, elements: list[dict]) -> list[tuple[dict, obj
     return out
 
 
-PITCH_SPORTS = ("other", "soccer", "basketball", "volleyball", "tennis")  # contrato con src/world/groundFormat.ts
+PITCH_SPORTS = ("other", "soccer", "basketball", "volleyball", "tennis")  # contrato con src/formats/ground.ts
 PITCH_SURFACES = ("photo", "grass", "turf", "hard", "earth", "sand", "blue", "teal")
 
 
@@ -3788,7 +3788,7 @@ def step_overpasses(ctx: Ctx) -> None:
 # Techos
 # ---------------------------------------------------------------------------
 
-# Contrato con src/world/buildingFormat.ts (ROOF_KIND); la losa plana no se lista.
+# Contrato con src/formats/buildings.ts (ROOF_KIND); la losa plana no se lista.
 ROOF_GABLE = 1
 ROOF_HIP = 2
 
@@ -7895,7 +7895,7 @@ def step_search(ctx: Ctx) -> None:
 # Locales comerciales: los negocios reales en las plantas bajas
 # ---------------------------------------------------------------------------
 
-# Contrato con src/world/buildingFormat.ts: cada edificio de la lista "s" lleva SHOP_FIELDS valores
+# Contrato con src/formats/buildings.ts: cada edificio de la lista "s" lleva SHOP_FIELDS valores
 # y después SHOP_NAMED_FIELDS por cada negocio (el último, el índice de su letrero en "sn").
 SHOP_FIELDS = 5
 SHOP_NAMED_FIELDS = 4

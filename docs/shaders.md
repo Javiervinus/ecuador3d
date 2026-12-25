@@ -39,7 +39,7 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
 - `markStill` es para lo que no se mueve ni cambia de forma. Un atributo que se actualiza lo descarta.
 - El azar por `fract(sin())` se redondea distinto según la tarjeta gráfica: lo que la geometría y el
   shader deban saber por igual se calcula una vez en la CPU y viaja como atributo o en una tabla
-  (`world/relief/format.ts` describe la de las fachadas con volumen).
+  (`formats/relief.ts` describe la de las fachadas con volumen).
 - El pase de sombras usa otro material: un `positionNode` no puede leer valores de `own()`, solo de
   `shared()`. Además, la cámara es la del sol: lo que depende de la distancia usa `reliefView.uEye`.
 - La tabla de las fachadas con volumen va en 32 bits (`RGBAIntegerFormat` + `UnsignedIntType`).

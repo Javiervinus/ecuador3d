@@ -1,5 +1,5 @@
 import { type Kit, buildSpecies, sizeOf } from './build';
-import { type CellMade, type CellRequest, type FarArrays, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantSpeciesMade, type PlantsMade, REACH } from './format';
+import { type CellMade, type CellRequest, type FarArrays, PLANT, type PlantArrays, type PlantCell, type PlantJob, type PlantSpeciesMade, type PlantsMade, REACH } from '../../../formats/plants';
 import { hash } from './random';
 import { paintSheet } from './sheet';
 

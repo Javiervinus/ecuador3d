@@ -2,7 +2,7 @@ import type { GameConfig } from '../../core/types';
 import type { Heightmap } from '../heightmap';
 import { type Rgb, insideRing, lerp, palette, rand, signedArea } from '../rings';
 import { type DistrictStyle, type Face, type FaceOpening, type WeightedColor, weighted } from './districts';
-import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE, SKIRT } from './format';
+import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, OPENING, PANE, RAIL, RELIEF_TABLE, SKIRT } from '../../formats/relief';
 import type { HalfStorey, Lift } from './hillside';
 import type { IronStyle } from './ironwork';
 import type { RoofPlan } from './roofs';

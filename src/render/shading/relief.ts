@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { SHOP_TABLE } from '../../world/buildingFormat';
+import { SHOP_TABLE } from '../../formats/buildings';
 import type { ReliefConfig } from '../../world/relief/compose';
-import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, IRON, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE, SKIRT } from '../../world/relief/format';
+import { AC_AT, ARCH_BIT, CORNER, FINISH, FLAG, GUARD_BIT, IRON, OPENING, PANE, PART, RAIL, RELIEF_REACH, RELIEF_TABLE, SKIRT } from '../../formats/relief';
 import { lighting } from '../lightingUniforms';
 import { bumped, footprint, materialLayer, sampleMaterial } from '../materialArray';
 import type { BuildingValues } from '../materials';

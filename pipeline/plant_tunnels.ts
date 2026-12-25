@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import config from '../config/tunnels.json';
 import species from '../config/plants.json';
 import { buildSpecies, sizeOf } from '../src/world/grounds/plants/build';
-import { type PlantsConfig, REACH } from '../src/world/grounds/plants/format';
+import { type PlantsConfig, REACH } from '../src/formats/plants';
 import { Bore, type TunnelConfig, type TunnelInfo } from '../src/world/tunnels/bore';
 import { GroundZone } from '../src/world/grounds/grounds';
 import { Heightmap } from '../src/world/heightmap';

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import pavement from '../../config/pavement.json';
-import { PITCH_SPORT } from '../world/groundFormat';
+import { PITCH_SPORT } from '../formats/ground';
 import { facadeValues } from './facade';
 import { lighting } from './lightingUniforms';
 import { nightIrradiance, nightLight } from './nightLight';
@@ -388,7 +388,7 @@ export type BuildingValues = ReturnType<typeof buildingValues>;
  * y techos con la foto satelital proyectada desde arriba (también en las aguas de teja).
  * Atributos: aFacade = (u perímetro, v altura, alto del muro, superficie + registro de locales y
  *            azar del edificio: ver SURFACE), aTint = (rgb, estilo: bajo/alto/vidrio/casa de
- *            teja/tanque/galpón). Códigos en buildingFormat.ts. `shops` = tabla de locales del
+ *            teja/tanque/galpón). Códigos en formats/buildings.ts. `shops` = tabla de locales del
  *            chunk (ver render/facade.ts → shopTableTexture).
  * Luz ambiente y reflejos: el entorno de la escena (cielo + rebote del suelo, ver environment.ts).
  */
@@ -456,7 +456,7 @@ const reliefSurface = once((cfg: GameConfig['buildings']) => reliefShading(build
 
 /**
  * Edificios con volumen: la misma tabla con la que el worker armó sus piezas dice qué se pinta en cada
- * muro (ver world/relief/format.ts). `near` = las piezas que solo se ven de cerca, con sus barandas.
+ * muro (ver formats/relief.ts). `near` = las piezas que solo se ven de cerca, con sus barandas.
  */
 class ReliefMaterial extends SurfaceMaterial {
   static get type(): string {

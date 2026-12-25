@@ -1,4 +1,4 @@
-import { SEED_SPAN, SHOP_RECORDS, SHOP_TABLE, BUILDING_STYLE, PORTAL_FLAG, SURFACE } from '../../world/buildingFormat';
+import { SEED_SPAN, SHOP_RECORDS, SHOP_TABLE, BUILDING_STYLE, PORTAL_FLAG, SURFACE } from '../../formats/buildings';
 import { shopTableTexture } from '../facade';
 import type { BuildingValues } from '../materials';
 import { lighting } from '../lightingUniforms';
@@ -341,7 +341,7 @@ export const facadeShading = once((building: BuildingValues) => {
     const u = vFacade.x.toVar();
     const v = vFacade.y.toVar();
     const h = vFacade.z.toVar();
-    // Registro de locales y azar del edificio (ver buildingFormat.ts → SURFACE): exactos, son
+    // Registro de locales y azar del edificio (ver formats/buildings.ts → SURFACE): exactos, son
     // potencias de 2 en un float32 que llega sin interpolar.
     const seedRecord = vFacadeSeed.mul(GYE_SHOP_RECORDS.div(GYE_SEED_SPAN)).toVar();
     const record = floor(seedRecord).toVar();

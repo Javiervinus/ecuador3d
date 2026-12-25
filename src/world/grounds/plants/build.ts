@@ -1,4 +1,4 @@
-import { type BladesPart, LEAF, type MoundPart, type Palette, type PalmPart, type PlantArrays, type PlantPart, type PlantsConfig, type PotPart, REACH, SMOOTH, type Species, type StalksPart, type TreePart, WOOD } from './format';
+import { type BladesPart, LEAF, type MoundPart, type Palette, type PalmPart, type PlantArrays, type PlantPart, type PlantsConfig, type PotPart, REACH, SMOOTH, type Species, type StalksPart, type TreePart, WOOD } from '../../../formats/plants';
 import { type Random, between, randomFrom } from './random';
 
 type V = [number, number, number];

@@ -12,7 +12,7 @@ import {
   SHOP_TABLE,
   SURFACE,
   packShopMix,
-} from './buildingFormat';
+} from '../formats/buildings';
 import { type CityBlocks, splitBlocks } from './cityBlocks';
 import { borrow } from '../core/ahead';
 import { download } from '../core/retry';
@@ -25,7 +25,7 @@ import { type Fence, type FenceBlock, FenceLines, buildFence, fenceBlocks, layFe
 import { type Bounds, type StreetSources, type Streets, loadStreets } from './relief/streets';
 import { type Footprint, type ReliefSetup, type Subject, Surroundings, type Wall, compose, lanternLight, packPlan, wallsOf } from './relief/compose';
 import { type DistrictSetup, type DistrictStyle, type FindDistrict, districtFinder, weighted } from './relief/districts';
-import { RELIEF_TABLE, SHELL_STRIDE } from './relief/format';
+import { RELIEF_TABLE, SHELL_STRIDE } from '../formats/relief';
 import { type PitchedFrame, type RoofPlan, frameAt, pitchedFrame, pitchedWalls } from './relief/roofs';
 import { type SkylinePart, splitByChunk } from './skylineParts';
 
@@ -172,7 +172,7 @@ export interface BuildResult {
   facade: Float32Array;
   tint: Uint8Array;
   index: Uint32Array;
-  /** Por edificio, META_STRIDE floats (ver buildingFormat.ts). */
+  /** Por edificio, META_STRIDE floats (ver formats/buildings.ts). */
   meta: Float32Array;
   /** Coordenadas x,z de todos los anillos de colisión, concatenadas. */
   ringCoords: Float32Array;
@@ -373,7 +373,7 @@ function signVariant(text: string): number {
 
 /**
  * Parte fraccionaria de aFacade.w de un edificio: su registro en la tabla de locales y su azar en
- * pasos de 1/SEED_STEPS (ver SURFACE en buildingFormat.ts: exacto en un float32).
+ * pasos de 1/SEED_STEPS (ver SURFACE en formats/buildings.ts: exacto en un float32).
  */
 function facadeSeed(record: number, random: number): number {
   const q = Math.min(SEED_STEPS - 1, Math.floor(random * SEED_STEPS));
@@ -383,7 +383,7 @@ function facadeSeed(record: number, random: number): number {
 /** Índices de 16 bits de la tabla: hasta aquí llegan los texels que se pueden nombrar. */
 const SHOP_TABLE_TEXELS = 1 << 16;
 
-/** Tabla de locales de un chunk (formato en buildingFormat.ts → SHOP_TABLE). */
+/** Tabla de locales de un chunk (formato en formats/buildings.ts → SHOP_TABLE). */
 class ShopTable {
   private readonly records: ShopRecord[] = [];
   private readonly glyphOf: Map<string, number>;
@@ -906,7 +906,7 @@ function measuredFor(ring: number[], style: BuildingStyle): BuildingStyle['measu
 
 /**
  * `chunks`: el "c" de cada edificio (solo en los grupos del horizonte lejano); `shops` y `signs`:
- * listas "s" y "sn" del chunk (locales comerciales, ver buildingFormat.ts).
+ * listas "s" y "sn" del chunk (locales comerciales, ver formats/buildings.ts).
  */
 function build(
   data: RawBuilding[],
