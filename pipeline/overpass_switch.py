@@ -124,18 +124,21 @@ def describe(zone: Zone, fit: Fit) -> dict:
     }
 
 
-def choose(zones: list[Zone], sw: dict) -> list[Zone]:
+def choose(zones: list[Zone], sw: dict, skip: Callable) -> list[Zone]:
     """El interruptor (`bridges.overpass.switch`): prende las zonas que están en `on` (`at`: un punto de cada una; las
-    dos calzadas de un puente suelen ser dos). Todo lo que no está ahí se queda como lo dejó el paso `bridges`."""
+    dos calzadas de un puente suelen ser dos). Todo lo que no está ahí se queda como lo dejó el paso `bridges`.
+    `skip`: a quién se le avisa de un punto que ya no tiene puente, o lo comparte con uno apagado."""
     for on in (False, True):
         for item in sw["on" if on else "off"]:
             for at in item["at"]:
                 here = shapely.Point(at)
                 zone = min(zones, key=lambda z: z.shape.distance(here), default=None)
                 if zone is None or zone.shape.distance(here) > sw["reach"]:
-                    raise ValueError(f"bridges.overpass.switch: no hay ningún puente ajustado en {at} ({item['name']})")
+                    skip("bridges.overpass.switch", at, "ningún puente ajustado", item)
+                    continue
                 if on and zone.name and not zone.on:
-                    raise ValueError(f"bridges.overpass.switch: {item['name']} y {zone.name} son el mismo puente, uno prendido y otro apagado")
+                    skip("bridges.overpass.switch", at, f"ahora es el mismo puente que «{zone.name}», que va apagado", item)
+                    continue
                 if item["name"] not in zone.name:
                     zone.name = f"{zone.name}, {item['name']}" if zone.name else item["name"]
                 zone.on = on
@@ -172,13 +175,13 @@ def outside_lanes(lamps: list[list], bridges: list[dict]) -> list[list]:
     return [lamp for k, lamp in enumerate(lamps) if k not in drop]
 
 
-def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log: Callable) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]], list[Join], Callable, Callable, list[Zone]]:
+def apply(data: dict, fit: Fit, bc: dict, ground_flag: int, free: Callable, log: Callable, skip: Callable) -> tuple[dict, list[Move], dict[int, set], dict[int, tuple[float, float]], list[Join], Callable, Callable, list[Zone]]:
     """Lo que entra al mundo según el interruptor: tableros, postes y palmeras de `bridges.json`; ejes de calle o de paso
     que se corren; nodos que se separan; cortes; salidas nuevas; a dónde va cada poste de la calle que estorba
     (`clear_posts`), y qué auto estacionado sigue cabiendo (`parkable`). Lo apagado sale tal cual de `data`, en su
     mismo puesto; solo se le agregan las calzadas de abajo (`under`), para que sus columnas no caigan en un carril."""
     oc = bc["overpass"]
-    zones = choose(zones_of(fit, float(oc["switch"]["gap"])), oc["switch"])
+    zones = choose(zones_of(fit, float(oc["switch"]["gap"])), oc["switch"], skip)
     on = [z for z in zones if z.on]
     live = {r for z in on for r in z.records}
     off = [z.shape for z in zones if not z.on]

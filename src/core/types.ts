@@ -151,7 +151,7 @@ export interface Landmark {
 }
 
 /**
- * Una línea de teleférico del paso `aerial` (contrato con pipeline/build_world.py). `points`, en
+ * Una línea de teleférico del paso `aerial` (contrato con pipeline/world/aerial.py). `points`, en
  * orden: tipo (0 torre, 1 centro de estación, 2 boca por donde el cable entra a la estación), x,
  * z, suelo (fondo del río si la torre está en el agua), cable y techo, en m del mundo; el techo
  * de una torre es la punta de su estructura y el de una estación, el de su edificio.

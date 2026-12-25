@@ -1,5 +1,5 @@
 /**
- * Contrato de parques y canchas entre el pipeline (pipeline/build_world.py, paso `roads`:
+ * Contrato de parques y canchas entre el pipeline (pipeline/world/parks.py, paso `roads`:
  * listas "p" y "f" de cada chunk), el worker que los rasteriza y el shader del terreno.
  * Mismo orden que PITCH_SPORTS y PITCH_SURFACES del pipeline.
  */

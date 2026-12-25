@@ -30,7 +30,7 @@ type LightsConfig = GameConfig['render']['lighting']['streetLights'];
 const STYLES = ['barrier', 'railing', 'none'] as const;
 type Style = (typeof STYLES)[number];
 
-/** Parte de cada punto del eje (contrato con pipeline/build_world.py → step_bridges). */
+/** Parte de cada punto del eje (contrato con pipeline/world/bridges.py → step_bridges). */
 const PART = { span: 0, ramp: 1, stairs: 2 } as const;
 /**
  * Banderas de `open`, por tramo (contrato con pipeline/overpasses.py): lado sin borde, porque ahí

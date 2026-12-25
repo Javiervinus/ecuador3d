@@ -26,7 +26,7 @@ const TURN = 0.8;
 const HIGH = 1000;
 
 /**
- * Red peatonal (pipeline/build_world.py, paso `walks`): tramos entre cruces con su eje, el medio
+ * Red peatonal (pipeline/world/walks.py, paso `walks`): tramos entre cruces con su eje, el medio
  * ancho de la calzada de circulación, la vereda a cada lado (0 = sin vereda; si no hay ninguna es
  * un sendero y se camina por el medio), el estacionamiento a cada lado (entre la calzada y la
  * vereda), cuánto antes de cada punta parar para no pisar las otras vías del cruce (por lado),
