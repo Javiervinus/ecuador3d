@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /** GPUTextureUsage.TRANSIENT_ATTACHMENT: vive dentro de la gráfica mientras se dibuja y no ocupa memoria. */
 const TRANSIENT_ATTACHMENT = 0x20;

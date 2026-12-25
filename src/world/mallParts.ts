@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import type { SignFace } from '../render/signAtlas';
 import { inward } from './classical';
 import { seedOf } from './downtown';

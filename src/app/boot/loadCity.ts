@@ -4,7 +4,7 @@ import renderConfig from '../../../config/render.json';
 import { stage as reached } from '../../core/bootGuard';
 import { once } from '../../core/once';
 import type { Avatar } from '../../player/avatar';
-import type { StaticBatch } from '../../render/instancing';
+import type { StaticBatch } from '../../render/three/instancing';
 import { Aerialways } from '../../world/aerialways';
 import type { Crossing } from '../../world/footbridge';
 import type { StreetFit } from '../../world/streets/fit';

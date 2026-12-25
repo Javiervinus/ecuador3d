@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { faceted, inward } from './classical';
 import { type LampStyle, type MedianStyle, lampModel } from './medians';
 import { Batch } from './monumentParts';

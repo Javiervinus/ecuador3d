@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { InstancedMesh } from './instancing';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /** Números por tramo: dónde empieza en el índice, cuántos índices, su primera instancia y cuántas. */
 const STRIDE = 4;

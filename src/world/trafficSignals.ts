@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GameConfig } from '../core/types';
 import type { Solids } from '../vehicles/solids';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { type Node, tsl } from '../render/tsl';
 
 export type SignalsConfig = GameConfig['traffic']['signals'];

@@ -898,7 +898,7 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   una sola vez.
 - **Si se pierde la tarjeta gráfica**, el juego se detiene con un aviso y se puede volver a entrar en
   el mismo lugar. Safari no la distingue de soltarla a propósito, y three.js la calla:
-  `render/deviceLost.ts` la avisa igual.
+  `render/three/deviceLost.ts` la avisa igual.
 - **Se entra con lo cercano completo** (`prewarm.gate`): la primera imagen es solo la mitad de la pantalla de
   carga. Desde ahí, sin dibujar y sin tope por cuadro, se hacen de a uno los programas de alrededor, el tráfico,
   los estacionados, las luces y la gente; por su lado, las texturas grandes. Y se esperan el detalle de las casas, las
@@ -916,8 +916,8 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   del juego, con sus sombras (`drawUnseen`). En los navegadores con motor de Safari se piden de a uno y se estrena uno
   por cuadro, también jugando (`render.firstDraws`).
 - **Rodeos para Safari** (`only` dice en qué navegador; en los demás no cambian nada). Hasta la 27.3 guarda un número
-  por pasada en cada vista de textura y no lo borra: `render/freshViews.ts` las renueva cada `seconds`
-  (0 lo apaga). Y detiene la página cada vez que three.js llena un búfer nuevo: `render/plainBuffers.ts` lo escribe sin esa espera. La cabecera
+  por pasada en cada vista de textura y no lo borra: `render/three/freshViews.ts` las renueva cada `seconds`
+  (0 lo apaga). Y detiene la página cada vez que three.js llena un búfer nuevo: `render/three/plainBuffers.ts` lo escribe sin esa espera. La cabecera
   `Cross-Origin-Opener-Policy` (`public/_headers`) le hace abrir cada visita sin la memoria de la anterior.
 - **Sin compilaciones durante la exploración**: los shaders de personajes, planeadores y carro,
   con sus variantes de sombra, se compilan en la pantalla de carga, y los programas compilados se
@@ -927,6 +927,10 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   se mueve o pasa un segundo. Lo que entra o sale de la ciudad se junta medio segundo (`arrivals`) y se
   dibuja una sola vez, no una por pieza. Lo que se mueve cerca (carros, gente, el jugador)
   solo da sombra en la cercana. Volando se dibuja en todos los cuadros.
+- **Lo que tapa se dibuja antes** (`render/drawOrder.ts`): la gráfica no pinta un punto si ya sabe que algo más
+  cercano lo tapa. Primero van las fachadas, con sus piezas de cerca antes que el muro liso que queda detrás, y al
+  último el cielo. Solo en las tarjetas de `config/draw-order.json`, donde se midió que gana (NVIDIA); en la de Apple
+  ese orden pierde y queda el de siempre, de cerca a lejos.
 - **Ajuste de color dentro del tone mapping** (`render.grading`), sin una pasada extra de
   pantalla completa.
 - **Imagen satelital recortada a cada parte**: ~47 % menos memoria de video que con tiles

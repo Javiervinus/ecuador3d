@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/vehicles.json';
-import { instanceOrigin, instanceVector } from '../render/instancing';
+import { instanceOrigin, instanceVector } from '../render/three/instancing';
 import { nightLight } from '../render/nightLight';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { type Node, shared, tsl } from '../render/tsl';

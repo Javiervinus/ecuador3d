@@ -1,4 +1,4 @@
-import type { SheetConfig } from './sheet';
+import type { SheetConfig, SheetLevel } from './plantSheet';
 
 /**
  * Las plantas de las zonas con suelo propio (config/plants.json): cada especie es una lista de partes
@@ -289,7 +289,7 @@ export interface FarArrays extends Pick<PlantArrays, 'bytes' | 'uv' | 'index'> {
 }
 
 export interface PlantsMade {
-  sheet: import('./sheet').SheetLevel[];
+  sheet: SheetLevel[];
   species: PlantSpeciesMade[];
   cells: PlantCell[];
 }

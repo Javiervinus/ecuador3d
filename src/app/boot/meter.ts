@@ -1,5 +1,5 @@
 import { config } from '../../core/config';
-import type { Way } from '../../meter/counts';
+import type { Way } from '../../core/meterReport';
 import type { Meter } from '../../meter/meter';
 import type { Game } from './openGame';
 import type { Playing } from './openPlayer';

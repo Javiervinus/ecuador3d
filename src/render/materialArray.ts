@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/materials.json';
-import { isEntering } from './shortcuts';
+import { isEntering } from './three/shortcuts';
 import { loadTextures, sendLayers, splits } from './textureFiles';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
 import type { Uploads } from './uploads';
@@ -132,7 +132,7 @@ export interface MaterialSample {
   occlusion: Node;
 }
 
-const { Fn, If, abs, dFdx, dFdy, dot, floor, fract, int, mix, sin, smoothstep, vec2, vec3, vec4 } = tsl;
+const { Fn, If, abs, dFdx, dFdy, dot, floor, fract, int, min, mix, select, sin, smoothstep, vec2, vec3, vec4 } = tsl;
 const luma = vec3(0.2126, 0.7152, 0.0722);
 
 /**
@@ -169,20 +169,31 @@ export function sampleMaterial(layer: number | Node, metres: Node, { dx, dy }: {
   const finer = scale.mul(uCoarseSurface).toVar();
   const [sx, sy] = [dx.mul(finer).toVar(), dy.mul(finer).toVar()];
   const read = (map: Node, at: Node): Node => map.sample(at).depth(id).grad(...(map === uSurface ? [sx, sy] : [gx, gy]));
-  const color = vec4(read(uColor, uv)).toVar();
-  const surface = vec4(read(uSurface, uv)).toVar();
+  // Quien la llama fuera de un `Fn` no puede asignar: ahí se lee de una vez.
+  const [color, surface] = [uColor, uSurface].map((map) => vec4(spread === false ? read(map, uv) : 0).toVar());
+  const take = (at: Node): void => {
+    color.assign(read(uColor, at));
+    surface.assign(read(uSurface, at));
+  };
   const mixed = (): void => {
     const index = noise(uv.mul(0.37)).mul(8).toVar();
     const cell = floor(index).toVar();
     const offset = (k: Node): Node => sin(vec2(3, 7).mul(k));
     const [a, b] = [uv.add(offset(cell)).toVar(), uv.add(offset(cell.add(1))).toVar()];
     const blend = smoothstep(0.2, 0.8, fract(index)).toVar();
-    color.assign(mix(read(uColor, a), read(uColor, b), blend));
-    surface.assign(mix(read(uSurface, a), read(uSurface, b), blend));
+    // La que más pesa siempre; la otra, solo donde de verdad se mezclan (cada lectura son dos texturas inclinadas).
+    const later = blend.greaterThan(0.5).toVar();
+    take(select(later, b, a));
+    const share = min(blend, blend.oneMinus()).toVar();
+    If(share.greaterThan(0), () => {
+      const other = select(later, a, b).toVar();
+      color.assign(mix(color, read(uColor, other), share));
+      surface.assign(mix(surface, read(uSurface, other), share));
+    });
   };
   if (spread === true) mixed();
-  else if (spread === undefined) If(about.w.lessThan(0), mixed);
-  // Sin asignar: hay materiales que la llaman fuera de un `Fn`, y ahí three.js no asigna.
+  else if (spread === undefined) If(about.w.lessThan(0), mixed).Else(() => take(uv));
+  // Sin asignar, por lo mismo.
   const settled = mix(vec4(...FLAT.map((v) => v / 255)), surface, uRelief).toVar();
   return {
     tint: color.rgb.div(about.rgb),

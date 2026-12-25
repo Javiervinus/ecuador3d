@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/character.json';
 import type { CityShadow } from '../render/cityShadow';
-import { InstancedMesh, withOnePiece } from '../render/instancing';
+import { InstancedMesh, withOnePiece } from '../render/three/instancing';
 import { nightLight } from '../render/nightLight';
 import { PlateAtlas, type PlateRect } from '../render/plateAtlas';
 import { type Node, tsl } from '../render/tsl';

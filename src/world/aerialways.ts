@@ -4,10 +4,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AerialLine, GameConfig, WorldManifest } from '../core/types';
 import { nextFrame } from '../core/pace';
 import { Halos } from '../render/halos';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { nightLight } from '../render/nightLight';
 import { pixelsPerMeter } from '../render/screen';
-import { sendOnce } from '../render/sendOnce';
+import { sendOnce } from '../render/three/sendOnce';
 import { type Surface, SurfaceMaterial } from '../render/surfaceMaterial';
 import { type Node, own, shared, tsl } from '../render/tsl';
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
-import { DEPTH_RANGE } from '../world/waterMaps';
+import { DEPTH_RANGE } from '../formats/water';
 import { nightIrradiance, nightLight } from './nightLight';
 import { depthOf, foamLines, leafColor, raftPresence, raftRoom, SHORE_MAPS, shoreSeen, siltColor, WATER_MAPS, waterBedAt, waterNoise, waterRafts, waveSlope } from './shading/water';
 import { waterLine } from './shading/waterLine';

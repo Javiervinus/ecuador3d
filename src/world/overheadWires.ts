@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { Growable } from '../core/growable';
 import type { GameConfig } from '../core/types';
-import { InstancedMesh, withOnePiece } from '../render/instancing';
+import { InstancedMesh, withOnePiece } from '../render/three/instancing';
 import { lighting } from '../render/lightingUniforms';
 import { nightLight } from '../render/nightLight';
-import { sendOnce } from '../render/sendOnce';
+import { sendOnce } from '../render/three/sendOnce';
 import { nightShading } from '../render/shading/night';
 import { type Node, tsl } from '../render/tsl';
 import type { Uploads } from '../render/uploads';

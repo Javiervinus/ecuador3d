@@ -1,4 +1,5 @@
 import type file from '../../../config/avenues/samborondon-verge.json';
+import { VERGE } from '../../formats/streets';
 
 /**
  * El borde de un parterre (config/avenues/<avenida>-verge.json): dónde el bordillo va pintado y dónde, detrás de él,
@@ -7,9 +8,6 @@ import type file from '../../../config/avenues/samborondon-verge.json';
  * al borde de la calzada: así sigue el bordillo del juego y no el de la imagen satelital.
  */
 export type VergeConfig = typeof file;
-
-/** Código (en negativo) de cada cosa; una franja le suma los metros que entra ahí la media luna blanca. */
-export const VERGE = { paint: 10, bed: 20, both: 40 } as const;
 
 /** ¿Está (x, z) dentro del anillo [x, z, x, z…]? */
 function inside(ring: readonly number[], x: number, z: number): boolean {

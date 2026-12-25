@@ -1,6 +1,6 @@
+import { HEXED, PITCH_CODE_STRIDE } from '../formats/ground';
 import { CLUTTER, type ClutterConfig, type ClutterRoad, clutterSpots } from './clutterSpots';
 import { buildCurbs, type CurbRequest, type FlatAreas, type RaiseConfig, type RaiseField } from './curb';
-import { HEXED, PITCH_CODE_STRIDE } from './groundFormat';
 import { halves, hypot, Scratch } from './quick';
 import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
@@ -35,7 +35,7 @@ const scope = self as unknown as WorkerScope;
  *       distancia a lo largo del eje a la caja de intersección más cercana (negativa
  *       adentro), distancia a lo largo del eje al cruce peatonal más cercano, y tono
  *   T3  distancia con signo al borde de parques y de canchas, y código de la cancha
- *       (deporte · PITCH_CODE_STRIDE + superficie, ver groundFormat.ts), y qué tan gastada está la calle (0 a 1).
+ *       (deporte · PITCH_CODE_STRIDE + superficie, ver formats/ground.ts), y qué tan gastada está la calle (0 a 1).
  *       Lejos de las canchas, ese código en negativo es el borde pintado de un parterre (streets/verge.ts)
  *   T4  marco de la cancha: posición a lo largo y a lo ancho desde su centro, medio largo y medio ancho.
  *       Lejos de las canchas (T3 y ≥ `influence`), de qué es la pieza de suelo (streets/pieces.ts),

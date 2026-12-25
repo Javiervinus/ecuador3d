@@ -1,6 +1,7 @@
 import game from '../../config/game.json';
 import retry from '../../config/retry.json';
 import { bootGuard, type Trace } from '../core/bootGuard';
+import { onFailure } from '../core/failures';
 import './bootNotice.css';
 
 const cfg = game.bootGuard;
@@ -78,7 +79,7 @@ export function showBlocked(): void {
 }
 
 /**
- * Se perdió la tarjeta gráfica: lo que ya se subió no se puede recuperar (render/sendOnce.ts), así que hay que abrir la
+ * Se perdió la tarjeta gráfica: lo que ya se subió no se puede recuperar (render/three/sendOnce.ts), así que hay que abrir la
  * página otra vez. La primera vez lo hace sola; si vuelve a pasar, decide la persona.
  */
 export function showGraphicsLost(reason: string): void {
@@ -148,7 +149,7 @@ export function showPrevious(): void {
 }
 
 /** Falta algo sin lo que se puede jugar: se dice una vez, y recargar queda a gusto de la persona. */
-export function showMissing(reason: Error): void {
+function showMissing(reason: Error): void {
   console.error('[retry]', reason.message);
   if (document.querySelector('.boot-notice, .boot-trace.missing')) return;
   const { text, button } = retry.missing;
@@ -166,6 +167,8 @@ export function showMissing(reason: Error): void {
   document.body.append(line);
   message.append(node('p', '', text));
 }
+
+onFailure({ startFailed, missing: showMissing });
 
 // Lo que falla antes de que main() empiece (config, módulos) no pasa por su catch.
 const early = (e: ErrorEvent): void => startFailed(e.error ?? e.message);

@@ -1,10 +1,10 @@
 import type { Heightmap } from '../heightmap';
 import { type Rgb, type Vec3, lerp, palette, rand } from '../rings';
+import { OPENING, PART, type ReliefConfig } from '../../formats/relief';
 import type { ReliefMesh } from './build';
-import type { Plan, ReliefConfig, Wall } from './compose';
+import type { Plan, Wall } from './compose';
 import type { DistrictStyle } from './districts';
 import type { FenceBlock } from './fences';
-import { OPENING, PART } from './format';
 import type { Streets } from './streets';
 
 /**

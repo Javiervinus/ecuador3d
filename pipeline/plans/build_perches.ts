@@ -7,7 +7,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { buildSpecies, sizeOf } from '../../src/world/grounds/plants/build';
-import { REACH, WOOD, type PlantsConfig } from '../../src/world/grounds/plants/format';
+import { REACH, WOOD, type PlantsConfig } from '../../src/formats/plants';
 import { hash } from '../../src/world/grounds/plants/random';
 
 const config = JSON.parse(readFileSync('config/plants.json', 'utf8')) as PlantsConfig;

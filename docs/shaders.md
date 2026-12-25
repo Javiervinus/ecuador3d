@@ -10,10 +10,14 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
   `sharedTexture()` y `bake()` (valores de la config escritos en el shader).
 - `render/surfaceMaterial.ts`: base de los materiales del mundo. Cada uno devuelve color, rugosidad,
   luz propia y normal en `surface()`. Los dibujos están en `render/shading/`.
-- `render/observer.ts`: qué se revisa por objeto en cada cuadro.
-- `render/instancing.ts`: `InstancedMesh` con un shader por material, no uno por malla.
+- `render/three/`: los arreglos a three.js por dentro, cada uno en su archivo. Los instala `render/renderer.ts` y
+  `tests/three.test.ts` avisa cuando una versión nueva cambia lo que usan.
+  Los materiales y `render/output.ts` también salen en esa prueba y se quedan en `render/`: extienden three.js por donde
+  él lo permite (`setup…`, `contextNode`), no le cambian nada por dentro.
+- `render/three/observer.ts`: qué se revisa por objeto en cada cuadro.
+- `render/three/instancing.ts`: `InstancedMesh` con un shader por material, no uno por malla.
 - `render/warmup.ts`: compila antes de mostrar, también lo escondido.
-- `render/shaderCache.ts`: conserva los shaders ya compilados. three.js los borra con el último objeto que
+- `render/three/shaderCache.ts`: conserva los shaders ya compilados. three.js los borra con el último objeto que
   los usa, y al llegar lejos se sueltan todos los tramos a la vez.
 - `render/uploads.ts`: sube texturas y geometría de a poco, unos milisegundos por cuadro.
 
@@ -39,9 +43,15 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
 - `markStill` es para lo que no se mueve ni cambia de forma. Un atributo que se actualiza lo descarta.
 - El azar por `fract(sin())` se redondea distinto según la tarjeta gráfica: lo que la geometría y el
   shader deban saber por igual se calcula una vez en la CPU y viaja como atributo o en una tabla
-  (`world/relief/format.ts` describe la de las fachadas con volumen).
+  (`formats/relief.ts` describe la de las fachadas con volumen).
 - El pase de sombras usa otro material: un `positionNode` no puede leer valores de `own()`, solo de
-  `shared()`. Además, la cámara es la del sol: lo que depende de la distancia usa `reliefView.uEye`.
+  `shared()`. Además, la cámara es la del sol: lo que depende de la distancia usa `reliefView.uEye`. Los paños de un
+  solo lado sí miran `cameraPosition`: en ese pase se quita el que le da la espalda al sol, y el muro liso, que está
+  delante, deja la misma sombra.
+- Lo que no se va a ver no se calcula: una cara de espaldas al sol no lee el mapa de sombras (`render/sunLight.ts`),
+  un material que se mezcla lee su segunda textura solo donde de verdad se mezcla (`sampleMaterial`), y el paño de una
+  pared que nadie puede ver por detrás no pinta su reverso (`ONE_SIDED`; cuáles son, en `lids`,
+  `world/relief/build.ts`). Al agregar una lectura de textura, ponerla dentro del `If` que la usa.
 - La tabla de las fachadas con volumen va en 32 bits (`RGBAIntegerFormat` + `UnsignedIntType`).
 
 El límite suele ser el procesador: cada objeto dibujado cuesta. Conviene juntar mallas o usar instancias.

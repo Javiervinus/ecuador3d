@@ -3,7 +3,7 @@ import kit from '../../../../config/grounds/structures/kit.json';
 import standsStyle from '../../../../config/grounds/stands.json';
 import type { CityShadow } from '../../../render/cityShadow';
 import type { Pass } from '../../../vehicles/passage';
-import { markStill } from '../../../render/observer';
+import { markStill } from '../../../render/three/observer';
 import { pixelsPerMeter } from '../../../render/screen';
 import { thinnest } from '../../../render/structureMaterial';
 import type { Task } from '../../../core/nearFirst';

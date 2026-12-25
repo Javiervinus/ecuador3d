@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import game from '../../config/game.json';
 import { download } from '../core/retry';
 import { halfOf, joinKtx2, restOf } from '../core/splitTexture';
-import { sendTextureOnce } from './sendOnce';
+import { sendTextureOnce } from './three/sendOnce';
 import type { Uploads } from './uploads';
 
 /**

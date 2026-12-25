@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import letterMetrics from '../../config/letters.json';
-import { SHOP_TABLE, packShopMix } from '../world/buildingFormat';
-import { sendTextureOnce } from './sendOnce';
+import { SHOP_TABLE, packShopMix } from '../formats/buildings';
+import { sendTextureOnce } from './three/sendOnce';
 import { type ShopKit, shopKit } from './shopKit';
 
 type FacadeConfig = GameConfig['buildings']['facade'];
@@ -115,7 +115,7 @@ function measureSigns(table: Uint32Array): void {
 let emptyTable: THREE.DataTexture | null = null;
 
 /**
- * Tabla de locales de un chunk (formato en buildingFormat.ts → SHOP_TABLE) como textura de enteros;
+ * Tabla de locales de un chunk (formato en formats/buildings.ts → SHOP_TABLE) como textura de enteros;
  * sin datos, la tabla vacía compartida (no se libera).
  */
 export function shopTableTexture(data: Uint16Array | null | undefined): THREE.DataTexture {

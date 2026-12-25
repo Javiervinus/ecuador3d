@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /** Un nodo que se repasa una vez por pasada (o por cuadro) y no por objeto, y cuándo se repasó. */
 interface Turn {
@@ -132,7 +132,7 @@ export function shareValues(renderer: Node, cfg: { shareValues: boolean }): void
     if (own) for (let i = 0; i < rest.length; i++) frame.updateNode(rest[i]);
   };
   nodes.updateForRender = (renderObject: Node) => update(renderObject, true);
-  // Para un objeto que ya tiene subido lo suyo (render/quickDraw.ts).
+  // Para un objeto que ya tiene subido lo suyo (render/three/quickDraw.ts).
   nodes.updateCommonForRender = (renderObject: Node) => update(renderObject, false);
 
   const values = new WeakMap<object, Value>();

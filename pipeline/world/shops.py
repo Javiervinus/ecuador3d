@@ -16,7 +16,7 @@ from world.roads import ROAD_WAYS
 from world.search_places import search_places
 from world.search_text import SearchText
 
-# Contrato con src/world/buildingFormat.ts: cada edificio de la lista "s" lleva SHOP_FIELDS valores
+# Contrato con src/formats/buildings.ts: cada edificio de la lista "s" lleva SHOP_FIELDS valores
 # y después SHOP_NAMED_FIELDS por cada negocio (el último, el índice de su letrero en "sn").
 SHOP_FIELDS = 5
 SHOP_NAMED_FIELDS = 4

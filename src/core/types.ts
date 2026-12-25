@@ -261,7 +261,7 @@ export interface WorldManifest {
   roofs?: { pitched: number; hip: number; buildings: number };
   /**
    * Paso `shops`: locales comerciales en las plantas bajas (listas "s" y "sn" de cada chunk de
-   * edificios, ver buildingFormat.ts). `kinds` = nombre de cada tipo de local, en el orden de sus
+   * edificios, ver formats/buildings.ts). `kinds` = nombre de cada tipo de local, en el orden de sus
    * índices; `named` negocios con letrero en `buildings` edificios y `generic` edificios más con
    * locales genéricos (zonas y calles comerciales).
    */
@@ -274,7 +274,7 @@ export interface WorldManifest {
   trees?: { url: string; stride: number; count: number; chunks: [i: number, j: number, count: number, photo?: number][] };
   /**
    * Calles por chunk (ejes con ancho, material, carriles y cruces), más parques y canchas
-   * (listas "p" y "f", ver src/world/groundFormat.ts); `materials` = nombre de cada índice.
+   * (listas "p" y "f", ver src/formats/ground.ts); `materials` = nombre de cada índice.
    */
   roads?: {
     url: string;

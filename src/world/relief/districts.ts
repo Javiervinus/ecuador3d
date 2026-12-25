@@ -3,7 +3,7 @@ import colinas from '../../../config/fronts/colinas.json';
 import suburbio from '../../../config/fronts/suburbio.json';
 import { download } from '../../core/retry';
 import type { DistrictsConfig, WorldManifest } from '../../core/types';
-import type { AC_AT, OPENING, SKIRT } from './format';
+import type { AC_AT, OPENING, SKIRT } from '../../formats/relief';
 import type { IronStyle } from './ironwork';
 import { type Rgb, edgeDistance, insideRing, lerp, palette, rand, signedArea } from '../rings';
 

@@ -12,7 +12,7 @@ from world.base import ROOT, Ctx, log, polygon_parts, polygon_rings, write_file
 from world.imagery import load_tile, lonlat_to_px
 from world.osm import osm_area_geometries, overpass_fetch
 
-PITCH_SPORTS = ("other", "soccer", "basketball", "volleyball", "tennis")  # contrato con src/world/groundFormat.ts
+PITCH_SPORTS = ("other", "soccer", "basketball", "volleyball", "tennis")  # contrato con src/formats/ground.ts
 PITCH_SURFACES = ("photo", "grass", "turf", "hard", "earth", "sand", "blue", "teal")
 
 

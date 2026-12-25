@@ -1,13 +1,13 @@
 import * as THREE from 'three/webgpu';
 import type { StandingPlace } from './pedestrians';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import type { GeoFrame } from '../core/geo';
 import type { Steps, Task } from '../core/nearFirst';
 import type { GameConfig } from '../core/types';
 import { type Finish, createMonumentMaterial } from '../render/monumentMaterial';
 import { nightLight } from '../render/nightLight';
 import { discard } from '../render/discard';
-import { markStill } from '../render/observer';
+import { markStill } from '../render/three/observer';
 import { SignAtlas } from '../render/signAtlas';
 import { batchSteps } from '../render/stillBatch';
 import type { Pass } from '../vehicles/passage';

@@ -4,7 +4,7 @@ import renderConfig from '../../../config/render.json';
 import { bootGuard } from '../../core/bootGuard';
 import type { Turn } from '../../core/oneCity';
 import { CardLog } from '../../render/cardLog';
-import { letGo } from '../../render/deviceLost';
+import { letGo } from '../../render/three/deviceLost';
 import { timesTheCard } from '../../render/gpuTimer';
 import { createRenderer } from '../../render/renderer';
 import { showElsewhere, showGraphicsLost } from '../../ui/bootNotice';

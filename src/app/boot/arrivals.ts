@@ -1,6 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import { nextFrame } from '../../core/pace';
-import { restHere } from '../../render/observer';
+import { restHere } from '../../render/three/observer';
 import type { Programs } from '../../render/programs';
 import type { Uploads } from '../../render/uploads';
 import { fleetDraw } from '../../vehicles/fleet';

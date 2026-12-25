@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import { SharedObserver } from './observer';
+import { SharedObserver } from './three/observer';
 
 /**
  * TSL (los shaders de three.js escritos en JavaScript, que salen como WGSL o GLSL según el
@@ -52,7 +52,7 @@ class PlainTextureNode extends THREE.TextureNode {
     (super.setup as (builder: Node) => void).call(this, builder);
   }
 
-  /** Son imágenes o datos: con WebGL2 no hay nada que voltear (ver render/textureFlip.ts). */
+  /** Son imágenes o datos: con WebGL2 no hay nada que voltear (ver render/three/textureFlip.ts). */
   setupUV(_builder: Node, uv: Node): Node {
     return uv;
   }

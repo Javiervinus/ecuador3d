@@ -1,12 +1,10 @@
 import type { RoadShading } from '../materials';
-import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../world/groundFormat';
+import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../formats/ground';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import { repeat } from '../unroll';
 import config from '../../../config/pavement.json';
 import { look as vergeLook } from '../../../config/avenues/samborondon-verge.json';
-import { PATCH, PATCH_CODE } from '../../world/streets/patches';
-import { GRID_AT, GRID_CODE, GRID_STRIDE } from '../../world/streets/grids';
-import { VERGE } from '../../world/streets/verge';
+import { GRID_AT, GRID_CODE, GRID_STRIDE, PATCH, PATCH_CODE, VERGE } from '../../formats/streets';
 import { materialLayer, sampleMaterial } from '../materialArray';
 import { type Finish, finishLayer, finishLook, linear, pick, type Skin } from './pavement';
 import { GYE_ROAD_EPS, roadSurface } from './roadSurface';

@@ -1,7 +1,7 @@
 import buildingsConfig from '../../../config/buildings.json';
 import game from '../../../config/game.json';
 import type { SteadyWorker } from '../../core/steadyWorker';
-import type { StaticBatch } from '../../render/instancing';
+import type { StaticBatch } from '../../render/three/instancing';
 import type { Programs } from '../../render/programs';
 import { blockSample, housesSample, skylineSample } from '../../world/buildings';
 import type { Imagery } from '../../world/imagery';
