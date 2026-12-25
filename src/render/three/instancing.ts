@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { type Node, tsl } from './tsl';
+import { type Node, tsl } from '../tsl';
 
 const { attribute, dot, mat3, mat4, normalLocal, positionLocal, varyingProperty, vec3, vec4 } = tsl;
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { sendTextureOnce } from './sendOnce';
+import { sendTextureOnce } from './three/sendOnce';
 
 /**
  * Un letrero de config/streets (world/downtown.ts → DowntownSign): texto con su letra y sus

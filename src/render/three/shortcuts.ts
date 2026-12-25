@@ -1,18 +1,18 @@
 import * as THREE from 'three/webgpu';
-import { giveWay, nextFrame } from '../core/pace';
+import { giveWay, nextFrame } from '../../core/pace';
 import { drawKnownQuickly } from './quickDraw';
 import { installRuns } from './runs';
 import { shareValues } from './sharedValues';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /**
  * Atajos sobre three.js 0.186.1: el mismo trabajo con menos procesador. Reemplazan métodos privados
  * del renderer (no se toca node_modules), así que hay que revisarlos al cambiar de versión:
  * - `Node._getChildren` y `ContextNode.setup`, con los dos backends;
  * - `NodeManager.updateForRender` y `_createNodeBuilderState`, `Backend.updateBinding` y `createRenderPipeline`, con los dos backends;
- * - `WebGPUBackend.createAttribute` y `_draw` (render/runs.ts);
- * - `NodeManager.updateForRender`, `Bindings.updateSharedForRender` y `NodeUniformsGroup.update` (render/sharedValues.ts);
- * - `Renderer._renderObjects`, `_renderObjectDirect` y `_projectObject`, con los dos (render/quickDraw.ts);
+ * - `WebGPUBackend.createAttribute` y `_draw` (render/three/runs.ts);
+ * - `NodeManager.updateForRender`, `Bindings.updateSharedForRender` y `NodeUniformsGroup.update` (render/three/sharedValues.ts);
+ * - `Renderer._renderObjects`, `_renderObjectDirect` y `_projectObject`, con los dos (render/three/quickDraw.ts);
  * - `Bindings.deleteForRender` y `Renderer._renderScene`, con los dos;
  * - `WebGLBackend.draw`, `_bindUniforms` y `updateBinding`, y `WebGLState.bindBufferBase`, solo con WebGL2.
  */

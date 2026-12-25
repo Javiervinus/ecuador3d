@@ -10,7 +10,7 @@ import { type Parcel, SteadyWorker } from '../core/steadyWorker';
 import type { InFlight } from '../core/inFlight';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { createRoadShading, ROAD_TEXTURES, type RoadShading } from '../render/materials';
-import { sendTextureOnce } from '../render/sendOnce';
+import { sendTextureOnce } from '../render/three/sendOnce';
 import type { Uploads } from '../render/uploads';
 import { startFailed } from '../core/failures';
 import { type CurbRequest, type CurbResult, type FlatAreas, type RaiseField, riseIn } from './curb';

@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /** GPUBufferUsage.COPY_DST (TypeScript no trae los valores): se le puede escribir después de creado. */
 const COPY_DST = 0x8;

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import { DEPTH_RANGE } from '../formats/water';
-import { sendTextureOnce } from '../render/sendOnce';
+import { sendTextureOnce } from '../render/three/sendOnce';
 import type { Heightmap } from './heightmap';
 import type { Lakes } from './lakes';
 

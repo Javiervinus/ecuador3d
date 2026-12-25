@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
-import { instanceOrigin } from './instancing';
+import { instanceOrigin } from './three/instancing';
 import { floodOf, glowOf } from './lightTable';
 import { nightLight } from './nightLight';
 import { patternShading } from './shading/patterns';

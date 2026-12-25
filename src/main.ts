@@ -31,14 +31,14 @@ import { FollowCamera } from './player/camera';
 import { Roster } from './player/characters';
 import { LastPlace } from './player/lastPlace';
 import { PlayerController, type WorldQuery } from './player/controller';
-import { cardMegabytes } from './render/cardMemory';
+import { cardMegabytes } from './render/three/cardMemory';
 import { Environment } from './render/environment';
-import { debutsAreSlow, heldDraws } from './render/firstDraws';
+import { debutsAreSlow, heldDraws } from './render/three/firstDraws';
 import { firstPart, lastPart, setSplitTextures, splits } from './render/textureFiles';
 import { FrameLimiter } from './render/frameLimiter';
 import { GpuTimer, timesTheCard } from './render/gpuTimer';
 import { lighting } from './render/lightingUniforms';
-import { markStill, restHere } from './render/observer';
+import { markStill, restHere } from './render/three/observer';
 import { createRenderer } from './render/renderer';
 import { loadMaterials, type MaterialStep } from './render/materialArray';
 import { Post } from './render/post';
@@ -46,14 +46,14 @@ import { AdaptiveQuality, type Quality } from './render/quality';
 import { fitScreen } from './render/screen';
 import { SteadyQuality } from './render/steadyQuality';
 import { TimeOfDay } from './render/timeOfDay';
-import { drawToCanvas } from './render/canvasSamples';
+import { drawToCanvas } from './render/three/canvasSamples';
 import { CardLog } from './render/cardLog';
 import { letGo } from './render/deviceLost';
 import { Cockpit } from './render/cockpit';
 import { Uploads } from './render/uploads';
-import { sendOnce } from './render/sendOnce';
+import { sendOnce } from './render/three/sendOnce';
 import { batchStill } from './render/stillBatch';
-import { allCompiled, entered as doneEntering, stillCompiling, stillToCompile } from './render/shortcuts';
+import { allCompiled, entered as doneEntering, stillCompiling, stillToCompile } from './render/three/shortcuts';
 import { askUnseen, compileUnseen, drawUnseen, forgetUnseen, stillUnseen, warmShadowPrograms } from './render/warmup';
 import { BigMap } from './ui/bigMap';
 import { Clock } from './ui/clock';
@@ -494,7 +494,7 @@ async function main(): Promise<void> {
     gpuTimer?.end();
   };
   /**
-   * Safari termina cada programa en su primer dibujo (render/firstDraws.ts): se dibuja lo que ya está puesto mientras baja
+   * Safari termina cada programa en su primer dibujo (render/three/firstDraws.ts): se dibuja lo que ya está puesto mientras baja
    * el resto, y al final solo se estrena lo que faltaba.
    */
   let playing = false;

@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /**
  * Los shaders ya armados se quedan. three.js los borra cuando se va el último objeto que los usa: al

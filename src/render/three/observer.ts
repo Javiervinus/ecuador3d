@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /** Texturas que lee un shader: las comunes a todos y, por su nombre en `userData`, las de cada material. */
 interface TexturesInUse {

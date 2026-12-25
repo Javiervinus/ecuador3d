@@ -5,7 +5,7 @@ import type { GameConfig } from '../../core/types';
 import type { CityShadow } from '../../render/cityShadow';
 import type { ReliefMaterials } from '../../render/materials';
 import { shopTableBytes } from '../../render/facade';
-import { sendOnce } from '../../render/sendOnce';
+import { sendOnce } from '../../render/three/sendOnce';
 import { reliefView } from '../../render/shading/relief';
 import type { Uploads } from '../../render/uploads';
 import type { DetailResult, ReliefResult } from '../buildingWorker';

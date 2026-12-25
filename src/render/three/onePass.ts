@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 interface Joined {
   target: object;

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { SharedObserver } from './observer';
-import { ViewVolume } from './viewVolume';
-import type { Node } from './tsl';
+import { ViewVolume } from '../viewVolume';
+import type { Node } from '../tsl';
 
 /** Lo que tenía un objeto la última vez que three.js lo revisó entero en una pasada. */
 interface Seen {

@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu';
 import { discardAll } from '../../render/discard';
-import { markStill } from '../../render/observer';
+import { markStill } from '../../render/three/observer';
 import type { GameConfig } from '../../core/types';
 import { pavingMaterial } from '../../render/pavingMaterial';
 import { PondMaterial } from '../../render/pondMaterial';
-import { sendOnce } from '../../render/sendOnce';
+import { sendOnce } from '../../render/three/sendOnce';
 import type { Heightmap } from '../heightmap';
 import type { Task } from '../../core/nearFirst';
 import { buildTile, tilesOf } from './build';

@@ -10,10 +10,12 @@ TSL, y three.js los traduce a cada caso. `?renderer=webgl2` fuerza el respaldo p
   `sharedTexture()` y `bake()` (valores de la config escritos en el shader).
 - `render/surfaceMaterial.ts`: base de los materiales del mundo. Cada uno devuelve color, rugosidad,
   luz propia y normal en `surface()`. Los dibujos están en `render/shading/`.
-- `render/observer.ts`: qué se revisa por objeto en cada cuadro.
-- `render/instancing.ts`: `InstancedMesh` con un shader por material, no uno por malla.
+- `render/three/`: los arreglos a three.js por dentro, cada uno en su archivo. Los instala `render/renderer.ts` y
+  `tests/three.test.ts` avisa cuando una versión nueva cambia lo que usan.
+- `render/three/observer.ts`: qué se revisa por objeto en cada cuadro.
+- `render/three/instancing.ts`: `InstancedMesh` con un shader por material, no uno por malla.
 - `render/warmup.ts`: compila antes de mostrar, también lo escondido.
-- `render/shaderCache.ts`: conserva los shaders ya compilados. three.js los borra con el último objeto que
+- `render/three/shaderCache.ts`: conserva los shaders ya compilados. three.js los borra con el último objeto que
   los usa, y al llegar lejos se sueltan todos los tramos a la vez.
 - `render/uploads.ts`: sube texturas y geometría de a poco, unos milisegundos por cuadro.
 

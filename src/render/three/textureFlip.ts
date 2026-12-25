@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { type Node, tsl } from './tsl';
+import { type Node, tsl } from '../tsl';
 
 /**
  * Con WebGL2, lo que dibujó la tarjeta gráfica (el mapa de sombras, el reflejo del cielo) queda de

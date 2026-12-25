@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { GameConfig } from '../core/types';
 import letterMetrics from '../../config/letters.json';
 import { SHOP_TABLE, packShopMix } from '../formats/buildings';
-import { sendTextureOnce } from './sendOnce';
+import { sendTextureOnce } from './three/sendOnce';
 import { type ShopKit, shopKit } from './shopKit';
 
 type FacadeConfig = GameConfig['buildings']['facade'];

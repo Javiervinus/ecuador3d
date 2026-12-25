@@ -6,7 +6,7 @@ import type { InFlight } from '../core/inFlight';
 import { nextFrame } from '../core/pace';
 import type { GameConfig, WorldManifest } from '../core/types';
 import { pixelsPerMeter, worldScale } from '../render/screen';
-import { sendTextureOnce } from '../render/sendOnce';
+import { sendTextureOnce } from '../render/three/sendOnce';
 import { loadTexture, splits } from '../render/textureFiles';
 import type { Uploads } from '../render/uploads';
 import { reportMissing } from '../core/failures';

@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import type { StandingPlace } from './pedestrians';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { GeoFrame } from '../core/geo';
 import type { Steps, Task } from '../core/nearFirst';
@@ -10,7 +10,7 @@ import { Halos } from '../render/halos';
 import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../render/monumentMaterial';
 import { nightLight } from '../render/nightLight';
 import { discard } from '../render/discard';
-import { markStill } from '../render/observer';
+import { markStill } from '../render/three/observer';
 import { SignAtlas } from '../render/signAtlas';
 import { batchSteps } from '../render/stillBatch';
 import { shared, tsl } from '../render/tsl';

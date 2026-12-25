@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { files, look } from '../../config/rotonda.json';
-import { sendOnce, sendTextureOnce } from '../render/sendOnce';
+import { sendOnce, sendTextureOnce } from '../render/three/sendOnce';
 import { BronzeMaterial } from '../render/shading/bronze';
 import { loadTextures } from '../render/textureFiles';
 import { tsl } from '../render/tsl';

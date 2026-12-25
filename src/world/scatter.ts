@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { InstancedMesh } from '../render/instancing';
+import { InstancedMesh } from '../render/three/instancing';
 import { Batch, PATTERN, colorsOf, isPlanning, patternOf } from './monumentParts';
 import { figureGeometry, loadFigures } from './figures';
 import type { PlaceKit, PlaceType } from './placeKit';

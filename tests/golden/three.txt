@@ -1,54 +1,54 @@
 three.js 186
 _activeCubeFace: Renderer 8921b048fabe
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _activeMipmapLevel: Renderer 415b92405083
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _attributes: Renderer fa7b4d2e5611
   lo usa src/render/uploads.ts
 _bindUniforms: WebGLBackend 8341046c8a15
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _bindings: Composite dd4861e9795e, AnimationObjectGroup f638f062fd64, AnimationMixer 9bf573e39184, RenderObject a1acc0f6224f, Renderer 27cbbcb7703e
-  lo usa src/render/quickDraw.ts, src/render/sharedValues.ts, src/render/shortcuts.ts
+  lo usa src/render/three/quickDraw.ts, src/render/three/sharedValues.ts, src/render/three/shortcuts.ts
 _callDepth: Renderer 87f6295cf38f
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _cameras: XRManager fa1a9a596c99
   lo usa src/render/cityShadow.ts
 _colorsTexture: BatchedMesh 771b990e67cc
-  lo usa src/render/quickDraw.ts
+  lo usa src/render/three/quickDraw.ts
 _createBuffer: WebGLAttributeUtils 0a16c404fa6e
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _createNodeBuilder: NodeManager 824177483ca7
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _createNodeBuilderState: NodeManager a42bd8e1e648
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _createVao: WebGLBackend 66b1295c8ccd
-  lo usa src/render/runs.ts, src/render/shortcuts.ts
+  lo usa src/render/three/runs.ts, src/render/three/shortcuts.ts
 _currentRenderBundle: Renderer 00e83667ff39
-  lo usa src/render/quickDraw.ts
+  lo usa src/render/three/quickDraw.ts
 _currentRenderContext: Renderer c63dfa1af67f
-  lo usa src/render/quickDraw.ts, src/render/shortcuts.ts
+  lo usa src/render/three/quickDraw.ts, src/render/three/shortcuts.ts
 _currentRenderObjectFunction: Renderer 2df80f23636a
-  lo usa src/render/quickDraw.ts, src/render/shortcuts.ts
+  lo usa src/render/three/quickDraw.ts, src/render/three/shortcuts.ts
 _draw: WebGLBackend 14241ddb9ebe, WebGPUBackend 281e66f0cdf9
-  lo usa src/render/runs.ts, src/render/shortcuts.ts
+  lo usa src/render/three/runs.ts, src/render/three/shortcuts.ts
 _flipYUniform: TextureNode f5069e29b5e1
-  lo usa src/render/textureFlip.ts
+  lo usa src/render/three/textureFlip.ts
 _frustums: FrustumArray d7fa4f6da13d
   lo usa src/render/cityShadow.ts
 _geometries: RenderObject 1d77e2a28f6b, Renderer 47de63bb0df5
-  lo usa src/render/observer.ts, src/render/quickDraw.ts
+  lo usa src/render/three/observer.ts, src/render/three/quickDraw.ts
 _getChildren: Node 0e0f40ca057d, StructNode 0c4e787c8aaa
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _getDefaultRenderPassDescriptor: WebGPUBackend f49da7e86e33
-  lo usa src/render/canvasSamples.ts
+  lo usa src/render/three/canvasSamples.ts
 _handleObjectFunction: Renderer 5200c3b0d8a8
-  lo usa src/render/quickDraw.ts, src/render/shortcuts.ts
+  lo usa src/render/three/quickDraw.ts, src/render/three/shortcuts.ts
 _indirectTexture: BatchedMesh e4bee9fe5ddc
-  lo usa src/render/quickDraw.ts
+  lo usa src/render/three/quickDraw.ts
 _matricesTexture: BatchedMesh 4caa1b89d1d4
-  lo usa src/render/instancing.ts, src/render/quickDraw.ts
+  lo usa src/render/three/instancing.ts, src/render/three/quickDraw.ts
 _mrt: PassNode d6ee42014708, Renderer d6ee42014708
-  lo usa src/render/post.ts, src/render/shortcuts.ts
+  lo usa src/render/post.ts, src/render/three/shortcuts.ts
 _multiDrawBytesPerElement: BatchedMesh 487e0d89ca8c
   lo usa src/render/stillBatch.ts
 _multiDrawCount: BatchedMesh aa2c88bb16dd
@@ -58,85 +58,85 @@ _multiDrawCounts: BatchedMesh de1048b56974
 _multiDrawStarts: BatchedMesh a4f18111bfc2
   lo usa src/render/stillBatch.ts
 _nodeBuilderState: RenderObject a719455e6836
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _nodes: RenderObject 7e7227e1b869, Renderer c06680071482
-  lo usa src/render/firstDraws.ts, src/render/quickDraw.ts, src/render/shaderCache.ts, src/render/sharedValues.ts, src/render/shortcuts.ts
+  lo usa src/render/three/firstDraws.ts, src/render/three/quickDraw.ts, src/render/three/shaderCache.ts, src/render/three/sharedValues.ts, src/render/three/shortcuts.ts
 _objects: AnimationObjectGroup e3f901d52f22, Renderer 1787418a4bdf
-  lo usa src/render/quickDraw.ts, src/render/shaderCache.ts
+  lo usa src/render/three/quickDraw.ts, src/render/three/shaderCache.ts
 _pipelines: Renderer e759f33e9cca
-  lo usa src/render/firstDraws.ts, src/render/quickDraw.ts, src/render/shaderCache.ts
+  lo usa src/render/three/firstDraws.ts, src/render/three/quickDraw.ts, src/render/three/shaderCache.ts
 _projectObject: Renderer caf11f758892
-  lo usa src/render/quickDraw.ts
+  lo usa src/render/three/quickDraw.ts
 _releasePipeline: Pipelines 3fac121169f6
-  lo usa src/render/shaderCache.ts
+  lo usa src/render/three/shaderCache.ts
 _releaseProgram: Pipelines 126b35eac13f
-  lo usa src/render/shaderCache.ts
+  lo usa src/render/three/shaderCache.ts
 _renderContexts: RenderContexts 8626dcd71f8b, Renderer 32b34b56aedd
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _renderObjectDirect: Renderer 5cf33307f9a7
-  lo usa src/render/quickDraw.ts
+  lo usa src/render/three/quickDraw.ts
 _renderObjects: RenderObjects e3f5aa2a4f5c, Renderer 4495bab33159
-  lo usa src/render/quickDraw.ts, src/render/shortcuts.ts
+  lo usa src/render/three/quickDraw.ts, src/render/three/shortcuts.ts
 _renderScene: Renderer 0176e70924c9
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _renderTarget: Renderer 1a56f5b6ef7b
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 _resetRenderContextData: WebGPUBackend 7f19caba7d68
-  lo usa src/render/onePass.ts
+  lo usa src/render/three/onePass.ts
 _textures: PassNode c8434c3b8098, Renderer 2f964f0819a0
-  lo usa src/render/forgetGroups.ts, src/render/uploads.ts
+  lo usa src/render/three/forgetGroups.ts, src/render/uploads.ts
 _updateMatrix: LightShadow 0ce498be76f7
   lo usa src/render/cityShadow.ts
 _viewports: LightShadow 51446c6e3d68
   lo usa src/render/cityShadow.ts
 add: Vector2 f5d5d609892d, Vector3 073fbbaed06f, Vector4 67a135dd7e15, Object3D ff953ecb5707, Color 83267d9cff62, CurvePath 95329363c856, SphericalHarmonics3 9d2d97aafbd3, AnimationObjectGroup ba8945dd4af0, UniformsGroup 42ce94af721f
-  lo usa src/render/forgetGroups.ts
+  lo usa src/render/three/forgetGroups.ts
 beginRender: Lighting 0962a12da779, WebGLBackend f4403aa9e5f3, WebGPUBackend 5b9b5e23c130
-  lo usa src/render/freshViews.ts, src/render/onePass.ts
+  lo usa src/render/three/freshViews.ts, src/render/three/onePass.ts
 bindBufferBase: WebGLState 9a94def47048
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 createAttribute: Info bcf4a953f3e2, WebGLAttributeUtils 08c71ee959d3, WebGLBackend e7315e5e7bef, WebGPUAttributeUtils 64d0f431f559, WebGPUBackend 557d30dac3de
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 createBindGroup: WebGPUBindingUtils 9e8d3b32c50b
-  lo usa src/render/freshViews.ts
+  lo usa src/render/three/freshViews.ts
 createRenderObject: RenderObjects 75d0dcd1fdd0
-  lo usa src/render/shaderCache.ts
+  lo usa src/render/three/shaderCache.ts
 createRenderPipeline: WebGLBackend a5451558afb3, WebGPUPipelineUtils 0f752090d35a, WebGPUBackend f7e5a0105c9d
-  lo usa src/render/shaderCache.ts, src/render/shortcuts.ts
+  lo usa src/render/three/shaderCache.ts, src/render/three/shortcuts.ts
 createTexture: Info bff128fd7bd6, WebGLTextureUtils 6f2a13b35b88, WebGLBackend 9458425098ec, WebGPUTextureUtils 83438bd5f51f, WebGPUBackend 9458425098ec
-  lo usa src/render/cardMemory.ts
+  lo usa src/render/three/cardMemory.ts
 createUniformBuffer: Info a2a97c2631f9, WebGLBackend 660d3c7fd1d1, WebGPUBackend 173a49768631
-  lo usa src/render/sharedValues.ts, src/render/shortcuts.ts
+  lo usa src/render/three/sharedValues.ts, src/render/three/shortcuts.ts
 customProgramCacheKey: Material 54c3c6f567c7, NodeMaterial 758b90d4e832
   lo usa src/render/materials.ts, src/render/monumentMaterial.ts, src/render/shading/plants.ts, src/render/shading/trees.ts, src/render/structureMaterial.ts, src/vehicles/fleetMaterial.ts
 delete: ChainMap 5d31d282a582, DataMap 1bf74d12a327, Attributes 82442323a297, Pipelines 5b931958064d, NodeManager b5884e40d3df, Backend 6fc484fc343e
-  lo usa src/render/shaderCache.ts
+  lo usa src/render/three/shaderCache.ts
 deleteBindGroupData: WebGPUBindingUtils e3b09134a479, WebGPUBackend 4e25a77a5124
-  lo usa src/render/forgetGroups.ts
+  lo usa src/render/three/forgetGroups.ts
 deleteForRender: Bindings 08e71f25231d
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 destroyAttribute: Info 0e206e0dcdfe, WebGLAttributeUtils 91504a110fd3, WebGLBackend 3084f94a0a31, WebGPUAttributeUtils 76cc111ee04f, WebGPUBackend 3084f94a0a31
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 direct: PhongLightingModel 057de233f71d, PhysicalLightingModel cd6c934f6da5, SSSLightingModel 77ec5ec34331, ToonLightingModel 91671f3aad8b, ShadowMaskModel dec91e185761, VolumetricLightingModel c7cdb8647e5a
   lo usa src/render/surfaceMaterial.ts
 dispose: Texture 4eb825f31e4c, RenderTarget f6bc23d93854, Object3D d57bad5b43f0, BufferAttribute f6bc23d93854, BufferGeometry f6bc23d93854, Material 98cc719fc806, Skeleton fce1a13c2b18, InstancedMesh 722d45bf15c9, BatchedMesh 0e537132ab55, VideoTexture 77892b7b16a5, HTMLTexture c77e7b7b19e1, LightShadow a580f902a677, SpotLight 0eef83c5aed9, PointLight 0eef83c5aed9, DirectionalLight 0eef83c5aed9, Timer 7894d972bb1c, UniformsGroup f6bc23d93854, SpotLightHelper a5f9926cdeee, SkeletonHelper c07a4e22cf78, PointLightHelper c07a4e22cf78, HemisphereLightHelper 7c9f114e0ff6, GridHelper c07a4e22cf78, PolarGridHelper c07a4e22cf78, DirectionalLightHelper b76ac2c996eb, CameraHelper c07a4e22cf78, BoxHelper c07a4e22cf78, Box3Helper c07a4e22cf78, PlaneHelper 326a23c44684, ArrowHelper e60244480027, AxesHelper c07a4e22cf78, Node f6bc23d93854, InspectorBase 8e518ded375c, PMREMGenerator 3762b8e749de, PMREMNode af91a9c753de, Animation c81cf5262ade, RenderObject 5bdec3696beb, RenderObjects 0a61d207fc54, DataMap ea1837545a9e, Geometries 9469b5e0d085, Info 4c09ded09c31, Pipelines 30980320ef7e, RenderLists cbb0dc1f65ba, RenderContexts d8bda0604680, ReflectorNode 03524e582c19, ReflectorBaseNode f107d67c74dc, RTTNode 4c3360129d4e, PassNode 4324370001f7, ShadowNode 6fabc593d749, AnalyticLightNode b8f8c8100917, NodeManager 27219ad078de, RenderBundles c38d60b7a913, CanvasTarget f6bc23d93854, Renderer 3df09eb5bc56, Backend 6c9830ee76c9, WebGLTextureUtils b7eedd9dcf8f, WebGLTimestampQueryPool 2406f70bd456, WebGLBackend 584c677e3783, WebGPUTextureUtils 343a5974f4f8, WebGPUBindingUtils 5865aac592c0, WebGPUTimestampQueryPool d5592d5dec59, WebGPUBackend 063cbed01629, RenderPipeline a3628b1cf186, ReadbackBuffer f6bc23d93854
   lo usa src/render/deviceLost.ts
 draw: WebGLBackend 935a21e894aa, WebGPUBackend 0beca4c893ad
-  lo usa src/render/runs.ts, src/render/shortcuts.ts
+  lo usa src/render/three/runs.ts, src/render/three/shortcuts.ts
 finish: InspectorBase 36826501a677, BasicLightingModel 0f04aa6f786c, PhysicalLightingModel 970c0751b321, ShadowMaskModel 81711acaf21e, VolumetricLightingModel 24bdb3445831, RenderList e85492ff808c
   lo usa src/render/output.ts
 finishRender: Lighting 5a19c1c3bd25, WebGLBackend 5cbc94190fb9, WebGPUBackend 70d0fbc9f67b
-  lo usa src/render/onePass.ts
+  lo usa src/render/three/onePass.ts
 getColorBuffer: WebGPUTextureUtils 727571c9c10f
-  lo usa src/render/canvasSamples.ts
+  lo usa src/render/three/canvasSamples.ts
 getDepthBuffer: WebGPUTextureUtils 9082e8b43c62
-  lo usa src/render/canvasSamples.ts
+  lo usa src/render/three/canvasSamples.ts
 indirect: BasicLightingModel 8c0e50c9f32d, PhongLightingModel af9b53be0483, PhysicalLightingModel b87847e69413, ToonLightingModel af9b53be0483
   lo usa src/render/surfaceMaterial.ts, src/vehicles/fleetMaterial.ts
 isReady: Pipelines 1677f4f76fb2
-  lo usa src/render/firstDraws.ts
+  lo usa src/render/three/firstDraws.ts
 needsRefresh: NodeMaterialObserver 5b53b87edae3, NodeManager 484f858f7aa4
-  lo usa src/render/observer.ts
+  lo usa src/render/three/observer.ts
 onBeforeRender: BatchedMesh e8f6b0536e97
   lo usa src/world/instances.ts
 onBeforeShadow: BatchedMesh 2c244c686e57
@@ -146,7 +146,7 @@ onUpdate: Node e9925d290dba, UniformNode fae179862bc4, UniformArrayNode 1499774d
 renderShadow: ShadowNode 0d7670aaddaa, PointShadowNode 6e614f784d1f
   lo usa src/render/sunLight.ts
 setup: Node 70f6e9c21973, ShaderNodeInternal 940e9def2e9d, AssignNode 3b53b57b240e, MathNode 32902353c95e, ConditionalNode f10b30ddb720, ContextNode ce16fb1c55a2, VaryingNode 3c626e2e6166, ColorSpaceNode abb26e0a129b, ReferenceBaseNode 968698647ead, ToneMappingNode 8afb3033f954, BufferAttributeNode e71f2b6cd462, ComputeNode 3c536af97635, RenderOutputNode 1987c7cf8eb0, DebugNode 5fa327ba5c5c, InspectorNode 486e9157a9b3, TextureNode 1bf141ce26cb, UniformArrayNode d0f4a91ff6c8, ScreenNode 0f534f32920b, ReferenceNode cbffe0275d91, NormalMapNode e59912f3967b, BumpMapNode 6504d1a85ab5, MaterialNode 3f9219b1e497, EventNode aba554a48b8d, StorageArrayElementNode 1b17bda57c07, LoopNode 304b31623c8b, AONode d84e1837699f, LightingContextNode 279fe0a2f6e2, IrradianceNode 55d820680761, ViewportDepthNode e260e8046c68, ClippingNode bd38fb8d6866, NodeMaterial 210a1b127136, CubeMapNode aec578e7835c, BasicEnvironmentNode aa831098382a, BasicLightMapNode 466bdad1ea04, PMREMNode e42232f2f837, EnvironmentNode ad3f1ba41e25, MeshPhysicalNodeMaterial 599e3b8847ea, RotateNode 6ebbd8d0c0c3, StackNode 9b59aed65a30, StructTypeNode d75ee3e2b17a, MRTNode e87062033ec1, BitcountNode a5855b0eac19, Packed4x8IntegerNode e049cfad4194, FunctionOverloadingNode c3caa347b47c, ReflectorNode 43fcfb69ef7b, ReflectorBaseNode 0874eee9ec74, RTTNode 99a74540293a, SampleNode acea4e19ebd8, StorageTextureNode f9acf9a3fdab, VelocityNode 44f050f6d6c2, PassTextureNode 4aedf65bd4d8, PassMultipleTextureNode 2b8b311cef61, PassNode ea3661d97faa, RangeNode d71f9f01fba7, BarrierNode e783e93cde93, LightsNode a5ca059dd84f, ShadowNode 9c6523132d4b, AnalyticLightNode 00ee3ec45159, AmbientLightNode f9c74d8fa35f, HemisphereLightNode e4254763b7d2, LightProbeNode f13a6477f750
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 setupClearcoatNormal: MeshPhysicalNodeMaterial 2b812080ad94
   lo usa src/vehicles/fleetMaterial.ts
 setupDiffuseColor: NodeMaterial 7846534c0531, Line2NodeMaterial d7e1420eb8c5, MeshNormalNodeMaterial 2ba3c1d89016
@@ -154,24 +154,24 @@ setupDiffuseColor: NodeMaterial 7846534c0531, Line2NodeMaterial d7e1420eb8c5, Me
 setupLighting: NodeMaterial 97e1a32938b8
   lo usa src/render/surfaceMaterial.ts
 setupObserver: NodeMaterial 9b640113a1c9
-  lo usa src/render/observer.ts
+  lo usa src/render/three/observer.ts
 setupPosition: NodeMaterial e0095af3076c, Line2NodeMaterial 6d3bca3bd8b8
-  lo usa src/render/instancing.ts
+  lo usa src/render/three/instancing.ts
 setupUV: TextureNode eb354e29d7c1, CubeTextureNode 8bb535faf617
-  lo usa src/render/textureFlip.ts
+  lo usa src/render/three/textureFlip.ts
 setupVariants: NodeMaterial 28d6564c29a9, LineDashedNodeMaterial b56b2f324cc1, MeshPhongNodeMaterial 65ee666dab9f, MeshStandardNodeMaterial f308f12aa376, MeshPhysicalNodeMaterial 535cb538d578, MeshMatcapNodeMaterial 26bb984eec65
   lo usa src/vehicles/fleetMaterial.ts
 update: WebXRController 4f6d59472daf, LOD 9f5a0f1e4b6c, Skeleton 2cb14d272903, VideoTexture 2811953ef244, StereoCamera 99e7de3ad0eb, CubeCamera cc67f4c33f0d, Timer dc8ac72635b0, AnimationMixer 19076d906a9e, SpotLightHelper e10c514cc664, PointLightHelper 0f15bc932888, HemisphereLightHelper a0d12eb4b79c, DirectionalLightHelper 67e227d1bdb9, CameraHelper b88660038c6c, BoxHelper 03db98cddb1c, Node effc65db1fa5, UniformGroupNode bd6689987cbe, ReferenceBaseNode 063ca0a0bc45, InspectorNode 1359b819f2d1, MaxMipLevelNode f8c8493ec0dd, TextureNode 6583a1b634af, UniformArrayNode 9d95d7a969fc, ScreenNode 6df2f3e5c9d2, Object3DNode 54d5fc149094, ModelNode c6c3939c1a30, ReferenceNode 063ca0a0bc45, EventNode 881e7dde8eff, Attributes 46f2ae98c481, Info 3028be234de9, RenderLists 4231b83be1eb, VelocityNode 45921daaf267, AnalyticLightNode ed6c4dd7f607, PointLightNode fe42c8f8a53f, Background 4efc0ac477fc, NodeFrame 2547ede38c3b, HemisphereLightNode 6c9f2963c392, SpotLightNode 275eaa3a867d, IESSpotLightNode 92194390958e, LightProbeNode 790cc8811860, ProjectorLightNode 5584a46d46eb, RectAreaLightNode 462d77005224, ClippingContext fd1dce100783, Buffer d88ca27900fb, UniformsGroup a3268a9ef881, Sampler f4491efc225d, NodeSampledTexture 58e3c151f77c, NodeSampler 58e3c151f77c
-  lo usa src/render/sharedValues.ts
+  lo usa src/render/three/sharedValues.ts
 updateAttribute: Geometries 8a4b7bd10a15, WebGLAttributeUtils 3f1ceb66a2f4, WebGLBackend b0d672c876ff, WebGPUAttributeUtils 28e3906e3058, WebGPUBackend b0d672c876ff
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 updateBinding: WebGLBackend 289cd2035cbb, WebGPUBindingUtils b01af7b9dda2, WebGPUBackend 344abfa4444f
-  lo usa src/render/shortcuts.ts
+  lo usa src/render/three/shortcuts.ts
 updateForRender: Geometries 52c3504fb3e8, Pipelines 4b90a3e6a597, Bindings 9101cf5ab173, NodeManager c63823db99f9
-  lo usa src/render/sharedValues.ts, src/render/shortcuts.ts
+  lo usa src/render/three/sharedValues.ts, src/render/three/shortcuts.ts
 updateMatrixWorld: Object3D 4ea55bf1e8e5, SkinnedMesh c4a92f64a9a9, Camera 1f81df6937c6, AudioListener 36e89bda0917, PositionalAudio 3f0a53128de9, SkeletonHelper f0165c02725a, Box3Helper 2040022f3481, PlaneHelper bbd8e5dd30ec
-  lo usa src/render/observer.ts, src/world/monuments.ts
+  lo usa src/render/three/observer.ts, src/world/monuments.ts
 updateSharedForRender: Bindings 6acfbe20f467
-  lo usa src/render/sharedValues.ts
+  lo usa src/render/three/sharedValues.ts
 updateTexture: Textures d4e59eb27bee, PassMultipleTextureNode f70f8221c5a0, WebGLTextureUtils 32180029c0cb, WebGLBackend d62ab22665a5, WebGPUTextureUtils ca30c2a8a49d, WebGPUBackend d62ab22665a5
-  lo usa src/render/forgetGroups.ts, src/render/sendOnce.ts
+  lo usa src/render/three/forgetGroups.ts, src/render/three/sendOnce.ts

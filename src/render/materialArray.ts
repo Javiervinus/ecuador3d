@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/materials.json';
-import { isEntering } from './shortcuts';
+import { isEntering } from './three/shortcuts';
 import { loadTextures, sendLayers, splits } from './textureFiles';
 import { type Node, shared, sharedTexture, tsl } from './tsl';
 import type { Uploads } from './uploads';

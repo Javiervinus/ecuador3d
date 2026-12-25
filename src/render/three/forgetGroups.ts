@@ -1,5 +1,5 @@
 import type * as THREE from 'three/webgpu';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /** En qué listas está anotado cada grupo. */
 const listed = new WeakMap<object, Set<Groups>>();

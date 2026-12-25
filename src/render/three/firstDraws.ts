@@ -1,7 +1,7 @@
 import type * as THREE from 'three/webgpu';
-import { wait } from '../core/retry';
+import { wait } from '../../core/retry';
 import { inTheBackground } from './shortcuts';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /** config/game.json → render.firstDraws */
 export interface FirstDraws {

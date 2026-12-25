@@ -1,6 +1,6 @@
 import type * as THREE from 'three/webgpu';
 import { drawInBackground } from './shortcuts';
-import type { Node } from './tsl';
+import type { Node } from '../tsl';
 
 /** Pasadas a la pantalla que faltan en este cuadro después de la que se dibuja. */
 let toCome = 0;

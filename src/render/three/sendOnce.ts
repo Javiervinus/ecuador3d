@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { measure } from './bounds';
-import type { Node } from './tsl';
+import { measure } from '../bounds';
+import type { Node } from '../tsl';
 
 /** Lo que se sube una vez y nadie vuelve a leer ni a escribir desde el procesador. */
 const once = new WeakSet<object>();
