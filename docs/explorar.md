@@ -95,7 +95,9 @@ siempre por la misma calle y con los mismos giros:
 - dice en cada tramo con qué nitidez se dibujó y cuánto cedió la calidad, y si en movimiento pasa la meta
   (`route.goal`);
 - cuenta qué coincide con los cuadros que llegan tarde: la sombra lejana, piezas o programas nuevos, subidas
-  de datos.
+  de datos;
+- al terminar, con el juego detenido, pinta lo mismo con 1 y con 4 muestras por píxel, escrito con y sin bucle
+  (`src/meter/samples.ts`): Safari calcula cada píxel cuatro veces cuando el programa tiene un bucle. Solo con WebGPU.
 
 Para saber cuál es el freno, la misma caminata con la calidad quieta y una cosa menos: `&fija` sola,
 `&fija&mitad` (un dibujo sí y otro no), `&fija&profile=sharp75` (tres cuartos de la nitidez) y
