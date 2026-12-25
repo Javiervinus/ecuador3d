@@ -919,7 +919,8 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   solo da sombra en la cercana. Volando se dibuja en todos los cuadros.
 - **Lo que tapa se dibuja antes** (`render/drawOrder.ts`): la gráfica no pinta un punto si ya sabe que algo más
   cercano lo tapa. Primero van las fachadas, con sus piezas de cerca antes que el muro liso que queda detrás, y al
-  último el cielo. En una calle con casas de cerca ahorra de 0,05 a 0,25 ms de gráfica, con la misma imagen.
+  último el cielo. Solo en las tarjetas de `config/draw-order.json`, donde se midió que gana (NVIDIA); en la de Apple
+  ese orden pierde y queda el de siempre, de cerca a lejos.
 - **Ajuste de color dentro del tone mapping** (`render.grading`), sin una pasada extra de
   pantalla completa.
 - **Imagen satelital recortada a cada parte**: ~47 % menos memoria de video que con tiles
