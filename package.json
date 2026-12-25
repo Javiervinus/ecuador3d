@@ -15,7 +15,7 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "npm run build && node server/cloudflare/keepAssets.ts && wrangler deploy",
     "materials": "node pipeline/build_materials.ts",
     "people": "node pipeline/build_people.ts && node pipeline/build_people.ts --player",
     "vehicles": "node pipeline/build_vehicle_skins.ts",

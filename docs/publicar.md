@@ -14,7 +14,7 @@ npm run check:release
 Qué mira cada parte está en [arquitectura.md](arquitectura.md#pruebas). Después:
 
 ```bash
-npm run deploy   # revisión de tipos + vite build + wrangler deploy
+npm run deploy   # revisión de tipos + vite build + los archivos de la versión anterior + wrangler deploy
 ```
 
 Wrangler sube solo los archivos que cambiaron.
@@ -45,6 +45,10 @@ npx wrangler deploy -c server/cloudflare/redirect.wrangler.jsonc --name guayaqui
   desarrollo pasan por un proxy con caché (`server/tileProxy.ts`).
 - **Caché**: `public/_headers` deja un año en caché los archivos de `/assets`, que llevan un hash
   en el nombre.
+- **Con el juego abierto desde antes**: cada versión sirve solo sus archivos, y una página vieja pide los suyos mientras
+  se juega. Por eso los de `/assets` se quedan siete días después de que otra versión los reemplaza
+  (`server/cloudflare/keepAssets.ts`, parte de `npm run deploy`). La lista publicada, `/assets/files.json`, dice
+  desde cuándo sobra cada uno.
 - **Peso**: `npm run build` reescribe en `dist/` los archivos grandes del mapa (`server/packWorld.ts`), sin
   perder ni un dato: el relieve, los postes, los estacionados y las redes de gente y tráfico salen como
   `*.packed` (cada número como diferencia con el de la fila anterior, y gzip: `src/core/packed.ts`), y las
