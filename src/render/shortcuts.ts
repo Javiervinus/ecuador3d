@@ -175,6 +175,9 @@ export async function compiledInSight(): Promise<void> {
   if (!entering) await allCompiled();
 }
 
+/** Cuántos programas que hacen falta para entrar compila todavía la tarjeta. */
+export const stillToCompile = (): number => missing.size;
+
 /** Si algo que hace falta para entrar todavía espera su programa. */
 export const stillCompiling = (): boolean => missing.size > 0;
 
