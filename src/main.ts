@@ -102,7 +102,7 @@ import { StreetLamps, concretePole } from './world/streetLamps';
 import { StreetFit } from './world/streets/fit';
 import { ParkedCars } from './world/parkedCars';
 import { type PedestrianGround, Pedestrians } from './world/pedestrians';
-import { Traffic, type TrafficObstacle } from './world/traffic';
+import { Traffic } from './world/traffic';
 import { groundSample, Terrain } from './world/terrain';
 import { Trees } from './world/trees';
 import { Water } from './world/water';
@@ -117,7 +117,10 @@ import { Figure } from './app/figure';
 import { cityGround } from './app/ground';
 import { KeyHints } from './app/keyHints';
 import { Landing } from './app/landing';
+import { Now } from './app/play/frame';
 import type { Late } from './app/play/late';
+import { loadRows, placeRows, skyRows, streetRows, waterRows } from './app/play/systems';
+import { World } from './app/play/world';
 import { ControlsPage, fillPause, labelKeys } from './app/pauseContent';
 import { ScreenKeys } from './app/screenKeys';
 import { type Screen, Screens } from './app/screens';
@@ -128,7 +131,6 @@ import { cityWalls } from './app/walls';
 import { Whereabouts } from './app/whereabouts';
 
 const hud = new Hud(game.hud.altitudeFrom);
-const NOTHING: readonly TrafficObstacle[] = [];
 
 async function loadManifest(url: string): Promise<WorldManifest> {
   const res = await download(url).catch(() => {
@@ -658,10 +660,10 @@ async function main(): Promise<void> {
 
   const ground = cityGround({ tunnels, heightmap, buildings, roads, monuments, bridges, water });
   const walls = cityWalls({ tunnels, bridges, monuments, plants, avenueWalls, grounds, heightmap, parked: () => late.parkedCars });
-  const world: WorldQuery = { ...ground, wallTop: walls.all, waterLevel: manifest.waterLevel, clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin) };
+  const city: WorldQuery = { ...ground, wallTop: walls.all, waterLevel: manifest.waterLevel, clampToWorld: (x, z) => geo.clamp(x, z, game.player.worldMargin) };
   const settings = new Settings(game.settings);
   const collisions = new Collisions(game.player);
-  const walked: WorldQuery = { ...world, wallTop: (x, z, y) => world.wallTop(x, z, y, collisions.onFoot.now) };
+  const walked: WorldQuery = { ...city, wallTop: (x, z, y) => city.wallTop(x, z, y, collisions.onFoot.now) };
   const player = new PlayerController(walked, game.player, game.glider, firstCharacter);
   const controls = new Controls(new Input(container), game.controls);
   const touch = new TouchControls(game.touch, controls, container, element('touch'));
@@ -672,7 +674,7 @@ async function main(): Promise<void> {
   );
   const driving = new Driving(game.vehicles.car, walked, scene, {
     // Los estacionados van con su forma exacta: no se preguntan otra vez punto por punto.
-    world: { ...world, wallTop: walls.built },
+    world: { ...city, wallTop: walls.built },
     around,
     passage: collisions.byCar,
     street: (x, z, reach) => {
@@ -735,7 +737,7 @@ async function main(): Promise<void> {
 
   const course = new Course(game.streaming);
   const roadway = new Set<string>(game.roads.drawOrder);
-  const inStreet = { built: (x: number, z: number) => !!world.buildingAt(x, z), street: (x: number, z: number) => roadway.has(roads.surfaceAt(x, z) ?? '') };
+  const inStreet = { built: (x: number, z: number) => !!city.buildingAt(x, z), street: (x: number, z: number) => roadway.has(roads.surfaceAt(x, z) ?? '') };
   const trips = new Trips({
     bring: bringAround({ roads, buildings, terrain, places: nearFirst, wires }, game.streaming),
     settle: settleAround({ terrain, imagery, trees, roads, sky }, course),
@@ -869,6 +871,22 @@ async function main(): Promise<void> {
     ],
     game.streaming.updateIntervalSeconds,
   );
+  const frame = new Now({
+    camera,
+    player: player.position,
+    course,
+    floor: (x, z) => heightmap.sample(x, z),
+    hours: () => daytime.hours,
+    blockers: (dt) => obstacles.now(dt),
+    peopleStop: () => settings.on('people'),
+  });
+  const world = new World([
+    ...skyRows({ env, tunnels, lamps, wetStreets, wires }),
+    ...placeRows({ trips, nearFirst, monuments, palms, structures, plants, glints, renderer }),
+    ...streetRows({ late, driving, clutter, character, trees }),
+    ...waterRows({ water, groundScene, marker }),
+    ...loadRows({ trips, rounds: streaming, terrain, buildings, velocity: player.velocity }),
+  ]);
   container.focus();
   /** Cuadros seguidos con todos los programas de lo que se ve; -1 cuando ya se entró. */
   let covered = 0;
@@ -1071,7 +1089,7 @@ async function main(): Promise<void> {
   const trafficGround = {
     heightmap,
     deckAt: (x: number, z: number, maxY: number) => (bridges ? bridges.deckAt(x, z, maxY) : -Infinity),
-    walled: (x: number, z: number, y: number) => !!world.buildingAt(x, z, y) || world.wallTop(x, z, y) > y,
+    walled: (x: number, z: number, y: number) => !!city.buildingAt(x, z, y) || city.wallTop(x, z, y) > y,
     tunnels,
   };
   // Sus calles son las del mapa del HUD, que no espera a los carros ni a la fila: salía vacío varios segundos.
@@ -1211,8 +1229,6 @@ async function main(): Promise<void> {
   const limiter = new FrameLimiter(game.render.frameCap);
   /** Avisos por cada frame dibujado (solo los usa el banco de pruebas en desarrollo). */
   const frameHooks = new Set<(frameMs: number) => void>();
-  /** Tiempo del mundo (s): corre solo jugando (en pausa el agua y el marcador quedan quietos). */
-  let worldTime = 0;
   const updateClock = (): void => {
     const arc = daytime.dayArc();
     clock.update(daytime.hours, daytime.current.label, arc.day, arc.progress);
@@ -1232,22 +1248,6 @@ async function main(): Promise<void> {
   const draw = (): void => {
     beforeDraw();
     paint();
-  };
-  /** Luces y cielo de lo que se ve (la hora cambió en pausa): todo quieto, `dt` 0. */
-  const redrawFrozen = (): void => {
-    const cam = camera.position;
-    env.update(0, camera, cam.y - heightmap.sample(cam.x, cam.z));
-    lamps?.update(player.position.x, player.position.z);
-    wetStreets.update(0, camera);
-    wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
-    monuments.update(0, daytime.hours, camera);
-    if (glints) {
-      const b = glints.movingBuffers;
-      glints.commitMoving(monuments.reflectedLights(b.head, b.tint, b.power));
-      glints.update(0, camera, renderer);
-    }
-    late.aerialways?.update(0, daytime.hours, camera);
-    draw();
   };
   updateClock();
   playing = true;
@@ -1272,7 +1272,8 @@ async function main(): Promise<void> {
       }
       if (needsRender) {
         needsRender = false;
-        redrawFrozen();
+        world.show(frame.hold());
+        draw();
       }
       updateClock();
       if (screens.now !== 'map') minimap.update(0, where.onRadar());
@@ -1285,7 +1286,6 @@ async function main(): Promise<void> {
 
     quality.update(performance.now(), frameSeconds * 1000);
     const dt = Math.min(frameSeconds, 0.05);
-    worldTime += dt;
 
     if (controls.consume('character')) void characters.next();
     if (daytime.update(frameSeconds)) {
@@ -1309,46 +1309,7 @@ async function main(): Promise<void> {
     figure.sync(dt, follow.firstPerson);
 
     follow.update(dt, controls, subject.now());
-    const cam = camera.position;
-    env.indoors = tunnels.shade(cam.x, cam.z, cam.y);
-    env.update(dt, camera, cam.y - heightmap.sample(cam.x, cam.z));
-    lamps?.update(player.position.x, player.position.z);
-    wetStreets.update(dt, camera);
-    wires?.update(player.position.x, player.position.z, player.position.y - heightmap.sample(player.position.x, player.position.z));
-    if (!trips.underway) nearFirst.pump(cam.x, cam.z, course);
-    monuments.update(dt, daytime.hours, camera);
-    palms?.update(dt, camera);
-    structures.update(camera);
-    plants.update(dt, camera);
-    if (glints) {
-      const b = glints.movingBuffers;
-      glints.commitMoving(monuments.reflectedLights(b.head, b.tint, b.power));
-      glints.update(worldTime, camera, renderer);
-    }
-    // Los peatones se detienen ante el jugador y su carro; los carros, además, ante quien cruza.
-    const blockers = obstacles.now(dt);
-    late.pedestrians?.update(dt, player.position.x, player.position.z, daytime.hours, camera, late.traffic, settings.on('people') ? blockers : NOTHING);
-    late.pedestrians?.obstacles(blockers);
-    late.traffic?.update(dt, player.position.x, player.position.z, camera, blockers, daytime.hours);
-    late.parkedCars?.update(camera, driving.car?.shape);
-    late.aerialways?.update(dt, daytime.hours, camera);
-    late.guide?.update(dt, player.position, camera);
-    if (driving.active && driving.car) clutter.knock(driving.car.shape);
-    clutter.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z), dt);
-    character?.update(camera, camera.position.y - heightmap.sample(camera.position.x, camera.position.z));
-    trees.draw(camera);
-    water.update(worldTime, camera);
-    groundScene.water.time.value = worldTime;
-    marker.update(worldTime);
-
-    // Carga por partes alrededor del jugador y por delante, y armado de meshes (tope por frame).
-    if (!trips.underway) {
-      course.advance(dt, player.velocity.x, player.velocity.z);
-      streaming.tick(dt);
-      terrain.updateCurbs(cam.x, cam.z, above(cam), course);
-    }
-    terrain.fade(dt);
-    buildings.pump(dt);
+    world.update(frame.advance(dt));
 
     lastPlace.tick(dt, () => where.place());
     hudTimer -= dt;
