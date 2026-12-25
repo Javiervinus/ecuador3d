@@ -11,7 +11,7 @@ import { type Finish, type Leds, createMonumentMaterial, ledColor } from '../ren
 import { nightLight } from '../render/nightLight';
 import { discard } from '../render/discard';
 import { markStill } from '../render/observer';
-import { type SignFace, SignAtlas } from '../render/signAtlas';
+import { SignAtlas } from '../render/signAtlas';
 import { batchSteps } from '../render/stillBatch';
 import { shared, tsl } from '../render/tsl';
 import type { Pass } from '../vehicles/passage';
@@ -19,25 +19,21 @@ import type { Solids } from '../vehicles/solids';
 import type { DeckHit } from './bridges';
 import type { BuildingRecord, RoofShape } from './buildings';
 import type { Heightmap } from './heightmap';
-import { medianLights } from './medians';
 import { NO_GLOW, Parts, colorsOf, dropSpares, glowOf, place, plan, strut } from './monumentParts';
 import type { ExtraSpots } from './parkedCars';
 import { type Hemicycle, buildHemicycle } from './hemicycle';
-import { type Crossing, FOOTBRIDGE, type FootbridgeFile } from './footbridge';
-import type { PavilionFile, Point } from './pavilionFormat';
 import { type Palace, PalaceBuilder } from './palace';
-import { PAVILION } from './pavilion';
 import type { LocalRoof, Place, PlaceKit, PlaceSite, PlaceType } from './placeKit';
 import { type Church, ChurchBuilder } from './church';
 import type { Bronzes } from './bronzes';
 import { ColumnBuilder, type VictoryColumn } from './column';
-import { type Park, ParkBuilder, parkLights } from './park';
+import { type Park, ParkBuilder } from './park';
 import { type Street, StreetBuilder, lotKit, streetFile } from './street';
 import { type MonumentConfig, fileOf, placesOf, typeOf } from './places/list';
+import { inPolygon } from './places/shapes';
+import { clearedTest, clearings, exclusions, footbridges, fromBridges, lanterns, signFaces } from './places/city';
 import type { FerrisWheel } from './ferrisWheel';
 import type { Lighthouse } from './lighthouse';
-import { lampLights, layoutFurniture } from './streetFurniture';
-import type { LanternLights } from './streetLamps';
 
 type MonumentsConfig = GameConfig['monuments'];
 type FogConfig = GameConfig['render']['fog'];
@@ -196,24 +192,6 @@ function helixStripe(r0: number, r1: number, h: number, count: number, turns: nu
   return g;
 }
 
-/** Un despeje de una calle o un lugar modelado (contorno x, z intercalado) con su caja. */
-interface ClearArea {
-  ring: Float32Array;
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-}
-
-/** Todos los despejes y la caja que los contiene (lo de afuera se descarta con una sola prueba). */
-interface ClearSet {
-  areas: ClearArea[];
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-}
-
 /**
  * Lugares icónicos en 3D (config/game.json → monuments), armados con primitivas a sus medidas
  * reales:
@@ -230,6 +208,12 @@ interface ClearSet {
  * obstáculos entran en la física (`deckAt`, `wallTop`).
  */
 export class Monuments {
+  static readonly exclusions = exclusions;
+  static readonly clearings = clearings;
+  static readonly clearedTest = clearedTest;
+  static readonly footbridges = footbridges;
+  static readonly fromBridges = fromBridges;
+  static readonly lanterns = lanterns;
   readonly group = new THREE.Group();
   private readonly sites: Site[] = [];
   private readonly siteCells = new Map<number, Site[]>();
@@ -254,8 +238,8 @@ export class Monuments {
   private readonly lod: LodGroup[] = [];
   /** Ya se ven las plantas: puede verse lo que va encima de ellas. */
   planted = false;
-  /** Despejes de las calles y lugares modelados, con su caja (ver `cleared`). */
-  private readonly clearAreas: ClearSet;
+  /** ¿Cae (x, z) en un despeje de una calle o un lugar modelado? (sin árboles de los datos). */
+  readonly cleared: (x: number, z: number) => boolean;
   /** Árboles de las veredas de las calles modeladas, como los de los datos (ver `streetTrees`). */
   private readonly treeData: number[] = [];
   /** Los asientos de las bancas, para la gente. */
@@ -277,9 +261,9 @@ export class Monuments {
     private readonly fog: FogConfig,
   ) {
     this.group.name = 'monuments';
-    this.signAtlas = new SignAtlas(Monuments.signFaces(cfg), cfg.signs);
+    this.signAtlas = new SignAtlas(signFaces(cfg), cfg.signs);
     this.material = createMonumentMaterial(cfg, {}, this.signAtlas.texture);
-    this.clearAreas = Monuments.clearAreasOf(cfg, geo);
+    this.cleared = clearedTest(cfg, geo);
     // Asignarla a los tipos de arriba valida la config al compilar.
     this.list = placesOf(cfg);
     for (const m of this.list) {
@@ -350,165 +334,6 @@ export class Monuments {
     };
   }
 
-  /** Los letreros de los edificios de todas las calles modeladas y de los lugares de config/sites/ (para armar el atlas). */
-  private static signFaces(cfg: MonumentsConfig): SignFace[] {
-    return placesOf(cfg).flatMap((m) => {
-      if (m.type === 'street') return streetFile((m as Street).file).blocks.flatMap((b) => b.buildings.flatMap((bd) => bd.signs ?? []));
-      const type = typeOf(m);
-      return type ? type.signs(fileOf(m as Place, type)) : [];
-    });
-  }
-
-  /** Círculos (marco local) donde los monumentos reemplazan a los edificios de los datos. */
-  static exclusions(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number; radius: number }[] {
-    return placesOf(cfg)
-      .filter((m) => m.exclude > 0)
-      .map((m) => ({ ...geo.toLocal(m.lat, m.lon), radius: m.exclude }));
-  }
-
-  /**
-   * Polígonos (marco local del mundo) donde las calles y los lugares modelados reemplazan a los
-   * edificios, árboles y postes de los datos (config/streets → clear y el `clear` de cada ícono que
-   * lo trae). No hace falta armar los monumentos para saberlo: el alumbrado lo pide antes.
-   */
-  static clearings(cfg: MonumentsConfig, geo: GeoFrame): { x: number; z: number }[][] {
-    const out: { x: number; z: number }[][] = [];
-    for (const m of placesOf(cfg)) {
-      const type = typeOf(m);
-      const polys =
-        m.type === 'street'
-          ? streetFile((m as Street).file).clear
-          : type
-            ? type.clear(fileOf(m as Place, type))
-            : 'clear' in m
-              ? (m as Church | VictoryColumn | Park).clear
-              : [];
-      const at = geo.toLocal(m.lat, m.lon);
-      const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
-      const c = Math.cos(r);
-      const s = Math.sin(r);
-      for (const poly of polys) out.push(poly.map(([lx, lz]) => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c })));
-    }
-    return out;
-  }
-
-  /**
-   * Cada puente de los datos que una pasarela modelada reemplaza (world/footbridge.ts): un punto (x, z) de su eje, y
-   * cuánto hay que correrlo para caer en el de la modelada (la aérea no siempre está donde el mapa).
-   */
-  static footbridges(cfg: MonumentsConfig, geo: GeoFrame): Crossing[] {
-    return placesOf(cfg)
-      .filter((m) => m.type === 'footbridge')
-      .map((m) => {
-        const { replaces } = fileOf(m as Place, FOOTBRIDGE as PlaceType<unknown>) as FootbridgeFile;
-        const at = geo.toLocal(m.lat, m.lon);
-        const h = THREE.MathUtils.degToRad(m.headingDeg ?? 0);
-        const off = (at.x - replaces[0]) * Math.cos(h) + (at.z - replaces[1]) * Math.sin(h);
-        return { at: replaces, shift: [off * Math.cos(h), off * Math.sin(h)] };
-      });
-  }
-
-  /** Lo que los lugares dibujan en vez de los puentes de los datos: un punto de cada puente peatonal (`replaces`), el pie de cada poste de luz (`posts`) y dónde quedan sin borde (`opens`). */
-  static fromBridges(cfg: MonumentsConfig): { decks: Point[]; posts: number[][]; opens: Point[][] } {
-    const files = (cfg.list as readonly MonumentConfig[]).filter((m) => m.type === 'pavilion').map((m) => fileOf(m as Place, PAVILION as PlaceType<unknown>) as PavilionFile);
-    return { decks: files.flatMap((f) => f.replaces ?? []), posts: files.flatMap((f) => f.posts ?? []), opens: files.flatMap((f) => f.opens ?? []) };
-  }
-
-  /**
-   * Linternas de los faroles de las calles modeladas (config/streets → furniture), para el
-   * alumbrado: como el despeje, se pide antes de armar los monumentos.
-   */
-  static lanterns(cfg: MonumentsConfig, geo: GeoFrame, heightmap: Heightmap): LanternLights {
-    const lights: { x: number; z: number; y: number; h: number; arm: number; power: number; led: boolean }[] = [];
-    for (const m of placesOf(cfg)) {
-      const type = typeOf(m);
-      if (m.type !== 'street' && m.type !== 'park' && !type) continue;
-      const at = geo.toLocal(m.lat, m.lon);
-      const r = Math.PI / 2 - THREE.MathUtils.degToRad(m.headingDeg ?? 0);
-      const c = Math.cos(r);
-      const s = Math.sin(r);
-      const world = (lx: number, lz: number): { x: number; z: number } => ({ x: at.x + lx * c + lz * s, z: at.z - lx * s + lz * c });
-      if (type) {
-        // Las luces de un lugar de config/sites/: el pie sobre el terreno y el brazo hacia su lado.
-        for (const l of type.lights(fileOf(m as Place, type))) {
-          const w = world(l.x, l.z);
-          lights.push({ x: w.x, z: w.z, y: heightmap.sample(w.x, w.z) + l.lift, h: l.h, arm: l.out - r, power: l.power, led: l.led });
-        }
-        continue;
-      }
-      if (m.type === 'park') {
-        // Los faroles de globos alumbran alrededor (sin brazo que apunte): el ángulo es el del marco.
-        const p = m as Park;
-        for (const l of parkLights(p)) {
-          const w = world(l.x, l.z);
-          lights.push({ x: w.x, z: w.z, y: heightmap.sample(w.x, w.z) + p.ground.lift, h: l.h, arm: -r, power: p.light.power, led: p.light.led });
-        }
-        continue;
-      }
-      const file = streetFile((m as Street).file);
-      const M = file.median;
-      if (M && file.medians) {
-        // Los postes de dos brazos del parterre: una luz por luminaria, hacia su calzada.
-        for (const l of medianLights(M, file.medians)) {
-          const w = world(l.x, l.z);
-          lights.push({ x: w.x, z: w.z, y: heightmap.sample(w.x, w.z) + M.height, h: l.h, arm: l.out - r, power: M.lamps.light.power, led: M.lamps.light.led });
-        }
-      }
-      const F = file.furniture;
-      for (const lamp of layoutFurniture(F, file.blocks).lamps) {
-        const foot = world(lamp.x, lamp.z);
-        const y = heightmap.sample(foot.x, foot.z) + file.sidewalks.height;
-        for (const l of lampLights(F, lamp)) {
-          const w = world(l.x, l.z);
-          lights.push({ x: w.x, z: w.z, y, h: l.h, arm: l.out - r, power: F.light.power, led: F.light.led });
-        }
-      }
-    }
-    return {
-      count: lights.length,
-      x: Float32Array.from(lights, (l) => l.x),
-      z: Float32Array.from(lights, (l) => l.z),
-      y: Float32Array.from(lights, (l) => l.y),
-      h: Float32Array.from(lights, (l) => l.h),
-      arm: Float32Array.from(lights, (l) => l.arm),
-      power: Float32Array.from(lights, (l) => l.power),
-      led: Uint8Array.from(lights, (l) => (l.led ? 1 : 0)),
-    };
-  }
-
-  /** Los despejes con su caja, para consultar rápido. */
-  private static clearAreasOf(cfg: MonumentsConfig, geo: GeoFrame): ClearSet {
-    const areas = Monuments.clearings(cfg, geo).map((poly) => ({
-      ring: new Float32Array(poly.flatMap((p) => [p.x, p.z])),
-      minX: Math.min(...poly.map((p) => p.x)),
-      maxX: Math.max(...poly.map((p) => p.x)),
-      minZ: Math.min(...poly.map((p) => p.z)),
-      maxZ: Math.max(...poly.map((p) => p.z)),
-    }));
-    return {
-      areas,
-      minX: Math.min(...areas.map((a) => a.minX)),
-      maxX: Math.max(...areas.map((a) => a.maxX)),
-      minZ: Math.min(...areas.map((a) => a.minZ)),
-      maxZ: Math.max(...areas.map((a) => a.maxZ)),
-    };
-  }
-
-  /** ¿Cae (x, z) en un despeje? Sin armar los monumentos (para el alumbrado). */
-  static clearedTest(cfg: MonumentsConfig, geo: GeoFrame): (x: number, z: number) => boolean {
-    const areas = Monuments.clearAreasOf(cfg, geo);
-    return (x, z) => Monuments.inAreas(areas, x, z);
-  }
-
-  private static inAreas(set: ClearSet, x: number, z: number): boolean {
-    if (x < set.minX || x > set.maxX || z < set.minZ || z > set.maxZ) return false;
-    for (const c of set.areas) {
-      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
-      if (Monuments.inPolygon(c.ring, x, z)) return true;
-    }
-    return false;
-  }
-
   /**
    * Árboles de las veredas de las calles modeladas, en el formato de un chunk de árboles del
    * mundo (x, y, z, alto, radio y color sRGB de la foto por árbol; world/trees.ts → addFixed).
@@ -531,25 +356,6 @@ export class Monuments {
       seed: Uint8Array.from(this.spots, (p) => p.seed),
       lift: Float32Array.from(this.spots, (p) => p.lift),
     };
-  }
-
-  /** ¿Cae (x, z) en un despeje de una calle o un lugar modelado? (sin árboles de los datos). */
-  cleared(x: number, z: number): boolean {
-    return Monuments.inAreas(this.clearAreas, x, z);
-  }
-
-  /** Punto dentro de un contorno (x, z intercalados). */
-  private static inPolygon(ring: Float32Array, x: number, z: number): boolean {
-    let hit = false;
-    const n = ring.length / 2;
-    for (let k = 0, m = n - 1; k < n; m = k++) {
-      const xk = ring[k * 2];
-      const zk = ring[k * 2 + 1];
-      const xm = ring[m * 2];
-      const zm = ring[m * 2 + 1];
-      if (zk > z !== zm > z && x < ((xm - xk) * (z - zk)) / (zm - zk) + xk) hit = !hit;
-    }
-    return hit;
   }
 
   /** Suelo bajo un círculo de radio `radius`: el más alto (donde se asienta) y el más bajo (hasta donde baja). */
@@ -1393,7 +1199,7 @@ export class Monuments {
       case 'box':
         return Math.abs(dx * s.cos + dz * s.sin) <= s.a + margin && Math.abs(dz * s.cos - dx * s.sin) <= s.b + margin;
       case 'poly':
-        return dx * dx + dz * dz <= (s.a + margin) * (s.a + margin) && !!s.outline && Monuments.inPolygon(s.outline, x, z);
+        return dx * dx + dz * dz <= (s.a + margin) * (s.a + margin) && !!s.outline && inPolygon(s.outline, x, z);
     }
   }
 
