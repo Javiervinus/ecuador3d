@@ -18,6 +18,6 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      # Revisa tipos y arma la app. Los datos del mundo no están en git (se generan con
-      # `npm run data`), así que acá solo se valida el código.
-      - run: npm run build
+      # Tipos, pruebas y armado de la app. Los datos del mundo no están en git (se generan con
+      # `npm run data`), así que acá solo se revisa lo que no los necesita.
+      - run: npm run check

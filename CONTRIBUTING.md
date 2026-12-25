@@ -41,8 +41,11 @@ Los pasos del pipeline están descritos en
 
 - **Nada hardcodeado.** Los valores (distancias, colores, textos, fuentes de datos) van en
   `config/*.json`, no escritos en el código.
-- **Que compile.** `npm run build` (revisa tipos y arma la app) tiene que pasar; lo corre también
-  GitHub en cada PR.
+- **Que pase la revisión.** `npm run check` (tipos, pruebas y armado de la app) tiene que pasar; lo
+  corre también GitHub en cada PR. Usa la versión de Node de `.node-version`.
+  - Si cambió la huella de un lugar y era lo que querías, `npm test -- -u` la guarda: súbela en el mismo
+    PR. Si no tocaste ese lugar, algo se movió sin querer.
+  - Los avisos del código solo bajan. Al arreglar uno o mover un archivo, corre `npm run limits`.
 - **Muestra el cambio.** Si se ve distinto, pon capturas de antes y después y el link al punto.
 - **Datos limpios.** Nada copiado de Google Maps, Google Earth, Street View ni otras fuentes que no
   lo permitan: solo datos abiertos, fotos tuyas o material con licencia libre (y su crédito).

@@ -8,7 +8,7 @@
 
 ## Revisé que
 
-- [ ] `npm run build` pasa (tipos y build).
+- [ ] `npm run check` pasa (tipos, pruebas y build).
 - [ ] No hardcodeé valores: lo configurable está en `config/*.json`.
 - [ ] Los datos, fotos o modelos nuevos son abiertos o míos, con su crédito (nada copiado de Google).
 - [ ] Probé el cambio en el navegador.
