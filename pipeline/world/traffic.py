@@ -261,8 +261,23 @@ def step_traffic(ctx: Ctx) -> None:
     )
 
 
+def edges_with(raw: bytes, part: dict, segments: list[tuple[np.ndarray, np.ndarray]]) -> list[tuple[int, int, bool]]:
+    """Qué tramos de una red (traffic.bin, walks.bin) tienen alguno de los segmentos: (cuál de la lista, qué tramo, si es el tramo entero)."""
+    n, count = int(part["edges"]), int(part["points"])
+    start = np.frombuffer(raw, "<u4", n + 1, 8 * n).astype(int)
+    pts = np.frombuffer(raw, "<i2", 2 * count, 4 * (3 * n + 1)).reshape(-1, 2)
+    out = []
+    for g, (a, b) in enumerate(segments):
+        at = [np.hypot(*(pts * float(part["unit"]) - q).T) < 0.45 for q in (a, b)]
+        for k in np.flatnonzero((at[0][:-1] & at[1][1:]) | (at[1][:-1] & at[0][1:])):
+            e = int(np.searchsorted(start, k, side="right")) - 1
+            if k + 1 < start[e + 1]:
+                out.append((g, e, bool(start[e + 1] - start[e] == 2)))
+    return out
+
+
 def drop_edges(raw: bytes, part: dict, gone: list[tuple[np.ndarray, np.ndarray]]) -> bytes:
-    """Una red (traffic.bin, walks.bin) sin los tramos que son uno de los segmentos `gone`. Deja en `part` cuántos quedan."""
+    """Una red sin los tramos que son uno de los segmentos `gone`. Deja en `part` cuántos quedan."""
     n, count = int(part["edges"]), int(part["points"])
     head = 4 * (3 * n + 1)
     ends = np.frombuffer(raw, "<u4", 2 * n).reshape(2, n)
@@ -270,15 +285,7 @@ def drop_edges(raw: bytes, part: dict, gone: list[tuple[np.ndarray, np.ndarray]]
     pts = np.frombuffer(raw, "<i2", 2 * count, head).reshape(-1, 2)
     columns = np.frombuffer(raw, np.uint8, offset=head + 4 * count).reshape(-1, n)
     keep = np.ones(n, dtype=bool)
-    for a, b in gone:
-        at = [np.hypot(*(pts * float(part["unit"]) - q).T) < 0.45 for q in (a, b)]
-        for k in np.flatnonzero((at[0][:-1] & at[1][1:]) | (at[1][:-1] & at[0][1:])):
-            e = int(np.searchsorted(start, k, side="right")) - 1
-            if k + 1 >= start[e + 1]:
-                continue
-            if start[e + 1] - start[e] != 2:
-                raise SystemExit(f"roads.moves: el tramo que sobra en {a.round(1)} es parte de uno más largo: falta saber partirlo")
-            keep[e] = False
+    keep[[e for _, e, whole in edges_with(raw, part, gone) if whole]] = False
     if keep.all():
         return raw
     size = np.diff(start)
@@ -313,10 +320,10 @@ def split_knots(ctx: Ctx) -> None:
     def local(p: list[float]) -> np.ndarray:
         return np.array(fr.lonlat_to_local(p[1], p[0]), float)
 
+    items = [(move, q) for move in rc["moves"] for q in move.get("apart", [])]
     listed = [
         knots.Knot(local(q["at"]), local(q["to"]), np.array([local(p) for p in q["with"]]), bool(q.get("cross")))
-        for move in rc["moves"]
-        for q in move.get("apart", [])
+        for _, q in items
     ]
     tiles: dict[tuple[int, int], dict | None] = {}
 
@@ -329,7 +336,10 @@ def split_knots(ctx: Ctx) -> None:
     grid = knots.Grid(
         load, fr.chunk_origin, fr.chunk_of, float(fr.chunk), float(rc["chunkMargin"]), float(rc["eventMargin"]), int(rc["decimals"]), rc["junctions"]
     )
-    count, touched = knots.split_rows(grid, listed)
+    count, touched, lost = knots.split_rows(grid, listed)
+    for n in lost:
+        move, q = items[n]
+        ctx.skip("roads.moves → apart", q["at"], "ninguna calle llega ahí desde `with`, ni hay cruce en `to`", move)
     for i, j in touched:
         write_file(ctx.out / "roads" / f"{i}_{j}.json", json.dumps(tiles[(i, j)], separators=(",", ":")))
     for name in ("traffic", "walks"):

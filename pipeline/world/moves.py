@@ -12,7 +12,19 @@ from world.base import Ctx, log, write_file
 from world.interchanges import keep_corner_draw
 from world.lamps import LAMP_DTYPE
 from world.roads import PARKING_DTYPE
-from world.traffic import drop_edges, drop_segments, split_knots
+from world.traffic import drop_edges, drop_segments, edges_with, split_knots
+
+
+def listed_gone(ctx: Ctx, manifest: dict) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Los segmentos que sobran (`gone`), en metros. Si uno es ahora parte de un tramo más largo del tráfico o de las veredas,
+    esa calle se queda como está en todos lados."""
+    fr = ctx.frame
+    items = [(move, q) for move in ctx.cfg["roads"]["moves"] for q in move.get("gone", [])]
+    gone = [tuple(np.array(fr.lonlat_to_local(q[k][1], q[k][0]), float) for k in ("from", "to")) for _, q in items]
+    longer = {g for name in ("traffic", "walks") for g, _, whole in edges_with((ctx.out / manifest[name]["url"]).read_bytes(), manifest[name], gone) if not whole}
+    for g in sorted(longer):
+        ctx.skip("roads.moves → gone", items[g][1]["from"], "el tramo que sobra ahora es parte de uno más largo", items[g][0])
+    return [segment for g, segment in enumerate(gone) if g not in longer]
 
 
 def step_moves(ctx: Ctx) -> None:
@@ -50,8 +62,10 @@ def step_moves(ctx: Ctx) -> None:
         for q in move.get("lanes", [])
     ]
     bare = [(np.array(fr.lonlat_to_local(q["at"][1], q["at"][0]), float), float(q["radius"])) for q in ctx.cfg["roads"]["crossings"].get("none", [])]
-    gone = [tuple(np.array(fr.lonlat_to_local(q[k][1], q[k][0]), float) for k in ("from", "to")) for move in ctx.cfg["roads"]["moves"] for q in move.get("gone", [])]
     manifest = ctx.manifest()
+    gone = listed_gone(ctx, manifest)
+
+    widened: set[int] = set()  # qué entradas de `lanes` encontraron su calle
 
     def seen(pts: np.ndarray, allowed: np.ndarray, of: np.ndarray, snap: float) -> np.ndarray:
         """Qué vértices de la lista están en su lugar de antes y cuáles en el nuevo (2 × vértice). `allowed`: qué vértices mueve
@@ -90,7 +104,9 @@ def step_moves(ctx: Ctx) -> None:
     def nearest(pts: np.ndarray, name: str, done: set[int]) -> tuple[int, dict]:
         """Los carriles que le tocan a una calle según `lanes` (o 0), y esa entrada: sus puntos valen antes de correrla."""
         line = shapely.linestrings(pts)
-        return next(((n, q) for at, n, c, q, m in lanes if c == name and m not in done and line.distance(shapely.Point(at)) < 1.0), (0, {}))
+        here = [k for k, (at, _, c, _, m) in enumerate(lanes) if c == name and m not in done and line.distance(shapely.Point(at)) < 1.0]
+        widened.update(here)
+        return (lanes[here[0]][1], lanes[here[0]][3]) if here else (0, {})
 
     dec = int(ctx.cfg["roads"]["decimals"])
     lines: list[tuple[np.ndarray, np.ndarray, float]] = []  # eje de antes, cuánto se corre y hasta dónde llega la vereda
@@ -107,6 +123,7 @@ def step_moves(ctx: Ctx) -> None:
             pts = np.reshape(row[8], (-1, 2)).astype(float)
             spotted |= seen(pts, mine[row[0]][None], np.zeros(len(pts), dtype=int), 0.3)
     still, done = settled(*spotted)
+    corrected = done  # lo que ya venía corregido de otra pasada
     fresh = ~np.isin(entry, list(done))  # lo ya corrido no gana vértices: otra calle puede pasar ahora por donde estaba
     for path, data in tiles.items():
         drawn, trail = [row[8] for row in data["r"]], []
@@ -200,6 +217,9 @@ def step_moves(ctx: Ctx) -> None:
         raw[: ends.nbytes] = ends.astype("<u4").tobytes()
         write_file(ctx.out / part["url"], bytes(raw))
         ctx.save_part(name, {name: part})
+    for k, (_, _, name, q, m) in enumerate(lanes):
+        if k not in widened and m not in corrected:
+            ctx.skip("roads.moves → lanes", q["at"], f"ninguna calle «{name}» pasa por ahí", ctx.cfg["roads"]["moves"][m])
     # Un vértice que no está donde estaba ni donde tenía que quedar, en ninguna red: OSM cambió esa calle.
     listed_points = [(move, p) for move in ctx.cfg["roads"]["moves"] for p in move["points"]]
     for v in np.flatnonzero(~spotted.any(axis=0)):

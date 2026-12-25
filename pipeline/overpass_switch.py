@@ -127,7 +127,7 @@ def describe(zone: Zone, fit: Fit) -> dict:
 def choose(zones: list[Zone], sw: dict, skip: Callable) -> list[Zone]:
     """El interruptor (`bridges.overpass.switch`): prende las zonas que están en `on` (`at`: un punto de cada una; las
     dos calzadas de un puente suelen ser dos). Todo lo que no está ahí se queda como lo dejó el paso `bridges`.
-    `skip`: a quién se le avisa de un punto que ya no tiene puente."""
+    `skip`: a quién se le avisa de un punto que ya no tiene puente, o lo comparte con uno apagado."""
     for on in (False, True):
         for item in sw["on" if on else "off"]:
             for at in item["at"]:
@@ -137,7 +137,8 @@ def choose(zones: list[Zone], sw: dict, skip: Callable) -> list[Zone]:
                     skip("bridges.overpass.switch", at, "ningún puente ajustado", item)
                     continue
                 if on and zone.name and not zone.on:
-                    raise ValueError(f"bridges.overpass.switch: {item['name']} y {zone.name} son el mismo puente, uno prendido y otro apagado")
+                    skip("bridges.overpass.switch", at, f"ahora es el mismo puente que «{zone.name}», que va apagado", item)
+                    continue
                 if item["name"] not in zone.name:
                     zone.name = f"{zone.name}, {item['name']}" if zone.name else item["name"]
                 zone.on = on

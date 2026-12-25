@@ -190,7 +190,8 @@ def step_avenues(ctx: Ctx) -> None:
             if fix.get("drop"):
                 parts = [p for p in parts if p.contains(here)]
             if len(parts) != 1 or not parts[0].contains(here):
-                raise SystemExit(f"buildings.avenues: {fix['at']} queda en {len(parts)} pedazos: hay que mirarlo a mano")
+                ctx.skip("buildings.avenues", fix["at"], f"recortado queda en {len(parts)} pedazos", fix)
+                continue
             kept = parts[0]
             # Recortar de nuevo lo ya recortado no quita nada: solo mueve el contorno dentro de su tolerancia.
             if shapely.area(kept) > shapely.area(poly) - 0.5:
