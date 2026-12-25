@@ -74,6 +74,12 @@ La cuenta vuelve a cero tras 60 s jugando. Si el modo liviano aguantó, se queda
 menú de pausa. `?guard=off` lo apaga, para medir. El mismo aviso sale si se pierde la tarjeta gráfica o
 falla la carga.
 
+**Para medir en un teléfono** (`src/meter/`, `config/meter.json`): `?medir=1` cuenta los cuadros mientras
+se juega y abre una hoja para sacarle una captura. `?medir=ruta` se empieza con un toque y camina solo:
+siempre por la misma calle y con los mismos giros, separa quieto, girando, caminando y corriendo, vuelve
+por donde ya pasó y repite el giro al final, con el teléfono caliente. La hoja dice si los tramos en
+movimiento pasan la meta (`route.goal`). Nada sale del dispositivo.
+
 ## El personaje
 
 Un humano de 1,75 m con proporciones reales:

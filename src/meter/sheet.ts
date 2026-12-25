@@ -2,6 +2,7 @@ import cfg from '../../config/meter.json';
 import game from '../../config/game.json';
 import { browser, type Trace } from '../core/bootGuard';
 import type { Compared, Report, Stretch, Way } from './counts';
+import type { RouteResult } from './route';
 
 export interface Sheet {
   /** Llegó cada cuánto deja dibujar la pantalla (ms). */
@@ -16,6 +17,8 @@ interface Content {
   /** El intento anterior, si se cerró solo. */
   before: Trace | null;
   compared: Compared | null;
+  /** Lo que dio la prueba que camina sola, y a qué hora del juego. */
+  walked: (RouteResult & { hour: string }) | null;
   close: () => void;
   /** Empezar a medir de cero; `null` si ya no hay juego. */
   again: (() => void) | null;
@@ -91,6 +94,25 @@ function died(before: Trace, restarts: number): HTMLElement {
   return node('section', 'ms-died', node('h2', '', restarts > 1 ? `La página se reinició ${restarts} veces` : 'La página se reinició'), ...lines.map((text) => node('p', '', text)));
 }
 
+/** La prueba que camina sola: un renglón por tramo, y si pasa la meta. */
+function route({ legs, stuck }: RouteResult): HTMLElement {
+  const { fps, low, longest } = cfg.route.goal;
+  const failed = legs.filter((leg) => leg.passes === false);
+  const mark = (passes: boolean | null): string => (passes === null ? '' : passes ? ' ✓' : ' ✗');
+  const rows = legs.map((leg) => [leg.name + mark(leg.passes), number(leg.fps), number(leg.low), number(leg.longest), number(leg.cpu, 1), leg.lateCpu === null ? '–' : number(leg.lateCpu, 1)]);
+  const lines = [
+    failed.length ? `No pasa la meta: ${failed.map(({ name }) => name.toLowerCase()).join('; ')}.` : 'Pasa la meta en movimiento.',
+    ...(stuck.length ? [`Algo detuvo al personaje (${stuck.join('; ').toLowerCase()}): ese tramo no vale, repite la prueba.`] : []),
+  ];
+  return node(
+    'section',
+    'ms-compared ms-route',
+    table('ms-table', ['', 'Cuadros/s', '5 % lento', 'Más largo', 'Proces.', 'Si tarda'], rows),
+    ...lines.map((text) => node('p', '', text)),
+    node('small', '', `Meta: ${fps} por segundo, ${low} en el 5 % más lento y ningún cuadro de más de ${longest} ms. Las tres últimas columnas, en ms; «Si tarda»: el procesador en los cuadros que llegaron tarde.`),
+  );
+}
+
 function comparison({ name, on, off, gain, moved }: Compared): HTMLElement {
   const ms = (value: number | null): string => (value === null ? UNKNOWN : `${number(value, 1)} ms`);
   let verdict = 'Este navegador no dice cuánto trabaja la tarjeta gráfica: si los dos van a 60, la ganancia no se puede ver aquí.';
@@ -114,7 +136,7 @@ function comparison({ name, on, off, gain, moved }: Compared): HTMLElement {
  * La hoja del medidor (meter/meter.ts): todo en una pantalla de teléfono, para sacarle una captura. Lo que el
  * navegador no deja leer dice «no disponible»: nada se estima.
  */
-export function showSheet({ now, light, renderer, before, compared, close, again }: Content): Sheet {
+export function showSheet({ now, light, renderer, before, compared, walked, close, again }: Content): Sheet {
   const pace = node('dd', '', 'midiendo…');
   const facts: [string, string | HTMLElement][] = [];
   if (now) {
@@ -127,6 +149,7 @@ export function showSheet({ now, light, renderer, before, compared, close, again
       ['Memoria', `gráfica, ${memory(now)}; total, ${UNKNOWN}`],
       ['Entró en', time(now.entered)],
     );
+    if (walked) facts.push(['Hora del juego', walked.hour]);
   }
   facts.push(['Dibuja con', renderer || before?.renderer || UNKNOWN], ['Navegador', browser() || UNKNOWN], ['Juego', version()], ['Teléfono', `modelo y temperatura, ${UNKNOWN}`]);
 
@@ -157,10 +180,10 @@ export function showSheet({ now, light, renderer, before, compared, close, again
     node(
       'div',
       'ms-page',
-      node('header', '', node('h1', '', 'Medida del juego'), node('span', '', now ? `${when} · ${time(now.all.seconds)} de juego` : when)),
+      node('header', '', node('h1', '', walked ? 'Prueba de caminar' : 'Medida del juego'), node('span', '', now ? `${when} · ${time(now.all.seconds)} de juego` : when)),
       ...(light ? [node('p', 'ms-light', 'Modo liviano: estos números no se comparan con los del modo normal.')] : []),
-      ...(now ? headline(now) : []),
-      ...(compared ? [comparison(compared)] : now ? [ways(now)] : []),
+      ...(now && !walked ? headline(now) : []),
+      ...(walked ? [route(walked)] : compared ? [comparison(compared)] : now ? [ways(now)] : []),
       ...(before ? [died(before, now ? now.restarts : (before.meter?.restarts ?? 0) + 1)] : []),
       list,
       node('footer', '', node('p', '', 'Haz una captura de esta pantalla. No se envía nada.'), buttons),

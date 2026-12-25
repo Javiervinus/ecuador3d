@@ -5,11 +5,12 @@ import type { GameConfig } from '../core/types';
 import type { GpuTimer } from '../render/gpuTimer';
 import type { Quality } from '../render/quality';
 import { Comparison, Tally, type Report, type Stretch, type Way } from './counts';
+import { type RouteResult, RouteTest, type Walker } from './route';
 import { type Sheet, showSheet } from './sheet';
 import './meter.css';
 
 interface Host {
-  /** Lo que dice el link: `1`, o el nombre de un cambio que se prende y se apaga (`game.render.<nombre>.enabled`). */
+  /** Lo que dice el link: `1`, `ruta` (la prueba que camina sola) o el nombre de un cambio que se prende y se apaga (`game.render.<nombre>.enabled`). */
   what: string;
   config: GameConfig;
   renderer: THREE.WebGPURenderer;
@@ -18,6 +19,9 @@ interface Host {
   camera: THREE.Camera;
   way: () => Way;
   pause: (on: boolean) => void;
+  walker: Walker;
+  /** La hora del juego, con su nombre: de noche se dibuja más. */
+  hour: () => string;
   /** Se fue la pantalla de carga. */
   entered: Promise<unknown>;
 }
@@ -45,7 +49,8 @@ function screenInterval(frames: number): Promise<number> {
 /**
  * El medidor: `?medir=1`. Cuenta los cuadros mientras se juega y a los `seconds` abre sola una hoja para sacarle una
  * captura. Lo que lleva va también con cada señal de vida de core/bootGuard.ts: si el sistema cierra la página, la que se abre después
- * muestra hasta dónde llegó. Con `?medir=<nombre>` compara un cambio prendido y apagado (`Comparison`).
+ * muestra hasta dónde llegó. Con `?medir=ruta` camina solo por una calle fija (route.ts), y con `?medir=<nombre>` compara
+ * un cambio prendido y apagado (`Comparison`).
  *
  * No manda nada a ninguna parte. Sin el parámetro este código ni se baja (main.ts).
  */
@@ -64,6 +69,11 @@ export class Meter {
   private shown = false;
   private sheet: Sheet | null = null;
   private comparison: Comparison | null = null;
+  /** La prueba que camina sola: si no está en marcha, espera un toque. */
+  private route: RouteTest | null = null;
+  private arriving = false;
+  private walked: RouteResult | null = null;
+  private awake: WakeLockSentinel | null = null;
   /** Deja el cambio que se compara y la calidad como estaban. */
   private restore = (): void => {};
   private readonly button = document.createElement('button');
@@ -84,13 +94,22 @@ export class Meter {
     this.button.type = 'button';
     this.button.className = 'meter-button';
     this.button.append(document.createElement('span'), this.label);
-    this.button.addEventListener('click', () => (this.switch && !this.comparison ? this.compare() : this.open()));
+    this.button.addEventListener('click', () => {
+      if (this.walks && !this.walked) void this.walk();
+      else if (this.switch && !this.comparison) this.compare();
+      else this.open();
+    });
+    if (this.walks) document.addEventListener('visibilitychange', () => document.hidden && this.stop());
     // Se perdió la tarjeta gráfica: la hoja va encima del aviso, con lo que se alcanzó a medir.
     const lost = host.renderer.onDeviceLost;
     host.renderer.onDeviceLost = (info) => {
       lost.call(host.renderer, info);
       this.open(true);
     };
+  }
+
+  private get walks(): boolean {
+    return this.host.what === cfg.route.link;
   }
 
   /** El cambio que se compara, si el link nombra uno que existe. */
@@ -113,11 +132,17 @@ export class Meter {
       this.restore();
       return this.open();
     }
+    const walked = this.route?.frame(ms, cpu);
+    if (walked) {
+      this.stop();
+      this.walked = walked;
+      return this.open();
+    }
     if (Math.floor(at) === this.second) return;
     this.second = Math.floor(at);
     this.yielded = Math.max(this.yielded, host.quality.current.yielding ?? 0);
     this.refresh();
-    if (!this.shown && !this.switch && at >= cfg.seconds) this.open();
+    if (!this.shown && !this.switch && !this.walks && at >= cfg.seconds) this.open();
   }
 
   /** Lo que va con la señal de vida. */
@@ -150,12 +175,44 @@ export class Meter {
   /** Lo que dice el botón: cuánto falta, y si la página se cerró sola. */
   private refresh(): void {
     const [title, comparison] = [this.button.firstElementChild!, this.comparison];
+    if (this.walks && !this.walked) {
+      title.textContent = this.route ? `${this.route.doing} · toca para parar` : this.arriving ? 'Llegando a la calle' : 'Camina solo: no toques nada';
+      this.label.textContent = this.route ? clock(this.route.left) : this.arriving ? '…' : 'Empezar la prueba';
+      return;
+    }
     if (comparison && !comparison.done) title.textContent = 'No toques nada';
     else if (this.switch && !comparison) title.textContent = 'Párate y toca aquí';
     else title.textContent = this.restarts ? 'Se reinició' : 'Midiendo';
     if (comparison && !comparison.done) this.label.textContent = clock(comparison.left);
     else if (this.switch && !comparison) this.label.textContent = 'Comparar';
     else this.label.textContent = this.shown ? 'Ver hoja' : `Ver · ${clock(cfg.seconds - this.all.ms / 1000)}`;
+  }
+
+  /** Un toque la empieza y otro la para. La pantalla no se apaga mientras camina. */
+  private async walk(): Promise<void> {
+    if (this.arriving) return;
+    if (this.route) return this.stop();
+    this.arriving = true;
+    this.refresh();
+    // Se pide con el toque; sin permiso (poca batería), se camina igual.
+    this.awake = (await navigator.wakeLock?.request('screen').catch(() => null)) ?? null;
+    const arrived = await RouteTest.start(this.host.walker);
+    this.arriving = false;
+    if (arrived && !document.hidden) {
+      this.reset();
+      this.route = new RouteTest(this.host.walker);
+      document.body.classList.add('measuring');
+    } else this.stop();
+    this.refresh();
+  }
+
+  private stop(): void {
+    this.route?.release();
+    this.route = null;
+    document.body.classList.remove('measuring');
+    void this.awake?.release().catch(() => {});
+    this.awake = null;
+    this.refresh();
   }
 
   private compare(): void {
@@ -191,6 +248,7 @@ export class Meter {
       renderer: bootGuard.renderer,
       before: this.before,
       compared: this.comparison?.done ? this.comparison.result() : null,
+      walked: this.walked && { ...this.walked, hour: this.host.hour() },
       close: () => this.close(stopped),
       again: stopped ? null : () => this.again(),
     });
@@ -206,6 +264,13 @@ export class Meter {
   }
 
   private again(): void {
+    this.reset();
+    this.walked = null;
+    this.close(false);
+    if (this.walks) void this.walk();
+  }
+
+  private reset(): void {
     this.before = null;
     this.restarts = this.cpu = this.yielded = 0;
     this.all = new Tally();
@@ -215,7 +280,6 @@ export class Meter {
     this.second = -1;
     this.shown = false;
     this.comparison = null;
-    this.close(false);
   }
 }
 
@@ -224,5 +288,5 @@ export const startMeter = (host: Host): Meter => new Meter(host);
 /** El juego no se carga porque se cerró varias veces seguidas: la hoja sale con el último intento, encima del aviso. */
 export function showLast(): void {
   const { last } = bootGuard;
-  if (last) showSheet({ now: null, light: false, renderer: '', before: last, compared: null, close: () => {}, again: null });
+  if (last) showSheet({ now: null, light: false, renderer: '', before: last, compared: null, walked: null, close: () => {}, again: null });
 }

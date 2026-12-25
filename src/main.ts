@@ -151,7 +151,7 @@ function setupPlaceSearch(
 
 /** El link con el que se abrió la página. */
 const params = new URLSearchParams(window.location.search);
-/** `?medir=1`: cuenta los cuadros mientras se juega y los muestra en una hoja. Solo así se baja ese código, y sin él se juega igual. */
+/** `?medir=1`: cuenta los cuadros mientras se juega y los muestra en una hoja; `?medir=ruta`, caminando solo. Solo así se baja ese código, y sin él se juega igual. */
 const meterCode = params.has('medir') ? import('./meter/meter').catch(() => null) : null;
 
 async function main(): Promise<void> {
@@ -1534,6 +1534,18 @@ async function main(): Promise<void> {
       entered,
       way: () => (driving.active ? 'drive' : player.mode === 'glide' ? 'fly' : 'walk'),
       pause: (on) => setScreen(on ? 'pause' : 'play'),
+      hour: () => daytime.current.label,
+      walker: {
+        position: player.position,
+        controls,
+        look: (yaw) => (follow.yaw = yaw),
+        speed: (pace) => player.character.movement[pace === 'run' ? 'runSpeed' : 'walkSpeed'],
+        arrive: (x, z) => {
+          if (driving.active) driving.toggle(player, avatar, follow.yaw, controls.label('character'));
+          player.setCharacter(player.character);
+          return teleport(x, z);
+        },
+      },
     });
   bootGuard.describe = () => {
     const { x, y, z } = player.position;
