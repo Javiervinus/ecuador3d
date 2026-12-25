@@ -124,7 +124,7 @@ function route({ legs, stuck, moving, variant, past }: NonNullable<Content['walk
       table('ms-table', ['', 'Por s', '5 % lento', 'Más largo', 'Proces.', ...(card ? ['Tarjeta'] : []), 'Nitidez'], rows),
       node('p', '', failed.length ? `No pasa la meta: ${failed.map(({ name }) => name.toLowerCase()).join('; ')}.` : 'Pasa la meta en movimiento.'),
       ...(stuck.length ? [node('p', '', `Algo detuvo al personaje (${stuck.join('; ').toLowerCase()}): ese tramo no vale, repite la prueba.`)] : []),
-      node('small', '', `Meta: ${goal.fps} por segundo, ${goal.low} en el 5 % más lento, ninguno de más de ${goal.longest} ms. Tiempos en ms por cuadro${card ? '; «Tarjeta»: lo que tarda en terminarlo' : ''}. «−1»: pasos de calidad que cedió.`),
+      node('small', '', `Meta: ${goal.fps} por segundo, ${goal.low} en el 5 % más lento, ninguno de más de ${goal.longest} ms. Tiempos en ms por cuadro${card ? '; «Tarjeta»: hasta que avisa que lo terminó, para comparar tramos' : ''}. «−1»: pasos de calidad que cedió.`),
     ),
     node(
       'section',
