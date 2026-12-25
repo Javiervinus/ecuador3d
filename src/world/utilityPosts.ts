@@ -1,7 +1,6 @@
 import type { GameConfig } from '../core/types';
 import type { Solids } from '../vehicles/solids';
 import type { CurbSide } from './curbSide';
-import { POLE } from './lampPoles';
 import { pointOn } from './graph';
 import { POLE } from './lampPoles';
 import type { FindDistrict } from './relief/districts';
