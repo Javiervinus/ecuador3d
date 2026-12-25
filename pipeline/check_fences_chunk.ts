@@ -11,6 +11,7 @@ import type { DistrictStyle } from '../src/world/relief/districts';
 import { type FenceBlock, FenceLines, buildFence, fenceBlocks, layFence } from '../src/world/relief/fences';
 import { type StreetSources, loadStreets } from '../src/world/relief/streets';
 import { insideRing, signedArea } from '../src/world/rings';
+import type { RoadError, RoadRequest, RoadResult } from '../src/world/roadWorker';
 
 /** Un tramo de pipeline/check_fences.ts. */
 
@@ -74,24 +75,37 @@ function wallsOf(ring: number[], around: Surroundings): Wall[] {
   return walls;
 }
 
-/** Las texturas de calles de un tramo, armadas por el mismo código del juego. */
-interface Raster {
-  data: Uint16Array[];
-  side: number;
-}
-let answer: (r: Raster) => void;
-const scope = globalThis as unknown as { self: unknown; postMessage: (m: Raster) => void; onmessage: (e: { data: unknown }) => void };
+/** Las calles de un tramo, armadas por el mismo código del juego. */
+let answer: (r: RoadResult | RoadError) => void;
+const scope = globalThis as unknown as { self: unknown; postMessage: typeof answer; onmessage: (e: { data: RoadRequest }) => void };
 scope.self = globalThis;
-scope.postMessage = (m) => answer(m);
+scope.postMessage = (r) => answer(r);
 await import('../src/world/roadWorker');
 const rasterize = scope.onmessage;
-async function rasterOf(i: number, j: number): Promise<Raster | null> {
+async function rasterOf(i: number, j: number): Promise<RoadResult | null> {
   if (!hasRoads.has(`${i},${j}`)) return null;
-  const job = new Promise<Raster>((resolve) => (answer = resolve));
+  const { raster, drawOrder, crosswalk } = game.roads;
+  const file = await (await fetch(`roads/${i}_${j}.json`)).arrayBuffer();
+  const job = new Promise<RoadResult | RoadError>((resolve) => (answer = resolve));
   rasterize({
-    data: { id: 0, url: `roads/${i}_${j}.json`, x0: xmin + i * size, z0: zmin + j * size, size, raster: game.roads.raster, channelOf: manifest.roads!.materials.map((m) => game.roads.drawOrder.indexOf(m)) },
+    data: {
+      id: 0,
+      file,
+      x0: xmin + i * size,
+      z0: zmin + j * size,
+      size,
+      raster,
+      channelOf: manifest.roads!.materials.map((m) => drawOrder.indexOf(m)),
+      stoneChannel: drawOrder.indexOf('paving'),
+      slabChannel: drawOrder.indexOf('concrete'),
+      crossing: crosswalk.length,
+      fit: null,
+      spare: [],
+    },
   });
-  return job;
+  const done = await job;
+  if (!done.ok) throw new Error(`calles del tramo ${i}_${j}: ${done.error}`);
+  return done;
 }
 
 function half(h: number): number {
@@ -102,7 +116,7 @@ function half(h: number): number {
 }
 
 /** Lo que el suelo dibuja en un punto, con el mismo filtrado que la GPU: metros hasta el borde de la vereda (negativo = encima). */
-function drawn(r: Raster, x: number, z: number): number {
+function drawn(r: RoadResult, x: number, z: number): number {
   const t = size / (r.side - 2);
   const at = (texture: Uint16Array, channel: number): number => {
     const [u, v] = [x / t + 0.5, z / t + 0.5];
@@ -328,7 +342,7 @@ export async function checkChunk(i: number, j: number, real: boolean): Promise<u
   if (fences.length) {
     const people = new Dots(walked(x0, z0));
     const cars = new Dots(around.flatMap(([a, b]) => parked(a, b)));
-    const rasters = new Map<string, Raster | null>();
+    const rasters = new Map<string, RoadResult | null>();
     for (const [a, b] of around) rasters.set(`${a},${b}`, await rasterOf(a, b));
     let current = 0;
     const bad = (kind: string, x: number, z: number): void => {
