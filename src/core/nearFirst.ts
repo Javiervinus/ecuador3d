@@ -1,6 +1,6 @@
 import type { Course } from './course';
 import type { FrameBudget, Line, Steps } from './frameBudget';
-import { giveWay, nextFrame } from './pace';
+import { giveWay } from './pace';
 
 export type { Steps };
 
@@ -39,7 +39,7 @@ export class NearFirst {
   /** `keep`: cuántos metros más allá de donde se arma se queda lo armado, para no quitar y poner al ir y volver. */
   constructor(
     tasks: Iterable<Task>,
-    private readonly budget: FrameBudget,
+    budget: FrameBudget,
     private readonly keep: number,
   ) {
     this.waiting = new Set(tasks);
@@ -72,8 +72,7 @@ export class NearFirst {
 
   /**
    * Arma todo lo que queda a menos de `within` m (o, sin él, lo que ya haría falta), dejando pasar a los demás cada tanto.
-   * Mientras una parte espera algo de afuera (sus archivos, subir a la tarjeta) sigue otra, pero nunca se arman dos a la
-   * vez, y ya jugando vuelven de a una por cuadro: la primera vez que se dibuja, cada una pide lo suyo.
+   * Mientras una parte espera algo de afuera (sus archivos, subir a la tarjeta) sigue otra, pero nunca se arman dos a la vez.
    */
   async around(x: number, z: number, within?: number): Promise<void> {
     const near = [...this.waiting].filter((task) => NearFirst.away(task, x, z) < (within ?? task.reach));
@@ -89,14 +88,6 @@ export class NearFirst {
       await current.held?.catch(() => {});
     }
     const outside = new Set<Promise<void>>();
-    let shown: Promise<unknown> = Promise.resolve();
-    const inTurn = (): Promise<unknown> | void => {
-      if (this.budget.playing) return (shown = shown.then(nextFrame));
-    };
-    const without = (reason: unknown): Promise<unknown> | void => {
-      console.error('[places]', reason);
-      return inTurn();
-    };
     let until = performance.now() + SLICE;
     while (ready.length || outside.size) {
       const steps = ready.shift();
@@ -107,9 +98,13 @@ export class NearFirst {
       for (let step = steps.next(); !step.done; step = steps.next()) {
         if (step.value) {
           // Si algo no llegó, esa parte sigue sin ello, igual que por turnos.
-          const back: Promise<void> = step.value.then(inTurn, without).then(() => {
+          const again = (): void => {
             outside.delete(back);
-            ready.unshift(steps);
+            ready.push(steps);
+          };
+          const back: Promise<void> = step.value.then(again, (reason: unknown) => {
+            console.error('[places]', reason);
+            again();
           });
           outside.add(back);
           break;
