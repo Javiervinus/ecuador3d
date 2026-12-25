@@ -109,13 +109,14 @@ import { Water } from './world/water';
 import { WaterGlints } from './world/waterGlints';
 import { WetStreets } from './world/wetStreets';
 import { PlaceGuide, placeDirectory } from './ui/places';
-import { Around } from './app/around';
+import { bringAround, settleAround } from './app/around';
 import { Subject } from './app/cameraSubject';
 import { CharacterSwitch } from './app/characterSwitch';
 import { Collisions } from './app/collisions';
 import { Figure } from './app/figure';
 import { cityGround } from './app/ground';
 import { KeyHints } from './app/keyHints';
+import { Landing } from './app/landing';
 import { ControlsPage, fillPause, labelKeys } from './app/pauseContent';
 import { ScreenKeys } from './app/screenKeys';
 import { type Screen, Screens } from './app/screens';
@@ -731,24 +732,19 @@ async function main(): Promise<void> {
 
   const course = new Course(game.streaming);
   const roadway = new Set<string>(game.roads.drawOrder);
-  const trips = new Trips(
-    {
-      around: new Around({ roads, buildings, terrain, places: nearFirst, wires, imagery, trees, sky }, game.streaming),
-      budget,
-      course,
-      player,
-      follow,
-      driving,
-      hud,
-      ground: { built: (x, z) => !!world.buildingAt(x, z), street: (x, z) => roadway.has(roads.surfaceAt(x, z) ?? '') },
-    },
-    game.arrival,
-    (x, z) => {
+  const inStreet = { built: (x: number, z: number) => !!world.buildingAt(x, z), street: (x: number, z: number) => roadway.has(roads.surfaceAt(x, z) ?? '') };
+  const trips = new Trips({
+    bring: bringAround({ roads, buildings, terrain, places: nearFirst, wires }, game.streaming),
+    settle: settleAround({ terrain, imagery, trees, roads, sky }, course),
+    budget,
+    landing: new Landing(player, follow, driving, hud, inStreet, game.arrival),
+    hud,
+    pin: (x, z) => {
       marker.show(x, ground.topAt(x, z), z);
       minimap.setDestination({ x, z });
       bigMap.setDestination({ x, z });
     },
-  );
+  });
 
   // Mapa dibujado de la ciudad (minimapa y mapa grande): el agua ya está; los parques y las
   // calles (la red del tráfico) se suman apenas llegan.
@@ -789,7 +785,7 @@ async function main(): Promise<void> {
   });
   const where = new Whereabouts(player, driving, follow);
   const sharing = new Sharing(geo, game.hud.mapsUrl, manifest.name);
-  const screens = new Screens({ pauseMenu, bigMap, controls, touch, player, at: where, sharing }, container, game.hud.lockGraceMs);
+  const screens = new Screens({ pauseMenu, bigMap, controls, touch, at: where, sharing }, container, game.hud.lockGraceMs);
   const clock = new Clock(element('clock'), () => daytime.cycle());
   fillPause(pauseMenu, manifest, directory, daytime, settings, controls);
   const controlsPage = new ControlsPage(pauseMenu, controls, touch, player, settings, canSwitch);

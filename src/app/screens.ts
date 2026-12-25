@@ -1,5 +1,4 @@
 import type { Controls } from '../core/controls';
-import type { PlayerController } from '../player/controller';
 import type { BigMap } from '../ui/bigMap';
 import type { PauseMenu } from '../ui/pauseMenu';
 import type { TouchControls } from '../ui/touch';
@@ -13,7 +12,6 @@ interface Parts {
   bigMap: BigMap;
   controls: Controls;
   touch: TouchControls;
-  player: PlayerController;
   at: Whereabouts;
   sharing: Sharing;
 }
@@ -47,15 +45,16 @@ export class Screens {
 
   set(next: Screen): void {
     if (next === this.now) return;
-    const { pauseMenu, bigMap, controls, touch, player, at, sharing } = this.parts;
+    const { pauseMenu, bigMap, controls, touch, at, sharing } = this.parts;
     if (next === 'map') this.back = this.now;
     this.now = next;
     document.body.classList.toggle('paused', next !== 'play');
     document.body.classList.toggle('map-open', next === 'map');
     pauseMenu.show(next === 'pause');
     if (next === 'pause') {
-      pauseMenu.refresh(player.position.x, player.position.z);
-      pauseMenu.setShare(sharing.info(player.position));
+      const here = at.onMap();
+      pauseMenu.refresh(here.x, here.z);
+      pauseMenu.setShare(sharing.info(here));
     }
     if (next === 'map') bigMap.show(at.onMap());
     else if (bigMap.isOpen) bigMap.hide();
