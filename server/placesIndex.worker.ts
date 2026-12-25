@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 import proj4 from 'proj4';
 import { runnerImport } from 'vite';
@@ -20,9 +21,12 @@ function cityFrame() {
   return { proj4: proj4Text, origin: { easting: middle(e), northing: middle(n) }, chunks: { size, nx, nz, xmin: (-nx * size) / 2, zmin: (-nz * size) / 2 } };
 }
 
-const { module, dependencies } = await runnerImport<{ indexOf(monuments: unknown, city: unknown): Promise<string> }>('/src/world/places/summarize.ts', {
-  root: workerData as string,
+const root = workerData as string;
+const ENTRY = 'src/world/places/summarize.ts';
+
+const { module, dependencies } = await runnerImport<{ indexOf(monuments: unknown, city: unknown): Promise<string> }>(`/${ENTRY}`, {
+  root,
   logLevel: 'error',
   resolve: { alias: [{ find: /^three$/, replacement: 'three/webgpu' }] },
 });
-parentPort!.postMessage({ json: await module.indexOf(game.monuments, cityFrame()), files: dependencies } satisfies PlacesIndex);
+parentPort!.postMessage({ json: await module.indexOf(game.monuments, cityFrame()), files: [...[ENTRY, 'config/region.json'].map((file) => join(root, file)), ...dependencies] } satisfies PlacesIndex);
