@@ -900,7 +900,7 @@ La meta es 60 fps estables en equipos modestos, sin reducir la calidad visible:
   repite lo que adelanta un `<link rel="preload">` y lo que dos workers piden a la vez, así que el relieve lo pide un guion de
   index.html y lo recoge el juego, y las veredas, los puentes y los postes se prestan a los workers de las casas (`lendAhead`).
   Primero el código y el relieve, y al final las calles, que es lo que más pesa. Mientras llegan se arma casi toda la ciudad y se piden sus programas; en Safari, además, se estrenan (`rehearse`,
-  en `main.ts`).
+  en `src/app/boot/rehearsal.ts`).
 - **Ningún programa se estrena jugando**: pedirlo no basta, porque Safari 27.2 lo termina de armar en su primer dibujo
   y ahí se traba. Detrás de la pantalla de carga, una pieza de cada clase que se preparó sin verse sale en un cuadro
   del juego, con sus sombras (`drawUnseen`). En los navegadores con motor de Safari se piden de a uno y se estrena uno

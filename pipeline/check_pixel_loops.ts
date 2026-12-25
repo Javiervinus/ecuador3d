@@ -8,13 +8,11 @@
  * también cuentan los bucles que traen sus propios nodos. Solo importan los que dibujan con más de una muestra por
  * píxel. Termina con error si encuentra alguno o si vio tan pocos programas que no prueba nada.
  */
+import { go, openTab, type Profile, PROFILES, wait } from '../tools/release/browser.ts';
+
 const [address, port = '9222'] = process.argv.slice(2);
 if (!address) throw new Error('Falta la dirección del juego: npm run check:loops -- http://localhost:4173');
 
-const PROFILES = [
-  { name: 'teléfono', query: 'mobile', width: 402, height: 874, scale: 2 },
-  { name: 'computadora', query: 'desktop', width: 1280, height: 720, scale: 1 },
-];
 /** Barrios que se abren: el malecón (monumentos, río, puentes) y el Suburbio (casas con volumen, locales, veredas). */
 const PLACES = [
   { lat: -2.19064, lon: -79.87876 },
@@ -56,66 +54,27 @@ const listen = (): void => {
 
 const LOOP = /\b(?:for|while|loop|switch)\s*[({]/g;
 const loopsOf = (code: string): number => code.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, '').match(LOOP)?.length ?? 0;
-const wait = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
-
-/** Una pestaña de ese Chrome, por su protocolo de depuración. */
-async function openTab(): Promise<{ send: (method: string, params?: object) => Promise<Record<string, never>>; close: () => Promise<void> }> {
-  const chrome = `http://localhost:${port}/json`;
-  const tab = (await (await fetch(`${chrome}/new?about:blank`, { method: 'PUT' })).json()) as { id: string; webSocketDebuggerUrl: string };
-  const socket = new WebSocket(tab.webSocketDebuggerUrl);
-  await new Promise((ok, fail) => {
-    socket.onopen = ok;
-    socket.onerror = fail;
-  });
-  const waiting = new Map<number, { ok: (value: Record<string, never>) => void; fail: (why: Error) => void }>();
-  socket.onmessage = ({ data }) => {
-    const { id, result, error } = JSON.parse(String(data)) as { id?: number; result: Record<string, never>; error?: { message: string } };
-    const asked = id === undefined ? undefined : waiting.get(id);
-    if (!asked) return;
-    waiting.delete(id!);
-    if (error) asked.fail(new Error(error.message));
-    else asked.ok(result);
-  };
-  let last = 0;
-  return {
-    send: (method, params = {}) =>
-      new Promise((ok, fail) => {
-        waiting.set(++last, { ok, fail });
-        socket.send(JSON.stringify({ id: last, method, params }));
-      }),
-    close: async () => {
-      await fetch(`${chrome}/close/${tab.id}`);
-      socket.close();
-    },
-  };
-}
 
 const bad = new Map<string, number>();
 let thin = false;
-for (const { name, query, width, height, scale } of PROFILES) {
+for (const [query, { title: name }] of Object.entries(PROFILES)) {
   let seen = 0;
   for (const place of PLACES) {
-    const tab = await openTab();
-    const ask = async <T>(expression: string): Promise<T> => {
-      const { result } = (await tab.send('Runtime.evaluate', { expression, returnByValue: true })) as unknown as { result: { value: T } };
-      return result.value;
-    };
+    const tab = await openTab(port, query as Profile);
     try {
-      await tab.send('Page.enable');
-      await tab.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: query === 'mobile' });
       await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${String(listen)})()` });
       const url = new URL(address);
       for (const [key, value] of Object.entries({ guard: 'off', profile: query, ...place })) url.searchParams.set(key, String(value));
-      await tab.send('Page.navigate', { url: url.href });
+      await go(tab, url.href);
       const start = Date.now();
       let count = 0;
       let since = Infinity;
       while (Date.now() - start < ENTER * 1000 && Date.now() - since < QUIET * 1000) {
-        await wait(500);
-        const now = await ask<number>(`document.querySelector('#loading.done') ? (globalThis.__programs?.length ?? 0) : 0`);
+        await wait(0.5);
+        const now = await tab.ask<number>(`document.querySelector('#loading.done') ? (globalThis.__programs?.length ?? 0) : 0`);
         if (now !== count) [count, since] = [now, Date.now()];
       }
-      const programs = (await ask<Program[] | undefined>('globalThis.__programs')) ?? [];
+      const programs = (await tab.ask<Program[] | undefined>('globalThis.__programs')) ?? [];
       const world = programs.filter((p) => p.samples > 1);
       seen += world.length;
       for (const { label, code } of world) {
@@ -133,4 +92,3 @@ for (const [label, loops] of bad) console.error(`  ${label}: ${loops} ${loops ==
 console.log(bad.size ? 'Hay bucles en programas de píxel: escribirlos con `repeat` (src/render/unroll.ts).' : 'Ningún bucle en los programas de píxel del mundo.');
 process.exit(bad.size || thin ? 1 : 0);
 
-export {};

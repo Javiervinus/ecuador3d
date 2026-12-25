@@ -1,0 +1,15 @@
+{
+  "light": [
+    { "hour": "noon", "rain": false },
+    { "hour": "noon", "rain": true },
+    { "hour": "night", "rain": false }
+  ],
+  "views": [
+    { "name": "rueda-y-faro-de-lejos", "at": [1700, 900], "eye": [0, 60, 0], "look": [-2050, 60, 50] },
+    { "name": "centro-desde-arriba", "at": [-700, 1730], "eye": [0, 120, 0], "look": [-300, 0, 150] },
+    { "name": "suburbio", "at": [-5056, 2329], "eye": [-6, 2.5, 8], "look": [40, 3, -20] },
+    { "name": "palacio", "at": [-850, 2170], "eye": [10, 32, -10], "look": [-80, 14, 69] },
+    { "name": "nueve-de-octubre", "at": [-1000, 1902], "eye": [0, 2, 0], "look": [40, 6, -6] },
+    { "name": "malecon", "at": [-698.7, 1727.4], "eye": [0, 2.5, 6], "look": [-10, 0, -30] }
+  ]
+}

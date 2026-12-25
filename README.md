@@ -100,6 +100,7 @@ correr `npm run data`.
 |---|---|
 | [docs/explorar.md](docs/explorar.md) | Controles, personaje, carro, buscador, fichas de lugares, HUD y mapa |
 | [docs/como-funciona.md](docs/como-funciona.md) | Fuentes de datos, pipeline y cómo se construye cada capa de la ciudad; carga por partes y rendimiento |
+| [docs/arquitectura.md](docs/arquitectura.md) | Dónde vive cada cosa del código, cómo se prueba y las decisiones con su porqué |
 | [docs/shaders.md](docs/shaders.md) | El renderer (WebGPU con respaldo en WebGL2) y las reglas para escribir shaders |
 | [docs/lugares.md](docs/lugares.md) | Los lugares modelados con detalle y cómo se modela uno nuevo |
 | [docs/publicar.md](docs/publicar.md) | Despliegue en Cloudflare Workers |
@@ -115,6 +116,8 @@ correr `npm run data`.
   fijos.
 - **Publicación**: archivos estáticos y un Worker de Cloudflare.
 
+El mapa del código está en [docs/arquitectura.md](docs/arquitectura.md).
+
 | Capa | Fuente |
 |---|---|
 | Suelo | Esri World Imagery |
@@ -129,13 +132,14 @@ correr `npm run data`.
 ```
 config/          región, parámetros de la app, modelos, fichas y lugares modelados (calles, sitios, casas)
 pipeline/        generación de los datos del mundo (public/world/)
-src/app/         lo que une las piezas al jugar: suelo y choques, personaje, viajes, pantallas
+src/app/         lo que une las piezas: la entrada (boot/), cada cuadro (play/), suelo y choques, viajes, pantallas
 src/world/       terreno, edificios, calles, agua, árboles, puentes, íconos, tráfico y peatones
 src/player/      personaje, controlador, cámara y ala delta
 src/vehicles/    carro del jugador y modelos del tráfico
 src/ui/          HUD, buscador, mapa, pausa y fichas
 src/render/      cielo, materiales, calidad adaptativa y precompilación de shaders
 server/          links cortos de mapas y proxy de imagen (desarrollo y Worker)
+tests/, tools/   pruebas, y la revisión de antes de publicar
 .agents/skills/  procedimientos para agentes (modelar un lugar)
 ```
 

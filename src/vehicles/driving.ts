@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { compileUnseen } from '../render/warmup';
+import type { Programs } from '../render/programs';
 import type { Controls } from '../core/controls';
 import type { VehicleConfig } from '../core/types';
 import type { Avatar } from '../player/avatar';
@@ -103,9 +103,9 @@ export class Driving {
    * Arma el carro y compila sus shaders en segundo plano (compilación paralela del navegador),
    * para que la primera vez que lo llames no se trabe la imagen.
    */
-  async prewarm(renderer: THREE.WebGPURenderer, camera: THREE.Camera): Promise<THREE.Object3D> {
+  async prewarm(programs: Programs): Promise<THREE.Object3D> {
     const car = this.ensureCar();
-    await compileUnseen(renderer, car.model.group, camera, this.scene);
+    await programs.compile(car.model.group);
     return car.model.group;
   }
 

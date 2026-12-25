@@ -226,6 +226,9 @@ const TERRAIN_MARGIN = 120;
 /** Los workers de los edificios: se abren con la página, como los de las calles (ver `roadCrew`). */
 export const buildingCrew = (count: number): SteadyWorker[] => Array.from({ length: count }, () => new SteadyWorker(buildingWorker, startFailed));
 
+/** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
+export type Placement = Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'quiet' | 'blocks' | 'portales' | 'measured' | 'relief' | 'districts'>;
+
 /**
  * Edificios por chunk alrededor del jugador. La geometría se arma en workers; aquí se hacen los
  * meshes y se suben por turnos (core/frameBudget.ts), y se ponen cuando ya están enteros en la tarjeta.
@@ -273,8 +276,7 @@ export class Buildings {
     private readonly uploads: Uploads,
     private readonly budget: FrameBudget,
     private readonly workers: readonly SteadyWorker[],
-    /** Zonas de paleta, edificios medidos en fotos, y círculos y polígonos donde un monumento reemplaza al edificio (marco local). */
-    placement: Pick<BuildingStyle, 'zones' | 'exclude' | 'excludeAreas' | 'seats' | 'quiet' | 'blocks' | 'portales' | 'measured' | 'relief' | 'districts'> = {
+    placement: Placement = {
       zones: [],
       exclude: [],
       excludeAreas: [],

@@ -15,7 +15,7 @@
       "rules": {
         "no-restricted-imports": ["error", {
           "patterns": [{
-            "group": ["three", "three/*", "**/render/**", "**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
+            "group": ["three", "three/*", "**/app/**", "**/render/**", "**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
             "message": "core/ no importa a nadie"
           }]
         }]
@@ -37,7 +37,7 @@
       "rules": {
         "no-restricted-imports": ["error", {
           "patterns": [{
-            "group": ["**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
+            "group": ["**/app/**", "**/world/**", "**/vehicles/**", "**/player/**", "**/ui/**", "**/meter/**"],
             "message": "render/ solo importa core/ y formats/"
           }]
         }]
@@ -48,8 +48,30 @@
       "rules": {
         "no-restricted-imports": ["error", {
           "patterns": [{
-            "group": ["**/ui/**", "**/meter/**"],
-            "message": "el mundo no importa la interfaz ni el medidor"
+            "group": ["**/app/**", "**/ui/**", "**/meter/**"],
+            "message": "el mundo no importa la interfaz, el medidor ni lo que une las piezas"
+          }]
+        }]
+      }
+    },
+    {
+      "files": ["src/ui/**", "src/meter/**", "src/dev/**"],
+      "rules": {
+        "no-restricted-imports": ["warn", {
+          "patterns": [{
+            "group": ["**/app/**"],
+            "message": "a app/ solo la importa main.ts"
+          }]
+        }]
+      }
+    },
+    {
+      "files": ["src/app/*.ts", "src/app/play/**"],
+      "rules": {
+        "no-restricted-imports": ["warn", {
+          "patterns": [{
+            "group": ["**/boot/**"],
+            "message": "a boot/ solo la importa main.ts: el tipo que haga falta se escribe donde se usa"
           }]
         }]
       }
