@@ -73,7 +73,14 @@ export class NearFirst {
       this.waiting.add(task);
       return;
     }
-    yield* task.steps();
+    try {
+      yield* task.steps();
+    } catch (error) {
+      // Fallaría igual cada vez: queda sin armar, y ni el viaje ni las demás se detienen por ella.
+      console.error('[places]', error);
+      task.clear?.();
+      return;
+    }
     if (task.clear) this.shown.push(task);
   }
 
