@@ -1045,7 +1045,7 @@ function build(
     // Locales (paso `shops`): los negocios con letrero de la lista "s" en cualquier edificio que no
     // sea galpón ni gradería; los genéricos (todas las crujías locales) solo en edificios bajos o
     // altos de una zona o calle comercial y en los portales, donde el centro siempre tiene tiendas.
-    const quiet = waiting.has(raw[b]);
+    const quiet = waiting.has(raw[b]) || district?.style.named === false;
     const entry = quiet ? undefined : shopOf.get(b);
     const named = entry ? (entry.length - SHOP_FIELDS) / SHOP_NAMED_FIELDS : 0;
     const street = !roof && (kind === BUILDING_STYLE.low || kind === BUILDING_STYLE.high);
