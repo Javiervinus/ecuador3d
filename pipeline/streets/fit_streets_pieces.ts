@@ -3,7 +3,7 @@ import cfg from '../../config/streets-fit.json';
 import { streetLooks } from '../../src/world/districtFiles';
 import type { FindDistrict } from '../../src/world/relief/districts';
 import { rand } from '../../src/world/rings';
-import { GROUND, NARROW, TILED } from '../../src/world/streets/pieces';
+import { GROUND, NARROW, TILED } from '../../src/formats/pieces';
 
 /**
  * Separa la ciudad en piezas (manzanas y parterres: lo que queda entre calzadas) y decide de qué es cada

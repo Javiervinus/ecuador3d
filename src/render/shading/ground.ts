@@ -43,7 +43,7 @@ export const groundShading = once((values: GroundValues) => {
   }, { p: 'vec2', return: 'float' });
 
   /**
-   * Color del suelo; `piece` es de qué es toda la pieza (streets/pieces.ts → `pieceValue`): solo donde no se
+   * Color del suelo; `piece` es de qué es toda la pieza (formats/pieces.ts → `pieceValue`): solo donde no se
    * sabe (un campo) decide la foto. Escribe `skin` con su material, `green` y `near` (0 = manda la foto).
    */
   const groundCover = (photo: Node, blurred: Node, piece: Node, local: Node, dist: Node, green: Node, near: Node, skin: Skin): Node => {

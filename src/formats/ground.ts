@@ -19,6 +19,11 @@ export const COURT_SEAM = 0.25;
 /** Entre dos canchas a menos de esto (m), el piso sigue de una a otra: es la misma losa, y el hueco no llega a un texel. */
 export const COURT_JOINT = 1;
 
+/** Entre dos canchas duras a menos de esto (m) hay piso, aunque la foto se vea verde. */
+export const COURT_APRON = 3;
+/** Lo que se escribe ahí en el último canal de T3 (el gasto de la calle, que va de 0 a 1), y desde cuánto se lee, mezclado entre texeles. */
+export const APRON = { mark: 2, from: 1.5 } as const;
+
 /**
  * Cuánto pasa de `roads.raster.influence` (m) la distancia del último canal de T0 donde el adoquín es hexagonal (el
  * estacionamiento de una calle con `pavers`, ver streetWear.ts): ahí no hay tierra cerca, y ese número no sale de otra forma.

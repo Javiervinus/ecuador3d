@@ -1,5 +1,6 @@
 import type { RoadShading } from '../materials';
-import { HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../formats/ground';
+import { APRON, HEXED, PITCH_CODE_STRIDE, PITCH_SPORT, PITCH_SURFACE } from '../../formats/ground';
+import { GROUND, pieceValue } from '../../formats/pieces';
 import { bake, type Node, once, own, ownTexture, tsl } from '../tsl';
 import { repeat } from '../unroll';
 import { courtSeam } from './courtSeam';
@@ -103,14 +104,14 @@ export const roadShading = once((roads: RoadShading) => {
     return l;
   }, { sport: 'float', p: 'vec2', H: 'vec2', w: 'float', aa: 'float', return: 'float' });
 
-  /** Lo que las calles saben del suelo en un punto: T3, T4 y la pieza de la que es parte (streets/pieces.ts; −1 = no se sabe). */
+  /** Lo que las calles saben del suelo en un punto: T3, T4 y la pieza de la que es parte (formats/pieces.ts; −1 = no se sabe). */
   const groundRead = (xz: Node): { t3: Node; t4: Node; piece: Node } => {
     const cell = xz.sub(uRoadRect.xy).div(uRoadRect.z).mul(uRoadGrid.x).toVar();
     const at = cell.add(1.0).div(uRoadGrid.y).toVar();
     const t3 = uRoad3.sample(at).level(0).toVar();
     const t4 = uRoad4.sample(at).level(0).toVar();
     const known = uRoadOn.greaterThan(0).and(t3.y.greaterThan(float(roads.influence - 0.1)));
-    const piece = select(known, t4.x, float(-1)).toVar();
+    const piece = select(known, t4.x, select(t3.w.greaterThan(APRON.from), float(pieceValue(GROUND.cement)), float(-1))).toVar();
     If(uRoadOn.greaterThan(0), () => {
       courtSeam({ t3: uRoad3, t4: uRoad4, side: uRoadGrid.y, metre: uRoadRect.z.div(uRoadGrid.x) }, cell, t3, t4);
     });
@@ -261,7 +262,7 @@ export const roadShading = once((roads: RoadShading) => {
         const framed = frame.greaterThan(0.5).toVar();
         const along = mod(atan(t1.z, t1.w.add(step(owned, 0.0))).div(mul(2.0, PI)).mul(period), period).toVar();
         const across = t1.y.toVar();
-        const wear = t3.w.toVar();
+        const wear = min(t3.w, 1.0).toVar();
         const patch = float(3.0).toVar();
         // Estos dos datos no se mezclan entre texeles: se lee el que toca.
         const here = uRoad4.load(ivec2(cell.add(1.0))).toVar();

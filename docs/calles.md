@@ -147,6 +147,9 @@ parte:
   En básquet, vóley y tenis lo verde de la foto nunca es pasto.
   Entre dos canchas pegadas, el worker marca los texeles donde se juntan (`streets/courtSeams.ts`) y ahí el shader lee
   cada cancha por separado, sin mezclar; a menos de 1 m una de otra, el piso sigue entre las dos.
+  Las líneas no van en el rectángulo que envuelve la cancha sino en uno metido hasta su contorno
+  (`streets/courtLines.ts`): cada lado entra lo justo para que el 90 % de su línea caiga dentro del piso, y nunca más
+  del 15 %. Entre dos canchas duras o pintadas a menos de 3 m el suelo es de cemento, aunque la foto se vea verde.
 - **Pisos de un parque**: `floors` en `pipeline/plans/planting/<parque>.json` (explanadas, paseos y ancho de los
   senderos) y el paso `park_floors`, después de `roads`, los pone en los chunks como un solo piso de adoquín.
   `floors.lawn` es el césped del resto del parque (clave `g` del chunk), seco donde la foto muestra tierra.

@@ -5,12 +5,13 @@ import { halves, hypot, Scratch } from './quick';
 import { districtFinder } from './relief/districts';
 import { cornerRadius, Corners } from './streets/corners';
 import { edgeAt, lastSide, TILE_ROW, type TileFit, tilePiece, tileSection, widest } from './streets/fit';
-import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from './streets/pieces';
+import { GROUND, groundOf, NARROW, PARK_LAWN, pieceValue, TILED } from '../formats/pieces';
 import { busBlocks, busEdge, busFits, type BusLane, busLanes, type BusRoad, withBuses } from './streets/busLane';
 import { crossGrids, markGrids } from './streets/grids';
 import { betweenHalves, halfAvenues, type MedianConfig, narrowMedians, shiftAt } from './streets/strips';
 import { straightZebras } from './streets/zebras';
-import { type Court, joinCourts, markCourtSeams } from './streets/courtSeams';
+import { courtLines, hardCourt } from './streets/courtLines';
+import { type Court, joinCourts, markCourtSeams, paveBetween } from './streets/courtSeams';
 import { seams } from './streets/seams';
 import { paintVerge, type VergeConfig } from './streets/verge';
 import { type Arm, cutBy, goesOn, NO_COVER, paintCorners, StreetWear, type WearSetup, WEAR_REACH } from './streetWear';
@@ -39,7 +40,7 @@ const scope = self as unknown as WorkerScope;
  *       (deporte · PITCH_CODE_STRIDE + superficie, y COURT_SEAM entre dos canchas pegadas; ver formats/ground.ts), y qué tan gastada está la calle (0 a 1).
  *       Lejos de las canchas, ese código en negativo es el borde pintado de un parterre (streets/verge.ts)
  *   T4  marco de la cancha: posición a lo largo y a lo ancho desde su centro, medio largo y medio ancho.
- *       Lejos de las canchas (T3 y ≥ `influence`), de qué es la pieza de suelo (streets/pieces.ts),
+ *       Lejos de las canchas (T3 y ≥ `influence`), de qué es la pieza de suelo (formats/pieces.ts),
  *       qué remiendo toca el texel, en un número (streets/patches.ts), y vector desde la tapa más cercana (ver streetWear.ts)
  *
  * La calle "dueña" de un texel es la de mayor prioridad que lo cubre; fuera de las
@@ -521,10 +522,13 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     if (!d) continue;
     for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) if (d.sd[j * d.w + i] < 0) state[((j + d.j0) * g.side + i + d.i0) * 4] = PARK_LAWN;
   }
+  const courts = pitches.map((pitch) => pitch.slice(2, 8) as unknown as Court);
   const court = new Uint16Array(pitches.length > 1 ? count : 0);
-  for (const [n, [sport, kind, cx, cz, ax, az, hl, hw, ...rings]] of pitches.entries()) {
+  for (const [n, [sport, kind, ...shape]] of pitches.entries()) {
+    const rings = shape.slice(6) as number[][];
     const d = areaDistance(rings, influence, g);
     if (!d) continue;
+    const [cx, cz, ax, az, hl, hw] = courtLines(courts[n], rings[0]);
     for (let j = 0; j < d.h; j++) {
       const rz = g.z0 + (j + d.j0 - 0.5) * g.t - cz;
       for (let i = 0; i < d.w; i++) {
@@ -545,7 +549,8 @@ function rasterize({ r: roads, a: areas, p: parks = [], f: pitches = [], g: lawn
     }
   }
   markCourtSeams(court, ground, g.side);
-  joinCourts(pitches.map((pitch) => pitch.slice(2, 8) as unknown as Court), ground, g);
+  joinCourts(courts, ground, g);
+  paveBetween(courts.filter((_, n) => hardCourt(pitches[n][0], pitches[n][1])), ground, g);
 
   if (wearSetup) {
     // En el cruce mismo el ajuste no manda: el ancho de cada calle se mira antes y después de él.

@@ -14,7 +14,7 @@ import { brushed, fitParked, LaneNet, lanePoints, type Pose } from './fit_street
 import { findPieces } from './fit_streets_pieces';
 import { findRamps } from './fit_streets_ramps';
 import { type Arm, paintCorners, StreetWear } from '../../src/world/streetWear';
-import { GROUND, NARROW } from '../../src/world/streets/pieces';
+import { GROUND, NARROW } from '../../src/formats/pieces';
 import { clearWalls, fitSection, keptSides, narrowest, type Section, type StreetClass } from '../../src/world/streets/rule';
 
 /** La cuenta de pipeline/streets/fit_streets.ts (se arma con vite para usar el mismo código del juego). */
