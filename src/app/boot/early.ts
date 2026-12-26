@@ -36,6 +36,8 @@ export function workEarly(start: { x: number; z: number }, { city, stage, render
       void rehearse({ renderer, camera, env, picture, height }, over).catch(warn);
     }
   }
-  void around.then(shapeVehicles).then(cableway).catch(warn);
+  // Las carrocerías las arma un worker: la Aerovía no las espera.
+  void around.then(shapeVehicles).catch(warn);
+  void around.then(cableway).catch(warn);
   return around;
 }

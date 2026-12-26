@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import config from '../../config/vehicles.json';
 import { nextFrame, paced } from '../core/pace';
+import { SteadyWorker } from '../core/steadyWorker';
 import { InstancedMesh } from '../render/three/instancing';
 import { RunMesh } from '../render/three/runs';
 import { sendOnce } from '../render/three/sendOnce';
@@ -9,6 +10,8 @@ import { meshGeometry } from './meshGeometry';
 import { LEVELS, vehicleMesh, vehicleType } from './models';
 import { loadSkins } from './skinTexture';
 import { type Yard, yardSteps } from './yard';
+// oxlint-disable-next-line import/default -- la dirección la pone Vite
+import yardWorker from './yardWorker?worker&url';
 
 /** Señales de un vehículo (se suman al freno, 0..1, en `aState.z`). */
 export const SIGNAL = { left: 2, right: 4, driven: 8, lit: 16 } as const;
@@ -23,6 +26,24 @@ function vehicleGeometry(name: string, level: number): THREE.BufferGeometry {
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   return geometry;
+}
+
+/** En un worker, para no quitarle a la página lo que tarda; si no se puede, aquí y de a poco. */
+async function buildYard(): Promise<Yard> {
+  let worker: SteadyWorker | null = null;
+  try {
+    return await new Promise<Yard>((resolve, reject) => {
+      worker = new SteadyWorker(yardWorker, reject);
+      worker.onmessage = ({ data }: MessageEvent<Yard>) => resolve(data);
+      worker.onerror = ({ message }) => reject(new Error(message));
+      worker.post(() => [null]);
+    });
+  } catch (reason) {
+    console.warn('[vehículos]', reason);
+    return paced(yardSteps(), fleetDraw.joinMs);
+  } finally {
+    (worker as SteadyWorker | null)?.terminate();
+  }
 }
 
 /** Mallas y material de todos los tipos: se arman una vez y los comparten el tráfico y los estacionados. */
@@ -64,7 +85,7 @@ class Garage {
   }
 
   private async joinAll(): Promise<void> {
-    const { mesh, spans, min, max } = await paced(yardSteps(), fleetDraw.joinMs);
+    const { mesh, spans, min, max } = await buildYard();
     const geometry = meshGeometry(mesh);
     geometry.name = 'vehicles';
     // Nunca se descarta entera: le basta la caja que envuelve las de todos.
