@@ -35,7 +35,9 @@ flowchart LR
   tiene su archivo (`water.json`, `trees.json`), y `game.json` guarda lo general. `region.json` también tiene
   `buildings`, `bridges`, `water` y `trees`: ahí dice cómo se **hacen** los datos del mapa, no cómo se ven.
 - **Los workers** (`buildingWorker`, `roadWorker`, `lampWorker`, `imageryWorker`) reciben un tramo del mapa y
-  devuelven listas de números listas para la tarjeta. Así armar una cuadra no detiene el juego.
+  devuelven listas de números listas para la tarjeta. Así armar una cuadra no detiene el juego. Al abrir ayudan dos más:
+  `yardWorker` arma las carrocerías de los carros, y `programWorker`, los programas de la tarjeta en Safari
+  ([rendimiento.md](rendimiento.md)).
 - **Nada entra en la escena sin pasar por `render/uploads.ts`:** subirlo al dibujarlo traba la imagen.
 
 ## Carpetas
