@@ -3,10 +3,12 @@ import config from '../../config/vehicles.json';
 import { nextFrame, paced } from '../core/pace';
 import { InstancedMesh } from '../render/three/instancing';
 import { RunMesh } from '../render/three/runs';
-import { join } from '../render/stillBatch';
+import { sendOnce } from '../render/three/sendOnce';
 import { createContactMaterial, createFleetMaterial } from './fleetMaterial';
-import { LEVELS, vehicleGeometry, vehicleType } from './models';
+import { meshGeometry } from './meshGeometry';
+import { LEVELS, vehicleMesh, vehicleType } from './models';
 import { loadSkins } from './skinTexture';
+import { type Yard, yardSteps } from './yard';
 
 /** Señales de un vehículo (se suman al freno, 0..1, en `aState.z`). */
 export const SIGNAL = { left: 2, right: 4, driven: 8, lit: 16 } as const;
@@ -14,16 +16,19 @@ export const SIGNAL = { left: 2, right: 4, driven: 8, lit: 16 } as const;
 /** Cómo se dibujan (config/vehicles.json → draw); `together` se puede cambiar en marcha. */
 export const fleetDraw: { together: boolean; joinMs: number } = config.draw;
 
-/** Todos los tipos y niveles en una sola geometría, y de cada uno, por nivel, su tramo del índice. */
-interface Yard {
-  geometry: THREE.BufferGeometry;
-  spans: Map<string, { start: number; count: number }[]>;
+/** Un tipo solo, en un nivel de detalle (0 = cerca). */
+function vehicleGeometry(name: string, level: number): THREE.BufferGeometry {
+  const geometry = meshGeometry(vehicleMesh(name, level));
+  geometry.name = `${name}-${level}`;
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  return geometry;
 }
 
 /** Mallas y material de todos los tipos: se arman una vez y los comparten el tráfico y los estacionados. */
 class Garage {
-  /** Todo junto, si ya está. */
-  yard: Yard | null = null;
+  /** Todos los tipos y niveles en una sola geometría, si ya está. */
+  yard: (Pick<Yard, 'spans'> & { geometry: THREE.BufferGeometry }) | null = null;
   private joining: Promise<void> | null = null;
   private readonly geometries = new Map<string, THREE.BufferGeometry[]>();
   private readonly making = new Map<string, Promise<void>>();
@@ -53,30 +58,19 @@ class Garage {
     if (!this.has(name)) this.geometries.set(name, list);
   }
 
-  /** Arma los que falten y junta todos (el tráfico y los estacionados usan los mismos). */
+  /** Arma todos juntos (el tráfico y los estacionados usan los mismos). */
   joined(): Promise<void> {
     return (this.joining ??= this.joinAll());
   }
 
   private async joinAll(): Promise<void> {
-    const names = Object.keys(config.types);
-    for (const name of names) await this.prepare(name);
-    const all = names.flatMap((name) => this.geometry(name));
-    let start = 0;
-    const spans: Yard['spans'] = new Map(names.map((name) => [name, []]));
-    all.forEach((geometry, k) => {
-      const { count } = geometry.index!;
-      spans.get(names[Math.floor(k / LEVELS)])!.push({ start, count });
-      start += count;
-    });
-    // Nunca se descarta entera: le basta la caja que envuelve las de todos.
-    const bound = (joined: THREE.BufferGeometry): void => {
-      const box = (joined.boundingBox = new THREE.Box3());
-      for (const { boundingBox } of all) box.union(boundingBox!);
-      joined.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-    };
-    const geometry = await paced(join(all, bound), fleetDraw.joinMs);
+    const { mesh, spans, min, max } = await paced(yardSteps(), fleetDraw.joinMs);
+    const geometry = meshGeometry(mesh);
     geometry.name = 'vehicles';
+    // Nunca se descarta entera: le basta la caja que envuelve las de todos.
+    geometry.boundingBox = new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max));
+    geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
+    sendOnce(geometry);
     this.yard = { geometry, spans };
     this.geometries.clear();
   }

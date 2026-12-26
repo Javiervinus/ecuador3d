@@ -1,6 +1,5 @@
-import type * as THREE from 'three/webgpu';
 import config from '../../config/vehicles.json';
-import { type Finish, MeshBuilder, type Vec3 } from './meshBuilder';
+import { type Finish, MeshBuilder, type Vec3, type VehicleMesh } from './meshBuilder';
 import { type BodyShape, buildShell, cornerAt, cornerSide, type Curve, scanShell, shellField, type ShellScan, type ShellSize } from './shell';
 import { AMBER, type Skin, type Stroke, texelOf } from './skin';
 
@@ -404,7 +403,7 @@ function addPiece(b: MeshBuilder, p: Piece, level: number, type: VehicleType): v
 }
 
 /** Malla de un vehículo en un nivel de detalle (0 = cerca). */
-export function vehicleGeometry(name: string, level: number): THREE.BufferGeometry {
+export function vehicleMesh(name: string, level: number): VehicleMesh {
   const type = vehicleType(name);
   const b = new MeshBuilder();
   if (type.shell) addShell(b, type.shell, level);
@@ -422,5 +421,5 @@ export function vehicleGeometry(name: string, level: number): THREE.BufferGeomet
     }
   }
   for (const piece of type.pieces) addPiece(b, piece, level, type);
-  return b.build(`${name}-${level}`);
+  return b.build();
 }

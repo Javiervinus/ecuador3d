@@ -1,4 +1,3 @@
-import * as THREE from 'three/webgpu';
 import { halfFloats } from '../render/halfFloats';
 
 /** Luz propia de un vértice o de una zona pintada (la enciende el material según el estado del vehículo). */
@@ -29,6 +28,22 @@ const STRIDE = 20;
 /** Pasos de la pintura en `aLook`, de -1 a 0 y de 0 a 1: en 8 bits el 0 queda exacto. */
 export const PAINT_STEPS = 127;
 
+/** Números por vértice en `place` y en `finish`. */
+export const PLACE = 5;
+export const FINISH = 8;
+
+/** Una malla sin three.js: los mismos búferes que van a la tarjeta. */
+export interface VehicleMesh {
+  /** Posición (3) y dónde se lee el dibujo (2). */
+  place: Float32Array;
+  normals: Int8Array;
+  /** Color y metal (4), y la rueda (4). */
+  finish: Float32Array;
+  /** Pintura, aspereza, luz propia y capa del dibujo. */
+  look: Uint8Array;
+  index: Uint16Array | Uint32Array;
+}
+
 /**
  * Arma la malla de un vehículo pieza por pieza. Todo termina en cuatro búferes (WebGPU acepta
  * ocho por dibujo, con los de cada vehículo) y un solo dibujo: la carrocería, los vidrios, las ruedas y las luces.
@@ -45,8 +60,7 @@ export class MeshBuilder {
   }
 
   vertex(p: Vec3, n: Vec3, finish: Finish, texel: Texel = PLAIN): number {
-    const c = colorOf(finish.color);
-    this.data.push(p[0] + this.shift, p[1], p[2], n[0], n[1], n[2], texel[0], texel[1], texel[2], c.r, c.g, c.b);
+    this.data.push(p[0] + this.shift, p[1], p[2], n[0], n[1], n[2], texel[0], texel[1], texel[2], ...colorOf(finish.color));
     this.data.push(finish.paint ?? 0, finish.rough ?? 0.6, finish.metal ?? 0, finish.glow ?? 0, ...this.pivot);
     return this.data.length / STRIDE - 1;
   }
@@ -188,52 +202,46 @@ export class MeshBuilder {
     }
   }
 
-  build(name: string): THREE.BufferGeometry {
-    const geometry = new THREE.BufferGeometry();
-    geometry.name = name;
+  build(): VehicleMesh {
     const vertices = this.data.length / STRIDE;
     // La mitad de memoria que en float32: solo la posición y el dibujo necesitan los 32 bits.
-    const place = new Float32Array(vertices * 5);
+    const place = new Float32Array(vertices * PLACE);
     const normals = new Int8Array(vertices * 3);
-    const finish = halfFloats(vertices * 8);
+    const finish = halfFloats(vertices * FINISH);
     const look = new Uint8Array(vertices * 4);
     const { data } = this;
     for (let k = 0, o = 0; k < vertices; k++, o += STRIDE) {
       for (let c = 0; c < 3; c++) {
-        place[k * 5 + c] = data[o + c];
+        place[k * PLACE + c] = data[o + c];
         normals[k * 3 + c] = Math.round(data[o + 3 + c] * 127);
-        finish[k * 8 + c] = data[o + 9 + c];
+        finish[k * FINISH + c] = data[o + 9 + c];
       }
-      place[k * 5 + 3] = data[o + 6];
-      place[k * 5 + 4] = data[o + 7];
-      finish[k * 8 + 3] = data[o + 14];
-      for (let c = 0; c < 4; c++) finish[k * 8 + 4 + c] = data[o + 16 + c];
+      place[k * PLACE + 3] = data[o + 6];
+      place[k * PLACE + 4] = data[o + 7];
+      finish[k * FINISH + 3] = data[o + 14];
+      for (let c = 0; c < 4; c++) finish[k * FINISH + 4 + c] = data[o + 16 + c];
       look[k * 4] = Math.round((data[o + 12] + 1) * PAINT_STEPS);
       look[k * 4 + 1] = Math.round(data[o + 13] * 255);
       look[k * 4 + 2] = data[o + 15];
       look[k * 4 + 3] = data[o + 8] + 1;
     }
-    const placeBuffer = new THREE.InterleavedBuffer(place, 5);
-    geometry.setAttribute('position', new THREE.InterleavedBufferAttribute(placeBuffer, 3, 0));
-    geometry.setAttribute('aTexel', new THREE.InterleavedBufferAttribute(placeBuffer, 2, 3));
-    geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3, true));
-    const finishBuffer = new THREE.InterleavedBuffer(finish, 8);
-    geometry.setAttribute('aTint', new THREE.InterleavedBufferAttribute(finishBuffer, 4, 0));
-    geometry.setAttribute('aWheel', new THREE.InterleavedBufferAttribute(finishBuffer, 4, 4));
-    geometry.setAttribute('aLook', new THREE.BufferAttribute(look, 4, true));
-    geometry.setIndex(new THREE.BufferAttribute(vertices > 65535 ? new Uint32Array(this.index) : new Uint16Array(this.index), 1));
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
-    return geometry;
+    return { place, normals, finish, look, index: vertices > 65535 ? new Uint32Array(this.index) : new Uint16Array(this.index) };
   }
 }
 
-const colors = new Map<string, THREE.Color>();
-function colorOf(hex: string): THREE.Color {
+/** Un color como lo guarda three.js (`new THREE.Color(hex)`): sin la curva de la pantalla. */
+type Rgb = readonly [r: number, g: number, b: number];
+const colors = new Map<string, Rgb>();
+function colorOf(hex: string): Rgb {
   let c = colors.get(hex);
-  if (!c) colors.set(hex, (c = new THREE.Color(hex)));
+  if (!c) {
+    const at = Number.parseInt(hex.slice(1), 16);
+    colors.set(hex, (c = [linear(((at >> 16) & 255) / 255), linear(((at >> 8) & 255) / 255), linear((at & 255) / 255)]));
+  }
   return c;
 }
+/** Con los números de three.js (math/ColorManagement.js): así el color sale igual al de lo demás. */
+const linear = (c: number): number => (c < 0.04045 ? c * 0.0773993808 : (c * 0.9478672986 + 0.0521327014) ** 2.4);
 
 export const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
