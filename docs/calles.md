@@ -147,6 +147,7 @@ parte:
   En básquet, vóley y tenis lo verde de la foto nunca es pasto.
   Entre dos canchas pegadas, el worker marca los texeles donde se juntan (`streets/courtSeams.ts`) y ahí el shader lee
   cada cancha por separado, sin mezclar; a menos de 1 m una de otra, el piso sigue entre las dos.
+  Si están más lejos, cada piso termina justo en su contorno, también en una franja más angosta que dos texeles.
   Las líneas no van en el rectángulo que envuelve la cancha sino en uno metido hasta su contorno
   (`streets/courtLines.ts`): cada lado entra lo justo para que el 90 % de su línea caiga dentro del piso, y nunca más
   del 15 %. Entre dos canchas duras o pintadas a menos de 3 m el suelo es de cemento, aunque la foto se vea verde.

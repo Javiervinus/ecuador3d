@@ -1,4 +1,4 @@
-import { COURT_JOINT, COURT_SEAM } from '../../formats/ground';
+import { COURT_SEAM } from '../../formats/ground';
 import { type Node, tsl } from '../tsl';
 import { repeat } from '../unroll';
 
@@ -30,6 +30,8 @@ export function courtSeam({ t3: map3, t4: map4, side, metre }: CourtMaps, cell: 
       const [frame, other] = [vec4(0).toVar(), vec4(0).toVar()];
       const [gap, gapOther] = [vec2(FAR).toVar(), vec2(FAR).toVar()];
       const owner = corner.toVar();
+      // Cuánto falta para el piso de la que esté más cerca: su contorno, que no es el de las líneas.
+      const edge = tsl.float(FAR).toVar();
       repeat(4, (k) => {
         const [i, j] = [k % 2, k >> 1];
         const texel = corner.add(vec2(i, j)).toVar();
@@ -48,6 +50,7 @@ export function courtSeam({ t3: map3, t4: map4, side, metre }: CourtMaps, cell: 
           const now = vec4(here.xy.add(vec2(dot(d, axis), d.y.mul(axis.x).sub(d.x.mul(axis.y)))), here.zw).toVar();
           const over = abs(now.xy).sub(now.zw).toVar();
           const left = vec2(max(over.x, over.y), min(over.x, over.y)).toVar();
+          edge.assign(min(edge, left.x.add(load(map3, texel).y).sub(max(abs(here.x).sub(here.z), abs(here.y).sub(here.w)))));
           const same = length(now.sub(frame)).lessThan(0.3).toVar();
           If(left.x.lessThan(gap.x), () => {
             other.assign(select(same, other, frame));
@@ -62,11 +65,13 @@ export function courtSeam({ t3: map3, t4: map4, side, metre }: CourtMaps, cell: 
         });
       });
       If(gap.x.lessThan(FAR / 2), () => {
+        const mine = load(map3, owner).toVar();
         t4.assign(frame);
-        t3.z.assign(floor(load(map3, owner).z));
-        // Si casi se tocan, el piso no se corta entre las dos.
-        If(max(gap.y, gapOther.y).lessThan(0.0).and(gap.x.add(gapOther.x).lessThan(COURT_JOINT)), () => {
-          t3.y.assign(metre.negate());
+        t3.z.assign(floor(mine.z));
+        If(max(gap.y, gapOther.y).lessThan(0.0), () => {
+          // Si casi se tocan, el piso no se corta entre las dos. Si no, llega hasta el contorno: lo leído mezcla las dos, y una franja
+          // más angosta que dos texeles saldría a pedazos.
+          t3.y.assign(select(fract(mine.z).greaterThan(COURT_SEAM * 1.5), metre.negate(), max(t3.y, edge)));
         });
       });
     });

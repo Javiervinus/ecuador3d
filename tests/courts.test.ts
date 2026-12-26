@@ -44,6 +44,15 @@ describe('el piso entre dos canchas', () => {
     expect(across(COURT_JOINT / 2, 9)[0]).toBeLessThan(0);
     expect(across(COURT_JOINT / 2, 10.5)).toEqual([]);
   });
+  test('se lo dice al shader solo donde ya había marca, y una sola vez', () => {
+    const side = 41;
+    const ground = new Float32Array(side * side * 4);
+    for (let p = 0; p < side * side; p += 2) ground[p * 4 + 2] = 18 + COURT_SEAM;
+    const near: Court[] = [[-5.2, 0, 1, 0, 5, 5], [5.2, 0, 1, 0, 5, 5], [5.2, 0.1, 1, 0, 5, 5]];
+    joinCourts(near, ground, { x0: -5, z0: -5, t: 0.25, side });
+    expect(new Set(ground.filter((_, k) => k % 4 === 2))).toEqual(new Set([0, 18 + COURT_SEAM, 18 + 2 * COURT_SEAM]));
+    expect(2 * COURT_SEAM).toBeLessThan(0.5);
+  });
   test('no sigue si de verdad están separadas', () => {
     expect(across(COURT_JOINT * 1.2, 0)).toEqual([]);
   });

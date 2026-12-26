@@ -13,8 +13,8 @@ export const PITCH_SURFACE = { photo: 0, grass: 1, turf: 2, hard: 3, earth: 4, s
 /** Código de cancha en la textura: deporte · PITCH_CODE_STRIDE + superficie. */
 export const PITCH_CODE_STRIDE = 16;
 
-/** Se suma a ese código donde se juntan dos canchas (world/streets/courtSeams.ts). Mezclado entre texeles, no llega a cambiarlo. */
-export const COURT_SEAM = 0.25;
+/** Se suma a ese código donde se juntan dos canchas, y otra vez si el piso sigue de una a otra (world/streets/courtSeams.ts). Mezclado entre texeles, no llega a cambiarlo. */
+export const COURT_SEAM = 3 / 16;
 
 /** Entre dos canchas a menos de esto (m), el piso sigue de una a otra: es la misma losa, y el hueco no llega a un texel. */
 export const COURT_JOINT = 1;

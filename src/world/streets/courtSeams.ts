@@ -54,10 +54,15 @@ function between(courts: readonly Court[], gap: number, { x0, z0, t, side }: Ras
   }
 }
 
-/** Sigue el piso entre dos canchas casi pegadas: baja la distancia al borde (canal 1 de `ground`) en la tira que las separa. */
+/**
+ * Sigue el piso entre dos canchas casi pegadas: baja la distancia al borde (canal 1 de `ground`) en la tira que las separa, y a los
+ * texeles que ya marcó `markCourtSeams` les suma otro `COURT_SEAM`, para que el shader sepa que ahí las dos son un solo piso.
+ */
 export function joinCourts(courts: readonly Court[], ground: Float32Array, raster: Raster): void {
   between(courts, COURT_JOINT, raster, (p, [, endA], [, endB]) => {
-    if (endA < 0 && endB < 0) ground[p * 4 + 1] = Math.min(ground[p * 4 + 1], Math.max(endA, endB, -raster.t));
+    if (endA >= 0 || endB >= 0) return;
+    ground[p * 4 + 1] = Math.min(ground[p * 4 + 1], Math.max(endA, endB, -raster.t));
+    if (ground[p * 4 + 2] % 1 === COURT_SEAM) ground[p * 4 + 2] += COURT_SEAM;
   });
 }
 
