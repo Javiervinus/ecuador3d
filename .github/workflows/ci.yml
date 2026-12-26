@@ -32,3 +32,4 @@ jobs:
           enable-cache: false
       - run: uvx ruff@0.17.8 check pipeline
       - run: uv run pipeline/checks/check_pitches.py
+      - run: uv run pipeline/checks/check_plans.py

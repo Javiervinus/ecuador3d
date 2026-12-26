@@ -29,7 +29,8 @@ Límites de las fuentes:
 `pipeline/world/` (`roads.py`, `bridges.py`…), y lo que comparten (el marco, el contexto, leer y
 escribir) en `pipeline/world/base.py`. Un paso nuevo es un archivo ahí y una línea en `RUNNERS`.
 CI revisa el Python sin correrlo (en la máquina, `uvx ruff@0.17.8 check pipeline`), menos la regla de las canchas, que
-se prueba con colores puestos a mano: `uv run pipeline/checks/check_pitches.py`.
+se prueba con colores puestos a mano: `uv run pipeline/checks/check_pitches.py`. También corre la que dice si una planta
+corregida ya está puesta, con plantas y calles inventadas: `uv run pipeline/checks/check_plans.py`.
 
 **Correcciones que ya no encuentran su lugar.** Más de mil entradas de `config/` están atadas a un punto: un edificio,
 una calle, un puente, un lago. OSM y Overture cambian a diario, y alguna siempre se queda sin lo que corregía. Eso no para
