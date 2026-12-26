@@ -358,17 +358,23 @@ export class Monuments {
     c.shown = hours;
   }
 
-  /** Pone el hemiciclo, ya compilado, en su lugar. */
-  setBronzes({ near, far, distance }: Bronzes): void {
+  /**
+   * Pone el hemiciclo en su lugar y lo muestra cuando `compile` termina. En ese orden: a lo quieto (`markStill`) three.js
+   * no le vuelve a mirar la posición después de su primer dibujo, y ese puede ser el de ensayo, detrás de la pantalla de
+   * carga y antes de que `compile` termine (`drawUnseen`). Si ahí todavía no estaba en su sitio, se quedaba fuera de él.
+   */
+  async setBronzes({ near, far, distance }: Bronzes, compile: (root: THREE.Object3D) => Promise<void>): Promise<void> {
     // Con el nombre de su lugar en config/monuments.json → list.
     const root = this.group.getObjectByName('rotonda')!;
-    const lod: LodGroup = { ...toWorld(frameOf(root), 0, 0), items: [] };
     for (const group of [near, far]) {
+      group.visible = false;
       root.add(group);
-      lod.items.push({ object: group, distance, near: group === near });
     }
-    this.lod.push(lod);
-    this.showIn(root, this.still(root));
+    const sphere = this.still(root);
+    await compile(root);
+    const items = [near, far].map((object) => ({ object, distance, near: object === near }));
+    this.lod.push({ ...toWorld(frameOf(root), 0, 0), items });
+    this.showIn(root, sphere);
   }
 
   /** Cada frame: ruedas y cabinas, luces, haces y relojes (a la hora `hours` del juego). */

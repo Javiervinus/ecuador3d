@@ -1,4 +1,3 @@
-import * as THREE from 'three/webgpu';
 import game from '../../../config/game.json';
 import type { Aerialways } from '../../world/aerialways';
 import { loadBronzes } from '../../world/bronzes';
@@ -55,10 +54,7 @@ export function workBehind({ errands, stage, tools, city, playing, life, cablewa
   void errands[Math.hypot(rotunda.x - start.x, rotunda.z - start.z) < gate.bronzes ? 'soon' : 'later'](
     'bronzes',
     () => loadBronzes(uploads),
-    async (loaded) => {
-      await programs.compile(new THREE.Group().add(loaded.near, loaded.far));
-      monuments.setBronzes(loaded);
-    },
+    (loaded) => monuments.setBronzes(loaded, (root) => programs.compile(root)),
   );
   // La vista general entró a la mitad de tamaño: el resto pesa tres cuartas partes, y se afina de a poco.
   void errands.later('overview', () => imagery.sharpenOverview(), (whole) => {

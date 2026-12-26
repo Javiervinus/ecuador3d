@@ -39,9 +39,16 @@ test('el Hemiciclo queda en su lugar, el de cerca y el de lejos', async () => {
     group.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardNodeMaterial()));
     return Object.assign(group, { name });
   });
-  place.monuments.setBronzes({ near, far, distance: 60 });
+  let atFirst = '';
+  // Se puede dibujar desde aquí, y three.js no vuelve a mirar dónde está lo quieto: ya tiene que estar en su sitio.
+  await place.monuments.setBronzes({ near, far, distance: 60 }, async () => {
+    atFirst = near.children[0].matrixWorld.elements.join();
+    expect([near, far].map((it) => it.visible)).toEqual([false, false]);
+    expect(near.children[0].static).toBe(true);
+  });
   const root = near.parent!;
   root.updateMatrixWorld(true);
+  expect(near.children[0].matrixWorld.elements.join()).toBe(atFirst);
   const at = near.getWorldPosition(new THREE.Vector3()).toArray().map((v) => v.toFixed(3));
   await expect(`en ${at.join(', ')}\n${distancesOf(place, root)}`).toMatchFileSnapshot('golden/hemicycle.txt');
 });
